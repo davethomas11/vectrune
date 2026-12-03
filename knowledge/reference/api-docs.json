@@ -491,7 +491,7 @@
           "title": "Shared memory and data",
           "paragraphs": [
             "Memory builtins read and write state shared within a running server. Treat it as process-local state rather than durable storage. CSV, JSON, and configured data-source operations provide separate data workflows.",
-            "A fresh request context does not isolate shared memory. In native Rune, append --key-from-context to memory.set or memory.get to use a context path as the key. In this example, each learner ID selects its own record."
+            "A fresh request context does not isolate shared memory. In native Rune, append --key-from-context to memory.set, memory.get, memory.del, memory.push, or memory.cas to use a context path as the key. Use memory.push or memory.cas for atomic concurrent updates, and --ttl <seconds> to expire entries. In this example, each learner ID selects its own record."
           ],
           "source": "examples/data/memory/learner_records.rune",
           "command": "vectrune test examples/data/memory/learner_records.test.rune"

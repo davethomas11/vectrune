@@ -60,9 +60,35 @@ impl MemoryBackend for ReactiveMemoryBackend {
     async fn get(&self, key: &str) -> Option<JsonValue> {
         self.inner.get(key).await
     }
-    async fn set(&self, key: &str, value: JsonValue) {
-        self.inner.set(key, value.clone()).await;
+    async fn set_with_ttl(&self, key: &str, value: JsonValue, ttl: Option<std::time::Duration>) {
+        self.inner.set_with_ttl(key, value.clone(), ttl).await;
         self.broadcast_update(key, &value);
+    }
+    async fn push(
+        &self,
+        key: &str,
+        value: JsonValue,
+        ttl: Option<std::time::Duration>,
+    ) -> Result<JsonValue, String> {
+        let updated = self.inner.push(key, value, ttl).await?;
+        self.broadcast_update(key, &updated);
+        Ok(updated)
+    }
+    async fn compare_and_set(
+        &self,
+        key: &str,
+        expected: &JsonValue,
+        new_value: JsonValue,
+        ttl: Option<std::time::Duration>,
+    ) -> bool {
+        let swapped = self
+            .inner
+            .compare_and_set(key, expected, new_value.clone(), ttl)
+            .await;
+        if swapped {
+            self.broadcast_update(key, &new_value);
+        }
+        swapped
     }
     async fn delete(&self, key: &str) {
         self.inner.delete(key).await;
