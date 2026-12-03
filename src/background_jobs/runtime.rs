@@ -5,7 +5,7 @@ use crate::{
     core::{get_app_type, AppState},
     native::{
         dispatch::RouteBindings,
-        runtime::{cleanup_failure, shutdown_instances, Plan},
+        runtime::{cleanup_failure, shutdown_instances, wait_for_exclusive, Plan},
         source,
     },
     service_supervisor::{FailurePolicy, Supervisor},
@@ -157,7 +157,8 @@ impl SourceJob {
 }
 
 async fn shutdown_bindings(bindings: Arc<RouteBindings>) -> Result<()> {
-    let bindings = Arc::try_unwrap(bindings)
+    let bindings = wait_for_exclusive(bindings, Duration::from_secs(2))
+        .await
         .map_err(|_| anyhow!("Native bindings still in use during shutdown"))?;
     shutdown_instances(bindings.instances).await
 }

@@ -17,6 +17,7 @@ use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 pub fn reject_unavailable(doc: &RuneDocument) -> Result<()> {
@@ -302,12 +303,47 @@ async fn verify_descriptor(library: &Path, syntax: &NativePackage) -> Result<()>
     Ok(())
 }
 
+const SHUTDOWN_UNWRAP_TIMEOUT: Duration = Duration::from_secs(2);
+
+pub(crate) async fn wait_for_exclusive<T>(
+    mut shared: Arc<T>,
+    timeout: Duration,
+) -> std::result::Result<T, Arc<T>> {
+    match Arc::try_unwrap(shared) {
+        Ok(value) => return Ok(value),
+        Err(still_shared) => shared = still_shared,
+    }
+    let deadline = Instant::now() + timeout;
+    let mut attempts = 0u32;
+    loop {
+        if attempts < 4 {
+            tokio::task::yield_now().await;
+        } else {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(shared);
+            }
+            tokio::time::sleep(remaining.min(Duration::from_millis(5))).await;
+        }
+        attempts = attempts.saturating_add(1);
+        match Arc::try_unwrap(shared) {
+            Ok(value) => return Ok(value),
+            Err(still_shared) => {
+                if Instant::now() >= deadline {
+                    return Err(still_shared);
+                }
+                shared = still_shared;
+            }
+        }
+    }
+}
+
 pub(crate) async fn shutdown_instances(
     instances: BTreeMap<String, Arc<ActionRegistry>>,
 ) -> Result<()> {
     let mut failures = Vec::new();
     for (name, registry) in instances {
-        let result = match Arc::try_unwrap(registry) {
+        let result = match wait_for_exclusive(registry, SHUTDOWN_UNWRAP_TIMEOUT).await {
             Ok(mut registry) => registry.shutdown().await,
             Err(_) => Err(anyhow!("Native instance still in use during shutdown")),
         };
@@ -327,5 +363,33 @@ pub(crate) fn cleanup_failure(error: anyhow::Error, cleanup: Result<()>) -> anyh
     match cleanup {
         Ok(()) => error,
         Err(cleanup) => anyhow!("{error:#}; cleanup failed: {cleanup:#}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn wait_for_exclusive_waits_for_concurrent_drop() {
+        let shared = Arc::new(42u32);
+        let holder = Arc::clone(&shared);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            drop(holder);
+        });
+        let value = wait_for_exclusive(shared, Duration::from_millis(500))
+            .await
+            .expect("expected exclusive ownership after holder drops");
+        assert_eq!(value, 42);
+    }
+
+    #[tokio::test]
+    async fn wait_for_exclusive_times_out_when_still_held() {
+        let shared = Arc::new(42u32);
+        let _holder = Arc::clone(&shared);
+        assert!(wait_for_exclusive(shared, Duration::from_millis(25))
+            .await
+            .is_err());
     }
 }
