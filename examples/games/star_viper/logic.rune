@@ -1,0 +1,1123 @@
+#!RUNE
+@Logic/viper
+state:
+    status = "ready"
+    active_cutscene = ""
+    bg_color = "#050814"
+    title_tick = 0
+    sector_id = "orbital"
+    sector_name = "ORBITAL GATE"
+    sector_num = 1
+    selected_node = "orbital"
+    cleared_nodes = []
+    available_nodes = ["orbital"]
+    score = 0
+    profile = { "best_score": 0, "victories": 0 }
+    lives = 3
+    hp = 100
+    max_hp = 100
+    tick_count = 0
+    wave_timer = 0
+    warning_timer = 0
+    respawn_timer = 0
+    gameover_timer = 0
+    boss_death_timer = 0
+    boss_death_x = 0
+    boss_death_y = 0
+    boss_title = "DREADNOUGHT CORE"
+    banner_text = ""
+    banner_color = "#5ce1ff"
+    banner_timer = 0
+    drop_cycle = 0
+    camera = { "x": 0, "y": 0, "zoom": 1, "shake_x": 0, "shake_y": 0 }
+    shake = 0
+    player = { "x": 140, "y": 250, "sprite": "viper/idle", "scale": 0.9, "sx": 0.9, "sy": 0.9, "rot": 0, "alpha": 1, "visible": true }
+    invuln = 0
+    speed = 5.0
+    weapon = "pulse"
+    has_missile = false
+    shield = 0
+    power_slot = 0
+    power_prev = false
+    roll_timer = 0
+    roll_cd = 0
+    roll_prev = false
+    fire_cd = 0
+    trail = []
+    options = []
+    backdrop = []
+    terrain = []
+    hazards = []
+    star_palette = ["#7c94b8", "#dcecff"]
+    enemies = []
+    boss = []
+    boss_segs = []
+    explosions = []
+    capsules = []
+    beams = []
+    enemy_shots = []
+    particles = []
+    hud = []
+
+action initialize:
+    call buildSpace
+    call buildHud
+
+action buildSpace:
+    star_col1 = "#7c94b8"
+    star_col2 = "#dcecff"
+    if sector_id == "cryo":
+        star_col1 = "#9beeff"
+        star_col2 = "#ffffff"
+    if sector_id == "venom":
+        star_col1 = "#6ec94b"
+        star_col2 = "#d4ff7a"
+    if sector_id == "cave":
+        star_col1 = "#7a5e85"
+        star_col2 = "#c49bd1"
+    if sector_id == "solar":
+        star_col1 = "#ff8c42"
+        star_col2 = "#fff0a8"
+    if sector_id == "eclipse":
+        star_col1 = "#a855f7"
+        star_col2 = "#ff99b8"
+    star_palette = [star_col1, star_col2]
+    if sector_id == "cave":
+        backdrop = []
+    else:
+        backdrop = [
+            { "sprite": "planet", "x": 760, "y": 150, "scale": 1.15, "alpha": 0.8 }
+        ]
+
+action returnToTitle:
+    status = "ready"
+    active_cutscene = ""
+    bg_color = "#050814"
+    sector_id = "orbital"
+    title_tick = 0
+    enemies = []
+    boss = []
+    boss_segs = []
+    terrain = []
+    hazards = []
+    explosions = []
+    capsules = []
+    beams = []
+    enemy_shots = []
+    particles = []
+    trail = []
+    options = []
+    warning_timer = 0
+    respawn_timer = 0
+    gameover_timer = 0
+    boss_death_timer = 0
+    banner_timer = 0
+    player = { "x": 240, "y": 265, "sprite": "viper/idle", "scale": 1.25, "rot": 0, "alpha": 1, "visible": true }
+    music.stop
+    call buildSpace
+    call buildHud
+
+action start:
+    if status == "gameover" || status == "won":
+        call returnToTitle
+        stop
+    # Start a new campaign on the 2D Galaxy Map with Orbital Gate ready to deploy!
+    score = 0
+    lives = 3
+    hp = max_hp
+    speed = 5.0
+    weapon = "pulse"
+    has_missile = false
+    shield = 0
+    power_slot = 0
+    power_prev = false
+    options = []
+    cleared_nodes = []
+    available_nodes = ["orbital"]
+    selected_node = "orbital"
+    sector_num = 1
+    call openMap
+
+action openMap:
+    status = "map"
+    active_cutscene = ""
+    bg_color = "#040814"
+    enemies = []
+    boss = []
+    boss_segs = []
+    terrain = []
+    hazards = []
+    explosions = []
+    capsules = []
+    beams = []
+    enemy_shots = []
+    particles = []
+    player.visible = false
+    music.stop
+    call buildSpace
+    call buildHud
+
+action deploySelected:
+    sector_id = selected_node
+    status = "briefing"
+    player.visible = true
+    if sector_id == "orbital":
+        sector_name = "ORBITAL GATE"
+        boss_title = "DREADNOUGHT CORE"
+        bg_color = "#050814"
+        active_cutscene = "cut_orbital"
+    if sector_id == "cryo":
+        sector_name = "CRYO DRIFT"
+        boss_title = "GLACIER AEGIS"
+        bg_color = "#071a2e"
+        active_cutscene = "cut_cryo"
+    if sector_id == "venom":
+        sector_name = "VENOM NEBULA"
+        boss_title = "PLAGUE HIVE"
+        bg_color = "#071a10"
+        active_cutscene = "cut_venom"
+    if sector_id == "cave":
+        sector_name = "HOLLOW ROCK"
+        boss_title = "ABYSSAL SPACE WORM"
+        bg_color = "#140d1a"
+        active_cutscene = "cut_cave"
+    if sector_id == "solar":
+        sector_name = "SOLAR FORGE"
+        boss_title = "HELIOS WARDEN"
+        bg_color = "#210c09"
+        active_cutscene = "cut_solar"
+    if sector_id == "eclipse":
+        sector_name = "ECLIPSE CITADEL"
+        boss_title = "ECLIPSE SOVEREIGN"
+        bg_color = "#12061c"
+        active_cutscene = "cut_eclipse"
+    call buildSpace
+    call buildHud
+
+action onKey(code):
+    stop when status != "map"
+    if code == "Enter" || code == "Space" || code == "KeyZ":
+        sound.play("power_activate")
+        call deploySelected
+        stop
+    if code == "ArrowUp" || code == "KeyW" || code == "ArrowLeft" || code == "KeyA":
+        if available_nodes.length > 1:
+            if selected_node == available_nodes[0]:
+                selected_node = available_nodes[available_nodes.length - 1]
+            else:
+                selected_node = available_nodes[0]
+            sound.play("capsule_pickup")
+            call buildHud
+        stop
+    if code == "ArrowDown" || code == "KeyS" || code == "ArrowRight" || code == "KeyD":
+        if available_nodes.length > 1:
+            if selected_node == available_nodes[0]:
+                selected_node = available_nodes[1]
+            else:
+                selected_node = available_nodes[0]
+            sound.play("capsule_pickup")
+            call buildHud
+        stop
+
+action onClick(mx, my):
+    stop when status != "map"
+    # Clicking the bottom DEPLOY button launches the selected sector
+    if mx >= 676 && mx <= 916 && my >= 440 && my <= 492:
+        sound.play("power_activate")
+        call deploySelected
+        stop
+    # Direct click on any available glowing planet node
+    map_nodes = [
+        { "id": "orbital", "x": 140, "y": 230 },
+        { "id": "cryo",    "x": 370, "y": 140 },
+        { "id": "venom",   "x": 370, "y": 320 },
+        { "id": "cave",    "x": 610, "y": 140 },
+        { "id": "solar",   "x": 610, "y": 320 },
+        { "id": "eclipse", "x": 835, "y": 230 }
+    ]
+    for node in map_nodes:
+        if abs(mx - node.x) < 48 && abs(my - node.y) < 48:
+            is_avail = false
+            for av in available_nodes:
+                if av == node.id:
+                    is_avail = true
+            if is_avail:
+                if selected_node == node.id:
+                    sound.play("power_activate")
+                    call deploySelected
+                else:
+                    selected_node = node.id
+                    sound.play("capsule_pickup")
+                    call buildHud
+                stop
+
+action beginSector:
+    status = "playing"
+    active_cutscene = ""
+    tick_count = 0
+    wave_timer = 0
+    warning_timer = 0
+    respawn_timer = 0
+    gameover_timer = 0
+    boss_death_timer = 0
+    invuln = 75
+    hp = max_hp
+    enemies = []
+    boss = []
+    boss_segs = []
+    explosions = []
+    capsules = []
+    beams = []
+    enemy_shots = []
+    particles = []
+    trail = []
+    terrain = []
+    hazards = []
+    player.x = 140
+    player.y = 250
+    player.scale = 0.9
+    player.sx = 0.9
+    player.sy = 0.9
+    player.visible = true
+    roll_timer = 0
+    roll_cd = 0
+    roll_prev = false
+    # Initialize themed environment hazards/terrain
+    if sector_id == "cave":
+        for ti in [0, 1, 2, 3, 4, 5, 6]:
+            terrain.push({ "x": ti * 160 + 80, "y": 0, "sprite": "cave_wall_top", "side": "top", "scale": 1 })
+            terrain.push({ "x": ti * 160 + 140, "y": 494, "sprite": "cave_wall_bot", "side": "bot", "scale": 1 })
+    if sector_id == "venom":
+        for ci in [0, 1, 2, 3, 4]:
+            hazards.push({ "x": ci * 230 + 120, "y": 110 + (ci % 3) * 125, "sprite": "toxic_cloud", "scale": 1.35, "alpha": 0.62, "vx": -1.4 - (ci % 2) * 0.5 })
+    call buildSpace
+    call buildHud
+    music.stop
+    music.play "star_viper"
+
+action finishVictory:
+    profile.victories = profile.victories + 1
+    status = "won"
+    active_cutscene = ""
+    music.stop
+    call buildHud
+
+action spawnExplosionSprite(ex, ey, sc):
+    stop when explosions.length >= 10
+    explosions.push({ "x": ex, "y": ey, "sprite": "boom/1", "scale": sc, "rot": (tick_count % 12) * 0.52, "alpha": 1, "age": 0, "max": 20 })
+
+action spawnBurst(bx, by, col):
+    stop when particles.length >= 44
+    particles.push({ "kind": "ring", "x": bx, "y": by, "r": 6, "stroke": col, "width": 3, "alpha": 0.95, "life": 16, "max": 16, "grow": 2.8 })
+    for k in [0, 1, 2, 3, 4, 5]:
+        ang = k * 1.0472 + (tick_count % 7) * 0.1
+        spd = 2.4 + (k % 3) * 1.4
+        particles.push({ "kind": "circle", "x": bx, "y": by, "r": 3.2, "fill": col, "alpha": 1, "vx": cos(ang) * spd, "vy": sin(ang) * spd, "life": 16, "max": 16 })
+
+action spawnWeaponDrop(dx, dy):
+    drop_cycle = drop_cycle + 1
+    kind_idx = drop_cycle % 4
+    if kind_idx == 1:
+        capsules.push({ "x": dx, "y": dy, "sprite": "drop/spread", "kind": "spread", "scale": 1 })
+    else:
+        if kind_idx == 2:
+            capsules.push({ "x": dx, "y": dy, "sprite": "drop/laser", "kind": "laser", "scale": 1 })
+        else:
+            if kind_idx == 3:
+                capsules.push({ "x": dx, "y": dy, "sprite": "drop/plasma", "kind": "plasma", "scale": 1 })
+            else:
+                capsules.push({ "x": dx, "y": dy, "sprite": "drop/double", "kind": "double", "scale": 1 })
+
+action spawnEnemyExplosion(ex, ey, kind):
+    if kind == "interceptor" || kind == "turret" || kind == "cryo_drone":
+        call spawnExplosionSprite ex, ey, 1.15
+        col_r = kind == "cryo_drone" ? "#7ef5ff" : "#ff77c8"
+        particles.push({ "kind": "ring", "x": ex, "y": ey, "r": 10, "stroke": col_r, "width": 3.5, "alpha": 1, "life": 20, "max": 20, "grow": 3.2 })
+        for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]:
+            ang = k * 0.6283 + (tick_count % 9) * 0.14
+            spd = 2.6 + (k % 3) * 1.7
+            particles.push({ "kind": "rect", "x": ex, "y": ey, "w": 6, "h": 3, "fill": k % 2 == 0 ? "#ffd166" : col_r, "alpha": 1, "vx": cos(ang) * spd, "vy": sin(ang) * spd, "life": 24, "max": 24 })
+    else:
+        if kind == "asteroid" || kind == "ice_shard":
+            call spawnExplosionSprite ex, ey, 0.85
+            sh_c = kind == "ice_shard" ? "#a8f8ff" : "#9ab3d4"
+            particles.push({ "kind": "ring", "x": ex, "y": ey, "r": 8, "stroke": sh_c, "width": 2.5, "alpha": 0.9, "life": 16, "max": 16, "grow": 2.4 })
+            for k in [0, 1, 2, 3, 4, 5, 6, 7]:
+                ang = k * 0.7854 + (tick_count % 5) * 0.2
+                spd = 2.0 + (k % 3) * 1.3
+                particles.push({ "kind": "rect", "x": ex, "y": ey, "w": 7, "h": 6, "r": 2, "fill": sh_c, "alpha": 1, "vx": cos(ang) * spd, "vy": sin(ang) * spd, "life": 24, "max": 24 })
+        else:
+            call spawnExplosionSprite ex, ey, 0.85
+            c1 = kind == "spore_pod" ? "#a3ff47" : "#ff9b4a"
+            particles.push({ "kind": "ring", "x": ex, "y": ey, "r": 7, "stroke": c1, "width": 3, "alpha": 0.95, "life": 16, "max": 16, "grow": 2.7 })
+            for k in [0, 1, 2, 3, 4, 5, 6, 7]:
+                ang = k * 0.7854 + (tick_count % 7) * 0.12
+                spd = 2.5 + (k % 3) * 1.5
+                particles.push({ "kind": "circle", "x": ex, "y": ey, "r": 3.4, "fill": c1, "alpha": 1, "vx": cos(ang) * spd, "vy": sin(ang) * spd, "life": 18, "max": 18 })
+
+action spawnPlayerExplosion(px, py):
+    call spawnExplosionSprite px, py, 1.45
+    call spawnExplosionSprite px + 14, py - 10, 0.95
+    particles.push({ "kind": "ring", "x": px, "y": py, "r": 8, "stroke": "#ffffff", "width": 4.5, "alpha": 1, "life": 22, "max": 22, "grow": 4.2 })
+    particles.push({ "kind": "ring", "x": px, "y": py, "r": 6, "stroke": "#5ce1ff", "width": 3.5, "alpha": 0.95, "life": 28, "max": 28, "grow": 3.1 })
+    particles.push({ "kind": "ring", "x": px, "y": py, "r": 4, "stroke": "#ff6b35", "width": 2.5, "alpha": 0.9, "life": 32, "max": 32, "grow": 2.2 })
+    for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
+        ang = k * 0.5236 + 0.18
+        spd = 3.0 + (k % 4) * 1.4
+        particles.push({ "kind": "rect", "x": px, "y": py, "w": 8, "h": 3.5, "fill": k % 3 == 0 ? "#5ce1ff" : (k % 3 == 1 ? "#eef6ff" : "#ff8c2b"), "alpha": 1, "vx": cos(ang) * spd, "vy": sin(ang) * spd, "life": 32, "max": 32 })
+
+action spawnBossNova(bx, by):
+    call spawnExplosionSprite bx, by, 2.6
+    call spawnExplosionSprite bx - 48, by - 36, 1.7
+    call spawnExplosionSprite bx + 44, by + 32, 1.7
+    call spawnExplosionSprite bx - 36, by + 40, 1.5
+    call spawnExplosionSprite bx + 46, by - 34, 1.5
+    particles.push({ "kind": "ring", "x": bx, "y": by, "r": 14, "stroke": "#ffffff", "width": 6, "alpha": 1, "life": 30, "max": 30, "grow": 6.5 })
+    particles.push({ "kind": "ring", "x": bx, "y": by, "r": 10, "stroke": "#ff5ca8", "width": 4.5, "alpha": 0.95, "life": 36, "max": 36, "grow": 4.8 })
+    particles.push({ "kind": "ring", "x": bx, "y": by, "r": 8, "stroke": "#5ce1ff", "width": 3.5, "alpha": 0.9, "life": 42, "max": 42, "grow": 3.6 })
+    for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]:
+        ang = k * 0.3927 + 0.1
+        spd = 3.2 + (k % 4) * 1.8
+        particles.push({ "kind": "rect", "x": bx, "y": by, "w": 10, "h": 4, "fill": k % 3 == 0 ? "#ffffff" : (k % 3 == 1 ? "#ff5ca8" : "#ffd166"), "alpha": 1, "vx": cos(ang) * spd, "vy": sin(ang) * spd, "life": 38, "max": 38 })
+
+action fireFrom(fx, fy):
+    if weapon == "laser":
+        beams.push({ "kind": "rect", "x": fx + 24, "y": fy - 2.5, "w": 64, "h": 5, "r": 2.5, "fill": "#6ef3ff", "vx": 18, "vy": 0, "pierce": true, "dmg": 2 })
+    else:
+        if weapon == "spread":
+            beams.push({ "kind": "rect", "x": fx + 24, "y": fy - 2, "w": 18, "h": 4, "r": 2, "fill": "#4eff9b", "vx": 14.5, "vy": 0, "pierce": false, "dmg": 1 })
+            beams.push({ "kind": "rect", "x": fx + 20, "y": fy - 8, "w": 16, "h": 3.5, "r": 1.5, "fill": "#4eff9b", "vx": 13.5, "vy": -3.2, "pierce": false, "dmg": 1 })
+            beams.push({ "kind": "rect", "x": fx + 20, "y": fy + 4, "w": 16, "h": 3.5, "r": 1.5, "fill": "#4eff9b", "vx": 13.5, "vy": 3.2, "pierce": false, "dmg": 1 })
+        else:
+            if weapon == "plasma":
+                beams.push({ "kind": "circle", "x": fx + 28, "y": fy, "r": 8, "fill": "#f472b6", "stroke": "#ffffff", "width": 2, "vx": 12.5, "vy": 0, "pierce": false, "dmg": 3 })
+            else:
+                beams.push({ "kind": "rect", "x": fx + 24, "y": fy - 2, "w": 22, "h": 4, "r": 2, "fill": "#ffe87a", "vx": 15, "vy": 0, "pierce": false, "dmg": 1 })
+                if weapon == "double":
+                    beams.push({ "kind": "rect", "x": fx + 18, "y": fy - 12, "w": 16, "h": 3.5, "r": 1.5, "fill": "#7ef5ff", "vx": 12, "vy": -5.5, "pierce": false, "dmg": 1 })
+    if has_missile:
+        beams.push({ "kind": "circle", "x": fx + 8, "y": fy + 14, "r": 4, "fill": "#ff8f42", "vx": 6.5, "vy": 3.2, "pierce": false, "dmg": 2 })
+
+action activatePower:
+    stop when power_slot == 0
+    if power_slot == 1:
+        speed = min(8.5, speed + 1.0)
+        banner_text = "SPEED UP!"
+        banner_color = "#5ce1ff"
+    if power_slot == 2:
+        has_missile = true
+        banner_text = "MISSILES ONLINE!"
+        banner_color = "#ff8f42"
+    if power_slot == 3:
+        weapon = "double"
+        banner_text = "WEAPON: DOUBLE"
+        banner_color = "#ffd166"
+    if power_slot == 4:
+        weapon = "laser"
+        banner_text = "WEAPON: LASER"
+        banner_color = "#6ef3ff"
+    if power_slot == 5:
+        if options.length < 3:
+            options.push({ "x": player.x - 36, "y": player.y, "sprite": "option", "scale": 1 })
+            banner_text = "OPTION POD DEPLOYED!"
+            banner_color = "#ff9f43"
+    if power_slot == 6:
+        shield = 3
+        hp = min(max_hp, hp + 40)
+        banner_text = "SHIELD + HULL REPAIR!"
+        banner_color = "#5ce1ff"
+    banner_timer = 75
+    power_slot = 0
+    sound.play("power_activate")
+
+action spawnBoss:
+    boss_segs = []
+    if sector_id == "cave":
+        # Articulated Abyssal Space Worm Boss!
+        boss = [
+            { "x": 1060, "y": 245, "base_y": 245, "sprite": "boss_worm_head", "hit_sprite": "boss_worm_head_hit", "kind": "worm", "scale": 1.0, "hp": 68, "max_hp": 68, "vy": 2.0, "fire": 48, "flash": 0 }
+        ]
+        for wi in [1, 2, 3, 4, 5, 6]:
+            boss_segs.push({ "x": 1060 + wi * 44, "y": 245, "sprite": "boss_worm_seg", "scale": max(0.62, 1.0 - wi * 0.05), "phase": wi * 0.65 })
+    else:
+        b_spr = "boss_core"
+        b_hit = "boss_core_hit"
+        b_hp = 45
+        if sector_id == "cryo":
+            b_spr = "boss_ice"
+            b_hit = "boss_ice_hit"
+            b_hp = 58
+        if sector_id == "venom":
+            b_spr = "boss_venom"
+            b_hit = "boss_venom_hit"
+            b_hp = 60
+        if sector_id == "solar":
+            b_spr = "boss_solar"
+            b_hit = "boss_solar_hit"
+            b_hp = 72
+        if sector_id == "eclipse":
+            b_spr = "boss_eclipse"
+            b_hit = "boss_eclipse_hit"
+            b_hp = 92
+        boss = [
+            { "x": 1060, "y": 245, "base_y": 245, "sprite": b_spr, "base_sprite": b_spr, "hit_sprite": b_hit, "kind": sector_id, "scale": 1.0, "hp": b_hp, "max_hp": b_hp, "vy": 1.9, "fire": 54, "flash": 0 }
+        ]
+    music.stop
+    music.play "boss_battle"
+
+action advanceCampaignAfterBoss:
+    cleared_nodes.push(sector_id)
+    sector_num = sector_num + 1
+    if sector_id == "orbital":
+        available_nodes = ["cryo", "venom"]
+        selected_node = "cryo"
+        call openMap
+        stop
+    if sector_id == "cryo" || sector_id == "venom":
+        available_nodes = ["cave", "solar"]
+        selected_node = "cave"
+        call openMap
+        stop
+    if sector_id == "cave" || sector_id == "solar":
+        available_nodes = ["eclipse"]
+        selected_node = "eclipse"
+        call openMap
+        stop
+    # Eclipse Citadel cleared -> Grand Ending Cutscene!
+    status = "briefing"
+    active_cutscene = "cut_ending"
+    music.stop
+    call buildHud
+
+action tick(input):
+    if status != "playing":
+        title_tick = title_tick + 1
+        if status == "ready":
+            player.x = 240 + cos(title_tick * 0.03) * 18
+            player.y = 265 + sin(title_tick * 0.05) * 14
+            player.scale = 1.25
+            player.sx = 1.25
+            player.sy = 1.25
+            player.rot = sin(title_tick * 0.05) * 0.04
+            player.sprite = "viper/idle"
+            player.alpha = 1
+            player.visible = true
+        call buildHud
+        stop
+
+    tick_count = tick_count + 1
+    if invuln > 0:
+        invuln = invuln - 1
+    if fire_cd > 0:
+        fire_cd = fire_cd - 1
+    if roll_cd > 0:
+        roll_cd = roll_cd - 1
+    if roll_timer > 0:
+        roll_timer = roll_timer - 1
+    if banner_timer > 0:
+        banner_timer = banner_timer - 1
+    if warning_timer > 0:
+        warning_timer = warning_timer - 1
+        if warning_timer == 0:
+            call spawnBoss
+    if shake > 0:
+        shake = shake - 1
+        camera.shake_x = sin(tick_count * 1.9) * shake
+        camera.shake_y = cos(tick_count * 2.3) * shake
+    else:
+        camera.shake_x = 0
+        camera.shake_y = 0
+
+    for b in backdrop:
+        b.x = b.x - 0.22
+        if b.x < -140:
+            b.x = 1120
+
+    # Scroll asteroid cave ceiling/floor walls
+    for t in terrain:
+        t.x = t.x - 2.6
+        if t.x < -80:
+            t.x = t.x + 1120
+
+    # Drift noxious nebula clouds
+    for h in hazards:
+        h.x = h.x + h.vx
+        if h.x < -110:
+            h.x = 1070
+
+    if gameover_timer > 0:
+        gameover_timer = gameover_timer - 1
+        if gameover_timer == 0:
+            status = "gameover"
+    if respawn_timer > 0:
+        respawn_timer = respawn_timer - 1
+        if respawn_timer == 0:
+            player.x = 110
+            player.y = 250
+            player.visible = true
+            hp = max_hp
+            invuln = 100
+
+    if player.visible:
+        dx = 0
+        dy = 0
+        if input.right:
+            dx = dx + 1
+        if input.left:
+            dx = dx - 1
+        if input.down:
+            dy = dy + 1
+        if input.up:
+            dy = dy - 1
+        player.scale = 0.9
+        player.sx = 0.9
+        player.x = max(44, min(910, player.x + dx * (roll_timer > 0 ? speed * 1.28 : speed)))
+        player.y = max(36, min(462, player.y + dy * (roll_timer > 0 ? speed * 1.28 : speed)))
+        if input.roll && !roll_prev && roll_timer == 0 && roll_cd == 0:
+            roll_timer = 26
+            roll_cd = 55
+            sound.play("barrel_roll")
+            particles.push({ "kind": "ring", "x": player.x, "y": player.y, "r": 14, "stroke": "#7ef5ff", "width": 2.5, "alpha": 0.9, "life": 14, "max": 14, "grow": 2.4 })
+        if input.roll:
+            roll_prev = true
+        else:
+            roll_prev = false
+
+        if roll_timer > 0:
+            player.sy = 0.9
+            player.rot = 0
+            # Dedicated 6-stage 360-degree barrel roll sprite sequence (using group flip=y for inverted belly!)
+            if roll_timer > 22:
+                player.sprite = "viper/up"
+            else:
+                if roll_timer > 18:
+                    player.sprite = "viper/roll1"
+                else:
+                    if roll_timer > 13:
+                        player.sprite = "viper/roll2"
+                    else:
+                        if roll_timer > 8:
+                            player.sprite = "viper/roll3"
+                        else:
+                            if roll_timer > 4:
+                                player.sprite = "viper/roll4"
+                            else:
+                                player.sprite = "viper/down"
+            if roll_timer % 6 == 0 && particles.length < 44:
+                particles.push({ "kind": "ring", "x": player.x - 10, "y": player.y, "r": 18, "stroke": "#5ce1ff", "width": 2, "alpha": 0.7, "life": 10, "max": 10, "grow": 1.6 })
+        else:
+            player.sy = 0.9
+            if dy < 0:
+                player.sprite = "viper/up"
+                player.rot = -0.06
+            else:
+                if dy > 0:
+                    player.sprite = "viper/down"
+                    player.rot = 0.06
+                else:
+                    player.sprite = "viper/idle"
+                    player.rot = 0
+        if invuln > 0 && tick_count % 6 < 3:
+            player.alpha = 0.35
+        else:
+            player.alpha = 1
+
+        if dx != 0 || dy != 0 || trail.length < 48:
+            trail.unshift({ "x": player.x, "y": player.y })
+            if trail.length > 60:
+                trail.pop()
+        for opt, oi in options:
+            tidx = min(trail.length - 1, (oi + 1) * 14)
+            if tidx >= 0:
+                opt.x = trail[tidx].x - 10
+                opt.y = trail[tidx].y
+
+        if input.power && !power_prev:
+            call activatePower
+        if input.power:
+            power_prev = true
+        else:
+            power_prev = false
+
+        if input.fire && fire_cd <= 0 && boss_death_timer == 0:
+            call fireFrom player.x, player.y
+            for opt in options:
+                call fireFrom opt.x, opt.y
+            if weapon == "laser" || weapon == "plasma":
+                fire_cd = weapon == "plasma" ? 13 : 10
+                sound.play("fire_laser")
+            else:
+                fire_cd = 8
+                sound.play("fire_pulse")
+
+    # Sector-themed enemy waves -> Sector Boss at ~15 seconds
+    if boss.length == 0 && warning_timer == 0 && boss_death_timer == 0 && gameover_timer == 0:
+        wave_timer = wave_timer + 1
+        cad = sector_num >= 3 ? 42 : 52
+        if wave_timer % cad == 10:
+            base_y = sector_id == "cave" ? (140 + ((tick_count * 37) % 210)) : (90 + ((tick_count * 37) % 300))
+            drop_flag = wave_timer % (cad * 3) == 10
+            e_kind = "scout"
+            e_spr = "scout"
+            e_hp = 1
+            if sector_id == "cryo":
+                e_kind = "cryo_drone"
+                e_spr = "cryo_drone"
+                e_hp = 2
+            if sector_id == "venom":
+                e_kind = "spore_pod"
+                e_spr = "spore_pod"
+                e_hp = 2
+            enemies.push({ "x": 1000, "y": base_y, "base_y": base_y, "phase": tick_count * 0.1, "kind": e_kind, "sprite": e_spr, "hp": e_hp, "vx": -4.0, "scale": 0.9, "rot": 0, "drop": drop_flag, "weapon_drop": false, "fire": 55 })
+        if wave_timer % 90 == 45:
+            ay = sector_id == "cave" ? (145 + ((tick_count * 83) % 200)) : (75 + ((tick_count * 83) % 340))
+            h_kind = sector_id == "cryo" ? "ice_shard" : "asteroid"
+            enemies.push({ "x": 1010, "y": ay, "base_y": ay, "phase": 0, "kind": h_kind, "sprite": h_kind, "hp": 3, "vx": -2.6, "scale": 0.85, "rot": 0, "drop": false, "weapon_drop": false })
+        if wave_timer % 130 == 70:
+            iy = sector_id == "cave" ? (150 + ((tick_count * 59) % 190)) : (110 + ((tick_count * 59) % 280))
+            is_wdrop = (wave_timer % 260 == 70)
+            enemies.push({ "x": 1010, "y": iy, "base_y": iy, "phase": 0, "kind": "interceptor", "sprite": "interceptor", "hp": 3, "vx": -2.7, "scale": 0.95, "rot": 0, "drop": !is_wdrop, "weapon_drop": is_wdrop, "fire": 45 })
+        if (sector_id == "solar" || sector_id == "eclipse" || sector_id == "cave") && wave_timer % 115 == 30:
+            ty = sector_id == "cave" ? ((wave_timer % 230 == 30) ? 128 : 370) : ((wave_timer % 230 == 30) ? 74 : 434)
+            enemies.push({ "x": 1000, "y": ty, "base_y": ty, "phase": 0, "kind": "turret", "sprite": "turret", "hp": 4, "vx": -1.9, "scale": 0.95, "rot": 0, "drop": false, "weapon_drop": true, "fire": 40 })
+        if wave_timer == 840:
+            warning_timer = 110
+            sound.play("boss_warning")
+
+    next_beams = []
+    for b in beams:
+        b.x = b.x + b.vx
+        b.y = b.y + b.vy
+        if b.x < 1020 && b.y > -20 && b.y < 520:
+            next_beams.push(b)
+    beams = next_beams
+
+    next_enemies = []
+    for e in enemies:
+        e.x = e.x + e.vx
+        if e.kind == "scout" || e.kind == "cryo_drone" || e.kind == "spore_pod":
+            e.y = e.base_y + sin(tick_count * 0.08 + e.phase) * 44
+        if e.kind == "asteroid" || e.kind == "ice_shard":
+            e.rot = e.rot + 0.035
+        if e.kind == "interceptor" || e.kind == "cryo_drone" || e.kind == "spore_pod":
+            if e.kind == "interceptor":
+                e.y = e.y + (player.y - e.y) * 0.015
+            e.fire = (e.fire || 90) - 1
+            if e.fire <= 0 && e.x > player.x + 110 && enemy_shots.length < 16:
+                e.fire = e.kind == "interceptor" ? 105 : 115
+                dxp = player.x - e.x
+                dyp = player.y - e.y
+                dist = max(1, sqrt(dxp * dxp + dyp * dyp))
+                s_col = e.kind == "cryo_drone" ? "#8ef6ff" : (e.kind == "spore_pod" ? "#a3ff47" : "#ff5ca8")
+                enemy_shots.push({ "kind": "circle", "x": e.x - 24, "y": e.y, "r": 5, "fill": s_col, "vx": dxp / dist * 3.9, "vy": dyp / dist * 3.9 })
+        if e.kind == "turret":
+            e.fire = e.fire - 1
+            if e.fire <= 0 && e.x > 120 && e.x < 920:
+                e.fire = 70
+                dxp = player.x - e.x
+                dyp = player.y - e.y
+                dist = max(1, sqrt(dxp * dxp + dyp * dyp))
+                enemy_shots.push({ "kind": "circle", "x": e.x - 26, "y": e.y - 8, "r": 4.5, "fill": "#7ef5ff", "vx": dxp / dist * 4.8, "vy": dyp / dist * 4.8 })
+                enemy_shots.push({ "kind": "circle", "x": e.x - 26, "y": e.y + 8, "r": 4.5, "fill": "#7ef5ff", "vx": dxp / dist * 4.8, "vy": dyp / dist * 4.8 })
+        hit = false
+        for b in beams:
+            if b.dead != true:
+                bx = b.x + 12
+                by = b.y
+                if abs(bx - e.x) < 34 && abs(by - e.y) < 28:
+                    e.hp = e.hp - b.dmg
+                    if !b.pierce:
+                        b.dead = true
+                    if e.hp <= 0:
+                        hit = true
+        if hit:
+            if e.kind == "interceptor" || e.kind == "turret":
+                score = score + 250
+            else:
+                score = score + 100
+            profile.best_score = max(profile.best_score, score)
+            shake = min(8, shake + 3)
+            sound.play("enemy_boom")
+            call spawnEnemyExplosion e.x, e.y, e.kind
+            if e.weapon_drop:
+                call spawnWeaponDrop e.x, e.y
+            else:
+                if e.drop:
+                    capsules.push({ "x": e.x, "y": e.y, "sprite": "capsule", "kind": "capsule", "scale": 1 })
+        else:
+            if e.x > -80:
+                next_enemies.push(e)
+    enemies = next_enemies
+
+    # Staged cinematic Boss death chain-explosion sequence
+    if boss_death_timer > 0:
+        boss_death_timer = boss_death_timer - 1
+        for bo in boss:
+            bo.y = bo.y + 0.35
+            bo.x = bo.x + sin(tick_count * 1.4) * 1.6
+            if boss_death_timer % 6 < 3:
+                bo.sprite = bo.hit_sprite
+            else:
+                bo.sprite = bo.kind == "worm" ? "boss_worm_head" : bo.base_sprite
+            if boss_death_timer > 24 && boss_death_timer % 9 == 0:
+                ox = ((boss_death_timer * 37) % 120) - 60
+                oy = ((boss_death_timer * 53) % 100) - 50
+                call spawnExplosionSprite bo.x + ox, bo.y + oy, 1.05
+                call spawnBurst bo.x + ox, bo.y + oy, boss_death_timer % 18 == 0 ? "#ff5ca8" : "#ffd166"
+                shake = 7
+                sound.play("enemy_boom")
+        if boss_death_timer == 22:
+            for bo in boss:
+                boss_death_x = bo.x
+                boss_death_y = bo.y
+            boss = []
+            boss_segs = []
+            shake = 16
+            sound.play("boss_boom")
+            call spawnBossNova boss_death_x, boss_death_y
+        if boss_death_timer == 0:
+            call advanceCampaignAfterBoss
+    else:
+        boss_triggered_death = false
+        for bo in boss:
+            if bo.kind == "worm":
+                # Articulated Space Worm undulates across the cave!
+                if bo.x > 640:
+                    bo.x = bo.x - 2.4
+                else:
+                    bo.x = 640 + cos(tick_count * 0.04) * 110
+                bo.y = 248 + sin(tick_count * 0.065) * 118
+                for seg, si in boss_segs:
+                    seg.x = bo.x + (si + 1) * 44
+                    seg.y = 248 + sin(tick_count * 0.065 - seg.phase) * 118
+                bo.fire = bo.fire - 1
+                if bo.fire <= 0:
+                    bo.fire = 46
+                    dxp = player.x - (bo.x - 36)
+                    dyp = player.y - bo.y
+                    dist = max(1, sqrt(dxp * dxp + dyp * dyp))
+                    enemy_shots.push({ "kind": "circle", "x": bo.x - 36, "y": bo.y, "r": 7, "fill": "#ff6b35", "vx": dxp / dist * 5.8, "vy": dyp / dist * 5.8 })
+                    enemy_shots.push({ "kind": "circle", "x": bo.x - 36, "y": bo.y, "r": 5, "fill": "#ffd166", "vx": dxp / dist * 5.0, "vy": dyp / dist * 5.0 - 1.6 })
+                    enemy_shots.push({ "kind": "circle", "x": bo.x - 36, "y": bo.y, "r": 5, "fill": "#ffd166", "vx": dxp / dist * 5.0, "vy": dyp / dist * 5.0 + 1.6 })
+            else:
+                if bo.x > 790:
+                    bo.x = bo.x - 2.2
+                else:
+                    bo.y = bo.y + bo.vy
+                    if bo.y < 110 || bo.y > 390:
+                        bo.vy = -bo.vy
+                    bo.fire = bo.fire - 1
+                    if bo.fire <= 0 && enemy_shots.length < 16:
+                        bo.fire = sector_id == "eclipse" ? 48 : (sector_id == "orbital" ? 72 : 60)
+                        s_col = sector_id == "cryo" ? "#8ef6ff" : (sector_id == "venom" ? "#a3ff47" : (sector_id == "solar" ? "#ff9f43" : "#ff2e63"))
+                        laser_spd = sector_id == "orbital" ? -5.2 : -6.2
+                        enemy_shots.push({ "kind": "rect", "x": bo.x - 84, "y": bo.y - 34, "w": 20, "h": 5, "r": 2.5, "fill": s_col, "vx": laser_spd, "vy": 0 })
+                        enemy_shots.push({ "kind": "rect", "x": bo.x - 84, "y": bo.y + 30, "w": 20, "h": 5, "r": 2.5, "fill": s_col, "vx": laser_spd, "vy": 0 })
+                        dxp = player.x - (bo.x - 30)
+                        dyp = player.y - bo.y
+                        dist = max(1, sqrt(dxp * dxp + dyp * dyp))
+                        enemy_shots.push({ "kind": "circle", "x": bo.x - 30, "y": bo.y, "r": 6, "fill": s_col, "vx": dxp / dist * 4.6, "vy": dyp / dist * 4.6 })
+                        if sector_id == "cryo" || sector_id == "solar" || sector_id == "eclipse":
+                            enemy_shots.push({ "kind": "circle", "x": bo.x - 30, "y": bo.y, "r": 5, "fill": "#ffffff", "vx": dxp / dist * 4.2, "vy": dyp / dist * 4.2 - 1.7 })
+                            enemy_shots.push({ "kind": "circle", "x": bo.x - 30, "y": bo.y, "r": 5, "fill": "#ffffff", "vx": dxp / dist * 4.2, "vy": dyp / dist * 4.2 + 1.7 })
+            if bo.flash > 0:
+                bo.flash = bo.flash - 1
+                bo.sprite = bo.hit_sprite
+            else:
+                bo.sprite = bo.kind == "worm" ? "boss_worm_head" : bo.base_sprite
+            for b in beams:
+                if b.dead != true:
+                    bx = b.x + 12
+                    by = b.y
+                    if abs(bx - bo.x) < 74 && abs(by - bo.y) < 58:
+                        bo.hp = bo.hp - b.dmg
+                        bo.flash = 3
+                        b.dead = true
+                        if bo.hp <= 0:
+                            boss_triggered_death = true
+        if boss_triggered_death:
+            enemy_shots = []
+            score = score + (sector_id == "eclipse" ? 6000 : 2500)
+            profile.best_score = max(profile.best_score, score)
+            boss_death_timer = 105
+            shake = 9
+            music.stop
+            sound.play("enemy_boom")
+
+    beams = beams.filter it.dead != true
+
+    next_caps = []
+    for c in capsules:
+        c.x = c.x - 1.6
+        if player.visible && abs(c.x - player.x) < 40 && abs(c.y - player.y) < 32:
+            if c.kind == "spread" || c.kind == "laser" || c.kind == "plasma" || c.kind == "double":
+                weapon = c.kind
+                score = score + 150
+                profile.best_score = max(profile.best_score, score)
+                sound.play("power_activate")
+                if c.kind == "spread":
+                    banner_text = "WEAPON: SPREAD!"
+                    banner_color = "#4eff9b"
+                if c.kind == "laser":
+                    banner_text = "WEAPON: LASER!"
+                    banner_color = "#6ef3ff"
+                if c.kind == "plasma":
+                    banner_text = "WEAPON: PLASMA!"
+                    banner_color = "#f472b6"
+                if c.kind == "double":
+                    banner_text = "WEAPON: DOUBLE!"
+                    banner_color = "#ffd166"
+                banner_timer = 85
+                call spawnBurst c.x, c.y, banner_color
+            else:
+                power_slot = (power_slot % 6) + 1
+                score = score + 50
+                profile.best_score = max(profile.best_score, score)
+                sound.play("capsule_pickup")
+                call spawnBurst c.x, c.y, "#ffd166"
+        else:
+            if c.x > -30:
+                next_caps.push(c)
+    capsules = next_caps
+
+    next_shots = []
+    for s in enemy_shots:
+        s.x = s.x + s.vx
+        s.y = s.y + s.vy
+        if roll_timer > 0 && player.visible && abs(s.x - player.x) < 42 && abs(s.y - player.y) < 34:
+            score = score + 25
+            profile.best_score = max(profile.best_score, score)
+            sound.play("roll_deflect")
+            call spawnBurst s.x, s.y, "#7ef5ff"
+        else:
+            if s.x > -30 && s.x < 980 && s.y > -20 && s.y < 520:
+                next_shots.push(s)
+    enemy_shots = next_shots
+
+    if invuln <= 0 && player.visible && status == "playing" && boss_death_timer == 0:
+        dmg = 0
+        if sector_id == "cave" && (player.y < 86 || player.y > 410):
+            dmg = 25
+        for e in enemies:
+            if abs(e.x - player.x) < 36 && abs(e.y - player.y) < 24:
+                dmg = max(dmg, 35)
+        for bo in boss:
+            if abs(bo.x - player.x) < 74 && abs(bo.y - player.y) < 54:
+                dmg = max(dmg, 45)
+        for seg in boss_segs:
+            if abs(seg.x - player.x) < 34 && abs(seg.y - player.y) < 34:
+                dmg = max(dmg, 30)
+        if roll_timer == 0:
+            for s in enemy_shots:
+                if abs(s.x - player.x) < 28 && abs(s.y - player.y) < 18:
+                    dmg = max(dmg, 25)
+                    s.x = -100
+        if dmg > 0:
+            if shield > 0:
+                shield = shield - 1
+                invuln = 45
+                shake = 5
+                call spawnBurst player.x + 20, player.y, "#5ce1ff"
+            else:
+                hp = max(0, hp - dmg)
+                if hp <= 0:
+                    lives = lives - 1
+                    player.visible = false
+                    shake = 12
+                    sound.play("player_hit")
+                    call spawnPlayerExplosion player.x, player.y
+                    if lives <= 0:
+                        gameover_timer = 52
+                        music.stop
+                    else:
+                        respawn_timer = 46
+                else:
+                    invuln = 36
+                    shake = 6
+                    sound.play("enemy_boom")
+                    call spawnBurst player.x, player.y, "#ff8c2b"
+
+    next_exps = []
+    for ex in explosions:
+        ex.age = ex.age + 1
+        if ex.age < ex.max:
+            if ex.age < 5:
+                ex.sprite = "boom/1"
+            else:
+                if ex.age < 10:
+                    ex.sprite = "boom/2"
+                else:
+                    if ex.age < 15:
+                        ex.sprite = "boom/3"
+                    else:
+                        ex.sprite = "boom/4"
+            ex.scale = ex.scale + 0.025
+            ex.alpha = 1 - (ex.age / ex.max) * 0.65
+            next_exps.push(ex)
+    explosions = next_exps
+
+    next_parts = []
+    for p in particles:
+        p.life = p.life - 1
+        if p.life > 0:
+            if p.grow:
+                p.r = p.r + p.grow
+            if p.vx:
+                p.x = p.x + p.vx
+                p.y = p.y + p.vy
+            p.alpha = p.life / p.max
+            next_parts.push(p)
+    particles = next_parts
+
+    call buildHud
+
+action buildMapHud:
+    pulse = 0.55 + abs(sin(title_tick * 0.08)) * 0.45
+    hud = [
+        { "kind": "rect", "x": 0, "y": 0, "w": 960, "h": 58, "fill": "#070f21dd" },
+        { "kind": "line", "x1": 0, "y1": 58, "x2": 960, "y2": 58, "stroke": "#29466e", "width": 1.5 },
+        { "kind": "text", "x": 28, "y": 29, "text": "OUTER RIM STAR CHART · SELECT ROUTE", "size": 17, "weight": "800", "fill": "#5ce1ff" },
+        { "kind": "text", "x": 932, "y": 29, "text": "SCORE " + score + "  ·  SHIPS " + lives, "size": 14, "align": "right", "fill": "#edf3ff" }
+    ]
+    # Glowing branching hyperlane routes
+    routes = [
+        { "x1": 140, "y1": 230, "x2": 370, "y2": 140, "to": "cryo" },
+        { "x1": 140, "y1": 230, "x2": 370, "y2": 320, "to": "venom" },
+        { "x1": 370, "y1": 140, "x2": 610, "y2": 140, "to": "cave" },
+        { "x1": 370, "y1": 140, "x2": 610, "y2": 320, "to": "solar" },
+        { "x1": 370, "y1": 320, "x2": 610, "y2": 140, "to": "cave" },
+        { "x1": 370, "y1": 320, "x2": 610, "y2": 320, "to": "solar" },
+        { "x1": 610, "y1": 140, "x2": 835, "y2": 230, "to": "eclipse" },
+        { "x1": 610, "y1": 320, "x2": 835, "y2": 230, "to": "eclipse" }
+    ]
+    for r in routes:
+        is_sel = (r.to == selected_node)
+        hud.push({ "kind": "line", "x1": r.x1, "y1": r.y1, "x2": r.x2, "y2": r.y2, "stroke": is_sel ? "#5ce1ff" : "#1f3557", "width": is_sel ? 3.5 : 2, "alpha": is_sel ? 0.9 : 0.7 })
+
+    nodes = [
+        { "id": "orbital", "x": 140, "y": 230, "name": "ORBITAL GATE",    "theme": "DEEP SPACE BLOCKADE",    "boss": "DREADNOUGHT CORE",   "col": "#5ce1ff" },
+        { "id": "cryo",    "x": 370, "y": 140, "name": "CRYO DRIFT",      "theme": "GLACIAL ICE FIELD",      "boss": "GLACIER AEGIS",      "col": "#8ef6ff" },
+        { "id": "venom",   "x": 370, "y": 320, "name": "VENOM NEBULA",    "theme": "NOXIOUS GAS CLOUD",      "boss": "PLAGUE HIVE",        "col": "#a3ff47" },
+        { "id": "cave",    "x": 610, "y": 140, "name": "HOLLOW ROCK",     "theme": "ASTEROID CAVE TUNNEL",   "boss": "ABYSSAL SPACE WORM", "col": "#d48c6a" },
+        { "id": "solar",   "x": 610, "y": 320, "name": "SOLAR FORGE",     "theme": "MOLTEN PLASMA FOUNDRY",  "boss": "HELIOS WARDEN",      "col": "#ff8c2b" },
+        { "id": "eclipse", "x": 835, "y": 230, "name": "ECLIPSE CITADEL", "theme": "ADMIRAL VEX STRONGHOLD", "boss": "ECLIPSE SOVEREIGN",  "col": "#ff2e63" }
+    ]
+    sel_name = "ORBITAL GATE"
+    sel_theme = "DEEP SPACE BLOCKADE"
+    sel_boss = "DREADNOUGHT CORE"
+    sel_col = "#5ce1ff"
+    for n in nodes:
+        is_clr = false
+        for cl in cleared_nodes:
+            if cl == n.id:
+                is_clr = true
+        is_av = false
+        for av in available_nodes:
+            if av == n.id:
+                is_av = true
+        is_sel = (n.id == selected_node)
+        if is_sel:
+            sel_name = n.name
+            sel_theme = n.theme
+            sel_boss = n.boss
+            sel_col = n.col
+        # Soft multi-ring planetary glow
+        if is_av || is_clr:
+            hud.push({ "kind": "circle", "x": n.x, "y": n.y, "r": is_sel ? 38 : 30, "fill": n.col, "alpha": is_sel ? (0.28 * pulse) : 0.14 })
+        if is_sel:
+            hud.push({ "kind": "ring", "x": n.x, "y": n.y, "r": 32 + sin(title_tick * 0.1) * 3, "stroke": "#ffffff", "width": 2.5, "alpha": pulse })
+        node_fill = is_clr ? "#2ecc71" : (is_av ? n.col : "#1a2842")
+        node_stroke = is_sel ? "#ffffff" : (is_av ? n.col : "#344c73")
+        hud.push({ "kind": "circle", "x": n.x, "y": n.y, "r": 18, "fill": node_fill, "stroke": node_stroke, "width": 2.5 })
+        hud.push({ "kind": "circle", "x": n.x - 5, "y": n.y - 5, "r": 5, "fill": "#ffffff", "alpha": is_av || is_clr ? 0.55 : 0.15 })
+        hud.push({ "kind": "text", "x": n.x, "y": n.y + 34, "text": n.name, "size": 11, "align": "center", "weight": is_sel ? "800" : "600", "fill": is_sel ? "#ffffff" : (is_av ? n.col : "#607799") })
+        if is_clr:
+            hud.push({ "kind": "text", "x": n.x, "y": n.y + 1, "text": "OK", "size": 10, "align": "center", "weight": "900", "fill": "#05140b" })
+
+    # Bottom tactical intel & deploy bar
+    hud.push({ "kind": "rect", "x": 36, "y": 420, "w": 888, "h": 92, "r": 10, "fill": "#081226ee", "stroke": sel_col, "width": 2 })
+    hud.push({ "kind": "text", "x": 60, "y": 448, "text": sel_name + "  ·  " + sel_theme, "size": 18, "weight": "900", "fill": sel_col })
+    hud.push({ "kind": "text", "x": 60, "y": 476, "text": "BOSS INTEL: " + sel_boss + "   |   USE ARROWS OR TAP GLOWING NODE", "size": 12, "fill": "#c7d9f0" })
+    hud.push({ "kind": "rect", "x": 676, "y": 440, "w": 230, "h": 52, "r": 8, "fill": sel_col, "stroke": "#ffffff", "width": 1.8, "alpha": 0.72 + pulse * 0.28 })
+    hud.push({ "kind": "text", "x": 791, "y": 466, "text": "DEPLOY · ENTER", "size": 14, "align": "center", "weight": "900", "fill": "#061120" })
+
+action buildHud:
+    if status == "ready":
+        prompt_alpha = 0.55 + abs(sin(title_tick * 0.06)) * 0.45
+        hud = [
+            { "kind": "rect", "x": 200, "y": 72, "w": 560, "h": 128, "r": 12, "fill": "#081226cc", "stroke": "#5ce1ff", "width": 2 },
+            { "kind": "text", "x": 480, "y": 120, "text": "STAR VIPER", "size": 52, "align": "center", "weight": "900", "fill": "#eef7ff" },
+            { "kind": "text", "x": 480, "y": 164, "text": "THE ECLIPSE ARMADA · BEST " + profile.best_score, "size": 14, "align": "center", "weight": "700", "fill": "#5ce1ff" },
+            { "kind": "rect", "x": 290, "y": 356, "w": 380, "h": 44, "r": 8, "fill": "#ff8c2b", "stroke": "#fff2c2", "width": 2, "alpha": prompt_alpha },
+            { "kind": "text", "x": 480, "y": 378, "text": "TAP SCREEN OR PRESS ENTER TO LAUNCH", "size": 14, "align": "center", "weight": "800", "fill": "#081124" },
+            { "kind": "text", "x": 480, "y": 436, "text": "ARROWS / WASD: FLY   ·   SPACE / Z: FIRE   ·   X / SHIFT: POWER UP", "size": 12, "align": "center", "fill": "#9ab3d4" }
+        ]
+        stop
+    if status == "map":
+        call buildMapHud
+        stop
+    if status == "briefing":
+        hud = [
+            { "kind": "text", "x": 24, "y": 24, "text": sector_name + " · BRIEFING", "size": 14, "weight": "700", "fill": "#5ce1ff" }
+        ]
+        stop
+    if status == "gameover" || status == "won":
+        pulse = 0.58 + abs(sin(title_tick * 0.07)) * 0.42
+        accent = status == "won" ? "#4eff9b" : "#ff5ca8"
+        heading = status == "won" ? "MISSION CLEAR" : "GAME OVER"
+        sub = status == "won" ? "ECLIPSE ARMADA DEFEATED · THE OUTER RIM IS FREE" : "VIPER-01 LOST IN " + sector_name
+        hud = [
+            { "kind": "rect", "x": 0, "y": 0, "w": 960, "h": 540, "fill": "#040814", "alpha": 0.62 },
+            { "kind": "rect", "x": 210, "y": 110, "w": 540, "h": 296, "r": 14, "fill": "#091224ee", "stroke": accent, "width": 2.5 },
+            { "kind": "text", "x": 480, "y": 168, "text": heading, "size": 46, "align": "center", "weight": "900", "fill": accent },
+            { "kind": "text", "x": 480, "y": 208, "text": sub, "size": 13, "align": "center", "fill": "#c7d9f0" },
+            { "kind": "line", "x1": 270, "y1": 234, "x2": 690, "y2": 234, "stroke": "#294063", "width": 1.5 },
+            { "kind": "text", "x": 340, "y": 268, "text": "FINAL SCORE", "size": 12, "align": "center", "fill": "#8fa9cc" },
+            { "kind": "text", "x": 340, "y": 294, "text": "" + score, "size": 26, "align": "center", "weight": "800", "fill": "#ffffff" },
+            { "kind": "text", "x": 620, "y": 268, "text": "BEST SCORE", "size": 12, "align": "center", "fill": "#8fa9cc" },
+            { "kind": "text", "x": 620, "y": 294, "text": "" + profile.best_score, "size": 26, "align": "center", "weight": "800", "fill": "#ffd166" },
+            { "kind": "rect", "x": 290, "y": 334, "w": 380, "h": 44, "r": 8, "fill": accent, "stroke": "#ffffff", "width": 1.5, "alpha": pulse },
+            { "kind": "text", "x": 480, "y": 356, "text": "TAP SCREEN OR PRESS ENTER FOR TITLE", "size": 13, "align": "center", "weight": "800", "fill": "#061120" }
+        ]
+        stop
+
+    hp_w = max(0, hp * 130 / max_hp)
+    hp_col = hp > 50 ? "#4eff9b" : (hp > 25 ? "#ffd166" : "#ff4d6d")
+    w_label = weapon == "spread" ? "SPREAD" : (weapon == "laser" ? "LASER" : (weapon == "plasma" ? "PLASMA" : (weapon == "double" ? "DOUBLE" : "PULSE")))
+    hud = [
+        { "kind": "rect", "x": 0, "y": 494, "w": 960, "h": 46, "fill": "#091124ee" },
+        { "kind": "line", "x1": 0, "y1": 494, "x2": 960, "y2": 494, "stroke": "#2d4c73", "width": 1.5 },
+        { "kind": "text", "x": 20, "y": 22, "text": "SCORE " + score + "  ·  BEST " + profile.best_score, "size": 13, "fill": "#edf3ff" },
+        { "kind": "text", "x": 430, "y": 22, "text": sector_name + "  ·  " + w_label, "size": 13, "align": "center", "fill": "#ffd166" },
+        { "kind": "text", "x": 698, "y": 22, "text": "HULL", "size": 12, "align": "right", "fill": "#9ab3d4" },
+        { "kind": "rect", "x": 706, "y": 15, "w": 130, "h": 13, "r": 4, "fill": "#13213b", "stroke": "#3b5982", "width": 1.5 },
+        { "kind": "rect", "x": 706, "y": 15, "w": hp_w, "h": 13, "r": 4, "fill": hp_col },
+        { "kind": "text", "x": 942, "y": 22, "text": "SHIPS " + lives, "size": 13, "align": "right", "fill": "#5ce1ff" }
+    ]
+    if banner_timer > 0:
+        hud.push({ "kind": "rect", "x": 350, "y": 62, "w": 260, "h": 30, "r": 6, "fill": "#091326dd", "stroke": banner_color, "width": 1.5 })
+        hud.push({ "kind": "text", "x": 480, "y": 77, "text": banner_text, "size": 13, "align": "center", "weight": "800", "fill": banner_color })
+    if warning_timer > 0 && (tick_count % 24 < 16):
+        hud.push({ "kind": "rect", "x": 230, "y": 195, "w": 500, "h": 64, "r": 8, "fill": "#2b0918dd", "stroke": "#ff4fa3", "width": 2 })
+        hud.push({ "kind": "text", "x": 480, "y": 220, "text": "WARNING", "size": 24, "align": "center", "weight": "900", "fill": "#ff5ca8" })
+        hud.push({ "kind": "text", "x": 480, "y": 244, "text": boss_title + " APPROACHING", "size": 13, "align": "center", "fill": "#ffd6ef" })
+    for bo in boss:
+        bw = max(0, bo.hp * 260 / bo.max_hp)
+        hud.push({ "kind": "rect", "x": 350, "y": 38, "w": 260, "h": 10, "r": 4, "fill": "#1b0d1f", "stroke": "#ff5ca8", "width": 1.5 })
+        hud.push({ "kind": "rect", "x": 350, "y": 38, "w": bw, "h": 10, "r": 4, "fill": "#ff5ca8" })
+    labels = ["SPEED", "MISSILE", "DOUBLE", "LASER", "OPTION", "SHIELD"]
+    for label, si in labels:
+        sx = 165 + si * 106
+        if power_slot == si + 1:
+            hud.push({ "kind": "rect", "x": sx, "y": 504, "w": 98, "h": 26, "r": 4, "fill": "#ff8c2b", "stroke": "#fff2c2", "width": 2 })
+            hud.push({ "kind": "text", "x": sx + 49, "y": 518, "text": label, "size": 12, "align": "center", "fill": "#091124" })
+        else:
+            hud.push({ "kind": "rect", "x": sx, "y": 504, "w": 98, "h": 26, "r": 4, "fill": "#13213b", "stroke": "#2f4b70", "width": 1 })
+            hud.push({ "kind": "text", "x": sx + 49, "y": 518, "text": label, "size": 12, "align": "center", "fill": "#8fa9cc" })
+    if shield > 0 && status == "playing" && player.visible:
+        hud.push({ "kind": "ring", "x": player.x + 14, "y": player.y, "r": 32, "stroke": "#5ce1ff", "width": 2.5, "alpha": 0.65 })
+    if roll_timer > 0 && status == "playing" && player.visible:
+        hud.push({ "kind": "ring", "x": player.x, "y": player.y, "r": 36, "stroke": "#a8ffff", "width": 2.5, "alpha": 0.75 })
+    roll_ready = (roll_cd == 0 && roll_timer == 0)
+    hud.push({ "kind": "rect", "x": 18, "y": 504, "w": 124, "h": 26, "r": 4, "fill": roll_ready ? "#0f2e45" : "#101a2e", "stroke": roll_ready ? "#5ce1ff" : "#2b4263", "width": 1.5 })
+    hud.push({ "kind": "text", "x": 80, "y": 518, "text": roll_timer > 0 ? "ROLLING!" : (roll_ready ? "ROLL [C] OK" : "ROLL ..."), "size": 11, "align": "center", "weight": "700", "fill": roll_ready ? "#7ef5ff" : "#6b84a8" })

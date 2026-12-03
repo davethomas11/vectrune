@@ -16477,8 +16477,12 @@ var __RuneWeb = (() => {
   }
 
   // src/scope.ts
+  var pathSegmentsCache = /* @__PURE__ */ new Map();
   function splitPathSegments2(expr) {
-    const str = String(expr || "").replace(/\[\]([a-zA-Z_$][\w$]*)/g, "[].(it.$1 == $1)");
+    const raw = String(expr || "");
+    const cached = pathSegmentsCache.get(raw);
+    if (cached) return cached;
+    const str = raw.indexOf("[]") >= 0 ? raw.replace(/\[\]([a-zA-Z_$][\w$]*)/g, "[].(it.$1 == $1)") : raw;
     const segments = [];
     let current = "";
     let inBrackets = false;
@@ -16521,6 +16525,8 @@ var __RuneWeb = (() => {
       current += ch;
     }
     if (current.trim()) segments.push(current.trim());
+    if (pathSegmentsCache.size >= 4096) pathSegmentsCache.clear();
+    pathSegmentsCache.set(raw, segments);
     return segments;
   }
   var expressionNames = /* @__PURE__ */ new Map();
@@ -16545,16 +16551,21 @@ var __RuneWeb = (() => {
         expressionNames.set(expression, names);
       }
       const scope2 = {};
-      for (const name2 of names) {
+      const derived = c.app.derived;
+      const state = c.app.state;
+      const hasOwn = Object.prototype.propertyIsEnumerable;
+      for (let i = 0; i < names.length; i++) {
+        const name2 = names[i];
         if (name2 === "history" && c.history && !(locals && Object.prototype.hasOwnProperty.call(locals, "history"))) {
           scope2.history = c.history.view();
           continue;
         }
-        for (const source of [locals, c.app.derived, c.app.state]) {
-          if (source && Object.prototype.propertyIsEnumerable.call(source, name2)) {
-            scope2[name2] = source === c.app.state && moduleState(name2) ? readonlyModuleValue(source[name2], name2) : source[name2];
-            break;
-          }
+        if (locals && hasOwn.call(locals, name2)) {
+          scope2[name2] = locals[name2];
+        } else if (derived && hasOwn.call(derived, name2)) {
+          scope2[name2] = derived[name2];
+        } else if (state && hasOwn.call(state, name2)) {
+          scope2[name2] = moduleState(name2) ? readonlyModuleValue(state[name2], name2) : state[name2];
         }
       }
       return scope2;
@@ -25014,7 +25025,27 @@ var __RuneWeb = (() => {
         }
         context.actionDepth = depth + 1;
         try {
-          inLogicScope(name2, def, receiver, () => executeSteps2(def.steps || [], scopedLocals));
+          inLogicScope(name2, def, receiver, () => {
+            const compiled = !receiver && !def.scope ? context.compiledActions?.[name2] : void 0;
+            if (compiled) {
+              const rt = {
+                D: this.derived,
+                f: coreFunctions,
+                eq: (a, b) => a === b || (a == null ? b == null : b != null && String(a) === String(b)),
+                seq: strictEqual,
+                call: (actionName, callArgs) => this.invokeAction(actionName, callArgs),
+                sPlay: (s) => playSound(String(s)),
+                mPlay: (m) => playMusic(String(m)),
+                mStop: () => stopMusic(),
+                v: () => {
+                  context.stateVersion = (context.stateVersion || 0) + 1;
+                }
+              };
+              compiled(this.state, scopedLocals, rt);
+            } else {
+              executeSteps2(def.steps || [], scopedLocals);
+            }
+          });
         } finally {
           context.actionDepth = depth;
         }
@@ -25273,6 +25304,9 @@ var __RuneWeb = (() => {
       if (ea.tagName === "INPUT" && ea.getAttribute("type") !== eb.getAttribute("type")) {
         return false;
       }
+      const ka = nodeKey(ea);
+      const kb = nodeKey(eb);
+      if (ka && kb && ka !== kb) return false;
       return true;
     }
     return true;
@@ -25284,6 +25318,11 @@ var __RuneWeb = (() => {
       if (k && child.nodeType === 1) keyedFrom.set(k, child);
     }
     const toChildren = Array.from(toParent.childNodes);
+    const keyedTo = /* @__PURE__ */ new Set();
+    for (const child of toChildren) {
+      const k = nodeKey(child);
+      if (k) keyedTo.add(k);
+    }
     let fromNode = fromParent.firstChild;
     for (let i = 0; i < toChildren.length; i++) {
       const toChild = toChildren[i];
@@ -25303,7 +25342,7 @@ var __RuneWeb = (() => {
         continue;
       }
       const existingKey = nodeKey(fromNode);
-      if (existingKey && existingKey !== desiredKey) {
+      if (existingKey && existingKey !== desiredKey && keyedTo.has(existingKey)) {
         fromParent.insertBefore(toChild.cloneNode(true), fromNode);
         continue;
       }

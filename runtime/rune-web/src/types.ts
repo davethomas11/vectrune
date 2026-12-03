@@ -287,6 +287,7 @@ export interface RuneWebConfig {
   watcherDefinitions?: WatcherDefinition[];
   helperDefinitions: Record<string, HelperDefinition>;
   actionDefinitions: Record<string, ActionDefinition>;
+  compiledActions?: Record<string, (state: Record<string, unknown>, locals: Record<string, unknown>, rt: unknown) => void>;
   i18nData: Record<string, string>;
   stateJson: Record<string, unknown>;
   wsEndpoint?: string;

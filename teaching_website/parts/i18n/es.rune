@@ -1,4 +1,17 @@
 @I18N/es
+StarViper {
+    title = "Star Viper"
+    description = "Traza una ruta ramificada por seis sectores temáticos del Borde Exterior, esquiva disparos con giros de tonel y enfréntate a seis jefes con el motor Sprite2D de Vectrune."
+    play = "Jugar a Star Viper"
+    try_it = "Toca la pantalla o pulsa Enter para abrir el mapa estelar, elige tu ruta y disfruta de las escenas animadas antes de cada sector."
+    standalone = "Abrir Star Viper en una pestaña nueva"
+    controls_title = "Controles y armas"
+    controls = "Vuela con las flechas o WASD, dispara con Espacio o Z, haz un giro de tonel para desviar balas con C, E o Q, y activa tu barra de poder con X o Shift. También incluye controles táctiles."
+    weapons = "Recoge cápsulas naranjas para desbloquear Velocidad, Misiles, Doble, Láser, cápsulas Option y Escudo, o captura diamantes de arma (Dispersión, Láser, Plasma, Doble) en pleno vuelo."
+    save = "Tu mejor puntuación y victorias se guardan en este navegador y se comparten entre la vista integrada y la página independiente."
+    source_title = "Explorar el código Rune"
+    source_text = "Star Viper está creado con sprites vectoriales compactos de Rune, escenas declarativas, música sintetizada y @Logic compilado AOT."
+}
 GlowtideAquarium {
     title = "Glowtide Aquarium"
     description = "Crea un pequeño océano feliz: alimenta peces y criaturas, recoge perlas y amplía un hogar submarino luminoso."

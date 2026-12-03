@@ -1,0 +1,50 @@
+#!RUNE
+# Overarching campaign story cutscenes for Star Viper: The Eclipse Armada.
+
+@Cutscene/cut_orbital
+next = beginSector
+lines:
+    left="pilot/calm" name="KAI" color="#5ce1ff" sound="capsule_pickup" text="Viper-01 online. All thrusters nominal. Approaching the Orbital Gate."
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="boss_warning" text="Kai, Admiral Vex's Eclipse Armada just hijacked the Rim relay network. Break their gate blockade!"
+    left="pilot/grin" name="KAI" color="#5ce1ff" sound="power_activate" text="Roger that, Commander. Grabbing weapon pods and clearing the lane — launching now!"
+
+@Cutscene/cut_cryo
+next = beginSector
+lines:
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="capsule_pickup" text="You chose the upper route through Cryo Drift. Sub-zero ice shards and Frost Drones ahead."
+    left="pilot/calm" name="KAI" color="#5ce1ff" text="Cockpit heaters at max. What's guarding the frozen relay?"
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="boss_warning" text="A crystalline carrier — the Glacier Aegis. Watch for its prism cryo-volleys!"
+
+@Cutscene/cut_venom
+next = beginSector
+lines:
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="boss_warning" text="Entering Venom Nebula. Corrosive green gas clouds will obscure sensors — stay alert!"
+    left="pilot/calm" name="KAI" color="#5ce1ff" sound="capsule_pickup" text="My hull readouts are tingling already. Are those bio-drones?"
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" text="Vex's Plague Hive is breeding spore pods in the haze. Burn through the clouds and destroy its core!"
+
+@Cutscene/cut_cave
+next = beginSector
+lines:
+    left="pilot/calm" name="KAI" color="#5ce1ff" sound="capsule_pickup" text="Diving straight into Hollow Rock — an abandoned mining tunnel inside a rogue asteroid."
+    right="vex/smirk" name="ADMIRAL VEX" color="#ff2e63" sound="boss_warning" text="Clever little pilot, crawling through the rocks to flank my citadel. Too bad you aren't alone in there."
+    left="pilot/grin" name="KAI" color="#5ce1ff" sound="power_activate" text="Vex! Save the speech — I'll carve through whatever pet you hid in this cave!"
+
+@Cutscene/cut_solar
+next = beginSector
+lines:
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="boss_warning" text="Welcome to Solar Forge. Vex is siphoning stellar plasma here to power the Eclipse Citadel."
+    right="vex/smirk" name="ADMIRAL VEX" color="#ff2e63" text="My Helios Warden will reduce that toy fighter to stardust before you cross the corona."
+    left="pilot/grin" name="KAI" color="#5ce1ff" sound="power_activate" text="Let's shut down his foundry and take the heat straight to his doorstep!"
+
+@Cutscene/cut_eclipse
+next = beginSector
+lines:
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="boss_warning" text="This is it, Kai — Eclipse Citadel. Every relay leads here. Admiral Vex is launching his flagship!"
+    right="vex/smirk" name="ADMIRAL VEX" color="#ff2e63" sound="boss_warning" text="Impressive that you survived the Rim. Now witness the Eclipse Sovereign at full power!"
+    left="pilot/grin" name="KAI" color="#5ce1ff" sound="power_activate" text="All weapons hot, Commander. One last run — for the Outer Rim!"
+
+@Cutscene/cut_ending
+next = finishVictory
+lines:
+    left="pilot/grin" name="KAI" color="#5ce1ff" sound="power_activate" text="Eclipse Sovereign is down! Vex's relay signal just went completely dark!"
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="capsule_pickup" text="Outstanding flying, Kai. The Outer Rim is free — bring Viper-01 home!"

@@ -33,6 +33,7 @@ view:
                     "dog-walker"      -> DogWalkerPage
                     "neon-circuit"    -> NeonCircuitPage
                     "glowtide-aquarium" -> GlowtideAquariumPage
+                    "star-viper"      -> StarViperPage
                     "studio"          -> RuneStudioPage
                     "music"           -> RuneStudioPage
                     "model-studio"    -> ModelStudioPage

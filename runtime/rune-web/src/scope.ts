@@ -18,9 +18,14 @@ import { moduleState, moduleStateNames, readonlyModuleValue } from './modular';
  *  - `a[expr]` → ['a', '[expr]']
  *  - `a[]id` → expanded to `a[].(it.id == id)` first
  */
+const pathSegmentsCache = new Map<string, string[]>();
+
 export function splitPathSegments(expr: string): string[] {
+  const raw = String(expr || '');
+  const cached = pathSegmentsCache.get(raw);
+  if (cached) return cached;
   // Expand shorthand: todos[]id → todos[].(it.id == id)
-  const str = String(expr || '').replace(/\[\]([a-zA-Z_$][\w$]*)/g, '[].(it.$1 == $1)');
+  const str = raw.indexOf('[]') >= 0 ? raw.replace(/\[\]([a-zA-Z_$][\w$]*)/g, '[].(it.$1 == $1)') : raw;
   const segments: string[] = [];
   let current = '';
   let inBrackets = false;
@@ -67,6 +72,8 @@ export function splitPathSegments(expr: string): string[] {
   }
 
   if (current.trim()) segments.push(current.trim());
+  if (pathSegmentsCache.size >= 4096) pathSegmentsCache.clear();
+  pathSegmentsCache.set(raw, segments);
   return segments;
 }
 
@@ -96,16 +103,21 @@ export function buildScope(locals: Record<string, unknown>, expression?: string)
       expressionNames.set(expression, names);
     }
     const scope: Scope = {};
-    for (const name of names) {
+    const derived = c.app.derived;
+    const state = c.app.state;
+    const hasOwn = Object.prototype.propertyIsEnumerable;
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (name === 'history' && c.history && !(locals && Object.prototype.hasOwnProperty.call(locals, 'history'))) {
         scope.history = c.history.view();
         continue;
       }
-      for (const source of [locals, c.app.derived, c.app.state]) {
-        if (source && Object.prototype.propertyIsEnumerable.call(source, name)) {
-          scope[name] = source === c.app.state && moduleState(name) ? readonlyModuleValue(source[name], name) : source[name];
-          break;
-        }
+      if (locals && hasOwn.call(locals, name)) {
+        scope[name] = locals[name];
+      } else if (derived && hasOwn.call(derived, name)) {
+        scope[name] = derived[name];
+      } else if (state && hasOwn.call(state, name)) {
+        scope[name] = moduleState(name) ? readonlyModuleValue(state[name], name) : state[name];
       }
     }
     return scope;

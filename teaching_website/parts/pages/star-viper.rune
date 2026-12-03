@@ -1,0 +1,24 @@
+@Component/StarViperPage
+view:
+    div .page .application-guide .space-invaders-page:
+        section .card .showcase-intro:
+            div .section-heading:
+                span .tag .tag-advanced "Sprite2D"
+                h1 "%i18n.StarViper.title%"
+                p .lead "%i18n.StarViper.description%"
+            p .showcase-try "%i18n.StarViper.try_it%"
+            a .secondary-cta href="/assets/games/star-viper/index.html" target=_blank rel=noopener "%i18n.StarViper.standalone%"
+
+        WebExample game=true title="{i18n.StarViper.title}" preview="/assets/games/star-viper/index.html" files="{sources ../../../examples/games/star_viper/star_viper.rune}" show_heading=false
+
+        section .card:
+            h2 "%i18n.StarViper.controls_title%"
+            p "%i18n.StarViper.controls%"
+            p "%i18n.StarViper.weapons%"
+            p "%i18n.StarViper.save%"
+
+        details .card .showcase-notes:
+            summary "%i18n.StarViper.source_title%"
+            p "%i18n.StarViper.source_text%"
+            CommandBlock code="vectrune examples/games/star_viper/star_viper.rune"
+            CommandBlock code="vectrune examples/games/star_viper/star_viper.rune -o html > star-viper.html"

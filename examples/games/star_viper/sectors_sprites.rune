@@ -1,0 +1,212 @@
+#!RUNE
+# Themed enemies, hazards, terrain, and bosses for Star Viper's 6 branching sectors.
+
+# --- ICE SECTOR (Cryo Drift) ---
+
+@Sprite/ice_shard
+size = [64, 52]
+origin = [32, 26]
+defs:
+    crystal = linear(8 6 -> 56 46, #ffffff 0, #9beeff 0.45, #2b82b8 1)
+    glow    = radial(32 26 28, #a8f8ff55 0, #38bdf800 1)
+shapes:
+    circle 32 26 26 fill=glow blend=add
+    poly 4,26 24,6 58,18 46,44 18,46 fill=crystal stroke=#e0ffff/2 join=round
+    poly 24,6 38,24 18,46 12,26 fill=#d6fbff opacity=0.55
+    line 14 26 48 22 stroke=#ffffff/2 cap=round opacity=0.8
+
+@Sprite/cryo_drone
+size = [64, 50]
+origin = [32, 25]
+defs:
+    hull = linear(10 6 -> 54 44, #e0faff 0, #67c8eb 0.55, #1e4b75 1)
+    core = radial(26 25 9, #ffffff 0, #7ef5ff 0.55, #1b6ca8 1)
+shapes:
+    poly 6,25 22,5 54,12 46,25 54,38 22,45 fill=hull stroke=#0c2640/2.2 join=round
+    circle 26 25 8 fill=core stroke=#ffffff/1.5
+    line 34 15 50 18 stroke=#ffffff/2 cap=round
+    line 34 35 50 32 stroke=#ffffff/2 cap=round
+
+@Sprite/boss_ice
+size = [184, 156]
+origin = [92, 78]
+defs:
+    prism = linear(24 8 -> 160 148, #f0fdff 0, #79daf5 0.45, #1d578a 1)
+    wing  = linear(20 4 -> 160 152, #b8f5ff 0, #3898c9 0.55, #103259 1)
+    core  = radial(70 78 28, #ffffff 0, #7ef5ff 0.45, #0077b6 0.85, #03254c 1)
+    aura  = radial(70 78 48, #9ef8ff77 0, #38bdf822 0.6, #05081400 1)
+shapes:
+    circle 70 78 46 fill=aura blend=add
+    poly 38,6 146,16 176,56 126,64 58,42 fill=wing stroke=#e0ffff/2 join=round
+    poly 38,150 146,140 176,100 126,92 58,114 fill=wing stroke=#e0ffff/2 join=round
+    poly 14,78 68,30 158,46 174,78 158,110 68,126 fill=prism stroke=#0c2947/2.8 join=round
+    poly 70,50 96,78 70,106 44,78 fill=core stroke=#ffffff/2.5 join=round
+    circle 70 78 10 fill=#ffffff opacity=0.9
+    line 96 58 150 62 stroke=#ffffff/2.5 cap=round opacity=0.75
+    line 96 98 150 94 stroke=#ffffff/2.5 cap=round opacity=0.75
+
+@Sprite/boss_ice_hit
+extends = boss_ice
+shapes:
+    poly 14,78 68,30 158,46 174,78 158,110 68,126 fill=#ffffff opacity=0.75
+
+# --- NOXIOUS CLOUD SECTOR (Venom Nebula) ---
+
+@Sprite/toxic_cloud
+size = [180, 120]
+origin = [90, 60]
+defs:
+    gas1 = radial(70 58 58, #a3ff4755 0, #4ea82a33 0.55, #0c261200 1)
+    gas2 = radial(114 62 52, #d4ff5c44 0, #36802022 0.6, #0c261200 1)
+shapes:
+    circle 70 58 56 fill=gas1 blend=add
+    circle 114 62 50 fill=gas2 blend=add
+    circle 90 50 32 fill=gas1 blend=add
+
+@Sprite/spore_pod
+size = [58, 52]
+origin = [29, 26]
+defs:
+    sac  = radial(26 26 22, #d9ff66 0, #5bbf2a 0.55, #1b4d18 1)
+    glow = radial(26 26 26, #b8ff4d66 0, #2ecc7100 1)
+shapes:
+    circle 26 26 25 fill=glow blend=add
+    ellipse 29 26 21 17 fill=sac stroke=#112e11/2.2
+    circle 21 22 6 fill=#f0ff99 opacity=0.85
+    circle 36 31 5 fill=#a3ff47 opacity=0.75
+    line 8 18 16 22 stroke=#d9ff66/2.2 cap=round
+    line 8 34 16 30 stroke=#d9ff66/2.2 cap=round
+
+@Sprite/boss_venom
+size = [184, 156]
+origin = [92, 78]
+defs:
+    hive = linear(24 14 -> 160 142, #78c840 0, #2d6e22 0.55, #102b14 1)
+    core = radial(68 78 28, #f7ffad 0, #a3ff33 0.45, #2e7d19 0.85, #0e2e0c 1)
+    aura = radial(68 78 48, #a3ff3377 0, #2ecc7122 0.6, #05081400 1)
+shapes:
+    circle 68 78 46 fill=aura blend=add
+    ellipse 104 42 54 24 fill=hive stroke=#0a1f0d/2.5
+    ellipse 104 114 54 24 fill=hive stroke=#0a1f0d/2.5
+    ellipse 96 78 74 44 fill=hive stroke=#0a1f0d/3
+    circle 68 78 24 fill=core stroke=#eaff99/2.5
+    circle 64 74 8 fill=#ffffff opacity=0.85
+    circle 126 56 11 fill=#a3ff47 opacity=0.7
+    circle 126 100 11 fill=#a3ff47 opacity=0.7
+    rect 10 38 36 14 r=5 fill=#b8ff5c stroke=#133312/2
+    rect 10 104 36 14 r=5 fill=#b8ff5c stroke=#133312/2
+
+@Sprite/boss_venom_hit
+extends = boss_venom
+shapes:
+    ellipse 96 78 74 44 fill=#ffffff opacity=0.72
+
+# --- ASTEROID CAVE SECTOR (Hollow Rock + Space Worm Boss!) ---
+
+@Sprite/cave_wall_top
+size = [160, 110]
+origin = [80, 0]
+defs:
+    rock = linear(80 0 -> 80 110, #261e2e 0, #4a3a52 0.55, #6e5573 1)
+shapes:
+    poly 0,0 160,0 160,48 134,88 102,58 76,104 44,64 18,92 0,52 fill=rock stroke=#140e1a/2.5 join=round
+    line 76 96 86 58 stroke=#9c7fa3/2 cap=round opacity=0.55
+    line 134 80 124 44 stroke=#9c7fa3/2 cap=round opacity=0.45
+
+@Sprite/cave_wall_bot
+size = [160, 110]
+origin = [80, 110]
+defs:
+    rock = linear(80 110 -> 80 0, #261e2e 0, #4a3a52 0.55, #6e5573 1)
+shapes:
+    poly 0,110 160,110 160,56 132,20 104,56 72,8 42,52 16,26 0,62 fill=rock stroke=#140e1a/2.5 join=round
+    line 72 16 82 54 stroke=#9c7fa3/2 cap=round opacity=0.55
+    line 132 28 122 64 stroke=#9c7fa3/2 cap=round opacity=0.45
+
+@Sprite/boss_worm_seg
+size = [76, 76]
+origin = [38, 38]
+defs:
+    carapace = radial(32 30 34, #b5836b 0, #6e3d3a 0.55, #2b151e 1)
+    core     = radial(38 38 12, #ffcf70 0, #ff6b35 0.65, #6e1423 1)
+shapes:
+    circle 38 38 33 fill=carapace stroke=#170910/3
+    poly 22,12 54,12 64,38 54,64 22,64 12,38 fill=none stroke=#d99b7e/2 opacity=0.55
+    circle 38 38 10 fill=core stroke=#2b0b12/1.8
+
+@Sprite/boss_worm_head
+size = [120, 108]
+origin = [60, 54]
+defs:
+    armor = radial(54 48 52, #d48c6a 0, #7d3338 0.55, #2b0f1c 1)
+    maw   = radial(24 54 22, #ffffff 0, #ff5e4d 0.45, #6e0d25 1)
+    eye   = radial(48 34 8, #fff5b8 0, #ff4d6d 0.6, #590a1d 1)
+shapes:
+    # Twin articulated mandibles
+    poly 6,24 44,14 58,34 26,38 fill=#f2d5c4 stroke=#240a12/2.5 join=round
+    poly 6,84 44,94 58,74 26,70 fill=#f2d5c4 stroke=#240a12/2.5 join=round
+    # Glowing plasma maw
+    ellipse 32 54 20 18 fill=maw blend=add
+    # Armored head plate
+    ellipse 68 54 46 42 fill=armor stroke=#1a0810/3
+    # Glowing predator eyes
+    circle 48 34 7 fill=eye stroke=#24080e/1.8
+    circle 48 74 7 fill=eye stroke=#24080e/1.8
+    circle 46 32 2.2 fill=#ffffff
+    circle 46 72 2.2 fill=#ffffff
+    line 74 28 102 36 stroke=#ff9f70/2.5 cap=round opacity=0.7
+    line 74 80 102 72 stroke=#ff9f70/2.5 cap=round opacity=0.7
+
+@Sprite/boss_worm_head_hit
+extends = boss_worm_head
+shapes:
+    ellipse 68 54 46 42 fill=#ffffff opacity=0.78
+
+# --- SOLAR FORGE & ECLIPSE CITADEL BOSSES ---
+
+@Sprite/boss_solar
+size = [184, 156]
+origin = [92, 78]
+defs:
+    ring = linear(20 10 -> 164 146, #fff0a8 0, #ff8c2b 0.5, #b82514 1)
+    sun  = radial(82 78 36, #ffffff 0, #ffe066 0.4, #ff6b2b 0.78, #8c140a00 1)
+    aura = radial(82 78 58, #ffaa3b88 0, #ff450022 0.6, #05081400 1)
+shapes:
+    circle 82 78 56 fill=aura blend=add
+    circle 82 78 58 fill=none stroke=ring/14
+    poly 16,78 54,48 54,108 fill=#ff8c2b stroke=#3d0c06/2.2 join=round
+    poly 148,78 110,48 110,108 fill=#ff8c2b stroke=#3d0c06/2.2 join=round
+    circle 82 78 32 fill=sun blend=add
+    circle 82 78 16 fill=#ffffff
+
+@Sprite/boss_solar_hit
+extends = boss_solar
+shapes:
+    circle 82 78 54 fill=#ffffff opacity=0.72
+
+@Sprite/boss_eclipse
+size = [204, 170]
+origin = [102, 85]
+defs:
+    hull  = linear(20 10 -> 184 160, #5c337a 0, #28103d 0.55, #0d0517 1)
+    blade = linear(24 4 -> 180 166, #ff2e63 0, #8a1442 0.6, #260618 1)
+    core  = radial(76 85 30, #ffffff 0, #ff2e63 0.45, #6e0d4d 0.85, #1f031a 1)
+    aura  = radial(76 85 52, #ff2e6388 0, #a855f733 0.6, #05081400 1)
+shapes:
+    circle 76 85 50 fill=aura blend=add
+    poly 28,6 168,20 196,64 136,68 62,46 fill=blade stroke=#120414/3 join=round
+    poly 28,164 168,150 196,106 136,102 62,124 fill=blade stroke=#120414/3 join=round
+    poly 14,85 74,34 172,48 192,85 172,122 74,136 fill=hull stroke=#ff2e63/2.5 join=round
+    rect 6 44 46 14 r=4 fill=#e4c7ff stroke=#1a0624/2
+    rect 6 112 46 14 r=4 fill=#e4c7ff stroke=#1a0624/2
+    line 10 51 46 51 stroke=#ff2e63/3 cap=round
+    line 10 119 46 119 stroke=#ff2e63/3 cap=round
+    ellipse 76 85 26 22 fill=core stroke=#ffb8cf/2.5
+    ellipse 72 81 10 7 fill=#ffffff opacity=0.88
+    line 114 64 166 68 stroke=#ff2e63/3 cap=round
+    line 114 106 166 102 stroke=#ff2e63/3 cap=round
+
+@Sprite/boss_eclipse_hit
+extends = boss_eclipse
+shapes:
+    poly 14,85 74,34 172,48 192,85 172,122 74,136 fill=#ffffff opacity=0.75

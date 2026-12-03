@@ -4,6 +4,7 @@ pub mod game_controls;
 pub mod ascii_animator;
 pub mod pixel;
 pub mod pixel3d;
+pub mod sprite2d;
 pub mod dynamic_ai_web;
 pub mod graphql;
 pub mod mcp;
@@ -29,6 +30,7 @@ pub async fn build_app_router(state: AppState) -> Router {
         "MCP" => mcp::build_mcp_router(state).await,
         "PIXEL" => pixel::router(&state.doc).await,
         "PIXEL-3D" => pixel3d::router(&state.doc).await,
+        "SPRITE2D" => sprite2d::router(&state.doc).await,
         "REST" => build_rest_router(state).await,
         "STATIC" => build_static_router(state).await,
         "DYNAMIC-AI-WEB" => dynamic_ai_web::build_dynamic_ai_web_router(state).await,
@@ -53,7 +55,7 @@ pub async fn build_app_router(state: AppState) -> Router {
                         (
                             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                             format!(
-                                "Unsupported App type: {}. Supported types: REST, GRAPHQL, MCP, STATIC, DYNAMIC-AI-WEB, PIXEL, PIXEL-3D, RUNE-DB, VECT-EVENT.",
+                                "Unsupported App type: {}. Supported types: REST, GRAPHQL, MCP, STATIC, DYNAMIC-AI-WEB, PIXEL, PIXEL-3D, SPRITE2D, RUNE-DB, VECT-EVENT.",
                                 other
                             ),
                         )
@@ -95,5 +97,5 @@ pub async fn build_vectrune_router(
 
 /// Returns true if the app type is supported for server launch
 pub fn app_type_supported(app_type: &str) -> bool {
-    matches!(app_type.to_uppercase().as_str(), "REST" | "GRAPHQL" | "MCP" | "STATIC" | "DYNAMIC-AI-WEB" | "PIXEL" | "PIXEL-3D" | "RUNE-DB" | "VECT-EVENT")
+    matches!(app_type.to_uppercase().as_str(), "REST" | "GRAPHQL" | "MCP" | "STATIC" | "DYNAMIC-AI-WEB" | "PIXEL" | "PIXEL-3D" | "SPRITE2D" | "RUNE-DB" | "VECT-EVENT")
 }

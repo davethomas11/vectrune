@@ -1,0 +1,53 @@
+#!RUNE
+import "controls.rune"
+import "sprites.rune"
+import "sectors_sprites.rune"
+import "portraits.rune"
+import "cutscenes.rune"
+import "sound.rune"
+import "logic.rune"
+
+@App
+name = Star Viper
+type = sprite2d
+scene = mission
+resolution = [960, 540]
+tick_rate = 60
+port = 3015
+
+@Animation/capsule
+frames = ["capsule/1", "capsule/2"]
+fps = 8
+
+@Animation/option
+frames = ["option/1", "option/2"]
+fps = 10
+
+@Animation/viper/roll
+frames = ["viper/up", "viper/roll1", "viper/roll2", "viper/roll3", "viper/roll4", "viper/down"]
+fps = 22
+
+@Scene/mission
+logic = viper
+controls = viper
+background = "#050814"
+camera = camera
+cutscene = active_cutscene
+persistence = {"key": "star-viper-v1", "state": "profile", "interval_ticks": 120}
+layers = [
+    {"type": "starfield", "state": "star_palette", "count": 64, "speed": 1.4},
+    {"type": "parallax",  "state": "backdrop",     "speed": 0.25},
+    {"type": "sprites",   "state": "terrain"},
+    {"type": "sprites",  "state": "capsules"},
+    {"type": "sprites",  "state": "enemies"},
+    {"type": "sprites",  "state": "boss_segs"},
+    {"type": "sprites",  "state": "boss"},
+    {"type": "sprites",  "state": "options"},
+    {"type": "sprites",  "state": "player"},
+    {"type": "sprites",  "state": "explosions", "blend": "add"},
+    {"type": "shapes",   "state": "beams",      "blend": "add"},
+    {"type": "shapes",   "state": "enemy_shots","blend": "add"},
+    {"type": "shapes",   "state": "particles",  "blend": "add"},
+    {"type": "sprites",  "state": "hazards"},
+    {"type": "ui",       "state": "hud"}
+]

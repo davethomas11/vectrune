@@ -1,0 +1,45 @@
+#!RUNE
+@Controls/viper
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right
+    ArrowUp -> up
+    ArrowDown -> down
+    KeyA -> left
+    KeyD -> right
+    KeyW -> up
+    KeyS -> down
+    Space -> fire
+    KeyZ -> fire
+    KeyJ -> fire
+    KeyX -> power
+    KeyK -> power
+    ShiftLeft -> power
+    ShiftRight -> power
+    KeyC -> roll
+    KeyE -> roll
+    KeyQ -> roll
+    KeyL -> roll
+commands:
+    Enter -> host.start
+    KeyP -> host.pause
+    KeyM -> host.mute
+    KeyF -> host.fullscreen
+    F11 -> host.fullscreen
+gamepad:
+    Axis0- -> left
+    Axis0+ -> right
+    Axis1- -> up
+    Axis1+ -> down
+    Button14 -> left
+    Button15 -> right
+    Button12 -> up
+    Button13 -> down
+    Button0 -> fire
+    Button1 -> power
+    Button2 -> power
+    Button3 -> roll
+    Button4 -> roll
+    Button5 -> roll
+    Button9 -> {"command": "host.pause"}
+    Button8 -> {"command": "host.start"}

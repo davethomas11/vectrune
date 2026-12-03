@@ -189,6 +189,9 @@ pub fn parse_rune_web_frontend(
                 if logic_def.timer.is_some() {
                     existing.timer = logic_def.timer;
                 }
+                if logic_def.aot_disabled {
+                    existing.aot_disabled = true;
+                }
             } else {
                 logic_definitions.insert(logic_name.clone(), logic_def);
             }
@@ -2212,6 +2215,26 @@ pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<
         }
     }
 
+    // Parse optional `aot = enabled | disabled` opt-out
+    let aot_disabled = match section.kv.get("aot") {
+        None => false,
+        Some(Value::Bool(b)) => !*b,
+        Some(Value::String(s)) => match s.trim().to_ascii_lowercase().as_str() {
+            "disabled" | "false" | "off" | "no" => true,
+            "enabled" | "true" | "on" | "yes" => false,
+            other => {
+                return Err(ParseError(format!(
+                    "Invalid @Logic aot value '{other}' (expected enabled or disabled)"
+                )));
+            }
+        },
+        Some(_) => {
+            return Err(ParseError(
+                "Invalid @Logic aot value (expected enabled or disabled)".into(),
+            ));
+        }
+    };
+
     Ok(LogicDefinition {
         state,
         locals,
@@ -2222,6 +2245,7 @@ pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<
         actions,
         timer,
         keys,
+        aot_disabled,
     })
 }
 

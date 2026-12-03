@@ -83,6 +83,8 @@ impl JsCodegen {
             .unwrap_or_else(|_| "{}".to_string());
         let actions_json = serde_json::to_string(&self.logic.actions)
             .unwrap_or_else(|_| "{}".to_string());
+        let compiled_actions = super::aot::compile_actions_js(&self.logic)
+            .replace("</script", "<\\/script");
         let page_json = serde_json::to_string(&self.page)
             .unwrap_or_else(|_| "{}".to_string())
             .replace('<', "\\u003c");
@@ -124,6 +126,7 @@ __RuneWeb.boot({{
   watcherDefinitions: {watchers_json},
   helperDefinitions: {helper_json},
   actionDefinitions: {actions_json},
+  compiledActions: {compiled_actions},
   i18nData: {i18n_json},
   stateJson: {state_json},
   dataSources: {data_sources},
