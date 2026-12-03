@@ -331,14 +331,17 @@ fn split_top_level_operator<'a>(
 ) -> Option<(&'a str, &'a str, &'a str)> {
     let mut rest = expr;
     let mut depth = 0usize;
+    let mut previous = "";
     for token in crate::rune_parser::expression_tokens(expr) {
         rest = rest.trim_start();
         let offset = expr.len() - rest.len();
         rest = &rest[token.len()..];
+        // A name after a dot is a field, so `a.or == 1` is not split.
+        let field = std::mem::replace(&mut previous, token) == ".";
         match token {
             "(" | "[" | "{" => depth += 1,
             ")" | "]" | "}" => depth = depth.saturating_sub(1),
-            _ if depth == 0 && operators.contains(&token) => {
+            _ if depth == 0 && !field && operators.contains(&token) => {
                 let left = expr[..offset].trim_end();
                 let right = rest.trim_start();
                 if !left.is_empty() && !right.is_empty() {

@@ -184,3 +184,36 @@ fn strict_operators_work_in_test_assertions() {
     assert!(!run("response.body.s === 7"));
     assert!(!run("response.body.n !== 7"));
 }
+
+/// `a.or` and `a.and` are fields, not operators.
+#[tokio::test]
+async fn fields_named_like_operators_are_fields() {
+    let a = json!({ "or": 1, "and": 2, "not": 3, "contains": "xyz" });
+    for (condition, expected) in [
+        ("a.or == 1", true),
+        ("a.or == 99", false),
+        ("a.and == 2", true),
+        ("a.and == 99", false),
+        ("a.not == 3", true),
+        ("a.contains == \"xyz\"", true),
+        ("a.or == 99 or a.and == 2", true),
+        ("a.or == 1 and a.and == 99", false),
+        ("a.or", true),
+    ] {
+        let steps = format!("    if {condition}:\n        respond 200 \"yes\"\n    respond 200 \"no\"\n");
+        assert_eq!(native(&steps, &a, &Value::Null).await, json!(expected), "{condition}");
+    }
+}
+
+/// The browser receives a real null in page state, so the server must use one too.
+#[tokio::test]
+async fn null_page_state_is_null_in_server_rendered_views() {
+    let document = parse_rune(
+        "@App\nname = SSR\ntype = REST\n\n@Frontend\ntype = rune-web\npath = %ROOT%\npage = home\n\n@Logic/home\nstate:\n    text = \"null\"\n    empty = null\n\n@Page/home\ntitle = SSR\nlogic = home\nview:\n    main:\n        if text === empty:\n            p \"WRONG-STRICT\"\n        if empty:\n            p \"WRONG-TRUTHY\"\n        if text !== empty:\n            p \"DIFFERENT\"\n",
+    )
+    .unwrap();
+    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/").await.unwrap();
+    let body = html.split("<script").next().unwrap();
+    assert!(!body.contains("WRONG"), "{body}");
+    assert!(body.contains("DIFFERENT"), "{body}");
+}

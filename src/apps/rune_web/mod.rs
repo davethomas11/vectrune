@@ -1231,6 +1231,9 @@ fn parse_runtime_literal(input: &str) -> JsonValue {
     if trimmed == "false" {
         return JsonValue::Bool(false);
     }
+    if trimmed == "null" {
+        return JsonValue::Null;
+    }
     if let Ok(number) = trimmed.parse::<f64>() {
         if let Some(number) = JsonNumber::from_f64(number) {
             return JsonValue::Number(number);
