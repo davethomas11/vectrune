@@ -97,6 +97,9 @@ function sameNodeType(a: Node, b: Node): boolean {
     if (ea.tagName === 'INPUT' && ea.getAttribute('type') !== eb.getAttribute('type')) {
       return false;
     }
+    const ka = nodeKey(ea);
+    const kb = nodeKey(eb);
+    if (ka && kb && ka !== kb) return false;
     return true;
   }
   return true;
@@ -111,6 +114,11 @@ export function morphElementChildren(fromParent: Element, toParent: Element): vo
   }
 
   const toChildren = Array.from(toParent.childNodes);
+  const keyedTo = new Set<string>();
+  for (const child of toChildren) {
+    const k = nodeKey(child);
+    if (k) keyedTo.add(k);
+  }
   let fromNode: ChildNode | null = fromParent.firstChild;
 
   for (let i = 0; i < toChildren.length; i++) {
@@ -133,10 +141,10 @@ export function morphElementChildren(fromParent: Element, toParent: Element): vo
       continue;
     }
 
-    // If current fromNode has a key that differs from this unkeyed/different toChild,
+    // If current fromNode has a key that will be matched by a later toChild,
     // insert the new node before it rather than clobbering the keyed node.
     const existingKey = nodeKey(fromNode);
-    if (existingKey && existingKey !== desiredKey) {
+    if (existingKey && existingKey !== desiredKey && keyedTo.has(existingKey)) {
       fromParent.insertBefore(toChild.cloneNode(true), fromNode);
       continue;
     }

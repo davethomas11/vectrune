@@ -25273,6 +25273,9 @@ var __RuneWeb = (() => {
       if (ea.tagName === "INPUT" && ea.getAttribute("type") !== eb.getAttribute("type")) {
         return false;
       }
+      const ka = nodeKey(ea);
+      const kb = nodeKey(eb);
+      if (ka && kb && ka !== kb) return false;
       return true;
     }
     return true;
@@ -25284,6 +25287,11 @@ var __RuneWeb = (() => {
       if (k && child.nodeType === 1) keyedFrom.set(k, child);
     }
     const toChildren = Array.from(toParent.childNodes);
+    const keyedTo = /* @__PURE__ */ new Set();
+    for (const child of toChildren) {
+      const k = nodeKey(child);
+      if (k) keyedTo.add(k);
+    }
     let fromNode = fromParent.firstChild;
     for (let i = 0; i < toChildren.length; i++) {
       const toChild = toChildren[i];
@@ -25303,7 +25311,7 @@ var __RuneWeb = (() => {
         continue;
       }
       const existingKey = nodeKey(fromNode);
-      if (existingKey && existingKey !== desiredKey) {
+      if (existingKey && existingKey !== desiredKey && keyedTo.has(existingKey)) {
         fromParent.insertBefore(toChild.cloneNode(true), fromNode);
         continue;
       }
