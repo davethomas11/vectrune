@@ -239,6 +239,7 @@ export function boot(config: RuneWebConfig): RuneApp {
     watcherDefinitions: config.watcherDefinitions || [],
     helperDefinitions: config.helperDefinitions,
     actionDefinitions: config.actionDefinitions,
+    compiledActions: config.compiledActions,
     i18nData: config.i18nData,
     app,
     history: new StateHistory(),
