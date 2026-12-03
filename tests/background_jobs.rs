@@ -1,3 +1,6 @@
+#[path = "support/ports.rs"]
+mod ports;
+
 use std::{
     fs,
     net::TcpListener,
@@ -15,11 +18,7 @@ impl Drop for Running {
 }
 
 fn port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    ports::next_free_port()
 }
 
 fn app(kind: &str, port: u16, job: &str) -> String {

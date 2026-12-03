@@ -1,3 +1,6 @@
+#[path = "support/ports.rs"]
+mod ports;
+
 use std::{
     net::TcpListener,
     process::{Child, Command, Stdio},
@@ -12,11 +15,7 @@ impl Drop for Running {
     }
 }
 fn port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    ports::next_free_port()
 }
 fn app(path: &std::path::Path, port: u16, label: &str) {
     std::fs::write(path, format!("@App\ntype = REST\nhost = 127.0.0.1\nport = {port}\n@Route/GET /health\nrun:\n    respond 200 \"{label}\"\n")).unwrap();
