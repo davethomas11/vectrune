@@ -52,6 +52,9 @@ testdata/
 # Python browser checks
 __pycache__/
 
+# Generated catalog data for the native teaching-site preview
+/teaching_website/artifacts.generated.rune
+
 # Rendered HTML exports
 /*.html
 examples/**/*.html

@@ -1,0 +1,25 @@
+{
+  "id": "health",
+  "name": "Vectrune Health",
+  "summary": "Add a GET /health liveness endpoint to a Rune REST app. It responds with HTTP 200 and OK when the route is reachable.",
+  "translations": {
+    "es": "Añade un endpoint GET /health a una app REST en Rune. Devuelve HTTP 200 y OK cuando se puede acceder a la ruta.",
+    "fr": "Ajoutez un point de terminaison GET /health à une application REST Rune. Il renvoie HTTP 200 et OK lorsque la route est accessible."
+  },
+  "kind": "rune",
+  "git": "https://github.com/davethomas11/vectrune-health.git",
+  "homepage": "https://github.com/davethomas11/vectrune-health",
+  "documentation": {
+    "url": "https://davethomas11.github.io/vectrune-health/",
+    "source": "https://github.com/davethomas11/vectrune-health/blob/main/docs/usage.rune"
+  },
+  "default_version": "0.1.0",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "tag": "v0.1.0",
+      "commit": "83671a3cef3b541b5f43eca84690fc598b8fa482",
+      "url": "https://github.com/davethomas11/vectrune-health/releases/tag/v0.1.0"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 #!RUNE
 
 import "parts"
+import "artifacts.generated.rune"
 
 @App
 name = Vectrune Teaching Website

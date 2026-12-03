@@ -159,6 +159,7 @@ To test a different locale:
 
 2. **Run the dev server**:
    ```bash
+   python3 teaching_website/artifacts_metadata.py --write
    vectrune teaching_website/teaching.rune
    ```
 

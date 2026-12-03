@@ -58,6 +58,11 @@ the selected catalog. A locked restore uses the recorded Git sources.
 catalog default. It uses the same `--repository INDEX_URL` option and works
 outside a project.
 
+For the official catalog, submit each package as
+`teaching_website/artifacts/packages/<id>.json` and validate with
+`python3 teaching_website/artifacts_metadata.py`. The Pages build produces
+the public v1 index and catalog cards from these files.
+
 For a direct Git URL, declare the dependency first and then install it:
 
 ```sh

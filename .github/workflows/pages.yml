@@ -7,6 +7,7 @@ on:
       - "teaching_website/**"
       - "knowledge/**"
       - "tests/browser/test_reference_inventory.py"
+      - "tests/browser/test_teaching_build.py"
       - "examples/**"
       - "runtime/rune-emulator/**"
       - "runtime/rune-web/**"

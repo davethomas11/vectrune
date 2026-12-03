@@ -6,8 +6,11 @@ import re
 from urllib.parse import urlsplit
 
 SITE = Path(__file__).resolve().parent
-CATALOG = SITE / "artifacts/index.json"
-GENERATED = SITE / "parts/artifacts.generated.rune"
+ARTIFACTS = SITE / "artifacts"
+PACKAGES = ARTIFACTS / "packages"
+GENERATED = SITE / "artifacts.generated.rune"
+GENERATED_IMPORT = f'import "{GENERATED.name}"'
+PACKAGE_ID = re.compile(r"[a-z0-9_-]{1,64}")
 
 
 def require(condition, message):
@@ -22,20 +25,33 @@ def check_https(url):
             f"Expected an absolute HTTPS URL: {url}")
 
 
-def sync_catalog(write=False):
-    raw = CATALOG.read_bytes()
-    require(len(raw) <= 1024 * 1024, "Artifact catalog exceeds 1 MiB")
-    index = json.loads(raw.decode("utf-8"))
-    require(type(index["schema_version"]) is int and index["schema_version"] == 1,
-            "Unsupported artifact catalog version")
-    require(isinstance(index["name"], str) and index["name"].strip(), "Catalog needs a name")
-    ids = set()
+def encode_json(value):
+    return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
+def read_catalog():
+    files = sorted(PACKAGES.glob("*.json"))
+    require(files, f"No catalog entries in {PACKAGES}")
+    packages = []
+    for path in files:
+        package = json.loads(path.read_text(encoding="utf-8"))
+        require(PACKAGE_ID.fullmatch(path.stem) and path.stem == package["id"],
+                f"Catalog entry {path.name} must match its lowercase package ID")
+        packages.append(package)
+    return {
+        "$schema": "https://vectrune.com/artifacts/index-v1.schema.json",
+        "schema_version": 1,
+        "name": "Vectrune Official Artifacts",
+        "packages": packages,
+    }
+
+
+def render_catalog(index):
+    index_json = encode_json(index)
+    require(len(index_json.encode("utf-8")) <= 1024 * 1024, "Artifact catalog exceeds 1 MiB")
     cards = []
     for package in index["packages"]:
         name = package["id"]
-        require(re.fullmatch(r"[a-z0-9_-]{1,64}", name) and name not in ids,
-                f"Invalid or duplicate package ID: {name}")
-        ids.add(name)
         for field in ("name", "summary"):
             require(isinstance(package[field], str) and package[field].strip(),
                     f"Missing {field} for {name}")
@@ -68,20 +84,21 @@ def sync_catalog(write=False):
             "install": f"vectrune deps add {name}",
         })
     data = json.dumps(cards, ensure_ascii=False, separators=(",", ":"))
-    generated = (
-        "# Generated from teaching_website/artifacts/index.json. Do not edit.\n"
+    view = (
+        "# Generated from teaching_website/artifacts/packages. Do not edit.\n"
         "@Logic/teaching\nstate:\n"
         f"    artifact_packages = {data}\n"
     )
-    if write:
-        GENERATED.write_text(generated, encoding="utf-8")
-    else:
-        require(GENERATED.read_text(encoding="utf-8") == generated,
-                "Stale artifact data; run python3 teaching_website/artifacts_metadata.py --write")
-    return index
+    return index_json, view
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true")
-    sync_catalog(parser.parse_args().write)
+    parser.add_argument("--write", action="store_true", help="Write the local native preview module")
+    args = parser.parse_args()
+    try:
+        _, view = render_catalog(read_catalog())
+        if args.write:
+            GENERATED.write_text(view, encoding="utf-8")
+    except (KeyError, OSError, ValueError) as error:
+        parser.exit(1, f"Artifact catalog error: {error}\n")

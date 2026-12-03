@@ -69,6 +69,7 @@ view:
 @Frontend locale = es
 
 # Run dev server
+python3 teaching_website/artifacts_metadata.py --write
 vectrune teaching_website/teaching.rune
 
 # Visit http://localhost:3000
@@ -130,6 +131,7 @@ nano teaching_website/parts/i18n/es.rune
 sed -i 's/locale = en_us/locale = es/' teaching_website/teaching.rune
 
 # Run locale
+python3 teaching_website/artifacts_metadata.py --write
 vectrune teaching_website/teaching.rune
 
 # Verify tests pass

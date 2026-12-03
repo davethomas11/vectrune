@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from artifacts_metadata import sync_catalog
+from artifacts_metadata import ARTIFACTS, GENERATED_IMPORT, read_catalog, render_catalog
 from release_metadata import sync_release
 
 SITE = Path(__file__).resolve().parent
@@ -73,7 +73,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     binary = str(Path(binary).resolve())
     check_compiler(binary)
     try:
-        sync_catalog()
+        catalog_json, catalog_view = render_catalog(read_catalog())
     except (KeyError, OSError, ValueError) as error:
         raise RuntimeError(str(error)) from error
     base = "/" + base.strip("/") + "/" if base.strip("/") else "/"
@@ -87,6 +87,8 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     for route in navigation:
         (chunks / route).parent.mkdir(parents=True, exist_ok=True)
     source = (SITE / "teaching.rune").read_text(encoding="utf-8")
+    # Render from this build's entries even if a local native preview module exists.
+    source = source.replace(GENERATED_IMPORT + "\n", "", 1) + "\n" + catalog_view
     with tempfile.NamedTemporaryFile(dir=SITE, suffix=".rune", delete=False) as file:
         temporary = Path(file.name)
     try:
@@ -161,8 +163,9 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
         shutil.copytree(SITE / "pkg", assets / "pkg", dirs_exist_ok=True)
     catalog = destination / "artifacts"
     catalog.mkdir(exist_ok=True)
-    for name in ("index.json", "index-v1.schema.json", "protocol.md"):
-        shutil.copyfile(SITE / "artifacts" / name, catalog / name)
+    (catalog / "index.json").write_text(catalog_json, encoding="utf-8")
+    for name in ("index-v1.schema.json", "protocol.md"):
+        shutil.copyfile(ARTIFACTS / name, catalog / name)
     shutil.copyfile(destination / "index.html", destination / "404.html")
     (destination / ".nojekyll").touch()
     from build_api_docs import build_docs
