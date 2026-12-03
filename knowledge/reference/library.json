@@ -1454,20 +1454,21 @@
       "id": "memory-set",
       "category": "native",
       "name": "memory.set",
-      "signature": "memory.set <key> [value]\nmemory.set <path> <value> --key-from-context",
+      "signature": "memory.set <key> [value] [--ttl <seconds>]\nmemory.set <path> <value> --key-from-context [--ttl <seconds>]",
       "summary": "Store a value in the process memory backend.",
       "sources": [
         "src/builtins/builtin/memory.rs"
       ],
       "returns": "Uses an exact context-variable lookup for value; otherwise stores literal text. If omitted, value uses the key token.",
-      "errors": "Missing key or a context key that does not resolve to a nonempty string is a builtin error.",
-      "example": "memory.set \"user\" body\nmemory.set path.params.id record --key-from-context",
+      "errors": "Missing key, an invalid --ttl duration, unknown/extra arguments, or a context key that does not resolve to a nonempty string is a builtin error.",
+      "example": "memory.set \"user\" body\nmemory.set path.params.id record --key-from-context --ttl 300",
       "parameters": [],
       "aliases": [
         "set-memory"
       ],
       "notes": [
         "Keys are literal by default. In native Rune, --key-from-context resolves the key operand against the current context and requires an explicit value.",
+        "Pass --ttl <seconds> (literal or context number) to expire the entry after the given positive number of seconds.",
         "The implemented VECTRUNE_MEMORY_BACKEND is memory. State is process-local and is lost on restart."
       ],
       "fields": []
@@ -1481,8 +1482,8 @@
       "sources": [
         "src/builtins/builtin/memory.rs"
       ],
-      "returns": "Assigns the stored JSON value and ___last_exec_result___ when found. A missing key logs a warning and leaves the context unchanged; it does not assign null.",
-      "errors": "Missing key or a context key that does not resolve to a nonempty string is a builtin error.",
+      "returns": "Assigns the stored JSON value and ___last_exec_result___ when found. A missing or expired key logs a warning and leaves the context unchanged; it does not assign null.",
+      "errors": "Missing key, unknown/extra arguments, or a context key that does not resolve to a nonempty string is a builtin error.",
       "example": "user = memory.get \"user\"\nstored = memory.get path.params.id --key-from-context",
       "parameters": [],
       "aliases": [
@@ -1498,19 +1499,61 @@
       "id": "memory-del",
       "category": "native",
       "name": "memory.del",
-      "signature": "memory.del <key>",
+      "signature": "memory.del <key>\nmemory.del <path> --key-from-context",
       "summary": "Delete a key from the process memory backend.",
       "sources": [
         "src/builtins/builtin/memory.rs"
       ],
       "returns": "Removes the key; no assigned result.",
-      "errors": "Missing key is a builtin error.",
-      "example": "memory.del \"user\"",
+      "errors": "Missing key, unknown/extra arguments, or a context key that does not resolve to a nonempty string is a builtin error.",
+      "example": "memory.del \"user\"\nmemory.del path.params.id --key-from-context",
       "parameters": [],
       "aliases": [
         "del-memory"
       ],
       "notes": [
+        "Keys are literal by default. In native Rune, --key-from-context resolves the key operand against the current context.",
+        "The implemented VECTRUNE_MEMORY_BACKEND is memory. State is process-local and is lost on restart."
+      ],
+      "fields": []
+    },
+    {
+      "id": "memory-push",
+      "category": "native",
+      "name": "memory.push",
+      "signature": "[result =] memory.push <key> <value> [--key-from-context] [--ttl <seconds>]",
+      "summary": "Atomically append a value to a list in the process memory backend.",
+      "sources": [
+        "src/builtins/builtin/memory.rs"
+      ],
+      "returns": "Creates a one-element list if the key is missing or expired, otherwise appends under the backend write lock and assigns the updated list to the target and ___last_exec_result___.",
+      "errors": "Missing arguments, unknown/extra arguments, invalid --ttl, an invalid context key, or an existing non-list value at the key is a builtin error.",
+      "example": "items = memory.push sid item --key-from-context\nitems = memory.push \"events\" payload --ttl 600",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Use memory.push instead of read-modify-write (memory.get + append + memory.set) when concurrent requests update the same list.",
+        "When --ttl is omitted, an existing key's expiry is preserved; when provided, the expiry is set or refreshed.",
+        "The implemented VECTRUNE_MEMORY_BACKEND is memory. State is process-local and is lost on restart."
+      ],
+      "fields": []
+    },
+    {
+      "id": "memory-cas",
+      "category": "native",
+      "name": "memory.cas",
+      "signature": "[swapped =] memory.cas <key> <expected> <new> [--key-from-context] [--ttl <seconds>]",
+      "summary": "Atomically replace a memory entry only if its current value equals expected.",
+      "sources": [
+        "src/builtins/builtin/memory.rs"
+      ],
+      "returns": "Assigns true to the target and ___last_exec_result___ when the swap succeeds, or false when the current value does not match expected.",
+      "errors": "Missing arguments, unknown/extra arguments, invalid --ttl, or an invalid context key is a builtin error.",
+      "example": "swapped = memory.cas sid expected next --key-from-context\ncreated = memory.cas sid null initial --key-from-context --ttl 300",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "A missing or expired key compares equal to null, so passing null as expected performs an atomic create-if-absent.",
         "The implemented VECTRUNE_MEMORY_BACKEND is memory. State is process-local and is lost on restart."
       ],
       "fields": []
@@ -1525,7 +1568,7 @@
         "src/builtins/builtin/memory.rs"
       ],
       "returns": "Clears the shared backend, not only the current request context.",
-      "errors": "",
+      "errors": "Unexpected arguments return a builtin error.",
       "example": "memory.clear",
       "parameters": [],
       "aliases": [

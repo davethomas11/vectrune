@@ -210,6 +210,33 @@ builtins:
       - del-memory
     category: memory
     summary: Delete a memory entry.
+    arguments:
+      - name: key
+        description: Literal key, or a context path when followed by --key-from-context.
+    sources:
+      - src/builtins.rs
+      - src/builtins/builtin/memory.rs
+  - name: memory.push
+    category: memory
+    summary: Atomically append a value to a list in shared memory.
+    arguments:
+      - name: key
+        description: Literal key, or a context path when followed by --key-from-context.
+      - name: value
+        description: Value to append to the stored list (creates a new list if missing).
+    sources:
+      - src/builtins.rs
+      - src/builtins/builtin/memory.rs
+  - name: memory.cas
+    category: memory
+    summary: Atomically compare-and-set a value in shared memory.
+    arguments:
+      - name: key
+        description: Literal key, or a context path when followed by --key-from-context.
+      - name: expected
+        description: Expected current value (use null for a missing or expired key).
+      - name: new
+        description: Replacement value stored if the current value matches expected.
     sources:
       - src/builtins.rs
       - src/builtins/builtin/memory.rs
