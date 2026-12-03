@@ -1,89 +1,119 @@
 {
-  "version": "0.3.15",
+  "version": "0.3.16",
   "locales": {
     "en_us": {
-      "intro": "Design and test REST and GraphQL APIs with 7 native auth schemes, build animated Pixel-3D models, and explore what changed in the release archive.",
-      "summary": "Vectrune adds Rune API Studio, 7 native REST & GraphQL auth schemes with RBAC and rate limiting, and Pixel-3D Model Studio with @Animation.",
+      "intro": "Build declarative MCP servers in Rune, compare values with strict === and !==, use portable str.*/list.*/to-json builtins, and explore what changed in the release archive.",
+      "summary": "Vectrune adds declarative @App type = MCP servers, strict === and !== equality, portable str.*/list.*/to-json builtins, official multi-arch Docker images, and finished IntelliJ and VS Code plugins.",
       "highlights": [
         {
-          "title": "REST & GraphQL auth, RBAC, and rate limiting",
+          "title": "Declarative MCP servers & AI docs tooling",
           "items": [
-            "Protect REST and GraphQL APIs with 7 native @Authentication schemes (JWT, OAuth2, API Key, Basic, Bearer, HMAC, and Cookie), per-route/resolver roles and scopes, and auth.* context injection.",
-            "Configure app-wide or per-route rate limits with X-RateLimit-* headers, declarative CORS, @Route/PATCH, and OpenAPI 3.0 securitySchemes."
+            "Build MCP servers directly in .rune files with @App type = MCP, @MCP/Tool/*, @MCP/Resource/*, and @MCP/Prompt/* over stdio and Streamable HTTP.",
+            "Query Vectrune docs from AI tools with the built-in vectrune mcp CLI server, static AI docs artifacts, and the pure-Rune Cloudflare Worker endpoint."
           ]
         },
         {
-          "title": "Rune API Studio & live emulator",
+          "title": "Strict equality, portable builtins, and language fixes",
           "items": [
-            "Design REST and GraphQL APIs visually in Rune API Studio (/api-studio/) with live .rune, OpenAPI 3.0, GraphQL SDL, and @Test exports plus .rune round-trip import.",
-            "Test endpoints and GraphQL queries/mutations live in the browser via rune.emulate(...) with editable path parameters, GraphQL argument inputs, and 401/200/403/429 quick demos."
+            "Compare values with exact === and !== across native, SSR, Rune-Web, and test assertions, plus portable str.lower, str.trim, str.contains, str.split, str.join, list.sort-by, list.slice, and to-json builtins.",
+            "Benefit from fixes for arithmetic if comparisons, exact string ID find, negative is-set values, fields named and/or, null page state, and vectrune check object lookups."
           ]
         },
         {
-          "title": "Pixel-3D Model Studio & language upgrades",
+          "title": "Docker, editor plugins, and artifact catalog",
           "items": [
-            "Build and animate 3D models in Pixel-3D Model Studio (/model-studio/) with declarative multi-clip @Animation keyframes and per-part render_order.",
-            "Use new Rune-Web builtins including rune.parse, rune.format, history undo/redo, clipboard.copy, download, and fullscreen.toggle."
+            "Run official multi-arch Docker images from GHCR and edit .rune and .vect files with updated IntelliJ IDEA and VS Code language extensions.",
+            "Install cataloged cloudflare (v0.1.4), vault (v0.1.1), and vectrune-next-step (v0.4.0) add-ons, with MIT LICENSE bundled in every release archive."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Diseña y prueba APIs REST y GraphQL con 7 esquemas de autenticación nativos, crea modelos Pixel-3D animados y consulta el historial de versiones.",
-      "summary": "Vectrune incorpora Rune API Studio, 7 esquemas de autenticación REST y GraphQL con RBAC y límites de tasa, y Pixel-3D Model Studio con @Animation.",
+      "intro": "Crea servidores MCP declarativos en Rune, compara valores con === y !== estrictos, usa funciones portables str.*/list.*/to-json y consulta el historial de versiones.",
+      "summary": "Vectrune incorpora servidores @App type = MCP declarativos, igualdad estricta === y !==, funciones portables str.*/list.*/to-json, imágenes Docker multiarquitectura oficiales y plugins terminados para IntelliJ y VS Code.",
       "highlights": [
         {
-          "title": "Autenticación REST y GraphQL, RBAC y límites de tasa",
+          "title": "Servidores MCP declarativos y herramientas de documentación IA",
           "items": [
-            "Protege APIs REST y GraphQL con 7 esquemas nativos @Authentication (JWT, OAuth2, API Key, Basic, Bearer, HMAC y Cookie), roles y scopes por ruta o resolver, e inyección de contexto auth.*.",
-            "Configura límites de tasa globales o por ruta con cabeceras X-RateLimit-*, CORS declarativo, @Route/PATCH y securitySchemes de OpenAPI 3.0."
+            "Crea servidores MCP directamente en archivos .rune con @App type = MCP, @MCP/Tool/*, @MCP/Resource/* y @MCP/Prompt/* sobre stdio y Streamable HTTP.",
+            "Consulta la documentación de Vectrune desde herramientas de IA con el servidor CLI vectrune mcp, artefactos estáticos de documentación IA y el Worker de Cloudflare en Rune puro."
           ]
         },
         {
-          "title": "Rune API Studio y emulador en vivo",
+          "title": "Igualdad estricta, funciones portables y correcciones del lenguaje",
           "items": [
-            "Diseña APIs REST y GraphQL visualmente en Rune API Studio (/api-studio/) con exportación en vivo de .rune, OpenAPI 3.0, GraphQL SDL y @Test, además de importación .rune.",
-            "Prueba endpoints y consultas o mutaciones GraphQL en el navegador con rune.emulate(...), parámetros de ruta editables, argumentos GraphQL y demos rápidas 401/200/403/429."
+            "Compara valores de forma exacta con === y !== en tiempo de ejecución nativo, SSR, Rune-Web y pruebas, junto con las funciones portables str.lower, str.trim, str.contains, str.split, str.join, list.sort-by, list.slice y to-json.",
+            "Incluye correcciones para comparaciones aritméticas en if, búsqueda exacta de IDs de texto en find, valores negativos en is-set, campos llamados and/or, estado de página null y búsquedas de objetos en vectrune check."
           ]
         },
         {
-          "title": "Pixel-3D Model Studio y mejoras del lenguaje",
+          "title": "Docker, plugins de editores y catálogo de artefactos",
           "items": [
-            "Crea y anima modelos 3D en Pixel-3D Model Studio (/model-studio/) con fotogramas clave declarativos @Animation multicapa y render_order por pieza.",
-            "Aprovecha nuevas funciones integradas de Rune-Web como rune.parse, rune.format, historial undo/redo, clipboard.copy, download y fullscreen.toggle."
+            "Ejecuta imágenes Docker multiarquitectura oficiales desde GHCR y edita archivos .rune y .vect con las extensiones actualizadas para IntelliJ IDEA y VS Code.",
+            "Instala los complementos catalogados cloudflare (v0.1.4), vault (v0.1.1) y vectrune-next-step (v0.4.0), con la licencia MIT incluida en cada archivo de lanzamiento."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Concevez et testez des API REST et GraphQL avec 7 schémas d’authentification natifs, créez des modèles Pixel-3D animés et consultez l’historique des versions.",
-      "summary": "Vectrune ajoute Rune API Studio, 7 schémas d’authentification REST et GraphQL avec RBAC et limitation de débit, ainsi que Pixel-3D Model Studio avec @Animation.",
+      "intro": "Créez des serveurs MCP déclaratifs en Rune, comparez des valeurs avec === et !== stricts, utilisez les primitives portables str.*/list.*/to-json et consultez l’historique des versions.",
+      "summary": "Vectrune ajoute les serveurs déclaratifs @App type = MCP, l’égalité stricte === et !==, les primitives portables str.*/list.*/to-json, des images Docker multi-architectures officielles et les extensions IntelliJ et VS Code finalisées.",
       "highlights": [
         {
-          "title": "Authentification REST & GraphQL, RBAC et limitation de débit",
+          "title": "Serveurs MCP déclaratifs et outils de documentation IA",
           "items": [
-            "Protégez vos API REST et GraphQL avec 7 schémas natifs @Authentication (JWT, OAuth2, API Key, Basic, Bearer, HMAC et Cookie), rôles et scopes par route ou résolveur, et injection du contexte auth.*.",
-            "Configurez des limites de débit globales ou par route avec en-têtes X-RateLimit-*, CORS déclaratif, @Route/PATCH et securitySchemes OpenAPI 3.0."
+            "Construisez des serveurs MCP directement en .rune avec @App type = MCP, @MCP/Tool/*, @MCP/Resource/* et @MCP/Prompt/* via stdio et Streamable HTTP.",
+            "Interrogez la documentation Vectrune depuis vos outils IA grâce au serveur CLI vectrune mcp, aux artefacts de documentation IA statiques et au Cloudflare Worker en Rune pur."
           ]
         },
         {
-          "title": "Rune API Studio et émulateur en direct",
+          "title": "Égalité stricte, primitives portables et correctifs du langage",
           "items": [
-            "Concevez des API REST et GraphQL visuellement dans Rune API Studio (/api-studio/) avec export en direct .rune, OpenAPI 3.0, GraphQL SDL et @Test ainsi que l’import .rune.",
-            "Testez vos routes et requêtes/mutations GraphQL dans le navigateur via rune.emulate(...) avec paramètres de chemin modifiables, champs d’arguments GraphQL et démos rapides 401/200/403/429."
+            "Comparez les valeurs exactement avec === et !== en natif, SSR, Rune-Web et dans les tests, avec les nouvelles primitives portables str.lower, str.trim, str.contains, str.split, str.join, list.sort-by, list.slice et to-json.",
+            "Profitez des correctifs sur les comparaisons arithmétiques dans if, la recherche exacte d’ID texte dans find, les valeurs négatives dans is-set, les champs nommés and/or, l’état de page null et les recherches d’objets dans vectrune check."
           ]
         },
         {
-          "title": "Pixel-3D Model Studio et évolutions du langage",
+          "title": "Docker, extensions d’éditeurs et catalogue d’artefacts",
           "items": [
-            "Construisez et animez des modèles 3D dans Pixel-3D Model Studio (/model-studio/) avec des clips déclaratifs @Animation et render_order par pièce.",
-            "Utilisez les nouvelles primitives Rune-Web : rune.parse, rune.format, historique undo/redo, clipboard.copy, download et fullscreen.toggle."
+            "Utilisez les images Docker multi-architectures officielles sur GHCR et éditez vos fichiers .rune et .vect avec les extensions IntelliJ IDEA et VS Code mises à jour.",
+            "Installez les extensions cataloguées cloudflare (v0.1.4), vault (v0.1.1) et vectrune-next-step (v0.4.0), avec la licence MIT incluse dans chaque archive de version."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.3.16",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune adds declarative @App type = MCP servers, strict === and !== equality, portable str.*/list.*/to-json builtins, official multi-arch Docker images, and finished IntelliJ and VS Code plugins.",
+      "highlights": [
+        {
+          "title": "Declarative MCP servers & AI docs tooling",
+          "items": [
+            "Build MCP servers directly in .rune files with @App type = MCP, @MCP/Tool/*, @MCP/Resource/*, and @MCP/Prompt/* over stdio and Streamable HTTP.",
+            "Query Vectrune docs from AI tools with the built-in vectrune mcp CLI server, static AI docs artifacts, and the pure-Rune Cloudflare Worker endpoint."
+          ]
+        },
+        {
+          "title": "Strict equality, portable builtins, and language fixes",
+          "items": [
+            "Compare values with exact === and !== across native, SSR, Rune-Web, and test assertions, plus portable str.lower, str.trim, str.contains, str.split, str.join, list.sort-by, list.slice, and to-json builtins.",
+            "Benefit from fixes for arithmetic if comparisons, exact string ID find, negative is-set values, fields named and/or, null page state, and vectrune check object lookups."
+          ]
+        },
+        {
+          "title": "Docker, editor plugins, and artifact catalog",
+          "items": [
+            "Run official multi-arch Docker images from GHCR and edit .rune and .vect files with updated IntelliJ IDEA and VS Code language extensions.",
+            "Install cataloged cloudflare (v0.1.4), vault (v0.1.1), and vectrune-next-step (v0.4.0) add-ons, with MIT LICENSE bundled in every release archive."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.3.15",
       "tagged_on": "2026-12-01",
