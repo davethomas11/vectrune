@@ -5,8 +5,13 @@ var __RuneWeb = (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __defNormalProp = (obj, key2, value) => key2 in obj ? __defProp(obj, key2, { enumerable: true, configurable: true, writable: true, value }) : obj[key2] = value;
-  var __esm = (fn, res) => function __init() {
-    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  var __esm = (fn, res, err) => function __init() {
+    if (err) throw err[0];
+    try {
+      return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+    } catch (e) {
+      throw err = [e], e;
+    }
   };
   var __export = (target, all) => {
     for (var name2 in all)
@@ -3414,10 +3419,18 @@ var __RuneWeb = (() => {
     "to-number",
     "to-string",
     "to-bool",
+    "to-json",
     "uuid.v4",
     "uuid",
     "now",
-    "summarize"
+    "summarize",
+    "str.lower",
+    "str.trim",
+    "str.contains",
+    "str.split",
+    "str.join",
+    "list.sort-by",
+    "list.slice"
   ]);
   function parseRunSteps(lines, baseIndent) {
     const steps = [];
@@ -3440,6 +3453,21 @@ var __RuneWeb = (() => {
         const bodyIndent = bodyLines.length > 0 ? bodyLines[0].indent : baseIndent + 4;
         const body = parseRunSteps(bodyLines, bodyIndent);
         const step = { kind: "if", condition, body };
+        steps.push(step);
+        continue;
+      }
+      const forMatch = text.match(/^for\s+([A-Za-z_][\w]*)\s+in\s+(.+):$/);
+      if (forMatch) {
+        const variable = forMatch[1];
+        const iterable = forMatch[2].trim();
+        const bodyLines = [];
+        while (i < lines.length && lines[i].indent > baseIndent) {
+          bodyLines.push(lines[i]);
+          i++;
+        }
+        const bodyIndent = bodyLines.length > 0 ? bodyLines[0].indent : baseIndent + 4;
+        const body = parseRunSteps(bodyLines, bodyIndent);
+        const step = { kind: "for", variable, iterable, body };
         steps.push(step);
         continue;
       }
@@ -3620,7 +3648,7 @@ var __RuneWeb = (() => {
         let sectionScopes = [];
         let field2 = null;
         let body = [];
-        const finish = () => {
+        const finish2 = () => {
           if (field2) {
             field2.run = parseRunSteps(body, body[0]?.indent ?? 4);
             if (sectionRoles.length) field2.roles = sectionRoles.slice();
@@ -3648,14 +3676,14 @@ var __RuneWeb = (() => {
             if (k === "roles") sectionRoles = parseList(v);
             else if (k === "scopes") sectionScopes = parseList(v);
           } else if (token.indent === 0 && token.raw.endsWith(":")) {
-            finish();
+            finish2();
             field2 = parseGraphqlField(token.raw.slice(0, -1), operation === "Query" ? "query" : "mutation", type);
             body = [];
           } else if (field2) {
             body.push({ text: token.raw, indent: token.indent });
           }
         }
-        finish();
+        finish2();
       } else if (sectionType === "Query" || sectionType === "Mutation") {
         const field2 = parseGraphqlField(sectionSub, sectionType === "Query" ? "query" : "mutation");
         const body = sectionTokens.filter((token) => !(token.indent === 0 && token.raw === "run:"));
@@ -4435,7 +4463,7 @@ var __RuneWeb = (() => {
   }
 
   // ../rune-emulator/src/engine/builtins.ts
-  var RESPONDED = Symbol("RESPONDED");
+  var RESPONDED = /* @__PURE__ */ Symbol("RESPONDED");
   function expandPlaceholders(template, scope) {
     return template.replace(/\{([^}]+)\}/g, (_match, expr) => {
       const val = evaluateExpression(expr.trim(), scope);
@@ -4691,6 +4719,67 @@ var __RuneWeb = (() => {
       if (assignTarget) ctx2.state[assignTarget] = result;
       return result;
     }
+    if (name2 === "to-json") {
+      const raw = args.join(" ").trim();
+      const val = evaluateExpression(raw, scope);
+      const result = JSON.stringify(val ?? null);
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
+    if (name2 === "str.lower") {
+      const val = evaluateExpression(args.join(" ").trim(), scope);
+      const result = valueToString(val).toLowerCase();
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
+    if (name2 === "str.trim") {
+      const val = evaluateExpression(args.join(" ").trim(), scope);
+      const result = valueToString(val).trim();
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
+    if (name2 === "str.contains") {
+      const hay = valueToString(evaluateExpression(args[0] ?? "", scope));
+      const needle = valueToString(evaluateExpression(args.slice(1).join(" "), scope));
+      const result = hay.includes(needle);
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
+    if (name2 === "str.split") {
+      const text = valueToString(evaluateExpression(args[0] ?? "", scope));
+      const result = args.length >= 2 ? text.split(valueToString(evaluateExpression(args.slice(1).join(" "), scope))) : text.trim() ? text.trim().split(/\s+/) : [];
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
+    if (name2 === "str.join") {
+      const list = evaluateExpression(args[0] ?? "", scope);
+      const sep = args.length >= 2 ? valueToString(evaluateExpression(args.slice(1).join(" "), scope)) : "";
+      const result = Array.isArray(list) ? list.map(valueToString).join(sep) : "";
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
+    if (name2 === "list.sort-by") {
+      const list = evaluateExpression(args[0] ?? "", scope);
+      const field2 = valueToString(evaluateExpression(args[1] ?? "", scope));
+      const dir = args[2] ? valueToString(evaluateExpression(args[2], scope)).toLowerCase() : "asc";
+      const mult = dir === "desc" ? -1 : 1;
+      const result = Array.isArray(list) ? [...list].sort((a, b) => {
+        const av = a && typeof a === "object" ? a[field2] : a;
+        const bv = b && typeof b === "object" ? b[field2] : b;
+        if (typeof av === "number" && typeof bv === "number") return (av - bv) * mult;
+        return valueToString(av).localeCompare(valueToString(bv)) * mult;
+      }) : [];
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
+    if (name2 === "list.slice") {
+      const list = evaluateExpression(args[0] ?? "", scope);
+      const start = Number(evaluateExpression(args[1] ?? "0", scope)) || 0;
+      const end = args[2] !== void 0 ? Number(evaluateExpression(args[2], scope)) : void 0;
+      const result = Array.isArray(list) ? list.slice(start, end) : [];
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
     if (name2 === "uuid.v4" || name2 === "uuid") {
       const result = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
         const r = Math.random() * 16 | 0;
@@ -4753,10 +4842,18 @@ var __RuneWeb = (() => {
     "to-number",
     "to-string",
     "to-bool",
+    "to-json",
     "uuid.v4",
     "uuid",
     "now",
-    "summarize"
+    "summarize",
+    "str.lower",
+    "str.trim",
+    "str.contains",
+    "str.split",
+    "str.join",
+    "list.sort-by",
+    "list.slice"
   ]);
   function isBuiltin(name2) {
     return KNOWN_BUILTINS.has(name2);
@@ -4846,6 +4943,16 @@ var __RuneWeb = (() => {
     }
     return true;
   }
+  function executeForStep(step, ctx2) {
+    const scope = buildScopeFromContext(ctx2);
+    const iterable = evaluateExpression(step.iterable, scope);
+    if (!Array.isArray(iterable)) return true;
+    for (const item of iterable) {
+      ctx2.state[step.variable] = item;
+      if (!executeSteps(step.body, ctx2)) return false;
+    }
+    return true;
+  }
   function executeRawStep(text, ctx2) {
     const pushMatch = text.match(/^(.+?)\.push\((.+)\)$/);
     if (pushMatch) {
@@ -4881,6 +4988,9 @@ var __RuneWeb = (() => {
           break;
         case "if":
           if (!executeIfStep(step, ctx2)) return false;
+          break;
+        case "for":
+          if (!executeForStep(step, ctx2)) return false;
           break;
         case "raw":
           if (!executeRawStep(step.text, ctx2)) return false;
@@ -9239,6 +9349,180 @@ var __RuneWeb = (() => {
     handler: locationHandler
   };
 
+  // src/builtins/str_list.ts
+  function splitAs(rest) {
+    const match = rest.match(/^(.*?)\s+as\s+([A-Za-z_][\w.[\]]*)$/);
+    if (match) return [match[1].trim(), match[2].trim()];
+    return [rest.trim(), void 0];
+  }
+  function splitArgs(raw) {
+    const args = [];
+    let current = "";
+    let inStr = false;
+    let quote = "";
+    let escaped = false;
+    let depth = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (inStr) {
+        current += ch;
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === quote) inStr = false;
+      } else if (ch === '"' || ch === "'") {
+        inStr = true;
+        quote = ch;
+        current += ch;
+      } else if (ch === "(" || ch === "[" || ch === "{") {
+        depth++;
+        current += ch;
+      } else if (ch === ")" || ch === "]" || ch === "}") {
+        if (depth > 0) depth--;
+        current += ch;
+      } else if ((ch === " " || ch === "	") && depth === 0) {
+        if (current) {
+          args.push(current);
+          current = "";
+        }
+      } else {
+        current += ch;
+      }
+    }
+    if (current) args.push(current);
+    return args;
+  }
+  function toText(value) {
+    if (value === null || value === void 0) return "";
+    if (typeof value === "object") return JSON.stringify(value);
+    return String(value);
+  }
+  function finish(result, target, locals) {
+    if (target) assignPath2(target, result, locals);
+    return result;
+  }
+  var strLowerCommand = {
+    prefix: ["str.lower"],
+    signature: "str.lower <expr> [as <var>]",
+    description: "Convert a value to a lowercase string",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.lower ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(10));
+      if (!expr) return void 0;
+      const result = toText(evaluateExpression2(expr, buildScope(locals))).toLowerCase();
+      return finish(result, target, locals);
+    }
+  };
+  var strTrimCommand = {
+    prefix: ["str.trim"],
+    signature: "str.trim <expr> [as <var>]",
+    description: "Remove leading and trailing whitespace from a string",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.trim ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(9));
+      if (!expr) return void 0;
+      const result = toText(evaluateExpression2(expr, buildScope(locals))).trim();
+      return finish(result, target, locals);
+    }
+  };
+  var strContainsCommand = {
+    prefix: ["str.contains"],
+    signature: "str.contains <haystack> <needle> [as <var>]",
+    description: "Check whether a string contains a substring",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.contains ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(13));
+      const args = splitArgs(expr);
+      if (args.length < 2) return void 0;
+      const scope = buildScope(locals);
+      const hay = toText(evaluateExpression2(args[0], scope));
+      const needle = toText(evaluateExpression2(args.slice(1).join(" "), scope));
+      return finish(hay.includes(needle), target, locals);
+    }
+  };
+  var strSplitCommand = {
+    prefix: ["str.split"],
+    signature: "str.split <text> [separator] [as <var>]",
+    description: "Split a string on whitespace or an explicit separator into an array",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.split ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(10));
+      const args = splitArgs(expr);
+      if (!args.length) return void 0;
+      const scope = buildScope(locals);
+      const text = toText(evaluateExpression2(args[0], scope));
+      const result = args.length >= 2 ? text.split(toText(evaluateExpression2(args.slice(1).join(" "), scope))) : text.trim() ? text.trim().split(/\s+/) : [];
+      return finish(result, target, locals);
+    }
+  };
+  var strJoinCommand = {
+    prefix: ["str.join"],
+    signature: "str.join <array> [separator] [as <var>]",
+    description: "Join array elements into a single string with an optional separator",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.join ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(9));
+      const args = splitArgs(expr);
+      if (!args.length) return void 0;
+      const scope = buildScope(locals);
+      const list = evaluateExpression2(args[0], scope);
+      const sep = args.length >= 2 ? toText(evaluateExpression2(args.slice(1).join(" "), scope)) : "";
+      const result = Array.isArray(list) ? list.map(toText).join(sep) : "";
+      return finish(result, target, locals);
+    }
+  };
+  var listSortByCommand = {
+    prefix: ["list.sort-by"],
+    signature: "list.sort-by <array> <field> [asc|desc] [as <var>]",
+    description: "Return a new array sorted by a numeric or string object field",
+    handler(statement, locals) {
+      if (!statement.startsWith("list.sort-by ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(13));
+      const args = splitArgs(expr);
+      if (args.length < 2) return void 0;
+      const scope = buildScope(locals);
+      const list = evaluateExpression2(args[0], scope);
+      const field2 = toText(evaluateExpression2(args[1], scope));
+      const dir = args[2] ? toText(evaluateExpression2(args[2], scope)).toLowerCase() : "asc";
+      const mult = dir === "desc" ? -1 : 1;
+      const result = Array.isArray(list) ? [...list].sort((a, b) => {
+        const av = a && typeof a === "object" ? a[field2] : a;
+        const bv = b && typeof b === "object" ? b[field2] : b;
+        if (typeof av === "number" && typeof bv === "number") return (av - bv) * mult;
+        return toText(av).localeCompare(toText(bv)) * mult;
+      }) : [];
+      return finish(result, target, locals);
+    }
+  };
+  var listSliceCommand = {
+    prefix: ["list.slice"],
+    signature: "list.slice <array> <start> [end] [as <var>]",
+    description: "Return a shallow subarray slice from start to optional end index",
+    handler(statement, locals) {
+      if (!statement.startsWith("list.slice ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(11));
+      const args = splitArgs(expr);
+      if (args.length < 2) return void 0;
+      const scope = buildScope(locals);
+      const list = evaluateExpression2(args[0], scope);
+      const start = Number(evaluateExpression2(args[1], scope)) || 0;
+      const end = args[2] !== void 0 ? Number(evaluateExpression2(args[2], scope)) : void 0;
+      const result = Array.isArray(list) ? list.slice(start, end) : [];
+      return finish(result, target, locals);
+    }
+  };
+  var toJsonCommand = {
+    prefix: ["to-json"],
+    signature: "to-json <expr> [as <var>]",
+    description: "Serialize a value to a JSON string",
+    handler(statement, locals) {
+      if (!statement.startsWith("to-json ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(8));
+      if (!expr) return void 0;
+      const value = evaluateExpression2(expr, buildScope(locals));
+      return finish(JSON.stringify(value ?? null), target, locals);
+    }
+  };
+
   // src/builtins/index.ts
   var postfixMap = {};
   var prefixMap = {};
@@ -9278,6 +9562,14 @@ var __RuneWeb = (() => {
   registerCommand(fetchCommand);
   registerCommand(fetchJsonCommand);
   registerCommand(locationCommand);
+  registerCommand(strLowerCommand);
+  registerCommand(strTrimCommand);
+  registerCommand(strContainsCommand);
+  registerCommand(strSplitCommand);
+  registerCommand(strJoinCommand);
+  registerCommand(listSortByCommand);
+  registerCommand(listSliceCommand);
+  registerCommand(toJsonCommand);
   function handleWhen(statement, locals) {
     const whenIndex = statement.lastIndexOf(" when ");
     if (whenIndex === -1) return statement;

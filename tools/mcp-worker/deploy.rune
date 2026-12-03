@@ -15,6 +15,7 @@ script_name = "vectrune-mcp"
 source = "worker.rune"
 compatibility_date = "2025-03-01"
 custom_domain = "mcp.vectrune.com"
+root_post_path = "/mcp"
 preload = { "docs_index": "https://vectrune.com/docs-index.json" }
 preload_ttl_seconds = 300
 
@@ -47,7 +48,7 @@ run:
     tok_req = {"key": "cloudflare-api-token"}
     token = vault.get local tok_req
     options = {"api_token": token.value}
-    result = cloudflare.waf.apply mcp_limit options
+    result = cloudflare.waf_apply mcp_limit options
     respond 200 result
 
 @Route/GET /waf/status
@@ -55,7 +56,7 @@ run:
     tok_req = {"key": "cloudflare-api-token"}
     token = vault.get local tok_req
     options = {"api_token": token.value}
-    result = cloudflare.waf.status mcp_limit options
+    result = cloudflare.waf_status mcp_limit options
     respond 200 result
 
 @Route/GET /status
