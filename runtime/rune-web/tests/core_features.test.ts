@@ -135,6 +135,22 @@ describe('Core Rune-Web & Vect parity features', () => {
     expect(origBtn.childNodes[0].nodeValue).toBe('Pause');
     expect(fromRoot.childNodes[1]).toBe(origCanvas);
     expect(origCanvas.getAttribute('width')).toBe('1280');
+
+    // External enhancement scripts may attach dynamic `id` attributes (e.g. ARIA tab/panel IDs).
+    // Morphing against unkeyed template HTML must preserve those nodes in place rather than
+    // cloning and detaching live children such as embedded game iframes.
+    const origIframe = new MockEl('iframe', { class: 'example-preview', src: '/assets/games/test/index.html' });
+    const origPanel = new MockEl('div', { class: 'example-game-panel', id: 'game-example-1-panel-0' }, [origIframe]);
+    const fromEmbed = new MockEl('section', { class: 'web-example' }, [origPanel]);
+
+    const nextIframe = new MockEl('iframe', { class: 'example-preview', src: '/assets/games/test/index.html' });
+    const nextPanel = new MockEl('div', { class: 'example-game-panel' }, [nextIframe]);
+    const toEmbed = new MockEl('section', { class: 'web-example' }, [nextPanel]);
+
+    morphElementChildren(fromEmbed as unknown as Element, toEmbed as unknown as Element);
+
+    expect(fromEmbed.childNodes[0]).toBe(origPanel);
+    expect(origPanel.childNodes[0]).toBe(origIframe);
   });
 
   it('evaluates else if / else in actions and views, computed chains, watchers, and history statements', () => {

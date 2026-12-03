@@ -1,6 +1,6 @@
 // Keep each game's state while switching between play and its source files.
 (() => {
-  const initialized = new WeakSet();
+  const instances = new WeakMap();
   const readyHandlers = new WeakMap();
   let nextId = 0;
   window.addEventListener('message', event => {
@@ -9,33 +9,66 @@
     }
   });
 
+  function setAttr(el, name, value) {
+    if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+
+  function removeAttr(el, name) {
+    if (el && el.hasAttribute(name)) el.removeAttribute(name);
+  }
+
   function enhanceGames() {
     document.querySelectorAll('.web-example[data-game="true"]').forEach(example => {
-      if (initialized.has(example)) return;
-      initialized.add(example);
       const tabs = [...example.querySelectorAll('[data-example-tab]')];
       const panels = [example.querySelector('.example-game-panel'), example.querySelector('.example-source-panel')];
       const iframe = example.querySelector('.example-preview');
+      if (!iframe || !panels[0]) return;
+
+      const existing = instances.get(example);
+      if (existing) {
+        if (existing.iframe === iframe && existing.tab0 === tabs[0] && existing.panel0 === panels[0]) {
+          existing.reapply();
+          return;
+        }
+        existing.cleanup();
+      }
+
       const id = `game-example-${++nextId}`;
+      let activeIndex = 0;
       let resize;
 
+      function applyTabChrome() {
+        tabs.forEach((tab, index) => {
+          const panel = panels[index];
+          const tabId = `${id}-tab-${index}`;
+          const panelId = `${id}-panel-${index}`;
+          if (tab.id !== tabId) tab.id = tabId;
+          if (panel) {
+            if (panel.id !== panelId) panel.id = panelId;
+            setAttr(tab, 'aria-controls', panelId);
+            setAttr(panel, 'role', 'tabpanel');
+            setAttr(panel, 'aria-labelledby', tabId);
+          }
+        });
+      }
+
       function select(index, focus = false) {
-        example.dataset.activeTab = tabs[index].dataset.exampleTab;
+        activeIndex = index;
+        if (!tabs[index]) return;
+        if (example.dataset.activeTab !== tabs[index].dataset.exampleTab) {
+          example.dataset.activeTab = tabs[index].dataset.exampleTab;
+        }
         tabs.forEach((tab, i) => {
-          tab.setAttribute('aria-selected', String(i === index));
-          tab.tabIndex = i === index ? 0 : -1;
-          panels[i].hidden = i !== index;
+          setAttr(tab, 'aria-selected', String(i === index));
+          if (tab.tabIndex !== (i === index ? 0 : -1)) tab.tabIndex = i === index ? 0 : -1;
+          if (panels[i] && panels[i].hidden !== (i !== index)) panels[i].hidden = i !== index;
         });
         if (focus) tabs[index].focus();
         if (index === 0) requestAnimationFrame(() => resize?.());
       }
 
+      applyTabChrome();
       tabs.forEach((tab, index) => {
-        tab.id = `${id}-tab-${index}`;
-        panels[index].id = `${id}-panel-${index}`;
-        tab.setAttribute('aria-controls', panels[index].id);
-        panels[index].setAttribute('role', 'tabpanel');
-        panels[index].setAttribute('aria-labelledby', tab.id);
         tab.addEventListener('click', () => select(index));
         tab.addEventListener('keydown', event => {
           let target;
@@ -51,9 +84,9 @@
 
       // Same-origin exports let the cabinet grow when menus, touch controls,
       // fonts or responsive layouts change, without an inner scrollbar.
-      iframe.setAttribute('scrolling', 'no');
+      setAttr(iframe, 'scrolling', 'no');
       let observer;
-      let loaded = false, retiredDocument = null, legacyDocument = null;
+      let loaded = false, ready = false, problemKind = null, retiredDocument = null, legacyDocument = null;
       let poll = 0, slowTimer = 0;
       const loader = example.querySelector('.game-loader');
       const status = example.querySelector('.game-load-status');
@@ -66,48 +99,65 @@
         } catch { return null; }
       }
       function stopWaiting() { clearInterval(poll); clearTimeout(slowTimer); }
-      function reveal(doc) {
-        if (!loaded || !iframe.isConnected || doc !== documentForGame() || example.dataset.loadState === 'ready') return;
-        stopWaiting();
-        example.dataset.loadState = 'ready';
-        panels[0].setAttribute('aria-busy', 'false');
-        iframe.removeAttribute('inert');
-        iframe.removeAttribute('aria-hidden');
-        iframe.removeAttribute('tabindex');
-        if (loader) loader.hidden = true;
+      function applyReadyState() {
+        if (example.dataset.loadState !== 'ready') example.dataset.loadState = 'ready';
+        setAttr(panels[0], 'aria-busy', 'false');
+        removeAttr(iframe, 'inert');
+        removeAttr(iframe, 'aria-hidden');
+        removeAttr(iframe, 'tabindex');
+        if (loader && !loader.hidden) loader.hidden = true;
         resize?.();
+      }
+      function reveal(doc) {
+        if (!loaded || !iframe.isConnected || doc !== documentForGame()) return;
+        stopWaiting();
+        ready = true;
+        problemKind = null;
+        applyReadyState();
       }
       function checkReady() {
         if (!iframe.isConnected) { stopWaiting(); observer?.disconnect(); return; }
-        const doc = loaded && documentForGame();
+        const doc = documentForGame();
         if (!doc) return;
+        if (!loaded && (doc.readyState === 'complete' || doc.documentElement.dataset.runeGameState === 'ready')) {
+          loaded = true;
+          retiredDocument = null;
+          fit();
+        }
+        if (!loaded) return;
         if (doc.documentElement.dataset.runeGameState === 'ready') { reveal(doc); return; }
         if (doc.documentElement.dataset.runeGameState === 'loading' || legacyDocument === doc) return;
         // An older cached export has no handshake. Let navigation settle on the
         // host's clock; covered child frames can be throttled by the browser.
         const win = iframe.contentWindow;
-        if (win.__RunePixel || win.__RunePixel3D || win.runeWebApp) {
+        if (win.__RunePixel || win.__RunePixel3D || win.__RuneSprite2D || win.runeWebApp) {
           legacyDocument = doc;
           requestAnimationFrame(() => requestAnimationFrame(() => reveal(doc)));
         }
       }
       function showProblem(kind) {
-        if (example.dataset.loadState === 'ready') return;
-        example.dataset.loadState = kind;
-        if (status) status.textContent = kind === 'slow' ? status.dataset.slow : status.dataset.failed;
+        if (ready) return;
+        problemKind = kind;
+        if (example.dataset.loadState !== kind) example.dataset.loadState = kind;
+        if (status) {
+          const nextText = kind === 'slow' ? status.dataset.slow : status.dataset.failed;
+          if (status.textContent !== nextText) status.textContent = nextText;
+        }
         if (progress) progress.hidden = kind === 'error';
         if (retry) retry.hidden = false;
-        panels[0].setAttribute('aria-busy', kind === 'slow' ? 'true' : 'false');
+        setAttr(panels[0], 'aria-busy', kind === 'slow' ? 'true' : 'false');
       }
       function startWaiting() {
         stopWaiting();
+        ready = false;
+        problemKind = null;
         // Render behind the opaque loading panel: hiding the iframe itself can
         // suspend WebKit's first animation frame and prevent its ready signal.
-        example.dataset.loadState = 'loading';
-        panels[0].setAttribute('aria-busy', 'true');
-        iframe.setAttribute('inert', '');
-        iframe.setAttribute('aria-hidden', 'true');
-        iframe.tabIndex = -1;
+        if (example.dataset.loadState !== 'loading') example.dataset.loadState = 'loading';
+        setAttr(panels[0], 'aria-busy', 'true');
+        setAttr(iframe, 'inert', '');
+        setAttr(iframe, 'aria-hidden', 'true');
+        if (iframe.tabIndex !== -1) iframe.tabIndex = -1;
         if (loader) loader.hidden = false;
         if (status) status.textContent = status.dataset.loading;
         if (progress) progress.hidden = false;
@@ -153,6 +203,24 @@
         fit();
         checkReady();
       }
+      function reapply() {
+        applyTabChrome();
+        select(activeIndex);
+        setAttr(iframe, 'scrolling', 'no');
+        if (ready && documentForGame()) {
+          applyReadyState();
+        } else if (problemKind) {
+          showProblem(problemKind);
+        } else {
+          checkReady();
+        }
+      }
+      function cleanup() {
+        stopWaiting();
+        observer?.disconnect();
+      }
+
+      instances.set(example, { iframe, tab0: tabs[0], panel0: panels[0], reapply, cleanup });
       if (iframe.contentWindow) readyHandlers.set(iframe.contentWindow, checkReady);
       iframe.addEventListener('load', onLoad);
       iframe.addEventListener('error', () => { clearTimeout(slowTimer); showProblem('error'); });
@@ -177,6 +245,6 @@
       scheduled = false;
       enhanceGames();
     });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-load-state', 'inert', 'id'] });
   enhanceGames();
 })();
