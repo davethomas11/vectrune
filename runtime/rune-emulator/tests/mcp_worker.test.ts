@@ -317,5 +317,9 @@ describe('tools/mcp-worker/worker.rune', () => {
     expect(capped.status).toBe(200);
     const data = JSON.parse((capped.body as any).result.content[0].text);
     expect(data.results.length).toBeGreaterThan(0);
+    expect(data.truncated).toBe(true);
+    expect(data.terms_used).toBe(8);
+    expect(data.max_terms).toBe(8);
+    expect(data.note).toContain('8-term limit');
   });
 });

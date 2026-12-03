@@ -45,7 +45,7 @@ run:
 
     if method == "tools/list":
         tools = [
-            {"name": "search_vectrune_docs", "description": "Search the Vectrune reference manual (functions, declarations, fields, aliases, Rune-Web commands, and CLI options). Filter optionally by runtime or chapter.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "Search query (function name, declaration, field, alias, or keywords)."}, "runtime": {"type": "string", "description": "Optional runtime filter substring (e.g. 'Native', 'Rune-Web', 'CLI', 'Pixel')."}, "chapter": {"type": "string", "description": "Optional chapter ID or title (e.g. 'native', 'web', 'declarations', 'cli', 'language')."}, "limit": {"type": "integer", "description": "Maximum number of results to return (default 10, max 50).", "minimum": 1, "maximum": 50}}, "required": ["query"]}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}},
+            {"name": "search_vectrune_docs", "description": "Search the Vectrune reference manual (functions, declarations, fields, aliases, Rune-Web commands, and CLI options). Up to 8 whitespace-separated query terms are evaluated; filter optionally by runtime or chapter.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "Search query (function name, declaration, field, alias, or keywords; max 8 terms)."}, "runtime": {"type": "string", "description": "Optional runtime filter substring (e.g. 'Native', 'Rune-Web', 'CLI', 'Pixel')."}, "chapter": {"type": "string", "description": "Optional chapter ID or title (e.g. 'native', 'web', 'declarations', 'cli', 'language')."}, "limit": {"type": "integer", "description": "Maximum number of results to return (default 10, max 50).", "minimum": 1, "maximum": 50}}, "required": ["query"]}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}},
             {"name": "get_vectrune_entry", "description": "Fetch the full reference entry for a Vectrune symbol, alias, ID, or declaration field (e.g. 'memory.set', '@BackgroundJob', '@BackgroundJob.mode', 'increment', '++').", "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "Exact entry name, alias, ID, or '<Entry>.<field>' name."}}, "required": ["name"]}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}},
             {"name": "list_vectrune_guides", "description": "List all Vectrune conceptual and walkthrough guides with their route, summary, section titles, and canonical URL.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}},
             {"name": "get_vectrune_guide", "description": "Fetch the full content of a Vectrune guide (including runnable Rune examples and CLI commands) by route or label.", "inputSchema": {"type": "object", "properties": {"route": {"type": "string", "description": "Guide route or label (e.g. 'docs/getting-started', 'rest', 'Quickstart', 'storage')."}}, "required": ["route"]}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}}
@@ -162,7 +162,12 @@ run:
 
             sorted_hits = list.sort-by hits "score" "desc"
             shown = list.slice sorted_hits 0 limit
-            payload_text = to-json {"query": q_raw, "total_matches": hits.length, "results": shown}
+            truncated = false
+            note = ""
+            if raw_terms.length > 8:
+                truncated = true
+                note = "Query exceeded the 8-term limit; only the first 8 terms were evaluated."
+            payload_text = to-json {"query": q_raw, "terms_used": terms.length, "max_terms": 8, "truncated": truncated, "note": note, "total_matches": hits.length, "results": shown}
             respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": payload_text}], "isError": false}}
 
         if tool == "get_vectrune_entry":
