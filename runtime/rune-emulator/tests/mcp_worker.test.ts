@@ -293,4 +293,29 @@ describe('tools/mcp-worker/worker.rune', () => {
     const badMethod = rpc(app, { jsonrpc: '2.0', id: 34, method: 'nope/method' });
     expect((badMethod.body as any).error.code).toBe(-32601);
   });
+
+  it('rejects malformed payloads and caps excessive search terms cleanly', () => {
+    const app = makeApp();
+
+    const malformed = app.request({
+      method: 'POST',
+      path: '/mcp',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'not-valid-json',
+    });
+    expect(malformed.status).toBe(400);
+    expect((malformed.body as any).error.code).toBe(-32600);
+
+    // 50 repeated terms are capped to 8 without timing out or throwing
+    const hugeQuery = Array.from({ length: 50 }, () => 'memory').join(' ');
+    const capped = rpc(app, {
+      jsonrpc: '2.0',
+      id: 40,
+      method: 'tools/call',
+      params: { name: 'search_vectrune_docs', arguments: { query: hugeQuery } },
+    });
+    expect(capped.status).toBe(200);
+    const data = JSON.parse((capped.body as any).result.content[0].text);
+    expect(data.results.length).toBeGreaterThan(0);
+  });
 });

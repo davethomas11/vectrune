@@ -18,6 +18,13 @@ custom_domain = "mcp.vectrune.com"
 preload = { "docs_index": "https://vectrune.com/docs-index.json" }
 preload_ttl_seconds = 300
 
+@CloudflareWAF/mcp_limit
+hostname = "mcp.vectrune.com"
+requests_per_period = 20
+period = 10
+mitigation_timeout = 10
+description = "Rate limit public Vectrune MCP endpoint"
+
 @Route/POST /bundle
 run:
     options = parse-json body
@@ -33,6 +40,22 @@ run:
     token = vault.get local tok_req
     options = {"account_id": account.value, "api_token": token.value, "dry_run": req.dry_run}
     result = cloudflare.deploy mcp options
+    respond 200 result
+
+@Route/POST /waf/apply
+run:
+    tok_req = {"key": "cloudflare-api-token"}
+    token = vault.get local tok_req
+    options = {"api_token": token.value}
+    result = cloudflare.waf.apply mcp_limit options
+    respond 200 result
+
+@Route/GET /waf/status
+run:
+    tok_req = {"key": "cloudflare-api-token"}
+    token = vault.get local tok_req
+    options = {"api_token": token.value}
+    result = cloudflare.waf.status mcp_limit options
     respond 200 result
 
 @Route/GET /status

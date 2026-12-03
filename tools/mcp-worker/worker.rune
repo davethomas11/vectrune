@@ -16,9 +16,18 @@ run:
 @Route/POST /mcp
 run:
     req = parse-json body
+    has_method = is-set req.method
+    if has_method == false:
+        respond 400 {"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": "Invalid Request: expected JSON-RPC object with method"}}
     method = req.method
-    id = req.id
-    params = req.params
+    id = null
+    has_id = is-set req.id
+    if has_id == true:
+        id = req.id
+    params = {}
+    has_params = is-set req.params
+    if has_params == true:
+        params = req.params
 
     if method == "notifications/initialized":
         respond 202 ""
@@ -45,8 +54,14 @@ run:
 
     if method == "tools/call":
         index = memory.get docs_index
-        tool = params.name
-        args = params.arguments
+        tool = ""
+        has_tool = is-set params.name
+        if has_tool == true:
+            tool = params.name
+        args = {}
+        has_args = is-set params.arguments
+        if has_args == true:
+            args = params.arguments
 
         if tool == "search_vectrune_docs":
             q_raw = ""
@@ -54,7 +69,8 @@ run:
             if has_q == true:
                 q_raw = str.trim args.query
             q_lower = str.lower q_raw
-            terms = str.split q_lower
+            raw_terms = str.split q_lower
+            terms = list.slice raw_terms 0 8
             rt_lower = ""
             has_rt = is-set args.runtime
             if has_rt == true:
@@ -94,7 +110,8 @@ run:
                         e_name_l = str.lower entry.name
                         e_id_l = str.lower entry.id
                         e_sum_l = str.lower entry.summary
-                        e_blob = to-json entry
+                        e_aliases = str.join entry.aliases " "
+                        e_blob = entry.name + " " + entry.id + " " + e_aliases + " " + entry.signature + " " + entry.summary + " " + entry.runtime
                         e_blob_l = str.lower e_blob
                         all_match = true
                         for term in terms:
@@ -124,9 +141,7 @@ run:
                         for field in entry.fields:
                             f_full = entry.name + "." + field.name
                             f_full_l = str.lower f_full
-                            f_blob = to-json field
-                            f_blob_l = str.lower f_blob
-                            f_search = f_full_l + " " + f_blob_l
+                            f_search = str.lower (f_full + " " + field.type + " " + field.description + " " + entry.runtime)
                             f_match = true
                             for term in terms:
                                 has_ft = str.contains f_search term

@@ -18,7 +18,7 @@
         "url": "https://davethomas11.github.io/vectrune-cloudflare/",
         "source": "https://github.com/davethomas11/vectrune-cloudflare/blob/main/docs/usage.rune"
       },
-      "default_version": "0.1.1",
+      "default_version": "0.1.2",
       "releases": [
         {
           "version": "0.1.0",
@@ -31,6 +31,12 @@
           "tag": "v0.1.1",
           "commit": "08acd1a68ce00231d8ed66cbf41fc3aadaf42423",
           "url": "https://github.com/davethomas11/vectrune-cloudflare/releases/tag/v0.1.1"
+        },
+        {
+          "version": "0.1.2",
+          "tag": "v0.1.2",
+          "commit": "7021c6b2526f55c34a1e3b05582c544644486264",
+          "url": "https://github.com/davethomas11/vectrune-cloudflare/releases/tag/v0.1.2"
         }
       ]
     },
