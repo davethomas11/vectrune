@@ -30,7 +30,9 @@ const BUILTIN_NAMES = new Set([
   'is-set',
   'delete',
   'ws.id', 'ws.send', 'ws.broadcast', 'broadcast-websocket',
-  'stop', 'to-number', 'to-string', 'to-bool', 'uuid.v4', 'uuid', 'now', 'summarize',
+  'stop', 'to-number', 'to-string', 'to-bool', 'to-json', 'uuid.v4', 'uuid', 'now', 'summarize',
+  'str.lower', 'str.trim', 'str.contains', 'str.split', 'str.join',
+  'list.sort-by', 'list.slice',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -64,6 +66,21 @@ function parseRunSteps(lines: IndentedLine[], baseIndent: number): RunStep[] {
       const bodyIndent = bodyLines.length > 0 ? bodyLines[0].indent : baseIndent + 4;
       const body = parseRunSteps(bodyLines, bodyIndent);
       const step: RunStep = { kind: "if", condition, body };
+      steps.push(step);
+      continue;
+    }
+    const forMatch = text.match(/^for\s+([A-Za-z_][\w]*)\s+in\s+(.+):$/);
+    if (forMatch) {
+      const variable = forMatch[1];
+      const iterable = forMatch[2].trim();
+      const bodyLines: IndentedLine[] = [];
+      while (i < lines.length && lines[i].indent > baseIndent) {
+        bodyLines.push(lines[i]);
+        i++;
+      }
+      const bodyIndent = bodyLines.length > 0 ? bodyLines[0].indent : baseIndent + 4;
+      const body = parseRunSteps(bodyLines, bodyIndent);
+      const step: RunStep = { kind: "for", variable, iterable, body };
       steps.push(step);
       continue;
     }

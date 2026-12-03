@@ -3,7 +3,7 @@ import { parseBuiltinArgs } from '../parser/section-parser';
 // Executor — run a sequence of RunStep[] against a RequestContext
 // ============================================================================
 
-import type { RunStep, AssignmentStep, BuiltinStep, IfStep } from '../types';
+import type { RunStep, AssignmentStep, BuiltinStep, IfStep, ForStep } from '../types';
 import type { RequestContext } from './context';
 import { buildScopeFromContext } from './context';
 import { evaluateExpression, resolvePath, splitPathSegments, valueToString } from './evaluate';
@@ -124,6 +124,17 @@ function executeIfStep(step: IfStep, ctx: RequestContext): boolean {
   return true;
 }
 
+function executeForStep(step: ForStep, ctx: RequestContext): boolean {
+  const scope = buildScopeFromContext(ctx);
+  const iterable = evaluateExpression(step.iterable, scope);
+  if (!Array.isArray(iterable)) return true;
+  for (const item of iterable) {
+    ctx.state[step.variable] = item;
+    if (!executeSteps(step.body, ctx)) return false;
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Execute a raw step (push / other expressions)
 // ---------------------------------------------------------------------------
@@ -173,6 +184,9 @@ export function executeSteps(steps: RunStep[], ctx: RequestContext): boolean {
         break;
       case 'if':
         if (!executeIfStep(step, ctx)) return false;
+        break;
+      case 'for':
+        if (!executeForStep(step, ctx)) return false;
         break;
       case 'raw':
         if (!executeRawStep(step.text, ctx)) return false;

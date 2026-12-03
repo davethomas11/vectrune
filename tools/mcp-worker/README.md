@@ -14,15 +14,33 @@ Minimal, zero-database Cloudflare Worker serving a read-only Model Context Proto
 - `list_vectrune_guides()`
 - `get_vectrune_guide(route)`
 
-## Deploying to `mcp.vectrune.com`
+## Deploying from Local with `@CloudflareWorker` (Recommended)
 
-1. Keep `vectrune.com` registered in AWS Route 53 and delegate its nameservers to Cloudflare Free DNS (preserving your existing GitHub Pages records for `vectrune.com`).
-2. Uncomment the `[[routes]]` block in `wrangler.toml` for `mcp.vectrune.com`.
-3. Deploy with Wrangler:
+Deploy declaratively using the [`vectrune-cloudflare`](https://github.com/davethomas11/vectrune-cloudflare) native add-on — secrets stay in your local shell environment and never enter the repo.
+
+1. Install the add-on and approve the matching shared library (`libvectrune_cloudflare.dylib` on macOS, `.so` on Linux) from the [v0.1.0 release](https://github.com/davethomas11/vectrune-cloudflare/releases/tag/v0.1.0) or a local build:
 
 ```sh
 cd tools/mcp-worker
-npx wrangler deploy
+vectrune deps add https://github.com/davethomas11/vectrune-cloudflare.git --name cloudflare --tag v0.1.0
+vectrune deps install
+vectrune native approve cloudflare /path/to/libvectrune_cloudflare.dylib
+```
+
+2. Export your Cloudflare credentials locally:
+
+```sh
+export CLOUDFLARE_ACCOUNT_ID="your-account-id"
+export CLOUDFLARE_API_TOKEN="your-api-token"
+```
+
+3. Start the local deployment controller (`deploy.rune`) and trigger a deploy:
+
+```sh
+vectrune deploy.rune
+# In another terminal:
+curl -sS -X POST http://127.0.0.1:3199/deploy -H 'Content-Type: application/json' -d '{}'
+curl -sS http://127.0.0.1:3199/status
 ```
 
 4. Optionally add a Cloudflare Free WAF Rate Limiting rule on `mcp.vectrune.com` (e.g., 60 requests/minute per IP) so abusive traffic is blocked before invoking the Worker.

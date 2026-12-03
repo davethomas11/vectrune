@@ -377,6 +377,71 @@ export function executeBuiltin(
     if (assignTarget) ctx.state[assignTarget] = result;
     return result;
   }
+  if (name === "to-json") {
+    const raw = args.join(" ").trim();
+    const val = evaluateExpression(raw, scope);
+    const result = JSON.stringify(val ?? null);
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
+  if (name === "str.lower") {
+    const val = evaluateExpression(args.join(" ").trim(), scope);
+    const result = valueToString(val).toLowerCase();
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
+  if (name === "str.trim") {
+    const val = evaluateExpression(args.join(" ").trim(), scope);
+    const result = valueToString(val).trim();
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
+  if (name === "str.contains") {
+    const hay = valueToString(evaluateExpression(args[0] ?? "", scope));
+    const needle = valueToString(evaluateExpression(args.slice(1).join(" "), scope));
+    const result = hay.includes(needle);
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
+  if (name === "str.split") {
+    const text = valueToString(evaluateExpression(args[0] ?? "", scope));
+    const result = args.length >= 2
+      ? text.split(valueToString(evaluateExpression(args.slice(1).join(" "), scope)))
+      : (text.trim() ? text.trim().split(/\s+/) : []);
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
+  if (name === "str.join") {
+    const list = evaluateExpression(args[0] ?? "", scope);
+    const sep = args.length >= 2 ? valueToString(evaluateExpression(args.slice(1).join(" "), scope)) : "";
+    const result = Array.isArray(list) ? list.map(valueToString).join(sep) : "";
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
+  if (name === "list.sort-by") {
+    const list = evaluateExpression(args[0] ?? "", scope);
+    const field = valueToString(evaluateExpression(args[1] ?? "", scope));
+    const dir = args[2] ? valueToString(evaluateExpression(args[2], scope)).toLowerCase() : "asc";
+    const mult = dir === "desc" ? -1 : 1;
+    const result = Array.isArray(list)
+      ? [...list].sort((a, b) => {
+          const av = (a && typeof a === "object") ? (a as Record<string, unknown>)[field] : a;
+          const bv = (b && typeof b === "object") ? (b as Record<string, unknown>)[field] : b;
+          if (typeof av === "number" && typeof bv === "number") return (av - bv) * mult;
+          return valueToString(av).localeCompare(valueToString(bv)) * mult;
+        })
+      : [];
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
+  if (name === "list.slice") {
+    const list = evaluateExpression(args[0] ?? "", scope);
+    const start = Number(evaluateExpression(args[1] ?? "0", scope)) || 0;
+    const end = args[2] !== undefined ? Number(evaluateExpression(args[2], scope)) : undefined;
+    const result = Array.isArray(list) ? list.slice(start, end) : [];
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
   if (name === "uuid.v4" || name === "uuid") {
     const result = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
       const r = Math.random() * 16 | 0;
@@ -431,7 +496,9 @@ const KNOWN_BUILTINS = new Set([
   'load-rune',
   'is-set',
   'delete',
-  'stop', 'to-number', 'to-string', 'to-bool', 'uuid.v4', 'uuid', 'now', 'summarize',
+  'stop', 'to-number', 'to-string', 'to-bool', 'to-json', 'uuid.v4', 'uuid', 'now', 'summarize',
+  'str.lower', 'str.trim', 'str.contains', 'str.split', 'str.join',
+  'list.sort-by', 'list.slice',
 ]);
 
 export function isBuiltin(name: string): boolean {

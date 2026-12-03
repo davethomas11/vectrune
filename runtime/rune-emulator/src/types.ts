@@ -80,6 +80,7 @@ export type RunStep =
   | AssignmentStep
   | BuiltinStep
   | IfStep
+  | ForStep
   | RawStep;
 
 export interface AssignmentStep {
@@ -102,6 +103,15 @@ export interface IfStep {
   kind: 'if';
   /** Condition expression */
   condition: string;
+  body: RunStep[];
+}
+
+export interface ForStep {
+  kind: 'for';
+  /** Loop variable name */
+  variable: string;
+  /** Expression evaluating to an array */
+  iterable: string;
   body: RunStep[];
 }
 

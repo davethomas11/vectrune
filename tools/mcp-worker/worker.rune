@@ -1,0 +1,243 @@
+@App
+name = Vectrune Public MCP Worker
+type = REST
+cors = *
+
+@Route/GET /
+run:
+    index = memory.get docs_index
+    respond 200 {"name": "vectrune-mcp-rune", "version": "0.1.0", "protocol": "MCP Streamable HTTP (JSON-RPC 2.0 over POST)", "docs_index": "https://vectrune.com/docs-index.json", "counts": index.counts, "tools": ["search_vectrune_docs", "get_vectrune_entry", "list_vectrune_guides", "get_vectrune_guide"]}
+
+@Route/GET /mcp
+run:
+    index = memory.get docs_index
+    respond 200 {"name": "vectrune-mcp-rune", "version": "0.1.0", "protocol": "MCP Streamable HTTP (JSON-RPC 2.0 over POST)", "docs_index": "https://vectrune.com/docs-index.json", "counts": index.counts, "tools": ["search_vectrune_docs", "get_vectrune_entry", "list_vectrune_guides", "get_vectrune_guide"]}
+
+@Route/POST /mcp
+run:
+    req = parse-json body
+    has_method = is-set req.method
+    if has_method == false:
+        respond 400 {"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": "Invalid Request: expected JSON-RPC object with method"}}
+    method = req.method
+    id = null
+    has_id = is-set req.id
+    if has_id == true:
+        id = req.id
+    params = {}
+    has_params = is-set req.params
+    if has_params == true:
+        params = req.params
+
+    if method == "notifications/initialized":
+        respond 202 ""
+
+    if method == "initialize":
+        proto = "2025-03-26"
+        if params.protocolVersion == "2024-11-05":
+            proto = "2024-11-05"
+        if params.protocolVersion == "2025-06-18":
+            proto = "2025-06-18"
+        respond 200 {"jsonrpc": "2.0", "id": id, "result": {"protocolVersion": proto, "capabilities": {"tools": {}}, "serverInfo": {"name": "vectrune-mcp-rune", "version": "0.1.0"}}}
+
+    if method == "ping":
+        respond 200 {"jsonrpc": "2.0", "id": id, "result": {}}
+
+    if method == "tools/list":
+        tools = [
+            {"name": "search_vectrune_docs", "description": "Search the Vectrune reference manual (functions, declarations, fields, aliases, Rune-Web commands, and CLI options). Up to 8 whitespace-separated query terms are evaluated; filter optionally by runtime or chapter.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "Search query (function name, declaration, field, alias, or keywords; max 8 terms)."}, "runtime": {"type": "string", "description": "Optional runtime filter substring (e.g. 'Native', 'Rune-Web', 'CLI', 'Pixel')."}, "chapter": {"type": "string", "description": "Optional chapter ID or title (e.g. 'native', 'web', 'declarations', 'cli', 'language')."}, "limit": {"type": "integer", "description": "Maximum number of results to return (default 10, max 50).", "minimum": 1, "maximum": 50}}, "required": ["query"]}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}},
+            {"name": "get_vectrune_entry", "description": "Fetch the full reference entry for a Vectrune symbol, alias, ID, or declaration field (e.g. 'memory.set', '@BackgroundJob', '@BackgroundJob.mode', 'increment', '++').", "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "Exact entry name, alias, ID, or '<Entry>.<field>' name."}}, "required": ["name"]}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}},
+            {"name": "list_vectrune_guides", "description": "List all Vectrune conceptual and walkthrough guides with their route, summary, section titles, and canonical URL.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}},
+            {"name": "get_vectrune_guide", "description": "Fetch the full content of a Vectrune guide (including runnable Rune examples and CLI commands) by route or label.", "inputSchema": {"type": "object", "properties": {"route": {"type": "string", "description": "Guide route or label (e.g. 'docs/getting-started', 'rest', 'Quickstart', 'storage')."}}, "required": ["route"]}, "annotations": {"readOnlyHint": true, "idempotentHint": true, "openWorldHint": false}}
+        ]
+        respond 200 {"jsonrpc": "2.0", "id": id, "result": {"tools": tools}}
+
+    if method == "tools/call":
+        index = memory.get docs_index
+        tool = ""
+        has_tool = is-set params.name
+        if has_tool == true:
+            tool = params.name
+        args = {}
+        has_args = is-set params.arguments
+        if has_args == true:
+            args = params.arguments
+
+        if tool == "search_vectrune_docs":
+            q_raw = ""
+            has_q = is-set args.query
+            if has_q == true:
+                q_raw = str.trim args.query
+            q_lower = str.lower q_raw
+            raw_terms = str.split q_lower
+            terms = list.slice raw_terms 0 8
+            rt_lower = ""
+            has_rt = is-set args.runtime
+            if has_rt == true:
+                rt_raw = str.trim args.runtime
+                rt_lower = str.lower rt_raw
+            ch_lower = ""
+            has_ch = is-set args.chapter
+            if has_ch == true:
+                ch_raw = str.trim args.chapter
+                ch_lower = str.lower ch_raw
+            limit = 10
+            has_lim = is-set args.limit
+            if has_lim == true:
+                if args.limit > 0:
+                    limit = args.limit
+            if limit > 50:
+                limit = 50
+
+            hits = []
+            for entry in index.entries:
+                ch_ok = true
+                if ch_lower != "":
+                    e_cat = str.lower entry.category
+                    e_ct = str.lower entry.category_title
+                    cat_match = str.contains e_ct ch_lower
+                    if e_cat != ch_lower:
+                        if cat_match == false:
+                            ch_ok = false
+
+                rt_ok = true
+                if rt_lower != "":
+                    e_rt = str.lower entry.runtime
+                    rt_ok = str.contains e_rt rt_lower
+
+                if ch_ok == true:
+                    if rt_ok == true:
+                        e_name_l = str.lower entry.name
+                        e_id_l = str.lower entry.id
+                        e_sum_l = str.lower entry.summary
+                        e_aliases = str.join entry.aliases " "
+                        e_blob = entry.name + " " + entry.id + " " + e_aliases + " " + entry.signature + " " + entry.summary + " " + entry.runtime
+                        e_blob_l = str.lower e_blob
+                        all_match = true
+                        for term in terms:
+                            has_term = str.contains e_blob_l term
+                            if has_term == false:
+                                all_match = false
+                        if all_match == true:
+                            score = 0
+                            if q_lower != "":
+                                if e_name_l == q_lower:
+                                    score = score + 1000
+                                if e_id_l == q_lower:
+                                    score = score + 1000
+                                for alias in entry.aliases:
+                                    al_l = str.lower alias
+                                    if al_l == q_lower:
+                                        score = score + 500
+                                for term in terms:
+                                    in_name = str.contains e_name_l term
+                                    if in_name == true:
+                                        score = score + 40
+                                    in_sum = str.contains e_sum_l term
+                                    if in_sum == true:
+                                        score = score + 10
+                            hits.push({"score": score, "kind": "entry", "name": entry.name, "category": entry.category_title, "runtime": entry.runtime, "signature": entry.signature, "summary": entry.summary, "url": entry.url})
+
+                        for field in entry.fields:
+                            f_full = entry.name + "." + field.name
+                            f_full_l = str.lower f_full
+                            f_search = str.lower (f_full + " " + field.type + " " + field.description + " " + entry.runtime)
+                            f_match = true
+                            for term in terms:
+                                has_ft = str.contains f_search term
+                                if has_ft == false:
+                                    f_match = false
+                            if f_match == true:
+                                f_score = 0
+                                if f_full_l == q_lower:
+                                    f_score = f_score + 950
+                                f_name_l = str.lower field.name
+                                if f_name_l == q_lower:
+                                    f_score = f_score + 400
+                                for term in terms:
+                                    in_ff = str.contains f_full_l term
+                                    if in_ff == true:
+                                        f_score = f_score + 30
+                                hits.push({"score": f_score, "kind": "field", "name": f_full, "category": entry.category_title, "runtime": entry.runtime, "signature": field.name + " = " + field.type + " (default: " + field.default + ")", "summary": field.description, "url": field.url})
+
+            sorted_hits = list.sort-by hits "score" "desc"
+            shown = list.slice sorted_hits 0 limit
+            truncated = false
+            note = ""
+            if raw_terms.length > 8:
+                truncated = true
+                note = "Query exceeded the 8-term limit; only the first 8 terms were evaluated."
+            payload_text = to-json {"query": q_raw, "terms_used": terms.length, "max_terms": 8, "truncated": truncated, "note": note, "total_matches": hits.length, "results": shown}
+            respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": payload_text}], "isError": false}}
+
+        if tool == "get_vectrune_entry":
+            target_raw = ""
+            has_name = is-set args.name
+            if has_name == true:
+                target_raw = str.trim args.name
+            target = str.lower target_raw
+            if target == "":
+                respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": "Parameter 'name' is required."}], "isError": true}}
+
+            for entry in index.entries:
+                en = str.lower entry.name
+                eid = str.lower entry.id
+                if en == target:
+                    entry_text = to-json entry
+                    respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": entry_text}], "isError": false}}
+                if eid == target:
+                    entry_text = to-json entry
+                    respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": entry_text}], "isError": false}}
+                for alias in entry.aliases:
+                    al = str.lower alias
+                    if al == target:
+                        entry_text = to-json entry
+                        respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": entry_text}], "isError": false}}
+                for field in entry.fields:
+                    ff = str.lower (entry.name + "." + field.name)
+                    if ff == target:
+                        field_text = to-json {"parent": entry.name, "parent_url": entry.url, "category": entry.category_title, "runtime": entry.runtime, "field": field}
+                        respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": field_text}], "isError": false}}
+
+            respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": "No Vectrune reference entry found for '" + target_raw + "'."}], "isError": true}}
+
+        if tool == "list_vectrune_guides":
+            summaries = []
+            for guide in index.guides:
+                section_titles = []
+                for sec in guide.sections:
+                    section_titles.push(sec.title)
+                summaries.push({"route": guide.route, "label": guide.label, "title": guide.title, "description": guide.description, "url": guide.url, "sections": section_titles})
+            guides_text = to-json {"total": summaries.length, "guides": summaries}
+            respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": guides_text}], "isError": false}}
+
+        if tool == "get_vectrune_guide":
+            route_raw = ""
+            has_route = is-set args.route
+            if has_route == true:
+                route_raw = str.trim args.route
+            route_l = str.lower route_raw
+            if route_l == "":
+                respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": "Parameter 'route' is required."}], "isError": true}}
+            prefixed = "docs/" + route_l
+            for guide in index.guides:
+                gr = str.lower guide.route
+                gl = str.lower guide.label
+                gt = str.lower guide.title
+                if gr == route_l:
+                    g_text = to-json guide
+                    respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": g_text}], "isError": false}}
+                if gr == prefixed:
+                    g_text = to-json guide
+                    respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": g_text}], "isError": false}}
+                if gl == route_l:
+                    g_text = to-json guide
+                    respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": g_text}], "isError": false}}
+                if gt == route_l:
+                    g_text = to-json guide
+                    respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": g_text}], "isError": false}}
+            respond 200 {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": "No Vectrune guide found for '" + route_raw + "'."}], "isError": true}}
+
+        respond 200 {"jsonrpc": "2.0", "id": id, "error": {"code": -32602, "message": "Unknown tool"}}
+
+    respond 200 {"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "Method not found"}}

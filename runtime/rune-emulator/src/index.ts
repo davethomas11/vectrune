@@ -194,6 +194,7 @@ function formatDocumentStep(step: import('./types').RunStep): unknown {
   if (step.kind === 'raw') return step.text;
   if (step.kind === 'assignment') return `${step.lhs} = ${step.rhs}`;
   if (step.kind === 'if') return { [`if ${step.condition}`]: step.body.map(formatDocumentStep) };
+  if (step.kind === 'for') return { [`for ${step.variable} in ${step.iterable}`]: step.body.map(formatDocumentStep) };
   return `${step.name} ${step.args.map(arg => arg.includes(' ') && !arg.startsWith('"') ? '"' + arg + '"' : arg).join(' ')}`.trim();
 }
 

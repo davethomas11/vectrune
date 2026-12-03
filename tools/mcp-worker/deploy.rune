@@ -1,0 +1,80 @@
+import "pkg:vault"
+import "pkg:cloudflare"
+
+@App
+type = REST
+port = 3199
+
+@Vault/local
+type = "local"
+service = "vectrune"
+allow_keys = ["cloudflare-account-id", "cloudflare-api-token"]
+
+@CloudflareWorker/mcp
+script_name = "vectrune-mcp"
+source = "worker.rune"
+compatibility_date = "2025-03-01"
+custom_domain = "mcp.vectrune.com"
+root_post_path = "/mcp"
+preload = { "docs_index": "https://vectrune.com/docs-index.json" }
+preload_ttl_seconds = 300
+
+@CloudflareWAF/mcp_limit
+hostname = "mcp.vectrune.com"
+requests_per_period = 20
+period = 10
+mitigation_timeout = 10
+description = "Rate limit public Vectrune MCP endpoint"
+
+@Route/POST /bundle
+run:
+    options = parse-json body
+    report = cloudflare.bundle mcp options
+    respond 200 report
+
+@Route/POST /deploy
+run:
+    req = parse-json body
+    acct_req = {"key": "cloudflare-account-id"}
+    tok_req = {"key": "cloudflare-api-token"}
+    account = vault.get local acct_req
+    token = vault.get local tok_req
+    options = {"account_id": account.value, "api_token": token.value, "dry_run": req.dry_run}
+    result = cloudflare.deploy mcp options
+    respond 200 result
+
+@Route/POST /waf/apply
+run:
+    tok_req = {"key": "cloudflare-api-token"}
+    token = vault.get local tok_req
+    options = {"api_token": token.value}
+    result = cloudflare.waf_apply mcp_limit options
+    respond 200 result
+
+@Route/GET /waf/status
+run:
+    tok_req = {"key": "cloudflare-api-token"}
+    token = vault.get local tok_req
+    options = {"api_token": token.value}
+    result = cloudflare.waf_status mcp_limit options
+    respond 200 result
+
+@Route/GET /status
+run:
+    acct_req = {"key": "cloudflare-account-id"}
+    tok_req = {"key": "cloudflare-api-token"}
+    account = vault.get local acct_req
+    token = vault.get local tok_req
+    options = {"account_id": account.value, "api_token": token.value}
+    status = cloudflare.status mcp options
+    respond 200 status
+
+@Route/DELETE /worker
+run:
+    acct_req = {"key": "cloudflare-account-id"}
+    tok_req = {"key": "cloudflare-api-token"}
+    account = vault.get local acct_req
+    token = vault.get local tok_req
+    options = {"account_id": account.value, "api_token": token.value}
+    result = cloudflare.delete mcp options
+    respond 200 result

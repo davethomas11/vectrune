@@ -28,6 +28,7 @@ pub mod builtin {
     #[cfg(not(target_arch = "wasm32"))]
     pub mod ws;
     pub mod coercion;
+    pub mod str_list;
     pub mod summarize;
 }
 pub mod path_utils;
@@ -74,7 +75,8 @@ pub fn is_builtin(name: &str) -> bool {
         "memory.set", "get-memory", "memory.get", "clear-memory", "memory.clear",
         "del-memory", "memory.del", "append", "memory.append", "delete", "is-set",
         "return", "#",
-        "to-number", "to-string", "to-bool", "uuid.v4", "uuid", "now", "summarize", "fetch", "fetch-json"
+        "to-number", "to-string", "to-bool", "to-json", "uuid.v4", "uuid", "now", "summarize", "fetch", "fetch-json",
+        "str.lower", "str.trim", "str.contains", "str.split", "str.join", "list.sort-by", "list.slice"
     ];
 
     core_builtins.contains(&name) || ws_builtins.contains(&name) || db_builtins.contains(&name)
@@ -572,6 +574,14 @@ pub async fn call_builtin(
         "to-number" => builtin_to_number(args, assign_to, ctx),
         "to-string" => builtin_to_string(args, assign_to, ctx),
         "to-bool" => builtin_to_bool(args, assign_to, ctx),
+        "to-json" => builtin::str_list::builtin_to_json(args, assign_to, ctx),
+        "str.lower" => builtin::str_list::builtin_str_lower(args, assign_to, ctx),
+        "str.trim" => builtin::str_list::builtin_str_trim(args, assign_to, ctx),
+        "str.contains" => builtin::str_list::builtin_str_contains(args, assign_to, ctx),
+        "str.split" => builtin::str_list::builtin_str_split(args, assign_to, ctx),
+        "str.join" => builtin::str_list::builtin_str_join(args, assign_to, ctx),
+        "list.sort-by" => builtin::str_list::builtin_list_sort_by(args, assign_to, ctx),
+        "list.slice" => builtin::str_list::builtin_list_slice(args, assign_to, ctx),
         "uuid.v4" | "uuid" => builtin_uuid_v4(args, assign_to, ctx),
         "now" => builtin_now(args, assign_to, ctx),
         "summarize" => builtin::summarize::builtin_summarize(args, ctx, assign_to),
