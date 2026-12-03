@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.3.16",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-02",
+      "github_tag": true,
+      "published_on": "2026-12-03",
       "summary": "Vectrune adds declarative @App type = MCP servers, strict === and !== equality, portable str.*/list.*/to-json builtins, official multi-arch Docker images, and finished IntelliJ and VS Code plugins.",
       "highlights": [
         {
