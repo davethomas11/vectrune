@@ -30,6 +30,16 @@ import { parseJsonCommand } from "./parse_json";
 import { fetchCommand, fetchJsonCommand } from "./fetch";
 import { startTimerCommand, stopTimerCommand } from "./timer";
 import { locationCommand } from "./location";
+import {
+  strLowerCommand,
+  strTrimCommand,
+  strContainsCommand,
+  strSplitCommand,
+  strJoinCommand,
+  listSortByCommand,
+  listSliceCommand,
+  toJsonCommand,
+} from "./str_list";
 
 /** Register a builtin command */
 export function registerCommand(cmd: BuiltinCommand): void {
@@ -69,6 +79,14 @@ registerCommand(parseJsonCommand);
 registerCommand(fetchCommand);
 registerCommand(fetchJsonCommand);
 registerCommand(locationCommand);
+registerCommand(strLowerCommand);
+registerCommand(strTrimCommand);
+registerCommand(strContainsCommand);
+registerCommand(strSplitCommand);
+registerCommand(strJoinCommand);
+registerCommand(listSortByCommand);
+registerCommand(listSliceCommand);
+registerCommand(toJsonCommand);
 
 /**
  * Process conditional 'when' suffix.

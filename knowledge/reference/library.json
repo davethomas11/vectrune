@@ -1663,6 +1663,158 @@
       "fields": []
     },
     {
+      "id": "to-json",
+      "category": "native",
+      "name": "to-json",
+      "signature": "result = to-json <value>",
+      "summary": "Serialize a context value, object, or array to a compact JSON string.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "Compact JSON string representation of the resolved value.",
+      "errors": "",
+      "example": "encoded = to-json payload",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
+      "id": "str-lower",
+      "category": "native",
+      "name": "str.lower",
+      "signature": "result = str.lower <value>",
+      "summary": "Convert a string value to lowercase.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "Lowercased UTF-8 string.",
+      "errors": "",
+      "example": "normalized = str.lower query",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
+      "id": "str-trim",
+      "category": "native",
+      "name": "str.trim",
+      "signature": "result = str.trim <value>",
+      "summary": "Strip leading and trailing whitespace from a string.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "Trimmed string.",
+      "errors": "",
+      "example": "clean = str.trim raw_input",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
+      "id": "str-contains",
+      "category": "native",
+      "name": "str.contains",
+      "signature": "result = str.contains <haystack> <needle>",
+      "summary": "Check whether a string contains a substring.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "Boolean true when needle appears in haystack; otherwise false.",
+      "errors": "",
+      "example": "matched = str.contains summary \"rest\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
+      "id": "str-split",
+      "category": "native",
+      "name": "str.split",
+      "signature": "result = str.split <text> [separator]",
+      "summary": "Split a string into an array on whitespace or an explicit separator.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "Array of string parts.",
+      "errors": "",
+      "example": "terms = str.split query",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
+      "id": "str-join",
+      "category": "native",
+      "name": "str.join",
+      "signature": "result = str.join <array> [separator]",
+      "summary": "Join array elements into a single string with an optional separator.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "Joined string; non-array inputs return an empty string.",
+      "errors": "",
+      "example": "slug = str.join words \"-\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
+      "id": "list-sort-by",
+      "category": "native",
+      "name": "list.sort-by",
+      "signature": "result = list.sort-by <array> <field> [asc|desc]",
+      "summary": "Return a new array sorted by a numeric or string object field.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "New sorted array; ascending by default, or descending when \"desc\" is passed.",
+      "errors": "",
+      "example": "ranked = list.sort-by hits \"score\" \"desc\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
+      "id": "list-slice",
+      "category": "native",
+      "name": "list.slice",
+      "signature": "result = list.slice <array> <start> [end]",
+      "summary": "Return a subarray slice from start index to optional end index.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "New sliced array.",
+      "errors": "",
+      "example": "top = list.slice ranked 0 10",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
       "id": "uuid-v4",
       "category": "native",
       "name": "uuid.v4",
