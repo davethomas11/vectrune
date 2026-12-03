@@ -37,7 +37,10 @@ use crate::builtins::builtin::commands::builtin_append;
 use crate::builtins::builtin::coercion::{
     builtin_now, builtin_to_bool, builtin_to_number, builtin_to_string, builtin_uuid_v4,
 };
-use crate::builtins::builtin::memory::{builtin_clear_memory, builtin_del_memory, builtin_get_memory, builtin_set_memory};
+use crate::builtins::builtin::memory::{
+    builtin_cas_memory, builtin_clear_memory, builtin_del_memory, builtin_get_memory,
+    builtin_push_memory, builtin_set_memory,
+};
 use crate::core::AppState;
 use crate::util::{json_to_xml, log, LogLevel};
 use builtin::csv::{builtin_csv_append, builtin_csv_read, builtin_csv_write};
@@ -73,7 +76,7 @@ pub fn is_builtin(name: &str) -> bool {
         "func", "log", "respond", "parse-json", "validate", "verify", "csv.read", "csv.write",
         "csv.append", "json.read", "load-rune", "rune.parse", "rune.format", "set-memory",
         "memory.set", "get-memory", "memory.get", "clear-memory", "memory.clear",
-        "del-memory", "memory.del", "append", "memory.append", "delete", "is-set",
+        "del-memory", "memory.del", "memory.push", "memory.cas", "append", "memory.append", "delete", "is-set",
         "return", "#",
         "to-number", "to-string", "to-bool", "to-json", "uuid.v4", "uuid", "now", "summarize", "fetch", "fetch-json",
         "str.lower", "str.trim", "str.contains", "str.split", "str.join", "list.sort-by", "list.slice"
@@ -297,7 +300,10 @@ pub async fn call_builtin(
     }
 
     // Handle method-style calls like "users.find", "users.find-index", "users.remove"
-    if let Some(dot_pos) = name.find('.') {
+    if let Some(dot_pos) = (!is_builtin(name))
+        .then(|| name.find('.'))
+        .flatten()
+    {
         let target = &name[..dot_pos];
         let method = &name[dot_pos + 1..];
 
@@ -561,6 +567,8 @@ pub async fn call_builtin(
         "get-memory" | "memory.get" => builtin_get_memory(args, assign_to, ctx).await,
         "clear-memory" | "memory.clear" => builtin_clear_memory(args, ctx).await,
         "del-memory" | "memory.del" => builtin_del_memory(args, ctx).await,
+        "memory.push" => builtin_push_memory(args, assign_to, ctx).await,
+        "memory.cas" => builtin_cas_memory(args, assign_to, ctx).await,
         "append" | "memory.append" => builtin_append(args, assign_to, ctx).await,
         "delete" if args.first().is_some_and(|n| crate::core::is_value_name(&app_state.doc, n)) => {
             BuiltinResult::Error(format!("cannot delete '{}': names declared in @Values are read-only", args[0]))

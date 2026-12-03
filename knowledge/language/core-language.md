@@ -423,18 +423,25 @@ See the [response presence example](../../examples/language/presence_check.rune)
 
 ## Shared memory keys
 
-In native Rune, `memory.set key record` and `memory.get key` use the literal
-key `key`. Quoted keys also identify literal entries. To choose a key from
-the current context, add `--key-from-context` after the arguments.
+In native Rune, `memory.set key record`, `memory.get key`, `memory.del key`,
+`memory.push key item`, and `memory.cas key expected next` use the literal key
+`key`. Quoted keys also identify literal entries. To choose a key from the
+current context, add `--key-from-context` after the positional arguments.
 
 ```rune
-memory.set path.params.id record --key-from-context
+memory.set path.params.id record --key-from-context --ttl 300
 stored = memory.get path.params.id --key-from-context
+items = memory.push path.params.id item --key-from-context
+swapped = memory.cas path.params.id expected next --key-from-context
+memory.del path.params.id --key-from-context
 ```
 
-The key path must resolve to a nonempty string. An invalid path or value
-stops the operation with a builtin error. For a context key, supply the value
-argument explicitly when writing. Shared memory is process-local.
+The key path must resolve to a nonempty string. An invalid path, unknown flag,
+or extra argument stops the operation with a builtin error. For a context key,
+supply the value argument explicitly when writing. Use `memory.push` for atomic
+list appends or `memory.cas` for atomic compare-and-set under concurrent
+requests, and pass `--ttl <seconds>` on writes to expire per-user records
+automatically. Shared memory is process-local.
 Run `vectrune test examples/data/memory/learner_records.test.rune` to try two
 independent learner records.
 

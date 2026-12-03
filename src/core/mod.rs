@@ -1221,6 +1221,8 @@ fn is_known_command_name(ctx: &Context, name: &str) -> bool {
             | "memory.clear"
             | "del-memory"
             | "memory.del"
+            | "memory.push"
+            | "memory.cas"
             | "delete"
             | "is-set"
             | "append"
