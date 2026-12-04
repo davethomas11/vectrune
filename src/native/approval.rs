@@ -88,7 +88,7 @@ pub(crate) fn private_dir(path: &Path, create: bool) -> Result<()> {
 }
 
 #[cfg(not(unix))]
-fn private_dir(_path: &Path, _create: bool) -> Result<()> {
+pub(crate) fn private_dir(_path: &Path, _create: bool) -> Result<()> {
     anyhow::bail!("native approval is not yet supported on this platform")
 }
 
