@@ -59,9 +59,12 @@ catalog default. It uses the same `--repository INDEX_URL` option and works
 outside a project.
 
 For the official catalog, submit each package as
-`teaching_website/artifacts/packages/<id>.json` and validate with
-`python3 teaching_website/artifacts_metadata.py`. The Pages build produces
-the public v1 index and catalog cards from these files.
+`teaching_website/artifacts/packages/<id>.json`. Copy an existing entry as
+a starting point, match the filename to the lowercase package ID, and list the
+published release's exact commit. Run
+`python3 teaching_website/artifacts_metadata.py` before opening the pull
+request. The Pages build produces the public v1 index and catalog cards from
+these files.
 
 For a direct Git URL, declare the dependency first and then install it:
 

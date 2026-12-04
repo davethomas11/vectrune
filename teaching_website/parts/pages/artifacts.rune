@@ -54,14 +54,18 @@ view:
             p "%i18n.Artifacts.usage_listing%"
         section .card .artifact-authoring-section:
             h2 "%i18n.Artifacts.submit_title%"
-            p "%i18n.Artifacts.submit_body%"
-            p "%i18n.Artifacts.submit_details%"
-            p "%i18n.Artifacts.automate_versions%"
+            ol:
+                li "%i18n.Artifacts.submit_body%"
+                li "%i18n.Artifacts.submit_details%"
+                li "%i18n.Artifacts.submit_validate%"
             pre .artifact-install:
                 code "python3 teaching_website/artifacts_metadata.py"
+            p "%i18n.Artifacts.submit_review%"
             div .artifact-links:
-                a .secondary-cta href=https://github.com/davethomas11/vectrune/tree/main/teaching_website/artifacts/packages "%i18n.Artifacts.catalog_source%"
-                a .content-link href=https://github.com/davethomas11/vectrune/pulls "%i18n.Artifacts.pull_requests%"
+                a .secondary-cta href=https://github.com/davethomas11/vectrune/blob/main/teaching_website/artifacts/packages/health.json "%i18n.Artifacts.catalog_example%"
+                a .content-link href=https://github.com/davethomas11/vectrune/tree/main/teaching_website/artifacts/packages "%i18n.Artifacts.catalog_source%"
+                a .content-link href=https://github.com/davethomas11/vectrune/compare "%i18n.Artifacts.pull_requests%"
+            p "%i18n.Artifacts.automate_versions%"
         section .card .artifact-authoring-section:
             h2 "%i18n.Artifacts.protocol_title%"
             p "%i18n.Artifacts.protocol_body%"
