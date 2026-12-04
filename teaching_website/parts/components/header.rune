@@ -70,10 +70,12 @@ view:
                 div .menu-panel:
                     div .menu-panel-inner .menu-panel-games:
                         div .nav-group:
-                            h3 "%i18n.Nav.games%"
+                            h3 "Rune-Web"
                             a .nav-link href="{i18n.Common.base_path}games" data-route-link=true aria-current="{activePage == 'games' or activePage == 'vectraiders' or activePage == 'space_invaders' ? 'page' : 'false'}" click="navigate('games')" "%i18n.Nav.vectraiders%"
                             a .nav-link href="{i18n.Common.base_path}vectworms" data-route-link=true aria-current="{activePage == 'vectworms' ? 'page' : 'false'}" click="navigate('vectworms')" "%i18n.Nav.vectworms%"
+                            h3 "Pixel 2D"
                             a .nav-link href="{i18n.Common.base_path}monster-city" data-route-link=true aria-current="{activePage == 'monster-city' ? 'page' : 'false'}" click="navigate('monster-city')" "%i18n.Nav.monster_city%"
+                            h3 "Pixel 3D"
                             a .nav-link href="{i18n.Common.base_path}vect-breach" data-route-link=true aria-current="{activePage == 'vect-breach' ? 'page' : 'false'}" click="navigate('vect-breach')" "%i18n.Nav.vect_breach%"
                             a .nav-link href="{i18n.Common.base_path}rune-crypt" data-route-link=true aria-current="{activePage == 'rune-crypt' ? 'page' : 'false'}" click="navigate('rune-crypt')" "%i18n.RuneCrypt.title%"
                             a .nav-link href="{i18n.Common.base_path}skybound-2" data-route-link=true aria-current="{activePage == 'skybound-2' ? 'page' : 'false'}" click="navigate('skybound-2')" "%i18n.SkyboundTwo.title%"
@@ -82,6 +84,8 @@ view:
                             a .nav-link href="{i18n.Common.base_path}dog-walker" data-route-link=true aria-current="{activePage == 'dog-walker' ? 'page' : 'false'}" click="navigate('dog-walker')" "%i18n.DogWalker.title%"
                             a .nav-link href="{i18n.Common.base_path}neon-circuit" data-route-link=true aria-current="{activePage == 'neon-circuit' ? 'page' : 'false'}" click="navigate('neon-circuit')" "%i18n.NeonCircuit.title%"
                             a .nav-link href="{i18n.Common.base_path}glowtide-aquarium" data-route-link=true aria-current="{activePage == 'glowtide-aquarium' ? 'page' : 'false'}" click="navigate('glowtide-aquarium')" "%i18n.GlowtideAquarium.title%"
+                            h3 "Sprite 2D"
+                            a .nav-link href="{i18n.Common.base_path}star-viper" data-route-link=true aria-current="{activePage == 'star-viper' ? 'page' : 'false'}" click="navigate('star-viper')" "%i18n.StarViper.title%"
                         GamePreview
             details .menu-category data-menu-category=tools name=site-sections:
                 summary .menu-category-label "%i18n.SiteMenu.tools%"

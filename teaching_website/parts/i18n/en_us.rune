@@ -1,4 +1,17 @@
 @I18N/en_us
+StarViper {
+    title = "Star Viper"
+    description = "Chart a branching route across six themed Outer Rim sectors, dodge fire with barrel rolls, and battle six bosses in Vectrune's Sprite2D vector engine."
+    play = "Play Star Viper"
+    try_it = "Tap the screen or press Enter to open the Star Chart, choose your route, and watch the animated pilot briefings before each sector."
+    standalone = "Open Star Viper in a new tab"
+    controls_title = "Controls & Weapons"
+    controls = "Fly with Arrows or WASD, fire with Space or Z, barrel roll to deflect bullets with C, E, or Q, and activate your charged power bar with X or Shift. Touch controls are built in below the stage."
+    weapons = "Collect orange power capsules to unlock Speed, Missiles, Double, Laser, trailing Option pods, and Shield — or grab glowing diamond weapon drops (Spread, Laser, Plasma, Double) mid-flight."
+    save = "Your best score and campaign victories are saved locally in this browser, shared between the embedded preview and standalone page."
+    source_title = "Explore the Rune source"
+    source_text = "Star Viper is authored in compact Rune vector sprites, declarative cutscenes, synth music, and AOT-compiled @Logic."
+}
 GlowtideAquarium {
     title = "Glowtide Aquarium"
     description = "Build a little ocean of happy: feed fish and critters, collect pearls, and grow a glowing underwater home."

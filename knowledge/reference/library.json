@@ -468,6 +468,49 @@
       "fields": []
     },
     {
+      "id": "sprite2d-app-type",
+      "category": "games",
+      "name": "Sprite 2D app type",
+      "signature": "type = sprite2d",
+      "summary": "2D vector/PNG game engine with compact sprite syntax, @Atlas, @Animation and @Cutscene.",
+      "runtime": "Sprite-2D browser host",
+      "sources": [
+        "src/apps/sprite2d/mod.rs",
+        "runtime/rune-web/src/sprite2d/engine.ts",
+        "knowledge/runtime/sprite2d.md",
+        "examples/games/star_viper/star_viper.rune"
+      ],
+      "returns": "A canvas game exported with vectrune <file> -o html.",
+      "errors": "Invalid sprite, atlas or cutscene definitions fail vectrune check.",
+      "example": "type = sprite2d",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Gradients are referenced by bare name (fill=hull). Sprites inherit with extends = <parent>."
+      ],
+      "fields": []
+    },
+    {
+      "id": "logic-aot-disabled",
+      "category": "games",
+      "name": "Logic AOT opt-out",
+      "signature": "aot = disabled",
+      "summary": "@Logic actions are compiled ahead of time to JavaScript by default; this setting keeps the interpreter.",
+      "runtime": "rune-web, pixel, pixel-3d and sprite2d hosts",
+      "sources": [
+        "src/apps/rune_web/aot.rs",
+        "src/apps/rune_web/parser.rs",
+        "knowledge/runtime/sprite2d.md"
+      ],
+      "returns": "No value; ineligible actions always fall back to the interpreter.",
+      "errors": "None.",
+      "example": "aot = disabled",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": []
+    },
+    {
       "id": "pixel3d-drag-action",
       "category": "games",
       "name": "Canvas drag action",

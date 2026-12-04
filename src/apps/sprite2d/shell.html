@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__ — Vectrune Sprite2D</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--panel:#111827;--line:#2a364d;--ink:#edf3ff;--muted:#93a3bc;--accent:#5ce1ff;--warm:#ff8c2b}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#16233b 0%,var(--bg) 65%);color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:100vh;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:1280px;margin:0 auto;padding:20px 24px 36px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding-bottom:12px;flex-wrap:wrap}
+.title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(20px,3vw,28px);letter-spacing:.04em;text-transform:uppercase}
+.badge{font-size:11px;letter-spacing:.14em;color:var(--accent);border:1px solid #2b5470;background:#0e2236;padding:3px 8px;border-radius:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{cursor:pointer;font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 12px;user-select:none;touch-action:none}
+button:hover{border-color:var(--accent);background:#172338}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button.primary{background:var(--accent);color:#06121f;border-color:var(--accent)}
+.stage{display:flex;justify-content:center;align-items:center;background:#050811;border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 20px 60px #0008;position:relative;overflow:hidden}
+.stage:fullscreen{border:0;border-radius:0;padding:0;background:#000}
+canvas{display:block;max-width:100%;height:auto;touch-action:none;background:#050811;cursor:pointer}
+.touch-pad{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.dpad{display:flex;gap:6px;flex-wrap:wrap}
+.actpad{display:flex;gap:8px}
+.touch-pad button{min-width:54px;min-height:46px;font-size:13px}
+.touch-pad button[aria-pressed="true"]{background:var(--accent);color:#06121f;border-color:var(--accent)}
+.touch-pad button.fire{background:#1b3654;border-color:var(--accent);min-width:86px}
+.touch-pad button.power{background:#3a2414;border-color:var(--warm);color:#ffdcb5;min-width:86px}
+.touch-pad button.power[aria-pressed="true"]{background:var(--warm);color:#091124}
+.bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
+.status{color:var(--accent)}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="title">
+      <h1>__TITLE__</h1>
+      <span class="badge">RUNE SPRITE2D</span>
+    </div>
+    <div class="actions">
+      <button class="primary" data-sprite2d-start>Start / Restart</button>
+      <button data-sprite2d-pause aria-pressed="false">Pause</button>
+      <button data-sprite2d-mute aria-pressed="false">Sound on</button>
+      <button data-sprite2d-fullscreen>Fullscreen</button>
+    </div>
+  </header>
+  <div class="stage">
+    <canvas data-rune-sprite2d width="__WIDTH__" height="__HEIGHT__" tabindex="0" aria-label="__TITLE__ 2D game canvas">Your browser needs Canvas 2D to play __TITLE__.</canvas>
+  </div>
+  <div class="touch-pad" aria-label="Tap controls">
+    <div class="dpad">
+      <button data-sprite2d-input="left" aria-label="Move left">←</button>
+      <button data-sprite2d-input="up" aria-label="Move up">↑</button>
+      <button data-sprite2d-input="down" aria-label="Move down">↓</button>
+      <button data-sprite2d-input="right" aria-label="Move right">→</button>
+    </div>
+    <div class="actpad">
+      <button data-sprite2d-input="roll" aria-label="Barrel roll">ROLL</button>
+      <button class="power" data-sprite2d-input="power" aria-label="Activate power-up">POWER</button>
+      <button class="fire" data-sprite2d-input="fire" aria-label="Fire weapons">FIRE</button>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="status" data-sprite2d-status role="status" aria-live="polite">Tap screen or press Enter to launch</div>
+    <div>Tap / Enter: Launch &amp; Advance · Arrows/WASD: Fly · Space/Z: Fire · C/E/Q: Barrel Roll · X/Shift: Power · P: Pause · M: Mute · F: Fullscreen</div>
+  </div>
+</main>
+<script>/*__GAME__*/</script>
+</body>
+</html>

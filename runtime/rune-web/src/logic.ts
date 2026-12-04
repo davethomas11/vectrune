@@ -5,6 +5,8 @@ import { buildScope } from './scope';
 import { normalizeLiteral, valueToString } from './utils';
 import { executeSteps } from './statement';
 import { playSound, playMusic, stopMusic, pauseMusic, resumeMusic } from './audio';
+import { coreFunctions } from './core_expression';
+import { strictEqual } from './equality';
 import type { RuneApp } from './types';
 import { callableName, inLogicScope } from './modular';
 
@@ -162,7 +164,28 @@ export function createLogicApp(render: RuneApp['render']): RuneApp {
       }
       context.actionDepth = depth + 1;
       try {
-        inLogicScope(name, def, receiver, () => executeSteps(def.steps || [], scopedLocals));
+        inLogicScope(name, def, receiver, () => {
+          const compiled = !receiver && !def.scope ? context.compiledActions?.[name] : undefined;
+          if (compiled) {
+            const rt = {
+              D: this.derived,
+              f: coreFunctions,
+              eq: (a: unknown, b: unknown) =>
+                a === b || (a == null ? b == null : b != null && String(a) === String(b)),
+              seq: strictEqual,
+              call: (actionName: string, callArgs: unknown[]) => this.invokeAction(actionName, callArgs),
+              sPlay: (s: unknown) => playSound(String(s)),
+              mPlay: (m: unknown) => playMusic(String(m)),
+              mStop: () => stopMusic(),
+              v: () => {
+                context.stateVersion = (context.stateVersion || 0) + 1;
+              },
+            };
+            compiled(this.state, scopedLocals, rt);
+          } else {
+            executeSteps(def.steps || [], scopedLocals);
+          }
+        });
       } finally {
         context.actionDepth = depth;
       }

@@ -299,6 +299,8 @@ removes 300 hunger seconds; dropping food alone does not feed a fish.
 Profiles show hunger, starvation time remaining, age and lifespan. Fish have
 varied 45/60/75/90-minute lifespans and die at their lifespan even when fed.
 Age and hunger stop while paused or closed; they never advance offline.
+Glowtide shows a Paused overlay in the tank. Select Resume or press P to
+continue in the browser, including in fullscreen.
 Only living fish earn passive pearls. Dead fish occupy a space until removed.
 
 Dead fish float belly-up to the surface. Tap/click one to retrieve it with a
@@ -2352,14 +2354,17 @@ gesture-only native request at startup; the visible EXIT control restores the
 cabinet and its link back to Vectrune.
 
 Hosted game examples show a loading panel before the iframe downloads and keep
-it covered until the runtime reports readiness. Pixel and Pixel 3D hosts signal
-after drawing the first canvas frame; DOM games signal after their initial
-render. The parent validates the same-origin frame and its document readiness
-marker before enabling interaction. Source tabs remain available while loading.
+it covered until the runtime reports readiness. Selecting a different game
+replaces the previous iframe and starts a fresh loading panel. Pixel and Pixel 3D
+hosts signal after drawing the first canvas frame. DOM games signal after their
+initial render. The parent validates the same-origin frame and its document
+readiness marker before enabling interaction. Source tabs remain available while
+loading. The site highlights source code when its file is opened, keeping
+highlighting work off the game startup path.
 After 30 seconds the localized panel offers Retry, while continuing to wait for
 successful initialization. Older cached exports use a compatibility fallback.
 `tests/browser/game_loading.py` covers delayed downloads and engine startup,
-retry, cached exports and every hosted game in Chromium and WebKit.
+game-to-game navigation, retry, and cached exports in Chromium and WebKit.
 
 ## Floating destination titles
 

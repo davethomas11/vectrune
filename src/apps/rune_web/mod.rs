@@ -15,6 +15,7 @@
 /// - `jscodegen.rs`: JavaScript code generation for client-side logic
 /// - `mod.rs` (this file): Router building and main entry point
 
+pub mod aot;
 pub mod ast;
 pub mod parser;
 pub mod css;

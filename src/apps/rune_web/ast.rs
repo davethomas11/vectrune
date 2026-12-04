@@ -404,6 +404,10 @@ pub struct LogicDefinition {
 
     /// Key bindings mapping key name or code to action invocation (e.g. "Digit1" -> "setToolMode('select')")
     pub keys: HashMap<String, String>,
+
+    /// Opt out of Rust AOT compilation via `aot = disabled` (default: false -> AOT enabled).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aot_disabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

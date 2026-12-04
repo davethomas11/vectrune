@@ -728,8 +728,8 @@ async fn main() -> anyhow::Result<()> {
 
         if matches.get_one::<String>("target").is_some() {
             anyhow::ensure!(
-                app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("pixel") || t.eq_ignore_ascii_case("pixel-3d")),
-                "--target is only supported for @App type = pixel or pixel-3d"
+                app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("pixel") || t.eq_ignore_ascii_case("pixel-3d") || t.eq_ignore_ascii_case("sprite2d")),
+                "--target is only supported for @App type = pixel, pixel-3d, or sprite2d"
             );
         }
         if matches.get_flag("fullscreen") || matches.get_one::<u64>("pixel-frames").is_some() {
@@ -766,6 +766,16 @@ async fn main() -> anyhow::Result<()> {
                 }
                 #[cfg(not(feature = "pixel-desktop"))]
                 anyhow::bail!("Desktop pixel host requires cargo run --features pixel-desktop -- <game.rune> --target desktop; web and HTML export work in all builds");
+            }
+        }
+        if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("sprite2d")) {
+            if output_format == Some("html") {
+                crate::util::set_log_stderr();
+                println!("{}", apps::sprite2d::html(&doc).await?);
+                break;
+            }
+            if matches.get_one::<String>("target").is_some_and(|s| s == "desktop") {
+                anyhow::bail!("Desktop sprite2d GPU host is planned for the next milestone; web server and --output html work today");
             }
         }
 

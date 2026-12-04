@@ -230,6 +230,18 @@ pages:
       - tests/game_save_schedule.rs
       - tests/browser/idle_aquarium_saving.py
       - tests/browser/idle_aquarium_performance.py
+  - id: runtime.sprite2d
+    path: runtime/sprite2d.md
+    kind: page
+    title: Sprite 2D Engine, Cutscenes and Logic AOT
+    audience:
+      - ai
+      - human
+    sources:
+      - src/apps/sprite2d/
+      - src/apps/rune_web/aot.rs
+      - runtime/rune-web/src/sprite2d/
+      - examples/games/star_viper/
   - id: runtime.model-shapes
     path: runtime/model-shapes.md
     kind: page

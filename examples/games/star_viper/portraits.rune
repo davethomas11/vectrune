@@ -1,0 +1,401 @@
+#!RUNE
+# High-fidelity cel-shaded anime character portraits for Star Viper briefings.
+
+@Sprite/pilot/calm
+size = [220, 240]
+origin = [110, 120]
+defs:
+    aura      = radial(110 124 104, #5ce1ff40 0, #16447022 0.62, #05081400 1)
+    frame_bg  = linear(20 20 -> 200 226, #0d2240cc 0, #071022dd 1)
+    skin      = linear(108 56 -> 114 150, #ffead9 0, #fad0b4 0.68, #e6a888 1)
+    skin_sh   = linear(108 124 -> 112 160, #d48e70 0, #b87058 1)
+    hair_main = linear(104 16 -> 116 138, #3864b8 0, #1d356b 0.52, #0d1938 1)
+    hair_dark = linear(100 32 -> 110 148, #192b59 0, #091229 1)
+    suit_wht  = linear(108 148 -> 114 236, #f4f9ff 0, #c8dcf0 0.55, #6c8cb0 1)
+    suit_dk   = linear(110 146 -> 110 236, #283f63 0, #121f38 1)
+    iris      = linear(110 86 -> 110 107, #092038 0, #1d8cd4 0.45, #5eeeff 0.85, #c8ffff 1)
+    visor     = linear(62 46 -> 158 68, #a8f8ffaa 0, #38bdf866 0.6, #0d4b7a88 1)
+shapes:
+    # Subtle holographic cockpit comms backing
+    circle 110 124 102 fill=aura blend=add
+    poly 24,30 184,30 202,48 202,228 38,228 24,214 fill=frame_bg stroke=#5ce1ff55/1.5 join=round
+    line 32 42 58 42 stroke=#5ce1ff/2 cap=round opacity=0.7
+    line 170 218 194 218 stroke=#5ce1ff/2 cap=round opacity=0.7
+
+    # Flight suit shoulders, collar & harness straps
+    path "M 22 232 Q 36 172 74 156 L 148 156 Q 186 172 198 232 Z" fill=suit_wht stroke=#0a1526/2.5 join=round
+    # Under-suit navy chest V & high collar
+    poly 74,154 110,196 146,154 134,150 110,174 86,150 fill=suit_dk stroke=#0a1526/2 join=round
+    path "M 66 154 L 84 188 L 110 204 L 136 188 L 154 154 L 142 150 L 110 186 L 78 150 Z" fill=#eef6ff stroke=#0e2038/2 join=round
+    # Shoulder harness & glowing cyan telemetry strips
+    poly 46,168 64,160 80,232 60,232 fill=suit_dk stroke=#0a1526/1.8
+    poly 174,168 156,160 140,232 160,232 fill=suit_dk stroke=#0a1526/1.8
+    line 56 168 72 224 stroke=#5ce1ff/3 cap=round
+    line 164 168 148 224 stroke=#5ce1ff/3 cap=round
+    rect 98 204 24 8 r=3 fill=#10243d stroke=#5ce1ff/1.5
+    circle 110 208 2.5 fill=#7ef5ff blend=add
+
+    # Back hair volume (swept anime silhouette)
+    path "M 54 78 L 40 118 L 62 128 L 54 144 L 86 146 L 140 146 L 166 138 L 158 122 L 176 108 L 162 66 L 146 32 L 74 30 Z" fill=hair_dark stroke=#070e1f/2.2 join=round
+
+    # Neck & cel-shaded chin shadow
+    path "M 94 130 L 92 162 Q 110 172 128 162 L 126 130 Z" fill=skin stroke=#8a5742/1.4
+    path "M 94 134 Q 110 152 126 134 L 126 146 Q 110 160 94 146 Z" fill=skin_sh opacity=0.65
+
+    # Ears + cockpit comms earpiece
+    ellipse 67 104 7 11 fill=skin stroke=#8a5742/1.5
+    ellipse 152 104 7 11 fill=skin stroke=#8a5742/1.5
+    rect 58 95 10 20 r=4 fill=#1e3454 stroke=#5ce1ff/1.8
+    circle 63 105 2.5 fill=#7ef5ff blend=add
+
+    # Tapered anime face & jawline (subtle 3/4 tilt right)
+    path "M 69 72 Q 68 112 84 132 Q 100 148 112 149 Q 126 148 140 130 Q 152 110 150 72 Q 148 44 110 44 Q 70 44 69 72 Z" fill=skin stroke=#8a5742/1.8
+    # Soft cheek warmth & right-edge rim light
+    ellipse 86 112 10 4.5 fill=#ff9482 opacity=0.22
+    ellipse 134 112 10 4.5 fill=#ff9482 opacity=0.22
+    path "M 145 78 Q 146 108 136 128" fill=none stroke=#8ef6ff/2 cap=round opacity=0.55
+
+    # Forehead shadow cast by bangs
+    path "M 72 68 Q 92 84 112 78 Q 132 84 148 70 L 146 54 L 74 54 Z" fill=#c48368 opacity=0.32
+
+    # Detailed anime eyes (left & right)
+    # Sclera + subtle upper lid shadow
+    path "M 77 98 Q 89 88 102 97 Q 99 108 88 108 Q 78 107 77 98 Z" fill=#ffffff
+    path "M 120 97 Q 133 88 144 98 Q 143 107 133 108 Q 122 108 120 97 Z" fill=#ffffff
+    path "M 78 96 Q 89 91 101 96 L 100 99 Q 89 95 79 99 Z" fill=#b5c9e0 opacity=0.5
+    path "M 121 96 Q 133 91 143 96 L 142 99 Q 133 95 122 99 Z" fill=#b5c9e0 opacity=0.5
+    # Gradient iris + pupil + lower crescent glow
+    ellipse 91 99 7.5 8.5 fill=iris stroke=#0a1e36/1.2
+    ellipse 131 99 7.5 8.5 fill=iris stroke=#0a1e36/1.2
+    circle 91 99 3.4 fill=#071526
+    circle 131 99 3.4 fill=#071526
+    path "M 86 103 Q 91 107 96 103" fill=none stroke=#b8ffff/2.2 cap=round
+    path "M 126 103 Q 131 107 136 103" fill=none stroke=#b8ffff/2.2 cap=round
+    # Twin anime catchlights
+    circle 87 95 2.7 fill=#ffffff
+    circle 127 95 2.7 fill=#ffffff
+    circle 95 102 1.3 fill=#ffffff opacity=0.9
+    circle 135 102 1.3 fill=#ffffff opacity=0.9
+    # Sculpted upper lashes, eyelid crease & focused brows
+    path "M 74 96 Q 88 86 104 95" fill=none stroke=#091326/3.5 cap=round
+    path "M 118 95 Q 134 86 147 96" fill=none stroke=#091326/3.5 cap=round
+    path "M 79 88 Q 90 84 100 88" fill=none stroke=#8a5742/1.2 cap=round opacity=0.7
+    path "M 122 88 Q 132 84 142 88" fill=none stroke=#8a5742/1.2 cap=round opacity=0.7
+    path "M 76 82 Q 89 79 103 84" fill=none stroke=#14254d/2.8 cap=round
+    path "M 119 84 Q 133 79 145 82" fill=none stroke=#14254d/2.8 cap=round
+
+    # Delicate anime nose & calm mouth
+    path "M 111 108 L 113 116 L 110 117" fill=none stroke=#9c654d/1.6 cap=round join=round
+    path "M 101 129 Q 111 132 121 128" fill=none stroke=#7d4636/2 cap=round
+    line 108 134 114 134 stroke=#d49377/1.4 cap=round
+
+    # Comms boom mic curving toward cheek
+    path "M 64 113 Q 76 130 96 130" fill=none stroke=#5ce1ff/2.2 cap=round
+    circle 97 130 2.5 fill=#162944 stroke=#7ef5ff/1.4
+
+    # Layered windswept anime bangs & side locks
+    path "M 56 84 Q 50 44 82 24 Q 112 12 146 26 Q 172 42 164 84 L 152 106 L 146 72 L 136 92 L 128 62 L 114 96 L 104 60 L 90 94 L 82 64 L 68 104 Z" fill=hair_main stroke=#070e1f/2.2 join=round
+    # Extra spiky crown tufts
+    poly 88,26 74,10 104,20 fill=hair_main stroke=#070e1f/1.8 join=round
+    poly 118,22 142,10 138,28 fill=hair_main stroke=#070e1f/1.8 join=round
+    # Glossy anime hair highlight arc
+    path "M 74 44 Q 94 34 110 40" fill=none stroke=#7ad4ff/4 cap=round opacity=0.75
+    path "M 122 38 Q 138 34 150 44" fill=none stroke=#7ad4ff/3.5 cap=round opacity=0.7
+
+    # Translucent cyan flight visor tucked on forehead
+    path "M 68 58 Q 110 44 152 58 L 147 70 Q 110 58 73 70 Z" fill=visor stroke=#8ef6ff/1.8 join=round
+    path "M 82 58 Q 108 51 134 57" fill=none stroke=#ffffff/2 cap=round opacity=0.65
+
+@Sprite/pilot/grin
+size = [220, 240]
+origin = [110, 120]
+defs:
+    aura      = radial(110 124 108, #5ce1ff55 0, #16447022 0.62, #05081400 1)
+    frame_bg  = linear(20 20 -> 200 226, #102a4ecc 0, #071022dd 1)
+    skin      = linear(108 56 -> 114 150, #ffead9 0, #fad0b4 0.68, #e6a888 1)
+    skin_sh   = linear(108 124 -> 112 160, #d48e70 0, #b87058 1)
+    hair_main = linear(104 16 -> 116 138, #3f6fc9 0, #1f3973 0.52, #0d1938 1)
+    hair_dark = linear(100 32 -> 110 148, #192b59 0, #091229 1)
+    suit_wht  = linear(108 148 -> 114 236, #f4f9ff 0, #c8dcf0 0.55, #6c8cb0 1)
+    suit_dk   = linear(110 146 -> 110 236, #283f63 0, #121f38 1)
+    iris      = linear(110 86 -> 110 107, #092038 0, #249be8 0.45, #70f4ff 0.85, #d6ffff 1)
+    visor     = linear(62 46 -> 158 68, #b8fbffbb 0, #38bdf877 0.6, #0d4b7a88 1)
+shapes:
+    circle 110 124 106 fill=aura blend=add
+    poly 24,30 184,30 202,48 202,228 38,228 24,214 fill=frame_bg stroke=#7ef5ff77/1.8 join=round
+    line 32 42 64 42 stroke=#7ef5ff/2.2 cap=round opacity=0.85
+    line 166 218 194 218 stroke=#7ef5ff/2.2 cap=round opacity=0.85
+
+    path "M 22 232 Q 36 172 74 156 L 148 156 Q 186 172 198 232 Z" fill=suit_wht stroke=#0a1526/2.5 join=round
+    poly 74,154 110,196 146,154 134,150 110,174 86,150 fill=suit_dk stroke=#0a1526/2 join=round
+    path "M 66 154 L 84 188 L 110 204 L 136 188 L 154 154 L 142 150 L 110 186 L 78 150 Z" fill=#eef6ff stroke=#0e2038/2 join=round
+    poly 46,168 64,160 80,232 60,232 fill=suit_dk stroke=#0a1526/1.8
+    poly 174,168 156,160 140,232 160,232 fill=suit_dk stroke=#0a1526/1.8
+    line 56 168 72 224 stroke=#7ef5ff/3.2 cap=round
+    line 164 168 148 224 stroke=#7ef5ff/3.2 cap=round
+    rect 98 204 24 8 r=3 fill=#10243d stroke=#7ef5ff/1.5
+    circle 110 208 3 fill=#a8ffff blend=add
+
+    path "M 54 78 L 40 118 L 62 128 L 54 144 L 86 146 L 140 146 L 166 138 L 158 122 L 176 108 L 162 66 L 146 32 L 74 30 Z" fill=hair_dark stroke=#070e1f/2.2 join=round
+    path "M 94 130 L 92 162 Q 110 172 128 162 L 126 130 Z" fill=skin stroke=#8a5742/1.4
+    path "M 94 134 Q 110 152 126 134 L 126 146 Q 110 160 94 146 Z" fill=skin_sh opacity=0.65
+
+    ellipse 67 104 7 11 fill=skin stroke=#8a5742/1.5
+    ellipse 152 104 7 11 fill=skin stroke=#8a5742/1.5
+    rect 58 95 10 20 r=4 fill=#1e3454 stroke=#7ef5ff/2
+    circle 63 105 2.8 fill=#a8ffff blend=add
+
+    path "M 69 72 Q 68 112 84 132 Q 100 148 112 149 Q 126 148 140 130 Q 152 110 150 72 Q 148 44 110 44 Q 70 44 69 72 Z" fill=skin stroke=#8a5742/1.8
+    ellipse 86 112 11 5 fill=#ff8a78 opacity=0.28
+    ellipse 134 112 11 5 fill=#ff8a78 opacity=0.28
+    path "M 145 78 Q 146 108 136 128" fill=none stroke=#9ef8ff/2.4 cap=round opacity=0.7
+    path "M 72 68 Q 92 84 112 78 Q 132 84 148 70 L 146 54 L 74 54 Z" fill=#c48368 opacity=0.32
+
+    path "M 77 98 Q 89 87 102 96 Q 99 107 88 107 Q 78 106 77 98 Z" fill=#ffffff
+    path "M 120 96 Q 133 87 144 98 Q 143 106 133 107 Q 122 107 120 96 Z" fill=#ffffff
+    ellipse 91 98 7.5 8.2 fill=iris stroke=#0a1e36/1.2
+    ellipse 131 98 7.5 8.2 fill=iris stroke=#0a1e36/1.2
+    circle 91 98 3.2 fill=#071526
+    circle 131 98 3.2 fill=#071526
+    path "M 86 102 Q 91 106 96 102" fill=none stroke=#c8ffff/2.4 cap=round
+    path "M 126 102 Q 131 106 136 102" fill=none stroke=#c8ffff/2.4 cap=round
+    circle 87 94 2.9 fill=#ffffff
+    circle 127 94 2.9 fill=#ffffff
+    circle 95 101 1.4 fill=#ffffff
+    circle 135 101 1.4 fill=#ffffff
+    path "M 74 95 Q 88 85 104 94" fill=none stroke=#091326/3.5 cap=round
+    path "M 118 94 Q 134 85 147 95" fill=none stroke=#091326/3.5 cap=round
+    # Confident raised brows
+    path "M 75 79 Q 89 74 103 81" fill=none stroke=#14254d/2.8 cap=round
+    path "M 119 81 Q 133 74 146 79" fill=none stroke=#14254d/2.8 cap=round
+
+    path "M 111 108 L 113 115 L 110 116" fill=none stroke=#9c654d/1.6 cap=round join=round
+    # Expressive anime grin
+    path "M 97 125 Q 112 138 127 123 Q 112 128 97 125 Z" fill=#ffffff stroke=#7d4636/2 join=round
+    line 108 137 115 137 stroke=#d49377/1.4 cap=round
+
+    path "M 64 113 Q 76 130 94 130" fill=none stroke=#7ef5ff/2.2 cap=round
+    circle 95 130 2.5 fill=#162944 stroke=#7ef5ff/1.4
+
+    path "M 56 84 Q 50 44 82 24 Q 112 12 146 26 Q 172 42 164 84 L 152 106 L 146 72 L 136 92 L 128 62 L 114 96 L 104 60 L 90 94 L 82 64 L 68 104 Z" fill=hair_main stroke=#070e1f/2.2 join=round
+    poly 88,26 74,10 104,20 fill=hair_main stroke=#070e1f/1.8 join=round
+    poly 118,22 142,10 138,28 fill=hair_main stroke=#070e1f/1.8 join=round
+    path "M 74 44 Q 94 34 110 40" fill=none stroke=#8ef6ff/4.2 cap=round opacity=0.85
+    path "M 122 38 Q 138 34 150 44" fill=none stroke=#8ef6ff/3.8 cap=round opacity=0.8
+
+    path "M 68 58 Q 110 44 152 58 L 147 70 Q 110 58 73 70 Z" fill=visor stroke=#a8ffff/2 join=round
+    path "M 82 58 Q 108 51 134 57" fill=none stroke=#ffffff/2.2 cap=round opacity=0.75
+
+@Sprite/commander/alert
+size = [220, 240]
+origin = [110, 120]
+defs:
+    aura      = radial(110 124 104, #ff9f4340 0, #7a2a1b22 0.62, #05081400 1)
+    frame_bg  = linear(20 20 -> 200 226, #2e1424cc 0, #0d0816dd 1)
+    skin      = linear(110 56 -> 108 148, #fae0cf 0, #e6b89e 0.7, #cc9174 1)
+    skin_sh   = linear(110 124 -> 110 160, #ba7c62 0, #995d48 1)
+    hair_main = linear(110 18 -> 110 152, #f7f9ff 0, #cad4eb 0.55, #7d8cb3 1)
+    hair_sh   = linear(110 42 -> 110 164, #9aa8cc 0, #4d5a7d 1)
+    coat      = linear(110 148 -> 110 236, #5e1a36 0, #330f24 0.55, #160712 1)
+    lapel     = linear(110 148 -> 110 210, #8c274d 0, #4a122b 1)
+    gold      = linear(40 160 -> 180 180, #fff0a8 0, #f5a623 0.6, #a65c08 1)
+    iris      = linear(110 88 -> 110 106, #4a1a00 0, #f59227 0.5, #ffe27a 0.9, #fff8d6 1)
+    lens      = radial(130 98 18, #ffe08a99 0, #ff8c2b66 0.6, #ff450011 1)
+shapes:
+    # Amber holographic command backing
+    circle 110 124 102 fill=aura blend=add
+    poly 36,30 196,30 196,214 182,228 18,228 18,48 fill=frame_bg stroke=#ff9f4355/1.5 join=round
+    line 162 42 188 42 stroke=#ff9f43/2 cap=round opacity=0.75
+    line 26 218 52 218 stroke=#ff9f43/2 cap=round opacity=0.75
+
+    # Flowing layered silver back hair
+    path "M 54 68 Q 36 116 42 166 L 78 172 L 142 172 L 178 166 Q 184 116 166 68 Q 152 26 110 26 Q 68 26 54 68 Z" fill=hair_sh stroke=#2c3652/2 join=round
+
+    # High-collar fleet commander coat & gold epaulets
+    path "M 20 232 Q 36 168 74 152 L 146 152 Q 184 168 200 232 Z" fill=coat stroke=#0d040c/2.5 join=round
+    poly 66,150 92,196 110,180 128,196 154,150 140,146 110,168 80,146 fill=lapel stroke=#ffbe5c/2 join=round
+    # Gold shoulder epaulets & tactical piping
+    rect 38 164 26 9 r=3 fill=gold stroke=#3b1c04/1.5
+    rect 156 164 26 9 r=3 fill=gold stroke=#3b1c04/1.5
+    line 88 186 84 228 stroke=#ffbe5c/2 cap=round
+    line 132 186 136 228 stroke=#ffbe5c/2 cap=round
+    circle 110 184 5 fill=gold stroke=#3b1c04/1.5
+
+    # Neck & shadow
+    path "M 96 128 L 94 158 Q 110 168 126 158 L 124 128 Z" fill=skin stroke=#8a5742/1.4
+    path "M 96 132 Q 110 148 124 132 L 124 144 Q 110 156 96 144 Z" fill=skin_sh opacity=0.6
+
+    # Ears
+    ellipse 68 104 6.5 10 fill=skin stroke=#8a5742/1.4
+    ellipse 151 104 6.5 10 fill=skin stroke=#8a5742/1.4
+
+    # Sharp sculpted anime face
+    path "M 70 72 Q 70 112 86 132 Q 100 146 110 147 Q 120 146 134 132 Q 150 112 150 72 Q 148 44 110 44 Q 72 44 70 72 Z" fill=skin stroke=#8a5742/1.7
+    path "M 75 78 Q 74 108 84 126" fill=none stroke=#ffd166/2 cap=round opacity=0.5
+    path "M 73 66 Q 94 82 114 74 Q 134 80 147 68 L 146 52 L 74 52 Z" fill=#b87b64 opacity=0.28
+
+    # Sharp focused amber-gold anime eyes
+    path "M 78 97 Q 90 90 102 97 Q 99 105 89 105 Q 80 105 78 97 Z" fill=#ffffff
+    path "M 118 97 Q 130 90 142 97 Q 140 105 131 105 Q 121 105 118 97 Z" fill=#ffffff
+    ellipse 90 98 6.5 7 fill=iris stroke=#2e1204/1.2
+    ellipse 130 98 6.5 7 fill=iris stroke=#2e1204/1.2
+    circle 90 98 2.9 fill=#1f0a03
+    circle 130 98 2.9 fill=#1f0a03
+    path "M 86 102 Q 90 105 94 102" fill=none stroke=#fff3b8/2 cap=round
+    path "M 126 102 Q 130 105 134 102" fill=none stroke=#fff3b8/2 cap=round
+    circle 87 95 2.2 fill=#ffffff
+    circle 127 95 2.2 fill=#ffffff
+    # Winged upper lashes & sharp angled brows
+    path "M 75 95 Q 89 88 104 96" fill=none stroke=#1b1226/3.4 cap=round
+    path "M 116 96 Q 131 88 145 95" fill=none stroke=#1b1226/3.4 cap=round
+    path "M 76 83 Q 90 82 103 87" fill=none stroke=#4a587a/2.6 cap=round
+    path "M 117 87 Q 130 82 144 83" fill=none stroke=#4a587a/2.6 cap=round
+
+    # Nose & resolute lips
+    path "M 109 108 L 107 115 L 110 116" fill=none stroke=#9c654d/1.5 cap=round join=round
+    path "M 100 128 Q 110 127 120 128" fill=none stroke=#8a3d3d/2.2 cap=round
+    line 106 132 114 132 stroke=#c97b7b/1.6 cap=round opacity=0.7
+
+    # Sleek asymmetrical silver-platinum anime bangs & cheek-framing locks
+    path "M 54 88 Q 52 38 88 22 Q 116 14 146 28 Q 168 44 166 92 L 154 134 L 146 84 L 132 62 L 116 88 L 104 58 L 86 92 L 74 72 L 64 134 Z" fill=hair_main stroke=#344061/2 join=round
+    # Crisp white hair halo highlights
+    path "M 74 44 Q 98 34 124 40" fill=none stroke=#ffffff/4 cap=round opacity=0.9
+    path "M 134 44 Q 146 48 154 56" fill=none stroke=#ffffff/3 cap=round opacity=0.75
+
+    # Glowing holographic amber tactical eyepiece + reticle
+    rect 114 86 32 24 r=6 fill=lens stroke=#ff9f43/2.2 blend=add
+    circle 130 98 6.5 fill=none stroke=#ffe08a/1.4 opacity=0.9
+    line 121 98 125 98 stroke=#ffe08a/1.2 cap=round
+    line 135 98 139 98 stroke=#ffe08a/1.2 cap=round
+    line 130 89 130 93 stroke=#ffe08a/1.2 cap=round
+    line 130 103 130 107 stroke=#ffe08a/1.2 cap=round
+    path "M 146 98 L 156 96 L 154 106" fill=none stroke=#ff9f43/2.2 cap=round join=round
+
+# --- Lip-sync talk frames (inherited via extends) ---
+
+@Sprite/pilot/calm/talk1
+extends = pilot/calm
+shapes:
+    ellipse 111 131 13 6 fill=skin
+    path "M 102 128 Q 111 126 120 128 Q 118 134 111 134 Q 104 134 102 128 Z" fill=#6e242a stroke=#7d4636/1.6 join=round
+    line 105 129 117 129 stroke=#ffffff/1.8 cap=round
+
+@Sprite/pilot/calm/talk2
+extends = pilot/calm
+shapes:
+    ellipse 111 131 14 7 fill=skin
+    path "M 101 126 Q 111 124 121 126 Q 119 138 111 138 Q 103 138 101 126 Z" fill=#631d24 stroke=#7d4636/1.8 join=round
+    path "M 104 127 L 118 127 L 117 130 L 105 130 Z" fill=#ffffff
+    ellipse 111 135 5 2.4 fill=#d96b75
+
+@Animation/pilot/calm/talk
+frames = ["pilot/calm", "pilot/calm/talk1", "pilot/calm/talk2", "pilot/calm/talk1"]
+fps = 12
+
+@Sprite/pilot/grin/talk1
+extends = pilot/grin
+shapes:
+    ellipse 112 131 16 8 fill=skin
+    path "M 99 127 Q 112 125 125 126 Q 122 134 112 135 Q 102 134 99 127 Z" fill=#6e242a stroke=#7d4636/1.7 join=round
+    path "M 102 127 L 122 127 L 120 130 L 104 130 Z" fill=#ffffff
+
+@Sprite/pilot/grin/talk2
+extends = pilot/grin
+shapes:
+    ellipse 112 131 17 9 fill=skin
+    path "M 98 125 Q 112 123 126 124 Q 123 139 112 139 Q 101 139 98 125 Z" fill=#631d24 stroke=#7d4636/1.8 join=round
+    path "M 101 126 L 123 126 L 121 130 L 103 130 Z" fill=#ffffff
+    ellipse 112 135 6 2.6 fill=#df727c
+
+@Animation/pilot/grin/talk
+frames = ["pilot/grin", "pilot/grin/talk1", "pilot/grin/talk2", "pilot/grin/talk1"]
+fps = 13
+
+@Sprite/commander/alert/talk1
+extends = commander/alert
+shapes:
+    ellipse 110 129 13 6 fill=skin
+    path "M 101 127 Q 110 125 119 127 Q 117 133 110 133 Q 103 133 101 127 Z" fill=#69202b stroke=#8a3d3d/1.7 join=round
+    line 104 128 116 128 stroke=#ffffff/1.6 cap=round
+
+@Sprite/commander/alert/talk2
+extends = commander/alert
+shapes:
+    ellipse 110 129 14 7 fill=skin
+    path "M 100 125 Q 110 123 120 125 Q 118 137 110 137 Q 102 137 100 125 Z" fill=#5c1824 stroke=#8a3d3d/1.8 join=round
+    path "M 103 126 L 117 126 L 116 129 L 104 129 Z" fill=#ffffff
+    ellipse 110 134 4.8 2.2 fill=#cf6370
+
+@Animation/commander/alert/talk
+frames = ["commander/alert", "commander/alert/talk1", "commander/alert/talk2", "commander/alert/talk1"]
+fps = 12
+
+# --- Antagonist portrait: ADMIRAL VEX (Eclipse Armada) ---
+
+@Sprite/vex/smirk
+size = [220, 240]
+origin = [110, 120]
+defs:
+    aura      = radial(110 124 104, #ff2e6344 0, #5c0a3822 0.62, #05081400 1)
+    frame_bg  = linear(20 20 -> 200 226, #260a1ecc 0, #0b0512dd 1)
+    skin      = linear(110 56 -> 110 148, #e8dce8 0, #c9b5cc 0.72, #9e84a6 1)
+    skin_sh   = linear(110 124 -> 110 160, #876c94 0, #5c436b 1)
+    hair_main = linear(110 14 -> 110 148, #2b123d 0, #160824 0.6, #090312 1)
+    armor     = linear(110 148 -> 110 236, #30112e 0, #19071a 0.55, #0a030d 1)
+    visor     = linear(72 86 -> 148 102, #ff2e63 0, #ff7096 0.5, #b80f3c 1)
+shapes:
+    circle 110 124 102 fill=aura blend=add
+    poly 36,30 196,30 196,214 182,228 18,228 18,48 fill=frame_bg stroke=#ff2e6366/1.8 join=round
+    line 158 42 188 42 stroke=#ff2e63/2.2 cap=round opacity=0.85
+    line 26 218 56 218 stroke=#ff2e63/2.2 cap=round opacity=0.85
+
+    # Spiky dark-violet back hair
+    path "M 48 76 L 34 128 L 60 146 L 160 146 L 186 128 L 172 76 L 150 24 L 70 24 Z" fill=hair_main stroke=#05020a/2.2 join=round
+
+    # High-collared obsidian armada cloak & crimson trim
+    path "M 16 232 Q 32 164 70 148 L 150 148 Q 188 164 204 232 Z" fill=armor stroke=#050208/2.5 join=round
+    poly 56,144 82,198 110,178 138,198 164,144 150,140 110,164 70,140 fill=#4a102b stroke=#ff2e63/2 join=round
+    line 44 166 72 226 stroke=#ff2e63/2.8 cap=round
+    line 176 166 148 226 stroke=#ff2e63/2.8 cap=round
+    poly 110,180 120,196 110,212 100,196 fill=#ff2e63 stroke=#ff99b8/1.5
+
+    # Neck & shadow
+    path "M 95 128 L 93 158 Q 110 168 127 158 L 125 128 Z" fill=skin stroke=#5e496b/1.4
+    path "M 95 132 Q 110 148 125 132 L 125 144 Q 110 156 95 144 Z" fill=skin_sh opacity=0.65
+
+    # Sharp angular villain face
+    path "M 70 72 Q 71 112 88 134 Q 102 148 110 149 Q 118 148 132 134 Q 149 112 150 72 Q 148 44 110 44 Q 72 44 70 72 Z" fill=skin stroke=#5e496b/1.8
+    # Cybernetic crimson visor across both eyes
+    path "M 68 88 L 110 94 L 152 88 L 146 105 L 110 109 L 74 105 Z" fill=#1a0614 stroke=#ff2e63/2.2 join=round
+    path "M 76 93 L 106 97 L 104 102 L 78 99 Z" fill=visor blend=add
+    path "M 144 93 L 114 97 L 116 102 L 142 99 Z" fill=visor blend=add
+    line 82 95 100 98 stroke=#ffffff/1.8 cap=round opacity=0.85
+    line 138 95 120 98 stroke=#ffffff/1.8 cap=round opacity=0.85
+
+    # Sharp nose & sinister smirk
+    path "M 109 109 L 107 116 L 111 117" fill=none stroke=#6e547a/1.6 cap=round
+    path "M 96 128 Q 111 135 126 123" fill=none stroke=#3d1930/2.4 cap=round
+    line 106 134 115 134 stroke=#8f739e/1.4 cap=round
+
+    # Swept dark-violet anime bangs with crimson-magenta highlight
+    path "M 54 84 Q 52 36 86 20 Q 114 10 148 24 Q 170 40 166 86 L 152 104 L 144 68 L 128 88 L 114 56 L 96 90 L 82 62 L 66 102 Z" fill=hair_main stroke=#05020a/2 join=round
+    path "M 74 42 Q 104 30 142 42" fill=none stroke=#c74b8c/3.5 cap=round opacity=0.75
+
+@Sprite/vex/smirk/talk1
+extends = vex/smirk
+shapes:
+    ellipse 111 129 16 7 fill=skin
+    path "M 98 127 Q 111 124 124 125 Q 121 134 111 134 Q 101 134 98 127 Z" fill=#420d1d stroke=#3d1930/1.8 join=round
+    line 102 127 120 126 stroke=#ffffff/1.8 cap=round
+
+@Sprite/vex/smirk/talk2
+extends = vex/smirk
+shapes:
+    ellipse 111 129 17 8 fill=skin
+    path "M 97 125 Q 111 122 125 123 Q 122 138 111 138 Q 100 138 97 125 Z" fill=#360816 stroke=#3d1930/1.8 join=round
+    path "M 100 125 L 122 124 L 120 128 L 102 129 Z" fill=#ffffff
+    ellipse 111 134 5.5 2.4 fill=#b83758
+
+@Animation/vex/smirk/talk
+frames = ["vex/smirk", "vex/smirk/talk1", "vex/smirk/talk2", "vex/smirk/talk1"]
+fps = 12

@@ -45,6 +45,12 @@ await build({
 console.log('Built dist/rune-pixel.js');
 
 await build({
+  entryPoints: ['src/sprite2d/index.ts'], bundle: true, minify: false,
+  format: 'iife', globalName: '__RuneSprite2DRuntime', outfile: 'dist/rune-sprite2d.js', target: ['es2020'],
+});
+console.log('Built dist/rune-sprite2d.js');
+
+await build({
   entryPoints: ['src/pixel3d/index.ts'], bundle: true, minify: false,
   format: 'iife', globalName: '__RunePixel3DRuntime', outfile: 'dist/rune-pixel-3d.js', target: ['es2020'],
 });

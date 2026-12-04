@@ -25,6 +25,8 @@ export interface RuneContext {
   watcherDefinitions?: WatcherDefinition[];
   helperDefinitions: Record<string, HelperDefinition>;
   actionDefinitions: Record<string, ActionDefinition>;
+  /** Actions compiled ahead of time by the Rust AOT pass; absent actions use the interpreter. */
+  compiledActions?: Record<string, (state: Record<string, unknown>, locals: Record<string, unknown>, rt: unknown) => void>;
   i18nData: Record<string, string>;
   app: RuneApp;
   history?: StateHistory;
