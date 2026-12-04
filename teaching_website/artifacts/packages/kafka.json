@@ -1,0 +1,31 @@
+{
+  "id": "kafka",
+  "name": "Vectrune Kafka",
+  "summary": "Publish records to a plaintext Kafka broker from native REST apps, or process records with a receiver job. Requires a matching native library.",
+  "translations": {
+    "es": "Publica registros en un bróker Kafka sin cifrado desde apps REST nativas o procésalos con una tarea receptora. Requiere la biblioteca nativa correspondiente.",
+    "fr": "Publiez des enregistrements sur un courtier Kafka en clair depuis des applications REST natives ou traitez-les avec une tâche réceptrice. Nécessite la bibliothèque native correspondante."
+  },
+  "kind": "native",
+  "git": "https://github.com/davethomas11/vectrune-kafka.git",
+  "homepage": "https://github.com/davethomas11/vectrune-kafka",
+  "documentation": {
+    "url": "https://davethomas11.github.io/vectrune-kafka/",
+    "source": "https://github.com/davethomas11/vectrune-kafka/blob/main/docs/usage.rune"
+  },
+  "default_version": "0.2.0",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "tag": "v0.1.0",
+      "commit": "51a5fcfeb2feb2d3338699c9652cbed91721fcbd",
+      "url": "https://github.com/davethomas11/vectrune-kafka/releases/tag/v0.1.0"
+    },
+    {
+      "version": "0.2.0",
+      "tag": "v0.2.0",
+      "commit": "0e09793aca339e5f05a9840d049b1bce6ed83b87",
+      "url": "https://github.com/davethomas11/vectrune-kafka/releases/tag/v0.2.0"
+    }
+  ]
+}

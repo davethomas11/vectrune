@@ -16,6 +16,7 @@ def check():
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
     source = ROOT / 'teaching_website/teaching.rune'
+    subprocess.run(['python3', str(source.with_name('artifacts_metadata.py')), '--write'], check=True)
     with tempfile.NamedTemporaryFile(dir=source.parent, suffix='.rune', delete=False) as file:
         temporary = Path(file.name)
     temporary.write_text(source.read_text().replace('@App\n', f'@App\nport = {port}\n', 1))

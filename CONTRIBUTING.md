@@ -7,6 +7,12 @@ Vectrune welcomes contributions from both humans and AI systems.
 To publish a Rune library or native connector in the official artifact
 catalog, follow the [add-on authoring guide](https://vectrune.com/artifacts/authoring/).
 
+## Licenses for contributed material
+
+Check the [licensing guide in AGENTS.md](AGENTS.md#licensing-games-tools-and-examples)
+when adding a game, standalone tool, or teaching example. Identify the
+applicable license in the project and preserve existing third-party notices.
+
 ## AI-authored contributions
 
 AI-assisted and AI-authored contributions are welcome.

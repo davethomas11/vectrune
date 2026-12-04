@@ -1,5 +1,7 @@
 # ASCII Animator
 
+Standalone games in this directory follow the [game license](../games/LICENSE.txt).
+
 Install Vectrune 0.3.12 or build the native CLI from source, then:
 
 ```sh

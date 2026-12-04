@@ -34,6 +34,15 @@ port 3000; run one at a time or choose another port with `--port`.
 | [testing/](testing/) | [API](testing/app.rune), [tests](testing/api.test.rune) and CI configuration for developer tooling. |
 | [deployment/](deployment/) | [Lambda packaging and hosting](deployment/lambda/book_graphql_lambda/README.md). |
 
+## Licensing
+
+Standalone games, including future games and games outside the `games/`
+directory, follow the [game license](games/LICENSE.txt). Rune Studio, Model
+Studio, API Studio, and future standalone tools follow the
+[tool license](../tools/LICENSE.txt). Ordinary teaching snippets follow the
+[repository's MIT license](../LICENSE). See each project's separate notices
+for any third-party material.
+
 ## Games
 
 | Example | Entry file |

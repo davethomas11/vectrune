@@ -99,9 +99,14 @@ view:
             if !(game ?? false):
                 iframe .example-preview src="{preview}" title="{title}" allow="{tool ?? false ? 'fullscreen; autoplay; clipboard-write' : 'fullscreen; autoplay'}" allowfullscreen=true sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock"
         div .example-source-panel:
+            if game ?? false:
+                p:
+                    a .content-link href=/assets/games/license.txt "%i18n.Examples.game_license%"
             if tool ?? false:
                 details .example-source:
                     summary "%i18n.Examples.source_label%"
+                    p:
+                        a .content-link href=/assets/tools/license.txt "%i18n.Examples.tool_license%"
                     div .source-tools:
                         input .source-filter type=search aria-label="%i18n.Examples.filter_files%" placeholder="%i18n.Examples.filter_files%"
                         span .source-count role=status aria-live=polite

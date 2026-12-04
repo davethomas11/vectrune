@@ -4,12 +4,12 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 from urllib.parse import quote
 
+from artifacts_metadata import PACKAGE_ID, PACKAGES, encode_json, read_catalog, render_catalog
+
 CATALOG = "davethomas11/vectrune"
-INDEX = "teaching_website/artifacts/index.json"
 REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
 NATIVE_SUFFIXES = (".tar.gz", ".tar.xz", ".zip", ".so", ".dylib", ".dll")
@@ -87,12 +87,11 @@ def propose(package, record, promote=False, prerelease=False):
 
 
 def submit(args):
-    if not REPO.fullmatch(args.repository) or not re.fullmatch(r"[a-z0-9_-]{1,64}", args.package):
+    if not REPO.fullmatch(args.repository) or not PACKAGE_ID.fullmatch(args.package):
         raise ValueError("Expected a GitHub owner/repo and a lowercase catalog package ID")
     version = version_from_tag(args.tag)
     root = Path(__file__).resolve().parents[1]
-    index_file = root / INDEX
-    index = json.loads(index_file.read_text(encoding="utf-8"))
+    index = read_catalog()
     package = next((item for item in index["packages"] if item["id"] == args.package), None)
     if package is None:
         raise ValueError("The first catalog listing needs a manual pull request")
@@ -132,19 +131,20 @@ def submit(args):
         print(existing[0]["html_url"])
         return
 
-    index_file.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    command(sys.executable, "teaching_website/artifacts_metadata.py", "--write", cwd=root)
-    command("git", "add", INDEX, "teaching_website/parts/artifacts.generated.rune", cwd=root)
+    render_catalog(index)
+    package_file = PACKAGES / f"{args.package}.json"
+    package_file.write_text(encode_json(package), encoding="utf-8")
+    package_path = package_file.relative_to(root)
+    command("git", "add", package_path, cwd=root)
     title = f"Catalog: {args.package} {version}" + (" as default" if args.promote else "")
     command("git", "-c", "user.name=vectrune-catalog", "-c",
             "user.email=vectrune-catalog@users.noreply.github.com", "commit", "-m", title, cwd=root)
     command("gh", "auth", "setup-git", "--hostname", "github.com")
     fork_url = f"https://github.com/{destination}.git"
-    # A retry can reuse an already-pushed proposal with identical catalog files.
+    # A retry can reuse an already-pushed proposal with the same package entry.
     if command("git", "ls-remote", "--heads", fork_url, f"refs/heads/{branch}", cwd=root):
         command("git", "fetch", "--depth", "1", fork_url, f"refs/heads/{branch}", cwd=root)
-        command("git", "diff", "--exit-code", "FETCH_HEAD", "HEAD", "--", INDEX,
-                "teaching_website/parts/artifacts.generated.rune", cwd=root)
+        command("git", "diff", "--exit-code", "FETCH_HEAD", "HEAD", "--", package_path, cwd=root)
     else:
         command("git", "push", fork_url, f"HEAD:refs/heads/{branch}", cwd=root)
     body = f"Published release: {entry['url']}\n\nGit commit: `{commit}`\n\nCatalog default: `{package['default_version']}`."

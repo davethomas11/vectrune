@@ -2,6 +2,13 @@
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [knowledge maintenance guide](knowledge/agents/maintenance.md).
 
+## Licensing games, tools, and examples
+
+- Apply the [game license](examples/games/LICENSE.txt) to every standalone game under `examples/`, including prototypes and games that have yet to be published. Prefer `examples/games/` or `examples/ascii/games/`.
+- Apply the [tool license](tools/LICENSE.txt) to standalone tools and services under `examples/` or `tools/`, including the Studio apps and the public MCP worker.
+- Use the [root MIT license](LICENSE) for focused teaching snippets, the Vectrune compiler, CLI and runtime, editor language support, and internal build and benchmark utilities. Classify a project by its purpose even when it shares a folder with ordinary examples.
+- When creating, moving, packaging, or publishing a game or tool, identify its license in the project README or a nearby notice and include it with published builds. Preserve existing third-party notices and keep source-available project code and assets within their license scope when preparing MIT examples or templates.
+
 ## Public features and docs
 
 - Start from runtime behavior, tests, and a runnable example. Update the relevant `knowledge/` guide in the same change. Add new guides to `knowledge/manifest.yaml`.
