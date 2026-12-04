@@ -23,6 +23,6 @@ view:
             p "%i18n.MonsterCity.description%"
             h3 "%i18n.MonsterCity.local_title%"
             p "%i18n.MonsterCity.local_intro%"
-            CommandBlock code="git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"
+            CommandBlock code='{"git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"}'
             CommandBlock code="cargo run --features pixel-desktop -- examples/games/monster_city/monster_city.rune --target desktop"
             CommandBlock code="cargo run -- examples/games/monster_city/monster_city.rune -o html > monster-city.html"

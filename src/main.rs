@@ -55,6 +55,7 @@ async fn main() -> anyhow::Result<()> {
         .subcommand(cli::deps::command())
         .subcommand(cli::mcp::command())
         .subcommand(cli::native::command())
+        .subcommand(cli::package_command::command())
         .subcommand(cli::tvos::command())
         .arg(
             Arg::new("SCRIPT")
@@ -386,6 +387,10 @@ async fn main() -> anyhow::Result<()> {
 
     if let Some(("native", args)) = matches.subcommand() {
         return cli::native::run(args);
+    }
+
+    if let Some(("command", args)) = matches.subcommand() {
+        return cli::package_command::run(args);
     }
 
     if let Some(("tvos", args)) = matches.subcommand() {

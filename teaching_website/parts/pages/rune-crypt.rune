@@ -20,7 +20,7 @@ view:
         details .card .showcase-notes:
             summary "%i18n.RuneCrypt.source_title%"
             p "%i18n.RuneCrypt.source_text%"
-            CommandBlock code="git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"
+            CommandBlock code='{"git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"}'
             CommandBlock code="vectrune examples/games/rune_crypt/rune_crypt.rune -o html > rune-crypt.html"
             CommandBlock code="vectrune test examples/games/rune_crypt --type logic"
             CommandBlock code="vectrune fmt examples/games/rune_crypt --line-width 100"

@@ -1250,3 +1250,261 @@ fn project_sections_can_still_override_imported_package_sections() {
         Some("local")
     );
 }
+
+#[test]
+fn local_rune_install_is_live_and_machine_local() {
+    let home = TempDir::new().unwrap();
+    let workspace = TempDir::new().unwrap();
+    let checkout = workspace.path().join("add on with spaces");
+    let project = workspace.path().join("app");
+    fs::create_dir(&checkout).unwrap();
+    fs::create_dir(&project).unwrap();
+    fs::write(
+        checkout.join("vectrune.toml"),
+        "[package]\nname = \"local-addon\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    fs::write(checkout.join("main.rune"), "import \"details.rune\"\n").unwrap();
+    let details = checkout.join("details.rune");
+    fs::write(&details, "@Config/shared\nvalue = first\n").unwrap();
+    fs::write(
+        project.join("app.rune"),
+        "import \"pkg:local-addon/main.rune\"\n@App\nname = Fixture\n",
+    )
+    .unwrap();
+    let run = || {
+        let mut command = cli(&project);
+        command
+            .env("HOME", home.path())
+            .env("USERPROFILE", home.path());
+        command
+    };
+    run()
+        .args(["deps", "install"])
+        .arg(&checkout)
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["app.rune", "-o", "json"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("first"));
+    fs::write(&details, "@Config/shared\nvalue = edited\n").unwrap();
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["app.rune", "-o", "json"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("edited"));
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["deps", "info", "local-addon"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("\"source\": \"local\""));
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["deps", "install", "--locked"])
+            .assert()
+            .failure()
+            .get_output()
+            .stderr
+    )
+    .contains("Remove local dependency records"));
+    assert!(!project.join("vectrune.toml").exists());
+    assert!(!project.join("vectrune.lock").exists());
+
+    fs::write(project.join("outside.rune"), "@Config/outside\n").unwrap();
+    fs::write(
+        checkout.join("main.rune"),
+        "import \"../app/outside.rune\"\n",
+    )
+    .unwrap();
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["app.rune", "-o", "json"])
+            .assert()
+            .failure()
+            .get_output()
+            .stderr
+    )
+    .contains("escapes its package"));
+
+    run()
+        .args(["deps", "remove", "local-addon"])
+        .assert()
+        .success();
+    run().args(["app.rune", "-o", "json"]).assert().failure();
+    assert!(details.is_file());
+    run()
+        .args(["deps", "install"])
+        .arg(&checkout)
+        .arg("--global")
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["deps", "global", "list"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("local-addon"));
+    run().args(["app.rune", "-o", "json"]).assert().failure();
+    run()
+        .args(["deps", "global", "remove", "local-addon"])
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["deps", "global", "list"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("No global dependencies"));
+    assert!(checkout.join("vectrune.toml").is_file());
+}
+
+#[test]
+fn local_override_preserves_the_pinned_dependency_files_and_restores_the_pin_on_removal() {
+    let (_repo, project, url) = fixture();
+    let home = TempDir::new().unwrap();
+    let checkout = TempDir::new().unwrap();
+    fs::write(
+        checkout.path().join("vectrune.toml"),
+        "[package]\nname = \"shared\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    fs::write(
+        checkout.path().join("shared.rune"),
+        "@Config/shared\nvalue = checkout\n",
+    )
+    .unwrap();
+    fs::write(
+        project.path().join("app.rune"),
+        "import \"pkg:shared/shared.rune\"\n@App\nname = Fixture\n",
+    )
+    .unwrap();
+    let run = || {
+        let mut command = cli(project.path());
+        command
+            .env("HOME", home.path())
+            .env("USERPROFILE", home.path());
+        command
+    };
+    run()
+        .args(["deps", "add", &url, "--tag", "v1", "--name", "shared"])
+        .assert()
+        .success();
+    run().args(["deps", "install"]).assert().success();
+    let manifest_path = project.path().join("vectrune.toml");
+    let lock_path = project.path().join("vectrune.lock");
+    let manifest = fs::read(&manifest_path).unwrap();
+    let lock = fs::read(&lock_path).unwrap();
+
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["deps", "install"])
+            .arg(checkout.path())
+            .assert()
+            .failure()
+            .get_output()
+            .stderr
+    )
+    .contains("--override"));
+    run()
+        .args(["deps", "install"])
+        .arg(checkout.path())
+        .arg("--override")
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["app.rune", "-o", "json"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("checkout"));
+    run().args(["deps", "remove", "shared"]).assert().success();
+    assert!(String::from_utf8_lossy(
+        &run()
+            .args(["app.rune", "-o", "json"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("original"));
+    assert_eq!(fs::read(manifest_path).unwrap(), manifest);
+    assert_eq!(fs::read(lock_path).unwrap(), lock);
+    run().args(["deps", "remove", "shared"]).assert().success();
+    run()
+        .args(["deps", "install", "--locked"])
+        .assert()
+        .success();
+    run().args(["app.rune", "-o", "json"]).assert().failure();
+}
+
+#[test]
+fn local_checkout_resolves_its_own_locked_dependencies() {
+    let (_repo, checkout, url) = fixture();
+    let project = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let run = |root: &Path| {
+        let mut command = cli(root);
+        command
+            .env("HOME", home.path())
+            .env("USERPROFILE", home.path());
+        command
+    };
+    fs::write(
+        checkout.path().join("vectrune.toml"),
+        "[package]\nname = \"outer\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    fs::write(
+        checkout.path().join("module.rune"),
+        "import \"pkg:inner/shared.rune\"\n",
+    )
+    .unwrap();
+    run(checkout.path())
+        .args(["deps", "add", &url, "--tag", "v1", "--name", "inner"])
+        .assert()
+        .success();
+    run(checkout.path())
+        .args(["deps", "install"])
+        .assert()
+        .success();
+
+    run(project.path())
+        .args(["deps", "install"])
+        .arg(checkout.path())
+        .assert()
+        .success();
+    fs::write(
+        project.path().join("app.rune"),
+        "import \"pkg:outer/module.rune\"\n@App\nname = Fixture\n",
+    )
+    .unwrap();
+    let result = run(project.path())
+        .args(["app.rune", "-o", "json"])
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(&result.get_output().stdout).contains("original"));
+    assert!(!project.path().join("vectrune.lock").exists());
+}

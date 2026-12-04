@@ -25,6 +25,6 @@ view:
         details .card .showcase-notes:
             summary "%i18n.Starfall.source_title%"
             p "%i18n.Starfall.source_text%"
-            CommandBlock code="git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"
+            CommandBlock code='{"git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"}'
             CommandBlock code="vectrune examples/games/starfall/starfall.rune -o html > starfall.html"
             CommandBlock code="vectrune test examples/games/starfall --type logic"

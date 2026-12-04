@@ -1,7 +1,7 @@
 # Native packages (experimental)
 
-An installed Git dependency can contribute a named section and commands to a
-native REST app. The dependency's `vectrune.toml` declares the syntax. The
+An installed Git dependency or local checkout can contribute a named section
+and commands to a native REST app. The package manifest declares the syntax. The
 operator separately approves the shared library that implements it. Single-app
 and grouped REST CLI startup use the same activation path.
 
@@ -19,7 +19,7 @@ actions = ["sender.send"]
 Sender = "settings"
 ```
 
-After installing the locked Git dependency under the alias `messages`, place
+After installing the dependency under the alias `messages`, place
 `import "pkg:messages"` before the app's sections. A bare package import reads
 its native declaration. `import "pkg:messages/file.rune"` imports Rune source
 and follows the usual section merge rules. An app can import both forms.
@@ -68,6 +68,19 @@ supply their own authorized workers through
 
 ## Approve a native library
 
+For local development, install the checkout and approve its build in one step.
+From the consuming project, run either form below.
+
+```sh
+vectrune deps install ../sender --library ../sender/target/debug/libsender.dylib
+vectrune deps install ../sender/target/debug/libsender.dylib --manifest ../sender/vectrune.toml
+```
+
+Add `--global` to use a package tool from any directory. Add `--sha256 DIGEST`
+for non-interactive approval. Reinstall after a build changes the library bytes.
+Use `native status ALIAS` or `native revoke ALIAS` in the same scope to manage
+its approval.
+
 On macOS and Linux, approve a trusted shared library by the installed
 dependency alias. The CLI displays the library path, project, native owner,
 and SHA-256 for confirmation. Run from the project, use `--project DIR` to
@@ -100,6 +113,14 @@ Vectrune waits for the extension's worker thread to exit before unloading
 the library so native thread-local destructors can finish safely.
 
 ## Implement the ABI
+
+Build the [Native Echo example](../../examples/packages/native-echo/) with
+`cargo build` to produce a shared library, then install it from the example's
+`consumer` directory. The example contains a manifest, a consuming REST app,
+the ABI implementation, and a package tool that can run as `vectrune echo`.
+Other languages can implement the same C exports and UTF-8 JSON protocol.
+The [native connector guide](../../teaching_website/parts/pages/artifacts.rune)
+displays the same Rust source and Cargo manifest as the downloadable example.
 
 Use the declarations in [the native extension header](../../native/extensions/v1.h).
 The host checks the ABI version and required symbols, creates an instance on a
@@ -194,6 +215,12 @@ section. Each option is required and its value is passed as a string in that
 section's settings. A tool can serve a Rune-Web frontend and native action
 routes, and can run source-bound receiver jobs under the normal supervisor. Vectrune binds a loopback port, prints the URL, and opens it in a
 browser. Use `--no-browser` for terminal-only startup.
+
+For a separate service in another language, use HTTP from Rune. A native
+connector can wrap a specific operator-configured executable. Rune has no
+general-purpose subprocess builtin. A conventional shell launcher on `PATH`
+can also invoke a Rune file with `vectrune`; this gives the app a terminal
+command without adding a package tool.
 
 ## Kafka example
 

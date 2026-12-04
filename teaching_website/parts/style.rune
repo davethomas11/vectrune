@@ -2035,6 +2035,68 @@ rules:
     .artifact-card h2, .artifact-authoring-section h2:
         margin = 0
 
+    .artifact-card h2 a, .artifact-jump a:
+        color = {brand}
+        font-weight = 650
+        text-decoration = underline
+        text-underline-offset = 0.2em
+        overflow-wrap = anywhere
+
+    .artifact-card h2 a:hover, .artifact-jump a:hover:
+        color = {brand-dark}
+        text-decoration-thickness = 0.13em
+
+    .artifact-card h2 a:focus-visible, .artifact-jump a:focus-visible, .artifact-authoring-page a.content-link:focus-visible:
+        outline = 2px solid {brand}
+        outline-offset = 3px
+        border-radius = 0.2rem
+
+    .artifact-authoring-section:
+        min-width = 0
+        scroll-margin-top = 6rem
+
+    .artifact-authoring-page > section:
+        margin-bottom = clamp(1rem, 2.5vw, 1.75rem)
+        padding = clamp(1rem, 3vw, 2rem)
+
+    .artifact-authoring-page .lead, .artifact-authoring-section > p, .artifact-authoring-section > ol, .artifact-authoring-section > ul:
+        max-width = 72ch
+
+    .artifact-authoring-section li + li:
+        margin-top = 0.65rem
+
+    .artifact-jump:
+        display = flex
+        flex-wrap = wrap
+        gap = 0.4rem 1.25rem
+        border-top = 1px solid {border}
+        padding-top = 0.9rem
+        margin-top = 1.25rem
+        font-size = 0.9rem
+
+    .artifact-file:
+        margin = 1rem 0
+
+    .artifact-file-heading:
+        display = flex
+        flex-wrap = wrap
+        justify-content = space-between
+        align-items = center
+        gap = 0.4rem 1rem
+
+    .artifact-filename:
+        color = {text-soft}
+        font-family = ui-monospace, monospace
+        font-size = 0.9rem
+
+    .artifact-file pre:
+        max-height = min(65vh, 36rem)
+        overflow = auto
+
+    .artifact-file pre:focus-visible:
+        outline = 2px solid {brand}
+        outline-offset = 2px
+
     .artifact-kind:
         color = {text-soft}
         font-size = 0.85rem

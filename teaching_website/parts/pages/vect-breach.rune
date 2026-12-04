@@ -20,7 +20,7 @@ view:
         details .card .showcase-notes:
             summary "%i18n.VectBreach.source_title%"
             p "%i18n.VectBreach.source_text%"
-            CommandBlock code="git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"
+            CommandBlock code='{"git clone https://github.com/davethomas11/vectrune.git\ncd vectrune"}'
             CommandBlock code="vectrune examples/games/vect_breach/vect_breach.rune -o html > vect-breach.html"
             CommandBlock code="vectrune examples/games/vect_breach/generate_guards.vect"
             CommandBlock code="vectrune test examples/games/vect_breach --type logic"

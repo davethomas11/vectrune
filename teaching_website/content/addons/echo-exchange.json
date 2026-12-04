@@ -1,0 +1,21 @@
+{
+  "describe": {
+    "request": {"version": 1, "action": "extension.describe", "input": null},
+    "response": {
+      "version": 1,
+      "owner": "echo",
+      "sections": ["Echo"],
+      "actions": ["echo.message"],
+      "execution": 1
+    }
+  },
+  "execute": {
+    "config": {"settings": {"prefix": "Hello"}},
+    "request": {
+      "version": 1,
+      "action": "extension.execute",
+      "input": {"action": "echo.message", "input": {"message": "Vectrune"}}
+    },
+    "response": {"outcome": "acknowledged", "result": {"text": "Hello Vectrune"}}
+  }
+}

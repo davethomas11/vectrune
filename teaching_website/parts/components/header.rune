@@ -63,8 +63,17 @@ view:
                 summary .menu-category-label "%i18n.Artifacts.title%"
                 div .menu-panel:
                     div .menu-panel-inner:
-                        a .nav-link href="{i18n.Common.base_path}artifacts/" data-route-link=true aria-current="{activePage == 'artifacts' ? 'page' : 'false'}" click="navigate('artifacts')" "%i18n.Artifacts.browse%"
-                        a .nav-link href="{i18n.Common.base_path}artifacts/authoring/" aria-current="{activePage == 'artifacts/authoring' ? 'page' : 'false'}" "%i18n.Artifacts.authoring%"
+                        div .nav-group:
+                            h3 "%i18n.Artifacts.title%"
+                            a .nav-link href="{i18n.Common.base_path}artifacts/" data-route-link=true aria-current="{activePage == 'artifacts' ? 'page' : 'false'}" click="navigate('artifacts')" "%i18n.Artifacts.browse%"
+                        div .nav-group:
+                            h3 "%i18n.Artifacts.authoring%"
+                            a .nav-link href="{i18n.Common.base_path}artifacts/authoring/" aria-current="{activePage == 'artifacts/authoring' ? 'page' : 'false'}" "%i18n.Artifacts.guide_overview%"
+                            a .nav-link href="{i18n.Common.base_path}artifacts/authoring/rune/" aria-current="{activePage == 'artifacts/authoring/rune' ? 'page' : 'false'}" "%i18n.Artifacts.scaffold_title%"
+                            a .nav-link href="{i18n.Common.base_path}artifacts/authoring/manifest/" aria-current="{activePage == 'artifacts/authoring/manifest' ? 'page' : 'false'}" "vectrune.toml"
+                            a .nav-link href="{i18n.Common.base_path}artifacts/authoring/native/" aria-current="{activePage == 'artifacts/authoring/native' ? 'page' : 'false'}" "%i18n.Artifacts.abi_title%"
+                            a .nav-link href="{i18n.Common.base_path}artifacts/authoring/commands/" aria-current="{activePage == 'artifacts/authoring/commands' ? 'page' : 'false'}" "%i18n.Artifacts.command_page%"
+                            a .nav-link href="{i18n.Common.base_path}artifacts/authoring/publish/" aria-current="{activePage == 'artifacts/authoring/publish' ? 'page' : 'false'}" "%i18n.Artifacts.publish_title%"
             details .menu-category data-menu-category=games name=site-sections:
                 summary .menu-category-label "%i18n.Nav.games%"
                 div .menu-panel:

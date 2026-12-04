@@ -15,8 +15,57 @@ pub struct Manifest {
     pub exports: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native: Option<NativePackage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<PackageCommand>,
     #[serde(default)]
     pub dependencies: BTreeMap<String, Dependency>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PackageCommand {
+    pub program: String,
+    pub description: String,
+    pub args: Vec<CommandArgument>,
+    pub timeout_ms: u64,
+    pub max_output_bytes: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum CommandArgument {
+    Literal(String),
+    Option(CommandOption),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CommandOption {
+    pub option: String,
+}
+
+impl PackageCommand {
+    fn validate(&self) -> Result<()> {
+        use anyhow::ensure;
+        validate_name(&self.program)?;
+        ensure!(!self.description.trim().is_empty(), "Package command requires a description");
+        ensure!((1..=300_000).contains(&self.timeout_ms), "Command timeout_ms must be 1–300000");
+        ensure!((1..=8 * 1024 * 1024).contains(&self.max_output_bytes), "Command max_output_bytes must be 1–8388608");
+        ensure!(self.args.len() <= 128, "A package command supports at most 128 arguments");
+        for argument in &self.args {
+            match argument {
+                CommandArgument::Literal(text) => {
+                    ensure!(!text.contains('\0') && text.len() <= 16_384, "Invalid literal command argument");
+                }
+                CommandArgument::Option(option) => {
+                    validate_name(&option.option)?;
+                    ensure!(!matches!(option.option.as_str(), "help" | "version"), "Reserved command option");
+                    ensure!(option.option.as_bytes()[0].is_ascii_lowercase(), "Command options must start with a lowercase letter");
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Inert syntax advertised by a native package. The approved library must
@@ -102,6 +151,7 @@ impl Default for Manifest {
             compatibility: None,
             exports: BTreeMap::new(),
             native: None,
+            command: None,
             dependencies: BTreeMap::new(),
         }
     }
@@ -298,6 +348,13 @@ impl Manifest {
         }
         if let Some(native) = &self.native {
             native.validate()?;
+        }
+        if let Some(command) = &self.command {
+            anyhow::ensure!(
+                self.native.as_ref().is_none_or(|native| native.tool.is_none()),
+                "[command] and [native.tool] both claim the package alias"
+            );
+            command.validate()?;
         }
         for name in self.exports.keys() {
             validate_name(name)?;

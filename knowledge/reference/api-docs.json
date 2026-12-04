@@ -481,6 +481,34 @@
           "command": "vectrune check examples/language/matching_lookup_fallback.rune --deny-warnings"
         },
         {
+          "title": "Build and test an add-on",
+          "paragraphs": [
+            "Run these commands from the consuming project. A local package directory supplies its manifest and live Rune files. For a direct native library install, pass the package manifest and approve the library during installation.",
+            "Use --global for the user-wide tool scope. Local links and approvals stay outside the project manifest and lockfile.",
+            "The add-on authoring guide walks through vectrune.toml, dependency aliases, and the C ABI v1 lifecycle. Its downloadable Echo package shows how [native.tool] turns a package alias into a local CLI command."
+          ],
+          "command": "vectrune deps install ../my-addon\nvectrune deps install ../libsender.dylib --manifest ../sender/vectrune.toml --global\nvectrune deps global list\nvectrune deps global remove sender",
+          "links": [
+            {
+              "route": "artifacts/authoring",
+              "label": "Read the add-on authoring guide"
+            }
+          ]
+        },
+        {
+          "title": "Wrap a CLI as a package command",
+          "paragraphs": [
+            "Use [command] for an installed alias that launches a specific executable. Each manifest slot becomes one argument. The operator approves the executable, argument layout, timeout, and combined output limit."
+          ],
+          "command": "vectrune deps install ../print-message\nvectrune command approve print-message /usr/bin/printf\nvectrune print-message --message \"Hello from an add-on\"",
+          "links": [
+            {
+              "route": "artifacts/authoring/commands",
+              "label": "Package commands guide"
+            }
+          ]
+        },
+        {
           "title": "Read-only list constants",
           "paragraphs": [
             "Declare arrays in a top-level @Values section to use them as read-only lists in native Rune handlers. Enclose the array in quotes to keep its source text as a string."

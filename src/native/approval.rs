@@ -123,27 +123,9 @@ pub fn approve(
     library: &Path,
     expected: &str,
 ) -> Result<Approval> {
-    ensure!(
-        expected.len() == 64 && expected.bytes().all(|c| c.is_ascii_hexdigit()),
-        "expected SHA-256 must contain 64 hexadecimal characters"
-    );
-    let project = project_path(project)?;
-    let (library, sha256) = inspect(library)?;
-    ensure!(
-        sha256.eq_ignore_ascii_case(expected),
-        "native library SHA-256 does not match the operator's digest"
-    );
-    let directory = store(home, &project, true)?;
-    let path = record_path(&directory, &project, owner)?;
-    let approval = Approval {
-        version: 1,
-        project,
-        owner: owner.to_owned(),
-        library,
-        sha256,
-        os: std::env::consts::OS.into(),
-        arch: std::env::consts::ARCH.into(),
-    };
+    let approval = Approval::prepare(project, owner, library, expected)?;
+    let directory = store(home, &approval.project, true)?;
+    let path = record_path(&directory, &approval.project, owner)?;
     let data = serde_json::to_vec(&approval)?;
     ensure!(data.len() as u64 <= MAX_RECORD, "approval record too large");
     let mut temp =
@@ -154,6 +136,60 @@ pub fn approve(
         .map_err(|error| error.error)
         .context("cannot save approval record")?;
     Ok(approval)
+}
+
+impl Approval {
+    pub(crate) fn prepare(
+        project: &Path,
+        owner: &str,
+        library: &Path,
+        expected: &str,
+    ) -> Result<Self> {
+        ensure!(
+            cfg!(unix),
+            "native approval is not yet supported on this platform"
+        );
+        ensure!(
+            super::actions::component(owner),
+            "invalid native package owner"
+        );
+        ensure!(
+            expected.len() == 64 && expected.bytes().all(|c| c.is_ascii_hexdigit()),
+            "expected SHA-256 must contain 64 hexadecimal characters"
+        );
+        let project = project_path(project)?;
+        let (library, sha256) = inspect(library)?;
+        ensure!(
+            sha256.eq_ignore_ascii_case(expected),
+            "native library SHA-256 does not match the operator's digest"
+        );
+        Ok(Self {
+            version: 1,
+            project,
+            owner: owner.to_owned(),
+            library,
+            sha256,
+            os: std::env::consts::OS.into(),
+            arch: std::env::consts::ARCH.into(),
+        })
+    }
+
+    pub(crate) fn verify(&self, project: &Path, owner: &str) -> Result<()> {
+        ensure!(
+            self.version == 1
+                && self.project == project
+                && self.owner == owner
+                && self.os == std::env::consts::OS
+                && self.arch == std::env::consts::ARCH,
+            "approval does not match this project or platform"
+        );
+        let (library, digest) = inspect(&self.library)?;
+        ensure!(
+            library == self.library && digest == self.sha256,
+            "approved library changed; new operator approval required"
+        );
+        Ok(())
+    }
 }
 
 /// Read and recheck an approval. This does not close the later loader path race.
@@ -185,19 +221,7 @@ pub fn resolve(home: &Path, project: &Path, owner: &str) -> Result<Approval> {
         .context("cannot read approval record")?;
     ensure!(data.len() as u64 <= MAX_RECORD, "approval record too large");
     let approval: Approval = serde_json::from_slice(&data).context("invalid approval record")?;
-    ensure!(
-        approval.version == 1
-            && approval.project == project
-            && approval.owner == owner
-            && approval.os == std::env::consts::OS
-            && approval.arch == std::env::consts::ARCH,
-        "approval does not match this project or platform"
-    );
-    let (library, digest) = inspect(&approval.library)?;
-    ensure!(
-        library == approval.library && digest == approval.sha256,
-        "approved library changed; new operator approval required"
-    );
+    approval.verify(&project, owner)?;
     Ok(approval)
 }
 

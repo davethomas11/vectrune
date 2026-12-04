@@ -1,0 +1,10 @@
+@App
+type = REST
+
+@Echo/local
+
+@Route/GET/echo
+run:
+    input = { message: "Vectrune" }
+    result = echo.message local input
+    respond 200 result

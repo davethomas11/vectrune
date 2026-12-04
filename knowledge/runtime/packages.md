@@ -55,6 +55,12 @@ without a manifest, and existing dependency-only manifests, continue to work.
 See [`examples/packages/health/`](../../examples/packages/health/) for a
 complete local package.
 
+A Rune library can share routes, functions, schemas, and components supported
+by the consumer's runtime. Put package imports before the consumer's sections.
+Choose section and route names that coexist with the consuming app. From a
+separate consumer, link the scaffold with `vectrune deps install ../my-addon`
+and import `pkg:my-addon/my-addon.rune`.
+
 ```toml
 version = 1
 
@@ -144,7 +150,22 @@ Use `vectrune deps install --locked` in CI. See
 [Git dependencies](cli.md#git-dependencies-experimental) for
 installation, updates, integrity checks, and supported Git URLs.
 
+## Test a checkout
+
+From the consuming project, run `vectrune deps install ../my-addon` to use an
+add-on before publishing a Git revision. The link reads Rune source directly
+from the checkout. For native packages, pass `--library PATH` to approve a
+built library in the same command. Use `--override` to test under a pinned
+alias and `vectrune deps remove ALIAS` to restore that pin. See
+[local add-on testing](cli.md#local-add-on-testing) for direct library installs
+and global scope.
+
 ## Dependencies and trust
+
+A package can expose an existing executable as a terminal command through
+`[command]`. The installed alias becomes the CLI name. The operator approves
+an absolute executable and the package's current argument layout and limits.
+See [package commands](cli.md#package-commands) for the manifest and workflow.
 
 `[dependencies.alias]` uses the same Git/tag or Git/rev format in applications
 and package manifests. For example, a package can declare:

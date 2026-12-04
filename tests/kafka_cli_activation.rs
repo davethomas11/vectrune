@@ -427,6 +427,13 @@ subject = "subject"
     assert!(!String::from_utf8_lossy(&run(&["sender", "--help"]).stdout).contains("--subject"));
     success(&["native", "revoke", "sender", "--global"]);
     assert!(!run(&["native", "status", "sender", "--global"]).status.success());
+    let listing = success(&["deps", "global", "list"]);
+    assert!(
+        listing.contains("sender") && listing.contains("approval required"),
+        "{listing}"
+    );
+    success(&["deps", "global", "remove", "sender"]);
+    assert!(success(&["deps", "global", "list"]).contains("No global dependencies"));
 }
 
 #[tokio::test]
@@ -543,4 +550,196 @@ run:
         "{}",
         fs::read_to_string(&log_path).unwrap()
     );
+}
+
+#[tokio::test]
+async fn local_native_library_installs_globally_and_requires_fresh_approval_after_rebuild() {
+    use assert_cmd::prelude::*;
+
+    let project = tempfile::tempdir().unwrap();
+    let checkout = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let library = fixture_with_options(checkout.path(), &["--cfg", "sample_package"]);
+    let manifest = checkout.path().join("addon.toml");
+    fs::write(
+        &manifest,
+        r#"
+[native]
+owner = "sample"
+actions = ["sample.publish"]
+[native.sections]
+Sender = "settings"
+[native.tool]
+entrypoint = "tool.rune"
+description = "Locally built fixture"
+section = "Sender/browser"
+[native.tool.options]
+subject = "subject"
+"#,
+    )
+    .unwrap();
+    fs::write(
+        checkout.path().join("tool.rune"),
+        r#"
+@App
+type = REST
+@Sender/browser
+@Route/GET /result
+run:
+    input = { message: "hello" }
+    output = sample.publish browser input
+    respond 200 output
+"#,
+    )
+    .unwrap();
+
+    let cli = || {
+        let mut command = Command::new(assert_cmd::cargo::cargo_bin!("vectrune"));
+        command.env("HOME", home.path()).current_dir(project.path());
+        command
+    };
+    let direct_install = || {
+        let mut command = cli();
+        command
+            .args(["deps", "install"])
+            .arg(&library)
+            .arg("--manifest")
+            .arg(&manifest)
+            .arg("--global");
+        command
+    };
+    let result = direct_install().assert().failure();
+    assert!(String::from_utf8_lossy(&result.get_output().stderr).contains("Pass --sha256"));
+    assert!(String::from_utf8_lossy(
+        &direct_install()
+            .args(["--sha256", &"0".repeat(64)])
+            .assert()
+            .failure()
+            .get_output()
+            .stderr
+    )
+    .contains("does not match"));
+    assert!(String::from_utf8_lossy(
+        &cli()
+            .args(["deps", "global", "list"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("No global dependencies"));
+
+    let (_, digest) = rune_runtime::native::approval::inspect(&library).unwrap();
+    direct_install()
+        .args(["--sha256", &digest])
+        .assert()
+        .success();
+    let result = cli().args(["deps", "global", "list"]).assert().success();
+    assert!(String::from_utf8_lossy(&result.get_output().stdout).contains("sample"));
+    assert!(String::from_utf8_lossy(&result.get_output().stdout).contains("approved"));
+    assert!(String::from_utf8_lossy(
+        &cli()
+            .args(["sample", "--help"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("--subject"));
+    cli()
+        .args(["native", "status", "sample", "--global"])
+        .assert()
+        .success();
+
+    let log_path = project.path().join("local-tool.log");
+    let log = fs::File::create(&log_path).unwrap();
+    let mut child = Running(
+        cli()
+            .args(["sample", "--subject", "hello", "--no-browser"])
+            .stdout(Stdio::from(log.try_clone().unwrap()))
+            .stderr(Stdio::from(log))
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = std::time::Instant::now() + Duration::from_secs(8);
+    let url = loop {
+        let log = fs::read_to_string(&log_path).unwrap();
+        if let Some(url) = log.lines().find_map(|line| line.strip_prefix("Open ")) {
+            break format!("{url}/result");
+        }
+        assert!(
+            child.0.try_wait().unwrap().is_none() && std::time::Instant::now() < deadline,
+            "{log}"
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    };
+    let response = reqwest::get(url).await.unwrap();
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"accepted": true})
+    );
+    drop(child);
+
+    // Produce a different binary at the same path and require a renewed approval.
+    fixture_with_options(checkout.path(), &["--cfg", "no_execution_protocol"]);
+    assert!(String::from_utf8_lossy(
+        &cli()
+            .args(["native", "status", "sample", "--global"])
+            .assert()
+            .failure()
+            .get_output()
+            .stderr
+    )
+    .contains("approved library changed"));
+    let (_, digest) = rune_runtime::native::approval::inspect(&library).unwrap();
+    direct_install()
+        .args(["--sha256", &digest])
+        .assert()
+        .success();
+    cli()
+        .args(["native", "status", "sample", "--global"])
+        .assert()
+        .success();
+    cli()
+        .args(["deps", "global", "remove", "sample"])
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(
+        &cli()
+            .args(["deps", "global", "list"])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+    )
+    .contains("No global dependencies"));
+    assert!(library.is_file());
+    let global = home.path().join(".vectrune/global");
+    assert!(!global.join("vectrune.toml").exists());
+    assert!(!global.join("vectrune.lock").exists());
+
+    // A directory plus --library can also supply a project's native import.
+    fs::rename(&manifest, checkout.path().join("vectrune.toml")).unwrap();
+    cli()
+        .args(["deps", "install"])
+        .arg(checkout.path())
+        .arg("--library")
+        .arg(&library)
+        .args(["--sha256", &digest])
+        .assert()
+        .success();
+    fs::write(
+        project.path().join("app.rune"),
+        "import \"pkg:sample\"\n@App\ntype = REST\n@Sender/orders\n",
+    )
+    .unwrap();
+    cli().args(["check", "app.rune"]).assert().success();
+    cli()
+        .args(["native", "revoke", "sample"])
+        .assert()
+        .success();
+    cli()
+        .args(["native", "status", "sample"])
+        .assert()
+        .failure();
 }

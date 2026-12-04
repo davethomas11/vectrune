@@ -1,0 +1,14 @@
+import "pkg:echo"
+
+@App
+type = REST
+port = 3000
+
+@Echo/demo
+prefix = "Hello"
+
+@Route/GET/echo
+run:
+    input = { message: "Vectrune" }
+    result = echo.message demo input
+    respond 200 result

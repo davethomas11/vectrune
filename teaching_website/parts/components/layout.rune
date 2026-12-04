@@ -63,6 +63,11 @@ view:
                     "releases" -> ReleasesPage
                     "artifacts" -> ArtifactsPage
                     "artifacts/authoring" -> ArtifactAuthoringPage
+                    "artifacts/authoring/rune" -> ArtifactRuneGuide
+                    "artifacts/authoring/manifest" -> ArtifactManifestGuide
+                    "artifacts/authoring/native" -> ArtifactNativeGuide
+                    "artifacts/authoring/commands" -> ArtifactCommandGuide
+                    "artifacts/authoring/publish" -> ArtifactPublishGuide
                     _ -> NotFoundPage
 
 @Component/NotFoundPage

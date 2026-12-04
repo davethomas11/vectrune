@@ -6,6 +6,7 @@ pub mod deps;
 pub mod mcp;
 pub mod native;
 pub mod package_tool;
+pub mod package_command;
 pub mod diagnostics;
 pub mod formatting;
 pub mod testing;

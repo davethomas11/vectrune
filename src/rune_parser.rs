@@ -4,6 +4,11 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::packages::LocalSource;
+#[cfg(target_arch = "wasm32")]
+type LocalSource = ();
+
 #[derive(thiserror::Error, Debug)]
 pub enum ParseError {
     #[error("No current section for line: {0}")]
@@ -38,21 +43,38 @@ pub enum LoadError {
     PackageCollision { section: String, first: String, second: String },
 }
 
+#[derive(Default)]
+struct SourceTracking {
+    visiting: HashSet<PathBuf>,
+    loaded: HashSet<PathBuf>,
+    local_owners: HashMap<PathBuf, PathBuf>,
+}
+
 pub fn load_rune_document_from_path(path: &Path) -> Result<RuneDocument, LoadError> {
-    let mut visiting = HashSet::new();
-    let mut loaded = HashSet::new();
-    load_rune_document_from_path_inner(path, &mut visiting, &mut loaded, false)
+    load_rune_document_from_path_inner(path, &mut SourceTracking::default(), false, None)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn load_rune_package_tool(
+    import: &crate::packages::NativeImport,
+    entry: &Path,
+) -> Result<RuneDocument, LoadError> {
+    load_rune_document_from_path_inner(
+        entry,
+        &mut SourceTracking::default(),
+        false,
+        import.local.as_ref(),
+    )
 }
 
 /// Return the exact files visited by the normal import loader, including
 /// recursive directory imports and empty files. Cycles and failures use the
 /// same diagnostics as compilation.
 pub fn load_rune_source_paths(path: &Path) -> Result<Vec<PathBuf>, LoadError> {
-    let mut visiting = HashSet::new();
-    let mut loaded = HashSet::new();
-    load_rune_document_from_path_inner(path, &mut visiting, &mut loaded, false)?;
+    let mut sources = SourceTracking::default();
+    load_rune_document_from_path_inner(path, &mut sources, false, None)?;
     let entry = canonicalize_for_tracking(path)?;
-    let mut paths: Vec<_> = loaded.into_iter().filter(|p| p.is_file()).collect();
+    let mut paths: Vec<_> = sources.loaded.into_iter().filter(|p| p.is_file()).collect();
     paths.sort_by(|a, b| (a != &entry, a).cmp(&(b != &entry, b)));
     Ok(paths)
 }
@@ -66,15 +88,13 @@ pub fn load_rune_document_from_str_with_base(
         || base_dir.join(source_name).canonicalize().is_ok_and(|path| is_test_source(&path)) {
         return Err(LoadError::TestImport { path: source_name.to_string() });
     }
-    let mut visiting = HashSet::new();
-    let mut loaded = HashSet::new();
     load_rune_document_from_content_inner(
         content,
         base_dir,
         source_name,
-        &mut visiting,
-        &mut loaded,
+        &mut SourceTracking::default(),
         false,
+        None,
     )
 }
 
@@ -90,7 +110,7 @@ pub fn is_test_source(path: &Path) -> bool {
 /// Developer tools deliberately opt into test entry points. Application modules
 /// still cannot import test modules, even when reached from a test entry point.
 pub fn load_rune_test_document_from_path(path: &Path) -> Result<RuneDocument, LoadError> {
-    load_rune_document_from_path_inner(path, &mut HashSet::new(), &mut HashSet::new(), true)
+    load_rune_document_from_path_inner(path, &mut SourceTracking::default(), true, None)
 }
 
 pub fn load_rune_test_document_from_str_with_base(
@@ -102,19 +122,33 @@ pub fn load_rune_test_document_from_str_with_base(
         content,
         base_dir,
         source_name,
-        &mut HashSet::new(),
-        &mut HashSet::new(),
+        &mut SourceTracking::default(),
         true,
+        None,
     )
 }
 
+#[allow(dead_code)] // Public library API; the CLI asks for editable sources.
 pub fn load_rune_test_source_paths(path: &Path) -> Result<Vec<PathBuf>, LoadError> {
-    let mut loaded = HashSet::new();
-    load_rune_document_from_path_inner(path, &mut HashSet::new(), &mut loaded, true)?;
+    load_rune_test_source_paths_inner(path, false)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn load_editable_rune_source_paths(path: &Path) -> Result<Vec<PathBuf>, LoadError> {
+    load_rune_test_source_paths_inner(path, true)
+}
+
+fn load_rune_test_source_paths_inner(
+    path: &Path,
+    editable: bool,
+) -> Result<Vec<PathBuf>, LoadError> {
+    let mut sources = SourceTracking::default();
+    load_rune_document_from_path_inner(path, &mut sources, true, None)?;
     let entry = canonicalize_for_tracking(path)?;
-    let mut paths = loaded
+    let mut paths = sources
+        .loaded
         .into_iter()
-        .filter(|path| path.is_file())
+        .filter(|path| path.is_file() && (!editable || !sources.local_owners.contains_key(path)))
         .collect::<Vec<_>>();
     paths.sort_by(|a, b| (a != &entry, a).cmp(&(b != &entry, b)));
     Ok(paths)
@@ -122,9 +156,9 @@ pub fn load_rune_test_source_paths(path: &Path) -> Result<Vec<PathBuf>, LoadErro
 
 fn load_rune_document_from_path_inner(
     path: &Path,
-    visiting: &mut HashSet<PathBuf>,
-    loaded: &mut HashSet<PathBuf>,
+    sources: &mut SourceTracking,
     allow_tests: bool,
+    local: Option<&LocalSource>,
 ) -> Result<RuneDocument, LoadError> {
     let canonical = canonicalize_for_tracking(path)?;
     if !allow_tests && (is_test_source(path) || is_test_source(&canonical)) {
@@ -133,10 +167,25 @@ fn load_rune_document_from_path_inner(
         });
     }
 
-    if loaded.contains(&canonical) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(local) = local {
+        if !canonical.starts_with(local.root()) {
+            return Err(LoadError::PackageImport {
+                path: path.display().to_string(),
+                message: "Package import escapes its package".into(),
+            });
+        }
+        if crate::packages::package_owner(&canonical).is_none() {
+            sources
+                .local_owners
+                .insert(canonical.clone(), local.root().to_path_buf());
+        }
+    }
+
+    if sources.loaded.contains(&canonical) {
         return Ok(RuneDocument::new(Vec::new()));
     }
-    if !visiting.insert(canonical.clone()) {
+    if !sources.visiting.insert(canonical.clone()) {
         return Err(LoadError::ImportCycle {
             path: canonical.display().to_string(),
         });
@@ -160,8 +209,8 @@ fn load_rune_document_from_path_inner(
 
         let mut doc = RuneDocument::new(Vec::new());
         for entry in entries {
-            let imported = load_rune_document_from_path_inner(&entry, visiting, loaded, false)?;
-            merge_loaded(&mut doc, imported)?;
+            let imported = load_rune_document_from_path_inner(&entry, sources, false, local)?;
+            merge_loaded(&mut doc, imported, sources)?;
         }
         Ok(doc)
     } else {
@@ -174,15 +223,15 @@ fn load_rune_document_from_path_inner(
             &content,
             base_dir,
             &canonical.display().to_string(),
-            visiting,
-            loaded,
+            sources,
             allow_tests && is_test_source(&canonical),
+            local,
         )
     };
 
-    visiting.remove(&canonical);
+    sources.visiting.remove(&canonical);
     if result.is_ok() {
-        loaded.insert(canonical);
+        sources.loaded.insert(canonical);
     }
     result
 }
@@ -191,29 +240,31 @@ fn load_rune_document_from_content_inner(
     content: &str,
     base_dir: &Path,
     source_name: &str,
-    visiting: &mut HashSet<PathBuf>,
-    loaded: &mut HashSet<PathBuf>,
+    sources: &mut SourceTracking,
     allow_tests: bool,
+    local: Option<&LocalSource>,
 ) -> Result<RuneDocument, LoadError> {
     let (imports, stripped_content) = extract_imports(content, source_name)?;
 
     let mut doc = RuneDocument::new(Vec::new());
     for import_path in imports {
-        let resolved = if let Some(package) = import_path.strip_prefix("pkg:") {
+        let (resolved, local) = if let Some(package) = import_path.strip_prefix("pkg:") {
             #[cfg(not(target_arch = "wasm32"))]
             {
                 let package_error = |error: anyhow::Error| LoadError::PackageImport {
                     path: import_path.clone(), message: format!("{error:#}"),
                 };
                 if !package.contains('/') {
-                    let import = crate::packages::resolve_native_import(base_dir, package)
-                        .map_err(package_error)?;
+                    let import =
+                        crate::packages::resolve_native_import_from(base_dir, package, local)
+                            .map_err(package_error)?;
                     if !doc.native_imports.contains(&import) {
                         doc.native_imports.push(import);
                     }
                     continue;
                 }
-                crate::packages::resolve_import(base_dir, package).map_err(package_error)?
+                crate::packages::resolve_import_from(base_dir, package, local)
+                    .map_err(package_error)?
             }
             #[cfg(target_arch = "wasm32")]
             {
@@ -224,16 +275,23 @@ fn load_rune_document_from_content_inner(
         } else {
             #[cfg(not(target_arch = "wasm32"))]
             {
-                crate::packages::resolve_relative(base_dir, &import_path).map_err(|error| LoadError::PackageImport {
-                    path: import_path.clone(), message: format!("{error:#}"),
-                })?
+                let resolved =
+                    crate::packages::resolve_relative_from(base_dir, &import_path, local).map_err(
+                        |error| LoadError::PackageImport {
+                            path: import_path.clone(),
+                            message: format!("{error:#}"),
+                        },
+                    )?;
+                (resolved, local.cloned())
             }
             #[cfg(target_arch = "wasm32")]
-            { base_dir.join(&import_path) }
+            {
+                (base_dir.join(&import_path), local.cloned())
+            }
         };
         let imported =
-            load_rune_document_from_path_inner(&resolved, visiting, loaded, allow_tests)?;
-        merge_loaded(&mut doc, imported)?;
+            load_rune_document_from_path_inner(&resolved, sources, allow_tests, local.as_ref())?;
+        merge_loaded(&mut doc, imported, sources)?;
     }
 
     let current = parse_rune_with_source(&stripped_content, Some(source_name.to_string()))
@@ -241,11 +299,15 @@ fn load_rune_document_from_content_inner(
             path: source_name.to_string(),
             source,
         })?;
-    merge_loaded(&mut doc, current)?;
+    merge_loaded(&mut doc, current, sources)?;
     Ok(doc)
 }
 
-fn merge_loaded(doc: &mut RuneDocument, other: RuneDocument) -> Result<(), LoadError> {
+fn merge_loaded(
+    doc: &mut RuneDocument,
+    other: RuneDocument,
+    _sources: &SourceTracking,
+) -> Result<(), LoadError> {
     #[cfg(not(target_arch = "wasm32"))]
     for section in &other.sections {
         if let (Some(source), Some(existing)) = (
@@ -253,8 +315,16 @@ fn merge_loaded(doc: &mut RuneDocument, other: RuneDocument) -> Result<(), LoadE
             doc.sections.iter().find(|existing| existing.path == section.path),
         ) {
             if let Some(first) = &existing.source_file {
-                let owner_a = crate::packages::package_owner(Path::new(first));
-                let owner_b = crate::packages::package_owner(Path::new(source));
+                let owner = |path: &str| {
+                    let path = Path::new(path);
+                    _sources
+                        .local_owners
+                        .get(path)
+                        .cloned()
+                        .or_else(|| crate::packages::package_owner(path))
+                };
+                let owner_a = owner(first);
+                let owner_b = owner(source);
                 if owner_a.is_some() && owner_b.is_some() && owner_a != owner_b {
                     return Err(LoadError::PackageCollision {
                         section: section.path.join("/"), first: first.clone(), second: source.clone(),

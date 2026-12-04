@@ -4,6 +4,7 @@
 """
 import argparse
 from functools import partial
+from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -12,10 +13,65 @@ import shutil
 import subprocess
 import tempfile
 from artifacts_metadata import ARTIFACTS, GENERATED_IMPORT, read_catalog, render_catalog
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from release_metadata import sync_release
 
 SITE = Path(__file__).resolve().parent
 LOCALES = [("en_us", ""), ("es", "es"), ("fr", "fr")]
+
+
+def localized_urls(route, base, site_url):
+    urls = {
+        locale.partition("_")[0]: f"{site_url.rstrip('/')}{base}{folder + '/' if folder else ''}{route}/"
+        for locale, folder in LOCALES
+    }
+    return {**urls, "x-default": urls["en"]}
+
+
+def add_artifact_seo(html, route, locale, base, site_url):
+    urls = localized_urls(route, base, site_url)
+    canonical = escape(urls[locale.partition("_")[0]], quote=True)
+    head, separator, body = html.partition("</head>")
+    head = re.sub(
+        r'(<meta (?:property="og:image"|name="twitter:image") content=")(/[^"]*)(">)',
+        lambda match: match[1] + escape(site_url.rstrip("/"), quote=True) + match[2] + match[3],
+        head,
+    )
+    alternates = "".join(
+        f'<link rel="alternate" hreflang="{lang}" href="{escape(url, quote=True)}">'
+        for lang, url in urls.items()
+    )
+    return head + f'<link rel="canonical" href="{canonical}"><meta property="og:url" content="{canonical}">' + alternates + separator + body
+
+
+def write_artifact_sitemaps(destination, artifact_routes, base, site_url):
+    origin = site_url.rstrip("/") + base
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    namespace = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+    entries = []
+    for route in artifact_routes:
+        urls = localized_urls(route, base, site_url)
+        alternates = "".join(
+            f'<xhtml:link rel="alternate" hreflang="{lang}" href="{escape(url, quote=True)}"/>'
+            for lang, url in urls.items()
+        )
+        entries.extend(
+            f"<url><loc>{escape(url)}</loc>{alternates}</url>\n"
+            for lang, url in urls.items() if lang != "x-default"
+        )
+    (destination / "artifacts/sitemap.xml").write_text(
+        xml + f'<urlset {namespace} xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+        + "".join(entries) + "</urlset>\n", encoding="utf-8",
+    )
+    sitemaps = ("artifacts/sitemap.xml", "docs/sitemap.xml")
+    (destination / "sitemap.xml").write_text(
+        xml + f"<sitemapindex {namespace}>\n"
+        + "".join(f"<sitemap><loc>{escape(origin + path)}</loc></sitemap>\n" for path in sitemaps)
+        + "</sitemapindex>\n", encoding="utf-8",
+    )
+    (destination / "robots.txt").write_text(f"Sitemap: {origin}sitemap.xml\n", encoding="utf-8")
+
+
 def check_compiler(binary):
     try:
         release_version, _ = sync_release()
@@ -80,6 +136,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     navigation = routes()
     requested = selected_routes if selected_routes is not None else navigation
     inventory = [route for route in requested if route != 'docs' and not route.startswith('docs/')]
+    artifact_routes = [route for route in inventory if route == "artifacts" or route.startswith("artifacts/")]
     assets = destination / "assets"
     chunks = assets / "routes"
     chunks.mkdir(parents=True, exist_ok=True)
@@ -111,6 +168,8 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                     html = re.sub(r'(src|content)="(/assets/[^\"]*)"', lambda match: match[1] + '="' + base.rstrip('/') + match[2] + '"', html)
                     html = re.sub(r'href="(/(?!/)[^"]*)"', lambda match: 'href="' + (match[1] if match[1].startswith(base) else base.rstrip('/') + match[1]) + '"', html)
                     html = html.replace("<head>", f'<head><meta name="rune-base-path" content="{base}">', 1)
+                if route in artifact_routes:
+                    html = add_artifact_seo(html, route, locale, base, site_url)
                 (output / "index.html").write_text(html, encoding="utf-8")
     finally:
         temporary.unlink(missing_ok=True)
@@ -175,11 +234,23 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     (catalog / "index.json").write_text(catalog_json, encoding="utf-8")
     for name in ("index-v1.schema.json", "protocol.md"):
         shutil.copyfile(ARTIFACTS / name, catalog / name)
+    shutil.copyfile(SITE.parent / "examples/packages/print-message/vectrune.toml", catalog / "print-message.toml")
+    echo = SITE.parent / "examples/packages/native-echo"
+    with ZipFile(catalog / "native-echo.zip", "w") as archive:
+        sources = {name: echo / name for name in (
+            "Cargo.toml", "README.md", "consumer/app.rune", "src/lib.rs", "tool.rune", "vectrune.toml",
+        )}
+        sources["LICENSE"] = SITE.parent / "LICENSE"
+        sources["v1.h"] = SITE.parent / "native/extensions/v1.h"
+        for name, source in sorted(sources.items()):
+            archive.writestr(ZipInfo(f"native-echo/{name}"), source.read_bytes(), ZIP_DEFLATED)
     shutil.copyfile(destination / "index.html", destination / "404.html")
     (destination / ".nojekyll").touch()
     from build_api_docs import build_docs
     docs_selected = None if selected_routes is None else [route for route in selected_routes if route == 'docs' or route.startswith('docs/')]
     docs_routes = build_docs(destination, binary, base, site_url, docs_selected)
+    if artifact_routes:
+        write_artifact_sitemaps(destination, artifact_routes, base, site_url)
     manifest = {"locales": [folder for _, folder in LOCALES], "routes": list(dict.fromkeys(["home", *inventory, *docs_routes]))}
     (destination / "routes.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
@@ -221,7 +292,7 @@ if __name__ == "__main__":
     parser.add_argument("--binary", help="Use a compiler at least as new as release.json; otherwise build this checkout")
     parser.add_argument("--output", required=True)
     parser.add_argument("--base", default="/")
-    parser.add_argument("--site-url", default="https://vectrune.com", help="Public site origin for docs canonical URLs and sitemap")
+    parser.add_argument("--site-url", default="https://vectrune.com", help="Public site origin for canonical URLs and sitemaps")
     parser.add_argument("--serve", action="store_true", help="Serve the generated site on localhost")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
