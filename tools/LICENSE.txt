@@ -1,0 +1,57 @@
+Vectrune Tools Source-Available License
+
+Copyright (c) 2026 David Thomas. All rights reserved.
+
+Covered tools
+
+This license applies to current and future standalone tools and services
+owned by David Thomas and developed as projects under examples/ or tools/.
+It covers their tool-specific source code, documentation, assets, and
+corresponding builds. Current projects include:
+
+  examples/rune-web/studio/ (Rune Studio)
+  examples/rune-web/model_studio/ (Model Studio)
+  examples/rune-web/api_studio/ (API Studio)
+  tools/mcp-worker/ (the public Vectrune MCP worker)
+
+The repository license covers the Vectrune compiler, CLI, runtime, editor
+language support, general-purpose teaching snippets, and internal build and
+benchmark utilities. Materials with a separate license notice remain subject
+to that notice.
+
+What you may do
+
+David Thomas grants you a limited, nonexclusive, royalty-free license to use
+official hosted tools and to view and download their published source and
+assets. You may privately build and run unmodified tools for personal or
+commercial work. You may make and use private modifications for noncommercial
+study and experimentation. Keep the copyright and license notices with your
+copies. You may share links to the official tools and source.
+
+You may use, modify, share, host, and sell your own content and ordinary
+exports, such as scores, models, and generated API projects. This permission
+includes any templates intentionally supplied as part of those exports for
+reuse. The terms for the tool itself and any separately licensed material
+still apply.
+
+What requires written permission
+
+Without prior written permission from David Thomas, you may not redistribute,
+republish, mirror, publicly host, or otherwise make the covered tools or their
+materials available to others, whether free of charge or for payment. You may
+not sell or sublicense them, charge others for access, or incorporate the
+covered materials in another product or service except as allowed for
+ordinary exports above. These restrictions apply to source, assets, and
+compiled or exported builds of the tools, in whole or in part, whether
+unchanged or modified.
+
+Existing rights and warranty
+
+This license preserves rights available under applicable law, applicable
+platform terms (including GitHub's public repository forking rights), and
+separate licenses already granted for earlier copies. David Thomas reserves
+all other rights in the covered materials.
+
+The covered materials are provided as is, without warranties of any kind.
+To the extent permitted by applicable law, David Thomas is not liable for
+claims or damages arising from their use.

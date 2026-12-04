@@ -87,6 +87,8 @@ def build_docs(destination, binary, base='/', site_url='https://vectrune.com', s
     for name, source in [('graphql', 'graphql_example'), ('websocket', 'websocket_example')]:
         shutil.copyfile(site / f'parts/pages/examples/{source}.rune', downloads / f'{name}.rune')
     with zipfile.ZipFile(downloads / 'ascii-animator.zip', 'w') as archive:
+        archive.writestr(zipfile.ZipInfo('LICENSE'), (ROOT / 'LICENSE').read_bytes())
+        archive.writestr(zipfile.ZipInfo('games/LICENSE.txt'), (ROOT / 'examples/games/LICENSE.txt').read_bytes())
         examples = ROOT / 'examples/ascii'
         for source in sorted(examples.rglob('*')):
             if source.is_file() and (source.suffix in {'.rune', '.gif'} or source.name in {'README.md', 'build_assets.py'}):
