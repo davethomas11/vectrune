@@ -185,7 +185,7 @@
         "url": "https://davethomas11.github.io/vectrune-vault/",
         "source": "https://github.com/davethomas11/vectrune-vault/blob/main/docs/usage.rune"
       },
-      "default_version": "0.1.1",
+      "default_version": "0.1.2",
       "releases": [
         {
           "version": "0.1.0",
@@ -198,6 +198,12 @@
           "tag": "v0.1.1",
           "commit": "dc4bafa693acad041568f2023d720d66b9a3db39",
           "url": "https://github.com/davethomas11/vectrune-vault/releases/tag/v0.1.1"
+        },
+        {
+          "version": "0.1.2",
+          "tag": "v0.1.2",
+          "commit": "dca57f80916aced46eea640f57826f8d4850404a",
+          "url": "https://github.com/davethomas11/vectrune-vault/releases/tag/v0.1.2"
         }
       ]
     }
