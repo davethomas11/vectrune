@@ -1,6 +1,8 @@
 use super::deps::{global_arg, project, project_arg};
 use crate::packages::{self, command as approvals, CommandArgument};
-use anyhow::{ensure, Context, Result};
+#[cfg(unix)]
+use anyhow::Context;
+use anyhow::{ensure, Result};
 use clap::{Arg, ArgMatches, Command};
 use std::{
     collections::BTreeSet,
