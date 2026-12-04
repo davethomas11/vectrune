@@ -31,6 +31,9 @@ view:
                     button data-pixel-fullscreen=true "Fullscreen / F"
             div .game-surface:
                 canvas data-rune-pixel-3d=true data-pixel-drag-action=drag_orbit data-pixel-pick=residents data-pixel-pick-action=inspect_resident tabindex=0 aria-label="A glowing 3D aquarium. Drag to smoothly rotate. Tap a fish or critter to meet it, or a dead friend to retrieve with your net. Left and right arrows orbit the tank. Space feeds fish and critters."
+                div .pause-overlay data-pixel-paused=true hidden=true role=group aria-label="Aquarium paused":
+                    strong role=status "Paused"
+                    button type=button data-pixel-pause=true aria-label="Resume game" "Resume / P"
             p .festival data-pixel-text=event_label "A glow festival is on its way!"
         section .actions aria-label="Aquarium care and upgrades":
             button .snack data-pixel-action=feed data-pixel-disabled=feed_locked:
@@ -90,7 +93,7 @@ view:
                 p "Select a fish and open UPGRADES for its 120-pearl Style Kit or 80-pearl Candy and Moon stripes. Owned patterns switch free. Tank care offers food upgrades (150 / 350 / 700 pearls) and longevity (200 / 500 / 1000). Each food level adds 10 seconds to future showers and cooldowns, up to 60 / 70 seconds. Each longevity level adds 10% base lifespan, up to 30%; it does not revive friends or prevent hunger."
             details:
                 summary "Saving and starting over"
-                p "Progress and care save automatically in this browser. There are no offline earnings or aging, and pause stops the simulation. New and reset tanks start with 30 pearls, three fish and one crab; reset requires confirmation."
+                p "Progress and care save automatically in this browser. There are no offline earnings or aging, and pause stops the simulation. Choose Resume on the tank or press P to continue. New and reset tanks start with 30 pearls, three fish and one crab; reset requires confirmation."
             details:
                 summary "Music and lighting"
                 p "Moonlit Drift is an original lo-fi loop that starts on your first interaction. Sound / M mutes it; Pause quiets the aquarium."
@@ -199,6 +202,28 @@ rules:
     .game-surface:
         position = relative
         background = #08182d
+    .pause-overlay:
+        position = absolute
+        top = clamp(8px, 3%, 24px)
+        left = 50%
+        transform = translateX(-50%)
+        display = flex
+        align-items = center
+        gap = 14px
+        padding = 8px 12px
+        border = 1px solid #47766d
+        border-radius = 14px
+        background = #10283d
+        box-shadow = 0 4px 18px #080f24b3
+        pointer-events = none
+    .pause-overlay strong:
+        color = #eafffa
+        font-size = 16px
+    .pause-overlay button:
+        color = #6cf3cf
+        font-weight = 700
+        white-space = nowrap
+        pointer-events = auto
     [hidden]:
         display = none !important
     canvas:

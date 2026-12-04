@@ -27,7 +27,9 @@ with tempfile.TemporaryDirectory(prefix="glowtide-") as folder, sync_playwright(
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(preview.as_uri())
     page.wait_for_function("window.__RunePixel3D?.app.state.ticks >= 2")
-    assert page.locator(".game-surface button, .game-surface form, .game-surface input").count() == 0
+    pause_overlay = page.locator(".game-surface [data-pixel-paused]")
+    expect(pause_overlay).to_be_hidden()
+    expect(page.locator(".game-surface :is(button, form, input):visible")).to_have_count(0)
     assert page.evaluate("__RunePixel3D.app.state.ui.buttons.length") == 6
     expect(page.get_by_label("Lighting quality")).to_have_value("enhanced")
     expect(page.locator('[data-pixel-action="buy_fish"]')).to_be_disabled()
@@ -81,13 +83,16 @@ with tempfile.TemporaryDirectory(prefix="glowtide-") as folder, sync_playwright(
     page.keyboard.down("ArrowLeft")
     page.wait_for_function("__RunePixel3D.app.state.orbit < 14")
     page.keyboard.up("ArrowLeft")
-    page.locator("[data-pixel-pause]").click()
+    page.locator(".toolbar [data-pixel-pause]").click()
     page.wait_for_function("__RunePixel3D.paused")
+    expect(pause_overlay.get_by_text("Paused", exact=True)).to_be_visible()
     frozen = page.evaluate("__RunePixel3D.app.state.ticks")
     page.wait_for_timeout(150)
     assert page.evaluate("__RunePixel3D.app.state.ticks") == frozen
-    page.locator("[data-pixel-pause]").click()
+    pause_overlay.get_by_role("button", name="Resume game").click()
     page.wait_for_function("!__RunePixel3D.paused")
+    expect(pause_overlay).to_be_hidden()
+    page.wait_for_function("ticks => __RunePixel3D.app.state.ticks > ticks", arg=frozen)
 
     saved = page.evaluate("({...__RunePixel3D.app.state.progress})")
     page.reload()
@@ -161,6 +166,11 @@ with tempfile.TemporaryDirectory(prefix="glowtide-") as folder, sync_playwright(
     # not the shell buttons that remain outside it.
     page.locator("[data-pixel-fullscreen]").click()
     page.wait_for_function("document.fullscreenElement !== null")
+    canvas.focus()
+    page.keyboard.press("p")
+    expect(pause_overlay).to_be_visible()
+    pause_overlay.get_by_role("button", name="Resume game").click()
+    expect(pause_overlay).to_be_hidden()
     hud_click(page)
     assert page.evaluate("__RunePixel3D.app.state.menu_open")
     hud_click(page, 7)

@@ -299,6 +299,8 @@ removes 300 hunger seconds; dropping food alone does not feed a fish.
 Profiles show hunger, starvation time remaining, age and lifespan. Fish have
 varied 45/60/75/90-minute lifespans and die at their lifespan even when fed.
 Age and hunger stop while paused or closed; they never advance offline.
+Glowtide shows a Paused overlay in the tank. Select Resume or press P to
+continue in the browser, including in fullscreen.
 Only living fish earn passive pearls. Dead fish occupy a space until removed.
 
 Dead fish float belly-up to the surface. Tap/click one to retrieve it with a
