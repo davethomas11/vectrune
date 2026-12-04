@@ -66,12 +66,27 @@ class TeachingBuildTests(unittest.TestCase):
                 base='https://example.com'+prefix+'/assets/games/starfall/'
                 self.assertTrue(urljoin(base,manifest['start_url']).startswith(urljoin(base,manifest['scope'])))
                 self.assertEqual(urljoin(base,manifest['icons'][0]['src']), 'https://example.com'+prefix+'/assets/rune-logo.png')
-    def test_games_menu_orders_examples_by_increasing_complexity(self):
+    def test_games_menu_orders_examples_by_engine_and_complexity(self):
         header = (Path(__file__).resolve().parents[2] / 'teaching_website/parts/components/header.rune').read_text()
-        games = header.split('h3 "%i18n.Nav.games%"', 1)[1].split('GamePreview', 1)[0]
+        _, menu_marker, games = header.partition('data-menu-category=games ')
+        self.assertTrue(menu_marker, 'Expected a Games menu in the site header')
+        games = games.split('data-menu-category=', 1)[0]
+        before_groups, *groups = re.split(r'^\s*h3 "([^"]+)"\s*$', games, flags=re.MULTILINE)
+        self.assertNotIn('click="navigate(', before_groups)
         self.assertEqual(
-            re.findall(r'click="navigate\(\'([\w-]+)\'\)"', games),
-            ['games', 'vectworms', 'monster-city', 'vect-breach', 'rune-crypt', 'skybound-2', 'starfall', 'marble-run', 'dog-walker', 'neon-circuit', 'glowtide-aquarium'],
+            [
+                (engine, re.findall(r'click="navigate\(\'([\w-]+)\'\)"', links))
+                for engine, links in zip(groups[::2], groups[1::2], strict=True)
+            ],
+            [
+                ('Rune-Web', ['games', 'vectworms']),
+                ('Pixel 2D', ['monster-city']),
+                ('Pixel 3D', [
+                    'vect-breach', 'rune-crypt', 'skybound-2', 'starfall', 'marble-run',
+                    'dog-walker', 'neon-circuit', 'glowtide-aquarium',
+                ]),
+                ('Sprite 2D', ['star-viper']),
+            ],
         )
 
     def test_stale_compiler_is_rejected_before_overwriting_a_working_site(self):
