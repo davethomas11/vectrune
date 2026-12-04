@@ -282,6 +282,8 @@ Examples {
     retry_game = "Retry game"
     game_tab = "Game"
     source_tab = "Source code"
+    game_license = "Game license"
+    tool_license = "Tool license"
     source_label = "View source code"
     filter_files = "Filter files…"
     no_files = "No matching files."

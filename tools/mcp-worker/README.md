@@ -14,7 +14,12 @@ Minimal, zero-database Cloudflare Worker serving a read-only Model Context Proto
 - `list_vectrune_guides()`
 - `get_vectrune_guide(route)`
 
-## Deploying from Local with `@CloudflareWorker` (Recommended)
+## License
+
+The worker follows the [Vectrune Tools Source-Available License](../LICENSE.txt).
+Public deployment of the worker requires David Thomas's written permission.
+
+## Deploying the official worker with `@CloudflareWorker`
 
 Deploy declaratively using the [`vectrune-cloudflare`](https://github.com/davethomas11/vectrune-cloudflare) native add-on — secrets stay in your local shell environment and never enter the repo.
 

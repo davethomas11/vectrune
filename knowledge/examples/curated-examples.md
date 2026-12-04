@@ -2,6 +2,14 @@
 
 These examples are the first recommended teaching set for both humans and AI systems.
 
+Standalone games under `examples/` are covered by the
+[game license](../../examples/games/LICENSE.txt). Standalone tools, including
+the Studio apps and the public MCP worker, follow the
+[tool license](../../tools/LICENSE.txt). The licenses permit local use and
+private noncommercial modifications. Redistribution, sale, and public hosting
+require David Thomas's written permission. Ordinary teaching snippets follow
+the [repository's MIT license](../../LICENSE).
+
 ## ASCII Animator (v0.3.12)
 
 `examples/ascii/` contains two screensavers (`starfield`, `aquarium`), a

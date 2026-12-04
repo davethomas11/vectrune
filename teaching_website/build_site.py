@@ -122,6 +122,9 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
             shutil.copyfile(SITE / name, destination / name)
     # A stable same-origin game URL preserves localStorage across locale changes
     # and reloads; data-URI previews have opaque origins and cannot do that.
+    games = assets / "games"
+    games.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SITE.parent / "examples/games/LICENSE.txt", games / "license.txt")
     for slug, entry in [("vectraiders", "space_invaders/space_invaders.rune"),
                         ("vectworms", "vectworms/vectworms.rune"),
                         ("tic-tac-toe", "tic_tac_toe/tic_tac_toe.rune"),
@@ -134,24 +137,29 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                         ("dog-walker", "dog_walker/dog_walker.rune"),
                         ("neon-circuit", "neon_circuit/neon_circuit.rune"),
                         ("glowtide-aquarium", "idle_aquarium/idle_aquarium.rune")]:
-        game = assets / "games" / slug
+        game = games / slug
         game.mkdir(parents=True, exist_ok=True)
         result = subprocess.run([binary, str(SITE.parent / "examples/games" / entry), "-o", "html"], capture_output=True, text=True, encoding="utf-8", check=True)
         if slug not in {"vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
             raise RuntimeError(f"{binary} did not compile {slug}'s @Controls profile. "
                                "Build the compiler from this checkout (omit --binary).")
         html = starfall_web_app(result.stdout, game) if slug == 'starfall' else result.stdout
-        html = html.replace('</head>', '<link rel="stylesheet" href="../../game-controls.css?v=1"></head>', 1)
+        html = html.replace('</head>', '<link rel="license" href="../license.txt">\n'
+                            '<link rel="stylesheet" href="../../game-controls.css?v=1"></head>', 1)
         if slug in {'neon-circuit', 'marble-run', 'dog-walker'}:
             html = html.replace('</body>', '<script src="../../mobile-game-rotation.js?v=1"></script></body>', 1)
         (game / "index.html").write_text(html, encoding="utf-8")
+    tools = assets / "tools"
+    tools.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SITE.parent / "tools/LICENSE.txt", tools / "license.txt")
     for slug, entry in [("rune-studio", "studio/rune_studio.rune"),
                         ("model-studio", "model_studio/model_studio.rune"),
                         ("api-studio", "api_studio/api_studio.rune")]:
-        tool = assets / "tools" / slug
+        tool = tools / slug
         tool.mkdir(parents=True, exist_ok=True)
         result = subprocess.run([binary, str(SITE.parent / "examples/rune-web" / entry), "-o", "html"], capture_output=True, text=True, encoding="utf-8", check=True)
-        (tool / "index.html").write_text(result.stdout, encoding="utf-8")
+        html = result.stdout.replace('</head>', '<link rel="license" href="../license.txt"></head>', 1)
+        (tool / "index.html").write_text(html, encoding="utf-8")
     from build_developer_starter import archive
     developer = assets / 'content/developer'
     developer.mkdir(parents=True, exist_ok=True)

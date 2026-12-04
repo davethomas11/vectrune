@@ -9,6 +9,7 @@ on:
       - "tests/browser/test_reference_inventory.py"
       - "tests/browser/test_teaching_build.py"
       - "examples/**"
+      - "tools/LICENSE.txt"
       - "runtime/rune-emulator/**"
       - "runtime/rune-web/**"
       - "src/**"

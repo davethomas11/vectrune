@@ -282,6 +282,8 @@ Examples {
     retry_game = "Réessayer le jeu"
     game_tab = "Jeu"
     source_tab = "Code source"
+    game_license = "Licence du jeu"
+    tool_license = "Licence de l’outil"
     source_label = "Voir le code source"
     filter_files = "Filtrer les fichiers…"
     no_files = "Aucun fichier correspondant."

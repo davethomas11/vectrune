@@ -430,5 +430,15 @@ This builds the compiler and browser runtime, then serves the site at `http://12
 
 ## License
 
-Vectrune is available under the [MIT license](LICENSE). Each release archive
-includes a copy at its root.
+The Vectrune compiler, runtime, editor language support, and ordinary
+teaching examples are available under the [MIT license](LICENSE). Each
+release archive includes a copy at its root.
+
+Standalone games under `examples/` and standalone tools under `examples/` or
+`tools/` are source-available. Copyright © 2026 David Thomas. Redistribution,
+sale, and public hosting of these projects or modified versions require
+written permission. The licenses describe local use, private modifications,
+and which tool exports users can share.
+
+- [Vectrune Games Source-Available License](examples/games/LICENSE.txt)
+- [Vectrune Tools Source-Available License](tools/LICENSE.txt)
