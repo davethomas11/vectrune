@@ -77,7 +77,7 @@ view:
 @Component/WebExample
 props: [title, preview, files, show_heading?, game?, tool?]
 view:
-    section .card .web-example data-game="{game ?? false}" data-tool="{tool ?? false}" data-active-tab=game data-load-state=loading:
+    section .card .web-example data-key="{(game ?? false) ? preview : ''}" data-game="{game ?? false}" data-tool="{tool ?? false}" data-active-tab=game data-load-state=loading:
         if show_heading ?? true:
             div .section-heading:
                 span .tag .tag-practical "%i18n.Examples.live_preview%"

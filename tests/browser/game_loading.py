@@ -16,12 +16,50 @@ parser.add_argument('--browser',choices=['chromium','webkit'],default='chromium'
 args = parser.parse_args()
 
 
+async def check_game_switch(page, base):
+    await page.goto(base + '/starfall/', wait_until='networkidle')
+    example = page.locator('.web-example[data-game="true"]')
+    iframe = example.locator('iframe')
+    await expect(example).to_have_attribute('data-load-state', 'ready', timeout=15000)
+    previous_iframe = await iframe.element_handle()
+    marble_requested, marble_download = asyncio.Event(), asyncio.Event()
+
+    async def hold_marble(route):
+        marble_requested.set()
+        await marble_download.wait()
+        await route.continue_()
+
+    game_url = '**/assets/games/marble-run/index.html'
+    await page.route(game_url, hold_marble)
+    try:
+        await page.locator('[data-menu-category=games] summary').click()
+        await page.locator('#site-navigation a.nav-link[href$="/marble-run"]').click()
+        await asyncio.wait_for(marble_requested.wait(), timeout=10)
+        await expect(example).to_have_attribute('data-load-state', 'loading')
+        await expect(example.locator('.game-loader')).to_be_visible()
+        await expect(example.locator('.game-loader strong')).to_have_text('Marble Run')
+        assert await iframe.evaluate('(frame) => frame.inert')
+        assert not await previous_iframe.evaluate('(frame) => frame.isConnected')
+    finally:
+        marble_download.set()
+    await expect(example).to_have_attribute('data-load-state', 'ready', timeout=15000)
+    await expect(example.locator('.game-loader')).not_to_be_visible()
+    await page.unroute(game_url, hold_marble)
+    print('Switching games replaces the old iframe and shows the new loader', flush=True)
+
+
 async def check(base):
     async with async_playwright() as pw:
         browser = await getattr(pw,args.browser).launch()
         context = await browser.new_context(viewport={'width':1100,'height':900})
         page = await context.new_page()
         errors=[]
+        page.on('pageerror',lambda error:errors.append(str(error)))
+        await check_game_switch(page, base)
+        await context.close()
+
+        context = await browser.new_context(viewport={'width':1100,'height':900})
+        page = await context.new_page()
         page.on('pageerror',lambda error:errors.append(str(error)))
         host_script, game_download = asyncio.Event(), asyncio.Event()
 

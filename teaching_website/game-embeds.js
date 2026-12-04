@@ -118,15 +118,17 @@
       function checkReady() {
         if (!iframe.isConnected) { stopWaiting(); observer?.disconnect(); return; }
         const doc = documentForGame();
-        if (!doc) return;
-        if (!loaded && (doc.readyState === 'complete' || doc.documentElement.dataset.runeGameState === 'ready')) {
+        const root = doc?.documentElement;
+        if (!root) return;
+        const state = root.dataset.runeGameState;
+        if (!loaded && (doc.readyState === 'complete' || state === 'ready')) {
           loaded = true;
           retiredDocument = null;
           fit();
         }
         if (!loaded) return;
-        if (doc.documentElement.dataset.runeGameState === 'ready') { reveal(doc); return; }
-        if (doc.documentElement.dataset.runeGameState === 'loading' || legacyDocument === doc) return;
+        if (state === 'ready') { reveal(doc); return; }
+        if (state === 'loading' || legacyDocument === doc) return;
         // An older cached export has no handshake. Let navigation settle on the
         // host's clock; covered child frames can be throttled by the browser.
         const win = iframe.contentWindow;
