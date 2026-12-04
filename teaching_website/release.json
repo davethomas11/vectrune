@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.3.17",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-03",
+      "github_tag": true,
+      "published_on": "2026-12-04",
       "summary": "Vectrune adds local add-on installs, approved CLI commands, and new authoring guides, plus Sprite2D and compiled game logic.",
       "highlights": [
         {
