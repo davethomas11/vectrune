@@ -1,4 +1,5 @@
-use crate::packages::{self, registry, scaffold, Dependency};
+use super::native::{confirm_library, digest_arg};
+use crate::packages::{self, registry, scaffold, Dependency, LocalInstall};
 use anyhow::{ensure, Context, Result};
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use std::path::{Path, PathBuf};
@@ -6,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub(super) fn project_arg() -> Arg {
     Arg::new("project")
         .long("project")
-        .help("Project directory (defaults to the nearest vectrune.toml or current directory)")
+        .help("Project directory (defaults to the nearest project or current directory)")
 }
 
 pub(super) fn global_arg() -> Arg {
@@ -50,8 +51,14 @@ pub fn command() -> Command {
             .action(ArgAction::Append)
             .help("Allow this primary signer for dependencies; repeat to allow multiple signers")
     };
+    let remove = || {
+        Command::new("remove")
+            .about("Remove an installed or declared dependency by alias")
+            .arg(Arg::new("alias").value_name("ALIAS").required(true))
+    };
+    let local_path = |id: &'static str| Arg::new(id).value_parser(clap::value_parser!(PathBuf));
     Command::new("deps")
-        .about("Manage Git and catalog dependencies")
+        .about("Manage local, Git, and catalog dependencies")
         .subcommand_required(true)
         .subcommand(
             Command::new("add")
@@ -114,8 +121,49 @@ pub fn command() -> Command {
         )
         .subcommand(
             Command::new("install")
-                .about("Install locked dependencies or create the lockfile")
-                .arg(Arg::new("locked").long("locked").action(ArgAction::SetTrue))
+                .about("Install project dependencies or link a local add-on")
+                .arg(
+                    local_path("path")
+                        .value_name("PATH")
+                        .help("Link a package directory or a shared library with --manifest")
+                        .conflicts_with_all(["locked", "require-signed", "trusted-signer"]),
+                )
+                .arg(
+                    local_path("library")
+                        .long("library")
+                        .value_name("PATH")
+                        .requires("path")
+                        .help("Shared library for a native package directory"),
+                )
+                .arg(
+                    local_path("manifest")
+                        .long("manifest")
+                        .value_name("PATH")
+                        .requires("path")
+                        .conflicts_with("library")
+                        .help("Package manifest for a direct shared library install"),
+                )
+                .arg(
+                    Arg::new("name")
+                        .long("name")
+                        .value_name("ALIAS")
+                        .requires("path")
+                        .help("Override the default local dependency alias"),
+                )
+                .arg(
+                    Arg::new("override")
+                        .long("override")
+                        .action(ArgAction::SetTrue)
+                        .requires("path")
+                        .help("Use this checkout in place of an existing dependency alias"),
+                )
+                .arg(digest_arg().requires("path"))
+                .arg(
+                    Arg::new("locked")
+                        .long("locked")
+                        .action(ArgAction::SetTrue)
+                        .help("Install only dependencies pinned in an existing lockfile"),
+                )
                 .arg(require_signed())
                 .arg(trusted_signer())
                 .arg(project_arg())
@@ -146,6 +194,14 @@ pub fn command() -> Command {
                 .arg(project_arg())
                 .arg(global_arg()),
         )
+        .subcommand(remove().arg(project_arg()).arg(global_arg()))
+        .subcommand(
+            Command::new("global")
+                .about("List or remove user-wide dependency installations")
+                .subcommand_required(true)
+                .subcommand(Command::new("list").about("List user-wide dependencies"))
+                .subcommand(remove()),
+        )
 }
 
 pub async fn run(args: &ArgMatches) -> Result<()> {
@@ -174,7 +230,31 @@ pub async fn run(args: &ArgMatches) -> Result<()> {
         }
         return Ok(());
     }
-    let root = project(args, name == "add")?;
+    if name == "global" {
+        let (command, args) = args.subcommand().expect("global subcommand required");
+        let home = packages::user_home().context("Cannot determine the user home directory")?;
+        if command == "list" && !home.join(".vectrune/global").exists() {
+            println!("No global dependencies.");
+            return Ok(());
+        }
+        let root = packages::global_project(&home, false)?;
+        if command == "list" {
+            let rows = packages::installed(&root)?;
+            if rows.is_empty() {
+                println!("No global dependencies.");
+            } else {
+                for row in rows {
+                    println!("{row}");
+                }
+            }
+            return Ok(());
+        }
+        return remove_from(&root, args);
+    }
+    let local_path = (name == "install")
+        .then(|| args.get_one::<PathBuf>("path"))
+        .flatten();
+    let root = project(args, name == "add" || local_path.is_some())?;
     let root = root.as_path();
     match name {
         "add" => {
@@ -224,6 +304,9 @@ pub async fn run(args: &ArgMatches) -> Result<()> {
             println!("Dependency `{alias}` added. Run `vectrune deps update{scope}` to resolve and install it.");
         }
         "install" | "update" => {
+            if let Some(path) = local_path {
+                return install_local(root, path, args);
+            }
             let update = name == "update";
             let locked = name == "install" && args.get_flag("locked");
             if let Some(signers) = args.get_many::<String>("trusted-signer") {
@@ -246,7 +329,39 @@ pub async fn run(args: &ArgMatches) -> Result<()> {
             let info = packages::info(root, args.get_one::<String>("name").unwrap())?;
             println!("{}", serde_json::to_string_pretty(&info)?);
         }
+        "remove" => remove_from(root, args)?,
         _ => unreachable!(),
     }
+    Ok(())
+}
+
+fn remove_from(root: &Path, args: &ArgMatches) -> Result<()> {
+    let alias = args.get_one::<String>("alias").expect("dependency alias");
+    packages::remove(root, alias)?;
+    println!("Removed dependency `{alias}`.");
+    Ok(())
+}
+
+fn install_local(root: &Path, path: &Path, args: &ArgMatches) -> Result<()> {
+    let mut install = LocalInstall::prepare(
+        root,
+        path,
+        args.get_one::<PathBuf>("manifest").map(PathBuf::as_path),
+        args.get_one::<PathBuf>("library").map(PathBuf::as_path),
+        args.get_one::<String>("name").map(String::as_str),
+    )?;
+    let expected = args.get_one::<String>("sha256");
+    let digest = if let (Some(owner), Some(library)) = (&install.owner, &install.library) {
+        let Some((library, digest)) = confirm_library(owner, root, library, expected)? else {
+            return Ok(());
+        };
+        install.library = Some(library);
+        Some(digest)
+    } else {
+        ensure!(expected.is_none(), "--sha256 requires a native library");
+        None
+    };
+    let alias = install.save(digest.as_deref(), args.get_flag("override"))?;
+    println!("Installed local dependency `{alias}`.");
     Ok(())
 }

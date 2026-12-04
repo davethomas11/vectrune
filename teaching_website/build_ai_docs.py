@@ -174,7 +174,7 @@ def render_llms_txt(payload):
         '',
         '## Contributing',
         '',
-        f'- [Publish an add-on]({_full_url(site_url, base + "artifacts/authoring/")}): Scaffold a package and submit it to the official catalog.',
+        f'- [Build an add-on]({_full_url(site_url, base + "artifacts/authoring/")}): Build and test a Rune library, a native C ABI connector, or a package command, then publish it.',
         f'- [Add-on catalog]({_full_url(site_url, base + "artifacts/")}): Find Rune libraries and native connectors.',
         '- [CONTRIBUTING.md](https://github.com/davethomas11/vectrune/blob/main/CONTRIBUTING.md): Contribution and review guidelines.',
         '',

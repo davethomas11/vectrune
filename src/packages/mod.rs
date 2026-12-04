@@ -1,12 +1,16 @@
-//! Git dependencies. Package installation never executes package code.
+//! Git and local dependencies. Package installation never executes package code.
 mod git;
+pub(crate) mod command;
+mod local;
 mod manifest;
 pub(crate) mod registry;
 pub(crate) mod scaffold;
 
 use anyhow::{bail, Context, Result};
+pub(crate) use local::{LocalInstall, LocalSource};
 pub use manifest::{Dependency, NativePackage};
 use manifest::{Lock, LockedPackage, Manifest};
+pub(crate) use manifest::CommandArgument;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -55,14 +59,28 @@ pub fn project_root(start: &Path) -> Option<PathBuf> {
     };
     start
         .ancestors()
-        .find(|dir| dir.join(MANIFEST).is_file())
+        .find(|dir| dir.join(MANIFEST).is_file() || local::has_project(dir))
         .map(Path::to_path_buf)
 }
 
 fn read_manifest(root: &Path) -> Result<Manifest> {
-    let path = root.join(MANIFEST);
+    read_manifest_file(&root.join(MANIFEST))
+}
+
+fn project_manifest(root: &Path) -> Result<Manifest> {
+    match fs::symlink_metadata(root.join(MANIFEST)) {
+        Ok(_) => read_manifest(root),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Manifest::default()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn read_manifest_file(path: &Path) -> Result<Manifest> {
+    let root = path
+        .parent()
+        .context("Package manifest must have a directory")?;
     let manifest: Manifest = toml::from_str(
-        &fs::read_to_string(&path).with_context(|| format!("Cannot read {}", path.display()))?,
+        &fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))?,
     )
     .with_context(|| format!("Invalid {}", path.display()))?;
     manifest.validate()?;
@@ -260,31 +278,81 @@ pub struct NativeImport {
     pub project: PathBuf,
     pub package: PathBuf,
     pub syntax: NativePackage,
+    pub(crate) local: Option<LocalSource>,
 }
 
-/// Resolve metadata from an installed, locked package without loading native code.
+impl NativeImport {
+    pub(crate) fn approved_library(
+        &self,
+        home: &Path,
+    ) -> Result<crate::native::approval::Approval> {
+        if let Some(source) = &self.local {
+            local::approved_library(source, &self.syntax.owner)
+        } else {
+            crate::native::approval::resolve(home, &self.project, &self.syntax.owner)
+        }
+    }
+
+    pub(crate) fn set_local_approval(&self, library: Option<(&Path, &str)>) -> Result<()> {
+        let source = self.local.as_ref().expect("selected a local package");
+        let approval = library
+            .map(|(library, digest)| {
+                crate::native::approval::Approval::prepare(
+                    &self.project,
+                    &self.syntax.owner,
+                    library,
+                    digest,
+                )
+            })
+            .transpose()?;
+        local::set_approval(source, approval)
+    }
+}
+
+/// Resolve metadata without loading native code.
 pub fn resolve_native_import(base: &Path, name: &str) -> Result<NativeImport> {
-    let (project, package) = resolve_package(base, name)?;
-    let syntax = read_manifest(&package)?
-        .native
+    resolve_native_import_from(base, name, None)
+}
+
+pub(crate) fn resolve_native_import_from(
+    base: &Path,
+    name: &str,
+    context: Option<&LocalSource>,
+) -> Result<NativeImport> {
+    let package = resolve_package(base, name, context)?;
+    let syntax = package.metadata()?.native
         .with_context(|| format!("Package `{name}` does not declare native syntax; use `pkg:{name}/path.rune` for Rune sources"))?;
-    Ok(NativeImport { project, package, syntax })
+    Ok(package.native(syntax))
 }
 
 /// Discover a tool locally, then in the user's global package project.
-pub(crate) fn find_tool(base: &Path, alias: &str) -> Result<Option<NativeImport>> {
+pub(crate) enum PackageTool {
+    Native(NativeImport),
+    Command(command::InstalledCommand),
+}
+
+pub(crate) fn find_tool(base: &Path, alias: &str) -> Result<Option<PackageTool>> {
     if manifest::validate_name(alias).is_err() || base.join(alias).exists() {
         return Ok(None);
     }
     if let Some(project) = project_root(base) {
-        if read_manifest(&project)?.dependencies.contains_key(alias) {
+        if local::find(&project, alias)?.is_some()
+            || project_manifest(&project)?.dependencies.contains_key(alias)
+        {
             return find_project_tool(&project, alias);
         }
     }
     if let Some(home) = user_home() {
-        if home.join(".vectrune/global").join(MANIFEST).is_file() {
+        let root = home.join(".vectrune/global");
+        if root.join(MANIFEST).is_file()
+            || root
+                .canonicalize()
+                .is_ok_and(|root| local::has_project(&root))
+        {
             let project = global_project(&home, false)?;
-            if read_manifest(&project)?.dependencies.contains_key(alias) {
+            if local::find(&project, alias)?.is_some()
+                || project_manifest(&project)?.dependencies.contains_key(alias)
+            {
                 return find_project_tool(&project, alias);
             }
         }
@@ -292,16 +360,40 @@ pub(crate) fn find_tool(base: &Path, alias: &str) -> Result<Option<NativeImport>
     Ok(None)
 }
 
-fn find_project_tool(project: &Path, alias: &str) -> Result<Option<NativeImport>> {
-    let (project, package) = resolve_package(project, alias)?;
-    Ok(read_manifest(&package)?
+pub(crate) fn project_command(project: &Path, alias: &str) -> Result<command::InstalledCommand> {
+    match find_project_tool(project, alias)? {
+        Some(PackageTool::Command(command)) => Ok(command),
+        _ => bail!("Dependency `{alias}` does not declare a [command]"),
+    }
+}
+
+fn find_project_tool(project: &Path, alias: &str) -> Result<Option<PackageTool>> {
+    let package = resolve_package(project, alias, None)?;
+    let metadata = package.metadata()?;
+    if let Some(spec) = metadata.command {
+        return Ok(Some(PackageTool::Command(command::InstalledCommand {
+            project: package.project,
+            package: package.path,
+            alias: alias.to_owned(),
+            spec,
+        })));
+    }
+    Ok(metadata
         .native
         .filter(|syntax| syntax.tool.is_some())
-        .map(|syntax| NativeImport { project, package, syntax }))
+        .map(|syntax| PackageTool::Native(package.native(syntax))))
 }
 
 /// Resolve an explicit package source import without fetching or executing code.
 pub fn resolve_import(base: &Path, import: &str) -> Result<PathBuf> {
+    resolve_import_from(base, import, None).map(|(path, _)| path)
+}
+
+pub(crate) fn resolve_import_from(
+    base: &Path,
+    import: &str,
+    context: Option<&LocalSource>,
+) -> Result<(PathBuf, Option<LocalSource>)> {
     let (name, subpath) = import
         .split_once('/')
         .context("Package import must be `pkg:name/path.rune`")?;
@@ -314,32 +406,81 @@ pub fn resolve_import(base: &Path, import: &str) -> Result<PathBuf> {
     {
         bail!("Package import path must contain only relative path components");
     }
-    let (_, package_root) = resolve_package(base, name)?;
-    let target = package_root
+    let package = resolve_package(base, name, context)?;
+    if let Some(source) = &package.local {
+        local::manifest(source)?;
+    }
+    let target = package
+        .path
         .join(relative)
         .canonicalize()
         .with_context(|| format!("Package `{name}` does not contain `{subpath}`"))?;
-    if !target.starts_with(&package_root) {
+    if !target.starts_with(&package.path) {
         bail!("Package import escapes its package");
     }
-    Ok(target)
+    Ok((target, package.local.or_else(|| context.cloned())))
 }
 
-fn resolve_package(base: &Path, name: &str) -> Result<(PathBuf, PathBuf)> {
+struct ResolvedPackage {
+    project: PathBuf,
+    path: PathBuf,
+    local: Option<LocalSource>,
+}
+
+impl ResolvedPackage {
+    fn metadata(&self) -> Result<Manifest> {
+        match &self.local {
+            Some(source) => local::manifest(source),
+            None => read_manifest(&self.path),
+        }
+    }
+
+    fn native(self, syntax: NativePackage) -> NativeImport {
+        NativeImport {
+            project: self.project,
+            package: self.path,
+            syntax,
+            local: self.local,
+        }
+    }
+}
+
+fn resolve_package(
+    base: &Path,
+    name: &str,
+    context: Option<&LocalSource>,
+) -> Result<ResolvedPackage> {
     manifest::validate_name(name)?;
     let parent = containing_package(base);
-    let root = if let Some(parent) = &parent {
-        parent
+    let (root, manifest) = if let Some(parent) = &parent {
+        let root = parent
             .parent()
             .and_then(Path::parent)
             .and_then(Path::parent)
             .context("Invalid package cache path")?
-            .to_path_buf()
+            .to_path_buf();
+        let manifest = match context {
+            Some(source) if source.root() == root => local::manifest(source)?,
+            _ => read_manifest(&root)?,
+        };
+        (root, manifest)
+    } else if let Some(source) = context {
+        (source.root().to_path_buf(), local::manifest(source)?)
     } else {
-        project_root(base).context("Package import needs a vectrune.toml in a parent directory")?
+        let project = project_root(base).context(
+            "Package import needs a vectrune.toml or a local install in a parent directory",
+        )?;
+        if let Some(source) = local::find(&project, name)? {
+            return Ok(ResolvedPackage {
+                project,
+                path: source.root().to_path_buf(),
+                local: Some(source),
+            });
+        }
+        let manifest = project_manifest(&project)?;
+        (project, manifest)
     };
     validate_cache(&root)?;
-    let manifest = read_manifest(&root)?;
     let lock = read_lock(&root)?;
     require_matching(&manifest, &lock)?;
     let key = if let Some(parent) = parent {
@@ -369,13 +510,39 @@ fn resolve_package(base: &Path, name: &str) -> Result<(PathBuf, PathBuf)> {
         .get(&key)
         .with_context(|| format!("Unknown package `{key}`"))?;
     let package_root = check_package(&root, lock.version, &key, package)?.canonicalize()?;
-    Ok((root, package_root))
+    Ok(ResolvedPackage {
+        project: context.map_or(root, |source| source.project.clone()),
+        path: package_root,
+        local: None,
+    })
 }
 
 /// Confine relative imports made by installed packages to their own tree.
 pub fn resolve_relative(base: &Path, import: &str) -> Result<PathBuf> {
+    resolve_relative_in(base, import, containing_package(base).as_deref())
+}
+
+pub(crate) fn resolve_relative_from(
+    base: &Path,
+    import: &str,
+    context: Option<&LocalSource>,
+) -> Result<PathBuf> {
+    match context {
+        Some(source) => {
+            let package = containing_package(base);
+            resolve_relative_in(
+                base,
+                import,
+                Some(package.as_deref().unwrap_or(source.root())),
+            )
+        }
+        None => resolve_relative(base, import),
+    }
+}
+
+fn resolve_relative_in(base: &Path, import: &str, package_root: Option<&Path>) -> Result<PathBuf> {
     let target = base.join(import);
-    if let Some(package_root) = containing_package(base) {
+    if let Some(package_root) = package_root {
         let package_root = package_root.canonicalize()?;
         let resolved = target
             .canonicalize()
@@ -444,6 +611,18 @@ fn inspect_package(root: &Path, name: &str) -> Result<InspectedPackage> {
 /// Read declared metadata from an installed dependency after checking every
 /// package and declaration along its alias path. This does not verify signatures.
 pub fn info(root: &Path, name: &str) -> Result<serde_json::Value> {
+    if !name.contains('/') {
+        let root = root.canonicalize()?;
+        if let Some(source) = local::find(&root, name)? {
+            return Ok(serde_json::json!({
+                "alias": name,
+                "source": "local",
+                "path": source.root(),
+                "manifest_path": source.manifest,
+                "manifest": local::manifest(&source)?,
+            }));
+        }
+    }
     let inspected = inspect_package(root, name)?;
     let package = inspected.package;
     Ok(serde_json::json!({
@@ -684,6 +863,15 @@ pub fn install_with_trusted_signers(
     }
     let root = root.canonicalize()?;
     let _guard = lock_mutations(&root)?;
+    if !local::records(&root)?.is_empty() {
+        anyhow::ensure!(
+            !locked && !require_signed && allowed.is_empty(),
+            "Remove local dependency records before installing with --locked or a signature policy"
+        );
+        if !root.join(MANIFEST).exists() {
+            return Ok(());
+        }
+    }
     let manifest = read_manifest(&root)?;
     let lock_path = root.join(LOCKFILE);
     let existing = if lock_path.exists() {
@@ -743,7 +931,6 @@ pub fn add(root: &Path, name: &str, dependency: Dependency) -> Result<()> {
 pub(crate) fn add_installed(root: &Path, name: &str, dependency: Dependency) -> Result<()> {
     let root = root.canonicalize()?;
     let _guard = lock_mutations(&root)?;
-    let manifest_path = root.join(MANIFEST);
     let lock_path = root.join(LOCKFILE);
     let previous = if lock_path.exists() {
         let lock = read_lock(&root)?;
@@ -774,10 +961,112 @@ pub(crate) fn add_installed(root: &Path, name: &str, dependency: Dependency) -> 
             }
         }
     }
-    let next_manifest = stage_toml(&root, &manifest)?;
-    let next_lock = stage_toml(&root, &lock)?;
+    persist_dependency_files(&root, &manifest, &lock)
+}
+
+pub(crate) fn remove(root: &Path, alias: &str) -> Result<()> {
+    manifest::validate_name(alias)?;
+    let root = root.canonicalize()?;
+    let _guard = lock_mutations(&root)?;
+    if local::remove(&root, alias)? {
+        return Ok(());
+    }
+    let mut manifest = project_manifest(&root)?;
+    anyhow::ensure!(
+        manifest.dependencies.remove(alias).is_some(),
+        "Unknown dependency `{alias}`"
+    );
+    if root.join(LOCKFILE).exists() {
+        let mut lock = read_lock(&root)?;
+        let subtree = format!("{alias}/");
+        lock.packages
+            .retain(|key, _| key != alias && !key.starts_with(&subtree));
+        persist_dependency_files(&root, &manifest, &lock)?;
+    } else {
+        persist(stage_toml(&root, &manifest)?, &root.join(MANIFEST))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn installed(root: &Path) -> Result<Vec<String>> {
+    let root = root.canonicalize()?;
+    let manifest = project_manifest(&root)?;
+    let lock = if root.join(LOCKFILE).exists() {
+        Some(read_lock(&root)?)
+    } else {
+        None
+    };
+    let home = user_home();
+    let mut rows = BTreeMap::new();
+    for (alias, dependency) in manifest.dependencies {
+        let entry = lock.as_ref().and_then(|lock| {
+            let entry = lock
+                .packages
+                .get(&alias)
+                .filter(|entry| entry.source == dependency)?;
+            Some((lock.version, entry))
+        });
+        let mut status = String::from("not installed");
+        if let Some((version, entry)) = entry {
+            let path = cache_path(&root, version, &alias, &entry.sha256);
+            if path.is_dir() {
+                status = format!("installed {}", entry.commit);
+                if let Ok(metadata) = read_manifest(&path) {
+                    if let Some(native) = metadata.native {
+                        let approved = home.as_ref().is_some_and(|home| {
+                            crate::native::approval::resolve(home, &root, &native.owner).is_ok()
+                        });
+                        status.push_str(if approved {
+                            ", approved"
+                        } else {
+                            ", approval required"
+                        });
+                    }
+                }
+            }
+        }
+        rows.insert(alias, format!("{} ({status})", dependency.git));
+    }
+    for (alias, record) in local::records(&root)? {
+        let status = match read_manifest_file(&record.manifest) {
+            Ok(metadata) => match metadata.native {
+                Some(native)
+                    if record
+                        .approval
+                        .as_ref()
+                        .is_some_and(|approval| approval.verify(&root, &native.owner).is_ok()) =>
+                {
+                    "approved"
+                }
+                Some(_) => "approval required",
+                None => "Rune",
+            },
+            Err(_) => "manifest unavailable",
+        };
+        let override_status = if rows.contains_key(&alias) {
+            ", pinned dependency also declared"
+        } else {
+            ""
+        };
+        let details = format!(
+            "{} (local, {status}{override_status})",
+            record.manifest.display()
+        );
+        rows.insert(alias, details);
+    }
+    Ok(rows
+        .into_iter()
+        .map(|(alias, details)| format!("{alias}\t{details}"))
+        .collect())
+}
+
+fn persist_dependency_files(root: &Path, manifest: &Manifest, lock: &Lock) -> Result<()> {
+    let manifest_path = root.join(MANIFEST);
+    let lock_path = root.join(LOCKFILE);
+    let next_manifest = stage_toml(root, manifest)?;
+    let next_lock = stage_toml(root, lock)?;
     let previous_manifest = if manifest_path.exists() {
-        let mut backup = tempfile::NamedTempFile::new_in(&root)?;
+        let mut backup = tempfile::NamedTempFile::new_in(root)?;
         std::io::copy(&mut fs::File::open(&manifest_path)?, &mut backup)?;
         Some(backup)
     } else {
@@ -819,6 +1108,14 @@ fn with_dependency(root: &Path, name: &str, dependency: Dependency) -> Result<Ma
     };
     if manifest.dependencies.contains_key(name) {
         bail!("Dependency `{name}` already exists");
+    }
+    if local::records(root)?
+        .get(name)
+        .is_some_and(|record| !record.overrides_pinned)
+    {
+        bail!(
+            "Local dependency `{name}` already exists; remove it before adding the Git dependency"
+        );
     }
     manifest.dependencies.insert(name.to_string(), dependency);
     Ok(manifest)

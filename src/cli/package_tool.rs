@@ -1,11 +1,11 @@
-//! Run a locked native package's Rune tool on loopback.
+//! Discover installed commands and run native package tools on loopback.
 
 use crate::{
     background_jobs::{self, runtime::Runtime, Prepared},
     core::{extract_data_sources, extract_schemas, AppState},
-    packages,
+    packages::{self, PackageTool},
     rune_ast::Value,
-    rune_parser::load_rune_document_from_path,
+    rune_parser::load_rune_package_tool,
 };
 use anyhow::{anyhow, Result};
 use axum::{
@@ -31,8 +31,13 @@ pub async fn try_run(core: &Command) -> Result<bool> {
     {
         return Ok(false);
     }
-    let Some(import) = packages::find_tool(&env::current_dir()?, &alias)? else {
-        return Ok(false);
+    let import = match packages::find_tool(&env::current_dir()?, &alias)? {
+        None => return Ok(false),
+        Some(PackageTool::Native(import)) => import,
+        Some(PackageTool::Command(command)) => {
+            super::package_command::invoke(command, args).await?;
+            return Ok(true);
+        }
     };
     let tool = import
         .syntax
@@ -54,7 +59,7 @@ pub async fn try_run(core: &Command) -> Result<bool> {
     let matches = command.get_matches_from(std::iter::once(alias.into()).chain(args));
     crate::util::set_log_level(crate::util::LogLevel::Info, true);
 
-    let mut doc = load_rune_document_from_path(&import.package.join(&tool.entrypoint))?;
+    let mut doc = load_rune_package_tool(&import, &import.package.join(&tool.entrypoint))?;
     let path: Vec<_> = tool.section.split('/').collect();
     let section = doc
         .sections

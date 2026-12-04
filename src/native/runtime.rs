@@ -2,7 +2,6 @@
 
 use super::{
     actions::{ActionDeclaration, ActionPlan, ActionRegistry},
-    approval,
     contributions::{reserved_sections, Contributions},
     worker::NativeExtensionWorker,
 };
@@ -15,7 +14,7 @@ use anyhow::{anyhow, ensure, Context, Result};
 use serde_json::{Map, Value};
 use std::{
     collections::BTreeMap,
-    path::{Path, PathBuf},
+    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -155,7 +154,6 @@ fn compile_instances(doc: &RuneDocument) -> Result<BTreeMap<String, Instance>> {
 }
 
 pub(crate) struct Plan {
-    project: Option<PathBuf>,
     imports: Vec<NativeImport>,
     instances: BTreeMap<String, Instance>,
 }
@@ -165,17 +163,14 @@ impl Plan {
     pub(crate) fn compile(state: &AppState) -> Result<Self> {
         let imports = &state.doc.native_imports;
         validate_app_type(&state.doc)?;
-        let project = if imports.is_empty() {
-            None
-        } else {
+        if !imports.is_empty() {
             let project = packages::project_root(&state.path)
                 .context("Native package requires a project directory")?;
             ensure!(
                 imports.iter().all(|import| import.project == project),
                 "Native package imports must resolve within the application's project"
             );
-            Some(project)
-        };
+        }
         let instances = compile_instances(&state.doc)?;
         super::source::validate_receivers(
             instances
@@ -184,7 +179,6 @@ impl Plan {
             &state.doc,
         )?;
         Ok(Self {
-            project,
             imports: imports.clone(),
             instances,
         })
@@ -215,16 +209,16 @@ impl Plan {
         &self,
         instances: &mut BTreeMap<String, Arc<ActionRegistry>>,
     ) -> Result<()> {
-        let Some(project) = &self.project else {
+        if self.imports.is_empty() {
             return Ok(());
-        };
+        }
         let home = packages::user_home().context("A home directory is required for native approvals")?;
         let approved = self
             .imports
             .iter()
             .map(|import| {
                 let owner = &import.syntax.owner;
-                let record = approval::resolve(&home, project, owner).with_context(|| {
+                let record = import.approved_library(&home).with_context(|| {
                     format!("Native package `{owner}` requires project approval")
                 })?;
                 Ok((owner.as_str(), (import, record.library)))

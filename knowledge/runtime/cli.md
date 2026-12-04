@@ -38,6 +38,117 @@ vectrune examples/testing/app.rune --watch
 The server uses loopback and port 3000 by default. Visit
 `http://127.0.0.1:3000/health` and stop the server with Ctrl+C.
 
+## Local add-on testing
+
+From the consuming project, link a directory that contains a `vectrune.toml`.
+The alias defaults to the native owner, the package name, or the directory name.
+Use `--name ALIAS` to choose another alias.
+
+```sh
+vectrune deps install ../my-addon
+# In app.rune: import "pkg:my-addon/helpers.rune"
+vectrune deps info my-addon
+vectrune deps remove my-addon
+```
+
+The next run reads Rune files from the checkout, including uncommitted changes.
+If the checkout declares Git dependencies, install those dependencies from the
+checkout so its own lockfile and cache are ready.
+
+For a native add-on on macOS or Linux, supply the built library. Either form
+below registers the package and asks you to approve the library in one step.
+
+```sh
+vectrune deps install ../my-addon --library ../my-addon/target/debug/libmy_addon.dylib
+vectrune deps install ../my-addon/target/debug/libmy_addon.dylib --manifest ../my-addon/vectrune.toml
+```
+
+Use `--sha256 DIGEST` for non-interactive approval. Rerun the install command
+after rebuilding the library. The direct-file form resolves package-relative
+paths from the containing directory of the supplied manifest.
+
+Vectrune keeps links and their native approvals in the user's Vectrune data
+directory. An install by path leaves the consuming project's `vectrune.toml`
+and `vectrune.lock` untouched. Use `--override` to use a local checkout under an
+already pinned alias. Removing that local record restores the pinned package.
+Remove local records before using `deps install --locked` or a signature policy.
+
+Add `--global` (or `-g`) to install into the user-wide scope. A package with a
+declared tool can then be invoked from any directory. Rune `pkg:` imports use
+the consuming project's scope.
+
+```sh
+vectrune deps install ../my-addon --global
+vectrune deps global list
+vectrune deps global remove my-addon
+```
+
+`deps remove ALIAS` acts on the current project. Both removal forms accept a
+local or versioned alias and leave the add-on checkout and library on disk.
+`deps list PACKAGE` continues to list catalog versions.
+
+Try a Rune link with a scaffolded add-on and a new consumer.
+
+```sh
+demo="$(mktemp -d)"
+vectrune deps init demo-addon --project "$demo/demo-addon"
+mkdir "$demo/app"
+cd "$demo/app"
+vectrune deps install ../demo-addon
+printf 'import "pkg:demo-addon/demo-addon.rune"\n@App\ntype = REST\n' > app.rune
+vectrune check app.rune
+vectrune deps remove demo-addon
+```
+
+## Package commands
+
+On macOS and Linux, add a `[command]` table to a Rune package to wrap an
+existing executable. This table can live alongside ordinary Rune exports.
+One package alias can select either `[command]` or `[native.tool]`.
+Here is the [print-message example](../../examples/packages/print-message/vectrune.toml).
+
+```toml
+[command]
+program = "printf"
+description = "Print one message as plain text"
+args = ["%s\n", { option = "message" }]
+timeout_ms = 2000
+max_output_bytes = 4096
+```
+
+Run from a consuming project next to the `print-message` checkout.
+
+```sh
+vectrune deps install ../print-message
+vectrune command approve print-message /usr/bin/printf
+vectrune print-message --message "Hello from an add-on"
+vectrune command status print-message
+vectrune command revoke print-message
+```
+
+`program` identifies the expected executable for review. The operator selects
+its absolute path. `args` contains up to 128 literal strings or inline tables
+with one `option` key. Each option becomes a required long flag and is passed
+as one argument at its declared position. Option names start with a lowercase
+letter. Values cannot start with a dash. Vectrune passes the argument vector
+directly to the executable. The process inherits the caller's working
+directory and permissions, receives no stdin, and starts with only
+`PATH=/usr/bin:/bin` in its environment.
+
+The wall-clock deadline is 1–300,000 ms. The combined stdout and stderr cap is
+1–8,388,608 bytes. On successful collection, both streams are written and the
+exit code is forwarded. A timeout, interrupt, or output error stops the
+process group and discards buffered output. Executables and their own
+dependencies run with the operator's permissions. Protect the approved path
+against replacement.
+
+Use `--global` on the install and approval commands for a user-wide alias.
+The project alias takes precedence. Approval is local, pins the selected
+executable's SHA-256, and binds the installed package and command declaration.
+Changes require fresh approval. For non-interactive approval, pass a reviewed
+digest with `--sha256 DIGEST`. `vectrune command inspect /absolute/executable`
+reports the digest without launching the executable.
+
 ## Git dependencies (experimental)
 
 The native CLI installs direct and transitive Git dependencies. Git is required.

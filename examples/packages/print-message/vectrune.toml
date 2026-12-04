@@ -1,0 +1,11 @@
+[package]
+name = "print-message"
+version = "0.1.0"
+description = "Wrap the local printf executable as a package command"
+
+[command]
+program = "printf"
+description = "Print one message as plain text"
+args = ["%s\n", { option = "message" }]
+timeout_ms = 2000
+max_output_bytes = 4096

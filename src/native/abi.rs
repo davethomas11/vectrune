@@ -1,5 +1,4 @@
-//! Experimental native-library host primitives, not a stable API and not
-//! connected to Rune execution.
+//! Experimental native-library host primitives for approved REST extensions.
 //!
 //! Native libraries are not sandboxed. Loading one executes code with the
 //! privileges of this process, potentially before any exported function runs.

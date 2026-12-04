@@ -35,7 +35,9 @@ Play [Neon Circuit](https://vectrune.com/neon-circuit/) and inspect all imported
 source files on the same page. The twelve-sector campaign demonstrates
 enhanced Pixel 3D lighting, rotating terrain, animated models, weapon-wheel
 selection, overhead/first-person returns and a five-room finale. Embedded and
-standalone play share the same browser save. See the
+standalone play share the same browser save. Hold Tab in a desktop mission
+to open the weapon wheel and release it to resume. The mobile WPN button
+cycles unlocked weapons. See the
 [Pixel 3D guide](../runtime/pixel3d.md) for mechanics and renderer details.
 
 They were chosen because they are small, high-signal, and already connected to existing docs, tests, or common workflows.

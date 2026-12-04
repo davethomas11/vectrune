@@ -35,6 +35,9 @@ For `rune-web`, `pixel`, `pixel-3d` and `sprite2d`, eligible `@Logic` actions ar
 compiled to JavaScript at Rust compile time. An action that uses an unsupported
 construct falls back to the interpreter on its own, so behavior never changes.
 Star Viper simulates about 26× faster (347.7 ms → 13.3 ms for 600 ticks).
+Compiled actions preserve shared state for bare assignments that have no local
+binding. Other actions can read those values, as Neon Circuit's HUD does with
+the weapon wheel built by a separate action.
 
 AOT is on by default. Opt out per app:
 

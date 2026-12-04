@@ -1,3 +1,13 @@
+@Component/ArtifactSource
+props: [filename, code]
+view:
+    figure .artifact-file .command-block:
+        figcaption .artifact-file-heading:
+            span .artifact-filename "{filename}"
+            button .command-copy type=button data-copied="%i18n.Quickstart.command_copied%" data-failed="%i18n.Quickstart.command_failed%" "%i18n.Examples.copy_source%"
+        pre .artifact-install tabindex=0 aria-label="{filename}":
+            code "{code}"
+
 @Component/ArtifactsPage
 view:
     div .page .artifacts-page:
@@ -7,6 +17,7 @@ view:
             div .artifact-links:
                 a .secondary-cta href="{i18n.Common.base_path}artifacts/authoring/" "%i18n.Artifacts.authoring%"
                 a .content-link href=/artifacts/index.json "%i18n.Artifacts.json%"
+            p .artifact-note "%i18n.Artifacts.catalog_use%"
         div .artifact-grid:
             article .card .artifact-card id="{package.id}" <- package in artifact_packages:
                 p .artifact-kind "{package.kind == 'native' ? i18n.Artifacts.native_kind : i18n.Artifacts.rune_kind}"
@@ -23,33 +34,188 @@ view:
                     a .content-link href="{package.homepage}" "%i18n.Artifacts.source%"
                     a .content-link href="{package.release.url}" "{i18n.Artifacts.version} {package.release.version}"
 
+
+@Component/ArtifactGuideBack
+view:
+    a .content-link href="{i18n.Common.base_path}artifacts/authoring/" "%i18n.Artifacts.authoring%"
+
 @Component/ArtifactAuthoringPage
 view:
     div .page .artifact-authoring-page:
         section .card .artifact-intro:
-            a .content-link href="{i18n.Common.base_path}artifacts/" data-route-link=true click="navigate('artifacts')" "%i18n.Artifacts.title%"
+            a .content-link href="{i18n.Common.base_path}artifacts/" "%i18n.Artifacts.title%"
             h1 "%i18n.Artifacts.authoring%"
             p .lead "%i18n.Artifacts.authoring_intro%"
+        div .artifact-grid:
+            article .card .artifact-card #rune-addon:
+                h2:
+                    a href="{i18n.Common.base_path}artifacts/authoring/rune/" "%i18n.Artifacts.scaffold_title%"
+                p "%i18n.Artifacts.rune_summary%"
+            article .card .artifact-card #manifest:
+                h2:
+                    a href="{i18n.Common.base_path}artifacts/authoring/manifest/" "vectrune.toml"
+                p "%i18n.Artifacts.manifest_summary%"
+            article .card .artifact-card #native-abi:
+                h2:
+                    a href="{i18n.Common.base_path}artifacts/authoring/native/" "%i18n.Artifacts.abi_title%"
+                p "%i18n.Artifacts.native_summary%"
+            article .card .artifact-card #package-command:
+                h2:
+                    a href="{i18n.Common.base_path}artifacts/authoring/commands/" "%i18n.Artifacts.command_page%"
+                p "%i18n.Artifacts.command_summary%"
+            article .card .artifact-card #publish-addon:
+                h2:
+                    a href="{i18n.Common.base_path}artifacts/authoring/publish/" "%i18n.Artifacts.publish_title%"
+                p "%i18n.Artifacts.publish_summary%"
+
+@Component/ArtifactRuneGuide
+view:
+    div .page .artifact-authoring-page:
+        section .card .artifact-intro:
+            ArtifactGuideBack
+            h1 "%i18n.Artifacts.scaffold_title%"
+            p .lead "%i18n.Artifacts.rune_summary%"
         section .card .artifact-authoring-section:
-            h2 "%i18n.Artifacts.scaffold_title%"
+            h2 "%i18n.Artifacts.create_package_title%"
             p "%i18n.Artifacts.scaffold_body%"
-            pre .artifact-install:
-                code "vectrune deps init my-addon"
+            CommandBlock code='{"vectrune deps init my-addon\ncd my-addon\nvectrune test tests/smoke.test.rune"}'
             p "%i18n.Artifacts.scaffold_license%"
-            pre .artifact-install:
-                code "vectrune deps init my-addon --mit-license \"Your Name\""
-            p "%i18n.Artifacts.scaffold_test%"
-            pre .artifact-install:
-                code "vectrune test tests/smoke.test.rune"
+            p "%i18n.Artifacts.rune_build%"
+            ArtifactSource filename=health.rune code="{raw ../../../examples/packages/health/health.rune}"
         section .card .artifact-authoring-section:
-            h2 "%i18n.Artifacts.publish_title%"
+            h2 "%i18n.Artifacts.local_test_title%"
+            p "%i18n.Artifacts.local_test_body%"
+            CommandBlock code='{"cd ..\nmkdir consumer\ncd consumer\nvectrune deps install ../my-addon"}'
+            p "%i18n.Artifacts.rune_consume%"
+            ArtifactSource filename=app.rune code='{"import \"pkg:my-addon/my-addon.rune\"\n\n@App\ntype = REST\nport = 3000"}'
+            CommandBlock code="vectrune app.rune"
+            p "%i18n.Artifacts.rune_run%"
+            CommandBlock code="curl http://127.0.0.1:3000/my-addon"
+
+@Component/ArtifactManifestGuide
+view:
+    div .page .artifact-authoring-page:
+        section .card .artifact-intro:
+            ArtifactGuideBack
+            h1 "vectrune.toml"
+            p .lead "%i18n.Artifacts.manifest_intro%"
+        section .card .artifact-authoring-section:
+            h2 "%i18n.Artifacts.manifest_fields_title%"
+            ArtifactSource filename=vectrune.toml code="{raw ../../../examples/packages/health/vectrune.toml}"
+            ul:
+                li "%i18n.Artifacts.manifest_package%"
+                li "%i18n.Artifacts.manifest_compatibility%"
+                li "%i18n.Artifacts.manifest_exports%"
+                li "%i18n.Artifacts.manifest_alias%"
+        section .card .artifact-authoring-section:
+            h2 "%i18n.Artifacts.manifest_deps_title%"
+            ArtifactSource filename=vectrune.toml code='{"[dependencies.health]\ngit = \"https://github.com/davethomas11/vectrune-health.git\"\ntag = \"v0.1.0\""}'
+            p "%i18n.Artifacts.manifest_deps%"
+            p "%i18n.Artifacts.manifest_lock%"
+
+@Component/ArtifactNativeGuide
+view:
+    div .page .artifact-authoring-page:
+        section .card .artifact-intro:
+            ArtifactGuideBack
+            h1 "%i18n.Artifacts.abi_title%"
+            p .lead "%i18n.Artifacts.abi_intro%"
+            div .artifact-links:
+                a .secondary-cta href=/artifacts/native-echo.zip download=native-echo.zip "%i18n.Artifacts.abi_download%"
+                a .content-link href=https://github.com/davethomas11/vectrune/blob/main/native/extensions/v1.h "native/extensions/v1.h"
+            nav .artifact-jump aria-label="%i18n.Artifacts.guide_sections%":
+                a href=#abi-interface "%i18n.Artifacts.abi_manifest_title%"
+                a href=#rust-example "%i18n.Artifacts.abi_rust_title%"
+                a href=#abi-protocol "%i18n.Artifacts.abi_protocol_title%"
+                a href=#abi-run "%i18n.Artifacts.abi_build_title%"
+        section .card .artifact-authoring-section #abi-interface:
+            h2 "%i18n.Artifacts.abi_manifest_title%"
+            p "%i18n.Artifacts.abi_manifest%"
+            ArtifactSource filename=vectrune.toml code="{raw ../../../examples/packages/native-echo/vectrune.toml}"
+            ArtifactSource filename=consumer/app.rune code="{raw ../../../examples/packages/native-echo/consumer/app.rune}"
+        section .card .artifact-authoring-section #rust-example:
+            h2 "%i18n.Artifacts.abi_rust_title%"
+            p "%i18n.Artifacts.abi_rust_body%"
+            ArtifactSource filename=Cargo.toml code="{raw ../../../examples/packages/native-echo/Cargo.toml}"
+            ArtifactSource filename=src/lib.rs code="{raw ../../../examples/packages/native-echo/src/lib.rs}"
+        section .card .artifact-authoring-section #abi-protocol:
+            h2 "%i18n.Artifacts.abi_protocol_title%"
+            ol:
+                li "%i18n.Artifacts.abi_discover%"
+                li "%i18n.Artifacts.abi_create%"
+                li "%i18n.Artifacts.abi_invoke%"
+                li "%i18n.Artifacts.abi_free%"
+            ArtifactSource filename=echo-exchange.json code="{raw ../../content/addons/echo-exchange.json}"
+            p "%i18n.Artifacts.abi_outcomes%"
+            p "%i18n.Artifacts.abi_sources%"
+        section .card .artifact-authoring-section #abi-run:
+            h2 "%i18n.Artifacts.abi_build_title%"
+            p "%i18n.Artifacts.abi_trust%"
+            p "%i18n.Artifacts.abi_build%"
+            CommandBlock code='{"unzip native-echo.zip\ncd native-echo\ncargo build\ncd consumer"}'
+            p "%i18n.Artifacts.abi_approve_body%"
+            CommandBlock code="vectrune deps install .. --library ../target/debug/libvectrune_native_echo.dylib"
+            CommandBlock code="vectrune app.rune"
+            p "%i18n.Artifacts.local_native_body%"
+            CommandBlock code="curl http://127.0.0.1:3000/echo"
+
+@Component/ArtifactCommandGuide
+view:
+    div .page .artifact-authoring-page:
+        section .card .artifact-intro:
+            ArtifactGuideBack
+            h1 "%i18n.Artifacts.command_page%"
+            p .lead "%i18n.Artifacts.command_summary%"
+            nav .artifact-jump aria-label="%i18n.Artifacts.guide_sections%":
+                a href=#wrap-cli "%i18n.Artifacts.external_command_title%"
+                a href=#package-command "%i18n.Artifacts.tool_title%"
+                a href=#other-languages "%i18n.Artifacts.external_title%"
+        section .card .artifact-authoring-section #wrap-cli:
+            h2 "%i18n.Artifacts.external_command_title%"
+            p "%i18n.Artifacts.external_command_intro%"
+            ArtifactSource filename=vectrune.toml code="{raw ../../../examples/packages/print-message/vectrune.toml}"
+            a .content-link href=/artifacts/print-message.toml download=vectrune.toml "%i18n.Artifacts.external_command_download%"
+            p "%i18n.Artifacts.external_command_install%"
+            CommandBlock code="vectrune deps install ../print-message"
+            CommandBlock code="vectrune command approve print-message /usr/bin/printf"
+            CommandBlock code='{"vectrune print-message --message \"Hello from an add-on\""}'
+            p "%i18n.Artifacts.external_command_limits%"
+            p "%i18n.Artifacts.external_command_scope%"
+            CommandBlock code="vectrune command status print-message"
+            CommandBlock code="vectrune command revoke print-message"
+        section .card .artifact-authoring-section #package-command:
+            h2 "%i18n.Artifacts.tool_title%"
+            p "%i18n.Artifacts.tool_intro%"
+            ArtifactSource filename=tool.rune code="{raw ../../../examples/packages/native-echo/tool.rune}"
+            p "%i18n.Artifacts.tool_flags%"
+            CommandBlock code='{"vectrune echo --help\nvectrune echo --prefix Hi --no-browser"}'
+            p "%i18n.Artifacts.local_global_body%"
+            CommandBlock code="vectrune deps install ../target/debug/libvectrune_native_echo.dylib --manifest ../vectrune.toml --global"
+            CommandBlock code="vectrune deps global list"
+            CommandBlock code="vectrune deps global remove echo"
+            p "%i18n.Artifacts.tool_precedence%"
+        section .card .artifact-authoring-section #other-languages:
+            h2 "%i18n.Artifacts.external_title%"
+            p "%i18n.Artifacts.external_runtime%"
+            p "%i18n.Artifacts.external_wrapper%"
+            CommandBlock code='{"#!/bin/sh\nexec vectrune \"$(dirname \"$0\")/app.rune\" \"$@\""}'
+
+@Component/ArtifactPublishGuide
+view:
+    div .page .artifact-authoring-page:
+        section .card .artifact-intro:
+            ArtifactGuideBack
+            h1 "%i18n.Artifacts.publish_title%"
+            p .lead "%i18n.Artifacts.publish_summary%"
+        section .card .artifact-authoring-section:
+            h2 "%i18n.Artifacts.tag_release_title%"
             p "%i18n.Artifacts.publish_body%"
             p "%i18n.Artifacts.native_authoring%"
+            CommandBlock code='{"vectrune deps add https://example.com/your-addon.git --tag v0.1.0\nvectrune deps install"}'
         section .card .artifact-authoring-section:
             h2 "%i18n.Artifacts.usage_title%"
             p "%i18n.Artifacts.usage_body%"
-            pre .artifact-install:
-                code "vectrune docs/usage.rune -o html > index.html"
+            CommandBlock code="vectrune docs/usage.rune -o html > index.html"
             p "%i18n.Artifacts.usage_pages%"
             p "%i18n.Artifacts.usage_listing%"
         section .card .artifact-authoring-section:
@@ -58,8 +224,7 @@ view:
                 li "%i18n.Artifacts.submit_body%"
                 li "%i18n.Artifacts.submit_details%"
                 li "%i18n.Artifacts.submit_validate%"
-            pre .artifact-install:
-                code "python3 teaching_website/artifacts_metadata.py"
+            CommandBlock code="python3 teaching_website/artifacts_metadata.py"
             p "%i18n.Artifacts.submit_review%"
             div .artifact-links:
                 a .secondary-cta href=https://github.com/davethomas11/vectrune/blob/main/teaching_website/artifacts/packages/health.json "%i18n.Artifacts.catalog_example%"

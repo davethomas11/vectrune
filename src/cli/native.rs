@@ -3,7 +3,45 @@ use crate::{native::approval, packages};
 use anyhow::{ensure, Context, Result};
 use clap::{Arg, ArgMatches, Command};
 use std::io::{self, IsTerminal, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+pub(super) fn digest_arg() -> Arg {
+    Arg::new("sha256")
+        .long("sha256")
+        .help("Match this SHA-256 without prompting (required for non-interactive approval)")
+}
+
+pub(super) fn confirm_library(
+    owner: &str,
+    project: &Path,
+    library: &Path,
+    expected: Option<&String>,
+) -> Result<Option<(PathBuf, String)>> {
+    if let Some(digest) = expected {
+        return Ok(Some((library.to_path_buf(), digest.clone())));
+    }
+    let input = io::stdin();
+    let mut output = io::stderr();
+    ensure!(
+        input.is_terminal() && output.is_terminal(),
+        "Pass --sha256 to approve a library non-interactively"
+    );
+    let (path, digest) = approval::inspect(library)?;
+    writeln!(
+        output,
+        "Native package: {owner}\nProject: {project:?}\nLibrary: {path:?}\nSHA-256: {digest}"
+    )?;
+    writeln!(output, "This library will run with your permissions.")?;
+    write!(output, "Approve this library? [y/N] ")?;
+    output.flush()?;
+    let mut answer = String::new();
+    input.read_line(&mut answer)?;
+    if !matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
+        println!("Approval declined.");
+        return Ok(None);
+    }
+    Ok(Some((path, digest)))
+}
 
 pub fn command() -> Command {
     let owner = || {
@@ -41,9 +79,7 @@ pub fn command() -> Command {
                         .required_unless_present("package")
                         .conflicts_with("package"),
                 )
-                .arg(Arg::new("sha256").long("sha256").help(
-                    "Match this SHA-256 without prompting (required for non-interactive use)",
-                ))
+                .arg(digest_arg())
                 .arg(project_arg())
                 .arg(global_arg())
                 .arg(owner()),
@@ -79,8 +115,8 @@ pub fn run(args: &ArgMatches) -> Result<()> {
     let project = project(args, false)?
         .canonicalize()
         .context("cannot resolve project directory")?;
-    let owner = match args.get_one::<String>("package") {
-        Some(owner) => owner.clone(),
+    let import = match args.get_one::<String>("package") {
+        Some(_) => None,
         None => {
             let id = if name == "approve" {
                 "alias-or-library"
@@ -93,9 +129,15 @@ pub fn run(args: &ArgMatches) -> Result<()> {
                 import.project == project,
                 "The selected project does not declare dependency `{alias}`"
             );
-            import.syntax.owner
+            Some(import)
         }
     };
+    let owner = import
+        .as_ref()
+        .map(|import| &import.syntax.owner)
+        .or_else(|| args.get_one::<String>("package"))
+        .expect("native owner");
+    let local = import.as_ref().filter(|import| import.local.is_some());
     let project = project.as_path();
     match name {
         "approve" => {
@@ -104,30 +146,17 @@ pub fn run(args: &ArgMatches) -> Result<()> {
                     .or_else(|| args.get_one::<String>("alias-or-library"))
                     .unwrap(),
             );
-            let (library, expected) = match args.get_one::<String>("sha256") {
-                Some(digest) => (library.to_path_buf(), digest.clone()),
-                None => {
-                    let input = io::stdin();
-                    let mut output = io::stderr();
-                    ensure!(
-                        input.is_terminal() && output.is_terminal(),
-                        "Pass --sha256 to approve a library non-interactively"
-                    );
-                    let (path, digest) = approval::inspect(library)?;
-                    writeln!(output, "Native package: {owner}\nProject: {project:?}\nLibrary: {path:?}\nSHA-256: {digest}")?;
-                    writeln!(output, "This library will run with your permissions.")?;
-                    write!(output, "Approve this library? [y/N] ")?;
-                    output.flush()?;
-                    let mut answer = String::new();
-                    input.read_line(&mut answer)?;
-                    if !matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
-                        println!("Approval declined.");
-                        return Ok(());
-                    }
-                    (path, digest)
-                }
+            let Some((library, expected)) =
+                confirm_library(owner, project, library, args.get_one::<String>("sha256"))?
+            else {
+                return Ok(());
             };
-            let approval = approval::approve(&home, project, &owner, &library, &expected)?;
+            let approval = if let Some(import) = local {
+                import.set_local_approval(Some((&library, &expected)))?;
+                import.approved_library(&home)?
+            } else {
+                approval::approve(&home, project, owner, &library, &expected)?
+            };
             println!(
                 "Approved {} ({}) for package {owner} in this project.",
                 approval.library.display(),
@@ -136,7 +165,11 @@ pub fn run(args: &ArgMatches) -> Result<()> {
             eprintln!("Native code and its dynamic dependencies are unsandboxed; path changes after verification are not prevented.");
         }
         "status" => {
-            let approval = approval::resolve(&home, project, &owner)?;
+            let approval = if let Some(import) = import.as_ref() {
+                import.approved_library(&home)?
+            } else {
+                approval::resolve(&home, project, owner)?
+            };
             println!(
                 "Approved {} ({})",
                 approval.library.display(),
@@ -144,7 +177,11 @@ pub fn run(args: &ArgMatches) -> Result<()> {
             );
         }
         "revoke" => {
-            approval::revoke(&home, project, &owner)?;
+            if let Some(import) = local {
+                import.set_local_approval(None)?;
+            } else {
+                approval::revoke(&home, project, owner)?;
+            }
             println!("Approval for {owner} revoked.");
         }
         _ => unreachable!(),

@@ -10,7 +10,7 @@
 //! Authors can also opt out per `@Logic` section via `aot = disabled`.
 
 use super::ast::{ActionDefinition, ActionStep, LogicDefinition};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 
 const JS_RESERVED: &[&str] = &[
     "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete",
@@ -89,7 +89,8 @@ struct ActionCompiler<'a> {
     state_keys: &'a HashSet<String>,
     derived_keys: &'a HashSet<String>,
     action_names: &'a HashSet<String>,
-    locals: BTreeSet<String>,
+    locals: HashSet<String>,
+    implicit_state: HashSet<String>,
     loop_vars: Vec<HashSet<String>>,
     loop_counter: usize,
 }
@@ -109,10 +110,16 @@ impl<'a> ActionCompiler<'a> {
         if self.state_keys.contains(name) {
             return Some(format!("S.{name}"));
         }
+        if self.implicit_state.contains(name) {
+            // Interpreted callers may pass a local binding of the same name.
+            return Some(format!(
+                "(Object.prototype.hasOwnProperty.call(L,\"{name}\")?L:S).{name}"
+            ));
+        }
         None
     }
 
-    fn collect_locals(&mut self, steps: &[ActionStep]) -> Option<()> {
+    fn collect_implicit_state(&mut self, steps: &[ActionStep]) -> Option<()> {
         for step in steps {
             match step {
                 ActionStep::Statement(raw) => {
@@ -120,13 +127,16 @@ impl<'a> ActionCompiler<'a> {
                     if let Some((lhs, _)) = split_assignment(s) {
                         let lhs = lhs.trim();
                         if is_valid_ident(lhs)
+                            && !self.is_bound_local(lhs)
                             && !self.state_keys.contains(lhs)
                             && !self.derived_keys.contains(lhs)
                         {
-                            if !is_safe_js_local(lhs) {
+                            if !is_safe_js_local(lhs) || lhs == "__proto__" {
                                 return None;
                             }
-                            self.locals.insert(lhs.to_string());
+                            // Like assignPath, a bare assignment without a local
+                            // binding creates or updates shared action state.
+                            self.implicit_state.insert(lhs.to_string());
                         }
                     }
                 }
@@ -136,11 +146,11 @@ impl<'a> ActionCompiler<'a> {
                     else_steps,
                     ..
                 } => {
-                    self.collect_locals(steps)?;
+                    self.collect_implicit_state(steps)?;
                     for br in else_branches {
-                        self.collect_locals(&br.steps)?;
+                        self.collect_implicit_state(&br.steps)?;
                     }
-                    self.collect_locals(else_steps)?;
+                    self.collect_implicit_state(else_steps)?;
                 }
                 ActionStep::ForLoop {
                     item_name,
@@ -162,7 +172,7 @@ impl<'a> ActionCompiler<'a> {
                         scope.insert(idx.clone());
                     }
                     self.loop_vars.push(scope);
-                    self.collect_locals(steps)?;
+                    self.collect_implicit_state(steps)?;
                     self.loop_vars.pop();
                 }
                 ActionStep::Match { .. } => return None,
@@ -332,6 +342,7 @@ impl<'a> ActionCompiler<'a> {
                 derived_keys: self.derived_keys,
                 action_names: self.action_names,
                 locals: self.locals.clone(),
+                implicit_state: self.implicit_state.clone(),
                 loop_vars: {
                     let mut v = self.loop_vars.clone();
                     v.push(lambda_scope);
@@ -367,7 +378,8 @@ fn compile_action(
         state_keys,
         derived_keys,
         action_names,
-        locals: BTreeSet::new(),
+        locals: HashSet::new(),
+        implicit_state: HashSet::new(),
         loop_vars: Vec::new(),
         loop_counter: 0,
     };
@@ -377,18 +389,12 @@ fn compile_action(
         }
         compiler.locals.insert(param.clone());
     }
-    compiler.collect_locals(&def.steps)?;
+    compiler.collect_implicit_state(&def.steps)?;
 
     let mut prologue = String::new();
     for param in &def.params {
         prologue.push_str(&format!("let {param}=L[\"{param}\"];"));
     }
-    for loc in &compiler.locals {
-        if !def.params.contains(loc) {
-            prologue.push_str(&format!("let {loc};"));
-        }
-    }
-
     let body = compiler.compile_steps(&def.steps)?;
     Some(format!("function(S,L,R){{{prologue}{body}R.v();}}"))
 }
@@ -877,6 +883,35 @@ mod tests {
     use super::*;
     use crate::apps::rune_web::parser::parse_rune_web_frontend;
     use crate::rune_parser::parse_rune;
+
+    #[test]
+    fn bare_assignments_in_compiled_actions_write_shared_state() {
+        let doc = parse_rune(r#"
+@Page/game
+logic = main
+view:
+    div ""
+
+@Logic/main
+state:
+    shown = false
+action build(active):
+    slots = [1, 2]
+    wheel = {"items": slots, "active": active}
+action show:
+    call build true
+    shown = wheel.active
+"#).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "game").unwrap();
+        let compiled = compile_actions_js(&frontend.logic_definitions["main"]);
+        assert!(compiled.contains("let active=L[\"active\"];"), "{compiled}");
+        let slots = "(Object.prototype.hasOwnProperty.call(L,\"slots\")?L:S).slots";
+        let wheel = "(Object.prototype.hasOwnProperty.call(L,\"wheel\")?L:S).wheel";
+        assert!(compiled.contains(&format!("{slots}=[1,2];")), "{compiled}");
+        assert!(compiled.contains(&format!("{wheel}={{\"items\":{slots},\"active\":active}};")), "{compiled}");
+        // Actions that only read dynamically introduced state still use the interpreter.
+        assert!(!compiled.contains("\"show\":function"), "{compiled}");
+    }
 
     #[test]
     fn compiles_standard_game_actions_and_respects_aot_disabled() {

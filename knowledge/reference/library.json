@@ -257,6 +257,31 @@
       "fields": []
     },
     {
+      "id": "package-cli-command",
+      "category": "cli",
+      "name": "Package executable command",
+      "signature": "vectrune command inspect EXECUTABLE | approve ALIAS EXECUTABLE [--sha256 DIGEST] [--global | --project DIR] | status ALIAS | revoke ALIAS",
+      "summary": "Run an existing CLI through an installed add-on alias with operator approval.",
+      "runtime": "Native CLI on macOS and Linux",
+      "sources": [
+        "src/cli/package_command.rs",
+        "src/packages/command.rs",
+        "src/packages/manifest.rs",
+        "tests/package_commands.rs"
+      ],
+      "returns": "Writes captured stdout and stderr and forwards the executable's exit status.",
+      "errors": "Requires fresh approval when the executable or declaration changes. Stops the process group on timeout, interrupt, or output limit.",
+      "example": "vectrune deps install ../print-message\nvectrune command approve print-message /usr/bin/printf\nvectrune print-message --message \"Hello from an add-on\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "In [command], set program, description, args, timeout_ms, and max_output_bytes. A literal or a mandatory option supplies one argument.",
+        "Approval selects an absolute executable and binds its SHA-256 and the package command declaration. The executable receives the explicit arguments directly with stdin closed.",
+        "timeout_ms accepts 1–300000. max_output_bytes accepts 1–8388608 across stdout and stderr."
+      ],
+      "fields": []
+    },
+    {
       "id": "native-package-tool",
       "category": "cli",
       "name": "Native package tool",
@@ -273,7 +298,28 @@
       "parameters": [],
       "aliases": [],
       "notes": [
-        "The dependency's [native.tool] manifest selects the Rune file, configuration section, and required options. Use --help after the alias to list its options."
+        "The dependency's [native.tool] manifest selects the Rune file, configuration section, and required options. Use --help after the alias to list its options.",
+        "Each option maps to a string setting on a contributed section instance. The installed dependency alias becomes the command name. The Native Echo example demonstrates the C ABI, a consuming app, and a package tool."
+      ],
+      "fields": []
+    },
+    {
+      "id": "local-dependencies",
+      "category": "cli",
+      "name": "Local add-on testing",
+      "signature": "vectrune deps install PATH [--library LIBRARY | --manifest MANIFEST] [--name ALIAS] [--override] [--sha256 DIGEST] [--global | --project DIR] | remove ALIAS | global (list | remove ALIAS)",
+      "summary": "Use a live Rune checkout or a locally built native add-on without publishing it.",
+      "runtime": "Native CLI. Native library approval is supported on macOS and Linux.",
+      "sources": ["src/cli/deps.rs", "src/packages/local.rs", "tests/dependencies.rs", "tests/kafka_cli_activation.rs"],
+      "returns": "A user-local link to the manifest and, for a native add-on, a digest-bound approval.",
+      "errors": "Reports invalid or missing manifest, alias conflicts, or a missing or changed native approval.",
+      "example": "vectrune deps install ../my-addon\nvectrune deps install ../libsender.dylib --manifest ../sender/vectrune.toml --global\nvectrune deps global list\nvectrune deps global remove sender",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Local records live outside the consuming project manifest and lockfile. Rune imports use the consuming project and see checkout edits on the next run.",
+        "Use --override to test under a pinned alias. Removing the local record restores the pinned package.",
+        "Pass --sha256 for non-interactive native approval. Rerun the install after a native rebuild."
       ],
       "fields": []
     },
@@ -302,7 +348,7 @@
       "notes": [
         "Catalog installs use the package ID as the alias, pin the Git revision, and update the project lockfile. The official index is https://vectrune.com/artifacts/index.json.",
         "Direct Git aliases default to the native owner, package name, or lowercase repository basename. --name overrides either default.",
-        "Project installs use .vectrune/packages. --global manages a user-wide lockfile and tool cache in ~/.vectrune/global. Rune imports always use their project lockfile.",
+        "Project installs use .vectrune/packages. --global manages a user-wide lockfile and tool cache in ~/.vectrune/global. Rune imports use the consuming project scope, including local installs.",
         "Local dependency aliases take precedence over global tools.",
         "Rune package code runs without a sandbox when used.",
         "--signer pins a trusted OpenPGP primary fingerprint. Signed dependencies are verified on every install.",
@@ -507,7 +553,7 @@
       "example": "aot = disabled",
       "parameters": [],
       "aliases": [],
-      "notes": [],
+      "notes": ["Compiled actions write bare assignments to shared state unless the target has a local binding."],
       "fields": []
     },
     {

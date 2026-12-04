@@ -15,7 +15,7 @@ extern "C" {
 #endif
 
 /*
- * Experimental prototype ABI, not yet available to Rune applications.
+ * Experimental C ABI v1 for approved native extensions in Rune REST apps.
  * A library must export all five functions below with C linkage. Every response
  * is UTF-8 JSON, including error responses, and is owned by the extension until
  * released by vectrune_extension_free. A zero status indicates success.

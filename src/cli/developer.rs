@@ -107,8 +107,11 @@ pub fn discover_files(path: &Path) -> Result<Vec<PathBuf>> {
 pub fn project_files(path: &Path) -> Result<Vec<PathBuf>> {
     let mut files = std::collections::BTreeSet::new();
     for entry in discover_files(path)? {
-        files.extend(crate::rune_parser::load_rune_test_source_paths(&entry)?
-            .into_iter().filter(|path| !crate::packages::is_installed_source(path)));
+        files.extend(
+            crate::rune_parser::load_editable_rune_source_paths(&entry)?
+                .into_iter()
+                .filter(|path| !crate::packages::is_installed_source(path)),
+        );
     }
     Ok(files.into_iter().collect())
 }

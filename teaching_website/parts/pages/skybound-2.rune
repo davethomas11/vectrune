@@ -20,7 +20,7 @@ view:
         details .card .showcase-notes:
             summary "%i18n.SkyboundTwo.source_title%"
             p "%i18n.SkyboundTwo.source_text%"
-            CommandBlock code="git clone https://github.com/davethomas11/rune.git\ncd rune"
+            CommandBlock code='{"git clone https://github.com/davethomas11/rune.git\ncd rune"}'
             CommandBlock code="vectrune examples/games/skybound_2/skybound_2.rune -o html > skybound-2.html"
             CommandBlock code="vectrune test examples/games/skybound_2 --type logic"
             CommandBlock code="vectrune fmt examples/games/skybound_2 --line-width 100"

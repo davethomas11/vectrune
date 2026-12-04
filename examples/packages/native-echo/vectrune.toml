@@ -1,0 +1,23 @@
+version = 1
+
+[package]
+name = "native-echo"
+version = "0.1.0"
+description = "Echo a message from an approved native extension"
+license = "MIT"
+readme = "README.md"
+
+[native]
+owner = "echo"
+actions = ["echo.message"]
+
+[native.sections]
+Echo = "settings"
+
+[native.tool]
+entrypoint = "tool.rune"
+description = "Serve a local echo endpoint"
+section = "Echo/local"
+
+[native.tool.options]
+prefix = "prefix"

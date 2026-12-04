@@ -197,6 +197,31 @@ title = %i18n.Artifacts.authoring% — Vectrune
 description = %i18n.Artifacts.authoring_intro%
 image = /assets/rune-logo.png
 
+@SEO/artifacts/authoring/rune
+title = %i18n.Artifacts.scaffold_title% — Vectrune
+description = %i18n.Artifacts.rune_summary%
+image = /assets/rune-logo.png
+
+@SEO/artifacts/authoring/manifest
+title = vectrune.toml — Vectrune
+description = %i18n.Artifacts.manifest_summary%
+image = /assets/rune-logo.png
+
+@SEO/artifacts/authoring/native
+title = %i18n.Artifacts.abi_title% — Vectrune
+description = %i18n.Artifacts.native_summary%
+image = /assets/rune-logo.png
+
+@SEO/artifacts/authoring/commands
+title = %i18n.Artifacts.command_page% — Vectrune
+description = %i18n.Artifacts.command_summary%
+image = /assets/rune-logo.png
+
+@SEO/artifacts/authoring/publish
+title = %i18n.Artifacts.publish_title% — Vectrune
+description = %i18n.Artifacts.publish_summary%
+image = /assets/rune-logo.png
+
 @SEO/monster-city
 title = Monster City: Attack of the Kaju — Play on Vectrune
 description = Play Monster City free: 17 monsters with unique specials, parachute power-ups, generated cities, aircraft, a skin shop and saved progress. Built with Rune Pixel.

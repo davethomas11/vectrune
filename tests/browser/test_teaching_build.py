@@ -1,5 +1,7 @@
 """Build safety checks: new templates must not ship with the old locale router."""
+from html import unescape
 from pathlib import Path
+import os
 import subprocess
 import re
 import json
@@ -7,15 +9,105 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'teaching_website'))
-from build_site import build_site, starfall_web_app
-from artifacts_metadata import ARTIFACTS, encode_json, read_catalog, render_catalog
+from build_site import add_artifact_seo, build_site, starfall_web_app, write_artifact_sitemaps
+from artifacts_metadata import ARTIFACTS, GENERATED_IMPORT, encode_json, read_catalog, render_catalog
 from submit_catalog_release import propose, version_from_tag
 from release_metadata import GITHUB, release_archive, sync_release
 
 
 class TeachingBuildTests(unittest.TestCase):
+    def test_addon_seo_uses_the_public_origin_and_hosting_prefix(self):
+        route = "artifacts/authoring/native"
+        origin = "https://docs.example.org"
+        base = "/vectrune/"
+        page = add_artifact_seo(
+            '<head><meta property="og:image" content="/vectrune/assets/rune-logo.png"></head>',
+            route, "fr", base, origin,
+        )
+        self.assertIn(f'<link rel="canonical" href="{origin}{base}fr/{route}/">', page)
+        self.assertIn(f'<meta property="og:url" content="{origin}{base}fr/{route}/">', page)
+        self.assertIn(f'content="{origin}{base}assets/rune-logo.png"', page)
+        self.assertIn(f'hreflang="x-default" href="{origin}{base}{route}/"', page)
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            (output / "artifacts").mkdir()
+            write_artifact_sitemaps(output, [route], base, origin)
+            namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+            sitemap = ElementTree.parse(output / "artifacts/sitemap.xml")
+            locations = {entry.text for entry in sitemap.iter(namespace + "loc")}
+            self.assertEqual(locations, {f"{origin}{base}{prefix}{route}/" for prefix in ("", "es/", "fr/")})
+            for entry in sitemap.iter(namespace + "url"):
+                links = entry.findall("{http://www.w3.org/1999/xhtml}link")
+                self.assertEqual({link.attrib["hreflang"] for link in links}, {"en", "es", "fr", "x-default"})
+            index = ElementTree.parse(output / "sitemap.xml")
+            self.assertIn(f"{origin}{base}artifacts/sitemap.xml", [item.text for item in index.iter(namespace + "loc")])
+            self.assertEqual((output / "robots.txt").read_text(), f"Sitemap: {origin}{base}sitemap.xml\n")
+
+    def test_site_renders_verbatim_source_and_shell_examples(self):
+        root = Path(__file__).resolve().parents[2]
+        binary = Path(os.environ.get(
+            'VECTRUNE_BINARY',
+            str(root / 'target/debug' / ('vectrune.exe' if os.name == 'nt' else 'vectrune')),
+        ))
+        if not binary.is_file():
+            self.skipTest('Build Vectrune to check the rendered examples')
+        examples = {
+            'manifest': ('examples/packages/health/vectrune.toml',),
+            'native': (
+                'examples/packages/native-echo/Cargo.toml',
+                'examples/packages/native-echo/src/lib.rs',
+                'examples/packages/native-echo/vectrune.toml',
+                'examples/packages/native-echo/consumer/app.rune',
+                'teaching_website/content/addons/echo-exchange.json',
+            ),
+            'commands': (
+                'examples/packages/print-message/vectrune.toml',
+                'examples/packages/native-echo/tool.rune',
+            ),
+        }
+        commands = {
+            'artifacts/authoring/native': ('unzip native-echo.zip\ncd native-echo\ncargo build\ncd consumer',),
+            'artifacts/authoring/rune': (
+                'vectrune deps init my-addon\ncd my-addon\nvectrune test tests/smoke.test.rune',
+                'import "pkg:my-addon/my-addon.rune"\n\n@App\ntype = REST\nport = 3000',
+            ),
+            'artifacts/authoring/commands': (
+                'vectrune print-message --message "Hello from an add-on"',
+                '#!/bin/sh\nexec vectrune "$(dirname "$0")/app.rune" "$@"',
+            ),
+            'starfall': ('git clone https://github.com/davethomas11/vectrune.git\ncd vectrune',),
+        }
+        examples = {f'artifacts/authoring/{route}': files for route, files in examples.items()}
+        site = root / "teaching_website"
+        _, catalog_view = render_catalog(read_catalog())
+        source = (site / "teaching.rune").read_text(encoding="utf-8")
+        source = source.replace(GENERATED_IMPORT + "\n", "", 1) + "\n" + catalog_view
+        with tempfile.NamedTemporaryFile(dir=site, suffix=".rune", delete=False) as file:
+            temporary = Path(file.name)
+        try:
+            temporary.write_text(source, encoding="utf-8")
+            for route in sorted(examples.keys() | commands.keys()):
+                page = subprocess.check_output(
+                    [str(binary.resolve()), str(temporary), '-o', 'html',
+                     '--path', f'/{route}'], cwd=root, encoding='utf-8',
+                )
+                blocks = {unescape(block).strip() for block in re.findall(r'<code\b[^>]*>(.*?)</code>', page, re.S)}
+                menu = re.search(r'<details\b[^>]*data-menu-category="artifacts"[^>]*>.*?</details>', page, re.S)
+                self.assertIsNotNone(menu)
+                for guide in ('rune', 'manifest', 'native', 'commands', 'publish'):
+                    self.assertIn(f'href="/artifacts/authoring/{guide}/"', menu[0])
+                for name in examples.get(route, ()):
+                    with self.subTest(example=name):
+                        self.assertIn((root / name).read_text(encoding='utf-8').strip(), blocks)
+                for snippet in commands.get(route, ()):
+                    with self.subTest(route=route, snippet=snippet):
+                        self.assertIn(snippet, blocks)
+        finally:
+            temporary.unlink()
+
     def test_catalog_submission_appends_without_replacing_a_pin(self):
         previous = {'version': '0.1.0', 'tag': 'v0.1.0', 'commit': '1' * 40, 'url': 'https://example.org/v0.1.0'}
         release = {'version': '0.2.0', 'tag': 'v0.2.0', 'commit': '2' * 40, 'url': 'https://example.org/v0.2.0'}
