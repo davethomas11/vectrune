@@ -48,8 +48,18 @@ run native binaries, and does not replace per-dependency signature policies.
 
 ## Submitting published versions
 
-The first listing is reviewed through a manual catalog pull request. After
-listing, a repository can use the workflow scaffolded by `vectrune deps init`.
+For a first listing, add one file at `teaching_website/artifacts/packages/<id>.json`
+and open a catalog pull request. Use the same package object as the entries
+in the published index, with a filename that matches the package ID.
+Validate the entries from the repository root:
+
+```sh
+python3 teaching_website/artifacts_metadata.py
+```
+
+The Pages build generates the v1 index and site cards from these entries.
+After listing, a repository can use the workflow scaffolded by `vectrune deps init`
+to update its package file.
 Set `VECTRUNE_CATALOG_TOKEN` to a credential that can push to the official
 catalog or a fork and open a public pull request. A classic PAT with
 `public_repo` from a dedicated automation account with a catalog fork is one
@@ -66,7 +76,9 @@ catalog PR. Releases created by that token also do not trigger a separate
 `release: published` workflow. Run the scaffolded submission workflow with
 the published tag from the Actions tab, or call the reusable
 `catalog-submission.yml` from the publishing workflow. For a reusable call,
-pin it to the full SHA of a reviewed revision with pinned catalog tooling.
-Existing add-ons that call the workflow at `@main` can also replace it with
-the catalog workflow from a current `vectrune deps init` scaffold. That
-workflow pins its executable tooling and reads the current catalog data.
+pin it to the full SHA of a reviewed revision that supports package files.
+The workflow loads its tools from that revision and reads package files
+from the current catalog. If an existing add-on's workflow reads the old
+`teaching_website/artifacts/index.json` source file, update it to a current
+`vectrune deps init` scaffold or the reviewed reusable workflow before
+submitting another release.

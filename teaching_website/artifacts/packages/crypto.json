@@ -1,0 +1,25 @@
+{
+  "id": "crypto",
+  "name": "Vectrune Crypto",
+  "summary": "Encrypt selected fields with local RSA or AWS KMS, decrypt KMS envelopes, and use SHA-256, secure tokens, and HMAC in native Rune REST apps.",
+  "translations": {
+    "es": "Cifra campos seleccionados con RSA local o AWS KMS, descifra sobres de KMS y usa SHA-256, tokens seguros y HMAC en apps REST nativas de Rune.",
+    "fr": "Chiffrez des champs sélectionnés avec RSA local ou AWS KMS, déchiffrez les enveloppes KMS et utilisez SHA-256, des jetons sécurisés et HMAC dans les applications REST Rune natives."
+  },
+  "kind": "native",
+  "git": "https://github.com/davethomas11/vectrune-crypto.git",
+  "homepage": "https://github.com/davethomas11/vectrune-crypto",
+  "documentation": {
+    "url": "https://davethomas11.github.io/vectrune-crypto/",
+    "source": "https://github.com/davethomas11/vectrune-crypto/blob/main/docs/usage.rune"
+  },
+  "default_version": "0.2.0",
+  "releases": [
+    {
+      "version": "0.2.0",
+      "tag": "v0.2.0",
+      "commit": "cc89013ff9b8762433affcfdfca983597340c4dc",
+      "url": "https://github.com/davethomas11/vectrune-crypto/releases/tag/v0.2.0"
+    }
+  ]
+}

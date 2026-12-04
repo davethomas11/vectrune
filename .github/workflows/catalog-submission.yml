@@ -31,15 +31,15 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /teaching_website/artifacts/index.json
-            /teaching_website/parts/artifacts.generated.rune
+            /teaching_website/artifacts/packages/*.json
       - name: Load reviewed catalog tooling
+        env:
+          TOOLING_SHA: ${{ job.workflow_sha }}
         run: |
-          # main supplies catalog data. Only the pinned revision supplies executable code.
-          revision=f056ff0573b52364f78c3659e98e17c34ed84323
-          git fetch --depth=1 origin "$revision"
+          # main supplies package entries. The called workflow's revision supplies executable code.
+          git fetch --depth=1 origin "$TOOLING_SHA"
           for script in submit_catalog_release.py artifacts_metadata.py; do
-            git show "${revision}:teaching_website/$script" > "teaching_website/$script"
+            git show "${TOOLING_SHA}:teaching_website/$script" > "teaching_website/$script"
           done
       - name: Open catalog pull request
         env:

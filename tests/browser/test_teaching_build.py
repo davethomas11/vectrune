@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'teaching_website'))
 from build_site import build_site, starfall_web_app
-from artifacts_metadata import CATALOG, sync_catalog
+from artifacts_metadata import ARTIFACTS, encode_json, read_catalog, render_catalog
 from submit_catalog_release import propose, version_from_tag
 from release_metadata import GITHUB, release_archive, sync_release
 
@@ -34,23 +34,36 @@ class TeachingBuildTests(unittest.TestCase):
             propose(package, previous, promote=True)
         self.assertEqual(package['releases'], [previous, release])
 
-    def test_artifact_catalog_keeps_its_view_and_release_pins_in_sync(self):
-        catalog = sync_catalog()
+    def test_artifact_index_and_cards_use_the_same_package_entries(self):
+        catalog = read_catalog()
+        index, view = render_catalog(catalog)
+        self.assertEqual(json.loads(index), catalog)
         packages = {package['id']: package for package in catalog['packages']}
-        self.assertTrue({'health', 'kafka'} <= packages.keys())
+        self.assertEqual(list(packages), sorted(packages))
         self.assertEqual(packages['health']['kind'], 'rune')
         self.assertEqual(packages['kafka']['kind'], 'native')
-        for package in packages.values():
-            self.assertTrue(package['documentation']['url'].startswith('https://'))
-            self.assertTrue(package['documentation']['source'].endswith('.rune'))
-        self.assertTrue(CATALOG.with_name('index-v1.schema.json').is_file())
+        self.assertTrue((ARTIFACTS / 'index-v1.schema.json').is_file())
+        cards = json.loads(view.split('artifact_packages = ', 1)[1])
+        self.assertEqual([card['id'] for card in cards], list(packages))
+        for card in cards:
+            package = packages[card['id']]
+            default = next(release for release in package['releases']
+                           if release['version'] == package['default_version'])
+            self.assertEqual(card['release'], default)
+            self.assertEqual(card['documentation'], package['documentation'])
+            for locale in ('en', 'es', 'fr'):
+                self.assertEqual(card['summary'][locale],
+                                 package.get('translations', {}).get(locale, package['summary']))
+
+    def test_entry_filename_must_match_the_package_id(self):
+        package = read_catalog()['packages'][0]
         with tempfile.TemporaryDirectory() as folder:
-            generated = Path(folder) / 'artifacts.generated.rune'
-            generated.write_text('Stale view')
-            with patch('artifacts_metadata.GENERATED', generated):
-                with self.assertRaisesRegex(ValueError, 'Stale artifact data'):
-                    sync_catalog()
-                self.assertEqual(sync_catalog(write=True), sync_catalog())
+            entries = Path(folder)
+            (entries / f"{package['id']}.json").write_text(encode_json(package), encoding='utf-8')
+            (entries / 'wrong-id.json').write_text(encode_json(package), encoding='utf-8')
+            with patch('artifacts_metadata.PACKAGES', entries):
+                with self.assertRaisesRegex(ValueError, 'wrong-id.json must match'):
+                    read_catalog()
 
     def test_starfall_installed_launch_stays_in_its_scope_at_any_hosting_prefix(self):
         from urllib.parse import urljoin
