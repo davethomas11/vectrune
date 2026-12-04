@@ -1,89 +1,119 @@
 {
-  "version": "0.3.16",
+  "version": "0.3.17",
   "locales": {
     "en_us": {
-      "intro": "Build declarative MCP servers in Rune, compare values with strict === and !==, use portable str.*/list.*/to-json builtins, and explore what changed in the release archive.",
-      "summary": "Vectrune adds declarative @App type = MCP servers, strict === and !== equality, portable str.*/list.*/to-json builtins, official multi-arch Docker images, and finished IntelliJ and VS Code plugins.",
+      "intro": "Build and test Rune and native add-ons locally, wrap existing CLIs as Vectrune commands, and try Star Viper in your browser.",
+      "summary": "Vectrune adds local add-on installs, approved CLI commands, and new authoring guides, plus Sprite2D and compiled game logic.",
       "highlights": [
         {
-          "title": "Declarative MCP servers & AI docs tooling",
+          "title": "Local add-ons and CLI commands",
           "items": [
-            "Build MCP servers directly in .rune files with @App type = MCP, @MCP/Tool/*, @MCP/Resource/*, and @MCP/Prompt/* over stdio and Streamable HTTP.",
-            "Query Vectrune docs from AI tools with the built-in vectrune mcp CLI server, static AI docs artifacts, and the pure-Rune Cloudflare Worker endpoint."
+            "Install Rune and native add-ons from a checkout or a built library and manifest. Use global installs across projects without changing a committed manifest or lockfile.",
+            "Wrap existing executables as Vectrune commands with operator approval, explicit arguments, timeouts, and output limits on macOS and Linux."
           ]
         },
         {
-          "title": "Strict equality, portable builtins, and language fixes",
+          "title": "Add-on guides and catalog",
           "items": [
-            "Compare values with exact === and !== across native, SSR, Rune-Web, and test assertions, plus portable str.lower, str.trim, str.contains, str.split, str.join, list.sort-by, list.slice, and to-json builtins.",
-            "Benefit from fixes for arithmetic if comparisons, exact string ID find, negative is-set values, fields named and/or, null page state, and vectrune check object lookups."
+            "Find guides for Rune packages, manifests, publishing, and the native C ABI, with a complete downloadable Rust example.",
+            "Submit individual package entries to the catalog. The default Cloudflare and Vault packages move to v0.2.0 and v0.1.2."
           ]
         },
         {
-          "title": "Docker, editor plugins, and artifact catalog",
+          "title": "Sprite2D and browser games",
           "items": [
-            "Run official multi-arch Docker images from GHCR and edit .rune and .vect files with updated IntelliJ IDEA and VS Code language extensions.",
-            "Install cataloged cloudflare (v0.1.4), vault (v0.1.1), and vectrune-next-step (v0.4.0) add-ons, with MIT LICENSE bundled in every release archive."
+            "Try the Sprite2D renderer and compiled Rune game logic in Star Viper. Neon Circuit’s desktop weapon wheel works with compiled actions.",
+            "Embedded game frames stay attached during page updates, and Glowtide shows how to resume a paused game."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Crea servidores MCP declarativos en Rune, compara valores con === y !== estrictos, usa funciones portables str.*/list.*/to-json y consulta el historial de versiones.",
-      "summary": "Vectrune incorpora servidores @App type = MCP declarativos, igualdad estricta === y !==, funciones portables str.*/list.*/to-json, imágenes Docker multiarquitectura oficiales y plugins terminados para IntelliJ y VS Code.",
+      "intro": "Crea y prueba complementos Rune y nativos en local, integra herramientas de línea de comandos en Vectrune y juega a Star Viper en el navegador.",
+      "summary": "Vectrune añade instalación local de complementos, comandos con aprobación, nuevas guías de creación, Sprite2D y lógica de juego compilada.",
       "highlights": [
         {
-          "title": "Servidores MCP declarativos y herramientas de documentación IA",
+          "title": "Complementos locales y comandos",
           "items": [
-            "Crea servidores MCP directamente en archivos .rune con @App type = MCP, @MCP/Tool/*, @MCP/Resource/* y @MCP/Prompt/* sobre stdio y Streamable HTTP.",
-            "Consulta la documentación de Vectrune desde herramientas de IA con el servidor CLI vectrune mcp, artefactos estáticos de documentación IA y el Worker de Cloudflare en Rune puro."
+            "Instala complementos Rune y nativos desde una copia local o desde una biblioteca compilada y su manifiesto. Las instalaciones globales se pueden usar en varios proyectos sin modificar el manifiesto ni el archivo de bloqueo del repositorio.",
+            "Integra ejecutables como comandos de Vectrune en macOS y Linux, con aprobación del operador, argumentos explícitos y límites de tiempo y de salida."
           ]
         },
         {
-          "title": "Igualdad estricta, funciones portables y correcciones del lenguaje",
+          "title": "Guías de complementos y catálogo",
           "items": [
-            "Compara valores de forma exacta con === y !== en tiempo de ejecución nativo, SSR, Rune-Web y pruebas, junto con las funciones portables str.lower, str.trim, str.contains, str.split, str.join, list.sort-by, list.slice y to-json.",
-            "Incluye correcciones para comparaciones aritméticas en if, búsqueda exacta de IDs de texto en find, valores negativos en is-set, campos llamados and/or, estado de página null y búsquedas de objetos en vectrune check."
+            "Consulta las guías de paquetes Rune, manifiestos, publicación y la ABI nativa de C con un ejemplo completo en Rust que puedes descargar.",
+            "Envía entradas individuales al catálogo. Las versiones predeterminadas de Cloudflare y Vault pasan a v0.2.0 y v0.1.2."
           ]
         },
         {
-          "title": "Docker, plugins de editores y catálogo de artefactos",
+          "title": "Sprite2D y juegos en el navegador",
           "items": [
-            "Ejecuta imágenes Docker multiarquitectura oficiales desde GHCR y edita archivos .rune y .vect con las extensiones actualizadas para IntelliJ IDEA y VS Code.",
-            "Instala los complementos catalogados cloudflare (v0.1.4), vault (v0.1.1) y vectrune-next-step (v0.4.0), con la licencia MIT incluida en cada archivo de lanzamiento."
+            "Prueba el renderizador Sprite2D y la lógica Rune compilada en Star Viper. La rueda de armas de Neon Circuit funciona en escritorio con acciones compiladas.",
+            "Los juegos incrustados permanecen en la página mientras se actualiza. Glowtide muestra un control para reanudar la partida."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Créez des serveurs MCP déclaratifs en Rune, comparez des valeurs avec === et !== stricts, utilisez les primitives portables str.*/list.*/to-json et consultez l’historique des versions.",
-      "summary": "Vectrune ajoute les serveurs déclaratifs @App type = MCP, l’égalité stricte === et !==, les primitives portables str.*/list.*/to-json, des images Docker multi-architectures officielles et les extensions IntelliJ et VS Code finalisées.",
+      "intro": "Créez et testez des extensions Rune et natives en local, intégrez des outils en ligne de commande à Vectrune et jouez à Star Viper dans votre navigateur.",
+      "summary": "Vectrune ajoute l’installation locale d’extensions, des commandes soumises à approbation, de nouveaux guides, Sprite2D et la logique de jeu compilée.",
       "highlights": [
         {
-          "title": "Serveurs MCP déclaratifs et outils de documentation IA",
+          "title": "Extensions locales et commandes",
           "items": [
-            "Construisez des serveurs MCP directement en .rune avec @App type = MCP, @MCP/Tool/*, @MCP/Resource/* et @MCP/Prompt/* via stdio et Streamable HTTP.",
-            "Interrogez la documentation Vectrune depuis vos outils IA grâce au serveur CLI vectrune mcp, aux artefacts de documentation IA statiques et au Cloudflare Worker en Rune pur."
+            "Installez des extensions Rune et natives à partir d’une copie locale ou d’une bibliothèque compilée accompagnée de son manifeste. Une installation globale est accessible à plusieurs projets sans modifier leur manifeste ni leur fichier de verrouillage versionnés.",
+            "Intégrez des exécutables comme commandes Vectrune sur macOS et Linux, avec l’approbation de l’opérateur, des arguments explicites et des limites de durée et de sortie."
           ]
         },
         {
-          "title": "Égalité stricte, primitives portables et correctifs du langage",
+          "title": "Guides des extensions et catalogue",
           "items": [
-            "Comparez les valeurs exactement avec === et !== en natif, SSR, Rune-Web et dans les tests, avec les nouvelles primitives portables str.lower, str.trim, str.contains, str.split, str.join, list.sort-by, list.slice et to-json.",
-            "Profitez des correctifs sur les comparaisons arithmétiques dans if, la recherche exacte d’ID texte dans find, les valeurs négatives dans is-set, les champs nommés and/or, l’état de page null et les recherches d’objets dans vectrune check."
+            "Consultez les guides des paquets Rune, des manifestes, de la publication et de l’ABI C native, avec un exemple Rust complet à télécharger.",
+            "Soumettez une entrée par paquet au catalogue. Les versions par défaut de Cloudflare et Vault passent à v0.2.0 et v0.1.2."
           ]
         },
         {
-          "title": "Docker, extensions d’éditeurs et catalogue d’artefacts",
+          "title": "Sprite2D et jeux dans le navigateur",
           "items": [
-            "Utilisez les images Docker multi-architectures officielles sur GHCR et éditez vos fichiers .rune et .vect avec les extensions IntelliJ IDEA et VS Code mises à jour.",
-            "Installez les extensions cataloguées cloudflare (v0.1.4), vault (v0.1.1) et vectrune-next-step (v0.4.0), avec la licence MIT incluse dans chaque archive de version."
+            "Essayez le moteur de rendu Sprite2D et la logique Rune compilée dans Star Viper. La roue des armes de Neon Circuit fonctionne sur ordinateur avec les actions compilées.",
+            "Les jeux intégrés restent en place pendant les mises à jour de la page. Glowtide affiche une commande pour reprendre la partie."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.3.17",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune adds local add-on installs, approved CLI commands, and new authoring guides, plus Sprite2D and compiled game logic.",
+      "highlights": [
+        {
+          "title": "Local add-ons and CLI commands",
+          "items": [
+            "Install Rune and native add-ons from a checkout or a built library and manifest. Use global installs across projects without changing a committed manifest or lockfile.",
+            "Wrap existing executables as Vectrune commands with operator approval, explicit arguments, timeouts, and output limits on macOS and Linux."
+          ]
+        },
+        {
+          "title": "Add-on guides and catalog",
+          "items": [
+            "Find guides for Rune packages, manifests, publishing, and the native C ABI, with a complete downloadable Rust example.",
+            "Submit individual package entries to the catalog. The default Cloudflare and Vault packages move to v0.2.0 and v0.1.2."
+          ]
+        },
+        {
+          "title": "Sprite2D and browser games",
+          "items": [
+            "Try the Sprite2D renderer and compiled Rune game logic in Star Viper. Neon Circuit’s desktop weapon wheel works with compiled actions.",
+            "Embedded game frames stay attached during page updates, and Glowtide shows how to resume a paused game."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.3.16",
       "tagged_on": "2026-12-02",
