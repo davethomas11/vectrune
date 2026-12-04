@@ -2357,7 +2357,8 @@ replaces the previous iframe and starts a fresh loading panel. Pixel and Pixel 3
 hosts signal after drawing the first canvas frame. DOM games signal after their
 initial render. The parent validates the same-origin frame and its document
 readiness marker before enabling interaction. Source tabs remain available while
-loading.
+loading. The site highlights source code when its file is opened, keeping
+highlighting work off the game startup path.
 After 30 seconds the localized panel offers Retry, while continuing to wait for
 successful initialization. Older cached exports use a compatibility fallback.
 `tests/browser/game_loading.py` covers delayed downloads and engine startup,

@@ -264,6 +264,7 @@
 
   function highlightElement(element) {
     if (element.closest('.editor-highlight')) return;
+    if (element.closest('.source-file') && element.closest('details:not([open]), .source-file[hidden], .example-source-panel[hidden]')) return;
     const language = languageFromClassName(element.className);
     const source = element.textContent.replace(/\r\n?/g, '\n');
     const key = `${language}\n${source}`;
@@ -304,6 +305,8 @@
       root.querySelectorAll(selector).forEach((node) => pending.add(node));
       if (root.matches('.code-editor textarea')) pending.add(root);
       root.querySelectorAll('.code-editor textarea').forEach((node) => pending.add(node));
+    }
+    function schedule() {
       if (frame !== null || !pending.size) return;
       frame = requestAnimationFrame(() => {
         frame = null;
@@ -317,14 +320,28 @@
       });
     }
     queue(document.body);
+    schedule();
+    document.addEventListener('toggle', (event) => {
+      const details = event.target;
+      if (details.open && details.matches('.source-file, .example-source')) {
+        queue(details);
+        schedule();
+      }
+    }, true);
     new MutationObserver((records) => {
-      records.forEach((record) => {
+      for (const record of records) {
         const parent = record.target.nodeType === Node.TEXT_NODE ? record.target.parentElement : record.target;
+        if (record.type === 'attributes') {
+          if (!parent.hidden && parent.matches('.example-source-panel, .source-file')) queue(parent);
+          continue;
+        }
         const code = parent.closest?.(selector);
-        if (code) queue(code);
-        record.addedNodes.forEach(queue);
-      });
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+        // Highlighting inserts many token spans. Recheck the enclosing block once.
+        if (code) pending.add(code);
+        else record.addedNodes.forEach(queue);
+      }
+      schedule();
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

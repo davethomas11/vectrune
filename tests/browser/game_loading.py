@@ -22,6 +22,13 @@ async def check_game_switch(page, base):
     iframe = example.locator('iframe')
     await expect(example).to_have_attribute('data-load-state', 'ready', timeout=15000)
     previous_iframe = await iframe.element_handle()
+    source_file = example.locator('.source-file').first
+    await expect(source_file.locator('code .token')).to_have_count(0)
+    await page.get_by_role('tab', name='Source code', exact=True).click()
+    if not await source_file.evaluate('(file) => file.open'):
+        await source_file.locator('summary').click()
+    await expect(source_file.locator('code .token').first).to_be_visible()
+    await page.get_by_role('tab', name='Game', exact=True).click()
     marble_requested, marble_download = asyncio.Event(), asyncio.Event()
 
     async def hold_marble(route):
