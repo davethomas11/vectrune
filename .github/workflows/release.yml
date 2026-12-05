@@ -146,11 +146,12 @@ jobs:
             tar --append --file="$archive" -C audio-notices licenses
             gzip -n "$archive"
           fi
-          mkdir -p leaflet-notices/licenses
-          cp runtime/rune-web/node_modules/leaflet/LICENSE leaflet-notices/licenses/LEAFLET-LICENSE
+          mkdir -p browser-notices/licenses
+          cp runtime/rune-web/node_modules/leaflet/LICENSE browser-notices/licenses/LEAFLET-LICENSE
+          cp runtime/rune-web/vendor/staticmesh/LICENSE browser-notices/licenses/STATICMESH-LICENSE
           archive="${{ matrix.platform.bin }}-${{ matrix.platform.name }}.tar"
           gzip -d "$archive.gz"
-          tar --append --file="$archive" -C leaflet-notices licenses/LEAFLET-LICENSE
+          tar --append --file="$archive" -C browser-notices licenses/LEAFLET-LICENSE licenses/STATICMESH-LICENSE
           gzip -n "$archive"
 
       - name: Package Linux audio rebuild sources

@@ -550,6 +550,25 @@
           ]
         },
         {
+          "title": "Connect two browsers from a static Rune-Web page",
+          "paragraphs": [
+            "Bind @StaticMesh/peer with static_mesh = peer on @Page. Rune embeds the WebRTC client in the HTML export. Serve it from localhost or HTTPS.",
+            "Create an invitation in browser A. Open it in browser B, join, and paste the response back into the original browser A tab. The connected action signals when the page can send JSON."
+          ],
+          "source": "examples/rune-web/staticmesh.rune",
+          "command": "mkdir -p /tmp/vectrune-staticmesh\nvectrune examples/rune-web/staticmesh.rune -o html > /tmp/vectrune-staticmesh/index.html\npython3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/vectrune-staticmesh"
+        },
+        {
+          "title": "Serve short StaticMesh invitations from Rune",
+          "paragraphs": [
+            "Declare @App type = REST and @Frontend/rune-web in the same file. Set handshake = true in the page's @StaticMesh section to mount same-origin signaling at /_staticmesh.",
+            "Open the Rune server in browser A and create a link. In browser B, open it and join. The server exchanges the answer automatically, then messages travel between browsers over WebRTC. Keep both tabs open to recover dropped connections using the original session.",
+            "For two devices on the same network, use --bind 0.0.0.0 --lan-invites. Rune prints the LAN URL and uses it in invitations created from localhost or 0.0.0.0. Choose a specific address with --lan-invites=192.168.1.42."
+          ],
+          "source": "examples/rune-web/staticmesh_handshake.rune",
+          "command": "vectrune examples/rune-web/staticmesh_handshake.rune --port 8000"
+        },
+        {
           "title": "Pixel games and Vect Breach",
           "paragraphs": [
             "Vect Breach demonstrates the pixel-3d app type with runtime = hybrid. Its entry file imports controls, title scenes, assets, guards, maps, sound, and game logic. @Scene connects those definitions to the camera, things, weapon, HUD, and input controls.",

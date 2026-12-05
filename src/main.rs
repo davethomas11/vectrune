@@ -17,6 +17,7 @@ mod object_syntax;
 mod packages;
 mod background_jobs;
 mod service_supervisor;
+mod lan_invites;
 mod storage;
 mod rune_ast;
 mod rune_parser;
@@ -202,11 +203,23 @@ async fn main() -> anyhow::Result<()> {
         .arg(
             Arg::new("host")
                 .long("host")
+                .visible_alias("bind")
                 .env("VECTRUNE_HOST")
                 .help("Override the application HTTP server host (default: 127.0.0.1)")
                 .value_name("HOST")
                 .num_args(1)
                 .default_value("127.0.0.1"),
+        )
+        .arg(
+            Arg::new("lan-invites")
+                .long("lan-invites")
+                .value_name("IPV4")
+                .num_args(0..=1)
+                .require_equals(true)
+                .default_missing_value("auto")
+                .requires("SCRIPT")
+                .conflicts_with_all(["secondary-app", "output", "input", "build", "export", "desktop", "target", "calculate", "transform", "merge-with", "filter"])
+                .help("Advertise a LAN URL for StaticMesh invitations with --bind 0.0.0.0; optionally choose an IPv4 address"),
         )
         .arg(
             Arg::new("transport")
@@ -501,6 +514,7 @@ async fn main() -> anyhow::Result<()> {
     let ai_prompt = matches.get_one::<String>("ai").map(|s| s.as_str());
     let port_override = matches.get_one::<u16>("port").copied();
     let host_override = matches.get_one::<String>("host").map(|s| s.as_str());
+    let lan_invites = matches.get_one::<String>("lan-invites").map(String::as_str);
     let watch_files = matches.get_flag("watch");
     let filter_path = matches.get_one::<String>("filter").map(|s| s.as_str());
     let render_path = matches
@@ -860,6 +874,7 @@ async fn main() -> anyhow::Result<()> {
                 .and_then(|sec| sec.kv.get("host"))
                 .and_then(|val| val.as_str());
             let effective_host = host_override.or(doc_host).unwrap_or("127.0.0.1");
+            let lan_page_path = lan_invites.map(|_| lan_invites::frontend_path(&doc, effective_host)).transpose()?;
             let doc_port = doc
                 .get_section("App")
                 .and_then(|sec| sec.kv.get("port"))
@@ -910,7 +925,9 @@ async fn main() -> anyhow::Result<()> {
                     jobs,
                     runtime,
                 };
-                let restart = background_jobs::run(vec![prepared], watch_rx.as_ref()).await?;
+                let restart = background_jobs::run_with_router(vec![prepared], watch_rx.as_ref(), |listener, router| {
+                    lan_invites::configure(listener, router, lan_invites.zip(lan_page_path))
+                }).await?;
                 if restart {
                     log(LogLevel::Info, "File change detected. Restarting server...");
                     if let Some(rx) = &watch_rx { while rx.try_recv().is_ok() {} }
@@ -934,6 +951,7 @@ async fn main() -> anyhow::Result<()> {
                 LogLevel::Info,
                 &format!("Vectrune runtime listening on http://{}", host_address),
             );
+            let app = lan_invites::configure(&listener, app, lan_invites.zip(lan_page_path))?;
 
             if let Some(ref rx) = watch_rx {
                 let (close_tx, close_rx) = tokio::sync::oneshot::channel::<()>();

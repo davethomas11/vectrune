@@ -15,6 +15,7 @@ use std::collections::HashMap;
 pub struct JsCodegen {
     data_sources: serde_json::Value,
     on_mount: Option<String>,
+    static_mesh: Option<super::ast::StaticMeshDefinition>,
     page: ViewNode,
     logic: LogicDefinition,
     i18n_json: String,
@@ -42,11 +43,15 @@ impl JsCodegen {
         sounds: HashMap<String, super::ast::SoundDefinition>,
         music: HashMap<String, super::ast::MusicDefinition>,
     ) -> Self {
-        JsCodegen { data_sources: serde_json::json!({}), on_mount: None, page, logic, i18n_json, ws_endpoint, memory_seed, navigator, seo, optimizer, sounds, music }
+        JsCodegen { data_sources: serde_json::json!({}), on_mount: None, static_mesh: None, page, logic, i18n_json, ws_endpoint, memory_seed, navigator, seo, optimizer, sounds, music }
     }
 
     pub fn with_data_sources(mut self, sources: serde_json::Value) -> Self { self.data_sources = sources; self }
     pub fn with_on_mount(mut self, action: Option<String>) -> Self { self.on_mount = action; self }
+    pub fn with_static_mesh(mut self, mesh: Option<super::ast::StaticMeshDefinition>) -> Self {
+        self.static_mesh = mesh;
+        self
+    }
 
     /// Generate complete JavaScript application code.
     pub fn generate(&self) -> String {
@@ -115,10 +120,21 @@ impl JsCodegen {
             .unwrap_or_else(|_| "{}".to_string());
         let music_json = serde_json::to_string(&self.music)
             .unwrap_or_else(|_| "{}".to_string());
+        let (mesh_bundle, mesh_boot_argument) = match &self.static_mesh {
+            Some(mesh) => {
+                let config = serde_json::to_string(mesh).expect("StaticMesh configuration serializes").replace('<', "\\u003c");
+                (
+                    include_str!("../../../runtime/rune-web/dist/rune-staticmesh.js"),
+                    format!(", appDispatch => __RuneStaticMesh.createStaticMesh({config}, appDispatch)"),
+                )
+            }
+            None => ("", String::new()),
+        };
 
         format!(
             r#"
-{}
+{mesh_bundle}
+{runtime}
 __RuneWeb.boot({{
   pageTree: {page_json},
   derivedDefinitions: {derived_json},
@@ -140,9 +156,8 @@ __RuneWeb.boot({{
   optimizer: {optimizer_json},
   sounds: {sounds_json},
   music: {music_json}
-}});
+}}{mesh_boot_argument});
 "#,
-            runtime
         )
     }
 

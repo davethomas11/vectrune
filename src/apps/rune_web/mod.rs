@@ -22,14 +22,18 @@ pub mod css;
 pub mod jscodegen;
 pub mod optimizer;
 mod modular;
+mod staticmesh;
 
 use crate::core::AppState;
 use crate::util::{log, LogLevel};
 use crate::builtins::builtin::memory::get_memory_value;
-use axum::{extract::Query, response::Html, routing::get, Router};
+use axum::{extract::Query, response::Html, routing::get, Extension, Router};
 use serde_json::{Map as JsonMap, Number as JsonNumber, Value as JsonValue};
 use std::collections::HashMap;
 use std::sync::Arc;
+
+#[derive(Clone)]
+pub(crate) struct StaticMeshInviteOrigin(pub String);
 
 /// Build a mountable rune-web frontend router.
 ///
@@ -139,7 +143,10 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
                         let ws_endpoint = ws_endpoint.clone();
                         let default_locale = default_locale.clone();
                         let fixed_route = fixed_route.clone();
-                        router = router.route(&address, get(move |Query(params): Query<HashMap<String, String>>| {
+                        router = router.route(&address, get(move |
+                            Query(params): Query<HashMap<String, String>>,
+                            invite_origin: Option<Extension<StaticMeshInviteOrigin>>,
+                        | {
                             let frontend = frontend.clone();
                             let page_name = page_name.clone();
                             let default_locale = default_locale.clone();
@@ -158,6 +165,7 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
                                     default_locale.as_deref(),
                                     ws_endpoint,
                                     target_route,
+                                    invite_origin.as_ref().map(|Extension(StaticMeshInviteOrigin(origin))| origin.as_str()),
                                 ).await;
                                 Html(html)
                             }
@@ -179,6 +187,11 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
                         async move { ([(axum::http::header::CONTENT_TYPE, "application/json; charset=utf-8")], body.as_ref().clone()) }
                     }));
                 }
+            }
+            if frontend.page_views.get(&page_name).and_then(|page| page.static_mesh.as_ref())
+                .is_some_and(|mesh| mesh.handshake_path.is_some())
+            {
+                router = router.nest(staticmesh::BASE_PATH, staticmesh::router());
             }
             router
         }
@@ -304,6 +317,7 @@ pub async fn render_html_for_path(
             active_locale.as_deref(),
             ws_endpoint,
             target_route,
+            None,
         )
         .await,
     )
@@ -316,6 +330,7 @@ async fn render_page_html(
     default_locale: Option<&str>,
     ws_endpoint: Option<String>,
     target_route: Option<&str>,
+    invite_origin: Option<&str>,
 ) -> String {
     let memory_keys = frontend
         .page_views
@@ -336,6 +351,7 @@ async fn render_page_html(
         ws_endpoint,
         &pre_fetched_memory,
         target_route,
+        invite_origin,
     )
 }
 
@@ -374,6 +390,7 @@ fn render_frontend_shell(
     ws_endpoint: Option<String>,
     pre_fetched_memory: &JsonMap<String, JsonValue>,
     target_route: Option<&str>,
+    invite_origin: Option<&str>,
 ) -> String {
     let page = frontend.page_views.get(page_name);
 
@@ -490,6 +507,10 @@ fn render_frontend_shell(
         frontend.music.clone(),
         frontend.data_sources.clone(),
         page.and_then(|p| p.on_mount.clone()),
+        page.and_then(|p| p.static_mesh.clone()).map(|mut mesh| {
+            mesh.invite_origin = invite_origin.map(str::to_owned);
+            mesh
+        }),
     );
 
     format!(
@@ -1290,6 +1311,7 @@ fn render_logic(
     music: std::collections::HashMap<String, ast::MusicDefinition>,
     data_sources: serde_json::Value,
     on_mount: Option<String>,
+    static_mesh: Option<ast::StaticMeshDefinition>,
 ) -> String {
     match (view_tree, logic) {
         (Some(tree), Some(logic)) => {
@@ -1307,7 +1329,8 @@ fn render_logic(
                 sounds,
                 music,
             );
-            let js_code = codegen.with_data_sources(data_sources).with_on_mount(on_mount).generate();
+            let js_code = codegen.with_data_sources(data_sources).with_on_mount(on_mount)
+                .with_static_mesh(static_mesh).generate();
             format!("<script>\n{}</script>", js_code)
         }
         _ => String::new(),

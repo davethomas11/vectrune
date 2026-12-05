@@ -1,5 +1,6 @@
 import { downloadText, copyText } from './effects';
 import { requestDataSource, type Packet } from './datasource';
+import type { MeshOperation } from './staticmesh';
 import { withContext } from './context';
 // ============================================================================
 // Statement execution — actions, assignments, mutations
@@ -257,6 +258,19 @@ export function executeStatement(
 ): boolean {
   const trimmed = String(statement || '').trim();
   if (!trimmed) return true;
+  const mesh = /^staticmesh\.(invite|join|accept|send|close)(?:\s+(.+))?$/.exec(trimmed);
+  if (mesh) {
+    const operation = mesh[1] as MeshOperation;
+    const argument = mesh[2];
+    if (((operation === 'invite' || operation === 'close') && argument) ||
+        ((operation === 'send' || operation === 'accept') && !argument)) {
+      throw new Error(`Invalid arguments for staticmesh.${operation}`);
+    }
+    const command = ctx().staticMesh;
+    if (!command) throw new Error('This page does not declare static_mesh.');
+    command(operation, argument ? evaluateExpression(argument, buildScope(locals, trimmed)) : undefined);
+    return true;
+  }
   if (storageAssignment(trimmed)) throw new Error('Storage I/O must be a top-level action step');
 
   if (parseFetchAssignment(trimmed)) {

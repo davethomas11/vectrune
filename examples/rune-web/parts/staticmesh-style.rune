@@ -1,0 +1,112 @@
+@Style/staticmesh
+tokens:
+    ink = #eaf3f6
+    muted = #a7bcc9
+    surface = #141f2a
+    line = #304353
+    accent = #76e5cc
+rules:
+    body:
+        margin = 0
+        min-height = 100vh
+        color-scheme = dark
+        background = radial-gradient(ellipse at top right, #182e3a 0%, #0d151f 66%)
+        font-family = system-ui, sans-serif
+        color = {ink}
+    main:
+        box-sizing = border-box
+        width = min(100%, 72rem)
+        margin = 0 auto
+        padding = clamp(1.25rem, 5vw, 4rem)
+    header:
+        padding = 0 0 1.5rem
+        border-bottom = 1px solid {line}
+        margin-bottom = 1.5rem
+    h1:
+        font-size = clamp(2.2rem, 7vw, 4.5rem)
+        line-height = 1.05
+        letter-spacing = -0.06em
+        margin = 0 0 0.8rem
+    h2:
+        font-size = 1.15rem
+        margin = 0 0 0.8rem
+    p:
+        line-height = 1.6
+        margin = 0 0 0.9rem
+    header p:
+        max-width = 58ch
+        color = {muted}
+    .layout:
+        display = grid
+        grid-template-columns = repeat(auto-fit, minmax(min(100%, 25rem), 1fr))
+        align-items = start
+        gap = 1rem
+    .panel:
+        min-width = 0
+        padding = clamp(1.1rem, 3vw, 1.7rem)
+        background = {surface}
+        border = 1px solid {line}
+        border-radius = 1rem
+        box-shadow = 0 12px 32px #080e1660
+    .actions:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 0.55rem
+    button:
+        padding = 0.65rem 0.95rem
+        border-radius = 0.55rem
+        border = 1px solid {line}
+        color = {ink}
+        background = #1c2b37
+        font = inherit
+        font-weight = 650
+        cursor = pointer
+    button:hover:
+        background = #293c49
+    button.primary:
+        color = #082b28
+        background = {accent}
+        border-color = {accent}
+    button.primary:hover:
+        background = #aaf4df
+    button:disabled:
+        opacity = 0.5
+        cursor = default
+    button:focus-visible, input:focus-visible:
+        outline = 2px solid {accent}
+        outline-offset = 3px
+    label:
+        display = block
+        font-weight = 650
+        margin = 0.85rem 0 0.35rem
+    input:
+        box-sizing = border-box
+        width = 100%
+        padding = 0.7rem 0.75rem
+        margin-bottom = 0.65rem
+        border = 1px solid {line}
+        border-radius = 0.55rem
+        background = #0c151e
+        color = {ink}
+        font = inherit
+    input[readonly]:
+        font-family = ui-monospace, monospace
+        font-size = 0.85rem
+    .status:
+        padding = 0.7rem 0.85rem
+        border-left = 3px solid {accent}
+        background = #0c1b24
+        border-radius = 0.4rem
+        color = {accent}
+    .received:
+        margin-top = 0.85rem
+        padding = 0.7rem 0.85rem
+        border-radius = 0.5rem
+        background = #0c151e
+        overflow-wrap = anywhere
+    .muted:
+        color = {muted}
+    .error:
+        color = #ffc2b5
+        margin-top = 0.8rem

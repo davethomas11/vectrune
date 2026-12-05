@@ -44,7 +44,7 @@ fn resolve_preview_attribute(value: &str) -> Result<String, ParseError> {
         if !frontend.page_views.contains_key(page) {
             return Err(ParseError(format!("Rune preview page '{}' does not exist", page)));
         }
-        let html = super::render_frontend_shell(&frontend, page, locale, None, &serde_json::Map::new(), None);
+        let html = super::render_frontend_shell(&frontend, page, locale, None, &serde_json::Map::new(), None, None);
         use base64::Engine;
         Ok(format!("data:text/html;base64,{}", base64::engine::general_purpose::STANDARD.encode(html)))
     })();
@@ -108,13 +108,14 @@ pub fn parse_rune_web_frontend(
     let mut style_definitions: HashMap<String, StyleDefinition> = HashMap::new();
     let mut logic_definitions: HashMap<String, LogicDefinition> = HashMap::new();
     let mut i18n_sections = HashMap::new();
+    let static_meshes = parse_static_mesh_sections(doc)?;
 
     // Extract @Page sections
     for section in &doc.sections {
         if section.path.len() == 2 && section.path[0] == "Page" {
             CURRENT_SOURCE_FILE.with(|f| *f.borrow_mut() = section.source_file.clone());
             let page_name = &section.path[1];
-            let page_def = parse_page_section(section)?;
+            let page_def = parse_page_section(section, &static_meshes)?;
             page_views.insert(page_name.clone(), page_def);
         }
     }
@@ -261,12 +262,27 @@ pub fn parse_rune_web_frontend(
     super::modular::attach(doc, &mut logic_definitions)?;
 
     for (page_name, page) in &page_views {
+        let logic = page.logic_ref.as_ref().and_then(|name| logic_definitions.get(name));
         if let Some(action) = &page.on_mount {
-            let exists = page.logic_ref.as_ref()
-                .and_then(|name| logic_definitions.get(name))
-                .is_some_and(|logic| logic.actions.contains_key(action));
-            if !exists {
+            if !logic.is_some_and(|logic| logic.actions.contains_key(action)) {
                 return Err(ParseError(format!("@Page/{page_name}: on_mount action '{action}' is not defined")));
+            }
+        }
+        if let Some(mesh) = &page.static_mesh {
+            for (field, action) in [
+                ("on_link", &mesh.on_link),
+                ("on_connected", &mesh.on_connected),
+                ("on_disconnected", &mesh.on_disconnected),
+                ("on_reconnecting", &mesh.on_reconnecting),
+                ("on_reconnect_failed", &mesh.on_reconnect_failed),
+                ("on_message", &mesh.on_message),
+                ("on_error", &mesh.on_error),
+            ] {
+                if let Some(action) = action {
+                    if !logic.is_some_and(|logic| logic.actions.contains_key(action)) {
+                        return Err(ParseError(format!("@Page/{page_name}: StaticMesh {field} action '{action}' is not defined")));
+                    }
+                }
             }
         }
     }
@@ -933,7 +949,59 @@ fn parse_bindings(section: &crate::rune_ast::Section) -> HashMap<String, String>
 }
 
 /// Parse a `@Page/<name>` section.
-fn parse_page_section(section: &crate::rune_ast::Section) -> Result<PageDefinition, ParseError> {
+fn parse_static_mesh_sections(doc: &RuneDocument) -> Result<HashMap<String, StaticMeshDefinition>, ParseError> {
+    let mut meshes = HashMap::new();
+    for section in doc.sections.iter().filter(|section| section.path.first().is_some_and(|part| part == "StaticMesh")) {
+        let [_, name] = section.path.as_slice() else {
+            return Err(ParseError("Use @StaticMesh/<name> to declare a connection".to_string()));
+        };
+        let mut mesh = StaticMeshDefinition::default();
+        for (field, value) in &section.kv {
+            let callback = match field.as_str() {
+                "on_link" => &mut mesh.on_link,
+                "on_connected" => &mut mesh.on_connected,
+                "on_disconnected" => &mut mesh.on_disconnected,
+                "on_reconnecting" => &mut mesh.on_reconnecting,
+                "on_reconnect_failed" => &mut mesh.on_reconnect_failed,
+                "on_message" => &mut mesh.on_message,
+                "on_error" => &mut mesh.on_error,
+                "handshake" => {
+                    let Value::Bool(enabled) = value else {
+                        return Err(ParseError(format!("@StaticMesh/{name}: handshake must be true or false")));
+                    };
+                    mesh.handshake_path = enabled.then(|| super::staticmesh::BASE_PATH.to_string());
+                    continue;
+                }
+                "stun_servers" => {
+                    let invalid = || ParseError(format!("@StaticMesh/{name}: stun_servers must be a list of STUN URLs"));
+                    let Value::List(urls) = value else { return Err(invalid()); };
+                    for url in urls {
+                        let url = url.as_str().ok_or_else(&invalid)?;
+                        let host = url.strip_prefix("stun:").or_else(|| url.strip_prefix("stuns:"));
+                        if !host.is_some_and(|host| !host.is_empty()) || url.contains(char::is_whitespace) {
+                            return Err(invalid());
+                        }
+                        mesh.stun_servers.push(url.to_string());
+                    }
+                    continue;
+                }
+                _ => return Err(ParseError(format!("@StaticMesh/{name}: unknown setting '{field}'"))),
+            };
+            *callback = Some(value.as_str().filter(|name| !name.is_empty())
+                .ok_or_else(|| ParseError(format!("@StaticMesh/{name}: {field} must name an action")))?
+                .to_string());
+        }
+        if meshes.insert(name.clone(), mesh).is_some() {
+            return Err(ParseError(format!("Duplicate @StaticMesh/{name}")));
+        }
+    }
+    Ok(meshes)
+}
+
+fn parse_page_section(
+    section: &crate::rune_ast::Section,
+    static_meshes: &HashMap<String, StaticMeshDefinition>,
+) -> Result<PageDefinition, ParseError> {
     let title = section
         .kv
         .get("title")
@@ -960,6 +1028,11 @@ fn parse_page_section(section: &crate::rune_ast::Section) -> Result<PageDefiniti
         .map(|s| s.to_string());
 
     let bindings = parse_bindings(section);
+    let static_mesh = section.kv.get("static_mesh").map(|value| {
+        let page = &section.path[1];
+        let name = value.as_str().ok_or_else(|| ParseError(format!("@Page/{page}: static_mesh must name an @StaticMesh section")))?;
+        static_meshes.get(name).cloned().ok_or_else(|| ParseError(format!("@Page/{page}: @StaticMesh/{name} is not defined")))
+    }).transpose()?;
 
     // Parse the view tree from the "view:" series
     let view_tree = if let Some(view_items) = section.series.get("view") {
@@ -976,6 +1049,7 @@ fn parse_page_section(section: &crate::rune_ast::Section) -> Result<PageDefiniti
         style_ref,
         logic_ref,
         on_mount: section.kv.get("on_mount").and_then(|v| v.as_str()).map(|s| s.to_string()),
+        static_mesh,
         state: parse_state_block(section),
         view_tree,
     })
@@ -2550,7 +2624,7 @@ mod tests {
             assert_eq!(files[0]["path"], "entry.rune");
             assert_eq!(files[2]["path"], "parts/nested/component.rune");
             assert_eq!(files[2]["code"], code.replace('{', "\u{E000}").replace('}', "\u{E001}"));
-            let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None);
+            let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
             assert!(html.contains(&super::super::html_escape(code)));
         }
         assert!(resolve_sources_attribute("{sources missing.rune}").is_err());
@@ -2565,7 +2639,7 @@ mod tests {
         std::fs::write(&host, "@Page/demo\nview:\n    Source code=\"{raw source.rune}\"\n\n@Component/Source\nprops: [code]\nview:\n    pre \"{code}\"\n").unwrap();
         let doc = crate::rune_parser::load_rune_document_from_path(&host).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
         assert!(html.contains(&super::super::html_escape(source)));
     }
 
@@ -2577,6 +2651,24 @@ mod tests {
         let invalid = parse_rune("@Page/demo\non_mount = missing\nview:\n    p \"Hi\"\n").unwrap();
         let error = parse_rune_web_frontend(&invalid, "demo").unwrap_err();
         assert!(error.to_string().contains("on_mount action 'missing' is not defined"));
+    }
+
+    #[test]
+    fn resolves_static_mesh_for_the_bound_page_and_validates_callbacks() {
+        let example = include_str!("../../../examples/rune-web/staticmesh.rune");
+        let source = example.replace("import \"parts/staticmesh-style.rune\"\n", "")
+            .replace("stun_servers: []", "stun_servers: [stun:stun.example.com:3478]");
+        let doc = parse_rune(&source).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "exchange").unwrap();
+        let mesh = frontend.page_views["exchange"].static_mesh.as_ref().unwrap();
+        assert_eq!(mesh.stun_servers, ["stun:stun.example.com:3478"]);
+        assert_eq!(mesh.on_message.as_deref(), Some("receiveMessage"));
+
+        let unresolved = parse_rune(&source.replace("static_mesh = peer", "static_mesh = missing")).unwrap();
+        assert!(parse_rune_web_frontend(&unresolved, "exchange").unwrap_err().0.contains("@StaticMesh/missing"));
+
+        let invalid = parse_rune(&source.replace("on_message = receiveMessage", "on_message = missing")).unwrap();
+        assert!(parse_rune_web_frontend(&invalid, "exchange").unwrap_err().0.contains("on_message action 'missing'"));
     }
 
     #[test]
@@ -3243,7 +3335,7 @@ view:
         assert_eq!(games_route.image.as_deref(), Some("/assets/games.png"));
 
         // Render shell with default SEO
-        let default_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None);
+        let default_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None);
         assert!(default_html.contains("<title>Vectrune Framework</title>"));
         assert!(default_html.contains(r#"<meta name="description" content="Declarative full-stack language">"#));
         assert!(default_html.contains(r#"<meta property="og:title" content="Vectrune Framework">"#));
@@ -3251,7 +3343,7 @@ view:
         assert!(!default_html.contains("/assets/favicon.png"));
 
         // Render shell with route-specific SEO (games)
-        let games_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), Some("games"));
+        let games_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), Some("games"), None);
         assert!(games_html.contains("<title>VectRaiders Arcade</title>"));
         assert!(games_html.contains(r#"<meta name="description" content="Defend the vector grid in retro arcade style">"#));
         assert!(games_html.contains(r#"<meta property="og:title" content="VectRaiders Arcade">"#));
@@ -3309,7 +3401,7 @@ view:
         assert!(opt_res.chunks.contains_key("games"));
 
         // Rendered shell with dynamic_xhr enabled should produce lazy route nodes for non-home
-        let shell_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None);
+        let shell_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None);
         assert!(shell_html.contains("Welcome Home"));
         assert!(shell_html.contains(r#"/assets/routes/docs.json"#));
         assert!(shell_html.contains(r#"LazyRoute"#));

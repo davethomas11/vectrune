@@ -206,6 +206,25 @@ pub struct I18nSection {
     pub groups: HashMap<String, HashMap<String, String>>,
 }
 
+/// Peer connection settings resolved from `@StaticMesh/<name>`.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct StaticMeshDefinition {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handshake_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invite_origin: Option<String>,
+    pub stun_servers: Vec<String>,
+    pub on_link: Option<String>,
+    pub on_connected: Option<String>,
+    pub on_disconnected: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_reconnecting: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_reconnect_failed: Option<String>,
+    pub on_message: Option<String>,
+    pub on_error: Option<String>,
+}
+
 /// A page definition from `@Page/<name>`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[allow(dead_code)]
@@ -224,6 +243,9 @@ pub struct PageDefinition {
 
     /// Optional client-only action to run after the initial render.
     pub on_mount: Option<String>,
+
+    #[serde(default)]
+    pub static_mesh: Option<StaticMeshDefinition>,
 
     /// Inline state variables
     pub state: HashMap<String, String>,

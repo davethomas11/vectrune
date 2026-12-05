@@ -974,6 +974,16 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
         sections.push(sec);
     }
 
+    for section in &mut sections {
+        if matches!(section.path.as_slice(), [kind, mode] if kind == "Frontend" && mode == "rune-web") {
+            if section.kv.get("type").is_some_and(|value| value.as_str() != Some("rune-web")) {
+                return Err(ParseError::General("@Frontend/rune-web requires type = rune-web when type is also specified".into()));
+            }
+            section.path.truncate(1);
+            section.kv.insert("type".into(), Value::String("rune-web".into()));
+        }
+    }
+
     Ok(RuneDocument::new(sections))
 }
 

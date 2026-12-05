@@ -2815,7 +2815,7 @@
           "name": "host",
           "type": "string",
           "default": "127.0.0.1",
-          "description": "HTTP bind address; can be overridden by --host."
+          "description": "HTTP bind address; can be overridden by --host or --bind."
         },
         {
           "name": "swagger",
@@ -3506,7 +3506,7 @@
       "errors": "",
       "example": "",
       "parameters": [],
-      "aliases": [],
+      "aliases": ["@Frontend/rune-web"],
       "notes": [
         "Rune-Web can be mounted alongside a rune-db or vect-event @App on the same server. Default favicons are embedded SVGs and require no static asset files."
       ],
@@ -3588,6 +3588,12 @@
           "type": "action name",
           "default": "—",
           "description": "Existing action invoked once after initial browser rendering, never during server rendering or export."
+        },
+        {
+          "name": "static_mesh",
+          "type": "section name",
+          "default": "—",
+          "description": "Named @StaticMesh section to embed a manual peer connection in this Rune-Web page."
         },
         {
           "name": "title",
@@ -3769,6 +3775,41 @@
       "aliases": [],
       "notes": [],
       "fields": []
+    },
+    {
+      "id": "static-mesh",
+      "category": "declarations",
+      "name": "@StaticMesh",
+      "signature": "@StaticMesh/<name>",
+      "summary": "Configure one browser-to-browser WebRTC data channel on a Rune-Web page with manual links or a same-origin handshake server.",
+      "sources": [
+        "src/apps/rune_web/parser.rs",
+        "runtime/rune-web/src/staticmesh.ts",
+        "src/apps/rune_web/staticmesh.rs",
+        "examples/rune-web/staticmesh.rune",
+        "examples/rune-web/staticmesh_handshake.rune"
+      ],
+      "returns": "",
+      "errors": "Page bindings must resolve to a section and callbacks must name actions on the page.",
+      "example": "@StaticMesh/peer\nstun_servers: []\non_link = shareLink\non_message = receiveMessage",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Bind the section with static_mesh = peer on @Page. Manual signaling works in self-contained HTML exports. Serve with --bind 0.0.0.0 --lan-invites to use the server's LAN address for invitations generated from 0.0.0.0 or a loopback address over HTTP.",
+        "Rune-Web action statements are staticmesh.invite, staticmesh.join [link], staticmesh.accept link, staticmesh.send value and staticmesh.close. A bare join uses the URL that opened the page. Send JSON after on_connected.",
+        "The handshake mode sends the answer automatically and recovers a dropped connection through the same-origin server. Keep both tabs and the server running. staticmesh.accept is for manual signaling."
+      ],
+      "fields": [
+        {"name": "handshake", "type": "boolean", "default": "false", "description": "Enable short invitation links and automatic reconnection through /_staticmesh in the Rune server. Requires a same-origin handshake server when exporting HTML."},
+        {"name": "stun_servers", "type": "list of STUN URL strings", "default": "[]", "description": "ICE discovery servers. An empty list uses local candidates."},
+        {"name": "on_link", "type": "action name", "default": "—", "description": "Receives the generated URL and its kind, offer or answer."},
+        {"name": "on_connected", "type": "action name", "default": "—", "description": "Runs when the data channel is ready."},
+        {"name": "on_disconnected", "type": "action name", "default": "—", "description": "Runs when the transport disconnects or an active connection is explicitly closed."},
+        {"name": "on_reconnecting", "type": "action name", "default": "—", "description": "Runs when a handshake connection begins automatic recovery."},
+        {"name": "on_reconnect_failed", "type": "action name", "default": "—", "description": "Receives an error object with a message after recovery times out. Defaults to on_error."},
+        {"name": "on_message", "type": "action name", "default": "—", "description": "Receives the decoded peer JSON value."},
+        {"name": "on_error", "type": "action name", "default": "—", "description": "Receives an object with a message field. The browser logs the error if omitted."}
+      ]
     },
     {
       "id": "navigator",
@@ -4398,7 +4439,8 @@
       "signature": "clipboard.copy(text)",
       "summary": "Copy text using the host clipboard helper.",
       "sources": [
-        "runtime/rune-web/src/statement.ts"
+        "runtime/rune-web/src/statement.ts",
+        "runtime/rune-web/src/effects.ts"
       ],
       "returns": "Clipboard side effect.",
       "errors": "",
@@ -4408,7 +4450,7 @@
         "copy"
       ],
       "notes": [
-        "Rune-Web host/runtime API. Browser permission, user-gesture, storage, or audio capabilities may constrain the operation."
+        "Rune-Web uses the Clipboard API when available. For HTTP pages without that API, a browser copy command can copy text during a user gesture. Browser permissions may constrain either method."
       ],
       "fields": []
     },
