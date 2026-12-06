@@ -1,0 +1,20 @@
+@App
+type = REST
+
+@Schema/Order
+id = number
+item = string
+quantity = number
+rush = bool
+
+@Route/GET /health
+run:
+    respond 200 {"ok":true}
+
+@Route/POST /orders
+run:
+    verify body as Order into order
+    if order.quantity > 10:
+        respond 422 {error: "Quantity limit exceeded", requested: order.quantity, limit: 10}
+    else:
+        respond 201 {id: order.id, item: order.item, accepted: true}

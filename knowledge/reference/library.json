@@ -257,6 +257,72 @@
       "fields": []
     },
     {
+      "id": "tiny-check",
+      "category": "cli",
+      "name": "Tiny Rune compatibility",
+      "signature": "vectrune tiny check SOURCE [--target linux|macos|windows|kernel] [--arch arm64|amd64|native]",
+      "summary": "Check a Rune file against the compiler profile for a Tiny Rune target.",
+      "runtime": "Vectrune CLI with Python 3.10 or newer on PATH.",
+      "sources": [
+        "src/cli/tiny_rune.rs",
+        "runtime/tiny-rune/tiny_profile.py"
+      ],
+      "returns": "Reports compatibility with the selected target and exits 0 on success.",
+      "errors": "Unsupported source features or target combinations produce diagnostics and exit 1.",
+      "example": "vectrune tiny check app.rune --target kernel",
+      "parameters": [
+        {
+          "name": "target",
+          "description": "Deployment target. Defaults to linux."
+        },
+        {
+          "name": "arch",
+          "description": "Target CPU architecture. Defaults to arm64. native uses the running Vectrune binary’s architecture."
+        }
+      ],
+      "aliases": [],
+      "notes": [
+        "Linux and macOS support both architectures. Windows defaults to amd64 and the QEMU kernel requires arm64.",
+        "The compatibility rules are embedded in Vectrune. The command creates no build artifacts."
+      ],
+      "fields": []
+    },
+    {
+      "id": "tiny-build",
+      "category": "cli",
+      "name": "Tiny Rune build",
+      "signature": "vectrune tiny build SOURCE [--target linux|macos|windows|kernel] [--arch arm64|amd64|native] [-o DIR]",
+      "summary": "Build a Tiny Rune Linux Docker context, native macOS or Windows executable, or ARM64 bare-metal kernel.",
+      "runtime": "Vectrune CLI with Python 3.10+, Clang, and LLD. JSON builds also use Cargo and a Rust target toolchain.",
+      "sources": [
+        "src/cli/tiny_rune.rs",
+        "runtime/tiny-rune/build.py"
+      ],
+      "returns": "Writes rootfs/vectrune-rest with a Docker context for Linux, vectrune-rest for macOS, or vectrune-kernel.elf for QEMU.",
+      "errors": "Reports unsupported source features and target combinations using the same diagnostics as tiny check.",
+      "example": "vectrune tiny build app.rune --arch native -o tiny-build",
+      "parameters": [
+        {
+          "name": "target",
+          "description": "linux, macos, or kernel. Defaults to linux."
+        },
+        {
+          "name": "arch",
+          "description": "Target CPU architecture. Defaults to arm64."
+        },
+        {
+          "name": "output",
+          "description": "Output directory. Defaults to target/tiny-rune/<source>-<target>-<arch>."
+        }
+      ],
+      "aliases": [],
+      "notes": [
+        "The native architecture flag selects the CPU. Use --target macos for Mach-O or --target windows for a Windows x64 .exe. Windows builds use Zig.",
+        "The Vectrune binary embeds the builder and runtime sources."
+      ],
+      "fields": []
+    },
+    {
       "id": "package-cli-command",
       "category": "cli",
       "name": "Package executable command",
@@ -1501,6 +1567,32 @@
       "parameters": [],
       "aliases": [],
       "notes": [],
+      "fields": []
+    },
+    {
+      "id": "json-store",
+      "category": "native",
+      "name": "json.store",
+      "signature": "result = json.store <source> get\nresult = json.store <source> create|put|patch body\njson.store <source> delete",
+      "summary": "Read or atomically mutate one persistent JSON object through a json-file datasource.",
+      "sources": [
+        "src/builtins/builtin/json_store.rs",
+        "src/json_file.rs"
+      ],
+      "returns": "get, create, put, and patch return the stored object. delete removes it.",
+      "errors": "Invalid JSON or a non-object body returns 400. Missing documents return 404 for get, patch, and delete. Creating an existing document returns 409. Objects larger than 4 KiB return 413.",
+      "example": "@DataSource/item\ntype = json-file\nnative_path = data/item.json\n\n@Route/PUT /item\nrun:\n    item = json.store item put body\n    respond 200 item",
+      "parameters": [
+        {
+          "name": "source",
+          "description": "A datasource name with type = json-file and a relative .json native_path."
+        }
+      ],
+      "aliases": [],
+      "notes": [
+        "PUT replaces the object. PATCH replaces only supplied top-level fields.",
+        "Available in native Vectrune and Tiny Rune's Linux, macOS, and Windows targets."
+      ],
       "fields": []
     },
     {

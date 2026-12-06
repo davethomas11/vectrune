@@ -20,6 +20,8 @@ Over successive releases, features were added to specific targets to solve immed
 
 **The Goal**: Establish a single canonical grammar and AST specification, eliminate duplicated ad-hoc parsers, replace unsafe pointer patterns and runtime string splitting with fast typed AST evaluation, and position the codebase for **Rune AOT Compiler**, **Rune Mobile**, and **Unified Vectrune Scripting**.
 
+[Tiny Rune](knowledge/runtime/tiny-rest.md) tracks a microservice-specific compiler profile. Its milestones use the Vectrune REST runtime as the behavioral reference and measure binary size with each optional capability enabled and removed.
+
 ---
 
 ## 1. Feature Parity Matrix (Current State)

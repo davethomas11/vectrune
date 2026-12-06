@@ -356,6 +356,12 @@ CMD ["app.rune"]
 
 Override the bind address or port with `VECTRUNE_HOST` / `VECTRUNE_PORT` (or `--host` / `--port`).
 
+For an experimental single-purpose build, see [Tiny Rune](knowledge/runtime/tiny-rest.md). It compiles a small Rune REST subset to a Linux executable with a `scratch` Docker context, a native macOS or Windows x64 executable, or a standalone ARM64 kernel for QEMU.
+
+Check a Rune file with `vectrune tiny check app.rune`, then build a scratch Docker context with `vectrune tiny build app.rune --arch native`. Both commands use Python 3.10 or newer.
+
+On macOS, use `vectrune tiny build app.rune --target macos --arch native -o tiny-build` and run `./tiny-build/vectrune-rest`. On Windows, use `vectrune tiny build app.rune --target windows -o tiny-build` and run `.\tiny-build\vectrune-rest.exe`.
+
 ### Release downloads
 
 [GitHub Releases](https://github.com/davethomas11/vectrune/releases/latest) provides archives for macOS, Linux, and Windows. Choose the asset matching your operating system and CPU, extract it, and put the executable on your `PATH`.

@@ -7,6 +7,7 @@
     "src/builtins/builtin/validate.rs",
     "src/builtins/builtin/parse_json.rs",
     "src/builtins/builtin/respond.rs",
+    "src/builtins/builtin/json_store.rs",
     "src/apps/rest/swagger/",
     "src/apps/graphql/",
     "src/apps/rest/ws.rs",
@@ -595,6 +596,14 @@
       "label": "Database and event streams",
       "description": "Run a server-side Rune DB with a Rune-Web frontend, embed providers in existing apps, and commit documents and durable events together.",
       "sections": [
+        {
+          "title": "Store one JSON object from a REST route",
+          "paragraphs": [
+            "A json-file datasource persists one object at its relative native_path. Its parent directory must exist and be writable. The object can occupy up to 4 KiB.",
+            "Use json.store with get, create, put, patch, or delete. PUT replaces the object and PATCH replaces only the supplied top-level fields. Native Vectrune and Tiny Rune's Linux, macOS, and Windows targets use the same operations."
+          ],
+          "source": "runtime/tiny-rune/examples/persistent.rune"
+        },
         {
           "title": "Declare reusable providers",
           "paragraphs": [

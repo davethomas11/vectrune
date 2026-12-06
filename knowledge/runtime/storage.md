@@ -1,5 +1,7 @@
 # Rune DB and Vect Event
 
+For a REST service that stores one bounded JSON object, use the separate [Tiny Rune JSON file adapter](tiny-rest.md#crud-and-optional-persistence). It uses `json.store` with a `json-file` datasource in native Vectrune and Tiny Rune's Linux, macOS, and Windows targets.
+
 Status: experimental native and browser implementation. Requires a build from
 this checkout. Data branching, replication and the proposed `commit` language
 block are not implemented.

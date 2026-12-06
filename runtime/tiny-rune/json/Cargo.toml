@@ -1,0 +1,25 @@
+[package]
+name = "tiny-rune-json"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[features]
+echo = []
+verify = []
+storage = []
+condition = ["verify"]
+
+[dependencies]
+# Keep the parser version in sync with the Vectrune Cargo.lock.
+serde_json = { version = "=1.0.154", default-features = false, features = ["alloc"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "abort"

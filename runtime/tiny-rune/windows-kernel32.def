@@ -1,0 +1,17 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+    CloseHandle
+    CreateFileA
+    DeleteFileA
+    ExitProcess
+    FlushFileBuffers
+    GetEnvironmentVariableA
+    GetFileInformationByHandle
+    GetFileType
+    GetLastError
+    GetStdHandle
+    LockFileEx
+    MoveFileExA
+    ReadFile
+    SetLastError
+    WriteFile

@@ -14,6 +14,8 @@ pub mod builtin {
     #[cfg(not(target_arch = "wasm32"))]
     pub mod http_fetch;
     pub mod json;
+    #[cfg(not(target_arch = "wasm32"))]
+    pub mod json_store;
     pub mod logger;
     pub mod memory;
     #[cfg(not(target_arch = "wasm32"))]
@@ -68,7 +70,7 @@ pub fn is_builtin(name: &str) -> bool {
     let ws_builtins: [&str; 0] = [];
 
     #[cfg(not(target_arch = "wasm32"))]
-    let db_builtins = ["datasource", "db", "events"];
+    let db_builtins = ["datasource", "db", "events", "json.store"];
     #[cfg(target_arch = "wasm32")]
     let db_builtins: [&str; 0] = [];
 
@@ -557,6 +559,8 @@ pub async fn call_builtin(
         "csv.write" => builtin_csv_write(args, ctx, app_state),
         "csv.append" => builtin_csv_append(args, ctx, app_state),
         "json.read" => builtin_json_read(args, ctx, assign_to, app_state),
+        #[cfg(not(target_arch = "wasm32"))]
+        "json.store" => builtin::json_store::run(args, ctx, app_state, assign_to).await,
         #[cfg(not(target_arch = "wasm32"))]
         "datasource" => builtin_data_source(args, ctx, &app_state, assign_to).await,
         "load-rune" => builtin_load_rune(args, ctx, assign_to, app_state),

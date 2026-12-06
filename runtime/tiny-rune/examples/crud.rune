@@ -1,0 +1,29 @@
+@App
+type = REST
+
+@Schema/Item
+id = number
+name = string
+
+@Route/GET /item
+run:
+    respond 200 {service: "items"}
+
+@Route/POST /item
+run:
+    verify body as Item into item
+    respond 201 {id: item.id, name: item.name}
+
+@Route/PUT /item
+run:
+    verify body as Item into item
+    respond 200 {id: item.id, name: item.name}
+
+@Route/PATCH /item
+run:
+    patch = parse-json
+    respond 200 patch
+
+@Route/DELETE /item
+run:
+    respond 204 ""

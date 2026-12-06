@@ -4,6 +4,10 @@
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
+#[path = "json_number.rs"]
+mod json_number;
+use self::json_number::numeric;
+
 #[derive(Clone, Debug)]
 enum Expr {
     Literal(Value),
@@ -396,13 +400,6 @@ fn parse(source: &str) -> Result<Expr> {
     }
     Ok(expr)
 }
-fn numeric(n: f64) -> Value {
-    if n.is_finite() && n.fract() == 0.0 && n >= i64::MIN as f64 && n < i64::MAX as f64 {
-        json!(n as i64)
-    } else {
-        json!(n)
-    }
-}
 fn text(value: &Value) -> String {
     if value.as_number().is_some_and(|n| n.is_i64() || n.is_u64()) {
         return value.to_string();
@@ -666,6 +663,34 @@ pub struct CompiledExpression(Expr);
 impl CompiledExpression {
     pub fn compile(source: &str) -> Result<Self> {
         parse(source).map(Self)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn tiny_response_shape(&self) -> Result<Vec<Value>> {
+        fn literal_tree(expr: &Expr) -> bool {
+            match expr {
+                Expr::Literal(_) => true,
+                Expr::Object(items) => items.iter().all(|(_, value)| literal_tree(value)),
+                Expr::Array(items) => items.iter().all(literal_tree),
+                Expr::Unary(op, operand) if op == "-" => matches!(operand.as_ref(), Expr::Literal(Value::Number(_))),
+                _ => false,
+            }
+        }
+        let Expr::Object(fields) = &self.0 else {
+            return Err("Tiny Rune expects an object response".into());
+        };
+        fields.iter().map(|(key, expression)| {
+            if literal_tree(expression) {
+                let value = normalize(expression.eval(&|_| None, &HashMap::new())?);
+                return Ok(json!({"key": key, "literal": value.to_string()}));
+            }
+            if let Expr::Member(parent, field) = expression {
+                if let (Expr::Name(root), Expr::Literal(Value::String(field))) = (parent.as_ref(), field.as_ref()) {
+                    return Ok(json!({"key": key, "root": root, "field": field}));
+                }
+            }
+            Err(format!("Tiny Rune response field {key} must be literal or a verified field access"))
+        }).collect()
     }
 
     pub(crate) fn is_arithmetic(&self) -> bool {

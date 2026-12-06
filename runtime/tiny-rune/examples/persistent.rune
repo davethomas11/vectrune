@@ -1,0 +1,31 @@
+@App
+type = REST
+
+@DataSource/item
+type = json-file
+native_path = data/item.json
+
+@Route/GET /item
+run:
+    item = json.store item get
+    respond 200 item
+
+@Route/POST /item
+run:
+    item = json.store item create body
+    respond 201 item
+
+@Route/PUT /item
+run:
+    item = json.store item put body
+    respond 200 item
+
+@Route/PATCH /item
+run:
+    item = json.store item patch body
+    respond 200 item
+
+@Route/DELETE /item
+run:
+    json.store item delete
+    respond 204 ""

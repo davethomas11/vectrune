@@ -1,0 +1,17 @@
+@App
+type = REST
+
+@Schema/Order
+id = number
+item = string
+quantity = number
+rush = bool
+
+@Route/GET /health
+run:
+    respond 200 {"ok":true}
+
+@Route/POST /orders
+run:
+    verify body as Order into order
+    respond 201 {id: order.id, item: order.item}

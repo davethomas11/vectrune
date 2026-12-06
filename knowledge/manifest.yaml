@@ -31,6 +31,41 @@ pages:
       - src/cli/developer.rs
       - tests/rest_auth_and_rate_limit.rs
       - examples/rune-web/api_studio/api_studio.rune
+  - id: runtime.tiny-rune
+    path: runtime/tiny-rest.md
+    kind: page
+    title: Tiny Rune
+    audience: [ai, human]
+    sources:
+      - runtime/tiny-rune/build.py
+      - runtime/tiny-rune/tiny_profile.py
+      - src/cli/tiny_rune.rs
+      - runtime/tiny-rune/http.c
+      - runtime/tiny-rune/body.c
+      - runtime/tiny-rune/json/src/lib.rs
+      - runtime/tiny-rune/json/src/verify.rs
+      - runtime/tiny-rune/json/src/condition.rs
+      - runtime/tiny-rune/json/src/storage.rs
+      - runtime/tiny-rune/storage.c
+      - src/json_file.rs
+      - src/builtins/builtin/json_store.rs
+      - src/schema_validation.rs
+      - runtime/tiny-rune/memory.c
+      - runtime/tiny-rune/linux.c
+      - runtime/tiny-rune/macos.c
+      - runtime/tiny-rune/kernel.c
+      - runtime/tiny-rune/examples/health.rune
+      - runtime/tiny-rune/examples/greeting.rune
+      - runtime/tiny-rune/examples/echo.rune
+      - runtime/tiny-rune/examples/orders.rune
+      - runtime/tiny-rune/examples/limits.rune
+      - runtime/tiny-rune/examples/crud.rune
+      - runtime/tiny-rune/examples/persistent.rune
+      - runtime/tiny-rune/check_sizes.py
+      - runtime/tiny-rune/test_check.py
+      - runtime/tiny-rune/test_build.py
+      - runtime/tiny-rune/test_macos.py
+      - runtime/tiny-rune/smoke.py
   - id: runtime.dependency-kafka-roadmap
     path: runtime/dependency-kafka-roadmap.md
     kind: page
