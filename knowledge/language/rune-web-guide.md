@@ -13,6 +13,8 @@ this order across locales and mobile navigation; routes remain unchanged.
 
 `@Frontend type = rune-web` selects a named `@Page` with `page = workshops`. The page's `view:` composes elements and `@Component` views. A component declares inputs with `props: [title, level, note?]`; a trailing `?` marks an optional prop. Named values at the call site supply each instance's content. `note ?? 'Bring your curiosity.'` provides a fallback.
 
+`@Frontend/rune-web` is shorthand for `@Frontend` with `type = rune-web`.
+
 [Workshop cards](../../examples/rune-web/guide/components.rune) render two instances of the same component with different required and optional inputs. Components reuse view structure; they do not declare server routes or imply independent state stores.
 
 ## Reactive state and forms
@@ -72,6 +74,105 @@ action showLocation(position):
 action locationFailed(error):
     message = error.message
 ```
+
+### Peer messaging on static pages
+
+Declare `@StaticMesh/<name>` and set `static_mesh = <name>` on `@Page` to enable a
+single WebRTC connection between two browsers. Rune embeds the client in the
+page, including with `-o html`. Use localhost, HTTPS, or a trusted local
+network with a browser that supports WebRTC data channels on LAN HTTP.
+
+| `@Logic` statement | Effect |
+| --- | --- |
+| `staticmesh.invite` | Create an offer link. Keep the creator tab open. |
+| `staticmesh.join [link]` | Create an answer from a full offer URL. Omit `link` to use the invitation that opened the page. |
+| `staticmesh.accept link` | Apply the answer URL in the original creator tab. |
+| `staticmesh.send value` | Send a JSON value once connected. |
+| `staticmesh.close` | Close the connection and allow a new invitation or join. |
+
+The section's optional callbacks name actions in the page's `@Logic`.
+`on_link(url, kind)` receives the share URL and `offer` or `answer`.
+`on_connected()` and `on_disconnected()` report channel transitions.
+`on_reconnecting()` and `on_reconnect_failed(error)` report handshake recovery.
+`on_message(value)` receives decoded JSON, and `on_error(error)` receives an
+object with `message`. Incoming links are read from the URL fragment. The
+runtime restores the page's prior fragment before initializing `@Navigator`.
+
+`stun_servers` defaults to `[]`, so the example uses local ICE candidates.
+Declare a list such as `stun_servers: [stun:stun.example.com:3478]` with a
+trusted STUN server to allow public address discovery. Some networks require
+a TURN relay, which this integration does not configure. Exchange invitation
+and response links privately.
+
+Export the [message exchange example](../../examples/rune-web/staticmesh.rune)
+and serve the directory with a static server:
+
+```sh
+mkdir -p /tmp/vectrune-staticmesh
+vectrune examples/rune-web/staticmesh.rune -o html > /tmp/vectrune-staticmesh/index.html
+python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/vectrune-staticmesh
+```
+
+Open `http://127.0.0.1:8000/` in browser A and create an invitation. Open the
+invitation in browser B, select **Join invitation**, then paste the response
+link into browser A and select **Accept response**. Once both display
+**Connected**, send a message in each direction.
+
+### Short invitations from the Rune REST server
+
+Set `handshake = true` in the page's `@StaticMesh` section to serve the page
+and its signaling endpoint from one Rune REST app:
+
+```rune
+@App
+type = REST
+
+@Frontend/rune-web
+page = exchange
+
+@StaticMesh/peer
+handshake = true
+on_link = shareLink
+```
+
+Run [the handshake example](../../examples/rune-web/staticmesh_handshake.rune)
+with `vectrune examples/rune-web/staticmesh_handshake.rune --port 8000`.
+In browser A, open `http://127.0.0.1:8000/` and create an invitation. Open the
+short link in browser B and select **Join invitation**. Browser A polls for
+the answer automatically. Once both browsers connect, messages travel over
+the WebRTC channel.
+
+Rune mounts `/_staticmesh` on the same origin. Keep both tabs and the Rune
+server running. After a connection drop, the browsers try to recover for up
+to two minutes using the original session. The example displays **Reconnecting…**
+and enables sending again when both browsers reconnect. A reload, server
+restart, or failed recovery requires a new invitation.
+
+Rune holds up to 1,000 sessions in process memory, with a 128 KiB request
+body limit. Sessions expire after five minutes without a successful recovery
+poll. An HTML export still needs the same-origin endpoint to use this mode.
+
+### Try either example on your local network
+
+Bind Rune to all IPv4 interfaces and opt in to LAN invitations:
+
+```sh
+vectrune examples/rune-web/staticmesh_handshake.rune --bind 0.0.0.0 --port 8000 --lan-invites
+```
+
+Rune prints the selected LAN URL at startup. Open `http://localhost:8000/`
+or `http://0.0.0.0:8000/` on the host computer and create an invitation. The
+link uses the LAN address and keeps the page's path and query. Browser A still
+uses its local address for signaling, while browser B uses the address in the invitation.
+On a machine with several active network interfaces, pass your chosen address
+as `--lan-invites=192.168.1.42`.
+
+With `--bind 0.0.0.0` alone, open the site by its Wi-Fi or Ethernet address
+before creating an invitation. In that mode, links use the browser's address.
+
+You can use the same command with `staticmesh.rune` for manual links. Use
+the link field to copy manually if your browser blocks clipboard access on HTTP.
+Both devices need to be on a network that allows peer connections.
 
 ### Startup and interactive maps
 

@@ -9,7 +9,7 @@ import { createLogicApp } from './logic';
 import { configureDataSources } from './datasource';
 export { requestDataSource, setDataSourceToken } from './datasource';
 import { beginGameLoading, markGameReady } from './game_ready';
-import { initContext, ctx } from './context';
+import { initContext, ctx, withContext } from './context';
 import { getWindowProp, setWindowProp } from './globals';
 import { buildScope, makeReactive } from './scope';
 import { hostedUrl } from './utils';
@@ -38,6 +38,7 @@ import {
 } from './audio';
 import { audioSync } from './audio_sync';
 import type { RuneWebConfig, RuneApp } from './types';
+import type { MeshCommand } from './staticmesh';
 
 export {
   registerSounds,
@@ -58,7 +59,10 @@ export {
  * Called by the generated HTML with page-specific configuration
  * (page tree, state, actions, derived definitions, etc).
  */
-export function boot(config: RuneWebConfig): RuneApp {
+export function boot(
+  config: RuneWebConfig,
+  installStaticMesh?: (dispatch: (action: string, args: unknown[]) => void) => MeshCommand,
+): RuneApp {
   const maps = createMapManager();
   const pixel3dViews = createPixel3DViewManager();
   configureDataSources(config.dataSources);
@@ -258,6 +262,16 @@ export function boot(config: RuneWebConfig): RuneApp {
   app.state = makeReactive(
     Object.assign({}, config.stateJson, { i18n: config.i18nData }),
   );
+
+  if (installStaticMesh) {
+    const context = ctx();
+    context.staticMesh = installStaticMesh((action, args) => {
+      withContext(context, () => {
+        app.invokeAction(action, args);
+        app.render();
+      });
+    });
+  }
 
   // Set up URL navigation state synchronization if configured (@Navigator)
   if (config.navigator) {

@@ -10022,6 +10022,22 @@ var __RuneSprite2DRuntime = (() => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(text).catch(() => {
       });
+      return;
+    }
+    if (typeof document === "undefined" || typeof document.execCommand !== "function") return;
+    const focused = document.activeElement;
+    const input = document.createElement("textarea");
+    input.value = text;
+    input.readOnly = true;
+    input.style.position = "fixed";
+    input.style.opacity = "0";
+    document.body.appendChild(input);
+    try {
+      input.select();
+      document.execCommand("copy");
+    } finally {
+      input.remove();
+      if (focused instanceof HTMLElement) focused.focus();
     }
   }
 
@@ -12396,6 +12412,18 @@ var __RuneSprite2DRuntime = (() => {
   function executeStatement(statement, locals) {
     const trimmed = String(statement || "").trim();
     if (!trimmed) return true;
+    const mesh = /^staticmesh\.(invite|join|accept|send|close)(?:\s+(.+))?$/.exec(trimmed);
+    if (mesh) {
+      const operation = mesh[1];
+      const argument = mesh[2];
+      if ((operation === "invite" || operation === "close") && argument || (operation === "send" || operation === "accept") && !argument) {
+        throw new Error(`Invalid arguments for staticmesh.${operation}`);
+      }
+      const command = ctx().staticMesh;
+      if (!command) throw new Error("This page does not declare static_mesh.");
+      command(operation, argument ? evaluateExpression2(argument, buildScope(locals, trimmed)) : void 0);
+      return true;
+    }
     if (storageAssignment(trimmed)) throw new Error("Storage I/O must be a top-level action step");
     if (parseFetchAssignment(trimmed)) {
       throw new Error(`'${trimmed}' is only supported as a top-level action step`);

@@ -16,6 +16,7 @@ import type {
   OptimizerConfig,
 } from './types';
 import type { StateHistory } from './history';
+import type { MeshCommand } from './staticmesh';
 
 /** Holds all shared state for the runtime. */
 export interface RuneContext {
@@ -29,6 +30,7 @@ export interface RuneContext {
   compiledActions?: Record<string, (state: Record<string, unknown>, locals: Record<string, unknown>, rt: unknown) => void>;
   i18nData: Record<string, string>;
   app: RuneApp;
+  staticMesh?: MeshCommand;
   history?: StateHistory;
   watcherSnapshots?: Map<string, string>;
   actionDepth?: number;

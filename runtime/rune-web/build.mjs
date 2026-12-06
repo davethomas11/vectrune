@@ -17,6 +17,19 @@ await build({
 
 console.log('Built dist/rune-runtime.js');
 
+const staticMeshLicense = await readFile('vendor/staticmesh/LICENSE', 'utf8');
+await build({
+  entryPoints: ['src/staticmesh.ts'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  globalName: '__RuneStaticMesh',
+  outfile: 'dist/rune-staticmesh.js',
+  target: ['es2020'],
+  banner: { js: `/* StaticMesh license:\n${staticMeshLicense}\n*/` },
+});
+console.log('Built dist/rune-staticmesh.js');
+
 // The embedded runner shares production expressions/actions; only browser effects differ.
 const { resolve } = await import('node:path');
 await build({

@@ -1,0 +1,137 @@
+#!RUNE
+
+# This example shows how to use StaticMesh to exchange messages between two browsers with no server in between.
+# The Rune server is only used to introduce the browsers to each other.
+# The example uses a simple invitation link that can be shared between the browsers.
+# StaticMesh is built on top of WebRTC, which is a peer-to-peer protocol for real-time communication.
+#
+# On the host computer, run this from the repository root:
+#   vectrune examples/rune-web/staticmesh.rune --bind 0.0.0.0 --port 8000 --lan-invites
+# Open http://localhost:8000/ or http://0.0.0.0:8000/ and create an invitation.
+# Rune prints the LAN URL and uses it in the invitation. Open the link on the other device
+# on the same network and join, then paste its response into the original tab.
+# Use --lan-invites=192.168.1.42 with your host's IPv4 address to pick an interface.
+
+import "parts/staticmesh-style.rune"
+
+@App
+name = StaticMesh Message Exchange
+type = REST
+
+@Frontend/rune-web
+path = %ROOT%
+page = exchange
+
+@StaticMesh/peer
+stun_servers: []
+on_link = shareLink
+on_connected = connectedToPeer
+on_disconnected = disconnectedFromPeer
+on_message = receiveMessage
+on_error = showError
+
+@Page/exchange
+title = StaticMesh Message Exchange
+logic = exchange
+style = staticmesh
+static_mesh = peer
+state:
+    connected = false
+    status = "Create an invitation, or open one from the other browser."
+    link = ""
+    linkLabel = ""
+    answer = ""
+    draft = ""
+    received = ""
+    errorMessage = ""
+view:
+    main:
+        header #instructions:
+            h1 "StaticMesh message exchange"
+            p "Create an invitation in browser A. Open it in browser B and join, then paste the response link back into browser A."
+        div .layout:
+            section .panel:
+                h2 "Connection"
+                p #status .status role=status "{status}"
+                div .actions:
+                    button .primary type=button disabled="{connected}" click="invite()" "Create invitation"
+                    button type=button disabled="{connected}" click="joinInvite()" "Join invitation"
+                    button type=button click="closeConnection()" "Close connection"
+                if link != "":
+                    label for=share-link "{linkLabel}"
+                    input #share-link type=text readonly=true value="{link}"
+                    button type=button click="copyLink()" "Copy link"
+                if link != "" && linkLabel == "Invitation link":
+                    label for=answer-link "Response link"
+                    input #answer-link type=text value="{answer}" on_input="setAnswer(this.value)" placeholder="Paste the link from browser B"
+                    button type=button click="acceptResponse()" "Accept response"
+                if errorMessage != "":
+                    p .error role=alert "{errorMessage}"
+            section .panel:
+                h2 "Peer messages"
+                if connected:
+                    label for=outgoing-message "Message"
+                    input #outgoing-message type=text value="{draft}" on_input="setDraft(this.value)"
+                    button .primary type=button click="sendMessage()" "Send"
+                else:
+                    p .muted "Connect to a peer to exchange messages."
+                if received != "":
+                    p #received .received aria-live=polite "Peer said: {received}"
+
+@Logic/exchange
+action invite():
+    errorMessage = ""
+    staticmesh.invite
+
+action joinInvite():
+    errorMessage = ""
+    staticmesh.join
+
+action setAnswer(value):
+    answer = value
+
+action acceptResponse():
+    errorMessage = ""
+    staticmesh.accept answer
+
+action copyLink():
+    clipboard.copy(link)
+
+action shareLink(url, kind):
+    link = url
+    if kind == "offer":
+        linkLabel = "Invitation link"
+        status = "Waiting for a response link."
+    else:
+        linkLabel = "Response to send back"
+        status = "Send the response link back to the creator."
+
+action connectedToPeer():
+    connected = true
+    link = ""
+    answer = ""
+    errorMessage = ""
+    status = "Connected"
+
+action disconnectedFromPeer():
+    connected = false
+    status = "Disconnected"
+    link = ""
+    answer = ""
+
+action setDraft(value):
+    draft = value
+
+action sendMessage():
+    errorMessage = ""
+    staticmesh.send {text: draft}
+
+action receiveMessage(packet):
+    received = packet.text
+
+action closeConnection():
+    errorMessage = ""
+    staticmesh.close
+
+action showError(error):
+    errorMessage = error.message

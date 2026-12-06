@@ -10673,6 +10673,18 @@ var __RuneWeb = (() => {
   function executeStatement(statement, locals) {
     const trimmed = String(statement || "").trim();
     if (!trimmed) return true;
+    const mesh = /^staticmesh\.(invite|join|accept|send|close)(?:\s+(.+))?$/.exec(trimmed);
+    if (mesh) {
+      const operation = mesh[1];
+      const argument = mesh[2];
+      if ((operation === "invite" || operation === "close") && argument || (operation === "send" || operation === "accept") && !argument) {
+        throw new Error(`Invalid arguments for staticmesh.${operation}`);
+      }
+      const command = ctx().staticMesh;
+      if (!command) throw new Error("This page does not declare static_mesh.");
+      command(operation, argument ? evaluateExpression2(argument, buildScope(locals, trimmed)) : void 0);
+      return true;
+    }
     if (storageAssignment(trimmed)) throw new Error("Storage I/O must be a top-level action step");
     if (parseFetchAssignment(trimmed)) {
       throw new Error(`'${trimmed}' is only supported as a top-level action step`);

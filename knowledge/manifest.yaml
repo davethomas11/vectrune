@@ -339,6 +339,12 @@ pages:
       - src/apps/rune_web/parser.rs
       - runtime/rune-web/src/events.ts
       - runtime/rune-web/src/statement.ts
+      - runtime/rune-web/src/staticmesh.ts
+      - src/apps/rune_web/staticmesh.rs
+      - examples/rune-web/staticmesh.rune
+      - examples/rune-web/staticmesh_handshake.rune
+      - examples/rune-web/parts/staticmesh-style.rune
+      - tests/browser/staticmesh.py
       - examples/rune-web/guide/
       - examples/games/space_invaders/
       - teaching_website/parts/pages/rune_web_guide.rune

@@ -1,0 +1,146 @@
+#!RUNE
+
+# This example shows how to use StaticMesh to exchange messages between two browsers with no server in between.
+# The Rune server exchanges connection details during setup and reconnection.
+# The example uses a simple invitation link that can be shared between the browsers.
+# StaticMesh is built on top of WebRTC, which is a peer-to-peer protocol for real-time communication.
+#
+# On the host computer, run this from the repository root:
+#   vectrune examples/rune-web/staticmesh_handshake.rune --bind 0.0.0.0 --port 8000 --lan-invites
+# Open http://localhost:8000/ or http://0.0.0.0:8000/ and send the invitation to
+# another device on the same network. Rune prints the LAN URL and uses it in the invitation.
+# Select Join invitation on the other device and keep both browser tabs open.
+# Use --lan-invites=192.168.1.42 with your host's IPv4 address to pick an interface.
+
+import "parts/staticmesh-style.rune"
+
+@App
+name = StaticMesh Short Invitations
+type = REST
+
+@Frontend/rune-web
+page = exchange
+
+@StaticMesh/peer
+handshake = true
+stun_servers: []
+on_link = shareLink
+on_connected = connectedToPeer
+on_disconnected = disconnectedFromPeer
+on_reconnecting = reconnectingToPeer
+on_reconnect_failed = reconnectFailed
+on_message = receiveMessage
+on_error = showError
+
+@Page/exchange
+title = StaticMesh Short Invitations
+logic = exchange
+style = staticmesh
+static_mesh = peer
+state:
+    connected = false
+    busy = false
+    recovering = false
+    status = "Create an invitation, or open one from the other browser."
+    link = ""
+    draft = ""
+    received = ""
+    errorMessage = ""
+view:
+    main:
+        header #instructions:
+            h1 "StaticMesh short invitations"
+            p "Create a link in browser A and open it in browser B. Select Join invitation there and keep both tabs open."
+        div .layout:
+            section .panel:
+                h2 "Connection"
+                p #status .status role=status "{status}"
+                div .actions:
+                    button .primary type=button disabled="{connected || busy}" click="invite()" "Create invitation"
+                    button type=button disabled="{connected || busy}" click="joinInvite()" "Join invitation"
+                    button type=button click="closeConnection()" "Close connection"
+                if link != "":
+                    label for=share-link "Invitation link"
+                    input #share-link type=text readonly=true value="{link}"
+                    button type=button click="copyLink()" "Copy link"
+                if errorMessage != "":
+                    p .error role=alert "{errorMessage}"
+            section .panel:
+                h2 "Peer messages"
+                if connected:
+                    label for=outgoing-message "Message"
+                    input #outgoing-message type=text value="{draft}" on_input="setDraft(this.value)"
+                    button .primary type=button click="sendMessage()" "Send"
+                else:
+                    p .muted "Keep both tabs open. StaticMesh automatically tries to reconnect after a drop."
+                if received != "":
+                    p #received .received aria-live=polite "Peer said: {received}"
+
+@Logic/exchange
+action invite():
+    errorMessage = ""
+    busy = true
+    status = "Preparing invitation…"
+    staticmesh.invite
+
+action joinInvite():
+    errorMessage = ""
+    busy = true
+    status = "Joining invitation…"
+    staticmesh.join
+
+action copyLink():
+    clipboard.copy(link)
+
+action shareLink(url, kind):
+    link = url
+    status = "Waiting for the other browser to join."
+
+action connectedToPeer():
+    connected = true
+    busy = false
+    recovering = false
+    link = ""
+    errorMessage = ""
+    status = "Connected"
+
+action disconnectedFromPeer():
+    connected = false
+    busy = false
+    recovering = false
+    status = "Disconnected"
+    link = ""
+
+action reconnectingToPeer():
+    connected = false
+    busy = true
+    recovering = true
+    status = "Reconnecting…"
+
+action reconnectFailed(error):
+    connected = false
+    busy = false
+    recovering = false
+    status = "Connection lost. Create a new invitation."
+    errorMessage = error.message
+
+action setDraft(value):
+    draft = value
+
+action sendMessage():
+    errorMessage = ""
+    staticmesh.send {text: draft}
+
+action receiveMessage(packet):
+    received = packet.text
+
+action closeConnection():
+    errorMessage = ""
+    staticmesh.close
+
+action showError(error):
+    errorMessage = error.message
+    if busy && recovering == false:
+        busy = false
+        link = ""
+        status = "Could not complete the handshake."
