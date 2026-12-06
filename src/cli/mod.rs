@@ -10,6 +10,7 @@ pub mod package_command;
 pub mod diagnostics;
 pub mod formatting;
 pub mod testing;
+pub mod tiny_rune;
 pub mod test_watch;
 pub mod calculate;
 pub mod knowledge;

@@ -4,7 +4,10 @@ use crate::rune_ast::Value;
 use serde_json::Value as JsonValue;
 use std::collections::{HashMap, HashSet};
 
-const MAX_DEPTH: usize = 64;
+#[path = "../../schema_validation.rs"]
+mod schema_validation;
+
+use self::schema_validation::MAX_DEPTH;
 
 fn identifier(text: &str) -> bool {
     let mut chars = text.chars();
@@ -69,51 +72,20 @@ fn validate_value(
     schemas: &HashMap<String, crate::rune_ast::Section>,
     depth: usize,
 ) -> Result<(), String> {
-    if depth > MAX_DEPTH {
-        return Err("verify: value nesting exceeds limit".into());
-    }
-    let object = value
-        .as_object()
-        .ok_or_else(|| format!("verify: expected an object for schema `{name}`"))?;
-    let schema = &schemas[name];
-    let mut fields: Vec<_> = schema.kv.iter().collect();
-    fields.sort_by_key(|(name, _)| *name);
-    for (field, typ) in fields {
-        let field_value = object
-            .get(field)
-            .ok_or_else(|| format!("verify: missing field `{field}`"))?;
-        let typ = typ.as_str().expect("schema checked").trim();
-        let inner = typ
-            .strip_prefix('[')
-            .and_then(|value| value.strip_suffix(']'));
-        if let Some(inner) = inner {
-            let items = field_value
-                .as_array()
-                .ok_or_else(|| format!("verify: field `{field}` must be an array"))?;
-            for item in items {
-                validate_type(item, inner.trim(), field, schemas, depth + 1)?;
-            }
-        } else {
-            validate_type(field_value, typ.trim(), field, schemas, depth + 1)?;
-        }
-    }
-    Ok(())
-}
-
-fn validate_type(
-    value: &JsonValue,
-    typ: &str,
-    field: &str,
-    schemas: &HashMap<String, crate::rune_ast::Section>,
-    depth: usize,
-) -> Result<(), String> {
-    match typ {
-        "string" if value.is_string() => Ok(()),
-        "number" if value.is_number() => Ok(()),
-        "bool" if value.is_boolean() => Ok(()),
-        "string" | "number" | "bool" => Err(format!("verify: field `{field}` type mismatch")),
-        _ => validate_value(value, typ, schemas, depth),
-    }
+    schema_validation::validate_value(
+        value,
+        name,
+        &|schema| {
+            let mut fields: Vec<_> = schemas[schema]
+                .kv
+                .iter()
+                .map(|(name, kind)| (name.as_str(), kind.as_str().expect("schema checked")))
+                .collect();
+            fields.sort_by_key(|(name, _)| *name);
+            fields
+        },
+        depth,
+    )
 }
 
 /// Parse a JSON source and validate it without mutating context on failure.

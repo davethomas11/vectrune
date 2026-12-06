@@ -1,0 +1,10 @@
+@App
+type = REST
+
+@Route/GET /health
+run:
+    respond 200 {"ok":true}
+
+@Route/GET /hello/{name}
+run:
+    respond 200 "Hello, {path.params.name}!"

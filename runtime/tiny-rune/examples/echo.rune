@@ -1,0 +1,11 @@
+@App
+type = REST
+
+@Route/GET /health
+run:
+    respond 200 {"ok":true}
+
+@Route/POST /echo
+run:
+    data = parse-json
+    respond 200 data

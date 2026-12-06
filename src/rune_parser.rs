@@ -337,7 +337,7 @@ fn merge_loaded(
     Ok(())
 }
 
-fn extract_imports(content: &str, source_name: &str) -> Result<(Vec<String>, String), LoadError> {
+pub(crate) fn extract_imports(content: &str, source_name: &str) -> Result<(Vec<String>, String), LoadError> {
     let mut imports = Vec::new();
     let mut stripped_lines = Vec::new();
     let mut imports_allowed = true;

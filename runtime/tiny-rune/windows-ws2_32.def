@@ -1,0 +1,17 @@
+LIBRARY WS2_32.dll
+EXPORTS
+    WSACleanup
+    WSAGetLastError
+    WSAStartup
+    accept
+    bind
+    closesocket
+    htonl
+    htons
+    ioctlsocket
+    listen
+    recv
+    send
+    setsockopt
+    shutdown
+    socket

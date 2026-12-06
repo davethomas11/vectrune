@@ -114,6 +114,17 @@ builtins:
     summary: Read JSON data from disk into runtime context.
     sources:
       - src/builtins/builtin/json.rs
+  - name: json.store
+    category: io
+    summary: Read or atomically mutate a single JSON object through a named json-file datasource.
+    aliases: []
+    notes:
+      - "The datasource declares type = json-file and a relative native_path ending in .json."
+      - "create, put, and patch take the raw body argument. Patch replaces supplied top-level fields."
+      - "Available in native Vectrune and Tiny Rune's Linux, macOS, and Windows targets."
+    sources:
+      - src/builtins/builtin/json_store.rs
+      - src/json_file.rs
   - name: rune.parse
     category: data
     summary: Parse Rune source text into structured sections `{ sections: [{ kind, name, path, kv, series }] }`.

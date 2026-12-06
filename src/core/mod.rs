@@ -358,6 +358,20 @@ fn split_comparison(expr: &str) -> Option<(&str, &str, &str)> {
     split_top_level_operator(expr, &["===", "!==", "==", "!=", ">=", "<=", ">", "<"])
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn tiny_numeric_condition(expr: &str) -> Option<(&str, &str, &str, f64)> {
+    let (lhs, operator, rhs) = split_comparison(strip_outer_parens(expr))?;
+    let (local, field) = lhs.split_once('.')?;
+    let identifier = |text: &str| {
+        let mut bytes = text.bytes();
+        bytes.next().is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+            && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    };
+    let threshold = rhs.parse::<f64>().ok()?;
+    (identifier(local) && identifier(field) && threshold.is_finite() && !matches!(operator, "===" | "!=="))
+        .then_some((local, field, operator, threshold))
+}
+
 fn comparison_operand(ctx: &Context, source: &str, it: Option<&JsonValue>) -> Option<JsonValue> {
     if let Some(value) = resolve_path(ctx, source, it) {
         return Some(value);
@@ -1188,7 +1202,7 @@ fn can_cast_to_i64(n: f64) -> bool {
 
 fn is_known_command_name(ctx: &Context, name: &str) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
-    if crate::native::dispatch::is_bound_command(name) {
+    if crate::native::dispatch::is_bound_command(name) || name == "json.store" {
         return true;
     }
     if ctx.contains_key(&format!("func:{}", name)) {

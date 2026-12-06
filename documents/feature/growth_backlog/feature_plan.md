@@ -42,6 +42,7 @@ Near-term signals to watch:
 
 1. **Starter templates**
    - REST starter
+   - [Tiny Rune microservice compiler profile](../../../knowledge/runtime/tiny-rest.md)
    - GraphQL starter
    - Rune-Web starter
    - Lambda starter

@@ -35,8 +35,17 @@ use std::process;
 use std::{env, fs};
 use tokio::net::TcpListener;
 
+fn main() -> anyhow::Result<()> {
+    let mut args = env::args_os();
+    // The internal build frontend needs neither the async runtime nor CLI startup.
+    if args.nth(1).is_some_and(|arg| arg == "tiny-rune-plan") && args.next().is_none() {
+        return cli::tiny_rune::run();
+    }
+    run_cli()
+}
+
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn run_cli() -> anyhow::Result<()> {
     if is_lambda_env() {
         log(
             LogLevel::Info,
@@ -58,6 +67,8 @@ async fn main() -> anyhow::Result<()> {
         .subcommand(cli::native::command())
         .subcommand(cli::package_command::command())
         .subcommand(cli::tvos::command())
+        .subcommand(cli::tiny_rune::command())
+        .subcommand(Command::new("tiny-rune-plan").hide(true))
         .arg(
             Arg::new("SCRIPT")
                 .help("Path to the .rune, .vect, or .vectrune script, directory, or '-' to read from STDIN")
@@ -380,6 +391,18 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let matches = command.get_matches();
+
+    if matches.subcommand_name() == Some("tiny-rune-plan") {
+        return cli::tiny_rune::run();
+    }
+
+    if let Some(("tiny", args)) = matches.subcommand() {
+        let status = cli::tiny_rune::run_command(args)?;
+        if status != 0 {
+            process::exit(status);
+        }
+        return Ok(());
+    }
 
     if let Some(("ascii", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);

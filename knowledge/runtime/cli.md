@@ -14,6 +14,10 @@ Common entrypoints include:
 - `vectrune <script.rune> --merge-with <spec>`
 - `vectrune --ai <prompt>`
 
+## Tiny Rune
+
+`vectrune tiny check app.rune` checks the Tiny Rune compiler profile. `vectrune tiny build app.rune` writes a Docker context with a Linux executable, a macOS executable with `--target macos`, a Windows x64 executable with `--target windows`, or an ARM64 QEMU kernel with `--target kernel`. Both commands default to Linux ARM64. Use `--arch native` to select the CPU architecture of the running Vectrune binary and `-o DIR` to set the build output directory. See [Tiny Rune](tiny-rest.md) for build commands and the supported profile.
+
 ## Editor workflow
 
 Install syntax highlighting for `.rune` documents and
