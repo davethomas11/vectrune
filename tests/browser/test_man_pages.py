@@ -74,6 +74,9 @@ class ManPageTests(unittest.TestCase):
             self.assertIn(f'"{version}"', cli)
             self.assertIn('Usage: vectrune', cli)
             self.assertIn('vectrune test', cli)
+            self.assertIn('vectrune tiny build', cli)
+            self.assertIn('vectrune tiny check', cli)
+            self.assertIn('Windows x64 .exe', cli)
             for command in ['vectrune ascii generate', 'vectrune ascii image',
                             'vectrune ascii text', 'vectrune ascii run']:
                 self.assertIn(command, cli)

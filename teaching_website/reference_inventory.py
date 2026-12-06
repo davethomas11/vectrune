@@ -122,7 +122,13 @@ def inventory(binary=None):
     if missing:
         raise ValueError('Document native builtins before publishing: ' + ', '.join(sorted(missing)))
     if binary:
-        entries += help_entries(binary)
+        documented_cli = {(entry['id'], entry['name']): entry for entry in entries if entry['category'] == 'cli'}
+        for entry in help_entries(binary):
+            documented = documented_cli.pop((entry['id'], entry['name']), None) if 'help' in entry else None
+            if documented is None:
+                entries.append(entry)
+            else:
+                documented['help'] = entry['help']
     keys = set()
     categories = {category['id'] for category in catalog['categories']}
     for entry in entries:

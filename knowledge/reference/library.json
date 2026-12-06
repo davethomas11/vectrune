@@ -259,7 +259,7 @@
     {
       "id": "tiny-check",
       "category": "cli",
-      "name": "Tiny Rune compatibility",
+      "name": "vectrune tiny check",
       "signature": "vectrune tiny check SOURCE [--target linux|macos|windows|kernel] [--arch arm64|amd64|native]",
       "summary": "Check a Rune file against the compiler profile for a Tiny Rune target.",
       "runtime": "Vectrune CLI with Python 3.10 or newer on PATH.",
@@ -277,7 +277,7 @@
         },
         {
           "name": "arch",
-          "description": "Target CPU architecture. Defaults to arm64. native uses the running Vectrune binary’s architecture."
+          "description": "Target CPU architecture. Defaults to amd64 for Windows and arm64 elsewhere. native uses the running Vectrune binary’s architecture."
         }
       ],
       "aliases": [],
@@ -290,25 +290,25 @@
     {
       "id": "tiny-build",
       "category": "cli",
-      "name": "Tiny Rune build",
+      "name": "vectrune tiny build",
       "signature": "vectrune tiny build SOURCE [--target linux|macos|windows|kernel] [--arch arm64|amd64|native] [-o DIR]",
       "summary": "Build a Tiny Rune Linux Docker context, native macOS or Windows executable, or ARM64 bare-metal kernel.",
-      "runtime": "Vectrune CLI with Python 3.10+, Clang, and LLD. JSON builds also use Cargo and a Rust target toolchain.",
+      "runtime": "Vectrune CLI with Python 3.10+. Windows uses Zig, macOS uses the Apple SDK, and Linux and the QEMU kernel use Clang and LLD. JSON builds also use Cargo and a Rust target toolchain.",
       "sources": [
         "src/cli/tiny_rune.rs",
         "runtime/tiny-rune/build.py"
       ],
-      "returns": "Writes rootfs/vectrune-rest with a Docker context for Linux, vectrune-rest for macOS, or vectrune-kernel.elf for QEMU.",
+      "returns": "Writes rootfs/vectrune-rest with a Docker context for Linux, vectrune-rest for macOS, vectrune-rest.exe for Windows, or vectrune-kernel.elf for QEMU.",
       "errors": "Reports unsupported source features and target combinations using the same diagnostics as tiny check.",
       "example": "vectrune tiny build app.rune --arch native -o tiny-build",
       "parameters": [
         {
           "name": "target",
-          "description": "linux, macos, or kernel. Defaults to linux."
+          "description": "linux, macos, windows, or kernel. Defaults to linux."
         },
         {
           "name": "arch",
-          "description": "Target CPU architecture. Defaults to arm64."
+          "description": "Target CPU architecture. Defaults to amd64 for Windows and arm64 elsewhere."
         },
         {
           "name": "output",
