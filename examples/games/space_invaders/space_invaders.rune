@@ -34,13 +34,13 @@ view:
                 div .player style="left: calc({player.x} * 100% / 480);":
                     div .player-canon
 
-                # Player Lasers
-                div .bullet <- bullet in bullets:
-                    style = "left: calc({bullet.x} * 100% / 480); top: calc({bullet.y} * 100% / 460);"
+                # Keep growing and shrinking laser lists separate from the fleet.
+                div .projectiles:
+                    div .bullet <- bullet in bullets:
+                        style = "left: calc({bullet.x} * 100% / 480); top: calc({bullet.y} * 100% / 460);"
 
-                # Alien Lasers
-                div .alien-bullet <- ab in alien_bullets:
-                    style = "left: calc({ab.x} * 100% / 480); top: calc({ab.y} * 100% / 460);"
+                    div .alien-bullet <- ab in alien_bullets:
+                        style = "left: calc({ab.x} * 100% / 480); top: calc({ab.y} * 100% / 460);"
 
                 # Invader Grid
                 div .alien .type-{alien.type} style="left: calc({alien.x} * 100% / 480); top: calc({alien.y} * 100% / 460); display: {alien.alive ? 'flex' : 'none'};" <- alien in aliens:

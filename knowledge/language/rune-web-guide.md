@@ -330,7 +330,13 @@ The [VectRaiders arcade](../../examples/games/space_invaders/space_invaders.rune
 
 Cabinet width also respects available viewport height, leaving space for its header and controls. Short landscape views use compact labels and keep touch controls at least 44 pixels high. Both the Games page and Example Lab use the same bounded preview height. The teaching document can scroll normally; the game iframe fits its entire cabinet without an internal scrollbar.
 
+VectRaiders renders projectiles in their own container so adding or removing a shot preserves the invaders' DOM nodes and their CSS transitions. Horizontal movement interpolates over the 40 ms game tick, while the drop at a turn interpolates over 100 ms.
+
 Run `python3 tests/browser/space_invaders.py` to verify both placements in three locales at six viewport sizes. Use `--browser webkit` to check Safari-style rendering, and `--url https://vectrune.com` for a deployed-site check. It verifies arena and entity bounds, iframe overflow, touch targets, movement, firing and keyboard input.
+
+In the [VectWorms score](../../examples/games/vectworms/parts/sound.rune), the lead, bass and drums each fill four bars in 4/4, including rests. Keep looping tracks within the intended bar count because Rune-Web rounds the longest track up to a full bar.
+
+Run `python3 tests/browser/arcade_regressions.py --site-dir _site` to check the fleet's transitions when a shot expires at a turn and verify that VectWorms loops after four bars.
 
 ## Run and verify
 

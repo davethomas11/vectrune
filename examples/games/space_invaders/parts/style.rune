@@ -131,7 +131,7 @@ rules:
         center = xy
         font-size = clamp(6px, 2.916667cqw, 14px)
         weight = bold
-        transition = top 0.1s linear, left 0.1s linear
+        transition = top 100ms linear, left 40ms linear
 
     .alien.type-1:
         background = {neon_pink}
@@ -147,6 +147,9 @@ rules:
         background = {neon_yellow}
         glow = {neon_yellow} 10px
         color = {arena_bg}
+
+    .projectiles:
+        abs = inset
 
     .bullet:
         use = (game-entity)
