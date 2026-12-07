@@ -47,7 +47,7 @@ bass:
     C2:4 G2:4 C2:4 G2:4                           # Bar 1: Walking groove
     E2:4 B2:4 E2:4 B2:4                           # Bar 2
     F2:4 C3:4 G2:4 D3:4                           # Bar 3
-    C2:4 G2:4 C2:2 -:4                            # Bar 4
+    C2:4 G2:4 C2:2                                # Bar 4
 
 drums:
     kick:4 snare:4 kick:8 kick:8 snare:4          # Bar 1: Syncopated beat
