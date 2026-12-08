@@ -359,6 +359,10 @@ export class Sprite2DEngine {
       this.invoke('onClick', [x, y]);
       return true;
     }
+    if (status === 'playing' && this.context.actionDefinitions.onPlayClick) {
+      this.invoke('onPlayClick', [x, y]);
+      return this.app.state.status !== 'playing';
+    }
     if (status !== 'playing') {
       this.start();
       return true;

@@ -1,0 +1,114 @@
+@Logic/evergreen
+state:
+    entry_ticks = 0
+    entry_fade_ticks = 0
+    entry_duration = 20
+    entry_fade_duration = 10
+    dungeon_entry_front = 43
+    cave_entry_front = 63
+    stair_entry_front = 22
+    entry_target = null
+
+action check_walk_in(previous_x, previous_y):
+    stop when entry_ticks > 0 || player.y > previous_y || (player.x == previous_x && player.y == previous_y)
+    if room == "dungeon":
+        if player.y < previous_y && region <= 1 && !final_dungeon && !cave_active:
+            x = region == 0 ? grove_stairs_x : warp_stairs_x
+            y = region == 0 ? grove_stairs_y : warp_stairs_y
+            if abs(player.x-x) <= 22 && previous_y >= y+stair_entry_front && player.y < y+stair_entry_front:
+                call begin_walk_in "stairs", region, x, y
+        stop
+    for gate in entrances:
+        if abs(player.x-gate.x) <= 38:
+            call check_dungeon_front "dungeon", gate.region, gate.x, gate.y, previous_x, previous_y
+            stop when entry_ticks > 0
+    if abs(player.x-final_gate_x) <= 43:
+        call check_dungeon_front "crown", 0, final_gate_x, final_gate_y, previous_x, previous_y
+        stop when entry_ticks > 0
+    stop when player.y >= previous_y
+    for cave, i in caves:
+        if profile.caves[i] && abs(player.x-cave.x) <= 29
+            && previous_y >= cave.y+cave_entry_front && player.y < cave.y+cave_entry_front:
+            call begin_walk_in "cave", i, cave.x, cave.y
+            stop
+
+action check_dungeon_front(kind, index, x, y, previous_x, previous_y):
+    stop when player.y < y || player.y > y + dungeon_entry_front
+    moving_in = player.y < previous_y
+    lining_up = player.y <= y + 20 && abs(previous_x-x) > 24 && abs(player.x-x) <= 24
+    if moving_in || lining_up:
+        call begin_walk_in kind, index, x, y
+
+action begin_walk_in(kind, index, x, y):
+    call dismount_horse
+    if kind == "dungeon" || kind == "crown":
+        call select_entrance_checkpoint (kind == "crown" ? 5 : index)
+    entry_target = {"kind":kind,"index":index,"x":x,"y":y,"from_x":player.x,"from_y":player.y}
+    entry_ticks = entry_duration
+    entry_fade_ticks = 0
+    face_x = 0
+    face_y = -1
+    player_turn_angle = 270
+    player_turn_step = 0
+    hurt_ticks = 0
+    sword_ticks = 0
+    call cancel_charged_sword
+    dodge_ticks = 0
+    dodge_landing_ticks = 0
+    sword_buffer = 0
+    dodge_buffer = 0
+    guarding = false
+    chat_ticks = 0
+    story_active = false
+    call cancel_tool
+    sound.play (kind == "stairs" ? "step_stone" : "step_earth")
+
+action advance_walk_in:
+    entry_ticks -= 1
+    door = entry_target
+    progress = 1 - entry_ticks / entry_duration
+    player.x = door.from_x + (door.x-door.from_x) * min(1, progress*2)
+    inside_y = door.kind == "cave" ? door.y+17 : door.y-11
+    player.y = door.from_y + (inside_y-door.from_y)*progress
+    pip.x += (player.x-19-pip.x)*0.23
+    pip.y += (player.y+7-pip.y)*0.23
+    if entry_ticks == 10:
+        sound.play "step_stone"
+    stop when entry_ticks > 0
+    if door.kind == "dungeon":
+        return_x = door.x
+        return_y = door.y + 65
+        final_dungeon = false
+        call travel "dungeon", door.index
+    else if door.kind == "cave":
+        call enter_cave door.index
+    else if door.kind == "crown":
+        call enter_final
+    else:
+        call enter_secret_cellar door.index
+    player.alpha = 1
+    pip.alpha = 0.85
+    entry_fade_ticks = entry_fade_duration
+
+action walk_in_hud:
+    alpha = entry_fade_ticks / entry_fade_duration
+    if entry_ticks > 0:
+        progress = 1 - entry_ticks / entry_duration
+        alpha = clamp((progress-0.44)/0.56,0,1)
+    stop when alpha <= 0
+    hud.push({"kind":"rect","id":"walk_in_fade","x":0,"y":80,"w":960,"h":456,"fill":"#101f23","alpha":alpha*0.93})
+
+action entry_approach_labels:
+    if room == "dungeon":
+        if region <= 1 && !final_dungeon && !cave_active:
+            x = region == 0 ? grove_stairs_x : warp_stairs_x
+            y = region == 0 ? grove_stairs_y : warp_stairs_y
+            if abs(player.x-x) < 67 && abs(player.y-y) < 62:
+                effects.push({"kind":"text","id":"stair_walk_in","x":x,"y":y+51,
+                    "text":"WALK DOWN","size":10,"align":"center","fill":"#f3dfab"})
+        stop
+    for cave, i in caves:
+        if abs(player.x-cave.x) < 145 && abs(player.y-cave.y-45) < 105:
+            effects.push({"kind":"text","id":"cave_walk_in","x":cave.x,"y":cave.y+105,
+                "text":profile.caves[i] ? cave.name+" · WALK IN" : "SEALED · BOMB THE CRACKED STONE",
+                "size":12,"align":"center","fill":"#e9d7ab"})

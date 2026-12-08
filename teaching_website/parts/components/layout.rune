@@ -34,6 +34,7 @@ view:
                     "neon-circuit"    -> NeonCircuitPage
                     "glowtide-aquarium" -> GlowtideAquariumPage
                     "star-viper"      -> StarViperPage
+                    "evergreen"       -> EvergreenPage
                     "studio"          -> RuneStudioPage
                     "music"           -> RuneStudioPage
                     "model-studio"    -> ModelStudioPage

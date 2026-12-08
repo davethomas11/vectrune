@@ -1,0 +1,70 @@
+@Logic/evergreen
+action draw_guardian_hazard(hazard):
+    active = hazard.age > hazard.warning
+    pulse = 0.5 + sin(hazard.age * 20) * 0.5
+    if hazard.kind == "mirror" || hazard.kind == "root":
+        mirror = hazard.kind == "mirror"
+        for i in range(0, 10):
+            flicker = sin(hazard.age * 34 + i * 57)
+            x = mirror ? hazard.x : hazard.x - 72 + i * 16
+            y = mirror ? 190 + i * 32 : hazard.y
+            if !active:
+                effects.push({
+                    "kind": "circle", "id": "boss_cast_mote", "x": x + flicker * (mirror ? 6 : 3),
+                    "y": y - 5 - pulse * 6, "r": 2 + pulse * 2,
+                    "fill": hazard.color, "alpha": 0.48 + pulse * 0.35
+                })
+            else if mirror:
+                effects.push({"sprite":"hazard/blue_fire","id":"boss_blue_fire","x":x,"y":y,"sx":0.74,"sy":1 + flicker * 0.13,"alpha":0.76 + pulse * 0.24})
+            else:
+                rise = 12 + (1 + flicker) * 7
+                effects.push({"kind":"poly","points":[[x-8,y+10],[x+2,y-rise],[x+8,y+8]],"fill":"#c5c482","alpha":0.55 + pulse * 0.28})
+        stop
+    if !active:
+        for i in range(0, 7):
+            angle = i * 137 + hazard.age * 3
+            distance = hazard.radius * (0.4 + i % 3 * 0.22)
+            effects.push({
+                "kind": "ellipse", "id": "boss_cast_mote",
+                "x": hazard.x + cos(angle) * distance,
+                "y": hazard.y + sin(angle) * distance - pulse * 6,
+                "rx": 2 + pulse * 2, "ry": hazard.kind == "wave" ? 2 : 4,
+                "fill": hazard.color, "alpha": 0.52 + pulse * 0.27
+            })
+        stop
+    if hazard.kind == "wave":
+        effects.push({"kind":"ring","x":hazard.x,"y":hazard.y,"r":hazard.radius,"stroke":hazard.color,"width":4,"alpha":0.5})
+        effects.push({"kind":"ring","x":hazard.x,"y":hazard.y,"r":max(1,hazard.radius - 9),"stroke":"#c3eeec","width":2,"alpha":0.29 + 0.22 * pulse})
+        effects.push({"kind":"ring","x":hazard.x,"y":hazard.y,"r":hazard.radius + 7,"stroke":"#84c4d4","width":3,"alpha":0.24})
+    else:
+        effects.push({"kind":"ellipse","x":hazard.x,"y":hazard.y,"rx":hazard.radius,"ry":hazard.radius,"fill":hazard.color,"alpha":0.26})
+        for i in range(0,5):
+            angle = i * 72 + hazard.age * 4
+            x = hazard.x + cos(angle) * hazard.radius * 0.52
+            y = hazard.y + sin(angle) * hazard.radius * 0.52
+            if hazard.kind == "ember":
+                effects.push({"sprite":"hazard/ember_fire","x":x,"y":y,"scale":0.54 + 0.12 * pulse,"alpha":0.85})
+            else:
+                effects.push({"kind":"poly","points":[[x-5,y+4],[x+sin(hazard.age*19+i*57)*7,y-12],[x+5,y+4]],"fill":"#e0e0a5","alpha":0.56 + 0.3 * pulse})
+
+@Sprite/hazard/blue_fire
+size = [38, 52]
+origin = [19, 37]
+defs:
+    flame = linear(18 3 -> 20 50, #2f88d000 0, #69bff1b9 0.36, #a9eaff 0.7, #3873b462 1)
+    core = linear(18 16 -> 18 46, #6ed4ff22 0, #e6fbff 0.48, #87d5f0ad 1)
+    foot = linear(0 40 -> 0 47, #95d7f6ad 0, #95d7f677 1)
+    spark = linear(0 4 -> 0 8, #c7eff5a0 0, #a5deed6e 1)
+shapes:
+    path "M 2 39 Q 5 28 13 24 Q 18 15 14 5 Q 27 11 27 22 Q 35 17 34 11 Q 42 29 34 40 Q 27 49 12 46 Z" fill=flame
+    path "M 11 38 Q 14 28 20 26 Q 25 21 23 15 Q 33 23 29 40 Q 25 46 14 43 Z" fill=core
+    ellipse 20 43 13 3 fill=foot
+    circle 30 6 2 fill=spark
+
+@Sprite/hazard/ember_fire
+extends = hazard/blue_fire
+defs:
+    flame = linear(18 3 -> 20 50, #e0703200 0, #eb9066bb 0.36, #ffbb7b 0.7, #e8734a62 1)
+    core = linear(18 16 -> 18 46, #e99b6722 0, #fff0b3 0.48, #e9aa70ad 1)
+    foot = linear(0 40 -> 0 47, #ffbb74ad 0, #d782496e 1)
+    spark = linear(0 4 -> 0 8, #fff0b5b0 0, #ef9c6c6e 1)

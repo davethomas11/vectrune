@@ -1,0 +1,71 @@
+@Logic/evergreen
+action count_monster_guards(group,index):
+    ward_guards = 0
+    for guard in enemies:
+        if guard.visible && (group == "room"
+            || (group == "sanctum" && !guard.boss)
+            || (group == "cache" && guard.discovery == index)
+            || (group == "horse" && guard.horse_guard)
+            || (group == "prison" && guard.troll)):
+            ward_guards += 1
+
+action age_monster_wards:
+    for site in landmarks:
+        if site.ward_ticks > 0:
+            site.ward_ticks -= 1
+
+action draw_monster_wards:
+    for site in landmarks:
+        if abs(site.x-player.x) < 590 && abs(site.y-player.y) < 440:
+            group = ""
+            width = 1
+            height = 1
+            if site.kind == "guard_seal" && site.visible:
+                group = "sanctum"
+                width = 0.72
+                height = 1.43
+            else if site.kind == "horse_tether" && !profile.horse_rescued:
+                group = "horse"
+                width = 1.28
+                height = 1.1
+            else if site.kind == "field_cache" && !profile.field_caches[site.index]:
+                group = "cache"
+            else if site.kind == "treasure" && !profile.treasures[site.cave]:
+                group = "room"
+            else if site.kind == "grove_chest" && !profile.grove_chest:
+                group = "room"
+            else if site.kind == "warp_chest" && !profile.warp_stone:
+                group = "room"
+            else if site.kind == "smith_cage" && !profile.smith_rescued:
+                group = "prison"
+            else if site.sprite == "altar":
+                group = "room"
+                width = 1.14
+            ward_guards = 0
+            if group != "":
+                call count_monster_guards group,site.index
+            if ward_guards > 0:
+                site.ward_ticks = 14
+                site.ward_width = width
+                site.ward_height = height
+            if site.ward_ticks > 0:
+                opacity = site.ward_ticks/14
+                lighting.push({"sprite":"ward/monster","id":"monster_ward_"+site.kind,
+                    "x":site.x,"y":site.y,"sx":site.ward_width,"sy":site.ward_height,
+                    "alpha":opacity*(0.82+sin(clock*4+site.x)*0.12)})
+                if ward_guards > 0 && abs(site.x-player.x) < 138 && abs(site.y-player.y) < 105:
+                    effects.push({"kind":"text","id":"monster_ward_status","x":site.x,"y":site.y+23,
+                        "size":10,"align":"center","text":"WARD ACTIVE","fill":"#e7c4ff"})
+
+@Sprite/ward/monster
+size = [140,119]
+origin = [70,105]
+defs:
+    haze = radial(70 63 63, #c27bfa72 0, #8f52c042 0.62, #70449400 1)
+shapes:
+    ellipse 70 65 63 52 fill=haze
+    ellipse 70 103 44 10 fill=none stroke=#bd88ef/2 opacity=0.72
+    ellipse 70 103 38 6 fill=none stroke=#eac6fb/1 opacity=0.4
+    path "M 35 101 C 31 79 41 52 70 18 C 98 53 109 79 105 101" fill=none stroke=#a66ce2/2 opacity=0.76
+    path "M 46 99 Q 42 67 70 30 Q 98 67 94 99 M 20 100 Q 20 78 38 65 M 120 100 Q 120 78 102 65" fill=none stroke=#d4aaf6/1.2 opacity=0.75
+    path "M 70 12 L 75 18 L 70 24 L 65 18 Z M 33 62 L 36 66 L 33 70 L 30 66 Z M 107 62 L 110 66 L 107 70 L 104 66 Z" fill=#e7c1fc

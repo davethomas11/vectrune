@@ -1,0 +1,125 @@
+@Logic/evergreen
+state:
+    restoration_points = []
+    restoration_radius = 64
+    dungeon_restoration_radius = 180
+
+action build_restoration_points:
+    restoration_points = []
+    for gate in entrances:
+        call add_restoration_point gate.region, gate.x+105, gate.y+88, dungeons[gate.region]
+    call add_restoration_point 5, final_gate_x+105, final_gate_y+88, "Crown of Remembering"
+    call add_restoration_point 6, shop_x-111, shop_y+23, "Mirsklight Outfitters"
+    call add_restoration_point 7, tree_x-115, tree_y+36, "Mirsklight Tree"
+
+action add_restoration_point(index, x, y, name):
+    sprite = profile.active_checkpoint == index ? "checkpoint/active" : (profile.checkpoints[index] ? "checkpoint/lit" : "checkpoint/stone")
+    radius = index <= 5 ? dungeon_restoration_radius : restoration_radius
+    point = {"sprite":sprite,"kind":"restoration_point","index":index,"name":name,"x":x,"y":y,"radius":radius}
+    call clear_item_approach x,y,52
+    restoration_points.push(point)
+    all_landmarks.push(point)
+
+action use_restoration_point(point):
+    was_active = profile.active_checkpoint == point.index
+    stop when was_active && hp == max_hp
+    profile.checkpoints[point.index] = true
+    profile.active_checkpoint = point.index
+    for site in restoration_points:
+        site.sprite = site.index == point.index ? "checkpoint/active" : (profile.checkpoints[site.index] ? "checkpoint/lit" : "checkpoint/stone")
+    call burst point.x,point.y-18,"#e8e7a1"
+    sound.play "heal"
+    hp = max_hp
+    notice = was_active ? "Light restored at your checkpoint." : "Restoration point set. You will return here if you fall."
+    notice_ticks = 280
+
+action check_restoration_contact(previous_x, previous_y):
+    stop when room == "dungeon" || (player.x == previous_x && player.y == previous_y)
+    for point in restoration_points:
+        radius_sq = point.radius * point.radius
+        dx = player.x - point.x
+        dy = player.y - point.y
+        if dx*dx + dy*dy <= radius_sq:
+            previous_dx = previous_x - point.x
+            previous_dy = previous_y - point.y
+            if previous_dx*previous_dx + previous_dy*previous_dy > radius_sq:
+                call use_restoration_point point
+            stop
+
+action select_entrance_checkpoint(index):
+    stop when profile.active_checkpoint == index
+    for point in restoration_points:
+        if point.index == index:
+            call use_restoration_point point
+            break
+
+action place_at_restoration_point(returning_from_defeat):
+    spawn_site = null
+    for site in restoration_points:
+        if site.index == profile.active_checkpoint && profile.checkpoints[site.index]:
+            spawn_site = site
+            break
+    stop when spawn_site == null
+    player.x = spawn_site.x
+    player.y = spawn_site.y + 30
+    pip.x = player.x - 28
+    pip.y = player.y - 8
+    camera_snap = true
+    call locate_player
+    music_village = room == "village"
+    music_region = region
+    notice = returning_from_defeat ? "You lost " + fallen_gold + " gold. Pip brings you back to your restoration point." : "You continue at your restoration point near " + spawn_site.name + "."
+
+action show_restoration_points:
+    stop when room == "dungeon"
+    for site in restoration_points:
+        if abs(player.x-site.x) < max(154,site.radius) && abs(player.y-site.y) < max(135,site.radius):
+            effects.push({"kind":"text","id":"restoration_point_label","x":site.x,"y":site.y+17,"size":10,"align":"center",
+                "text":site.index == profile.active_checkpoint ? "ACTIVE CHECKPOINT" : "RESTORATION STONE",
+                "fill":site.index == profile.active_checkpoint ? "#f7e5a2" : "#c9d8bd"})
+            if profile.checkpoints[site.index]:
+                pulse = 0.34+sin(clock*2.8)*0.09
+                lighting.push({"sprite":"glow","x":site.x,"y":site.y-30,"scale":site.index == profile.active_checkpoint ? 0.9 : 0.63,"alpha":pulse})
+
+@Sprite/checkpoint/stone
+size = [62, 74]
+origin = [31, 62]
+shapes:
+    ellipse 31 63 28 8 fill=#17322c opacity=0.55
+    path "M 7 60 L 10 52 L 22 47 L 42 47 L 53 52 L 56 61 Q 31 69 7 60 Z" fill=#657768 stroke=#a9aa85/1.5
+    path "M 17 51 L 19 21 L 31 11 L 44 21 L 45 51 Q 31 58 17 51 Z" fill=#627571 stroke=#b6b89b/2
+    path "M 20 24 L 31 15 L 42 24 L 42 47 L 31 53 L 20 47 Z" fill=#3c5654 stroke=#7d8f78/1
+    path "M 31 23 L 39 34 L 31 45 L 23 34 Z" fill=#384e50 stroke=#a5ad8f/1.5
+    path "M 26 34 H 36 M 31 29 V 39" fill=none stroke=#71867a/1.2 cap=round
+
+@Sprite/checkpoint/lit
+extends = checkpoint/stone
+shapes:
+    path "M 31 23 L 39 34 L 31 45 L 23 34 Z" fill=#789e82 stroke=#c2dfae/1.5
+    path "M 26 34 H 36 M 31 29 V 39" fill=none stroke=#e5eaba/1.5 cap=round
+
+@Sprite/checkpoint/active
+extends = checkpoint/lit
+defs:
+    warmth = radial(31 34 25, #f6e5ab90 0, #e0c88200 1)
+shapes:
+    circle 31 34 25 fill=warmth
+    path "M 31 23 L 39 34 L 31 45 L 23 34 Z" fill=#b89758 stroke=#ffeaad/1.5
+    path "M 26 34 H 36 M 31 29 V 39" fill=none stroke=#fff3c4/1.7 cap=round
+
+@Sprite/checkpoint/map
+size = [20, 20]
+origin = [10, 10]
+defs:
+    stone = linear(0 0 -> 0 20, #385d50 0, #2e4a43 1)
+    rim = linear(0 0 -> 0 20, #d3edc0 0, #88b8a2 1)
+shapes:
+    path "M 3 16 L 3 7 L 10 2 L 17 7 L 17 16 Z" fill=stone stroke=#183332/4
+    path "M 3 16 L 3 7 L 10 2 L 17 7 L 17 16 Z" fill=stone stroke=rim/1.5
+    path "M 7 10 H 13 M 10 7 V 13" fill=none stroke=rim/2 cap=round
+
+@Sprite/checkpoint/map/active
+extends = checkpoint/map
+defs:
+    stone = linear(0 0 -> 0 20, #705939 0, #504232 1)
+    rim = linear(0 0 -> 0 20, #fff0af 0, #e2bc68 1)

@@ -1,0 +1,151 @@
+@Logic/evergreen
+state:
+    wizard_x = 3970
+    wizard_y = 2965
+    spell_names = ["PIP'S FLASH", "ROOT WARD"]
+    spell_icons = ["item/flash", "item/ward"]
+    magic_prices = [26, 34, 8, 0]
+    magic_cd = 0
+    flash_ticks = 0
+    flash_x = 0
+    flash_y = 0
+    ward_ticks = 0
+
+action build_wizard_tower:
+    call clear_item_approach wizard_x, wizard_y, 145
+    call build_trail [[3930,2675],[3910,2800],[3970,2965]], true
+    all_landmarks.push({"sprite": "tower/wizard", "x": wizard_x, "y": wizard_y, "kind": "wizard"})
+    all_walls.push({"x": wizard_x - 58, "y": wizard_y - 72, "w": 116, "h": 42})
+
+action open_magic_shop:
+    call open_catalog true
+
+action buy_magic(index):
+    if index == 3:
+        call close_shop
+        stop
+    stop when index < 0 || index > 2
+    known = profile.spells[0] || profile.spells[1]
+    if index < 2 && profile.spells[index]:
+        notice = "You already know that spell."
+    else if index == 2 && !known:
+        notice = "Learn a spell before buying glowdust."
+    else if index == 2 && profile.glowdust > 6:
+        notice = "Your pouch holds at most nine charges."
+    else if profile.gold < magic_prices[index]:
+        notice = "You need more gold for that purchase."
+    else:
+        profile.gold -= magic_prices[index]
+        if index < 2:
+            profile.spells[index] = true
+            profile.spell = index
+            profile.glowdust = min(9, profile.glowdust + 3)
+            notice = "Spell learned. C / CAST uses one charge of glowdust."
+        else:
+            profile.glowdust += 3
+            notice = "Refilled three charges of glowdust."
+        sound.play "memory"
+    call refresh_hud
+
+action select_spell(index):
+    stop when !profile.spells[index] || (status != "playing" && menu != "satchel")
+    profile.spell = index
+    call refresh_hud
+
+action cycle_spell:
+    call select_spell 1 - profile.spell
+
+action reset_magic:
+    magic_cd = 0
+    flash_ticks = 0
+    ward_ticks = 0
+
+action cast_magic:
+    stop when status != "playing" || menu != "" || magic_cd > 0 || sword_ticks > 0 || spin_ticks > 0 || spin_charge > 0 || dodge_ticks > 0 || tool_ticks > 0
+    spell = profile.spell
+    if !profile.spells[spell]:
+        notice = "Learn magic at the wizard tower on the southern road."
+        notice_ticks = 210
+        call refresh_hud
+        stop
+    if spell == 1 && ward_ticks > 0:
+        stop
+    if profile.glowdust == 0:
+        notice = "Out of glowdust. The wizard sells refills."
+        notice_ticks = 180
+        call refresh_hud
+        stop
+    call dismount_horse
+    profile.glowdust -= 1
+    magic_cd = 45
+    if spell == 1:
+        ward_ticks = 300
+        sound.play "ward"
+    else:
+        flash_x = player.x
+        flash_y = player.y
+        flash_ticks = 24
+        sound.play "magic_flash"
+        for enemy in enemies:
+            dx = enemy.x - player.x
+            dy = enemy.y - player.y
+            distance = max(1, sqrt(dx * dx + dy * dy))
+            if enemy.visible && distance < 100:
+                call hit_enemy enemy, 1, dx / distance, dy / distance
+                if enemy.visible && !enemy.boss:
+                    enemy.timer = 72
+        for shot in projectiles:
+            if shot.kind == "spit" && (shot.x - player.x) * (shot.x - player.x) + (shot.y - player.y) * (shot.y - player.y) < 10000:
+                shot.visible = false
+    call refresh_hud
+
+action magic_hud:
+    if flash_ticks > 0:
+        effects.push({"kind":"ring","x":flash_x,"y":flash_y,"r":100 * (1 - flash_ticks / 30),"stroke":"#c1f3d8","width":3,"alpha":flash_ticks / 24})
+    if ward_ticks > 0:
+        effects.push({"kind":"ring","x":player.x,"y":player.y-17,"r":30,"stroke":"#edd99f","width":2,"alpha":min(0.65, ward_ticks / 60)})
+    if profile.spells[profile.spell]:
+        hud.push({"sprite":spell_icons[profile.spell],"id":"equipped_spell","x":719,"y":29,"scale":0.53,"alpha":magic_cd > 0 ? 0.55 : 1})
+        hud.push({"kind":"text","x":738,"y":29,"text":profile.glowdust + " / C","size":11,"fill":"#c0e6ce"})
+
+@Sprite/item/flash
+size = [40, 40]
+origin = [20, 20]
+shapes:
+    circle 20 20 17 fill=#224847 stroke=#9bcfb9/2
+    path "M 20 4 L 23 16 L 35 20 L 23 24 L 20 36 L 16 24 L 5 20 L 16 16 Z" fill=#b4e8cb stroke=#eaf4c6/1
+    circle 20 20 4 fill=#fff3bf
+
+@Sprite/item/ward
+size = [40, 40]
+origin = [20, 20]
+shapes:
+    path "M 20 3 Q 27 9 35 9 L 33 24 Q 28 33 20 37 Q 12 33 7 24 L 5 9 Q 13 9 20 3 Z" fill=#8d7750 stroke=#ebd8a5/2
+    path "M 20 10 L 20 28 M 20 18 Q 10 18 11 13 Q 18 13 20 18 M 20 21 Q 29 21 29 15 Q 23 15 20 21" fill=none stroke=#f4ecc0/2
+
+@Sprite/item/glowdust
+extends = item/potion
+shapes:
+    path "M 7 27 Q 18 24 29 27 L 29 32 Q 24 38 18 37 Q 11 38 7 32 Z" fill=#a8dbd2
+    circle 16 31 2 fill=#f5e6a6
+    circle 23 28 1.8 fill=#fff4c2
+
+@Sprite/tower/wizard
+size = [164, 228]
+origin = [82, 205]
+defs:
+    brick = linear(34 65 -> 130 66, #a7ac93 0, #697d73 0.5, #344c50 1)
+    roof = linear(32 43 -> 132 86, #71939a 0, #4a636f 0.5, #283948 1)
+    light = radial(83 167 24, #ffe9a9 0, #bf9763 0.63, #51493c 1)
+shapes:
+    ellipse 82 206 78 15 fill=#172e32a0
+    path "M 35 197 L 39 75 L 124 75 L 130 196 Q 88 215 35 197 Z" fill=brick stroke=#2f4244/3
+    path "M 37 84 Q 71 54 84 9 Q 95 51 130 84 Q 90 97 37 84 Z" fill=roof stroke=#263941/3
+    path "M 51 79 Q 75 64 84 27 M 58 88 Q 80 72 89 46 M 90 90 Q 91 63 89 46 M 114 85 L 99 58" fill=none stroke=#a1b0a5/2 opacity=0.65
+    path "M 41 106 L 120 104 M 39 130 L 124 127 M 38 154 L 125 151 M 36 179 L 128 176 M 59 105 L 58 129 M 104 129 L 106 151 M 53 153 L 51 178 M 111 178 L 115 202" fill=none stroke=#394e4c/2 opacity=0.68
+    path "M 73 127 L 73 107 Q 82 93 92 106 L 92 127 Z" fill=#e9d29b stroke=#334644/3
+    path "M 82 101 L 82 127 M 74 117 L 92 117" fill=none stroke=#7a684a/1.5
+    path "M 65 202 L 65 169 Q 82 143 100 169 L 100 202 Z" fill=light stroke=#354340/4
+    path "M 74 201 L 74 170 M 88 201 L 88 164" fill=none stroke=#77674e/1
+    path "M 65 206 L 99 206 L 107 213 L 57 213 Z" fill=#8d997f stroke=#465b53/2
+    circle 84 7 4 fill=#e9d09a stroke=#4c6260/1

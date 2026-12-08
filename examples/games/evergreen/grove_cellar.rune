@@ -1,0 +1,275 @@
+@Logic/evergreen
+state:
+    cellar_region = -1
+    cellar_upper = null
+    grove_stairs_x = 790
+    grove_stairs_y = 439
+    warp_stairs_x = 812
+    warp_stairs_y = 437
+    grove_chest_x = 1260
+    grove_chest_y = 350
+    grove_chest_ticks = 0
+    grove_chest_duration = 28
+    grove_chest_zoom_out_ticks = 0
+    grove_chest_zoom_out_duration = 22
+
+action enter_secret_cellar(index):
+    stop when room != "dungeon" || region != index || final_dungeon || cave_active || status != "playing"
+    lit_lanterns = []
+    for lantern in lanterns:
+        lit_lanterns.push(lantern.lit)
+    cellar_upper = {"lit_lanterns":lit_lanterns,"sequence":sequence,"puzzle":puzzle,"trial_done":trial_done,
+        "tide_high":tide_high,"tide_north":tide_north,"tide_south":tide_south,"rest_used":dungeon_rest_used,"read":dungeon_read,"enemies":enemies,"drops":drops}
+    if index == riz_region:
+        cellar_upper.root_x = root_seed.x
+        cellar_upper.root_y = root_seed.y
+    if index == whip_region:
+        cellar_upper.mirror_slopes = mirror_slopes
+    cellar_region = index
+    cave_active = true
+    cave_index = min(index,2)
+    call travel "dungeon", index
+    line = index == 0 ? "Something is guarding the chest beneath these roots." : "A light under the water. I think something is guarding it."
+    if index == riz_region:
+        line = "The stones have marks like the plates. Try matching them."
+    if index == whip_region:
+        line = "Look, a chest by the bank. And something shining in the pool."
+    call speak "Pip", line, pip.x,pip.y,230
+    call refresh_hud
+
+action exit_secret_cellar:
+    saved_upper = cellar_upper
+    upper_region = cellar_region
+    cellar_region = -1
+    cave_active = false
+    cellar_upper = null
+    call travel "dungeon", upper_region
+    sequence = saved_upper.sequence
+    puzzle = saved_upper.puzzle
+    trial_done = saved_upper.trial_done
+    dungeon_rest_used = saved_upper.rest_used
+    dungeon_read = saved_upper.read
+    enemies = saved_upper.enemies
+    drops = saved_upper.drops
+    for loose_item in drops:
+        loose_item.tugged_by = 0
+    for lantern, i in lanterns:
+        lantern.lit = saved_upper.lit_lanterns[i]
+    if puzzle:
+        call open_dungeon_seal "puzzle_seal"
+    if upper_region == 1:
+        tide_high = saved_upper.tide_high
+        tide_north = saved_upper.tide_north
+        tide_south = saved_upper.tide_south
+        call update_tide_walls
+    if trial_done:
+        for landmark in landmarks:
+            if landmark.kind == "trial_target":
+                landmark.sprite = "lantern/lit"
+    if upper_region == riz_region:
+        call move_root_seed saved_upper.root_x,saved_upper.root_y,true
+    if upper_region == whip_region:
+        mirror_slopes = saved_upper.mirror_slopes
+    player.x = upper_region == riz_region ? riz_door_x : (upper_region == 0 ? grove_stairs_x : warp_stairs_x)
+    player.y = (upper_region == riz_region ? riz_door_y : (upper_region == 0 ? grove_stairs_y : warp_stairs_y)) + 42
+    if upper_region == whip_region:
+        player.x = whip_door_x
+        player.y = whip_door_y+37
+    pip.x = player.x - 25
+    pip.y = player.y - 8
+    use_held = true
+    chat_ticks = 0
+    camera_snap = true
+    call refresh_hud
+
+action secret_cellar_interact(preview):
+    if cellar_region == riz_region:
+        call riz_chamber_interact preview
+        stop
+    if cellar_region == whip_region:
+        call whip_chamber_interact preview
+        stop
+    warp_cellar = cellar_region == 1
+    if player.x < 151 && abs(player.y-350) < 63:
+        interaction_label = warp_cellar ? "Climb to the Drowned Temple" : "Climb to Hollow Grove"
+        stop when preview
+        call exit_secret_cellar
+        stop
+    if abs(player.x-grove_chest_x) < 64 && abs(player.y-grove_chest_y) < 60:
+        opened = warp_cellar ? profile.warp_stone : profile.grove_chest
+        call count_monster_guards "room",-1
+        interaction_label = opened ? "Inspect the open chest"
+            : (ward_guards > 0 ? "Ward active · Clear the echoes" : (warp_cellar ? "Open the hidden chest" : "Open the boomerang chest"))
+        stop when preview || grove_chest_ticks > 0
+        if opened:
+            notice = "The chest is empty."
+        else:
+            if ward_guards > 0:
+                notice = warp_cellar ? "The drowned echoes are guarding the chest." : "The chest is guarded by the snake and bats."
+                notice_ticks = 190
+                stop
+            grove_chest_ticks = grove_chest_duration
+            guarding = false
+            moving = false
+            sword_ticks = 0
+            dodge_ticks = 0
+            call cancel_tool
+            sound.play "chest_creak"
+            sound.play "chest_hinge"
+            call refresh_hud
+            stop
+        notice_ticks = 300
+        call refresh_hud
+
+action advance_grove_chest:
+    grove_chest_ticks -= 1
+    age = grove_chest_duration - grove_chest_ticks
+    if age == 4 || grove_chest_ticks == 0:
+        for landmark in landmarks:
+            if landmark.kind == "grove_chest" || landmark.kind == "warp_chest":
+                landmark.sprite = grove_chest_ticks > 0 ? "chest/open_base" : "chest/open"
+    if grove_chest_ticks == 0:
+        grove_chest_zoom_out_ticks = grove_chest_zoom_out_duration
+        if cellar_region == 1:
+            profile.warp_stone = true
+            notice = "Warp Stone found. Warp to known waystones or lit restoration stones from the atlas."
+            call start_pickup "item/warp_stone", -1
+        else:
+            profile.grove_chest = true
+            profile.gear[1] = true
+            selected_item = 1
+            notice = "Boomerang found. Use X / ITEM to throw it at the bronze ring upstairs."
+            call start_pickup "item/boomerang", -1
+        notice_ticks = 300
+
+action draw_grove_chest_lid:
+    age = grove_chest_duration - grove_chest_ticks
+    stop when grove_chest_ticks <= 0 || age < 4
+    lift = clamp((age - 4)/15, 0, 1)
+    lift = lift*lift*(3-2*lift)
+    call insert_actor {"sprite":"chest/open_lid","id":"grove_chest_lid","x":grove_chest_x,"y":grove_chest_y-19,
+        "depth":grove_chest_y-0.1,"sx":1,"sy":0.18+0.82*lift}
+
+action grove_chest_light:
+    age = grove_chest_duration - grove_chest_ticks
+    stop when grove_chest_ticks <= 0 || age < 6
+    light = min(1, (age-5)/10, grove_chest_ticks/5)
+    x = grove_chest_x
+    y = grove_chest_y - 15
+    lighting.push({"sprite":"grove/chest_glow","id":"grove_chest_glow","x":x,"y":y-19*light,
+        "scale":0.55+0.43*light,"alpha":light*0.84})
+    effects.push({"kind":"poly","id":"grove_chest_beam","points":[[x-17,y],[x-46,y-71*light],
+        [x+40,y-75*light],[x+17,y]],"fill":"#fcd776","alpha":light*0.2})
+    for i in [0,1,2,3,4]:
+        rise = ((age-6)*0.045+i*0.21)%1
+        effects.push({"kind":"circle","x":x+(i-2)*9*(0.35+rise),"y":y-8-rise*58*light,
+            "r":1.3+i%2,"fill":"#fff3b6","alpha":light*(1-rise)})
+
+action dress_grove_cellar:
+    area_name = "Hollow Grove · Root Cellar"
+    accent = "#dec889"
+    region_tint = "#94865a"
+    landmarks[0].sprite = "grove/stairs/up"
+    landmarks[1].kind = "grove_chest"
+    landmarks[1].sprite = profile.grove_chest ? "chest/open" : "chest"
+    for enemy, i in enemies:
+        enemy.cellar_kind = i == 0 ? "snake" : "bat"
+        enemy.base_sprite = i == 0 ? "grove/snake" : "grove/bat"
+        enemy.sprite = enemy.base_sprite
+        enemy.hp = i == 0 ? 4 : 2
+        enemy.max_hp = enemy.hp
+        enemy.visible = !profile.grove_chest
+    enemies[1].y = 284
+    enemies[2].y = 392
+    for x, i in [242,570,899,1183,1361]:
+        scenery.push({"sprite":"grove/hanging_roots","x":x,"y":i%2 == 0 ? 223 : 247,"scale":0.85+i%3*0.1})
+    ground.push({"kind":"ellipse","x":1260,"y":350,"rx":110,"ry":63,"fill":"#b6a86c","alpha":0.18})
+
+@Sprite/grove/chest_glow
+size = [128, 128]
+origin = [64, 64]
+defs:
+    amber = radial(64 64 62, #fff2bde0 0, #ffcd7350 0.46, #eaa34600 1)
+shapes:
+    circle 64 64 62 fill=amber
+
+@Sound/chest_creak
+wave = noise
+filter = bandpass 860 -> 460
+attack = 30ms
+duration = 295ms
+volume = 0.19
+
+@Sound/chest_hinge
+wave = triangle
+freq = 294 -> 188
+attack = 26ms
+duration = 215ms
+volume = 0.055
+
+@Sprite/grove/stairs
+size = [106, 80]
+origin = [53, 46]
+defs:
+    well = linear(0 16 -> 0 72, #111e21 0, #324747 1)
+shapes:
+    ellipse 53 55 47 20 fill=#152b2b opacity=0.65
+    path "M 7 11 L 99 11 L 86 73 L 20 73 Z" fill=#716d55 stroke=#b0a479/2
+    path "M 17 20 L 89 20 L 77 63 L 29 63 Z" fill=well stroke=#44463d/2
+    path "M 22 25 H 84 M 25 32 H 81 M 27 41 H 79 M 29 51 H 77 M 32 60 H 75" fill=none stroke=#a09875/2.5
+    path "M 3 17 Q 15 5 38 13 M 74 10 Q 100 7 103 31 M 9 30 Q 12 35 18 38" fill=none stroke=#52694b/7 cap=round
+    circle 13 19 3 fill=#dfc57d
+    circle 91 19 3 fill=#dfc57d
+
+@Sprite/grove/stairs/up
+extends = grove/stairs
+shapes:
+    path "M 26 32 L 80 32 L 85 18 L 21 18 Z" fill=#dec78d opacity=0.55
+    path "M 49 48 L 53 43 L 57 48" fill=none stroke=#edda96/2 cap=round
+
+@Sprite/grove/hanging_roots
+size = [108, 102]
+origin = [54, 89]
+shapes:
+    path "M 3 7 Q 30 22 54 13 Q 72 21 103 5 L 96 33 L 80 37 L 63 86 L 55 54 L 43 68 L 37 38 L 23 50 Z" fill=#524b3b stroke=#847354/2
+    path "M 28 21 Q 48 32 45 51 M 65 26 Q 73 41 63 71 M 85 24 L 72 43" fill=none stroke=#a59567/2
+    circle 29 29 3 fill=#ded09b
+    circle 77 32 2.5 fill=#ded09b
+
+@Sprite/grove/snake
+size = [76, 62]
+origin = [38, 50]
+defs:
+    scales = linear(10 10 -> 65 50, #c2be72 0, #728f55 0.53, #465c46 1)
+shapes:
+    ellipse 40 51 32 7 fill=#142925 opacity=0.57
+    path "M 7 43 Q 12 33 29 40 Q 45 47 53 36 Q 60 30 52 24 Q 42 15 53 10 Q 67 6 70 18 Q 73 27 64 29 Q 73 44 57 52 Q 42 59 22 49 Z" fill=scales stroke=#3b4c3c/2.5
+    path "M 15 42 Q 39 50 52 46 M 57 26 Q 69 39 57 49" fill=none stroke=#f2d58a/2
+    path "M 70 22 L 75 24 L 70 25" fill=none stroke=#e4987e/1.4
+    circle 64 17 2.6 fill=#fff1ab
+    circle 65 17 1.1 fill=#26302a
+
+@Sprite/grove/snake/hit
+extends = grove/snake
+shapes:
+    path "M 57 16 L 64 20 L 69 16" fill=none stroke=#fff3b5/2
+
+@Sprite/grove/bat
+size = [80, 68]
+origin = [40, 59]
+shapes:
+    ellipse 40 59 22 5 fill=#11272b opacity=0.43
+    path "M 34 34 Q 22 15 3 18 L 12 36 Q 16 29 27 45 L 36 41 M 44 34 Q 57 15 77 18 L 68 36 Q 63 30 52 45 L 43 41" fill=#69709a stroke=#252e4c/2
+    path "M 31 26 L 35 16 L 40 26 L 45 18 L 50 32 Q 53 46 41 48 Q 30 46 31 26 Z" fill=#423c56 stroke=#827fa4/2
+    circle 37 34 2 fill=#f3cf8e
+    circle 46 34 2 fill=#f3cf8e
+
+@Sprite/grove/bat/down
+extends = grove/bat
+shapes:
+    path "M 33 34 Q 17 28 3 18 Q 10 40 26 51 L 35 41 M 46 34 Q 61 28 77 18 Q 71 40 53 51 L 44 41" fill=#60688f stroke=#28304c/2
+
+@Sprite/grove/bat/hit
+extends = grove/bat
+shapes:
+    path "M 33 32 L 38 37 M 43 37 L 48 32" fill=none stroke=#f4cdb2/2

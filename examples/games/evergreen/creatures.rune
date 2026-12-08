@@ -1,0 +1,339 @@
+@Logic/evergreen
+state:
+    enemy_palette_suffixes = {"tide":"/tide", "ember":"/ember", "forge":"/ember", "moon":"/moon", "mirror":"/moon", "root":"/root", "crown":"/crown"}
+
+action prepare_creatures:
+    for enemy, i in enemies:
+        enemy.kind = "prowler"
+        enemy.shooter_index = i
+        enemy.variant = room == "dungeon" ? region : enemy.region
+        enemy.ranged_timer = enemy.discovery == null ? 100 + i*17 : 105 + (i%3)*22
+        enemy.follow_ticks = 0
+        enemy.move_angle = 90
+        enemy.turn_angle = 90
+        enemy.turn_step = 0
+        enemy.walk_blend = 0
+        enemy.facing_x = 0
+        enemy.facing_y = 1
+        enemy.walking = false
+        enemy.step_distance = 0
+        if !enemy.boss
+            && ((room == "dungeon" && i == (cave_active ? 1: 2)) || (room != "dungeon" && i % 3 == 1)):
+            enemy.kind = "spitter"
+            enemy.base_sprite =
+                "spitter/" + ["seed", "tide", "ember", "moon", "root"][enemy.variant]
+            enemy.sprite = enemy.base_sprite
+        if enemy.troll:
+            enemy.kind = "troll"
+        else if !enemy.boss && ((room != "dungeon" && i % 3 == 2) || (cave_active && i == 2)):
+            enemy.kind = "wisp"
+            enemy.base_sprite = "wisp/" + ["seed","tide","ember","moon","root"][enemy.variant]
+            enemy.sprite = enemy.base_sprite
+        if enemy.cellar_kind != null:
+            enemy.kind = enemy.cellar_kind
+            enemy.base_sprite = "grove/" + enemy.kind
+            enemy.sprite = enemy.base_sprite
+
+action ranged_enemy(enemy, dx, dy, distance):
+    if distance > 360:
+        stop
+    enemy.ranged_timer -= 1
+    if enemy.kind == "wisp":
+        call move_actor enemy, (-dy/distance*1.15 + dx/distance*(distance > 100 ? 0.6 : -0.4)), (dx/distance*1.15 + dy/distance*(distance > 100 ? 0.6 : -0.4)), 14
+    else if enemy.phase != "windup":
+        stride = distance < 115 ? -0.65 : (distance > 220 ? 0.55 : 0)
+        call move_actor enemy, dx/distance*stride, dy/distance*stride, 14
+    if enemy.ranged_timer <= 35 && enemy.phase != "windup":
+        enemy.phase = "windup"
+        enemy.vx = dx/distance*3
+        enemy.vy = dy/distance*3
+        enemy.turn_angle = (atan2(dy, dx) + 360) % 360
+        sound.play "shot_warning"
+    if enemy.ranged_timer <= 0:
+        sound.play "enemy_shot"
+        projectile_id += 1
+        projectiles.push(
+            {
+                "id": projectile_id,
+                "kind": "spit",
+                "shooter_index": enemy.shooter_index,
+                "x": enemy.x,
+                "y": enemy.y,
+                "vx": enemy.vx,
+                "vy": enemy.vy,
+                "age": 0,
+                "life": 110,
+                "visible": true,
+                "returning": false
+            }
+        )
+        enemy.ranged_timer = enemy.kind == "wisp" ? 190 : 150
+        call begin_enemy_follow enemy, "shot", 12
+        enemy.phase = "walk"
+
+action begin_enemy_follow(enemy, kind, duration):
+    enemy.follow_kind = kind
+    enemy.follow_ticks = duration
+    enemy.follow_duration = duration
+
+action record_enemy_step(enemy, dx, dy):
+    travel = sqrt(dx * dx + dy * dy)
+    enemy.move_angle = (atan2(dy, dx) + 360) % 360
+    enemy.walking = true
+    enemy.step_distance = (enemy.step_distance == null ? 0 : enemy.step_distance) + travel
+
+action ease_enemy_locomotion(enemy):
+    if enemy.phase != "walk":
+        enemy.walk_blend = 0
+        enemy.turn_step = 0
+        enemy.step_distance = 0
+        stop
+    delta = enemy.follow_ticks > 6 ? 0 : (enemy.move_angle - enemy.turn_angle + 540) % 360 - 180
+    enemy.turn_step = clamp(delta, -24, 24)
+    enemy.turn_angle = (enemy.turn_angle + enemy.turn_step + 360) % 360
+    enemy.walk_blend = clamp(enemy.walk_blend + (enemy.walking ? 1 : -1), 0, 6)
+    if enemy.walk_blend == 0:
+        enemy.step_distance = 0
+
+action update_enemy_facing(enemy):
+    if enemy.phase == "casting":
+        enemy.facing_x = enemy.cast_dx
+        enemy.facing_y = enemy.cast_dy
+    else if enemy.phase == "windup" || enemy.phase == "charge" || (enemy.phase == "walk" && enemy.follow_ticks > 6):
+        enemy.facing_x = enemy.vx
+        enemy.facing_y = enemy.vy
+    else if enemy.phase == "walk" && !(enemy.hit_ticks > 0):
+        enemy.facing_x = cos(enemy.turn_angle)
+        enemy.facing_y = sin(enemy.turn_angle)
+
+action animate_enemy(enemy):
+    call update_enemy_facing enemy
+    enemy.sprite = enemy.base_sprite
+    enemy.alpha = 1
+    idle_rate = enemy.kind == "wisp" ? 4.5 : (enemy.boss ? 2.6 : 3.5)
+    breath = sin(clock * idle_rate + enemy.x * 0.73 + enemy.y * 0.31)
+    offset_x = 0
+    offset_y = 0
+    stride_angle = 0
+    weight = 0
+    enemy.sx = 1 + breath * 0.035
+    enemy.sy = 1 + breath * 0.055
+    enemy.rot = 0
+    aim_x = clamp(enemy.vx / 3, -1, 1)
+    aim_y = clamp(enemy.vy / 3, -1, 1)
+    ranged = enemy.kind == "spitter" || enemy.kind == "wisp"
+    load = 0
+    if enemy.phase == "windup":
+        length = enemy.boss ? (enemy.hp * 2 <= enemy.max_hp ? 36 : 45) : 32
+        load = 1 - clamp((ranged ? enemy.ranged_timer : enemy.timer) / (ranged ? 35 : length), 0, 1)
+        enemy.sx = 1 + load * (enemy.kind == "wisp" ? -0.33 : 0.24)
+        enemy.sy = 1 + load * (enemy.kind == "wisp" ? 0.16 : -0.24)
+        enemy.rot = -aim_x * (0.07 + load * 0.23)
+    else if enemy.phase == "charge":
+        enemy.sx = 1.18 - abs(aim_y) * 0.12
+        enemy.sy = 1.23 - abs(aim_x) * 0.24
+        enemy.rot = aim_x * 0.23
+    else if enemy.phase == "casting":
+        power = hazards.length > 0 ? min(1, hazards[0].age / hazards[0].warning) : 0
+        sway = sin(clock * 10 + enemy.x)
+        enemy.sx = 0.95 + power * 0.12
+        enemy.sy = 1.05 + power * 0.18 + sway * 0.035
+        enemy.rot = sway * 0.05
+    else if enemy.phase == "stunned":
+        progress = clamp(enemy.timer / 16, 0, 1)
+        slump = progress * progress * (3 - 2 * progress)
+        enemy.sx += (1.14 - enemy.sx) * slump
+        enemy.sy += (0.71 - enemy.sy) * slump
+        enemy.rot = (aim_x >= 0 ? -1 : 1) * slump * 0.18
+        if enemy.kind == "wisp":
+            offset_y = (-3.5 - breath * 3) * (1 - slump)
+            enemy.rot += breath * 0.06 * (1 - slump)
+    else if enemy.phase == "walk" && !(enemy.hit_ticks > 0):
+        pace = enemy.walk_blend / 6
+        weight = pace * pace * (3 - 2 * pace)
+        if enemy.kind == "wisp":
+            offset_y = -3.5 - breath * 3
+            enemy.rot = breath * 0.06
+        if weight > 0:
+            period = enemy.boss ? 19 : (enemy.kind == "wisp" ? 16 : 13)
+            stride_angle = enemy.step_distance * 360 / period
+            stride = sin(stride_angle)
+            bob = cos(stride_angle * 2)
+            heading_x = cos(enemy.turn_angle)
+            enemy.sx += (1 - bob * 0.035 - abs(heading_x) * 0.09 - enemy.sx) * weight
+            enemy.sy += (1 + bob * 0.065 - enemy.sy) * weight
+            enemy.rot += (heading_x * 0.075 + stride * 0.065 - enemy.rot) * weight
+            offset_y *= 1 - weight
+            if enemy.kind != "snake" && enemy.kind != "bat" && enemy.kind != "spitter":
+                call enemy_walk_parts enemy, stride_angle, weight, offset_y
+        enemy.rot += enemy.turn_step * 0.0025
+    if enemy.follow_ticks > 0 && (enemy.phase == "walk" || enemy.phase == "stunned"):
+        progress = enemy.follow_ticks / enemy.follow_duration
+        follow = progress * progress * (3 - 2 * progress)
+        if enemy.follow_kind == "shot":
+            enemy.sx += (0.18 - abs(aim_y) * 0.12) * follow
+            enemy.sy += (0.23 - abs(aim_x) * 0.24) * follow
+            enemy.rot += aim_x * 0.26 * follow
+            offset_x += aim_x * 6 * follow
+            offset_y += (aim_y * 5 - (enemy.kind == "wisp" ? 5 : 0)) * follow
+        else if enemy.follow_kind == "charge":
+            enemy.sx += 0.12 * follow
+            enemy.sy += 0.20 * follow
+            enemy.rot += aim_x * 0.52 * follow
+            offset_x += aim_x * 9 * follow
+            offset_y += aim_y * 7 * follow
+        else if enemy.follow_kind == "cast":
+            enemy.sx -= 0.07 * follow
+            enemy.sy += 0.36 * follow
+            offset_y -= 5 * follow
+    if enemy.kind == "bat" && enemy.phase != "stunned":
+        offset_y -= 10 + breath*4
+        if clock % 12 < 6:
+            enemy.sprite = "grove/bat/down"
+    if enemy.hit_ticks > 0:
+        recoil = enemy.hit_ticks / 12
+        enemy.sprite = enemy.hit_ticks > 6 ? enemy.base_sprite + "/hit" : enemy.base_sprite
+        reach = enemy.boss ? 9 : 6
+        offset_x = enemy.hit_x * recoil * reach
+        offset_y = enemy.hit_y * recoil * reach
+        enemy.sx *= 1 + recoil * (0.08 + abs(enemy.hit_x) * 0.10)
+        enemy.sy *= 1 - recoil * (0.08 + abs(enemy.hit_y) * 0.12)
+        enemy.rot = enemy.rot * (1 - recoil) + enemy.hit_x * recoil * 0.28
+    pose = enemy
+    if offset_x != 0 || offset_y != 0:
+        pose = {
+            "sprite": enemy.sprite, "base_sprite": enemy.base_sprite,
+            "kind": enemy.kind, "boss": enemy.boss, "alpha": enemy.alpha,
+            "x": enemy.x + offset_x, "y": enemy.y + offset_y, "depth": enemy.y,
+            "sx": enemy.sx, "sy": enemy.sy, "rot": enemy.rot
+        }
+    if enemy.kind == "snake" || enemy.kind == "bat":
+        pose.flip_x = enemy.facing_x < 0
+        call insert_actor pose
+    else:
+        call insert_actor pose
+        call enemy_face pose, enemy.facing_x, enemy.facing_y
+        if enemy.kind == "spitter":
+            call spitter_legs pose, enemy.facing_x, enemy.facing_y, stride_angle, weight
+    if enemy.phase == "windup" && (ranged || enemy.boss):
+        height = enemy.boss ? 56 : 24
+        lift = aim_y < 0 ? 34 : 12
+        equipment.push({
+            "sprite": "enemy/charged_seed", "x": pose.x + aim_x * (ranged ? 18 : 11) * load,
+            "y": pose.y - height + aim_y * lift * load,
+            "depth": aim_y < -0.4 ? enemy.y - 0.01 : enemy.y,
+            "scale": (0.45 + load * 0.65) * (enemy.boss ? 1.55 : 1), "alpha": 0.4 + load * 0.6
+        })
+
+action spitter_legs(pose, dx, dy, stride_angle, weight):
+    palette = enemy_palette_suffixes[pose.base_sprite.split("/")[1]]
+    suffix = palette == null ? "" : palette
+    angle = pose.rot * 57.2957795
+    depth = pose.depth == null ? pose.y : pose.depth
+    for side in [-1,1]:
+        swing = cos(stride_angle)*side*weight
+        lift = max(0,sin(stride_angle)*side)*weight
+        hip_x = (side*(14-abs(dx)*5) + dx*2)*pose.sx
+        hip_y = (-12 + side*dx*2)*pose.sy
+        equipment.push({"sprite":"enemy/walk/spitter_foot"+suffix,
+            "x":pose.x+cos(angle)*hip_x-sin(angle)*hip_y,"y":pose.y+sin(angle)*hip_x+cos(angle)*hip_y,
+            "depth":depth-0.1,"sx":pose.sx,"sy":pose.sy*(1-lift*0.24+dy*swing*0.13),
+            "rot":pose.rot-side*0.22-dx*swing*0.43,"flip_x":side<0,"alpha":pose.alpha})
+
+action enemy_walk_parts(enemy, angle, weight, offset_y):
+    heading_x = cos(enemy.turn_angle)
+    heading_y = sin(enemy.turn_angle)
+    palette = enemy_palette_suffixes[enemy.base_sprite.split("/")[1]]
+    suffix = palette == null ? "" : palette
+    swing = cos(angle)
+    rise = sin(angle)
+    if enemy.kind == "wisp":
+        span = 22 - abs(heading_x) * 8
+        for side in [-1, 1]:
+            stretch = (1 + swing * 0.20) * (heading_x * side > 0 ? 0.75 : 1)
+            equipment.push({
+                "sprite": "enemy/walk/wisp_wing" + suffix, "x": enemy.x + side * span,
+                "y": enemy.y - 31 + side * heading_x * 5 + rise * 3 + offset_y, "depth": enemy.y - 0.1,
+                "sx": stretch, "sy": 0.75 + swing * 0.2,
+                "rot": side * (rise * 0.58 + heading_y * 0.16), "flip_x": side < 0, "alpha": weight
+            })
+        stop
+    family = enemy.boss ? "guardian" : "prowler"
+    spacing = enemy.boss ? 24 : 12
+    reach = enemy.boss ? 12 : 8
+    angle_from_front = (enemy.turn_angle - 90) * 0.01745329
+    for side in [-1, 1]:
+        stride = swing * reach * side * weight
+        lift = max(0, rise * side) * (enemy.boss ? 7 : 5) * weight
+        equipment.push({
+            "sprite": "enemy/walk/" + family + "_foot" + suffix,
+            "x": enemy.x + heading_x * stride - heading_y * side * spacing,
+            "y": enemy.y + 5 + heading_y * stride * 0.7 + heading_x * side * spacing * 0.38 - lift,
+            "depth": enemy.y - 0.1, "rot": angle_from_front, "flip_x": side < 0, "alpha": weight
+        })
+
+action enemy_face(enemy, dx, dy):
+    stop when dx == null || dy == null || (dx == 0 && dy == 0)
+    stop when enemy.base_sprite == "cave/troll"
+    # Compare against the halfway angle between the cardinal and diagonal views.
+    horizontal = abs(dx)
+    vertical = abs(dy)
+    facing = "side"
+    if horizontal <= vertical * 0.414214:
+        facing = dy < 0 ? "back" : "front"
+    else if vertical > horizontal * 0.414214:
+        facing = dy < 0 ? "back_diagonal" : "front_diagonal"
+    stop when facing == "front" && enemy.kind != "spitter"
+    family = enemy.boss ? "guardian" : (enemy.kind == "spitter" || enemy.kind == "wisp" ? enemy.kind : "prowler")
+    height = 18
+    if enemy.boss:
+        height = 75
+        if enemy.base_sprite == "boss/forge":
+            height = 84
+        else if enemy.base_sprite == "boss/mirror":
+            height = 67
+        else if enemy.base_sprite == "boss/root" || enemy.base_sprite == "boss/crown":
+            height = 59
+    else if family == "spitter" || family == "wisp":
+        height = family == "spitter" ? 23 : 26
+    # Attach the head to the body around its foot origin.
+    angle = enemy.rot * 57.2957795
+    height *= enemy.sy
+    palette = enemy_palette_suffixes[enemy.base_sprite.split("/")[1]]
+    equipment.push({
+        "sprite": "enemy/face/" + family + "/" + facing + (palette == null ? "" : palette),
+        "x": enemy.x + sin(angle) * height, "y": enemy.y - cos(angle) * height,
+        "depth": enemy.depth == null ? enemy.y : enemy.depth,
+        "sx": enemy.sx, "sy": enemy.sy, "rot": enemy.rot, "alpha": enemy.alpha,
+        "flip_x": dx < 0 && facing != "back"
+    })
+
+action boss_details(enemy):
+    sprite = enemy.base_sprite == "boss/forge"
+        ? "boss/gear"
+        : (enemy.base_sprite == "boss/mirror" || enemy.base_sprite == "boss/crown" ? "boss/shard": "boss/seed")
+    count = enemy.base_sprite == "boss/root" || enemy.base_sprite == "boss/crown" ? 6 : 4
+    casting = enemy.phase == "casting" && hazards.length > 0
+    power = casting ? min(1, hazards[0].age / hazards[0].warning) : 0
+    recovery = enemy.phase == "stunned"
+    cast_tail = recovery && enemy.follow_kind == "cast" && enemy.follow_ticks > 0
+        ? enemy.follow_ticks / enemy.follow_duration : 0
+    cast_tail = cast_tail * cast_tail * (3 - 2 * cast_tail)
+    radius = enemy.base_sprite == "boss/tide" ? 43 : 52
+    if casting:
+        radius *= hazards[0].age > hazards[0].warning ? 1.35 : 1 - power * 0.58
+    else if recovery:
+        radius *= 0.78 + cast_tail * 0.57
+    for i in range(0, count):
+        angle = i * 360 / count + clock * (enemy.base_sprite == "boss/forge" ? 5 : 2.5)
+        angle += (casting ? hazards[0].age * 4 : 0)
+        piece = {
+            "sprite": sprite,
+            "x": enemy.x + cos(angle) * radius,
+            "y": enemy.y - 56 + sin(angle) * 24 + (recovery ? 20 * (1 - cast_tail) : 0),
+            "depth": enemy.y,
+            "scale": enemy.hp * 2 <= enemy.max_hp ? 0.9: 0.7,
+            "rot": angle * 0.01745329,
+            "alpha": casting || enemy.hit_ticks > 0 ? 1 : (recovery ? 0.35 + cast_tail * 0.65 : 0.75)
+        }
+        call insert_actor piece

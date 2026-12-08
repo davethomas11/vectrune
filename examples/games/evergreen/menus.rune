@@ -1,0 +1,523 @@
+@Logic/evergreen
+action continue_journey:
+    call start
+
+action confirm_journey:
+    if status == "map":
+        call onKey "Enter"
+    else:
+        call start
+
+action show_title:
+    menu = "title"
+    menu_choice = 0
+    menu_held = true
+    status = "map"
+    story_active = false
+    chat_ticks = 0
+    music.stop
+    music_track = ""
+    call refresh_hud
+
+action request_reset:
+    stop when menu == "reset"
+    menu_return_status = status
+    menu_return_menu = menu
+    menu = "reset"
+    menu_choice = 0
+    menu_held = true
+    status = "map"
+    call refresh_hud
+
+action cancel_reset:
+    stop when menu != "reset"
+    status = menu_return_status
+    menu = menu_return_menu
+    menu_held = true
+    call refresh_hud
+
+action reset_game:
+    stop when menu != "reset" || menu_choice != 1
+    call cancel_tool
+    profile = {
+        "memories": 0,
+        "threads": [false, false, false, false, false],
+        "secrets": [false, false, false, false, false],
+        "ending": "",
+        "final_complete": false,
+        "gold": 12,
+        "gear": [false, false, false, false],
+        "bombs": 0,
+        "arrows": 0,
+        "caves": [false, false, false],
+        "treasures": [false, false, false],
+        "potions": 0,
+        "smith_rescued": false,
+        "troll_down": false,
+        "shield": false,
+        "blue_armor": false,
+        "opening_seen": false,
+        "map_known": ["briar"],
+        "spells": [false, false],
+        "spell": 0,
+        "glowdust": 0,
+        "reach_cache": false,
+        "lost_ruby": 0,
+        "field_caches": [false,false,false,false],
+        "restored": [false, false, false, false, false],
+        "boss_crystals": [false, false, false, false, false, false],
+        "grove_chest": false,
+        "warp_stone": false,
+        "riz_necklace": false,
+        "pond_crystal": false,
+        "horse_rescued": false,
+        "checkpoints": [false, false, false, false, false, false, false, false],
+        "active_checkpoint": -1
+    }
+    menu = ""
+    map_visible = true
+    status = "ready"
+    clock = 0
+    swing_direction = 1
+    ending_title = ""
+    ending_line = ""
+    ending_detail = ""
+    call start
+
+action menu_choose:
+    if menu == "shop":
+        call buy_item menu_choice
+        stop
+    if menu == "title":
+        if menu_choice == 0:
+            call start
+        else:
+            call request_reset
+    else if menu == "reset":
+        if menu_choice == 0:
+            call cancel_reset
+        else:
+            call reset_game
+
+action menu_tick(input):
+    if menu == "atlas":
+        if clock % 10 == 0:
+            if input.up || input.left:
+                call select_atlas_entry atlas_choice-1
+            else if input.down || input.right:
+                call select_atlas_entry atlas_choice+1
+        pressed = input.roll || input.fire
+        if pressed && !menu_held:
+            if input.roll:
+                call close_atlas
+            else:
+                call confirm_atlas_selection
+        menu_held = pressed
+        stop
+    if menu == "satchel":
+        if clock % 10 == 0:
+            if input.left:
+                call move_satchel_choice -1,0
+            else if input.right:
+                call move_satchel_choice 1,0
+            else if input.up:
+                call move_satchel_choice 0,-1
+            else if input.down:
+                call move_satchel_choice 0,1
+        pressed = input.fire || input.roll || input.power
+        if pressed && !menu_held:
+            if input.roll:
+                call close_satchel
+            else if input.power:
+                call toggle_memories
+            else:
+                call choose_satchel_item
+        menu_held = pressed
+        stop
+    if menu == "shop":
+        if (input.up || input.left) && clock % 12 == 0:
+            menu_choice = max(0, menu_choice-1)
+        if (input.down || input.right) && clock % 12 == 0:
+            menu_choice = min(shop_last_slot, menu_choice+1)
+        pressed = input.fire || input.roll
+        if pressed && !menu_held:
+            if input.roll:
+                call close_shop
+            else:
+                call buy_item menu_choice
+        menu_held = pressed
+        stop
+    if input.left || input.up:
+        menu_choice = 0
+    if input.right || input.down:
+        menu_choice = 1
+    pressed = input.fire || input.roll
+    if pressed && !menu_held:
+        if input.roll && menu == "reset":
+            call cancel_reset
+        else:
+            call menu_choose
+    menu_held = pressed
+
+action menu_key(code):
+    if menu == "atlas":
+        call atlas_key code
+        stop
+    if menu == "satchel":
+        call satchel_key code
+        stop
+    if menu == "shop":
+        if code == "ArrowUp" || code == "ArrowLeft" || code == "KeyW":
+            menu_choice = max(0, menu_choice-1)
+        if code == "ArrowDown" || code == "ArrowRight" || code == "KeyS":
+            menu_choice = min(shop_last_slot, menu_choice+1)
+        if code == "Enter" || code == "Space" || code == "KeyJ":
+            call buy_item menu_choice
+            menu_held = true
+        if code == "KeyE" || code == "KeyZ" || code == "Escape":
+            call close_shop
+        for i in range(0,shop_last_slot):
+            if code == "Digit"+(i+1):
+                call buy_item i
+        stop
+    if code == "ArrowLeft" || code == "ArrowUp" || code == "KeyA" || code == "KeyW":
+        menu_choice = 0
+    if code == "ArrowRight" || code == "ArrowDown" || code == "KeyD" || code == "KeyS":
+        menu_choice = 1
+    if code == "Enter" || code == "Space" || code == "KeyJ":
+        call menu_choose
+        menu_held = true
+    if code == "KeyE" || code == "KeyZ" || code == "Escape" || code == "KeyT":
+        if menu == "reset":
+            call cancel_reset
+    if code == "KeyR" || code == "KeyN":
+        call request_reset
+
+action menu_click(x, y):
+    if menu == "atlas":
+        call atlas_click x, y
+        stop
+    if menu == "satchel":
+        call satchel_click x,y
+        stop
+    if menu == "shop":
+        if x >= 50 && x <= 440 && y >= 142 && y < 142 + (shop_last_slot + 1) * 55:
+            menu_choice = floor((y-142)/55)
+        if x >= 535 && x <= 875 && y >= 425 && y <= 475:
+            call buy_item menu_choice
+        if x >= 535 && x <= 875 && y >= 486 && y <= 526:
+            call close_shop
+        stop
+    if menu == "title" && x >= 260 && x <= 700:
+        if y >= 420 && y <= 468:
+            menu_choice = 0
+            call menu_choose
+        else if y >= 480 && y <= 528:
+            menu_choice = 1
+            call menu_choose
+    else if menu == "reset" && y >= 360 && y <= 414:
+        if x >= 195 && x <= 465:
+            menu_choice = 0
+            call menu_choose
+        else if x >= 495 && x <= 765:
+            menu_choice = 1
+            call menu_choose
+
+action menu_hud:
+    if menu == "atlas":
+        call atlas_hud
+        stop
+    if menu == "satchel":
+        call satchel_hud
+        stop
+    if menu == "shop":
+        call shop_hud
+        stop
+    effects = []
+    sword_effects = []
+    hud = [
+        {
+            "kind": "rect",
+            "x": 0,
+            "y": 0,
+            "w": 960,
+            "h": 640,
+            "fill": "#0d2425",
+            "alpha": menu == "title" ? 1: 0.93
+        }
+    ]
+    if menu == "title":
+        hud = [{"sprite": "title/clearing", "x": 0, "y": 0}]
+        for i in range(0, 10):
+            ripple_x = 615 + (i * 29) % 56 + sin(clock * 0.97 + i * 57) * 11
+            ripple_y = 326 + i * 8
+            ripple_width = 10 + i * 2 + sin(clock * 1.32 + i * 57) * 5
+            hud.push(
+                {
+                    "kind": "line",
+                    "x1": ripple_x - ripple_width,
+                    "x2": ripple_x + ripple_width,
+                    "y1": ripple_y,
+                    "y2": ripple_y,
+                    "stroke": "#dce5bf",
+                    "width": 1,
+                    "alpha": 0.26 + sin(clock * 1.72 + i * 57) * 0.18
+                }
+            )
+        hud.push({"sprite": "glow", "x": 480, "y": 294, "scale": 2.4})
+        hud.push(
+            {
+                "sprite": "briar/bloom",
+                "x": 480,
+                "y": 372,
+                "scale": 1.76,
+                "rot": sin(clock * 0.86) * 0.012
+            }
+        )
+        for i in range(0, 18):
+            hud.push(
+                {
+                    "kind": "circle",
+                    "x": 122 + i * 42 + sin(clock * 1.15 + i * 57) * 10,
+                    "y": 176 + ((i * 29 - clock * 0.24) % 210 + 210) % 210,
+                    "r": i % 3 == 0 ? 2: 1,
+                    "fill": "#e9dca0",
+                    "alpha": 0.35 + sin(clock * 2.3 + i * 57) * 0.22
+                }
+            )
+        hud.push({"sprite": "title/frame", "x": 0, "y": 0})
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 54,
+                "text": "THE LAST LIGHT OF",
+                "size": 17,
+                "align": "center",
+                "fill": "#d3d3b0"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 102,
+                "text": "EVERGREEN",
+                "size": 60,
+                "weight": "800",
+                "align": "center",
+                "fill": "#f4e3b1"
+            }
+        )
+        hud.push({"sprite": "wanderer/side", "x": 435, "y": 378, "scale": 1.22})
+        hud.push({"sprite": "glow", "x": 520, "y": 348, "scale": 0.82})
+        hud.push({"sprite": "pip/listen", "x": 520, "y": 359 + sin(clock * 2.58) * 3, "scale": 1.28, "flip_x": true})
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 401,
+                "text": "MEMORIES " + profile.memories + "/5     KEEPSAKES " + secret_count + "/5",
+                "size": 12,
+                "align": "center",
+                "fill": "#e1dbb6"
+            }
+        )
+        for i in [0,1]:
+            hud.push(
+                {
+                    "kind": "rect",
+                    "x": 260,
+                    "y": 420 + i * 60,
+                    "w": 440,
+                    "h": 48,
+                    "r": 6,
+                    "fill": menu_choice == i ? "#e6d6a5": "#112a30",
+                    "stroke": menu_choice == i ? "#f7e7b8": "#748f87",
+                    "width": 1.5
+                }
+            )
+            hud.push(
+                {
+                    "kind": "text",
+                    "x": 480,
+                    "y": 444 + i * 60,
+                    "text": i == 0 ? "BEGIN / CONTINUE": "NEW GAME",
+                    "size": 18,
+                    "align": "center",
+                    "fill": menu_choice == i ? "#203735": "#e6dfbb"
+                }
+            )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 565,
+                "text": "ARROWS select     ENTER confirms     U toggles sound",
+                "size": 12,
+                "align": "center",
+                "fill": "#a8bc9d"
+            }
+        )
+    else:
+        hud.push({"sprite": "pip/sad", "x": 480, "y": 226, "scale": 1.8})
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 160,
+                "text": "BEGIN A NEW JOURNEY?",
+                "size": 26,
+                "align": "center",
+                "fill": "#efdfa8"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 271,
+                "text": "This erases your saved Evergreen progress in this browser.",
+                "size": 14,
+                "align": "center",
+                "fill": "#cfdbb9"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 302,
+                "text": "Memories, keepsakes, shared connections and endings will reset.",
+                "size": 13,
+                "align": "center",
+                "fill": "#b9c9a9"
+            }
+        )
+        for i in [0,1]:
+            hud.push(
+                {
+                    "kind": "rect",
+                    "x": 195 + i * 300,
+                    "y": 360,
+                    "w": 270,
+                    "h": 54,
+                    "r": 9,
+                    "fill": menu_choice == i ? "#4e5940": "#152f2c",
+                    "stroke": menu_choice == i ? "#efdcac": "#6f8165",
+                    "width": 2
+                }
+            )
+            hud.push(
+                {
+                    "kind": "text",
+                    "x": 330 + i * 300,
+                    "y": 393,
+                    "text": i == 0 ? "CANCEL / KEEP MY JOURNEY": "RESET / NEW GAME",
+                    "size": 13,
+                    "align": "center",
+                    "fill": "#ecdfb9"
+                }
+            )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 463,
+                "text": "LEFT / RIGHT: choose   ENTER: confirm   E / ESC: cancel",
+                "size": 11,
+                "align": "center",
+                "fill": "#a8bc9d"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 500,
+                "text": "Nothing is erased until you explicitly choose RESET.",
+                "size": 12,
+                "align": "center",
+                "fill": "#c5cfa4"
+            }
+        )
+
+action speak(speaker, text, x, y, duration):
+    chat_name = speaker
+    chat_text = text
+    chat_x = x
+    chat_y = y
+    chat_ticks = duration
+    notice = text
+    notice_ticks = 0
+
+action speech_bubble:
+    pip_speaking = chat_name == "Pip"
+    speaker_x = pip_speaking ? pip.x : chat_x
+    speaker_y = pip_speaking ? pip.y : chat_y
+    anchor_x = 480 + (speaker_x - camera.x - 480) * camera.zoom
+    anchor_y = 320 + (speaker_y - camera.y - 320) * camera.zoom - (pip_speaking ? 32 : 48) * camera.zoom
+    prefix = chat_name + ": "
+    text = chat_text.slice(0, prefix.length) == prefix ? chat_text.slice(prefix.length) : chat_text
+    rows = []
+    line = ""
+    longest = 0
+    for word in text.split(" "):
+        if line != "" && line.length + word.length + 1 > 32:
+            rows.push(line)
+            longest = max(longest,line.length)
+            line = ""
+        line = line == "" ? word : line + " " + word
+    rows.push(line)
+    longest = max(longest,line.length)
+    width = clamp(longest * 8 + 24, 100, 288)
+    height = 29 + rows.length * 17
+    x = clamp(anchor_x - width / 2, 14, 946 - width)
+    below = anchor_y - height - 9 < 90
+    y = clamp(below ? anchor_y + 9 : anchor_y - height - 9, 90, 526 - height)
+    base_y = below ? y : y + height
+    tail_x = clamp(anchor_x, x + 13, x + width - 13)
+    hud.push({"kind":"poly", "id":"speech_tail", "points":[[tail_x-7,base_y],[tail_x+7,base_y],
+        [clamp(anchor_x,14,946),base_y+(below ? -9 : 9)]], "fill":"#142a2b", "stroke":"#adbea0", "width":1})
+    hud.push({"kind":"rect", "id":"speech_bubble", "x":x,"y":y,"w":width,"h":height,"r":9,
+        "fill":"#142a2b", "stroke":"#adbea0", "width":1})
+    hud.push({"kind":"text", "x":x+12,"y":y+15,"text":chat_name,"size":11,"fill":"#bbd5a8"})
+    for row, i in rows:
+        hud.push({"kind":"text", "id":"speech_text", "x":x+12,"y":y+33+i*17,"text":row,"size":13,"fill":"#fff0cf"})
+
+action dialogue_panel(portrait, speaker, text, footer):
+    hud.push(
+        {
+            "kind": "rect",
+            "id": "dialogue_panel",
+            "x": 35,
+            "y": 420,
+            "w": 890,
+            "h": 109,
+            "r": 12,
+            "fill": "#11272af5",
+            "stroke": "#99af87",
+            "width": 1.5
+        }
+    )
+    hud.push({"sprite": portrait, "x": 82, "y": 503, "scale": 1.45})
+    hud.push({"kind": "text", "x": 145, "y": 442, "text": speaker, "size": 10, "fill": "#b6cc9d"})
+    line = ""
+    row = 0
+    for word in text.split(" "):
+        if line.length + word.length + 1 > 90:
+            hud.push(
+                {
+                    "kind": "text",
+                    "x": 145,
+                    "y": 465 + row * 20,
+                    "text": line,
+                    "size": 13,
+                    "fill": "#eee1bd"
+                }
+            )
+            row += 1
+            line = ""
+        line = line == "" ? word : line + " " + word
+    hud.push({"kind": "text", "x": 145, "y": 465 + row * 20, "text": line, "size": 13, "fill": "#eee1bd"})
+    hud.push({"kind": "text", "x": 145, "y": 515, "text": footer, "size": 10, "fill": "#b4c69f"})

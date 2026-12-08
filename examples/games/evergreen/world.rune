@@ -1,0 +1,394 @@
+@Logic/evergreen
+state:
+    regions =
+        ["Whispering Woods", "Sunken Valley", "Ashen Highlands", "Moonlit Marsh", "Evergreen Heart"]
+    dungeons = [
+        "The Hollow Grove",
+        "The Drowned Temple",
+        "The Ember Fortress",
+        "The Mirror Sanctuary",
+        "The Root Cathedral"
+    ]
+    discoveries = [
+        "The world was once larger. These roots remember roads.",
+        "A whole civilization was erased. The river remembers them.",
+        "People tried to control the tree. Their experiment failed.",
+        "The Keeper was a hero. He has been protecting Pip.",
+        "You remember the sacrifice. Pip is its last living echo."
+    ]
+    pip_lines = [
+        "Pip: I think this forest is trying to tell us a secret.",
+        "Pip: I know this song. But who taught it to me?",
+        "Pip: These ashes... I remember holding someone's hand.",
+        "Pip: He isn't hunting me. He is afraid of losing me.",
+        "Pip: If I was someone else... can I still be me?"
+    ]
+    clues = [
+        "Light the three seed lanterns: WEST, NORTH, EAST.",
+        "Turn either sluice wheel. Ring the south bell at low water and the north bell at high water.",
+        "Pump the west furnace, then open both steam valves before it cools.",
+        "Rotate both mirrors to guide the light to the eastern receiver.",
+        "Push the stone seed onto the bright socket. A lever to the west resets it."
+    ]
+    villagers = ["Mara", "Ferryman", "Smith", "Archivist", "Child"]
+    remembered = [
+        "Mara: My sister's name was Wren. I will set her place.",
+        "Ferryman: My village is back. I can take them home.",
+        "Smith: We built the machine. We can choose differently.",
+        "Archivist: He saved us. I will write his name again.",
+        "Child: I remember your song, Pip. I'll keep singing."
+    ]
+    ground = []
+    scenery = []
+    landmarks = []
+    walls = []
+    lanterns = []
+    enemies = []
+    area_name = "Mirsklight"
+    accent = "#d7daa1"
+    puzzle = false
+    sequence = 0
+    ember_timer = 0
+
+action build_room:
+    ground = []
+    scenery = []
+    landmarks = []
+    walls = []
+    lanterns = []
+    enemies = []
+    effects = []
+    puzzle = false
+    sequence = 0
+    ember_timer = 0
+    player.x = 110
+    player.y = 350
+    pip.x = 82
+    pip.y = 336
+    area_name = "Mirsklight"
+    floor_color = "#4a6948"
+    accent = "#d7daa1"
+    if room != "village":
+        area_name = regions[region]
+        floor_color = ["#456747", "#3d6160", "#5b4e49", "#3b4b61", "#4d614d"][region]
+        accent = ["#b9d798", "#9ccdcc", "#e5b38a", "#bdaddb", "#e3dba7"][region]
+    if room == "dungeon":
+        area_name = dungeons[region]
+        floor_color = ["#354d43", "#344b5a", "#4e4144", "#41455f", "#3b4b43"][region]
+    ground.push(
+        {
+            "kind": "rect",
+            "id": "room_floor",
+            "x": 0,
+            "y": room == "dungeon" ? 80: 0,
+            "w": 960,
+            "h": room == "dungeon" ? 456: 720,
+            "fill": floor_color
+        }
+    )
+    for row in range(0, room == "dungeon" ? 12 : 0):
+        for col in range(0, 24):
+            tx = col * 40 + (row % 2) * 12
+            ty = 90 + row * 37
+            if room == "dungeon":
+                ground.push(
+                    {
+                        "kind": "rect",
+                        "x": tx + 1,
+                        "y": ty + 1,
+                        "w": 37,
+                        "h": 34,
+                        "r": 3,
+                        "fill": "#ced2b5",
+                        "alpha": (col * 7 + row * 13) % 5 == 0 ? 0.12: 0.05,
+                        "stroke": "#14293535",
+                        "width": 1
+                    }
+                )
+                if (col * 7 + row * 13) % 7 == 0:
+                    ground.push(
+                        {
+                            "kind": "line",
+                            "x1": tx + 8,
+                            "y1": ty + 11,
+                            "x2": tx + 22,
+                            "y2": ty + 18,
+                            "stroke": "#b5bfaa",
+                            "width": 1,
+                            "alpha": 0.16
+                        }
+                    )
+    if room == "dungeon":
+        ground.push(
+            {
+                "kind": "poly",
+                "points": [
+                    [0, 339],
+                    [170, 316],
+                    [315, 331],
+                    [478, 311],
+                    [640, 322],
+                    [790, 304],
+                    [960, 321],
+                    [960, 363],
+                    [788, 353],
+                    [640, 376],
+                    [478, 360],
+                    [310, 382],
+                    [166, 369],
+                    [0, 382]
+                ],
+                "fill": "#b1a77c",
+                "alpha": 0.06
+            }
+        )
+    if room != "dungeon":
+        call build_trail [[0,350],[120,350],[180,338],[340,350],[478,335],[640,347],[790,332],[840,350],[960,350]], false
+        call build_trail [[473,0],[473,150],[432,235],[432,315],[473,410],[473,640],[473,720]], false
+    if room == "field":
+        entrance = entrance_local[region]
+        call build_trail [[473,350],[(473 + entrance.x) / 2,350], [entrance.x,entrance.y + 30]], false
+    if room != "dungeon":
+        for i in range(0, 32):
+            scenery.push(
+                {
+                    "sprite": region == 2 ? "grass/ash": (region == 3 ? "reeds": "grass"),
+                    "x": 70 + (i * 181) % 830,
+                    "y": 510 + (i * 43) % 180,
+                    "scale": 0.55 + (i % 3) * 0.15,
+                    "alpha": 0.65
+                }
+            )
+    for i in range(0, 45):
+        ground.push(
+            {
+                "kind": "ellipse",
+                "x": 55 + i * 19,
+                "y": 342 + sin(i * 1.7) * 13,
+                "rx": 3 + i % 4,
+                "ry": 2,
+                "fill": "#d4c8a0",
+                "alpha": 0.24
+            }
+        )
+    for i in [0,1,2,3,4,5,6,7,8,9,10,11,12]:
+        edge_sprite = "tree"
+        if room != "village":
+            edge_sprite = ["tree", "willow", "dead_tree", "willow/moon", "tree/heart"][region]
+        if room == "dungeon":
+            edge_sprite = ["pillar", "pillar", "pillar/ember", "pillar/moon", "pillar/root"][region]
+        if room == "dungeon" || i % 3 != 0:
+            scenery.push(
+                {
+                    "sprite": edge_sprite,
+                    "x": i * 76 + 24,
+                    "y": room == "dungeon" ? 141 + (i % 3) * 7: 130 + (i % 3) * 30,
+                    "scale": 0.9 + (i % 4) * 0.06,
+                    "sway": room == "dungeon" ? 0: 0.006
+                }
+            )
+            if room != "field"
+                || entrance_local[region].y < 480
+                || abs(i * 76 + 32 - entrance_local[region].x) > 110:
+                scenery.push(
+                    {
+                        "sprite": room == "dungeon" ? "stone": edge_sprite,
+                        "x": i * 76 + 32,
+                        "y": room == "dungeon" ? 565: 650 + (i % 2) * 11,
+                        "scale": 0.95 + (i % 3) * 0.08,
+                        "sway": room == "dungeon" ? 0: 0.004
+                    }
+                )
+    if room == "village":
+        call village_world
+        stop
+    if room == "field":
+        for i in [0,1,2,3,4,5]:
+            scenery.push(
+                {
+                    "sprite": region == 2 ? "grass/ash": "flower",
+                    "x": 175 + i * 72,
+                    "y": 435 + (i % 2) * 26
+                }
+            )
+        walls = [{"x": 260, "y": 170, "w": 110, "h": 110}, {"x": 490, "y": 380, "w": 110, "h": 95}]
+        for wall in walls:
+            for i in [0,1,2]:
+                scenery.push(
+                    {
+                        "sprite": ["tree", "willow", "dead_tree", "crystal", "tree/heart"][region],
+                        "x": wall.x + 20 + i * 33,
+                        "y": wall.y + wall.h - 8,
+                        "scale": region == 3 ? 0.8: 0.7,
+                        "sway": region == 2 || region == 3 ? 0: 0.008
+                    }
+                )
+        enemies = [
+            {
+                "sprite": ["echo", "echo/tide", "echo/ember", "echo/moon", "echo/root"][region],
+                "x": 430,
+                "y": 260,
+                "hp": 2,
+                "max_hp": 2,
+                "timer": 0,
+                "phase": "walk",
+                "vx": 0,
+                "vy": 0,
+                "boss": false,
+                "visible": true
+            },
+            {
+                "sprite": ["echo", "echo/tide", "echo/ember", "echo/moon", "echo/root"][region],
+                "x": 665,
+                "y": 395,
+                "hp": 2,
+                "max_hp": 2,
+                "timer": 0,
+                "phase": "walk",
+                "vx": 0,
+                "vy": 0,
+                "boss": false,
+                "visible": true
+            }
+        ]
+        notice = pip_lines[region]
+        notice_ticks = 300
+        stop
+    landmarks.push({"sprite": "arch", "x": 76, "y": 354})
+    landmarks.push({"sprite": "altar", "x": 840, "y": 275})
+    lanterns = [
+        {"sprite": "lantern", "x": 305, "y": 285, "lit": false},
+        {"sprite": "lantern", "x": 465, "y": 205, "lit": false},
+        {"sprite": "lantern", "x": 625, "y": 285, "lit": false}
+    ]
+    if region != 0 || final_dungeon:
+        lanterns = []
+    if region == 4:
+        landmarks.push({"sprite": "keeper", "x": 815, "y": 345})
+    walls = [{"x": 380, "y": 270, "w": 40, "h": 165}, {"x": 540, "y": 270, "w": 40, "h": 165}]
+    if region == 1 || (region == 4 && !final_dungeon):
+        walls = []
+    else if region == 3:
+        walls = [{"x":405,"y":258,"w":126,"h":110}]
+    for wall in walls:
+        if region != 1:
+            ground.push(
+                {
+                    "kind": "rect",
+                    "x": wall.x,
+                    "y": wall.y,
+                    "w": wall.w,
+                    "h": wall.h,
+                    "fill": "#102b32",
+                    "alpha": 0.15,
+                    "r": 8
+                }
+            )
+    enemies = [
+        {
+            "sprite": ["echo", "echo/tide", "echo/ember", "echo/moon", "echo/root"][region],
+            "x": 270,
+            "y": 440,
+            "hp": 2,
+            "max_hp": 2,
+            "timer": 0,
+            "phase": "walk",
+            "vx": 0,
+            "vy": 0,
+            "boss": false,
+            "visible": true
+        },
+        {
+            "sprite": ["boss/stag", "boss/tide", "boss/forge", "boss/mirror", "boss/root"][region],
+            "x": 755,
+            "y": 350,
+            "hp": 6 + region * 2,
+            "max_hp": 6 + region * 2,
+            "timer": 0,
+            "phase": "walk",
+            "vx": 0,
+            "vy": 0,
+            "boss": true,
+            "visible": true
+        }
+    ]
+    notice = clues[region]
+    notice_ticks = 480
+
+action village_world:
+    player.x = 470
+    player.y = 360
+    pip.x = 440
+    pip.y = 350
+    walls = [
+        {"x": 130, "y": 257, "w": 116, "h": 38},
+        {"x": 215, "y": 454, "w": 75, "h": 26},
+        {"x": 451, "y": 271, "w": 45, "h": 24}
+    ]
+    if profile.restored[1]:
+        walls.push({"x": 650, "y": 454, "w": 75, "h": 26})
+        walls.push({"x": 610, "y": 145, "w": 100, "h": 173})
+        walls.push({"x": 610, "y": 383, "w": 100, "h": 114})
+    ground.push({"kind": "rect", "x": 455, "y": 150, "w": 44, "h": 360, "fill": "#b3a97d", "alpha": 0.15})
+    ground.push(
+        {
+            "kind": "poly",
+            "points": [
+                [455, 162],
+                [488, 158],
+                [490, 296],
+                [477, 359],
+                [509, 478],
+                [466, 490],
+                [448, 367],
+                [448, 286]
+            ],
+            "fill": "#c0ae81",
+            "alpha": 0.25
+        }
+    )
+    scenery.push({"sprite": profile.memories >= 1 ? "house" : "house/ruined", "x": 188, "y": 295, "scale": 0.8})
+    scenery.push({"sprite": profile.memories >= 3 ? "house" : "house/ruined", "x": 252, "y": 480, "scale": 0.62})
+    scenery.push(
+        {
+            "sprite": "house",
+            "id": "returned_house",
+            "x": 688,
+            "y": 480,
+            "scale": 0.62,
+            "alpha": profile.restored[1] ? 1: 0.16
+        }
+    )
+    tree_stage = clamp(profile.memories, 0, 5)
+    call dress_village_growth
+    scenery.push(
+        {
+            "sprite": [
+                "briar/dormant",
+                "briar/buds",
+                "briar/young",
+                "tree",
+                "tree/heart",
+                "briar/bloom"
+            ][tree_stage],
+            "id": "briar_tree",
+            "x": 473,
+            "y": 292,
+            "scale": 1.65 + tree_stage * 0.1,
+            "sway": 0.004
+        }
+    )
+    landmarks.push({"sprite": profile.restored[0] ? "statue/remembered": "statue", "x": 473, "y": 320})
+    scenery.push(
+        {
+            "sprite": "briar/lights",
+            "id": "briar_lights",
+            "x": 473,
+            "y": 292,
+            "scale": 1.05,
+            "alpha": 0.3 + tree_stage * 0.12,
+            "sway": 0.006
+        }
+    )
+    for i in range(0,tree_stage + 3):
+        scenery.push({"sprite": "flower", "x": 228 + i * 45, "y": 290 + (i % 2) * 20})

@@ -1,0 +1,623 @@
+@Logic/evergreen
+state:
+    horse = null
+    horse_mounted = false
+    horse_ride_speed = 7
+    horse_step_distance = 45
+    horse_gallop_distance = 92
+    horse_poses = ["side","front_quarter","front","front_quarter","side","back_quarter","back","back_quarter"]
+    horse_seats = [[-4,-35],[-9,-46],[0,-46],[9,-46],[4,-35],[4,-35],[0,-35],[-4,-35]]
+    horse_transfer = null
+    horse_transfer_duration = 10
+    horse_call_ticks = 0
+    horse_call_running = false
+    horse_pull_ticks = 0
+    horse_bog_x = 590
+    horse_bog_y = 2480
+
+action build_horse_rescue:
+    horse_transfer = null
+    horse = {"x":horse_bog_x,"y":horse_bog_y,"facing_x":1,"facing_y":0,
+        "angle":0,"heading":0,"turn":0,"gait":0,"phase":0,"bob":0}
+    call build_trail [[750,2450],[685,2460],[590,2480]], true,true
+    call clear_item_approach horse_bog_x,horse_bog_y,164
+    all_terrain.push({"sprite":"horse/bog","x":horse_bog_x,"y":horse_bog_y})
+    all_water.push({"x":horse_bog_x-103,"y":horse_bog_y-66,"w":206,"h":115})
+    all_walls.push({"kind":"horse_bog","x":horse_bog_x-76,"y":horse_bog_y-57,"w":152,"h":110})
+    for reed in [[-89,-26],[74,-49],[-65,52],[84,36]]:
+        all_scenery.push({"sprite":"reeds","x":horse_bog_x+reed[0],"y":horse_bog_y+reed[1],"scale":0.8})
+    if !profile.horse_rescued:
+        all_landmarks.push({"kind":"horse_tether","sprite":"horse/tangle","x":horse_bog_x,"y":horse_bog_y,"visible":true})
+        for offset in [[-153,24],[18,130],[142,-57]]:
+            all_enemies.push({"sprite":"echo/moon","base_sprite":"echo/moon","region":3,"horse_guard":true,
+                "x":horse_bog_x+offset[0],"y":horse_bog_y+offset[1],"hp":3,"max_hp":3,
+                "timer":0,"phase":"walk","vx":0,"vy":0,"boss":false,"visible":true,"hit_ticks":0})
+
+action place_horse_near_player:
+    stop when !profile.horse_rescued || room == "dungeon" || horse == null
+    horse_mounted = false
+    horse_transfer = null
+    horse_pull_ticks = 0
+    call cancel_horse_call
+    horse.x = player.x
+    horse.y = player.y
+    horse.facing_x = face_x
+    horse.facing_y = face_y
+    horse.angle = atan2(face_y,face_x)
+    horse.heading = floor((horse.angle + 22.5)/45) % 8
+    horse.turn = 0
+    horse.gait = 0
+    horse.phase = 0
+    horse.bob = 0
+    call move_actor horse,-face_x*34,-face_y*34,11
+    if abs(horse.x-player.x) + abs(horse.y-player.y) < 10:
+        call move_actor horse,-face_y*32,face_x*32,11
+
+action cancel_horse_call:
+    horse_call_ticks = 0
+    horse_call_running = false
+
+action whistle_for_horse:
+    stop when status != "playing" || room == "dungeon" || warp_ticks > 0 || entry_ticks > 0
+    stop when horse_mounted || horse_pull_ticks > 0 || horse_call_ticks > 0
+    if !profile.horse_rescued:
+        notice = "Rescue the horse in Mire Hollow first."
+        notice_ticks = 180
+        call refresh_hud
+        stop
+    horse_call_ticks = 60
+    sound.play "horse_whistle"
+    notice = "You whistle for your horse."
+    notice_ticks = 150
+    call refresh_hud
+
+action advance_horse_call:
+    horse_call_ticks -= 1
+    horse_call_running = false
+    stop when horse_call_ticks > 44
+    dx = player.x-horse.x
+    dy = player.y-horse.y
+    distance = sqrt(dx*dx+dy*dy)
+    if distance <= 44 || horse_call_ticks == 0:
+        if distance > 44:
+            call place_horse_near_player
+        call cancel_horse_call
+        notice = "Your horse has arrived. Press E to ride."
+        notice_ticks = 180
+        stop
+    old_x = horse.x
+    old_y = horse.y
+    call move_actor horse,dx/distance*8,dy/distance*8,11
+    horse_call_running = horse.x != old_x || horse.y != old_y
+    if horse_call_running:
+        horse.facing_x = horse.x-old_x
+        horse.facing_y = horse.y-old_y
+
+action horse_interact(preview):
+    if horse_mounted:
+        interaction_label = "Dismount"
+        stop when preview
+        seat = horse_seats[horse.heading]
+        seat_y = seat[1]+horse.bob
+        call dismount_horse
+        dx = player.x-horse.x
+        dy = player.y-horse.y
+        horse_transfer = {"start":clock,"dx":dx,"dy":dy,"seat_x":seat[0],"seat_y":seat_y,"side":dx < -5 ? -1 : 1}
+        stop
+    if profile.horse_rescued:
+        if horse_pull_ticks == 0 && abs(player.x-horse.x) < 58 && abs(player.y-horse.y) < 48:
+            interaction_label = "Mount the horse"
+            stop when preview
+            dx = horse.x-player.x
+            dy = horse.y-player.y
+            horse_transfer = {"start":clock,"dx":dx,"dy":dy,"side":dx < -5 ? -1 : 1}
+            horse_mounted = true
+            call cancel_horse_call
+            call cancel_tool
+            call cancel_charged_sword
+            sword_ticks = 0
+            dodge_ticks = 0
+            footstep_distance = 0
+            chat_ticks = 0
+            notice = "E dismounts. Whistle with L to call your horse."
+            notice_ticks = 250
+        stop
+    if abs(player.x-horse_bog_x) < 142 && abs(player.y-horse_bog_y) < 118:
+        call count_monster_guards "horse",-1
+        interaction_label = ward_guards > 0 ? "Ward active · Clear the echoes" : "Inspect the trapped horse"
+        stop when preview
+        line = ward_guards > 0 ? "The echoes are keeping that horse trapped. Settle them first."
+            : "Its reins are caught in the roots. Use the whip from the bank to pull it out."
+        call speak "Pip",line,pip.x,pip.y,280
+
+action dismount_horse:
+    stop when !horse_mounted
+    call place_horse_near_player
+
+action try_free_horse(shot):
+    stop when room == "dungeon" || profile.horse_rescued || horse == null
+    stop when abs(shot.x-horse_bog_x) >= 22 || abs(shot.y-horse_bog_y) >= 22
+    shot.returning = true
+    call count_monster_guards "horse",-1
+    if ward_guards > 0:
+        call burst horse_bog_x,horse_bog_y,"#c792f4"
+        call speak "Pip","The ward is holding. Clear the echoes around the bog first.",pip.x,pip.y,230
+        stop
+    profile.horse_rescued = true
+    horse_pull_ticks = 20
+    horse_land_x = player.x
+    horse_land_y = player.y
+    for site in landmarks:
+        if site.kind == "horse_tether":
+            site.visible = false
+    call burst horse_bog_x,horse_bog_y,"#b2d8ce"
+    sound.play "whip_grab"
+    call speak "Pip","You freed the horse! Press E beside it to ride.",pip.x,pip.y,300
+
+action update_horse(previous_player_x,previous_player_y):
+    stop when room == "dungeon" || horse == null
+    distance = 0
+    if horse_call_ticks > 0:
+        call advance_horse_call
+        if horse_call_running:
+            distance = sqrt(horse.facing_x*horse.facing_x + horse.facing_y*horse.facing_y)
+    if horse_pull_ticks > 0:
+        horse_pull_ticks -= 1
+        amount = 1-horse_pull_ticks/20
+        ease = amount*amount*(3-2*amount)
+        horse.x = horse_bog_x+(horse_land_x-horse_bog_x)*ease
+        horse.y = horse_bog_y+(horse_land_y-horse_bog_y)*ease
+        horse.facing_x = horse_land_x-horse_bog_x
+        horse.facing_y = horse_land_y-horse_bog_y
+        if horse_pull_ticks == 0:
+            call move_actor horse,-face_x*24,-face_y*24,11
+    if horse_mounted:
+        horse.x = player.x
+        horse.y = player.y
+        horse.facing_x = face_x
+        horse.facing_y = face_y
+        dx = player.x-previous_player_x
+        dy = player.y-previous_player_y
+        distance = sqrt(dx*dx + dy*dy)
+    target = atan2(horse.facing_y,horse.facing_x)
+    turn = (target-horse.angle+540)%360-180
+    horse.turn = abs(turn) < 2 ? turn : clamp(turn*0.55,-26,26)
+    horse.angle = (horse.angle+horse.turn+360)%360
+    horse.heading = floor((horse.angle+22.5)/45) % 8
+    horse.gait = clamp(horse.gait + (distance > 0 ? 0.18 : -0.12),0,1)
+    if horse.gait > 0:
+        horse.phase = (horse.phase + (distance > 0 ? distance : 3*horse.gait)/horse_gallop_distance)%1
+    else:
+        horse.phase = 0
+    weight = horse.gait*horse.gait*(3-2*horse.gait)
+    lift = 1.2 + 3.8*cos((horse.phase-0.11)*360)
+    horse.bob = sin(clock*3)*0.65*(1-weight) - lift*weight
+
+action draw_horse(transfer_x,transfer_y,rider_over_saddle):
+    stop when room == "dungeon" || horse == null
+    stop when abs(horse.x-player.x) > 650 || abs(horse.y-player.y) > 450
+    pose = horse_poses[horse.heading]
+    sprite = "horse/"+pose
+    mirrored = horse.heading >= 3 && horse.heading <= 5
+    forward_head = horse.heading >= 1 && horse.heading <= 3
+    legs = "idle"
+    if horse.gait > 0.28:
+        legs = horse.phase < 0.28 ? "reach" : (horse.phase < 0.57 ? "plant" : "gather")
+    x = horse_mounted ? player.x : horse.x
+    y = horse_mounted ? player.y : horse.y
+    x += transfer_x
+    y += transfer_y
+    weight = horse.gait*horse.gait*(3-2*horse.gait)
+    stretch = cos((horse.phase-0.09)*360)*weight
+    rot = horse.turn*0.0017 - cos(horse.angle)*sin(horse.phase*360)*0.035*weight
+    sx = 1+stretch*0.065
+    sy = 1-stretch*0.045
+    call insert_actor {"sprite":"horse/shadow","x":x,"y":y,"depth":y-0.4,
+        "sx":pose == "side" ? 1.1 : 0.85,"alpha":0.8+horse.bob*0.035}
+    call insert_actor {"sprite":sprite+"/legs/"+legs,"id":"horse_legs","x":x,"y":y+horse.bob,"depth":y-0.3,
+        "flip_x":mirrored,"rot":rot,"sx":sx,"sy":sy}
+    call insert_actor {"sprite":sprite,"id":"horse","x":x,"y":y+horse.bob,"depth":y-0.2,
+        "flip_x":mirrored,"rot":rot,"sx":sx,"sy":sy}
+    if forward_head:
+        head_depth = rider_over_saddle ? max(player.y,y)+0.08 : y-0.1
+        call insert_actor {"sprite":sprite+"/head","id":"horse_head","x":x,"y":y+horse.bob,"depth":head_depth,
+            "flip_x":mirrored,"rot":rot,"sx":sx,"sy":sy}
+
+@Sprite/horse/bog
+size = [254,164]
+origin = [127,82]
+shapes:
+    ellipse 127 84 124 75 fill=#354941 stroke=#6c7861/2
+    path "M 19 90 Q 7 46 55 25 Q 99 10 150 15 Q 215 19 237 74 Q 243 118 200 140 Q 151 161 90 146 Q 37 145 19 90 Z" fill=#264d50 stroke=#7e9381/2
+    path "M 33 64 Q 53 39 90 31 M 174 32 Q 206 41 223 68 M 34 110 Q 66 133 98 136 M 160 138 Q 209 128 222 102" fill=none stroke=#9ead90/2 opacity=0.46
+    ellipse 119 83 67 35 fill=#3d6261 opacity=0.6
+    path "M 43 58 H 66 M 166 53 H 185 M 41 115 H 64 M 179 106 H 207" fill=none stroke=#9ebcb1/1.5 opacity=0.48
+
+@Sprite/horse/tangle
+size = [86,38]
+origin = [43,24]
+shapes:
+    ellipse 43 27 36 8 fill=#1b3d3e opacity=0.65
+    path "M 6 28 Q 16 8 34 18 Q 47 21 58 8 M 20 30 Q 36 8 43 18 Q 52 28 75 14 M 31 30 Q 48 29 60 34" fill=none stroke=#a9a174/3 cap=round
+    path "M 18 22 Q 23 18 28 18 M 51 25 Q 59 24 63 20" fill=none stroke=#d4c497/1.5
+
+@Sprite/horse/shadow
+size = [96,22]
+origin = [48,11]
+shapes:
+    ellipse 48 11 43 8 fill=#20352e opacity=0.62
+
+@Sprite/horse/side
+size = [118,91]
+origin = [59,77]
+defs:
+    coat = linear(29 16 -> 80 73, #d6a983 0, #ad785b 0.52, #724d46 1)
+    mane = linear(25 9 -> 56 48, #584049 0, #382e38 1)
+shapes:
+    path "M 29 40 Q 16 38 11 59 Q 9 67 5 73 Q 20 72 23 57 L 35 53 Z" fill=mane stroke=#382e38/2
+    path "M 28 37 Q 40 28 63 33 L 75 34 Q 78 24 84 17 L 99 15 L 107 25 L 108 35 L 100 40 L 92 33 L 86 48 Q 73 59 55 56 L 39 57 Q 25 55 24 46 Z" fill=coat stroke=#644742/2
+    path "M 74 37 Q 78 22 86 15 L 94 11 L 97 19 Q 86 28 84 40 L 76 49" fill=mane stroke=#483541/2
+    path "M 86 17 L 84 7 L 90 9 L 94 17 M 96 17 L 100 7 L 104 12 L 101 23" fill=coat stroke=#644742/1.6
+    path "M 96 35 Q 102 35 107 31 L 108 36 L 101 40 Z" fill=#efd0a5
+    circle 99 24 1.6 fill=#28252e
+    path "M 101 32 Q 106 32 108 28 M 96 22 L 94 34 M 94 31 Q 81 42 70 39" fill=none stroke=#deb490/1.5
+    path "M 41 33 Q 53 28 66 33 L 69 46 Q 57 51 44 45 Z" fill=#607d70 stroke=#b1ae80/1.8
+    path "M 48 31 Q 56 29 64 32 L 64 39 L 48 39 Z" fill=#785846 stroke=#e5b989/1.4
+    path "M 57 39 L 56 51 Q 60 54 64 51 L 63 40" fill=none stroke=#d1ad7d/1.6
+
+@Sprite/horse/side/legs/idle
+size = [118,91]
+origin = [59,77]
+shapes:
+    path "M 31 51 Q 36 47 41 51 L 42 65 L 40 71 H 33 L 36 66 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 33 69 L 40 69 L 41 74 H 32 Z" fill=#51403c
+    path "M 70 48 Q 75 44 80 48 L 83 62 L 83 72 H 76 L 77 63 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 76 70 L 83 70 L 84 75 H 75 Z" fill=#51403c
+    path "M 23 49 Q 28 45 33 49 L 32 64 L 29 73 H 22 L 26 65 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 22 71 L 29 71 L 30 76 H 21 Z" fill=#51403c
+    path "M 65 49 Q 70 45 75 49 L 75 64 L 72 74 H 65 L 69 65 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 65 72 L 72 72 L 73 77 H 64 Z" fill=#51403c
+
+@Sprite/horse/side/legs/reach
+size = [118,91]
+origin = [59,77]
+shapes:
+    path "M 31 51 Q 36 47 41 51 L 46 64 L 48 69 H 41 L 40 65 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 41 67 L 48 67 L 49 72 H 40 Z" fill=#51403c
+    path "M 70 48 Q 75 44 80 48 L 91 61 L 97 70 H 90 L 85 62 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 90 68 L 97 68 L 98 73 H 89 Z" fill=#51403c
+    path "M 23 49 Q 28 45 33 49 L 24 62 L 14 69 H 7 L 18 63 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 7 67 L 14 67 L 15 72 H 6 Z" fill=#51403c
+    path "M 65 49 Q 70 45 75 49 L 83 63 L 86 72 H 79 L 77 64 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 79 70 L 86 70 L 87 75 H 78 Z" fill=#51403c
+
+@Sprite/horse/side/legs/plant
+size = [118,91]
+origin = [59,77]
+shapes:
+    path "M 31 51 Q 36 47 41 51 L 44 65 L 43 72 H 36 L 38 66 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 36 70 L 43 70 L 44 75 H 35 Z" fill=#51403c
+    path "M 70 48 Q 75 44 80 48 L 90 63 L 95 74 H 88 L 84 64 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 88 72 L 95 72 L 96 77 H 87 Z" fill=#51403c
+    path "M 23 49 Q 28 45 33 49 L 28 64 L 22 73 H 15 L 22 65 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 15 71 L 22 71 L 23 76 H 14 Z" fill=#51403c
+    path "M 65 49 Q 70 45 75 49 L 81 65 L 82 77 H 75 L 75 66 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 75 75 L 82 75 L 83 80 H 74 Z" fill=#51403c
+
+@Sprite/horse/side/legs/gather
+size = [118,91]
+origin = [59,77]
+shapes:
+    path "M 31 51 Q 36 47 41 51 L 45 61 L 49 65 H 42 L 39 62 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 42 63 L 49 63 L 50 68 H 41 Z" fill=#51403c
+    path "M 70 48 Q 75 44 80 48 L 81 58 L 76 66 H 69 L 75 59 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 69 64 L 76 64 L 77 69 H 68 Z" fill=#51403c
+    path "M 23 49 Q 28 45 33 49 L 37 57 L 43 64 H 36 L 31 58 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 36 62 L 43 62 L 44 67 H 35 Z" fill=#51403c
+    path "M 65 49 Q 70 45 75 49 L 70 56 L 59 63 H 52 L 64 57 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 52 61 L 59 61 L 60 66 H 51 Z" fill=#51403c
+
+@Sprite/horse/front
+size = [76,100]
+origin = [38,86]
+defs:
+    coat = linear(20 18 -> 61 83, #d8ae87 0, #ac795d 0.58, #754f47 1)
+shapes:
+    path "M 22 44 Q 16 53 22 65 L 24 72 Q 30 77 38 70 Q 45 77 52 72 L 54 65 Q 60 52 54 44 Z" fill=coat stroke=#684942/2
+    path "M 29 52 Q 38 61 47 52 L 49 64 Q 38 70 27 64 Z" fill=#658273 stroke=#aaa882/1.6
+
+@Sprite/horse/front/head
+size = [76,100]
+origin = [38,86]
+defs:
+    coat = linear(20 18 -> 61 83, #d8ae87 0, #ac795d 0.58, #754f47 1)
+shapes:
+    path "M 24 27 L 21 10 Q 29 8 34 22 M 52 27 L 55 10 Q 47 8 42 22" fill=coat stroke=#684942/1.8
+    path "M 23 28 Q 38 15 53 28 L 52 51 Q 49 61 38 64 Q 27 62 24 51 Z" fill=coat stroke=#684942/2
+    path "M 28 26 Q 40 15 47 27 L 40 37 L 37 29 L 33 35 Z" fill=#51404a
+    path "M 32 34 Q 39 28 43 35 L 41 50 L 36 53 Z" fill=#f1d3aa
+    ellipse 38 56 12 7 fill=#dcad87 stroke=#9f735d/1.4
+    circle 29 41 1.5 fill=#2c2931
+    circle 47 41 1.5 fill=#2c2931
+    path "M 26 35 L 28 50 M 50 35 L 48 50 M 27 52 Q 38 57 49 52" fill=none stroke=#dcba8c/1.6
+
+@Sprite/horse/front/legs/idle
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 22 57 Q 27 53 32 57 L 27 68 L 26 74 H 19 L 21 69 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 19 72 L 26 72 L 27 77 H 18 Z" fill=#51403c
+    path "M 43 57 Q 48 53 53 57 L 55 68 L 57 74 H 50 L 49 69 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 50 72 L 57 72 L 58 77 H 49 Z" fill=#51403c
+    path "M 24 59 Q 29 55 34 59 L 31 74 L 30 83 H 23 L 25 75 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 23 81 L 30 81 L 31 86 H 22 Z" fill=#51403c
+    path "M 42 58 Q 47 54 52 58 L 51 74 L 52 83 H 45 L 45 75 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 45 81 L 52 81 L 53 86 H 44 Z" fill=#51403c
+
+@Sprite/horse/front/legs/reach
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 22 57 Q 27 53 32 57 L 25 67 L 23 71 H 16 L 19 68 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 16 69 L 23 69 L 24 74 H 15 Z" fill=#51403c
+    path "M 43 57 Q 48 53 53 57 L 56 67 L 59 71 H 52 L 50 68 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 52 69 L 59 69 L 60 74 H 51 Z" fill=#51403c
+    path "M 24 59 Q 29 55 34 59 L 29 76 L 27 87 H 20 L 23 77 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 20 85 L 27 85 L 28 90 H 19 Z" fill=#51403c
+    path "M 42 58 Q 47 54 52 58 L 54 74 L 58 84 H 51 L 48 75 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 51 82 L 58 82 L 59 87 H 50 Z" fill=#51403c
+
+@Sprite/horse/front/legs/plant
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 22 57 Q 27 53 32 57 L 25 67 L 22 72 H 15 L 19 68 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 15 70 L 22 70 L 23 75 H 14 Z" fill=#51403c
+    path "M 43 57 Q 48 53 53 57 L 57 67 L 61 72 H 54 L 51 68 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 54 70 L 61 70 L 62 75 H 53 Z" fill=#51403c
+    path "M 24 59 Q 29 55 34 59 L 30 75 L 28 86 H 21 L 24 76 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 21 84 L 28 84 L 29 89 H 20 Z" fill=#51403c
+    path "M 42 58 Q 47 54 52 58 L 53 75 L 55 86 H 48 L 47 76 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 48 84 L 55 84 L 56 89 H 47 Z" fill=#51403c
+
+@Sprite/horse/front/legs/gather
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 22 57 Q 27 53 32 57 L 29 64 L 31 68 H 24 L 23 65 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 24 66 L 31 66 L 32 71 H 23 Z" fill=#51403c
+    path "M 43 57 Q 48 53 53 57 L 53 64 L 52 68 H 45 L 47 65 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 45 66 L 52 66 L 53 71 H 44 Z" fill=#51403c
+    path "M 24 59 Q 29 55 34 59 L 32 67 L 34 74 H 27 L 26 68 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 27 72 L 34 72 L 35 77 H 26 Z" fill=#51403c
+    path "M 42 58 Q 47 54 52 58 L 50 68 L 50 75 H 43 L 44 69 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 43 73 L 50 73 L 51 78 H 42 Z" fill=#51403c
+
+@Sprite/horse/back
+size = [76,100]
+origin = [38,86]
+defs:
+    coat = linear(17 21 -> 59 80, #c49472 0, #a37258 0.58, #725148 1)
+shapes:
+    path "M 27 24 L 23 10 Q 28 8 33 22 M 49 24 L 53 10 Q 48 8 43 22" fill=coat stroke=#684942/1.8
+    path "M 25 26 Q 39 17 51 26 L 55 55 Q 61 67 54 74 Q 50 80 44 74 Q 38 69 32 74 Q 27 80 22 74 Q 15 67 21 55 Z" fill=coat stroke=#684942/2
+    path "M 30 24 Q 40 18 46 24 L 43 47 H 34 Z" fill=#51404a
+    path "M 22 44 Q 37 50 54 44 L 56 59 Q 38 64 20 59 Z" fill=#668374 stroke=#b2b48b/1.6
+    path "M 31 46 Q 39 42 46 46 L 47 55 L 30 55 Z" fill=#7d5c4e stroke=#cda77e/1.5
+    path "M 38 58 Q 49 70 41 85 Q 31 86 34 74 L 33 64 Z" fill=#53404a stroke=#3d3039/2
+
+@Sprite/horse/back/legs/idle
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 23 51 Q 28 47 33 51 L 27 65 L 26 73 H 19 L 21 66 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 19 71 L 26 71 L 27 76 H 18 Z" fill=#51403c
+    path "M 43 51 Q 48 47 53 51 L 55 65 L 57 73 H 50 L 49 66 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 50 71 L 57 71 L 58 76 H 49 Z" fill=#51403c
+    path "M 23 62 Q 28 58 33 62 L 32 73 L 30 83 H 23 L 26 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 23 81 L 30 81 L 31 86 H 22 Z" fill=#51403c
+    path "M 43 62 Q 48 58 53 62 L 50 73 L 52 83 H 45 L 44 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 45 81 L 52 81 L 53 86 H 44 Z" fill=#51403c
+
+@Sprite/horse/back/legs/reach
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 23 51 Q 28 47 33 51 L 25 62 L 23 67 H 16 L 19 63 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 16 65 L 23 65 L 24 70 H 15 Z" fill=#51403c
+    path "M 43 51 Q 48 47 53 51 L 57 63 L 60 68 H 53 L 51 64 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 53 66 L 60 66 L 61 71 H 52 Z" fill=#51403c
+    path "M 23 62 Q 28 58 33 62 L 29 73 L 25 84 H 18 L 23 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 18 82 L 25 82 L 26 87 H 17 Z" fill=#51403c
+    path "M 43 62 Q 48 58 53 62 L 52 72 L 56 80 H 49 L 46 73 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 49 78 L 56 78 L 57 83 H 48 Z" fill=#51403c
+
+@Sprite/horse/back/legs/plant
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 23 51 Q 28 47 33 51 L 25 64 L 23 70 H 16 L 19 65 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 16 68 L 23 68 L 24 73 H 15 Z" fill=#51403c
+    path "M 43 51 Q 48 47 53 51 L 57 63 L 61 69 H 54 L 51 64 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 54 67 L 61 67 L 62 72 H 53 Z" fill=#51403c
+    path "M 23 62 Q 28 58 33 62 L 31 74 L 28 85 H 21 L 25 75 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 21 83 L 28 83 L 29 88 H 20 Z" fill=#51403c
+    path "M 43 62 Q 48 58 53 62 L 53 75 L 57 87 H 50 L 47 76 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 50 85 L 57 85 L 58 90 H 49 Z" fill=#51403c
+
+@Sprite/horse/back/legs/gather
+size = [76,100]
+origin = [38,86]
+shapes:
+    path "M 23 51 Q 28 47 33 51 L 28 61 L 30 68 H 23 L 22 62 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 23 66 L 30 66 L 31 71 H 22 Z" fill=#51403c
+    path "M 43 51 Q 48 47 53 51 L 54 61 L 53 67 H 46 L 48 62 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 46 65 L 53 65 L 54 70 H 45 Z" fill=#51403c
+    path "M 23 62 Q 28 58 33 62 L 33 65 L 32 73 H 25 L 27 66 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 25 71 L 32 71 L 33 76 H 24 Z" fill=#51403c
+    path "M 43 62 Q 48 58 53 62 L 49 66 L 49 74 H 42 L 43 67 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 42 72 L 49 72 L 50 77 H 41 Z" fill=#51403c
+
+@Sprite/horse/front_quarter
+size = [106,98]
+origin = [53,84]
+defs:
+    coat = linear(24 23 -> 74 80, #dcb18b 0, #b17d5f 0.55, #78524a 1)
+    mane = linear(50 17 -> 73 57, #644750 0, #3c303c 1)
+shapes:
+    path "M 31 39 Q 19 41 15 54 Q 12 65 7 68 Q 21 71 28 54 L 38 47 Z" fill=mane stroke=#3c303c/2
+    path "M 23 41 Q 29 27 50 31 Q 66 34 73 49 L 74 62 Q 66 73 48 69 Q 26 67 22 53 Z" fill=coat stroke=#684942/2
+    path "M 32 34 Q 42 29 55 35 L 58 52 Q 53 57 42 53 L 34 47 Z" fill=#658273 stroke=#b1ae80/1.7
+    path "M 38 34 Q 46 30 53 35 L 55 42 Q 47 44 39 40 Z" fill=#785846 stroke=#e5b989/1.4
+    path "M 47 43 L 49 52 Q 52 55 55 52 L 54 43" fill=none stroke=#d1ad7d/1.5
+
+@Sprite/horse/front_quarter/head
+size = [106,98]
+origin = [53,84]
+defs:
+    coat = linear(24 23 -> 74 80, #dcb18b 0, #b17d5f 0.55, #78524a 1)
+    mane = linear(50 17 -> 73 57, #644750 0, #3c303c 1)
+shapes:
+    path "M 53 52 Q 53 32 63 23 Q 72 16 80 24 L 86 42 L 76 61 Q 66 65 58 58 Z" fill=coat stroke=#684942/2
+    path "M 57 48 Q 54 35 61 24 Q 66 19 75 20 L 75 30 L 66 42 L 63 53 Z" fill=mane stroke=#483541/1.6
+    path "M 66 25 L 64 11 Q 72 10 76 23 M 80 25 L 85 13 Q 91 16 87 31" fill=coat stroke=#684942/1.7
+    path "M 66 29 Q 74 20 85 29 L 88 39 L 97 53 Q 97 61 86 63 Q 78 63 74 55 L 66 42 Z" fill=coat stroke=#684942/2
+    path "M 76 30 L 83 32 L 86 43 L 92 51 L 87 55 L 80 47 Z" fill=#f0cfa6
+    ellipse 88 55 8 5 fill=#d9ad88 stroke=#9f735d/1.2
+    circle 79 38 1.65 fill=#28252e
+    path "M 72 35 L 77 48 Q 83 55 94 53 M 78 48 Q 69 50 59 44" fill=none stroke=#dfba8e/1.5
+
+@Sprite/horse/front_quarter/legs/idle
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 25 48 Q 30 44 35 48 L 36 63 L 32 73 H 25 L 30 64 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 25 71 L 32 71 L 33 76 H 24 Z" fill=#51403c
+    path "M 59 57 Q 64 53 69 57 L 67 70 L 63 77 H 56 L 61 71 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 56 75 L 63 75 L 64 80 H 55 Z" fill=#51403c
+    path "M 42 63 Q 47 59 52 63 L 52 73 L 50 83 H 43 L 46 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 43 81 L 50 81 L 51 86 H 42 Z" fill=#51403c
+    path "M 66 60 Q 71 56 76 60 L 78 73 L 79 83 H 72 L 72 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 72 81 L 79 81 L 80 86 H 71 Z" fill=#51403c
+
+@Sprite/horse/front_quarter/legs/reach
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 25 48 Q 30 44 35 48 L 34 62 L 28 71 H 21 L 28 63 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 21 69 L 28 69 L 29 74 H 20 Z" fill=#51403c
+    path "M 59 57 Q 64 53 69 57 L 72 70 L 72 78 H 65 L 66 71 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 65 76 L 72 76 L 73 81 H 64 Z" fill=#51403c
+    path "M 42 63 Q 47 59 52 63 L 46 72 L 40 80 H 33 L 40 73 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 33 78 L 40 78 L 41 83 H 32 Z" fill=#51403c
+    path "M 66 60 Q 71 56 76 60 L 84 74 L 89 85 H 82 L 78 75 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 82 83 L 89 83 L 90 88 H 81 Z" fill=#51403c
+
+@Sprite/horse/front_quarter/legs/plant
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 25 48 Q 30 44 35 48 L 33 62 L 26 71 H 19 L 27 63 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 19 69 L 26 69 L 27 74 H 18 Z" fill=#51403c
+    path "M 59 57 Q 64 53 69 57 L 73 71 L 73 79 H 66 L 67 72 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 66 77 L 73 77 L 74 82 H 65 Z" fill=#51403c
+    path "M 42 63 Q 47 59 52 63 L 49 73 L 44 82 H 37 L 43 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 37 80 L 44 80 L 45 85 H 36 Z" fill=#51403c
+    path "M 66 60 Q 71 56 76 60 L 83 74 L 88 86 H 81 L 77 75 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 81 84 L 88 84 L 89 89 H 80 Z" fill=#51403c
+
+@Sprite/horse/front_quarter/legs/gather
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 25 48 Q 30 44 35 48 L 38 58 L 39 66 H 32 L 32 59 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 32 64 L 39 64 L 40 69 H 31 Z" fill=#51403c
+    path "M 59 57 Q 64 53 69 57 L 66 65 L 59 70 H 52 L 60 66 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 52 68 L 59 68 L 60 73 H 51 Z" fill=#51403c
+    path "M 42 63 Q 47 59 52 63 L 55 67 L 58 75 H 51 L 49 68 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 51 73 L 58 73 L 59 78 H 50 Z" fill=#51403c
+    path "M 66 60 Q 71 56 76 60 L 76 66 L 74 74 H 67 L 70 67 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 67 72 L 74 72 L 75 77 H 66 Z" fill=#51403c
+
+@Sprite/horse/back_quarter
+size = [106,98]
+origin = [53,84]
+defs:
+    coat = linear(24 20 -> 78 82, #cfa17d 0, #a77259 0.58, #725148 1)
+    mane = linear(32 22 -> 54 82, #654b50 0, #42333c 1)
+shapes:
+    path "M 30 50 Q 40 41 59 38 L 63 31 Q 62 23 69 18 L 81 18 Q 90 22 88 31 Q 80 40 79 50 Q 75 61 55 67 L 35 68 Q 22 61 30 50 Z" fill=coat stroke=#684942/2
+    path "M 68 23 L 68 10 Q 73 10 77 20 M 80 22 L 85 9 Q 91 12 87 24" fill=coat stroke=#684942/1.7
+    path "M 67 23 Q 74 17 83 21 L 79 28 Q 71 31 69 42 L 62 47 L 60 39 Q 62 29 67 23 Z" fill=mane stroke=#483541/1.6
+    path "M 76 26 Q 83 27 88 23 M 78 30 Q 74 39 68 45" fill=none stroke=#dfba8e/1.45
+    path "M 44 43 Q 52 35 63 38 L 68 51 Q 64 59 51 59 L 42 55 Z" fill=#658273 stroke=#b1ae80/1.7
+    path "M 47 43 Q 54 38 62 41 L 64 47 Q 60 51 50 50 Z" fill=#785846 stroke=#e5b989/1.4
+    path "M 54 49 L 55 59 Q 59 61 62 57 L 61 49" fill=none stroke=#d1ad7d/1.5
+    path "M 28 56 Q 35 51 43 57 Q 47 52 55 55 L 58 67 Q 55 73 49 74 Q 44 74 40 70 Q 36 70 31 75 Q 26 74 24 65 Z" fill=coat stroke=#684942/2
+    path "M 35 57 Q 30 64 28 74 Q 24 84 13 83 Q 20 79 21 72 Q 21 61 29 57 Z" fill=mane stroke=#483541/1.6
+
+@Sprite/horse/back_quarter/legs/idle
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 63 45 Q 68 41 73 45 L 74 60 L 73 70 H 66 L 68 61 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 66 68 L 73 68 L 74 73 H 65 Z" fill=#51403c
+    path "M 74 44 Q 79 40 84 44 L 86 56 L 84 64 H 77 L 80 57 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 77 62 L 84 62 L 85 67 H 76 Z" fill=#51403c
+    path "M 26 61 Q 31 57 36 61 L 33 72 L 31 82 H 24 L 27 73 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 24 80 L 31 80 L 32 85 H 23 Z" fill=#51403c
+    path "M 44 60 Q 49 56 54 60 L 54 73 L 53 83 H 46 L 48 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 46 81 L 53 81 L 54 86 H 45 Z" fill=#51403c
+
+@Sprite/horse/back_quarter/legs/reach
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 63 45 Q 68 41 73 45 L 77 58 L 78 65 H 71 L 71 59 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 71 63 L 78 63 L 79 68 H 70 Z" fill=#51403c
+    path "M 74 44 Q 79 40 84 44 L 91 55 L 93 61 H 86 L 85 56 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 86 59 L 93 59 L 94 64 H 85 Z" fill=#51403c
+    path "M 26 61 Q 31 57 36 61 L 28 72 L 22 83 H 15 L 22 73 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 15 81 L 22 81 L 23 86 H 14 Z" fill=#51403c
+    path "M 44 60 Q 49 56 54 60 L 56 72 L 56 81 H 49 L 50 73 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 49 79 L 56 79 L 57 84 H 48 Z" fill=#51403c
+
+@Sprite/horse/back_quarter/legs/plant
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 63 45 Q 68 41 73 45 L 77 58 L 78 66 H 71 L 71 59 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 71 64 L 78 64 L 79 69 H 70 Z" fill=#51403c
+    path "M 74 44 Q 79 40 84 44 L 89 55 L 90 61 H 83 L 83 56 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 83 59 L 90 59 L 91 64 H 82 Z" fill=#51403c
+    path "M 26 61 Q 31 57 36 61 L 30 73 L 25 85 H 18 L 24 74 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 18 83 L 25 83 L 26 88 H 17 Z" fill=#51403c
+    path "M 44 60 Q 49 56 54 60 L 52 74 L 50 85 H 43 L 46 75 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 43 83 L 50 83 L 51 88 H 42 Z" fill=#51403c
+
+@Sprite/horse/back_quarter/legs/gather
+size = [106,98]
+origin = [53,84]
+shapes:
+    path "M 63 45 Q 68 41 73 45 L 75 54 L 75 62 H 68 L 69 55 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 68 60 L 75 60 L 76 65 H 67 Z" fill=#51403c
+    path "M 74 44 Q 79 40 84 44 L 84 52 L 78 59 H 71 L 78 53 Z" fill=#865b4e stroke=#674841/1.7
+    path "M 71 57 L 78 57 L 79 62 H 70 Z" fill=#51403c
+    path "M 26 61 Q 31 57 36 61 L 36 64 L 40 72 H 33 L 30 65 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 33 70 L 40 70 L 41 75 H 32 Z" fill=#51403c
+    path "M 44 60 Q 49 56 54 60 L 52 66 L 46 74 H 39 L 46 67 Z" fill=#b78164 stroke=#674841/1.7
+    path "M 39 72 L 46 72 L 47 77 H 38 Z" fill=#51403c
+
+@Sound/horse_step
+wave = noise
+filter = lowpass 780 -> 180
+attack = 4ms
+duration = 76ms
+volume = 0.072
+
+@Sound/horse_whistle
+wave = sine
+freq = 970 -> 1530
+attack = 34ms
+duration = 270ms
+volume = 0.083

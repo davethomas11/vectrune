@@ -95,6 +95,7 @@ view:
                             a .nav-link href="{i18n.Common.base_path}glowtide-aquarium" data-route-link=true aria-current="{activePage == 'glowtide-aquarium' ? 'page' : 'false'}" click="navigate('glowtide-aquarium')" "%i18n.GlowtideAquarium.title%"
                             h3 "Sprite 2D"
                             a .nav-link href="{i18n.Common.base_path}star-viper" data-route-link=true aria-current="{activePage == 'star-viper' ? 'page' : 'false'}" click="navigate('star-viper')" "%i18n.StarViper.title%"
+                            a .nav-link href="{i18n.Common.base_path}evergreen" data-route-link=true aria-current="{activePage == 'evergreen' ? 'page' : 'false'}" click="navigate('evergreen')" "%i18n.Evergreen.title%"
                         GamePreview
             details .menu-category data-menu-category=tools name=site-sections:
                 summary .menu-category-label "%i18n.SiteMenu.tools%"

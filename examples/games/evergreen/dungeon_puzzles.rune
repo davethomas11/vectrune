@@ -1,0 +1,434 @@
+@Logic/evergreen
+state:
+    puzzle_controls = []
+    tide_high = false
+    tide_north = false
+    tide_south = false
+    tide_ticks = 0
+    tide_duration = 48
+    mirror_slopes = [false,false]
+    root_seed = null
+    root_socket_x = 580
+    root_socket_y = 265
+    crown_held = -1
+    crown_pairs = [false,false,false]
+    crown_names = ["River","Hearth","Seed"]
+    crown_colors = ["#9ddbdc","#f1b788","#c6df99"]
+    crown_clue = "Match the memory carvings in pairs. One match opens the gallery."
+
+action build_dungeon_puzzle:
+    puzzle_controls = []
+    if final_dungeon:
+        crown_held = -1
+        crown_pairs = [false,false,false]
+        call add_puzzle_control "crown",0,240,235,"puzzle/plaque"
+        call add_puzzle_control "crown",1,260,405,"puzzle/plaque"
+        call add_puzzle_control "crown",2,480,233,"puzzle/plaque"
+        call add_puzzle_control "crown",0,730,420,"puzzle/plaque"
+        call add_puzzle_control "crown",1,1365,450,"puzzle/plaque"
+        call add_puzzle_control "crown",2,1660,220,"puzzle/plaque"
+        notice = crown_clue
+    else if region == 1:
+        tide_high = false
+        tide_north = false
+        tide_south = false
+        tide_ticks = 0
+        walls.push({"x":380,"y":164,"w":200,"h":49})
+        walls.push({"x":380,"y":290,"w":200,"h":59})
+        walls.push({"x":380,"y":433,"w":200,"h":57})
+        call update_tide_walls
+        call add_puzzle_control "sluice",0,245,350,"puzzle/wheel"
+        call add_puzzle_control "sluice",0,720,350,"puzzle/wheel"
+        call add_puzzle_control "tide_bell",0,478,247,"puzzle/bell"
+        call add_puzzle_control "tide_bell",1,478,391,"puzzle/bell"
+    else if region == 2:
+        call add_puzzle_control "furnace",0,235,342,"puzzle/furnace"
+        call add_puzzle_control "valve",1,487,236,"puzzle/valve"
+        call add_puzzle_control "valve",2,744,385,"puzzle/valve"
+    else if region == 3:
+        mirror_slopes = [false,false]
+        call add_puzzle_control "mirror",0,305,313,"puzzle/mirror/slash"
+        call add_puzzle_control "mirror",1,305,441,"puzzle/mirror/slash"
+        landmarks.push({"sprite":"puzzle/plaque","x":188,"y":313})
+        landmarks.push({"sprite":"puzzle/plaque","x":700,"y":441})
+    else if region == 4:
+        call add_puzzle_control "seed",0,500,345,"puzzle/seed"
+        root_seed = puzzle_controls[0]
+        walls.push({"x":480,"y":330,"w":40,"h":30,"kind":"seed_weight"})
+        walls.push({"x":558,"y":322,"w":44,"h":46})
+        scenery.push({"sprite":"root_column","x":580,"y":365,"scale":0.7})
+        call add_puzzle_control "seed_reset",0,318,345,"puzzle/valve"
+        for x in [420,500,580]:
+            for y in [265,345,425]:
+                ground.push({"kind":"ellipse","x":x,"y":y,"rx":28,"ry":17,"fill":"#9ea77b","alpha":0.18,
+                    "stroke":"#d0c392","width":2})
+        ground.push({"kind":"ellipse","x":root_socket_x,"y":root_socket_y,"rx":32,"ry":21,"fill":"#9aa165",
+            "stroke":"#e6d79c","width":3})
+
+action add_puzzle_control(kind,slot,x,y,sprite):
+    control = {"kind":kind,"slot":slot,"x":x,"y":y,"sprite":sprite,"lit":false}
+    puzzle_controls.push(control)
+    landmarks.push(control)
+
+action update_tide_walls:
+    dry_walls = []
+    for wall in walls:
+        if wall.kind != "tide_barrier":
+            dry_walls.push(wall)
+    if tide_ticks > 0 || !tide_high:
+        dry_walls.push({"x":380,"y":213,"w":200,"h":77,"kind":"tide_barrier"})
+    if tide_ticks > 0 || tide_high:
+        dry_walls.push({"x":380,"y":349,"w":200,"h":84,"kind":"tide_barrier"})
+    walls = dry_walls
+
+action turn_sluice:
+    stop when tide_ticks > 0
+    tide_high = !tide_high
+    tide_ticks = tide_duration
+    call update_tide_walls
+    for enemy in enemies:
+        if enemy.visible && enemy.x > 366 && enemy.x < 594 && enemy.y > 205 && enemy.y < 441:
+            enemy.x = enemy.x < 480 ? 365 : 595
+    notice = tide_high ? "Water rushes in. The north bridge is rising."
+        : "Water rushes out. The south causeway is emerging."
+    notice_ticks = 270
+    sound.play "temple_water"
+
+action advance_tide:
+    stop when tide_ticks == 0 || room != "dungeon" || cave_active || region != 1
+    tide_ticks -= 1
+    if tide_ticks == 0:
+        call update_tide_walls
+        notice = tide_high ? "The north bridge has reached its landings." : "The south causeway is clear."
+        notice_ticks = 220
+
+action finish_dungeon_puzzle:
+    puzzle = true
+    notice = "The gallery is open. Settle its echoes and open the tool seal."
+    notice_ticks = 300
+    call open_dungeon_seal "puzzle_seal"
+
+action use_puzzle_control(control):
+    if control.kind == "sluice":
+        call turn_sluice
+        stop
+    if control.kind == "tide_bell":
+        if control.slot == 0 && tide_high && !tide_north:
+            tide_north = true
+            notice = "The north bell answers. The south bell rings at low water."
+        else if control.slot == 1 && !tide_high && !tide_south:
+            tide_south = true
+            notice = "The south bell answers. The north bell rings at high water."
+        else:
+            stop
+        notice_ticks = 270
+        sound.play "lantern"
+        if tide_north && tide_south:
+            call finish_dungeon_puzzle
+        stop
+    if control.kind == "furnace":
+        ember_timer = 480
+        for valve in puzzle_controls:
+            valve.lit = false
+        control.lit = true
+        sound.play "sluice"
+        notice = "The furnace is hot. Sprint to both valves before it cools."
+        notice_ticks = 260
+        stop
+    if control.kind == "valve":
+        if ember_timer == 0:
+            notice = "The valve is cold. Pump the furnace at the west end first."
+            notice_ticks = 220
+            stop
+        control.lit = true
+        sound.play "lantern"
+        if puzzle_controls[1].lit && puzzle_controls[2].lit:
+            ember_timer = 0
+            call finish_dungeon_puzzle
+        stop
+    if control.kind == "mirror":
+        mirror_slopes[control.slot] = !mirror_slopes[control.slot]
+        sound.play "puzzle_turn"
+        if mirror_slopes[0] && mirror_slopes[1]:
+            call finish_dungeon_puzzle
+        stop
+    if control.kind == "seed_reset":
+        call move_root_seed 500,345
+        notice = "The stone seed returns to its starting plate."
+        notice_ticks = 200
+        stop
+    if control.kind == "seed":
+        dx = root_seed.x - player.x
+        dy = root_seed.y - player.y
+        next_x = root_seed.x
+        next_y = root_seed.y
+        if abs(dx) >= abs(dy):
+            next_x += dx > 0 ? 80 : -80
+        else:
+            next_y += dy > 0 ? 80 : -80
+        if next_x < 420 || next_x > 580 || next_y < 265 || next_y > 425 || (next_x == 580 && next_y == 345):
+            notice = "The seed is blocked. Push from another side or use the reset lever to the west."
+            notice_ticks = 240
+            stop
+        call move_root_seed next_x,next_y
+        if next_x == root_socket_x && next_y == root_socket_y:
+            call finish_dungeon_puzzle
+        stop
+    if control.kind == "crown":
+        if crown_held == control.slot:
+            if control.x != crown_source_x:
+                crown_pairs[control.slot] = true
+                crown_held = -1
+                sound.play "lantern"
+                if crown_pairs[0] && crown_pairs[1] && crown_pairs[2]:
+                    call finish_dungeon_puzzle
+                else:
+                    if crown_pairs[0]:
+                        call open_dungeon_seal "puzzle_seal"
+                    notice = "A pair remembers. Match the remaining carvings."
+                    notice_ticks = 270
+            stop
+        crown_held = control.slot
+        crown_source_x = control.x
+        notice = "Carrying " + crown_names[control.slot] + ". Touch the matching carving."
+        notice_ticks = 270
+        sound.play "puzzle_turn"
+
+action move_root_seed(x,y,silent):
+    root_seed.x = x
+    root_seed.y = y
+    for wall in walls:
+        if wall.kind == "seed_weight":
+            wall.x = x-20
+            wall.y = y-15
+    call order_static
+    if !silent:
+        sound.play "puzzle_turn"
+
+action preview_dungeon_puzzle:
+    puzzle_target = null
+    reach = 52
+    for control in puzzle_controls:
+        available = !puzzle || control.kind == "sluice"
+        if control.kind == "tide_bell":
+            available = tide_ticks == 0 && (control.slot == 0 ? tide_high && !tide_north : !tide_high && !tide_south)
+        else if control.kind == "valve":
+            available = !puzzle && !control.lit
+        else if control.kind == "crown":
+            available = !crown_pairs[control.slot]
+        distance = sqrt((player.x-control.x)*(player.x-control.x)+(player.y-control.y)*(player.y-control.y))
+        if available && distance < reach:
+            puzzle_target = control
+            reach = distance
+    if puzzle_target != null:
+        call label_puzzle_control puzzle_target
+
+action label_puzzle_control(control):
+    if control.kind == "sluice":
+        interaction_label = tide_ticks > 0 ? "Watch the water" : (tide_high ? "Lower the water" : "Raise the water")
+    if control.kind == "tide_bell":
+        interaction_label = control.slot == 0 ? "Ring the north bell" : "Ring the south bell"
+    if control.kind == "furnace":
+        interaction_label = "Pump the furnace"
+    if control.kind == "valve":
+        interaction_label = "Open the steam valve"
+    if control.kind == "mirror":
+        interaction_label = "Rotate the mirror"
+    if control.kind == "seed":
+        interaction_label = "Push the stone seed"
+    if control.kind == "seed_reset":
+        interaction_label = "Reset the stone seed"
+    if control.kind == "crown":
+        interaction_label = "Touch the "+crown_names[control.slot]+" carving"
+
+action update_dungeon_puzzle_sprites:
+    stop when room != "dungeon" || cave_active
+    for control in puzzle_controls:
+        if control.kind == "sluice":
+            control.sprite = tide_high ? "puzzle/wheel/high" : "puzzle/wheel"
+        else if control.kind == "tide_bell":
+            lit = control.slot == 0 ? tide_north : tide_south
+            control.sprite = lit ? "puzzle/bell/lit" : "puzzle/bell"
+        else if control.kind == "furnace":
+            control.sprite = control.lit ? "puzzle/furnace/hot" : "puzzle/furnace"
+        else if control.kind == "valve":
+            control.sprite = control.lit ? "puzzle/valve/open" : "puzzle/valve"
+        else if control.kind == "mirror":
+            control.sprite = mirror_slopes[control.slot] ? "puzzle/mirror/backslash" : "puzzle/mirror/slash"
+
+action draw_dungeon_water:
+    stop when room != "dungeon" || cave_active || region != 1 || camera.x > 610
+    tide_progress = 1-tide_ticks/tide_duration
+    tide_ease = tide_progress*tide_progress*(3-2*tide_progress)
+    level = tide_high ? tide_ease : 1-tide_ease
+    surface_y = 187-28*level
+    bridge_y = 213+30*(1-level)
+    flood_edge = 382+196*(1-level)
+    water.push({"kind":"rect","x":380,"y":156,"w":200,"h":343,"fill":"#1a3040","stroke":"#779f9e","width":2})
+    water.push({"kind":"rect","id":"temple_water_surface","x":382,"y":surface_y,"w":196,"h":497-surface_y,
+        "fill":"#446f82","alpha":0.66+level*0.22})
+    water.push({"kind":"line","x1":384,"y1":surface_y,"x2":576,"y2":surface_y,
+        "stroke":"#abd2ca","width":2,"alpha":0.48})
+    call draw_temple_causeway flood_edge,level
+    call draw_temple_bridge bridge_y,level
+    for i in range(0,10):
+        flow = tide_ticks > 0 ? 0.54 : 0.15
+        ripple_x = 396+(i*31+clock*flow)%162
+        ripple_y = surface_y+9+(i*43+clock*0.13)%(480-surface_y)
+        if (ripple_y < bridge_y || ripple_y > bridge_y+77 || level < 0.4)
+            && (ripple_y < 349 || ripple_y > 433 || ripple_x > flood_edge+12):
+            water.push({"kind":"ellipse","x":ripple_x,"y":ripple_y,"rx":8+i%4,"ry":1.5,
+                "stroke":"#bce2da","alpha":tide_ticks > 0 ? 0.32 : 0.19,"width":1})
+
+action draw_temple_causeway(edge,level):
+    water.push({"kind":"rect","x":382,"y":349,"w":196,"h":84,"fill":"#516962","stroke":"#adbea8","width":2})
+    for row in range(0,3):
+        for col in range(0,8):
+            stone_x = 385+col*24
+            stone_y = 352+row*26
+            stone_color = ["#9cae9d","#879e92","#7f948b"][(col+row*2)%3]
+            water.push({"kind":"rect","x":stone_x,"y":stone_y,"w":22,"h":24,"r":2,"fill":stone_color})
+    if level > 0:
+        water.push({"kind":"rect","id":"temple_causeway_water","x":edge,"y":349,"w":578-edge,"h":84,
+            "fill":"#315e75","alpha":0.81+level*0.11})
+        if tide_ticks > 0:
+            for i in range(0,5):
+                foam_x = edge+sin(clock*4+i*53)*3
+                foam_y = 356+i*16+sin(clock*3+i*31)*2
+                water.push({"kind":"line","x1":foam_x,"y1":foam_y,"x2":foam_x+4,"y2":foam_y+8,
+                    "stroke":"#bfddd0","width":2,"alpha":0.58})
+
+action draw_temple_bridge(y,level):
+    water.push({"kind":"rect","x":382,"y":219,"w":7,"h":63,"fill":"#1c353d","stroke":"#799696","width":1})
+    water.push({"kind":"rect","x":571,"y":219,"w":7,"h":63,"fill":"#1c353d","stroke":"#799696","width":1})
+    water.push({"kind":"rect","id":"temple_floating_bridge","x":386,"y":y,"w":188,"h":77,
+        "fill":"#9e815e","stroke":"#d1c498","width":2,"alpha":0.23+level*0.77})
+    for i in range(1,10):
+        water.push({"kind":"line","x1":386+i*19,"y1":y+4,"x2":386+i*19,"y2":y+73,
+            "stroke":"#534637","width":2,"alpha":0.25+level*0.58})
+    for rail in [8,69]:
+        water.push({"kind":"line","x1":390,"y1":y+rail,"x2":570,"y2":y+rail,"stroke":"#d3bc90",
+            "width":2,"alpha":0.22+level*0.56})
+
+action draw_dungeon_puzzle_effects:
+    stop when room != "dungeon" || cave_active
+    if region == 3:
+        call draw_mirror_beam 188,291,305,291
+        if mirror_slopes[0]:
+            call draw_mirror_beam 305,291,305,419
+            if mirror_slopes[1]:
+                call draw_mirror_beam 305,419,700,419
+            else:
+                call draw_mirror_beam 305,419,135,419
+        else:
+            call draw_mirror_beam 305,291,305,174
+    for control in puzzle_controls:
+        if control.kind == "crown":
+            color = crown_colors[control.slot]
+            effects.push({"kind":"text","x":control.x,"y":control.y-23,"text":crown_names[control.slot],
+                "size":11,"align":"center","fill":color})
+            if crown_pairs[control.slot] || crown_held == control.slot:
+                effects.push({"kind":"ring","x":control.x,"y":control.y-10,"r":29,"stroke":color,
+                    "width":2,"alpha":crown_pairs[control.slot] ? 0.9 : 0.35})
+    if puzzle_target != null:
+        effects.push({"kind":"ellipse","x":puzzle_target.x,"y":puzzle_target.y+5,"rx":25,"ry":8,
+            "stroke":"#f1dfac","width":2,"alpha":0.8})
+
+action draw_mirror_beam(x1,y1,x2,y2):
+    effects.push({"kind":"line","x1":x1,"y1":y1,"x2":x2,"y2":y2,"stroke":"#8fa9ed","width":8,"alpha":0.28})
+    effects.push({"kind":"line","x1":x1,"y1":y1,"x2":x2,"y2":y2,"stroke":"#d8ecff","width":2,"alpha":0.86})
+
+@Sprite/puzzle/plaque
+size = [76,67]
+origin = [38,57]
+shapes:
+    ellipse 38 58 33 7 fill=#182a33 opacity=0.66
+    path "M 7 53 L 14 15 L 26 8 H 53 L 62 15 L 69 53 Q 39 64 7 53 Z" fill=#465657 stroke=#9ba99a/2
+    path "M 16 49 L 22 19 H 54 L 60 49 Q 37 55 16 49 Z" fill=#263d47 stroke=#738987/1.5
+    path "M 28 47 H 48" fill=none stroke=#ad9d75/2
+
+@Sprite/puzzle/wheel
+size = [70,75]
+origin = [35,65]
+shapes:
+    ellipse 35 67 29 6 fill=#192c3b opacity=0.63
+    path "M 13 63 L 19 42 H 51 L 57 63 Z" fill=#50676b stroke=#95aea8/2
+    path "M 35 49 V 62" fill=none stroke=#af9e72/6
+    circle 35 32 23 fill=#2d5059 stroke=#c9ad76/5
+    path "M 13 32 H 57 M 35 11 V 53 M 20 17 L 50 47 M 50 17 L 20 47" fill=none stroke=#b49163/3
+    circle 35 32 5 fill=#8ec6c8
+
+@Sprite/puzzle/wheel/high
+extends = puzzle/wheel
+shapes:
+    circle 35 32 6 fill=#d2f5ef stroke=#75bcbc/2
+
+@Sprite/puzzle/bell
+size = [66,77]
+origin = [33,68]
+shapes:
+    ellipse 33 68 27 5 fill=#223e46 opacity=0.53
+    path "M 6 67 L 8 22 Q 33 -1 58 22 L 60 67" fill=none stroke=#bbbba0/5
+    path "M 16 53 L 21 45 V 34 Q 21 22 33 21 Q 45 22 45 34 V 45 L 50 53 Z" fill=#b49962 stroke=#e4cf98/2
+    circle 33 56 4 fill=#d4bf88
+
+@Sprite/puzzle/bell/lit
+extends = puzzle/bell
+shapes:
+    path "M 22 47 L 26 31 Q 33 25 40 31 L 44 47 Z" fill=#f7dfa1 opacity=0.83
+    circle 33 56 5 fill=#fcf1c2
+
+@Sprite/puzzle/furnace
+size = [84,83]
+origin = [42,73]
+shapes:
+    ellipse 42 74 37 7 fill=#281f2a opacity=0.63
+    path "M 13 70 L 18 29 L 28 14 H 57 L 68 31 L 71 70 Z" fill=#5a4b48 stroke=#b1886b/2
+    path "M 24 65 V 48 Q 24 33 42 32 Q 60 33 60 48 V 65 Z" fill=#30292f stroke=#9b7661/3
+    path "M 28 15 V 6 H 57 V 15 M 59 36 L 75 26 L 78 29" fill=none stroke=#c38c63/4
+
+@Sprite/puzzle/furnace/hot
+extends = puzzle/furnace
+shapes:
+    path "M 32 60 Q 27 49 39 41 Q 38 53 43 49 L 50 39 Q 58 51 53 60 Z" fill=#ef9a61 stroke=#ffd68b/2
+    ellipse 42 63 16 3 fill=#f4b870 opacity=0.6
+
+@Sprite/puzzle/valve
+size = [60,66]
+origin = [30,57]
+shapes:
+    ellipse 30 58 26 6 fill=#211f2a opacity=0.6
+    path "M 11 55 L 15 20 H 45 L 49 55 Z" fill=#5f5551 stroke=#aa8b71/2
+    path "M 30 38 V 57 M 14 28 L 43 19" fill=none stroke=#d1a272/6 cap=round
+    circle 30 25 5 fill=#877574
+
+@Sprite/puzzle/valve/open
+extends = puzzle/valve
+shapes:
+    circle 30 25 7 fill=#ffcd78 stroke=#e28a62/2
+
+@Sprite/puzzle/mirror
+size = [66,66]
+origin = [33,55]
+shapes:
+    ellipse 33 56 30 7 fill=#212b40 opacity=0.65
+    path "M 11 54 L 15 33 H 51 L 55 54 Z" fill=#545a70 stroke=#a2a8ba/2
+    circle 33 33 21 fill=#43556a stroke=#a1a7c2/2
+
+@Sprite/puzzle/mirror/slash
+extends = puzzle/mirror
+shapes:
+    path "M 14 43 L 44 15 L 52 23 L 22 51 Z" fill=#9aabc4 stroke=#e1ebef/2
+
+@Sprite/puzzle/mirror/backslash
+extends = puzzle/mirror
+shapes:
+    path "M 22 15 L 52 43 L 44 51 L 14 23 Z" fill=#9aabc4 stroke=#e1ebef/2
+
+@Sprite/puzzle/seed
+size = [68,66]
+origin = [34,52]
+shapes:
+    ellipse 34 53 30 9 fill=#20352f opacity=0.67
+    path "M 11 44 Q 9 27 34 9 Q 60 23 57 43 Q 52 56 33 55 Q 16 54 11 44 Z" fill=#858d67 stroke=#bfc59a/2
+    path "M 17 43 Q 40 39 35 13 M 34 34 Q 28 29 23 30 M 34 33 Q 43 25 47 27" fill=none stroke=#d5cb93/2

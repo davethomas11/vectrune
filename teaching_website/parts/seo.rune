@@ -28,6 +28,11 @@ title = %i18n.StarViper.title% — Vectrune
 description = %i18n.StarViper.description%
 image = /assets/rune-logo.png
 
+@SEO/evergreen
+title = %i18n.Evergreen.title% — Vectrune
+description = %i18n.Evergreen.description%
+image = /assets/rune-logo.png
+
 @SEO/games
 title = VectRaiders Arcade — Built with Vectrune & Rune-Web
 description = Defend the vector grid in pure retro arcade action built entirely with declarative Rune-Web — featuring a 25fps game loop ticker, 2D collisions, real-time sound synthesizer, and touch controls.

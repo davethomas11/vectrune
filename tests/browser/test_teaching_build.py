@@ -190,7 +190,7 @@ class TeachingBuildTests(unittest.TestCase):
                     'vect-breach', 'rune-crypt', 'skybound-2', 'starfall', 'marble-run',
                     'dog-walker', 'neon-circuit', 'glowtide-aquarium',
                 ]),
-                ('Sprite 2D', ['star-viper']),
+                ('Sprite 2D', ['star-viper', 'evergreen']),
             ],
         )
 

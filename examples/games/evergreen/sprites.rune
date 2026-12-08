@@ -1,0 +1,631 @@
+@Defs/stride_footing
+defs:
+    boot = linear(0 0 -> 0 60, #00000000 0, #00000000 1)
+
+@Sprite/wanderer
+size = [48, 60]
+origin = [24, 48]
+defs:
+    cloak = linear(10 20 -> 37 46, #e6c78d 0, #b4935d 0.45, #72513d 1)
+    tunic = linear(16 23 -> 31 42, #769b81 0, #426952 0.55, #263e37 1)
+    skin = linear(16 8 -> 33 27, #ffe1b5 0, #e4b78d 0.6, #b47e64 1)
+    hair = linear(13 5 -> 31 21, #695044 0, #3e3033 1)
+    boot = linear(17 40 -> 24 54, #6e5845 0, #2a3031 1)
+shapes:
+    ellipse 24 50 17 5 fill=#071a2460
+    path "M 14 23 Q 24 18 35 24 L 42 44 Q 25 50 7 43 Z" fill=cloak stroke=#403d32/1
+    path "M 10 40 Q 23 45 39 40 L 42 44 Q 23 49 7 43 Z" fill=#d9b676
+    rect 16 39 7 14 rx=3 fill=boot
+    rect 27 39 7 14 rx=3 fill=boot
+    ellipse 18 52 6 3 fill=boot
+    ellipse 31 52 6 3 fill=boot
+    path "M 16 24 Q 24 20 32 25 L 35 41 Q 25 46 13 40 Z" fill=tunic stroke=#283c32/1
+    line 19 27 19 38 stroke=#a4b892/1.2 opacity=0.7
+    path "M 13 25 Q 8 25 9 35 Q 9 39 14 37 L 17 29 Z" fill=cloak
+    path "M 33 25 Q 39 25 39 35 Q 38 39 34 37 L 30 29 Z" fill=cloak
+    ellipse 12 36 3 4 fill=skin
+    ellipse 36 36 3 4 fill=skin
+    path "M 12 35 L 35 36 L 35 40 L 13 39 Z" fill=#705344
+    rect 24 36 5 5 rx=1 fill=#e8c98a stroke=#574d3e/1
+    line 15 26 32 41 stroke=#523e35/3
+    path "M 7 36 Q 11 34 16 38 L 16 45 Q 12 48 7 44 Z" fill=#72533e stroke=#494035/1
+    path "M 8 37 Q 12 36 15 39 L 14 41 L 9 40 Z" fill=#a58057
+    circle 12 41 0.8 fill=#d9b676
+    ellipse 24 18 12 13 fill=skin stroke=#936a59/1
+    ellipse 12 20 3 4 fill=skin
+    ellipse 36 20 3 4 fill=skin
+    path "M 11 19 Q 8 9 17 5 Q 25 0 35 8 Q 40 13 35 24 L 31 16 L 29 10 Q 23 17 14 15 L 14 24 Z" fill=hair
+    path "M 14 10 Q 23 4 32 10" fill=none stroke=#9b7757/1.4 opacity=0.7
+    ellipse 20 20 1.7 2.5 fill=#263d3b
+    ellipse 29 20 1.7 2.5 fill=#263d3b
+    circle 20.5 19 0.6 fill=#ffffff
+    circle 29.5 19 0.6 fill=#ffffff
+    line 23 26 27 26 stroke=#a56858/1.2 cap=round
+    path "M 15 29 Q 24 33 34 28 L 33 33 Q 24 36 16 33 Z" fill=#efd49b
+    path "M 29 32 L 34 44 L 29 42 L 26 33 Z" fill=#c5a36c
+
+@Sprite/wanderer/up
+size = [48, 60]
+origin = [24, 48]
+defs:
+    boot = linear(15 36 -> 27 54, #65513c 0, #383633 1)
+    cloak = linear(10 20 -> 37 46, #e6c78d 0, #b4935d 0.45, #72513d 1)
+    hair = linear(13 5 -> 31 24, #695044 0, #3e3033 1)
+shapes:
+    ellipse 24 50 17 5 fill=#071a2460
+    rect 16 40 7 13 rx=3 fill=boot
+    rect 27 40 7 13 rx=3 fill=boot
+    path "M 14 23 Q 24 18 35 24 L 42 44 Q 25 50 7 43 Z" fill=cloak stroke=#403d32/1
+    path "M 10 40 Q 23 45 39 40 L 42 44 Q 23 49 7 43 Z" fill=#d9b676
+    path "M 17 25 Q 23 33 33 25 L 29 37 L 21 37 Z" fill=#a38359
+    line 23 29 21 41 stroke=#ecd09a/1
+    line 30 29 34 43 stroke=#755840/1
+    ellipse 24 17 13 14 fill=hair stroke=#312b2e/1
+    path "M 14 10 Q 23 4 32 10" fill=none stroke=#9b7757/1.4 opacity=0.7
+    path "M 13 25 Q 24 30 35 25 L 34 30 Q 24 33 14 30 Z" fill=#efd49b
+    path "M 7 36 Q 11 34 16 38 L 16 45 Q 12 48 7 44 Z" fill=#72533e stroke=#494035/1
+    path "M 8 37 Q 12 36 15 39 L 14 41 L 9 40 Z" fill=#a58057
+    circle 12 41 0.8 fill=#d9b676
+
+@Sprite/wanderer/side
+size = [48, 60]
+origin = [24, 48]
+defs:
+    boot = linear(15 36 -> 27 54, #65513c 0, #383633 1)
+    cloak = linear(10 20 -> 37 46, #e6c78d 0, #b4935d 0.45, #72513d 1)
+    skin = linear(16 8 -> 33 27, #ffe1b5 0, #e4b78d 0.6, #b47e64 1)
+    hair = linear(13 5 -> 31 21, #695044 0, #3e3033 1)
+shapes:
+    ellipse 24 50 17 5 fill=#071a2460
+    rect 18 40 7 13 rx=3 fill=boot
+    rect 27 40 7 13 rx=3 fill=boot
+    path "M 15 24 Q 26 21 33 27 L 35 43 Q 21 49 8 42 Z" fill=cloak stroke=#403d32/1
+    path "M 10 40 Q 24 46 35 40 L 35 44 Q 23 48 8 43 Z" fill=#d9b676
+    path "M 26 26 Q 35 27 34 37 L 28 40 L 24 30 Z" fill=#597c61
+    ellipse 31 37 3 4 fill=skin
+    ellipse 25 18 12 13 fill=skin stroke=#936a59/1
+    path "M 35 17 L 40 22 L 35 24" fill=skin
+    path "M 12 22 Q 9 10 18 5 Q 29 0 36 10 L 33 16 L 24 13 L 23 26 L 14 28 Z" fill=hair
+    path "M 14 10 Q 23 4 32 10" fill=none stroke=#9b7757/1.4
+    ellipse 33 20 1.6 2.4 fill=#263d3b
+    path "M 19 29 Q 27 33 35 28 L 34 33 L 22 34 Z" fill=#efd49b
+    line 15 29 26 40 stroke=#523e35/3
+    path "M 10 36 Q 14 35 18 38 L 17 45 Q 13 47 9 44 Z" fill=#72533e stroke=#494035/1
+    path "M 10 37 Q 14 36 17 39 L 16 41 L 11 40 Z" fill=#a58057
+    circle 13 41 0.8 fill=#d9b676
+
+@Sprite/wanderer/step
+extends = wanderer
+use_defs = stride_footing
+shapes:
+    path "M 12 46 L 21 46 L 21 52 Q 19 56 10 54 Z" fill=#5c4939
+    path "M 27 45 L 35 45 L 36 49 Q 31 52 26 49 Z" fill=#383733
+    line 12 51 18 51 stroke=#978060/1.2
+    line 11 41 19 43 stroke=#f1d7a0/1.5
+
+@Sprite/wanderer/up_step
+extends = wanderer/up
+use_defs = stride_footing
+shapes:
+    path "M 15 45 L 23 45 L 21 53 Q 16 54 13 52 Z" fill=#423b33
+    path "M 27 45 L 35 43 L 37 49 Q 34 52 29 50 Z" fill=#594a3a
+    line 29 48 35 47 stroke=#8d7355/1
+    line 28 41 37 42 stroke=#f1d7a0/1.5
+
+@Sprite/wanderer/side_step
+extends = wanderer/side
+use_defs = stride_footing
+shapes:
+    path "M 20 44 L 26 46 L 19 52 Q 15 55 10 52 L 12 49 Z" fill=#40382f
+    path "M 28 44 L 32 45 L 37 49 L 42 50 Q 41 54 34 53 L 28 50 Z" fill=#65533d
+    line 34 51 39 51 stroke=#9d8060/1
+    line 11 41 20 44 stroke=#f1d7a0/1.5
+
+@Sprite/wanderer/diagonal_down
+size = [48, 60]
+origin = [24, 48]
+defs:
+    boot = linear(15 36 -> 27 54, #65513c 0, #383633 1)
+    cloak = linear(9 25 -> 38 46, #dfbe81 0, #ad8b5b 0.48, #674c3b 1)
+    tunic = linear(18 25 -> 34 44, #769b81 0, #426952 0.62, #263e37 1)
+    skin = linear(17 8 -> 35 28, #ffe1b5 0, #e4b78d 0.65, #b47e64 1)
+    hair = linear(13 6 -> 33 23, #71564a 0, #3e3033 1)
+shapes:
+    ellipse 24 50 17 5 fill=#071a2460
+    path "M 16 37 L 23 38 L 22 50 Q 16 53 12 49 Z M 27 39 L 34 39 L 36 52 Q 33 56 26 53 Z" fill=boot
+    path "M 13 23 Q 25 19 34 25 L 37 43 Q 27 46 22 48 L 7 43 Z" fill=cloak stroke=#403d32/1
+    path "M 8 42 Q 17 44 22 46 Q 30 41 37 41" fill=none stroke=#d9b676/2
+    path "M 22 24 Q 30 22 35 28 L 36 42 Q 26 46 18 39 Z" fill=tunic stroke=#283c32/1
+    path "M 16 28 L 34 41 M 18 40 Q 26 44 36 41" fill=none stroke=#614a3b/2.5
+    rect 29 39 5 4 rx=1 fill=#eacc8d
+    ellipse 35 36 4 4 fill=skin
+    ellipse 26 18 12 13 fill=skin stroke=#936a59/1
+    path "M 35 17 L 40 22 L 36 24" fill=skin
+    path "M 13 21 Q 10 9 18 5 Q 29 0 36 8 L 37 15 Q 32 17 31 12 Q 26 16 19 15 L 18 24 Z" fill=hair
+    path "M 16 11 Q 24 5 33 10" fill=none stroke=#9b7757/1.5
+    ellipse 25 21 1.6 2.4 fill=#263d3b
+    ellipse 33 20 1.4 2.3 fill=#263d3b
+    path "M 28 26 Q 31 27 34 25" fill=none stroke=#a56858/1.1
+    path "M 18 27 Q 26 33 36 27 L 35 32 Q 28 35 19 32 Z" fill=#efd49b
+    path "M 23 32 L 18 44 L 25 41 L 27 34 Z" fill=#c5a36c
+    path "M 8 35 Q 13 35 17 39 L 15 45 Q 11 47 6 43 Z" fill=#72533e stroke=#494035/1
+    path "M 8 36 L 16 39 L 14 41 L 8 39 Z" fill=#a58057
+    circle 11 41 0.8 fill=#d9b676
+
+@Sprite/wanderer/diagonal_up
+size = [48, 60]
+origin = [24, 48]
+defs:
+    boot = linear(15 36 -> 27 54, #65513c 0, #383633 1)
+    cloak = linear(33 23 -> 14 48, #ddbc82 0, #a48357 0.46, #62453a 1)
+    hair = linear(20 7 -> 31 27, #775c4f 0, #3d2e31 1)
+shapes:
+    ellipse 24 50 17 5 fill=#071a2460
+    path "M 28 37 Q 34 37 36 42 L 35 47 Q 31 50 26 48 L 25 41 Z" fill=boot
+    path "M 17 39 L 24 42 L 22 52 Q 21 55 13 54 Q 10 53 13 48 Z" fill=boot
+    path "M 18 22 Q 28 19 35 25 L 37 40 Q 28 47 19 48 L 8 44 Q 13 35 18 22 Z" fill=cloak stroke=#403d32/1
+    path "M 9 43 Q 19 47 23 45 Q 31 42 36 39 M 21 30 Q 20 39 16 43" fill=none stroke=#dab77c/1.5
+    path "M 28 26 Q 36 23 38 29 L 37 34 Q 33 37 31 34" fill=#79694d
+    path "M 12 31 Q 17 28 20 31 L 17 37 Q 13 40 10 36 Z" fill=#b49765
+    ellipse 13 37 2.7 2.2 fill=#d6ae82
+    path "M 14 19 Q 12 9 22 5 Q 30 2 36 8 Q 41 12 37 20 L 33 25 Q 27 29 21 27 Q 15 25 14 19 Z" fill=hair stroke=#312b2e/1
+    path "M 36 12 Q 40 13 38 17 Q 38 21 35 22 L 33 21 L 35 18 Z" fill=#e5bc90
+    path "M 16 13 Q 23 6 32 8 M 18 18 Q 24 17 28 12" fill=none stroke=#997458/1.2 opacity=0.68
+    path "M 18 26 Q 25 30 34 23 L 35 27 Q 27 34 18 30 Z" fill=#efd49b
+    path "M 23 31 Q 19 36 15 41 L 21 41 L 26 33 Z" fill=#c6a16b
+    path "M 11 35 Q 15 35 19 39 L 17 46 Q 13 47 9 44 Z" fill=#72533e stroke=#494035/1
+    path "M 11 36 L 18 39 L 17 41 L 11 39 Z" fill=#a58057
+    circle 14 41 0.8 fill=#d9b676
+
+@Sprite/wanderer/diagonal_down_step
+extends = wanderer/diagonal_down
+use_defs = stride_footing
+shapes:
+    path "M 15 45 L 22 45 L 21 50 Q 18 53 12 51 Z" fill=#413831
+    path "M 26 44 L 33 44 L 40 52 Q 39 56 32 55 L 27 51 Z" fill=#65513b
+    line 33 52 37 53 stroke=#a1815e/1
+    line 22 43 29 44 stroke=#e1bb80/1.5
+
+@Sprite/wanderer/diagonal_up_step
+extends = wanderer/diagonal_up
+use_defs = stride_footing
+shapes:
+    path "M 13 44 L 20 45 L 17 52 Q 14 55 8 53 L 9 50 Z" fill=#393532
+    path "M 28 43 L 34 40 L 39 43 L 37 48 L 29 49 Z" fill=#695740
+    line 32 46 37 44 stroke=#a4845c/1
+    line 11 43 20 46 stroke=#e1bb80/1.5
+
+@Sprite/wanderer/attack_diagonal_down
+extends = wanderer/diagonal_down
+shapes:
+    path "M 26 32 L 41 38" fill=none stroke=#b99b6a/7 cap=round
+    ellipse 41 39 4 3 fill=#e1bc8f
+
+@Sprite/wanderer/attack_diagonal_up
+extends = wanderer/diagonal_up
+shapes:
+    path "M 32 31 L 42 23" fill=none stroke=#b99b6a/7 cap=round
+    ellipse 42 23 4 3 fill=#e1bc8f
+
+@Sprite/wanderer/bow_diagonal_down
+extends = wanderer/diagonal_down
+shapes:
+    path "M 26 32 L 34 35 L 40 34 M 26 34 L 22 29" fill=none stroke=#d5ad7c/5 cap=round
+
+@Sprite/wanderer/bow_diagonal_up
+extends = wanderer/diagonal_up
+shapes:
+    path "M 32 29 L 41 23 M 32 28 L 28 25" fill=none stroke=#d5ad7c/5 cap=round
+
+@Sprite/wanderer/hurt_diagonal_down
+extends = wanderer/diagonal_down
+shapes:
+    path "M 23 21 L 27 22 M 31 20 L 34 19 M 28 27 L 32 26" fill=none stroke=#60443c/1.8 cap=round
+
+@Sprite/wanderer/hurt_diagonal_up
+extends = wanderer/diagonal_up
+shapes:
+    path "M 13 34 Q 23 41 31 35" fill=none stroke=#d39c83/2 cap=round
+
+@Sprite/pip
+size = [48, 48]
+origin = [24, 31]
+defs:
+    light = radial(24 24 23, #eef4b840 0, #dceca51a 0.5, #dceca500 1)
+    body = radial(20 20 19, #fff9d1 0, #e0e7a9 0.55, #8caf82 1)
+shapes:
+    circle 24 24 23 fill=light
+    path "M 12 20 Q 5 7 10 8 L 20 15 Q 25 8 31 15 L 40 8 Q 44 15 36 23 Z" fill=body stroke=#789977/1
+    ellipse 24 25 15 12 fill=body stroke=#789977/1
+    ellipse 21 23 3 4 fill=#2d5550
+    ellipse 31 23 3 4 fill=#2d5550
+    circle 22 22 1 fill=#ffffff
+    circle 32 22 1 fill=#ffffff
+    ellipse 15 29 3 1.5 fill=#d3b689 opacity=0.6
+    ellipse 34 29 3 1.5 fill=#d3b689 opacity=0.6
+    path "M 23 30 Q 27 34 30 30" fill=none stroke=#647f65/1.2 cap=round
+    path "M 24 14 Q 26 4 35 3 Q 35 11 24 14 Z" fill=#84b47d stroke=#597f61/1
+    path "M 26 11 Q 29 7 32 6" fill=none stroke=#d2dea0/1 cap=round
+    ellipse 14 35 4 2 fill=#d2dda0
+    ellipse 34 35 4 2 fill=#d2dda0
+
+@Sprite/wanderer/follow
+extends = wanderer/step
+shapes:
+    path "M 17 30 Q 24 30 33 33 L 39 39 L 35 44 L 27 40 L 15 38 Z" fill=#729987 stroke=#36534b/1
+    ellipse 38 41 3.6 3.1 fill=#e1bc8f
+
+@Sprite/wanderer/follow_side
+extends = wanderer/side_step
+shapes:
+    path "M 24 29 Q 32 30 39 37 L 44 41 L 41 47 L 34 44 L 24 38 Z" fill=#749786 stroke=#36534b/1
+    ellipse 43 44 3.5 3 fill=#e1bc8f
+
+@Sprite/wanderer/follow_up
+extends = wanderer/up_step
+shapes:
+    path "M 14 28 Q 25 24 32 31 L 39 37 L 36 42 L 27 38 L 19 35 Z" fill=#729987 stroke=#36534b/1
+    ellipse 38 39 3.3 3 fill=#d9b087
+
+@Sprite/wanderer/follow_diagonal_down
+extends = wanderer/diagonal_down_step
+shapes:
+    path "M 26 30 Q 35 31 40 37 L 45 42 L 41 47 L 34 43 L 26 39 Z" fill=#789987 stroke=#36534b/1
+    ellipse 43 44 3.4 3 fill=#e1bc8f
+
+@Sprite/wanderer/follow_diagonal_up
+extends = wanderer/diagonal_up_step
+shapes:
+    path "M 24 29 Q 32 24 38 27 L 45 32 L 43 39 L 36 37 L 29 35 Z" fill=#769486 stroke=#36534b/1
+    ellipse 44 36 3.3 3 fill=#dcb78b
+
+@Sprite/wanderer/land
+extends = wanderer/step
+shapes:
+    path "M 13 29 L 8 34 L 13 41 L 21 38 L 19 33 Z M 34 30 L 41 34 L 36 41 L 28 37 L 30 33 Z" fill=#b59864 stroke=#66533f/1.1
+    ellipse 18 38 3.1 2.4 fill=#e0b78a
+    ellipse 31 38 3.1 2.4 fill=#e0b78a
+
+@Sprite/wanderer/land_side
+extends = wanderer/side_step
+shapes:
+    path "M 23 29 L 33 29 L 37 35 L 31 40 L 23 37 Z" fill=#b39563 stroke=#66533f/1.1
+    ellipse 34 36 3.4 2.5 fill=#e0b78a
+
+@Sprite/wanderer/land_up
+extends = wanderer/up_step
+shapes:
+    path "M 13 30 L 9 36 L 18 40 L 22 35 Z M 35 30 L 39 36 L 30 40 L 26 35 Z" fill=#b39563 stroke=#66533f/1.1
+
+@Sprite/wanderer/land_diagonal_down
+extends = wanderer/diagonal_down_step
+shapes:
+    path "M 23 30 L 34 29 L 40 35 L 33 41 L 25 37 Z" fill=#b39563 stroke=#66533f/1.1
+    ellipse 37 36 3.3 2.6 fill=#e1bd91
+
+@Sprite/wanderer/land_diagonal_up
+extends = wanderer/diagonal_up_step
+shapes:
+    path "M 27 28 L 35 26 L 40 31 L 35 37 L 28 35 Z" fill=#ad8b5d stroke=#66533f/1.1
+    ellipse 37 33 3.3 2.6 fill=#d8b088
+
+@Sprite/wanderer/saddle_air
+size = [52,60]
+origin = [24,48]
+defs:
+    cloak = linear(10 20 -> 37 46, #e6c78d 0, #b4935d 0.45, #72513d 1)
+    skin = linear(16 8 -> 35 27, #ffe1b5 0, #e4b78d 0.6, #b47e64 1)
+    hair = linear(13 5 -> 31 21, #695044 0, #3e3033 1)
+shapes:
+    path "M 19 24 Q 29 21 37 29 L 33 39 Q 19 43 6 34 L 12 30 Z" fill=cloak stroke=#403d32/1
+    path "M 7 34 Q 19 41 33 37 L 33 40 Q 19 44 6 36 Z" fill=#d9b676
+    ellipse 27 17 12 13 fill=skin stroke=#936a59/1
+    path "M 37 16 L 42 21 L 37 23" fill=skin
+    path "M 14 21 Q 11 9 20 4 Q 31 0 38 9 L 35 15 L 26 12 L 25 25 L 16 27 Z" fill=hair
+    path "M 16 9 Q 25 3 34 9" fill=none stroke=#9b7757/1.4 opacity=0.7
+    ellipse 35 19 1.6 2.4 fill=#263d3b
+    path "M 21 28 Q 29 32 37 27 L 36 32 L 24 33 Z" fill=#efd49b
+    line 17 29 28 39 stroke=#523e35/3
+
+@Sprite/wanderer/saddle_hop
+extends = wanderer/saddle_air
+shapes:
+    path "M 22 37 L 28 40 L 24 48 L 16 50 L 12 46 L 19 44 Z" fill=#4d4136 stroke=#36302e/1
+    path "M 28 36 L 39 33 L 43 38 L 38 44 L 31 44 L 34 38 L 29 42 Z" fill=#6e5740 stroke=#42362e/1
+    path "M 31 28 L 38 28 L 45 31 L 43 36 L 36 34 L 29 35 Z" fill=cloak stroke=#66533f/1
+    ellipse 45 33 3.4 2.6 fill=skin
+
+@Sprite/wanderer/saddle_swing
+extends = wanderer/saddle_air
+shapes:
+    path "M 21 37 L 26 39 L 22 44 L 11 45 L 8 41 L 17 40 Z" fill=#4d4136 stroke=#36302e/1
+    path "M 28 37 L 37 39 L 41 49 L 47 51 L 46 55 L 36 53 L 31 45 L 26 43 Z" fill=#6e5740 stroke=#42362e/1
+    path "M 30 28 L 36 29 L 40 36 L 37 40 L 32 35 L 27 34 Z" fill=cloak stroke=#66533f/1
+    ellipse 39 39 3.4 2.6 fill=skin
+
+@Sprite/tree
+size = [128, 144]
+origin = [64, 118]
+defs:
+    trunk = linear(48 54 -> 76 121, #b39667 0, #72513e 0.5, #403b31 1)
+    crown = radial(50 29 67, #a5c373 0, #588951 0.4, #285340 0.8, #163c35 1)
+    leaves = radial(40 28 44, #b2cd7c 0, #6c985b 0.45, #396948 1)
+    shadow = radial(64 119 57, #081f2850 0, #081f2800 1)
+shapes:
+    ellipse 64 121 57 13 fill=shadow
+    path "M 54 68 L 49 111 L 32 125 L 58 119 L 66 126 L 75 119 L 95 126 L 76 111 L 75 65 Z" fill=trunk stroke=#334130/1.5
+    path "M 58 77 Q 63 96 58 113 L 47 119" fill=none stroke=#c1a376/2 opacity=0.6
+    path "M 71 83 Q 65 101 73 116" fill=none stroke=#473b31/2
+    path "M 55 87 L 34 72 M 74 82 L 94 64" fill=none stroke=#77543e/6 cap=round
+    path "M 13 75 Q 0 59 14 42 Q 9 23 32 20 Q 33 2 58 7 Q 77 0 93 19 Q 116 17 116 41 Q 131 55 116 76 Q 119 91 93 97 Q 74 106 54 96 Q 26 105 13 75 Z" fill=crown stroke=#224a3a/2
+    ellipse 34 45 25 24 fill=leaves
+    ellipse 60 29 29 24 fill=leaves
+    ellipse 86 43 29 27 fill=crown
+    ellipse 45 69 32 26 fill=crown
+    ellipse 83 72 31 25 fill=crown
+    path "M 17 44 Q 27 27 43 29 M 37 18 Q 53 6 69 14 M 79 24 Q 96 21 105 35" fill=none stroke=#c0d38c/2.5 cap=round opacity=0.55
+    path "M 22 63 Q 31 51 42 52 M 50 45 Q 61 32 73 37 M 75 67 Q 92 53 106 65" fill=none stroke=#8caf69/2 cap=round
+    path "M 25 81 Q 38 89 48 79 M 59 88 Q 74 96 91 85" fill=none stroke=#1e4938/3 cap=round
+    ellipse 27 38 3 2 fill=#d0db95 opacity=0.6
+    ellipse 54 17 4 2 fill=#d0db95 opacity=0.7
+    ellipse 69 45 3 2 fill=#d0db95 opacity=0.6
+    ellipse 99 61 3 2 fill=#a6bd77
+    path "M 50 116 Q 45 109 40 112 L 44 117 Z M 76 117 Q 84 110 89 115 L 82 120 Z" fill=#619064
+
+@Sprite/pine
+size = [80, 116]
+origin = [40, 97]
+defs:
+    foliage = linear(20 8 -> 62 93, #7a9d66 0, #3d6e51 0.45, #1b4038 1)
+    shade = linear(42 18 -> 62 94, #2a5140 0, #152f2f 1)
+shapes:
+    ellipse 40 99 36 9 fill=#071d2640
+    path "M 35 75 L 34 100 L 45 102 L 44 72 Z" fill=#776148
+    line 38 82 38 98 stroke=#b99a68/1.5
+    path "M 40 2 L 22 28 L 29 27 L 10 51 L 23 48 L 2 79 L 16 77 L 5 94 Q 42 108 76 93 L 65 77 L 78 79 L 57 49 L 69 52 L 51 27 L 58 29 Z" fill=foliage stroke=#244c3b/1.5
+    path "M 40 5 L 42 92 L 75 93 L 65 77 L 77 79 L 57 49 L 68 52 L 51 27 L 57 29 Z" fill=shade opacity=0.6
+    path "M 24 32 L 37 28 M 14 56 L 34 50 M 11 81 L 34 73 M 23 93 L 39 86" fill=none stroke=#b1bc7b/2 cap=round opacity=0.6
+    path "M 49 43 L 60 48 M 49 66 L 64 72 M 49 89 L 64 94" fill=none stroke=#456b4d/2
+
+@Sprite/house
+size = [160, 148]
+origin = [80, 124]
+defs:
+    plaster = linear(25 49 -> 115 120, #e4d8ae 0, #b4ae89 0.6, #83886b 1)
+    roof = linear(42 9 -> 112 63, #8d9b8b 0, #546e68 0.5, #2c484b 1)
+    wood = linear(59 85 -> 93 125, #a98a5e 0, #605343 1)
+    window = radial(42 84 16, #fff0b7 0, #dcb977 0.5, #776e50 1)
+shapes:
+    ellipse 80 125 74 13 fill=#071c2650
+    rect 17 51 125 73 rx=3 fill=plaster stroke=#465749/2
+    rect 17 113 125 11 fill=#79816a
+    line 20 117 139 117 stroke=#a9b08a/2
+    poly 5,59 34,12 121,12 156,59 fill=#233e40
+    poly 10,53 38,9 117,9 148,53 fill=roof stroke=#344c47/2
+    path "M 26 33 L 132 33 M 17 47 L 143 47 M 38 18 L 121 18" fill=none stroke=#b0b394/2 opacity=0.7
+    path "M 43 11 L 24 51 M 66 11 L 54 51 M 89 11 L 89 51 M 108 11 L 123 51" fill=none stroke=#334f4d/2 opacity=0.6
+    rect 113 1 16 32 rx=2 fill=#8a8b76 stroke=#49544b/1
+    rect 110 0 22 7 rx=2 fill=#c4c2a0
+    line 117 11 128 11 stroke=#c4c2a0/1.5
+    line 113 24 125 24 stroke=#c4c2a0/1.5
+    rect 65 79 31 45 rx=4 fill=#34463d
+    rect 69 83 23 41 rx=3 fill=wood
+    line 78 85 78 121 stroke=#c6a578/1.3
+    circle 87 103 2 fill=#e7cb8d
+    rect 26 69 28 31 rx=3 fill=#3c554b stroke=#e4dab0/2
+    rect 106 69 26 31 rx=3 fill=#3c554b stroke=#e4dab0/2
+    rect 30 73 20 23 rx=1 fill=window
+    rect 110 73 18 23 rx=1 fill=window
+    path "M 40 74 L 40 96 M 30 84 L 50 84 M 119 74 L 119 96 M 110 84 L 128 84" fill=none stroke=#5a6049/2
+    path "M 19 64 L 138 64 M 58 65 L 58 113 M 102 65 L 102 113" fill=none stroke=#6b7158/3
+    rect 24 101 32 7 rx=1 fill=#886b4d
+    rect 105 101 30 7 rx=1 fill=#886b4d
+    path "M 26 100 Q 33 89 40 99 Q 48 88 54 100 M 107 100 Q 113 91 120 99 Q 130 92 133 100" fill=#557e51
+    circle 32 98 2 fill=#dcb798
+    circle 48 97 2 fill=#e5d293
+    circle 127 97 2 fill=#dcb798
+    rect 61 124 40 5 rx=1 fill=#b3b298
+    path "M 17 111 Q 21 90 24 87 M 134 109 Q 137 94 135 86" fill=none stroke=#698656/3 cap=round
+
+@Sprite/arch
+size = [88, 108]
+origin = [44, 88]
+defs:
+    stone = linear(14 10 -> 67 89, #c0c4a3 0, #7c9584 0.5, #3a6056 1)
+    portal = radial(44 49 34, #b8ddab90 0, #315d5940 0.6, #122e3500 1)
+shapes:
+    ellipse 44 90 41 9 fill=#081f2840
+    path "M 8 88 L 8 31 Q 9 4 44 4 Q 79 4 80 31 L 80 88 L 63 88 L 63 35 Q 61 22 44 22 Q 27 22 25 35 L 25 88 Z" fill=stone stroke=#34574d/2
+    path "M 8 31 L 25 35 M 14 18 L 29 28 M 29 7 L 35 23 M 59 7 L 53 23 M 74 18 L 59 28 M 63 35 L 80 31 M 9 51 L 25 53 M 63 51 L 80 53 M 9 73 L 25 75 M 63 73 L 80 75" fill=none stroke=#3c6155/1.5
+    path "M 13 83 L 13 32 Q 14 10 42 10" fill=none stroke=#d5d7ac/2 opacity=0.7
+    ellipse 44 52 20 32 fill=portal
+    path "M 44 31 L 53 49 L 44 67 L 35 49 Z" fill=#b7d8a6 stroke=#e7e5bc/1
+    path "M 44 36 L 44 61 M 38 49 L 50 49" fill=none stroke=#f3e9bc/1.5
+    rect 3 86 82 6 rx=2 fill=#899b7f
+    path "M 8 80 Q 15 67 18 74 M 72 82 Q 78 63 79 51" fill=none stroke=#608b59/3 cap=round
+
+@Sprite/stone
+size = [56, 48]
+origin = [28, 38]
+defs:
+    rock = linear(12 8 -> 45 38, #b1b69a 0, #7f9583 0.4, #455f59 1)
+shapes:
+    ellipse 28 39 26 7 fill=#071e2940
+    path "M 3 33 L 8 16 L 23 5 L 39 8 L 51 23 L 53 36 L 38 42 L 14 40 Z" fill=rock stroke=#355448/1.5
+    path "M 8 16 L 23 5 L 39 8 L 32 20 L 13 26 Z" fill=#c1c2a0 opacity=0.65
+    path "M 32 20 L 40 29 L 38 41 M 12 32 L 23 30" fill=none stroke=#536e5d/1.5
+    path "M 8 32 Q 19 27 24 34 L 17 39 L 8 37 Z" fill=#648b58
+    ellipse 16 32 3 1.5 fill=#9aad6b
+
+@Sprite/altar
+size = [88, 96]
+origin = [44, 76]
+defs:
+    marble = linear(15 35 -> 68 77, #e0d4ab 0, #95a58b 0.5, #526f63 1)
+    crystal = linear(35 8 -> 54 35, #fff4bd 0, #e3c785 0.6, #94b59a 1)
+shapes:
+    ellipse 44 78 40 10 fill=#071c2850
+    ellipse 44 73 38 11 fill=#526e60 stroke=#b9bd95/1
+    ellipse 44 67 32 9 fill=#9ca98a stroke=#d0d0a3/1
+    path "M 27 38 L 61 38 L 57 66 Q 43 73 31 65 Z" fill=marble stroke=#4c6e5d/1.5
+    path "M 34 43 L 34 64 M 43 45 L 43 67 M 53 43 L 53 64" fill=none stroke=#e0d6ac/1.3 opacity=0.6
+    ellipse 44 38 25 8 fill=#ced0ab stroke=#587762/1.5
+    ellipse 44 35 25 8 fill=#e0d9b1
+    path "M 44 6 L 56 21 L 44 35 L 32 21 Z" fill=crystal stroke=#fcf1ba/1.5
+    path "M 44 7 L 44 34 L 32 21 Z" fill=#ffedb3 opacity=0.55
+    line 45 12 50 21 stroke=#ffffff/2 cap=round
+    path "M 36 55 L 43 49 L 50 55 L 43 61 Z" fill=none stroke=#587e68/1.5
+
+@Sprite/lantern
+size = [40, 56]
+origin = [20, 42]
+defs:
+    metal = linear(11 14 -> 31 40, #c0ad80 0, #6d7860 0.5, #344f47 1)
+    glass = radial(20 25 13, #e1e8b3 0, #a5c6a4 0.65, #638a76 1)
+shapes:
+    ellipse 20 44 16 5 fill=#0a243040
+    rect 16 32 8 12 rx=2 fill=metal
+    ellipse 20 43 13 4 fill=#718569
+    path "M 10 14 L 30 14 L 32 34 Q 20 42 8 34 Z" fill=metal stroke=#345347/1.5
+    path "M 12 18 L 28 18 L 28 32 Q 20 36 12 32 Z" fill=glass
+    path "M 20 6 Q 9 6 10 15 M 20 6 Q 31 6 30 15" fill=none stroke=#9eaa7d/2
+    path "M 7 14 L 20 9 L 33 14 Z" fill=#b0b890 stroke=#4a6754/1
+    path "M 17 16 L 17 34 M 23 16 L 23 34" fill=none stroke=#6b8164/1.5
+    line 13 20 13 27 stroke=#f6efc5/1.5 opacity=0.6
+
+@Sprite/lantern/lit
+extends = lantern
+shapes:
+    path "M 20 18 Q 11 29 19 32 Q 28 29 20 18 Z" fill=#fff0ae
+    ellipse 20 29 3 4 fill=#fffce0
+
+@Sprite/flower
+size = [32, 32]
+origin = [16, 24]
+shapes:
+    ellipse 16 25 12 3 fill=#163b3430
+    path "M 16 25 Q 14 19 17 12" fill=none stroke=#88a771/1.5
+    path "M 15 21 Q 4 15 7 23 Q 12 26 15 21 M 17 19 Q 25 12 26 19 Q 23 23 17 19" fill=#72985c
+    ellipse 15 12 3 6 fill=#dfc8a5
+    ellipse 19 15 6 3 fill=#f4dfb4
+    ellipse 14 17 3 5 fill=#dcb48c
+    ellipse 11 14 5 3 fill=#ebd1a0
+    circle 15 14 3 fill=#f4dd80
+    circle 14 13 1 fill=#fff5c8
+
+@Sprite/echo
+size = [56, 64]
+origin = [28, 48]
+defs:
+    ghost = radial(24 22 29, #c2c3c0 0, #829ba1 0.4, #415967 0.8, #293e50 1)
+    eyes = radial(28 30 19, #ffe6a4 0, #e2c48780 0.6, #e2c48700 1)
+shapes:
+    ellipse 28 50 23 7 fill=#081b2a50
+    path "M 8 45 Q 3 19 20 9 Q 29 2 40 14 Q 52 30 48 52 L 38 45 L 29 55 L 20 45 L 9 53 Z" fill=ghost stroke=#38555c/1.5
+    path "M 9 41 Q 9 20 22 11 Q 31 7 39 16 Q 23 10 15 29 Z" fill=#cfdfca opacity=0.35
+    path "M 12 41 Q 13 22 28 19 Q 44 22 45 42 L 38 45 L 29 52 L 20 44 Z" fill=#263f50 opacity=0.65
+    path "M 7 42 L 14 38 L 20 44 L 14 49 Z M 42 37 L 49 43 L 48 51 L 39 45 Z" fill=ghost stroke=#a2b7ab/1
+    ellipse 28 29 19 16 fill=eyes opacity=0.35
+    path "M 15 27 Q 20 24 24 29 L 23 34 L 16 32 Z M 33 29 Q 39 25 43 28 L 41 33 L 34 34 Z" fill=#f4d798
+    line 17 28 21 29 stroke=#fff8c9/1.5
+    line 35 29 39 28 stroke=#fff8c9/1.5
+    path "M 25 39 Q 29 36 34 40" fill=none stroke=#334c59/2
+    path "M 12 42 L 16 37 M 39 43 L 43 38" fill=none stroke=#b9c4b8/1.5 opacity=0.5
+    path "M 21 42 L 29 49 L 36 42" fill=none stroke=#acb5a7/1 opacity=0.55
+
+@Sprite/guardian
+size = [96, 112]
+origin = [48, 88]
+defs:
+    armor = linear(21 18 -> 78 94, #a1a99f 0, #687f7e 0.45, #344652 1)
+    mask = linear(32 24 -> 64 54, #273e4c 0, #4e6765 1)
+    gold = linear(30 19 -> 66 64, #f7dda5 0, #b69d76 1)
+shapes:
+    ellipse 48 92 43 12 fill=#081a2b60
+    path "M 19 43 L 11 90 L 31 82 L 48 98 L 65 82 L 87 91 L 79 43 L 62 18 L 35 16 Z" fill=armor stroke=#2d414b/2
+    path "M 19 41 L 7 59 L 20 65 L 31 49 M 77 41 L 90 59 L 77 66 L 65 49" fill=armor stroke=#3c5354/2
+    path "M 35 18 L 48 9 L 62 18 L 69 43 L 62 56 L 33 56 L 27 43 Z" fill=armor stroke=#b5b69b/1.5
+    path "M 32 31 L 48 24 L 65 31 L 60 49 L 37 49 Z" fill=mask stroke=#365056/1
+    path "M 35 33 L 44 35 L 43 40 L 36 39 M 53 35 L 62 33 L 61 39 L 54 40" fill=#ffe0a3
+    path "M 48 1 L 54 14 L 48 23 L 42 14 Z" fill=gold
+    path "M 31 62 L 48 55 L 65 62 L 60 77 L 48 85 L 36 76 Z" fill=#3c5c59 stroke=#a1af8f/1.5
+    path "M 48 60 L 56 69 L 48 79 L 40 69 Z" fill=gold
+    path "M 21 67 L 27 83 M 74 67 L 68 83" fill=none stroke=#d1c39b/2.5
+    path "M 28 51 Q 18 36 18 29 M 68 51 Q 80 37 81 30" fill=none stroke=#719276/3
+    ellipse 21 33 7 3 fill=#88a27b
+    ellipse 77 34 7 3 fill=#88a27b
+
+@Sprite/guardian/tide
+extends = guardian
+defs:
+    armor = linear(21 18 -> 78 94, #b1d4cb 0, #507d83 0.45, #263e58 1)
+shapes:
+    path "M 21 26 L 10 14 L 9 35 L 27 43 M 75 26 L 87 14 L 86 35 L 69 43" fill=#6eaaaa stroke=#b2d8c3/1.5
+    path "M 36 70 Q 48 60 60 70 Q 48 81 36 70 Z" fill=#a6decb
+
+@Sprite/guardian/ember
+extends = guardian
+defs:
+    armor = linear(21 18 -> 78 94, #ccaa8e 0, #89655b 0.45, #4a3a48 1)
+shapes:
+    path "M 30 18 L 22 1 L 37 13 M 65 18 L 74 1 L 60 13" fill=#bb8c6a stroke=#e7c396/1.5
+    path "M 46 55 L 42 63 L 51 69 L 45 81" fill=none stroke=#ffd296/3
+    path "M 19 72 L 26 62 M 75 70 L 67 61" fill=none stroke=#e9b17d/2
+
+@Sprite/guardian/moon
+extends = guardian
+defs:
+    armor = linear(21 18 -> 78 94, #c1b8d5 0, #776c97 0.45, #3a3c61 1)
+shapes:
+    path "M 28 12 Q 47 28 68 12 Q 52 36 28 12 Z" fill=#d7d5e6 stroke=#9698bc/1
+    circle 48 70 8 fill=#d1d4ee
+    circle 51 67 7 fill=#667596
+
+@Sprite/guardian/root
+extends = guardian
+defs:
+    armor = linear(21 18 -> 78 94, #bac58f 0, #6e8966 0.45, #344b48 1)
+shapes:
+    path "M 32 20 Q 19 10 25 0 M 36 14 Q 36 5 32 2 M 64 20 Q 77 10 72 0 M 60 14 Q 59 5 64 2" fill=none stroke=#b7ac80/4 cap=round
+    path "M 22 57 Q 33 71 23 87 M 74 57 Q 63 74 76 88" fill=none stroke=#a2b67b/3
+    ellipse 26 74 6 3 fill=#b8c98a
+    ellipse 70 78 6 3 fill=#b8c98a
+
+@Sprite/keeper
+size = [56, 80]
+origin = [28, 63]
+defs:
+    robe = linear(15 24 -> 43 65, #a1a6b1 0, #626d83 0.5, #323f56 1)
+shapes:
+    ellipse 28 65 24 7 fill=#071d2840
+    path "M 13 28 L 7 64 Q 28 73 48 63 L 42 28 Z" fill=robe stroke=#334654/1.5
+    path "M 20 34 L 17 64 M 33 35 L 39 64" fill=none stroke=#bcc1bd/1.2 opacity=0.5
+    path "M 12 30 Q 9 14 28 6 Q 47 14 44 30 L 35 38 L 20 37 Z" fill=robe stroke=#53616c/1.5
+    path "M 18 24 Q 28 15 38 24 L 36 35 L 20 35 Z" fill=#253d48
+    path "M 21 28 L 25 29 M 31 29 L 35 28" fill=none stroke=#e8dec0/1.5 cap=round
+    path "M 24 33 L 32 33 L 28 42 Z" fill=#c3c4b2
+    line 45 32 45 67 stroke=#adac88/3 cap=round
+    circle 45 29 6 fill=#b9d7ad stroke=#e0ddb4/1
+    line 15 43 38 44 stroke=#b2a582/2
+
+@Sprite/villager
+size = [44, 56]
+origin = [22, 44]
+defs:
+    boot = linear(15 36 -> 27 54, #65513c 0, #383633 1)
+    coat = linear(12 20 -> 34 44, #c5a4a1 0, #8e727e 0.6, #5f5665 1)
+    skin = linear(16 10 -> 28 26, #f2d3af 0, #b58f78 1)
+shapes:
+    ellipse 22 46 17 5 fill=#09212a40
+    rect 15 38 6 11 rx=2 fill=boot
+    rect 25 38 6 11 rx=2 fill=boot
+    path "M 12 23 Q 21 18 32 23 L 38 44 Q 22 49 6 43 Z" fill=coat stroke=#564d54/1
+    ellipse 22 17 10 12 fill=skin
+    path "M 10 19 Q 8 5 22 3 Q 36 5 34 19 L 28 12 L 24 8 L 15 14 Z" fill=#c7c8b6 stroke=#8d9987/1
+    path "M 11 13 Q 22 6 32 13" fill=none stroke=#eef0d7/1.5
+    ellipse 18 19 1.3 1.8 fill=#354a45
+    ellipse 26 19 1.3 1.8 fill=#354a45
+    path "M 13 28 Q 22 33 32 27" fill=none stroke=#e0cda6/3
+    line 23 32 23 43 stroke=#dcc7a3/1.5
+    ellipse 10 36 3 4 fill=skin
+    ellipse 34 36 3 4 fill=skin

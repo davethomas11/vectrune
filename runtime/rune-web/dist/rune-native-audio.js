@@ -30,10 +30,12 @@ var __RuneNativeAudio = (() => {
   var send = (command) => host().__runeAudioSend(JSON.stringify(command));
   var Param = class {
     constructor(initial, changed = () => {
-    }) {
+    }, pitch = false) {
       this.initial = initial;
       this.changed = changed;
+      this.pitch = pitch;
       this.events = [];
+      this.modulations = [];
     }
     get value() {
       return this.events[this.events.length - 1]?.value ?? this.initial;
@@ -71,11 +73,14 @@ var __RuneNativeAudio = (() => {
     constructor() {
       this.id = nextNode++;
       this.target = null;
+      this.paramTargets = [];
       this.connected = true;
       this.published = false;
     }
     connect(target) {
-      this.target = target;
+      if (target instanceof Param) {
+        if (!this.paramTargets.includes(target)) this.paramTargets.push(target);
+      } else this.target = target;
       this.connected = true;
       return target;
     }
@@ -133,6 +138,8 @@ var __RuneNativeAudio = (() => {
       this.noise = noise;
       this.type = "sine";
       this.frequency = new Param(440);
+      this.detune = new Param(0, () => {
+      }, true);
       this.startTime = 0;
     }
     start(time = host().__runeAudioNow()) {
@@ -140,6 +147,8 @@ var __RuneNativeAudio = (() => {
     }
     stop(end) {
       const gains = [];
+      const gainNodes = [];
+      const controls = [...this.paramTargets];
       const filters = [];
       let node = this.target, routed = this.connected, reachesOutput = false;
       const visited = /* @__PURE__ */ new Set();
@@ -149,19 +158,27 @@ var __RuneNativeAudio = (() => {
         routed && (routed = node.connected);
         if (node instanceof Destination) reachesOutput = true;
         if (node instanceof Gain) {
-          node.published = true;
+          gainNodes.push(node);
           gains.push(node.descriptor());
         }
+        if (node.connected) controls.push(...node.paramTargets);
         if (node instanceof Filter) filters.push({ kind: node.type, frequency: node.frequency.snapshot(), q: node.Q.value });
         node = node.target;
       }
+      if (routed && controls.length) {
+        const depth = gains[gains.length - 1]?.envelope ?? { initial: 1, events: [] };
+        for (const param of controls) if (param.pitch)
+          param.modulations.push({ start: this.startTime, rate: this.frequency.value, depth });
+      }
       if (!routed || !reachesOutput) return;
+      for (const gain of gainNodes) gain.published = true;
       send({
         kind: "voice",
         wave: this.noise ? "noise" : this.type,
         start: this.startTime,
         end,
         frequency: this.frequency.snapshot(),
+        modulations: this.detune.modulations,
         routes: gains.map((g) => g.id),
         gains,
         filters,

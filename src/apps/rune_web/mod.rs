@@ -18,6 +18,7 @@
 pub mod aot;
 pub mod ast;
 pub mod parser;
+pub mod voices;
 pub mod css;
 pub mod jscodegen;
 pub mod optimizer;

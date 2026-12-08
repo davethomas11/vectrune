@@ -1,0 +1,72 @@
+@Logic/evergreen
+state:
+    trial_tool = -1
+    trial_done = false
+    trial_target_x = 1856
+    trial_target_y = 350
+    trial_rack_x = 1750
+    trial_rack_y = 250
+    trial_sources = ["Ask Mirsklight Outfitters about a bomb kit.", "Look for the stairs beneath Hollow Grove.", "Bring a bow from the blacksmith and arrows from Mirsklight Outfitters.", "Look for the whip in the Mirror Sanctuary."]
+    trial_instructions = [
+        "Place a bomb by the cracked seal.",
+        "Throw a boomerang at the bronze ring.",
+        "Shoot an arrow straight into the bullseye."
+    ]
+
+action build_tool_trial:
+    trial_tool = final_dungeon ? 0 : [1,2,0,2,1][region]
+    landmarks.push({"sprite": "dungeon/relief", "x": trial_rack_x, "y": trial_rack_y, "scale": 0.65, "kind": "trial_rack"})
+    landmarks.push({"sprite": ["trial/crack","trial/ring","trial/bullseye"][trial_tool], "x": trial_target_x, "y": trial_target_y, "kind": "trial_target"})
+
+action read_trial_instructions:
+    notice = trial_instructions[trial_tool]
+    has_ammo = trial_tool == 1 || (trial_tool == 0 ? profile.bombs > 0 : profile.arrows > 0)
+    if profile.gear[trial_tool] && has_ammo:
+        selected_item = trial_tool
+        notice += " Face the seal and press X / ITEM."
+    else:
+        notice += " " + trial_sources[trial_tool]
+    notice_ticks = 280
+
+action check_tool_trial(kind, x, y):
+    stop when room != "dungeon" || cave_active || trial_done || trial_tool < 0
+    stop when kind != ["bomb","boomerang","arrow"][trial_tool]
+    dx = x - trial_target_x
+    dy = y - trial_target_y
+    reach = kind == "bomb" ? 96 : 22
+    stop when dx * dx + dy * dy >= reach * reach
+    trial_done = true
+    for landmark in landmarks:
+        if landmark.kind == "trial_target":
+            landmark.sprite = "lantern/lit"
+    call burst trial_target_x, trial_target_y - 18, "#d9dda1"
+    sound.play "lantern"
+    notice = "The trial seal responds. Settle the gallery echoes to open the sanctum."
+    notice_ticks = 210
+
+@Sprite/trial/crack
+size = [58, 76]
+origin = [29, 62]
+shapes:
+    ellipse 29 65 24 7 fill=#152e2c90
+    path "M 7 61 L 11 20 L 26 8 L 44 16 L 51 57 L 43 64 L 21 66 Z" fill=#897f6c stroke=#463e39/2
+    path "M 13 55 L 18 23 L 28 14 L 42 21 L 44 54 Z" fill=#b3a187
+    path "M 30 15 L 24 25 L 34 33 L 22 44 L 31 51 L 27 65 M 34 33 L 48 40" fill=none stroke=#55473f/3
+
+@Sprite/trial/ring
+size = [58, 76]
+origin = [29, 62]
+shapes:
+    ellipse 29 65 25 6 fill=#152e2c90
+    path "M 19 60 L 21 25 L 37 25 L 41 60 Z" fill=#776854 stroke=#443e36/2
+    circle 29 31 21 fill=#464a40 stroke=#d7bb83/4
+    circle 29 31 14 fill=#193634 stroke=#9e825d/2
+    path "M 20 32 L 27 24 L 38 30 L 32 30 L 25 38 Z" fill=#f0dda6
+
+@Sprite/trial/bullseye
+extends = trial/ring
+shapes:
+    circle 29 31 17 fill=#d1ba8d
+    circle 29 31 12 fill=#96594b
+    circle 29 31 7 fill=#e6ce9d
+    circle 29 31 3 fill=#634c48

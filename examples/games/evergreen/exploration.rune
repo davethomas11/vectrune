@@ -1,0 +1,116 @@
+@Logic/evergreen
+state:
+    field_discoveries = [
+        {"name":"Mossbound Camp","x":620,"y":3180,"region":3,"gold":22,"supply":"potion",
+         "line":"The last ferryman left medicine here for anyone who missed the crossing.",
+         "trail":[[980,2690],[820,2850],[698,3030],[620,3180]],"sprite":"field_site/camp"},
+        {"name":"The Fox Orchard","x":1590,"y":3510,"region":0,"gold":28,"supply":"bomb",
+         "line":"Someone marked the good apple trees with fox tracks so the children could find them.",
+         "trail":[[2200,3100],[1980,3220],[1810,3410],[1590,3510]],"sprite":"field_site/orchard"},
+        {"name":"Stormwatch Ruin","x":5260,"y":570,"region":2,"gold":36,"supply":"arrow",
+         "line":"The lookout kept a second quiver for the travelers below the ridge.",
+         "trail":[[4480,570],[4820,501],[5080,511],[5260,570]],"sprite":"field_site/watch"},
+        {"name":"Lanternwreck","x":5450,"y":3560,"region":4,"gold":42,"supply":"potion",
+         "line":"The boat never made it home. Its lantern was left facing the village.",
+         "trail":[[4790,3320],[5010,3410],[5270,3450],[5450,3560]],"sprite":"field_site/wreck"}
+    ]
+
+action build_field_discoveries:
+    for discovery, i in field_discoveries:
+        call build_trail discovery.trail, true, true
+        call clear_item_approach discovery.x, discovery.y, 116
+        call add_discovery_landmarks discovery, i
+        if !profile.field_caches[i]:
+            model = ["echo","echo/tide","echo/ember","echo/moon","echo/root"][discovery.region]
+            for spot, member in [[-103,-41],[99,26],[25,-105]]:
+                all_enemies.push({"sprite":model,"base_sprite":model,"region":discovery.region,"discovery":i,
+                    "x":discovery.x+spot[0],"y":discovery.y+spot[1],"hp":3+member%2,"max_hp":3+member%2,
+                    "timer":0,"phase":"walk","vx":0,"vy":0,"boss":false,"visible":true,"hit_ticks":0})
+
+action add_discovery_landmarks(discovery, index):
+    x = discovery.x
+    y = discovery.y
+    ground_mark = {"kind":"ellipse","x":x,"y":y+3,"rx":88,"ry":44,"fill":"#d0b993","alpha":0.19}
+    call shift_shape ground_mark,0,0
+    all_ground.push(ground_mark)
+    all_landmarks.push({"sprite":discovery.sprite,"x":x-3,"y":y-31})
+    all_landmarks.push({"sprite":profile.field_caches[index] ? "chest/open" : "chest",
+        "kind":"field_cache","index":index,"x":x,"y":y})
+    for side in [-1,1]:
+        all_scenery.push({"sprite":"lantern/lit","x":x+side*48,"y":y-14,"scale":0.62})
+
+action search_field_cache(index):
+    discovery = field_discoveries[index]
+    if profile.field_caches[index]:
+        notice = discovery.line
+        notice_ticks = 300
+        stop
+    call count_monster_guards "cache",index
+    if ward_guards > 0:
+        notice = "Settle the echoes guarding "+discovery.name+" before opening the cache."
+        notice_ticks = 240
+        stop
+    profile.field_caches[index] = true
+    profile.gold += discovery.gold
+    supply = ""
+    if discovery.supply == "bomb" && profile.gear[0] && profile.bombs < 20:
+        added = min(3,20-profile.bombs)
+        profile.bombs += added
+        supply = " and "+added+" bombs"
+    else if discovery.supply == "arrow" && profile.gear[2] && profile.arrows < 99:
+        added = min(8,99-profile.arrows)
+        profile.arrows += added
+        supply = " and "+added+" arrows"
+    else if discovery.supply == "potion" && profile.potions < 5:
+        profile.potions += 1
+        supply = " and a potion"
+    for landmark in landmarks:
+        if landmark.kind == "field_cache" && landmark.index == index:
+            landmark.sprite = "chest/open"
+            break
+    notice = "Found "+discovery.gold+" gold"+supply+". "+discovery.line
+    notice_ticks = 420
+    sound.play "coin"
+    call burst discovery.x,discovery.y,"#f3dda1"
+
+@Sprite/field_site/camp
+size = [128,98]
+origin = [64,79]
+shapes:
+    ellipse 64 81 60 11 fill=#233831 opacity=0.5
+    path "M 12 69 L 49 18 L 86 67 L 111 70 L 92 27 L 49 14 L 13 62 Z" fill=#a68e6b stroke=#d4b991/2
+    path "M 15 70 L 49 24 L 78 70 Z" fill=#79785b stroke=#b9a680/2
+    path "M 38 70 L 50 39 L 62 70 Z" fill=#354942
+    path "M 49 15 V 9 M 92 27 V 18 M 27 58 L 14 81 M 86 58 L 108 80" fill=none stroke=#a68e67/2
+    ellipse 91 76 17 5 fill=#c69562 opacity=0.68
+
+@Sprite/field_site/orchard
+size = [136,114]
+origin = [68,94]
+shapes:
+    ellipse 68 96 61 11 fill=#294237 opacity=0.5
+    path "M 25 90 V 32 H 109 V 90 M 33 90 V 41 H 100 V 90" fill=none stroke=#a38661/7
+    path "M 21 37 Q 29 10 62 14 Q 85 6 114 33 L 104 47 Q 79 34 61 40 Q 39 32 29 48 Z" fill=#799457 stroke=#b6c887/2
+    circle 34 28 7 fill=#dfaa76
+    circle 70 22 6 fill=#e8ba85
+    circle 95 30 6 fill=#d28769
+    path "M 49 87 Q 54 80 59 87 M 79 92 Q 83 85 88 91" fill=none stroke=#ebcf95/2
+
+@Sprite/field_site/watch
+size = [142,123]
+origin = [71,101]
+shapes:
+    ellipse 72 103 61 10 fill=#293432 opacity=0.55
+    path "M 22 99 L 29 26 L 42 13 L 56 18 L 63 34 L 73 27 L 86 42 L 102 37 L 114 53 L 116 99 Z" fill=#7c7770 stroke=#baa690/2
+    path "M 31 41 L 57 39 M 28 60 L 56 58 M 74 53 L 104 54 M 25 79 L 113 79 M 48 40 L 46 57 M 93 56 L 94 76" fill=none stroke=#524f54/2
+    path "M 59 73 L 59 52 Q 70 35 81 53 V 73 Z" fill=#313c42
+    path "M 98 40 L 98 12 L 126 21 L 123 33 Z" fill=#b98065 stroke=#dbad85/1.5
+
+@Sprite/field_site/wreck
+size = [153,100]
+origin = [76,80]
+shapes:
+    ellipse 77 82 67 11 fill=#203a39 opacity=0.56
+    path "M 11 57 Q 38 70 65 57 L 80 68 L 94 57 Q 117 60 144 45 L 130 72 Q 76 93 28 75 Z" fill=#816c53 stroke=#c6ad85/2
+    path "M 23 64 Q 77 86 136 54 M 42 71 L 42 59 M 109 67 L 106 58 M 66 61 L 58 72" fill=none stroke=#d1b38b/1.7
+    path "M 67 64 L 83 17 L 87 12 M 78 24 L 112 31 L 104 40 L 77 35 Z" fill=#a0aa93 stroke=#c8cdb1/2

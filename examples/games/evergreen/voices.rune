@@ -1,0 +1,150 @@
+@Voice/evergreen/flute
+volume = 0.28
+envelope = {"attack":0.04,"decay":0.12,"sustain":0.8,"release":0.16}
+envelopes = {"breath":{"attack":0.015,"decay":0.18,"sustain":0.18,"release":0.1}}
+filter = {"type":"lowpass","cutoff":6500,"q":0.7}
+vibrato = {"rate":5.2,"depth":8,"delay":0.12,"attack":0.24}
+layers:
+    oscillator sine ratio=1 level=0.82
+    oscillator sine ratio=2 level=0.12
+    oscillator sine ratio=3 level=0.03
+    oscillator sine ratio=4 level=0.01
+    noise level=0.035 envelope=breath filter=bandpass cutoff=1600 q=0.9
+
+@Voice/evergreen/strings
+volume = 0.19
+envelope = {"attack":0.14,"decay":0.26,"sustain":0.72,"release":0.55}
+envelopes = {"bow":{"attack":0.04,"decay":0.24,"sustain":0.1,"release":0.14}}
+filter = {"type":"lowpass","start":500,"cutoff":3200,"attack":0.22,"q":0.7}
+vibrato = {"rate":4.8,"depth":4,"delay":0.18,"attack":0.4}
+layers:
+    oscillator sawtooth ratio=1 detune=-6 level=0.28
+    oscillator sawtooth ratio=1 detune=0 level=0.28
+    oscillator sawtooth ratio=1 detune=6 level=0.28
+    oscillator triangle ratio=1 level=0.12
+    noise level=0.01 envelope=bow filter=highpass cutoff=800 q=0.7
+
+@Voice/evergreen/bass
+volume = 0.25
+envelope = {"attack":0.012,"decay":0.22,"sustain":0.65,"release":0.12}
+envelopes = {"pluck":{"attack":0.004,"decay":0.12,"sustain":0.04,"release":0.06}}
+filter = {"type":"lowpass","start":1800,"cutoff":700,"attack":0.12,"q":0.7}
+layers:
+    oscillator sine ratio=1 level=0.72
+    oscillator triangle ratio=1 level=0.2
+    oscillator sine ratio=2 level=0.06
+    oscillator triangle ratio=3 level=0.02 envelope=pluck
+
+@Voice/evergreen/bell
+volume = 0.2
+envelope = {"attack":0.003,"decay":0.75,"sustain":0.12,"release":0.65}
+envelopes = {
+    "overtones": {"attack":0.002,"decay":0.25,"sustain":0.025,"release":0.18},
+    "strike": {"attack":0.001,"decay":0.08,"sustain":0,"release":0.04}
+}
+filter = {"type":"lowpass","cutoff":9000,"q":0.7}
+layers:
+    oscillator sine ratio=1 level=0.62
+    oscillator sine ratio=2.01 level=0.2 envelope=overtones
+    oscillator sine ratio=2.76 level=0.11 envelope=overtones
+    oscillator sine ratio=4.12 level=0.045 envelope=overtones
+    oscillator sine ratio=5.43 level=0.025 envelope=strike
+
+@Voice/evergreen/reed
+volume = 0.23
+envelope = {"attack":0.025,"decay":0.12,"sustain":0.75,"release":0.16}
+filter = {"type":"lowpass","cutoff":3600,"q":0.8}
+vibrato = {"rate":5.8,"depth":6,"delay":0.1,"attack":0.2}
+layers:
+    oscillator triangle ratio=1 level=0.58
+    oscillator sawtooth ratio=1 level=0.2
+    oscillator sine ratio=2 level=0.17
+    oscillator sine ratio=3 level=0.05
+
+@Voice/evergreen/travel_strings
+volume = 0.2
+envelope = {"attack":0.055,"decay":0.16,"sustain":0.7,"release":0.35}
+filter = {"type":"lowpass","start":800,"cutoff":3800,"attack":0.1,"q":0.7}
+vibrato = {"rate":5.2,"depth":4,"delay":0.15,"attack":0.25}
+layers:
+    oscillator sawtooth ratio=1 detune=-5 level=0.38
+    oscillator sawtooth ratio=1 detune=5 level=0.38
+    oscillator triangle ratio=2 level=0.24
+
+@Voice/evergreen/harp
+volume = 0.21
+envelope = {"attack":0.004,"decay":0.25,"sustain":0.12,"release":0.3}
+envelopes = {"pluck":{"attack":0.002,"decay":0.1,"sustain":0.04,"release":0.1}}
+filter = {"type":"lowpass","start":5500,"cutoff":2200,"attack":0.2,"q":0.7}
+layers:
+    oscillator triangle ratio=1 level=0.65
+    oscillator sine ratio=2 level=0.25
+    oscillator sine ratio=3 level=0.1 envelope=pluck
+
+@Voice/evergreen/horn
+volume = 0.21
+envelope = {"attack":0.045,"decay":0.18,"sustain":0.68,"release":0.22}
+filter = {"type":"lowpass","start":600,"cutoff":2400,"attack":0.12,"q":0.75}
+vibrato = {"rate":4.6,"depth":5,"delay":0.16,"attack":0.25}
+layers:
+    oscillator sawtooth ratio=1 detune=-3 level=0.28
+    oscillator sawtooth ratio=1 detune=3 level=0.28
+    oscillator triangle ratio=1 level=0.32
+    oscillator sine ratio=2 level=0.12
+
+@Voice/evergreen/choir
+volume = 0.16
+envelope = {"attack":0.24,"decay":0.3,"sustain":0.7,"release":0.8}
+filter = {"type":"lowpass","cutoff":2600,"q":0.7}
+vibrato = {"rate":4.2,"depth":7,"delay":0.22,"attack":0.4}
+layers:
+    oscillator sine ratio=1 detune=-7 level=0.32
+    oscillator sine ratio=1 detune=7 level=0.32
+    oscillator triangle ratio=2 level=0.2
+    oscillator sine ratio=3 level=0.12
+    oscillator sine ratio=5 level=0.04
+
+@Voice/evergreen/marimba
+volume = 0.24
+envelope = {"attack":0.002,"decay":0.3,"sustain":0.03,"release":0.18}
+envelopes = {"mallet":{"attack":0.001,"decay":0.055,"sustain":0,"release":0.03}}
+filter = {"type":"lowpass","cutoff":5200,"q":0.7}
+layers:
+    oscillator sine ratio=1 level=0.72
+    oscillator sine ratio=4 level=0.17 envelope=mallet
+    oscillator sine ratio=10 level=0.06 envelope=mallet
+    noise level=0.015 envelope=mallet filter=bandpass cutoff=900 q=0.7
+
+@Voice/evergreen/glass
+volume = 0.18
+envelope = {"attack":0.008,"decay":0.5,"sustain":0.2,"release":0.6}
+envelopes = {"ring":{"attack":0.003,"decay":0.16,"sustain":0.03,"release":0.2}}
+filter = {"type":"lowpass","cutoff":7000,"q":0.7}
+layers:
+    oscillator sine ratio=1 level=0.68
+    oscillator sine ratio=2.71 level=0.18 envelope=ring
+    oscillator sine ratio=4.12 level=0.1 envelope=ring
+    oscillator sine ratio=1 detune=4 level=0.04
+
+@Voice/evergreen/felt_keys
+volume = 0.24
+envelope = {"attack":0.007,"decay":0.28,"sustain":0.16,"release":0.18}
+envelopes = {"hammer":{"attack":0.002,"decay":0.065,"sustain":0.015,"release":0.045}}
+filter = {"type":"lowpass","start":2900,"cutoff":1350,"attack":0.14,"q":0.7}
+layers:
+    oscillator sine ratio=1 level=0.69
+    oscillator triangle ratio=1 level=0.19
+    oscillator sine ratio=2 level=0.08
+    oscillator sine ratio=3 level=0.055 envelope=hammer
+    noise level=0.012 envelope=hammer filter=bandpass cutoff=960 q=1.1
+
+@Voice/evergreen/muted_pluck
+volume = 0.21
+envelope = {"attack":0.003,"decay":0.15,"sustain":0.07,"release":0.105}
+envelopes = {"pick":{"attack":0.001,"decay":0.046,"sustain":0,"release":0.03}}
+filter = {"type":"lowpass","start":2400,"cutoff":820,"attack":0.095,"q":0.65}
+layers:
+    oscillator triangle ratio=1 level=0.65
+    oscillator sine ratio=1 level=0.23
+    oscillator triangle ratio=2 level=0.09 envelope=pick
+    oscillator sine ratio=3 level=0.03 envelope=pick

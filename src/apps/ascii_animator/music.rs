@@ -7,6 +7,8 @@ use std::collections::HashMap;
 
 pub(super) fn compile(doc: &RuneDocument) -> Result<HashMap<String, MusicDefinition>> {
     let mut music = HashMap::new();
+    let voices = crate::apps::rune_web::voices::parse_voice_sections(doc)
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     for section in doc
         .sections
         .iter()
@@ -81,8 +83,10 @@ pub(super) fn compile(doc: &RuneDocument) -> Result<HashMap<String, MusicDefinit
                 );
             }
         }
-        let definition =
+        let mut definition =
             parse_music_section(section).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        crate::apps::rune_web::voices::resolve_music_voices(&mut definition, &voices)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
         ensure!(
             matches!(
                 definition.music_type.as_str(),
