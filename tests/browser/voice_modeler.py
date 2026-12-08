@@ -119,10 +119,10 @@ def check_rack(page, output):
     expect(ratio).to_be_enabled()
     expect(fm_plot).to_be_visible()
     assert fm_plot.bounding_box()['x'] > ratio.bounding_box()['x']
-    envelope_before = fm_plot.evaluate('(canvas) => canvas.toDataURL()')
+    envelope_before = fm_plot.locator('polyline').get_attribute('points')
     ratio.press('ArrowRight')
     editor.locator('[data-setting="fm.envelope.attack"]').press('ArrowRight')
-    assert fm_plot.evaluate('(canvas) => canvas.toDataURL()') != envelope_before
+    assert fm_plot.locator('polyline').get_attribute('points') != envelope_before
     source = export.input_value()
     modulator = json.loads(next(line.removeprefix('modulator = ') for line in source.splitlines() if line.startswith('modulator = ')))
     assert 'fm = true' in source
@@ -649,12 +649,12 @@ def check_tempo_sync(page, output):
     tempo.press('Tab')
     expect(readout).to_contain_text('1/8T · 120 BPM · 6 Hz')
     expect(plot).to_be_visible()
-    static = plot.evaluate('(canvas) => canvas.toDataURL()')
+    static = plot.inner_html()
     page.get_by_role('button', name='Play C4', exact=True).focus()
     page.keyboard.press('KeyA')
     page.wait_for_function('window.oscillatorRates.includes(6)')
     page.wait_for_function(
-        '(before) => document.querySelector("[data-lfo-view]").toDataURL() !== before',
+        '(before) => document.querySelector("[data-lfo-view]").innerHTML !== before',
         arg=static,
     )
 

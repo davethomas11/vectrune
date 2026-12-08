@@ -475,6 +475,34 @@ keys:
     Digit2 -> setToolMode("move")
 ```
 
+Use a `.up` suffix such as `KeyA.up` to dispatch a separate action on key
+release. Pointer handlers can use `event.pointerId`, `event.clientY`,
+and `event.shiftKey`. On an interactive control, `data-capture-pointer=true`
+captures a primary pointer on press, allowing `on_pointermove` to track a drag
+until `on_lostpointercapture`. Use `data-global-keys=true` on a control such as
+a range input when it should keep receiving configured app shortcuts.
+`data-handle-keys` limits a delegated key handler to a space-separated list
+and prevents the default action for those keys. Use `focus(id)` to focus an
+element after rendering. A `details` element can opt in to preserving its user
+toggle across reactive renders with `data-preserve-open=true`.
+
+`file.read_text(input_id, action, request_id)` reads an existing file input
+after a user selection. The action receives the file text (or null on failure)
+and the request ID. Use the ID to ignore a result after the user changes the input.
+
+For dynamic instrument audition, `audio.preview.configure(effects, bpm, gain, canvas_id)`
+sets the effect bus and optionally attaches a waveform canvas.
+`audio.preview.note(note, gate_seconds)` plays a modeled note, while
+`audio.preview.hold(id, note)` and `audio.preview.release(id)` control its gate.
+A note contains a channel, a pitch string, and a compiled modeled voice.
+`audio.preview.play({steps, bpm, effects, gain}, action)` loops a list of
+sixteenth-note steps, each containing notes, and reports the current step
+and optional filter LFO phase to the action. Use `audio.preview.steps(steps)`
+to replace upcoming steps, `audio.preview.mute(channels)` to mute channels,
+and `audio.preview.stop()` to stop playback and release held notes. Register an
+action with `audio.preview.on_suspend(action)` to clear app state when the
+browser hides or blurs the page.
+
 ### Fine-grained DOM morphing and Pixel-3D preview canvases
 
 After initial mount, the browser runtime patches `#app` in place (`runtime/rune-web/src/morph.ts`) instead of replacing `root.innerHTML`. Live `<canvas data-pixel3d-view>` elements, focused inputs, scroll positions, and button click targets survive reactive updates without detaching.

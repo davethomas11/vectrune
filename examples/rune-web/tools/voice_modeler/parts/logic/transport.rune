@@ -1,0 +1,136 @@
+@Logic/voice_modeler
+
+func audition_voice(index, voice):
+    return {"channel": "voice", "pitch": piano_pitches[index], "voice": voice}
+
+func audition_pad(pad):
+    return {"channel": pad.id, "pitch": pad_note(pad.pitch), "voice": compile_patch(pad.patch)}
+
+func make_steps(tab, voice_model, keys_by_step, drum_pads):
+    local out = []
+    if tab == "voice":
+        if patch_error(voice_model) != "":
+            return step_columns.map(step => [])
+        local voice = compile_patch(voice_model)
+        for chord in keys_by_step:
+            out.push(chord.map(index => audition_voice(index, voice)))
+    else:
+        local notes = drum_pads.map(pad => audition_pad(pad))
+        for step in step_columns:
+            local hits = []
+            for pad, index in drum_pads:
+                if pad.steps.includes(step) and patch_error(pad.patch) == "":
+                    hits.push(notes[index])
+            out.push(hits)
+    return out
+
+action refreshPreview:
+    if mode == "voice" and (sequence_playing or len(keys(held_notes)) > 0):
+        audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
+    else:
+        if mode == "voice":
+            lfo_phase = null
+
+action updateSequence:
+    if sequence_playing:
+        audio.preview.steps(make_steps(mode, patch, piano_steps, pads))
+
+action pressPiano(index, id):
+    if mode == "voice" and patch_error(patch) == "" and held_notes[id] == null:
+        if !sequence_playing and len(keys(held_notes)) == 0:
+            audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
+        held_notes[id] = index
+        if lfo_active(effects):
+            lfo_phase = 0
+        audio.preview.hold(id, audition_voice(index, compile_patch(patch)))
+
+action releasePiano(id):
+    audio.preview.release(id)
+    local active = {}
+    for key in keys(held_notes):
+        if key != id:
+            active[key] = held_notes[key]
+    held_notes = active
+
+action togglePiano(index, step):
+    local chord = piano_steps[step]
+    if chord.includes(index):
+        piano_steps[step] = chord.filter(note => note != index)
+    else:
+        piano_steps[step] = insert_at(chord, len(chord), index)
+    call updateSequence
+
+action movePianoCell(midi, step, key):
+    local note = midi
+    local tick = step
+    if key == "ArrowLeft":
+        tick -= 1
+    if key == "ArrowRight":
+        tick += 1
+    if key == "ArrowUp":
+        note += 1
+    if key == "ArrowDown":
+        note -= 1
+    if note != midi or tick != step:
+        piano_focus = "piano-step-" + clamp(note, 0, 12) + "-" + clamp(tick, 0, 15)
+        focus(piano_focus)
+
+action fillPiano(with_demo):
+    piano_steps = deep_clone(with_demo ? piano_demo : step_columns.map(step => []))
+    call updateSequence
+
+action setVoiceTempo(value, commit):
+    voice_bpm = clamp(to_number(value, 104), 40, 240)
+    if commit and sequence_playing:
+        call startSequence
+
+action setKitTempo(value, commit):
+    kit_bpm = round(clamp(to_number(value, 112), 40, 240))
+    if commit and sequence_playing:
+        call startSequence
+
+action stepChanged(step, phase):
+    if sequence_playing:
+        playhead = step
+        if mode == "voice" and phase != null:
+            lfo_phase = phase
+
+action startSequence:
+    if mode == "percussion" or patch_error(patch) == "":
+        sequence_playing = true
+        playhead = -1
+        local rack = mode == "voice" ? compile_fx(effects): {}
+        local bpm = mode == "voice" ? voice_bpm : kit_bpm
+        local gain = mode == "voice" ? 1 : 0.25
+        if mode == "voice":
+            audio.preview.mute([])
+            audio.preview.configure(rack, bpm, gain, "voice-scope")
+        else:
+            call updateMonitoring
+        audio.preview.play(
+            {
+                "steps": make_steps(mode, patch, piano_steps, pads),
+                "bpm": bpm,
+                "effects": rack,
+                "gain": gain
+            },
+            "stepChanged"
+        )
+
+action stopSequence:
+    audio.preview.stop_loop()
+    sequence_playing = false
+    playhead = -1
+    lfo_phase = null
+
+action toggleSequence:
+    if sequence_playing:
+        call stopSequence
+    else:
+        call startSequence
+
+action previewSuspended:
+    sequence_playing = false
+    playhead = -1
+    held_notes = {}
+    lfo_phase = null

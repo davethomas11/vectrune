@@ -9,6 +9,7 @@ on:
       - 'tests/**'
       - 'examples/testing/**'
       - 'examples/rune-web/tools/studio/**'
+      - 'examples/rune-web/tools/voice_modeler/**'
       - 'examples/games/monster_city/**'
       - 'examples/games/vect_breach/**'
       - 'examples/games/idle_aquarium/**'
@@ -36,6 +37,7 @@ on:
       - 'tests/**'
       - 'examples/testing/**'
       - 'examples/rune-web/tools/studio/**'
+      - 'examples/rune-web/tools/voice_modeler/**'
       - 'examples/games/monster_city/**'
       - 'examples/games/vect_breach/**'
       - 'examples/games/idle_aquarium/**'
@@ -142,6 +144,9 @@ jobs:
       - name: Run Rune Studio native and logic tests
         if: env.FULL_COVERAGE == 'true'
         run: target/debug/vectrune test examples/rune-web/tools/studio --json
+      - name: Test Voice Modeler Rune actions
+        if: env.FULL_COVERAGE == 'true'
+        run: target/debug/vectrune test examples/rune-web/tools/voice_modeler --type logic --json
       - name: Verify downloaded starter workflow
         if: env.FULL_COVERAGE == 'true'
         run: python tests/browser/test_developer_starter.py

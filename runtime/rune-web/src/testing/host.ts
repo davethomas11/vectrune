@@ -56,3 +56,8 @@ export function installHost(): () => void {
     }));
   };
 }
+
+// Audio previews are silent in headless logic tests.
+export const getAudioContext = () => null;
+export const buildMusicEffectsBus = () => null;
+export const parseNoteToFreq = () => 440;

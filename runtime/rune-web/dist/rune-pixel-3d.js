@@ -3418,6 +3418,7 @@ var __RunePixel3DRuntime = (() => {
     max: Math.max,
     sqrt: Math.sqrt,
     pow: Math.pow,
+    ln: Math.log,
     sin: (x) => Math.sin(x * Math.PI / 180),
     cos: (x) => Math.cos(x * Math.PI / 180),
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
@@ -3899,11 +3900,17 @@ var __RunePixel3DRuntime = (() => {
   function containsLookup(e) {
     return e.kind === "lookup" || e.kind === "member" && containsLookup(e.items[0]);
   }
-  function compileCoreExpression(source) {
+  function compileCoreExpression(source, resolveFunction) {
     try {
       let supported2 = function(e) {
         if (e.kind === "call" && !Object.prototype.hasOwnProperty.call(coreFunctions, callName(e.items[0]) || "")) {
           const callee = e.items[0];
+          const name2 = callName(callee);
+          const extension = name2 ? resolveFunction?.(name2) : void 0;
+          if (name2 && extension) {
+            extensions.set(name2, extension);
+            return e.items.slice(1).every(supported2);
+          }
           if (callee.kind !== "member" || callee.items[1].kind !== "literal") return false;
           const method = String(callee.items[1].value);
           if (!["push", "pop", "join", "slice", "concat", "map", "filter", "find", "findIndex", "some", "every", "includes", "indexOf", "split", "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart"].includes(method)) return false;
@@ -3914,8 +3921,14 @@ var __RunePixel3DRuntime = (() => {
       };
       var supported = supported2;
       const ast = parseCoreExpression(source);
+      const extensions = /* @__PURE__ */ new Map();
       if (!supported2(ast)) return null;
-      return (scope) => evaluateCoreExpression(ast, scope);
+      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope);
+      return (scope) => {
+        const functions = { ...coreFunctions };
+        for (const [name2, invoke] of extensions) functions[name2] = (...args) => invoke(scope, args);
+        return evaluateCoreExpression(ast, scope, functions);
+      };
     } catch {
       return null;
     }
@@ -9224,1066 +9237,6 @@ var __RunePixel3DRuntime = (() => {
     } while (true);
   }
 
-  // src/builtins/command.ts
-  var STOP = "stop";
-  var NO_ACTION = "do_not_action";
-
-  // src/builtins/log.ts
-  function handleLog(statement, locals) {
-    if (!statement.startsWith("log ")) return void 0;
-    const msg = interpolate(statement.slice(4), buildScope(locals));
-    console.log(msg);
-    return msg;
-  }
-  var logCommand = {
-    prefix: ["log"],
-    signature: "log <expression>",
-    description: "Logs the interpolated expression to the console",
-    handler: handleLog
-  };
-
-  // src/builtins/delete.ts
-  function handleDelete(statement, locals) {
-    if (!statement.startsWith("delete ")) return void 0;
-    const path = statement.slice(7).trim();
-    deletePath(path, locals);
-    return true;
-  }
-  var deleteCommand = {
-    prefix: ["delete", "del", "rm", "remove", "rmv", "destroy"],
-    signature: "delete <path>",
-    description: "Deletes a value at the given path from locals",
-    handler: handleDelete
-  };
-
-  // src/builtins/invert.ts
-  function handleInvert(statement, locals) {
-    if (!statement.startsWith("invert ")) return void 0;
-    const path = statement.slice(7).trim();
-    const current = Boolean(evaluateExpression2(path, buildScope(locals)));
-    assignPath2(path, !current, locals);
-    return !current;
-  }
-  var invertCommand = {
-    prefix: ["invert"],
-    signature: "invert <path>",
-    description: "Inverts a boolean value at the given path",
-    handler: handleInvert
-  };
-
-  // src/builtins/increment.ts
-  function handleIncrement(statement, locals) {
-    if (statement.startsWith("increment") || statement.startsWith("inc")) {
-      const trimmed = statement.replace("increment ", "").replace("inc ", "");
-      const tokens2 = trimmed.split(" ");
-      if (tokens2.length != 3) return void 0;
-      if (tokens2[1] != "by") return void 0;
-      const path2 = tokens2[0];
-      const valueExpression = tokens2[2];
-      const value = evaluateExpression2(valueExpression, buildScope(locals));
-      return incrementBy(path2, Number(value), locals);
-    }
-    if (!statement.endsWith("++")) return void 0;
-    const path = statement.slice(0, -2).trim();
-    return incrementBy(path, 1, locals);
-  }
-  function incrementBy(path, value, locals) {
-    let evaled = evaluateExpression2(path, buildScope(locals));
-    if (evaled === path) evaled = 0;
-    let current = Number(evaled);
-    if (isNaN(current)) current = 0;
-    const newValue = current + value;
-    assignPath2(path, newValue, locals);
-    return newValue;
-  }
-  var incrementCommand = {
-    prefix: ["increment", "inc"],
-    postfix: ["++"],
-    signature: "<path>++ | increment <path> by <number> | inc <path> by <number>",
-    description: "Increments a numeric value at the given path",
-    handler: handleIncrement
-  };
-
-  // src/builtins/decrement.ts
-  function handleDecrement(statement, locals) {
-    if (statement.startsWith("decrement") || statement.startsWith("dec")) {
-      const trimmed = statement.replace("decrement ", "").replace("dec ", "");
-      const tokens2 = trimmed.split(" ");
-      if (tokens2.length != 3) return void 0;
-      if (tokens2[1] != "by") return void 0;
-      const path2 = tokens2[0];
-      const valueExpression = tokens2[2];
-      const value = evaluateExpression2(valueExpression, buildScope(locals));
-      return decrementBy(path2, Number(value), locals);
-    }
-    if (!statement.endsWith("--")) return void 0;
-    const path = statement.slice(0, -2).trim();
-    return decrementBy(path, 1, locals);
-  }
-  function decrementBy(path, value, locals) {
-    let evaled = evaluateExpression2(path, buildScope(locals));
-    if (evaled === path) evaled = 0;
-    let current = Number(evaled);
-    if (isNaN(current)) current = 0;
-    const newValue = current - value;
-    assignPath2(path, newValue, locals);
-    return newValue;
-  }
-  var decrementCommand = {
-    postfix: ["--"],
-    prefix: ["decrement", "dec"],
-    signature: "<path>-- or decrement <path> by <value> or dec <path> by <value>",
-    description: "Decrements a numeric value at the given path",
-    handler: handleDecrement
-  };
-
-  // src/builtins/swap.ts
-  function handleSwap(statement, locals) {
-    if (!statement.startsWith("swap ")) return void 0;
-    const tokens2 = statement.split(/\s+/);
-    if (tokens2.length < 3) return void 0;
-    const targetPath = tokens2[1];
-    if (tokens2.length === 3) {
-      const val = evaluateExpression2(tokens2[2], buildScope(locals));
-      assignPath2(targetPath, val, locals);
-      return true;
-    }
-    const aExpr = tokens2[2];
-    const bExpr = tokens2[3];
-    const aValue = evaluateExpression2(aExpr, buildScope(locals));
-    const bValue = evaluateExpression2(bExpr, buildScope(locals));
-    const current = evaluateExpression2(targetPath, buildScope(locals));
-    if (current === aValue) {
-      assignPath2(targetPath, bValue, locals);
-    } else {
-      assignPath2(targetPath, aValue, locals);
-    }
-    return true;
-  }
-  var swapCommand = {
-    prefix: ["swap"],
-    signature: "swap <path> <A> <B>",
-    description: "Swaps the values of A and B at path",
-    handler: handleSwap
-  };
-
-  // src/builtins/stop.ts
-  function handleStop(statement, locals) {
-    if (statement.trim() !== STOP) return void 0;
-    return STOP;
-  }
-  var stopCommand = {
-    prefix: [STOP],
-    signature: STOP,
-    description: "Stops execution of the current script",
-    handler: handleStop
-  };
-
-  // src/builtins/push.ts
-  function handlePush(statement, locals) {
-    if (!statement.startsWith("push ")) return void 0;
-    const tokens2 = statement.split(/\s+/);
-    if (tokens2.length < 3) return void 0;
-    const targetPath = tokens2[1];
-    const valueExpr = tokens2.slice(2).join(" ");
-    const collection = evaluateExpression2(targetPath, buildScope(locals));
-    if (!Array.isArray(collection)) return void 0;
-    const value = evaluateExpression2(valueExpr, buildScope(locals));
-    collection.push(value);
-    assignPath2(targetPath, collection, locals);
-    return true;
-  }
-  var pushCommand = {
-    prefix: ["push"],
-    signature: "push <path> <valueExpression>",
-    description: "Pushes a value onto the array at the given path",
-    handler: handlePush
-  };
-
-  // src/builtins/max.ts
-  function handleMax(statement, locals) {
-    if (!statement.startsWith("max ")) return void 0;
-    const rest = statement.slice(4).trim();
-    const [pathPart, varPart] = rest.split(/\s+as\s+/);
-    if (!pathPart) return void 0;
-    const arr = evaluateExpression2(pathPart, buildScope(locals));
-    if (!Array.isArray(arr) || arr.length === 0) return void 0;
-    const maxVal = Math.max(...arr.map((v) => Number(v)));
-    if (varPart) {
-      assignPath2(varPart, maxVal, locals);
-    }
-    return maxVal;
-  }
-  var maxCommand = {
-    prefix: ["max"],
-    signature: "max <arrayPath> as <var>",
-    description: "Finds maximum numeric value in an array",
-    handler: handleMax
-  };
-
-  // src/builtins/min.ts
-  function handleMin(statement, locals) {
-    if (!statement.startsWith("min ")) return void 0;
-    const rest = statement.slice(4).trim();
-    const [pathPart, varPart] = rest.split(/\s+as\s+/);
-    if (!pathPart) return void 0;
-    const arr = evaluateExpression2(pathPart, buildScope(locals));
-    if (!Array.isArray(arr) || arr.length === 0) return void 0;
-    const minVal = Math.min(...arr.map((v) => Number(v)));
-    if (varPart) {
-      assignPath2(varPart, minVal, locals);
-    }
-    return minVal;
-  }
-  var minCommand = {
-    prefix: ["min"],
-    signature: "min <arrayPath> as <var>",
-    description: "Finds minimum numeric value in an array",
-    handler: handleMin
-  };
-
-  // src/builtins/delay.ts
-  function handleDelay(statement, locals) {
-    if (!statement.startsWith("delay ")) return void 0;
-    const rest = statement.slice(6).trim();
-    const msMatch = rest.match(/^([0-9]*\.?[0-9]+)\s*(ms|s)?$/i);
-    if (!msMatch) return void 0;
-    let ms = Number(msMatch[1]);
-    const unit = msMatch[2] ? msMatch[2].toLowerCase() : "ms";
-    if (unit === "s") ms *= 1e3;
-    const start = Date.now();
-    while (Date.now() - start < ms) {
-    }
-    return true;
-  }
-  var delayCommand = {
-    prefix: ["delay"],
-    signature: "delay <duration>ms",
-    description: "Pauses execution for a given number of milliseconds",
-    handler: handleDelay
-  };
-
-  // src/builtins/unique.ts
-  function handleUnique(statement, locals) {
-    if (!statement.startsWith("unique ")) return void 0;
-    const rest = statement.slice(7).trim();
-    const [pathPart, varPart] = rest.split(/\s+as\s+/);
-    if (!pathPart) return void 0;
-    const arr = evaluateExpression2(pathPart, buildScope(locals));
-    if (!Array.isArray(arr)) return void 0;
-    const uniq = Array.from(new Set(arr));
-    if (varPart) {
-      assignPath2(varPart, uniq, locals);
-    }
-    return uniq;
-  }
-  var uniqueCommand = {
-    prefix: ["unique"],
-    signature: "unique <arrayPath> as <var>",
-    description: "Removes duplicate entries from an array",
-    handler: handleUnique
-  };
-
-  // src/builtins/sum.ts
-  function handleSum(statement, locals) {
-    if (!statement.startsWith("sum ")) return void 0;
-    const rest = statement.slice(4).trim();
-    const [pathPart, varPart] = rest.split(/\s+as\s+/);
-    if (!pathPart) return void 0;
-    const arr = evaluateExpression2(pathPart, buildScope(locals));
-    if (!Array.isArray(arr)) return void 0;
-    const total = arr.reduce((acc, cur) => acc + Number(cur), 0);
-    if (varPart) {
-      assignPath2(varPart, total, locals);
-    }
-    return total;
-  }
-  var sumCommand = {
-    prefix: ["sum"],
-    signature: "sum <arrayPath> as <var>",
-    description: "Sums numeric values in an array and stores the result",
-    handler: handleSum
-  };
-
-  // src/builtins/randomize.ts
-  function handleRandomize(statement, locals) {
-    if (!statement.startsWith("randomize ")) return void 0;
-    const rest = statement.slice(9).trim();
-    const parts = rest.split(/\s+/);
-    if (parts.length >= 2 && !isNaN(Number(parts[0])) && !isNaN(Number(parts[1]))) {
-      const min = Number(parts[0]);
-      const max = Number(parts[1]);
-      let varName;
-      if (parts.length > 3 && parts[2] === "as") {
-        varName = parts[3];
-      }
-      const rand = Math.floor(Math.random() * (max - min + 1)) + min;
-      if (varName) {
-        assignPath2(varName, rand, locals);
-      }
-      return rand;
-    }
-    const asIndex = parts.indexOf("as");
-    if (parts.length >= 1) {
-      const pathExpr = parts.slice(0, asIndex).join(" ");
-      const varName = parts[asIndex + 1];
-      const arr = evaluateExpression2(pathExpr, buildScope(locals));
-      if (!Array.isArray(arr)) return void 0;
-      const shuffled2 = arr.slice();
-      for (let i = shuffled2.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled2[i], shuffled2[j]] = [shuffled2[j], shuffled2[i]];
-      }
-      if (varName) {
-        assignPath2(varName, shuffled2, locals);
-      }
-      return shuffled2;
-    }
-    return void 0;
-  }
-  var randomizeCommand = {
-    prefix: ["randomize"],
-    signature: "randomize <min> <max> as <var> | randomize <arrayPath> as <var>",
-    description: "Generates a random number in a range or shuffles an array",
-    handler: handleRandomize
-  };
-
-  // src/builtins/count.ts
-  function handleCount(statement, locals) {
-    if (!statement.startsWith("count ")) return void 0;
-    const rest = statement.slice(6).trim();
-    const [pathPart, varPart] = rest.split(/\s+as\s+/);
-    if (!pathPart) return void 0;
-    const value = evaluateExpression2(pathPart, buildScope(locals));
-    let count;
-    if (Array.isArray(value)) {
-      count = value.length;
-    } else if (value && typeof value === "object") {
-      count = Object.keys(value).length;
-    } else {
-      count = 0;
-    }
-    if (varPart) {
-      assignPath2(varPart, count, locals);
-    }
-    return count;
-  }
-  var countCommand = {
-    prefix: ["count"],
-    signature: "count <path> as <var>",
-    description: "Stores the length of an array or object keys count into a variable",
-    handler: handleCount
-  };
-
-  // src/builtins/flatten.ts
-  function handleFlatten(statement, locals) {
-    if (!statement.startsWith("flatten ")) return void 0;
-    const rest = statement.slice(8).trim();
-    const [pathPart, varPart] = rest.split(/\s+as\s+/);
-    if (!pathPart) return void 0;
-    const value = evaluateExpression2(pathPart, buildScope(locals));
-    if (!Array.isArray(value)) return void 0;
-    const flatten = (arr) => {
-      const out = [];
-      for (const item of arr) {
-        if (Array.isArray(item)) {
-          out.push(...flatten(item));
-        } else {
-          out.push(item);
-        }
-      }
-      return out;
-    };
-    const flat = flatten(value);
-    if (varPart) {
-      assignPath2(varPart, flat, locals);
-    }
-    return flat;
-  }
-  var flattenCommand = {
-    prefix: ["flatten"],
-    signature: "flatten <arrayPath> as <var>",
-    description: "Flattens a nested array into a one\u2011dimensional array",
-    handler: handleFlatten
-  };
-
-  // src/builtins/avg.ts
-  function handleAvg(statement, locals) {
-    if (!statement.startsWith("avg ")) return void 0;
-    const rest = statement.slice(4).trim();
-    const [pathPart, varPart] = rest.split(/\s+as\s+/);
-    if (!pathPart) return void 0;
-    const arr = evaluateExpression2(pathPart, buildScope(locals));
-    if (!Array.isArray(arr) || arr.length === 0) return void 0;
-    const total = arr.reduce((acc, cur) => acc + Number(cur), 0);
-    const avg = total / arr.length;
-    if (varPart) {
-      assignPath2(varPart, avg, locals);
-    }
-    return avg;
-  }
-  var avgCommand = {
-    prefix: ["avg"],
-    signature: "avg <arrayPath> as <var>",
-    description: "Computes average of numeric array values",
-    handler: handleAvg
-  };
-
-  // src/builtins/clone.ts
-  function handleClone(statement, locals) {
-    if (!statement.startsWith("clone ")) return void 0;
-    const rest = statement.slice(6).trim();
-    const match = rest.match(/^(.*?)\s+to\s+(.*)$/);
-    let src;
-    let dest = null;
-    if (!match) {
-      src = rest;
-    } else {
-      src = match[1].trim();
-      dest = match[2].trim();
-    }
-    if (!src) return void 0;
-    const value = evaluateExpression2(src, buildScope(locals));
-    const copy = JSON.parse(JSON.stringify(value));
-    if (dest) {
-      assignPath2(dest, copy, locals);
-    }
-    return copy;
-  }
-  var cloneCommand = {
-    prefix: ["clone"],
-    signature: "clone <srcPath> to <destPath>",
-    description: "Deep\u2011copies a value from source to destination",
-    handler: handleClone
-  };
-
-  // src/builtins/parse_json.ts
-  function handleParseJson(statement, locals) {
-    const match = statement.trim().match(/^parse-json\s+(.+)$/);
-    if (!match) return void 0;
-    const source = evaluateExpression2(match[1], buildScope(locals, statement));
-    if (typeof source !== "string") throw new Error("parse-json: expected a string");
-    try {
-      return JSON.parse(source);
-    } catch {
-      throw new Error("parse-json: invalid JSON");
-    }
-  }
-  var parseJsonCommand = {
-    prefix: ["parse-json"],
-    signature: "x = parse-json <expr>",
-    description: "Parses a JSON string and returns the value",
-    handler: handleParseJson
-  };
-
-  // src/builtins/fetch.ts
-  var DEFAULT_FETCH_LIMITS = { timeoutMs: 1e4, maxBodyBytes: 1024 * 1024 };
-  var forbiddenHeaders = /* @__PURE__ */ new Set([
-    "accept-charset",
-    "accept-encoding",
-    "access-control-request-headers",
-    "access-control-request-method",
-    "connection",
-    "content-length",
-    "cookie",
-    "cookie2",
-    "date",
-    "dnt",
-    "expect",
-    "host",
-    "keep-alive",
-    "origin",
-    "permissions-policy",
-    "referer",
-    "set-cookie",
-    "te",
-    "trailer",
-    "transfer-encoding",
-    "upgrade",
-    "user-agent",
-    "via",
-    "x-http-method",
-    "x-http-method-override",
-    "x-method-override"
-  ]);
-  function isObject(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
-  }
-  function parseRequestOptions(value) {
-    if (!isObject(value)) throw new FetchError("fetch: options must be an object");
-    const options = { ...DEFAULT_FETCH_LIMITS };
-    const boundedInteger = (item, field2, max) => {
-      if (typeof item === "number" && Number.isInteger(item) && item >= 1 && item <= max) return item;
-      throw new FetchError(`fetch: ${field2} must be an integer from 1 to ${max}`);
-    };
-    for (const [field2, item] of Object.entries(value)) {
-      switch (field2) {
-        case "timeout_ms":
-          options.timeoutMs = boundedInteger(item, field2, 6e4);
-          break;
-        case "max_body_bytes":
-          options.maxBodyBytes = boundedInteger(item, field2, 8 * 1024 * 1024);
-          break;
-        case "redirect":
-          if (item !== "follow" && item !== "error") throw new FetchError("fetch: redirect must be follow or error");
-          options.redirect = item;
-          break;
-        case "headers": {
-          if (!isObject(item)) throw new FetchError("fetch: headers must be an object");
-          const headers = new Headers();
-          for (const [header3, value2] of Object.entries(item)) {
-            const name2 = header3.toLowerCase();
-            if (!/^[!#$%&'*+.^_`|~0-9a-z-]+$/.test(name2)) throw new FetchError("fetch: invalid header name");
-            if (forbiddenHeaders.has(name2) || name2.startsWith("proxy-") || name2.startsWith("sec-")) {
-              throw new FetchError(`fetch: request header ${name2} is not supported`);
-            }
-            if (typeof value2 !== "string") throw new FetchError("fetch: header values must be strings");
-            if (/[^\t\x20-\x7e]/.test(value2)) throw new FetchError("fetch: invalid header value");
-            if (headers.has(name2)) throw new FetchError("fetch: duplicate header name");
-            headers.set(name2, value2);
-          }
-          if (Object.keys(item).length > 0) options.headers = headers;
-          break;
-        }
-        default:
-          throw new FetchError(`fetch: unknown option ${field2}`);
-      }
-    }
-    if (options.headers) {
-      if (options.redirect === "follow") throw new FetchError("fetch: requests with custom headers cannot follow redirects");
-      options.redirect = "error";
-    }
-    return options;
-  }
-  var FetchError = class extends Error {
-    constructor(message, status = 0) {
-      super(message);
-      this.status = status;
-    }
-  };
-  function redactUrl(url) {
-    const safe = new URL(url.href);
-    safe.username = "";
-    safe.password = "";
-    safe.search = "";
-    safe.hash = "";
-    return safe.href;
-  }
-  function parseUrl(value) {
-    if (typeof value !== "string" || !value) throw new FetchError("fetch: URL must be a non-empty string");
-    const base = typeof location !== "undefined" ? location.href : void 0;
-    let url;
-    try {
-      url = new URL(value, base);
-    } catch {
-      throw new FetchError("fetch: not a valid URL");
-    }
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      throw new FetchError(`fetch: unsupported URL scheme '${url.protocol.slice(0, -1)}' (only http and https)`);
-    }
-    return url;
-  }
-  async function runFetch(target, limits = DEFAULT_FETCH_LIMITS) {
-    const url = parseUrl(target);
-    const shown = redactUrl(url);
-    const tooLarge = () => new FetchError(`fetch: ${shown} response exceeded ${limits.maxBodyBytes} bytes`);
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, limits.timeoutMs);
-    try {
-      const response = await fetch(url.href, {
-        method: "GET",
-        redirect: limits.redirect ?? "follow",
-        headers: limits.headers,
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        signal: controller.signal
-      });
-      const declared = Number(response.headers.get("content-length"));
-      if (declared > limits.maxBodyBytes) throw tooLarge();
-      const chunks = [];
-      let total = 0;
-      const reader = response.body?.getReader();
-      if (reader) {
-        for (; ; ) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          total += value.byteLength;
-          if (total > limits.maxBodyBytes) {
-            await reader.cancel();
-            throw tooLarge();
-          }
-          chunks.push(value);
-        }
-      }
-      const bytes = new Uint8Array(total);
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
-      return {
-        status: response.status,
-        ok: response.ok,
-        url: response.url ? redactUrl(new URL(response.url)) : shown,
-        content_type: response.headers.get("content-type") ?? "",
-        body: new TextDecoder().decode(bytes)
-      };
-    } catch (error) {
-      if (error instanceof FetchError) throw error;
-      if (timedOut) throw new FetchError(`fetch: ${shown} timed out after ${limits.timeoutMs / 1e3}s`);
-      const reason = limits.redirect === "error" ? "network error, redirect, or blocked by CORS" : "network error or blocked by CORS";
-      throw new FetchError(`fetch: request to ${shown} failed (${reason})`);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  async function runFetchJson(target, limits) {
-    const result = await runFetch(target, limits);
-    const shown = redactUrl(new URL(result.url));
-    if (!result.ok) throw new FetchError(`fetch-json: ${shown} returned HTTP ${result.status}`, result.status);
-    try {
-      return JSON.parse(result.body);
-    } catch {
-      throw new FetchError(`fetch-json: ${shown} did not return valid JSON`, result.status);
-    }
-  }
-  function parseFetchAssignment(statement) {
-    const match = statement.trim().match(/^([A-Za-z_][\w.[\]'"]*)\s*=\s*(fetch|fetch-json)\s+(.+?)(?:\s+catch\s+(\S+))?$/);
-    if (!match) return null;
-    return { target: match[1], kind: match[2], urlExpr: match[3], onError: match[4] };
-  }
-  function runFetchAssignment(pending, locals) {
-    const context = ctx();
-    return Promise.resolve().then(() => withContext(context, () => runRequest(pending.kind, pending.urlExpr, locals)));
-  }
-  function runRequest(kind, request2, locals) {
-    const options = request2.match(/\s+options\s+([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)$/);
-    const url = options ? request2.slice(0, options.index) : request2;
-    const scope = buildScope(locals, request2);
-    const config = options ? parseRequestOptions(evaluateExpression2(options[1], scope)) : void 0;
-    return (kind === "fetch" ? runFetch : runFetchJson)(evaluateExpression2(url, scope), config);
-  }
-  function reportFetchFailure(error, onError, locals) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (onError) {
-      if (locals && Object.keys(locals).length) {
-        ctx().app.invokeAction(onError, [{ status: error instanceof FetchError ? error.status : 0, message }], locals);
-        ctx().app.render();
-      } else deliver(onError, { status: error instanceof FetchError ? error.status : 0, message });
-    } else console.warn(message);
-  }
-  function deliver(action, payload) {
-    const app = ctx().app;
-    app.invokeAction(action, [payload]);
-    app.render();
-  }
-  function makeHandler(name2) {
-    return (statement, locals) => {
-      const match = statement.trim().match(new RegExp(`^${name2}\\s+(.+?)\\s+then\\s+(\\S+)(?:\\s+catch\\s+(\\S+))?$`));
-      if (!match) return void 0;
-      const [, urlExpr, onSuccess, onError] = match;
-      const context = ctx();
-      Promise.resolve().then(() => withContext(context, () => runRequest(name2, urlExpr, locals))).then(
-        (value) => withContext(context, () => deliver(onSuccess, value)),
-        (error) => withContext(context, () => reportFetchFailure(error, onError))
-      );
-      return true;
-    };
-  }
-  var fetchCommand = {
-    prefix: ["fetch"],
-    signature: "fetch <url> [options <binding>] then <action> [catch <action>]",
-    description: "HTTP GET; calls the action with { status, ok, url, content_type, body }",
-    handler: makeHandler("fetch")
-  };
-  var fetchJsonCommand = {
-    prefix: ["fetch-json"],
-    signature: "fetch-json <url> [options <binding>] then <action> [catch <action>]",
-    description: "HTTP GET; calls the action with the parsed JSON, or the catch action on failure",
-    handler: makeHandler("fetch-json")
-  };
-
-  // src/builtins/timer.ts
-  function handleStartTimer(statement, _locals) {
-    if (!statement.startsWith("start-timer ") && !statement.startsWith("interval ")) return void 0;
-    const rest = statement.startsWith("start-timer ") ? statement.slice(12).trim() : statement.slice(9).trim();
-    const match = rest.match(/^([A-Za-z_][\w-]*)\s*([0-9]*\.?[0-9]+)\s*(ms|s)?$/i);
-    if (!match) return void 0;
-    const action = match[1];
-    let ms = Number(match[2]);
-    if (match[3]?.toLowerCase() === "s") ms *= 1e3;
-    const app = ctx().app;
-    if (app.startTimer) {
-      app.startTimer(action, ms);
-    }
-    return true;
-  }
-  function handleStopTimer(statement, _locals) {
-    const trimmed = statement.trim();
-    if (trimmed !== "stop-timer" && trimmed !== "clear-timer" && trimmed !== "clear-interval") return void 0;
-    const app = ctx().app;
-    if (app.stopTimer) {
-      app.stopTimer();
-    }
-    return true;
-  }
-  var startTimerCommand = {
-    prefix: ["start-timer", "interval"],
-    signature: "start-timer <action> <duration>ms",
-    description: "Starts a periodic timer calling the named action",
-    handler: handleStartTimer
-  };
-  var stopTimerCommand = {
-    prefix: ["stop-timer", "clear-timer", "clear-interval"],
-    signature: "stop-timer",
-    description: "Stops the active periodic timer",
-    handler: handleStopTimer
-  };
-
-  // src/builtins/location.ts
-  function failure(error) {
-    switch (error.code) {
-      case 1:
-        return { code: "denied", message: "Location permission was denied." };
-      case 2:
-        return { code: "unavailable", message: "Location is unavailable." };
-      case 3:
-        return { code: "timeout", message: "Location request timed out." };
-      default:
-        return { code: "unavailable", message: "Location is unavailable." };
-    }
-  }
-  function deliver2(action, value, locals) {
-    const app = ctx().app;
-    if (Object.keys(locals).length) app.invokeAction(action, [value], locals);
-    else app.invokeAction(action, [value]);
-    app.render();
-  }
-  function report(action, error, locals) {
-    if (action) deliver2(action, error, locals);
-    else console.warn(`location: ${error.message}`);
-  }
-  function requestLocation(onSuccess, onError, locals) {
-    const context = ctx();
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      report(onError, { code: "unavailable", message: "Location is unavailable in this browser." }, locals);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => withContext(context, () => deliver2(onSuccess, {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        accuracy: position.coords.accuracy,
-        timestamp: position.timestamp
-      }, locals)),
-      (error) => withContext(context, () => report(onError, failure(error), locals)),
-      { enableHighAccuracy: false, timeout: 1e4, maximumAge: 6e4 }
-    );
-  }
-  function locationHandler(statement, actionLocals) {
-    const locals = { ...actionLocals };
-    const match = statement.trim().match(
-      /^location\.(current|if-granted)\s+then\s+([A-Za-z_][\w.-]*)(?:\s+catch\s+([A-Za-z_][\w.-]*))?$/
-    );
-    if (!match) throw new Error("Use location.current then <action> [catch <action>] or location.if-granted then <action> [catch <action>]");
-    const [, mode, success, onError] = match;
-    if (mode === "current") {
-      requestLocation(success, onError, locals);
-    } else {
-      const context = ctx();
-      if (typeof navigator === "undefined" || !navigator.permissions) {
-        report(onError, { code: "unavailable", message: "Location permission status is unavailable." }, locals);
-        return true;
-      }
-      navigator.permissions.query({ name: "geolocation" }).then(
-        (permission) => withContext(context, () => {
-          if (permission.state === "granted") requestLocation(success, onError, locals);
-          else report(onError, { code: permission.state, message: "Location permission has not been granted." }, locals);
-        }),
-        () => withContext(context, () => report(onError, {
-          code: "unavailable",
-          message: "Location permission status is unavailable."
-        }, locals))
-      );
-    }
-    return true;
-  }
-  var locationCommand = {
-    prefix: ["location.current", "location.if-granted"],
-    signature: "location.current then <action> [catch <action>]",
-    description: "Request browser location or use it only if permission is already granted.",
-    handler: locationHandler
-  };
-
-  // src/builtins/str_list.ts
-  function splitAs(rest) {
-    const match = rest.match(/^(.*?)\s+as\s+([A-Za-z_][\w.[\]]*)$/);
-    if (match) return [match[1].trim(), match[2].trim()];
-    return [rest.trim(), void 0];
-  }
-  function splitArgs(raw) {
-    const args = [];
-    let current = "";
-    let inStr = false;
-    let quote = "";
-    let escaped = false;
-    let depth = 0;
-    for (let i = 0; i < raw.length; i++) {
-      const ch = raw[i];
-      if (inStr) {
-        current += ch;
-        if (escaped) escaped = false;
-        else if (ch === "\\") escaped = true;
-        else if (ch === quote) inStr = false;
-      } else if (ch === '"' || ch === "'") {
-        inStr = true;
-        quote = ch;
-        current += ch;
-      } else if (ch === "(" || ch === "[" || ch === "{") {
-        depth++;
-        current += ch;
-      } else if (ch === ")" || ch === "]" || ch === "}") {
-        if (depth > 0) depth--;
-        current += ch;
-      } else if ((ch === " " || ch === "	") && depth === 0) {
-        if (current) {
-          args.push(current);
-          current = "";
-        }
-      } else {
-        current += ch;
-      }
-    }
-    if (current) args.push(current);
-    return args;
-  }
-  function toText(value) {
-    if (value === null || value === void 0) return "";
-    if (typeof value === "object") return JSON.stringify(value);
-    return String(value);
-  }
-  function finish(result, target, locals) {
-    if (target) assignPath2(target, result, locals);
-    return result;
-  }
-  var strLowerCommand = {
-    prefix: ["str.lower"],
-    signature: "str.lower <expr> [as <var>]",
-    description: "Convert a value to a lowercase string",
-    handler(statement, locals) {
-      if (!statement.startsWith("str.lower ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(10));
-      if (!expr) return void 0;
-      const result = toText(evaluateExpression2(expr, buildScope(locals))).toLowerCase();
-      return finish(result, target, locals);
-    }
-  };
-  var strTrimCommand = {
-    prefix: ["str.trim"],
-    signature: "str.trim <expr> [as <var>]",
-    description: "Remove leading and trailing whitespace from a string",
-    handler(statement, locals) {
-      if (!statement.startsWith("str.trim ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(9));
-      if (!expr) return void 0;
-      const result = toText(evaluateExpression2(expr, buildScope(locals))).trim();
-      return finish(result, target, locals);
-    }
-  };
-  var strContainsCommand = {
-    prefix: ["str.contains"],
-    signature: "str.contains <haystack> <needle> [as <var>]",
-    description: "Check whether a string contains a substring",
-    handler(statement, locals) {
-      if (!statement.startsWith("str.contains ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(13));
-      const args = splitArgs(expr);
-      if (args.length < 2) return void 0;
-      const scope = buildScope(locals);
-      const hay = toText(evaluateExpression2(args[0], scope));
-      const needle = toText(evaluateExpression2(args.slice(1).join(" "), scope));
-      return finish(hay.includes(needle), target, locals);
-    }
-  };
-  var strSplitCommand = {
-    prefix: ["str.split"],
-    signature: "str.split <text> [separator] [as <var>]",
-    description: "Split a string on whitespace or an explicit separator into an array",
-    handler(statement, locals) {
-      if (!statement.startsWith("str.split ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(10));
-      const args = splitArgs(expr);
-      if (!args.length) return void 0;
-      const scope = buildScope(locals);
-      const text = toText(evaluateExpression2(args[0], scope));
-      const result = args.length >= 2 ? text.split(toText(evaluateExpression2(args.slice(1).join(" "), scope))) : text.trim() ? text.trim().split(/\s+/) : [];
-      return finish(result, target, locals);
-    }
-  };
-  var strJoinCommand = {
-    prefix: ["str.join"],
-    signature: "str.join <array> [separator] [as <var>]",
-    description: "Join array elements into a single string with an optional separator",
-    handler(statement, locals) {
-      if (!statement.startsWith("str.join ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(9));
-      const args = splitArgs(expr);
-      if (!args.length) return void 0;
-      const scope = buildScope(locals);
-      const list = evaluateExpression2(args[0], scope);
-      const sep = args.length >= 2 ? toText(evaluateExpression2(args.slice(1).join(" "), scope)) : "";
-      const result = Array.isArray(list) ? list.map(toText).join(sep) : "";
-      return finish(result, target, locals);
-    }
-  };
-  var listSortByCommand = {
-    prefix: ["list.sort-by"],
-    signature: "list.sort-by <array> <field> [asc|desc] [as <var>]",
-    description: "Return a new array sorted by a numeric or string object field",
-    handler(statement, locals) {
-      if (!statement.startsWith("list.sort-by ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(13));
-      const args = splitArgs(expr);
-      if (args.length < 2) return void 0;
-      const scope = buildScope(locals);
-      const list = evaluateExpression2(args[0], scope);
-      const field2 = toText(evaluateExpression2(args[1], scope));
-      const dir = args[2] ? toText(evaluateExpression2(args[2], scope)).toLowerCase() : "asc";
-      const mult = dir === "desc" ? -1 : 1;
-      const result = Array.isArray(list) ? [...list].sort((a, b) => {
-        const av = a && typeof a === "object" ? a[field2] : a;
-        const bv = b && typeof b === "object" ? b[field2] : b;
-        if (typeof av === "number" && typeof bv === "number") return (av - bv) * mult;
-        return toText(av).localeCompare(toText(bv)) * mult;
-      }) : [];
-      return finish(result, target, locals);
-    }
-  };
-  var listSliceCommand = {
-    prefix: ["list.slice"],
-    signature: "list.slice <array> <start> [end] [as <var>]",
-    description: "Return a shallow subarray slice from start to optional end index",
-    handler(statement, locals) {
-      if (!statement.startsWith("list.slice ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(11));
-      const args = splitArgs(expr);
-      if (args.length < 2) return void 0;
-      const scope = buildScope(locals);
-      const list = evaluateExpression2(args[0], scope);
-      const start = Number(evaluateExpression2(args[1], scope)) || 0;
-      const end = args[2] !== void 0 ? Number(evaluateExpression2(args[2], scope)) : void 0;
-      const result = Array.isArray(list) ? list.slice(start, end) : [];
-      return finish(result, target, locals);
-    }
-  };
-  var toJsonCommand = {
-    prefix: ["to-json"],
-    signature: "to-json <expr> [as <var>]",
-    description: "Serialize a value to a JSON string",
-    handler(statement, locals) {
-      if (!statement.startsWith("to-json ")) return void 0;
-      const [expr, target] = splitAs(statement.slice(8));
-      if (!expr) return void 0;
-      const value = evaluateExpression2(expr, buildScope(locals));
-      return finish(JSON.stringify(value ?? null), target, locals);
-    }
-  };
-
-  // src/builtins/index.ts
-  var postfixMap = {};
-  var prefixMap = {};
-  var infixMap = {};
-  function registerCommand(cmd) {
-    for (const name2 of cmd.prefix || []) {
-      prefixMap[name2] = cmd;
-    }
-    for (const name2 of cmd.postfix || []) {
-      postfixMap[name2] = cmd;
-    }
-    for (const name2 of cmd.infix || []) {
-      infixMap[name2] = cmd;
-    }
-  }
-  registerCommand(logCommand);
-  registerCommand(deleteCommand);
-  registerCommand(invertCommand);
-  registerCommand(incrementCommand);
-  registerCommand(decrementCommand);
-  registerCommand(swapCommand);
-  registerCommand(stopCommand);
-  registerCommand(pushCommand);
-  registerCommand(maxCommand);
-  registerCommand(minCommand);
-  registerCommand(delayCommand);
-  registerCommand(uniqueCommand);
-  registerCommand(sumCommand);
-  registerCommand(randomizeCommand);
-  registerCommand(countCommand);
-  registerCommand(flattenCommand);
-  registerCommand(avgCommand);
-  registerCommand(cloneCommand);
-  registerCommand(startTimerCommand);
-  registerCommand(stopTimerCommand);
-  registerCommand(parseJsonCommand);
-  registerCommand(fetchCommand);
-  registerCommand(fetchJsonCommand);
-  registerCommand(locationCommand);
-  registerCommand(strLowerCommand);
-  registerCommand(strTrimCommand);
-  registerCommand(strContainsCommand);
-  registerCommand(strSplitCommand);
-  registerCommand(strJoinCommand);
-  registerCommand(listSortByCommand);
-  registerCommand(listSliceCommand);
-  registerCommand(toJsonCommand);
-  function handleWhen(statement, locals) {
-    const whenIndex = statement.lastIndexOf(" when ");
-    if (whenIndex === -1) return statement;
-    const conditionExpr = statement.slice(whenIndex + 6).trim();
-    const commandPart = statement.slice(0, whenIndex).trim();
-    const condResult = Boolean(evaluateExpression2(conditionExpr, buildScope(locals)));
-    return condResult ? commandPart : null;
-  }
-  function handleBuiltin(statement, locals) {
-    const cmd = getPrefixCmd(statement, locals) || getInfixCmd(statement, locals) || getPostfixCmd(statement, locals);
-    if (!cmd) return void 0;
-    const processed = handleWhen(statement, locals);
-    if (processed === null) return NO_ACTION;
-    const result = cmd.handler(processed, locals);
-    return result !== void 0 ? result : false;
-  }
-  function getPrefixCmd(statement, locals) {
-    const trimmed = statement.trim();
-    const firstSpace = trimmed.indexOf(" ");
-    const cmdName = firstSpace === -1 ? trimmed : trimmed.slice(0, firstSpace);
-    return prefixMap[cmdName];
-  }
-  function getInfixCmd(statement, locals) {
-    const whenIdx = statement.lastIndexOf(" when ");
-    const everythingBeforeWhen = whenIdx !== -1 ? statement.slice(0, whenIdx) : statement;
-    const parts = everythingBeforeWhen.split(" ");
-    for (const part of parts) {
-      if (infixMap[part]) {
-        return infixMap[part];
-      }
-    }
-    return void 0;
-  }
-  function getPostfixCmd(statement, locals) {
-    const whenIdx = statement.lastIndexOf(" when ");
-    const everythingBeforeWhen = whenIdx !== -1 ? statement.slice(0, whenIdx).trim() : statement.trim();
-    for (const cmd of Object.values(postfixMap)) {
-      if (cmd.postfix?.some((cmd2) => everythingBeforeWhen.endsWith(cmd2))) {
-        return cmd;
-      }
-    }
-    return void 0;
-  }
-
   // src/music_clock.ts
   var MusicClock = class {
     constructor(time, bpm, beat = 0) {
@@ -10964,6 +9917,10 @@ var __RunePixel3DRuntime = (() => {
   }
   function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1) {
     scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false);
+  }
+  function holdModeledVoice(ctx2, voice, frequency, destination, gain) {
+    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true) ?? (() => {
+    });
   }
   function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held) {
     if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
@@ -12212,6 +11169,1240 @@ var __RunePixel3DRuntime = (() => {
     noise3.stop(now + duration + 0.01);
   }
 
+  // src/audio_preview.ts
+  var AudioPreview = class {
+    constructor() {
+      this.bus = null;
+      this.channels = /* @__PURE__ */ new Map();
+      this.loopChannels = /* @__PURE__ */ new Map();
+      this.muted = /* @__PURE__ */ new Set();
+      this.held = /* @__PURE__ */ new Map();
+      this.origin = 0;
+      this.scheduled = 0;
+      this.frame = 0;
+      this.outputGain = 1;
+      this.scopeId = "";
+      this.effectsKey = "";
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.suspend();
+      });
+      window.addEventListener("pagehide", () => this.suspend());
+      window.addEventListener("blur", () => this.suspend());
+    }
+    onSuspend(callback) {
+      this.suspended = callback;
+    }
+    suspend() {
+      this.stop();
+      this.suspended?.();
+    }
+    configure(effects, bpm, gain, scopeId = "", start) {
+      const audio = getAudioContext();
+      if (!audio) return;
+      this.scopeId = scopeId;
+      this.outputGain = Math.max(0, Math.min(Number.isFinite(gain) ? gain : 1, 1));
+      if (!this.analyser) {
+        this.analyser = audio.createAnalyser();
+        this.analyser.fftSize = 1024;
+        this.input = audio.createGain();
+        const limiter = audio.createDynamicsCompressor();
+        this.analyser.connect(limiter);
+        limiter.connect(audio.destination);
+      }
+      const input = this.input;
+      input.gain.value = this.outputGain;
+      const key2 = JSON.stringify([effects, bpm]);
+      if (key2 !== this.effectsKey || start !== void 0) {
+        input.disconnect();
+        this.bus?.cleanup();
+        this.bus = buildMusicEffectsBus(audio, { effects }, ["lead"], this.analyser, { start: start ?? audio.currentTime, bpm });
+        input.connect(this.bus?.channelGains.lead ?? this.analyser);
+        this.effectsKey = key2;
+      }
+      if (scopeId && !this.frame) this.paint();
+    }
+    output(audio, channel, loop) {
+      if (!this.input) this.configure({}, 120, this.outputGain);
+      const mixer = loop ? this.loopChannels : this.channels;
+      let out = mixer.get(channel);
+      if (!out) {
+        out = audio.createGain();
+        out.connect(this.input);
+        mixer.set(channel, out);
+      }
+      return out;
+    }
+    mute(channels2) {
+      this.muted = new Set(channels2);
+      for (const [name2, gain] of [...this.channels, ...this.loopChannels]) {
+        gain.gain.setTargetAtTime(this.muted.has(name2) ? 0 : 1, gain.context.currentTime, 5e-3);
+      }
+    }
+    hit(audio, note, time, gate, loop = false) {
+      if (this.muted.has(note.channel)) return;
+      validateVoice(note.voice);
+      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop));
+    }
+    note(note, gate) {
+      const audio = getAudioContext();
+      if (audio) this.hit(audio, note, audio.currentTime, gate);
+    }
+    hold(id, note) {
+      if (this.held.has(id) || this.muted.has(note.channel)) return;
+      const audio = getAudioContext();
+      if (!audio) return;
+      validateVoice(note.voice);
+      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42));
+    }
+    release(id) {
+      this.held.get(id)?.();
+      this.held.delete(id);
+    }
+    releaseAll() {
+      for (const id of this.held.keys()) this.release(id);
+    }
+    play(sequence, stepChanged) {
+      this.stopLoop();
+      const audio = getAudioContext();
+      if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
+      this.origin = audio.currentTime + 0.035;
+      this.configure(sequence.effects, sequence.bpm, sequence.gain, this.scopeId, this.origin);
+      this.sequence = sequence;
+      this.scheduled = 0;
+      let prior = -2;
+      const tick = () => {
+        const active2 = this.sequence;
+        const stepDuration = 15 / active2.bpm;
+        const position = Math.floor((audio.currentTime - this.origin) / stepDuration);
+        const step = position < 0 ? -1 : position % active2.steps.length;
+        if (step !== prior) {
+          prior = step;
+          stepChanged(step, this.bus?.filterPhase?.());
+        }
+        this.scheduled = Math.max(this.scheduled, position + 1);
+        while (this.origin + this.scheduled * stepDuration < audio.currentTime + 0.08) {
+          const notes = active2.steps[this.scheduled % active2.steps.length];
+          const time = this.origin + this.scheduled++ * stepDuration;
+          for (const note of notes) this.hit(audio, note, time, stepDuration, true);
+        }
+      };
+      tick();
+      this.timer = setInterval(tick, 25);
+    }
+    updateSteps(steps) {
+      if (this.sequence && steps.length === this.sequence.steps.length) this.sequence.steps = steps;
+    }
+    stopLoop() {
+      if (this.timer !== void 0) clearInterval(this.timer);
+      this.timer = void 0;
+      this.sequence = void 0;
+      for (const channel of this.loopChannels.values()) channel.disconnect();
+      this.loopChannels.clear();
+    }
+    stop() {
+      this.releaseAll();
+      this.stopLoop();
+      for (const channel of this.channels.values()) channel.disconnect();
+      this.channels.clear();
+      this.muted.clear();
+      this.effectsKey = "";
+      this.bus?.cleanup();
+      this.bus = null;
+      this.input?.disconnect();
+      if (this.frame) cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+    paint() {
+      const analyser = this.analyser;
+      const samples = new Float32Array(analyser.fftSize);
+      const draw = () => {
+        const canvas = document.getElementById(this.scopeId);
+        if (!(canvas instanceof HTMLCanvasElement)) {
+          this.frame = 0;
+          return;
+        }
+        const context = canvas.getContext("2d");
+        const width = canvas.width;
+        const height = canvas.height;
+        analyser.getFloatTimeDomainData(samples);
+        if (context) {
+          const begin = Math.max(0, samples.findIndex((value, i) => i > 0 && samples[i - 1] < 0 && value >= 0));
+          context.clearRect(0, 0, width, height);
+          context.beginPath();
+          context.strokeStyle = getComputedStyle(canvas).color;
+          for (let x = 0; x < width; x++) {
+            const y = height / 2 - samples[(begin + Math.floor(x / width * 450)) % samples.length] * height / 2;
+            if (x === 0) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.stroke();
+        }
+        this.frame = requestAnimationFrame(draw);
+      };
+      this.frame = requestAnimationFrame(draw);
+    }
+  };
+
+  // src/builtins/command.ts
+  var STOP = "stop";
+  var NO_ACTION = "do_not_action";
+
+  // src/builtins/log.ts
+  function handleLog(statement, locals) {
+    if (!statement.startsWith("log ")) return void 0;
+    const msg = interpolate(statement.slice(4), buildScope(locals));
+    console.log(msg);
+    return msg;
+  }
+  var logCommand = {
+    prefix: ["log"],
+    signature: "log <expression>",
+    description: "Logs the interpolated expression to the console",
+    handler: handleLog
+  };
+
+  // src/builtins/delete.ts
+  function handleDelete(statement, locals) {
+    if (!statement.startsWith("delete ")) return void 0;
+    const path = statement.slice(7).trim();
+    deletePath(path, locals);
+    return true;
+  }
+  var deleteCommand = {
+    prefix: ["delete", "del", "rm", "remove", "rmv", "destroy"],
+    signature: "delete <path>",
+    description: "Deletes a value at the given path from locals",
+    handler: handleDelete
+  };
+
+  // src/builtins/invert.ts
+  function handleInvert(statement, locals) {
+    if (!statement.startsWith("invert ")) return void 0;
+    const path = statement.slice(7).trim();
+    const current = Boolean(evaluateExpression2(path, buildScope(locals)));
+    assignPath2(path, !current, locals);
+    return !current;
+  }
+  var invertCommand = {
+    prefix: ["invert"],
+    signature: "invert <path>",
+    description: "Inverts a boolean value at the given path",
+    handler: handleInvert
+  };
+
+  // src/builtins/increment.ts
+  function handleIncrement(statement, locals) {
+    if (statement.startsWith("increment") || statement.startsWith("inc")) {
+      const trimmed = statement.replace("increment ", "").replace("inc ", "");
+      const tokens2 = trimmed.split(" ");
+      if (tokens2.length != 3) return void 0;
+      if (tokens2[1] != "by") return void 0;
+      const path2 = tokens2[0];
+      const valueExpression = tokens2[2];
+      const value = evaluateExpression2(valueExpression, buildScope(locals));
+      return incrementBy(path2, Number(value), locals);
+    }
+    if (!statement.endsWith("++")) return void 0;
+    const path = statement.slice(0, -2).trim();
+    return incrementBy(path, 1, locals);
+  }
+  function incrementBy(path, value, locals) {
+    let evaled = evaluateExpression2(path, buildScope(locals));
+    if (evaled === path) evaled = 0;
+    let current = Number(evaled);
+    if (isNaN(current)) current = 0;
+    const newValue = current + value;
+    assignPath2(path, newValue, locals);
+    return newValue;
+  }
+  var incrementCommand = {
+    prefix: ["increment", "inc"],
+    postfix: ["++"],
+    signature: "<path>++ | increment <path> by <number> | inc <path> by <number>",
+    description: "Increments a numeric value at the given path",
+    handler: handleIncrement
+  };
+
+  // src/builtins/decrement.ts
+  function handleDecrement(statement, locals) {
+    if (statement.startsWith("decrement") || statement.startsWith("dec")) {
+      const trimmed = statement.replace("decrement ", "").replace("dec ", "");
+      const tokens2 = trimmed.split(" ");
+      if (tokens2.length != 3) return void 0;
+      if (tokens2[1] != "by") return void 0;
+      const path2 = tokens2[0];
+      const valueExpression = tokens2[2];
+      const value = evaluateExpression2(valueExpression, buildScope(locals));
+      return decrementBy(path2, Number(value), locals);
+    }
+    if (!statement.endsWith("--")) return void 0;
+    const path = statement.slice(0, -2).trim();
+    return decrementBy(path, 1, locals);
+  }
+  function decrementBy(path, value, locals) {
+    let evaled = evaluateExpression2(path, buildScope(locals));
+    if (evaled === path) evaled = 0;
+    let current = Number(evaled);
+    if (isNaN(current)) current = 0;
+    const newValue = current - value;
+    assignPath2(path, newValue, locals);
+    return newValue;
+  }
+  var decrementCommand = {
+    postfix: ["--"],
+    prefix: ["decrement", "dec"],
+    signature: "<path>-- or decrement <path> by <value> or dec <path> by <value>",
+    description: "Decrements a numeric value at the given path",
+    handler: handleDecrement
+  };
+
+  // src/builtins/swap.ts
+  function handleSwap(statement, locals) {
+    if (!statement.startsWith("swap ")) return void 0;
+    const tokens2 = statement.split(/\s+/);
+    if (tokens2.length < 3) return void 0;
+    const targetPath = tokens2[1];
+    if (tokens2.length === 3) {
+      const val = evaluateExpression2(tokens2[2], buildScope(locals));
+      assignPath2(targetPath, val, locals);
+      return true;
+    }
+    const aExpr = tokens2[2];
+    const bExpr = tokens2[3];
+    const aValue = evaluateExpression2(aExpr, buildScope(locals));
+    const bValue = evaluateExpression2(bExpr, buildScope(locals));
+    const current = evaluateExpression2(targetPath, buildScope(locals));
+    if (current === aValue) {
+      assignPath2(targetPath, bValue, locals);
+    } else {
+      assignPath2(targetPath, aValue, locals);
+    }
+    return true;
+  }
+  var swapCommand = {
+    prefix: ["swap"],
+    signature: "swap <path> <A> <B>",
+    description: "Swaps the values of A and B at path",
+    handler: handleSwap
+  };
+
+  // src/builtins/stop.ts
+  function handleStop(statement, locals) {
+    if (statement.trim() !== STOP) return void 0;
+    return STOP;
+  }
+  var stopCommand = {
+    prefix: [STOP],
+    signature: STOP,
+    description: "Stops execution of the current script",
+    handler: handleStop
+  };
+
+  // src/builtins/push.ts
+  function handlePush(statement, locals) {
+    if (!statement.startsWith("push ")) return void 0;
+    const tokens2 = statement.split(/\s+/);
+    if (tokens2.length < 3) return void 0;
+    const targetPath = tokens2[1];
+    const valueExpr = tokens2.slice(2).join(" ");
+    const collection = evaluateExpression2(targetPath, buildScope(locals));
+    if (!Array.isArray(collection)) return void 0;
+    const value = evaluateExpression2(valueExpr, buildScope(locals));
+    collection.push(value);
+    assignPath2(targetPath, collection, locals);
+    return true;
+  }
+  var pushCommand = {
+    prefix: ["push"],
+    signature: "push <path> <valueExpression>",
+    description: "Pushes a value onto the array at the given path",
+    handler: handlePush
+  };
+
+  // src/builtins/max.ts
+  function handleMax(statement, locals) {
+    if (!statement.startsWith("max ")) return void 0;
+    const rest = statement.slice(4).trim();
+    const [pathPart, varPart] = rest.split(/\s+as\s+/);
+    if (!pathPart) return void 0;
+    const arr = evaluateExpression2(pathPart, buildScope(locals));
+    if (!Array.isArray(arr) || arr.length === 0) return void 0;
+    const maxVal = Math.max(...arr.map((v) => Number(v)));
+    if (varPart) {
+      assignPath2(varPart, maxVal, locals);
+    }
+    return maxVal;
+  }
+  var maxCommand = {
+    prefix: ["max"],
+    signature: "max <arrayPath> as <var>",
+    description: "Finds maximum numeric value in an array",
+    handler: handleMax
+  };
+
+  // src/builtins/min.ts
+  function handleMin(statement, locals) {
+    if (!statement.startsWith("min ")) return void 0;
+    const rest = statement.slice(4).trim();
+    const [pathPart, varPart] = rest.split(/\s+as\s+/);
+    if (!pathPart) return void 0;
+    const arr = evaluateExpression2(pathPart, buildScope(locals));
+    if (!Array.isArray(arr) || arr.length === 0) return void 0;
+    const minVal = Math.min(...arr.map((v) => Number(v)));
+    if (varPart) {
+      assignPath2(varPart, minVal, locals);
+    }
+    return minVal;
+  }
+  var minCommand = {
+    prefix: ["min"],
+    signature: "min <arrayPath> as <var>",
+    description: "Finds minimum numeric value in an array",
+    handler: handleMin
+  };
+
+  // src/builtins/delay.ts
+  function handleDelay(statement, locals) {
+    if (!statement.startsWith("delay ")) return void 0;
+    const rest = statement.slice(6).trim();
+    const msMatch = rest.match(/^([0-9]*\.?[0-9]+)\s*(ms|s)?$/i);
+    if (!msMatch) return void 0;
+    let ms = Number(msMatch[1]);
+    const unit = msMatch[2] ? msMatch[2].toLowerCase() : "ms";
+    if (unit === "s") ms *= 1e3;
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+    }
+    return true;
+  }
+  var delayCommand = {
+    prefix: ["delay"],
+    signature: "delay <duration>ms",
+    description: "Pauses execution for a given number of milliseconds",
+    handler: handleDelay
+  };
+
+  // src/builtins/unique.ts
+  function handleUnique(statement, locals) {
+    if (!statement.startsWith("unique ")) return void 0;
+    const rest = statement.slice(7).trim();
+    const [pathPart, varPart] = rest.split(/\s+as\s+/);
+    if (!pathPart) return void 0;
+    const arr = evaluateExpression2(pathPart, buildScope(locals));
+    if (!Array.isArray(arr)) return void 0;
+    const uniq = Array.from(new Set(arr));
+    if (varPart) {
+      assignPath2(varPart, uniq, locals);
+    }
+    return uniq;
+  }
+  var uniqueCommand = {
+    prefix: ["unique"],
+    signature: "unique <arrayPath> as <var>",
+    description: "Removes duplicate entries from an array",
+    handler: handleUnique
+  };
+
+  // src/builtins/sum.ts
+  function handleSum(statement, locals) {
+    if (!statement.startsWith("sum ")) return void 0;
+    const rest = statement.slice(4).trim();
+    const [pathPart, varPart] = rest.split(/\s+as\s+/);
+    if (!pathPart) return void 0;
+    const arr = evaluateExpression2(pathPart, buildScope(locals));
+    if (!Array.isArray(arr)) return void 0;
+    const total = arr.reduce((acc, cur) => acc + Number(cur), 0);
+    if (varPart) {
+      assignPath2(varPart, total, locals);
+    }
+    return total;
+  }
+  var sumCommand = {
+    prefix: ["sum"],
+    signature: "sum <arrayPath> as <var>",
+    description: "Sums numeric values in an array and stores the result",
+    handler: handleSum
+  };
+
+  // src/builtins/randomize.ts
+  function handleRandomize(statement, locals) {
+    if (!statement.startsWith("randomize ")) return void 0;
+    const rest = statement.slice(9).trim();
+    const parts = rest.split(/\s+/);
+    if (parts.length >= 2 && !isNaN(Number(parts[0])) && !isNaN(Number(parts[1]))) {
+      const min = Number(parts[0]);
+      const max = Number(parts[1]);
+      let varName;
+      if (parts.length > 3 && parts[2] === "as") {
+        varName = parts[3];
+      }
+      const rand = Math.floor(Math.random() * (max - min + 1)) + min;
+      if (varName) {
+        assignPath2(varName, rand, locals);
+      }
+      return rand;
+    }
+    const asIndex = parts.indexOf("as");
+    if (parts.length >= 1) {
+      const pathExpr = parts.slice(0, asIndex).join(" ");
+      const varName = parts[asIndex + 1];
+      const arr = evaluateExpression2(pathExpr, buildScope(locals));
+      if (!Array.isArray(arr)) return void 0;
+      const shuffled2 = arr.slice();
+      for (let i = shuffled2.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled2[i], shuffled2[j]] = [shuffled2[j], shuffled2[i]];
+      }
+      if (varName) {
+        assignPath2(varName, shuffled2, locals);
+      }
+      return shuffled2;
+    }
+    return void 0;
+  }
+  var randomizeCommand = {
+    prefix: ["randomize"],
+    signature: "randomize <min> <max> as <var> | randomize <arrayPath> as <var>",
+    description: "Generates a random number in a range or shuffles an array",
+    handler: handleRandomize
+  };
+
+  // src/builtins/count.ts
+  function handleCount(statement, locals) {
+    if (!statement.startsWith("count ")) return void 0;
+    const rest = statement.slice(6).trim();
+    const [pathPart, varPart] = rest.split(/\s+as\s+/);
+    if (!pathPart) return void 0;
+    const value = evaluateExpression2(pathPart, buildScope(locals));
+    let count;
+    if (Array.isArray(value)) {
+      count = value.length;
+    } else if (value && typeof value === "object") {
+      count = Object.keys(value).length;
+    } else {
+      count = 0;
+    }
+    if (varPart) {
+      assignPath2(varPart, count, locals);
+    }
+    return count;
+  }
+  var countCommand = {
+    prefix: ["count"],
+    signature: "count <path> as <var>",
+    description: "Stores the length of an array or object keys count into a variable",
+    handler: handleCount
+  };
+
+  // src/builtins/flatten.ts
+  function handleFlatten(statement, locals) {
+    if (!statement.startsWith("flatten ")) return void 0;
+    const rest = statement.slice(8).trim();
+    const [pathPart, varPart] = rest.split(/\s+as\s+/);
+    if (!pathPart) return void 0;
+    const value = evaluateExpression2(pathPart, buildScope(locals));
+    if (!Array.isArray(value)) return void 0;
+    const flatten = (arr) => {
+      const out = [];
+      for (const item of arr) {
+        if (Array.isArray(item)) {
+          out.push(...flatten(item));
+        } else {
+          out.push(item);
+        }
+      }
+      return out;
+    };
+    const flat = flatten(value);
+    if (varPart) {
+      assignPath2(varPart, flat, locals);
+    }
+    return flat;
+  }
+  var flattenCommand = {
+    prefix: ["flatten"],
+    signature: "flatten <arrayPath> as <var>",
+    description: "Flattens a nested array into a one\u2011dimensional array",
+    handler: handleFlatten
+  };
+
+  // src/builtins/avg.ts
+  function handleAvg(statement, locals) {
+    if (!statement.startsWith("avg ")) return void 0;
+    const rest = statement.slice(4).trim();
+    const [pathPart, varPart] = rest.split(/\s+as\s+/);
+    if (!pathPart) return void 0;
+    const arr = evaluateExpression2(pathPart, buildScope(locals));
+    if (!Array.isArray(arr) || arr.length === 0) return void 0;
+    const total = arr.reduce((acc, cur) => acc + Number(cur), 0);
+    const avg = total / arr.length;
+    if (varPart) {
+      assignPath2(varPart, avg, locals);
+    }
+    return avg;
+  }
+  var avgCommand = {
+    prefix: ["avg"],
+    signature: "avg <arrayPath> as <var>",
+    description: "Computes average of numeric array values",
+    handler: handleAvg
+  };
+
+  // src/builtins/clone.ts
+  function handleClone(statement, locals) {
+    if (!statement.startsWith("clone ")) return void 0;
+    const rest = statement.slice(6).trim();
+    const match = rest.match(/^(.*?)\s+to\s+(.*)$/);
+    let src;
+    let dest = null;
+    if (!match) {
+      src = rest;
+    } else {
+      src = match[1].trim();
+      dest = match[2].trim();
+    }
+    if (!src) return void 0;
+    const value = evaluateExpression2(src, buildScope(locals));
+    const copy = JSON.parse(JSON.stringify(value));
+    if (dest) {
+      assignPath2(dest, copy, locals);
+    }
+    return copy;
+  }
+  var cloneCommand = {
+    prefix: ["clone"],
+    signature: "clone <srcPath> to <destPath>",
+    description: "Deep\u2011copies a value from source to destination",
+    handler: handleClone
+  };
+
+  // src/builtins/parse_json.ts
+  function handleParseJson(statement, locals) {
+    const match = statement.trim().match(/^parse-json\s+(.+)$/);
+    if (!match) return void 0;
+    const source = evaluateExpression2(match[1], buildScope(locals, statement));
+    if (typeof source !== "string") throw new Error("parse-json: expected a string");
+    try {
+      return JSON.parse(source);
+    } catch {
+      throw new Error("parse-json: invalid JSON");
+    }
+  }
+  var parseJsonCommand = {
+    prefix: ["parse-json"],
+    signature: "x = parse-json <expr>",
+    description: "Parses a JSON string and returns the value",
+    handler: handleParseJson
+  };
+
+  // src/builtins/fetch.ts
+  var DEFAULT_FETCH_LIMITS = { timeoutMs: 1e4, maxBodyBytes: 1024 * 1024 };
+  var forbiddenHeaders = /* @__PURE__ */ new Set([
+    "accept-charset",
+    "accept-encoding",
+    "access-control-request-headers",
+    "access-control-request-method",
+    "connection",
+    "content-length",
+    "cookie",
+    "cookie2",
+    "date",
+    "dnt",
+    "expect",
+    "host",
+    "keep-alive",
+    "origin",
+    "permissions-policy",
+    "referer",
+    "set-cookie",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    "user-agent",
+    "via",
+    "x-http-method",
+    "x-http-method-override",
+    "x-method-override"
+  ]);
+  function isObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+  function parseRequestOptions(value) {
+    if (!isObject(value)) throw new FetchError("fetch: options must be an object");
+    const options = { ...DEFAULT_FETCH_LIMITS };
+    const boundedInteger = (item, field2, max) => {
+      if (typeof item === "number" && Number.isInteger(item) && item >= 1 && item <= max) return item;
+      throw new FetchError(`fetch: ${field2} must be an integer from 1 to ${max}`);
+    };
+    for (const [field2, item] of Object.entries(value)) {
+      switch (field2) {
+        case "timeout_ms":
+          options.timeoutMs = boundedInteger(item, field2, 6e4);
+          break;
+        case "max_body_bytes":
+          options.maxBodyBytes = boundedInteger(item, field2, 8 * 1024 * 1024);
+          break;
+        case "redirect":
+          if (item !== "follow" && item !== "error") throw new FetchError("fetch: redirect must be follow or error");
+          options.redirect = item;
+          break;
+        case "headers": {
+          if (!isObject(item)) throw new FetchError("fetch: headers must be an object");
+          const headers = new Headers();
+          for (const [header3, value2] of Object.entries(item)) {
+            const name2 = header3.toLowerCase();
+            if (!/^[!#$%&'*+.^_`|~0-9a-z-]+$/.test(name2)) throw new FetchError("fetch: invalid header name");
+            if (forbiddenHeaders.has(name2) || name2.startsWith("proxy-") || name2.startsWith("sec-")) {
+              throw new FetchError(`fetch: request header ${name2} is not supported`);
+            }
+            if (typeof value2 !== "string") throw new FetchError("fetch: header values must be strings");
+            if (/[^\t\x20-\x7e]/.test(value2)) throw new FetchError("fetch: invalid header value");
+            if (headers.has(name2)) throw new FetchError("fetch: duplicate header name");
+            headers.set(name2, value2);
+          }
+          if (Object.keys(item).length > 0) options.headers = headers;
+          break;
+        }
+        default:
+          throw new FetchError(`fetch: unknown option ${field2}`);
+      }
+    }
+    if (options.headers) {
+      if (options.redirect === "follow") throw new FetchError("fetch: requests with custom headers cannot follow redirects");
+      options.redirect = "error";
+    }
+    return options;
+  }
+  var FetchError = class extends Error {
+    constructor(message, status = 0) {
+      super(message);
+      this.status = status;
+    }
+  };
+  function redactUrl(url) {
+    const safe = new URL(url.href);
+    safe.username = "";
+    safe.password = "";
+    safe.search = "";
+    safe.hash = "";
+    return safe.href;
+  }
+  function parseUrl(value) {
+    if (typeof value !== "string" || !value) throw new FetchError("fetch: URL must be a non-empty string");
+    const base = typeof location !== "undefined" ? location.href : void 0;
+    let url;
+    try {
+      url = new URL(value, base);
+    } catch {
+      throw new FetchError("fetch: not a valid URL");
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      throw new FetchError(`fetch: unsupported URL scheme '${url.protocol.slice(0, -1)}' (only http and https)`);
+    }
+    return url;
+  }
+  async function runFetch(target, limits = DEFAULT_FETCH_LIMITS) {
+    const url = parseUrl(target);
+    const shown = redactUrl(url);
+    const tooLarge = () => new FetchError(`fetch: ${shown} response exceeded ${limits.maxBodyBytes} bytes`);
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, limits.timeoutMs);
+    try {
+      const response = await fetch(url.href, {
+        method: "GET",
+        redirect: limits.redirect ?? "follow",
+        headers: limits.headers,
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: controller.signal
+      });
+      const declared = Number(response.headers.get("content-length"));
+      if (declared > limits.maxBodyBytes) throw tooLarge();
+      const chunks = [];
+      let total = 0;
+      const reader = response.body?.getReader();
+      if (reader) {
+        for (; ; ) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > limits.maxBodyBytes) {
+            await reader.cancel();
+            throw tooLarge();
+          }
+          chunks.push(value);
+        }
+      }
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return {
+        status: response.status,
+        ok: response.ok,
+        url: response.url ? redactUrl(new URL(response.url)) : shown,
+        content_type: response.headers.get("content-type") ?? "",
+        body: new TextDecoder().decode(bytes)
+      };
+    } catch (error) {
+      if (error instanceof FetchError) throw error;
+      if (timedOut) throw new FetchError(`fetch: ${shown} timed out after ${limits.timeoutMs / 1e3}s`);
+      const reason = limits.redirect === "error" ? "network error, redirect, or blocked by CORS" : "network error or blocked by CORS";
+      throw new FetchError(`fetch: request to ${shown} failed (${reason})`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function runFetchJson(target, limits) {
+    const result = await runFetch(target, limits);
+    const shown = redactUrl(new URL(result.url));
+    if (!result.ok) throw new FetchError(`fetch-json: ${shown} returned HTTP ${result.status}`, result.status);
+    try {
+      return JSON.parse(result.body);
+    } catch {
+      throw new FetchError(`fetch-json: ${shown} did not return valid JSON`, result.status);
+    }
+  }
+  function parseFetchAssignment(statement) {
+    const match = statement.trim().match(/^([A-Za-z_][\w.[\]'"]*)\s*=\s*(fetch|fetch-json)\s+(.+?)(?:\s+catch\s+(\S+))?$/);
+    if (!match) return null;
+    return { target: match[1], kind: match[2], urlExpr: match[3], onError: match[4] };
+  }
+  function runFetchAssignment(pending, locals) {
+    const context = ctx();
+    return Promise.resolve().then(() => withContext(context, () => runRequest(pending.kind, pending.urlExpr, locals)));
+  }
+  function runRequest(kind, request2, locals) {
+    const options = request2.match(/\s+options\s+([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)$/);
+    const url = options ? request2.slice(0, options.index) : request2;
+    const scope = buildScope(locals, request2);
+    const config = options ? parseRequestOptions(evaluateExpression2(options[1], scope)) : void 0;
+    return (kind === "fetch" ? runFetch : runFetchJson)(evaluateExpression2(url, scope), config);
+  }
+  function reportFetchFailure(error, onError, locals) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (onError) {
+      if (locals && Object.keys(locals).length) {
+        ctx().app.invokeAction(onError, [{ status: error instanceof FetchError ? error.status : 0, message }], locals);
+        ctx().app.render();
+      } else deliver(onError, { status: error instanceof FetchError ? error.status : 0, message });
+    } else console.warn(message);
+  }
+  function deliver(action, payload) {
+    const app = ctx().app;
+    app.invokeAction(action, [payload]);
+    app.render();
+  }
+  function makeHandler(name2) {
+    return (statement, locals) => {
+      const match = statement.trim().match(new RegExp(`^${name2}\\s+(.+?)\\s+then\\s+(\\S+)(?:\\s+catch\\s+(\\S+))?$`));
+      if (!match) return void 0;
+      const [, urlExpr, onSuccess, onError] = match;
+      const context = ctx();
+      Promise.resolve().then(() => withContext(context, () => runRequest(name2, urlExpr, locals))).then(
+        (value) => withContext(context, () => deliver(onSuccess, value)),
+        (error) => withContext(context, () => reportFetchFailure(error, onError))
+      );
+      return true;
+    };
+  }
+  var fetchCommand = {
+    prefix: ["fetch"],
+    signature: "fetch <url> [options <binding>] then <action> [catch <action>]",
+    description: "HTTP GET; calls the action with { status, ok, url, content_type, body }",
+    handler: makeHandler("fetch")
+  };
+  var fetchJsonCommand = {
+    prefix: ["fetch-json"],
+    signature: "fetch-json <url> [options <binding>] then <action> [catch <action>]",
+    description: "HTTP GET; calls the action with the parsed JSON, or the catch action on failure",
+    handler: makeHandler("fetch-json")
+  };
+
+  // src/builtins/timer.ts
+  function handleStartTimer(statement, _locals) {
+    if (!statement.startsWith("start-timer ") && !statement.startsWith("interval ")) return void 0;
+    const rest = statement.startsWith("start-timer ") ? statement.slice(12).trim() : statement.slice(9).trim();
+    const match = rest.match(/^([A-Za-z_][\w-]*)\s*([0-9]*\.?[0-9]+)\s*(ms|s)?$/i);
+    if (!match) return void 0;
+    const action = match[1];
+    let ms = Number(match[2]);
+    if (match[3]?.toLowerCase() === "s") ms *= 1e3;
+    const app = ctx().app;
+    if (app.startTimer) {
+      app.startTimer(action, ms);
+    }
+    return true;
+  }
+  function handleStopTimer(statement, _locals) {
+    const trimmed = statement.trim();
+    if (trimmed !== "stop-timer" && trimmed !== "clear-timer" && trimmed !== "clear-interval") return void 0;
+    const app = ctx().app;
+    if (app.stopTimer) {
+      app.stopTimer();
+    }
+    return true;
+  }
+  var startTimerCommand = {
+    prefix: ["start-timer", "interval"],
+    signature: "start-timer <action> <duration>ms",
+    description: "Starts a periodic timer calling the named action",
+    handler: handleStartTimer
+  };
+  var stopTimerCommand = {
+    prefix: ["stop-timer", "clear-timer", "clear-interval"],
+    signature: "stop-timer",
+    description: "Stops the active periodic timer",
+    handler: handleStopTimer
+  };
+
+  // src/builtins/location.ts
+  function failure(error) {
+    switch (error.code) {
+      case 1:
+        return { code: "denied", message: "Location permission was denied." };
+      case 2:
+        return { code: "unavailable", message: "Location is unavailable." };
+      case 3:
+        return { code: "timeout", message: "Location request timed out." };
+      default:
+        return { code: "unavailable", message: "Location is unavailable." };
+    }
+  }
+  function deliver2(action, value, locals) {
+    const app = ctx().app;
+    if (Object.keys(locals).length) app.invokeAction(action, [value], locals);
+    else app.invokeAction(action, [value]);
+    app.render();
+  }
+  function report(action, error, locals) {
+    if (action) deliver2(action, error, locals);
+    else console.warn(`location: ${error.message}`);
+  }
+  function requestLocation(onSuccess, onError, locals) {
+    const context = ctx();
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      report(onError, { code: "unavailable", message: "Location is unavailable in this browser." }, locals);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => withContext(context, () => deliver2(onSuccess, {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+        timestamp: position.timestamp
+      }, locals)),
+      (error) => withContext(context, () => report(onError, failure(error), locals)),
+      { enableHighAccuracy: false, timeout: 1e4, maximumAge: 6e4 }
+    );
+  }
+  function locationHandler(statement, actionLocals) {
+    const locals = { ...actionLocals };
+    const match = statement.trim().match(
+      /^location\.(current|if-granted)\s+then\s+([A-Za-z_][\w.-]*)(?:\s+catch\s+([A-Za-z_][\w.-]*))?$/
+    );
+    if (!match) throw new Error("Use location.current then <action> [catch <action>] or location.if-granted then <action> [catch <action>]");
+    const [, mode, success, onError] = match;
+    if (mode === "current") {
+      requestLocation(success, onError, locals);
+    } else {
+      const context = ctx();
+      if (typeof navigator === "undefined" || !navigator.permissions) {
+        report(onError, { code: "unavailable", message: "Location permission status is unavailable." }, locals);
+        return true;
+      }
+      navigator.permissions.query({ name: "geolocation" }).then(
+        (permission) => withContext(context, () => {
+          if (permission.state === "granted") requestLocation(success, onError, locals);
+          else report(onError, { code: permission.state, message: "Location permission has not been granted." }, locals);
+        }),
+        () => withContext(context, () => report(onError, {
+          code: "unavailable",
+          message: "Location permission status is unavailable."
+        }, locals))
+      );
+    }
+    return true;
+  }
+  var locationCommand = {
+    prefix: ["location.current", "location.if-granted"],
+    signature: "location.current then <action> [catch <action>]",
+    description: "Request browser location or use it only if permission is already granted.",
+    handler: locationHandler
+  };
+
+  // src/builtins/str_list.ts
+  function splitAs(rest) {
+    const match = rest.match(/^(.*?)\s+as\s+([A-Za-z_][\w.[\]]*)$/);
+    if (match) return [match[1].trim(), match[2].trim()];
+    return [rest.trim(), void 0];
+  }
+  function splitArgs(raw) {
+    const args = [];
+    let current = "";
+    let inStr = false;
+    let quote = "";
+    let escaped = false;
+    let depth = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (inStr) {
+        current += ch;
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === quote) inStr = false;
+      } else if (ch === '"' || ch === "'") {
+        inStr = true;
+        quote = ch;
+        current += ch;
+      } else if (ch === "(" || ch === "[" || ch === "{") {
+        depth++;
+        current += ch;
+      } else if (ch === ")" || ch === "]" || ch === "}") {
+        if (depth > 0) depth--;
+        current += ch;
+      } else if ((ch === " " || ch === "	") && depth === 0) {
+        if (current) {
+          args.push(current);
+          current = "";
+        }
+      } else {
+        current += ch;
+      }
+    }
+    if (current) args.push(current);
+    return args;
+  }
+  function toText(value) {
+    if (value === null || value === void 0) return "";
+    if (typeof value === "object") return JSON.stringify(value);
+    return String(value);
+  }
+  function finish(result, target, locals) {
+    if (target) assignPath2(target, result, locals);
+    return result;
+  }
+  var strLowerCommand = {
+    prefix: ["str.lower"],
+    signature: "str.lower <expr> [as <var>]",
+    description: "Convert a value to a lowercase string",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.lower ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(10));
+      if (!expr) return void 0;
+      const result = toText(evaluateExpression2(expr, buildScope(locals))).toLowerCase();
+      return finish(result, target, locals);
+    }
+  };
+  var strTrimCommand = {
+    prefix: ["str.trim"],
+    signature: "str.trim <expr> [as <var>]",
+    description: "Remove leading and trailing whitespace from a string",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.trim ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(9));
+      if (!expr) return void 0;
+      const result = toText(evaluateExpression2(expr, buildScope(locals))).trim();
+      return finish(result, target, locals);
+    }
+  };
+  var strContainsCommand = {
+    prefix: ["str.contains"],
+    signature: "str.contains <haystack> <needle> [as <var>]",
+    description: "Check whether a string contains a substring",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.contains ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(13));
+      const args = splitArgs(expr);
+      if (args.length < 2) return void 0;
+      const scope = buildScope(locals);
+      const hay = toText(evaluateExpression2(args[0], scope));
+      const needle = toText(evaluateExpression2(args.slice(1).join(" "), scope));
+      return finish(hay.includes(needle), target, locals);
+    }
+  };
+  var strSplitCommand = {
+    prefix: ["str.split"],
+    signature: "str.split <text> [separator] [as <var>]",
+    description: "Split a string on whitespace or an explicit separator into an array",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.split ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(10));
+      const args = splitArgs(expr);
+      if (!args.length) return void 0;
+      const scope = buildScope(locals);
+      const text = toText(evaluateExpression2(args[0], scope));
+      const result = args.length >= 2 ? text.split(toText(evaluateExpression2(args.slice(1).join(" "), scope))) : text.trim() ? text.trim().split(/\s+/) : [];
+      return finish(result, target, locals);
+    }
+  };
+  var strJoinCommand = {
+    prefix: ["str.join"],
+    signature: "str.join <array> [separator] [as <var>]",
+    description: "Join array elements into a single string with an optional separator",
+    handler(statement, locals) {
+      if (!statement.startsWith("str.join ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(9));
+      const args = splitArgs(expr);
+      if (!args.length) return void 0;
+      const scope = buildScope(locals);
+      const list = evaluateExpression2(args[0], scope);
+      const sep = args.length >= 2 ? toText(evaluateExpression2(args.slice(1).join(" "), scope)) : "";
+      const result = Array.isArray(list) ? list.map(toText).join(sep) : "";
+      return finish(result, target, locals);
+    }
+  };
+  var listSortByCommand = {
+    prefix: ["list.sort-by"],
+    signature: "list.sort-by <array> <field> [asc|desc] [as <var>]",
+    description: "Return a new array sorted by a numeric or string object field",
+    handler(statement, locals) {
+      if (!statement.startsWith("list.sort-by ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(13));
+      const args = splitArgs(expr);
+      if (args.length < 2) return void 0;
+      const scope = buildScope(locals);
+      const list = evaluateExpression2(args[0], scope);
+      const field2 = toText(evaluateExpression2(args[1], scope));
+      const dir = args[2] ? toText(evaluateExpression2(args[2], scope)).toLowerCase() : "asc";
+      const mult = dir === "desc" ? -1 : 1;
+      const result = Array.isArray(list) ? [...list].sort((a, b) => {
+        const av = a && typeof a === "object" ? a[field2] : a;
+        const bv = b && typeof b === "object" ? b[field2] : b;
+        if (typeof av === "number" && typeof bv === "number") return (av - bv) * mult;
+        return toText(av).localeCompare(toText(bv)) * mult;
+      }) : [];
+      return finish(result, target, locals);
+    }
+  };
+  var listSliceCommand = {
+    prefix: ["list.slice"],
+    signature: "list.slice <array> <start> [end] [as <var>]",
+    description: "Return a shallow subarray slice from start to optional end index",
+    handler(statement, locals) {
+      if (!statement.startsWith("list.slice ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(11));
+      const args = splitArgs(expr);
+      if (args.length < 2) return void 0;
+      const scope = buildScope(locals);
+      const list = evaluateExpression2(args[0], scope);
+      const start = Number(evaluateExpression2(args[1], scope)) || 0;
+      const end = args[2] !== void 0 ? Number(evaluateExpression2(args[2], scope)) : void 0;
+      const result = Array.isArray(list) ? list.slice(start, end) : [];
+      return finish(result, target, locals);
+    }
+  };
+  var toJsonCommand = {
+    prefix: ["to-json"],
+    signature: "to-json <expr> [as <var>]",
+    description: "Serialize a value to a JSON string",
+    handler(statement, locals) {
+      if (!statement.startsWith("to-json ")) return void 0;
+      const [expr, target] = splitAs(statement.slice(8));
+      if (!expr) return void 0;
+      const value = evaluateExpression2(expr, buildScope(locals));
+      return finish(JSON.stringify(value ?? null), target, locals);
+    }
+  };
+
+  // src/builtins/index.ts
+  var postfixMap = {};
+  var prefixMap = {};
+  var infixMap = {};
+  function registerCommand(cmd) {
+    for (const name2 of cmd.prefix || []) {
+      prefixMap[name2] = cmd;
+    }
+    for (const name2 of cmd.postfix || []) {
+      postfixMap[name2] = cmd;
+    }
+    for (const name2 of cmd.infix || []) {
+      infixMap[name2] = cmd;
+    }
+  }
+  registerCommand(logCommand);
+  registerCommand(deleteCommand);
+  registerCommand(invertCommand);
+  registerCommand(incrementCommand);
+  registerCommand(decrementCommand);
+  registerCommand(swapCommand);
+  registerCommand(stopCommand);
+  registerCommand(pushCommand);
+  registerCommand(maxCommand);
+  registerCommand(minCommand);
+  registerCommand(delayCommand);
+  registerCommand(uniqueCommand);
+  registerCommand(sumCommand);
+  registerCommand(randomizeCommand);
+  registerCommand(countCommand);
+  registerCommand(flattenCommand);
+  registerCommand(avgCommand);
+  registerCommand(cloneCommand);
+  registerCommand(startTimerCommand);
+  registerCommand(stopTimerCommand);
+  registerCommand(parseJsonCommand);
+  registerCommand(fetchCommand);
+  registerCommand(fetchJsonCommand);
+  registerCommand(locationCommand);
+  registerCommand(strLowerCommand);
+  registerCommand(strTrimCommand);
+  registerCommand(strContainsCommand);
+  registerCommand(strSplitCommand);
+  registerCommand(strJoinCommand);
+  registerCommand(listSortByCommand);
+  registerCommand(listSliceCommand);
+  registerCommand(toJsonCommand);
+  function handleWhen(statement, locals) {
+    const whenIndex = statement.lastIndexOf(" when ");
+    if (whenIndex === -1) return statement;
+    const conditionExpr = statement.slice(whenIndex + 6).trim();
+    const commandPart = statement.slice(0, whenIndex).trim();
+    const condResult = Boolean(evaluateExpression2(conditionExpr, buildScope(locals)));
+    return condResult ? commandPart : null;
+  }
+  function handleBuiltin(statement, locals) {
+    const cmd = getPrefixCmd(statement, locals) || getInfixCmd(statement, locals) || getPostfixCmd(statement, locals);
+    if (!cmd) return void 0;
+    const processed = handleWhen(statement, locals);
+    if (processed === null) return NO_ACTION;
+    const result = cmd.handler(processed, locals);
+    return result !== void 0 ? result : false;
+  }
+  function getPrefixCmd(statement, locals) {
+    const trimmed = statement.trim();
+    const firstSpace = trimmed.indexOf(" ");
+    const cmdName = firstSpace === -1 ? trimmed : trimmed.slice(0, firstSpace);
+    return prefixMap[cmdName];
+  }
+  function getInfixCmd(statement, locals) {
+    const whenIdx = statement.lastIndexOf(" when ");
+    const everythingBeforeWhen = whenIdx !== -1 ? statement.slice(0, whenIdx) : statement;
+    const parts = everythingBeforeWhen.split(" ");
+    for (const part of parts) {
+      if (infixMap[part]) {
+        return infixMap[part];
+      }
+    }
+    return void 0;
+  }
+  function getPostfixCmd(statement, locals) {
+    const whenIdx = statement.lastIndexOf(" when ");
+    const everythingBeforeWhen = whenIdx !== -1 ? statement.slice(0, whenIdx).trim() : statement.trim();
+    for (const cmd of Object.values(postfixMap)) {
+      if (cmd.postfix?.some((cmd2) => everythingBeforeWhen.endsWith(cmd2))) {
+        return cmd;
+      }
+    }
+    return void 0;
+  }
+
   // src/pixel3d/enhanced_lighting.ts
   var TILE = 4;
   var GLASS_TINT = 15780225;
@@ -13259,6 +13450,69 @@ var __RunePixel3DRuntime = (() => {
   }
 
   // src/statement.ts
+  var previews = /* @__PURE__ */ new WeakMap();
+  function browserAction(s, locals) {
+    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|focus)\((.*)\)$/.exec(s);
+    if (!match) return false;
+    const scope = buildScope(locals, s);
+    const args = match[3].trim() ? splitTopLevel2(match[3], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
+    const context = ctx();
+    if (match[1] === "file.read_text") {
+      const input = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
+      const file = input && input instanceof HTMLInputElement ? input.files?.[0] : void 0;
+      if (file && input instanceof HTMLInputElement) {
+        input.value = "";
+        const send = (result) => withContext(context, () => context.app.invokeAction(String(args[1]), [result, args[2]]));
+        void file.text().then(send, () => send(null));
+      }
+      return true;
+    }
+    if (match[1] === "focus") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => document.getElementById(String(args[0]))?.focus());
+      return true;
+    }
+    if (typeof document === "undefined") return true;
+    let preview = previews.get(context);
+    if (!preview) {
+      preview = new AudioPreview();
+      previews.set(context, preview);
+    }
+    switch (match[2]) {
+      case "configure":
+        preview.configure(args[0] ?? {}, Number(args[1]), Number(args[2]), String(args[3] ?? ""));
+        break;
+      case "note":
+        preview.note(args[0], Number(args[1]));
+        break;
+      case "hold":
+        preview.hold(String(args[0]), args[1]);
+        break;
+      case "release":
+        preview.release(String(args[0]));
+        break;
+      case "mute":
+        preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []);
+        break;
+      case "steps":
+        preview.updateSteps(args[0]);
+        break;
+      case "play":
+        preview.play(args[0], (step, phase) => withContext(context, () => context.app.invokeAction(String(args[1]), [step, phase])));
+        break;
+      case "on_suspend":
+        preview.onSuspend(() => withContext(context, () => context.app.invokeAction(String(args[0]), [])));
+        break;
+      case "stop_loop":
+        preview.stopLoop();
+        break;
+      case "stop":
+        preview.stop();
+        break;
+      default:
+        throw new Error(`Unknown audio preview action: ${match[2]}`);
+    }
+    return true;
+  }
   function assignPath2(pathExpr, value, locals) {
     const segments = splitPathSegments2(pathExpr);
     if (!segments.length) return;
@@ -13455,6 +13709,7 @@ var __RunePixel3DRuntime = (() => {
       ctx().app.invokeAction(match[1], args, locals);
       return true;
     }
+    if (browserAction(trimmed, locals)) return true;
     if (trimmed.startsWith("sound ") || trimmed.startsWith("sound.") || trimmed.startsWith("play_sound(")) {
       let soundName = "";
       let argVal = void 0;
@@ -15044,7 +15299,13 @@ var __RunePixel3DRuntime = (() => {
       }
       return (scope) => pathFn(scope);
     }
-    const core = compileCoreExpression(trimmed);
+    const context = currentContext();
+    const core = compileCoreExpression(trimmed, (name2) => {
+      if (!context) return void 0;
+      const helper = callableName(name2, "helper");
+      if (!context.helperDefinitions[helper]) return void 0;
+      return (scope, args) => callHelper(helper, args, scope, nextDepth);
+    });
     if (core) return core;
     if (trimmed.startsWith('"')) {
       try {

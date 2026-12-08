@@ -28,7 +28,7 @@ const precedence: Record<string, number> = {
 };
 export const coreFunctions: Record<string, (...args: any[]) => any> = {
   abs: Math.abs, floor: Math.floor, ceil: Math.ceil, round: Math.round,
-  min: Math.min, max: Math.max, sqrt: Math.sqrt, pow: Math.pow,
+  min: Math.min, max: Math.max, sqrt: Math.sqrt, pow: Math.pow, ln: Math.log,
   sin: x => Math.sin(x * Math.PI / 180), cos: x => Math.cos(x * Math.PI / 180),
   clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
   range: (start: number, end?: number, step = 1) => {
@@ -379,12 +379,22 @@ function containsLookup(e: Expr): boolean {
 }
 // A conservative rollout in existing web apps: unsupported game/helper syntax
 // stays with the established evaluator. Vect's typed expressions are strict.
-export function compileCoreExpression(source: string): ((scope: Record<string, any>) => any) | null {
+export function compileCoreExpression(
+  source: string,
+  resolveFunction?: (name: string) => ((scope: Record<string, any>, args: unknown[]) => unknown) | undefined,
+): ((scope: Record<string, any>) => any) | null {
   try {
     const ast = parseCoreExpression(source);
+    const extensions = new Map<string, (scope: Record<string, any>, args: unknown[]) => unknown>();
     function supported(e: Expr): boolean {
       if (e.kind === 'call' && !Object.prototype.hasOwnProperty.call(coreFunctions, callName(e.items![0]) || '')) {
         const callee = e.items![0];
+        const name = callName(callee);
+        const extension = name ? resolveFunction?.(name) : undefined;
+        if (name && extension) {
+          extensions.set(name, extension);
+          return e.items.slice(1).every(supported);
+        }
         if (callee.kind !== 'member' || callee.items![1].kind !== 'literal') return false;
         const method = String(callee.items[1].value);
         if (!['push', 'pop', 'join', 'slice', 'concat', 'map', 'filter', 'find', 'findIndex', 'some', 'every', 'includes', 'indexOf', 'split', 'trim', 'startsWith', 'endsWith', 'replace', 'toLowerCase', 'toUpperCase', 'padStart'].includes(method)) return false;
@@ -394,6 +404,11 @@ export function compileCoreExpression(source: string): ((scope: Record<string, a
       return !('items' in e) || e.items.every(supported);
     }
     if (!supported(ast)) return null;
-    return scope => evaluateCoreExpression(ast, scope);
+    if (!extensions.size) return scope => evaluateCoreExpression(ast, scope);
+    return scope => {
+      const functions = { ...coreFunctions };
+      for (const [name, invoke] of extensions) functions[name] = (...args) => invoke(scope, args);
+      return evaluateCoreExpression(ast, scope, functions);
+    };
   } catch { return null; }
 }

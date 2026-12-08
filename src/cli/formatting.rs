@@ -228,6 +228,9 @@ fn compact_expression(source: &str) -> String {
         if word && previous_word && !result.ends_with(' ') {
             result.push(' ');
         }
+        if previous == "return" && matches!(token, "{" | "[" | "(" | "!") && !result.ends_with(' ') {
+            result.push(' ');
+        }
         let unary = matches!(token, "+" | "-")
             && (previous.is_empty()
                 || matches!(
@@ -591,6 +594,14 @@ mod tests {
             }
             assert_eq!(format_source(&formatted, 100).unwrap(), formatted, "{name}");
         }
+    }
+
+    #[test]
+    fn preserves_return_before_collection_literals() {
+        let source = "@Logic/example\nfunc record():\n    return {\"level\": 1}\nfunc items():\n    return [1, 2]\n";
+        let formatted = format_source(source, 100).unwrap();
+        assert!(formatted.contains("return {"));
+        assert!(formatted.contains("return ["));
     }
 
     #[test]

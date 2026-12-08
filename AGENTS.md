@@ -2,6 +2,25 @@
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [knowledge maintenance guide](knowledge/agents/maintenance.md).
 
+## Vectrune application and runtime boundaries
+
+Author application and tool behavior in the app’s Vectrune language files.
+This applies to `.rune`, `.vect`, `.vectrune`, and future Vectrune syntax and
+file types. Keep app state, event actions, rendering, controls, presets,
+storage workflows, and app-specific import and export with the app. Use
+existing language features and host APIs before proposing a runtime change.
+
+Keep the compiler and runtimes independent of individual apps. A runtime
+change should expose a reusable capability, such as audio scheduling, that
+another Vectrune app can call through the same documented interface. An app name,
+selector, boot hook, render exception, or private state contract in shared
+runtime code is a sign the behavior belongs with the app.
+
+When a host capability is missing, identify it explicitly and review its
+application-independent API and tests separately from the app that
+uses it. Before calling an app complete, verify its workflows through language-level
+logic tests and use browser or native tests for host integration behavior.
+
 ## Licensing games, tools, and examples
 
 - Apply the [game license](examples/games/LICENSE.txt) to every standalone game under `examples/`, including prototypes and games that have yet to be published. Prefer `examples/games/` or `examples/ascii/games/`.

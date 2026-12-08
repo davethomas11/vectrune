@@ -1,0 +1,195 @@
+@Logic/voice_modeler
+
+func section_name(raw):
+    local parts = []
+    for text in raw.toLowerCase().split("/"):
+        local slug = regex_replace(text.trim(), "[^a-z0-9_-]+", "_")
+        slug = regex_replace(slug, "^[-_]+|[-_]+$", "")
+        if slug != "":
+            parts.push(slug)
+    return len(parts) > 0 ? parts.join("/") : "voice"
+
+func field_root(model, path, index):
+    if path[0] == "layer" or path[0] == "source":
+        return model.layers[index]
+    return model
+
+func setting_value(model, setting, index):
+    local path = setting.split(".")
+    local value = field_root(model, path, index)
+    local start = path[0] == "layer" ? 1 : 0
+    for key in path.slice(start):
+        value = value[key]
+    return value
+
+func setting_disabled(model, setting, index):
+    local path = setting.split(".")
+    local item = model.layers[index]
+    if path[0] == "layer":
+        if path[1] == "ratio" or path[1] == "detune":
+            return item.source == "noise"
+        if path[1] == "adsr":
+            return !item.envelope
+        if path[1] == "filter" and path[2] != "type":
+            return item.filter.type == "off"
+    if path[0] == "filter" and path[1] != "type":
+        return model.filter.type == "off" or ((path[1] == "start" or path[1] == "attack") and !model.filter.sweep)
+    if path[0] == "vibrato" and path[1] != "enabled":
+        return !model.vibrato.enabled
+    if path[0] == "fm" and path[1] != "enabled":
+        return !model.fm.enabled
+    return false
+
+func patch_error(model):
+    if !model.layers or len(model.layers) == 0 or !model.layers.some(item => item.level > 0):
+        return "Voice needs 1-8 audible layers"
+    local new_envelopes = model.layers.filter(item => item.envelope and item.envelopeName == null)
+    if len(keys(model.envelopes)) + len(new_envelopes) > 8:
+        return "Voice supports at most eight envelopes"
+    if model.fm.enabled and !model.layers.some(item => item.source != "noise" and item.level > 0):
+        return "Voice FM needs an oscillator layer with a positive level"
+    return ""
+
+func compile_patch(model):
+    local voice = {
+        "volume": model.volume,
+        "envelope": model.envelope,
+        "envelopes": deep_clone(model.envelopes),
+        "layers": []
+    }
+    if model.filter.type != "off":
+        voice.filter = {
+            "type": model.filter.type,
+            "cutoff": model.filter.cutoff,
+            "q": model.filter.q,
+            "attack": model.filter.sweep ? model.filter.attack: 0
+        }
+        if model.filter.sweep:
+            voice.filter.start = model.filter.start
+    if model.vibrato.enabled:
+        voice.vibrato = {
+            "rate": model.vibrato.rate,
+            "depth": model.vibrato.depth,
+            "delay": model.vibrato.delay,
+            "attack": model.vibrato.attack
+        }
+    if model.fm.enabled:
+        voice.fm = {"ratio": model.fm.ratio, "depth": model.fm.depth, "envelope": model.fm.envelope}
+    for item, idx in model.layers:
+        local voice_layer = compile_layer(item)
+        if item.envelope:
+            local label = item.envelopeName
+            if label == null:
+                for suffix in range(idx + 1, idx + 10):
+                    if label == null and voice.envelopes["layer_" + suffix] == null:
+                        label = "layer_" + suffix
+            voice_layer.envelope = label
+            voice.envelopes[voice_layer.envelope] = item.adsr
+        voice.layers.push(voice_layer)
+    return voice
+
+func compile_layer(item):
+    local voice_layer = item.source == "noise"
+        ? {"kind": "noise", "level": item.level, "ratio": 1, "detune": 0}
+        : {"kind": "oscillator", "wave": item.source, "ratio": item.ratio, "detune": item.detune, "level": item.level}
+    if item.filter.type != "off":
+        voice_layer.filter = {
+            "type": item.filter.type,
+            "cutoff": item.filter.cutoff,
+            "q": item.filter.q,
+            "attack": 0
+        }
+    return voice_layer
+
+func format_voice(id, model):
+    local voice = compile_patch(model)
+    local out =
+        ["@Voice/" + id, "volume = " + voice.volume, "envelope = " + json.stringify(voice.envelope)]
+    if len(keys(voice.envelopes)) > 0:
+        out.push("envelopes = " + json.stringify(voice.envelopes))
+    if voice.filter:
+        out.push("filter = " + json.stringify(voice.filter))
+    if voice.vibrato:
+        out.push("vibrato = " + json.stringify(voice.vibrato))
+    if voice.fm:
+        out.push("fm = true")
+        out.push("modulator = " + json.stringify(voice.fm))
+    out.push("layers:")
+    for voice_layer in voice.layers:
+        local line = "    noise"
+        if voice_layer.kind == "oscillator":
+            line = "    oscillator " + voice_layer.wave + " ratio=" + voice_layer.ratio + " detune=" + voice_layer.detune
+        line += " level=" + voice_layer.level
+        if voice_layer.envelope:
+            line += " envelope=" + voice_layer.envelope
+        if voice_layer.filter:
+            line += " filter=" + voice_layer.filter.type + " cutoff=" + voice_layer.filter.cutoff + " q=" + voice_layer.filter.q
+        out.push(line)
+    return out.join("\n") + "\n"
+
+func edit_model(model, index, setting, value):
+    local copy = deep_clone(model)
+    local parts = setting.split(".")
+    local field = parts[0]
+    local sub = parts[1]
+    local leaf = parts[2]
+    if field == "layer":
+        if len(parts) == 2:
+            copy.layers[index][sub] = value
+        if len(parts) == 3:
+            copy.layers[index][sub][leaf] = value
+    else if setting == "source":
+        copy.layers[index].source = value
+    else:
+        if len(parts) == 1:
+            copy[field] = value
+        if len(parts) == 2:
+            copy[field][sub] = value
+        if len(parts) == 3:
+            copy[field][sub][leaf] = value
+    return copy
+
+action replaceEdited(model):
+    if mode == "voice":
+        patch = model
+        voice_notice = patch_error(patch)
+    else:
+        pads[pad_index].patch = model
+        pads[pad_index].custom = true
+        voice_notice = patch_error(model)
+    call updateSequence
+
+action editSetting(setting, value):
+    local model = mode == "voice" ? patch : pads[pad_index].patch
+    call replaceEdited edit_model(model, layer, setting, value)
+
+action selectLayer(index, should_focus):
+    layer = index
+    if should_focus:
+        focus(mode + "-layer-" + index)
+
+action addLayer:
+    local model = deep_clone(mode == "voice" ? patch : pads[pad_index].patch)
+    if len(model.layers) < 8:
+        model.layers.push(deep_clone(new_layer))
+        layer = len(model.layers) - 1
+        call replaceEdited model
+        focus(mode + "-layer-" + layer)
+
+action removeLayer:
+    local model = deep_clone(mode == "voice" ? patch : pads[pad_index].patch)
+    if len(model.layers) > 1:
+        model.layers = remove_at(model.layers, layer)
+        layer = min(layer, len(model.layers) - 1)
+        call replaceEdited model
+        focus(mode + "-layer-" + layer)
+
+func envelope_points(env):
+    if !env:
+        return ""
+    local total = max(0.01, env.attack + env.decay + 0.3 + env.release)
+    local peak_x = 4 + 192 * env.attack / total
+    local decay_x = 4 + 192 * (env.attack + env.decay) / total
+    local hold_x = 196 - 192 * env.release / total
+    local sustain_y = 68 - 61 * env.sustain
+    return "4,68 " + peak_x + ",7 " + decay_x + "," + sustain_y + " " + hold_x + "," + sustain_y + " 196,68"

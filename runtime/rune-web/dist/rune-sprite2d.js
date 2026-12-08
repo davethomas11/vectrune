@@ -2762,6 +2762,10 @@ var __RuneSprite2DRuntime = (() => {
   function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1) {
     scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false);
   }
+  function holdModeledVoice(ctx2, voice, frequency, destination, gain) {
+    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true) ?? (() => {
+    });
+  }
   function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held) {
     if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
       throw new Error("Voice needs a positive finite pitch and note duration");
@@ -5342,6 +5346,7 @@ var __RuneSprite2DRuntime = (() => {
     max: Math.max,
     sqrt: Math.sqrt,
     pow: Math.pow,
+    ln: Math.log,
     sin: (x) => Math.sin(x * Math.PI / 180),
     cos: (x) => Math.cos(x * Math.PI / 180),
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
@@ -5823,11 +5828,17 @@ var __RuneSprite2DRuntime = (() => {
   function containsLookup(e) {
     return e.kind === "lookup" || e.kind === "member" && containsLookup(e.items[0]);
   }
-  function compileCoreExpression(source) {
+  function compileCoreExpression(source, resolveFunction) {
     try {
       let supported2 = function(e) {
         if (e.kind === "call" && !Object.prototype.hasOwnProperty.call(coreFunctions, callName(e.items[0]) || "")) {
           const callee = e.items[0];
+          const name2 = callName(callee);
+          const extension = name2 ? resolveFunction?.(name2) : void 0;
+          if (name2 && extension) {
+            extensions.set(name2, extension);
+            return e.items.slice(1).every(supported2);
+          }
           if (callee.kind !== "member" || callee.items[1].kind !== "literal") return false;
           const method = String(callee.items[1].value);
           if (!["push", "pop", "join", "slice", "concat", "map", "filter", "find", "findIndex", "some", "every", "includes", "indexOf", "split", "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart"].includes(method)) return false;
@@ -5838,8 +5849,14 @@ var __RuneSprite2DRuntime = (() => {
       };
       var supported = supported2;
       const ast = parseCoreExpression(source);
+      const extensions = /* @__PURE__ */ new Map();
       if (!supported2(ast)) return null;
-      return (scope) => evaluateCoreExpression(ast, scope);
+      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope);
+      return (scope) => {
+        const functions = { ...coreFunctions };
+        for (const [name2, invoke] of extensions) functions[name2] = (...args) => invoke(scope, args);
+        return evaluateCoreExpression(ast, scope, functions);
+      };
     } catch {
       return null;
     }
@@ -10764,6 +10781,180 @@ var __RuneSprite2DRuntime = (() => {
     } while (true);
   }
 
+  // src/audio_preview.ts
+  var AudioPreview = class {
+    constructor() {
+      this.bus = null;
+      this.channels = /* @__PURE__ */ new Map();
+      this.loopChannels = /* @__PURE__ */ new Map();
+      this.muted = /* @__PURE__ */ new Set();
+      this.held = /* @__PURE__ */ new Map();
+      this.origin = 0;
+      this.scheduled = 0;
+      this.frame = 0;
+      this.outputGain = 1;
+      this.scopeId = "";
+      this.effectsKey = "";
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.suspend();
+      });
+      window.addEventListener("pagehide", () => this.suspend());
+      window.addEventListener("blur", () => this.suspend());
+    }
+    onSuspend(callback) {
+      this.suspended = callback;
+    }
+    suspend() {
+      this.stop();
+      this.suspended?.();
+    }
+    configure(effects, bpm, gain, scopeId = "", start) {
+      const audio = getAudioContext();
+      if (!audio) return;
+      this.scopeId = scopeId;
+      this.outputGain = Math.max(0, Math.min(Number.isFinite(gain) ? gain : 1, 1));
+      if (!this.analyser) {
+        this.analyser = audio.createAnalyser();
+        this.analyser.fftSize = 1024;
+        this.input = audio.createGain();
+        const limiter = audio.createDynamicsCompressor();
+        this.analyser.connect(limiter);
+        limiter.connect(audio.destination);
+      }
+      const input = this.input;
+      input.gain.value = this.outputGain;
+      const key2 = JSON.stringify([effects, bpm]);
+      if (key2 !== this.effectsKey || start !== void 0) {
+        input.disconnect();
+        this.bus?.cleanup();
+        this.bus = buildMusicEffectsBus(audio, { effects }, ["lead"], this.analyser, { start: start ?? audio.currentTime, bpm });
+        input.connect(this.bus?.channelGains.lead ?? this.analyser);
+        this.effectsKey = key2;
+      }
+      if (scopeId && !this.frame) this.paint();
+    }
+    output(audio, channel, loop) {
+      if (!this.input) this.configure({}, 120, this.outputGain);
+      const mixer = loop ? this.loopChannels : this.channels;
+      let out = mixer.get(channel);
+      if (!out) {
+        out = audio.createGain();
+        out.connect(this.input);
+        mixer.set(channel, out);
+      }
+      return out;
+    }
+    mute(channels2) {
+      this.muted = new Set(channels2);
+      for (const [name2, gain] of [...this.channels, ...this.loopChannels]) {
+        gain.gain.setTargetAtTime(this.muted.has(name2) ? 0 : 1, gain.context.currentTime, 5e-3);
+      }
+    }
+    hit(audio, note, time, gate, loop = false) {
+      if (this.muted.has(note.channel)) return;
+      validateVoice(note.voice);
+      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop));
+    }
+    note(note, gate) {
+      const audio = getAudioContext();
+      if (audio) this.hit(audio, note, audio.currentTime, gate);
+    }
+    hold(id, note) {
+      if (this.held.has(id) || this.muted.has(note.channel)) return;
+      const audio = getAudioContext();
+      if (!audio) return;
+      validateVoice(note.voice);
+      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42));
+    }
+    release(id) {
+      this.held.get(id)?.();
+      this.held.delete(id);
+    }
+    releaseAll() {
+      for (const id of this.held.keys()) this.release(id);
+    }
+    play(sequence, stepChanged) {
+      this.stopLoop();
+      const audio = getAudioContext();
+      if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
+      this.origin = audio.currentTime + 0.035;
+      this.configure(sequence.effects, sequence.bpm, sequence.gain, this.scopeId, this.origin);
+      this.sequence = sequence;
+      this.scheduled = 0;
+      let prior = -2;
+      const tick = () => {
+        const active2 = this.sequence;
+        const stepDuration = 15 / active2.bpm;
+        const position = Math.floor((audio.currentTime - this.origin) / stepDuration);
+        const step = position < 0 ? -1 : position % active2.steps.length;
+        if (step !== prior) {
+          prior = step;
+          stepChanged(step, this.bus?.filterPhase?.());
+        }
+        this.scheduled = Math.max(this.scheduled, position + 1);
+        while (this.origin + this.scheduled * stepDuration < audio.currentTime + 0.08) {
+          const notes = active2.steps[this.scheduled % active2.steps.length];
+          const time = this.origin + this.scheduled++ * stepDuration;
+          for (const note of notes) this.hit(audio, note, time, stepDuration, true);
+        }
+      };
+      tick();
+      this.timer = setInterval(tick, 25);
+    }
+    updateSteps(steps) {
+      if (this.sequence && steps.length === this.sequence.steps.length) this.sequence.steps = steps;
+    }
+    stopLoop() {
+      if (this.timer !== void 0) clearInterval(this.timer);
+      this.timer = void 0;
+      this.sequence = void 0;
+      for (const channel of this.loopChannels.values()) channel.disconnect();
+      this.loopChannels.clear();
+    }
+    stop() {
+      this.releaseAll();
+      this.stopLoop();
+      for (const channel of this.channels.values()) channel.disconnect();
+      this.channels.clear();
+      this.muted.clear();
+      this.effectsKey = "";
+      this.bus?.cleanup();
+      this.bus = null;
+      this.input?.disconnect();
+      if (this.frame) cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+    paint() {
+      const analyser = this.analyser;
+      const samples = new Float32Array(analyser.fftSize);
+      const draw = () => {
+        const canvas = document.getElementById(this.scopeId);
+        if (!(canvas instanceof HTMLCanvasElement)) {
+          this.frame = 0;
+          return;
+        }
+        const context = canvas.getContext("2d");
+        const width = canvas.width;
+        const height = canvas.height;
+        analyser.getFloatTimeDomainData(samples);
+        if (context) {
+          const begin = Math.max(0, samples.findIndex((value, i) => i > 0 && samples[i - 1] < 0 && value >= 0));
+          context.clearRect(0, 0, width, height);
+          context.beginPath();
+          context.strokeStyle = getComputedStyle(canvas).color;
+          for (let x = 0; x < width; x++) {
+            const y = height / 2 - samples[(begin + Math.floor(x / width * 450)) % samples.length] * height / 2;
+            if (x === 0) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.stroke();
+        }
+        this.frame = requestAnimationFrame(draw);
+      };
+      this.frame = requestAnimationFrame(draw);
+    }
+  };
+
   // src/builtins/command.ts
   var STOP = "stop";
   var NO_ACTION = "do_not_action";
@@ -12543,6 +12734,69 @@ var __RuneSprite2DRuntime = (() => {
   }
 
   // src/statement.ts
+  var previews = /* @__PURE__ */ new WeakMap();
+  function browserAction(s, locals) {
+    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|focus)\((.*)\)$/.exec(s);
+    if (!match) return false;
+    const scope = buildScope(locals, s);
+    const args = match[3].trim() ? splitTopLevel2(match[3], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
+    const context = ctx();
+    if (match[1] === "file.read_text") {
+      const input = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
+      const file = input && input instanceof HTMLInputElement ? input.files?.[0] : void 0;
+      if (file && input instanceof HTMLInputElement) {
+        input.value = "";
+        const send = (result) => withContext(context, () => context.app.invokeAction(String(args[1]), [result, args[2]]));
+        void file.text().then(send, () => send(null));
+      }
+      return true;
+    }
+    if (match[1] === "focus") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => document.getElementById(String(args[0]))?.focus());
+      return true;
+    }
+    if (typeof document === "undefined") return true;
+    let preview = previews.get(context);
+    if (!preview) {
+      preview = new AudioPreview();
+      previews.set(context, preview);
+    }
+    switch (match[2]) {
+      case "configure":
+        preview.configure(args[0] ?? {}, Number(args[1]), Number(args[2]), String(args[3] ?? ""));
+        break;
+      case "note":
+        preview.note(args[0], Number(args[1]));
+        break;
+      case "hold":
+        preview.hold(String(args[0]), args[1]);
+        break;
+      case "release":
+        preview.release(String(args[0]));
+        break;
+      case "mute":
+        preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []);
+        break;
+      case "steps":
+        preview.updateSteps(args[0]);
+        break;
+      case "play":
+        preview.play(args[0], (step, phase) => withContext(context, () => context.app.invokeAction(String(args[1]), [step, phase])));
+        break;
+      case "on_suspend":
+        preview.onSuspend(() => withContext(context, () => context.app.invokeAction(String(args[0]), [])));
+        break;
+      case "stop_loop":
+        preview.stopLoop();
+        break;
+      case "stop":
+        preview.stop();
+        break;
+      default:
+        throw new Error(`Unknown audio preview action: ${match[2]}`);
+    }
+    return true;
+  }
   function assignPath2(pathExpr, value, locals) {
     const segments = splitPathSegments2(pathExpr);
     if (!segments.length) return;
@@ -12739,6 +12993,7 @@ var __RuneSprite2DRuntime = (() => {
       ctx().app.invokeAction(match[1], args, locals);
       return true;
     }
+    if (browserAction(trimmed, locals)) return true;
     if (trimmed.startsWith("sound ") || trimmed.startsWith("sound.") || trimmed.startsWith("play_sound(")) {
       let soundName = "";
       let argVal = void 0;
@@ -14328,7 +14583,13 @@ var __RuneSprite2DRuntime = (() => {
       }
       return (scope) => pathFn(scope);
     }
-    const core = compileCoreExpression(trimmed);
+    const context = currentContext();
+    const core = compileCoreExpression(trimmed, (name2) => {
+      if (!context) return void 0;
+      const helper = callableName(name2, "helper");
+      if (!context.helperDefinitions[helper]) return void 0;
+      return (scope, args) => callHelper(helper, args, scope, nextDepth);
+    });
     if (core) return core;
     if (trimmed.startsWith('"')) {
       try {

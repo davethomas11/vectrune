@@ -1,0 +1,99 @@
+@Logic/voice_modeler
+
+func compile_fx(rack):
+    local out = {}
+    for key in keys(rack):
+        if rack[key].enabled and key != "filter":
+            local entry = {}
+            for field in keys(rack[key]):
+                if field != "enabled":
+                    entry[field] = rack[key][field]
+            out[key] = entry
+    if rack.filter and rack.filter.enabled:
+        local f = rack.filter
+        out.filter = {"type": f.type, "cutoff": f.cutoff, "q": f.q}
+        if f.lfo.enabled:
+            out.filter.lfo = {"depth": f.lfo.depth, "wave": f.lfo.wave}
+            if f.lfo.sync:
+                out.filter.lfo.division = f.lfo.division
+            else:
+                out.filter.lfo.rate = f.lfo.rate
+    return out
+
+func format_score(id, voice, rack, bpm):
+    local name = id + "_fx"
+    local out = [voice]
+    if len(keys(rack)) > 0:
+        out.push("@AudioEffects/" + name)
+        for key in keys(rack):
+            out.push(key + " = " + json.stringify(rack[key], null, 2))
+        out.push("")
+    out.push("@Music/" + replace_all(id, "/", "_") + "_preview")
+    out.push("tempo = " + bpm)
+    out.push("bars = 1")
+    out.push("instruments = " + json.stringify({"lead": "voice:" + id}))
+    if len(keys(rack)) > 0:
+        out.push("effects = " + json.stringify(name))
+    out.push("lead:")
+    out.push("    C4:4 E4:4 G4:4 C5:4")
+    return out.join("\n") + "\n"
+
+func fx_value(rack, setting):
+    local value = rack
+    for key in setting.split(".").slice(1):
+        value = value[key]
+    return value
+
+func fx_disabled(rack, setting):
+    local path = setting.split(".")
+    if path[1] == "filter" and path[2] == "lfo":
+        return !rack.filter.enabled or (path[3] != "enabled" and !rack.filter.lfo.enabled)
+    return path[2] != "enabled" and !rack[path[1]].enabled
+
+action editEffect(setting, value):
+    local path = setting.split(".")
+    local rack_key = path[1]
+    local field = path[2]
+    local sub = path[3]
+    if len(path) == 4:
+        effects[rack_key][field][sub] = value
+    else:
+        effects[rack_key][field] = value
+    call refreshPreview
+
+func lfo_active(rack):
+    return rack.filter and rack.filter.enabled and rack.filter.lfo.enabled
+
+func lfo_hz(lfo, bpm):
+    if !lfo.sync:
+        return lfo.rate
+    local match = regex_match(lfo.division, "^1/([0-9]+)([TD]?)$")
+    if !match:
+        return 1
+    local factor = match[2] == "T" ? 1.5 : (match[2] == "D" ? 2 / 3 : 1)
+    return bpm * to_number(match[1]) * factor / 240
+
+func lfo_label(rack, bpm):
+    if !lfo_active(rack):
+        return "Off"
+    local lfo = rack.filter.lfo
+    local rate = round_to(lfo_hz(lfo, bpm), 2)
+    local label = lfo.sync ? lfo.division + " · " + bpm + " BPM · " : ""
+    return label + rate + " Hz · ±" + lfo.depth + " oct"
+
+func lfo_points(rack):
+    if !lfo_active(rack):
+        return "0,36 200,36"
+    local lfo = rack.filter.lfo
+    local points = []
+    for step in range(41):
+        local t = step / 40
+        local y = sin(t * 360)
+        if lfo.wave == "triangle":
+            y = 1 - 4 * abs(t - 0.5)
+        if lfo.wave == "square":
+            y = t < 0.5 ? 1 : -1
+        if lfo.wave == "sawtooth":
+            y = 2 * t - 1
+        points.push((step * 5) + "," + round_to(36 - 8 * lfo.depth * y, 1))
+    return points.join(" ")

@@ -1,7 +1,8 @@
 import { downloadText, copyText } from './effects';
 import { requestDataSource, type Packet } from './datasource';
 import type { MeshOperation } from './staticmesh';
-import { withContext } from './context';
+import { withContext, type RuneContext } from './context';
+import { AudioPreview } from './audio_preview';
 // ============================================================================
 // Statement execution — actions, assignments, mutations
 // ============================================================================
@@ -22,6 +23,53 @@ import { editStudioTrack, placeStudioNote, STUDIO_STEP_IDS_PER_VOICE, STUDIO_STR
 import { drawPixel3DView, type Pixel3DScene } from './pixel3d_view';
 import { entityMoved, entitiesChanged } from './pixel3d/entities';
 import { callableName, moduleState } from './modular';
+
+const previews = new WeakMap<RuneContext, AudioPreview>();
+
+function browserAction(s: string, locals: Record<string, unknown>): boolean {
+  const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|focus)\((.*)\)$/.exec(s);
+  if (!match) return false;
+  const scope = buildScope(locals, s);
+  const args = match[3].trim() ? splitTopLevel(match[3], ',').map(arg => evaluateExpression(arg, scope)) : [];
+  const context = ctx();
+  if (match[1] === 'file.read_text') {
+    const input = typeof document === 'undefined' ? null : document.getElementById(String(args[0]));
+    const file = input && input instanceof HTMLInputElement ? input.files?.[0] : undefined;
+    if (file && input instanceof HTMLInputElement) {
+      input.value = '';
+      const send = (result: string | null) => withContext(context, () =>
+        context.app.invokeAction(String(args[1]), [result, args[2]]));
+      void file.text().then(send, () => send(null));
+    }
+    return true;
+  }
+  if (match[1] === 'focus') {
+    if (typeof document !== 'undefined') requestAnimationFrame(() => document.getElementById(String(args[0]))?.focus());
+    return true;
+  }
+  if (typeof document === 'undefined') return true;
+  let preview = previews.get(context);
+  if (!preview) {
+    preview = new AudioPreview();
+    previews.set(context, preview);
+  }
+  switch (match[2]) {
+    case 'configure': preview.configure((args[0] ?? {}) as Parameters<AudioPreview["configure"]>[0], Number(args[1]), Number(args[2]), String(args[3] ?? "")); break;
+    case 'note': preview.note(args[0] as Parameters<AudioPreview["note"]>[0], Number(args[1])); break;
+    case 'hold': preview.hold(String(args[0]), args[1] as Parameters<AudioPreview["hold"]>[1]); break;
+    case 'release': preview.release(String(args[0])); break;
+    case 'mute': preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []); break;
+    case 'steps': preview.updateSteps(args[0] as Parameters<AudioPreview["updateSteps"]>[0]); break;
+    case 'play': preview.play(args[0] as Parameters<AudioPreview["play"]>[0], (step, phase) => withContext(context, () =>
+      context.app.invokeAction(String(args[1]), [step, phase]))); break;
+    case 'on_suspend': preview.onSuspend(() => withContext(context, () =>
+      context.app.invokeAction(String(args[0]), []))); break;
+    case 'stop_loop': preview.stopLoop(); break;
+    case 'stop': preview.stop(); break;
+    default: throw new Error(`Unknown audio preview action: ${match[2]}`);
+  }
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // assignPath — set a value at a dotted/bracketed path
@@ -291,6 +339,8 @@ export function executeStatement(
     ctx().app.invokeAction(match[1], args, locals);
     return true;
   }
+
+  if (browserAction(trimmed, locals)) return true;
 
   // Retro audio playback: sound "laser", sound.play("laser"), sound.explosion
   if (trimmed.startsWith('sound ') || trimmed.startsWith('sound.') || trimmed.startsWith('play_sound(')) {

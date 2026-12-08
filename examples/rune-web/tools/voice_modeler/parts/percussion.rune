@@ -1,6 +1,6 @@
 @Component/VoicePercussionPanel
 view:
-    div #percussion-panel .rack-panel role=tabpanel aria-labelledby=percussion-tab hidden=true:
+    div #percussion-panel .rack-panel role=tabpanel aria-labelledby=percussion-tab hidden="{mode != 'percussion'}":
         section .module:
             header .module-head .roll-head:
                 div:
@@ -9,20 +9,29 @@ view:
                 div .patch-controls:
                     label .field:
                         span "Kit name"
-                        input data-kit-name=true type=text value=machine_kit maxlength=48 spellcheck=false
+                        input data-kit-name=true type=text value="{kit_name}" on_input="editKitName(this.value)" maxlength=48 spellcheck=false
                     label .field:
                         span "Pad type"
-                        select data-drum-type=true
+                        select data-drum-type=true change="setPadType(this.value)":
+                            for item in drum_templates:
+                                option value="{item.kind}" selected="{item.kind == pad_type}" "{item.label}"
                     label .field:
                         span "New pad name"
-                        input type=text data-new-pad-name=true maxlength=48 spellcheck=false
-                    button type=button data-add-drum=true "Add pad"
-            div .drum-pads data-drum-pads=true role=group aria-label="Drum pads"
+                        input type=text data-new-pad-name=true value="{new_pad_name}" on_input="setNewPadName(this.value)" maxlength=48 spellcheck=false
+                    button type=button data-add-drum=true click="addPad" disabled="{pads.length >= 64}" "Add pad"
+            div .drum-pads data-drum-pads=true role=group aria-label="Drum pads":
+                for row in range(pads.length):
+                    div .drum-pad-card data-key="rack-pad-{row}":
+                        button .drum-pad {.is-silenced when inaudible(pads, pads[row])} id="pad-{row}" type=button data-drum-kind="{pads[row].kind}" aria-pressed="{row == pad_index}" click="hitPad(row)":
+                            span "{pads[row].label}"
+                            if row < 9:
+                                kbd "{row + 1}"
+                        DrumMonitor row="{row}" compact=false
             div .drum-editor:
                 label .field:
                     span "Pad name"
-                    input data-pad-name=true type=text maxlength=48 spellcheck=false
-                h3 data-drum-label=true "Kick"
+                    input data-pad-name=true type=text maxlength=48 spellcheck=false value="{active_pad.label}" change="renamePad(this.value)" data-handle-keys=Enter on_keydown="commitPadName(this.value, event.key)"
+                h3 data-drum-label=true "{active_pad.label}"
                 div .knobs data-drum-quick=true:
                     VoiceKnob title="Pitch" setting="pitch" min="11" max="120" step="1"
                     VoiceKnob title="Decay" setting="decay" min="0.02" max="1.4" step="0.01"
@@ -30,9 +39,9 @@ view:
                     VoiceKnob title="Snap" setting="snap" min="0" max="1" step="0.01"
                     VoiceKnob title="Level" setting="level" min="0" max="0.5" step="0.01"
                 div .layer-actions:
-                    button type=button data-duplicate-drum=true "Duplicate pad"
-                    button type=button data-remove-drum=true "Remove pad"
-        details .module .drum-advanced data-drum-advanced=true:
+                    button type=button data-duplicate-drum=true click="duplicatePad" disabled="{pads.length >= 64}" "Duplicate pad"
+                    button type=button data-remove-drum=true click="removePad" disabled="{pads.length <= 1}" "Remove pad"
+        details .module .drum-advanced data-drum-advanced=true data-preserve-open=true:
             summary "Advanced pad sound"
             VoicePatchEditor fm_id="drum-fm-controls" show_scope=false
         section .module:
@@ -41,27 +50,45 @@ view:
                     h2 "Drum sequencer"
                     p .roll-help "Toggle steps to build a one-bar loop."
                 div .transport:
-                    button .play type=button data-drum-play=true aria-pressed=false "▶ Play beat"
-                    button type=button data-drum-stop=true "■ Stop beat"
+                    button .play type=button data-drum-play=true click="toggleSequence" aria-pressed="{sequence_playing and mode == 'percussion'}" "{sequence_playing and mode == 'percussion' ? '❚❚ Stop loop' : '▶ Play beat'}"
+                    button type=button data-drum-stop=true click="stopSequence" "■ Stop beat"
                     label .bpm-field:
-                        input type=number min=40 max=240 value=112 data-drum-tempo=true aria-label="Drum tempo in BPM"
+                        input type=number min=40 max=240 value="{kit_bpm}" data-drum-tempo=true on_input="setKitTempo(this.value, false)" change="setKitTempo(this.value, true)" aria-label="Drum tempo in BPM"
                         span "BPM"
-                    button type=button data-drum-clear=true "Clear beat"
-                    button type=button data-drum-demo=true "Demo beat"
+                    button type=button data-drum-clear=true click="fillDrums(false)" "Clear beat"
+                    button type=button data-drum-demo=true click="fillDrums(true)" "{restored_beat ? 'Restore imported beat' : 'Demo beat'}"
             div .roll-scroll:
-                div .drum-grid data-drum-grid=true role=group aria-label="Drum step sequencer"
-        details .module .export-module:
+                div .drum-grid data-drum-grid=true role=group aria-label="Drum step sequencer":
+                    span
+                    for step in step_columns:
+                        span .beat-number {.is-current when mode == "percussion" and playhead == step} "{step_labels[step]}"
+                    for row in range(pads.length):
+                        div .drum-lane-header data-key="lane-{row}":
+                            button .drum-lane type=button aria-label="Play {pads[row].label}" click="hitPad(row)" "{pads[row].label}"
+                            DrumMonitor row="{row}" compact=true
+                        for step in step_columns:
+                            button .step-cell .drum-step {.is-beat when step % 4 == 0} {.is-current when mode == "percussion" and playhead == step} id="drum-step-{row}-{step}" type=button data-drum-kind="{pads[row].kind}" aria-label="{pads[row].label}, step {step + 1}" aria-pressed="{pads[row].steps.includes(step)}" tabindex="{drum_focus == 'drum-step-' + row + '-' + step ? 0 : -1}" click="toggleDrum(row, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="moveDrumCell(row, step, event.key)"
+        details .module .export-module data-preserve-open=true:
             summary "Drum kit Rune source"
             div .export-actions:
-                button type=button data-copy-kit=true "Copy kit"
-                button type=button data-save-kit=true "Download kit .rune"
-            textarea data-kit-code=true readonly=true rows=10 aria-label="Generated drum kit Rune source"
+                button type=button data-copy-kit=true click="copyKit" disabled="{kit_source == ''}" "Copy kit"
+                button type=button data-save-kit=true click="saveKit" disabled="{kit_source == ''}" "Download kit .rune"
+            textarea data-kit-code=true readonly=true rows=10 aria-label="Generated drum kit Rune source" "{kit_source}"
             div .import-panel:
                 label .field:
                     span "Paste drum kit Rune source"
-                    textarea data-kit-import=true rows=5 spellcheck=false
+                    textarea data-kit-import=true rows=5 spellcheck=false on_input="readKitSource(this.value)" "{kit_input}"
                 div .export-actions:
-                    input type=file accept=".rune,.vect,text/plain" data-kit-file=true aria-label="Choose drum kit Rune file"
-                    select data-kit-choice=true hidden=true aria-label="Kit and pattern to import"
-                    button type=button data-import-kit=true "Import kit"
-                p .roll-help role=status data-kit-import-status=true
+                    input #kit-file type=file change="readKitFile" accept=".rune,.vect,text/plain" data-kit-file=true aria-label="Choose drum kit Rune file"
+                    select data-kit-choice=true hidden="{kit_choices.length < 2}" aria-label="Kit and pattern to import" change="pickKitImport(this.value)":
+                        for item, index in kit_choices:
+                            option value="{index}" selected="{kit_import_index == index}" "{item.label}"
+                    button type=button data-import-kit=true click="applyKitImport" "Import kit"
+                p .roll-help role=status data-kit-import-status=true "{kit_notice}"
+
+@Component/DrumMonitor
+props: [row, compact]
+view:
+    div .drum-monitor {.drum-monitor-compact when compact == true}:
+        button .drum-mute type=button title=Mute aria-label="Mute {pads[row].label}" aria-pressed="{pads[row].muted == true}" click="monitorPad(row, 'mute')" "{compact == true ? 'M' : 'Mute'}"
+        button .drum-solo type=button title=Solo aria-label="Solo {pads[row].label}" aria-pressed="{pads[row].solo == true}" click="monitorPad(row, 'solo')" "{compact == true ? 'S' : 'Solo'}"

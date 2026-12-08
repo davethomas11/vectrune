@@ -17,50 +17,55 @@ page = voice_modeler
 title = Vectrune Voice Modeler
 description = Build, audition, and export modeled Rune instruments.
 style = voice_modeler
+logic = voice_modeler
+on_mount = init
 view:
-    main .voice-rack data-voice-studio=true:
+    main .voice-rack:
         header .rack-header:
             div:
                 p .rack-brand "VECTRUNE AUDIO"
                 h1 "Voice Modeler"
             div .rack-workspace:
                 div .rack-tabs role=tablist aria-label="Instrument builder":
-                    button #voice-tab type=button role=tab aria-controls=voice-panel aria-selected=true data-rack-tab=voice:
+                    button #voice-tab type=button role=tab aria-controls=voice-panel aria-selected="{mode == 'voice'}" tabindex="{mode == 'voice' ? 0 : -1}" click="switchTab('voice', false)" data-handle-keys="ArrowLeft ArrowRight Home End" on_keydown="tabKey(event.key)" data-rack-tab=voice:
                         span .rack-tab-icon aria-hidden=true "∿"
                         span "Voice"
-                    button #percussion-tab type=button role=tab aria-controls=percussion-panel aria-selected=false tabindex=-1 data-rack-tab=percussion:
+                    button #percussion-tab type=button role=tab aria-controls=percussion-panel aria-selected="{mode == 'percussion'}" tabindex="{mode == 'percussion' ? 0 : -1}" click="switchTab('percussion', false)" data-handle-keys="ArrowLeft ArrowRight Home End" on_keydown="tabKey(event.key)" data-rack-tab=percussion:
                         span .rack-tab-icon aria-hidden=true "▦"
                         span "Percussion"
-                div .patch-controls data-voice-header=true:
+                div .patch-controls data-voice-header=true hidden="{mode != 'voice'}":
                     label .field:
                         span "Preset"
-                        select data-preset=true aria-label=Preset:
+                        select data-preset=true aria-label=Preset change="openPreset(this.value)":
                             optgroup label="Pads & textures":
-                                option value=aurora_pad "Aurora Pad"
-                                option value=bowed_glass "Bowed Glass"
-                                option value=vowel_choir "Vowel Choir"
+                                option value=aurora_pad selected="{preset_id == 'aurora_pad'}" "Aurora Pad"
+                                option value=bowed_glass selected="{preset_id == 'bowed_glass'}" "Bowed Glass"
+                                option value=vowel_choir selected="{preset_id == 'vowel_choir'}" "Vowel Choir"
                             optgroup label="Keys, chimes & plucks":
-                                option value=tine_keys "Tine Keys"
-                                option value=glass_bell "Glass Bell"
-                                option value=fm_bell "FM Bell"
-                                option value=wire_pluck "Wire Pluck"
+                                option value=tine_keys selected="{preset_id == 'tine_keys'}" "Tine Keys"
+                                option value=glass_bell selected="{preset_id == 'glass_bell'}" "Glass Bell"
+                                option value=fm_bell selected="{preset_id == 'fm_bell'}" "FM Bell"
+                                option value=wire_pluck selected="{preset_id == 'wire_pluck'}" "Wire Pluck"
                             optgroup label="Bass & leads":
-                                option value=sub_driver "Sub Driver"
-                                option value=acid_pulse "Acid Pulse"
+                                option value=sub_driver selected="{preset_id == 'sub_driver'}" "Sub Driver"
+                                option value=acid_pulse selected="{preset_id == 'acid_pulse'}" "Acid Pulse"
                             optgroup label="Dubstep":
-                                option value=wobble_sub "Wobble Sub"
-                                option value=razor_growl "Razor Growl"
-                                option value=halfstep_stab "Halfstep Stab"
+                                option value=wobble_sub selected="{preset_id == 'wobble_sub'}" "Wobble Sub"
+                                option value=razor_growl selected="{preset_id == 'razor_growl'}" "Razor Growl"
+                                option value=halfstep_stab selected="{preset_id == 'halfstep_stab'}" "Halfstep Stab"
                             optgroup label="Winds & percussion":
-                                option value=breath_flute "Breath Flute"
-                                option value=dust_snare "Dust Snare"
-                            optgroup label="My presets" data-user-presets=true hidden=true
-                            option value=custom disabled=true "Custom patch"
+                                option value=breath_flute selected="{preset_id == 'breath_flute'}" "Breath Flute"
+                                option value=dust_snare selected="{preset_id == 'dust_snare'}" "Dust Snare"
+                            if saved_presets.length > 0:
+                                optgroup label="My presets" data-user-presets=true:
+                                    for item, i in saved_presets:
+                                        option value="{'saved:' + i}" selected="{preset_id == 'saved:' + i}" "{item.name}"
+                            option value=custom selected="{preset_id == 'custom'}" disabled=true "Custom patch"
                     label .field:
                         span "Voice name"
-                        input data-voice-name=true type=text value=aurora_pad maxlength=48 spellcheck=false
-                    button .save-preset type=button data-save-preset=true "Save preset"
-        div #voice-panel .rack-panel role=tabpanel aria-labelledby=voice-tab:
+                        input data-voice-name=true type=text value="{voice_name}" on_input="renameVoice(this.value)" maxlength=48 spellcheck=false
+                    button .save-preset type=button data-save-preset=true disabled="{voice_error != '' or voice_name.trim() == ''}" click="savePreset" "Save preset"
+        div #voice-panel .rack-panel role=tabpanel aria-labelledby=voice-tab hidden="{mode != 'voice'}":
             VoicePatchEditor fm_id="fm-controls" show_scope=true
             VoiceEffectsRack
             section .module .roll-module:
@@ -69,48 +74,59 @@ view:
                         h2 "Piano roll"
                         p .roll-help "Click a step to place a note. Play live with A W S E D F T G Y H U J K."
                     div .transport:
-                        button .play type=button data-transport=play aria-pressed=false "▶ Play"
-                        button type=button data-transport=stop "■ Stop"
+                        button .play type=button data-transport=play click="toggleSequence" aria-pressed="{sequence_playing and mode == 'voice'}" "{sequence_playing and mode == 'voice' ? '❚❚ Pause' : '▶ Play'}"
+                        button type=button data-transport=stop click="stopSequence" "■ Stop"
                         label .bpm-field:
-                            input type=number min=40 max=240 value=104 data-tempo=true aria-label="Tempo in BPM"
+                            input type=number min=40 max=240 value="{voice_bpm}" on_input="setVoiceTempo(this.value, false)" change="setVoiceTempo(this.value, true)" data-tempo=true aria-label="Tempo in BPM"
                             span "BPM"
-                        button type=button data-transport=clear "Clear"
-                        button type=button data-transport=demo "Demo"
+                        button type=button data-transport=clear click="fillPiano(false)" "Clear"
+                        button type=button data-transport=demo click="fillPiano(true)" "Demo"
                 div .roll-scroll:
-                    div .piano-grid data-roll=true role=group aria-label="Sixteen-step piano roll"
-            details .module .export-module:
+                    div .piano-grid data-roll=true role=group aria-label="Sixteen-step piano roll":
+                        span
+                        for step in step_columns:
+                            span .beat-number {.is-current when mode == "voice" and playhead == step} "{step_labels[step]}"
+                        for midi in [12,11,10,9,8,7,6,5,4,3,2,1,0]:
+                            button .piano-key {.is-sharp when piano_pitches[midi].includes('#')} {.is-playing when values(held_notes).includes(midi)} type=button aria-label="Play {piano_labels[midi]}" on_pointerdown="pressPiano(midi, 'pointer-' + midi)" on_pointerup="releasePiano('pointer-' + midi)" on_pointerleave="releasePiano('pointer-' + midi)" on_pointercancel="releasePiano('pointer-' + midi)":
+                                span "{piano_labels[midi]}"
+                                kbd "{piano_keys.slice(midi, midi + 1)}"
+                            for step in step_columns:
+                                button .step-cell {.is-sharp when piano_pitches[midi].includes('#')} {.is-beat when step % 4 == 0} {.is-current when mode == "voice" and playhead == step} id="piano-step-{midi}-{step}" type=button aria-label="{piano_labels[midi]}, step {step + 1}" aria-pressed="{(piano_steps[step] ?? []).includes(midi)}" tabindex="{piano_focus == 'piano-step-' + midi + '-' + step ? 0 : -1}" click="togglePiano(midi, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="movePianoCell(midi, step, event.key)"
+            details .module .export-module data-preserve-open=true:
                 summary "Rune source"
                 div .export-actions:
-                    button type=button data-copy-voice=true "Copy Rune source"
-                    button type=button data-save-voice=true "Download @Voice .rune"
-                    button type=button data-save-score=true "Download browser score"
-                textarea data-voice-code=true readonly=true rows=10 aria-label="Generated Rune source"
+                    button type=button data-copy-voice=true click="copyVoice" disabled="{voice_error != ''}" "Copy Rune source"
+                    button type=button data-save-voice=true click="saveVoice" disabled="{voice_error != ''}" "Download @Voice .rune"
+                    button type=button data-save-score=true click="saveScore" disabled="{voice_error != ''}" "Download browser score"
+                textarea data-voice-code=true readonly=true rows=10 aria-label="Generated Rune source" "{generated_voice}"
                 div .import-panel:
                     label .field:
                         span "Paste Rune source"
-                        textarea data-voice-import=true rows=5 placeholder="@Voice/name" spellcheck=false
+                        textarea data-voice-import=true rows=5 placeholder="@Voice/name" spellcheck=false on_input="readVoiceSource(this.value)" "{voice_input}"
                     div .export-actions:
                         label .field:
                             span "Or choose a .rune file"
-                            input data-voice-file=true type=file accept=".rune,text/plain"
-                        select data-voice-choice=true hidden=true aria-label="Voice to import"
-                        button type=button data-import-voice=true "Import @Voice"
-                    p .roll-help data-import-status=true role=status
+                            input #voice-file data-voice-file=true type=file change="readVoiceFile" accept=".rune,text/plain"
+                        select data-voice-choice=true hidden="{voice_choices.length < 2}" aria-label="Voice to import" change="pickVoiceImport(this.value)":
+                            for item, i in voice_choices:
+                                option value="{i}" selected="{voice_import_index == i}" "{item.name}"
+                        button type=button data-import-voice=true click="applyVoiceImport" "Import @Voice"
+                    p .roll-help data-import-status=true role=status "{voice_import_notice}"
         VoicePercussionPanel
         footer .rack-footer:
-            span data-rack-status=true role=status "Ready"
-            span data-rack-range=true "C4–C5 / 16 STEPS"
+            span data-rack-status=true role=status "{voice_notice == '' ? 'Ready' : voice_notice}"
+            span data-rack-range=true "{scope_range}"
 
 @Component/VoiceKnob
 props: [title, setting, min, max, step]
 view:
-    label .knob:
+    label .knob hidden="{mode == 'percussion' and !setting.includes('.') and setting != 'pitch' and setting != 'volume' and active_pad.custom}" style="{knob_style(setting, min, max)}":
         span .knob-face:
             span .knob-cap:
                 span .knob-pointer
-            input type=range data-setting="{setting}" min="{min}" max="{max}" step="{step}" aria-label="{title}"
+            input type=range data-global-keys=true data-setting="{setting}" min="{min}" max="{max}" step="{step}" value="{knob_value(setting)}" aria-label="{title}" aria-valuetext="{knob_label(setting)}" disabled="{knob_disabled(setting)}" on_input="changeKnob(setting, this.valueAsNumber)" data-capture-pointer=true on_pointerdown="beginKnob(setting, min, max, step, event.clientY, event.pointerId)" on_pointermove="moveKnob(event.clientY, event.pointerId, event.shiftKey)" on_lostpointercapture="endKnob(event.pointerId)"
         span .knob-name "{title}"
-        output "—"
+        output "{knob_label(setting)}"
 
 @Component/VoiceFilter
 props: [title, prefix]
@@ -118,11 +134,11 @@ view:
     div .filter-controls:
         label .field:
             span "{title}"
-            select data-setting="{prefix}.type":
-                option value=off "Off"
-                option value=lowpass "Low-pass"
-                option value=highpass "High-pass"
-                option value=bandpass "Band-pass"
+            select data-setting="{prefix}.type" change="editSetting(prefix + '.type', this.value)":
+                option value=off selected="{setting_value(edit_patch, prefix + '.type', layer) == 'off'}" "Off"
+                option value=lowpass selected="{setting_value(edit_patch, prefix + '.type', layer) == 'lowpass'}" "Low-pass"
+                option value=highpass selected="{setting_value(edit_patch, prefix + '.type', layer) == 'highpass'}" "High-pass"
+                option value=bandpass selected="{setting_value(edit_patch, prefix + '.type', layer) == 'bandpass'}" "Band-pass"
         div .knobs:
-            VoiceKnob title="Cutoff" setting="{prefix}.cutoff" min="20" max="20000" step="1"
-            VoiceKnob title="Resonance" setting="{prefix}.q" min="0.1" max="10" step="0.1"
+            VoiceKnob title="Cutoff" setting="{prefix + '.cutoff'}" min="20" max="20000" step="1"
+            VoiceKnob title="Resonance" setting="{prefix + '.q'}" min="0.1" max="10" step="0.1"

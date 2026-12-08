@@ -1,6 +1,6 @@
 @Component/VoiceEffectsRack
 view:
-    details .module .effects-rack:
+    details .module .effects-rack data-preserve-open=true:
         summary "Effects rack"
         p .roll-help "Enabled effects appear in the generated Rune source."
         div .effects-modules:
@@ -8,11 +8,11 @@ view:
                 EffectSwitch title="Output filter" effect="filter"
                 label .field:
                     span "Mode"
-                    select data-setting=effects.filter.type:
-                        option value=lowpass "Low-pass"
-                        option value=highpass "High-pass"
-                        option value=bandpass "Band-pass"
-                        option value=notch "Notch"
+                    select data-setting=effects.filter.type disabled="{fx_disabled(effects, 'effects.filter.type')}" change="editEffect('effects.filter.type', this.value)":
+                        option value=lowpass selected="{fx_value(effects, 'effects.filter.type') == 'lowpass'}" "Low-pass"
+                        option value=highpass selected="{fx_value(effects, 'effects.filter.type') == 'highpass'}" "High-pass"
+                        option value=bandpass selected="{fx_value(effects, 'effects.filter.type') == 'bandpass'}" "Band-pass"
+                        option value=notch selected="{fx_value(effects, 'effects.filter.type') == 'notch'}" "Notch"
                 div .knobs:
                     VoiceKnob title="Cutoff" setting="effects.filter.cutoff" min="20" max="20000" step="1"
                     VoiceKnob title="Resonance" setting="effects.filter.q" min="0.1" max="10" step="0.1"
@@ -38,7 +38,7 @@ view:
             section .module:
                 EffectSwitch title="Reverb" effect="reverb"
                 label .check:
-                    input type=checkbox data-setting=effects.reverb.reverse
+                    input type=checkbox data-setting=effects.reverb.reverse checked="{fx_value(effects, 'effects.reverb.reverse') == true}" disabled="{fx_disabled(effects, 'effects.reverb.reverse')}" change="editEffect('effects.reverb.reverse', this.checked)"
                     span "Reverse"
                 div .knobs:
                     VoiceKnob title="Mix" setting="effects.reverb.wet" min="0" max="1" step="0.01"
@@ -51,46 +51,55 @@ view:
                 h3 "Filter modulation"
                 div .lfo-switches:
                     label .check:
-                        input type=checkbox role=switch data-setting=effects.filter.lfo.enabled
+                        input type=checkbox role=switch data-setting=effects.filter.lfo.enabled checked="{fx_value(effects, 'effects.filter.lfo.enabled') == true}" disabled="{fx_disabled(effects, 'effects.filter.lfo.enabled')}" change="editEffect('effects.filter.lfo.enabled', this.checked)"
                         span "Filter LFO"
                     label .check:
-                        input type=checkbox role=switch data-setting=effects.filter.lfo.sync
+                        input type=checkbox role=switch data-setting=effects.filter.lfo.sync checked="{fx_value(effects, 'effects.filter.lfo.sync') == true}" disabled="{fx_disabled(effects, 'effects.filter.lfo.sync')}" change="editEffect('effects.filter.lfo.sync', this.checked)"
                         span "Tempo sync"
             div .lfo-workspace:
                 div .lfo-controls:
                     label .field:
                         span "LFO waveform"
-                        select data-setting=effects.filter.lfo.wave:
-                            option value=sine "Sine"
-                            option value=triangle "Triangle"
-                            option value=square "Square"
-                            option value=sawtooth "Saw"
-                    div data-lfo-rate-control=true:
+                        select data-setting=effects.filter.lfo.wave disabled="{fx_disabled(effects, 'effects.filter.lfo.wave')}" change="editEffect('effects.filter.lfo.wave', this.value)":
+                            option value=sine selected="{fx_value(effects, 'effects.filter.lfo.wave') == 'sine'}" "Sine"
+                            option value=triangle selected="{fx_value(effects, 'effects.filter.lfo.wave') == 'triangle'}" "Triangle"
+                            option value=square selected="{fx_value(effects, 'effects.filter.lfo.wave') == 'square'}" "Square"
+                            option value=sawtooth selected="{fx_value(effects, 'effects.filter.lfo.wave') == 'sawtooth'}" "Saw"
+                    div data-lfo-rate-control=true hidden="{effects.filter.lfo.sync == true}":
                         VoiceKnob title="LFO rate" setting="effects.filter.lfo.rate" min="0.05" max="20" step="0.05"
-                    label .field data-lfo-division-control=true hidden=true:
+                    label .field data-lfo-division-control=true hidden="{!effects.filter.lfo.sync}":
                         span "Beat division"
-                        select data-setting=effects.filter.lfo.division:
+                        select data-setting=effects.filter.lfo.division disabled="{fx_disabled(effects, 'effects.filter.lfo.division')}" change="editEffect('effects.filter.lfo.division', this.value)":
                             optgroup label="Straight":
-                                option value="1/1" "1/1 · Whole"
-                                option value="1/2" "1/2 · Half"
-                                option value="1/4" "1/4 · Quarter"
-                                option value="1/8" "1/8 · Eighth"
-                                option value="1/16" "1/16 · Sixteenth"
-                                option value="1/32" "1/32 · Thirty-second"
+                                option value="1/1" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/1'}" "1/1 · Whole"
+                                option value="1/2" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/2'}" "1/2 · Half"
+                                option value="1/4" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/4'}" "1/4 · Quarter"
+                                option value="1/8" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/8'}" "1/8 · Eighth"
+                                option value="1/16" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/16'}" "1/16 · Sixteenth"
+                                option value="1/32" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/32'}" "1/32 · Thirty-second"
                             optgroup label="Triplet":
-                                option value="1/4T" "1/4T · Quarter triplet"
-                                option value="1/8T" "1/8T · Eighth triplet"
-                                option value="1/16T" "1/16T · Sixteenth triplet"
+                                option value="1/4T" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/4T'}" "1/4T · Quarter triplet"
+                                option value="1/8T" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/8T'}" "1/8T · Eighth triplet"
+                                option value="1/16T" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/16T'}" "1/16T · Sixteenth triplet"
                             optgroup label="Dotted":
-                                option value="1/4D" "1/4D · Dotted quarter"
-                                option value="1/8D" "1/8D · Dotted eighth"
+                                option value="1/4D" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/4D'}" "1/4D · Dotted quarter"
+                                option value="1/8D" selected="{fx_value(effects, 'effects.filter.lfo.division') == '1/8D'}" "1/8D · Dotted eighth"
                     VoiceKnob title="LFO depth" setting="effects.filter.lfo.depth" min="0" max="4" step="0.01"
                 div .lfo-display:
                     div .lfo-display-head:
                         span .module-label "Cutoff modulation"
-                        output .module-label data-lfo-readout=true "Off"
+                        output .module-label data-lfo-readout=true "{lfo_label(effects, voice_bpm)}"
                     div .envelope-plot:
-                        canvas data-lfo-view=true aria-hidden=true
+                        svg data-lfo-view=true aria-hidden=true viewBox="0 0 200 72" preserveAspectRatio=none:
+                            if ready:
+                                polyline points="{lfo_points(effects)}"
+                            if lfo_active(effects) and lfo_phase != null:
+                                if sequence_playing:
+                                    line x1="{lfo_phase * 200}" x2="{lfo_phase * 200}" y1=4 y2=68
+                                else:
+                                    line x1=0 x2=0 y1=4 y2=68:
+                                        animate attributeName=x1 from=0 to=200 dur="{1 / lfo_hz(effects.filter.lfo, voice_bpm)}s" repeatCount=indefinite
+                                        animate attributeName=x2 from=0 to=200 dur="{1 / lfo_hz(effects.filter.lfo, voice_bpm)}s" repeatCount=indefinite
 
 @Component/EffectSwitch
 props: [title, effect]
@@ -98,5 +107,5 @@ view:
     header .module-head:
         h3 "{title}"
         label .effect-switch:
-            input type=checkbox role=switch aria-label="Enable {title}" data-setting="effects.{effect}.enabled"
+            input type=checkbox role=switch aria-label="Enable {title}" data-setting="effects.{effect}.enabled" checked="{effects[effect].enabled == true}" change="editEffect('effects.' + effect + '.enabled', this.checked)"
             span aria-hidden=true

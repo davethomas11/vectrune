@@ -29,6 +29,7 @@ function syncAttributes(fromEl: Element, toEl: Element): void {
   for (const name of fromEl.getAttributeNames()) {
     if (preserveCanvasDims && (name === 'width' || name === 'height')) continue;
     if (name === 'style' && preserveCanvasDims) continue;
+    if (name === 'open' && fromEl.tagName === 'DETAILS' && toEl.hasAttribute('data-preserve-open')) continue;
     if (!toAttrNames.has(name)) {
       fromEl.removeAttribute(name);
     }
@@ -190,8 +191,6 @@ function morphNode(from: Node, to: Node): void {
   if (from.nodeType === 1 && to.nodeType === 1) {
     const fromEl = from as Element;
     const toEl = to as Element;
-    // Voice Studio owns the controls and piano roll after mounting its Rune view.
-    if (fromEl.hasAttribute('data-voice-studio') && toEl.hasAttribute('data-voice-studio')) return;
     syncAttributes(fromEl, toEl);
     // Do not wipe children inside preserved live canvases or active draft textareas
     if (isPreservedCanvas(fromEl)) return;

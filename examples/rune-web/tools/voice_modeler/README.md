@@ -33,4 +33,9 @@ an `@Percussion` pattern, and a `@Music` score that references the pattern.
 Reopen a saved kit from a file or pasted source using **Import kit** under
 **Drum kit Rune source**.
 
+The rack’s state, views, preset library, and score editing and codecs are
+implemented in Rune. The shared Rune-Web audio preview API supplies synthesis,
+timed playback, and the live waveform. Run the headless app workflows with
+`vectrune test examples/rune-web/tools/voice_modeler --type logic`.
+
 This standalone tool is distributed under the [Vectrune tool license](../../../../tools/LICENSE.txt).

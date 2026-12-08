@@ -2820,6 +2820,7 @@ var __RuneWeb = (() => {
     max: Math.max,
     sqrt: Math.sqrt,
     pow: Math.pow,
+    ln: Math.log,
     sin: (x) => Math.sin(x * Math.PI / 180),
     cos: (x) => Math.cos(x * Math.PI / 180),
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
@@ -3301,11 +3302,17 @@ var __RuneWeb = (() => {
   function containsLookup(e) {
     return e.kind === "lookup" || e.kind === "member" && containsLookup(e.items[0]);
   }
-  function compileCoreExpression(source) {
+  function compileCoreExpression(source, resolveFunction) {
     try {
       let supported2 = function(e) {
         if (e.kind === "call" && !Object.prototype.hasOwnProperty.call(coreFunctions, callName(e.items[0]) || "")) {
           const callee = e.items[0];
+          const name2 = callName(callee);
+          const extension = name2 ? resolveFunction?.(name2) : void 0;
+          if (name2 && extension) {
+            extensions.set(name2, extension);
+            return e.items.slice(1).every(supported2);
+          }
           if (callee.kind !== "member" || callee.items[1].kind !== "literal") return false;
           const method = String(callee.items[1].value);
           if (!["push", "pop", "join", "slice", "concat", "map", "filter", "find", "findIndex", "some", "every", "includes", "indexOf", "split", "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart"].includes(method)) return false;
@@ -3316,8 +3323,14 @@ var __RuneWeb = (() => {
       };
       var supported = supported2;
       const ast = parseCoreExpression(source);
+      const extensions = /* @__PURE__ */ new Map();
       if (!supported2(ast)) return null;
-      return (scope) => evaluateCoreExpression(ast, scope);
+      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope);
+      return (scope) => {
+        const functions = { ...coreFunctions };
+        for (const [name2, invoke2] of extensions) functions[name2] = (...args) => invoke2(scope, args);
+        return evaluateCoreExpression(ast, scope, functions);
+      };
     } catch {
       return null;
     }
@@ -8139,6 +8152,9 @@ var __RuneWeb = (() => {
       }));
     };
   }
+  var getAudioContext = () => null;
+  var buildMusicEffectsBus = () => null;
+  var parseNoteToFreq = () => 440;
 
   // src/datasource.ts
   var encode2;
@@ -8564,6 +8580,400 @@ var __RuneWeb = (() => {
       await changed;
     } while (true);
   }
+
+  // src/voice_synth.ts
+  var noiseBuffers = /* @__PURE__ */ new WeakMap();
+  function bounded(value, low, high, label) {
+    if (!Number.isFinite(value) || value < low || value > high)
+      throw new Error(`Voice ${label} must be between ${low} and ${high}`);
+  }
+  function validateEnvelope(env) {
+    for (const key2 of ["attack", "decay", "release"]) bounded(env[key2], 0, 5, key2);
+    bounded(env.sustain, 0, 1, "sustain");
+  }
+  function validateFilter(filter) {
+    if (!["lowpass", "highpass", "bandpass"].includes(filter.type)) throw new Error("Unknown voice filter");
+    bounded(filter.cutoff, 20, 2e4, "filter cutoff");
+    bounded(filter.q, 0.1, 10, "filter q");
+    bounded(filter.attack, 0, 5, "filter attack");
+    if (filter.start !== void 0) bounded(filter.start, 20, 2e4, "filter start");
+  }
+  function validateVoice(voice) {
+    bounded(voice.volume, 0, 0.5, "volume");
+    validateEnvelope(voice.envelope);
+    if (Object.keys(voice.envelopes).length > 8) throw new Error("Voice supports at most eight envelopes");
+    for (const env of Object.values(voice.envelopes)) validateEnvelope(env);
+    if (voice.filter) validateFilter(voice.filter);
+    if (voice.vibrato) {
+      bounded(voice.vibrato.rate, 0.1, 12, "vibrato rate");
+      bounded(voice.vibrato.depth, 0, 50, "vibrato depth");
+      bounded(voice.vibrato.delay, 0, 10, "vibrato delay");
+      bounded(voice.vibrato.attack, 0, 5, "vibrato attack");
+    }
+    if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer) => layer.level > 0)) throw new Error("Voice needs 1-8 audible layers");
+    if (voice.fm) {
+      bounded(voice.fm.ratio, 0.125, 16, "modulator ratio");
+      bounded(voice.fm.depth, 0, 8, "modulator depth");
+      validateEnvelope(voice.fm.envelope);
+      if (!voice.layers.some((layer) => layer.kind === "oscillator" && layer.level > 0))
+        throw new Error("Voice FM needs an oscillator layer with a positive level");
+    }
+    for (const layer of voice.layers) {
+      if (layer.kind !== "noise" && layer.kind !== "oscillator") throw new Error("Unknown voice layer");
+      if (layer.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer.wave ?? ""))
+        throw new Error("Unknown voice waveform");
+      if (layer.kind === "noise" && (layer.ratio !== 1 || layer.detune !== 0))
+        throw new Error("Noise layers do not have ratio or detune");
+      bounded(layer.ratio, 0.125, 16, "ratio");
+      bounded(layer.detune, -100, 100, "detune");
+      bounded(layer.level, 0, 1, "layer level");
+      if (layer.envelope && !Object.prototype.hasOwnProperty.call(voice.envelopes, layer.envelope))
+        throw new Error(`Unknown voice envelope: ${layer.envelope}`);
+      if (layer.filter) validateFilter(layer.filter);
+    }
+  }
+  function envelope(param, env, time, gate, peak) {
+    const scale = Math.min(1, gate / Math.max(1e-6, env.attack + env.decay));
+    const attack = env.attack * scale, decay = env.decay * scale;
+    param.setValueAtTime(0, time);
+    if (attack > 0) param.linearRampToValueAtTime(peak, time + attack);
+    else param.setValueAtTime(peak, time);
+    if (decay > 0) param.linearRampToValueAtTime(peak * env.sustain, time + attack + decay);
+    else param.setValueAtTime(peak * env.sustain, time + attack);
+    param.setValueAtTime(peak * env.sustain, time + gate);
+    if (env.release > 0) param.linearRampToValueAtTime(0, time + gate + env.release);
+    else param.setValueAtTime(0, time + gate);
+  }
+  function makeFilter(ctx2, def, time, gate) {
+    const node = ctx2.createBiquadFilter();
+    node.type = def.type;
+    const ceiling = ctx2.sampleRate * 0.45;
+    node.frequency.setValueAtTime(Math.min(def.start ?? def.cutoff, ceiling), time);
+    if (def.start !== void 0 && def.attack > 0)
+      node.frequency.exponentialRampToValueAtTime(Math.min(def.cutoff, ceiling), time + Math.min(gate, def.attack));
+    else node.frequency.setValueAtTime(Math.min(def.cutoff, ceiling), time);
+    node.Q.setValueAtTime(def.q, time);
+    return node;
+  }
+  function noiseBuffer(ctx2) {
+    const cached = noiseBuffers.get(ctx2);
+    if (cached) return cached;
+    const buffer = ctx2.createBuffer(1, Math.ceil(ctx2.sampleRate), ctx2.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noiseBuffers.set(ctx2, buffer);
+    return buffer;
+  }
+  function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1) {
+    scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false);
+  }
+  function holdModeledVoice(ctx2, voice, frequency, destination, gain) {
+    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true) ?? (() => {
+    });
+  }
+  function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held) {
+    if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
+      throw new Error("Voice needs a positive finite pitch and note duration");
+    const amplitude = ctx2.createGain();
+    envelope(amplitude.gain, voice.envelope, time, gate, voice.volume * chordGain);
+    amplitude.connect(destination);
+    const nodes = [amplitude];
+    const rootFilter = voice.filter ? makeFilter(ctx2, voice.filter, time, gate) : null;
+    if (rootFilter) {
+      rootFilter.connect(amplitude);
+      nodes.push(rootFilter);
+    }
+    const sources = [];
+    const oscillators = [];
+    const modulators = [];
+    let carrierPitch = 0;
+    const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
+    const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
+    const end = time + gate + voice.envelope.release + 5e-3;
+    for (const layer of voice.layers) {
+      if (layer.level === 0) continue;
+      let source;
+      if (layer.kind === "oscillator") {
+        const pitch = frequency * layer.ratio * Math.pow(2, layer.detune / 1200);
+        if (pitch >= ctx2.sampleRate * 0.49) continue;
+        if (!layer.wave) throw new Error("Voice oscillator needs a waveform");
+        const oscillator = ctx2.createOscillator();
+        oscillator.type = layer.wave;
+        oscillator.frequency.setValueAtTime(pitch, time);
+        if (!oscillators.length) carrierPitch = pitch;
+        oscillators.push(oscillator);
+        source = oscillator;
+      } else {
+        const noise2 = ctx2.createBufferSource();
+        noise2.buffer = noiseBuffer(ctx2);
+        noise2.loop = true;
+        source = noise2;
+      }
+      const level = ctx2.createGain();
+      const env = layer.envelope ? voice.envelopes[layer.envelope] : void 0;
+      if (env) {
+        envelope(level.gain, env, time, gate, layer.level / total);
+        if (held) gates.push({ param: level.gain, env, peak: layer.level / total });
+      } else level.gain.setValueAtTime(layer.level / total, time);
+      if (layer.filter) {
+        const filter = makeFilter(ctx2, layer.filter, time, gate);
+        source.connect(filter);
+        filter.connect(level);
+        nodes.push(filter);
+      } else source.connect(level);
+      level.connect(rootFilter ?? amplitude);
+      nodes.push(level);
+      sources.push(source);
+    }
+    const fm = voice.fm;
+    const modulatorPitch = carrierPitch * (fm?.ratio ?? 0);
+    if (fm && oscillators.length && modulatorPitch < ctx2.sampleRate * 0.45) {
+      const deviation = Math.min(fm.depth * modulatorPitch, ctx2.sampleRate * 0.48 - carrierPitch);
+      if (deviation > 0) {
+        const modulator = ctx2.createOscillator();
+        modulator.frequency.setValueAtTime(modulatorPitch, time);
+        const depth = ctx2.createGain();
+        envelope(depth.gain, fm.envelope, time, gate, deviation);
+        if (held) gates.push({ param: depth.gain, env: fm.envelope, peak: deviation });
+        modulator.connect(depth);
+        depth.connect(oscillators[0].frequency);
+        nodes.push(depth);
+        modulators.push(modulator);
+      }
+    }
+    const vibrato = voice.vibrato;
+    if (vibrato && vibrato.depth > 0 && vibrato.delay < gate && oscillators.length) {
+      const modulator = ctx2.createOscillator();
+      modulator.type = "sine";
+      modulator.frequency.setValueAtTime(vibrato.rate, time);
+      const depth = ctx2.createGain();
+      depth.gain.setValueAtTime(0, time);
+      depth.gain.setValueAtTime(0, time + vibrato.delay);
+      const bloom = Math.min(vibrato.attack, gate - vibrato.delay);
+      if (bloom > 0) depth.gain.linearRampToValueAtTime(vibrato.depth, time + vibrato.delay + bloom);
+      else depth.gain.setValueAtTime(vibrato.depth, time + vibrato.delay);
+      modulator.connect(depth);
+      for (const oscillator of oscillators) depth.connect(oscillator.detune);
+      nodes.push(depth);
+      modulators.push(modulator);
+    }
+    for (const modulator of modulators) {
+      modulator.start(time);
+      modulator.stop(end);
+    }
+    let pending = sources.length;
+    const cleanup = () => {
+      for (const node of nodes) node.disconnect();
+      for (const modulator of modulators) modulator.disconnect();
+    };
+    if (!pending) {
+      cleanup();
+      return;
+    }
+    for (const source of sources) {
+      source.onended = () => {
+        source.disconnect();
+        if (--pending === 0) cleanup();
+      };
+      source.start(time);
+      source.stop(end);
+    }
+    if (!held) return;
+    let released = false;
+    return () => {
+      const now = ctx2.currentTime;
+      if (released || now >= time + gate || pending === 0) return;
+      released = true;
+      const age = Math.max(0, now - time);
+      for (const { param, env, peak } of gates) {
+        const value = age < env.attack ? age / env.attack : age < env.attack + env.decay ? 1 - (1 - env.sustain) * (age - env.attack) / env.decay : env.sustain;
+        if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(now);
+        else {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(peak * value, now);
+        }
+        const release = Math.max(5e-3, env.release);
+        param.linearRampToValueAtTime(0, now + release);
+      }
+      const stop = now + Math.max(5e-3, voice.envelope.release) + 5e-3;
+      for (const source of sources) source.stop(stop);
+      for (const modulator of modulators) modulator.stop(stop);
+    };
+  }
+
+  // src/audio_preview.ts
+  var AudioPreview = class {
+    constructor() {
+      this.bus = null;
+      this.channels = /* @__PURE__ */ new Map();
+      this.loopChannels = /* @__PURE__ */ new Map();
+      this.muted = /* @__PURE__ */ new Set();
+      this.held = /* @__PURE__ */ new Map();
+      this.origin = 0;
+      this.scheduled = 0;
+      this.frame = 0;
+      this.outputGain = 1;
+      this.scopeId = "";
+      this.effectsKey = "";
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.suspend();
+      });
+      window.addEventListener("pagehide", () => this.suspend());
+      window.addEventListener("blur", () => this.suspend());
+    }
+    onSuspend(callback) {
+      this.suspended = callback;
+    }
+    suspend() {
+      this.stop();
+      this.suspended?.();
+    }
+    configure(effects, bpm, gain, scopeId = "", start) {
+      const audio = getAudioContext();
+      if (!audio) return;
+      this.scopeId = scopeId;
+      this.outputGain = Math.max(0, Math.min(Number.isFinite(gain) ? gain : 1, 1));
+      if (!this.analyser) {
+        this.analyser = audio.createAnalyser();
+        this.analyser.fftSize = 1024;
+        this.input = audio.createGain();
+        const limiter = audio.createDynamicsCompressor();
+        this.analyser.connect(limiter);
+        limiter.connect(audio.destination);
+      }
+      const input = this.input;
+      input.gain.value = this.outputGain;
+      const key2 = JSON.stringify([effects, bpm]);
+      if (key2 !== this.effectsKey || start !== void 0) {
+        input.disconnect();
+        this.bus?.cleanup();
+        this.bus = buildMusicEffectsBus(audio, { effects }, ["lead"], this.analyser, { start: start ?? audio.currentTime, bpm });
+        input.connect(this.bus?.channelGains.lead ?? this.analyser);
+        this.effectsKey = key2;
+      }
+      if (scopeId && !this.frame) this.paint();
+    }
+    output(audio, channel, loop) {
+      if (!this.input) this.configure({}, 120, this.outputGain);
+      const mixer = loop ? this.loopChannels : this.channels;
+      let out = mixer.get(channel);
+      if (!out) {
+        out = audio.createGain();
+        out.connect(this.input);
+        mixer.set(channel, out);
+      }
+      return out;
+    }
+    mute(channels2) {
+      this.muted = new Set(channels2);
+      for (const [name2, gain] of [...this.channels, ...this.loopChannels]) {
+        gain.gain.setTargetAtTime(this.muted.has(name2) ? 0 : 1, gain.context.currentTime, 5e-3);
+      }
+    }
+    hit(audio, note, time, gate, loop = false) {
+      if (this.muted.has(note.channel)) return;
+      validateVoice(note.voice);
+      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop));
+    }
+    note(note, gate) {
+      const audio = getAudioContext();
+      if (audio) this.hit(audio, note, audio.currentTime, gate);
+    }
+    hold(id, note) {
+      if (this.held.has(id) || this.muted.has(note.channel)) return;
+      const audio = getAudioContext();
+      if (!audio) return;
+      validateVoice(note.voice);
+      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42));
+    }
+    release(id) {
+      this.held.get(id)?.();
+      this.held.delete(id);
+    }
+    releaseAll() {
+      for (const id of this.held.keys()) this.release(id);
+    }
+    play(sequence, stepChanged) {
+      this.stopLoop();
+      const audio = getAudioContext();
+      if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
+      this.origin = audio.currentTime + 0.035;
+      this.configure(sequence.effects, sequence.bpm, sequence.gain, this.scopeId, this.origin);
+      this.sequence = sequence;
+      this.scheduled = 0;
+      let prior = -2;
+      const tick = () => {
+        const active2 = this.sequence;
+        const stepDuration = 15 / active2.bpm;
+        const position = Math.floor((audio.currentTime - this.origin) / stepDuration);
+        const step = position < 0 ? -1 : position % active2.steps.length;
+        if (step !== prior) {
+          prior = step;
+          stepChanged(step, this.bus?.filterPhase?.());
+        }
+        this.scheduled = Math.max(this.scheduled, position + 1);
+        while (this.origin + this.scheduled * stepDuration < audio.currentTime + 0.08) {
+          const notes = active2.steps[this.scheduled % active2.steps.length];
+          const time = this.origin + this.scheduled++ * stepDuration;
+          for (const note of notes) this.hit(audio, note, time, stepDuration, true);
+        }
+      };
+      tick();
+      this.timer = setInterval(tick, 25);
+    }
+    updateSteps(steps) {
+      if (this.sequence && steps.length === this.sequence.steps.length) this.sequence.steps = steps;
+    }
+    stopLoop() {
+      if (this.timer !== void 0) clearInterval(this.timer);
+      this.timer = void 0;
+      this.sequence = void 0;
+      for (const channel of this.loopChannels.values()) channel.disconnect();
+      this.loopChannels.clear();
+    }
+    stop() {
+      this.releaseAll();
+      this.stopLoop();
+      for (const channel of this.channels.values()) channel.disconnect();
+      this.channels.clear();
+      this.muted.clear();
+      this.effectsKey = "";
+      this.bus?.cleanup();
+      this.bus = null;
+      this.input?.disconnect();
+      if (this.frame) cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+    paint() {
+      const analyser = this.analyser;
+      const samples = new Float32Array(analyser.fftSize);
+      const draw = () => {
+        const canvas = document.getElementById(this.scopeId);
+        if (!(canvas instanceof HTMLCanvasElement)) {
+          this.frame = 0;
+          return;
+        }
+        const context = canvas.getContext("2d");
+        const width = canvas.width;
+        const height = canvas.height;
+        analyser.getFloatTimeDomainData(samples);
+        if (context) {
+          const begin = Math.max(0, samples.findIndex((value, i) => i > 0 && samples[i - 1] < 0 && value >= 0));
+          context.clearRect(0, 0, width, height);
+          context.beginPath();
+          context.strokeStyle = getComputedStyle(canvas).color;
+          for (let x = 0; x < width; x++) {
+            const y = height / 2 - samples[(begin + Math.floor(x / width * 450)) % samples.length] * height / 2;
+            if (x === 0) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.stroke();
+        }
+        this.frame = requestAnimationFrame(draw);
+      };
+      this.frame = requestAnimationFrame(draw);
+    }
+  };
 
   // src/builtins/command.ts
   var STOP = "stop";
@@ -10506,6 +10916,69 @@ var __RuneWeb = (() => {
   }
 
   // src/statement.ts
+  var previews = /* @__PURE__ */ new WeakMap();
+  function browserAction(s, locals) {
+    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|focus)\((.*)\)$/.exec(s);
+    if (!match) return false;
+    const scope = buildScope(locals, s);
+    const args = match[3].trim() ? splitTopLevel2(match[3], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
+    const context = ctx();
+    if (match[1] === "file.read_text") {
+      const input = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
+      const file = input && input instanceof HTMLInputElement ? input.files?.[0] : void 0;
+      if (file && input instanceof HTMLInputElement) {
+        input.value = "";
+        const send = (result) => withContext(context, () => context.app.invokeAction(String(args[1]), [result, args[2]]));
+        void file.text().then(send, () => send(null));
+      }
+      return true;
+    }
+    if (match[1] === "focus") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => document.getElementById(String(args[0]))?.focus());
+      return true;
+    }
+    if (typeof document === "undefined") return true;
+    let preview = previews.get(context);
+    if (!preview) {
+      preview = new AudioPreview();
+      previews.set(context, preview);
+    }
+    switch (match[2]) {
+      case "configure":
+        preview.configure(args[0] ?? {}, Number(args[1]), Number(args[2]), String(args[3] ?? ""));
+        break;
+      case "note":
+        preview.note(args[0], Number(args[1]));
+        break;
+      case "hold":
+        preview.hold(String(args[0]), args[1]);
+        break;
+      case "release":
+        preview.release(String(args[0]));
+        break;
+      case "mute":
+        preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []);
+        break;
+      case "steps":
+        preview.updateSteps(args[0]);
+        break;
+      case "play":
+        preview.play(args[0], (step, phase) => withContext(context, () => context.app.invokeAction(String(args[1]), [step, phase])));
+        break;
+      case "on_suspend":
+        preview.onSuspend(() => withContext(context, () => context.app.invokeAction(String(args[0]), [])));
+        break;
+      case "stop_loop":
+        preview.stopLoop();
+        break;
+      case "stop":
+        preview.stop();
+        break;
+      default:
+        throw new Error(`Unknown audio preview action: ${match[2]}`);
+    }
+    return true;
+  }
   function assignPath2(pathExpr, value, locals) {
     const segments = splitPathSegments2(pathExpr);
     if (!segments.length) return;
@@ -10702,6 +11175,7 @@ var __RuneWeb = (() => {
       ctx().app.invokeAction(match[1], args, locals);
       return true;
     }
+    if (browserAction(trimmed, locals)) return true;
     if (trimmed.startsWith("sound ") || trimmed.startsWith("sound.") || trimmed.startsWith("play_sound(")) {
       let soundName = "";
       let argVal = void 0;
@@ -12291,7 +12765,13 @@ var __RuneWeb = (() => {
       }
       return (scope) => pathFn(scope);
     }
-    const core = compileCoreExpression(trimmed);
+    const context = currentContext();
+    const core = compileCoreExpression(trimmed, (name2) => {
+      if (!context) return void 0;
+      const helper = callableName(name2, "helper");
+      if (!context.helperDefinitions[helper]) return void 0;
+      return (scope, args) => callHelper(helper, args, scope, nextDepth);
+    });
     if (core) return core;
     if (trimmed.startsWith('"')) {
       try {

@@ -415,7 +415,13 @@ export function compileExpression(expr: string, depth = 0): CompiledExpr {
     return (scope: Scope) => pathFn(scope);
   }
 
-  const core = compileCoreExpression(trimmed);
+  const context = currentContext();
+  const core = compileCoreExpression(trimmed, (name) => {
+    if (!context) return undefined;
+    const helper = callableName(name, 'helper');
+    if (!context.helperDefinitions[helper]) return undefined;
+    return (scope, args) => callHelper(helper, args, scope, nextDepth);
+  });
   if (core) return core;
 
   // 3. Raw source props (JSON strings)

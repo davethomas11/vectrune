@@ -331,10 +331,20 @@ rules:
         border = 1px solid #354845
         box-shadow = inset 0 0 10px #000b
 
-    .scope-screen canvas, .envelope-plot canvas:
+    .scope-screen canvas:
+        color = {mint}
+
+    .scope-screen canvas, .envelope-plot svg:
         width = 100%
         height = 100%
         display = block
+
+    .envelope-plot svg polyline, .envelope-plot svg line:
+        fill = none
+        stroke = {mint}
+        stroke-width = 1.5
+        vector-effect = non-scaling-stroke
+
 
     .signal-lamp:
         width = 7px
@@ -400,12 +410,12 @@ rules:
         padding = 0 4px
         font-size = 0.7rem
 
-    .drum-monitor-compact:
+    .drum-monitor.drum-monitor-compact:
         grid-template-columns = repeat(2, 18px)
         gap = 2px
         align-items = center
 
-    .drum-monitor-compact button:
+    .drum-monitor.drum-monitor-compact button:
         min-height = 18px
         padding = 0
         border-radius = 3px

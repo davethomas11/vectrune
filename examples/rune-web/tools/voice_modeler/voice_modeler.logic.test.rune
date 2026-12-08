@@ -1,0 +1,56 @@
+#!RUNE
+import "voice_modeler.rune"
+
+@Test/VoiceModeler/PatchAndPreset
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    assert state.patch.layers.length == 3
+    invoke renameVoice "Midnight Pulse"
+    invoke editSetting ["fm.enabled", true]
+    invoke editSetting ["fm.ratio", 3]
+    assert derived.voice_source contains "@Voice/midnight_pulse"
+    assert state.patch.fm.enabled == true
+    assert derived.voice_source contains "fm = true"
+    assert derived.voice_source contains "\"ratio\":3"
+    invoke savePreset
+    invoke openPreset "fm_bell"
+    invoke openPreset "saved:0"
+    assert state.voice_name == "Midnight Pulse"
+    assert state.patch.fm.ratio == 3
+
+@Test/VoiceModeler/PadPatternAndMonitoring
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    assert state.pads.length == 5
+    invoke switchTab ["percussion", false]
+    invoke setPadType "oscillator"
+    invoke setNewPadName "Metal Kick"
+    invoke addPad
+    invoke toggleDrum [5, 7]
+    assert state.pads.length == 6
+    assert state.pads[5].label == "Metal Kick"
+    assert derived.kit_source contains "metal_kick = \".... ...x .... ....\""
+    invoke monitorPad [5, "mute"]
+    assert state.pads[5].muted == true
+    assert derived.kit_source contains "metal_kick = \".... ...x .... ....\""
+
+@Test/VoiceModeler/KitImport
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    invoke switchTab ["percussion", false]
+    invoke readKitSource "@Voice/wood\nlayers:\n    oscillator sine\n@Kit/new\nwood = {\"voice\":\"wood\",\"note\":\"A1\"}\n@Percussion/hit\nkit = new\nwood = \"...x .... .... ....\"\n"
+    invoke applyKitImport
+    assert state.kit_notice == "Imported @Kit/new with 1 pad"
+    assert state.pads.length == 1
+    assert state.pads[0].steps[0] == 3
+    assert state.pattern_name == "hit"
+    assert derived.kit_source contains "@Voice/new/wood"

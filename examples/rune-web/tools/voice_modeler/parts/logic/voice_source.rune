@@ -1,0 +1,286 @@
+@Logic/voice_modeler
+
+func bound_number(raw, fallback, lower, upper):
+    local value = raw == null ? fallback : to_number(raw, null)
+    if value == null or value < lower or value > upper:
+        return null
+    return value
+
+func read_adsr(raw, fallback):
+    local out = deep_clone(fallback)
+    for item in entries(raw):
+        if !keys(out).includes(item.key):
+            return null
+        local field = item.key
+        out[field] = bound_number(item.value, out[field], 0, field == "sustain" ? 1 : 5)
+        if out[item.key] == null:
+            return null
+    return out
+
+func read_filter(raw, fallback):
+    local out = deep_clone(fallback)
+    if !["lowpass","highpass","bandpass"].includes(raw.type):
+        return null
+    out.type = raw.type
+    out.cutoff = bound_number(raw.cutoff, 2000, 20, 20000)
+    out.q = bound_number(raw.q, 0.7, 0.1, 10)
+    out.attack = bound_number(raw.attack, 0, 0, 5)
+    out.sweep = raw.start != null
+    if out.sweep:
+        out.start = bound_number(raw.start, 800, 20, 20000)
+    if out.cutoff == null or out.q == null or out.attack == null or out.start == null:
+        return null
+    return out
+
+func read_layer(text, definitions):
+    local parts = regex_replace(text.trim(), "\\s+#.*$", "").split(" ").filter(word => word != "")
+    local source = parts[0] == "noise" ? "noise" : parts[1]
+    if !["noise","oscillator"].includes(parts[0]) or !keys(wave_labels).includes(source):
+        return null
+    local raw = {}
+    for word in parts.slice(source == "noise" ? 1 : 2):
+        local pair = word.split("=")
+        if len(pair) != 2 or !["level","ratio","detune","envelope","filter","cutoff","q"].includes(pair[0]) or raw[pair[0]] != null:
+            return null
+        local field = pair[0]
+        raw[field] = pair[1]
+    if source == "noise" and (raw.ratio != null or raw.detune != null):
+        return null
+    local item = deep_clone(new_layer)
+    item.source = source
+    item.level = bound_number(raw.level, 0.5, 0, 1)
+    item.ratio = bound_number(raw.ratio, 1, 0.125, 16)
+    item.detune = bound_number(raw.detune, 0, -100, 100)
+    if item.level == null or item.ratio == null or item.detune == null:
+        return null
+    if raw.envelope:
+        if !definitions[raw.envelope]:
+            return null
+        item.envelope = true
+        item.envelopeName = raw.envelope
+        item.adsr = deep_clone(definitions[raw.envelope])
+    if raw.filter:
+        item.filter =
+            read_filter({"type": raw.filter, "cutoff": raw.cutoff, "q": raw.q}, item.filter)
+        if !item.filter:
+            return null
+    else if raw.cutoff or raw.q:
+        return null
+    return item
+
+func decode_voice(section):
+    local fields = section.kv
+    local model = deep_clone(factory_patches.aurora_pad)
+    local layers = section.series.layers ?? []
+    if keys(fields).some(key => !["volume","envelope","envelopes","filter","vibrato","fm","modulator"].includes(key)) or keys(section.series).some(key => key != "layers"):
+        return {"error": "Unknown Voice property"}
+    if len(layers) < 1 or len(layers) > 8:
+        return {"error": "Voice needs 1-8 audible layers"}
+    model.volume = bound_number(fields.volume, 0.22, 0, 0.5)
+    model.envelope = read_adsr(fields.envelope, new_layer.adsr)
+    model.envelopes = {}
+    if len(entries(fields.envelopes)) > 8:
+        return {"error": "Voice supports at most eight envelopes"}
+    for item in entries(fields.envelopes):
+        local adsr = read_adsr(item.value, new_layer.adsr)
+        if !adsr:
+            return {"error": "Invalid named voice envelope"}
+        local field = item.key
+        model.envelopes[field] = adsr
+    if model.volume == null or !model.envelope:
+        return {"error": "Invalid Voice volume or envelope"}
+    model.filter = deep_clone(new_layer.filter)
+    if fields.filter:
+        model.filter = read_filter(fields.filter, model.filter)
+        if !model.filter:
+            return {"error": "Invalid voice filter"}
+    model.vibrato.enabled = fields.vibrato != null
+    if fields.vibrato:
+        local v = fields.vibrato
+        model.vibrato = {
+            "enabled": true,
+            "rate": bound_number(v.rate, null, 0.1, 12),
+            "depth": bound_number(v.depth, null, 0, 50),
+            "delay": bound_number(v.delay, 0, 0, 10),
+            "attack": bound_number(v.attack, 0, 0, 5)
+        }
+        if values(model.vibrato).includes(null):
+            return {"error": "Invalid voice vibrato"}
+    model.fm.enabled = fields.fm == true
+    if fields.modulator and !model.fm.enabled:
+        return {"error": "Voice modulator requires fm = true"}
+    if model.fm.enabled:
+        local fm = fields.modulator??{}
+        model.fm.ratio = bound_number(fm.ratio, 2, 0.125, 16)
+        model.fm.depth = bound_number(fm.depth, 2, 0, 8)
+        model.fm.envelope = read_adsr(fm.envelope, model.fm.envelope)
+        if model.fm.ratio == null:
+            return {"error": "Invalid modulator ratio"}
+        if model.fm.depth == null:
+            return {"error": "Invalid modulator depth"}
+        if !model.fm.envelope:
+            return {"error": "Invalid modulator envelope"}
+    model.layers = []
+    for raw in layers:
+        local item = read_layer(raw, model.envelopes)
+        if !item:
+            return {"error": "Invalid voice layer"}
+        model.layers.push(item)
+    return {"model": model, "error": patch_error(model)}
+
+func named_sections(source, kind):
+    return rune.parse(source).sections.filter(section => section.kind.toLowerCase() == kind)
+
+func lookup_section(sections, name):
+    return sections.find(section => section.name.toLowerCase() == name.toLowerCase())
+
+func read_effects(source, voice):
+    local sections = rune.parse(source).sections
+    local match_id = "voice:" + voice.toLowerCase()
+    local score = sections.find(section=>section.kind.toLowerCase() == "music" and values(section.kv.instruments??{}).some(value=>value.toLowerCase() == match_id))
+    local rack = deep_clone(default_effects)
+    if score == null:
+        return {"rack": rack}
+    local settings = score.kv.effects
+    if regex_match(settings, "^[A-Za-z0-9_/-]+$"):
+        local named = lookup_section(sections.filter(section => section.kind.toLowerCase() == "audioeffects"), settings)
+        if named == null and !["off","false","null"].includes(settings):
+            return {"error": "Unknown AudioEffects: " + settings}
+        settings = named ? named.kv: {}
+    for key in keys(rack):
+        local incoming = score.kv[key]??(settings??{})[key]??null
+        if key == "crush":
+            incoming = incoming??score.kv.drive??(settings??{}).drive
+        if incoming:
+            rack[key].enabled = true
+            for field in keys(rack[key]):
+                if field != "enabled" and field != "lfo":
+                    local value = incoming[field]
+                    if field == "cutoff":
+                        value = value ?? incoming.frequency
+                    if field == "q":
+                        value = value ?? incoming.resonance
+                    if field == "damping":
+                        value = value ?? incoming.filter
+                    if value != null:
+                        rack[key][field] = value
+            if key == "filter" and incoming.lfo:
+                local lfo = incoming.lfo
+                rack.filter.lfo.enabled = true
+                rack.filter.lfo.sync = lfo.division != null
+                rack.filter.lfo.division = lfo.division ?? "1/8"
+                rack.filter.lfo.rate = lfo.rate ?? 1
+                rack.filter.lfo.depth = lfo.depth ?? 1
+                rack.filter.lfo.wave = lfo.wave ?? "sine"
+    return {"rack": rack, "tempo": score.kv.tempo??score.kv.bpm}
+
+action renameVoice(value):
+    voice_name = value
+
+action readVoiceSource(value):
+    voice_file_request += 1
+    voice_input = value
+    voice_choices = named_sections(value, "voice")
+    voice_import_index = 0
+    voice_import_notice = ""
+    if value.trim() != "" and len(voice_choices) == 0:
+        voice_import_notice = "No @Voice declarations found"
+
+action readVoiceFile:
+    voice_file_request += 1
+    file.read_text("voice-file", "voiceFileRead", voice_file_request)
+
+action voiceFileRead(raw, request):
+    if request == voice_file_request:
+        if raw == null:
+            voice_import_notice = "Could not read the selected Rune file"
+        else:
+            call readVoiceSource raw
+
+action pickVoiceImport(index):
+    voice_import_index = to_number(index)
+
+action applyVoiceImport:
+    local section = voice_choices[voice_import_index]
+    if section == null:
+        voice_import_notice = "Paste or choose a Rune file with an @Voice declaration"
+    else:
+        local result = decode_voice(section)
+        local rack = read_effects(voice_input, section.name)
+        if result.error != "":
+            voice_import_notice = result.error
+        else if rack.error:
+            voice_import_notice = rack.error
+        else:
+            patch = result.model
+            effects = rack.rack
+            voice_bpm = clamp(to_number(rack.tempo ?? voice_bpm), 40, 240)
+            voice_name = section.name
+            preset_id = "custom"
+            layer = 0
+            voice_import_notice = "Imported @Voice/" + section.name
+            call refreshPreview
+            call updateSequence
+
+action openPreset(id):
+    if id.startsWith("saved:"):
+        local item = saved_presets[to_number(id.slice(6))]
+        if item == null:
+            return
+        if item.patch:
+            patch = deep_clone(item.patch)
+            effects = deep_clone(item.effects)
+        else:
+            local section = named_sections(item.source, "voice")[0]
+            local result = decode_voice(section)
+            local rack = read_effects(item.source, section.name)
+            if result.error != "" or rack.error:
+                voice_notice = "Could not load saved preset"
+                return
+            patch = result.model
+            effects = rack.rack
+        voice_name = item.name
+        voice_bpm = clamp(to_number(item.tempo, 104), 40, 240)
+    else if factory_patches[id]:
+        patch = deep_clone(factory_patches[id])
+        voice_name = id
+        if factory_effects[id]:
+            effects = deep_clone(factory_effects[id].rack)
+            voice_bpm = factory_effects[id].tempo
+    preset_id = id
+    layer = 0
+    voice_notice = "Ready"
+    call refreshPreview
+    call updateSequence
+
+action savePreset:
+    local label = voice_name.trim()
+    if label == "" or patch_error(patch) != "":
+        return
+    local current = storage.get("vectrune.voice-modeler.presets.v1", [])
+    local record = {
+        "name": label,
+        "patch": deep_clone(patch),
+        "effects": deep_clone(effects),
+        "tempo": voice_bpm
+    }
+    local position = current.findIndex(entry => entry.name.toLowerCase() == label.toLowerCase())
+    if position < 0:
+        position = len(current)
+        current.push(record)
+    else:
+        current[position] = record
+    storage.set("vectrune.voice-modeler.presets.v1", current)
+    saved_presets = current
+    preset_id = "saved:" + position
+    voice_notice = "Saved preset “" + label + "”"
+
+action copyVoice:
+    clipboard.copy(generated_voice)
+    voice_notice = "Copied Rune source"
+
+action saveVoice:
+    download(replace_all(voice_id, "/", "-") + ".rune", voice_source)
+
+action saveScore:
+    download(replace_all(voice_id, "/", "-") + "-score.rune", voice_score)

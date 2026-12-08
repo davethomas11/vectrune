@@ -20,7 +20,6 @@ import { evaluateExpression } from './expression';
 import { createMapManager } from './map';
 import { createPixel3DViewManager } from './pixel3d_view';
 import { executeStatement, syncSequencerState } from './statement';
-import { bindVoiceStudio } from './voice_studio';
 import { bindStudioNoteDrag } from './studio_drag';
 import { bindStudioNoteTools } from './studio_note_tools';
 import { bindStudioTransport, paintStudioPlayhead } from './studio_transport';
@@ -320,7 +319,10 @@ export function boot(
   }
   bindEvent('change');
   bindEvent('input');
+  bindEvent('keydown');
   bindEvent('pointerdown');
+  bindEvent('pointermove');
+  bindEvent('lostpointercapture');
   bindEvent('pointerup');
   bindEvent('pointerleave');
   bindEvent('pointercancel');
@@ -329,12 +331,14 @@ export function boot(
 
   // Keybindings for games and interactive apps
   if (config.keys && typeof window !== 'undefined') {
-    window.addEventListener('keydown', (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const dispatchKey = (event: KeyboardEvent) => {
+      const released = event.type === 'keyup';
+      if (released && !config.keys![event.code + '.up'] && !config.keys![event.key + '.up']) return;
+      if (!released && (event.metaKey || event.ctrlKey || event.altKey)) return;
       const target = event.target as HTMLElement | null;
       if (
-        target &&
-        (target.tagName === 'INPUT' ||
+        !released && target &&
+        ((target.tagName === 'INPUT' && target.dataset.globalKeys !== 'true') ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable)
@@ -342,7 +346,8 @@ export function boot(
         return;
       }
       const keyMap = config.keys!;
-      const action = keyMap[event.code] || keyMap[event.key] || keyMap[event.key.toLowerCase()] || keyMap[event.code.toLowerCase()];
+      const action = released ? keyMap[event.code + '.up'] || keyMap[event.key + '.up']
+        : keyMap[event.code] || keyMap[event.key] || keyMap[event.key.toLowerCase()] || keyMap[event.code.toLowerCase()];
       if (action) {
         event.preventDefault();
         const spec = parseHandlerSpec(action);
@@ -357,7 +362,9 @@ export function boot(
           app.invokeAction(action, []);
         }
       }
-    });
+    };
+    window.addEventListener('keydown', dispatchKey);
+    if (Object.keys(config.keys).some(key => key.endsWith('.up'))) window.addEventListener('keyup', dispatchKey);
   }
 
   // Set up periodic timer / game loop if configured in @Logic
@@ -423,8 +430,6 @@ export function boot(
   }
 
   app.render();
-  const voiceStudio = document.querySelector<HTMLElement>('#app [data-voice-studio]');
-  if (voiceStudio) bindVoiceStudio(voiceStudio);
   if (config.onMount) app.invokeAction(config.onMount, []);
 
   // DOM games are usable after render; pixel shells signal after drawing their canvas.
