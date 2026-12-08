@@ -1,0 +1,103 @@
+@Component/VoicePatchEditor
+props: [fm_id, show_scope]
+view:
+    div .voice-patch-editor data-voice-patch-editor=true:
+        div .rack-instrument:
+            section .module .layers-module:
+                header .module-head:
+                    h2 "Layers"
+                    div .layer-actions:
+                        button type=button data-add-layer=true aria-label="Add layer" "+ Layer"
+                        button type=button data-remove-layer=true aria-label="Remove selected layer" "−"
+                div .layer-bank data-layer-bank=true role=group aria-label="Select a layer"
+                div .layer-edit:
+                    label .field:
+                        span "Source"
+                        select data-setting=source:
+                            option value=sine "Sine"
+                            option value=triangle "Triangle"
+                            option value=sawtooth "Saw"
+                            option value=square "Square"
+                            option value=noise "Noise"
+                    div .knobs:
+                        VoiceKnob title="Level" setting="layer.level" min="0" max="1" step="0.01"
+                        VoiceKnob title="Ratio" setting="layer.ratio" min="0.125" max="16" step="0.001"
+                        VoiceKnob title="Detune" setting="layer.detune" min="-100" max="100" step="1"
+                details .layer-mods:
+                    summary "Layer envelope & filter"
+                    label .check:
+                        input type=checkbox data-setting=layer.envelope
+                        span "Use layer envelope"
+                    div .knobs:
+                        VoiceKnob title="Attack" setting="layer.adsr.attack" min="0" max="5" step="0.001"
+                        VoiceKnob title="Decay" setting="layer.adsr.decay" min="0" max="5" step="0.001"
+                        VoiceKnob title="Sustain" setting="layer.adsr.sustain" min="0" max="1" step="0.01"
+                        VoiceKnob title="Release" setting="layer.adsr.release" min="0" max="5" step="0.001"
+                    VoiceFilter title="Layer filter" prefix="layer.filter"
+            section .module:
+                header .module-head:
+                    h2 "Amplitude"
+                    span .module-label "ADSR"
+                div .envelope-plot aria-hidden=true:
+                    canvas data-envelope-view=true
+                div .knobs .adsr:
+                    VoiceKnob title="Attack" setting="envelope.attack" min="0" max="5" step="0.001"
+                    VoiceKnob title="Decay" setting="envelope.decay" min="0" max="5" step="0.001"
+                    VoiceKnob title="Sustain" setting="envelope.sustain" min="0" max="1" step="0.01"
+                    VoiceKnob title="Release" setting="envelope.release" min="0" max="5" step="0.001"
+            section .module:
+                header .module-head:
+                    h2 "Filter"
+                    span .module-label "VCF"
+                VoiceFilter title="Filter mode" prefix="filter"
+                label .check:
+                    input type=checkbox data-setting=filter.sweep
+                    span "Sweep cutoff"
+                div .knobs:
+                    VoiceKnob title="Start" setting="filter.start" min="20" max="20000" step="1"
+                    VoiceKnob title="Sweep time" setting="filter.attack" min="0" max="5" step="0.001"
+            section .module:
+                header .module-head:
+                    h2 "Vibrato"
+                    span .module-label "LFO"
+                label .check:
+                    input type=checkbox data-setting=vibrato.enabled
+                    span "Enable vibrato"
+                div .knobs .vibrato-knobs:
+                    VoiceKnob title="Rate" setting="vibrato.rate" min="0.1" max="12" step="0.1"
+                    VoiceKnob title="Depth" setting="vibrato.depth" min="0" max="50" step="1"
+                    VoiceKnob title="Delay" setting="vibrato.delay" min="0" max="10" step="0.01"
+                    VoiceKnob title="Fade in" setting="vibrato.attack" min="0" max="5" step="0.001"
+            section .module:
+                header .module-head:
+                    h2 "Output"
+                    if show_scope:
+                        span .signal-lamp aria-hidden=true
+                if show_scope:
+                    div .scope-screen:
+                        canvas data-scope-view=true aria-label="Live signal waveform"
+                div .knobs:
+                    VoiceKnob title="Volume" setting="volume" min="0" max="0.5" step="0.005"
+        section .module .fm-module:
+            header .module-head:
+                div:
+                    h2 "Two-operator FM"
+                    p .roll-help "A sine modulator drives the first audible oscillator layer."
+                label .check:
+                    input type=checkbox role=switch data-setting=fm.enabled aria-controls="{fm_id}"
+                    span "Enable FM"
+            div .fm-controls id="{fm_id}" data-patch-fm=true hidden=true:
+                div .knobs:
+                    VoiceKnob title="Mod ratio" setting="fm.ratio" min="0.125" max="16" step="0.001"
+                    VoiceKnob title="Mod depth" setting="fm.depth" min="0" max="8" step="0.01"
+                fieldset .fm-envelope:
+                    legend "Modulator envelope"
+                    div .knobs:
+                        VoiceKnob title="Attack" setting="fm.envelope.attack" min="0" max="5" step="0.001"
+                        VoiceKnob title="Decay" setting="fm.envelope.decay" min="0" max="5" step="0.001"
+                        VoiceKnob title="Sustain" setting="fm.envelope.sustain" min="0" max="1" step="0.01"
+                        VoiceKnob title="Release" setting="fm.envelope.release" min="0" max="5" step="0.001"
+                div .fm-envelope-preview:
+                    span .module-label "Envelope preview"
+                    div .envelope-plot aria-hidden=true:
+                        canvas data-fm-envelope-view=true

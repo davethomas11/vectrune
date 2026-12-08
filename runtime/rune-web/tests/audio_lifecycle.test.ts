@@ -314,6 +314,22 @@ describe('shared audio lifecycle', () => {
     createShaperSpy.mockRestore();
   });
 
+  it('starts a synced filter on the score clock and follows scheduled tempo changes', () => {
+    audio.configureAudioHost({ syncPage: false });
+    audio.registerMusic({
+      pulse: { tempo: 120, lead: 'E4:1', effects: { filter: { lfo: { division: '1/8' } } } },
+    });
+    audio.playMusic('pulse');
+    const context = Context.instances[0];
+    const lfo = context.oscillators[0];
+    expect(lfo.start).toHaveBeenCalledWith(.05);
+    expect(lfo.frequency.setValueAtTime).toHaveBeenCalledWith(4, .05);
+    context.currentTime = .2;
+    audio.setMusicTempo(90);
+    expect(lfo.frequency.cancelScheduledValues).toHaveBeenCalledWith(.45);
+    expect(lfo.frequency.setValueAtTime).toHaveBeenLastCalledWith(3, .55);
+  });
+
   it('honors top-level reverb and delay and per-track effects sends', () => {
     audio.configureAudioHost({ syncPage: false });
     const createDelaySpy = vi.spyOn(Context.prototype, 'createDelay');

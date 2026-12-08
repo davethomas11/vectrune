@@ -6,6 +6,7 @@
 import type { SoundDefinition, MusicDefinition } from './types';
 import { audioSync } from './audio_sync';
 import { MusicClock } from './music_clock';
+import { filterLfoDivision, filterLfoRate } from './filter_lfo';
 import { compileMusicArrangement, type MusicArrangement } from './music_arrangement';
 import { playModeledVoice, validateVoice } from './voice_synth';
 import type { VoiceDefinition } from './types';
@@ -446,6 +447,8 @@ interface MusicEffectsBus {
   masterInput: GainNode;
   channelGains: Record<string, GainNode>;
   lfoNodes: OscillatorNode[];
+  filterPhase?: () => number | undefined;
+  syncFilterTempo?: (scheduledUntil: number, mark?: { time: number; bpm: number }) => void;
   cleanup: () => void;
 }
 
@@ -668,11 +671,16 @@ function generateBitcrushCurve(bits = 8, drive = 0): Float32Array {
   return curve;
 }
 
-function buildMusicEffectsBus(
+function isPercussionLane(channel: string): boolean {
+  return channel === 'drums' || channel.startsWith('percussion/');
+}
+
+export function buildMusicEffectsBus(
   ctx: AudioContext,
   def: MusicDefinition,
   channels: string[],
-  destination: GainNode,
+  destination: AudioNode,
+  timing?: { start: number; bpm: number },
 ): MusicEffectsBus | null {
   const fx = def.effects || {};
   const reverbConfig = fx.reverb || def.reverb;
@@ -688,6 +696,8 @@ function buildMusicEffectsBus(
 
   const nodesToClean: (AudioNode | { disconnect: () => void })[] = [];
   const lfoNodes: OscillatorNode[] = [];
+  let filterPhase: MusicEffectsBus['filterPhase'];
+  let syncFilterTempo: MusicEffectsBus['syncFilterTempo'];
 
   const dryBus = ctx.createGain();
   dryBus.gain.setValueAtTime(1.0, ctx.currentTime);
@@ -701,6 +711,30 @@ function buildMusicEffectsBus(
     fNode.frequency.setValueAtTime(Math.max(20, Math.min(20000, cutoff)), ctx.currentTime);
     const q = filterConfig.q || filterConfig.resonance || 1.0;
     fNode.Q.setValueAtTime(Math.max(0.1, q), ctx.currentTime);
+    const modulation = filterConfig.lfo;
+    const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
+    if (modulation && depth > 0 && fNode.detune && typeof ctx.createOscillator === 'function') {
+      const lfo = ctx.createOscillator();
+      lfo.type = modulation.wave ?? 'sine';
+      const synced = filterLfoDivision(modulation.division);
+      const start = synced ? timing?.start ?? ctx.currentTime : ctx.currentTime;
+      const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
+      lfo.frequency.setValueAtTime(rate, start);
+      const amount = ctx.createGain();
+      amount.gain.setValueAtTime(depth * 1200, ctx.currentTime);
+      lfo.connect(amount);
+      amount.connect(fNode.detune);
+      lfo.start(start);
+      filterPhase = () => ctx.currentTime < start ? undefined : ((ctx.currentTime - start) * rate) % 1;
+      if (synced) {
+        syncFilterTempo = (scheduledUntil, mark) => {
+          lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
+          if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
+        };
+      }
+      lfoNodes.push(lfo);
+      nodesToClean.push(amount);
+    }
     insertHead.connect(fNode);
     insertHead = fNode;
     nodesToClean.push(fNode);
@@ -840,7 +874,7 @@ function buildMusicEffectsBus(
       } else if (delayConfig?.tracks) {
         dSend = delayConfig.tracks.includes(ch) ? 1.0 : 0;
       } else {
-        dSend = (ch === 'drums' || ch === 'bass') ? 0 : 1.0;
+        dSend = (isPercussionLane(ch) || ch === 'bass') ? 0 : 1.0;
       }
       if (dSend > 0) {
         const sg = ctx.createGain();
@@ -858,7 +892,7 @@ function buildMusicEffectsBus(
       } else if (reverbConfig?.tracks) {
         rSend = reverbConfig.tracks.includes(ch) ? 1.0 : 0;
       } else {
-        rSend = ch === 'bass' ? 0.05 : ch === 'drums' ? 0.25 : 1.0;
+        rSend = ch === 'bass' ? 0.05 : isPercussionLane(ch) ? 0.25 : 1.0;
       }
       if (rSend > 0) {
         const sg = ctx.createGain();
@@ -874,7 +908,7 @@ function buildMusicEffectsBus(
       if (chFx.chorus !== undefined) {
         cSend = chFx.chorus;
       } else {
-        cSend = (ch === 'drums' || ch === 'bass') ? 0 : 0.8;
+        cSend = (isPercussionLane(ch) || ch === 'bass') ? 0 : 0.8;
       }
       if (cSend > 0) {
         const sg = ctx.createGain();
@@ -902,6 +936,8 @@ function buildMusicEffectsBus(
     masterInput,
     channelGains,
     lfoNodes,
+    filterPhase,
+    syncFilterTempo,
     cleanup,
   };
 }
@@ -932,7 +968,9 @@ function startMusicAtBeat(ctx: AudioContext, trackName: string, startBeat: numbe
   }
   musicMasterGain.connect(audioOutput(ctx));
   const def = registeredMusic[trackName];
-  musicEffectsBus = def ? buildMusicEffectsBus(ctx, def, Object.keys(tracksState), musicMasterGain) : null;
+  musicEffectsBus = def
+    ? buildMusicEffectsBus(ctx, def, Object.keys(tracksState), musicMasterGain, { start: startTime, bpm: musicTempoBpm })
+    : null;
   musicClock = new MusicClock(startTime, musicTempoBpm, beat);
   audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
   audioSync.onPlay({ ...timing, track: trackName, tempo: musicTempoBpm, startTime, startBeat: beat, clock: musicClock });
@@ -1023,7 +1061,9 @@ export function setMusicTempo(bpm: number): void {
   if (!(bpm > 20 && bpm < 400) || bpm === musicTempoBpm) return;
   musicTempoBpm = bpm;
   if (audioCtx && activeMusicTrackName && !isMusicPaused) {
-    musicClock?.changeAfter(bpm, audioCtx.currentTime + MUSIC_LOOKAHEAD);
+    const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;
+    const mark = musicClock?.changeAfter(bpm, scheduledUntil);
+    musicEffectsBus?.syncFilterTempo?.(scheduledUntil, mark);
   }
 }
 

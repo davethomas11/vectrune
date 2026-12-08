@@ -29,6 +29,168 @@ lead:
     D4:4 F4:4 A4:4 D5:4
 ```
 
+## Voice Modeler
+
+Open **Tools → Voice Modeler** on the teaching site, or run
+`vectrune examples/rune-web/tools/voice_modeler/voice_modeler.rune`. Start with a preset
+and drag the rotary controls vertically, or focus a control and use the arrow
+keys. The rack has up to eight oscillator or noise layers with individual
+levels, optional envelopes and filters, plus shared amplitude, cutoff sweep,
+vibrato, two-operator FM and volume controls. Choose **FM Bell** for a starting
+patch, or turn on **Enable FM** and adjust **Mod ratio**, **Mod depth** and the
+modulator envelope. Enabling FM opens the module and shows the envelope shape
+beside the knobs on wide screens and below them on narrow screens.
+
+Try **Tine Keys** for FM electric piano, **Bowed Glass** for a slow shimmering
+swell, or **Vowel Choir** for resonant vocal tones. **Acid Pulse** sweeps a
+resonant bass filter, **Wire Pluck** adds a brief pick sound, and **Dust Snare**
+layers filtered noise with a short pitched body.
+
+Hold **A W S E D F T G Y H U J K** or press the on-screen piano keys to play
+C4–C5. Click cells to edit the 16-step loop and use Play to audition it at the
+selected tempo. Adjustments apply to the next triggered note. Open **Rune source**
+to copy or download the `@Voice` block, then select `voice:<name>` in a score.
+To reopen a patch, paste Rune source or choose a `.rune` file and use
+**Import @Voice**. If the file contains several voices, select one from the
+list. Layers that reference the same named envelope share its settings.
+Import reads declarations locally, and the piano roll auditions the selected
+voice.
+
+### Effects rack
+
+Open **Effects rack** to audition the browser score effects on live keys and
+the piano roll. Each module has its own switch. The rack includes output
+filter, bitcrush and drive, chorus, delay, and reverb. Turn on **Filter LFO**
+to sweep the output cutoff with the selected waveform, rate, and depth.
+**Tempo sync** swaps the Hz control for a beat division. The display shows one
+cycle of the waveform and the current phase while auditioning. The BPM control
+sets the preview tempo and the tempo written to the exported score.
+
+The **Dubstep** preset group loads **Wobble Sub** (eighth-note triangle sweep),
+**Razor Growl** (FM and a sixteenth-note saw sweep), or **Halfstep Stab** (a
+quarter-note triplet square sweep). These presets load their own effects at
+140 BPM.
+
+With an effect enabled, **Rune source** shows the voice, a named
+`@AudioEffects` block, and a one-bar `@Music` example that references it.
+Use **Copy Rune source** or
+**Download browser score** to save the complete example. Reimport it to restore
+the voice and the effects. Use **Download @Voice .rune** for a portable voice
+patch for browser and native scores.
+
+#### Reusable audio effects
+
+```rune
+@AudioEffects/stage/sweep
+filter = {
+  "type": "lowpass",
+  "cutoff": 900,
+  "q": 1.2,
+  "lfo": {"division": "1/8", "depth": 2, "wave": "triangle"}
+}
+reverb = {"decay": 1.2, "wet": 0.15}
+
+@Music/theme
+tempo = 140
+effects = "stage/sweep"
+lead:
+    C4:4 E4:4 G4:4 A4:4
+```
+
+Scores can share a rack from the same file or an import, using a
+case-insensitive name. Rack properties are `filter`, `reverb`, `delay`,
+`crush` (or `drive`), `chorus`, and optionally `tracks` for per-track
+sends. A score can replace a named rack's effect with a top-level property
+and replace its sends with `track_effects`. Inline `effects = { ... }` and
+top-level shorthand still work. With an inline object, its properties take
+priority over shorthand.
+
+`filter.lfo.rate` sets a free-running speed in Hz (0.05–20, default 1).
+Use `division` for a tempo-linked cycle instead of `rate`. Straight divisions
+are `1/1`, `1/2`, `1/4`, `1/8`, `1/16`, and `1/32`. Triplet divisions are
+`1/4T`, `1/8T`, and `1/16T`; dotted divisions are `1/4D` and `1/8D`. One
+cycle of `1/8` at 140 BPM takes half a quarter-note beat (about 4.67 Hz).
+The depth is cutoff excursion in octaves on either side of center
+(0–4, default 1).
+`wave` accepts `sine` (default), `triangle`, `square`, or `sawtooth`.
+The LFO runs on the score's output filter in browser and native PCM game
+playback. Browser tempo changes update the LFO at the scheduler's tempo
+boundary. Native notes use the tempo changes known when they are scheduled.
+`@AsciiMusic` supports portable voice filters.
+
+Use **Voice name** and **Save preset** to store the current patch, effects, and
+tempo under **My presets** in this browser. Saving the same name updates the preset.
+
+### Percussion tab
+
+The **Percussion** tab starts with kick, snare, hi-hat, clap, and tom. Add a
+named pad from any template, start from **Blank Oscillator** or **Blank Noise**,
+or use **Duplicate pad** to make an independent variant. **Pad name** renames
+the selected pad in the kit and sequencer.
+
+Click a pad or press **1–9** to audition the first nine pads. Use the quick
+knobs for pitch, decay, tone, snap, and level. **Advanced pad sound** opens the
+full voice editor with oscillator and noise layers, envelopes, filters, vibrato,
+and FM. After the first advanced edit, the full editor controls the sound and
+the pitch knob still sets the note in `@Kit`.
+
+Toggle hits in the 16-step sequencer and play the loop at the selected BPM.
+Use **Mute** to silence a pad or **Solo** to hear only the selected solo pads.
+The **M** and **S** buttons beside the sequencer lanes mirror the pad rack
+buttons. Mute takes priority when both are on. These controls apply to live
+audition and playback, and the export includes every pad and programmed hit.
+
+**Download kit .rune** writes the pad voices and a reusable `@Kit` mapping,
+then a `@Percussion` pattern and a `@Music` score that references it. Open
+**Drum kit Rune source** to paste the source or choose a Rune file and
+**Import kit**. This loads pad names, pitches, voices, steps, and score tempo
+as the current kit. Select a kit and pattern when the file contains several.
+The sequencer imports a single 16-step bar in 4/4. Older exports use the
+`@Kit` pad keys for custom names.
+
+### Kits and percussion notation
+
+```rune
+@Voice/kick_body
+envelope = {"attack":0.001,"decay":0.018,"sustain":0.38,"release":0.17}
+layers:
+    oscillator sine level=1
+
+@Voice/snare_noise
+envelope = {"attack":0.001,"decay":0.02,"sustain":0.25,"release":0.15}
+layers:
+    noise filter=bandpass cutoff=1750
+
+@Kit/warehouse
+kick  = {"voice":"kick_body","note":"A1"}
+snare = {"voice":"snare_noise","note":"D3"}
+
+@Percussion/break
+kit   = "warehouse"
+kick  = "x... ..x. x... ...."
+snare = ".... x... .... x..."
+
+@Music/beat
+tempo = 112
+percussion = "pattern:break"
+```
+
+A pad maps a `@Voice` name to a note from octaves 0–8. The default note is
+`C4`. Pads can share a voice at different pitches. Kit and pattern names
+are case-insensitive and can refer to declarations in imported files.
+
+A row is one pad lane. `x` marks a hit, `.` an empty step, and spaces group
+steps for readability. Use `|` between bars or put each bar on its own line
+under a `pad:` block. Each bar has 16 sixteenth-note steps in 4/4. For 3/4,
+set `meter = 3/4` in both the pattern and the score and use 12 steps per bar.
+Authored lanes in a pattern have the same number of bars. Omit unused lanes.
+
+Set `percussion = "pattern:break"` on a score or use
+`"percussion":"pattern:break"` in one of its `sections`. Use the arrangement's
+`repeat` field to repeat a section. A pattern that is shorter than its
+section leaves the remaining beats empty. Existing `drums:` tracks with
+`kick:4 snare:4` still work and can play alongside a kit pattern.
+
 ## Primitives and units
 
 `layers:` is an ordered list of compact instructions, analogous to sprite
@@ -64,13 +226,49 @@ Root `vibrato` requires `rate` in Hz (0.1-12) and `depth` in cents (0-50).
 Optional `delay` (0-10 seconds) and `attack` (0-5 seconds) defer and fade in
 the modulation. Vibrato affects oscillators, not noise.
 
+## Two-operator FM
+
+Set `fm = true` to add a sine modulator to the first audible oscillator layer.
+That oscillator acts as the carrier. Subsequent layers retain their own
+waveforms, filters and envelopes. The modulator changes the carrier’s frequency
+at audio rate and has its own ADSR, which shapes the modulation depth over the
+note. Modulation ends with the carrier's amplitude release.
+
+```rune
+@Voice/fm_bell
+volume = 0.24
+envelope = {"attack":0.004,"decay":0.28,"sustain":0.42,"release":0.8}
+fm = true
+modulator = {
+    "ratio": 2.73,
+    "depth": 2.8,
+    "envelope": {"attack":0.002,"decay":0.26,"sustain":0.08,"release":0.35}
+}
+layers:
+    oscillator sine level=1
+
+@Music/chimes
+tempo = 100
+instruments = {"lead":"voice:fm_bell"}
+lead:
+    A4:4 E5:4 C5:4 A4:4
+```
+
+The optional `modulator` object requires `fm = true`. It accepts a frequency
+`ratio` of 0.125–16 relative to the carrier, a dimensionless modulation
+index `depth` of 0–8, and an `envelope` in the same units as root ADSR. Peak
+frequency deviation is the product of modulator frequency and depth, bounded
+by the host sample rate. Defaults are ratio 2, depth 2, and ADSR
+0.01/0.24/0.25/0.18. FM is off by default. FM requires at least one oscillator
+layer with a positive level. A modulator outside the host's safe frequency
+range is skipped for that note.
+
 ## Portability and limits
 
 Browser Web Audio and native PCM hosts share the voice model, envelopes,
-detuning, filters and delayed sine vibrato. Native pitch modulation uses a
-bounded control rate; its existing mixer limit is 128 simultaneous carrier
-voices. Browser song effects still use Web Audio; this feature does not add
-native reverb, delay or chorus DSP.
+detuning, filters, delayed sine vibrato and two-operator FM. Native FM updates
+each sample and vibrato updates at a bounded control rate. The native mixer
+supports 128 simultaneous carrier voices. Browser song effects use Web Audio.
 
 Up to 64 voices, eight layers per voice and eight named envelopes are allowed.
 A model needs at least one positive layer level. Unknown references, properties,
@@ -78,7 +276,7 @@ waveforms, envelopes, invalid numbers and duplicate voice/layer attribute
 declarations fail explicitly. Noise does not accept `ratio` or `detune`.
 
 This is timbre modeling, not physical simulation of a flute or bowed instrument.
-There is no FM graph, sample library or voice inheritance in this version.
+FM uses a single carrier and modulator pair.
 `vectrune fmt --line-width 100` wraps JSON properties while preserving compact
 layer lines; it does not split a primitive instruction.
 

@@ -154,7 +154,7 @@ Explore the running apps, then read the Rune source behind them.
     <td width="50%"><a href="https://vectrune.com/vect-breach/"><img src="docs/images/vect-breach.png" alt="Vect Breach's first-person pixel game and cinematic title screen"></a></td>
   </tr>
   <tr>
-    <td><strong>Rune Studio</strong> — compose, edit, play, save, and export chiptune music.<br><a href="https://vectrune.com/studio/">Open the app</a> · <a href="examples/rune-web/studio/">Read the source</a></td>
+    <td><strong>Rune Studio</strong> — compose, edit, play, save, and export chiptune music.<br><a href="https://vectrune.com/studio/">Open the app</a> · <a href="examples/rune-web/tools/studio/">Read the source</a></td>
     <td><strong>Vect Breach</strong> — a first-person pixel game with maps, enemies, controls, sound, and cinematic cameras.<br><a href="https://vectrune.com/vect-breach/">Play</a> · <a href="examples/games/vect_breach/">Read the source</a></td>
   </tr>
 </table>
@@ -292,7 +292,7 @@ vectrune test examples/testing --json
 Frontend actions can also run in the embedded QuickJS logic-test harness:
 
 ```sh
-vectrune test examples/rune-web/studio --type logic --json
+vectrune test examples/rune-web/tools/studio --type logic --json
 ```
 
 The logic harness runs without a browser and records supported storage, download, clipboard, and audio effects. Use the [Playwright checks](tests/browser/) for rendered UI and browser interactions.

@@ -9,9 +9,10 @@ owned by David Thomas and developed as projects under examples/ or tools/.
 It covers their tool-specific source code, documentation, assets, and
 corresponding builds. Current projects include:
 
-  examples/rune-web/studio/ (Rune Studio)
-  examples/rune-web/model_studio/ (Model Studio)
-  examples/rune-web/api_studio/ (API Studio)
+  examples/rune-web/tools/studio/ (Rune Studio)
+  examples/rune-web/tools/model_studio/ (Model Studio)
+  examples/rune-web/tools/api_studio/ (API Studio)
+  examples/rune-web/tools/voice_modeler/ (Voice Modeler)
   tools/mcp-worker/ (the public Vectrune MCP worker)
 
 The repository license covers the Vectrune compiler, CLI, runtime, editor

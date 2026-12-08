@@ -87,12 +87,65 @@ enum FilterKind {
     Lowpass,
     Highpass,
     Bandpass,
+    Notch,
 }
 #[derive(Debug, Deserialize)]
 struct Filter {
     kind: FilterKind,
     frequency: Envelope,
     q: f64,
+    #[serde(default)]
+    lfo: Option<FilterLfo>,
+}
+#[derive(Debug, Deserialize)]
+struct FilterLfo {
+    start: f64,
+    #[serde(default)]
+    phase: f64,
+    rate: f64,
+    wave: Wave,
+    depth: f64,
+    #[serde(default)]
+    changes: Vec<FilterLfoRate>,
+}
+#[derive(Debug, Deserialize)]
+struct FilterLfoRate {
+    time: f64,
+    rate: f64,
+}
+impl FilterLfo {
+    fn valid(&self) -> bool {
+        self.start.is_finite()
+            && self.start >= 0.0
+            && (0.0..1.0).contains(&self.phase)
+            && (0.05..=54.0).contains(&self.rate)
+            && (0.0..=4800.0).contains(&self.depth)
+            && !matches!(self.wave, Wave::Noise)
+            && self.changes.len() <= 8
+            && self.changes.iter().all(|mark| mark.time.is_finite() && mark.time >= self.start
+                && (0.05..=54.0).contains(&mark.rate))
+            && self.changes.windows(2).all(|pair| pair[0].time <= pair[1].time)
+    }
+    fn frequency_scale(&self, time: f64) -> f64 {
+        if time < self.start { return 1.0; }
+        let mut start = self.start;
+        let mut phase = self.phase;
+        let mut rate = self.rate;
+        for mark in self.changes.iter().take_while(|mark| mark.time <= time) {
+            phase += (mark.time - start) * rate;
+            start = mark.time;
+            rate = mark.rate;
+        }
+        let phase = (phase + (time - start) * rate).fract();
+        let sample = match self.wave {
+            Wave::Sine => (phase * std::f64::consts::TAU).sin(),
+            Wave::Triangle => triangle(phase),
+            Wave::Square => if phase < 0.5 { 1.0 } else { -1.0 },
+            Wave::Sawtooth => 2.0 * ((phase + 0.5) % 1.0) - 1.0,
+            Wave::Noise => 0.0,
+        };
+        2.0_f64.powf(sample * self.depth / 1200.0)
+    }
 }
 #[derive(Debug, Deserialize)]
 struct PitchModulation {
@@ -108,6 +161,8 @@ struct VoiceSpec {
     frequency: Envelope,
     #[serde(default)]
     modulations: Vec<PitchModulation>,
+    #[serde(default)]
+    fm: Option<PitchModulation>,
     #[serde(default)]
     routes: Vec<u64>,
     gains: Vec<Gain>,
@@ -139,10 +194,17 @@ impl Command {
                         && m.rate.is_finite() && (0.1..=20.0).contains(&m.rate)
                         && m.depth.valid() && m.depth.initial.abs() <= 1000.0
                         && m.depth.events.iter().all(|e| e.value.abs() <= 1000.0))
+                    && v.fm.as_ref().is_none_or(|m| {
+                        m.start.is_finite() && m.start >= 0.0
+                            && m.rate.is_finite() && m.rate > 0.0
+                            && m.depth.valid() && m.depth.initial.abs() <= 100_000.0
+                            && m.depth.events.iter().all(|e| e.value.abs() <= 100_000.0)
+                    })
                     && v.gains.iter().all(|g| g.envelope.valid())
                     && v.filters
                         .iter()
-                        .all(|f| f.frequency.valid() && f.q.is_finite() && f.q > 0.0)
+                        .all(|f| f.frequency.valid() && f.q.is_finite() && f.q > 0.0
+                            && f.lfo.as_ref().is_none_or(FilterLfo::valid))
             }
         }
     }
@@ -281,6 +343,7 @@ impl Bridge {
             }],
             filters: vec![],
             modulations: vec![],
+            fm: None,
             seed: route as u32,
         });
         if sender.push(command).is_err() {
@@ -372,6 +435,7 @@ impl Biquad {
             FilterKind::Lowpass => ((1.0 - c) * 0.5, 1.0 - c, (1.0 - c) * 0.5),
             FilterKind::Highpass => ((1.0 + c) * 0.5, -(1.0 + c), (1.0 + c) * 0.5),
             FilterKind::Bandpass => (alpha, 0.0, -alpha),
+            FilterKind::Notch => (1.0, -2.0 * c, 1.0),
         };
         self.b0 = b0 / a0;
         self.b1 = b1 / a0;
@@ -405,6 +469,15 @@ fn blep(phase: f64, delta: f64) -> f64 {
         0.0
     }
 }
+fn triangle(phase: f64) -> f64 {
+    if phase < 0.25 {
+        4.0 * phase
+    } else if phase < 0.75 {
+        2.0 - 4.0 * phase
+    } else {
+        4.0 * phase - 4.0
+    }
+}
 impl Voice {
     fn sample(&mut self, time: f64, rate: f64) -> f64 {
         if !self.spec.modulations.is_empty() && self.filter_tick % 8 == 0 {
@@ -414,22 +487,21 @@ impl Voice {
             }).sum();
             self.pitch_scale = 2.0_f64.powf(cents / 1200.0);
         }
-        let delta = (self.spec.frequency.at(time) * self.pitch_scale / rate).clamp(0.000001, 0.49);
+        let mut frequency = self.spec.frequency.at(time);
+        if let Some(fm) = &self.spec.fm {
+            let phase = (time - fm.start).max(0.0) * fm.rate * std::f64::consts::TAU;
+            frequency += phase.sin() * fm.depth.at(time);
+        }
+        let min_delta = if self.spec.fm.is_some() { -0.49 } else { 0.000001 };
+        let delta = (frequency * self.pitch_scale / rate).clamp(min_delta, 0.49);
         let p = self.phase;
         let mut value = match self.spec.wave {
             Wave::Sine => (p * std::f64::consts::TAU).sin(),
-            Wave::Triangle => {
-                if p < 0.25 {
-                    4.0 * p
-                } else if p < 0.75 {
-                    2.0 - 4.0 * p
-                } else {
-                    4.0 * p - 4.0
-                }
-            }
-            Wave::Sawtooth => 2.0 * p - 1.0 - blep(p, delta),
+            Wave::Triangle => triangle(p),
+            Wave::Sawtooth => 2.0 * p - 1.0 - blep(p, delta.abs()),
             Wave::Square => {
-                (if p < 0.5 { 1.0 } else { -1.0 }) + blep(p, delta) - blep((p + 0.5) % 1.0, delta)
+                (if p < 0.5 { 1.0 } else { -1.0 }) + blep(p, delta.abs())
+                    - blep((p + 0.5) % 1.0, delta.abs())
             }
             Wave::Noise => {
                 self.noise ^= self.noise << 13;
@@ -438,10 +510,13 @@ impl Voice {
                 self.noise as f64 / u32::MAX as f64 * 2.0 - 1.0
             }
         };
-        self.phase = (p + delta) % 1.0;
+        let next = p + delta;
+        self.phase = if next < 0.0 { next + 1.0 } else { next % 1.0 };
         for (index, filter) in self.spec.filters.iter().enumerate() {
             if self.filter_tick == 0 {
-                self.filters[index].tune(&filter.kind, filter.frequency.at(time), filter.q, rate);
+                let cutoff = filter.frequency.at(time)
+                    * filter.lfo.as_ref().map_or(1.0, |lfo| lfo.frequency_scale(time));
+                self.filters[index].tune(&filter.kind, cutoff, filter.q, rate);
             }
             value = self.filters[index].sample(value);
         }

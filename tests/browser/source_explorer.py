@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 from site_menu import menu_link
 from rune_web_guide import ROOT, QuietHandler, build_site
 
-EXAMPLES = [('games', 'games/space_invaders', 'space_invaders'), ('vectworms', 'games/vectworms', 'vectworms'), ('studio', 'rune-web/studio', 'rune_studio')]
+EXAMPLES = [('games', 'games/space_invaders', 'space_invaders'), ('vectworms', 'games/vectworms', 'vectworms'), ('studio', 'rune-web/tools/studio', 'rune_studio')]
 
 
 def check(base):

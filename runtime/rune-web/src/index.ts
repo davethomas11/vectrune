@@ -20,6 +20,7 @@ import { evaluateExpression } from './expression';
 import { createMapManager } from './map';
 import { createPixel3DViewManager } from './pixel3d_view';
 import { executeStatement, syncSequencerState } from './statement';
+import { bindVoiceStudio } from './voice_studio';
 import { bindStudioNoteDrag } from './studio_drag';
 import { bindStudioNoteTools } from './studio_note_tools';
 import { bindStudioTransport, paintStudioPlayhead } from './studio_transport';
@@ -422,6 +423,8 @@ export function boot(
   }
 
   app.render();
+  const voiceStudio = document.querySelector<HTMLElement>('#app [data-voice-studio]');
+  if (voiceStudio) bindVoiceStudio(voiceStudio);
   if (config.onMount) app.invokeAction(config.onMount, []);
 
   // DOM games are usable after render; pixel shells signal after drawing their canvas.

@@ -147,7 +147,7 @@ SiteMenu {
     tools = "Herramientas"
     api_reference = "Referencia del lenguaje y la API"
     studios_title = "Crea directamente en tu navegador"
-    studios_description = "Tres estudios completos creados íntegramente en .rune declarativo — sin instalación."
+    studios_description = "Crea APIs y modelos 3D, compón música y diseña voces de sintetizador en tu navegador."
     studio_api_tag = "Nuevo · REST + Auth"
     studio_api_title = "Rune API Studio"
     studio_api_desc = "Diseña endpoints REST tipados, configura 7 esquemas nativos de autenticación (JWT, OAuth2, API Key, Basic, Bearer, HMAC, Cookie), RBAC/scopes y límites de tasa, pruébalos en vivo y exporta .rune + OpenAPI 3.0."
@@ -538,6 +538,12 @@ Studio {
     try_it = "Pulsa Espacio para reproducir o pausar. Arrastra el cursor detenido para elegir el inicio y apila notas en una columna para formar un acorde."
 }
 
+VoiceModeler {
+    title = "Modelador de voces"
+    description = "Diseña sonidos de síntesis con FM y efectos, toca en el piano roll y programa tu propio kit de percusión."
+    standalone = "Abrir el modelador de voces"
+}
+
 ModelStudio {
     badge = "Editor y animador de modelos Pixel 3D"
     title = "Rune Model Studio: Editor y animador Pixel 3D"
@@ -817,7 +823,7 @@ Developer {
     logic_title = "Pruebas de lógica JavaScript · 0.3.4"
     logic_text = "Usa type = logic y page = studio para probar las acciones reales de Rune-Web. invoke llama a una acción con argumentos JSON opcionales; assert comprueba el estado, los valores derivados o los efectos simulados. Ambos motores se ejecutan juntos por defecto. Cada prueba de lógica usa un entorno JavaScript nuevo, con setup y teardown opcionales."
     logic_limits = "Este primer motor admite acciones síncronas. DOM y diseño, temporizadores, tareas asíncronas, red simulada y fixtures de lógica compartidos quedan pendientes. Usa el script Playwright para interacciones reales del navegador. Los ejemplos siguientes se ejecutan desde el repositorio de Vectrune."
-    cmd_12 = "vectrune test examples/rune-web/studio\nvectrune test examples/rune-web/studio --type logic --json"
+    cmd_12 = "vectrune test examples/rune-web/tools/studio\nvectrune test examples/rune-web/tools/studio --type logic --json"
 }
 
 MonsterCity {

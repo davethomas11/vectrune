@@ -9,7 +9,7 @@ view:
             div .tool-header-actions:
                 a .tool-standalone-link href="/assets/tools/api-studio/index.html" target=_blank rel=noopener "%i18n.ApiStudio.standalone% ↗"
 
-        WebExample title="{i18n.ApiStudio.title}" preview="/assets/tools/api-studio/index.html" files="{sources ../../../examples/rune-web/api_studio/api_studio.rune}" show_heading=false tool=true
+        WebExample title="{i18n.ApiStudio.title}" preview="/assets/tools/api-studio/index.html" files="{sources ../../../examples/rune-web/tools/api_studio/api_studio.rune}" show_heading=false tool=true
 
         div .tool-below-fold:
             p .showcase-try "%i18n.ApiStudio.try_it%"
@@ -34,4 +34,4 @@ view:
                 p "%i18n.ApiStudio.instructions_build%"
                 p "%i18n.ApiStudio.instructions_test%"
 
-            RunExampleLocally example="api_studio" source="examples/rune-web/api_studio/api_studio.rune"
+            RunExampleLocally example="api_studio" source="examples/rune-web/tools/api_studio/api_studio.rune"

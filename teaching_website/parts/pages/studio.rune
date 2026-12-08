@@ -9,7 +9,7 @@ view:
             div .tool-header-actions:
                 a .tool-standalone-link href="/assets/tools/rune-studio/index.html" target=_blank rel=noopener "%i18n.Studio.standalone% ↗"
 
-        WebExample title="{i18n.Studio.title}" preview="/assets/tools/rune-studio/index.html" files="{sources ../../../examples/rune-web/studio/rune_studio.rune}" show_heading=false tool=true
+        WebExample title="{i18n.Studio.title}" preview="/assets/tools/rune-studio/index.html" files="{sources ../../../examples/rune-web/tools/studio/rune_studio.rune}" show_heading=false tool=true
 
         div .tool-below-fold:
             p .showcase-try "%i18n.Studio.try_it%"
@@ -34,4 +34,4 @@ view:
                 p "🎵 %i18n.Studio.instructions_songs%"
                 p "💾 %i18n.Studio.instructions_storage%"
 
-            RunExampleLocally example="rune_studio" source="examples/rune-web/studio/rune_studio.rune"
+            RunExampleLocally example="rune_studio" source="examples/rune-web/tools/studio/rune_studio.rune"

@@ -1,0 +1,102 @@
+@Component/VoiceEffectsRack
+view:
+    details .module .effects-rack:
+        summary "Effects rack"
+        p .roll-help "Enabled effects appear in the generated Rune source."
+        div .effects-modules:
+            section .module:
+                EffectSwitch title="Output filter" effect="filter"
+                label .field:
+                    span "Mode"
+                    select data-setting=effects.filter.type:
+                        option value=lowpass "Low-pass"
+                        option value=highpass "High-pass"
+                        option value=bandpass "Band-pass"
+                        option value=notch "Notch"
+                div .knobs:
+                    VoiceKnob title="Cutoff" setting="effects.filter.cutoff" min="20" max="20000" step="1"
+                    VoiceKnob title="Resonance" setting="effects.filter.q" min="0.1" max="10" step="0.1"
+            section .module:
+                EffectSwitch title="Bitcrush & Drive" effect="crush"
+                div .knobs:
+                    VoiceKnob title="Bits" setting="effects.crush.bits" min="2" max="16" step="1"
+                    VoiceKnob title="Drive" setting="effects.crush.drive" min="0" max="1.25" step="0.01"
+            section .module:
+                EffectSwitch title="Chorus" effect="chorus"
+                div .knobs:
+                    VoiceKnob title="Mix" setting="effects.chorus.wet" min="0" max="1" step="0.01"
+                    VoiceKnob title="Rate" setting="effects.chorus.rate" min="0.1" max="12" step="0.1"
+                    VoiceKnob title="Depth" setting="effects.chorus.depth" min="0" max="0.02" step="0.0001"
+                    VoiceKnob title="Delay" setting="effects.chorus.delay" min="0.001" max="0.08" step="0.001"
+            section .module:
+                EffectSwitch title="Delay" effect="delay"
+                div .knobs:
+                    VoiceKnob title="Mix" setting="effects.delay.wet" min="0" max="1" step="0.01"
+                    VoiceKnob title="Time" setting="effects.delay.time" min="0.01" max="4" step="0.01"
+                    VoiceKnob title="Feedback" setting="effects.delay.feedback" min="0" max="0.92" step="0.01"
+                    VoiceKnob title="Damping" setting="effects.delay.damping" min="20" max="20000" step="1"
+            section .module:
+                EffectSwitch title="Reverb" effect="reverb"
+                label .check:
+                    input type=checkbox data-setting=effects.reverb.reverse
+                    span "Reverse"
+                div .knobs:
+                    VoiceKnob title="Mix" setting="effects.reverb.wet" min="0" max="1" step="0.01"
+                    VoiceKnob title="Decay" setting="effects.reverb.decay" min="0.05" max="10" step="0.01"
+                    VoiceKnob title="Pre-delay" setting="effects.reverb.pre_delay" min="0" max="1" step="0.001"
+                    VoiceKnob title="Tone" setting="effects.reverb.filter" min="20" max="20000" step="1"
+
+        section .module .filter-modulation:
+            header .module-head .roll-head:
+                h3 "Filter modulation"
+                div .lfo-switches:
+                    label .check:
+                        input type=checkbox role=switch data-setting=effects.filter.lfo.enabled
+                        span "Filter LFO"
+                    label .check:
+                        input type=checkbox role=switch data-setting=effects.filter.lfo.sync
+                        span "Tempo sync"
+            div .lfo-workspace:
+                div .lfo-controls:
+                    label .field:
+                        span "LFO waveform"
+                        select data-setting=effects.filter.lfo.wave:
+                            option value=sine "Sine"
+                            option value=triangle "Triangle"
+                            option value=square "Square"
+                            option value=sawtooth "Saw"
+                    div data-lfo-rate-control=true:
+                        VoiceKnob title="LFO rate" setting="effects.filter.lfo.rate" min="0.05" max="20" step="0.05"
+                    label .field data-lfo-division-control=true hidden=true:
+                        span "Beat division"
+                        select data-setting=effects.filter.lfo.division:
+                            optgroup label="Straight":
+                                option value="1/1" "1/1 · Whole"
+                                option value="1/2" "1/2 · Half"
+                                option value="1/4" "1/4 · Quarter"
+                                option value="1/8" "1/8 · Eighth"
+                                option value="1/16" "1/16 · Sixteenth"
+                                option value="1/32" "1/32 · Thirty-second"
+                            optgroup label="Triplet":
+                                option value="1/4T" "1/4T · Quarter triplet"
+                                option value="1/8T" "1/8T · Eighth triplet"
+                                option value="1/16T" "1/16T · Sixteenth triplet"
+                            optgroup label="Dotted":
+                                option value="1/4D" "1/4D · Dotted quarter"
+                                option value="1/8D" "1/8D · Dotted eighth"
+                    VoiceKnob title="LFO depth" setting="effects.filter.lfo.depth" min="0" max="4" step="0.01"
+                div .lfo-display:
+                    div .lfo-display-head:
+                        span .module-label "Cutoff modulation"
+                        output .module-label data-lfo-readout=true "Off"
+                    div .envelope-plot:
+                        canvas data-lfo-view=true aria-hidden=true
+
+@Component/EffectSwitch
+props: [title, effect]
+view:
+    header .module-head:
+        h3 "{title}"
+        label .effect-switch:
+            input type=checkbox role=switch aria-label="Enable {title}" data-setting="effects.{effect}.enabled"
+            span aria-hidden=true

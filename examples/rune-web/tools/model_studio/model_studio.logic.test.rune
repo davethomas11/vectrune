@@ -1,5 +1,5 @@
 #!RUNE
-# Pure-Rune logic tests: vectrune test examples/rune-web/model_studio --type logic
+# Pure-Rune logic tests: vectrune test examples/rune-web/tools/model_studio --type logic
 import "model_studio.rune"
 
 @Test/ModelStudioLogic/InitialPreset

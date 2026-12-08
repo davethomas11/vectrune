@@ -175,7 +175,7 @@ Sources: [compiler](../../src/apps/pixel3d/mod.rs),
 
 ## Visual authoring with Rune Model Studio
 
-[Rune Model Studio](../../examples/rune-web/model_studio/model_studio.rune) is a
+[Rune Model Studio](../../examples/rune-web/tools/model_studio/model_studio.rune) is a
 Rune-Web editor and animator hosted on the teaching site at `/model-studio` (with
 a `/models` alias). It renders live previews using the shared analytic Pixel-3D
 `renderModel` and `EnhancedLighting` bloom pipeline.
@@ -194,7 +194,7 @@ a `/models` alias). It renders live previews using the shared analytic Pixel-3D
   storage, and export ready-to-use `.rune` files directly for Pixel-3D games.
 
 ```sh
-vectrune examples/rune-web/model_studio/model_studio.rune
-vectrune test examples/rune-web/model_studio
+vectrune examples/rune-web/tools/model_studio/model_studio.rune
+vectrune test examples/rune-web/tools/model_studio
 python3 tests/browser/model_studio.py
 ```

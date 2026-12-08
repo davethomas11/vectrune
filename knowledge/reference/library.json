@@ -5855,6 +5855,12 @@
           "description": "Built-in tracks; custom named tracks are also supported."
         },
         {
+          "name": "percussion",
+          "type": "pattern reference or legacy drum notes",
+          "default": "—",
+          "description": "Use pattern:<name> to play a named @Percussion pattern. An arrangement section can set its own percussion field. Existing built-in drum tokens and drums tracks are supported."
+        },
+        {
           "name": "sections",
           "type": "object",
           "default": "—",
@@ -5874,15 +5880,141 @@
         },
         {
           "name": "effects",
-          "type": "object",
+          "type": "object or AudioEffects name",
           "default": "—",
-          "description": "Chip engine effects chain: reverb (decay, wet, pre_delay, reverse, filter), delay (time, feedback, wet, damping), filter (type, cutoff, q), crush/drive (bits, drive, wet), and chorus (rate, depth, delay, wet). Top-level shorthand keys (reverb, delay, etc.) are also supported."
+          "description": "Inline effect settings or the case-insensitive name of an @AudioEffects block. Top-level shorthand fills omissions in inline effects and overrides individual effect entries in a named rack."
         },
         {
           "name": "track_effects",
           "type": "object",
           "default": "—",
           "description": "Per-channel effect send levels (e.g. {lead: {reverb: 0.4, delay: 0.3}, bass: {reverb: 0, delay: 0}}). By default melodic tracks send 100% and bass/drums avoid muddy echoes."
+        }
+      ]
+    },
+    {
+      "id": "kit",
+      "category": "declarations",
+      "name": "@Kit",
+      "signature": "@Kit/<name>",
+      "summary": "Group modeled voices into named drum pads and set each pad's note.",
+      "runtime": "Rune-Web / Pixel / Sprite2D / Pixel 3D music",
+      "sources": [
+        "src/apps/rune_web/percussion.rs"
+      ],
+      "returns": "A pad map available to named @Percussion patterns.",
+      "errors": "Unknown voices, invalid pad names or notes, and duplicate kits fail during compilation.",
+      "example": "@Kit/warehouse\nkick = {\"voice\":\"kick_body\",\"note\":\"A1\"}\nsnare = {\"voice\":\"snare_noise\",\"note\":\"D3\"}",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Kit names are case-insensitive. Multiple pads can share a voice at different pitches."
+      ],
+      "fields": [
+        {
+          "name": "<pad>",
+          "type": "object",
+          "default": "—",
+          "description": "The voice names a declared @Voice. Note accepts a pitch in octaves 0–8 and defaults to C4."
+        }
+      ]
+    },
+    {
+      "id": "percussion-pattern",
+      "category": "declarations",
+      "name": "@Percussion",
+      "signature": "@Percussion/<name>",
+      "summary": "Write a step pattern for a named drum kit.",
+      "runtime": "Rune-Web / Pixel / Sprite2D / Pixel 3D music",
+      "sources": [
+        "src/apps/rune_web/percussion.rs"
+      ],
+      "returns": "Timed kit lanes used by @Music and its arrangement sections.",
+      "errors": "Unknown kits or pads, invalid steps, inconsistent bar counts, and meter mismatches fail during compilation.",
+      "example": "@Percussion/break\nkit = \"warehouse\"\nkick = \"x... ..x. x... ....\"\nsnare = \".... x... .... x...\"\n\n@Music/theme\npercussion = \"pattern:break\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Use | between bars or a pad series with one bar per line. Unused pad lanes can be omitted."
+      ],
+      "fields": [
+        {
+          "name": "kit",
+          "type": "string",
+          "default": "required",
+          "description": "The name of a declared @Kit."
+        },
+        {
+          "name": "meter",
+          "type": "string",
+          "default": "4/4",
+          "description": "4/4 uses 16 steps per bar. 3/4 uses 12 steps per bar. Match the score meter."
+        },
+        {
+          "name": "<pad>",
+          "type": "step string",
+          "default": "—",
+          "description": "x plays the pad, . leaves a step empty, and spaces group steps. Each lane has the same 1–64 bars."
+        }
+      ]
+    },
+    {
+      "id": "audio-effects",
+      "category": "declarations",
+      "name": "@AudioEffects",
+      "signature": "@AudioEffects/<name>",
+      "summary": "Share a named audio effects rack between @Music scores.",
+      "runtime": "Rune-Web / Pixel / Sprite2D / Pixel 3D music",
+      "sources": [
+        "src/apps/rune_web/audio_effects.rs",
+        "runtime/rune-web/src/audio.ts",
+        "src/apps/pixel/native_audio.rs"
+      ],
+      "returns": "Effects settings embedded in each score that references the rack.",
+      "errors": "Missing and duplicate rack names, unknown effect keys, and invalid filter LFO settings fail during compilation.",
+      "example": "@AudioEffects/stage\nfilter = {\"type\":\"lowpass\",\"cutoff\":900,\"lfo\":{\"division\":\"1/8\",\"depth\":2,\"wave\":\"triangle\"}}\nreverb = {\"decay\":1.2,\"wet\":0.15}\n\n@Music/theme\ntempo = 140\neffects = \"stage\"\nlead:\n    C4:4 E4:4 G4:4 A4:4",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "References may precede the rack or refer to a rack in an imported file.",
+        "The filter LFO plays in browser and native PCM game scores."
+      ],
+      "fields": [
+        {
+          "name": "filter",
+          "type": "object",
+          "default": "—",
+          "description": "Output filter type, cutoff in Hz and q. Optional lfo has rate (0.05–20 Hz) or a tempo-synced division such as 1/8, 1/8T or 1/8D, plus depth (0–4 octaves) and wave (sine, triangle, square, sawtooth). Defaults are 1 Hz, 1 octave and sine."
+        },
+        {
+          "name": "reverb",
+          "type": "object",
+          "default": "—",
+          "description": "Decay, wet level, pre_delay, reverse, and optional low-pass filter frequency."
+        },
+        {
+          "name": "delay",
+          "type": "object",
+          "default": "—",
+          "description": "Time, feedback, wet level, and damping."
+        },
+        {
+          "name": "crush / drive",
+          "type": "object",
+          "default": "—",
+          "description": "Quantization bits and amount of drive."
+        },
+        {
+          "name": "chorus",
+          "type": "object",
+          "default": "—",
+          "description": "Rate, depth, delay, and wet level."
+        },
+        {
+          "name": "tracks",
+          "type": "object",
+          "default": "—",
+          "description": "Per-track effect sends. Also accepts track_effects as an alias."
         }
       ]
     },
@@ -5894,17 +6026,17 @@
       "signature": "@Voice/<name>",
       "summary": "Model a reusable layered instrument for @Music and @AsciiMusic.",
       "sources": ["src/apps/rune_web/voices.rs", "runtime/rune-web/src/voice_synth.ts"],
-      "returns": "A bounded additive/subtractive voice embedded in each score that uses it.",
+      "returns": "A layered instrument with optional two-operator FM, embedded in each score that uses it.",
       "errors": "Unknown models, envelopes, properties, primitives and invalid numeric bounds fail before export.",
       "example": "@Voice/flute\nvolume = 0.25\nenvelope = {\"attack\":0.04,\"release\":0.16}\nvibrato = {\"rate\":5,\"depth\":8,\"delay\":0.12,\"attack\":0.24}\nlayers:\n    oscillator sine ratio=1 level=0.8\n    oscillator sine ratio=2 level=0.12\n    noise level=0.02 filter=bandpass cutoff=1600 q=0.7\n\n@Music/theme\ninstruments = {\"lead\":\"voice:flute\"}\nlead = D4:4 F4:4 A4:4 D5:4",
       "parameters": [],
       "aliases": [],
       "notes": [
         "Case-insensitive names; explicit voice:<name> instrument references. Existing builtin instruments and scores stay compatible.",
-        "Browser and native PCM support layered oscillators/noise, envelopes, filters and delayed sine vibrato; this is not physical acoustic simulation.",
+        "Browser and native PCM support layered oscillators and noise, envelopes, filters, delayed sine vibrato, and audio-rate two-operator FM.",
         "At most 64 models, 1-8 layers per model, eight named envelopes; at least one positive layer level.",
         "Layer levels are normalized; chord headroom remains separate. Release follows the unchanged musical gate.",
-        "See knowledge/runtime/music-voices.md for units, numeric bounds and copyable flute/string models."
+        "Use Voice Modeler from the teaching site’s Tools menu to audition, import and export @Voice patches. See knowledge/runtime/music-voices.md for numeric bounds and copyable models."
       ],
       "fields": [
         {"name":"volume","type":"number","default":"0.22","description":"Voice gain, 0-0.5."},
@@ -5912,6 +6044,8 @@
         {"name":"envelopes","type":"object","default":"{}","description":"Up to eight named ADSR envelopes; a layer envelope multiplies the root envelope."},
         {"name":"filter","type":"object","default":"none","description":"type lowpass/highpass/bandpass, cutoff 20-20000 Hz, q 0.1-10 (default 0.7); optional start cutoff and attack seconds for brightness sweeps."},
         {"name":"vibrato","type":"object","default":"none","description":"rate 0.1-12 Hz, depth 0-50 cents, optional delay 0-10 seconds and attack 0-5 seconds; oscillator layers only."},
+        {"name":"fm","type":"boolean","default":"false","description":"Enable two-operator FM on the first audible oscillator layer."},
+        {"name":"modulator","type":"object","default":"ratio 2, depth 2, ADSR 0.01/0.24/0.25/0.18","description":"Requires fm = true. A sine modulator with ratio 0.125-16 relative to the carrier, depth 0-8 as a modulation index, and a separate ADSR envelope."},
         {"name":"layers","type":"instruction block","default":"required","description":"oscillator sine/triangle/sawtooth/square or noise; attributes ratio (0.125-16), detune (-100-100 cents), level (0-1), envelope, filter, cutoff and q. Noise rejects ratio/detune. Defaults: ratio 1, detune 0, level 0.5."}
       ]
     },
@@ -6762,7 +6896,7 @@
         "src/builtins.rs",
         "runtime/rune-web/src/rune_parse.ts",
         "runtime/rune-web/src/core_expression.ts",
-        "examples/rune-web/model_studio/parts/logic/codec.rune"
+        "examples/rune-web/tools/model_studio/parts/logic/codec.rune"
       ],
       "returns": "Object with a `sections` array of `{ kind, name, path, kv, series }` entries.",
       "errors": "Malformed Rune input returns an error in native run: or best-effort sections in web/Vect.",
@@ -6829,7 +6963,7 @@
         "src/apps/rune_web/parser.rs",
         "src/apps/rune_web/jscodegen.rs",
         "runtime/rune-web/src/logic.ts",
-        "examples/rune-web/model_studio/parts/logic/state.rune"
+        "examples/rune-web/tools/model_studio/parts/logic/state.rune"
       ],
       "returns": "Computed values available in views, actions, and `derived.<name>` in logic tests.",
       "errors": "Evaluation errors yield undefined for the computed key without crashing render.",
@@ -6853,7 +6987,7 @@
         "src/apps/rune_web/ast.rs",
         "src/apps/rune_web/parser.rs",
         "runtime/rune-web/src/logic.ts",
-        "examples/rune-web/model_studio/parts/logic/state.rune"
+        "examples/rune-web/tools/model_studio/parts/logic/state.rune"
       ],
       "returns": "Executes watcher steps once after a top-level action changes watched keys.",
       "errors": "Re-entrancy guarded to prevent recursive watcher loops.",
@@ -6876,7 +7010,7 @@
         "runtime/rune-web/src/history.ts",
         "runtime/rune-web/src/statement.ts",
         "runtime/rune-web/src/scope.ts",
-        "examples/rune-web/model_studio/parts/logic/editor.rune"
+        "examples/rune-web/tools/model_studio/parts/logic/editor.rune"
       ],
       "returns": "Exposes reactive readouts `history.can_undo`, `history.can_redo`, `history.undo_count`, and `history.redo_count`.",
       "errors": "Undo/redo on an empty stack is a safe no-op returning false.",
@@ -6899,7 +7033,7 @@
         "runtime/rune-web/src/pixel3d_view.ts",
         "runtime/rune-web/src/morph.ts",
         "runtime/rune-web/tests/pixel3d_view.test.ts",
-        "examples/rune-web/model_studio/parts/logic/viewport.rune"
+        "examples/rune-web/tools/model_studio/parts/logic/viewport.rune"
       ],
       "returns": "Draws the scene onto `<canvas data-pixel3d-view=\"<view_id>\">` and updates `[data-pixel3d-hud]` text without replacing DOM nodes.",
       "errors": "Resolution is clamped to 80..1920 x 60..1200.",

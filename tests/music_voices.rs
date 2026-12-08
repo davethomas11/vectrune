@@ -72,6 +72,90 @@ fn malformed_and_unresolved_models_fail_explicitly() {
 }
 
 #[test]
+fn fm_voice_exports_to_web_and_produces_audio_rate_sidebands_in_native_scores() {
+    use rune_runtime::apps::{
+        ascii_animator::{compile, Engine},
+        pixel::native_audio::Mixer,
+    };
+    use std::sync::atomic::Ordering;
+
+    let declaration = r#"
+@Voice/fm_bell
+volume = 0.25
+envelope = {"attack":0.01,"decay":0,"sustain":1,"release":0.1}
+fm = true
+modulator = {"ratio":2,"depth":0.6,"envelope":{"attack":0.01,"decay":0,"sustain":1,"release":0.1}}
+layers:
+    oscillator sine level=1
+"#;
+    let fm = score(declaration, "voice:fm_bell").unwrap();
+    let modulator = &fm["voices"]["fm_bell"]["fm"];
+    assert_eq!(modulator["ratio"], 2.0);
+    assert_eq!(modulator["depth"], 0.6);
+    assert_eq!(modulator["envelope"]["sustain"], 1.0);
+    let formatted = rune_runtime::cli::formatting::format_source(declaration, 60).unwrap();
+    assert_eq!(fm, score(&formatted, "voice:fm_bell").unwrap());
+    let plain = declaration.replace("fm = true\n", "fm = false\n");
+    let plain = plain.lines().filter(|line| !line.starts_with("modulator ="))
+        .collect::<Vec<_>>().join("\n");
+    assert!(score(&plain, "voice:fm_bell").unwrap()["voices"]["fm_bell"].get("fm").is_none());
+    let render = |patch: &str| {
+        let source = format!(r#"
+@App
+type = ascii-animator
+scene = demo
+@AsciiAnimator/demo
+size = [8, 2]
+fps = 30
+logic = demo
+{patch}
+@AsciiMusic/song
+tempo = 120
+bars = 1
+instruments = {{"lead":"voice:fm_bell"}}
+lead:
+    A4:1
+@Logic/demo
+state:
+    canvas = []
+action initialize:
+    music "song"
+action tick:
+    stop
+"#);
+        let (mut mixer, bridge) = Mixer::new(48_000);
+        let stats = bridge.stats.clone();
+        let mut engine = Engine::with_audio(
+            compile(&parse_rune(&source).unwrap()).unwrap(), bridge,
+        ).unwrap();
+        let mut pcm = Vec::new();
+        for _ in 0..18 {
+            engine.step().unwrap();
+            mixer.commands();
+            pcm.extend((0..1600).map(|_| mixer.sample()));
+            mixer.publish_clock();
+        }
+        assert_eq!(stats.dropped.load(Ordering::Relaxed), 0);
+        pcm
+    };
+    let amplitude = |pcm: &[f32], hz: f64| {
+        let (sin, cos) = pcm[9600..24_000].iter().enumerate().fold(
+            (0.0, 0.0),
+            |(sin, cos), (i, sample)| {
+                let angle = i as f64 * hz * std::f64::consts::TAU / 48_000.0;
+                (sin + *sample as f64 * angle.sin(), cos + *sample as f64 * angle.cos())
+            },
+        );
+        sin.hypot(cos) * 2.0 / 14_400.0
+    };
+    let plain_pcm = render(&plain);
+    let fm_pcm = render(declaration);
+    assert!(amplitude(&plain_pcm, 440.0) > 0.01);
+    assert!(amplitude(&plain_pcm, 1320.0) < 0.0001);
+    assert!(amplitude(&fm_pcm, 1320.0) > 0.001, "FM carrier must produce an audible 1320 Hz sideband");
+}
+
+#[test]
 fn formatter_wraps_voice_json_and_preserves_layer_semantics() {
     let formatted = rune_runtime::cli::formatting::format_source(FLUTE, 60).unwrap();
     assert_eq!(

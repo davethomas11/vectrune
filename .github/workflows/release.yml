@@ -124,7 +124,7 @@ jobs:
           "$BIN" examples/data/storage/checkout.vect
           "$BIN" examples/data/storage/replay.vect
           "$BIN" test examples/language/objects --json
-          "$BIN" test examples/rune-web/studio --json
+          "$BIN" test examples/rune-web/tools/studio --json
           "$BIN" test examples/games/vect_breach --type logic --json
           "$BIN" test examples/games/rune_crypt --type logic --json
           "$BIN" test examples/games/skybound --type logic --json

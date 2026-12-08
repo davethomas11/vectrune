@@ -63,6 +63,16 @@ title = Rune Studio — 8-Bit Chiptune DAW & Synth Tracker
 description = Compose, audition, and export retro chiptune tracks in Rune Studio — a visual 8-bit web DAW built entirely with declarative Rune-Web, featuring real-time Web Audio synthesis, multitrack sequencing, local storage persistence, and .rune file export.
 image = /assets/rune-logo.png
 
+@SEO/voice-modeler
+title = %i18n.VoiceModeler.title% — Vectrune
+description = %i18n.VoiceModeler.description%
+image = /assets/rune-logo.png
+
+@SEO/voice-studio
+title = %i18n.VoiceModeler.title% — Vectrune
+description = %i18n.VoiceModeler.description%
+image = /assets/rune-logo.png
+
 @SEO/model-studio
 title = %i18n.ModelStudio.title% — Vectrune
 description = %i18n.ModelStudio.description%

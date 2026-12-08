@@ -25,7 +25,7 @@ port 3000; run one at a time or choose another port with `--port`.
 | --- | --- |
 | [beginner/](beginner/) | Small REST, document and counter examples. Start with `app.rune`. |
 | [api/](api/) | [CSV CRUD](api/user_api.rune), [GraphQL](api/book_graphql.rune), [authentication](api/auth_example.rune) and [outbound HTTP](api/weather.rune). Some need configured services or credentials. |
-| [rune-web/](rune-web/) | [Lessons](rune-web/guide/), [feature showcase](rune-web/web.rune), localization, reactivity, Dynamic AI and [Rune Studio](rune-web/studio/rune_studio.rune). |
+| [rune-web/](rune-web/) | [Lessons](rune-web/guide/), [feature showcase](rune-web/web.rune), localization, reactivity, Dynamic AI and [Rune Studio](rune-web/tools/studio/rune_studio.rune), and [Voice Modeler](rune-web/tools/voice_modeler/voice_modeler.rune). |
 | [data/](data/) | [Rune DB and Vect Event](data/storage/README.md), JSON import, [report aggregation](data/reports/sales_report.rune), [merging](data/merge/README.md), memory and SQL datasources. |
 | [language/](language/) | [Portable object syntax](language/objects/README.md) across Vect/backend/web, and multi-file imports. |
 | [vect/](vect/README.md) | Interactive `.vect` scripts: input, output, branches, loops and builtins. |

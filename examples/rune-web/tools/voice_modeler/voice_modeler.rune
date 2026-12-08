@@ -1,0 +1,128 @@
+#!RUNE
+
+import "parts"
+
+@App
+name = VoiceModeler
+version = 1.0
+type = REST
+port = 3004
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = voice_modeler
+
+@Page/voice_modeler
+title = Vectrune Voice Modeler
+description = Build, audition, and export modeled Rune instruments.
+style = voice_modeler
+view:
+    main .voice-rack data-voice-studio=true:
+        header .rack-header:
+            div:
+                p .rack-brand "VECTRUNE AUDIO"
+                h1 "Voice Modeler"
+            div .rack-workspace:
+                div .rack-tabs role=tablist aria-label="Instrument builder":
+                    button #voice-tab type=button role=tab aria-controls=voice-panel aria-selected=true data-rack-tab=voice:
+                        span .rack-tab-icon aria-hidden=true "∿"
+                        span "Voice"
+                    button #percussion-tab type=button role=tab aria-controls=percussion-panel aria-selected=false tabindex=-1 data-rack-tab=percussion:
+                        span .rack-tab-icon aria-hidden=true "▦"
+                        span "Percussion"
+                div .patch-controls data-voice-header=true:
+                    label .field:
+                        span "Preset"
+                        select data-preset=true aria-label=Preset:
+                            optgroup label="Pads & textures":
+                                option value=aurora_pad "Aurora Pad"
+                                option value=bowed_glass "Bowed Glass"
+                                option value=vowel_choir "Vowel Choir"
+                            optgroup label="Keys, chimes & plucks":
+                                option value=tine_keys "Tine Keys"
+                                option value=glass_bell "Glass Bell"
+                                option value=fm_bell "FM Bell"
+                                option value=wire_pluck "Wire Pluck"
+                            optgroup label="Bass & leads":
+                                option value=sub_driver "Sub Driver"
+                                option value=acid_pulse "Acid Pulse"
+                            optgroup label="Dubstep":
+                                option value=wobble_sub "Wobble Sub"
+                                option value=razor_growl "Razor Growl"
+                                option value=halfstep_stab "Halfstep Stab"
+                            optgroup label="Winds & percussion":
+                                option value=breath_flute "Breath Flute"
+                                option value=dust_snare "Dust Snare"
+                            optgroup label="My presets" data-user-presets=true hidden=true
+                            option value=custom disabled=true "Custom patch"
+                    label .field:
+                        span "Voice name"
+                        input data-voice-name=true type=text value=aurora_pad maxlength=48 spellcheck=false
+                    button .save-preset type=button data-save-preset=true "Save preset"
+        div #voice-panel .rack-panel role=tabpanel aria-labelledby=voice-tab:
+            VoicePatchEditor fm_id="fm-controls" show_scope=true
+            VoiceEffectsRack
+            section .module .roll-module:
+                header .module-head .roll-head:
+                    div:
+                        h2 "Piano roll"
+                        p .roll-help "Click a step to place a note. Play live with A W S E D F T G Y H U J K."
+                    div .transport:
+                        button .play type=button data-transport=play aria-pressed=false "▶ Play"
+                        button type=button data-transport=stop "■ Stop"
+                        label .bpm-field:
+                            input type=number min=40 max=240 value=104 data-tempo=true aria-label="Tempo in BPM"
+                            span "BPM"
+                        button type=button data-transport=clear "Clear"
+                        button type=button data-transport=demo "Demo"
+                div .roll-scroll:
+                    div .piano-grid data-roll=true role=group aria-label="Sixteen-step piano roll"
+            details .module .export-module:
+                summary "Rune source"
+                div .export-actions:
+                    button type=button data-copy-voice=true "Copy Rune source"
+                    button type=button data-save-voice=true "Download @Voice .rune"
+                    button type=button data-save-score=true "Download browser score"
+                textarea data-voice-code=true readonly=true rows=10 aria-label="Generated Rune source"
+                div .import-panel:
+                    label .field:
+                        span "Paste Rune source"
+                        textarea data-voice-import=true rows=5 placeholder="@Voice/name" spellcheck=false
+                    div .export-actions:
+                        label .field:
+                            span "Or choose a .rune file"
+                            input data-voice-file=true type=file accept=".rune,text/plain"
+                        select data-voice-choice=true hidden=true aria-label="Voice to import"
+                        button type=button data-import-voice=true "Import @Voice"
+                    p .roll-help data-import-status=true role=status
+        VoicePercussionPanel
+        footer .rack-footer:
+            span data-rack-status=true role=status "Ready"
+            span data-rack-range=true "C4–C5 / 16 STEPS"
+
+@Component/VoiceKnob
+props: [title, setting, min, max, step]
+view:
+    label .knob:
+        span .knob-face:
+            span .knob-cap:
+                span .knob-pointer
+            input type=range data-setting="{setting}" min="{min}" max="{max}" step="{step}" aria-label="{title}"
+        span .knob-name "{title}"
+        output "—"
+
+@Component/VoiceFilter
+props: [title, prefix]
+view:
+    div .filter-controls:
+        label .field:
+            span "{title}"
+            select data-setting="{prefix}.type":
+                option value=off "Off"
+                option value=lowpass "Low-pass"
+                option value=highpass "High-pass"
+                option value=bandpass "Band-pass"
+        div .knobs:
+            VoiceKnob title="Cutoff" setting="{prefix}.cutoff" min="20" max="20000" step="1"
+            VoiceKnob title="Resonance" setting="{prefix}.q" min="0.1" max="10" step="0.1"

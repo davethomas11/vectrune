@@ -84,7 +84,7 @@ pub(super) fn compile(doc: &RuneDocument) -> Result<HashMap<String, MusicDefinit
             }
         }
         let mut definition =
-            parse_music_section(section).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+            parse_music_section(section, &HashMap::new()).map_err(|e| anyhow::anyhow!(e.to_string()))?;
         crate::apps::rune_web::voices::resolve_music_voices(&mut definition, &voices)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
         ensure!(

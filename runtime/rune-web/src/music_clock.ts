@@ -32,7 +32,7 @@ export class MusicClock {
     return this.at(time, 'time').bpm;
   }
 
-  changeAfter(bpm: number, scheduledUntil: number): void {
+  changeAfter(bpm: number, scheduledUntil: number): TempoMark | undefined {
     // Already submitted voices keep their timestamps. Replace any change
     // beyond lookahead and place the new tempo on the next whole beat.
     while (this.marks.length > 1 && this.marks[this.marks.length - 1].time > scheduledUntil) {
@@ -40,6 +40,8 @@ export class MusicClock {
     }
     if (this.tempoAt(scheduledUntil) === bpm) return;
     const beat = Math.max(Math.floor(this.beatAt(scheduledUntil)) + 1, this.marks[0].beat);
-    this.marks.push({ beat, time: this.timeAt(beat), bpm });
+    const mark = { beat, time: this.timeAt(beat), bpm };
+    this.marks.push(mark);
+    return mark;
   }
 }

@@ -13,6 +13,7 @@ const send = (command: unknown) => host().__runeAudioSend(JSON.stringify(command
 
 class Param {
   events: Event[] = [];
+  retainHistory = false;
   modulations: Array<{ start:number; rate:number; depth:ReturnType<Param['snapshot']> }> = [];
   constructor(private initial: number, private changed: () => void = () => {}, public pitch = false) {}
   get value(): number { return this.events[this.events.length - 1]?.value ?? this.initial; }
@@ -22,7 +23,8 @@ class Param {
     this.events.sort((a,b) => a.time-b.time);
     // Keep the last anchor before now and all future automation, not an entire session.
     const now = host().__runeAudioNow();
-    while (this.events.length > 1 && this.events[1].time <= now) this.initial = this.events.shift()!.value;
+    while (!this.retainHistory && this.events.length > 1 && this.events[1].time <= now)
+      this.initial = this.events.shift()!.value;
     this.changed(); return this;
   }
   setValueAtTime(value: number,time: number): this { return this.add(value,time,'set'); }
@@ -59,8 +61,36 @@ class Gain extends Node {
   descriptor() { return { id:this.id, connected:this.connected, envelope:this.gain.snapshot() }; }
   publish(): void { send({kind:'gain',gain:this.descriptor()}); }
 }
+class FilterDetune extends Param {
+  lfo?: { start: number; frequency: Param; wave: string; depth: number };
+
+  atNote(noteTime: number) {
+    if (!this.lfo) return;
+    const { start, frequency, wave, depth } = this.lfo;
+    const at = Math.max(start, noteTime);
+    let segment = start;
+    let phase = 0;
+    const { initial, events } = frequency.snapshot();
+    let rate = initial;
+    for (const event of events) {
+      if (event.time > at) break;
+      if (event.time > segment) {
+        phase += (event.time - segment) * rate;
+        segment = event.time;
+      }
+      rate = event.value;
+    }
+    phase += (at - segment) * rate;
+    const changes = events.filter(event => event.time > at).map(event => ({ time: event.time, rate: event.value }));
+    return { start: at, phase: phase % 1, rate, wave, depth, changes };
+  }
+}
 class Filter extends Node {
   type = 'lowpass'; frequency = new Param(350); Q = new Param(1);
+  detune = new FilterDetune(0);
+  descriptor(noteTime: number) {
+    return { kind: this.type, frequency: this.frequency.snapshot(), q: this.Q.value, lfo: this.detune.atNote(noteTime) };
+  }
 }
 class Delay extends Node {
   delayTime = new Param(0.25);
@@ -73,17 +103,28 @@ class WaveShaper extends Node {
   oversample = 'none';
 }
 class Source extends Node {
-  type = 'sine'; frequency = new Param(440);
+  type = 'sine'; frequency = new Param(440, () => {}, true);
   detune = new Param(0,() => {},true);
   buffer: unknown;
   private startTime = 0;
   constructor(private noise = false) { super(); }
-  start(time = host().__runeAudioNow()): void { this.startTime = time; }
+  start(time = host().__runeAudioNow()): void {
+    this.startTime = time;
+    // A score filter's LFO runs continuously. Capture it before queuing any notes.
+    const amount = this.target;
+    if (!(amount instanceof Gain)) return;
+    for (const param of amount.paramTargets) {
+      if (param instanceof FilterDetune) {
+        this.frequency.retainHistory = true;
+        param.lfo = { start: time, frequency: this.frequency, wave: this.type, depth: amount.gain.value };
+      }
+    }
+  }
   stop(end: number): void {
     const gains: ReturnType<Gain['descriptor']>[] = [];
     const gainNodes: Gain[] = [];
     const controls: Param[] = [...this.paramTargets];
-    const filters: { kind:string; frequency:ReturnType<Param['snapshot']>; q:number }[] = [];
+    const filters: ReturnType<Filter['descriptor']>[] = [];
     let node = this.target, routed = this.connected, reachesOutput = false;
     const visited = new Set<Node>();
     while (node) {
@@ -92,7 +133,7 @@ class Source extends Node {
       if (node instanceof Destination) reachesOutput = true;
       if (node instanceof Gain) { gainNodes.push(node); gains.push(node.descriptor()); }
       if (node.connected) controls.push(...node.paramTargets);
-      if (node instanceof Filter) filters.push({kind:node.type,frequency:node.frequency.snapshot(),q:node.Q.value});
+      if (node instanceof Filter) filters.push(node.descriptor(this.startTime));
       node = node.target;
     }
     if (routed && controls.length) {
@@ -104,6 +145,7 @@ class Source extends Node {
     for (const gain of gainNodes) gain.published = true;
     send({kind:'voice',wave:this.noise ? 'noise' : this.type,start:this.startTime,end,
       frequency:this.frequency.snapshot(),modulations:this.detune.modulations,
+      fm:this.frequency.modulations[0],
       routes:gains.map(g => g.id),gains,filters,seed:this.id});
   }
 }

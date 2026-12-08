@@ -17,12 +17,14 @@
 
 pub mod aot;
 pub mod ast;
+pub(crate) mod audio_effects;
 pub mod parser;
 pub mod voices;
 pub mod css;
 pub mod jscodegen;
 pub mod optimizer;
 mod modular;
+mod percussion;
 mod staticmesh;
 
 use crate::core::AppState;

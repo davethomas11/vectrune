@@ -2,6 +2,8 @@
 // Type definitions for the Rune-Web runtime
 // ============================================================================
 
+import type { FilterLfoConfig } from './filter_lfo';
+
 /** A node in the view tree (page AST). */
 export interface ViewNode {
   Element?: ElementNode;
@@ -228,6 +230,7 @@ export interface FilterEffectConfig {
   frequency?: number;
   q?: number;
   resonance?: number;
+  lfo?: FilterLfoConfig;
 }
 
 export interface CrushEffectConfig {
@@ -261,6 +264,11 @@ export interface VoiceFilter {
   type: 'lowpass' | 'highpass' | 'bandpass';
   cutoff: number; q: number; start?: number; attack: number;
 }
+export interface VoiceFm {
+  ratio: number;
+  depth: number;
+  envelope: VoiceEnvelope;
+}
 export interface VoiceDefinition {
   volume: number;
   envelope: VoiceEnvelope;
@@ -273,6 +281,7 @@ export interface VoiceDefinition {
   }>;
   filter?: VoiceFilter;
   vibrato?: { rate: number; depth: number; delay: number; attack: number };
+  fm?: VoiceFm;
 }
 
 export interface MusicDefinition {

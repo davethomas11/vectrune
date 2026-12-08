@@ -147,7 +147,7 @@ SiteMenu {
     tools = "Outils"
     api_reference = "Référence du langage et des API"
     studios_title = "Créez directement dans votre navigateur"
-    studios_description = "Trois studios complets écrits entièrement en .rune déclaratif — sans aucune installation."
+    studios_description = "Créez des API et des modèles 3D, composez de la musique et façonnez des sons de synthé dans votre navigateur."
     studio_api_tag = "Nouveau · REST + Auth"
     studio_api_title = "Rune API Studio"
     studio_api_desc = "Concevez des routes REST typées, configurez 7 schémas natifs d’authentification (JWT, OAuth2, API Key, Basic, Bearer, HMAC, Cookie), RBAC/scopes et rate limits, testez en direct et exportez .rune + OpenAPI 3.0."
@@ -538,6 +538,12 @@ Studio {
     try_it = "Appuyez sur Espace pour lire ou mettre en pause. Faites glisser la tête de lecture à l’arrêt et superposez des notes dans une colonne pour former un accord."
 }
 
+VoiceModeler {
+    title = "Modeleur de voix"
+    description = "Créez des sons de synthé avec la FM et des effets, jouez dans la grille de notes et programmez votre propre kit de batterie."
+    standalone = "Ouvrir le modeleur de voix"
+}
+
 ModelStudio {
     badge = "Éditeur et animateur de modèles Pixel 3D"
     title = "Rune Model Studio : Éditeur et animateur Pixel 3D"
@@ -817,7 +823,7 @@ Developer {
     logic_title = "Tests de logique JavaScript · 0.3.4"
     logic_text = "Utilisez type = logic et page = studio pour tester les vraies actions Rune-Web. invoke appelle une action avec des arguments JSON facultatifs ; assert vérifie l’état, les valeurs dérivées ou les effets simulés. Les deux moteurs fonctionnent ensemble par défaut. Chaque test de logique reçoit un nouvel environnement JavaScript, avec setup et teardown facultatifs."
     logic_limits = "Ce premier moteur prend en charge les actions synchrones. DOM et mise en page, temporisateurs, tâches asynchrones, réseau simulé et fixtures de logique partagées restent à venir. Utilisez le script Playwright pour les interactions réelles du navigateur. Les exemples suivants se lancent depuis le dépôt Vectrune."
-    cmd_12 = "vectrune test examples/rune-web/studio\nvectrune test examples/rune-web/studio --type logic --json"
+    cmd_12 = "vectrune test examples/rune-web/tools/studio\nvectrune test examples/rune-web/tools/studio --type logic --json"
 }
 
 MonsterCity {

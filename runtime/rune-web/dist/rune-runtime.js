@@ -309,9 +309,9 @@ var __RuneWeb = (() => {
       nsec: nsec - nsecInSec * 1e9
     };
   }
-  function encodeTimestampExtension(object) {
-    if (object instanceof Date) {
-      const timeSpec = encodeDateToTimeSpec(object);
+  function encodeTimestampExtension(object2) {
+    if (object2 instanceof Date) {
+      const timeSpec = encodeDateToTimeSpec(object2);
       return encodeTimeSpecToTimestamp(timeSpec);
     } else {
       return null;
@@ -391,11 +391,11 @@ var __RuneWeb = (() => {
             this.builtInDecoders[index2] = decode3;
           }
         }
-        tryToEncode(object, context) {
+        tryToEncode(object2, context) {
           for (let i = 0; i < this.builtInEncoders.length; i++) {
             const encodeExt = this.builtInEncoders[i];
             if (encodeExt != null) {
-              const data = encodeExt(object, context);
+              const data = encodeExt(object2, context);
               if (data != null) {
                 const type = -1 - i;
                 return new ExtData(type, data);
@@ -405,15 +405,15 @@ var __RuneWeb = (() => {
           for (let i = 0; i < this.encoders.length; i++) {
             const encodeExt = this.encoders[i];
             if (encodeExt != null) {
-              const data = encodeExt(object, context);
+              const data = encodeExt(object2, context);
               if (data != null) {
                 const type = i;
                 return new ExtData(type, data);
               }
             }
           }
-          if (object instanceof ExtData) {
-            return object;
+          if (object2 instanceof ExtData) {
+            return object2;
           }
           return null;
         }
@@ -510,15 +510,15 @@ var __RuneWeb = (() => {
          *
          * @returns Encodes the object and returns a shared reference the encoder's internal buffer.
          */
-        encodeSharedRef(object) {
+        encodeSharedRef(object2) {
           if (this.entered) {
             const instance = this.clone();
-            return instance.encodeSharedRef(object);
+            return instance.encodeSharedRef(object2);
           }
           try {
             this.entered = true;
             this.reinitializeState();
-            this.doEncode(object, 1);
+            this.doEncode(object2, 1);
             return this.bytes.subarray(0, this.pos);
           } finally {
             this.entered = false;
@@ -527,40 +527,40 @@ var __RuneWeb = (() => {
         /**
          * @returns Encodes the object and returns a copy of the encoder's internal buffer.
          */
-        encode(object) {
+        encode(object2) {
           if (this.entered) {
             const instance = this.clone();
-            return instance.encode(object);
+            return instance.encode(object2);
           }
           try {
             this.entered = true;
             this.reinitializeState();
-            this.doEncode(object, 1);
+            this.doEncode(object2, 1);
             return this.bytes.slice(0, this.pos);
           } finally {
             this.entered = false;
           }
         }
-        doEncode(object, depth) {
+        doEncode(object2, depth) {
           if (depth > this.maxDepth) {
             throw new Error(`Too deep objects in depth ${depth}`);
           }
-          if (object == null) {
+          if (object2 == null) {
             this.encodeNil();
-          } else if (typeof object === "boolean") {
-            this.encodeBoolean(object);
-          } else if (typeof object === "number") {
+          } else if (typeof object2 === "boolean") {
+            this.encodeBoolean(object2);
+          } else if (typeof object2 === "number") {
             if (!this.forceIntegerToFloat) {
-              this.encodeNumber(object);
+              this.encodeNumber(object2);
             } else {
-              this.encodeNumberAsFloat(object);
+              this.encodeNumberAsFloat(object2);
             }
-          } else if (typeof object === "string") {
-            this.encodeString(object);
-          } else if (this.useBigInt64 && typeof object === "bigint") {
-            this.encodeBigInt64(object);
+          } else if (typeof object2 === "string") {
+            this.encodeString(object2);
+          } else if (this.useBigInt64 && typeof object2 === "bigint") {
+            this.encodeBigInt64(object2);
           } else {
-            this.encodeObject(object, depth);
+            this.encodeObject(object2, depth);
           }
         }
         ensureBufferSizeToWrite(sizeToWrite) {
@@ -580,72 +580,72 @@ var __RuneWeb = (() => {
         encodeNil() {
           this.writeU8(192);
         }
-        encodeBoolean(object) {
-          if (object === false) {
+        encodeBoolean(object2) {
+          if (object2 === false) {
             this.writeU8(194);
           } else {
             this.writeU8(195);
           }
         }
-        encodeNumber(object) {
-          if (!this.forceIntegerToFloat && Number.isSafeInteger(object)) {
-            if (object >= 0) {
-              if (object < 128) {
-                this.writeU8(object);
-              } else if (object < 256) {
+        encodeNumber(object2) {
+          if (!this.forceIntegerToFloat && Number.isSafeInteger(object2)) {
+            if (object2 >= 0) {
+              if (object2 < 128) {
+                this.writeU8(object2);
+              } else if (object2 < 256) {
                 this.writeU8(204);
-                this.writeU8(object);
-              } else if (object < 65536) {
+                this.writeU8(object2);
+              } else if (object2 < 65536) {
                 this.writeU8(205);
-                this.writeU16(object);
-              } else if (object < 4294967296) {
+                this.writeU16(object2);
+              } else if (object2 < 4294967296) {
                 this.writeU8(206);
-                this.writeU32(object);
+                this.writeU32(object2);
               } else if (!this.useBigInt64) {
                 this.writeU8(207);
-                this.writeU64(object);
+                this.writeU64(object2);
               } else {
-                this.encodeNumberAsFloat(object);
+                this.encodeNumberAsFloat(object2);
               }
             } else {
-              if (object >= -32) {
-                this.writeU8(224 | object + 32);
-              } else if (object >= -128) {
+              if (object2 >= -32) {
+                this.writeU8(224 | object2 + 32);
+              } else if (object2 >= -128) {
                 this.writeU8(208);
-                this.writeI8(object);
-              } else if (object >= -32768) {
+                this.writeI8(object2);
+              } else if (object2 >= -32768) {
                 this.writeU8(209);
-                this.writeI16(object);
-              } else if (object >= -2147483648) {
+                this.writeI16(object2);
+              } else if (object2 >= -2147483648) {
                 this.writeU8(210);
-                this.writeI32(object);
+                this.writeI32(object2);
               } else if (!this.useBigInt64) {
                 this.writeU8(211);
-                this.writeI64(object);
+                this.writeI64(object2);
               } else {
-                this.encodeNumberAsFloat(object);
+                this.encodeNumberAsFloat(object2);
               }
             }
           } else {
-            this.encodeNumberAsFloat(object);
+            this.encodeNumberAsFloat(object2);
           }
         }
-        encodeNumberAsFloat(object) {
+        encodeNumberAsFloat(object2) {
           if (this.forceFloat32) {
             this.writeU8(202);
-            this.writeF32(object);
+            this.writeF32(object2);
           } else {
             this.writeU8(203);
-            this.writeF64(object);
+            this.writeF64(object2);
           }
         }
-        encodeBigInt64(object) {
-          if (object >= BigInt(0)) {
+        encodeBigInt64(object2) {
+          if (object2 >= BigInt(0)) {
             this.writeU8(207);
-            this.writeBigUint64(object);
+            this.writeBigUint64(object2);
           } else {
             this.writeU8(211);
-            this.writeBigInt64(object);
+            this.writeBigInt64(object2);
           }
         }
         writeStringHeader(byteLength) {
@@ -664,30 +664,30 @@ var __RuneWeb = (() => {
             throw new Error(`Too long string: ${byteLength} bytes in UTF-8`);
           }
         }
-        encodeString(object) {
+        encodeString(object2) {
           const maxHeaderSize = 1 + 4;
-          const byteLength = utf8Count(object);
+          const byteLength = utf8Count(object2);
           this.ensureBufferSizeToWrite(maxHeaderSize + byteLength);
           this.writeStringHeader(byteLength);
-          utf8Encode(object, this.bytes, this.pos);
+          utf8Encode(object2, this.bytes, this.pos);
           this.pos += byteLength;
         }
-        encodeObject(object, depth) {
-          const ext = this.extensionCodec.tryToEncode(object, this.context);
+        encodeObject(object2, depth) {
+          const ext = this.extensionCodec.tryToEncode(object2, this.context);
           if (ext != null) {
             this.encodeExtension(ext);
-          } else if (Array.isArray(object)) {
-            this.encodeArray(object, depth);
-          } else if (ArrayBuffer.isView(object)) {
-            this.encodeBinary(object);
-          } else if (typeof object === "object") {
-            this.encodeMap(object, depth);
+          } else if (Array.isArray(object2)) {
+            this.encodeArray(object2, depth);
+          } else if (ArrayBuffer.isView(object2)) {
+            this.encodeBinary(object2);
+          } else if (typeof object2 === "object") {
+            this.encodeMap(object2, depth);
           } else {
-            throw new Error(`Unrecognized object: ${Object.prototype.toString.apply(object)}`);
+            throw new Error(`Unrecognized object: ${Object.prototype.toString.apply(object2)}`);
           }
         }
-        encodeBinary(object) {
-          const size = object.byteLength;
+        encodeBinary(object2) {
+          const size = object2.byteLength;
           if (size < 256) {
             this.writeU8(196);
             this.writeU8(size);
@@ -700,11 +700,11 @@ var __RuneWeb = (() => {
           } else {
             throw new Error(`Too large binary: ${size}`);
           }
-          const bytes = ensureUint8Array(object);
+          const bytes = ensureUint8Array(object2);
           this.writeU8a(bytes);
         }
-        encodeArray(object, depth) {
-          const size = object.length;
+        encodeArray(object2, depth) {
+          const size = object2.length;
           if (size < 16) {
             this.writeU8(144 + size);
           } else if (size < 65536) {
@@ -716,25 +716,25 @@ var __RuneWeb = (() => {
           } else {
             throw new Error(`Too large array: ${size}`);
           }
-          for (const item of object) {
+          for (const item of object2) {
             this.doEncode(item, depth + 1);
           }
         }
-        countWithoutUndefined(object, keys) {
+        countWithoutUndefined(object2, keys) {
           let count = 0;
           for (const key2 of keys) {
-            if (object[key2] !== void 0) {
+            if (object2[key2] !== void 0) {
               count++;
             }
           }
           return count;
         }
-        encodeMap(object, depth) {
-          const keys = Object.keys(object);
+        encodeMap(object2, depth) {
+          const keys = Object.keys(object2);
           if (this.sortKeys) {
             keys.sort();
           }
-          const size = this.ignoreUndefined ? this.countWithoutUndefined(object, keys) : keys.length;
+          const size = this.ignoreUndefined ? this.countWithoutUndefined(object2, keys) : keys.length;
           if (size < 16) {
             this.writeU8(128 + size);
           } else if (size < 65536) {
@@ -747,7 +747,7 @@ var __RuneWeb = (() => {
             throw new Error(`Too large map object: ${size}`);
           }
           for (const key2 of keys) {
-            const value = object[key2];
+            const value = object2[key2];
             if (!(this.ignoreUndefined && value === void 0)) {
               this.encodeString(key2);
               this.doEncode(value, depth + 1);
@@ -1133,11 +1133,11 @@ var __RuneWeb = (() => {
             this.entered = true;
             this.reinitializeState();
             this.setBuffer(buffer);
-            const object = this.doDecodeSync();
+            const object2 = this.doDecodeSync();
             if (this.hasRemaining(1)) {
               throw this.createExtraByteError(this.pos);
             }
-            return object;
+            return object2;
           } finally {
             this.entered = false;
           }
@@ -1167,7 +1167,7 @@ var __RuneWeb = (() => {
           try {
             this.entered = true;
             let decoded = false;
-            let object;
+            let object2;
             for await (const buffer of stream) {
               if (decoded) {
                 this.entered = false;
@@ -1175,7 +1175,7 @@ var __RuneWeb = (() => {
               }
               this.appendBuffer(buffer);
               try {
-                object = this.doDecodeSync();
+                object2 = this.doDecodeSync();
                 decoded = true;
               } catch (e) {
                 if (!(e instanceof RangeError)) {
@@ -1188,7 +1188,7 @@ var __RuneWeb = (() => {
               if (this.hasRemaining(1)) {
                 throw this.createExtraByteError(this.totalPos);
               }
-              return object;
+              return object2;
             }
             const { headByte, pos, totalPos } = this;
             throw new RangeError(`Insufficient data in parsing ${prettyByte(headByte)} at ${totalPos} (${pos} in the current buffer)`);
@@ -1243,12 +1243,12 @@ var __RuneWeb = (() => {
         doDecodeSync() {
           DECODE: while (true) {
             const headByte = this.readHeadByte();
-            let object;
+            let object2;
             if (headByte >= 224) {
-              object = headByte - 256;
+              object2 = headByte - 256;
             } else if (headByte < 192) {
               if (headByte < 128) {
-                object = headByte;
+                object2 = headByte;
               } else if (headByte < 144) {
                 const size = headByte - 128;
                 if (size !== 0) {
@@ -1256,7 +1256,7 @@ var __RuneWeb = (() => {
                   this.complete();
                   continue DECODE;
                 } else {
-                  object = {};
+                  object2 = {};
                 }
               } else if (headByte < 160) {
                 const size = headByte - 144;
@@ -1265,55 +1265,55 @@ var __RuneWeb = (() => {
                   this.complete();
                   continue DECODE;
                 } else {
-                  object = [];
+                  object2 = [];
                 }
               } else {
                 const byteLength = headByte - 160;
-                object = this.decodeString(byteLength, 0);
+                object2 = this.decodeString(byteLength, 0);
               }
             } else if (headByte === 192) {
-              object = null;
+              object2 = null;
             } else if (headByte === 194) {
-              object = false;
+              object2 = false;
             } else if (headByte === 195) {
-              object = true;
+              object2 = true;
             } else if (headByte === 202) {
-              object = this.readF32();
+              object2 = this.readF32();
             } else if (headByte === 203) {
-              object = this.readF64();
+              object2 = this.readF64();
             } else if (headByte === 204) {
-              object = this.readU8();
+              object2 = this.readU8();
             } else if (headByte === 205) {
-              object = this.readU16();
+              object2 = this.readU16();
             } else if (headByte === 206) {
-              object = this.readU32();
+              object2 = this.readU32();
             } else if (headByte === 207) {
               if (this.useBigInt64) {
-                object = this.readU64AsBigInt();
+                object2 = this.readU64AsBigInt();
               } else {
-                object = this.readU64();
+                object2 = this.readU64();
               }
             } else if (headByte === 208) {
-              object = this.readI8();
+              object2 = this.readI8();
             } else if (headByte === 209) {
-              object = this.readI16();
+              object2 = this.readI16();
             } else if (headByte === 210) {
-              object = this.readI32();
+              object2 = this.readI32();
             } else if (headByte === 211) {
               if (this.useBigInt64) {
-                object = this.readI64AsBigInt();
+                object2 = this.readI64AsBigInt();
               } else {
-                object = this.readI64();
+                object2 = this.readI64();
               }
             } else if (headByte === 217) {
               const byteLength = this.lookU8();
-              object = this.decodeString(byteLength, 1);
+              object2 = this.decodeString(byteLength, 1);
             } else if (headByte === 218) {
               const byteLength = this.lookU16();
-              object = this.decodeString(byteLength, 2);
+              object2 = this.decodeString(byteLength, 2);
             } else if (headByte === 219) {
               const byteLength = this.lookU32();
-              object = this.decodeString(byteLength, 4);
+              object2 = this.decodeString(byteLength, 4);
             } else if (headByte === 220) {
               const size = this.readU16();
               if (size !== 0) {
@@ -1321,7 +1321,7 @@ var __RuneWeb = (() => {
                 this.complete();
                 continue DECODE;
               } else {
-                object = [];
+                object2 = [];
               }
             } else if (headByte === 221) {
               const size = this.readU32();
@@ -1330,7 +1330,7 @@ var __RuneWeb = (() => {
                 this.complete();
                 continue DECODE;
               } else {
-                object = [];
+                object2 = [];
               }
             } else if (headByte === 222) {
               const size = this.readU16();
@@ -1339,7 +1339,7 @@ var __RuneWeb = (() => {
                 this.complete();
                 continue DECODE;
               } else {
-                object = {};
+                object2 = {};
               }
             } else if (headByte === 223) {
               const size = this.readU32();
@@ -1348,36 +1348,36 @@ var __RuneWeb = (() => {
                 this.complete();
                 continue DECODE;
               } else {
-                object = {};
+                object2 = {};
               }
             } else if (headByte === 196) {
               const size = this.lookU8();
-              object = this.decodeBinary(size, 1);
+              object2 = this.decodeBinary(size, 1);
             } else if (headByte === 197) {
               const size = this.lookU16();
-              object = this.decodeBinary(size, 2);
+              object2 = this.decodeBinary(size, 2);
             } else if (headByte === 198) {
               const size = this.lookU32();
-              object = this.decodeBinary(size, 4);
+              object2 = this.decodeBinary(size, 4);
             } else if (headByte === 212) {
-              object = this.decodeExtension(1, 0);
+              object2 = this.decodeExtension(1, 0);
             } else if (headByte === 213) {
-              object = this.decodeExtension(2, 0);
+              object2 = this.decodeExtension(2, 0);
             } else if (headByte === 214) {
-              object = this.decodeExtension(4, 0);
+              object2 = this.decodeExtension(4, 0);
             } else if (headByte === 215) {
-              object = this.decodeExtension(8, 0);
+              object2 = this.decodeExtension(8, 0);
             } else if (headByte === 216) {
-              object = this.decodeExtension(16, 0);
+              object2 = this.decodeExtension(16, 0);
             } else if (headByte === 199) {
               const size = this.lookU8();
-              object = this.decodeExtension(size, 1);
+              object2 = this.decodeExtension(size, 1);
             } else if (headByte === 200) {
               const size = this.lookU16();
-              object = this.decodeExtension(size, 2);
+              object2 = this.decodeExtension(size, 2);
             } else if (headByte === 201) {
               const size = this.lookU32();
-              object = this.decodeExtension(size, 4);
+              object2 = this.decodeExtension(size, 4);
             } else {
               throw new DecodeError(`Unrecognized type byte: ${prettyByte(headByte)}`);
             }
@@ -1386,26 +1386,26 @@ var __RuneWeb = (() => {
             while (stack.length > 0) {
               const state = stack.top();
               if (state.type === STATE_ARRAY) {
-                state.array[state.position] = object;
+                state.array[state.position] = object2;
                 state.position++;
                 if (state.position === state.size) {
-                  object = state.array;
+                  object2 = state.array;
                   stack.release(state);
                 } else {
                   continue DECODE;
                 }
               } else if (state.type === STATE_MAP_KEY) {
-                if (object === "__proto__") {
+                if (object2 === "__proto__") {
                   throw new DecodeError("The key __proto__ is not allowed");
                 }
-                state.key = this.mapKeyConverter(object);
+                state.key = this.mapKeyConverter(object2);
                 state.type = STATE_MAP_VALUE;
                 continue DECODE;
               } else {
-                state.map[state.key] = object;
+                state.map[state.key] = object2;
                 state.readCount++;
                 if (state.readCount === state.size) {
-                  object = state.map;
+                  object2 = state.map;
                   stack.release(state);
                 } else {
                   state.key = null;
@@ -1414,7 +1414,7 @@ var __RuneWeb = (() => {
                 }
               }
             }
-            return object;
+            return object2;
           }
         }
         readHeadByte() {
@@ -1471,14 +1471,14 @@ var __RuneWeb = (() => {
             throw MORE_DATA;
           }
           const offset = this.pos + headerOffset;
-          let object;
+          let object2;
           if (this.stateIsMapKey() && this.keyDecoder?.canBeCached(byteLength)) {
-            object = this.keyDecoder.decode(this.bytes, offset, byteLength);
+            object2 = this.keyDecoder.decode(this.bytes, offset, byteLength);
           } else {
-            object = utf8Decode(this.bytes, offset, byteLength);
+            object2 = utf8Decode(this.bytes, offset, byteLength);
           }
           this.pos += headerOffset + byteLength;
-          return object;
+          return object2;
         }
         stateIsMapKey() {
           if (this.stack.length > 0) {
@@ -1498,9 +1498,9 @@ var __RuneWeb = (() => {
             throw MORE_DATA;
           }
           const offset = this.pos + headOffset;
-          const object = this.bytes.subarray(offset, offset + byteLength);
+          const object2 = this.bytes.subarray(offset, offset + byteLength);
           this.pos += headOffset + byteLength;
-          return object;
+          return object2;
         }
         decodeExtension(size, headOffset) {
           if (size > this.maxExtLength) {
@@ -1603,8 +1603,8 @@ var __RuneWeb = (() => {
   });
 
   // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/stream.mjs
-  function isAsyncIterable(object) {
-    return object[Symbol.asyncIterator] != null;
+  function isAsyncIterable(object2) {
+    return object2[Symbol.asyncIterator] != null;
   }
   async function* asyncIterableFromStream(stream) {
     const reader = stream.getReader();
@@ -3216,18 +3216,18 @@ var __RuneWeb = (() => {
           }
         }
         function _setOpacityIE(el, value) {
-          var filter = false, filterName = "DXImageTransform.Microsoft.Alpha";
+          var filter2 = false, filterName = "DXImageTransform.Microsoft.Alpha";
           try {
-            filter = el.filters.item(filterName);
+            filter2 = el.filters.item(filterName);
           } catch (e) {
             if (value === 1) {
               return;
             }
           }
           value = Math.round(value * 100);
-          if (filter) {
-            filter.Enabled = value !== 100;
-            filter.Opacity = value;
+          if (filter2) {
+            filter2.Enabled = value !== 100;
+            filter2.Opacity = value;
           } else {
             el.style.filter += " progid:" + filterName + "(opacity=" + value + ")";
           }
@@ -11873,12 +11873,12 @@ var __RuneWeb = (() => {
       const ch = source[pos];
       if (ch === "{") {
         pos++;
-        const fields = [];
+        const fields2 = [];
         skipWs2();
         if (pos >= len) return fail(true);
         if (source[pos] === "}") {
           pos++;
-          return { kind: "object", fields };
+          return { kind: "object", fields: fields2 };
         }
         while (true) {
           skipWs2();
@@ -11891,7 +11891,7 @@ var __RuneWeb = (() => {
           pos++;
           const val2 = parseValue();
           if (val2 === null) return null;
-          fields.push([key2, val2]);
+          fields2.push([key2, val2]);
           skipWs2();
           if (pos >= len) return fail(true);
           if (source[pos] === ",") {
@@ -11900,7 +11900,7 @@ var __RuneWeb = (() => {
           }
           if (source[pos] === "}") {
             pos++;
-            return { kind: "object", fields };
+            return { kind: "object", fields: fields2 };
           }
           return fail(false);
         }
@@ -12947,7 +12947,7 @@ var __RuneWeb = (() => {
     "list.slice"
   ]);
   function parseRunSteps(lines, baseIndent) {
-    const steps = [];
+    const steps2 = [];
     let i = 0;
     while (i < lines.length) {
       const { text, indent } = lines[i];
@@ -12967,7 +12967,7 @@ var __RuneWeb = (() => {
         const bodyIndent = bodyLines.length > 0 ? bodyLines[0].indent : baseIndent + 4;
         const body = parseRunSteps(bodyLines, bodyIndent);
         const step = { kind: "if", condition, body };
-        steps.push(step);
+        steps2.push(step);
         continue;
       }
       const forMatch = text.match(/^for\s+([A-Za-z_][\w]*)\s+in\s+(.+):$/);
@@ -12982,7 +12982,7 @@ var __RuneWeb = (() => {
         const bodyIndent = bodyLines.length > 0 ? bodyLines[0].indent : baseIndent + 4;
         const body = parseRunSteps(bodyLines, bodyIndent);
         const step = { kind: "for", variable, iterable, body };
-        steps.push(step);
+        steps2.push(step);
         continue;
       }
       const assignMatch = text.match(/^(.+?)(?<![!<>=])=(?!=)(.*)$/);
@@ -13012,17 +13012,17 @@ var __RuneWeb = (() => {
               lhs,
               rhs: builtinArgs ? `${rhsFirst} ${builtinArgs}` : rhsFirst
             };
-            steps.push(step);
+            steps2.push(step);
           } else {
             const step = { kind: "assignment", lhs, rhs };
-            steps.push(step);
+            steps2.push(step);
           }
           continue;
         }
       }
       const pushMatch = text.match(/^(.+?)\.push\((.+)\)$/);
       if (pushMatch) {
-        steps.push({ kind: "raw", text });
+        steps2.push({ kind: "raw", text });
         continue;
       }
       const firstToken = text.split(/\s+/)[0];
@@ -13041,12 +13041,12 @@ var __RuneWeb = (() => {
         }
         const args = parseBuiltinArgs(rest);
         const step = { kind: "builtin", name: firstToken, args };
-        steps.push(step);
+        steps2.push(step);
         continue;
       }
-      steps.push({ kind: "raw", text });
+      steps2.push({ kind: "raw", text });
     }
-    return steps;
+    return steps2;
   }
   function parseBuiltinArgs(raw) {
     if (!raw) return [];
@@ -14490,8 +14490,8 @@ var __RuneWeb = (() => {
     }
     return true;
   }
-  function executeSteps(steps, ctx2) {
-    for (const step of steps) {
+  function executeSteps(steps2, ctx2) {
+    for (const step of steps2) {
       if (ctx2.response) return false;
       switch (step.kind) {
         case "assignment":
@@ -15488,8 +15488,8 @@ var __RuneWeb = (() => {
     return [word, next2];
   }
   function readSelectionFields(src, i) {
-    const fields = [];
-    if (src[i] !== "{") return [fields, i];
+    const fields2 = [];
+    if (src[i] !== "{") return [fields2, i];
     i++;
     while (i < src.length) {
       i = skipWs(src, i);
@@ -15505,10 +15505,10 @@ var __RuneWeb = (() => {
       i = skipWs(src, afterName);
       if (src[i] === ":") {
         const [realName, afterReal] = readIdent(src, skipWs(src, i + 1));
-        if (realName) fields.push(realName);
+        if (realName) fields2.push(realName);
         i = skipWs(src, afterReal);
       } else {
-        fields.push(name2);
+        fields2.push(name2);
       }
       if (src[i] === "{") {
         let depth = 1;
@@ -15520,7 +15520,7 @@ var __RuneWeb = (() => {
         }
       }
     }
-    return [fields, i];
+    return [fields2, i];
   }
   function parseGraphqlOperation(source, variables) {
     const src = stripComments(source).trim();
@@ -16783,9 +16783,9 @@ var __RuneWeb = (() => {
     const dy = by - ay;
     const dist = Math.sqrt(dx * dx + dy * dy);
     if (dist < 1e-3) return true;
-    const steps = Math.max(2, Math.ceil(dist * 8));
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
+    const steps2 = Math.max(2, Math.ceil(dist * 8));
+    for (let i = 1; i < steps2; i++) {
+      const t = i / steps2;
       const x = ax + dx * t;
       const y = ay + dy * t;
       if (isWallAt(x, y, m)) return false;
@@ -17407,9 +17407,9 @@ var __RuneWeb = (() => {
     const grounded = !clearBody(world, p.x, p.y, p.z - 0.05);
     if (jumpValue && grounded) p.vz = jumpSpeed;
     p.vz = Math.max(-0.3, p.vz - gravity);
-    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dxValue), Math.abs(dyValue), Math.abs(p.vz)) / 0.05));
-    for (let i = 0; i < steps; i++) {
-      for (const [axis, delta] of [["x", dxValue / steps], ["y", dyValue / steps]]) {
+    const steps2 = Math.max(1, Math.ceil(Math.max(Math.abs(dxValue), Math.abs(dyValue), Math.abs(p.vz)) / 0.05));
+    for (let i = 0; i < steps2; i++) {
+      for (const [axis, delta] of [["x", dxValue / steps2], ["y", dyValue / steps2]]) {
         const x = p.x + (axis === "x" ? delta : 0), y = p.y + (axis === "y" ? delta : 0);
         if (clearBody(world, x, y, p.z)) p[axis] += delta;
         else if (autoStep && grounded && delta !== 0 && clearBody(world, x, y, Math.floor(p.z) + 1)) {
@@ -17418,7 +17418,7 @@ var __RuneWeb = (() => {
           p.vz = 0;
         }
       }
-      if (clearBody(world, p.x, p.y, p.z + p.vz / steps)) p.z += p.vz / steps;
+      if (clearBody(world, p.x, p.y, p.z + p.vz / steps2)) p.z += p.vz / steps2;
       else {
         if (p.vz < 0) p.z = Math.round(p.z);
         p.vz = 0;
@@ -17882,7 +17882,7 @@ var __RuneWeb = (() => {
     return { value: box.value, changed: parent[property] };
   }
   function validate2(packet) {
-    const fields = {
+    const fields2 = {
       get: ["collection", "key"],
       get_many: ["collection", "keys"],
       scan: ["collection", "prefix", "after", "limit"],
@@ -17893,8 +17893,8 @@ var __RuneWeb = (() => {
       read: ["stream", "after", "limit", "wait_ms"],
       batch: ["operations"]
     };
-    check(packet && typeof packet === "object" && own(fields, packet.op), "unknown storage operation");
-    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields[packet.op].includes(field2), `unknown packet field: ${field2}`);
+    check(packet && typeof packet === "object" && own(fields2, packet.op), "unknown storage operation");
+    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields2[packet.op].includes(field2), `unknown packet field: ${field2}`);
     if (["get", "get_many", "scan", "put", "delete", "increment"].includes(packet.op)) name(packet.collection);
     if (["get", "put", "delete", "increment"].includes(packet.op)) key(packet.key);
     if (packet.op === "get_many") {
@@ -19243,7 +19243,9 @@ var __RuneWeb = (() => {
       }
       if (this.tempoAt(scheduledUntil) === bpm) return;
       const beat = Math.max(Math.floor(this.beatAt(scheduledUntil)) + 1, this.marks[0].beat);
-      this.marks.push({ beat, time: this.timeAt(beat), bpm });
+      const mark = { beat, time: this.timeAt(beat), bpm };
+      this.marks.push(mark);
+      return mark;
     }
   };
 
@@ -19770,6 +19772,40 @@ var __RuneWeb = (() => {
   };
   var audioSync = new AudioSyncEngine();
 
+  // src/filter_lfo.ts
+  var filterLfoBeats = {
+    "1/1": 4,
+    "1/2": 2,
+    "1/4": 1,
+    "1/8": 0.5,
+    "1/16": 0.25,
+    "1/32": 0.125,
+    "1/4T": 2 / 3,
+    "1/8T": 1 / 3,
+    "1/16T": 1 / 6,
+    "1/4D": 1.5,
+    "1/8D": 0.75
+  };
+  function filterLfoDivision(value) {
+    return typeof value === "string" && Object.prototype.hasOwnProperty.call(filterLfoBeats, value);
+  }
+  function filterLfoRate(config, bpm) {
+    if (filterLfoDivision(config.division)) return bpm / (60 * filterLfoBeats[config.division]);
+    return Math.max(0.05, Math.min(20, config.rate ?? 1));
+  }
+  function filterLfoWave(wave, phase) {
+    switch (wave) {
+      case "square":
+        return phase < 0.5 ? 1 : -1;
+      case "triangle":
+        return phase < 0.25 ? 4 * phase : phase < 0.75 ? 2 - 4 * phase : 4 * phase - 4;
+      case "sawtooth":
+        return 2 * ((phase + 0.5) % 1) - 1;
+      default:
+        return Math.sin(phase * Math.PI * 2);
+    }
+  }
+
   // src/music_arrangement.ts
   function compileMusicArrangement(def, parse) {
     if (!Object.keys(def.sections ?? {}).length && !def.arrangement?.length) return null;
@@ -19784,7 +19820,8 @@ var __RuneWeb = (() => {
     const parsed = /* @__PURE__ */ Object.create(null);
     for (const [name2, part] of Object.entries(parts)) {
       const tracks = Object.entries(part).filter(([key2]) => key2 !== "bars");
-      if (!name2 || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || tracks.length > 16)
+      const authoredTracks = tracks.filter(([channel]) => !channel.startsWith("percussion/"));
+      if (!name2 || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || authoredTracks.length > 16)
         throw new Error(`Music section ${name2} needs 1-64 integer bars and 1-16 tracks`);
       parsed[name2] = /* @__PURE__ */ Object.create(null);
       for (const [channel, notes] of tracks) {
@@ -19831,12 +19868,12 @@ var __RuneWeb = (() => {
     for (const key2 of ["attack", "decay", "release"]) bounded(env[key2], 0, 5, key2);
     bounded(env.sustain, 0, 1, "sustain");
   }
-  function validateFilter(filter) {
-    if (!["lowpass", "highpass", "bandpass"].includes(filter.type)) throw new Error("Unknown voice filter");
-    bounded(filter.cutoff, 20, 2e4, "filter cutoff");
-    bounded(filter.q, 0.1, 10, "filter q");
-    bounded(filter.attack, 0, 5, "filter attack");
-    if (filter.start !== void 0) bounded(filter.start, 20, 2e4, "filter start");
+  function validateFilter(filter2) {
+    if (!["lowpass", "highpass", "bandpass"].includes(filter2.type)) throw new Error("Unknown voice filter");
+    bounded(filter2.cutoff, 20, 2e4, "filter cutoff");
+    bounded(filter2.q, 0.1, 10, "filter q");
+    bounded(filter2.attack, 0, 5, "filter attack");
+    if (filter2.start !== void 0) bounded(filter2.start, 20, 2e4, "filter start");
   }
   function validateVoice(voice) {
     bounded(voice.volume, 0, 0.5, "volume");
@@ -19851,6 +19888,13 @@ var __RuneWeb = (() => {
       bounded(voice.vibrato.attack, 0, 5, "vibrato attack");
     }
     if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer) => layer.level > 0)) throw new Error("Voice needs 1-8 audible layers");
+    if (voice.fm) {
+      bounded(voice.fm.ratio, 0.125, 16, "modulator ratio");
+      bounded(voice.fm.depth, 0, 8, "modulator depth");
+      validateEnvelope(voice.fm.envelope);
+      if (!voice.layers.some((layer) => layer.kind === "oscillator" && layer.level > 0))
+        throw new Error("Voice FM needs an oscillator layer with a positive level");
+    }
     for (const layer of voice.layers) {
       if (layer.kind !== "noise" && layer.kind !== "oscillator") throw new Error("Unknown voice layer");
       if (layer.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer.wave ?? ""))
@@ -19898,6 +19942,13 @@ var __RuneWeb = (() => {
     return buffer;
   }
   function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1) {
+    scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false);
+  }
+  function holdModeledVoice(ctx2, voice, frequency, destination, gain) {
+    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true) ?? (() => {
+    });
+  }
+  function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held) {
     if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
       throw new Error("Voice needs a positive finite pitch and note duration");
     const amplitude = ctx2.createGain();
@@ -19911,6 +19962,9 @@ var __RuneWeb = (() => {
     }
     const sources = [];
     const oscillators = [];
+    const modulators = [];
+    let carrierPitch = 0;
+    const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
     const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
     const end = time + gate + voice.envelope.release + 5e-3;
     for (const layer of voice.layers) {
@@ -19920,35 +19974,53 @@ var __RuneWeb = (() => {
         const pitch2 = frequency * layer.ratio * Math.pow(2, layer.detune / 1200);
         if (pitch2 >= ctx2.sampleRate * 0.49) continue;
         if (!layer.wave) throw new Error("Voice oscillator needs a waveform");
-        const oscillator = ctx2.createOscillator();
-        oscillator.type = layer.wave;
-        oscillator.frequency.setValueAtTime(pitch2, time);
-        oscillators.push(oscillator);
-        source = oscillator;
+        const oscillator2 = ctx2.createOscillator();
+        oscillator2.type = layer.wave;
+        oscillator2.frequency.setValueAtTime(pitch2, time);
+        if (!oscillators.length) carrierPitch = pitch2;
+        oscillators.push(oscillator2);
+        source = oscillator2;
       } else {
-        const noise2 = ctx2.createBufferSource();
-        noise2.buffer = noiseBuffer(ctx2);
-        noise2.loop = true;
-        source = noise2;
+        const noise3 = ctx2.createBufferSource();
+        noise3.buffer = noiseBuffer(ctx2);
+        noise3.loop = true;
+        source = noise3;
       }
       const level = ctx2.createGain();
       const env = layer.envelope ? voice.envelopes[layer.envelope] : void 0;
-      if (env) envelope(level.gain, env, time, gate, layer.level / total);
-      else level.gain.setValueAtTime(layer.level / total, time);
+      if (env) {
+        envelope(level.gain, env, time, gate, layer.level / total);
+        if (held) gates.push({ param: level.gain, env, peak: layer.level / total });
+      } else level.gain.setValueAtTime(layer.level / total, time);
       if (layer.filter) {
-        const filter = makeFilter(ctx2, layer.filter, time, gate);
-        source.connect(filter);
-        filter.connect(level);
-        nodes.push(filter);
+        const filter2 = makeFilter(ctx2, layer.filter, time, gate);
+        source.connect(filter2);
+        filter2.connect(level);
+        nodes.push(filter2);
       } else source.connect(level);
       level.connect(rootFilter ?? amplitude);
       nodes.push(level);
       sources.push(source);
     }
+    const fm = voice.fm;
+    const modulatorPitch = carrierPitch * (fm?.ratio ?? 0);
+    if (fm && oscillators.length && modulatorPitch < ctx2.sampleRate * 0.45) {
+      const deviation = Math.min(fm.depth * modulatorPitch, ctx2.sampleRate * 0.48 - carrierPitch);
+      if (deviation > 0) {
+        const modulator = ctx2.createOscillator();
+        modulator.frequency.setValueAtTime(modulatorPitch, time);
+        const depth = ctx2.createGain();
+        envelope(depth.gain, fm.envelope, time, gate, deviation);
+        if (held) gates.push({ param: depth.gain, env: fm.envelope, peak: deviation });
+        modulator.connect(depth);
+        depth.connect(oscillators[0].frequency);
+        nodes.push(depth);
+        modulators.push(modulator);
+      }
+    }
     const vibrato = voice.vibrato;
-    let modulator = null;
     if (vibrato && vibrato.depth > 0 && vibrato.delay < gate && oscillators.length) {
-      modulator = ctx2.createOscillator();
+      const modulator = ctx2.createOscillator();
       modulator.type = "sine";
       modulator.frequency.setValueAtTime(vibrato.rate, time);
       const depth = ctx2.createGain();
@@ -19958,15 +20030,18 @@ var __RuneWeb = (() => {
       if (bloom > 0) depth.gain.linearRampToValueAtTime(vibrato.depth, time + vibrato.delay + bloom);
       else depth.gain.setValueAtTime(vibrato.depth, time + vibrato.delay);
       modulator.connect(depth);
-      for (const oscillator of oscillators) depth.connect(oscillator.detune);
+      for (const oscillator2 of oscillators) depth.connect(oscillator2.detune);
       nodes.push(depth);
+      modulators.push(modulator);
+    }
+    for (const modulator of modulators) {
       modulator.start(time);
       modulator.stop(end);
     }
     let pending = sources.length;
     const cleanup = () => {
       for (const node of nodes) node.disconnect();
-      modulator?.disconnect();
+      for (const modulator of modulators) modulator.disconnect();
     };
     if (!pending) {
       cleanup();
@@ -19980,6 +20055,27 @@ var __RuneWeb = (() => {
       source.start(time);
       source.stop(end);
     }
+    if (!held) return;
+    let released = false;
+    return () => {
+      const now = ctx2.currentTime;
+      if (released || now >= time + gate || pending === 0) return;
+      released = true;
+      const age = Math.max(0, now - time);
+      for (const { param, env, peak } of gates) {
+        const value = age < env.attack ? age / env.attack : age < env.attack + env.decay ? 1 - (1 - env.sustain) * (age - env.attack) / env.decay : env.sustain;
+        if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(now);
+        else {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(peak * value, now);
+        }
+        const release = Math.max(5e-3, env.release);
+        param.linearRampToValueAtTime(0, now + release);
+      }
+      const stop = now + Math.max(5e-3, voice.envelope.release) + 5e-3;
+      for (const source of sources) source.stop(stop);
+      for (const modulator of modulators) modulator.stop(stop);
+    };
   }
 
   // src/audio.ts
@@ -20121,8 +20217,8 @@ var __RuneWeb = (() => {
       }
       case "step":
       case "move": {
-        const steps = [110, 98, 87, 82];
-        const freq = steps[stepIndex % steps.length];
+        const steps2 = [110, 98, 87, 82];
+        const freq = steps2[stepIndex % steps2.length];
         stepIndex += 1;
         const osc = ctx2.createOscillator();
         const gain = ctx2.createGain();
@@ -20210,19 +20306,19 @@ var __RuneWeb = (() => {
     for (let i = 0; i < bufferSize; i += 1) {
       data[i] = Math.random() * 2 - 1;
     }
-    const noise2 = ctx2.createBufferSource();
-    noise2.buffer = buffer;
-    const filter = ctx2.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(Math.max(20, filterStart), now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
+    const noise3 = ctx2.createBufferSource();
+    noise3.buffer = buffer;
+    const filter2 = ctx2.createBiquadFilter();
+    filter2.type = filterType;
+    filter2.frequency.setValueAtTime(Math.max(20, filterStart), now);
+    filter2.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
     const gain = ctx2.createGain();
     sweepEnvelope(gain.gain, now, duration, volume, attack);
-    noise2.connect(filter);
-    filter.connect(gain);
+    noise3.connect(filter2);
+    filter2.connect(gain);
     gain.connect(sfxOutput(ctx2));
-    noise2.start(now);
-    noise2.stop(now + duration + 0.01);
+    noise3.start(now);
+    noise3.stop(now + duration + 0.01);
   }
   function sweepEnvelope(gain, now, duration, volume, attack) {
     if (attack > 0 && duration > 0 && volume > 0) {
@@ -20333,14 +20429,14 @@ var __RuneWeb = (() => {
       const drumNames = ["kick", "snare", "hihat", "crash", "tom"];
       if (subNotes.length > 1) {
         const isAnyDrum = subNotes.some((s) => drumNames.includes(s.toLowerCase()));
-        const pitches = subNotes.map((s) => {
+        const pitches2 = subNotes.map((s) => {
           if (drumNames.includes(s.toLowerCase())) return s.toLowerCase();
           return parseNoteToFreq(s);
         });
         events.push({
           stepId: i,
-          pitch: pitches[0],
-          pitches,
+          pitch: pitches2[0],
+          pitches: pitches2,
           beats,
           isRest: false,
           isDrum: isAnyDrum
@@ -20468,7 +20564,7 @@ var __RuneWeb = (() => {
     const n = 4096;
     const curve = new Float32Array(n);
     const clampedBits = Math.max(2, Math.min(16, bits));
-    const steps = Math.pow(2, clampedBits);
+    const steps2 = Math.pow(2, clampedBits);
     const driveGain = 1 + Math.max(0, Math.min(5, drive * 4));
     for (let i = 0; i < n; i++) {
       let x = i * 2 / (n - 1) - 1;
@@ -20476,13 +20572,16 @@ var __RuneWeb = (() => {
         x = Math.tanh(x * driveGain);
       }
       if (clampedBits < 16) {
-        x = Math.round(x * (steps / 2)) / (steps / 2);
+        x = Math.round(x * (steps2 / 2)) / (steps2 / 2);
       }
       curve[i] = Math.max(-1, Math.min(1, x));
     }
     return curve;
   }
-  function buildMusicEffectsBus(ctx2, def, channels2, destination) {
+  function isPercussionLane(channel) {
+    return channel === "drums" || channel.startsWith("percussion/");
+  }
+  function buildMusicEffectsBus(ctx2, def, channels2, destination, timing) {
     const fx = def.effects || {};
     const reverbConfig = fx.reverb || def.reverb;
     const delayConfig = fx.delay || def.delay;
@@ -20495,6 +20594,8 @@ var __RuneWeb = (() => {
     }
     const nodesToClean = [];
     const lfoNodes = [];
+    let filterPhase;
+    let syncFilterTempo;
     const dryBus = ctx2.createGain();
     dryBus.gain.setValueAtTime(1, ctx2.currentTime);
     nodesToClean.push(dryBus);
@@ -20506,6 +20607,30 @@ var __RuneWeb = (() => {
       fNode.frequency.setValueAtTime(Math.max(20, Math.min(2e4, cutoff)), ctx2.currentTime);
       const q = filterConfig.q || filterConfig.resonance || 1;
       fNode.Q.setValueAtTime(Math.max(0.1, q), ctx2.currentTime);
+      const modulation = filterConfig.lfo;
+      const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
+      if (modulation && depth > 0 && fNode.detune && typeof ctx2.createOscillator === "function") {
+        const lfo = ctx2.createOscillator();
+        lfo.type = modulation.wave ?? "sine";
+        const synced = filterLfoDivision(modulation.division);
+        const start = synced ? timing?.start ?? ctx2.currentTime : ctx2.currentTime;
+        const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
+        lfo.frequency.setValueAtTime(rate, start);
+        const amount = ctx2.createGain();
+        amount.gain.setValueAtTime(depth * 1200, ctx2.currentTime);
+        lfo.connect(amount);
+        amount.connect(fNode.detune);
+        lfo.start(start);
+        filterPhase = () => ctx2.currentTime < start ? void 0 : (ctx2.currentTime - start) * rate % 1;
+        if (synced) {
+          syncFilterTempo = (scheduledUntil, mark) => {
+            lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
+            if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
+          };
+        }
+        lfoNodes.push(lfo);
+        nodesToClean.push(amount);
+      }
       insertHead.connect(fNode);
       insertHead = fNode;
       nodesToClean.push(fNode);
@@ -20622,7 +20747,7 @@ var __RuneWeb = (() => {
         } else if (delayConfig?.tracks) {
           dSend = delayConfig.tracks.includes(ch) ? 1 : 0;
         } else {
-          dSend = ch === "drums" || ch === "bass" ? 0 : 1;
+          dSend = isPercussionLane(ch) || ch === "bass" ? 0 : 1;
         }
         if (dSend > 0) {
           const sg = ctx2.createGain();
@@ -20639,7 +20764,7 @@ var __RuneWeb = (() => {
         } else if (reverbConfig?.tracks) {
           rSend = reverbConfig.tracks.includes(ch) ? 1 : 0;
         } else {
-          rSend = ch === "bass" ? 0.05 : ch === "drums" ? 0.25 : 1;
+          rSend = ch === "bass" ? 0.05 : isPercussionLane(ch) ? 0.25 : 1;
         }
         if (rSend > 0) {
           const sg = ctx2.createGain();
@@ -20654,7 +20779,7 @@ var __RuneWeb = (() => {
         if (chFx.chorus !== void 0) {
           cSend = chFx.chorus;
         } else {
-          cSend = ch === "drums" || ch === "bass" ? 0 : 0.8;
+          cSend = isPercussionLane(ch) || ch === "bass" ? 0 : 0.8;
         }
         if (cSend > 0) {
           const sg = ctx2.createGain();
@@ -20688,6 +20813,8 @@ var __RuneWeb = (() => {
       masterInput,
       channelGains,
       lfoNodes,
+      filterPhase,
+      syncFilterTempo,
       cleanup
     };
   }
@@ -20715,7 +20842,7 @@ var __RuneWeb = (() => {
     }
     musicMasterGain.connect(audioOutput(ctx2));
     const def = registeredMusic[trackName];
-    musicEffectsBus = def ? buildMusicEffectsBus(ctx2, def, Object.keys(tracksState), musicMasterGain) : null;
+    musicEffectsBus = def ? buildMusicEffectsBus(ctx2, def, Object.keys(tracksState), musicMasterGain, { start: startTime, bpm: musicTempoBpm }) : null;
     musicClock = new MusicClock(startTime, musicTempoBpm, beat);
     audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
     audioSync.onPlay({ ...timing, track: trackName, tempo: musicTempoBpm, startTime, startBeat: beat, clock: musicClock });
@@ -20790,7 +20917,9 @@ var __RuneWeb = (() => {
     if (!(bpm > 20 && bpm < 400) || bpm === musicTempoBpm) return;
     musicTempoBpm = bpm;
     if (audioCtx && activeMusicTrackName && !isMusicPaused) {
-      musicClock?.changeAfter(bpm, audioCtx.currentTime + MUSIC_LOOKAHEAD);
+      const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;
+      const mark = musicClock?.changeAfter(bpm, scheduledUntil);
+      musicEffectsBus?.syncFilterTempo?.(scheduledUntil, mark);
     }
   }
   function setMusicVolume(vol) {
@@ -20944,11 +21073,11 @@ var __RuneWeb = (() => {
           gain.gain.setValueAtTime(sustainLevel, sustainEnd);
           gain.gain.exponentialRampToValueAtTime(1e-3, time + durationSec);
         }
-        const filter = ctx2.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(Math.min(9e3, freq * (inst === "brass" ? 5 : 3)), time);
-        osc.connect(filter);
-        filter.connect(gain);
+        const filter2 = ctx2.createBiquadFilter();
+        filter2.type = "lowpass";
+        filter2.frequency.setValueAtTime(Math.min(9e3, freq * (inst === "brass" ? 5 : 3)), time);
+        osc.connect(filter2);
+        filter2.connect(gain);
         gain.connect(destination);
         osc.start(time);
         osc.stop(time + (isBell ? length : durationSec) + 0.015);
@@ -21032,20 +21161,20 @@ var __RuneWeb = (() => {
     for (let i = 0; i < bufferSize; i += 1) {
       data[i] = Math.random() * 2 - 1;
     }
-    const noise2 = ctx2.createBufferSource();
-    noise2.buffer = buffer;
-    const filter = ctx2.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(Math.max(20, filterStart), now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
+    const noise3 = ctx2.createBufferSource();
+    noise3.buffer = buffer;
+    const filter2 = ctx2.createBiquadFilter();
+    filter2.type = filterType;
+    filter2.frequency.setValueAtTime(Math.max(20, filterStart), now);
+    filter2.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
     const gain = ctx2.createGain();
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(1e-3, now + duration);
-    noise2.connect(filter);
-    filter.connect(gain);
+    noise3.connect(filter2);
+    filter2.connect(gain);
     gain.connect(destination);
-    noise2.start(now);
-    noise2.stop(now + duration + 0.01);
+    noise3.start(now);
+    noise3.stop(now + duration + 0.01);
   }
 
   // src/pixel3d/enhanced_lighting.ts
@@ -21907,9 +22036,9 @@ var __RuneWeb = (() => {
           const ly = by + ux * headW;
           const rx = bx + uy * headW;
           const ry = by - ux * headW;
-          const steps = Math.max(4, Math.ceil(headLen));
-          for (let s = 0; s <= steps; s++) {
-            const f = s / steps;
+          const steps2 = Math.max(4, Math.ceil(headLen));
+          for (let s = 0; s <= steps2; s++) {
+            const f = s / steps2;
             const x1 = lx + (a.tx - lx) * f;
             const y1 = ly + (a.ty - ly) * f;
             const x2 = rx + (a.tx - rx) * f;
@@ -23647,14 +23776,14 @@ var __RuneWeb = (() => {
       (error) => withContext(context, () => reportFetchFailure(error, pending.onError, locals))
     );
   }
-  function executeHelperSteps(steps, locals) {
+  function executeHelperSteps(steps2, locals) {
     const box = { returned: false, value: void 0 };
-    executeSteps2(steps, locals, true, box);
+    executeSteps2(steps2, locals, true, box);
     return box.value;
   }
-  function executeSteps2(steps, locals, nested = false, returnBox) {
-    for (let i = 0; i < steps.length; i++) {
-      const step = steps[i];
+  function executeSteps2(steps2, locals, nested = false, returnBox) {
+    for (let i = 0; i < steps2.length; i++) {
+      const step = steps2[i];
       if (Object.prototype.hasOwnProperty.call(step, "Statement")) {
         const stmt = String(step.Statement || "").trim();
         if (returnBox && (stmt === "return" || stmt.startsWith("return "))) {
@@ -23670,7 +23799,7 @@ var __RuneWeb = (() => {
           requestDataSource(storage.source, packet, { kind: storage.kind }).then(
             (result) => withContext(context, () => {
               assignPath2(storage.target, result, locals);
-              executeSteps2(steps.slice(i + 1), locals);
+              executeSteps2(steps2.slice(i + 1), locals);
               context.app.render();
             }),
             (error) => withContext(context, () => {
@@ -23686,7 +23815,7 @@ var __RuneWeb = (() => {
           if (nested) {
             throw new Error(`'${step.Statement}' must be a top-level action step, not inside if/for. Use 'fetch-json <url> then <action>' there.`);
           }
-          suspendForFetch(pending, locals, steps.slice(i + 1));
+          suspendForFetch(pending, locals, steps2.slice(i + 1));
           return false;
         }
         if (!executeStatement(step.Statement, locals)) return false;
@@ -23862,7 +23991,7 @@ var __RuneWeb = (() => {
   function parseTrackToSteps(scoreStr, selectedIdx, timeSignature = "4/4", selectedBar = 0, fixedBars = false) {
     if (!scoreStr) return [];
     const tokens2 = String(scoreStr).trim().split(/\s+/).filter(Boolean);
-    const steps = [];
+    const steps2 = [];
     const beatsPerBar = timeSignature.startsWith("3/") ? 3 : 4;
     let barNum = 1;
     let currentBeatInBar = 0;
@@ -23873,7 +24002,7 @@ var __RuneWeb = (() => {
       if (raw === "|") {
         const totalLeft2 = Math.round(totalBeatOffset * 120);
         const barLeft2 = Math.round(currentBeatInBar * 120);
-        steps.push({
+        steps2.push({
           id: i,
           raw,
           note: "|",
@@ -23964,7 +24093,7 @@ var __RuneWeb = (() => {
       const matrixWidth = Math.max(fixedBars ? 1 : 34, Math.round(beats * 120) - 4);
       const stripWidth = Math.max(54, Math.round(beats * 140));
       const displayNote = isRest ? "REST" : isChord ? pitch2.startsWith("[") ? pitch2 : `[${pitch2}]` : pitch2;
-      steps.push({
+      steps2.push({
         id: i,
         raw,
         note: displayNote,
@@ -23998,7 +24127,7 @@ var __RuneWeb = (() => {
         stepInBar = 1;
       }
     }
-    return steps;
+    return steps2;
   }
   var STUDIO_VOICES = ["lead", "bass", "chords", "drums"];
   var STUDIO_PITCHES = Object.keys(PITCH_ROWS).filter((pitch2) => /^[A-G]#?\d$/.test(pitch2)).sort((a, b) => PITCH_ROWS[a] - PITCH_ROWS[b]);
@@ -24041,14 +24170,14 @@ var __RuneWeb = (() => {
     const bars = Number(state.bars) || 1;
     const parts = studioSongParts(state, barTicks, bars);
     const patterns = parts[voice] ?? parts.lead;
-    const steps = patterns.flatMap(
+    const steps2 = patterns.flatMap(
       (pattern, lane) => parseTrackToSteps(pattern, selectedId - lane * STUDIO_STEP_IDS_PER_VOICE, timeSignature, selectedBar, true).map((step) => ({ ...step, id: Number(step.id) + lane * STUDIO_STEP_IDS_PER_VOICE, lane }))
     );
     state.studio_timeline_width = (selectedBar ? 1 : bars) * barTicks * STUDIO_TICK_WIDTH;
     const stripTickWidth = STUDIO_STRIP_TICK_WIDTH;
     state.studio_strip_width = (selectedBar ? 1 : bars) * barTicks * stripTickWidth;
     state.studio_strip_height = patterns.length * 88 - 4;
-    for (const step of steps) {
+    for (const step of steps2) {
       step.strip_top = Number(step.lane) * 88;
       step.strip_left = Math.round(Number(step.matrix_left) / STUDIO_TICK_WIDTH) * stripTickWidth;
       if (step.is_bar) {
@@ -24061,21 +24190,21 @@ var __RuneWeb = (() => {
       step.step_num = tick + 1;
       step.strip_width = ticks * stripTickWidth - 4;
       if (!step.is_rest) {
-        const limit = studioNoteLimit(steps, step, barTicks);
+        const limit = studioNoteLimit(steps2, step, barTicks);
         step.can_stretch = studioStretchTicks(ticks, 1, limit) > ticks;
         step.can_shorten = ticks > 1;
       }
     }
-    state.active_steps = steps;
+    state.active_steps = steps2;
     for (const channel of STUDIO_VOICES) {
       state[channel + "_export"] = parts[channel][0];
     }
     state.layer_exports = Object.entries(parts.layers).map(([name2, pattern]) => "\n" + name2 + ":\n    " + pattern + "\n").join("");
     state.export_instruments_body = JSON.stringify(parts.instruments).slice(1, -1);
   }
-  function studioNoteLimit(steps, step, barTicks) {
+  function studioNoteLimit(steps2, step, barTicks) {
     const start = Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH;
-    const next2 = steps.filter((other) => !other.is_bar && !other.is_rest && other.bar_num === step.bar_num && other.pitch_row === step.pitch_row).map((other) => Number(other.matrix_bar_left) / STUDIO_TICK_WIDTH).filter((tick) => tick > start);
+    const next2 = steps2.filter((other) => !other.is_bar && !other.is_rest && other.bar_num === step.bar_num && other.pitch_row === step.pitch_row).map((other) => Number(other.matrix_bar_left) / STUDIO_TICK_WIDTH).filter((tick) => tick > start);
     return Math.min(barTicks, ...next2) - start;
   }
   function auditionStudioNote(state, voice, note) {
@@ -24124,8 +24253,8 @@ var __RuneWeb = (() => {
     }
     if (kind === "matrix") {
       const column = Math.floor(Number(first) / STUDIO_TICK_WIDTH);
-      const pitches = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
-      note = pitches[Math.floor(Number(second) / (voice === "drums" ? 48 : 28))];
+      const pitches2 = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
+      note = pitches2[Math.floor(Number(second) / (voice === "drums" ? 48 : 28))];
       bar = selectedBar || Math.floor(column / barTicks) + 1;
       tick = column % barTicks;
       if (!note) return;
@@ -24137,15 +24266,15 @@ var __RuneWeb = (() => {
     } else {
       const lanes = studioScoreLanes(score, barTicks);
       if (kind === "delete" || kind === "stretch") {
-        const steps = state.active_steps;
-        const step = steps.find((step2) => step2.id === Number(first) && !step2.is_rest && !step2.is_bar);
+        const steps2 = state.active_steps;
+        const step = steps2.find((step2) => step2.id === Number(first) && !step2.is_rest && !step2.is_bar);
         if (!step) return;
         bar = Number(step.bar_num);
         tick = Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
         lane = Number(step.lane);
         if (kind === "stretch") {
           const ticks = Math.round(Number(step.beats) * 4);
-          const targetTicks = studioStretchTicks(ticks, Number(second), studioNoteLimit(steps, step, barTicks));
+          const targetTicks = studioStretchTicks(ticks, Number(second), studioNoteLimit(steps2, step, barTicks));
           const pitch2 = step.chord_notes[0];
           const result = placeStudioNote(score, barTicks, bars, {
             bar,
@@ -24184,7 +24313,7 @@ var __RuneWeb = (() => {
     const step = state.active_steps.find((item) => item.id === id && !item.is_rest && !item.is_bar);
     if (!step) return;
     const voice = String(state.active_voice);
-    const pitches = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
+    const pitches2 = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
     const trackKey = voice + "_track";
     const barTicks = studioBarTicks(String(state.time_signature));
     const bars = Number(state.bars);
@@ -24198,9 +24327,9 @@ var __RuneWeb = (() => {
     const targetBar = Math.floor(column / barTicks) + 1;
     const targetTick = column % barTicks;
     const sourceRow = Number(step.pitch_row);
-    const row = resize ? sourceRow : Math.max(0, Math.min(pitches.length - 1, sourceRow + rowDelta));
+    const row = resize ? sourceRow : Math.max(0, Math.min(pitches2.length - 1, sourceRow + rowDelta));
     const fromPitch = step.chord_notes[0];
-    const toPitch = row === sourceRow ? fromPitch : pitches[row];
+    const toPitch = row === sourceRow ? fromPitch : pitches2[row];
     const result = placeStudioNote(String(state[trackKey] || ""), barTicks, bars, {
       bar: targetBar,
       tick: targetTick,
@@ -24375,9 +24504,9 @@ var __RuneWeb = (() => {
     if (helper.entity) {
       if (args.length > 2) throw new Error(`${name2} accepts id and optional fields`);
       if (typeof args[0] !== "string" || !args[0]) throw new Error(`${name2} requires a nonempty stable string id`);
-      const fields = args[1] === void 0 ? {} : args[1];
-      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new Error(`${name2} fields must be a record`);
-      for (const key2 of Object.keys(fields)) {
+      const fields2 = args[1] === void 0 ? {} : args[1];
+      if (!fields2 || typeof fields2 !== "object" || Array.isArray(fields2)) throw new Error(`${name2} fields must be a record`);
+      for (const key2 of Object.keys(fields2)) {
         if (!Object.prototype.hasOwnProperty.call(helper.entity, key2)) throw new Error(`Unknown ${name2} field: ${key2}`);
       }
       if (entityConstructionDepth >= MAX_DEPTH2) throw new Error(`Entity composition is too deep or cyclic: ${name2}`);
@@ -24385,7 +24514,7 @@ var __RuneWeb = (() => {
       try {
         const value = { id: args[0], __type: name2 };
         for (const [key2, expression] of Object.entries(helper.entity)) {
-          value[key2] = Object.prototype.hasOwnProperty.call(fields, key2) ? Reflect.get(fields, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
+          value[key2] = Object.prototype.hasOwnProperty.call(fields2, key2) ? Reflect.get(fields2, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
         }
         return value;
       } finally {
@@ -25595,6 +25724,7 @@ var __RuneWeb = (() => {
     if (from.nodeType === 1 && to.nodeType === 1) {
       const fromEl = from;
       const toEl = to;
+      if (fromEl.hasAttribute("data-voice-studio") && toEl.hasAttribute("data-voice-studio")) return;
       syncAttributes(fromEl, toEl);
       if (isPreservedCanvas(fromEl)) return;
       if (typeof HTMLTextAreaElement !== "undefined" && fromEl instanceof HTMLTextAreaElement && (fromEl.dataset.preserveDraft === "true" || isActiveEditable(fromEl))) {
@@ -26490,6 +26620,2135 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
     return { detach, restore };
   }
 
+  // src/voice_studio_knobs.ts
+  function paintKnob(input, labelOverride) {
+    const value = input.valueAsNumber;
+    const fraction = knobFraction(input, value);
+    const setting = input.dataset.setting;
+    const label = labelOverride ?? (setting.endsWith(".cutoff") || setting.endsWith(".damping") || setting === "effects.reverb.filter" || setting === "filter.start" ? `${value} Hz` : setting.endsWith(".attack") || setting.endsWith(".decay") || setting.endsWith(".release") || setting.endsWith(".delay") ? `${value} s` : ["effects.delay.time", "effects.reverb.pre_delay", "effects.chorus.depth"].includes(setting) ? `${value} s` : setting.endsWith(".detune") || setting === "vibrato.depth" ? `${value} ct` : setting === "effects.filter.lfo.depth" ? `${value} oct` : setting.endsWith(".rate") ? `${value} Hz` : setting.endsWith(".ratio") ? `\xD7${value}` : String(value));
+    const knob = input.closest(".knob");
+    knob.style.setProperty("--knob-angle", `${-135 + fraction * 270}deg`);
+    knob.style.setProperty("--knob-fill", `${fraction * 270}deg`);
+    knob.querySelector("output").textContent = label;
+    input.setAttribute("aria-valuetext", label);
+  }
+  function usesLogScale(input) {
+    const min = Number(input.min);
+    return min === 20 || min === 0.125;
+  }
+  function knobFraction(input, value) {
+    const low = Number(input.min), high = Number(input.max);
+    return usesLogScale(input) ? Math.log(value / low) / Math.log(high / low) : (value - low) / (high - low);
+  }
+  function bindKnobDrag(input) {
+    let drag;
+    input.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || input.disabled) return;
+      event.preventDefault();
+      input.focus({ preventScroll: true });
+      input.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, y: event.clientY, start: knobFraction(input, input.valueAsNumber) };
+    });
+    input.addEventListener("pointermove", (event) => {
+      if (drag?.id !== event.pointerId) return;
+      const low = Number(input.min), high = Number(input.max);
+      const fraction = Math.max(0, Math.min(1, drag.start + (drag.y - event.clientY) / (event.shiftKey ? 560 : 140)));
+      const value = usesLogScale(input) ? low * (high / low) ** fraction : low + fraction * (high - low);
+      input.valueAsNumber = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    input.addEventListener("lostpointercapture", () => {
+      drag = void 0;
+    });
+  }
+
+  // src/voice_studio_download.ts
+  function downloadRune(source, name2) {
+    const url = URL.createObjectURL(new Blob([source], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${name2}.rune`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  }
+
+  // src/voice_studio_patch.ts
+  var voiceEnvelope = (attack = 0.01, decay = 0.08, sustain = 0.75, release = 0.12) => ({ attack, decay, sustain, release });
+  var voiceFmDefaults = () => ({ ratio: 2, depth: 2, envelope: voiceEnvelope(0.01, 0.24, 0.25, 0.18) });
+  var filter = (type = "off", cutoff = 2400, q = 0.7) => ({ type, cutoff, q, start: 800, attack: 0.2, sweep: false });
+  function newVoiceLayer(source = "sine", level = 0.5, ratio = 1, detune = 0) {
+    return {
+      source,
+      level,
+      ratio,
+      detune,
+      envelope: false,
+      adsr: voiceEnvelope(),
+      filter: filter(),
+      envelopeName: void 0
+    };
+  }
+  function voicePreset(name2) {
+    const patch = {
+      envelope: voiceEnvelope(0.18, 0.44, 0.7, 0.72),
+      envelopes: {},
+      filter: { ...filter("lowpass", 3200), sweep: true },
+      vibrato: { enabled: true, rate: 4.8, depth: 8, delay: 0.22, attack: 0.45 },
+      fm: { enabled: false, ...voiceFmDefaults() },
+      volume: 0.26,
+      layers: [
+        newVoiceLayer("sawtooth", 0.66, 1, -7),
+        newVoiceLayer("triangle", 0.36, 1, 8),
+        newVoiceLayer("sine", 0.14, 2)
+      ]
+    };
+    const noVibrato = { ...patch.vibrato, enabled: false };
+    switch (name2) {
+      case "wobble_sub":
+        return {
+          ...patch,
+          volume: 0.24,
+          envelope: voiceEnvelope(0.012, 0.22, 0.8, 0.16),
+          filter: filter(),
+          vibrato: noVibrato,
+          layers: [
+            newVoiceLayer("sawtooth", 0.65, 0.5),
+            newVoiceLayer("square", 0.31, 0.5, -7),
+            newVoiceLayer("sine", 0.46, 0.25)
+          ]
+        };
+      case "razor_growl":
+        return {
+          ...patch,
+          volume: 0.22,
+          envelope: voiceEnvelope(6e-3, 0.34, 0.66, 0.18),
+          filter: filter(),
+          vibrato: noVibrato,
+          fm: { enabled: true, ratio: 2.41, depth: 2.7, envelope: voiceEnvelope(0.015, 0.22, 0.54, 0.13) },
+          layers: [
+            newVoiceLayer("sine", 0.78, 0.5),
+            newVoiceLayer("sawtooth", 0.31, 0.5, -9),
+            newVoiceLayer("sine", 0.37, 0.25)
+          ]
+        };
+      case "halfstep_stab":
+        return {
+          ...patch,
+          volume: 0.28,
+          envelope: voiceEnvelope(3e-3, 0.24, 0.18, 0.17),
+          filter: filter(),
+          vibrato: noVibrato,
+          layers: [
+            newVoiceLayer("sawtooth", 0.58, 0.5, -12),
+            newVoiceLayer("square", 0.32, 1, 8),
+            newVoiceLayer("triangle", 0.36, 0.25)
+          ]
+        };
+      case "tine_keys":
+        return {
+          ...patch,
+          volume: 0.24,
+          envelope: voiceEnvelope(4e-3, 0.46, 0.33, 0.28),
+          filter: filter("lowpass", 6500),
+          vibrato: noVibrato,
+          fm: { enabled: true, ratio: 3.5, depth: 1.35, envelope: voiceEnvelope(1e-3, 0.18, 0.09, 0.16) },
+          layers: [newVoiceLayer("sine", 0.83), newVoiceLayer("triangle", 0.15)]
+        };
+      case "bowed_glass":
+        return {
+          ...patch,
+          volume: 0.25,
+          envelope: voiceEnvelope(0.34, 0.55, 0.78, 0.92),
+          filter: { ...filter("lowpass", 5700), start: 1600, attack: 0.7, sweep: true },
+          vibrato: { enabled: true, rate: 5.1, depth: 9, delay: 0.3, attack: 0.46 },
+          fm: { enabled: true, ratio: 1.414, depth: 1.3, envelope: voiceEnvelope(0.32, 0.5, 0.55, 0.65) },
+          layers: [
+            newVoiceLayer("sine", 0.72, 1, -5),
+            newVoiceLayer("triangle", 0.23, 1, 7),
+            { ...newVoiceLayer("noise", 0.05), filter: filter("bandpass", 2900, 1.3) }
+          ]
+        };
+      case "vowel_choir":
+        return {
+          ...patch,
+          volume: 0.29,
+          envelope: voiceEnvelope(0.17, 0.35, 0.8, 0.54),
+          filter: filter("lowpass", 3700),
+          vibrato: { enabled: true, rate: 4.9, depth: 13, delay: 0.19, attack: 0.35 },
+          layers: [
+            { ...newVoiceLayer("sawtooth", 0.58, 1, -9), filter: filter("bandpass", 740, 1.5) },
+            { ...newVoiceLayer("sawtooth", 0.52, 1, 9), filter: filter("bandpass", 1170, 2) },
+            { ...newVoiceLayer("triangle", 0.19), filter: filter("lowpass", 900) }
+          ]
+        };
+      case "acid_pulse":
+        return {
+          ...patch,
+          volume: 0.18,
+          envelope: voiceEnvelope(4e-3, 0.26, 0.52, 0.13),
+          filter: { ...filter("lowpass", 650, 4.6), start: 5300, attack: 0.24, sweep: true },
+          vibrato: noVibrato,
+          layers: [
+            newVoiceLayer("square", 0.61),
+            newVoiceLayer("sawtooth", 0.32, 1, 4),
+            newVoiceLayer("sine", 0.38, 0.5)
+          ]
+        };
+      case "wire_pluck":
+        return {
+          ...patch,
+          volume: 0.28,
+          envelope: voiceEnvelope(3e-3, 0.31, 0.12, 0.24),
+          filter: { ...filter("lowpass", 2700), start: 8100, attack: 0.14, sweep: true },
+          vibrato: noVibrato,
+          layers: [
+            newVoiceLayer("triangle", 0.78),
+            { ...newVoiceLayer("sine", 0.22, 3.01), envelope: true, adsr: voiceEnvelope(1e-3, 0.12, 0.08, 0.13) },
+            {
+              ...newVoiceLayer("noise", 0.2),
+              envelope: true,
+              adsr: voiceEnvelope(1e-3, 0.037, 0, 0.025),
+              filter: filter("bandpass", 3100, 1.2)
+            }
+          ]
+        };
+      case "dust_snare":
+        return {
+          ...patch,
+          volume: 0.34,
+          envelope: voiceEnvelope(2e-3, 0.18, 0, 0.07),
+          filter: filter(),
+          vibrato: noVibrato,
+          layers: [
+            { ...newVoiceLayer("noise", 0.82), filter: filter("bandpass", 1950, 0.95) },
+            {
+              ...newVoiceLayer("noise", 0.22),
+              envelope: true,
+              adsr: voiceEnvelope(1e-3, 0.047, 0, 0.025),
+              filter: filter("highpass", 5400)
+            },
+            { ...newVoiceLayer("triangle", 0.48, 0.625), envelope: true, adsr: voiceEnvelope(1e-3, 0.063, 0, 0.033) }
+          ]
+        };
+      case "fm_bell":
+        return {
+          ...patch,
+          envelope: voiceEnvelope(4e-3, 0.28, 0.42, 0.8),
+          filter: filter(),
+          vibrato: { ...patch.vibrato, enabled: false },
+          fm: { enabled: true, ratio: 2.73, depth: 2.8, envelope: voiceEnvelope(2e-3, 0.26, 0.08, 0.35) },
+          layers: [newVoiceLayer("sine", 1)]
+        };
+      case "glass_bell": {
+        const overtone = newVoiceLayer("sine", 0.31, 2.76);
+        overtone.envelope = true;
+        overtone.adsr = voiceEnvelope(2e-3, 0.23, 0.12, 0.26);
+        return {
+          ...patch,
+          envelope: voiceEnvelope(4e-3, 0.52, 0.42, 1.24),
+          filter: filter(),
+          vibrato: { ...patch.vibrato, enabled: false },
+          layers: [newVoiceLayer("sine", 0.87), overtone, newVoiceLayer("sine", 0.07, 5.4)]
+        };
+      }
+      case "sub_driver":
+        return {
+          ...patch,
+          envelope: voiceEnvelope(5e-3, 0.19, 0.57, 0.17),
+          filter: { ...filter("lowpass", 860, 1.4), start: 2600, attack: 0.17, sweep: true },
+          vibrato: { ...patch.vibrato, enabled: false },
+          layers: [newVoiceLayer("triangle", 0.8, 0.5), newVoiceLayer("square", 0.34)]
+        };
+      case "breath_flute": {
+        const breath = newVoiceLayer("noise", 0.045);
+        breath.envelope = true;
+        breath.adsr = voiceEnvelope(0.014, 0.16, 0.3, 0.12);
+        breath.filter = filter("bandpass", 1600, 0.9);
+        return {
+          ...patch,
+          envelope: voiceEnvelope(0.045, 0.15, 0.81, 0.17),
+          filter: filter("lowpass", 6500),
+          layers: [newVoiceLayer("sine", 0.82), newVoiceLayer("sine", 0.12, 2), breath]
+        };
+      }
+      default:
+        return patch;
+    }
+  }
+  function editVoice(voice) {
+    const patch = voicePreset("aurora_pad");
+    patch.volume = voice.volume;
+    patch.envelope = voice.envelope;
+    patch.envelopes = voice.envelopes;
+    patch.filter = voice.filter ? { ...patch.filter, ...voice.filter, sweep: voice.filter.start !== void 0 } : filter();
+    patch.vibrato.enabled = !!voice.vibrato;
+    if (voice.vibrato) Object.assign(patch.vibrato, voice.vibrato);
+    if (voice.fm) patch.fm = { ...voice.fm, enabled: true };
+    patch.layers = voice.layers.map((layer) => {
+      const editable = newVoiceLayer(layer.wave ?? "noise", layer.level, layer.ratio, layer.detune);
+      if (layer.envelope) {
+        editable.envelope = true;
+        editable.envelopeName = layer.envelope;
+        editable.adsr = voice.envelopes[layer.envelope];
+      }
+      if (layer.filter) Object.assign(editable.filter, layer.filter);
+      return editable;
+    });
+    return patch;
+  }
+  function compileVoicePatch(patch) {
+    const voice = {
+      volume: patch.volume,
+      envelope: { ...patch.envelope },
+      envelopes: Object.fromEntries(Object.entries(patch.envelopes).map(([name2, env]) => [name2, { ...env }])),
+      layers: []
+    };
+    if (patch.filter.type !== "off") {
+      const { type, cutoff, q, sweep, start, attack } = patch.filter;
+      voice.filter = { type, cutoff, q, attack: sweep ? attack : 0, ...sweep ? { start } : {} };
+    }
+    if (patch.vibrato.enabled) {
+      const { rate, depth, delay, attack } = patch.vibrato;
+      voice.vibrato = { rate, depth, delay, attack };
+    }
+    if (patch.fm.enabled) {
+      const { ratio, depth, envelope: envelope2 } = patch.fm;
+      voice.fm = { ratio, depth, envelope: { ...envelope2 } };
+    }
+    voice.layers = patch.layers.map((layer, index2) => {
+      const compiled = layer.source === "noise" ? { kind: "noise", level: layer.level, ratio: 1, detune: 0 } : { kind: "oscillator", wave: layer.source, level: layer.level, ratio: layer.ratio, detune: layer.detune };
+      if (layer.envelope) {
+        if (layer.envelopeName) {
+          compiled.envelope = layer.envelopeName;
+        } else {
+          let suffix = index2 + 1;
+          while (Object.prototype.hasOwnProperty.call(voice.envelopes, `layer_${suffix}`)) suffix++;
+          compiled.envelope = `layer_${suffix}`;
+          voice.envelopes[compiled.envelope] = { ...layer.adsr };
+        }
+      }
+      const { type, cutoff, q } = layer.filter;
+      if (type !== "off") compiled.filter = { type, cutoff, q, attack: 0 };
+      return compiled;
+    });
+    return voice;
+  }
+  function voiceSectionName(raw) {
+    return raw.toLowerCase().split("/").map((part) => part.trim().replace(/[^a-z0-9_-]+/g, "_").replace(/^[-_]+|[-_]+$/g, "")).filter(Boolean).join("/") || "voice";
+  }
+  function voiceSection(name2, voice) {
+    const lines = [`@Voice/${name2}`, `volume = ${voice.volume}`, `envelope = ${JSON.stringify(voice.envelope)}`];
+    if (Object.keys(voice.envelopes).length) lines.push(`envelopes = ${JSON.stringify(voice.envelopes)}`);
+    if (voice.filter) lines.push(`filter = ${JSON.stringify(voice.filter)}`);
+    if (voice.vibrato) lines.push(`vibrato = ${JSON.stringify(voice.vibrato)}`);
+    if (voice.fm) lines.push("fm = true", `modulator = ${JSON.stringify(voice.fm)}`);
+    lines.push("layers:");
+    for (const layer of voice.layers) {
+      const parts = layer.kind === "noise" ? ["noise"] : [`oscillator ${layer.wave}`, `ratio=${layer.ratio}`, `detune=${layer.detune}`];
+      parts.push(`level=${layer.level}`);
+      if (layer.envelope) parts.push(`envelope=${layer.envelope}`);
+      if (layer.filter) parts.push(`filter=${layer.filter.type}`, `cutoff=${layer.filter.cutoff}`, `q=${layer.filter.q}`);
+      lines.push(`    ${parts.join(" ")}`);
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  // src/voice_studio_plot.ts
+  function drawEnvelope(canvas, { attack, decay, sustain, release }) {
+    const hold = Math.max(0.28, (attack + decay + release) * 0.2);
+    const length = attack + decay + hold + release;
+    drawPlot(canvas, (ctx2, w, h) => {
+      const x = (time) => 5 + time / length * (w - 10);
+      const bottom = h - 7;
+      const sustainY = bottom - sustain * (h - 14);
+      ctx2.moveTo(x(0), bottom);
+      ctx2.lineTo(x(attack), 7);
+      ctx2.lineTo(x(attack + decay), sustainY);
+      ctx2.lineTo(x(length - release), sustainY);
+      ctx2.lineTo(x(length), bottom);
+    });
+  }
+  function drawPlot(canvas, trace) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const ctx2 = canvas.getContext("2d");
+    if (!w || !h || !ctx2) return;
+    const scale = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+    }
+    ctx2.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx2.clearRect(0, 0, w, h);
+    ctx2.strokeStyle = "#28413c";
+    ctx2.lineWidth = 1;
+    ctx2.beginPath();
+    for (let x = 0; x <= w; x += 12) {
+      ctx2.moveTo(x, 0);
+      ctx2.lineTo(x, h);
+    }
+    for (let y = h / 2 % 12; y <= h; y += 12) {
+      ctx2.moveTo(0, y);
+      ctx2.lineTo(w, y);
+    }
+    ctx2.stroke();
+    ctx2.beginPath();
+    trace(ctx2, w, h);
+    ctx2.strokeStyle = "#74e3c4";
+    ctx2.lineWidth = 1.5;
+    ctx2.stroke();
+  }
+
+  // src/voice_studio_patch_editor.ts
+  var waveLabels = { sine: "Sine", triangle: "Tri", sawtooth: "Saw", square: "Sqr", noise: "Noise" };
+  function bindVoicePatchEditor(editor, getPatch, onEdit) {
+    const bank = editor.querySelector("[data-layer-bank]");
+    const add = editor.querySelector("[data-add-layer]");
+    const remove = editor.querySelector("[data-remove-layer]");
+    const adsr = editor.querySelector("[data-envelope-view]");
+    const fmControls = editor.querySelector("[data-patch-fm]");
+    const fmEnvelope = editor.querySelector("[data-fm-envelope-view]");
+    const controls = Array.from(editor.querySelectorAll("[data-setting]"));
+    let layerIndex = 0;
+    function drawEnvelopes() {
+      const patch = getPatch();
+      drawEnvelope(adsr, patch.envelope);
+      if (patch.fm.enabled) drawEnvelope(fmEnvelope, patch.fm.envelope);
+    }
+    function field2(setting) {
+      const path = setting.split(".");
+      const key2 = path.pop();
+      const patch = getPatch();
+      let parent = patch;
+      if (path[0] === "layer" || key2 === "source") {
+        parent = patch.layers[layerIndex];
+        if (path[0] === "layer") path.shift();
+      }
+      for (const part of path) parent = parent[part];
+      return [parent, key2];
+    }
+    function renderBank() {
+      const buttons = getPatch().layers.map((layer, index2) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        const label = waveLabels[layer.source];
+        button.textContent = `${index2 + 1} ${label}`;
+        button.setAttribute("aria-label", `Layer ${index2 + 1}: ${label}`);
+        button.setAttribute("aria-pressed", String(layerIndex === index2));
+        button.addEventListener("click", () => {
+          layerIndex = index2;
+          refresh();
+          bank.children[index2].focus();
+        });
+        return button;
+      });
+      bank.replaceChildren(...buttons);
+      add.disabled = buttons.length === 8;
+      remove.disabled = buttons.length === 1;
+    }
+    function refresh(resetLayer = false) {
+      if (resetLayer) layerIndex = 0;
+      const patch = getPatch();
+      const layer = patch.layers[layerIndex];
+      const filterOff = patch.filter.type === "off";
+      fmControls.hidden = !patch.fm.enabled;
+      for (const control of controls) {
+        const setting = control.dataset.setting;
+        const [parent, key2] = field2(setting);
+        if (control instanceof HTMLInputElement && control.type === "checkbox") control.checked = Boolean(parent[key2]);
+        else control.value = String(parent[key2]);
+        control.disabled = (setting === "layer.ratio" || setting === "layer.detune") && layer.source === "noise" || setting.startsWith("layer.adsr.") && !layer.envelope || setting.startsWith("layer.filter.") && setting !== "layer.filter.type" && layer.filter.type === "off" || setting.startsWith("filter.") && setting !== "filter.type" && filterOff || (setting === "filter.start" || setting === "filter.attack") && !patch.filter.sweep || setting.startsWith("vibrato.") && setting !== "vibrato.enabled" && !patch.vibrato.enabled || setting.startsWith("fm.") && setting !== "fm.enabled" && !patch.fm.enabled;
+        if (control instanceof HTMLInputElement && control.type === "range") paintKnob(control);
+      }
+      renderBank();
+      drawEnvelopes();
+    }
+    for (const control of controls) {
+      const setting = control.dataset.setting;
+      const range = control instanceof HTMLInputElement && control.type === "range";
+      control.addEventListener(range ? "input" : "change", () => {
+        const [parent, key2] = field2(setting);
+        parent[key2] = range ? control.valueAsNumber : control instanceof HTMLInputElement && control.type === "checkbox" ? control.checked : control.value;
+        if (range) {
+          paintKnob(control);
+          drawEnvelopes();
+        } else refresh();
+        onEdit();
+      });
+      if (range) bindKnobDrag(control);
+    }
+    add.addEventListener("click", () => {
+      const { layers } = getPatch();
+      if (layers.length === 8) return;
+      layerIndex = layers.push(newVoiceLayer()) - 1;
+      refresh();
+      onEdit();
+      bank.children[layerIndex].focus();
+    });
+    remove.addEventListener("click", () => {
+      const { layers } = getPatch();
+      if (layers.length === 1) return;
+      layers.splice(layerIndex, 1);
+      layerIndex = Math.min(layerIndex, layers.length - 1);
+      refresh();
+      onEdit();
+      bank.children[layerIndex].focus();
+    });
+    const observer = new ResizeObserver(drawEnvelopes);
+    observer.observe(adsr);
+    observer.observe(fmEnvelope);
+    refresh();
+    return { refresh };
+  }
+
+  // src/voice_studio_import.ts
+  function fields(value, label, allowed) {
+    if (typeof value === "string") {
+      try {
+        value = JSON.parse(value);
+      } catch {
+        throw new Error(`Voice ${label} must be an object`);
+      }
+    }
+    if (!value || Array.isArray(value) || typeof value !== "object")
+      throw new Error(`Voice ${label} must be an object`);
+    const record = value;
+    for (const key2 of Object.keys(record)) {
+      if (allowed && !allowed.includes(key2)) throw new Error(`Unknown Voice ${label} field: ${key2}`);
+    }
+    return record;
+  }
+  function numeric2(raw, label) {
+    const value = typeof raw === "string" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) ? Number(raw) : raw;
+    if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`Voice ${label} must be numeric`);
+    return value;
+  }
+  function readEnvelope(raw) {
+    const env = voiceEnvelope();
+    const keys = ["attack", "decay", "sustain", "release"];
+    const data = fields(raw, "envelope", keys);
+    for (const key2 of keys) if (key2 in data) env[key2] = numeric2(data[key2], key2);
+    return env;
+  }
+  function readFilter(raw) {
+    const data = fields(raw, "filter", ["type", "cutoff", "q", "start", "attack"]);
+    const { type } = data;
+    if (type !== "lowpass" && type !== "highpass" && type !== "bandpass") throw new Error("Unknown voice filter");
+    const filter2 = {
+      type,
+      cutoff: numeric2(data.cutoff, "cutoff"),
+      q: numeric2(data.q ?? 0.7, "q"),
+      attack: numeric2(data.attack ?? 0, "filter attack")
+    };
+    return "start" in data ? { ...filter2, start: numeric2(data.start, "filter start") } : filter2;
+  }
+  function readLayer(raw) {
+    if (typeof raw !== "string") throw new Error("Voice layers must be compact text instructions");
+    const words = raw.trim().split(/\s+/);
+    const kind = words.shift();
+    let wave;
+    if (kind === "oscillator") {
+      const candidate = words.shift();
+      if (candidate !== "sine" && candidate !== "triangle" && candidate !== "sawtooth" && candidate !== "square")
+        throw new Error("Unknown voice waveform");
+      wave = candidate;
+    } else if (kind !== "noise") throw new Error("Unknown voice layer source");
+    const attributes = /* @__PURE__ */ new Map();
+    for (const word of words) {
+      if (word.startsWith("#")) break;
+      const pair = /^([^=]+)=(.+)$/.exec(word);
+      if (!pair) throw new Error("Voice layers use key=value attributes");
+      const [, key2, value] = pair;
+      if (attributes.has(key2)) throw new Error(`Duplicate Voice layer attribute: ${key2}`);
+      if (!["ratio", "detune", "level", "envelope", "filter", "cutoff", "q"].includes(key2))
+        throw new Error(`Unknown Voice layer attribute: ${key2}`);
+      attributes.set(key2, value);
+    }
+    if (kind === "noise" && (attributes.has("ratio") || attributes.has("detune")))
+      throw new Error("Noise layers do not have ratio or detune");
+    const layer = {
+      kind,
+      ...wave ? { wave } : {},
+      level: numeric2(attributes.get("level") ?? 0.5, "layer level"),
+      ratio: numeric2(attributes.get("ratio") ?? 1, "ratio"),
+      detune: numeric2(attributes.get("detune") ?? 0, "detune")
+    };
+    if (attributes.has("envelope")) layer.envelope = attributes.get("envelope");
+    if (attributes.has("filter")) {
+      layer.filter = readFilter({
+        type: attributes.get("filter"),
+        cutoff: attributes.get("cutoff") ?? 2e3,
+        q: attributes.get("q") ?? 0.7
+      });
+    } else if (attributes.has("cutoff") || attributes.has("q")) throw new Error("Voice cutoff/q need a layer filter");
+    return layer;
+  }
+  function voiceImportSections(source) {
+    const sections = parseRuneSource(source).sections.filter((section) => section.kind.toLowerCase() === "voice");
+    if (!sections.length) throw new Error("No @Voice declarations found");
+    if (sections.length > 64) throw new Error("At most 64 Voices may be declared");
+    if (sections.some((section) => !section.name)) throw new Error("Expected @Voice/<name>");
+    if (new Set(sections.map((section) => section.name.toLowerCase())).size !== sections.length)
+      throw new Error("Duplicate @Voice name");
+    return sections;
+  }
+  function importVoice(section) {
+    const data = fields(section.kv, "patch", ["volume", "envelope", "envelopes", "filter", "vibrato", "fm", "modulator"]);
+    if (Object.keys(section.series).some((key2) => key2 !== "layers")) throw new Error("Voice only supports a layers block");
+    const voice = {
+      volume: numeric2(data.volume ?? 0.22, "volume"),
+      envelope: "envelope" in data ? readEnvelope(data.envelope) : voiceEnvelope(),
+      envelopes: Object.fromEntries(Object.entries(fields(data.envelopes ?? {}, "envelopes")).map(([name2, env]) => [name2, readEnvelope(env)])),
+      layers: (section.series.layers ?? []).map(readLayer)
+    };
+    if ("filter" in data) voice.filter = readFilter(data.filter);
+    if ("vibrato" in data) {
+      const v = fields(data.vibrato, "vibrato", ["rate", "depth", "delay", "attack"]);
+      voice.vibrato = {
+        rate: numeric2(v.rate, "vibrato rate"),
+        depth: numeric2(v.depth, "vibrato depth"),
+        delay: numeric2(v.delay ?? 0, "vibrato delay"),
+        attack: numeric2(v.attack ?? 0, "vibrato attack")
+      };
+    }
+    if ("fm" in data && typeof data.fm !== "boolean") throw new Error("Voice FM must be a boolean");
+    if (data.fm === true) {
+      const fm = fields(data.modulator ?? {}, "modulator", ["ratio", "depth", "envelope"]);
+      const defaults = voiceFmDefaults();
+      voice.fm = {
+        ratio: numeric2(fm.ratio ?? defaults.ratio, "modulator ratio"),
+        depth: numeric2(fm.depth ?? defaults.depth, "modulator depth"),
+        envelope: "envelope" in fm ? readEnvelope(fm.envelope) : defaults.envelope
+      };
+    } else if ("modulator" in data) throw new Error("Voice modulator requires fm = true");
+    validateVoice(voice);
+    return editVoice(voice);
+  }
+
+  // src/voice_studio_percussion_patch.ts
+  var drumStepCount = 16;
+  var drumKitVolume = 0.25;
+  var drumKitLimit = 64;
+  var defaultDrumTempo = 112;
+  var drumStepDuration = (bpm) => 15 / bpm;
+  var drumLabelComment = "# Voice Modeler pad names ";
+  var drumTemplates = [
+    { kind: "kick", label: "Kick", pitch: 33, decay: 0.17, tone: 2600, snap: 0.24, level: 0.29 },
+    { kind: "snare", label: "Snare", pitch: 50, decay: 0.15, tone: 6800, snap: 0.68, level: 0.26 },
+    { kind: "hat", label: "Hi-hat", pitch: 65, decay: 0.04, tone: 13200, snap: 0.48, level: 0.17 },
+    { kind: "clap", label: "Clap", pitch: 51, decay: 0.11, tone: 5900, snap: 0.62, level: 0.24 },
+    { kind: "tom", label: "Tom", pitch: 43, decay: 0.29, tone: 3300, snap: 0.27, level: 0.25 },
+    { kind: "open_hat", label: "Open Hat", pitch: 65, decay: 0.34, tone: 15e3, snap: 0.57, level: 0.18 },
+    { kind: "rim", label: "Rimshot", pitch: 57, decay: 0.085, tone: 5500, snap: 0.52, level: 0.22 },
+    { kind: "shaker", label: "Shaker", pitch: 72, decay: 0.1, tone: 9800, snap: 0.35, level: 0.17 },
+    { kind: "crash", label: "Crash", pitch: 60, decay: 0.92, tone: 12e3, snap: 0.58, level: 0.22 },
+    { kind: "oscillator", label: "Blank Oscillator", pitch: 48, decay: 0.12, tone: 2e4, snap: 0, level: 0.25 },
+    { kind: "noise", label: "Blank Noise", pitch: 48, decay: 0.12, tone: 2e4, snap: 0, level: 0.2 }
+  ];
+  function newDrumKit() {
+    return drumTemplates.slice(0, 5).map((template) => ({ ...template, id: template.kind }));
+  }
+  function drumChoices() {
+    return drumTemplates;
+  }
+  function identifyDrum(kit, drum, label, base) {
+    let instance = 1;
+    let id = base;
+    let display = label;
+    while (kit.some((pad) => pad !== drum && (pad.id === id || pad.label.toLowerCase() === display.toLowerCase()))) {
+      instance += 1;
+      id = `${base}_${instance}`;
+      display = `${label} ${instance}`;
+    }
+    drum.id = id;
+    drum.label = display;
+  }
+  function renameDrum(kit, drum, request2) {
+    const label = request2.trim();
+    if (!label || label === drum.label) return;
+    const base = voiceSectionName(label).replace(/\//g, "_");
+    identifyDrum(kit, drum, label, base === "kit" || base === "meter" ? `pad_${base}` : base);
+  }
+  function addDrum(kit, kind, name2 = "") {
+    const template = drumTemplates.find((entry) => entry.kind === kind);
+    if (!template || kit.length >= drumKitLimit) return;
+    const drum = { ...template, id: template.kind };
+    if (name2.trim() && name2.trim() !== template.label) renameDrum(kit, drum, name2);
+    else identifyDrum(kit, drum, template.label, template.kind);
+    kit.push(drum);
+    return drum;
+  }
+  var oscillator = (wave, level, ratio = 1) => ({ kind: "oscillator", wave, level, ratio, detune: 0 });
+  var noise2 = (level, type, cutoff, q = 0.7) => ({ kind: "noise", level, ratio: 1, detune: 0, filter: { type, cutoff, q, attack: 0 } });
+  function drumVoice(drum) {
+    if (drum.patch) return compileVoicePatch(drum.patch);
+    const { snap } = drum;
+    const envelopes = { transient: voiceEnvelope(1e-3, 0.027, 0, 0.02) };
+    let layers;
+    switch (drum.kind) {
+      case "kick":
+        layers = [oscillator("sine", 1), { ...oscillator("triangle", snap, 4), envelope: "transient" }];
+        break;
+      case "snare":
+        layers = [
+          oscillator("triangle", 0.44),
+          noise2(0.34 + snap * 0.62, "bandpass", 1750, 1.2),
+          { ...noise2(snap * 0.55, "highpass", 4e3), envelope: "transient" }
+        ];
+        break;
+      case "hat":
+        layers = [
+          noise2(0.85, "highpass", 5250),
+          { ...oscillator("square", snap * 0.4, 9.41), envelope: "transient" },
+          { ...oscillator("square", snap * 0.34, 12.68), envelope: "transient" }
+        ];
+        break;
+      case "clap":
+        layers = [
+          noise2(0.72, "bandpass", 1320, 1.7),
+          { ...noise2(0.17 + snap * 0.71, "bandpass", 2440, 2.2), envelope: "transient" },
+          { ...oscillator("sine", 0.08, 3.13), envelope: "transient" }
+        ];
+        break;
+      case "tom":
+        layers = [
+          oscillator("sine", 0.78),
+          oscillator("triangle", 0.27, 1.52),
+          { ...noise2(snap * 0.8, "bandpass", 980, 1.7), envelope: "transient" }
+        ];
+        break;
+      case "open_hat":
+        layers = [
+          noise2(0.7, "highpass", 4800),
+          oscillator("square", 0.12 + snap * 0.25, 9.41),
+          oscillator("square", 0.08 + snap * 0.19, 12.68)
+        ];
+        break;
+      case "rim":
+        layers = [
+          oscillator("triangle", 0.8, 2.17),
+          { ...oscillator("sine", 0.18 + snap * 0.5, 5.23), envelope: "transient" },
+          { ...noise2(snap * 0.48, "bandpass", 3300, 2.1), envelope: "transient" }
+        ];
+        break;
+      case "shaker":
+        layers = [
+          noise2(0.83, "bandpass", 5700, 0.9),
+          { ...noise2(0.08 + snap * 0.74, "highpass", 9900), envelope: "transient" },
+          { ...oscillator("sine", 0.08, 2.89), envelope: "transient" }
+        ];
+        break;
+      case "crash":
+        layers = [
+          noise2(0.78, "highpass", 3e3),
+          noise2(0.37, "bandpass", 6300, 0.85),
+          oscillator("square", 0.05 + snap * 0.24, 13.11),
+          { ...oscillator("triangle", snap * 0.23, 7.87), envelope: "transient" }
+        ];
+        break;
+      case "oscillator":
+        layers = [oscillator("sine", 1)];
+        if (snap > 0) layers.push({ ...oscillator("triangle", snap, 4), envelope: "transient" });
+        break;
+      case "noise":
+        layers = [{ kind: "noise", level: 1, ratio: 1, detune: 0 }];
+        if (snap > 0) layers.push({ ...noise2(snap, "highpass", 6800), envelope: "transient" });
+        break;
+    }
+    return {
+      volume: drum.level,
+      envelope: voiceEnvelope(1e-3, 0.018, 0.38, drum.decay),
+      envelopes,
+      filter: { type: "lowpass", cutoff: drum.tone, q: 0.7, attack: 0 },
+      layers
+    };
+  }
+  function drumNote(pitch2) {
+    if (pitch2 === 11) return "Cb0";
+    if (pitch2 === 120) return "B#8";
+    const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    return names[pitch2 % 12] + (Math.floor(pitch2 / 12) - 1);
+  }
+  function drumKitSource(name2, drums, steps2, bpm, pattern = name2) {
+    const declarations = drums.map((drum) => voiceSection(`${name2}/${drum.id}`, drumVoice(drum)));
+    const labels = JSON.stringify(Object.fromEntries(drums.map((drum) => [drum.id, drum.label])));
+    const pads = drums.map((drum) => `${drum.id} = ${JSON.stringify({ voice: `${name2}/${drum.id}`, note: drumNote(drum.pitch) })}`);
+    const hasHits = steps2.some((hits) => hits.size > 0);
+    const rows = drums.flatMap((drum, row) => {
+      if (!steps2[row].size && (hasHits || row !== 0)) return [];
+      const bar = Array.from({ length: drumStepCount }, (_, step) => steps2[row].has(step) ? "x" : ".").join("");
+      return [`${drum.id} = "${bar.match(/.{4}/g).join(" ")}"`];
+    });
+    const score = [
+      `tempo = ${bpm}`,
+      "bars = 1",
+      "loop = true",
+      `volume = ${drumKitVolume}`,
+      `percussion = "pattern:${pattern}"`
+    ].join("\n");
+    const scoreName = name2.replace(/\//g, "_");
+    return declarations.join("\n") + `
+@Kit/${name2}
+${drumLabelComment}${labels}
+${pads.join("\n")}
+
+@Percussion/${pattern}
+kit = "${name2}"
+${rows.join("\n")}
+
+@Music/${scoreName}
+${score}
+`;
+  }
+
+  // src/voice_studio_percussion_import.ts
+  function reference(value, prefix = "") {
+    const name2 = typeof value === "string" ? value.trim().toLowerCase() : "";
+    return prefix && name2.startsWith(prefix) ? name2.slice(prefix.length) : name2;
+  }
+  function percussionImports(source) {
+    const { sections } = parseRuneSource(source);
+    function declarations(kind) {
+      const result = /* @__PURE__ */ new Map();
+      for (const section of sections.filter((item) => item.kind.toLowerCase() === kind)) {
+        const name2 = reference(section.name);
+        if (!name2 || result.has(name2)) throw new Error(`Missing or duplicate @${section.kind} name`);
+        result.set(name2, section);
+      }
+      return result;
+    }
+    const kits = declarations("kit");
+    if (!kits.size) throw new Error("No @Kit declarations found");
+    const patterns = declarations("percussion");
+    const choices = [];
+    for (const [name2, kit] of kits) {
+      const matches = [...patterns.values()].filter((pattern) => reference(pattern.kv.kit) === name2);
+      if (matches.length) {
+        for (const pattern of matches) choices.push({ kit, pattern, label: `${kit.name} / ${pattern.name}` });
+      } else choices.push({ kit, label: kit.name });
+    }
+    for (const pattern of patterns.values()) {
+      if (!kits.has(reference(pattern.kv.kit))) throw new Error(`Missing @Kit for @Percussion/${pattern.name}`);
+    }
+    return { choices, voices: declarations("voice"), music: [...declarations("music").values()], source };
+  }
+  function padNames(source, kit) {
+    const lines = source.split(/\r?\n/).map((line) => line.trim());
+    const header = lines.findIndex((line) => reference(line) === `@kit/${kit}`);
+    const comment = lines[header + 1];
+    if (header < 0 || !comment?.startsWith(drumLabelComment)) return /* @__PURE__ */ new Map();
+    try {
+      const data = JSON.parse(comment.slice(drumLabelComment.length));
+      return new Map(Object.entries(data ?? {}).filter(
+        (entry) => typeof entry[1] === "string" && !!entry[1].trim()
+      ));
+    } catch {
+      return /* @__PURE__ */ new Map();
+    }
+  }
+  function padPitch(value) {
+    const match = typeof value === "string" && /^([A-G])([#B]?)([0-8])$/.exec(value.trim().toUpperCase());
+    if (!match) throw new Error("Expected a note such as A1 or F#3");
+    const [, letter, accidental, octave] = match;
+    const offsets = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    return (Number(octave) + 1) * 12 + offsets[letter] + (accidental === "#" ? 1 : accidental ? -1 : 0);
+  }
+  function readSteps(pattern, drums) {
+    const rows = /* @__PURE__ */ new Map();
+    const steps2 = () => drums.map((drum) => rows.get(drum.id) ?? /* @__PURE__ */ new Set());
+    if (!pattern) return steps2();
+    if (pattern.kv.meter !== void 0 && pattern.kv.meter !== "4/4")
+      throw new Error("The drum sequencer imports one bar in 4/4");
+    const lanes = [
+      ...Object.entries(pattern.kv).filter(([id]) => id !== "kit" && id !== "meter"),
+      ...Object.entries(pattern.series).map(([id, lines]) => [id, lines.join("|")])
+    ];
+    if (!lanes.length) throw new Error(`@Percussion/${pattern.name} needs at least one lane`);
+    const pads = new Set(drums.map((drum) => drum.id));
+    for (const [key2, value] of lanes) {
+      const id = key2.toLowerCase();
+      if (!pads.has(id) || rows.has(id)) throw new Error(`Unknown or duplicate percussion lane: ${key2}`);
+      const line = typeof value === "string" ? value.replace(/\s+/g, "") : "";
+      if (line.length !== drumStepCount || /[^.x]/i.test(line))
+        throw new Error(`Lane ${key2} needs one bar of 16 steps (x or .)`);
+      const hits = /* @__PURE__ */ new Set();
+      for (const [index2, hit] of Array.from(line.toLowerCase()).entries()) if (hit === "x") hits.add(index2);
+      rows.set(id, hits);
+    }
+    return steps2();
+  }
+  function importPercussion(draft, choice) {
+    const { kit, pattern } = choice;
+    const name2 = kit.name.toLowerCase();
+    const labels = padNames(draft.source, name2);
+    const entries = Object.entries(kit.kv);
+    if (!entries.length || entries.length > drumKitLimit || Object.keys(kit.series).length)
+      throw new Error(`@Kit/${name2} needs 1\u2013${drumKitLimit} named pad mappings`);
+    const ids = /* @__PURE__ */ new Set();
+    const templates = drumChoices();
+    const drums = entries.map(([key2, value]) => {
+      const id = key2.toLowerCase();
+      if (!/^[a-z0-9_-]+$/.test(id) || id === "kit" || id === "meter" || ids.has(id))
+        throw new Error(`Invalid or duplicate pad name: ${key2}`);
+      ids.add(id);
+      if (!value || Array.isArray(value) || typeof value !== "object" || Object.keys(value).some((field2) => field2 !== "voice" && field2 !== "note")) {
+        throw new Error(`Pad ${key2} needs a voice and optional note`);
+      }
+      const mapping = value;
+      const voice = draft.voices.get(reference(mapping.voice, "voice:"));
+      if (!voice) throw new Error(`Missing @Voice for pad ${key2}`);
+      const patch = importVoice(voice);
+      const template = templates.find((item) => item.kind === id);
+      const kind = template?.kind ?? (patch.layers[0].source === "noise" ? "noise" : "oscillator");
+      return {
+        id,
+        kind,
+        label: labels.get(id) ?? template?.label ?? key2,
+        pitch: padPitch("note" in mapping ? mapping.note : "C4"),
+        decay: patch.envelope.release,
+        tone: patch.filter.cutoff,
+        snap: 0,
+        level: patch.volume,
+        patch
+      };
+    });
+    const patternName = pattern?.name.toLowerCase();
+    const music = pattern && draft.music.find((score) => reference(score.kv.percussion, "pattern:") === patternName);
+    const tempo = music ? Number(music.kv.tempo ?? music.kv.bpm ?? 128) : defaultDrumTempo;
+    if (!Number.isInteger(tempo) || tempo < 40 || tempo > 240)
+      throw new Error("The drum sequencer tempo must be 40\u2013240 BPM");
+    return { name: name2, patternName, drums, steps: readSteps(pattern, drums), tempo };
+  }
+
+  // src/voice_studio_percussion.ts
+  var demo = {
+    kick: [0, 6, 8, 14],
+    snare: [4, 12],
+    hat: [0, 2, 4, 6, 8, 10, 12, 14],
+    clap: [12],
+    tom: [15]
+  };
+  function bindPercussion(panel, showStatus, showPadCount) {
+    const padBank = panel.querySelector("[data-drum-pads]");
+    const grid = panel.querySelector("[data-drum-grid]");
+    const drumLabel = panel.querySelector("[data-drum-label]");
+    const tempo = panel.querySelector("[data-drum-tempo]");
+    const name2 = panel.querySelector("[data-kit-name]");
+    const play = panel.querySelector("[data-drum-play]");
+    const code = panel.querySelector("[data-kit-code]");
+    const type = panel.querySelector("[data-drum-type]");
+    const add = panel.querySelector("[data-add-drum]");
+    const remove = panel.querySelector("[data-remove-drum]");
+    const duplicate = panel.querySelector("[data-duplicate-drum]");
+    const newName = panel.querySelector("[data-new-pad-name]");
+    const padName = panel.querySelector("[data-pad-name]");
+    const copy = panel.querySelector("[data-copy-kit]");
+    const save = panel.querySelector("[data-save-kit]");
+    const restoreBeat = panel.querySelector("[data-drum-demo]");
+    type.replaceChildren(...drumChoices().map((drum) => new Option(drum.label, drum.kind)));
+    type.value = "kick";
+    const knobs = Array.from(panel.querySelectorAll("[data-drum-quick] [data-setting]"));
+    let drums = newDrumKit();
+    let voices = drums.map(drumVoice);
+    let demoSteps = drums.map((drum) => demo[drum.id]);
+    let steps2 = demoSteps.map((pattern) => new Set(pattern));
+    const cells = [];
+    const pads = [];
+    const lanes = [];
+    const monitors = [];
+    const beatLabels = [];
+    const muted = /* @__PURE__ */ new Set();
+    const soloed = /* @__PURE__ */ new Set();
+    const channels2 = /* @__PURE__ */ new Map();
+    let selected = 0;
+    let draft = editVoice(drumVoice(drums[0]));
+    let current = -1;
+    let timer;
+    let mix;
+    let patternName;
+    const bpm = () => Math.round(Math.min(240, Math.max(40, tempo.valueAsNumber || defaultDrumTempo)));
+    const kitName = () => voiceSectionName(name2.value);
+    function updateSource() {
+      const valid = voices.every((voice) => voice !== null);
+      copy.disabled = save.disabled = !valid;
+      code.value = valid ? drumKitSource(kitName(), drums, steps2, bpm(), patternName) : "";
+    }
+    const advanced = bindVoicePatchEditor(
+      panel.querySelector("[data-voice-patch-editor]"),
+      () => draft,
+      () => {
+        const drum = drums[selected];
+        drum.patch = draft;
+        refreshQuickControls();
+        refreshDrumVoice();
+      }
+    );
+    function refreshDrumVoice() {
+      const drum = drums[selected];
+      const wasInvalid = voices[selected] === null;
+      try {
+        const voice = drumVoice(drum);
+        validateVoice(voice);
+        voices[selected] = voice;
+        if (wasInvalid) showStatus("Ready");
+      } catch (error) {
+        voices[selected] = null;
+        showStatus(`${drum.label}: ${error instanceof Error ? error.message : "Invalid voice"}`);
+      }
+      updateSource();
+    }
+    function readout(knob) {
+      const key2 = knob.dataset.setting;
+      const value = knob.valueAsNumber;
+      const label = key2 === "pitch" ? drumNote(value) : key2 === "tone" ? `${value} Hz` : void 0;
+      paintKnob(knob, label);
+    }
+    function refreshQuickControls() {
+      const drum = drums[selected];
+      for (const knob of knobs) {
+        const key2 = knob.dataset.setting;
+        knob.closest(".knob").hidden = !!drum.patch && key2 !== "pitch";
+        knob.valueAsNumber = drum[key2];
+        readout(knob);
+      }
+    }
+    function select2(row, force = false) {
+      const changed = selected !== row || force;
+      selected = row;
+      drumLabel.textContent = drums[row].label;
+      padName.value = drums[row].label;
+      for (const [index2, pad] of pads.entries()) pad.setAttribute("aria-pressed", String(row === index2));
+      refreshQuickControls();
+      if (changed) {
+        draft = drums[row].patch ?? editVoice(drumVoice(drums[row]));
+        advanced.refresh(true);
+      }
+    }
+    function isAudible(drum) {
+      return !muted.has(drum) && (!soloed.size || soloed.has(drum));
+    }
+    function refreshMonitoring() {
+      for (const [row, drum] of drums.entries()) {
+        for (const { mute, solo } of monitors[row]) {
+          mute.setAttribute("aria-pressed", String(muted.has(drum)));
+          solo.setAttribute("aria-pressed", String(soloed.has(drum)));
+        }
+        pads[row].classList.toggle("is-silenced", !isAudible(drum));
+        const channel = channels2.get(drum);
+        if (channel) channel.gain.setTargetAtTime(isAudible(drum) ? 1 : 0, channel.context.currentTime, 5e-3);
+      }
+    }
+    function output(audio, drum) {
+      if (!mix) {
+        mix = audio.createGain();
+        mix.gain.value = drumKitVolume;
+        mix.connect(audio.destination);
+      }
+      let channel = channels2.get(drum);
+      if (!channel) {
+        channel = audio.createGain();
+        channel.connect(mix);
+        channels2.set(drum, channel);
+      }
+      return channel;
+    }
+    function hit(audio, row, time, duration) {
+      const drum = drums[row];
+      const voice = voices[row];
+      if (voice && isAudible(drum)) {
+        playModeledVoice(audio, voice, parseNoteToFreq(drumNote(drum.pitch)), time, duration, output(audio, drum));
+      }
+    }
+    function audition(row) {
+      select2(row);
+      const audio = getAudioContext();
+      if (audio) hit(audio, row, audio.currentTime, drumStepDuration(bpm()));
+      else showStatus("Web Audio is unavailable");
+    }
+    function markColumn(step, active2) {
+      if (step < 0) return;
+      beatLabels[step].classList.toggle("is-current", active2);
+      for (const row of cells) row[step].classList.toggle("is-current", active2);
+    }
+    function stop() {
+      clearInterval(timer);
+      timer = void 0;
+      mix?.disconnect();
+      mix = void 0;
+      for (const channel of channels2.values()) channel.disconnect();
+      channels2.clear();
+      markColumn(current, false);
+      current = -1;
+      play.textContent = "\u25B6 Play beat";
+      play.setAttribute("aria-pressed", "false");
+    }
+    function start() {
+      const audio = getAudioContext();
+      if (!audio) {
+        showStatus("Web Audio is unavailable");
+        return;
+      }
+      const duration = drumStepDuration(bpm());
+      const origin = audio.currentTime + 0.035;
+      let scheduled = 0;
+      play.textContent = "\u275A\u275A Stop loop";
+      play.setAttribute("aria-pressed", "true");
+      const tick = () => {
+        const position2 = Math.floor((audio.currentTime - origin) / duration);
+        const step = position2 < 0 ? -1 : position2 % drumStepCount;
+        if (step !== current) {
+          markColumn(current, false);
+          markColumn(step, true);
+          current = step;
+        }
+        scheduled = Math.max(scheduled, position2 + 1);
+        while (origin + scheduled * duration < audio.currentTime + 0.08) {
+          const column = scheduled % drumStepCount;
+          const time = origin + scheduled++ * duration;
+          steps2.forEach((pattern, row) => {
+            if (pattern.has(column)) hit(audio, row, time, duration);
+          });
+        }
+      };
+      tick();
+      timer = setInterval(tick, 25);
+    }
+    function button(text = "") {
+      const result = document.createElement("button");
+      result.type = "button";
+      result.textContent = text;
+      return result;
+    }
+    function monitorButton(drum, label, states, compact) {
+      const control = button(compact ? label[0] : label);
+      control.className = "drum-" + label.toLowerCase();
+      control.setAttribute("aria-label", `${label} ${drum.label}`);
+      control.title = label;
+      control.addEventListener("click", () => {
+        if (!states.delete(drum)) states.add(drum);
+        refreshMonitoring();
+      });
+      return control;
+    }
+    function monitorControls(drum, row, compact = false) {
+      const mute = monitorButton(drum, "Mute", muted, compact);
+      const solo = monitorButton(drum, "Solo", soloed, compact);
+      monitors[row].push({ mute, solo });
+      const controls = document.createElement("div");
+      controls.className = compact ? "drum-monitor drum-monitor-compact" : "drum-monitor";
+      controls.append(mute, solo);
+      return controls;
+    }
+    function renderPads() {
+      padBank.replaceChildren();
+      grid.replaceChildren();
+      pads.length = lanes.length = cells.length = beatLabels.length = 0;
+      monitors.length = 0;
+      grid.append(document.createElement("span"));
+      for (let step = 0; step < drumStepCount; step++) {
+        const beat = document.createElement("span");
+        beat.className = "beat-number";
+        beat.textContent = step % 4 === 0 ? String(step / 4 + 1) : "\xB7";
+        beatLabels.push(beat);
+        grid.append(beat);
+      }
+      drums.forEach((drum, row) => {
+        const pad = button(drum.label);
+        pad.className = "drum-pad";
+        pad.dataset.drumKind = drum.kind;
+        if (row < 9) {
+          pad.setAttribute("aria-keyshortcuts", String(row + 1));
+          const shortcut = document.createElement("kbd");
+          shortcut.textContent = String(row + 1);
+          pad.append(shortcut);
+        }
+        pad.addEventListener("click", () => audition(row));
+        pads.push(pad);
+        monitors.push([]);
+        const card = document.createElement("div");
+        card.className = "drum-pad-card";
+        card.append(pad, monitorControls(drum, row));
+        padBank.append(card);
+        const lane = button(drum.label);
+        lane.className = "drum-lane";
+        lane.setAttribute("aria-label", `Play ${drum.label}`);
+        lane.addEventListener("click", () => audition(row));
+        lanes.push(lane);
+        const laneHeader = document.createElement("div");
+        laneHeader.className = "drum-lane-header";
+        laneHeader.append(lane, monitorControls(drum, row, true));
+        grid.append(laneHeader);
+        const column = [];
+        for (let step = 0; step < drumStepCount; step++) {
+          const cell = button();
+          cell.className = "step-cell drum-step" + (step % 4 === 0 ? " is-beat" : "");
+          cell.dataset.drumKind = drum.kind;
+          cell.setAttribute("aria-label", `${drum.label}, step ${step + 1}`);
+          cell.setAttribute("aria-pressed", String(steps2[row].has(step)));
+          cell.tabIndex = row === 0 && step === 0 ? 0 : -1;
+          cell.addEventListener("focus", () => {
+            const previous = grid.querySelector('.drum-step[tabindex="0"]');
+            if (previous) previous.tabIndex = -1;
+            cell.tabIndex = 0;
+          });
+          cell.addEventListener("keydown", (event) => {
+            const target = {
+              ArrowLeft: cells[row][step - 1],
+              ArrowRight: cells[row][step + 1],
+              ArrowUp: cells[row - 1]?.[step],
+              ArrowDown: cells[row + 1]?.[step]
+            }[event.key];
+            if (target) {
+              event.preventDefault();
+              target.focus();
+            }
+          });
+          cell.addEventListener("click", () => {
+            if (!steps2[row].delete(step)) {
+              steps2[row].add(step);
+              if (timer === void 0) audition(row);
+            }
+            cell.setAttribute("aria-pressed", String(steps2[row].has(step)));
+            updateSource();
+          });
+          column.push(cell);
+          grid.append(cell);
+        }
+        cells.push(column);
+      });
+      markColumn(current, true);
+      select2(selected, true);
+      refreshMonitoring();
+      add.disabled = duplicate.disabled = drums.length >= drumKitLimit;
+      remove.disabled = drums.length === 1;
+      showPadCount(drums.length);
+      updateSource();
+    }
+    function finishAdd() {
+      voices.push(null);
+      steps2.push(/* @__PURE__ */ new Set());
+      demoSteps.push([]);
+      selected = drums.length - 1;
+      refreshDrumVoice();
+      renderPads();
+      pads[selected].focus();
+    }
+    add.addEventListener("click", () => {
+      if (!addDrum(drums, type.value, newName.value)) return;
+      newName.value = "";
+      finishAdd();
+    });
+    duplicate.addEventListener("click", () => {
+      const { kind, label, pitch: pitch2, decay, tone, snap, level, patch } = drums[selected];
+      const drum = addDrum(drums, kind, label);
+      if (!drum) return;
+      Object.assign(drum, { pitch: pitch2, decay, tone, snap, level, patch: patch && structuredClone(patch) });
+      finishAdd();
+    });
+    padName.addEventListener("change", () => {
+      const drum = drums[selected];
+      renameDrum(drums, drum, padName.value);
+      select2(selected);
+      pads[selected].firstChild.textContent = drum.label;
+      lanes[selected].textContent = drum.label;
+      lanes[selected].setAttribute("aria-label", `Play ${drum.label}`);
+      for (const { mute, solo } of monitors[selected]) {
+        mute.setAttribute("aria-label", `Mute ${drum.label}`);
+        solo.setAttribute("aria-label", `Solo ${drum.label}`);
+      }
+      cells[selected].forEach((cell, step) => cell.setAttribute("aria-label", `${drum.label}, step ${step + 1}`));
+      updateSource();
+    });
+    padName.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") padName.blur();
+    });
+    remove.addEventListener("click", () => {
+      if (drums.length === 1) return;
+      const [drum] = drums.splice(selected, 1);
+      muted.delete(drum);
+      soloed.delete(drum);
+      channels2.get(drum)?.disconnect();
+      channels2.delete(drum);
+      voices.splice(selected, 1);
+      steps2.splice(selected, 1);
+      demoSteps.splice(selected, 1);
+      selected = Math.min(selected, drums.length - 1);
+      renderPads();
+      pads[selected].focus();
+    });
+    for (const knob of knobs) {
+      bindKnobDrag(knob);
+      knob.addEventListener("input", () => {
+        const key2 = knob.dataset.setting;
+        const drum = drums[selected];
+        drum[key2] = knob.valueAsNumber;
+        readout(knob);
+        if (key2 === "pitch") {
+          updateSource();
+          return;
+        }
+        draft = editVoice(drumVoice(drum));
+        advanced.refresh(true);
+        refreshDrumVoice();
+      });
+    }
+    play.addEventListener("click", () => timer === void 0 ? start() : stop());
+    panel.querySelector("[data-drum-stop]")?.addEventListener("click", stop);
+    for (const mode of ["clear", "demo"]) {
+      panel.querySelector(`[data-drum-${mode}]`)?.addEventListener("click", () => {
+        cells.forEach((row, index2) => {
+          steps2[index2] = new Set(mode === "demo" ? demoSteps[index2] : []);
+          row.forEach((cell, step) => cell.setAttribute("aria-pressed", String(steps2[index2].has(step))));
+        });
+        updateSource();
+      });
+    }
+    tempo.addEventListener("input", updateSource);
+    tempo.addEventListener("change", () => {
+      tempo.value = String(bpm());
+      if (timer !== void 0) {
+        stop();
+        start();
+      }
+      updateSource();
+    });
+    name2.addEventListener("input", updateSource);
+    save.addEventListener("click", () => downloadRune(code.value, kitName().replace(/\//g, "-")));
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.value);
+        showStatus("Copied drum kit");
+      } catch {
+        code.focus();
+        code.select();
+        showStatus("Kit source selected for copying");
+      }
+    });
+    const importSource = panel.querySelector("[data-kit-import]");
+    const importFile = panel.querySelector("[data-kit-file]");
+    const importChoice = panel.querySelector("[data-kit-choice]");
+    const importStatus = panel.querySelector("[data-kit-import-status]");
+    let importRequest = 0;
+    function readImport() {
+      importStatus.textContent = "";
+      importChoice.replaceChildren();
+      importChoice.hidden = true;
+      if (!importSource.value.trim()) return;
+      try {
+        const draft2 = percussionImports(importSource.value);
+        importChoice.replaceChildren(...draft2.choices.map((choice, index2) => new Option(choice.label, String(index2))));
+        importChoice.hidden = draft2.choices.length < 2;
+        return draft2;
+      } catch (error) {
+        importStatus.textContent = error instanceof Error ? error.message : "Could not read kit Rune source";
+      }
+    }
+    let kitImport;
+    importSource.addEventListener("input", () => {
+      importRequest++;
+      kitImport = readImport();
+    });
+    importFile.addEventListener("change", async () => {
+      const file = importFile.files?.[0];
+      if (!file) return;
+      const request2 = ++importRequest;
+      importFile.value = "";
+      kitImport = void 0;
+      importChoice.hidden = true;
+      importStatus.textContent = "Reading Rune source\u2026";
+      try {
+        const source = await file.text();
+        if (request2 !== importRequest) return;
+        importSource.value = source;
+        kitImport = readImport();
+      } catch {
+        if (request2 === importRequest) importStatus.textContent = "Could not read the selected Rune file";
+      }
+    });
+    panel.querySelector("[data-import-kit]")?.addEventListener("click", () => {
+      const choice = kitImport?.choices[Number(importChoice.value)];
+      if (!kitImport || !choice) {
+        if (!importStatus.textContent) importStatus.textContent = "Paste or choose a Rune file with an @Kit declaration";
+        return;
+      }
+      try {
+        const imported = importPercussion(kitImport, choice);
+        const importedVoices = imported.drums.map(drumVoice);
+        stop();
+        muted.clear();
+        soloed.clear();
+        drums = imported.drums;
+        voices = importedVoices;
+        steps2 = imported.steps;
+        demoSteps = steps2.map((hits) => [...hits]);
+        restoreBeat.textContent = "Restore imported beat";
+        selected = 0;
+        name2.value = imported.name;
+        patternName = imported.patternName === imported.name ? void 0 : imported.patternName;
+        tempo.value = String(imported.tempo);
+        newName.value = "";
+        renderPads();
+        showStatus("Ready");
+        importStatus.textContent = `Imported @Kit/${imported.name} with ${drums.length} ${drums.length === 1 ? "pad" : "pads"}`;
+      } catch (error) {
+        importStatus.textContent = error instanceof Error ? error.message : "Invalid drum kit";
+      }
+    });
+    window.addEventListener("keydown", (event) => {
+      if (panel.hidden || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      if (event.target instanceof HTMLElement && event.target.closest("input:not([type=range]), select, textarea, [contenteditable]")) return;
+      const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
+      if (match && Number(match[1]) <= drums.length) {
+        event.preventDefault();
+        audition(Number(match[1]) - 1);
+      }
+    });
+    window.addEventListener("pagehide", stop);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stop();
+    });
+    renderPads();
+    return { stop, padCount: () => drums.length };
+  }
+
+  // src/voice_studio_roll.ts
+  var pitches = ["C4", "C\u266F4", "D4", "D\u266F4", "E4", "F4", "F\u266F4", "G4", "G\u266F4", "A4", "A\u266F4", "B4", "C5"];
+  var shortcuts = "AWSEDFTGYHUJK";
+  var steps = 16;
+  var demo2 = [[0, 4, 7], [], [7], [], [9], [], [7], [4], [5, 9], [], [12], [], [7, 11], [], [9], [7]];
+  var hertz = (pitch2) => 440 * 2 ** ((pitch2 - 9) / 12);
+  var voiceRollTempo = (value) => Math.min(240, Math.max(40, value || 104));
+  function bindVoiceRoll(root, getVoice, showStatus, scope, getEffects) {
+    const grid = root.querySelector("[data-roll]");
+    const tempo = root.querySelector("[data-tempo]");
+    const play = root.querySelector("[data-transport=play]");
+    const held = /* @__PURE__ */ new Map();
+    const keys = [];
+    const cells = Array.from({ length: steps }, () => []);
+    const headers = [];
+    const notes = demo2.map((chord) => new Set(chord));
+    let analyser;
+    let previewInput;
+    let effectsBus = null;
+    let effectChange;
+    let bus;
+    let timer;
+    let origin = 0;
+    let duration = 0;
+    let scheduled = 0;
+    let current = -1;
+    function connectEffects(input, meter, start2 = input.context.currentTime) {
+      input.disconnect();
+      effectsBus?.cleanup();
+      effectsBus = buildMusicEffectsBus(
+        input.context,
+        { effects: getEffects() },
+        ["lead"],
+        meter,
+        { start: start2, bpm: voiceRollTempo(tempo.valueAsNumber) }
+      );
+      input.connect(effectsBus?.channelGains.lead ?? meter);
+    }
+    function output(audio, syncStart) {
+      if (!analyser) {
+        analyser = audio.createAnalyser();
+        analyser.fftSize = 2048;
+        const compressor = audio.createDynamicsCompressor();
+        analyser.connect(compressor);
+        compressor.connect(audio.destination);
+        scope(analyser);
+      }
+      if (!previewInput) {
+        previewInput = audio.createGain();
+        connectEffects(previewInput, analyser, syncStart);
+      } else if (syncStart !== void 0) {
+        connectEffects(previewInput, analyser, syncStart);
+      }
+      return previewInput;
+    }
+    function updateKey(pitch2) {
+      keys[pitch2].classList.toggle("is-playing", [...held.values()].some((note) => note.pitch === pitch2));
+    }
+    function press(id, pitch2) {
+      if (held.has(id)) return;
+      const voice = getVoice();
+      if (!voice) return;
+      const audio = getAudioContext();
+      if (!audio) {
+        showStatus("Web Audio is unavailable");
+        return;
+      }
+      const release2 = holdModeledVoice(audio, voice, hertz(pitch2), output(audio), 0.42);
+      held.set(id, { pitch: pitch2, release: release2 });
+      updateKey(pitch2);
+    }
+    function release(id) {
+      const note = held.get(id);
+      if (!note) return;
+      note.release();
+      held.delete(id);
+      updateKey(note.pitch);
+    }
+    function paintNotes() {
+      cells.forEach((column, step) => column.forEach((cell, pitch2) => {
+        cell.setAttribute("aria-pressed", String(notes[step].has(pitch2)));
+      }));
+    }
+    function markColumn(step, on) {
+      if (step < 0) return;
+      headers[step].classList.toggle("is-current", on);
+      cells[step].forEach((cell) => cell.classList.toggle("is-current", on));
+    }
+    function stop() {
+      if (timer !== void 0) clearInterval(timer);
+      timer = void 0;
+      bus?.disconnect();
+      bus = void 0;
+      markColumn(current, false);
+      current = -1;
+      play.setAttribute("aria-pressed", "false");
+      play.textContent = "\u25B6 Play";
+    }
+    function stopAll() {
+      stop();
+      for (const id of held.keys()) release(id);
+    }
+    function start(refreshEffects = false) {
+      if (!getVoice()) return;
+      const audio = getAudioContext();
+      if (!audio) {
+        showStatus("Web Audio is unavailable");
+        return;
+      }
+      const bpm = voiceRollTempo(tempo.valueAsNumber);
+      tempo.value = String(bpm);
+      duration = 60 / bpm / 4;
+      origin = audio.currentTime + 0.035;
+      const mix = audio.createGain();
+      const restartLfo = refreshEffects || getEffects().filter?.lfo?.division;
+      mix.connect(output(audio, restartLfo ? origin : void 0));
+      bus = mix;
+      scheduled = 0;
+      play.setAttribute("aria-pressed", "true");
+      play.textContent = "\u275A\u275A Stop loop";
+      const tick = () => {
+        const position2 = Math.floor((audio.currentTime - origin) / duration);
+        const step = position2 < 0 ? -1 : position2 % steps;
+        if (step !== current) {
+          markColumn(current, false);
+          markColumn(step, true);
+          current = step;
+        }
+        scheduled = Math.max(scheduled, position2 + 1);
+        while (origin + scheduled * duration < audio.currentTime + 0.08) {
+          const chord = notes[scheduled % steps];
+          const time = origin + scheduled++ * duration;
+          if (!chord.size) continue;
+          const voice = getVoice();
+          if (!voice) continue;
+          for (const pitch2 of chord) {
+            playModeledVoice(audio, voice, hertz(pitch2), time, duration * 0.92, mix, 0.62 / Math.sqrt(chord.size));
+          }
+        }
+      };
+      tick();
+      timer = setInterval(tick, 25);
+    }
+    grid.append(document.createElement("span"));
+    for (let step = 0; step < steps; step++) {
+      const label = document.createElement("span");
+      label.className = "beat-number";
+      label.textContent = step % 4 === 0 ? String(step / 4 + 1) : "\xB7";
+      headers.push(label);
+      grid.append(label);
+    }
+    for (let pitch2 = pitches.length - 1; pitch2 >= 0; pitch2--) {
+      const note = pitches[pitch2];
+      const sharp = note.includes("\u266F") ? " is-sharp" : "";
+      const key2 = document.createElement("button");
+      key2.type = "button";
+      key2.className = "piano-key" + sharp;
+      key2.setAttribute("aria-label", `Play ${note}`);
+      key2.setAttribute("aria-keyshortcuts", shortcuts[pitch2]);
+      for (const text of [note, shortcuts[pitch2]]) {
+        const label = document.createElement("span");
+        label.textContent = text;
+        key2.append(label);
+      }
+      key2.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        key2.setPointerCapture(event.pointerId);
+        press(`pointer:${event.pointerId}`, pitch2);
+      });
+      for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        key2.addEventListener(event, (pointer) => release(`pointer:${pointer.pointerId}`));
+      }
+      key2.addEventListener("click", (event) => {
+        if (event.detail !== 0) return;
+        const id = `button:${pitch2}`;
+        press(id, pitch2);
+        setTimeout(() => release(id), 220);
+      });
+      keys[pitch2] = key2;
+      grid.append(key2);
+      for (let step = 0; step < steps; step++) {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "step-cell" + sharp + (step % 4 === 0 ? " is-beat" : "");
+        cell.setAttribute("aria-label", `${note}, step ${step + 1}`);
+        cell.tabIndex = pitch2 === 12 && step === 0 ? 0 : -1;
+        cell.addEventListener("focus", () => {
+          const previous = grid.querySelector('.step-cell[tabindex="0"]');
+          if (previous) previous.tabIndex = -1;
+          cell.tabIndex = 0;
+        });
+        cell.addEventListener("keydown", (event) => {
+          const next2 = {
+            ArrowLeft: cells[step - 1]?.[pitch2],
+            ArrowRight: cells[step + 1]?.[pitch2],
+            ArrowUp: cells[step][pitch2 + 1],
+            ArrowDown: cells[step][pitch2 - 1]
+          }[event.key];
+          if (!next2) return;
+          event.preventDefault();
+          next2.focus();
+        });
+        cell.addEventListener("click", () => {
+          if (notes[step].delete(pitch2)) {
+            cell.setAttribute("aria-pressed", "false");
+            return;
+          }
+          notes[step].add(pitch2);
+          cell.setAttribute("aria-pressed", "true");
+          const voice = getVoice();
+          const audio = voice && getAudioContext();
+          if (audio) playModeledVoice(audio, voice, hertz(pitch2), audio.currentTime, 0.19, output(audio), 0.42);
+        });
+        cells[step][pitch2] = cell;
+        grid.append(cell);
+      }
+    }
+    paintNotes();
+    play.addEventListener("click", () => timer === void 0 ? start() : stop());
+    root.querySelector("[data-transport=stop]")?.addEventListener("click", stopAll);
+    root.querySelector("[data-transport=clear]")?.addEventListener("click", () => {
+      notes.forEach((chord) => chord.clear());
+      paintNotes();
+    });
+    root.querySelector("[data-transport=demo]")?.addEventListener("click", () => {
+      demo2.forEach((chord, step) => {
+        notes[step] = new Set(chord);
+      });
+      paintNotes();
+    });
+    function updateTempo(refreshEffects = false) {
+      tempo.value = String(voiceRollTempo(tempo.valueAsNumber));
+      if (timer !== void 0) {
+        stop();
+        start(refreshEffects);
+      } else if (refreshEffects || getEffects().filter?.lfo?.division) updateEffects(true);
+    }
+    tempo.addEventListener("change", () => updateTempo());
+    window.addEventListener("keydown", (event) => {
+      if (root.hidden || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      if (event.target instanceof HTMLElement && event.target.closest("input:not([type=range]):not([type=checkbox]), select, textarea, [contenteditable]")) return;
+      const code = /^Key([A-Z])$/.exec(event.code)?.[1];
+      const pitch2 = code ? shortcuts.indexOf(code) : -1;
+      if (pitch2 < 0) return;
+      event.preventDefault();
+      if (!event.repeat) press(event.code, pitch2);
+    });
+    window.addEventListener("keyup", (event) => release(event.code));
+    window.addEventListener("blur", () => {
+      for (const id of held.keys()) release(id);
+    });
+    function releaseOutput() {
+      stopAll();
+      clearTimeout(effectChange);
+      previewInput?.disconnect();
+      effectsBus?.cleanup();
+      effectsBus = null;
+      previewInput = void 0;
+    }
+    window.addEventListener("pagehide", releaseOutput);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stopAll();
+    });
+    function updateEffects(immediate = false) {
+      clearTimeout(effectChange);
+      if (previewInput && analyser) {
+        if (immediate) {
+          connectEffects(previewInput, analyser);
+          return;
+        }
+        effectChange = setTimeout(() => {
+          if (previewInput && analyser) connectEffects(previewInput, analyser);
+        }, 100);
+      }
+    }
+    return { stop: releaseOutput, updateEffects, updateTempo, filterPhase: () => effectsBus?.filterPhase?.() };
+  }
+
+  // src/voice_studio_effects.ts
+  var filterModes = ["lowpass", "highpass", "bandpass", "notch"];
+  var lfoWaves = ["sine", "triangle", "square", "sawtooth"];
+  function voiceEffectsDefaults() {
+    return {
+      filter: {
+        enabled: false,
+        type: "lowpass",
+        cutoff: 4e3,
+        q: 1,
+        lfo: {
+          enabled: false,
+          sync: false,
+          division: "1/8",
+          rate: 1,
+          depth: 1,
+          wave: "sine"
+        }
+      },
+      crush: { enabled: false, bits: 8, drive: 0 },
+      chorus: { enabled: false, rate: 1.2, depth: 25e-4, delay: 0.018, wet: 0.3 },
+      delay: { enabled: false, time: 0.25, feedback: 0.35, damping: 2800, wet: 0.25 },
+      reverb: { enabled: false, decay: 1.5, pre_delay: 0.01, reverse: false, filter: 2e4, wet: 0.25 }
+    };
+  }
+  function voiceEffectPreset(name2) {
+    const options = {
+      wobble_sub: { type: "lowpass", cutoff: 620, q: 2.1, wave: "triangle", division: "1/8", depth: 2.6, bits: 12, drive: 0.48 },
+      razor_growl: { type: "lowpass", cutoff: 920, q: 3.3, wave: "sawtooth", division: "1/16", depth: 2.95, bits: 11, drive: 0.72 },
+      halfstep_stab: { type: "bandpass", cutoff: 1100, q: 1.8, wave: "square", division: "1/4T", depth: 1.7, bits: 7, drive: 0.33 }
+    };
+    if (!Object.prototype.hasOwnProperty.call(options, name2)) return;
+    const { type, cutoff, q, wave, division, depth, bits, drive } = options[name2];
+    const rack = voiceEffectsDefaults();
+    Object.assign(rack.filter, { enabled: true, type, cutoff, q });
+    Object.assign(rack.filter.lfo, { enabled: true, sync: true, division, depth, wave });
+    Object.assign(rack.crush, { enabled: true, bits, drive });
+    return { rack, tempo: 140 };
+  }
+  function compileVoiceEffects(rack) {
+    const effects = {};
+    for (const name2 of Object.keys(rack)) {
+      if (name2 === "filter") continue;
+      const { enabled: enabled2, ...settings } = rack[name2];
+      if (!enabled2) continue;
+      Object.assign(effects, { [name2]: settings });
+    }
+    const { enabled, type, cutoff, q, lfo } = rack.filter;
+    if (enabled) {
+      effects.filter = { type, cutoff, q };
+      if (lfo.enabled) {
+        effects.filter.lfo = {
+          ...lfo.sync ? { division: lfo.division } : { rate: lfo.rate },
+          depth: lfo.depth,
+          wave: lfo.wave
+        };
+      }
+    }
+    return effects;
+  }
+  function voiceEffectScore(name2, voice, effects, tempo) {
+    const rack = `${name2}_fx`;
+    const settings = Object.entries(effects).map(([effect, value]) => `${effect} = ${JSON.stringify(value, null, 2)}`);
+    const declaration = settings.length ? `
+@AudioEffects/${rack}
+${settings.join("\n")}
+` : "";
+    return voice + declaration + `
+@Music/${name2.replace(/\//g, "_")}_preview
+tempo = ${tempo}
+bars = 1
+instruments = ${JSON.stringify({ lead: `voice:${name2}` })}
+` + (settings.length ? `effects = ${JSON.stringify(rack)}
+` : "") + "lead:\n    C4:4 E4:4 G4:4 C5:4\n";
+  }
+  function object(value) {
+    if (typeof value === "string" && value.trimStart().startsWith("{")) {
+      try {
+        value = JSON.parse(value);
+      } catch {
+        return {};
+      }
+    }
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  }
+  function importVoiceEffects(source, voiceName) {
+    const sections = parseRuneSource(source).sections;
+    const score = sections.find((section) => section.kind.toLowerCase() === "music" && Object.values(object(section.kv.instruments)).some((instrument) => typeof instrument === "string" && instrument.toLowerCase() === `voice:${voiceName.toLowerCase()}`));
+    if (!score) return;
+    const rack = voiceEffectsDefaults();
+    const sourceEffects = score.kv.effects;
+    const reference2 = typeof sourceEffects === "string" && !sourceEffects.trimStart().startsWith("{") ? sourceEffects.trim().toLowerCase() : void 0;
+    const named = reference2 && sections.find((section) => section.kind.toLowerCase() === "audioeffects" && section.name.toLowerCase() === reference2);
+    if (reference2 && !named && !["false", "null", "off"].includes(reference2))
+      throw new Error(`Unknown AudioEffects: ${reference2}`);
+    const effects = named ? { ...named.kv, ...score.kv } : { ...score.kv, ...object(sourceEffects) };
+    if (named && "drive" in score.kv && !("crush" in score.kv)) delete effects.crush;
+    for (const name2 of Object.keys(rack)) {
+      const value = effects[name2] ?? (name2 === "crush" ? effects.drive : void 0);
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const settings = rack[name2];
+      settings.enabled = true;
+      const raw = object(value);
+      const keys = Object.keys(settings).filter((key2) => key2 !== "enabled");
+      for (const key2 of keys) {
+        const alternate = key2 === "cutoff" ? raw.frequency : key2 === "q" ? raw.resonance : key2 === "damping" ? raw.filter : void 0;
+        const field2 = raw[key2] ?? alternate;
+        if (typeof field2 === "number" && Number.isFinite(field2) && typeof settings[key2] === "number") {
+          settings[key2] = field2;
+        } else if (typeof field2 === "boolean" && typeof settings[key2] === "boolean") {
+          settings[key2] = field2;
+        } else if (key2 === "type" && typeof field2 === "string" && filterModes.includes(field2)) {
+          settings[key2] = field2;
+        }
+      }
+    }
+    const lfo = object(object(effects.filter).lfo);
+    if (Object.keys(lfo).length || object(effects.filter).lfo) {
+      rack.filter.lfo.enabled = true;
+      if (typeof lfo.rate === "number" && Number.isFinite(lfo.rate)) rack.filter.lfo.rate = lfo.rate;
+      if (typeof lfo.depth === "number" && Number.isFinite(lfo.depth)) rack.filter.lfo.depth = lfo.depth;
+      if (typeof lfo.wave === "string" && lfoWaves.includes(lfo.wave)) rack.filter.lfo.wave = lfo.wave;
+      if (filterLfoDivision(lfo.division)) {
+        rack.filter.lfo.sync = true;
+        rack.filter.lfo.division = lfo.division;
+      }
+    }
+    const tempo = score.kv.tempo ?? score.kv.bpm;
+    return { rack, tempo: typeof tempo === "number" && Number.isFinite(tempo) ? tempo : void 0 };
+  }
+
+  // src/voice_studio.ts
+  var presetStorageKey = "vectrune.voice-modeler.presets.v1";
+  function readSavedPresets() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(presetStorageKey) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((preset) => preset && typeof preset.name === "string" && typeof preset.source === "string" && typeof preset.tempo === "number") : [];
+    } catch {
+      return [];
+    }
+  }
+  function bindVoiceStudio(root) {
+    let patch = voicePreset("aurora_pad");
+    let effects = voiceEffectsDefaults();
+    let voice;
+    const name2 = root.querySelector("[data-voice-name]");
+    const code = root.querySelector("[data-voice-code]");
+    const copy = root.querySelector("[data-copy-voice]");
+    const save = root.querySelector("[data-save-voice]");
+    const saveScore = root.querySelector("[data-save-score]");
+    const preset = root.querySelector("[data-preset]");
+    const presetGroup = root.querySelector("[data-user-presets]");
+    const savePreset = root.querySelector("[data-save-preset]");
+    const status = root.querySelector("[data-rack-status]");
+    const waveform = root.querySelector("[data-scope-view]");
+    const voicePanel = root.querySelector("#voice-panel");
+    const percussionPanel = root.querySelector("#percussion-panel");
+    const tempo = voicePanel.querySelector("[data-tempo]");
+    const lfoPlot = voicePanel.querySelector("[data-lfo-view]");
+    const lfoReadout = voicePanel.querySelector("[data-lfo-readout]");
+    const lfoRateControl = voicePanel.querySelector("[data-lfo-rate-control]");
+    const lfoDivisionControl = voicePanel.querySelector("[data-lfo-division-control]");
+    const controls = Array.from(voicePanel.querySelectorAll('[data-setting^="effects."]'));
+    const showStatus = (text) => {
+      status.textContent = text;
+    };
+    const voiceName = () => voiceSectionName(name2.value);
+    const voiceSource = () => voice ? voiceSection(voiceName(), voice) : "";
+    const bpm = () => voiceRollTempo(tempo.valueAsNumber);
+    let savedPresets = readSavedPresets();
+    function renderSavedPresets() {
+      presetGroup.replaceChildren(...savedPresets.map(({ name: name3 }, index2) => new Option(name3, `saved:${index2}`)));
+      presetGroup.hidden = !savedPresets.length;
+    }
+    renderSavedPresets();
+    function refreshSource() {
+      const settings = compileVoiceEffects(effects);
+      const source = voiceSource();
+      code.value = source && Object.keys(settings).length ? voiceEffectScore(voiceName(), source, settings, bpm()) : source;
+      drawLfo();
+    }
+    function drawLfo(phase) {
+      const lfo = effects.filter.lfo;
+      const active2 = effects.filter.enabled && lfo.enabled;
+      const hz = filterLfoRate(lfo.sync ? { division: lfo.division } : { rate: lfo.rate }, bpm());
+      const timing = lfo.sync ? `${lfo.division} \xB7 ${bpm()} BPM \xB7 ` : "";
+      const readout = active2 ? `${timing}${Number(hz.toFixed(2))} Hz \xB7 \xB1${lfo.depth} oct` : "Off";
+      if (lfoReadout.textContent !== readout) lfoReadout.textContent = readout;
+      drawPlot(lfoPlot, (ctx2, w, h) => {
+        const y = (cycle) => h / 2 - (active2 ? filterLfoWave(lfo.wave, cycle) * (h / 2 - 5) * lfo.depth / 4 : 0);
+        ctx2.moveTo(0, y(0));
+        for (let x = 1; x <= w; x++) ctx2.lineTo(x, y(x / w));
+        if (phase !== void 0 && active2) {
+          const x = phase * w;
+          ctx2.moveTo(x, 3);
+          ctx2.lineTo(x, h - 3);
+          ctx2.moveTo(x + 3, y(phase));
+          ctx2.arc(x, y(phase), 3, 0, Math.PI * 2);
+        }
+      });
+    }
+    function refreshVoice() {
+      try {
+        const candidate = compileVoicePatch(patch);
+        validateVoice(candidate);
+        voice = candidate;
+        showStatus(`${voice.layers.length} ${voice.layers.length === 1 ? "layer" : "layers"} \xB7 voice:${voiceName()}`);
+      } catch (error) {
+        voice = null;
+        showStatus(error instanceof Error ? error.message : "Invalid voice patch");
+      }
+      refreshSource();
+      copy.disabled = save.disabled = saveScore.disabled = !voice;
+      savePreset.disabled = !voice || !name2.value.trim();
+    }
+    const editor = bindVoicePatchEditor(
+      voicePanel.querySelector("[data-voice-patch-editor]"),
+      () => patch,
+      refreshVoice
+    );
+    function effectField(setting) {
+      const path = setting.split(".").slice(1);
+      const key2 = path.pop();
+      let parent = effects;
+      for (const part of path) parent = parent[part];
+      return [parent, key2];
+    }
+    function refreshEffects() {
+      lfoRateControl.hidden = effects.filter.lfo.sync;
+      lfoDivisionControl.hidden = !effects.filter.lfo.sync;
+      for (const control of controls) {
+        const setting = control.dataset.setting;
+        const [parent, key2] = effectField(setting);
+        if (control instanceof HTMLInputElement && control.type === "checkbox") control.checked = Boolean(parent[key2]);
+        else control.value = String(parent[key2]);
+        control.disabled = key2 !== "enabled" && !parent.enabled || setting.startsWith("effects.filter.lfo.") && !effects.filter.enabled;
+        if (control instanceof HTMLInputElement && control.type === "range") {
+          parent[key2] = control.valueAsNumber;
+          paintKnob(control);
+        }
+      }
+    }
+    for (const control of controls) {
+      const range2 = control instanceof HTMLInputElement && control.type === "range";
+      control.addEventListener(range2 ? "input" : "change", () => {
+        const [parent, key2] = effectField(control.dataset.setting);
+        parent[key2] = range2 ? control.valueAsNumber : control instanceof HTMLInputElement && control.type === "checkbox" ? control.checked : control.value;
+        if (range2) paintKnob(control);
+        else refreshEffects();
+        refreshSource();
+        voiceRoll.updateEffects(!range2);
+      });
+      if (range2) bindKnobDrag(control);
+    }
+    preset.addEventListener("change", () => {
+      if (preset.value.startsWith("saved:")) {
+        const saved = savedPresets[Number(preset.value.slice(6))];
+        try {
+          const section = voiceImportSections(saved.source)[0];
+          const restored = importVoice(section);
+          const restoredEffects = importVoiceEffects(saved.source, section.name);
+          patch = restored;
+          effects = restoredEffects?.rack ?? voiceEffectsDefaults();
+          tempo.value = String(voiceRollTempo(saved.tempo));
+          name2.value = saved.name;
+          editor.refresh(true);
+          refreshEffects();
+          refreshVoice();
+          voiceRoll.updateTempo(true);
+        } catch {
+          preset.value = "custom";
+          showStatus("Could not load saved preset");
+        }
+        return;
+      }
+      patch = voicePreset(preset.value);
+      const effectPreset = voiceEffectPreset(preset.value);
+      if (effectPreset) {
+        effects = effectPreset.rack;
+        tempo.value = String(effectPreset.tempo);
+      }
+      name2.value = preset.value;
+      editor.refresh(true);
+      refreshEffects();
+      refreshVoice();
+      if (effectPreset) voiceRoll.updateTempo(true);
+    });
+    savePreset.addEventListener("click", () => {
+      const label = name2.value.trim();
+      if (!voice || !label) return;
+      try {
+        const next2 = readSavedPresets();
+        const found = next2.findIndex((preset2) => preset2.name.toLowerCase() === label.toLowerCase());
+        const index2 = found < 0 ? next2.length : found;
+        next2[index2] = { name: label, source: code.value, tempo: bpm() };
+        localStorage.setItem(presetStorageKey, JSON.stringify(next2));
+        savedPresets = next2;
+        renderSavedPresets();
+        preset.value = `saved:${index2}`;
+        showStatus(`Saved preset \u201C${label}\u201D`);
+      } catch {
+        showStatus("Could not save preset in this browser");
+      }
+    });
+    name2.addEventListener("input", refreshVoice);
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.value);
+        showStatus("Copied Rune source");
+      } catch {
+        code.focus();
+        code.select();
+        showStatus("Source selected for copying");
+      }
+    });
+    const downloadName = () => voiceName().replace(/\//g, "-");
+    save.addEventListener("click", () => downloadRune(voiceSource(), downloadName()));
+    saveScore.addEventListener("click", () => {
+      const source = voiceEffectScore(voiceName(), voiceSource(), compileVoiceEffects(effects), bpm());
+      downloadRune(source, `${downloadName()}-score`);
+    });
+    const importSource = root.querySelector("[data-voice-import]");
+    const importFile = root.querySelector("[data-voice-file]");
+    const importChoice = root.querySelector("[data-voice-choice]");
+    const importStatus = root.querySelector("[data-import-status]");
+    let importRequest = 0;
+    let choices = [];
+    let importError = "Paste or choose a Rune file with an @Voice declaration";
+    function updateImport() {
+      importStatus.textContent = "";
+      choices = [];
+      try {
+        choices = voiceImportSections(importSource.value);
+      } catch (error) {
+        importError = error instanceof Error ? error.message : "Could not read Rune source";
+      }
+      importChoice.replaceChildren(...choices.map((section, i) => new Option(section.name, String(i))));
+      importChoice.hidden = choices.length < 2;
+    }
+    importSource.addEventListener("input", () => {
+      importRequest++;
+      updateImport();
+    });
+    importFile.addEventListener("change", async () => {
+      const request2 = ++importRequest;
+      const file = importFile.files?.[0];
+      if (!file) return;
+      importFile.value = "";
+      importChoice.hidden = true;
+      choices = [];
+      importError = "Reading Rune source\u2026";
+      importStatus.textContent = importError;
+      try {
+        const source = await file.text();
+        if (request2 !== importRequest) return;
+        importSource.value = source;
+        updateImport();
+      } catch {
+        if (request2 === importRequest) {
+          importError = "Could not read the selected Rune file";
+          importStatus.textContent = importError;
+        }
+      }
+    });
+    root.querySelector("[data-import-voice]")?.addEventListener("click", () => {
+      const selected = choices[Number(importChoice.value)];
+      if (!selected) {
+        importStatus.textContent = importError;
+        return;
+      }
+      try {
+        const imported = importVoice(selected);
+        const importedEffects = importVoiceEffects(importSource.value, selected.name);
+        patch = imported;
+        if (importedEffects) {
+          effects = importedEffects.rack;
+          if (importedEffects.tempo !== void 0) tempo.value = String(voiceRollTempo(importedEffects.tempo));
+        }
+        name2.value = selected.name;
+        preset.value = "custom";
+        editor.refresh(true);
+        refreshEffects();
+        refreshVoice();
+        if (importedEffects?.tempo !== void 0) voiceRoll.updateTempo(true);
+        else if (importedEffects) voiceRoll.updateEffects(true);
+        importStatus.textContent = `Imported @Voice/${selected.name}`;
+      } catch (error) {
+        importStatus.textContent = error instanceof Error ? error.message : "Invalid voice patch";
+      }
+    });
+    refreshEffects();
+    refreshVoice();
+    const observer = new ResizeObserver(() => {
+      drawLfo();
+      if (!analyser) drawIdleScope();
+    });
+    let analyser;
+    const drawIdleScope = () => drawPlot(waveform, (ctx2, w, h) => {
+      ctx2.moveTo(0, h / 2);
+      ctx2.lineTo(w, h / 2);
+    });
+    observer.observe(waveform);
+    observer.observe(lfoPlot);
+    const voiceRoll = bindVoiceRoll(voicePanel, () => voice, showStatus, (audioAnalyser) => {
+      analyser = audioAnalyser;
+      const buffer = new Float32Array(audioAnalyser.fftSize);
+      function frame() {
+        if (!root.isConnected) return;
+        audioAnalyser.getFloatTimeDomainData(buffer);
+        const crossing = buffer.findIndex((value, index2) => index2 < buffer.length / 2 && value >= 0 && buffer[index2 - 1] < 0);
+        const start = Math.max(0, crossing);
+        drawPlot(waveform, (ctx2, w, h) => {
+          ctx2.moveTo(0, h * (0.5 - buffer[start] * 1.25));
+          for (let x = 1; x <= w; x++) ctx2.lineTo(x, h * (0.5 - buffer[start + Math.floor(x / w * 600)] * 1.25));
+        });
+        const phase = voiceRoll.filterPhase();
+        if (phase !== void 0) drawLfo(phase);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }, () => compileVoiceEffects(effects));
+    tempo.addEventListener("input", refreshSource);
+    tempo.addEventListener("change", refreshSource);
+    const voiceHeader = root.querySelector("[data-voice-header]");
+    const range = root.querySelector("[data-rack-range]");
+    const showPadCount = (count) => {
+      if (!percussionPanel.hidden) range.textContent = `${count} ${count === 1 ? "PAD" : "PADS"} / 16 STEPS`;
+    };
+    const drumBuilder = bindPercussion(percussionPanel, showStatus, showPadCount);
+    const tabs = Array.from(root.querySelectorAll("[data-rack-tab]"));
+    function openTab(index2) {
+      const percussion = index2 === 1;
+      if (percussion === voicePanel.hidden) return;
+      voicePanel.hidden = voiceHeader.hidden = percussion;
+      percussionPanel.hidden = !percussion;
+      tabs.forEach((tab, position2) => {
+        tab.setAttribute("aria-selected", String(index2 === position2));
+        tab.tabIndex = index2 === position2 ? 0 : -1;
+      });
+      if (percussion) {
+        showPadCount(drumBuilder.padCount());
+        voiceRoll.stop();
+        showStatus("Ready");
+      } else {
+        range.textContent = "C4\u2013C5 / 16 STEPS";
+        drumBuilder.stop();
+        refreshVoice();
+      }
+    }
+    tabs.forEach((tab, index2) => {
+      tab.addEventListener("click", () => openTab(index2));
+      tab.addEventListener("keydown", (event) => {
+        const target = { ArrowLeft: 1 - index2, ArrowRight: 1 - index2, Home: 0, End: 1 }[event.key];
+        if (target === void 0) return;
+        event.preventDefault();
+        openTab(target);
+        tabs[target].focus();
+      });
+    });
+  }
+
   // src/studio_drag.ts
   function bindStudioNoteDrag(state) {
     let drag;
@@ -27279,6 +29538,8 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
       app.invokeAction("loadSongLibrary", []);
     }
     app.render();
+    const voiceStudio = document.querySelector("#app [data-voice-studio]");
+    if (voiceStudio) bindVoiceStudio(voiceStudio);
     if (config.onMount) app.invokeAction(config.onMount, []);
     if (typeof document !== "undefined" && !document.querySelector("canvas[data-rune-pixel], canvas[data-rune-pixel-3d]")) markGameReady();
     return app;

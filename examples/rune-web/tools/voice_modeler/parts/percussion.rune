@@ -1,0 +1,67 @@
+@Component/VoicePercussionPanel
+view:
+    div #percussion-panel .rack-panel role=tabpanel aria-labelledby=percussion-tab hidden=true:
+        section .module:
+            header .module-head .roll-head:
+                div:
+                    h2 "Drum kit"
+                    p .roll-help "Hit a pad or press 1–9. Select a pad to shape its sound."
+                div .patch-controls:
+                    label .field:
+                        span "Kit name"
+                        input data-kit-name=true type=text value=machine_kit maxlength=48 spellcheck=false
+                    label .field:
+                        span "Pad type"
+                        select data-drum-type=true
+                    label .field:
+                        span "New pad name"
+                        input type=text data-new-pad-name=true maxlength=48 spellcheck=false
+                    button type=button data-add-drum=true "Add pad"
+            div .drum-pads data-drum-pads=true role=group aria-label="Drum pads"
+            div .drum-editor:
+                label .field:
+                    span "Pad name"
+                    input data-pad-name=true type=text maxlength=48 spellcheck=false
+                h3 data-drum-label=true "Kick"
+                div .knobs data-drum-quick=true:
+                    VoiceKnob title="Pitch" setting="pitch" min="11" max="120" step="1"
+                    VoiceKnob title="Decay" setting="decay" min="0.02" max="1.4" step="0.01"
+                    VoiceKnob title="Tone" setting="tone" min="20" max="20000" step="1"
+                    VoiceKnob title="Snap" setting="snap" min="0" max="1" step="0.01"
+                    VoiceKnob title="Level" setting="level" min="0" max="0.5" step="0.01"
+                div .layer-actions:
+                    button type=button data-duplicate-drum=true "Duplicate pad"
+                    button type=button data-remove-drum=true "Remove pad"
+        details .module .drum-advanced data-drum-advanced=true:
+            summary "Advanced pad sound"
+            VoicePatchEditor fm_id="drum-fm-controls" show_scope=false
+        section .module:
+            header .module-head .roll-head:
+                div:
+                    h2 "Drum sequencer"
+                    p .roll-help "Toggle steps to build a one-bar loop."
+                div .transport:
+                    button .play type=button data-drum-play=true aria-pressed=false "▶ Play beat"
+                    button type=button data-drum-stop=true "■ Stop beat"
+                    label .bpm-field:
+                        input type=number min=40 max=240 value=112 data-drum-tempo=true aria-label="Drum tempo in BPM"
+                        span "BPM"
+                    button type=button data-drum-clear=true "Clear beat"
+                    button type=button data-drum-demo=true "Demo beat"
+            div .roll-scroll:
+                div .drum-grid data-drum-grid=true role=group aria-label="Drum step sequencer"
+        details .module .export-module:
+            summary "Drum kit Rune source"
+            div .export-actions:
+                button type=button data-copy-kit=true "Copy kit"
+                button type=button data-save-kit=true "Download kit .rune"
+            textarea data-kit-code=true readonly=true rows=10 aria-label="Generated drum kit Rune source"
+            div .import-panel:
+                label .field:
+                    span "Paste drum kit Rune source"
+                    textarea data-kit-import=true rows=5 spellcheck=false
+                div .export-actions:
+                    input type=file accept=".rune,.vect,text/plain" data-kit-file=true aria-label="Choose drum kit Rune file"
+                    select data-kit-choice=true hidden=true aria-label="Kit and pattern to import"
+                    button type=button data-import-kit=true "Import kit"
+                p .roll-help role=status data-kit-import-status=true

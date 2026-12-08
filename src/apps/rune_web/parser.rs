@@ -7,6 +7,7 @@ use crate::rune_ast::{RuneDocument, Value};
 use std::collections::HashMap;
 
 use super::ast::*;
+use super::audio_effects::{music_effects, music_json, parse_audio_effects, AudioEffects};
 
 use std::cell::RefCell;
 
@@ -483,6 +484,8 @@ pub fn parse_rune_web_frontend(
     // Extract @Music sections (@Music/<name> or @Music with name = ...)
     let mut music = HashMap::new();
     let voices = super::voices::parse_voice_sections(doc)?;
+    let audio_effects = parse_audio_effects(doc)?;
+    let percussion = super::percussion::parse_percussion(doc, &voices)?;
     for section in &doc.sections {
         if !section.path.is_empty() && section.path[0].eq_ignore_ascii_case("Music") {
             let music_name = if section.path.len() > 1 {
@@ -492,7 +495,8 @@ pub fn parse_rune_web_frontend(
             } else {
                 continue;
             };
-            let mut definition = parse_music_section(section)?;
+            let mut definition = parse_music_section(section, &audio_effects)?;
+            percussion.apply(section, &mut definition)?;
             super::voices::resolve_music_voices(&mut definition, &voices)?;
             music.insert(music_name, definition);
         }
@@ -689,7 +693,47 @@ fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
     }
 }
 
-pub(crate) fn parse_music_section(section: &crate::rune_ast::Section) -> Result<MusicDefinition, ParseError> {
+pub(super) fn music_track(section: &crate::rune_ast::Section, name: &str, alt_name: Option<&str>) -> Option<String> {
+    let from_kv = section.kv.get(name)
+        .or_else(|| alt_name.and_then(|alt| section.kv.get(alt)))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string());
+    if from_kv.is_some() {
+        return from_kv;
+    }
+
+    let from_series = section.series.get(name)
+        .or_else(|| alt_name.and_then(|alt| section.series.get(alt)))
+        .map(|items| {
+            items.iter().filter_map(|v| match v {
+                Value::String(s) => {
+                    let trimmed = s.trim();
+                    let clean = if trimmed.starts_with('#') {
+                        ""
+                    } else if let Some(idx) = s.find(" #") {
+                        s[..idx].trim()
+                    } else if let Some(idx) = s.find("\t#") {
+                        s[..idx].trim()
+                    } else {
+                        trimmed
+                    };
+                    if clean.is_empty() {
+                        None
+                    } else {
+                        Some(clean)
+                    }
+                }
+                _ => None,
+            }).collect::<Vec<_>>().join(" | ")
+        });
+
+    from_series.filter(|s| !s.trim().is_empty())
+}
+
+pub(crate) fn parse_music_section(
+    section: &crate::rune_ast::Section,
+    audio_effects: &AudioEffects,
+) -> Result<MusicDefinition, ParseError> {
     let music_type = section.kv.get("type")
         .or_else(|| section.kv.get("style"))
         .and_then(|v| v.as_str())
@@ -722,43 +766,6 @@ pub(crate) fn parse_music_section(section: &crate::rune_ast::Section) -> Result<
         })
         .unwrap_or(0.2);
 
-    let extract_track = |name: &str, alt_name: Option<&str>| -> Option<String> {
-        let from_kv = section.kv.get(name)
-            .or_else(|| alt_name.and_then(|alt| section.kv.get(alt)))
-            .and_then(|v| v.as_str())
-            .map(|s| s.trim().to_string());
-        if from_kv.is_some() {
-            return from_kv;
-        }
-
-        let from_series = section.series.get(name)
-            .or_else(|| alt_name.and_then(|alt| section.series.get(alt)))
-            .map(|items| {
-                items.iter().filter_map(|v| match v {
-                    Value::String(s) => {
-                        let trimmed = s.trim();
-                        let clean = if trimmed.starts_with('#') {
-                            ""
-                        } else if let Some(idx) = s.find(" #") {
-                            s[..idx].trim()
-                        } else if let Some(idx) = s.find("\t#") {
-                            s[..idx].trim()
-                        } else {
-                            trimmed
-                        };
-                        if clean.is_empty() {
-                            None
-                        } else {
-                            Some(clean)
-                        }
-                    }
-                    _ => None,
-                }).collect::<Vec<_>>().join(" | ")
-            });
-
-        from_series.filter(|s| !s.trim().is_empty())
-    };
-
     let time_signature = section.kv.get("time_signature")
         .or_else(|| section.kv.get("meter"))
         .and_then(|v| v.as_str())
@@ -772,9 +779,9 @@ pub(crate) fn parse_music_section(section: &crate::rune_ast::Section) -> Result<
             _ => None,
         });
 
-    let lead = extract_track("lead", Some("melody"));
-    let bass = extract_track("bass", None);
-    let drums = extract_track("drums", Some("percussion"));
+    let lead = music_track(section, "lead", Some("melody"));
+    let bass = music_track(section, "bass", None);
+    let drums = music_track(section, "drums", Some("percussion"));
 
     let mut tracks = HashMap::new();
     for (k, v) in &section.kv {
@@ -817,8 +824,6 @@ pub(crate) fn parse_music_section(section: &crate::rune_ast::Section) -> Result<
         }
     }
 
-    // Some generic Rune section values retain JSON array/object source text.
-    let music_json = |v: &Value| v.as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or_else(|| v.to_json());
     let sections: HashMap<String, MusicSection> = section.kv.get("sections")
         .map(|v| serde_json::from_value(music_json(v))).transpose()
         .map_err(|e| ParseError(format!("Music sections need named objects with bars and note tracks: {e}")))?
@@ -837,34 +842,7 @@ pub(crate) fn parse_music_section(section: &crate::rune_ast::Section) -> Result<
         }
     }
 
-    let mut effects_map: serde_json::Map<String, serde_json::Value> = section.kv.get("effects")
-        .map(|v| music_json(v))
-        .and_then(|v| match v {
-            serde_json::Value::Object(map) => Some(map),
-            _ => None,
-        })
-        .unwrap_or_default();
-
-    for key in ["reverb", "delay", "filter", "crush", "drive", "chorus"] {
-        if !effects_map.contains_key(key) {
-            if let Some(v) = section.kv.get(key) {
-                effects_map.insert(key.to_string(), music_json(v));
-            }
-        }
-    }
-
-    for key in effects_map.keys() {
-        if !matches!(key.as_str(), "reverb" | "delay" | "filter" | "crush" | "drive" | "chorus" | "tracks" | "flanger" | "equalizer") {
-            return Err(ParseError(format!("Unknown music effect: {key}")));
-        }
-    }
-
-    let effects = if !effects_map.is_empty() {
-        Some(serde_json::Value::Object(effects_map))
-    } else {
-        None
-    };
-
+    let effects = music_effects(section, audio_effects)?;
     let track_effects = section.kv.get("track_effects")
         .map(|v| music_json(v));
     if !sections.is_empty() || !arrangement.is_empty() {

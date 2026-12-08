@@ -31,6 +31,13 @@ export function validateVoice(voice: VoiceDefinition): void {
   }
   if (voice.layers.length < 1 || voice.layers.length > 8 ||
       !voice.layers.some(layer => layer.level > 0)) throw new Error('Voice needs 1-8 audible layers');
+  if (voice.fm) {
+    bounded(voice.fm.ratio, .125, 16, 'modulator ratio');
+    bounded(voice.fm.depth, 0, 8, 'modulator depth');
+    validateEnvelope(voice.fm.envelope);
+    if (!voice.layers.some(layer => layer.kind === 'oscillator' && layer.level > 0))
+      throw new Error('Voice FM needs an oscillator layer with a positive level');
+  }
   for (const layer of voice.layers) {
     if (layer.kind !== 'noise' && layer.kind !== 'oscillator') throw new Error('Unknown voice layer');
     if (layer.kind === 'oscillator' && !['sine', 'triangle', 'sawtooth', 'square'].includes(layer.wave ?? ''))
@@ -84,6 +91,22 @@ export function playModeledVoice(
   ctx: AudioContext, voice: VoiceDefinition, frequency: number, time: number,
   gate: number, destination: AudioNode, chordGain = 1,
 ): void {
+  scheduleVoice(ctx, voice, frequency, time, gate, destination, chordGain, false);
+}
+
+/** Start an audition note with a gate that ends at key-up. */
+export function holdModeledVoice(
+  ctx: AudioContext, voice: VoiceDefinition, frequency: number, destination: AudioNode,
+  gain: number,
+): () => void {
+  return scheduleVoice(ctx, voice, frequency, ctx.currentTime, 60, destination, gain, true)
+    ?? (() => {});
+}
+
+function scheduleVoice(
+  ctx: AudioContext, voice: VoiceDefinition, frequency: number, time: number,
+  gate: number, destination: AudioNode, chordGain: number, held: boolean,
+): (() => void) | undefined {
   if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
     throw new Error('Voice needs a positive finite pitch and note duration');
   const amplitude = ctx.createGain();
@@ -94,6 +117,9 @@ export function playModeledVoice(
   if (rootFilter) { rootFilter.connect(amplitude); nodes.push(rootFilter); }
   const sources: AudioScheduledSourceNode[] = [];
   const oscillators: OscillatorNode[] = [];
+  const modulators: OscillatorNode[] = [];
+  let carrierPitch = 0;
+  const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
   const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
   const end = time + gate + voice.envelope.release + .005;
   for (const layer of voice.layers) {
@@ -106,6 +132,7 @@ export function playModeledVoice(
       const oscillator = ctx.createOscillator();
       oscillator.type = layer.wave;
       oscillator.frequency.setValueAtTime(pitch, time);
+      if (!oscillators.length) carrierPitch = pitch;
       oscillators.push(oscillator); source = oscillator;
     } else {
       const noise = ctx.createBufferSource();
@@ -113,7 +140,10 @@ export function playModeledVoice(
     }
     const level = ctx.createGain();
     const env = layer.envelope ? voice.envelopes[layer.envelope] : undefined;
-    if (env) envelope(level.gain, env, time, gate, layer.level / total);
+    if (env) {
+      envelope(level.gain, env, time, gate, layer.level / total);
+      if (held) gates.push({ param: level.gain, env, peak: layer.level / total });
+    }
     else level.gain.setValueAtTime(layer.level / total, time);
     if (layer.filter) {
       const filter = makeFilter(ctx, layer.filter, time, gate);
@@ -122,10 +152,25 @@ export function playModeledVoice(
     level.connect(rootFilter ?? amplitude);
     nodes.push(level); sources.push(source);
   }
+  const fm = voice.fm;
+  const modulatorPitch = carrierPitch * (fm?.ratio ?? 0);
+  if (fm && oscillators.length && modulatorPitch < ctx.sampleRate * .45) {
+    const deviation = Math.min(fm.depth * modulatorPitch, ctx.sampleRate * .48 - carrierPitch);
+    if (deviation > 0) {
+      const modulator = ctx.createOscillator();
+      modulator.frequency.setValueAtTime(modulatorPitch, time);
+      const depth = ctx.createGain();
+      envelope(depth.gain, fm.envelope, time, gate, deviation);
+      if (held) gates.push({ param: depth.gain, env: fm.envelope, peak: deviation });
+      modulator.connect(depth);
+      depth.connect(oscillators[0].frequency);
+      nodes.push(depth);
+      modulators.push(modulator);
+    }
+  }
   const vibrato = voice.vibrato;
-  let modulator: OscillatorNode | null = null;
   if (vibrato && vibrato.depth > 0 && vibrato.delay < gate && oscillators.length) {
-    modulator = ctx.createOscillator();
+    const modulator = ctx.createOscillator();
     modulator.type = 'sine'; modulator.frequency.setValueAtTime(vibrato.rate, time);
     const depth = ctx.createGain();
     depth.gain.setValueAtTime(0, time);
@@ -136,17 +181,41 @@ export function playModeledVoice(
     modulator.connect(depth);
     for (const oscillator of oscillators) depth.connect(oscillator.detune);
     nodes.push(depth);
-    // Publish native modulation before carrier snapshots; Web Audio uses the same graph.
-    modulator.start(time); modulator.stop(end);
+    modulators.push(modulator);
   }
+  // Publish native modulation before carrier snapshots; Web Audio uses the same graph.
+  for (const modulator of modulators) { modulator.start(time); modulator.stop(end); }
   let pending = sources.length;
   const cleanup = () => {
     for (const node of nodes) node.disconnect();
-    modulator?.disconnect();
+    for (const modulator of modulators) modulator.disconnect();
   };
   if (!pending) { cleanup(); return; }
   for (const source of sources) {
     source.onended = () => { source.disconnect(); if (--pending === 0) cleanup(); };
     source.start(time); source.stop(end);
   }
+  if (!held) return;
+  let released = false;
+  return () => {
+    const now = ctx.currentTime;
+    if (released || now >= time + gate || pending === 0) return;
+    released = true;
+    const age = Math.max(0, now - time);
+    for (const { param, env, peak } of gates) {
+      const value = age < env.attack ? age / env.attack
+        : age < env.attack + env.decay ? 1 - (1 - env.sustain) * (age - env.attack) / env.decay
+        : env.sustain;
+      if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
+      else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(peak * value, now);
+      }
+      const release = Math.max(.005, env.release);
+      param.linearRampToValueAtTime(0, now + release);
+    }
+    const stop = now + Math.max(.005, voice.envelope.release) + .005;
+    for (const source of sources) source.stop(stop);
+    for (const modulator of modulators) modulator.stop(stop);
+  };
 }

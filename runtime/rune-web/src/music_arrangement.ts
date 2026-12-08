@@ -21,7 +21,8 @@ export function compileMusicArrangement(def: MusicDefinition, parse: (notes: str
   const parsed: Record<string, Record<string, ParsedNoteEvent[]>> = Object.create(null);
   for (const [name, part] of Object.entries(parts)) {
     const tracks = Object.entries(part).filter(([key]) => key !== 'bars');
-    if (!name || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || tracks.length > 16)
+    const authoredTracks = tracks.filter(([channel]) => !channel.startsWith('percussion/'));
+    if (!name || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || authoredTracks.length > 16)
       throw new Error(`Music section ${name} needs 1-64 integer bars and 1-16 tracks`);
     parsed[name] = Object.create(null);
     for (const [channel, notes] of tracks) {

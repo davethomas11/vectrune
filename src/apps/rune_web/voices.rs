@@ -50,6 +50,27 @@ pub struct VoiceVibrato {
     pub attack: f64,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct VoiceFm {
+    pub ratio: f64,
+    pub depth: f64,
+    pub envelope: VoiceEnvelope,
+}
+impl Default for VoiceFm {
+    fn default() -> Self {
+        Self {
+            ratio: 2.0,
+            depth: 2.0,
+            envelope: VoiceEnvelope {
+                attack: 0.01,
+                decay: 0.24,
+                sustain: 0.25,
+                release: 0.18,
+            },
+        }
+    }
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct VoiceLayer {
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -72,6 +93,8 @@ pub struct VoiceDefinition {
     pub filter: Option<VoiceFilter>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vibrato: Option<VoiceVibrato>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fm: Option<VoiceFm>,
 }
 fn error(message: impl Into<String>) -> ParseError {
     ParseError(message.into())
@@ -212,7 +235,7 @@ pub(crate) fn parse_voice_sections(
         for key in section.kv.keys() {
             if !matches!(
                 key.as_str(),
-                "volume" | "envelope" | "envelopes" | "filter" | "vibrato"
+                "volume" | "envelope" | "envelopes" | "filter" | "vibrato" | "fm" | "modulator"
             ) {
                 return Err(error(format!("Unknown Voice {name} property: {key}")));
             }
@@ -220,6 +243,17 @@ pub(crate) fn parse_voice_sections(
         if section.series.keys().any(|key| key != "layers") {
             return Err(error(format!("Voice {name} only supports a layers: block")));
         }
+        let fm = match section.kv.get("fm") {
+            Some(Value::Bool(true)) => Some(
+                section.kv.get("modulator")
+                    .map(|value| json(value, "modulator"))
+                    .transpose()?
+                    .unwrap_or_default(),
+            ),
+            None | Some(Value::Bool(false)) if !section.kv.contains_key("modulator") => None,
+            None | Some(Value::Bool(false)) => return Err(error("Voice modulator requires fm = true")),
+            _ => return Err(error("Voice fm must be a boolean")),
+        };
         let mut voice = VoiceDefinition {
             volume: section
                 .kv
@@ -249,6 +283,7 @@ pub(crate) fn parse_voice_sections(
                 .get("vibrato")
                 .map(|v| json(v, "vibrato"))
                 .transpose()?,
+            fm,
             layers: Vec::new(),
         };
         bounded(voice.volume, 0.0, 0.5, "volume")?;
@@ -267,6 +302,11 @@ pub(crate) fn parse_voice_sections(
             bounded(vibrato.depth, 0.0, 50.0, "vibrato depth")?;
             bounded(vibrato.delay, 0.0, 10.0, "vibrato delay")?;
             bounded(vibrato.attack, 0.0, 5.0, "vibrato attack")?;
+        }
+        if let Some(fm) = &voice.fm {
+            bounded(fm.ratio, 0.125, 16.0, "modulator ratio")?;
+            bounded(fm.depth, 0.0, 8.0, "modulator depth")?;
+            envelope_valid(&fm.envelope)?;
         }
         for value in section.series.get("layers").into_iter().flatten() {
             let line = value
@@ -291,6 +331,11 @@ pub(crate) fn parse_voice_sections(
             return Err(error(
                 "Voice needs 1-8 layers with at least one positive level",
             ));
+        }
+        if voice.fm.is_some()
+            && !voice.layers.iter().any(|layer| layer.kind == "oscillator" && layer.level > 0.0)
+        {
+            return Err(error("Voice FM needs an oscillator layer with a positive level"));
         }
         if voices.insert(name.clone(), voice).is_some() {
             return Err(error(format!("Duplicate Voice: {name}")));
