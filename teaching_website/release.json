@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.3.18",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-07",
+      "github_tag": true,
+      "published_on": "2026-12-08",
       "summary": "Vectrune adds the Evergreen Sprite2D adventure, StaticMesh browser networking, experimental Tiny Rune compilation, and modeled music voices.",
       "highlights": [
         {
