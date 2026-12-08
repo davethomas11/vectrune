@@ -111,7 +111,7 @@ export function bindEvent(eventName: string): void {
         document.getElementById(id)?.scrollIntoView();
       });
     }
-  }, eventName === 'pointerleave');
+  }, eventName === 'pointerleave' || eventName === 'toggle');
 }
 
 // ---------------------------------------------------------------------------

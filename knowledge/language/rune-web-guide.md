@@ -496,12 +496,31 @@ sets the effect bus and optionally attaches a waveform canvas.
 `audio.preview.hold(id, note)` and `audio.preview.release(id)` control its gate.
 A note contains a channel, a pitch string, and a compiled modeled voice.
 `audio.preview.play({steps, bpm, effects, gain}, action)` loops a list of
-sixteenth-note steps, each containing notes, and reports the current step
-and optional filter LFO phase to the action. Use `audio.preview.steps(steps)`
+sixteenth-note steps, each containing notes. An optional action gets the
+current step and filter LFO phase. Set `clock: true` in the sequence to drive
+CSS custom properties `--audio-preview-step`, `--audio-preview-playing`,
+and `--audio-preview-phase` from the audible clock without rendering the
+page for each beat. The optional `scope` field selects a waveform canvas. Use `audio.preview.steps(steps)`
 to replace upcoming steps, `audio.preview.mute(channels)` to mute channels,
 and `audio.preview.stop()` to stop playback and release held notes. Register an
 action with `audio.preview.on_suspend(action)` to clear app state when the
 browser hides or blurs the page.
+
+### Memoize a view subtree
+
+Set `memo` on an element with a stable, unique ID. Rune-Web reuses the last
+rendered subtree while the memo value is unchanged. Include every reactive
+value the subtree reads in its key, including relevant props or loop values.
+The initial server render still emits ordinary HTML.
+
+```rune
+section #results memo="{json.stringify([query, rows])}":
+    for row in rows:
+        p "{row.title}"
+```
+
+Use this for large views that change less often than the surrounding controls.
+Keep dynamic values that must update independently outside the memoized subtree.
 
 ### Fine-grained DOM morphing and Pixel-3D preview canvases
 

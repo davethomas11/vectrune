@@ -60,10 +60,14 @@ function browserAction(s: string, locals: Record<string, unknown>): boolean {
     case 'release': preview.release(String(args[0])); break;
     case 'mute': preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []); break;
     case 'steps': preview.updateSteps(args[0] as Parameters<AudioPreview["updateSteps"]>[0]); break;
-    case 'play': preview.play(args[0] as Parameters<AudioPreview["play"]>[0], (step, phase) => withContext(context, () =>
-      context.app.invokeAction(String(args[1]), [step, phase]))); break;
-    case 'on_suspend': preview.onSuspend(() => withContext(context, () =>
-      context.app.invokeAction(String(args[0]), []))); break;
+    case 'play': {
+      const action = typeof args[1] === 'string' ? args[1] : undefined;
+      preview.play(args[0] as Parameters<AudioPreview["play"]>[0], action ? (step, phase) =>
+        withContext(context, () => context.app.invokeAction(action, [step, phase])) : undefined);
+      break;
+    }
+    case 'on_suspend': preview.onSuspend(reason => withContext(context, () =>
+      context.app.invokeAction(String(args[0]), [reason]))); break;
     case 'stop_loop': preview.stopLoop(); break;
     case 'stop': preview.stop(); break;
     default: throw new Error(`Unknown audio preview action: ${match[2]}`);

@@ -4652,10 +4652,31 @@
       "fields": []
     },
     {
+      "id": "view-memo",
+      "category": "host",
+      "name": "memo",
+      "signature": "element #id memo=\"{revision}\":",
+      "summary": "Reuse a keyed Rune-Web view subtree until its memo value changes.",
+      "runtime": "Rune-Web browser renderer",
+      "sources": [
+        "runtime/rune-web/src/rendering.ts",
+        "runtime/rune-web/src/morph.ts"
+      ],
+      "returns": "Reuses the previous subtree while the revision is unchanged.",
+      "errors": "",
+      "example": "section #results memo=\"{json.stringify([query, rows])}\":",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Use a stable, unique ID and include every reactive value read by the subtree in the memo key."
+      ],
+      "fields": []
+    },
+    {
       "id": "audio-preview",
       "category": "host",
       "name": "audio.preview",
-      "signature": "audio.preview.note(note, gate_seconds) / audio.preview.play(sequence, action)",
+      "signature": "audio.preview.note(note, gate_seconds) / audio.preview.play(sequence[, action])",
       "summary": "Audition modeled voices or schedule looping steps from Rune state.",
       "runtime": "Rune-Web browser host",
       "sources": [
@@ -4668,7 +4689,7 @@
       "parameters": [],
       "aliases": [],
       "notes": [
-        "A note supplies a channel, pitch and compiled voice. A sequence supplies steps, bpm, effects and gain.",
+        "A note supplies a channel, pitch and compiled voice. A sequence supplies steps, bpm, effects and gain. Set clock to true to expose audio-clock CSS properties and scope to a waveform canvas ID.",
         "Use configure to set effects and an optional waveform canvas, hold and release for live gates, steps to update the loop, mute for channel monitoring, and stop to tear down playback."
       ],
       "fields": []

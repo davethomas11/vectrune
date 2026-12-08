@@ -997,7 +997,7 @@ var __RuneAsciiAudio = (() => {
         lfo.connect(amount);
         amount.connect(fNode.detune);
         lfo.start(start);
-        filterPhase = () => ctx.currentTime < start ? void 0 : (ctx.currentTime - start) * rate % 1;
+        filterPhase = (time = ctx.currentTime) => time < start ? void 0 : (time - start) * rate % 1;
         if (synced) {
           syncFilterTempo = (scheduledUntil, mark) => {
             lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));

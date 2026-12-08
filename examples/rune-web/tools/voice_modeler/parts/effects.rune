@@ -1,6 +1,6 @@
 @Component/VoiceEffectsRack
 view:
-    details .module .effects-rack data-preserve-open=true:
+    details #effects-rack .module .effects-rack memo="{effects_view_version}" data-preserve-open=true:
         summary "Effects rack"
         p .roll-help "Enabled effects appear in the generated Rune source."
         div .effects-modules:
@@ -93,9 +93,9 @@ view:
                         svg data-lfo-view=true aria-hidden=true viewBox="0 0 200 72" preserveAspectRatio=none:
                             if ready:
                                 polyline points="{lfo_points(effects)}"
-                            if lfo_active(effects) and lfo_phase != null:
+                            if lfo_active(effects) and lfo_visible:
                                 if sequence_playing:
-                                    line x1="{lfo_phase * 200}" x2="{lfo_phase * 200}" y1=4 y2=68
+                                    line .lfo-playhead x1=0 x2=0 y1=4 y2=68
                                 else:
                                     line x1=0 x2=0 y1=4 y2=68:
                                         animate attributeName=x1 from=0 to=200 dur="{1 / lfo_hz(effects.filter.lfo, voice_bpm)}s" repeatCount=indefinite

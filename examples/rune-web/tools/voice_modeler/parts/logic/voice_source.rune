@@ -284,3 +284,6 @@ action saveVoice:
 
 action saveScore:
     download(replace_all(voice_id, "/", "-") + "-score.rune", voice_score)
+
+action setVoiceSourceOpen(open):
+    voice_source_open = open

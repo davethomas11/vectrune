@@ -3,7 +3,26 @@ import type { MusicEffectsConfig, VoiceDefinition } from './types';
 import { holdModeledVoice, playModeledVoice, validateVoice } from './voice_synth';
 
 type Note = { channel: string; pitch: string; voice: VoiceDefinition };
-type Sequence = { steps: Note[][]; bpm: number; effects: MusicEffectsConfig; gain: number };
+type Sequence = {
+  steps: Note[][];
+  bpm: number;
+  effects: MusicEffectsConfig;
+  gain: number;
+  scope?: string;
+  clock?: boolean;
+};
+
+const scheduleIntervalMs = 20;
+const scheduleAhead = .15;
+const minimumLeadTime = .005;
+
+function presentationTime(audio: AudioContext): number {
+  const marker = audio.getOutputTimestamp?.();
+  if (marker?.performanceTime && marker.contextTime !== undefined) {
+    return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1000);
+  }
+  return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
+}
 
 export class AudioPreview {
   private analyser?: AnalyserNode;
@@ -14,6 +33,7 @@ export class AudioPreview {
   private muted = new Set<string>();
   private held = new Map<string, () => void>();
   private timer?: ReturnType<typeof setInterval>;
+  private clockFrame?: number;
   private sequence?: Sequence;
   private origin = 0;
   private scheduled = 0;
@@ -21,21 +41,24 @@ export class AudioPreview {
   private outputGain = 1;
   private scopeId = '';
   private effectsKey = '';
-  private suspended?: () => void;
+  private suspended?: (reason: 'hidden' | 'blur') => void;
 
   constructor() {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.suspend(); });
     window.addEventListener('pagehide', () => this.suspend());
-    window.addEventListener('blur', () => this.suspend());
+    window.addEventListener('blur', () => {
+      this.releaseAll();
+      this.suspended?.('blur');
+    });
   }
 
-  onSuspend(callback: () => void): void {
+  onSuspend(callback: (reason: 'hidden' | 'blur') => void): void {
     this.suspended = callback;
   }
 
   private suspend(): void {
     this.stop();
-    this.suspended?.();
+    this.suspended?.('hidden');
   }
 
   configure(effects: MusicEffectsConfig, bpm: number, gain: number, scopeId = '', start?: number): void {
@@ -111,33 +134,54 @@ export class AudioPreview {
     for (const id of this.held.keys()) this.release(id);
   }
 
-  play(sequence: Sequence, stepChanged: (step: number, phase: number | undefined) => void): void {
+  play(sequence: Sequence, stepChanged?: (step: number, phase: number | undefined) => void): void {
     this.stopLoop();
     const audio = getAudioContext();
     if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
-    this.origin = audio.currentTime + .035;
-    this.configure(sequence.effects, sequence.bpm, sequence.gain, this.scopeId, this.origin);
+    const duration = 15 / sequence.bpm;
+    this.origin = audio.currentTime + .055;
+    this.configure(sequence.effects, sequence.bpm, sequence.gain, sequence.scope ?? this.scopeId, this.origin);
     this.sequence = sequence;
     this.scheduled = 0;
-    let prior = -2;
     const tick = () => {
-      const active = this.sequence!;
-      const stepDuration = 15 / active.bpm;
-      const position = Math.floor((audio.currentTime - this.origin) / stepDuration);
-      const step = position < 0 ? -1 : position % active.steps.length;
-      if (step !== prior) {
-        prior = step;
-        stepChanged(step, this.bus?.filterPhase?.());
-      }
-      this.scheduled = Math.max(this.scheduled, position + 1);
-      while (this.origin + this.scheduled * stepDuration < audio.currentTime + .08) {
+      const active = this.sequence;
+      if (!active) return;
+      const now = audio.currentTime;
+      // Keep the transport on its absolute grid after a stall. Never bunch up missed hits.
+      this.scheduled = Math.max(this.scheduled, Math.ceil((now + minimumLeadTime - this.origin) / duration));
+      while (this.origin + this.scheduled * duration < now + scheduleAhead) {
         const notes = active.steps[this.scheduled % active.steps.length];
-        const time = this.origin + this.scheduled++ * stepDuration;
-        for (const note of notes) this.hit(audio, note, time, stepDuration, true);
+        const time = this.origin + this.scheduled++ * duration;
+        for (const note of notes) this.hit(audio, note, time, duration, true);
       }
     };
     tick();
-    this.timer = setInterval(tick, 25);
+    this.timer = setInterval(tick, scheduleIntervalMs);
+    if (!sequence.clock && !stepChanged) return;
+
+    const style = document.documentElement.style;
+    let prior = -2;
+    const paintClock = () => {
+      const active = this.sequence;
+      if (!active) return;
+      const at = presentationTime(audio);
+      const position = Math.floor((at - this.origin) / duration);
+      const step = position < 0 ? -1 : position % active.steps.length;
+      const phase = this.bus?.filterPhase?.(at);
+      this.clockFrame = requestAnimationFrame(paintClock);
+      if (sequence.clock) {
+        if (step !== prior) {
+          style.setProperty('--audio-preview-playing', step < 0 ? '0' : '1');
+          style.setProperty('--audio-preview-step', String(Math.max(0, step)));
+        }
+        if (phase !== undefined) style.setProperty('--audio-preview-phase', String(phase));
+      }
+      if (step !== prior) {
+        prior = step;
+        stepChanged?.(step, phase);
+      }
+    };
+    this.clockFrame = requestAnimationFrame(paintClock);
   }
 
   updateSteps(steps: Note[][]): void {
@@ -147,6 +191,14 @@ export class AudioPreview {
   stopLoop(): void {
     if (this.timer !== undefined) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.clockFrame !== undefined) cancelAnimationFrame(this.clockFrame);
+    this.clockFrame = undefined;
+    if (this.sequence?.clock) {
+      const style = document.documentElement.style;
+      style.removeProperty('--audio-preview-playing');
+      style.removeProperty('--audio-preview-step');
+      style.removeProperty('--audio-preview-phase');
+    }
     this.sequence = undefined;
     for (const channel of this.loopChannels.values()) channel.disconnect();
     this.loopChannels.clear();

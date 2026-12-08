@@ -42,6 +42,12 @@ func format_kit(name, pattern, items, bpm):
     local score = "@Music/" + replace_all(name, "/", "_") + "\ntempo = " + bpm + "\nbars = 1\nloop = true\nvolume = 0.25\npercussion = " + json.stringify("pattern:" + use_pattern) + "\n"
     return voices.join("\n") + "\n" + kit + "\n" + beat + "\n" + score
 
+func drum_grid_pads(pads):
+    local rows = []
+    for pad in pads:
+        rows.push([pad.kind, pad.label, pad.steps, pad.muted, pad.solo])
+    return rows
+
 func inaudible(items, pad):
     return pad.muted == true or (!pad.solo and items.some(item => item.solo == true))
 
@@ -178,7 +184,7 @@ action setPadKnob(setting, value):
     if setting != "pitch":
         local pad = pads[pad_index]
         pads[pad_index].patch = quick_patch(pad)
-    call updateSequence
+    call refreshKnobAudio false
 
 func quick_patch(pad):
     local model = deep_clone(drum_templates.find(item => item.kind == pad.kind).patch)

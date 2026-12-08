@@ -10613,7 +10613,7 @@ var __RunePixel3DRuntime = (() => {
         lfo.connect(amount);
         amount.connect(fNode.detune);
         lfo.start(start);
-        filterPhase = () => ctx2.currentTime < start ? void 0 : (ctx2.currentTime - start) * rate % 1;
+        filterPhase = (time = ctx2.currentTime) => time < start ? void 0 : (time - start) * rate % 1;
         if (synced) {
           syncFilterTempo = (scheduledUntil, mark) => {
             lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
@@ -11170,6 +11170,16 @@ var __RunePixel3DRuntime = (() => {
   }
 
   // src/audio_preview.ts
+  var scheduleIntervalMs = 20;
+  var scheduleAhead = 0.15;
+  var minimumLeadTime = 5e-3;
+  function presentationTime(audio) {
+    const marker = audio.getOutputTimestamp?.();
+    if (marker?.performanceTime && marker.contextTime !== void 0) {
+      return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1e3);
+    }
+    return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
+  }
   var AudioPreview = class {
     constructor() {
       this.bus = null;
@@ -11187,14 +11197,17 @@ var __RunePixel3DRuntime = (() => {
         if (document.hidden) this.suspend();
       });
       window.addEventListener("pagehide", () => this.suspend());
-      window.addEventListener("blur", () => this.suspend());
+      window.addEventListener("blur", () => {
+        this.releaseAll();
+        this.suspended?.("blur");
+      });
     }
     onSuspend(callback) {
       this.suspended = callback;
     }
     suspend() {
       this.stop();
-      this.suspended?.();
+      this.suspended?.("hidden");
     }
     configure(effects, bpm, gain, scopeId = "", start) {
       const audio = getAudioContext();
@@ -11265,29 +11278,48 @@ var __RunePixel3DRuntime = (() => {
       this.stopLoop();
       const audio = getAudioContext();
       if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
-      this.origin = audio.currentTime + 0.035;
-      this.configure(sequence.effects, sequence.bpm, sequence.gain, this.scopeId, this.origin);
+      const duration = 15 / sequence.bpm;
+      this.origin = audio.currentTime + 0.055;
+      this.configure(sequence.effects, sequence.bpm, sequence.gain, sequence.scope ?? this.scopeId, this.origin);
       this.sequence = sequence;
       this.scheduled = 0;
-      let prior = -2;
       const tick = () => {
         const active2 = this.sequence;
-        const stepDuration = 15 / active2.bpm;
-        const position = Math.floor((audio.currentTime - this.origin) / stepDuration);
-        const step = position < 0 ? -1 : position % active2.steps.length;
-        if (step !== prior) {
-          prior = step;
-          stepChanged(step, this.bus?.filterPhase?.());
-        }
-        this.scheduled = Math.max(this.scheduled, position + 1);
-        while (this.origin + this.scheduled * stepDuration < audio.currentTime + 0.08) {
+        if (!active2) return;
+        const now = audio.currentTime;
+        this.scheduled = Math.max(this.scheduled, Math.ceil((now + minimumLeadTime - this.origin) / duration));
+        while (this.origin + this.scheduled * duration < now + scheduleAhead) {
           const notes = active2.steps[this.scheduled % active2.steps.length];
-          const time = this.origin + this.scheduled++ * stepDuration;
-          for (const note of notes) this.hit(audio, note, time, stepDuration, true);
+          const time = this.origin + this.scheduled++ * duration;
+          for (const note of notes) this.hit(audio, note, time, duration, true);
         }
       };
       tick();
-      this.timer = setInterval(tick, 25);
+      this.timer = setInterval(tick, scheduleIntervalMs);
+      if (!sequence.clock && !stepChanged) return;
+      const style = document.documentElement.style;
+      let prior = -2;
+      const paintClock = () => {
+        const active2 = this.sequence;
+        if (!active2) return;
+        const at = presentationTime(audio);
+        const position = Math.floor((at - this.origin) / duration);
+        const step = position < 0 ? -1 : position % active2.steps.length;
+        const phase = this.bus?.filterPhase?.(at);
+        this.clockFrame = requestAnimationFrame(paintClock);
+        if (sequence.clock) {
+          if (step !== prior) {
+            style.setProperty("--audio-preview-playing", step < 0 ? "0" : "1");
+            style.setProperty("--audio-preview-step", String(Math.max(0, step)));
+          }
+          if (phase !== void 0) style.setProperty("--audio-preview-phase", String(phase));
+        }
+        if (step !== prior) {
+          prior = step;
+          stepChanged?.(step, phase);
+        }
+      };
+      this.clockFrame = requestAnimationFrame(paintClock);
     }
     updateSteps(steps) {
       if (this.sequence && steps.length === this.sequence.steps.length) this.sequence.steps = steps;
@@ -11295,6 +11327,14 @@ var __RunePixel3DRuntime = (() => {
     stopLoop() {
       if (this.timer !== void 0) clearInterval(this.timer);
       this.timer = void 0;
+      if (this.clockFrame !== void 0) cancelAnimationFrame(this.clockFrame);
+      this.clockFrame = void 0;
+      if (this.sequence?.clock) {
+        const style = document.documentElement.style;
+        style.removeProperty("--audio-preview-playing");
+        style.removeProperty("--audio-preview-step");
+        style.removeProperty("--audio-preview-phase");
+      }
       this.sequence = void 0;
       for (const channel of this.loopChannels.values()) channel.disconnect();
       this.loopChannels.clear();
@@ -13496,11 +13536,13 @@ var __RunePixel3DRuntime = (() => {
       case "steps":
         preview.updateSteps(args[0]);
         break;
-      case "play":
-        preview.play(args[0], (step, phase) => withContext(context, () => context.app.invokeAction(String(args[1]), [step, phase])));
+      case "play": {
+        const action = typeof args[1] === "string" ? args[1] : void 0;
+        preview.play(args[0], action ? (step, phase) => withContext(context, () => context.app.invokeAction(action, [step, phase])) : void 0);
         break;
+      }
       case "on_suspend":
-        preview.onSuspend(() => withContext(context, () => context.app.invokeAction(String(args[0]), [])));
+        preview.onSuspend((reason) => withContext(context, () => context.app.invokeAction(String(args[0]), [reason])));
         break;
       case "stop_loop":
         preview.stopLoop();
@@ -18741,10 +18783,10 @@ var __RunePixel3DRuntime = (() => {
       const authoredFov = titleScene?.fov ?? this.config.fov ?? 66;
       const aspectScale = this.raycaster.width * this.config.height / (this.raycaster.height * this.config.width);
       this.raycaster.fov = aspectScale === 1 ? authoredFov : Math.atan(Math.tan(authoredFov * Math.PI / 360) * aspectScale) * 360 / Math.PI;
-      const presentationTime = this.presentationTicks / this.config.tickRate;
+      const presentationTime2 = this.presentationTicks / this.config.tickRate;
       const camVal = this.config.camera.split(".").reduce((v, k) => v?.[k], state);
       const track = titleScene?.camera ?? this.config.cameraTrack;
-      const camera = track ? sampleCamera(track, titleScene ? presentationTime : this.ticks / this.config.tickRate) : camVal || { x: 2.5, y: 2.5, angle: 0 };
+      const camera = track ? sampleCamera(track, titleScene ? presentationTime2 : this.ticks / this.config.tickRate) : camVal || { x: 2.5, y: 2.5, angle: 0 };
       let things = [];
       const radius = this.config.renderRadius ?? this.raycaster.config.world?.renderDistance;
       const origin = { x: camera.x, y: camera.y, z: camera.z ?? camera.height ?? 0 };
@@ -18813,7 +18855,7 @@ var __RunePixel3DRuntime = (() => {
       const lights = titleScene ? titleScene.lights : this.config.lights;
       return {
         title_scene: titleScene,
-        presentation_time: presentationTime,
+        presentation_time: presentationTime2,
         camera: resolvedCamera,
         things,
         tethers,

@@ -383,14 +383,33 @@ rules:
         padding = 3px
 
     .piano-grid, .drum-grid:
+        --lane-width = 83px
+        position = relative
         display = grid
         grid-template-columns = 83px repeat(16, minmax(20px, 1fr))
         gap = 2px
         min-width = 464px
 
     .drum-grid:
+        --lane-width = 130px
         grid-template-columns = 130px repeat(16, minmax(20px, 1fr))
         min-width = 480px
+
+    .sequence-playhead:
+        position = absolute
+        top = 0
+        bottom = 0
+        left = calc(var(--lane-width) + 2px + (100% - var(--lane-width)) * var(--audio-preview-step, 0) / 16)
+        width = calc((100% - var(--lane-width)) / 16 - 2px)
+        opacity = var(--audio-preview-playing, 0)
+        z-index = 2
+        pointer-events = none
+        background = #74e3c428
+        box-shadow = inset 0 0 0 1px #74e3c49c
+        border-radius = 2px
+
+    .lfo-playhead:
+        transform = translateX(calc(200px * var(--audio-preview-phase, 0)))
 
     .drum-pads:
         display = grid
@@ -529,9 +548,6 @@ rules:
     .drum-grid .drum-step[aria-pressed=true]:
         background = var(--drum-color, #ffb56c)
 
-    .drum-grid .drum-step.is-current:
-        box-shadow = inset 0 0 0 2px #f3ffeeaa
-
     .beat-number:
         text-align = center
         color = {muted}
@@ -578,14 +594,8 @@ rules:
     .step-cell.is-beat:
         border-left-color = #556264
 
-    .step-cell.is-current, .beat-number.is-current:
-        box-shadow = inset 0 0 0 1px #74e3c480
-
     .step-cell[aria-pressed=true]:
         background = {amber}
-
-    .step-cell[aria-pressed=true].is-current:
-        background = {mint}
 
     .export-module summary:
         font-size = 0.8rem

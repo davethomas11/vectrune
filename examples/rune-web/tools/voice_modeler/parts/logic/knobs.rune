@@ -2,6 +2,7 @@
 
 state:
     knob_drag = null
+    knob_audio_at = 0
 
 func is_quick(setting):
     return mode == "percussion" and ["pitch","decay","tone","snap","level"].includes(setting)
@@ -79,8 +80,22 @@ action moveKnob(y, pointer, fine):
             ? lo * pow(hi / lo, progress)
             : lo + (hi - lo) * progress
         value = clamp(lo + round((value - lo) / knob_drag.step) * knob_drag.step, lo, hi)
-        call changeKnob knob_drag.setting, round_to(value, 6)
+        value = round_to(value, 6)
+        if knob_value(knob_drag.setting) != value:
+            call changeKnob knob_drag.setting, value
 
 action endKnob(pointer):
     if knob_drag and knob_drag.pointer == pointer:
+        local setting = knob_drag.setting
         knob_drag = null
+        call refreshKnobAudio setting.startsWith("effects.")
+
+action refreshKnobAudio(is_effect):
+    local at = now()
+    if knob_drag == null or at - knob_audio_at >= 80:
+        if knob_drag != null:
+            knob_audio_at = at
+        if is_effect:
+            call refreshPreview
+        else:
+            call updateSequence

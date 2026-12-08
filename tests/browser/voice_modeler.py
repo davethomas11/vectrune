@@ -84,9 +84,9 @@ def check_rack(page, output):
     cell.press('ArrowRight')
     expect(page.get_by_role('button', name='C4, step 2', exact=True)).to_be_focused()
     page.get_by_role('button', name='▶ Play').click()
-    expect(page.locator('.step-cell.is-current')).to_have_count(13)
+    expect(page.locator('#piano-grid .sequence-playhead')).to_have_css('opacity', '1')
     page.get_by_role('button', name='■ Stop').click()
-    expect(page.locator('.step-cell.is-current')).to_have_count(0)
+    expect(page.locator('#piano-grid .sequence-playhead')).to_have_css('opacity', '0')
     page.get_by_role('button', name='Demo').click()
     expect(page.get_by_role('button', name='E4, step 1', exact=True)).to_have_attribute('aria-pressed', 'true')
 
@@ -104,6 +104,7 @@ def check_rack(page, output):
     page.get_by_label('Voice name').fill('Rack Flute')
     page.get_by_text('Rune source', exact=True).click()
     export = page.get_by_role('textbox', name='Generated Rune source')
+    expect(export).to_have_value(re.compile(r'^@Voice/'))
     fm = page.get_by_role('switch', name='Enable FM')
     ratio = page.get_by_role('slider', name='Mod ratio')
     fm_controls = page.locator('#fm-controls')
@@ -122,7 +123,7 @@ def check_rack(page, output):
     envelope_before = fm_plot.locator('polyline').get_attribute('points')
     ratio.press('ArrowRight')
     editor.locator('[data-setting="fm.envelope.attack"]').press('ArrowRight')
-    assert fm_plot.locator('polyline').get_attribute('points') != envelope_before
+    expect(fm_plot.locator('polyline')).not_to_have_attribute('points', envelope_before)
     source = export.input_value()
     modulator = json.loads(next(line.removeprefix('modulator = ') for line in source.splitlines() if line.startswith('modulator = ')))
     assert 'fm = true' in source
@@ -195,15 +196,19 @@ def check_mobile(page, output):
     assert page.evaluate('document.documentElement.scrollWidth === window.innerWidth')
     assert page.locator('#voice-panel .roll-scroll').evaluate('(el) => el.scrollWidth > el.clientWidth')
     page.get_by_role('switch', name='Enable FM').check()
-    plot = page.locator('#voice-panel [data-fm-envelope-view]').bounding_box()
+    fm_preview = page.locator('#voice-panel [data-fm-envelope-view]')
+    expect(fm_preview).to_be_visible()
+    plot = fm_preview.bounding_box()
     knob = page.get_by_role('slider', name='Mod ratio').bounding_box()
     assert plot['y'] > knob['y'] + knob['height']
     page.get_by_text('Effects rack', exact=True).click()
     assert page.evaluate('document.documentElement.scrollWidth === window.innerWidth')
     assert page.locator('.lfo-display').bounding_box()['y'] > page.locator('.lfo-controls').bounding_box()['y']
     page.get_by_role('tab', name='Percussion').click()
+    drum_roll = page.locator('#percussion-panel .roll-scroll')
+    expect(drum_roll).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth === window.innerWidth')
-    assert page.locator('#percussion-panel .roll-scroll').evaluate('(el) => el.scrollWidth > el.clientWidth')
+    assert drum_roll.evaluate('(el) => el.scrollWidth > el.clientWidth')
     page.get_by_text('Advanced pad sound').click()
     assert page.evaluate('document.documentElement.scrollWidth === window.innerWidth')
 
@@ -219,6 +224,7 @@ def check_presets(page, output):
     page.get_by_text('Rune source', exact=True).click()
     preset = page.get_by_label('Preset')
     export = page.get_by_label('Generated Rune source')
+    expect(export).to_have_value(re.compile(r'^@Voice/'))
     key = page.get_by_role('button', name='Play G4', exact=True)
     fm = page.get_by_role('switch', name='Enable FM')
     patches = {}
@@ -314,6 +320,7 @@ def check_effects(page, output):
     page.goto(output.as_uri())
     page.get_by_text('Rune source', exact=True).click()
     generated = page.get_by_label('Generated Rune source')
+    expect(generated).to_have_value(re.compile(r'^@Voice/'))
     plain = generated.input_value()
     assert 'effects =' not in plain
     page.get_by_text('Effects rack', exact=True).click()
@@ -464,6 +471,7 @@ def check_percussion(page, output):
     shape.select_option('square')
     page.get_by_text('Drum kit Rune source', exact=True).click()
     generated = page.get_by_label('Generated drum kit Rune source')
+    expect(generated).to_have_value(re.compile(r'^@Voice/'))
     variations = generated.input_value()
     assert re.search(r'@Voice/machine_kit/sub_kick\n[^@]+oscillator triangle', variations)
     assert re.search(r'@Voice/machine_kit/metal_kick\n[^@]+oscillator square', variations)
@@ -480,7 +488,7 @@ def check_percussion(page, output):
     page.get_by_role('button', name='Hi-hat, step 3', exact=True).click()
     page.get_by_role('button', name='Open Hat, step 7', exact=True).click()
     page.get_by_role('button', name='Play beat').click()
-    expect(page.locator('.drum-step.is-current')).to_have_count(6)
+    expect(page.locator('#drum-grid .sequence-playhead')).to_have_css('opacity', '1')
     voice.click()
     expect(page.get_by_label('Voice name')).to_have_value('Saved Voice')
     percussion.click()
@@ -514,7 +522,7 @@ def check_percussion(page, output):
     page.keyboard.press('Digit3')
     assert page.evaluate('window.drumStarts') == starts
     page.get_by_role('button', name='Play beat').click()
-    expect(page.locator('.drum-step.is-current')).to_have_count(6)
+    expect(page.locator('#drum-grid .sequence-playhead')).to_have_css('opacity', '1')
     assert page.evaluate('window.drumStarts') == starts
     short_mute.click()
     expect(mute).to_have_attribute('aria-pressed', 'false')
@@ -660,6 +668,7 @@ def check_tempo_sync(page, output):
 
     page.get_by_text('Rune source', exact=True).click()
     generated = page.get_by_label('Generated Rune source')
+    expect(generated).to_have_value(re.compile(r'^@Voice/'))
     source = generated.input_value()
     assert 'tempo = 120' in source and '"division": "1/8T"' in source
     assert '"rate":' not in source
@@ -690,6 +699,50 @@ view:
     assert not errors, errors
 
 
+def check_clock_during_drag(page, output):
+    page.add_init_script("""
+        window.previewStarts = [];
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function (when) {
+            window.previewStarts.push([when, this.context.currentTime]);
+            return start.call(this, when);
+        };
+    """)
+    page.goto(output.as_uri())
+    page.get_by_role('button', name='Clear', exact=True).click()
+    tempo = page.get_by_label('Tempo in BPM', exact=True)
+    tempo.fill('240')
+    tempo.press('Tab')
+    page.evaluate("""() => {
+        for (let step = 0; step < 16; step++) {
+            document.getElementById('piano-step-0-' + step).click();
+        }
+    }""")
+    page.get_by_role('button', name='▶ Play').click()
+    head = page.locator('#piano-grid .sequence-playhead')
+    expect(head).to_have_css('opacity', '1')
+    level = page.locator('#voice-panel [data-setting="layer.level"]')
+    box = level.bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y - 14, steps=8)
+    page.mouse.up()
+    expect(level).to_have_value('0.76')
+    page.wait_for_function('new Set(window.previewStarts.map(([time]) => time)).size >= 16')
+    starts = page.evaluate('window.previewStarts')
+    times = sorted({round(when, 5) for when, _ in starts})
+    assert all(abs(b - a - .0625) < .0001 for a, b in zip(times[:16], times[1:16])), times
+    assert all(when >= queued_at for when, queued_at in starts)
+    alignment = head.evaluate("""head => {
+        const step = getComputedStyle(document.documentElement).getPropertyValue('--audio-preview-step').trim();
+        return head.getBoundingClientRect().left - document.getElementById('piano-step-0-' + step).getBoundingClientRect().left;
+    }""")
+    assert abs(alignment) < 1, alignment
+    page.get_by_role('button', name='■ Stop').click()
+    expect(head).to_have_css('opacity', '0')
+
+
 def check_saved_presets(page, output):
     page.goto(output.as_uri())
     preset = page.get_by_label('Preset', exact=True)
@@ -703,6 +756,7 @@ def check_saved_presets(page, output):
     expect(page.locator('[data-rack-status]')).to_have_text('Saved preset “Midnight Pulse”')
     page.get_by_text('Rune source', exact=True).click()
     generated = page.get_by_label('Generated Rune source')
+    expect(generated).to_have_value(re.compile(r'^@Voice/'))
     source = generated.input_value()
     assert 'tempo = 133' in source and '@AudioEffects/' in source and 'fm = true' in source
 
@@ -721,6 +775,7 @@ if __name__ == '__main__':
         output.write_bytes(subprocess.check_output([str(BINARY), str(APP), '-o', 'html']))
         browser = playwright.chromium.launch()
         check_rack(browser.new_page(viewport={'width': 1140, 'height': 760}), output)
+        check_clock_during_drag(browser.new_page(viewport={'width': 1140, 'height': 760}), output)
         check_presets(browser.new_page(viewport={'width': 1140, 'height': 760}), output)
         check_saved_presets(browser.new_page(viewport={'width': 1140, 'height': 760}), output)
         check_effects(browser.new_page(viewport={'width': 1140, 'height': 760}), output)

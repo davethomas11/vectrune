@@ -58,17 +58,18 @@ view:
                     button type=button data-drum-clear=true click="fillDrums(false)" "Clear beat"
                     button type=button data-drum-demo=true click="fillDrums(true)" "{restored_beat ? 'Restore imported beat' : 'Demo beat'}"
             div .roll-scroll:
-                div .drum-grid data-drum-grid=true role=group aria-label="Drum step sequencer":
+                div #drum-grid .drum-grid memo="{drum_grid_version}" data-drum-grid=true role=group aria-label="Drum step sequencer":
+                    div .sequence-playhead aria-hidden=true
                     span
                     for step in step_columns:
-                        span .beat-number {.is-current when mode == "percussion" and playhead == step} "{step_labels[step]}"
+                        span .beat-number "{step_labels[step]}"
                     for row in range(pads.length):
                         div .drum-lane-header data-key="lane-{row}":
                             button .drum-lane type=button aria-label="Play {pads[row].label}" click="hitPad(row)" "{pads[row].label}"
                             DrumMonitor row="{row}" compact=true
                         for step in step_columns:
-                            button .step-cell .drum-step {.is-beat when step % 4 == 0} {.is-current when mode == "percussion" and playhead == step} id="drum-step-{row}-{step}" type=button data-drum-kind="{pads[row].kind}" aria-label="{pads[row].label}, step {step + 1}" aria-pressed="{pads[row].steps.includes(step)}" tabindex="{drum_focus == 'drum-step-' + row + '-' + step ? 0 : -1}" click="toggleDrum(row, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="moveDrumCell(row, step, event.key)"
-        details .module .export-module data-preserve-open=true:
+                            button .step-cell .drum-step {.is-beat when step % 4 == 0} id="drum-step-{row}-{step}" type=button data-drum-kind="{pads[row].kind}" aria-label="{pads[row].label}, step {step + 1}" aria-pressed="{pads[row].steps.includes(step)}" tabindex="{drum_focus == 'drum-step-' + row + '-' + step ? 0 : -1}" click="toggleDrum(row, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="moveDrumCell(row, step, event.key)"
+        details .module .export-module data-preserve-open=true on_toggle="setKitSourceOpen(this.open)":
             summary "Drum kit Rune source"
             div .export-actions:
                 button type=button data-copy-kit=true click="copyKit" disabled="{kit_source == ''}" "Copy kit"

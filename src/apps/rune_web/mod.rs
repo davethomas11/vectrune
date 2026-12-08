@@ -747,7 +747,7 @@ fn render_element_node(
         }
     }
 
-    for (key, value) in attrs.iter().filter(|(key, _)| key.as_str() != "rune-text") {
+    for (key, value) in attrs.iter().filter(|(key, _)| !matches!(key.as_str(), "rune-text" | "memo")) {
         elem.push_str(&format!(
             r#" {}="{}""#,
             key,

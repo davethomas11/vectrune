@@ -157,7 +157,7 @@ action replaceEdited(model):
         pads[pad_index].patch = model
         pads[pad_index].custom = true
         voice_notice = patch_error(model)
-    call updateSequence
+    call refreshKnobAudio false
 
 action editSetting(setting, value):
     local model = mode == "voice" ? patch : pads[pad_index].patch
@@ -193,3 +193,10 @@ func envelope_points(env):
     local hold_x = 196 - 192 * env.release / total
     local sustain_y = 68 - 61 * env.sustain
     return "4,68 " + peak_x + ",7 " + decay_x + "," + sustain_y + " " + hold_x + "," + sustain_y + " 196,68"
+
+func layer_sources(layers):
+    return (layers ?? []).map(item => item.source)
+
+func layer_details(layers, index):
+    local item = (layers??[])[index]??{}
+    return [index, item.envelope, item.adsr, item.filter]

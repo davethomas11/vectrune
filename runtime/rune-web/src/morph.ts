@@ -191,6 +191,9 @@ function morphNode(from: Node, to: Node): void {
   if (from.nodeType === 1 && to.nodeType === 1) {
     const fromEl = from as Element;
     const toEl = to as Element;
+    const revision = toEl.getAttribute('data-rune-memo');
+    if (revision !== null && fromEl.id && fromEl.id === toEl.id &&
+      fromEl.getAttribute('data-rune-memo') === revision) return;
     syncAttributes(fromEl, toEl);
     // Do not wipe children inside preserved live canvases or active draft textareas
     if (isPreservedCanvas(fromEl)) return;

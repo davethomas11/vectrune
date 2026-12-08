@@ -161,3 +161,6 @@ action copyKit:
 
 action saveKit:
     download(replace_all(kit_id, "/", "-") + ".rune", kit_source)
+
+action setKitSourceOpen(open):
+    kit_source_open = open

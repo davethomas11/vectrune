@@ -447,7 +447,7 @@ interface MusicEffectsBus {
   masterInput: GainNode;
   channelGains: Record<string, GainNode>;
   lfoNodes: OscillatorNode[];
-  filterPhase?: () => number | undefined;
+  filterPhase?: (time?: number) => number | undefined;
   syncFilterTempo?: (scheduledUntil: number, mark?: { time: number; bpm: number }) => void;
   cleanup: () => void;
 }
@@ -725,7 +725,7 @@ export function buildMusicEffectsBus(
       lfo.connect(amount);
       amount.connect(fNode.detune);
       lfo.start(start);
-      filterPhase = () => ctx.currentTime < start ? undefined : ((ctx.currentTime - start) * rate) % 1;
+      filterPhase = (time = ctx.currentTime) => time < start ? undefined : ((time - start) * rate) % 1;
       if (synced) {
         syncFilterTempo = (scheduledUntil, mark) => {
           lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));

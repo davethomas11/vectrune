@@ -29,7 +29,7 @@ action refreshPreview:
         audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
     else:
         if mode == "voice":
-            lfo_phase = null
+            lfo_visible = false
 
 action updateSequence:
     if sequence_playing:
@@ -41,7 +41,7 @@ action pressPiano(index, id):
             audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
         held_notes[id] = index
         if lfo_active(effects):
-            lfo_phase = 0
+            lfo_visible = true
         audio.preview.hold(id, audition_voice(index, compile_patch(patch)))
 
 action releasePiano(id):
@@ -89,22 +89,15 @@ action setKitTempo(value, commit):
     if commit and sequence_playing:
         call startSequence
 
-action stepChanged(step, phase):
-    if sequence_playing:
-        playhead = step
-        if mode == "voice" and phase != null:
-            lfo_phase = phase
-
 action startSequence:
     if mode == "percussion" or patch_error(patch) == "":
         sequence_playing = true
-        playhead = -1
         local rack = mode == "voice" ? compile_fx(effects): {}
         local bpm = mode == "voice" ? voice_bpm : kit_bpm
         local gain = mode == "voice" ? 1 : 0.25
         if mode == "voice":
             audio.preview.mute([])
-            audio.preview.configure(rack, bpm, gain, "voice-scope")
+            lfo_visible = true
         else:
             call updateMonitoring
         audio.preview.play(
@@ -112,16 +105,16 @@ action startSequence:
                 "steps": make_steps(mode, patch, piano_steps, pads),
                 "bpm": bpm,
                 "effects": rack,
-                "gain": gain
-            },
-            "stepChanged"
+                "gain": gain,
+                "scope": mode == "voice" ? "voice-scope": "",
+                "clock": true
+            }
         )
 
 action stopSequence:
     audio.preview.stop_loop()
     sequence_playing = false
-    playhead = -1
-    lfo_phase = null
+    lfo_visible = false
 
 action toggleSequence:
     if sequence_playing:
@@ -129,8 +122,8 @@ action toggleSequence:
     else:
         call startSequence
 
-action previewSuspended:
-    sequence_playing = false
-    playhead = -1
+action previewSuspended(reason):
     held_notes = {}
-    lfo_phase = null
+    if reason != "blur":
+        sequence_playing = false
+        lfo_visible = false

@@ -319,6 +319,7 @@ export function boot(
   }
   bindEvent('change');
   bindEvent('input');
+  bindEvent('toggle');
   bindEvent('keydown');
   bindEvent('pointerdown');
   bindEvent('pointermove');

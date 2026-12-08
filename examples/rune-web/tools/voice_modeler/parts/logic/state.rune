@@ -13,6 +13,8 @@ state:
     saved_presets = []
     voice_bpm = 104
     voice_notice = "Ready"
+    voice_source_open = false
+    kit_source_open = false
     voice_input = ""
     voice_choices = []
     voice_import_index = 0
@@ -33,10 +35,9 @@ state:
     restored_beat = false
     held_notes = {}
     sequence_playing = false
-    playhead = -1
     piano_focus = "piano-step-12-0"
     drum_focus = "drum-step-0-0"
-    lfo_phase = null
+    lfo_visible = false
     step_columns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     piano_pitches =
         ["C4", "C#4", "D4", "D#4", "E4", "F4", "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5"]
@@ -57,13 +58,16 @@ computed:
     voice_id = section_name(voice_name)
     kit_id = section_name(kit_name)
     voice_error = patch_error(patch)
-    voice_source = voice_error == "" ? format_voice(voice_id, patch) : ""
+    voice_source = voice_source_open and voice_error == "" ? format_voice(voice_id, patch) : ""
     active_effects = compile_fx(effects)
-    voice_score = voice_error == ""
+    voice_score = voice_source_open and voice_error == ""
         ? format_score(voice_id, voice_source, active_effects, voice_bpm)
         : ""
     generated_voice = len(keys(active_effects)) > 0 ? voice_score : voice_source
-    kit_source = format_kit(kit_id, pattern_name, pads, kit_bpm)
+    kit_source = kit_source_open ? format_kit(kit_id, pattern_name, pads, kit_bpm) : ""
+    effects_view_version = json.stringify([effects, voice_bpm, lfo_visible, sequence_playing])
+    piano_grid_version = json.stringify([piano_steps, held_notes, piano_focus])
+    drum_grid_version = json.stringify([drum_grid_pads(pads), drum_focus])
     scope_range = mode == "voice"
         ? "C4–C5 / 16 STEPS"
         : (len(pads) + (len(pads) == 1 ? " PAD / 16 STEPS": " PADS / 16 STEPS"))
@@ -88,9 +92,8 @@ action switchTab(tab, focus_tab):
         audio.preview.stop()
         mode = tab
         sequence_playing = false
-        playhead = -1
-        held_notes = {}
-        lfo_phase = null
+            held_notes = {}
+        lfo_visible = false
         layer = 0
         voice_notice = "Ready"
     if focus_tab:

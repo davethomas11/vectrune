@@ -59,7 +59,7 @@ action editEffect(setting, value):
         effects[rack_key][field][sub] = value
     else:
         effects[rack_key][field] = value
-    call refreshPreview
+    call refreshKnobAudio true
 
 func lfo_active(rack):
     return rack.filter and rack.filter.enabled and rack.filter.lfo.enabled
