@@ -17,12 +17,14 @@
 
 pub mod aot;
 pub mod ast;
+pub(crate) mod audio_effects;
 pub mod parser;
 pub mod voices;
 pub mod css;
 pub mod jscodegen;
 pub mod optimizer;
 mod modular;
+mod percussion;
 mod staticmesh;
 
 use crate::core::AppState;
@@ -745,7 +747,7 @@ fn render_element_node(
         }
     }
 
-    for (key, value) in attrs.iter().filter(|(key, _)| key.as_str() != "rune-text") {
+    for (key, value) in attrs.iter().filter(|(key, _)| !matches!(key.as_str(), "rune-text" | "memo")) {
         elem.push_str(&format!(
             r#" {}="{}""#,
             key,

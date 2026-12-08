@@ -1,0 +1,31 @@
+#!RUNE
+
+import "parts"
+
+@App
+name = RuneStudio
+version = 1.0
+type = REST
+port = 3001
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = studio
+
+@Page/studio
+title = Rune Studio — 8-Bit Chiptune DAW
+style = studio
+logic = studio
+on_mount = initStudio
+view:
+    main .studio-cabinet {.transport-running when is_playing} on_pointermove="moveNoteGesture(event.pointerId, event.clientX, event.clientY)" on_pointerup="finishNoteGesture(event.pointerId, event.clientX, event.clientY)" on_pointercancel="cancelNotePointer(event.pointerId)" on_windowblur="cancelNoteGesture":
+        StudioHeader
+        SongSelector
+        TransportBar
+        div .studio-workspace hidden="{studio_mixer_open}":
+            StudioTrackList
+            NoteEditorPanel
+        if studio_mixer_open:
+            StudioMixer
+        LowerContentTabs

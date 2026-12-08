@@ -1,0 +1,182 @@
+@Logic/studio
+
+action toggleFullscreen:
+    fullscreen.toggle()
+    is_fullscreen = !is_fullscreen
+    if is_fullscreen:
+        status_message = "Entered Fullscreen mode"
+    if !is_fullscreen:
+        status_message = "Exited Fullscreen mode"
+
+action toggleTrackMute(voice):
+    if voice == "lead":
+        lead_muted = !lead_muted
+    if voice == "bass":
+        bass_muted = !bass_muted
+    if voice == "chords":
+        chords_muted = !chords_muted
+    if voice == "drums":
+        drums_muted = !drums_muted
+
+    call syncStudioMutes
+
+func studio_muted(voice):
+    match voice:
+        "lead":
+            return lead_muted
+        "bass":
+            return bass_muted
+        "chords":
+            return chords_muted
+        _:
+            return drums_muted
+
+action syncStudioMutes:
+    for voice in studio_voices:
+        for pattern, lane in studio_playing_patterns[voice] ?? []:
+            music.mute(score_channel(voice, lane), studio_muted(voice))
+
+action playTrack:
+    call startStudioPlayback playback_beat
+    is_playing = true
+    is_paused = false
+    status_message = "Playing: " + song_title + " (" + tempo + " BPM • " + time_signature + ")"
+    flash_type = "success"
+
+action pauseTrack:
+    music.pause
+    is_playing = false
+    is_paused = true
+    status_message = "Paused: " + song_title
+    flash_type = "info"
+
+action stopTrack:
+    music.stop
+    studio_playing_patterns = {}
+    playback_beat = 0
+    playback_bar = 1
+    playback_progress = 0
+    is_playing = false
+    is_paused = false
+    status_message = "Stopped playback"
+    flash_type = "info"
+
+action changeTempo(delta):
+    tempo = clamp(tempo + delta, 40, 240)
+    music.tempo = tempo
+    status_message = "Tempo: " + tempo + " BPM"
+
+action changeVolume(val):
+    volume = clamp(val, 0, 100)
+    music.volume = volume / 100
+
+action playSfx(name):
+    sound.play(name)
+    status_message = "Auditioning sound effect: @" + name
+    flash_type = "info"
+
+state:
+    seek_pointer = null
+    seek_x = 0
+    seek_start = 0
+
+computed:
+    beats_per_bar = time_signature.startsWith("3/") ? 3 : 4
+    song_beats = max(1, bars * beats_per_bar)
+    parked_beat = clamp(playback_beat, 0, song_beats - 0.000001)
+    parked_progress = parked_beat / song_beats * 100
+    viewport_start = selected_bar > 0 ? (selected_bar - 1) * beats_per_bar : 0
+    pixels_per_beat = editor_mode == "strip" ? 192 : 120
+    parked_in_view = selected_bar == 0 or (parked_beat >= viewport_start and parked_beat < viewport_start + beats_per_bar)
+    parked_offset = round((parked_beat - viewport_start) * pixels_per_beat)
+    visible_score = active_voice == "bass"
+        ? bass_track
+        : (active_voice == "chords" ? chords_track: (active_voice == "drums" ? drums_track: lead_track))
+
+keys:
+    Space = togglePlayback(event.repeat, event.shiftKey)
+
+action initStudio:
+    call selectSong "glass_circuit"
+    status_message = "Glass Circuit is ready to play."
+    call loadSongLibrary
+    call readStudioVoiceInbox false
+    call revealTimeline
+
+watch active_voice, editor_mode:
+    call revealTimeline
+
+action revealTimeline:
+    if editor_mode == "matrix":
+        scroll.reveal("studio-matrix-viewport", ".matrix-note-block", 0.19, 224)
+
+action togglePlayback(repeated, shifted):
+    if !repeated and !shifted:
+        if is_playing:
+            call pauseTrack
+        else:
+            call playTrack
+
+action parkAt(beat):
+    if !is_playing:
+        local bar_beats = time_signature.startsWith("3/") ? 3 : 4
+        local end = bars * bar_beats
+        playback_beat = clamp(round(beat * 4) / 4, 0, end - 0.25)
+        playback_bar = floor(playback_beat / bar_beats) + 1
+        playback_progress = playback_beat / end * 100
+        playback_step_id = -1
+
+action seekBar(direction):
+    if !is_playing:
+        local bar = direction == 0
+            ? 0
+            : clamp(floor(playback_beat / beats_per_bar) + direction, 0, bars - 1)
+        call parkAt bar * beats_per_bar
+        if selected_bar > 0:
+            call selectBar bar + 1
+
+action seekKey(key):
+    if !is_playing:
+        match key:
+            "ArrowLeft":
+                call parkAt playback_beat - 0.25
+            "ArrowRight":
+                call parkAt playback_beat + 0.25
+            "Home":
+                call parkAt 0
+            "End":
+                call parkAt song_beats
+
+action beginRailSeek(pointer, x, width):
+    if !is_playing:
+        seek_pointer = pointer
+        call moveRailSeek pointer, x, width
+
+action moveRailSeek(pointer, x, width):
+    if seek_pointer == pointer and width > 0:
+        call parkAt x / width * song_beats
+
+action finishRailSeek(pointer, x, width):
+    call moveRailSeek pointer, x, width
+    call cancelSeek pointer
+
+action beginGridSeek(pointer, x):
+    if !is_playing:
+        seek_pointer = pointer
+        seek_x = x
+        seek_start = playback_beat
+
+action moveGridSeek(pointer, x):
+    if seek_pointer == pointer:
+        local beat = seek_start + (x - seek_x) / pixels_per_beat
+        if selected_bar > 0:
+            beat = clamp(beat, viewport_start, viewport_start + beats_per_bar - 0.25)
+        call parkAt beat
+
+action finishGridSeek(pointer, x):
+    call moveGridSeek pointer, x
+    call cancelSeek pointer
+
+action cancelSeek(pointer):
+    if seek_pointer == pointer:
+        seek_pointer = null

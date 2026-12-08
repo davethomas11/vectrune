@@ -1,0 +1,2010 @@
+@Logic/voice_modeler
+
+state:
+    factory_patches = {
+        "aurora_pad": {
+            "envelope": {"attack": 0.18, "decay": 0.44, "sustain": 0.7, "release": 0.72},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 3200,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": true
+            },
+            "vibrato": {"enabled": true, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.26,
+            "layers": [
+                {
+                    "source": "sawtooth",
+                    "level": 0.66,
+                    "ratio": 1,
+                    "detune": -7,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "triangle",
+                    "level": 0.36,
+                    "ratio": 1,
+                    "detune": 8,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.14,
+                    "ratio": 2,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "bowed_glass": {
+            "envelope": {"attack": 0.34, "decay": 0.55, "sustain": 0.78, "release": 0.92},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 5700,
+                "q": 0.7,
+                "start": 1600,
+                "attack": 0.7,
+                "sweep": true
+            },
+            "vibrato": {"enabled": true, "rate": 5.1, "depth": 9, "delay": 0.3, "attack": 0.46},
+            "fm": {
+                "enabled": true,
+                "ratio": 1.414,
+                "depth": 1.3,
+                "envelope": {"attack": 0.32, "decay": 0.5, "sustain": 0.55, "release": 0.65}
+            },
+            "volume": 0.25,
+            "layers": [
+                {
+                    "source": "sine",
+                    "level": 0.72,
+                    "ratio": 1,
+                    "detune": -5,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "triangle",
+                    "level": 0.23,
+                    "ratio": 1,
+                    "detune": 7,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "noise",
+                    "level": 0.05,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "bandpass",
+                        "cutoff": 2900,
+                        "q": 1.3,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "vowel_choir": {
+            "envelope": {"attack": 0.17, "decay": 0.35, "sustain": 0.8, "release": 0.54},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 3700,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": true, "rate": 4.9, "depth": 13, "delay": 0.19, "attack": 0.35},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.29,
+            "layers": [
+                {
+                    "source": "sawtooth",
+                    "level": 0.58,
+                    "ratio": 1,
+                    "detune": -9,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "bandpass",
+                        "cutoff": 740,
+                        "q": 1.5,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sawtooth",
+                    "level": 0.52,
+                    "ratio": 1,
+                    "detune": 9,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "bandpass",
+                        "cutoff": 1170,
+                        "q": 2,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "triangle",
+                    "level": 0.19,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "lowpass",
+                        "cutoff": 900,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "tine_keys": {
+            "envelope": {"attack": 0.004, "decay": 0.46, "sustain": 0.33, "release": 0.28},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 6500,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": true,
+                "ratio": 3.5,
+                "depth": 1.35,
+                "envelope": {"attack": 0.001, "decay": 0.18, "sustain": 0.09, "release": 0.16}
+            },
+            "volume": 0.24,
+            "layers": [
+                {
+                    "source": "sine",
+                    "level": 0.83,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "triangle",
+                    "level": 0.15,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "glass_bell": {
+            "envelope": {"attack": 0.004, "decay": 0.52, "sustain": 0.42, "release": 1.24},
+            "envelopes": {},
+            "filter": {
+                "type": "off",
+                "cutoff": 2400,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.26,
+            "layers": [
+                {
+                    "source": "sine",
+                    "level": 0.87,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.31,
+                    "ratio": 2.76,
+                    "detune": 0,
+                    "envelope": true,
+                    "adsr": {"attack": 0.002, "decay": 0.23, "sustain": 0.12, "release": 0.26},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.07,
+                    "ratio": 5.4,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "fm_bell": {
+            "envelope": {"attack": 0.004, "decay": 0.28, "sustain": 0.42, "release": 0.8},
+            "envelopes": {},
+            "filter": {
+                "type": "off",
+                "cutoff": 2400,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": true,
+                "ratio": 2.73,
+                "depth": 2.8,
+                "envelope": {"attack": 0.002, "decay": 0.26, "sustain": 0.08, "release": 0.35}
+            },
+            "volume": 0.26,
+            "layers": [
+                {
+                    "source": "sine",
+                    "level": 1,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "wire_pluck": {
+            "envelope": {"attack": 0.003, "decay": 0.31, "sustain": 0.12, "release": 0.24},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 2700,
+                "q": 0.7,
+                "start": 8100,
+                "attack": 0.14,
+                "sweep": true
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.28,
+            "layers": [
+                {
+                    "source": "triangle",
+                    "level": 0.78,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.22,
+                    "ratio": 3.01,
+                    "detune": 0,
+                    "envelope": true,
+                    "adsr": {"attack": 0.001, "decay": 0.12, "sustain": 0.08, "release": 0.13},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "noise",
+                    "level": 0.2,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": true,
+                    "adsr": {"attack": 0.001, "decay": 0.037, "sustain": 0, "release": 0.025},
+                    "filter": {
+                        "type": "bandpass",
+                        "cutoff": 3100,
+                        "q": 1.2,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "sub_driver": {
+            "envelope": {"attack": 0.005, "decay": 0.19, "sustain": 0.57, "release": 0.17},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 860,
+                "q": 1.4,
+                "start": 2600,
+                "attack": 0.17,
+                "sweep": true
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.26,
+            "layers": [
+                {
+                    "source": "triangle",
+                    "level": 0.8,
+                    "ratio": 0.5,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "square",
+                    "level": 0.34,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "acid_pulse": {
+            "envelope": {"attack": 0.004, "decay": 0.26, "sustain": 0.52, "release": 0.13},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 650,
+                "q": 4.6,
+                "start": 5300,
+                "attack": 0.24,
+                "sweep": true
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.18,
+            "layers": [
+                {
+                    "source": "square",
+                    "level": 0.61,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sawtooth",
+                    "level": 0.32,
+                    "ratio": 1,
+                    "detune": 4,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.38,
+                    "ratio": 0.5,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "wobble_sub": {
+            "envelope": {"attack": 0.012, "decay": 0.22, "sustain": 0.8, "release": 0.16},
+            "envelopes": {},
+            "filter": {
+                "type": "off",
+                "cutoff": 2400,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.24,
+            "layers": [
+                {
+                    "source": "sawtooth",
+                    "level": 0.65,
+                    "ratio": 0.5,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "square",
+                    "level": 0.31,
+                    "ratio": 0.5,
+                    "detune": -7,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.46,
+                    "ratio": 0.25,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "razor_growl": {
+            "envelope": {"attack": 0.006, "decay": 0.34, "sustain": 0.66, "release": 0.18},
+            "envelopes": {},
+            "filter": {
+                "type": "off",
+                "cutoff": 2400,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": true,
+                "ratio": 2.41,
+                "depth": 2.7,
+                "envelope": {"attack": 0.015, "decay": 0.22, "sustain": 0.54, "release": 0.13}
+            },
+            "volume": 0.22,
+            "layers": [
+                {
+                    "source": "sine",
+                    "level": 0.78,
+                    "ratio": 0.5,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sawtooth",
+                    "level": 0.31,
+                    "ratio": 0.5,
+                    "detune": -9,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.37,
+                    "ratio": 0.25,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "halfstep_stab": {
+            "envelope": {"attack": 0.003, "decay": 0.24, "sustain": 0.18, "release": 0.17},
+            "envelopes": {},
+            "filter": {
+                "type": "off",
+                "cutoff": 2400,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.28,
+            "layers": [
+                {
+                    "source": "sawtooth",
+                    "level": 0.58,
+                    "ratio": 0.5,
+                    "detune": -12,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "square",
+                    "level": 0.32,
+                    "ratio": 1,
+                    "detune": 8,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "triangle",
+                    "level": 0.36,
+                    "ratio": 0.25,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "breath_flute": {
+            "envelope": {"attack": 0.045, "decay": 0.15, "sustain": 0.81, "release": 0.17},
+            "envelopes": {},
+            "filter": {
+                "type": "lowpass",
+                "cutoff": 6500,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": true, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.26,
+            "layers": [
+                {
+                    "source": "sine",
+                    "level": 0.82,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "sine",
+                    "level": 0.12,
+                    "ratio": 2,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "noise",
+                    "level": 0.045,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": true,
+                    "adsr": {"attack": 0.014, "decay": 0.16, "sustain": 0.3, "release": 0.12},
+                    "filter": {
+                        "type": "bandpass",
+                        "cutoff": 1600,
+                        "q": 0.9,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        },
+        "dust_snare": {
+            "envelope": {"attack": 0.002, "decay": 0.18, "sustain": 0, "release": 0.07},
+            "envelopes": {},
+            "filter": {
+                "type": "off",
+                "cutoff": 2400,
+                "q": 0.7,
+                "start": 800,
+                "attack": 0.2,
+                "sweep": false
+            },
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.22, "attack": 0.45},
+            "fm": {
+                "enabled": false,
+                "ratio": 2,
+                "depth": 2,
+                "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+            },
+            "volume": 0.34,
+            "layers": [
+                {
+                    "source": "noise",
+                    "level": 0.82,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": false,
+                    "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                    "filter": {
+                        "type": "bandpass",
+                        "cutoff": 1950,
+                        "q": 0.95,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "noise",
+                    "level": 0.22,
+                    "ratio": 1,
+                    "detune": 0,
+                    "envelope": true,
+                    "adsr": {"attack": 0.001, "decay": 0.047, "sustain": 0, "release": 0.025},
+                    "filter": {
+                        "type": "highpass",
+                        "cutoff": 5400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                },
+                {
+                    "source": "triangle",
+                    "level": 0.48,
+                    "ratio": 0.625,
+                    "detune": 0,
+                    "envelope": true,
+                    "adsr": {"attack": 0.001, "decay": 0.063, "sustain": 0, "release": 0.033},
+                    "filter": {
+                        "type": "off",
+                        "cutoff": 2400,
+                        "q": 0.7,
+                        "start": 800,
+                        "attack": 0.2,
+                        "sweep": false
+                    }
+                }
+            ]
+        }
+    }
+    factory_effects = {
+        "wobble_sub": {
+            "rack": {
+                "filter": {
+                    "enabled": true,
+                    "type": "lowpass",
+                    "cutoff": 620,
+                    "q": 2.1,
+                    "lfo": {
+                        "enabled": true,
+                        "sync": true,
+                        "division": "1/8",
+                        "rate": 1,
+                        "depth": 2.6,
+                        "wave": "triangle"
+                    }
+                },
+                "crush": {"enabled": true, "bits": 12, "drive": 0.48},
+                "chorus": {
+                    "enabled": false,
+                    "rate": 1.2,
+                    "depth": 0.0025,
+                    "delay": 0.018,
+                    "wet": 0.3
+                },
+                "delay": {
+                    "enabled": false,
+                    "time": 0.25,
+                    "feedback": 0.35,
+                    "damping": 2800,
+                    "wet": 0.25
+                },
+                "reverb": {
+                    "enabled": false,
+                    "decay": 1.5,
+                    "pre_delay": 0.01,
+                    "reverse": false,
+                    "filter": 20000,
+                    "wet": 0.25
+                }
+            },
+            "tempo": 140
+        },
+        "razor_growl": {
+            "rack": {
+                "filter": {
+                    "enabled": true,
+                    "type": "lowpass",
+                    "cutoff": 920,
+                    "q": 3.3,
+                    "lfo": {
+                        "enabled": true,
+                        "sync": true,
+                        "division": "1/16",
+                        "rate": 1,
+                        "depth": 2.95,
+                        "wave": "sawtooth"
+                    }
+                },
+                "crush": {"enabled": true, "bits": 11, "drive": 0.72},
+                "chorus": {
+                    "enabled": false,
+                    "rate": 1.2,
+                    "depth": 0.0025,
+                    "delay": 0.018,
+                    "wet": 0.3
+                },
+                "delay": {
+                    "enabled": false,
+                    "time": 0.25,
+                    "feedback": 0.35,
+                    "damping": 2800,
+                    "wet": 0.25
+                },
+                "reverb": {
+                    "enabled": false,
+                    "decay": 1.5,
+                    "pre_delay": 0.01,
+                    "reverse": false,
+                    "filter": 20000,
+                    "wet": 0.25
+                }
+            },
+            "tempo": 140
+        },
+        "halfstep_stab": {
+            "rack": {
+                "filter": {
+                    "enabled": true,
+                    "type": "bandpass",
+                    "cutoff": 1100,
+                    "q": 1.8,
+                    "lfo": {
+                        "enabled": true,
+                        "sync": true,
+                        "division": "1/4T",
+                        "rate": 1,
+                        "depth": 1.7,
+                        "wave": "square"
+                    }
+                },
+                "crush": {"enabled": true, "bits": 7, "drive": 0.33},
+                "chorus": {
+                    "enabled": false,
+                    "rate": 1.2,
+                    "depth": 0.0025,
+                    "delay": 0.018,
+                    "wet": 0.3
+                },
+                "delay": {
+                    "enabled": false,
+                    "time": 0.25,
+                    "feedback": 0.35,
+                    "damping": 2800,
+                    "wet": 0.25
+                },
+                "reverb": {
+                    "enabled": false,
+                    "decay": 1.5,
+                    "pre_delay": 0.01,
+                    "reverse": false,
+                    "filter": 20000,
+                    "wet": 0.25
+                }
+            },
+            "tempo": 140
+        }
+    }
+    default_effects = {
+        "filter": {
+            "enabled": false,
+            "type": "lowpass",
+            "cutoff": 4000,
+            "q": 1,
+            "lfo": {
+                "enabled": false,
+                "sync": false,
+                "division": "1/8",
+                "rate": 1,
+                "depth": 1,
+                "wave": "sine"
+            }
+        },
+        "crush": {"enabled": false, "bits": 8, "drive": 0},
+        "chorus": {"enabled": false, "rate": 1.2, "depth": 0.0025, "delay": 0.018, "wet": 0.3},
+        "delay": {"enabled": false, "time": 0.25, "feedback": 0.35, "damping": 2800, "wet": 0.25},
+        "reverb": {
+            "enabled": false,
+            "decay": 1.5,
+            "pre_delay": 0.01,
+            "reverse": false,
+            "filter": 20000,
+            "wet": 0.25
+        }
+    }
+    new_layer = {
+        "source": "sine",
+        "level": 0.5,
+        "ratio": 1,
+        "detune": 0,
+        "envelope": false,
+        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+        "filter": {
+            "type": "off",
+            "cutoff": 2400,
+            "q": 0.7,
+            "start": 800,
+            "attack": 0.2,
+            "sweep": false
+        }
+    }
+    drum_templates = [
+        {
+            "kind": "kick",
+            "label": "Kick",
+            "pitch": 33,
+            "decay": 0.17,
+            "tone": 2600,
+            "snap": 0.24,
+            "level": 0.29,
+            "id": "kick",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.17},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 2600,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.29,
+                "layers": [
+                    {
+                        "source": "sine",
+                        "level": 1,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "triangle",
+                        "level": 0.24,
+                        "ratio": 4,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "snare",
+            "label": "Snare",
+            "pitch": 50,
+            "decay": 0.15,
+            "tone": 6800,
+            "snap": 0.68,
+            "level": 0.26,
+            "id": "snare",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.15},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 6800,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.26,
+                "layers": [
+                    {
+                        "source": "triangle",
+                        "level": 0.44,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "noise",
+                        "level": 0.7616,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "bandpass",
+                            "cutoff": 1750,
+                            "q": 1.2,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "noise",
+                        "level": 0.37400000000000005,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "highpass",
+                            "cutoff": 4000,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "hat",
+            "label": "Hi-hat",
+            "pitch": 65,
+            "decay": 0.04,
+            "tone": 13200,
+            "snap": 0.48,
+            "level": 0.17,
+            "id": "hat",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.04},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 13200,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.17,
+                "layers": [
+                    {
+                        "source": "noise",
+                        "level": 0.85,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "highpass",
+                            "cutoff": 5250,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "square",
+                        "level": 0.192,
+                        "ratio": 9.41,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    },
+                    {
+                        "source": "square",
+                        "level": 0.1632,
+                        "ratio": 12.68,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "clap",
+            "label": "Clap",
+            "pitch": 51,
+            "decay": 0.11,
+            "tone": 5900,
+            "snap": 0.62,
+            "level": 0.24,
+            "id": "clap",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.11},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 5900,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.24,
+                "layers": [
+                    {
+                        "source": "noise",
+                        "level": 0.72,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "bandpass",
+                            "cutoff": 1320,
+                            "q": 1.7,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "noise",
+                        "level": 0.6102,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "bandpass",
+                            "cutoff": 2440,
+                            "q": 2.2,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    },
+                    {
+                        "source": "sine",
+                        "level": 0.08,
+                        "ratio": 3.13,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "tom",
+            "label": "Tom",
+            "pitch": 43,
+            "decay": 0.29,
+            "tone": 3300,
+            "snap": 0.27,
+            "level": 0.25,
+            "id": "tom",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.29},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 3300,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.25,
+                "layers": [
+                    {
+                        "source": "sine",
+                        "level": 0.78,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "triangle",
+                        "level": 0.27,
+                        "ratio": 1.52,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "noise",
+                        "level": 0.21600000000000003,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "bandpass",
+                            "cutoff": 980,
+                            "q": 1.7,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "open_hat",
+            "label": "Open Hat",
+            "pitch": 65,
+            "decay": 0.34,
+            "tone": 15000,
+            "snap": 0.57,
+            "level": 0.18,
+            "id": "open_hat",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.34},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 15000,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.18,
+                "layers": [
+                    {
+                        "source": "noise",
+                        "level": 0.7,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "highpass",
+                            "cutoff": 4800,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "square",
+                        "level": 0.26249999999999996,
+                        "ratio": 9.41,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "square",
+                        "level": 0.1883,
+                        "ratio": 12.68,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "rim",
+            "label": "Rimshot",
+            "pitch": 57,
+            "decay": 0.085,
+            "tone": 5500,
+            "snap": 0.52,
+            "level": 0.22,
+            "id": "rim",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.085},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 5500,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.22,
+                "layers": [
+                    {
+                        "source": "triangle",
+                        "level": 0.8,
+                        "ratio": 2.17,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "sine",
+                        "level": 0.44,
+                        "ratio": 5.23,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    },
+                    {
+                        "source": "noise",
+                        "level": 0.2496,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "bandpass",
+                            "cutoff": 3300,
+                            "q": 2.1,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "shaker",
+            "label": "Shaker",
+            "pitch": 72,
+            "decay": 0.1,
+            "tone": 9800,
+            "snap": 0.35,
+            "level": 0.17,
+            "id": "shaker",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.1},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 9800,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.17,
+                "layers": [
+                    {
+                        "source": "noise",
+                        "level": 0.83,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "bandpass",
+                            "cutoff": 5700,
+                            "q": 0.9,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "noise",
+                        "level": 0.339,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "highpass",
+                            "cutoff": 9900,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    },
+                    {
+                        "source": "sine",
+                        "level": 0.08,
+                        "ratio": 2.89,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "crash",
+            "label": "Crash",
+            "pitch": 60,
+            "decay": 0.92,
+            "tone": 12000,
+            "snap": 0.58,
+            "level": 0.22,
+            "id": "crash",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.92},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 12000,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.22,
+                "layers": [
+                    {
+                        "source": "noise",
+                        "level": 0.78,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "highpass",
+                            "cutoff": 3000,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "noise",
+                        "level": 0.37,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "bandpass",
+                            "cutoff": 6300,
+                            "q": 0.85,
+                            "start": 800,
+                            "attack": 0,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "square",
+                        "level": 0.18919999999999998,
+                        "ratio": 13.11,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    },
+                    {
+                        "source": "triangle",
+                        "level": 0.1334,
+                        "ratio": 7.87,
+                        "detune": 0,
+                        "envelope": true,
+                        "adsr": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        },
+                        "envelopeName": "transient"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "oscillator",
+            "label": "Blank Oscillator",
+            "pitch": 48,
+            "decay": 0.12,
+            "tone": 20000,
+            "snap": 0,
+            "level": 0.25,
+            "id": "oscillator",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.12},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 20000,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.25,
+                "layers": [
+                    {
+                        "source": "sine",
+                        "level": 1,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "noise",
+            "label": "Blank Noise",
+            "pitch": 48,
+            "decay": 0.12,
+            "tone": 20000,
+            "snap": 0,
+            "level": 0.2,
+            "id": "noise",
+            "patch": {
+                "envelope": {"attack": 0.001, "decay": 0.018, "sustain": 0.38, "release": 0.12},
+                "envelopes": {
+                    "transient": {"attack": 0.001, "decay": 0.027, "sustain": 0, "release": 0.02}
+                },
+                "filter": {
+                    "type": "lowpass",
+                    "cutoff": 20000,
+                    "q": 0.7,
+                    "start": 800,
+                    "attack": 0,
+                    "sweep": false
+                },
+                "vibrato": {
+                    "enabled": false,
+                    "rate": 4.8,
+                    "depth": 8,
+                    "delay": 0.22,
+                    "attack": 0.45
+                },
+                "fm": {
+                    "enabled": false,
+                    "ratio": 2,
+                    "depth": 2,
+                    "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}
+                },
+                "volume": 0.2,
+                "layers": [
+                    {
+                        "source": "noise",
+                        "level": 1,
+                        "ratio": 1,
+                        "detune": 0,
+                        "envelope": false,
+                        "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12},
+                        "filter": {
+                            "type": "off",
+                            "cutoff": 2400,
+                            "q": 0.7,
+                            "start": 800,
+                            "attack": 0.2,
+                            "sweep": false
+                        }
+                    }
+                ]
+            }
+        }
+    ]

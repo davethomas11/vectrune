@@ -7,7 +7,7 @@ import { evaluateExpression, resolvePath, tryParseLiteral } from './expression';
 import { interpolate } from './interpolation';
 import { buildScope } from './scope';
 import { escapeHtml, hostedUrl, normalizeLiteral, valueToString } from './utils';
-import type { ViewNode, ElementNode } from './types';
+import type { ViewNode, ElementNode, RuneApp } from './types';
 
 // ---------------------------------------------------------------------------
 // renderNode — dispatch on node type
@@ -183,11 +183,41 @@ export function renderNode(
 // renderElement — render a single element node to an HTML string
 // ---------------------------------------------------------------------------
 
+// A keyed fragment can opt in to reusing markup while its declared inputs are unchanged.
+const fragments = new WeakMap<RuneApp, WeakMap<ElementNode, Map<string, { revision: string; html: string }>>>();
+
 export function renderElement(
   element: ElementNode,
   locals: Record<string, unknown>,
 ): string {
   const scope = buildScope(locals);
+  const memo = element.attrs?.memo;
+  const id = element.id || element.attrs?.id;
+  if (memo === undefined || !id) return renderElementHtml(element, locals, scope);
+
+  const app = ctx().app;
+  let byNode = fragments.get(app);
+  if (!byNode) fragments.set(app, byNode = new WeakMap());
+  let byId = byNode.get(element);
+  if (!byId) byNode.set(element, byId = new Map());
+  const key = interpolate(id, scope);
+  const revision = memo.startsWith('{') && memo.endsWith('}')
+    ? valueToString(evaluateExpression(memo.slice(1, -1), scope))
+    : interpolate(memo, scope);
+  const previous = byId.get(key);
+  if (previous?.revision === revision) return previous.html;
+  const html = renderElementHtml(element, locals, scope, revision);
+  if (byId.size >= 128) byId.clear();
+  byId.set(key, { revision, html });
+  return html;
+}
+
+function renderElementHtml(
+  element: ElementNode,
+  locals: Record<string, unknown>,
+  scope: ReturnType<typeof buildScope>,
+  memoRevision?: string,
+): string {
   let attrs = '';
   if (element.id)
     attrs += ` id="${escapeHtml(interpolate(element.id, scope))}"`;
@@ -202,6 +232,10 @@ export function renderElement(
   const textPath = element.attrs?.["rune-text"];
   for (const [key, value] of Object.entries(element.attrs || {})) {
     if (key === "rune-text") continue;
+    if (key === 'memo') {
+      if (memoRevision !== undefined) attrs += ` data-rune-memo="${escapeHtml(memoRevision)}"`;
+      continue;
+    }
     const interpolated = interpolate(value, scope);
     const renderedValue = key === 'src' || key === 'href' ? hostedUrl(interpolated) : interpolated;
     if (

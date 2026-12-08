@@ -2,6 +2,8 @@
 // Type definitions for the Rune-Web runtime
 // ============================================================================
 
+import type { FilterLfoConfig } from './filter_lfo';
+
 /** A node in the view tree (page AST). */
 export interface ViewNode {
   Element?: ElementNode;
@@ -211,6 +213,7 @@ export interface ReverbEffectConfig {
   reverse?: boolean;
   filter?: number;
   tracks?: string[];
+  channels?: string[];
 }
 
 export interface DelayEffectConfig {
@@ -220,37 +223,55 @@ export interface DelayEffectConfig {
   damping?: number;
   filter?: number;
   tracks?: string[];
+  channels?: string[];
 }
 
 export interface FilterEffectConfig {
+  channels?: string[];
+  tracks?: string[];
   type?: 'lowpass' | 'highpass' | 'bandpass' | 'notch';
   cutoff?: number;
   frequency?: number;
   q?: number;
   resonance?: number;
+  lfo?: FilterLfoConfig;
 }
 
 export interface CrushEffectConfig {
+  channels?: string[];
+  tracks?: string[];
   bits?: number;
   drive?: number;
   wet?: number;
 }
 
 export interface ChorusEffectConfig {
+  channels?: string[];
+  tracks?: string[];
   rate?: number;
   depth?: number;
   delay?: number;
   wet?: number;
 }
 
+export interface TrackEffects {
+  reverb?: number;
+  delay?: number;
+  chorus?: number;
+  filter?: number;
+  crush?: number;
+  drive?: number;
+}
+
 export interface MusicEffectsConfig {
+  channels?: string[];
   reverb?: ReverbEffectConfig;
   delay?: DelayEffectConfig;
   filter?: FilterEffectConfig;
   crush?: CrushEffectConfig;
   drive?: CrushEffectConfig;
   chorus?: ChorusEffectConfig;
-  tracks?: Record<string, { reverb?: number; delay?: number; chorus?: number; filter?: number }>;
+  tracks?: Record<string, TrackEffects>;
 }
 
 /** Background music definition from `@Music`. */
@@ -258,8 +279,14 @@ export interface VoiceEnvelope {
   attack: number; decay: number; sustain: number; release: number;
 }
 export interface VoiceFilter {
-  type: 'lowpass' | 'highpass' | 'bandpass';
+  type: 'lowpass' | 'highpass' | 'bandpass' | 'notch';
   cutoff: number; q: number; start?: number; attack: number;
+  lfo?: FilterLfoConfig;
+}
+export interface VoiceFm {
+  ratio: number;
+  depth: number;
+  envelope: VoiceEnvelope;
 }
 export interface VoiceDefinition {
   volume: number;
@@ -273,6 +300,8 @@ export interface VoiceDefinition {
   }>;
   filter?: VoiceFilter;
   vibrato?: { rate: number; depth: number; delay: number; attack: number };
+  fm?: VoiceFm;
+  effects?: { filter: VoiceFilter };
 }
 
 export interface MusicDefinition {
@@ -291,7 +320,8 @@ export interface MusicDefinition {
   instruments?: Record<string, string>;
   voices?: Record<string, VoiceDefinition>;
   effects?: MusicEffectsConfig | null;
-  track_effects?: Record<string, { reverb?: number; delay?: number; chorus?: number; filter?: number }> | null;
+  master_effects?: MusicEffectsConfig | null;
+  track_effects?: Record<string, TrackEffects> | null;
   reverb?: ReverbEffectConfig | null;
   delay?: DelayEffectConfig | null;
   filter?: FilterEffectConfig | null;

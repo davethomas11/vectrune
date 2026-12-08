@@ -21,7 +21,7 @@ def model_studio_preview():
     with tempfile.TemporaryDirectory(prefix='rune-model-studio-') as directory:
         binary = ROOT / 'target/debug/vectrune'
         result = subprocess.run(
-            [str(binary), str(ROOT / 'examples/rune-web/model_studio/model_studio.rune'), '-o', 'html'],
+            [str(binary), str(ROOT / 'examples/rune-web/tools/model_studio/model_studio.rune'), '-o', 'html'],
             capture_output=True, text=True, check=True,
         )
         Path(directory, 'index.html').write_text(result.stdout, encoding='utf-8')

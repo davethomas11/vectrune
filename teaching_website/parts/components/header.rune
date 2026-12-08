@@ -104,6 +104,7 @@ view:
                         div .nav-group:
                             h3 "%i18n.Nav.music%"
                             a .nav-link href="{i18n.Common.base_path}studio" data-route-link=true aria-current="{activePage == 'studio' or activePage == 'music' ? 'page' : 'false'}" click="navigate('studio')" "%i18n.Nav.studio%"
+                            a .nav-link href="{i18n.Common.base_path}voice-modeler" data-route-link=true aria-current="{activePage == 'voice-modeler' or activePage == 'voice-studio' ? 'page' : 'false'}" click="navigate('voice-modeler')" "%i18n.VoiceModeler.title%"
                         div .nav-group:
                             h3 "%i18n.Nav.pixel3d_tools%"
                             a .nav-link href="{i18n.Common.base_path}model-studio" data-route-link=true aria-current="{activePage == 'model-studio' or activePage == 'models' ? 'page' : 'false'}" click="navigate('model-studio')" "%i18n.Nav.model_studio%"

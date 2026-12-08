@@ -67,10 +67,47 @@
           "links": [{"route": "docs/library/declarations", "label": "AsciiMusic and Voice field reference"}]
         },
         {
-          "title": "Modeled instruments (unreleased)",
-          "paragraphs": ["Declare @Voice/name and select it with instruments = {\"lead\":\"voice:name\"} in @Music or @AsciiMusic. Its layers block lists oscillator sine/triangle/sawtooth/square and noise primitives with relative level, pitch ratio, detune in cents, named envelopes and optional filters. Root ADSR, brightness sweeps and delayed vibrato produce richer timbres while keeping the same notes, tempo and arrangements.", "Browser and native PCM hosts share voice synthesis. This is additive/subtractive timbre modeling, not physical acoustic simulation; native song-effect DSP is not expanded. Up to eight normalized layers and eight named envelopes per model are supported. Times use seconds, filter/vibrato frequencies use Hz and vibrato depth uses cents. Invalid models and references fail explicitly. Evergreen's voices.rune contains flute, bowed strings, rounded bass and shimmering bell models, plus brighter reed, quicker strings and harp voices for the outdoor journey."],
+          "title": "Modeled instruments",
+          "paragraphs": ["Declare @Voice/name and select it with instruments = {\"lead\":\"voice:name\"} in @Music or @AsciiMusic. Its layers block lists oscillator sine/triangle/sawtooth/square and noise primitives with relative level, pitch ratio, detune in cents, named envelopes and optional filters. Root ADSR, brightness sweeps and delayed vibrato shape timbre. Set fm = true for two-operator FM and use modulator to set ratio, depth and its ADSR. The first audible oscillator becomes the carrier.", "Browser and native PCM hosts share voice synthesis. This is additive/subtractive timbre modeling, not physical acoustic simulation; modeled instruments use the same synthesis primitives across hosts. Up to eight normalized layers and eight named envelopes per model are supported. Times use seconds, filter/vibrato frequencies use Hz and vibrato depth uses cents. Invalid models and references fail explicitly. Evergreen's voices.rune contains flute, bowed strings, rounded bass and shimmering bell models, plus brighter reed, quicker strings and harp voices for the outdoor journey.", "In Rune Studio, Import @Voice can read a Rune file or fetch a patch sent from Voice Modeler on the same site. Assign the patch to Lead, Bass or Chords. Glass Circuit demonstrates a custom FM lead, and its score export carries the referenced voice declarations."],
           "command": "@Voice/flute\nvolume = 0.25\nenvelope = {\"attack\":0.04,\"release\":0.16}\nvibrato = {\"rate\":5,\"depth\":8,\"delay\":0.12,\"attack\":0.24}\nlayers:\n    oscillator sine ratio=1 level=0.8\n    oscillator sine ratio=2 level=0.12\n    noise level=0.02 filter=bandpass cutoff=1600 q=0.7\n\n@AsciiMusic/theme\ntempo = 100\ninstruments = {\"lead\":\"voice:flute\"}\nlead:\n    D4:4 F4:4 A4:4 D5:4",
-          "links": [{"route":"docs/library/declarations","label":"Voice field reference"}]
+          "links": [{"route":"docs/library/declarations","label":"Voice field reference"},{"route":"voice-modeler","label":"Voice Modeler synth rack"},{"route":"studio","label":"Rune Studio"}]
+        },
+        {
+          "title": "Reusable audio effects for @Music",
+          "paragraphs": [
+            "Define @AudioEffects/name and reference it from any @Music score with effects = \"name\". Inline effect objects, score shorthand and per-track sends are supported.",
+            "Use channels on a rack or an individual effect to limit its routing. All channels receive enabled effects by default. Set track_effects in the score to override sends or bypass a channel's filter or drive. Use master_effects for a separate post-mix rack. In Rune Studio, the Mixer edits track routing and master effects while the song plays.",
+            "Add a filter lfo with a free-running rate in Hz or a beat division such as 1/8 or 1/8T. In Voice Modeler, choose Voice patch to embed the filter in @Voice or Song mix to export a score rack."
+          ],
+          "command": "@AudioEffects/stage\nfilter = {\"type\":\"lowpass\",\"cutoff\":900,\"lfo\":{\"division\":\"1/8\",\"depth\":2,\"wave\":\"triangle\"}}\nreverb = {\"decay\":1.2,\"wet\":0.15}\n\n@Music/theme\ntempo = 140\neffects = \"stage\"\nlead:\n    C4:4 E4:4 G4:4 A4:4",
+          "links": [
+            {
+              "route": "docs/library/declarations",
+              "label": "AudioEffects field reference"
+            },
+            {
+              "route": "voice-modeler",
+              "label": "Voice Modeler effects rack"
+            }
+          ]
+        },
+        {
+          "title": "Readable percussion patterns for @Music",
+          "paragraphs": [
+            "Map named pads to @Voice instruments and pitches in @Kit, then author each drum lane as x and . steps in @Percussion. The 16-step 4/4 grid supports multiple bars with |, while 3/4 uses 12 steps per bar.",
+            "Select a pattern at the score level or in an arrangement section with percussion = pattern:<name>. Voice Modeler's Percussion tab exports the voices, kit and pattern together."
+          ],
+          "command": "@Kit/warehouse\nkick = {\"voice\":\"kick_body\",\"note\":\"A1\"}\nsnare = {\"voice\":\"snare_noise\",\"note\":\"D3\"}\n\n@Percussion/break\nkit = \"warehouse\"\nkick = \"x... ..x. x... ....\"\nsnare = \".... x... .... x...\"\n\n@Music/theme\npercussion = \"pattern:break\"",
+          "links": [
+            {
+              "route": "docs/library/declarations",
+              "label": "Kit and Percussion field reference"
+            },
+            {
+              "route": "voice-modeler",
+              "label": "Voice Modeler drum builder"
+            }
+          ]
         },
         {
           "title": "Desktop GIF mode (unreleased)",
@@ -555,6 +592,15 @@
               "label": "Testing Rune applications"
             }
           ]
+        },
+        {
+          "title": "Edit and play fixed-measure scores",
+          "paragraphs": [
+            "score.measures returns unpadded measures grouped into lanes. Rune Studio uses that layout to add, duplicate, and delete bars across voices. score.patterns pads and clips those lanes to a fixed meter for music.compose_song and export.",
+            "Pair data-sync-channel with data-sync-step to highlight notes on arbitrary named playback channels. Use token indices that include rests and bar separators. Studio uses its Rune grid projection to place and label the notes."
+          ],
+          "source": "examples/rune-web/tools/studio/rune_studio.rune",
+          "command": "vectrune examples/rune-web/tools/studio/rune_studio.rune -o html > /tmp/rune-studio.html"
         },
         {
           "title": "Connect two browsers from a static Rune-Web page",

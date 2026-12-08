@@ -1,0 +1,46 @@
+@Logic/studio
+
+state:
+    selected_song = "glass_circuit"
+    song_title = "Glass Circuit"
+    saved_songs = []
+    tempo = 114
+    time_signature = "4/4"
+    bars = 4
+    studio_note_tool = "edit"
+    studio_selected_notes = {}
+    volume = 20
+    is_playing = false
+    is_paused = false
+    is_fullscreen = false
+    status_message = "Glass Circuit is ready to play."
+    flash_type = "info"
+    active_voice = "lead"
+    active_duration = ":8"
+    selected_note = "E4"
+    selected_step_id = -1
+    editor_mode = "matrix"
+    selected_bar = 0
+    active_lower_tab = "tracks"
+
+    # Audio Sync Engine Reactive State
+    playback_step_id = -1
+    playback_bar = 1
+    playback_beat = 0
+    playback_progress = 0
+    playback_playing = false
+
+    lead_instrument = "voice:glass_keys"
+    bass_instrument = "triangle"
+    chords_instrument = "sine"
+    drums_instrument = "drums"
+
+    lead_muted = false
+    bass_muted = false
+    chords_muted = false
+    drums_muted = false
+
+    lead_track = ""
+    bass_track = ""
+    chords_track = ""
+    drums_track = ""

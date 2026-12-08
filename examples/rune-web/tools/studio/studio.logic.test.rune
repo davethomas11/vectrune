@@ -1,0 +1,180 @@
+#!RUNE
+# JavaScript logic tests: vectrune test examples/rune-web/tools/studio (or --type logic)
+import "rune_studio.rune"
+
+@Test/StudioLogic/Tempo
+type = logic
+page = studio
+run:
+    assert state.tempo == 114
+    invoke changeTempo 4
+    assert state.tempo == 118
+    assert state.status_message == "Tempo: 118 BPM"
+    assert mock.audio[0].operation == "music.tempo"
+    assert mock.audio[0].args[0] == 118
+    invoke changeTempo 1000
+    assert state.tempo == 240
+    invoke changeTempo -1000
+    assert state.tempo == 40
+
+@Test/StudioLogic/SaveLoad
+type = logic
+page = studio
+setup:
+    invoke selectSong "moonlight"
+run:
+    invoke changeTempo 4
+    invoke saveToStorage
+    assert mock.storage.rune_studio_last_song == "moonlight"
+    assert mock.storage.rune_studio_moonlight.tempo == 112
+    invoke changeTempo 20
+    assert state.tempo == 132
+    invoke loadFromStorage
+    assert state.tempo == 112
+    assert state.status_message contains "Restored"
+
+@Test/StudioLogic/Export
+type = logic
+page = studio
+run:
+    invoke selectSong "moonlight"
+    invoke exportRune
+    assert mock.downloads[0].filename == "moonlight.rune"
+    assert mock.downloads[0].content contains "@Music/moonlight\ntype = 8bit\ntempo = 108"
+    assert mock.downloads[0].content contains "\nlead:\n    "
+    invoke copyCode
+    assert mock.clipboard[0] == mock.downloads[0].content
+
+@Test/StudioLogic/Isolation
+type = logic
+page = studio
+setup:
+    invoke initStudio
+run:
+    assert state.tempo == 114
+    assert state.selected_song == "glass_circuit"
+    assert state.song_title == "Glass Circuit"
+    assert state.lead_instrument == "voice:glass_keys"
+    assert state.chords_instrument == "sine"
+    assert state.lead_track contains "A4:8 -:8 E4:8 G4:8"
+    assert mock.storage == {}
+    assert mock.downloads == []
+    assert mock.clipboard == []
+
+@Test/StudioLogic/Playback
+type = logic
+page = studio
+setup:
+    invoke initStudio
+run:
+    invoke playTrack
+    assert state.is_playing == true
+    assert state.status_message contains "Playing: Glass Circuit"
+    invoke stopTrack
+    assert state.is_playing == false
+    assert state.is_paused == false
+
+@Test/StudioLogic/Seek
+type = logic
+page = studio
+setup:
+    invoke selectSong "moonlight"
+run:
+    invoke parkAt 3.16
+    assert state.playback_beat == 3.25
+    assert state.playback_bar == 2
+    invoke selectBar 2
+    invoke seekBar 1
+    assert state.playback_beat == 6
+    assert state.selected_bar == 3
+    invoke seekKey "End"
+    assert state.playback_beat == 11.75
+    invoke seekBar 0
+    assert state.playback_beat == 0
+    assert state.selected_bar == 1
+
+@Test/StudioLogic/BarEditing
+type = logic
+page = studio
+run:
+    invoke selectSong "moonlight"
+    invoke selectVoice "chords"
+    invoke selectBar 2
+    assert state.active_steps[0].note == "D3"
+    assert state.active_steps[0].matrix_left == 0
+    assert state.active_steps[0].channel == "chords"
+    assert state.active_steps[0].token_index > 0
+    invoke duplicateCurrentBar
+    assert state.bars == 5
+    assert state.selected_bar == 5
+    assert state.active_steps[0].note == "D3"
+    assert state.studio_tracks.chords_studio_1 contains " | F3:2 F3:4"
+    assert state.studio_tracks.bass contains " | D2:2 A1:4"
+    invoke deleteCurrentBar
+    assert state.bars == 4
+    assert state.selected_bar == 4
+    assert state.active_steps[0].note == "E3"
+    assert state.active_steps[0].beats == 3
+    invoke addNewBar
+    assert state.bars == 5
+    assert state.selected_bar == 5
+    assert state.active_steps == []
+    assert state.studio_tracks.drums contains " | -:2 -:4"
+    invoke playTrack
+    assert mock.audio[1].operation == "music.register"
+    assert mock.audio[1].args[0].moonlight.tracks.chords_studio_1 == state.studio_tracks.chords_studio_1
+    assert mock.audio[1].args[0].moonlight.bars == 5
+    invoke exportRune
+    assert mock.downloads[0].content contains state.studio_tracks.chords_studio_1
+
+@Test/StudioLogic/CustomVoice
+type = logic
+page = studio
+run:
+    invoke openSong "glass_circuit"
+    assert state.lead_instrument == "voice:glass_keys"
+    assert state.studio_voice_definitions.glass_keys.fm.ratio == 2.01
+    invoke selectVoice "bass"
+    invoke readStudioVoiceSource "@Voice/soft_bass\nlayers:\n    oscillator sine level=0.8"
+    invoke addStudioVoiceToTrack
+    assert state.bass_instrument == "voice:soft_bass"
+    assert state.studio_voice_definitions.soft_bass.layers[0].wave == "sine"
+    invoke saveToStorage
+    invoke newSong
+    assert state.studio_custom_voices == []
+    invoke openSong "saved:glass_circuit"
+    assert state.bass_instrument == "voice:soft_bass"
+    invoke playTrack
+    assert state.studio_voice_definitions.glass_keys.fm.depth == 1.7
+    invoke exportRune
+    assert mock.downloads[0].content contains "@Voice/glass_keys"
+    assert mock.downloads[0].content contains "@Voice/soft_bass"
+    assert mock.downloads[0].content contains "\"bass\":\"voice:soft_bass\""
+
+@Test/StudioLogic/Mixer
+type = logic
+page = studio
+setup:
+    invoke initStudio
+run:
+    assert state.studio_routing.master.filter.cutoff == 10800
+    assert state.studio_routing.track.channels == []
+    assert state.studio_routing.sends.lead.delay == 0.58
+    assert state.studio_routing.sends.chords_studio_1.reverb == 0.7
+    invoke selectMixChannel "bass"
+    invoke toggleMixEffect "delay"
+    invoke changeMixSend 23
+    assert state.studio_routing.sends.bass.delay == 0.23
+    invoke selectMixChannel "master"
+    invoke changeMixLfo ["mode", "division"]
+    invoke changeMixLfo ["division", "1/16"]
+    assert state.studio_routing.master.filter.lfo.division == "1/16"
+    invoke saveToStorage
+    invoke selectSong "moonlight"
+    assert state.studio_routing.master == {}
+    invoke openSong "saved:glass_circuit"
+    assert state.studio_routing.master.filter.lfo.division == "1/16"
+    assert state.studio_routing.sends.bass.delay == 0.23
+    invoke exportRune
+    assert mock.downloads[0].content contains "master_effects = \"glass_circuit/master\""
+    assert mock.downloads[0].content contains "track_effects = "

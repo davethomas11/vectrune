@@ -83,3 +83,10 @@ Machine-specific paths and environment details must stay out of the public repo.
 ## Done criteria
 
 A task that changes public Vectrune behavior is not complete until the corresponding knowledge files have been reviewed and updated.
+
+## Application architecture
+
+Follow [AGENTS.md](../AGENTS.md#vectrune-application-and-runtime-boundaries).
+Write application state, rendering, and workflows in Vectrune language
+files, including `.rune`, `.vect`, `.vectrune`, and future language formats.
+Shared runtimes provide reusable, documented host capabilities.

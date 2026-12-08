@@ -2,7 +2,6 @@ import { initContext } from '../context';
 import { StateHistory } from '../history';
 import { createLogicApp } from '../logic';
 import { makeReactive } from '../scope';
-import { syncSequencerState } from '../statement';
 import { installHost, mock } from './host';
 import type { RuneApp, RuneWebConfig } from '../types';
 
@@ -28,7 +27,6 @@ export function boot(options: RuneWebConfig): void {
     emitters: config.emitters || {}, loadedChunks: {}, loadingChunks: {},
   });
   app.state = makeReactive({ ...config.stateJson, i18n: config.i18nData });
-  if (typeof app.state.active_voice === 'string') syncSequencerState(app.state);
   app.computeDerived();
   flush();
 }

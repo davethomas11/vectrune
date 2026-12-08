@@ -1,0 +1,110 @@
+@Component/VoicePatchEditor
+props: [fm_id, show_scope]
+view:
+    div .voice-patch-editor data-voice-patch-editor=true:
+        if (show_scope and mode == "voice") or (!show_scope and mode == "percussion"):
+            div .rack-instrument:
+                section .module .layers-module id="{fm_id + '-layers'}" memo="{json.stringify([edit_patch.layers, layer])}":
+                    header .module-head:
+                        h2 "Layers"
+                        div .layer-actions:
+                            button type=button data-add-layer=true click="addLayer" disabled="{(edit_patch.layers ?? []).length >= 8}" aria-label="Add layer" "+ Layer"
+                            button type=button data-remove-layer=true click="removeLayer" disabled="{(edit_patch.layers ?? []).length <= 1}" aria-label="Remove selected layer" "−"
+                    div .layer-bank id="{fm_id + '-layer-bank'}" memo="{json.stringify([layer_sources(edit_patch.layers), layer])}" data-layer-bank=true role=group aria-label="Select a layer":
+                        for item, i in edit_patch.layers ?? []:
+                            button id="{mode + '-layer-' + i}" type=button aria-label="Layer {i + 1}: {wave_labels[item.source]}" aria-pressed="{i == layer}" click="selectLayer(i, true)" "{i + 1} {wave_labels[item.source]}"
+                    div .layer-edit:
+                        label .field:
+                            span "Source"
+                            select data-setting=source change="editSetting('source', this.value)":
+                                option value=sine selected="{setting_value(edit_patch, 'source', layer) == 'sine'}" "Sine"
+                                option value=triangle selected="{setting_value(edit_patch, 'source', layer) == 'triangle'}" "Triangle"
+                                option value=sawtooth selected="{setting_value(edit_patch, 'source', layer) == 'sawtooth'}" "Saw"
+                                option value=square selected="{setting_value(edit_patch, 'source', layer) == 'square'}" "Square"
+                                option value=noise selected="{setting_value(edit_patch, 'source', layer) == 'noise'}" "Noise"
+                        div .knobs:
+                            VoiceKnob title="Level" setting="layer.level" min="0" max="1" step="0.01"
+                            VoiceKnob title="Ratio" setting="layer.ratio" min="0.125" max="16" step="0.001"
+                            VoiceKnob title="Detune" setting="layer.detune" min="-100" max="100" step="1"
+                    details .layer-mods id="{fm_id + '-layer-mods'}" memo="{json.stringify(layer_details(edit_patch.layers, layer))}" data-preserve-open=true:
+                        summary "Layer envelope & filter"
+                        label .check:
+                            input type=checkbox data-setting=layer.envelope checked="{setting_value(edit_patch, 'layer.envelope', layer) == true}" change="editSetting('layer.envelope', this.checked)"
+                            span "Use layer envelope"
+                        div .knobs:
+                            VoiceKnob title="Attack" setting="layer.adsr.attack" min="0" max="5" step="0.001"
+                            VoiceKnob title="Decay" setting="layer.adsr.decay" min="0" max="5" step="0.001"
+                            VoiceKnob title="Sustain" setting="layer.adsr.sustain" min="0" max="1" step="0.01"
+                            VoiceKnob title="Release" setting="layer.adsr.release" min="0" max="5" step="0.001"
+                        VoiceFilter title="Layer filter" prefix="layer.filter"
+                section .module id="{fm_id + '-envelope'}" memo="{json.stringify([ready, edit_patch.envelope])}":
+                    header .module-head:
+                        h2 "Amplitude"
+                        span .module-label "ADSR"
+                    div .envelope-plot aria-hidden=true:
+                        svg data-envelope-view=true viewBox="0 0 200 72" preserveAspectRatio=none:
+                            if ready:
+                                polyline points="{envelope_points(edit_patch.envelope)}"
+                    div .knobs .adsr:
+                        VoiceKnob title="Attack" setting="envelope.attack" min="0" max="5" step="0.001"
+                        VoiceKnob title="Decay" setting="envelope.decay" min="0" max="5" step="0.001"
+                        VoiceKnob title="Sustain" setting="envelope.sustain" min="0" max="1" step="0.01"
+                        VoiceKnob title="Release" setting="envelope.release" min="0" max="5" step="0.001"
+                section .module id="{fm_id + '-filter'}" memo="{json.stringify([ready, edit_patch.filter])}":
+                    header .module-head:
+                        h2 "Filter"
+                        span .module-label "VCF"
+                    VoiceFilter title="Filter mode" prefix="filter"
+                    label .check:
+                        input type=checkbox data-setting=filter.sweep checked="{setting_value(edit_patch, 'filter.sweep', layer) == true}" change="editSetting('filter.sweep', this.checked)"
+                        span "Sweep cutoff"
+                    div .knobs:
+                        VoiceKnob title="Start" setting="filter.start" min="20" max="20000" step="1"
+                        VoiceKnob title="Sweep time" setting="filter.attack" min="0" max="5" step="0.001"
+                section .module id="{fm_id + '-vibrato'}" memo="{json.stringify([ready, edit_patch.vibrato])}":
+                    header .module-head:
+                        h2 "Vibrato"
+                        span .module-label "LFO"
+                    label .check:
+                        input type=checkbox data-setting=vibrato.enabled checked="{setting_value(edit_patch, 'vibrato.enabled', layer) == true}" change="editSetting('vibrato.enabled', this.checked)"
+                        span "Enable vibrato"
+                    div .knobs .vibrato-knobs:
+                        VoiceKnob title="Rate" setting="vibrato.rate" min="0.1" max="12" step="0.1"
+                        VoiceKnob title="Depth" setting="vibrato.depth" min="0" max="50" step="1"
+                        VoiceKnob title="Delay" setting="vibrato.delay" min="0" max="10" step="0.01"
+                        VoiceKnob title="Fade in" setting="vibrato.attack" min="0" max="5" step="0.001"
+                section .module id="{fm_id + '-volume'}" memo="{json.stringify([ready, edit_patch.volume])}":
+                    header .module-head:
+                        h2 "Output"
+                        if show_scope:
+                            span .signal-lamp aria-hidden=true
+                    if show_scope:
+                        div .scope-screen:
+                            canvas #voice-scope width=320 height=72 data-scope-view=true aria-label="Live signal waveform"
+                    div .knobs:
+                        VoiceKnob title="Volume" setting="volume" min="0" max="0.5" step="0.005"
+            section .module .fm-module id="{fm_id + '-module'}" memo="{json.stringify([ready, edit_patch.fm])}":
+                header .module-head:
+                    div:
+                        h2 "Two-operator FM"
+                        p .roll-help "A sine modulator drives the first audible oscillator layer."
+                    label .check:
+                        input type=checkbox role=switch data-setting=fm.enabled checked="{setting_value(edit_patch, 'fm.enabled', layer) == true}" change="editSetting('fm.enabled', this.checked)" aria-controls="{fm_id}"
+                        span "Enable FM"
+                div .fm-controls id="{fm_id}" data-patch-fm=true hidden="{!edit_patch.fm.enabled}":
+                    div .knobs:
+                        VoiceKnob title="Mod ratio" setting="fm.ratio" min="0.125" max="16" step="0.001"
+                        VoiceKnob title="Mod depth" setting="fm.depth" min="0" max="8" step="0.01"
+                    fieldset .fm-envelope:
+                        legend "Modulator envelope"
+                        div .knobs:
+                            VoiceKnob title="Attack" setting="fm.envelope.attack" min="0" max="5" step="0.001"
+                            VoiceKnob title="Decay" setting="fm.envelope.decay" min="0" max="5" step="0.001"
+                            VoiceKnob title="Sustain" setting="fm.envelope.sustain" min="0" max="1" step="0.01"
+                            VoiceKnob title="Release" setting="fm.envelope.release" min="0" max="5" step="0.001"
+                    div .fm-envelope-preview:
+                        span .module-label "Envelope preview"
+                        div .envelope-plot aria-hidden=true:
+                            svg data-fm-envelope-view=true viewBox="0 0 200 72" preserveAspectRatio=none:
+                                if ready:
+                                    polyline points="{envelope_points(edit_patch.fm.envelope)}"

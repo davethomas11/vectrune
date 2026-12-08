@@ -1,0 +1,101 @@
+@Logic/voice_modeler
+
+state:
+    knob_drag = null
+    knob_audio_at = 0
+
+func is_quick(setting):
+    return mode == "percussion" and ["pitch","decay","tone","snap","level"].includes(setting)
+
+func knob_value(setting):
+    if setting.startsWith("effects."):
+        return fx_value(effects, setting) ?? 0
+    if is_quick(setting):
+        return (pads[pad_index]??{})[setting]??0
+    return setting_value(edit_patch, setting, layer) ?? 0
+
+func knob_disabled(setting):
+    if setting.startsWith("effects."):
+        return fx_disabled(effects, setting)
+    if is_quick(setting):
+        return false
+    return setting_disabled(edit_patch, setting, layer)
+
+func knob_label(setting):
+    local value = knob_value(setting)
+    if setting == "pitch":
+        return pad_note(value)
+    if setting == "tone" or setting.endsWith(".cutoff") or setting.endsWith(".damping") or setting == "effects.reverb.filter" or setting == "filter.start" or setting.endsWith(".rate"):
+        return value + " Hz"
+    if setting.endsWith(".attack") or setting.endsWith(".decay") or setting.endsWith(".release") or setting.endsWith(".delay") or ["effects.delay.time","effects.reverb.pre_delay","effects.chorus.depth"].includes(setting):
+        return value + " s"
+    if setting.endsWith(".detune") or setting == "vibrato.depth":
+        return value + " ct"
+    if setting == "effects.filter.lfo.depth":
+        return value + " oct"
+    if setting.endsWith(".ratio"):
+        return "×" + value
+    return value
+
+func knob_fraction(setting, lower, upper):
+    local lo = to_number(lower)
+    local hi = to_number(upper, 1)
+    local val = clamp(knob_value(setting), lo, hi)
+    if lo == 20 or lo == 0.125:
+        return ln(val / lo) / ln(hi / lo)
+    return (val - lo) / (hi - lo)
+
+func knob_style(setting, lower, upper):
+    local amount = 270 * knob_fraction(setting, lower, upper)
+    return "--knob-angle:" + round_to(amount - 135, 2) + "deg;--knob-fill:" + round_to(amount, 2) + "deg"
+
+action changeKnob(setting, value):
+    if setting.startsWith("effects."):
+        call editEffect setting, value
+    else if is_quick(setting):
+        call setPadKnob setting, value
+    else:
+        call editSetting setting, value
+
+action beginKnob(setting, lower, upper, step, y, pointer):
+    local lo = to_number(lower)
+    local hi = to_number(upper)
+    knob_drag = {
+        "setting": setting,
+        "lower": lo,
+        "upper": hi,
+        "step": to_number(step),
+        "pointer": pointer,
+        "y": y,
+        "fraction": knob_fraction(setting, lo, hi)
+    }
+
+action moveKnob(y, pointer, fine):
+    if knob_drag and knob_drag.pointer == pointer:
+        local lo = knob_drag.lower
+        local hi = knob_drag.upper
+        local distance = fine ? 560 : 140
+        local progress = clamp(knob_drag.fraction + (knob_drag.y - y) / distance, 0, 1)
+        local value = lo == 20 or lo == 0.125
+            ? lo * pow(hi / lo, progress)
+            : lo + (hi - lo) * progress
+        value = clamp(lo + round((value - lo) / knob_drag.step) * knob_drag.step, lo, hi)
+        value = round_to(value, 6)
+        if knob_value(knob_drag.setting) != value:
+            call changeKnob knob_drag.setting, value
+
+action endKnob(pointer):
+    if knob_drag and knob_drag.pointer == pointer:
+        local setting = knob_drag.setting
+        knob_drag = null
+        call refreshKnobAudio setting.startsWith("effects.")
+
+action refreshKnobAudio(is_effect):
+    local at = now()
+    if knob_drag == null or at - knob_audio_at >= 80:
+        if knob_drag != null:
+            knob_audio_at = at
+        if is_effect:
+            call refreshPreview
+        if !is_effect or effects.filter.target == "voice":
+            call updateSequence

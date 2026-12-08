@@ -670,7 +670,7 @@ rules:
 
     .home-studios-grid:
         display = grid
-        grid-template-columns = repeat(3, minmax(0, 1fr))
+        grid-template-columns = repeat(2, minmax(0, 1fr))
         gap = 1.1rem
 
     .studio-feature-card:
@@ -1679,7 +1679,7 @@ rules:
         height = clamp(400px, 85svh, 720px)
         box-sizing = border-box
 
-    .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
+    .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="voice-modeler"], .content-area[data-route="voice-studio"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
         padding = 0.7rem 1rem 2rem
 
     .page.tool-workspace-page:
@@ -2358,7 +2358,7 @@ responsive:
             border-radius = 12px
             box-shadow = none
 
-        .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
+        .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="voice-modeler"], .content-area[data-route="voice-studio"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
             padding = 0.6rem 0.5rem 1.5rem
 
         .tool-workspace-page .web-example:

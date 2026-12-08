@@ -49,18 +49,27 @@ var __RuneAsciiAudio = (() => {
     tempoAt(time) {
       return this.at(time, "time").bpm;
     }
+    pendingTempoChanges(after) {
+      return this.marks.filter((mark) => mark.time > after);
+    }
     changeAfter(bpm, scheduledUntil) {
       while (this.marks.length > 1 && this.marks[this.marks.length - 1].time > scheduledUntil) {
         this.marks.pop();
       }
       if (this.tempoAt(scheduledUntil) === bpm) return;
       const beat = Math.max(Math.floor(this.beatAt(scheduledUntil)) + 1, this.marks[0].beat);
-      this.marks.push({ beat, time: this.timeAt(beat), bpm });
+      const mark = { beat, time: this.timeAt(beat), bpm };
+      this.marks.push(mark);
+      return mark;
     }
   };
-
-  // src/studio_sequencer.ts
-  var STUDIO_STEP_IDS_PER_VOICE = 1e3;
+  function audioPresentationTime(audio) {
+    const marker = audio.getOutputTimestamp?.();
+    if (marker?.performanceTime && marker.contextTime !== void 0) {
+      return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1e3);
+    }
+    return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
+  }
 
   // src/audio_sync.ts
   var AudioSyncEngine = class {
@@ -80,7 +89,6 @@ var __RuneAsciiAudio = (() => {
       this.syncPage = true;
       this.getAudioCtx = null;
       this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
       this.lastActiveBar = -1;
       this.channelStepIds = {};
     }
@@ -121,7 +129,6 @@ var __RuneAsciiAudio = (() => {
       this.parkedBeat = params.startBeat ?? 0;
       this.scheduledNotes = [];
       this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
       this.lastActiveBar = -1;
       this.channelStepIds = {};
       this.startLoop();
@@ -149,7 +156,6 @@ var __RuneAsciiAudio = (() => {
       this.scheduledNotes = [];
       this.channelStepIds = {};
       this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
       this.lastActiveBar = -1;
       this.stopLoop();
       this.clearVisuals();
@@ -160,8 +166,7 @@ var __RuneAsciiAudio = (() => {
      */
     getSnapshot() {
       const ctx = this.getAudioCtx ? this.getAudioCtx() : null;
-      const outputLatency = ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0;
-      const visualTime = ctx ? Math.max(0, ctx.currentTime - outputLatency) : 0;
+      const visualTime = ctx ? Math.max(0, audioPresentationTime(ctx)) : 0;
       const beat = this.isPlaying && !this.isPaused && this.totalBeats > 0 ? Math.max(this.parkedBeat, this.clock.beatAt(visualTime)) % this.totalBeats : this.parkedBeat;
       const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
       const currentBeat = beat;
@@ -208,23 +213,19 @@ var __RuneAsciiAudio = (() => {
     updateFrame() {
       const ctx = this.getAudioCtx ? this.getAudioCtx() : null;
       if (!ctx) return;
-      const outputLatency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
-      const visualTime = ctx.currentTime - outputLatency;
+      const visualTime = audioPresentationTime(ctx);
       this.scheduledNotes = this.scheduledNotes.filter((n) => n.endTime >= visualTime - 0.5);
-      const activeVoice = this.getActiveVoice();
-      const currentStepIds = [];
-      this.channelStepIds = {};
+      const previous = this.channelStepIds;
+      const sounding = /* @__PURE__ */ Object.create(null);
       for (const note of this.scheduledNotes) {
-        if (visualTime < note.startTime || visualTime >= note.endTime) continue;
-        this.channelStepIds[note.channel] = note.stepId;
-        if (note.channel === activeVoice) currentStepIds.push(note.stepId);
-        else if (note.channel.startsWith(activeVoice + "_studio_")) {
-          const lane = Number(note.channel.slice(activeVoice.length + "_studio_".length));
-          if (Number.isInteger(lane) && lane > 0) currentStepIds.push(note.stepId + lane * STUDIO_STEP_IDS_PER_VOICE);
+        if (visualTime >= note.startTime && visualTime < note.endTime) {
+          sounding[note.channel] = note.stepId;
         }
       }
-      const currentStepId = currentStepIds[0] ?? -1;
-      const changedSteps = currentStepIds.length !== this.lastActiveStepIds.length || currentStepIds.some((id, index) => id !== this.lastActiveStepIds[index]);
+      this.channelStepIds = sounding;
+      const currentStepId = sounding[this.getActiveVoice()] ?? -1;
+      const channels = Object.keys(sounding);
+      const changedSteps = currentStepId !== this.lastActiveStepId || channels.length !== Object.keys(previous).length || channels.some((channel) => sounding[channel] !== previous[channel]);
       const elapsedBeat = Math.max(this.parkedBeat, this.clock.beatAt(visualTime));
       const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
       const currentBeat = this.totalBeats > 0 ? elapsedBeat % this.totalBeats : elapsedBeat;
@@ -238,9 +239,8 @@ var __RuneAsciiAudio = (() => {
         rootStyle.setProperty("--music-seq-left", `${Math.round(currentBeat * 120)}px`);
         rootStyle.setProperty("--music-playing", this.isPlaying ? "1" : "0");
       }
-      if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepIds, changedSteps);
+      if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepId, changedSteps);
       if (changedSteps || currentBar !== this.lastActiveBar) {
-        this.lastActiveStepIds = currentStepIds;
         this.lastActiveStepId = currentStepId;
         this.lastActiveBar = currentBar;
         this.updatePageState(currentBeat, currentBar, progressPercent, currentStepId);
@@ -261,17 +261,20 @@ var __RuneAsciiAudio = (() => {
       } catch (_) {
       }
     }
-    updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepIds, changedSteps) {
+    updateDeclarativeDom(currentBeat, progressPercent, currentBar, activeStepId, changedSteps) {
       if (typeof document === "undefined") return;
       const progressPlayheads = document.querySelectorAll(
-        '[data-sync-playhead="progress"], #ruler-playhead'
+        '[data-sync-playhead="progress"], #ruler-playhead:not([data-sync-playhead])'
       );
       progressPlayheads.forEach((el) => {
         el.style.left = `${Math.min(100, Math.max(0, progressPercent))}%`;
         el.style.display = "block";
       });
+      document.querySelectorAll('[data-sync-slider="beat"][aria-disabled="true"]').forEach((el) => {
+        el.setAttribute("aria-valuenow", String(Math.round(currentBeat * 100) / 100));
+      });
       const beatPlayheads = document.querySelectorAll(
-        '[data-sync-playhead="beat"], #seq-playhead'
+        '[data-sync-playhead="beat"], #seq-playhead:not([data-sync-playhead])'
       );
       const beatPosition = (el) => {
         const bar = Number(el.dataset.syncViewBar) || 0;
@@ -315,8 +318,10 @@ var __RuneAsciiAudio = (() => {
           el.removeAttribute("data-sync-playing-step");
         });
       }
-      for (const id of currentStepIds) {
-        document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]`).forEach((el) => {
+      for (const id of new Set(Object.values(this.channelStepIds))) {
+        document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]:not([data-sync-step])`).forEach((el) => {
+          const channel = el.getAttribute("data-sync-channel");
+          if ((channel === null ? activeStepId : this.channelStepIds[channel]) !== id) return;
           el.classList.add("playing-step-now");
           el.setAttribute("data-sync-playing-step", "true");
         });
@@ -341,11 +346,11 @@ var __RuneAsciiAudio = (() => {
         el.removeAttribute("data-sync-playing-step");
       });
       const rulerPlayhead = document.getElementById("ruler-playhead");
-      if (rulerPlayhead) {
+      if (rulerPlayhead && rulerPlayhead.getAttribute("data-sync-playhead") !== "css") {
         rulerPlayhead.style.left = "0%";
       }
       const seqPlayhead = document.getElementById("seq-playhead");
-      if (seqPlayhead) {
+      if (seqPlayhead && seqPlayhead.getAttribute("data-sync-playhead") !== "css") {
         seqPlayhead.style.left = "0px";
       }
       try {
@@ -388,6 +393,42 @@ var __RuneAsciiAudio = (() => {
   };
   var audioSync = new AudioSyncEngine();
 
+  // src/filter_lfo.ts
+  var filterLfoBeats = {
+    "1/1": 4,
+    "1/2": 2,
+    "1/4": 1,
+    "1/8": 0.5,
+    "1/16": 0.25,
+    "1/32": 0.125,
+    "1/4T": 2 / 3,
+    "1/8T": 1 / 3,
+    "1/16T": 1 / 6,
+    "1/4D": 1.5,
+    "1/8D": 0.75
+  };
+  function filterLfoDivision(value) {
+    return typeof value === "string" && Object.prototype.hasOwnProperty.call(filterLfoBeats, value);
+  }
+  function filterLfoRate(config, bpm) {
+    if (filterLfoDivision(config.division)) return bpm / (60 * filterLfoBeats[config.division]);
+    return Math.max(0.05, Math.min(20, config.rate ?? 1));
+  }
+  function validateFilterLfo(config) {
+    if (!config || typeof config !== "object" || Array.isArray(config) || Object.keys(config).some((key) => !["rate", "division", "depth", "wave"].includes(key)))
+      throw new Error("Invalid filter LFO");
+    if (config.division !== void 0) {
+      if (!filterLfoDivision(config.division)) throw new Error("Unknown filter LFO division");
+      if (config.rate !== void 0) throw new Error("Filter LFO uses either rate or division");
+    }
+    if (config.rate !== void 0 && (!Number.isFinite(config.rate) || config.rate < 0.05 || config.rate > 20))
+      throw new Error("Filter LFO rate must be 0.05\u201320 Hz");
+    if (config.depth !== void 0 && (!Number.isFinite(config.depth) || config.depth < 0 || config.depth > 4))
+      throw new Error("Filter LFO depth must be 0\u20134 octaves");
+    if (config.wave !== void 0 && !["sine", "triangle", "square", "sawtooth"].includes(config.wave))
+      throw new Error("Unknown filter LFO waveform");
+  }
+
   // src/music_arrangement.ts
   function compileMusicArrangement(def, parse) {
     if (!Object.keys(def.sections ?? {}).length && !def.arrangement?.length) return null;
@@ -402,7 +443,8 @@ var __RuneAsciiAudio = (() => {
     const parsed = /* @__PURE__ */ Object.create(null);
     for (const [name, part] of Object.entries(parts)) {
       const tracks = Object.entries(part).filter(([key]) => key !== "bars");
-      if (!name || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || tracks.length > 16)
+      const authoredTracks = tracks.filter(([channel]) => !channel.startsWith("percussion/"));
+      if (!name || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || authoredTracks.length > 16)
         throw new Error(`Music section ${name} needs 1-64 integer bars and 1-16 tracks`);
       parsed[name] = /* @__PURE__ */ Object.create(null);
       for (const [channel, notes] of tracks) {
@@ -450,11 +492,12 @@ var __RuneAsciiAudio = (() => {
     bounded(env.sustain, 0, 1, "sustain");
   }
   function validateFilter(filter) {
-    if (!["lowpass", "highpass", "bandpass"].includes(filter.type)) throw new Error("Unknown voice filter");
+    if (!["lowpass", "highpass", "bandpass", "notch"].includes(filter.type)) throw new Error("Unknown voice filter");
     bounded(filter.cutoff, 20, 2e4, "filter cutoff");
     bounded(filter.q, 0.1, 10, "filter q");
     bounded(filter.attack, 0, 5, "filter attack");
     if (filter.start !== void 0) bounded(filter.start, 20, 2e4, "filter start");
+    if (filter.lfo !== void 0) validateFilterLfo(filter.lfo);
   }
   function validateVoice(voice) {
     bounded(voice.volume, 0, 0.5, "volume");
@@ -462,6 +505,7 @@ var __RuneAsciiAudio = (() => {
     if (Object.keys(voice.envelopes).length > 8) throw new Error("Voice supports at most eight envelopes");
     for (const env of Object.values(voice.envelopes)) validateEnvelope(env);
     if (voice.filter) validateFilter(voice.filter);
+    if (voice.effects) validateFilter(voice.effects.filter);
     if (voice.vibrato) {
       bounded(voice.vibrato.rate, 0.1, 12, "vibrato rate");
       bounded(voice.vibrato.depth, 0, 50, "vibrato depth");
@@ -469,6 +513,13 @@ var __RuneAsciiAudio = (() => {
       bounded(voice.vibrato.attack, 0, 5, "vibrato attack");
     }
     if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer) => layer.level > 0)) throw new Error("Voice needs 1-8 audible layers");
+    if (voice.fm) {
+      bounded(voice.fm.ratio, 0.125, 16, "modulator ratio");
+      bounded(voice.fm.depth, 0, 8, "modulator depth");
+      validateEnvelope(voice.fm.envelope);
+      if (!voice.layers.some((layer) => layer.kind === "oscillator" && layer.level > 0))
+        throw new Error("Voice FM needs an oscillator layer with a positive level");
+    }
     for (const layer of voice.layers) {
       if (layer.kind !== "noise" && layer.kind !== "oscillator") throw new Error("Unknown voice layer");
       if (layer.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer.wave ?? ""))
@@ -515,20 +566,40 @@ var __RuneAsciiAudio = (() => {
     noiseBuffers.set(ctx, buffer);
     return buffer;
   }
-  function playModeledVoice(ctx, voice, frequency, time, gate, destination, chordGain = 1) {
+  function playModeledVoice(ctx, voice, frequency, time, gate, destination, chordGain = 1, bpm = 120) {
+    scheduleVoice(ctx, voice, frequency, time, gate, destination, chordGain, false, bpm);
+  }
+  function scheduleVoice(ctx, voice, frequency, time, gate, destination, chordGain, held, bpm) {
     if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
       throw new Error("Voice needs a positive finite pitch and note duration");
     const amplitude = ctx.createGain();
     envelope(amplitude.gain, voice.envelope, time, gate, voice.volume * chordGain);
     amplitude.connect(destination);
     const nodes = [amplitude];
-    const rootFilter = voice.filter ? makeFilter(ctx, voice.filter, time, gate) : null;
-    if (rootFilter) {
-      rootFilter.connect(amplitude);
-      nodes.push(rootFilter);
-    }
+    const modulators = [];
+    const addFilter = (def, target) => {
+      const filter = makeFilter(ctx, def, time, gate);
+      filter.connect(target);
+      nodes.push(filter);
+      if (def.lfo && (def.lfo.depth ?? 1) > 0) {
+        const modulator = ctx.createOscillator();
+        const amount = ctx.createGain();
+        modulator.type = def.lfo.wave ?? "sine";
+        modulator.frequency.setValueAtTime(filterLfoRate(def.lfo, bpm), time);
+        amount.gain.setValueAtTime((def.lfo.depth ?? 1) * 1200, time);
+        modulator.connect(amount);
+        amount.connect(filter.detune);
+        modulators.push(modulator);
+        nodes.push(amount);
+      }
+      return filter;
+    };
+    const effectsOutput = voice.effects ? addFilter(voice.effects.filter, amplitude) : amplitude;
+    const root = voice.filter ? addFilter(voice.filter, effectsOutput) : effectsOutput;
     const sources = [];
     const oscillators = [];
+    let carrierPitch = 0;
+    const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
     const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
     const end = time + gate + voice.envelope.release + 5e-3;
     for (const layer of voice.layers) {
@@ -541,6 +612,7 @@ var __RuneAsciiAudio = (() => {
         const oscillator = ctx.createOscillator();
         oscillator.type = layer.wave;
         oscillator.frequency.setValueAtTime(pitch, time);
+        if (!oscillators.length) carrierPitch = pitch;
         oscillators.push(oscillator);
         source = oscillator;
       } else {
@@ -551,22 +623,36 @@ var __RuneAsciiAudio = (() => {
       }
       const level = ctx.createGain();
       const env = layer.envelope ? voice.envelopes[layer.envelope] : void 0;
-      if (env) envelope(level.gain, env, time, gate, layer.level / total);
-      else level.gain.setValueAtTime(layer.level / total, time);
+      if (env) {
+        envelope(level.gain, env, time, gate, layer.level / total);
+        if (held) gates.push({ param: level.gain, env, peak: layer.level / total });
+      } else level.gain.setValueAtTime(layer.level / total, time);
       if (layer.filter) {
-        const filter = makeFilter(ctx, layer.filter, time, gate);
-        source.connect(filter);
-        filter.connect(level);
-        nodes.push(filter);
+        source.connect(addFilter(layer.filter, level));
       } else source.connect(level);
-      level.connect(rootFilter ?? amplitude);
+      level.connect(root);
       nodes.push(level);
       sources.push(source);
     }
+    const fm = voice.fm;
+    const modulatorPitch = carrierPitch * (fm?.ratio ?? 0);
+    if (fm && oscillators.length && modulatorPitch < ctx.sampleRate * 0.45) {
+      const deviation = Math.min(fm.depth * modulatorPitch, ctx.sampleRate * 0.48 - carrierPitch);
+      if (deviation > 0) {
+        const modulator = ctx.createOscillator();
+        modulator.frequency.setValueAtTime(modulatorPitch, time);
+        const depth = ctx.createGain();
+        envelope(depth.gain, fm.envelope, time, gate, deviation);
+        if (held) gates.push({ param: depth.gain, env: fm.envelope, peak: deviation });
+        modulator.connect(depth);
+        depth.connect(oscillators[0].frequency);
+        nodes.push(depth);
+        modulators.push(modulator);
+      }
+    }
     const vibrato = voice.vibrato;
-    let modulator = null;
     if (vibrato && vibrato.depth > 0 && vibrato.delay < gate && oscillators.length) {
-      modulator = ctx.createOscillator();
+      const modulator = ctx.createOscillator();
       modulator.type = "sine";
       modulator.frequency.setValueAtTime(vibrato.rate, time);
       const depth = ctx.createGain();
@@ -578,13 +664,16 @@ var __RuneAsciiAudio = (() => {
       modulator.connect(depth);
       for (const oscillator of oscillators) depth.connect(oscillator.detune);
       nodes.push(depth);
+      modulators.push(modulator);
+    }
+    for (const modulator of modulators) {
       modulator.start(time);
       modulator.stop(end);
     }
     let pending = sources.length;
     const cleanup = () => {
       for (const node of nodes) node.disconnect();
-      modulator?.disconnect();
+      for (const modulator of modulators) modulator.disconnect();
     };
     if (!pending) {
       cleanup();
@@ -598,6 +687,27 @@ var __RuneAsciiAudio = (() => {
       source.start(time);
       source.stop(end);
     }
+    if (!held) return;
+    let released = false;
+    return () => {
+      const now = ctx.currentTime;
+      if (released || now >= time + gate || pending === 0) return;
+      released = true;
+      const age = Math.max(0, now - time);
+      for (const { param, env, peak } of gates) {
+        const value = age < env.attack ? age / env.attack : age < env.attack + env.decay ? 1 - (1 - env.sustain) * (age - env.attack) / env.decay : env.sustain;
+        if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(now);
+        else {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(peak * value, now);
+        }
+        const release = Math.max(5e-3, env.release);
+        param.linearRampToValueAtTime(0, now + release);
+      }
+      const stop = now + Math.max(5e-3, voice.envelope.release) + 5e-3;
+      for (const source of sources) source.stop(stop);
+      for (const modulator of modulators) modulator.stop(stop);
+    };
   }
 
   // src/audio.ts
@@ -683,7 +793,7 @@ var __RuneAsciiAudio = (() => {
   var modeledVoiceTailEnd = 0;
   var musicSchedulerTimer = null;
   var musicMasterGain = null;
-  var musicEffectsBus = null;
+  var musicRouting = null;
   var clearFadingMusic;
   var musicVolume = 0.2;
   var musicTempoBpm = 128;
@@ -761,10 +871,10 @@ var __RuneAsciiAudio = (() => {
       return;
     }
     const fade = Number.isFinite(fadeSeconds) ? Math.min(5, Math.max(0, fadeSeconds)) : 0;
-    const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, effects: musicEffectsBus } : null;
+    const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, routing: musicRouting } : null;
     if (outgoing) {
       musicMasterGain = null;
-      musicEffectsBus = null;
+      musicRouting = null;
     }
     stopMusic();
     activeMusicTrackName = key;
@@ -874,7 +984,7 @@ var __RuneAsciiAudio = (() => {
     }
     return curve;
   }
-  function buildMusicEffectsBus(ctx, def, channels, destination) {
+  function buildMusicEffectsBus(ctx, def, channels, destination, timing) {
     const fx = def.effects || {};
     const reverbConfig = fx.reverb || def.reverb;
     const delayConfig = fx.delay || def.delay;
@@ -887,32 +997,70 @@ var __RuneAsciiAudio = (() => {
     }
     const nodesToClean = [];
     const lfoNodes = [];
-    const dryBus = ctx.createGain();
-    dryBus.gain.setValueAtTime(1, ctx.currentTime);
-    nodesToClean.push(dryBus);
-    let insertHead = dryBus;
-    if (filterConfig && typeof ctx.createBiquadFilter === "function") {
-      const fNode = ctx.createBiquadFilter();
-      fNode.type = filterConfig.type || "lowpass";
-      const cutoff = filterConfig.cutoff || filterConfig.frequency || 4e3;
-      fNode.frequency.setValueAtTime(Math.max(20, Math.min(2e4, cutoff)), ctx.currentTime);
-      const q = filterConfig.q || filterConfig.resonance || 1;
-      fNode.Q.setValueAtTime(Math.max(0.1, q), ctx.currentTime);
-      insertHead.connect(fNode);
-      insertHead = fNode;
-      nodesToClean.push(fNode);
-    }
-    if (crushConfig && typeof ctx.createWaveShaper === "function") {
-      const wsNode = ctx.createWaveShaper();
-      const bits = crushConfig.bits !== void 0 ? crushConfig.bits : 8;
-      const drive = crushConfig.drive !== void 0 ? crushConfig.drive : 0;
-      wsNode.curve = generateBitcrushCurve(bits, drive);
-      wsNode.oversample = "none";
-      insertHead.connect(wsNode);
-      insertHead = wsNode;
-      nodesToClean.push(wsNode);
-    }
-    insertHead.connect(destination);
+    let filterPhase;
+    const tempoHandlers = [];
+    const amountFor = (channel, effect, config) => {
+      if (!config) return 0;
+      const sends = trackFx[channel];
+      const override = sends?.[effect] ?? (effect === "crush" ? sends?.drive : void 0);
+      if (override !== void 0) return Math.max(0, Math.min(1, override));
+      const selected = config.channels ?? config.tracks ?? fx.channels;
+      return !selected || selected.includes(channel) ? 1 : 0;
+    };
+    const inserts = /* @__PURE__ */ new Map();
+    const insertInput = (filtered, crushed) => {
+      const key = Number(filtered) + Number(crushed) * 2;
+      const cached = inserts.get(key);
+      if (cached) return cached;
+      const input = ctx.createGain();
+      inserts.set(key, input);
+      nodesToClean.push(input);
+      let head = input;
+      if (filtered && filterConfig && typeof ctx.createBiquadFilter === "function") {
+        const node = ctx.createBiquadFilter();
+        node.type = filterConfig.type ?? "lowpass";
+        const cutoff = filterConfig.cutoff ?? filterConfig.frequency ?? 4e3;
+        node.frequency.setValueAtTime(Math.max(20, Math.min(2e4, cutoff)), ctx.currentTime);
+        node.Q.setValueAtTime(Math.max(0.1, filterConfig.q ?? filterConfig.resonance ?? 1), ctx.currentTime);
+        const modulation = filterConfig.lfo;
+        const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
+        if (modulation && depth > 0 && node.detune && typeof ctx.createOscillator === "function") {
+          const lfo = ctx.createOscillator();
+          lfo.type = modulation.wave ?? "sine";
+          const synced = filterLfoDivision(modulation.division);
+          const start = synced ? timing?.start ?? ctx.currentTime : ctx.currentTime;
+          const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
+          lfo.frequency.setValueAtTime(rate, start);
+          const amount = ctx.createGain();
+          amount.gain.setValueAtTime(depth * 1200, ctx.currentTime);
+          lfo.connect(amount);
+          amount.connect(node.detune);
+          lfo.start(start);
+          filterPhase ?? (filterPhase = (time = ctx.currentTime) => time < start ? void 0 : (time - start) * rate % 1);
+          if (synced) {
+            tempoHandlers.push((scheduledUntil, mark) => {
+              lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
+              if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
+            });
+          }
+          lfoNodes.push(lfo);
+          nodesToClean.push(amount);
+        }
+        head.connect(node);
+        head = node;
+        nodesToClean.push(node);
+      }
+      if (crushed && crushConfig && typeof ctx.createWaveShaper === "function") {
+        const node = ctx.createWaveShaper();
+        node.curve = generateBitcrushCurve(crushConfig.bits ?? 8, crushConfig.drive ?? 0);
+        node.oversample = "none";
+        head.connect(node);
+        head = node;
+        nodesToClean.push(node);
+      }
+      head.connect(destination);
+      return input;
+    };
     let delayInput = null;
     if (delayConfig && typeof ctx.createDelay === "function") {
       delayInput = ctx.createGain();
@@ -996,67 +1144,28 @@ var __RuneAsciiAudio = (() => {
       chorusWet.connect(destination);
       nodesToClean.push(cd, lfoGain, chorusWet);
     }
-    const masterInput = ctx.createGain();
-    masterInput.gain.setValueAtTime(1, ctx.currentTime);
-    masterInput.connect(dryBus);
-    nodesToClean.push(masterInput);
+    const masterInput = insertInput(amountFor("", "filter", filterConfig) > 0, amountFor("", "crush", crushConfig) > 0);
     const channelGains = {};
-    for (const ch of channels) {
-      const cg = ctx.createGain();
-      cg.gain.setValueAtTime(1, ctx.currentTime);
-      cg.connect(dryBus);
-      nodesToClean.push(cg);
-      const chFx = trackFx[ch] || {};
-      if (delayInput) {
-        let dSend = 0;
-        if (chFx.delay !== void 0) {
-          dSend = chFx.delay;
-        } else if (delayConfig?.tracks) {
-          dSend = delayConfig.tracks.includes(ch) ? 1 : 0;
-        } else {
-          dSend = ch === "drums" || ch === "bass" ? 0 : 1;
-        }
-        if (dSend > 0) {
-          const sg = ctx.createGain();
-          sg.gain.setValueAtTime(dSend, ctx.currentTime);
-          cg.connect(sg);
-          sg.connect(delayInput);
-          nodesToClean.push(sg);
-        }
+    for (const channel of channels) {
+      const gain = ctx.createGain();
+      gain.connect(insertInput(amountFor(channel, "filter", filterConfig) > 0, amountFor(channel, "crush", crushConfig) > 0));
+      nodesToClean.push(gain);
+      const sends = [
+        { name: "delay", input: delayInput, config: delayConfig },
+        { name: "reverb", input: revInput, config: reverbConfig },
+        { name: "chorus", input: chorusInput, config: chorusConfig }
+      ];
+      for (const { name, input, config } of sends) {
+        if (!input) continue;
+        const amount = amountFor(channel, name, config);
+        if (amount <= 0) continue;
+        const send = ctx.createGain();
+        send.gain.setValueAtTime(amount, ctx.currentTime);
+        gain.connect(send);
+        send.connect(input);
+        nodesToClean.push(send);
       }
-      if (revInput) {
-        let rSend = 0;
-        if (chFx.reverb !== void 0) {
-          rSend = chFx.reverb;
-        } else if (reverbConfig?.tracks) {
-          rSend = reverbConfig.tracks.includes(ch) ? 1 : 0;
-        } else {
-          rSend = ch === "bass" ? 0.05 : ch === "drums" ? 0.25 : 1;
-        }
-        if (rSend > 0) {
-          const sg = ctx.createGain();
-          sg.gain.setValueAtTime(rSend, ctx.currentTime);
-          cg.connect(sg);
-          sg.connect(revInput);
-          nodesToClean.push(sg);
-        }
-      }
-      if (chorusInput) {
-        let cSend = 0;
-        if (chFx.chorus !== void 0) {
-          cSend = chFx.chorus;
-        } else {
-          cSend = ch === "drums" || ch === "bass" ? 0 : 0.8;
-        }
-        if (cSend > 0) {
-          const sg = ctx.createGain();
-          sg.gain.setValueAtTime(cSend, ctx.currentTime);
-          cg.connect(sg);
-          sg.connect(chorusInput);
-          nodesToClean.push(sg);
-        }
-      }
-      channelGains[ch] = cg;
+      channelGains[channel] = gain;
     }
     const cleanup = () => {
       for (const lfo of lfoNodes) {
@@ -1080,7 +1189,68 @@ var __RuneAsciiAudio = (() => {
       masterInput,
       channelGains,
       lfoNodes,
+      filterPhase,
+      syncFilterTempo: (until, mark) => tempoHandlers.forEach((update) => update(until, mark)),
       cleanup
+    };
+  }
+  function createMusicRouting(ctx, destination, channels) {
+    const outputs = Object.fromEntries(channels.map((channel) => [channel, ctx.createGain()]));
+    const postMix = ctx.createGain();
+    let trackBus = null;
+    let masterBus = null;
+    let lastTracks;
+    let lastMaster;
+    function apply(def, start, clock) {
+      const timing = { start, bpm: clock.tempoAt(start) };
+      const trackKey = JSON.stringify([
+        def.effects,
+        def.track_effects,
+        def.filter,
+        def.crush,
+        def.delay,
+        def.reverb,
+        def.chorus
+      ]);
+      const masterKey = JSON.stringify(def.master_effects ?? null);
+      const changes = clock.pendingTempoChanges(start);
+      const syncPending = (bus) => {
+        for (const mark of changes) bus?.syncFilterTempo?.(mark.time - 1e-6, mark);
+      };
+      if (masterKey !== lastMaster) {
+        const next = buildMusicEffectsBus(ctx, { effects: def.master_effects }, ["master"], destination, timing);
+        syncPending(next);
+        postMix.disconnect();
+        postMix.connect(next?.channelGains.master ?? destination);
+        masterBus?.cleanup();
+        masterBus = next;
+        lastMaster = masterKey;
+      }
+      if (trackKey !== lastTracks) {
+        const next = buildMusicEffectsBus(ctx, def, channels, postMix, timing);
+        syncPending(next);
+        for (const [channel, input] of Object.entries(outputs)) {
+          input.disconnect();
+          input.connect(next?.channelGains[channel] ?? postMix);
+        }
+        trackBus?.cleanup();
+        trackBus = next;
+        lastTracks = trackKey;
+      }
+    }
+    return {
+      outputs,
+      apply,
+      syncFilterTempo(until, mark) {
+        trackBus?.syncFilterTempo?.(until, mark);
+        masterBus?.syncFilterTempo?.(until, mark);
+      },
+      cleanup() {
+        for (const input of Object.values(outputs)) input.disconnect();
+        postMix.disconnect();
+        trackBus?.cleanup();
+        masterBus?.cleanup();
+      }
     };
   }
   function startMusicAtBeat(ctx, trackName, startBeat, startTime = ctx.currentTime + 0.05, fade = 0) {
@@ -1106,9 +1276,12 @@ var __RuneAsciiAudio = (() => {
       musicMasterGain.gain.setValueAtTime(musicVolume, ctx.currentTime);
     }
     musicMasterGain.connect(audioOutput(ctx));
-    const def = registeredMusic[trackName];
-    musicEffectsBus = def ? buildMusicEffectsBus(ctx, def, Object.keys(tracksState), musicMasterGain) : null;
     musicClock = new MusicClock(startTime, musicTempoBpm, beat);
+    musicRouting = createMusicRouting(ctx, musicMasterGain, Object.keys(tracksState));
+    musicRouting.apply(registeredMusic[trackName], startTime, musicClock);
+    for (const [channel, track] of Object.entries(tracksState)) {
+      if (track.muted) musicRouting.outputs[channel].gain.setValueAtTime(0, ctx.currentTime);
+    }
     audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
     audioSync.onPlay({ ...timing, track: trackName, tempo: musicTempoBpm, startTime, startBeat: beat, clock: musicClock });
     scheduleMusicTicks();
@@ -1140,7 +1313,7 @@ var __RuneAsciiAudio = (() => {
     let timer;
     function dispose() {
       clearTimeout(timer);
-      outgoing.effects?.cleanup();
+      outgoing.routing?.cleanup();
       outgoing.gain.disconnect();
       clearFadingMusic = void 0;
     }
@@ -1152,10 +1325,8 @@ var __RuneAsciiAudio = (() => {
     clearFadingMusic = dispose;
   }
   function disconnectMusicGain() {
-    if (musicEffectsBus) {
-      musicEffectsBus.cleanup();
-      musicEffectsBus = null;
-    }
+    musicRouting?.cleanup();
+    musicRouting = null;
     if (!musicMasterGain) return;
     musicMasterGain.disconnect();
     musicMasterGain = null;
@@ -1186,7 +1357,7 @@ var __RuneAsciiAudio = (() => {
     const { totalBeats: songTotalBeats } = musicTiming(activeMusicTrackName);
     let allFinished = true;
     for (const [trackKey, track] of Object.entries(tracksState)) {
-      if (!track || !track.events.length || track.muted) continue;
+      if (!track || !track.events.length) continue;
       while (true) {
         if (track.index >= track.events.length) {
           if (musicLoop) {
@@ -1204,9 +1375,9 @@ var __RuneAsciiAudio = (() => {
         const event = track.events[track.index];
         const remainingBeats = event.beats - (track.elapsedInNote ?? 0);
         const eventDurationSec = clock.timeAt(track.nextBeat + remainingBeats) - eventTime;
-        if (!event.isRest && eventTime >= ctx.currentTime - 0.05) {
-          const targetDest = musicEffectsBus ? musicEffectsBus.channelGains[trackKey] || musicEffectsBus.masterInput : musicMasterGain;
-          scheduleTrackNote(ctx, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument);
+        if (!track.muted && !event.isRest && eventTime >= ctx.currentTime - 0.05) {
+          const targetDest = musicRouting?.outputs[trackKey] ?? musicMasterGain;
+          scheduleTrackNote(ctx, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument, track.voice);
         }
         track.nextBeat += remainingBeats;
         track.elapsedInNote = 0;
@@ -1220,7 +1391,7 @@ var __RuneAsciiAudio = (() => {
       stopMusic();
     }
   }
-  function scheduleTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride) {
+  function scheduleTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride) {
     audioSync.enqueueNote({
       channel,
       stepId: event.stepId ?? -1,
@@ -1230,13 +1401,13 @@ var __RuneAsciiAudio = (() => {
       beat: 0,
       bar: 1
     });
-    playTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride);
+    playTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride);
     if (instrumentOverride?.startsWith("voice:") && activeMusicTrackName) {
-      const voice = registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()] ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
+      const voice = voiceOverride ?? registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()] ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
       if (voice) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + voice.envelope.release + 5e-3);
     }
   }
-  function playTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride) {
+  function playTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride, bpm = musicClock?.tempoAt(time) ?? musicTempoBpm) {
     const isDrumChannel = channel === "drums" || instrumentOverride === "drums" || event.isDrum;
     const pitchesToPlay = event.pitches && event.pitches.length > 0 ? event.pitches : [event.pitch];
     const chordGainMultiplier = 1 / Math.sqrt(Math.max(1, pitchesToPlay.length));
@@ -1281,9 +1452,9 @@ var __RuneAsciiAudio = (() => {
       const inst = instrumentOverride || (channel === "bass" ? "triangle" : "square");
       if (inst.startsWith("voice:")) {
         const name = inst.slice(6).toLowerCase();
-        const voice = (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name] : void 0) ?? registeredVoices.get(name);
+        const voice = voiceOverride ?? (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name] : void 0) ?? registeredVoices.get(name);
         if (!voice) throw new Error(`Unknown music voice: ${name}`);
-        playModeledVoice(ctx, voice, freq, time, durationSec, destination, chordGainMultiplier);
+        playModeledVoice(ctx, voice, freq, time, durationSec, destination, chordGainMultiplier, bpm);
         continue;
       }
       const osc = ctx.createOscillator();

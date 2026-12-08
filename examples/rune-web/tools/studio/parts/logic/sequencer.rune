@@ -1,0 +1,255 @@
+@Logic/studio
+
+state:
+    studio_voices = ["lead", "bass", "chords", "drums"]
+    studio_patterns = null
+    active_steps = []
+    studio_tracks = {}
+    studio_instruments = {}
+    studio_playing_patterns = {}
+    studio_score_text = ""
+
+computed:
+    active_instrument = voice_instrument(active_voice)
+    view_ticks = (selected_bar > 0 ? 1 : bars) * bar_ticks
+    studio_timeline_width = view_ticks * 30
+    studio_strip_width = view_ticks * 48
+    studio_strip_height = len(studio_patterns[active_voice] ?? [""]) * 88 - 4
+    studio_source = studio_code()
+    grid_view_version = json.stringify([studio_patterns != null, visible_score, time_signature, selected_bar, active_voice, studio_note_tool, studio_selected_notes, selected_step_id, studio_timeline_width])
+    strip_view_version = json.stringify([studio_patterns != null, visible_score, time_signature, selected_bar, active_voice, studio_strip_width, studio_strip_height])
+
+func voice_instrument(voice):
+    match voice:
+        "bass":
+            return bass_instrument
+        "chords":
+            return chords_instrument
+        "drums":
+            return drums_instrument
+        _:
+            return lead_instrument
+
+func measure_ticks(signature):
+    return signature.startsWith("3/") ? 12 : 16
+
+func score_channel(voice, lane):
+    return lane == 0 ? voice : voice + "_studio_" + lane
+
+action refreshStudioArrangement:
+    local ticks = measure_ticks(time_signature)
+    studio_patterns = {
+        "lead": score.patterns(lead_track, ticks, bars),
+        "bass": score.patterns(bass_track, ticks, bars),
+        "chords": score.patterns(chords_track, ticks, bars),
+        "drums": score.patterns(drums_track, ticks, bars)
+    }
+    local tracks = {}
+    for voice in studio_voices:
+        local patterns = studio_patterns[voice]
+        for pattern, lane in patterns:
+            tracks[score_channel(voice, lane)] = pattern
+    studio_tracks = tracks
+    local score_text = ""
+    for voice in studio_voices:
+        score_text = score_text + "\n" + voice + ":\n    " + tracks[voice] + "\n"
+    for channel in keys(tracks):
+        if !studio_voices.includes(channel):
+            score_text = score_text + "\n" + channel + ":\n    " + tracks[channel] + "\n"
+    studio_score_text = score_text
+    call refreshStudioInstruments
+    call syncEditorNotes
+    call refreshStudioMix
+
+action refreshStudioInstruments:
+    local instruments = {}
+    for voice in studio_voices:
+        local instrument = voice_instrument(voice)
+        for pattern, lane in studio_patterns[voice] ?? []:
+            instruments[score_channel(voice, lane)] = instrument
+    studio_instruments = instruments
+    local used =
+        studio_custom_voices.filter(voice=>values(instruments).includes("voice:" + voice.name))
+    local definitions = {}
+    for voice in used:
+        definitions[voice.name] = voice.definition
+    studio_voice_definitions = definitions
+    studio_voice_export = used.map(voice => voice.source).join("\n")
+
+func format_studio_rack(name, rack):
+    local text = "@AudioEffects/" + name + "\n"
+    for key in keys(rack):
+        text = text + key + " = " + json.stringify(rack[key]) + "\n"
+    return text + "\n"
+
+func studio_code():
+    local prefix = "# " + song_title + " — Generated with Rune Studio\n\n"
+    if studio_voice_export != "":
+        prefix = prefix + studio_voice_export + "\n"
+    local routes = ""
+    if len(keys(studio_routing.track)) > 0:
+        local name = selected_song + "/tracks"
+        prefix = prefix + format_studio_rack(name, studio_routing.track)
+        routes = routes + "effects = " + json.stringify(name) + "\ntrack_effects = " + json.stringify(studio_routing.sends) + "\n"
+    if len(keys(studio_routing.master)) > 0:
+        local name = selected_song + "/master"
+        prefix = prefix + format_studio_rack(name, studio_routing.master)
+        routes = routes + "master_effects = " + json.stringify(name) + "\n"
+    return prefix + "@Music/" + selected_song + "\ntype = 8bit\ntempo = " + tempo + "\ntime_signature = " + time_signature + "\nbars = " + bars + "\nloop = true\nvolume = " + (volume / 100) + "\ninstruments = " + json.stringify(studio_instruments) + "\n" + routes + studio_score_text
+
+action registerStudioSong:
+    if studio_patterns == null:
+        call refreshStudioArrangement
+    local extra = {}
+    for channel in keys(studio_tracks):
+        if channel != "lead" and channel != "bass" and channel != "drums":
+            extra[channel] = studio_tracks[channel]
+    music.compose_song(
+        selected_song,
+        {
+            "music_type": "8bit",
+            "tempo": tempo,
+            "time_signature": time_signature,
+            "bars": bars,
+            "loop_track": true,
+            "volume": volume / 100,
+            "effects": studio_routing.track,
+            "master_effects": studio_routing.master,
+            "track_effects": studio_routing.sends,
+            "lead": studio_tracks.lead,
+            "bass": studio_tracks.bass,
+            "drums": studio_tracks.drums,
+            "tracks": extra,
+            "instruments": studio_instruments,
+            "voices": studio_voice_definitions
+        }
+    )
+
+action startStudioPlayback(beat):
+    call registerStudioSong
+    studio_playing_patterns = studio_patterns
+    music.play(selected_song, beat)
+    call syncStudioMutes
+
+func grid_pitch_row(pitch):
+    local name = pitch.toUpperCase()
+    local flats = {"BB": "A#", "AB": "G#", "GB": "F#", "EB": "D#", "DB": "C#"}
+    local sharp = flats[name.slice(0, 2)]
+    if sharp != null:
+        name = sharp + name.slice(2)
+    local row = piano_pitches.indexOf(name)
+    if row >= 0:
+        return row
+    local octave = to_number(name.slice(len(name) - 1), -1)
+    if octave >= 5:
+        return 0
+    if octave == 4:
+        return 8
+    if octave == 3:
+        return 15
+    return octave >= 0 ? 27 : 12
+
+func grid_pitch_class(pitch):
+    if pitch.includes("1") or pitch.includes("2"):
+        return "step-bass"
+    if pitch.includes("3"):
+        return "step-mid-low"
+    if pitch.includes("4"):
+        return "step-mid"
+    if pitch.includes("5"):
+        return "step-high"
+    if drum_pitches.includes(pitch):
+        return "step-" + pitch
+    return "step-note"
+
+func grid_length(ticks):
+    match ticks:
+        16:
+            return "1/1"
+        8:
+            return "1/2"
+        4:
+            return "1/4"
+        2:
+            return "1/8"
+        1:
+            return "1/16"
+        _:
+            return ticks + "/16"
+
+func studio_note_steps(pattern, lane, channel, view_bar, measure):
+    local result = []
+    local bar = 1
+    local tick = 0
+    for token, index in pattern.split(" "):
+        if token == "|":
+            bar = bar + 1
+            tick = 0
+            if view_bar == 0 and lane == 0:
+                result.push(
+                    {
+                        "is_bar": true,
+                        "lane": lane,
+                        "bar_num": bar,
+                        "len_label": "BAR " + bar,
+                        "matrix_left": (bar - 1) * measure * 30,
+                        "strip_left": (bar - 1) * measure * 48
+                    }
+                )
+        else:
+            local pitch = token.split(":")[0]
+            local ticks = score.note_ticks(token, measure)
+            if pitch != "-" and (view_bar == 0 or bar == view_bar):
+                local pitch_name = pitch.toLowerCase()
+                local is_drum = ["hihat", "snare", "kick", "crash", "tom"].includes(pitch_name)
+                local row = is_drum
+                    ? (["hihat", "crash"].includes(pitch_name) ? 0: (["snare", "tom"].includes(pitch_name) ? 1: 2))
+                    : grid_pitch_row(pitch)
+                local column = (view_bar == 0 ? (bar - 1) * measure : 0) + tick
+                result.push(
+                    {
+                        "id": lane * 1000 + index,
+                        "channel": channel,
+                        "token_index": index,
+                        "lane": lane,
+                        "note": pitch,
+                        "chord_notes": [pitch],
+                        "pitch_class": grid_pitch_class(pitch),
+                        "pitch_row": row,
+                        "bar_num": bar,
+                        "step_num": tick + 1,
+                        "len_label": grid_length(ticks),
+                        "beats": ticks / 4,
+                        "matrix_top": row * (is_drum ? 48: 28) + 2,
+                        "matrix_left": column * 30,
+                        "matrix_bar_left": tick * 30,
+                        "matrix_width": ticks * 30 - 4,
+                        "strip_left": column * 48,
+                        "strip_top": lane * 88,
+                        "strip_width": ticks * 48 - 4,
+                        "can_shorten": ticks > 1
+                    }
+                )
+            tick = tick + ticks
+    return result
+
+action syncEditorNotes:
+    studio_selected_notes = {}
+    local measure = measure_ticks(time_signature)
+    local steps = []
+    local patterns = studio_patterns[active_voice] ?? []
+    for pattern, lane in patterns:
+        local channel = score_channel(active_voice, lane)
+        local lane_steps = studio_note_steps(pattern, lane, channel, selected_bar, measure)
+        for step in lane_steps:
+            steps.push(step)
+    local notes = steps.filter(step => !step.is_bar)
+    local onsets = {}
+    for step in notes:
+        onsets[step.bar_num + ":" + step.pitch_row + ":" + step.step_num] = true
+    for step in notes:
+        local key = step.bar_num + ":" + step.pitch_row + ":"
+        local next = range(step.step_num + 1, measure + 1).find(index => onsets[key + index])
+        step.stretch_limit = (next ?? (measure + 1)) - step.step_num
+        step.can_stretch = step.stretch_limit > round(step.beats * 4)
+    active_steps = steps

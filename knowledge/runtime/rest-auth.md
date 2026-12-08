@@ -70,18 +70,18 @@ run:
 - Individual `@GraphQL/Query` and `@GraphQL/Mutation` sections accept `roles = [...]` and `scopes = [...]`. Unauthorized callers receive a GraphQL `"Forbidden"` error without executing the resolver steps.
 - `@App rate_limit` enforces rate limiting and `X-RateLimit-*` / `Retry-After` headers on `/graphql` (returning `429 Too Many Requests` when exceeded).
 - `@vectrune/rune-emulator` (`runtime/rune-emulator/src/engine/graphql_lite.ts`) and **Rune API Studio** (via the **REST | GraphQL** switcher in the top bar) support GraphQL resolvers, SDL export, `@Memory` collections, and live GraphQL Console testing in the browser.
-- See `tests/graphql_auth_and_rate_limit.rs` and `examples/rune-web/api_studio/api_studio.logic.test.rune` for executable verification.
+- See `tests/graphql_auth_and_rate_limit.rs` and `examples/rune-web/tools/api_studio/api_studio.logic.test.rune` for executable verification.
 
 ## OpenAPI 3.0 & Visual Builder
 
 - `/openapi.json` automatically emits `components.securitySchemes` for all configured `@Authentication` blocks, per-route `security`, `PATCH` request bodies, and `401` / `403` / `429` responses.
 - **Browser Emulator Parity**: `@vectrune/rune-emulator` (`runtime/rune-emulator/src/engine/auth.ts`, `runtime/rune-emulator/src/rest.ts`) mirrors all 7 auth schemes (including HS256 JWT minting/verification, HMAC-SHA256, Basic `sha256:`, cookies), RBAC/scopes, CORS, and rate limiting synchronously in the browser and is exposed to Rune-Web via `rune.emulate(source, req)` / `rune.emulate_reset()` (`runtime/rune-web/src/emulator.ts`).
-- **Rune API Studio** (`examples/rune-web/api_studio/api_studio.rune`, hosted at `/api-studio/`) executes the live generated `.rune` directly through `rune.emulate(...)` in its **Try It** tester.
-- See `tests/rest_auth_and_rate_limit.rs` and `examples/rune-web/api_studio/api_studio.logic.test.rune` for executable verification.
+- **Rune API Studio** (`examples/rune-web/tools/api_studio/api_studio.rune`, hosted at `/api-studio/`) executes the live generated `.rune` directly through `rune.emulate(...)` in its **Try It** tester.
+- See `tests/rest_auth_and_rate_limit.rs` and `examples/rune-web/tools/api_studio/api_studio.logic.test.rune` for executable verification.
 
 ### Try the Secure Orders example
 
-Run `vectrune examples/rune-web/api_studio/api_studio.rune` and open
+Run `vectrune examples/rune-web/tools/api_studio/api_studio.rune` and open
 `http://localhost:3003/`. Select **Secure Orders** and open **Try It · Live Tester**.
 The quick demos show anonymous rejection (401), a successful request (200), a
 missing role (403), and a burst that exceeds the route limit (429). The browser

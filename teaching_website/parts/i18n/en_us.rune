@@ -147,7 +147,7 @@ SiteMenu {
     tools = "Tools"
     api_reference = "Language & API reference"
     studios_title = "Build right in your browser"
-    studios_description = "Three full-featured studios authored entirely in declarative .rune — no install required."
+    studios_description = "Build APIs, create 3D models, compose music, and design synth voices in your browser."
     studio_api_tag = "New · REST + Auth"
     studio_api_title = "Rune API Studio"
     studio_api_desc = "Design typed REST endpoints, configure 7 native auth schemes (JWT, OAuth2, API Key, Basic, Bearer, HMAC, Cookie), RBAC/scopes, and rate limits, then test live and export .rune + OpenAPI 3.0."
@@ -538,6 +538,12 @@ Studio {
     try_it = "Press Space to play or pause. Drag the parked playhead to set the start, and stack pitches in one column to build a chord."
 }
 
+VoiceModeler {
+    title = "Voice Modeler"
+    description = "Design synth patches with FM and effects, play the piano roll, and sequence your own drum kit."
+    standalone = "Open Voice Modeler"
+}
+
 ModelStudio {
     badge = "Pixel 3D Model Editor & Animator"
     title = "Rune Model Studio: Pixel-3D Editor & Animator"
@@ -817,7 +823,7 @@ Developer {
     logic_title = "JavaScript logic tests · 0.3.4"
     logic_text = "Use type = logic and page = studio to test the real Rune-Web actions. invoke calls an action with optional JSON arguments; assert checks state, derived values or recorded mock effects. Native and logic tests run together by default. Each logic test gets a fresh JavaScript runtime, with optional setup and teardown."
     logic_limits = "This first runner supports synchronous actions. DOM/layout, timers, asynchronous jobs, network mocks and shared logic fixtures remain future work. Use the Playwright companion for actual browser interactions. The examples below run from the Vectrune repository."
-    cmd_12 = "vectrune test examples/rune-web/studio\nvectrune test examples/rune-web/studio --type logic --json"
+    cmd_12 = "vectrune test examples/rune-web/tools/studio\nvectrune test examples/rune-web/tools/studio --type logic --json"
 }
 
 MonsterCity {

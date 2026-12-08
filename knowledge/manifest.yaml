@@ -28,11 +28,16 @@ pages:
     audience: [ai, human]
     sources:
       - src/apps/rune_web/voices.rs
+      - src/apps/rune_web/audio_effects.rs
+      - src/apps/rune_web/percussion.rs
       - runtime/rune-web/src/voice_synth.ts
       - runtime/rune-web/src/pixel/native_audio.ts
       - src/apps/pixel/native_audio.rs
       - tests/music_voices.rs
+      - tests/audio_effects.rs
+      - tests/percussion.rs
       - examples/games/evergreen/voices.rune
+      - examples/rune-web/tools/voice_modeler/voice_modeler.rune
   - id: runtime.mcp-servers
     path: runtime/mcp-servers.md
     kind: page
@@ -59,7 +64,7 @@ pages:
       - src/core/mod.rs
       - src/cli/developer.rs
       - tests/rest_auth_and_rate_limit.rs
-      - examples/rune-web/api_studio/api_studio.rune
+      - examples/rune-web/tools/api_studio/api_studio.rune
   - id: runtime.tiny-rune
     path: runtime/tiny-rest.md
     kind: page

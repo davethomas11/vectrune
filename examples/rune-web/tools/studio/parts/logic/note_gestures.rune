@@ -1,0 +1,124 @@
+@Logic/studio
+
+action ignoreNotePointer:
+    stop
+
+action beginNoteGesture(pointer, button, primary, x, y, shifted, id, resizing):
+    if button != 0 or !primary or studio_note_tool == "paste":
+        stop
+    local marquee = studio_note_tool == "select" or shifted
+    if !marquee and id < 0:
+        stop
+    local grid = dom.bounds("studio-matrix-notes")
+    if grid:
+        note_pointer = {
+            "id": pointer,
+            "note": id,
+            "resize": resizing,
+            "marquee": marquee,
+            "additive": shifted,
+            "x": x,
+            "y": y,
+            "local_x": x - grid.left,
+            "local_y": y - grid.top,
+            "active": false
+        }
+
+func note_destination(x, y, bounds):
+    local step = active_steps.find(item => item.id == note_pointer.note and note_step(item))
+    if !step:
+        return null
+    local dx = round((x - bounds.left - note_pointer.local_x) / 30)
+    local dy = round((y - bounds.top - note_pointer.local_y) / note_row_height)
+    local resizing = note_pointer.resize
+    local column = resizing
+        ? note_column(step)
+        : clamp(note_column(step) + dx, first_column, last_column)
+    local row = resizing ? step.pitch_row : clamp(step.pitch_row + dy, 0, len(note_pitches) - 1)
+    local pitch = row == step.pitch_row ? step.chord_notes[0] : note_pitches[row]
+    local bar = floor(column / bar_ticks) + 1
+    local tick = column % bar_ticks
+    local source = {"bar": step.bar_num, "tick": note_tick(step), "lane": step.lane}
+    local edit = {"bar": bar, "tick": tick, "pitch": pitch, "source": source}
+    if resizing:
+        edit.resizeBy = dx
+    return {"edit": edit, "left": (column - first_column) * 30, "top": row * note_row_height + 2}
+
+func note_rectangle(x, y, grid):
+    local viewport = dom.bounds("studio-matrix-viewport")
+    local keyboard = dom.bounds("studio-matrix-keys")
+    local start_x = note_pointer.local_x
+    local start_y = note_pointer.local_y
+    local end_x = clamp(x, keyboard.right, viewport.right) - grid.left
+    local end_y = clamp(y, viewport.top, viewport.bottom) - grid.top
+    return {
+        "left": min(start_x, end_x),
+        "right": max(start_x, end_x),
+        "top": min(start_y, end_y),
+        "bottom": max(start_y, end_y)
+    }
+
+action moveNoteGesture(pointer, x, y):
+    if !note_pointer or note_pointer.id != pointer:
+        stop
+    if !note_pointer.active:
+        local dy = note_pointer.resize ? 0 : abs(y - note_pointer.y)
+        if max(abs(x - note_pointer.x), dy) < 5:
+            stop
+        pointer.capture("studio-matrix-viewport", pointer)
+        note_pointer.active = true
+    local grid = dom.bounds("studio-matrix-notes")
+    if grid:
+        if note_pointer.marquee:
+            note_marquee = note_rectangle(x, y, grid)
+        else:
+            local target = note_destination(x, y, grid)
+            if target and (!note_preview or target.left != note_preview.left or target.top != note_preview.top or target.edit.resizeBy != note_preview.resize_by):
+                local result = score.place_note(visible_score, bar_ticks, bars, target.edit)
+                if result:
+                    note_preview = {
+                        "left": target.left,
+                        "top": target.top,
+                        "resize_by": target.edit.resizeBy,
+                        "width": result.ticks * 30 - 4,
+                        "blocked": !result.valid
+                    }
+
+action finishNoteGesture(pointer, x, y):
+    if !note_pointer or note_pointer.id != pointer:
+        stop
+    local grid = dom.bounds("studio-matrix-notes")
+    if grid and note_pointer.active:
+        if note_pointer.marquee:
+            local box = note_rectangle(x, y, grid)
+            local height = active_voice == "drums" ? 42 : 24
+            local picked = note_pointer.additive ? selected_notes() : []
+            for step in visible_notes():
+                if step.matrix_left < box.right and step.matrix_left + step.matrix_width > box.left and step.matrix_top < box.bottom and step.matrix_top + height > box.top:
+                    picked.push(step)
+            call setNoteSelection picked
+        else:
+            local target = note_destination(x, y, grid)
+            if target:
+                local edit = target.edit
+                local result = score.place_note(visible_score, bar_ticks, bars, edit)
+                if result.score != null:
+                    local resized = note_pointer.resize
+                    call commitNote result, edit.bar, edit.tick
+                    selected_note = edit.pitch
+                    status_message =
+                        (resized ? "Resized note in bar ": "Moved note to bar ") + edit.bar
+    call cancelNoteGesture
+
+action noteCaptureLost(pointer, target):
+    if target == "studio-matrix-viewport":
+        call cancelNotePointer pointer
+
+action cancelNotePointer(pointer):
+    if note_pointer and note_pointer.id == pointer:
+        call cancelNoteGesture
+
+action cancelNoteGesture:
+    note_pointer = null
+    note_preview = null
+    note_marquee = null

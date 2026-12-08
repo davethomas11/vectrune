@@ -1,0 +1,157 @@
+@Logic/voice_modeler
+aot = disabled
+
+state:
+    voice_sent_to_studio = false
+    ready = false
+    mode = "voice"
+    empty_pad = {"label": "", "custom": false}
+    patch = {}
+    effects = {}
+    layer = 0
+    voice_name = "aurora_pad"
+    preset_id = "aurora_pad"
+    saved_presets = []
+    voice_bpm = 104
+    voice_notice = "Ready"
+    voice_source_open = false
+    kit_source_open = false
+    voice_input = ""
+    voice_choices = []
+    voice_import_index = 0
+    voice_import_notice = ""
+    voice_file_request = 0
+    kit_name = "machine_kit"
+    pattern_name = ""
+    kit_bpm = 112
+    kit_notice = ""
+    kit_input = ""
+    kit_choices = []
+    kit_import_index = 0
+    kit_file_request = 0
+    pads = []
+    pad_index = 0
+    pad_type = "kick"
+    new_pad_name = ""
+    restored_beat = false
+    held_notes = {}
+    sequence_playing = false
+    piano_focus = "piano-step-12-0"
+    drum_focus = "drum-step-0-0"
+    lfo_visible = false
+    step_columns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    piano_pitches =
+        ["C4", "C#4", "D4", "D#4", "E4", "F4", "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5"]
+    piano_labels =
+        ["C4", "C♯4", "D4", "D♯4", "E4", "F4", "F♯4", "G4", "G♯4", "A4", "A♯4", "B4", "C5"]
+    piano_keys = "AWSEDFTGYHUJK"
+    piano_demo =
+        [[0, 4, 7], [], [7], [], [9], [], [7], [4], [5, 9], [], [12], [], [7, 11], [], [9], [7]]
+    piano_steps = []
+    kit_demo = [[0, 6, 8, 14], [4, 12], [0, 2, 4, 6, 8, 10, 12, 14], [12], [15]]
+    wave_labels =
+        {"sine": "Sine", "triangle": "Tri", "sawtooth": "Saw", "square": "Sqr", "noise": "Noise"}
+    step_labels = ["1", "·", "·", "·", "2", "·", "·", "·", "3", "·", "·", "·", "4", "·", "·", "·"]
+
+computed:
+    active_pad = pads[pad_index] ?? empty_pad
+    edit_patch = mode == "voice" ? patch: ((pads[pad_index]??{}).patch??patch)
+    voice_id = section_name(voice_name)
+    kit_id = section_name(kit_name)
+    voice_error = patch_error(patch)
+    voice_source = voice_source_open and voice_error == ""
+        ? format_voice(voice_id, patch, compile_voice_fx(effects))
+        : ""
+    active_effects = compile_fx(effects)
+    voice_score = voice_source_open and voice_error == ""
+        ? format_score(voice_id, voice_source, active_effects, voice_bpm)
+        : ""
+    generated_voice = len(keys(active_effects)) > 0 ? voice_score : voice_source
+    kit_source = kit_source_open ? format_kit(kit_id, pattern_name, pads, kit_bpm) : ""
+    effects_view_version = json.stringify([effects, voice_bpm, lfo_visible, sequence_playing])
+    piano_grid_version = json.stringify([piano_steps, held_notes, piano_focus])
+    drum_grid_version = json.stringify([drum_grid_pads(pads), drum_focus])
+    scope_range = mode == "voice"
+        ? "C4–C5 / 16 STEPS"
+        : (len(pads) + (len(pads) == 1 ? " PAD / 16 STEPS": " PADS / 16 STEPS"))
+
+action init:
+    audio.preview.on_suspend("previewSuspended")
+    patch = deep_clone(factory_patches.aurora_pad)
+    effects = deep_clone(default_effects)
+    piano_steps = deep_clone(piano_demo)
+    saved_presets = storage.get("vectrune.voice-modeler.presets.v1", [])
+    for template, index in drum_templates:
+        if index < 5:
+            local pad = deep_clone(template)
+            pad.steps = deep_clone(kit_demo[index])
+            pad.original_steps = deep_clone(pad.steps)
+            pad.custom = false
+            pads.push(pad)
+    ready = true
+
+action switchTab(tab, focus_tab):
+    if mode != tab:
+        audio.preview.stop()
+        mode = tab
+        sequence_playing = false
+            held_notes = {}
+        lfo_visible = false
+        layer = 0
+        voice_notice = "Ready"
+    if focus_tab:
+        focus(tab + "-tab")
+
+action tabKey(key):
+    if key == "ArrowRight" or key == "ArrowLeft":
+        call switchTab (mode == "voice" ? "percussion" : "voice"), true
+    if key == "Home":
+        call switchTab "voice", true
+    if key == "End":
+        call switchTab "percussion", true
+
+keys:
+    KeyA = pressPiano(0, "key-0")
+    KeyA.up = releasePiano("key-0")
+    KeyW = pressPiano(1, "key-1")
+    KeyW.up = releasePiano("key-1")
+    KeyS = pressPiano(2, "key-2")
+    KeyS.up = releasePiano("key-2")
+    KeyE = pressPiano(3, "key-3")
+    KeyE.up = releasePiano("key-3")
+    KeyD = pressPiano(4, "key-4")
+    KeyD.up = releasePiano("key-4")
+    KeyF = pressPiano(5, "key-5")
+    KeyF.up = releasePiano("key-5")
+    KeyT = pressPiano(6, "key-6")
+    KeyT.up = releasePiano("key-6")
+    KeyG = pressPiano(7, "key-7")
+    KeyG.up = releasePiano("key-7")
+    KeyY = pressPiano(8, "key-8")
+    KeyY.up = releasePiano("key-8")
+    KeyH = pressPiano(9, "key-9")
+    KeyH.up = releasePiano("key-9")
+    KeyU = pressPiano(10, "key-10")
+    KeyU.up = releasePiano("key-10")
+    KeyJ = pressPiano(11, "key-11")
+    KeyJ.up = releasePiano("key-11")
+    KeyK = pressPiano(12, "key-12")
+    KeyK.up = releasePiano("key-12")
+    Digit1 = hitPad(0)
+    Numpad1 = hitPad(0)
+    Digit2 = hitPad(1)
+    Numpad2 = hitPad(1)
+    Digit3 = hitPad(2)
+    Numpad3 = hitPad(2)
+    Digit4 = hitPad(3)
+    Numpad4 = hitPad(3)
+    Digit5 = hitPad(4)
+    Numpad5 = hitPad(4)
+    Digit6 = hitPad(5)
+    Numpad6 = hitPad(5)
+    Digit7 = hitPad(6)
+    Numpad7 = hitPad(6)
+    Digit8 = hitPad(7)
+    Numpad8 = hitPad(7)
+    Digit9 = hitPad(8)
+    Numpad9 = hitPad(8)

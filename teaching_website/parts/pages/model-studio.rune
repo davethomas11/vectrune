@@ -9,7 +9,7 @@ view:
             div .tool-header-actions:
                 a .tool-standalone-link href="/assets/tools/model-studio/index.html" target=_blank rel=noopener "%i18n.ModelStudio.standalone% ↗"
 
-        WebExample title="{i18n.ModelStudio.title}" preview="/assets/tools/model-studio/index.html" files="{sources ../../../examples/rune-web/model_studio/model_studio.rune}" show_heading=false tool=true
+        WebExample title="{i18n.ModelStudio.title}" preview="/assets/tools/model-studio/index.html" files="{sources ../../../examples/rune-web/tools/model_studio/model_studio.rune}" show_heading=false tool=true
 
         div .tool-below-fold:
             p .showcase-try "%i18n.ModelStudio.try_it%"
@@ -34,4 +34,4 @@ view:
                 p "%i18n.ModelStudio.instructions_sculpt%"
                 p "%i18n.ModelStudio.instructions_animate%"
 
-            RunExampleLocally example="model_studio" source="examples/rune-web/model_studio/model_studio.rune"
+            RunExampleLocally example="model_studio" source="examples/rune-web/tools/model_studio/model_studio.rune"

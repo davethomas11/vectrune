@@ -1,0 +1,32 @@
+@Component/StudioVoicePicker
+view:
+    div .studio-custom-voice:
+        div .studio-voice-controls:
+            if studio_custom_voices.length > 0:
+                label .studio-voice-label:
+                    span "Custom voice"
+                    select .studio-voice-select aria-label="Custom voice for {active_voice}" change="chooseStudioVoice(this.value)":
+                        option value="" selected="{!active_instrument.startsWith('voice:')}" "Choose voice"
+                        for patch in studio_custom_voices:
+                            option value="voice:{patch.name}" selected="{active_instrument == 'voice:' + patch.name}" "{instrument_label('voice:' + patch.name)}"
+            button .btn-storage type=button aria-expanded="{studio_voice_import_open}" aria-controls="studio-voice-import" click="toggleStudioVoiceImport" "Import @Voice"
+        if studio_voice_import_open:
+            div #studio-voice-import .studio-voice-import:
+                div .studio-voice-actions:
+                    label .studio-voice-label:
+                        span "Choose Rune file"
+                        input #studio-voice-file type=file accept=".rune,.vect,.vectrune,text/plain" change="readStudioVoiceFile"
+                    button .btn-storage type=button click="readStudioVoiceInbox(true)" "Get from Voice Modeler"
+                    a .studio-voice-link href="/assets/tools/voice-modeler/index.html" target=_blank rel=noopener "Open Voice Modeler ↗"
+                label .studio-voice-label:
+                    span "Or paste Rune source"
+                    textarea .studio-voice-source rows=4 maxlength=131072 placeholder="@Voice/name" spellcheck=false on_input="readStudioVoiceSource(this.value)" "{studio_voice_input}"
+                div .studio-voice-actions:
+                    if studio_voice_choices.length > 1:
+                        label .studio-voice-label:
+                            span "Voice to add"
+                            select .studio-voice-select change="pickStudioVoice(this.value)":
+                                for patch, index in studio_voice_choices:
+                                    option value="{index}" selected="{studio_voice_choice == index}" "{patch.name}"
+                    button .btn-storage type=button click="addStudioVoiceToTrack" disabled="{studio_voice_choices.length == 0}" "Use on {active_voice}"
+                    span .studio-voice-notice role=status "{studio_voice_notice}"

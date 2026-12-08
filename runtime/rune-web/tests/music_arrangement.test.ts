@@ -34,6 +34,16 @@ describe('reusable music sections', () => {
     expect(beats(result.tracks.lead)).toBe(6);
     expect(result.sections[1].startBeat).toBe(3);
   });
+  it('keeps expanded percussion lanes alongside authored arrangement tracks', () => {
+    const pads = Object.fromEntries(Array.from({ length: 18 }, (_, index) => [`percussion/kit/pad${index}`, 'A1:16']));
+    const score = compileMusicArrangement({
+      sections: { groove: { bars: 1, lead: 'C4:1', ...pads } },
+      arrangement: [{ section: 'groove', repeat: 2 }],
+    }, parseTrackPattern)!;
+    expect(Object.keys(score.tracks)).toHaveLength(19);
+    expect(score.tracks['percussion/kit/pad17'].map(note => note.isRest)).toEqual([false, true, false, true]);
+    expect(beats(score.tracks['percussion/kit/pad17'])).toBe(8);
+  });
   it('rejects unknown cues, overlong phrases, invalid repeats and ambiguous song forms', () => {
     for (const def of [
       { ...song, arrangement: ['missing'] },

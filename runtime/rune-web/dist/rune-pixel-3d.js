@@ -2957,12 +2957,12 @@ var __RunePixel3DRuntime = (() => {
       const ch = source[pos];
       if (ch === "{") {
         pos++;
-        const fields = [];
+        const fields2 = [];
         skipWs2();
         if (pos >= len) return fail(true);
         if (source[pos] === "}") {
           pos++;
-          return { kind: "object", fields };
+          return { kind: "object", fields: fields2 };
         }
         while (true) {
           skipWs2();
@@ -2975,7 +2975,7 @@ var __RunePixel3DRuntime = (() => {
           pos++;
           const val2 = parseValue();
           if (val2 === null) return null;
-          fields.push([key2, val2]);
+          fields2.push([key2, val2]);
           skipWs2();
           if (pos >= len) return fail(true);
           if (source[pos] === ",") {
@@ -2984,7 +2984,7 @@ var __RunePixel3DRuntime = (() => {
           }
           if (source[pos] === "}") {
             pos++;
-            return { kind: "object", fields };
+            return { kind: "object", fields: fields2 };
           }
           return fail(false);
         }
@@ -3418,6 +3418,7 @@ var __RunePixel3DRuntime = (() => {
     max: Math.max,
     sqrt: Math.sqrt,
     pow: Math.pow,
+    ln: Math.log,
     sin: (x) => Math.sin(x * Math.PI / 180),
     cos: (x) => Math.cos(x * Math.PI / 180),
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
@@ -3899,11 +3900,17 @@ var __RunePixel3DRuntime = (() => {
   function containsLookup(e) {
     return e.kind === "lookup" || e.kind === "member" && containsLookup(e.items[0]);
   }
-  function compileCoreExpression(source) {
+  function compileCoreExpression(source, resolveFunction) {
     try {
       let supported2 = function(e) {
         if (e.kind === "call" && !Object.prototype.hasOwnProperty.call(coreFunctions, callName(e.items[0]) || "")) {
           const callee = e.items[0];
+          const name2 = callName(callee);
+          const extension = name2 ? resolveFunction?.(name2) : void 0;
+          if (name2 && extension) {
+            extensions.set(name2, extension);
+            return e.items.slice(1).every(supported2);
+          }
           if (callee.kind !== "member" || callee.items[1].kind !== "literal") return false;
           const method = String(callee.items[1].value);
           if (!["push", "pop", "join", "slice", "concat", "map", "filter", "find", "findIndex", "some", "every", "includes", "indexOf", "split", "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart"].includes(method)) return false;
@@ -3914,8 +3921,14 @@ var __RunePixel3DRuntime = (() => {
       };
       var supported = supported2;
       const ast = parseCoreExpression(source);
+      const extensions = /* @__PURE__ */ new Map();
       if (!supported2(ast)) return null;
-      return (scope) => evaluateCoreExpression(ast, scope);
+      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope);
+      return (scope) => {
+        const functions = { ...coreFunctions };
+        for (const [name2, invoke] of extensions) functions[name2] = (...args) => invoke(scope, args);
+        return evaluateCoreExpression(ast, scope, functions);
+      };
     } catch {
       return null;
     }
@@ -6572,8 +6585,8 @@ var __RunePixel3DRuntime = (() => {
     return [word, next2];
   }
   function readSelectionFields(src, i) {
-    const fields = [];
-    if (src[i] !== "{") return [fields, i];
+    const fields2 = [];
+    if (src[i] !== "{") return [fields2, i];
     i++;
     while (i < src.length) {
       i = skipWs(src, i);
@@ -6589,10 +6602,10 @@ var __RunePixel3DRuntime = (() => {
       i = skipWs(src, afterName);
       if (src[i] === ":") {
         const [realName, afterReal] = readIdent(src, skipWs(src, i + 1));
-        if (realName) fields.push(realName);
+        if (realName) fields2.push(realName);
         i = skipWs(src, afterReal);
       } else {
-        fields.push(name2);
+        fields2.push(name2);
       }
       if (src[i] === "{") {
         let depth = 1;
@@ -6604,7 +6617,7 @@ var __RunePixel3DRuntime = (() => {
         }
       }
     }
-    return [fields, i];
+    return [fields2, i];
   }
   function parseGraphqlOperation(source, variables) {
     const src = stripComments(source).trim();
@@ -8950,7 +8963,7 @@ var __RunePixel3DRuntime = (() => {
     return { value: box.value, changed: parent[property] };
   }
   function validate2(packet) {
-    const fields = {
+    const fields2 = {
       get: ["collection", "key"],
       get_many: ["collection", "keys"],
       scan: ["collection", "prefix", "after", "limit"],
@@ -8961,8 +8974,8 @@ var __RunePixel3DRuntime = (() => {
       read: ["stream", "after", "limit", "wait_ms"],
       batch: ["operations"]
     };
-    check(packet && typeof packet === "object" && own(fields, packet.op), "unknown storage operation");
-    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields[packet.op].includes(field2), `unknown packet field: ${field2}`);
+    check(packet && typeof packet === "object" && own(fields2, packet.op), "unknown storage operation");
+    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields2[packet.op].includes(field2), `unknown packet field: ${field2}`);
     if (["get", "get_many", "scan", "put", "delete", "increment"].includes(packet.op)) name(packet.collection);
     if (["get", "put", "delete", "increment"].includes(packet.op)) key(packet.key);
     if (packet.op === "get_many") {
@@ -9223,6 +9236,2075 @@ var __RunePixel3DRuntime = (() => {
       await changed;
     } while (true);
   }
+
+  // src/music_clock.ts
+  var MusicClock = class {
+    constructor(time, bpm, beat = 0) {
+      this.marks = [{ time, bpm, beat }];
+    }
+    at(position, key2) {
+      let i = this.marks.length - 1;
+      while (i > 0 && this.marks[i][key2] > position) i--;
+      return this.marks[i];
+    }
+    beatAt(time) {
+      const mark = this.at(time, "time");
+      return mark.beat + (time - mark.time) / (60 / mark.bpm);
+    }
+    timeAt(beat) {
+      const mark = this.at(beat, "beat");
+      return mark.time + (beat - mark.beat) * (60 / mark.bpm);
+    }
+    tempoAt(time) {
+      return this.at(time, "time").bpm;
+    }
+    pendingTempoChanges(after) {
+      return this.marks.filter((mark) => mark.time > after);
+    }
+    changeAfter(bpm, scheduledUntil) {
+      while (this.marks.length > 1 && this.marks[this.marks.length - 1].time > scheduledUntil) {
+        this.marks.pop();
+      }
+      if (this.tempoAt(scheduledUntil) === bpm) return;
+      const beat = Math.max(Math.floor(this.beatAt(scheduledUntil)) + 1, this.marks[0].beat);
+      const mark = { beat, time: this.timeAt(beat), bpm };
+      this.marks.push(mark);
+      return mark;
+    }
+  };
+  function audioPresentationTime(audio) {
+    const marker = audio.getOutputTimestamp?.();
+    if (marker?.performanceTime && marker.contextTime !== void 0) {
+      return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1e3);
+    }
+    return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
+  }
+
+  // src/audio_sync.ts
+  var AudioSyncEngine = class {
+    constructor() {
+      this.scheduledNotes = [];
+      this.listeners = /* @__PURE__ */ new Set();
+      this.animFrameId = null;
+      this.isPlaying = false;
+      this.isPaused = false;
+      this.activeTrackName = null;
+      this.tempoBpm = 128;
+      this.timeSignature = "4/4";
+      this.totalBars = 4;
+      this.totalBeats = 16;
+      this.clock = new MusicClock(0, 128);
+      this.parkedBeat = 0;
+      this.syncPage = true;
+      this.getAudioCtx = null;
+      this.lastActiveStepId = -1;
+      this.lastActiveBar = -1;
+      this.channelStepIds = {};
+    }
+    /**
+     * Configure the audio context provider and track metadata.
+     */
+    configure(options) {
+      this.getAudioCtx = options.getAudioContext;
+      this.syncPage = options.syncPage ?? true;
+    }
+    /**
+     * Subscribe a callback to audio sync updates.
+     */
+    subscribe(listener) {
+      this.listeners.add(listener);
+      return () => {
+        this.listeners.delete(listener);
+      };
+    }
+    /**
+     * Record a scheduled note with its precise Web Audio hardware timestamp.
+     */
+    enqueueNote(note) {
+      this.scheduledNotes.push(note);
+    }
+    /**
+     * Notify sync engine that playback has started or resumed.
+     */
+    onPlay(params) {
+      this.isPlaying = true;
+      this.isPaused = false;
+      this.activeTrackName = params.track;
+      this.tempoBpm = params.tempo;
+      this.timeSignature = params.timeSignature;
+      this.totalBars = params.totalBars;
+      this.totalBeats = params.totalBeats;
+      this.clock = params.clock ?? new MusicClock(params.startTime, params.tempo);
+      this.parkedBeat = params.startBeat ?? 0;
+      this.scheduledNotes = [];
+      this.lastActiveStepId = -1;
+      this.lastActiveBar = -1;
+      this.channelStepIds = {};
+      this.startLoop();
+    }
+    /**
+     * Notify sync engine that playback has paused.
+     */
+    onPause(beat = this.getSnapshot().currentBeat) {
+      this.tempoBpm = this.getSnapshot().tempo;
+      this.parkedBeat = beat;
+      this.isPaused = true;
+      this.stopLoop();
+      const snapshot = this.getSnapshot();
+      this.updatePageState(snapshot.currentBeat, snapshot.currentBar, snapshot.progressPercent, snapshot.activeStepId);
+      this.broadcastSnapshot();
+    }
+    /**
+     * Notify sync engine that playback has stopped.
+     */
+    onStop() {
+      this.isPlaying = false;
+      this.isPaused = false;
+      this.activeTrackName = null;
+      this.parkedBeat = 0;
+      this.scheduledNotes = [];
+      this.channelStepIds = {};
+      this.lastActiveStepId = -1;
+      this.lastActiveBar = -1;
+      this.stopLoop();
+      this.clearVisuals();
+      this.broadcastSnapshot();
+    }
+    /**
+     * Get current snapshot of the audio sync state.
+     */
+    getSnapshot() {
+      const ctx2 = this.getAudioCtx ? this.getAudioCtx() : null;
+      const visualTime = ctx2 ? Math.max(0, audioPresentationTime(ctx2)) : 0;
+      const beat = this.isPlaying && !this.isPaused && this.totalBeats > 0 ? Math.max(this.parkedBeat, this.clock.beatAt(visualTime)) % this.totalBeats : this.parkedBeat;
+      const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
+      const currentBeat = beat;
+      const currentBar = Math.min(this.totalBars, Math.floor(currentBeat / beatsPerBar) + 1);
+      const progressPercent = this.totalBeats > 0 ? currentBeat / this.totalBeats * 100 : 0;
+      return {
+        isPlaying: this.isPlaying,
+        isPaused: this.isPaused,
+        track: this.activeTrackName,
+        tempo: this.isPlaying && !this.isPaused ? this.clock.tempoAt(visualTime) : this.tempoBpm,
+        timeSignature: this.timeSignature,
+        currentBeat,
+        currentBar,
+        totalBars: this.totalBars,
+        totalBeats: this.totalBeats,
+        progressPercent,
+        activeStepId: this.lastActiveStepId,
+        activeBar: currentBar,
+        channelStepIds: { ...this.channelStepIds }
+      };
+    }
+    startLoop() {
+      if (typeof window === "undefined") return;
+      if (this.animFrameId) {
+        cancelAnimationFrame(this.animFrameId);
+        this.animFrameId = null;
+      }
+      const tick = () => {
+        if (!this.isPlaying || this.isPaused) {
+          return;
+        }
+        this.updateFrame();
+        this.animFrameId = requestAnimationFrame(tick);
+      };
+      this.animFrameId = requestAnimationFrame(tick);
+    }
+    stopLoop() {
+      if (typeof window === "undefined") return;
+      if (this.animFrameId) {
+        cancelAnimationFrame(this.animFrameId);
+        this.animFrameId = null;
+      }
+    }
+    updateFrame() {
+      const ctx2 = this.getAudioCtx ? this.getAudioCtx() : null;
+      if (!ctx2) return;
+      const visualTime = audioPresentationTime(ctx2);
+      this.scheduledNotes = this.scheduledNotes.filter((n) => n.endTime >= visualTime - 0.5);
+      const previous = this.channelStepIds;
+      const sounding = /* @__PURE__ */ Object.create(null);
+      for (const note of this.scheduledNotes) {
+        if (visualTime >= note.startTime && visualTime < note.endTime) {
+          sounding[note.channel] = note.stepId;
+        }
+      }
+      this.channelStepIds = sounding;
+      const currentStepId = sounding[this.getActiveVoice()] ?? -1;
+      const channels2 = Object.keys(sounding);
+      const changedSteps = currentStepId !== this.lastActiveStepId || channels2.length !== Object.keys(previous).length || channels2.some((channel) => sounding[channel] !== previous[channel]);
+      const elapsedBeat = Math.max(this.parkedBeat, this.clock.beatAt(visualTime));
+      const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
+      const currentBeat = this.totalBeats > 0 ? elapsedBeat % this.totalBeats : elapsedBeat;
+      const currentBar = Math.min(this.totalBars, Math.floor(currentBeat / beatsPerBar) + 1);
+      const progressPercent = this.totalBeats > 0 ? currentBeat / this.totalBeats * 100 : 0;
+      if (this.syncPage && typeof document !== "undefined" && document.documentElement) {
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty("--music-beat", currentBeat.toFixed(3));
+        rootStyle.setProperty("--music-bar", String(currentBar));
+        rootStyle.setProperty("--music-progress", `${progressPercent.toFixed(2)}%`);
+        rootStyle.setProperty("--music-seq-left", `${Math.round(currentBeat * 120)}px`);
+        rootStyle.setProperty("--music-playing", this.isPlaying ? "1" : "0");
+      }
+      if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepId, changedSteps);
+      if (changedSteps || currentBar !== this.lastActiveBar) {
+        this.lastActiveStepId = currentStepId;
+        this.lastActiveBar = currentBar;
+        this.updatePageState(currentBeat, currentBar, progressPercent, currentStepId);
+        this.broadcastSnapshot();
+      }
+    }
+    updatePageState(beat, bar, progress, step) {
+      if (!this.syncPage || typeof window === "undefined") return;
+      try {
+        const state = window?.__RuneWeb?.ctx?.()?.app?.state;
+        if (state) {
+          state.playback_step_id = step;
+          state.playback_bar = bar;
+          state.playback_beat = beat;
+          state.playback_progress = progress;
+          state.playback_playing = this.isPlaying && !this.isPaused;
+        }
+      } catch (_) {
+      }
+    }
+    updateDeclarativeDom(currentBeat, progressPercent, currentBar, activeStepId, changedSteps) {
+      if (typeof document === "undefined") return;
+      const progressPlayheads = document.querySelectorAll(
+        '[data-sync-playhead="progress"], #ruler-playhead:not([data-sync-playhead])'
+      );
+      progressPlayheads.forEach((el) => {
+        el.style.left = `${Math.min(100, Math.max(0, progressPercent))}%`;
+        el.style.display = "block";
+      });
+      document.querySelectorAll('[data-sync-slider="beat"][aria-disabled="true"]').forEach((el) => {
+        el.setAttribute("aria-valuenow", String(Math.round(currentBeat * 100) / 100));
+      });
+      const beatPlayheads = document.querySelectorAll(
+        '[data-sync-playhead="beat"], #seq-playhead:not([data-sync-playhead])'
+      );
+      const beatPosition = (el) => {
+        const bar = Number(el.dataset.syncViewBar) || 0;
+        if (bar && currentBar !== bar) return;
+        const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
+        const beat = bar ? currentBeat - (bar - 1) * beatsPerBar : currentBeat;
+        return Math.round(beat * (Number(el.dataset.syncPixelsPerBeat) || 120));
+      };
+      beatPlayheads.forEach((el) => {
+        const pxLeft = beatPosition(el.parentElement ?? el);
+        el.style.display = pxLeft === void 0 ? "none" : "block";
+        if (pxLeft !== void 0) el.style.left = `${pxLeft}px`;
+      });
+      const scrollContainers = document.querySelectorAll(
+        '[data-sync-scroll="beat"], .matrix-timeline-scroll'
+      );
+      scrollContainers.forEach((container) => {
+        const pxLeft = beatPosition(container);
+        if (pxLeft === void 0) return;
+        if (pxLeft > container.scrollLeft + container.clientWidth - 140) {
+          container.scrollLeft = pxLeft - 60;
+        } else if (pxLeft < container.scrollLeft) {
+          container.scrollLeft = Math.max(0, pxLeft - 60);
+        }
+      });
+      if (currentBar !== this.lastActiveBar) {
+        document.querySelectorAll(".playing-bar, [data-sync-playing-bar]").forEach((el) => {
+          el.classList.remove("playing-bar");
+          el.removeAttribute("data-sync-playing-bar");
+        });
+        document.querySelectorAll(
+          `[data-sync-bar="${currentBar}"], .ruler-bar-item[data-bar-num="${currentBar}"]`
+        ).forEach((el) => {
+          el.classList.add("playing-bar");
+          el.setAttribute("data-sync-playing-bar", "true");
+        });
+      }
+      if (changedSteps) {
+        document.querySelectorAll(".playing-step-now, [data-sync-playing-step]").forEach((el) => {
+          el.classList.remove("playing-step-now");
+          el.removeAttribute("data-sync-playing-step");
+        });
+      }
+      for (const id of new Set(Object.values(this.channelStepIds))) {
+        document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]:not([data-sync-step])`).forEach((el) => {
+          const channel = el.getAttribute("data-sync-channel");
+          if ((channel === null ? activeStepId : this.channelStepIds[channel]) !== id) return;
+          el.classList.add("playing-step-now");
+          el.setAttribute("data-sync-playing-step", "true");
+        });
+      }
+    }
+    clearVisuals() {
+      if (!this.syncPage || typeof document === "undefined") return;
+      if (document.documentElement) {
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty("--music-beat", "0");
+        rootStyle.setProperty("--music-bar", "1");
+        rootStyle.setProperty("--music-progress", "0%");
+        rootStyle.setProperty("--music-seq-left", "0px");
+        rootStyle.setProperty("--music-playing", "0");
+      }
+      document.querySelectorAll(".playing-bar, [data-sync-playing-bar]").forEach((el) => {
+        el.classList.remove("playing-bar");
+        el.removeAttribute("data-sync-playing-bar");
+      });
+      document.querySelectorAll(".playing-step-now, [data-sync-playing-step]").forEach((el) => {
+        el.classList.remove("playing-step-now");
+        el.removeAttribute("data-sync-playing-step");
+      });
+      const rulerPlayhead = document.getElementById("ruler-playhead");
+      if (rulerPlayhead && rulerPlayhead.getAttribute("data-sync-playhead") !== "css") {
+        rulerPlayhead.style.left = "0%";
+      }
+      const seqPlayhead = document.getElementById("seq-playhead");
+      if (seqPlayhead && seqPlayhead.getAttribute("data-sync-playhead") !== "css") {
+        seqPlayhead.style.left = "0px";
+      }
+      try {
+        const appState = window?.__RuneWeb?.ctx?.()?.app?.state;
+        if (appState) {
+          appState.playback_step_id = -1;
+          appState.playback_bar = 1;
+          appState.playback_beat = 0;
+          appState.playback_progress = 0;
+          appState.playback_playing = false;
+        }
+      } catch (_) {
+      }
+    }
+    broadcastSnapshot() {
+      const snapshot = this.getSnapshot();
+      for (const listener of this.listeners) {
+        try {
+          listener(snapshot);
+        } catch (err) {
+          console.error("[AudioSyncEngine] Listener error:", err);
+        }
+      }
+      if (typeof window !== "undefined") {
+        try {
+          window.dispatchEvent(new CustomEvent("rune:music-sync", { detail: snapshot }));
+        } catch (_) {
+        }
+      }
+    }
+    getActiveVoice() {
+      if (!this.syncPage) return "lead";
+      try {
+        const voice = window?.__RuneWeb?.ctx?.()?.app?.state?.active_voice;
+        return String(voice || "lead");
+      } catch {
+        return "lead";
+      }
+    }
+  };
+  var audioSync = new AudioSyncEngine();
+
+  // src/filter_lfo.ts
+  var filterLfoBeats = {
+    "1/1": 4,
+    "1/2": 2,
+    "1/4": 1,
+    "1/8": 0.5,
+    "1/16": 0.25,
+    "1/32": 0.125,
+    "1/4T": 2 / 3,
+    "1/8T": 1 / 3,
+    "1/16T": 1 / 6,
+    "1/4D": 1.5,
+    "1/8D": 0.75
+  };
+  function filterLfoDivision(value) {
+    return typeof value === "string" && Object.prototype.hasOwnProperty.call(filterLfoBeats, value);
+  }
+  function filterLfoRate(config, bpm) {
+    if (filterLfoDivision(config.division)) return bpm / (60 * filterLfoBeats[config.division]);
+    return Math.max(0.05, Math.min(20, config.rate ?? 1));
+  }
+  function validateFilterLfo(config) {
+    if (!config || typeof config !== "object" || Array.isArray(config) || Object.keys(config).some((key2) => !["rate", "division", "depth", "wave"].includes(key2)))
+      throw new Error("Invalid filter LFO");
+    if (config.division !== void 0) {
+      if (!filterLfoDivision(config.division)) throw new Error("Unknown filter LFO division");
+      if (config.rate !== void 0) throw new Error("Filter LFO uses either rate or division");
+    }
+    if (config.rate !== void 0 && (!Number.isFinite(config.rate) || config.rate < 0.05 || config.rate > 20))
+      throw new Error("Filter LFO rate must be 0.05\u201320 Hz");
+    if (config.depth !== void 0 && (!Number.isFinite(config.depth) || config.depth < 0 || config.depth > 4))
+      throw new Error("Filter LFO depth must be 0\u20134 octaves");
+    if (config.wave !== void 0 && !["sine", "triangle", "square", "sawtooth"].includes(config.wave))
+      throw new Error("Unknown filter LFO waveform");
+  }
+
+  // src/music_arrangement.ts
+  function compileMusicArrangement(def, parse) {
+    if (!Object.keys(def.sections ?? {}).length && !def.arrangement?.length) return null;
+    const parts = def.sections ?? {}, form = def.arrangement ?? [];
+    if (!Object.keys(parts).length || Object.keys(parts).length > 32 || !form.length || form.length > 128)
+      throw new Error("Music needs 1-32 sections and 1-128 arrangement entries");
+    if (def.lead || def.bass || def.drums || Object.keys(def.tracks ?? {}).length || def.bars != null)
+      throw new Error("Arranged music declares bars and note tracks inside sections");
+    if (!["4/4", "3/4"].includes(def.time_signature ?? "4/4")) throw new Error("Arranged music supports 4/4 or 3/4 time");
+    const beatsPerBar = def.time_signature === "3/4" ? 3 : 4;
+    const channels2 = /* @__PURE__ */ new Set();
+    const parsed = /* @__PURE__ */ Object.create(null);
+    for (const [name2, part] of Object.entries(parts)) {
+      const tracks = Object.entries(part).filter(([key2]) => key2 !== "bars");
+      const authoredTracks = tracks.filter(([channel]) => !channel.startsWith("percussion/"));
+      if (!name2 || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || authoredTracks.length > 16)
+        throw new Error(`Music section ${name2} needs 1-64 integer bars and 1-16 tracks`);
+      parsed[name2] = /* @__PURE__ */ Object.create(null);
+      for (const [channel, notes] of tracks) {
+        if (typeof notes !== "string") throw new Error(`Music section ${name2}/${channel} needs note text`);
+        const events = parse(notes);
+        const duration = events.reduce((sum, e) => sum + e.beats, 0);
+        if (!Number.isFinite(duration) || duration > part.bars * beatsPerBar + 1e-8)
+          throw new Error(`Music section ${name2}/${channel} exceeds its declared bars`);
+        parsed[name2][channel] = events;
+        channels2.add(channel);
+      }
+    }
+    const result = { bars: 0, tracks: /* @__PURE__ */ Object.create(null), sections: [] };
+    for (const channel of channels2) result.tracks[channel] = [];
+    for (const cue of form) {
+      const name2 = typeof cue === "string" ? cue : cue.section;
+      const repeat = typeof cue === "string" ? 1 : cue.repeat;
+      if (!Object.prototype.hasOwnProperty.call(parts, name2)) throw new Error(`Unknown music section: ${name2}`);
+      if (!Number.isInteger(repeat) || repeat < 1 || repeat > 16) throw new Error("Music section repeat must be an integer from 1 to 16");
+      for (let i = 0; i < repeat; i++) {
+        const beats = parts[name2].bars * beatsPerBar;
+        if (result.bars + parts[name2].bars > 512) throw new Error("Music arrangement exceeds 512 bars");
+        result.sections.push({ name: name2, startBeat: result.bars * beatsPerBar, beats });
+        result.bars += parts[name2].bars;
+        for (const channel of channels2) {
+          const events = parsed[name2][channel] ?? [];
+          const duration = events.reduce((sum, e) => sum + e.beats, 0);
+          const offset = result.tracks[channel].length;
+          result.tracks[channel].push(...events.map((e, index2) => ({ ...e, stepId: offset + index2 })));
+          if (duration < beats) result.tracks[channel].push({ stepId: -1, pitch: 0, beats: beats - duration, isRest: true, isDrum: false });
+        }
+      }
+    }
+    return result;
+  }
+
+  // src/voice_synth.ts
+  var noiseBuffers = /* @__PURE__ */ new WeakMap();
+  function bounded(value, low, high, label) {
+    if (!Number.isFinite(value) || value < low || value > high)
+      throw new Error(`Voice ${label} must be between ${low} and ${high}`);
+  }
+  function validateEnvelope(env) {
+    for (const key2 of ["attack", "decay", "release"]) bounded(env[key2], 0, 5, key2);
+    bounded(env.sustain, 0, 1, "sustain");
+  }
+  function validateFilter(filter2) {
+    if (!["lowpass", "highpass", "bandpass", "notch"].includes(filter2.type)) throw new Error("Unknown voice filter");
+    bounded(filter2.cutoff, 20, 2e4, "filter cutoff");
+    bounded(filter2.q, 0.1, 10, "filter q");
+    bounded(filter2.attack, 0, 5, "filter attack");
+    if (filter2.start !== void 0) bounded(filter2.start, 20, 2e4, "filter start");
+    if (filter2.lfo !== void 0) validateFilterLfo(filter2.lfo);
+  }
+  function validateVoice(voice) {
+    bounded(voice.volume, 0, 0.5, "volume");
+    validateEnvelope(voice.envelope);
+    if (Object.keys(voice.envelopes).length > 8) throw new Error("Voice supports at most eight envelopes");
+    for (const env of Object.values(voice.envelopes)) validateEnvelope(env);
+    if (voice.filter) validateFilter(voice.filter);
+    if (voice.effects) validateFilter(voice.effects.filter);
+    if (voice.vibrato) {
+      bounded(voice.vibrato.rate, 0.1, 12, "vibrato rate");
+      bounded(voice.vibrato.depth, 0, 50, "vibrato depth");
+      bounded(voice.vibrato.delay, 0, 10, "vibrato delay");
+      bounded(voice.vibrato.attack, 0, 5, "vibrato attack");
+    }
+    if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer2) => layer2.level > 0)) throw new Error("Voice needs 1-8 audible layers");
+    if (voice.fm) {
+      bounded(voice.fm.ratio, 0.125, 16, "modulator ratio");
+      bounded(voice.fm.depth, 0, 8, "modulator depth");
+      validateEnvelope(voice.fm.envelope);
+      if (!voice.layers.some((layer2) => layer2.kind === "oscillator" && layer2.level > 0))
+        throw new Error("Voice FM needs an oscillator layer with a positive level");
+    }
+    for (const layer2 of voice.layers) {
+      if (layer2.kind !== "noise" && layer2.kind !== "oscillator") throw new Error("Unknown voice layer");
+      if (layer2.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer2.wave ?? ""))
+        throw new Error("Unknown voice waveform");
+      if (layer2.kind === "noise" && (layer2.ratio !== 1 || layer2.detune !== 0))
+        throw new Error("Noise layers do not have ratio or detune");
+      bounded(layer2.ratio, 0.125, 16, "ratio");
+      bounded(layer2.detune, -100, 100, "detune");
+      bounded(layer2.level, 0, 1, "layer level");
+      if (layer2.envelope && !Object.prototype.hasOwnProperty.call(voice.envelopes, layer2.envelope))
+        throw new Error(`Unknown voice envelope: ${layer2.envelope}`);
+      if (layer2.filter) validateFilter(layer2.filter);
+    }
+  }
+  function envelope(param, env, time, gate, peak) {
+    const scale = Math.min(1, gate / Math.max(1e-6, env.attack + env.decay));
+    const attack = env.attack * scale, decay = env.decay * scale;
+    param.setValueAtTime(0, time);
+    if (attack > 0) param.linearRampToValueAtTime(peak, time + attack);
+    else param.setValueAtTime(peak, time);
+    if (decay > 0) param.linearRampToValueAtTime(peak * env.sustain, time + attack + decay);
+    else param.setValueAtTime(peak * env.sustain, time + attack);
+    param.setValueAtTime(peak * env.sustain, time + gate);
+    if (env.release > 0) param.linearRampToValueAtTime(0, time + gate + env.release);
+    else param.setValueAtTime(0, time + gate);
+  }
+  function makeFilter(ctx2, def, time, gate) {
+    const node = ctx2.createBiquadFilter();
+    node.type = def.type;
+    const ceiling = ctx2.sampleRate * 0.45;
+    node.frequency.setValueAtTime(Math.min(def.start ?? def.cutoff, ceiling), time);
+    if (def.start !== void 0 && def.attack > 0)
+      node.frequency.exponentialRampToValueAtTime(Math.min(def.cutoff, ceiling), time + Math.min(gate, def.attack));
+    else node.frequency.setValueAtTime(Math.min(def.cutoff, ceiling), time);
+    node.Q.setValueAtTime(def.q, time);
+    return node;
+  }
+  function noiseBuffer(ctx2) {
+    const cached = noiseBuffers.get(ctx2);
+    if (cached) return cached;
+    const buffer = ctx2.createBuffer(1, Math.ceil(ctx2.sampleRate), ctx2.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noiseBuffers.set(ctx2, buffer);
+    return buffer;
+  }
+  function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1, bpm = 120) {
+    scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false, bpm);
+  }
+  function holdModeledVoice(ctx2, voice, frequency, destination, gain, bpm = 120) {
+    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true, bpm) ?? (() => {
+    });
+  }
+  function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held, bpm) {
+    if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
+      throw new Error("Voice needs a positive finite pitch and note duration");
+    const amplitude = ctx2.createGain();
+    envelope(amplitude.gain, voice.envelope, time, gate, voice.volume * chordGain);
+    amplitude.connect(destination);
+    const nodes = [amplitude];
+    const modulators = [];
+    const addFilter = (def, target) => {
+      const filter2 = makeFilter(ctx2, def, time, gate);
+      filter2.connect(target);
+      nodes.push(filter2);
+      if (def.lfo && (def.lfo.depth ?? 1) > 0) {
+        const modulator = ctx2.createOscillator();
+        const amount = ctx2.createGain();
+        modulator.type = def.lfo.wave ?? "sine";
+        modulator.frequency.setValueAtTime(filterLfoRate(def.lfo, bpm), time);
+        amount.gain.setValueAtTime((def.lfo.depth ?? 1) * 1200, time);
+        modulator.connect(amount);
+        amount.connect(filter2.detune);
+        modulators.push(modulator);
+        nodes.push(amount);
+      }
+      return filter2;
+    };
+    const effectsOutput = voice.effects ? addFilter(voice.effects.filter, amplitude) : amplitude;
+    const root = voice.filter ? addFilter(voice.filter, effectsOutput) : effectsOutput;
+    const sources = [];
+    const oscillators = [];
+    let carrierPitch = 0;
+    const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
+    const total = voice.layers.reduce((sum, layer2) => sum + layer2.level, 0);
+    const end = time + gate + voice.envelope.release + 5e-3;
+    for (const layer2 of voice.layers) {
+      if (layer2.level === 0) continue;
+      let source;
+      if (layer2.kind === "oscillator") {
+        const pitch = frequency * layer2.ratio * Math.pow(2, layer2.detune / 1200);
+        if (pitch >= ctx2.sampleRate * 0.49) continue;
+        if (!layer2.wave) throw new Error("Voice oscillator needs a waveform");
+        const oscillator = ctx2.createOscillator();
+        oscillator.type = layer2.wave;
+        oscillator.frequency.setValueAtTime(pitch, time);
+        if (!oscillators.length) carrierPitch = pitch;
+        oscillators.push(oscillator);
+        source = oscillator;
+      } else {
+        const noise3 = ctx2.createBufferSource();
+        noise3.buffer = noiseBuffer(ctx2);
+        noise3.loop = true;
+        source = noise3;
+      }
+      const level = ctx2.createGain();
+      const env = layer2.envelope ? voice.envelopes[layer2.envelope] : void 0;
+      if (env) {
+        envelope(level.gain, env, time, gate, layer2.level / total);
+        if (held) gates.push({ param: level.gain, env, peak: layer2.level / total });
+      } else level.gain.setValueAtTime(layer2.level / total, time);
+      if (layer2.filter) {
+        source.connect(addFilter(layer2.filter, level));
+      } else source.connect(level);
+      level.connect(root);
+      nodes.push(level);
+      sources.push(source);
+    }
+    const fm = voice.fm;
+    const modulatorPitch = carrierPitch * (fm?.ratio ?? 0);
+    if (fm && oscillators.length && modulatorPitch < ctx2.sampleRate * 0.45) {
+      const deviation = Math.min(fm.depth * modulatorPitch, ctx2.sampleRate * 0.48 - carrierPitch);
+      if (deviation > 0) {
+        const modulator = ctx2.createOscillator();
+        modulator.frequency.setValueAtTime(modulatorPitch, time);
+        const depth = ctx2.createGain();
+        envelope(depth.gain, fm.envelope, time, gate, deviation);
+        if (held) gates.push({ param: depth.gain, env: fm.envelope, peak: deviation });
+        modulator.connect(depth);
+        depth.connect(oscillators[0].frequency);
+        nodes.push(depth);
+        modulators.push(modulator);
+      }
+    }
+    const vibrato = voice.vibrato;
+    if (vibrato && vibrato.depth > 0 && vibrato.delay < gate && oscillators.length) {
+      const modulator = ctx2.createOscillator();
+      modulator.type = "sine";
+      modulator.frequency.setValueAtTime(vibrato.rate, time);
+      const depth = ctx2.createGain();
+      depth.gain.setValueAtTime(0, time);
+      depth.gain.setValueAtTime(0, time + vibrato.delay);
+      const bloom = Math.min(vibrato.attack, gate - vibrato.delay);
+      if (bloom > 0) depth.gain.linearRampToValueAtTime(vibrato.depth, time + vibrato.delay + bloom);
+      else depth.gain.setValueAtTime(vibrato.depth, time + vibrato.delay);
+      modulator.connect(depth);
+      for (const oscillator of oscillators) depth.connect(oscillator.detune);
+      nodes.push(depth);
+      modulators.push(modulator);
+    }
+    for (const modulator of modulators) {
+      modulator.start(time);
+      modulator.stop(end);
+    }
+    let pending = sources.length;
+    const cleanup = () => {
+      for (const node of nodes) node.disconnect();
+      for (const modulator of modulators) modulator.disconnect();
+    };
+    if (!pending) {
+      cleanup();
+      return;
+    }
+    for (const source of sources) {
+      source.onended = () => {
+        source.disconnect();
+        if (--pending === 0) cleanup();
+      };
+      source.start(time);
+      source.stop(end);
+    }
+    if (!held) return;
+    let released = false;
+    return () => {
+      const now = ctx2.currentTime;
+      if (released || now >= time + gate || pending === 0) return;
+      released = true;
+      const age = Math.max(0, now - time);
+      for (const { param, env, peak } of gates) {
+        const value = age < env.attack ? age / env.attack : age < env.attack + env.decay ? 1 - (1 - env.sustain) * (age - env.attack) / env.decay : env.sustain;
+        if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(now);
+        else {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime(peak * value, now);
+        }
+        const release = Math.max(5e-3, env.release);
+        param.linearRampToValueAtTime(0, now + release);
+      }
+      const stop = now + Math.max(5e-3, voice.envelope.release) + 5e-3;
+      for (const source of sources) source.stop(stop);
+      for (const modulator of modulators) modulator.stop(stop);
+    };
+  }
+
+  // src/audio.ts
+  var audioCtx = null;
+  var stepIndex = 0;
+  var masterGain = null;
+  var audioMuted = false;
+  var syncPageAudio = true;
+  var playbackUnlocked = true;
+  var pendingMusic = null;
+  function configureAudioHost(options) {
+    syncPageAudio = options.syncPage;
+    playbackUnlocked = !options.deferPlayback;
+    pendingMusic = null;
+    audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
+  }
+  function unlockAudio() {
+    playbackUnlocked = true;
+    const context = getAudioContext();
+    const track = pendingMusic;
+    pendingMusic = null;
+    if (track) playMusic(track.track, track.beat);
+    return context;
+  }
+  function setAudioMuted(muted) {
+    audioMuted = muted;
+    if (masterGain && audioCtx) masterGain.gain.setValueAtTime(muted ? 0 : 1, audioCtx.currentTime);
+  }
+  var sfxMasterGain = null;
+  function sfxOutput(ctx2) {
+    if (!sfxMasterGain) {
+      sfxMasterGain = ctx2.createGain();
+      sfxMasterGain.gain.setValueAtTime(0.65, ctx2.currentTime);
+      sfxMasterGain.connect(audioOutput(ctx2));
+    }
+    return sfxMasterGain;
+  }
+  function audioOutput(ctx2) {
+    if (!masterGain) {
+      masterGain = ctx2.createGain();
+      masterGain.gain.setValueAtTime(audioMuted ? 0 : 1, ctx2.currentTime);
+      masterGain.connect(ctx2.destination);
+    }
+    return masterGain;
+  }
+  var registeredSounds = {};
+  var registeredMusic = {};
+  var registeredVoices = /* @__PURE__ */ new Map();
+  var arrangements = /* @__PURE__ */ new Map();
+  function registerSounds(definitions2) {
+    if (!definitions2) return;
+    for (const [key2, val] of Object.entries(definitions2)) {
+      registeredSounds[key2.toLowerCase()] = val;
+    }
+  }
+  function registerMusic(definitions2) {
+    if (!definitions2) return;
+    for (const [key2, val] of Object.entries(definitions2)) {
+      const name2 = key2.toLowerCase();
+      for (const voice of Object.values(val.voices ?? {})) {
+        validateVoice(voice);
+      }
+      for (const instrument of Object.values(val.instruments ?? {})) {
+        if (instrument.startsWith("voice:") && !Object.prototype.hasOwnProperty.call(val.voices ?? {}, instrument.slice(6).toLowerCase()))
+          throw new Error(`Unknown music voice: ${instrument}`);
+      }
+      const arrangement = compileMusicArrangement(val, parseTrackPattern);
+      for (const [voiceName, voice] of Object.entries(val.voices ?? {}))
+        registeredVoices.set(voiceName.toLowerCase(), voice);
+      if (arrangement) arrangements.set(name2, arrangement);
+      else arrangements.delete(name2);
+      registeredMusic[name2] = arrangement ? { ...val, bars: arrangement.bars } : val;
+    }
+  }
+  function getAudioContext() {
+    if (!playbackUnlocked || typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtx) {
+      audioCtx = new AudioCtx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {
+      });
+    }
+    return audioCtx;
+  }
+  var NOTE_OFFSETS = {
+    C: 0,
+    D: 2,
+    E: 4,
+    F: 5,
+    G: 7,
+    A: 9,
+    B: 11
+  };
+  function parseNoteToFreq(noteStr) {
+    const trimmed = noteStr.trim();
+    const num = Number(trimmed);
+    if (!isNaN(num) && num > 0) return num;
+    const match = trimmed.toUpperCase().match(/^([A-G])([#B]?)([0-8])$/);
+    if (!match) return 440;
+    const [, letter, accidental, octaveStr] = match;
+    let semitone = NOTE_OFFSETS[letter] || 0;
+    if (accidental === "#") semitone += 1;
+    else if (accidental === "B") semitone -= 1;
+    const octave = parseInt(octaveStr, 10);
+    const midi = (octave + 1) * 12 + semitone;
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+  function playSound(type, arg) {
+    if (audioMuted) return;
+    const ctx2 = getAudioContext();
+    if (!ctx2) return;
+    const now = ctx2.currentTime;
+    const soundName = String(type || "").trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(registeredSounds, soundName)) {
+      playCustomSound(ctx2, registeredSounds[soundName], now, arg);
+      return;
+    }
+    switch (soundName) {
+      case "laser":
+      case "pew":
+      case "fire": {
+        const osc = ctx2.createOscillator();
+        const gain = ctx2.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.connect(gain);
+        gain.connect(sfxOutput(ctx2));
+        osc.start(now);
+        osc.stop(now + 0.13);
+        break;
+      }
+      case "hit":
+      case "damage": {
+        const osc = ctx2.createOscillator();
+        const gain = ctx2.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.09);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+        osc.connect(gain);
+        gain.connect(sfxOutput(ctx2));
+        osc.start(now);
+        osc.stop(now + 0.1);
+        break;
+      }
+      case "explosion":
+      case "boom": {
+        playNoiseBurst(ctx2, now, 0.35, 800, 60, 0.45);
+        break;
+      }
+      case "step":
+      case "move": {
+        const steps = [110, 98, 87, 82];
+        const freq = steps[stepIndex % steps.length];
+        stepIndex += 1;
+        const osc = ctx2.createOscillator();
+        const gain = ctx2.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        osc.connect(gain);
+        gain.connect(sfxOutput(ctx2));
+        osc.start(now);
+        osc.stop(now + 0.09);
+        break;
+      }
+      case "coin":
+      case "powerup": {
+        const osc = ctx2.createOscillator();
+        const gain = ctx2.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.setValueAtTime(880, now + 0.08);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+        osc.connect(gain);
+        gain.connect(sfxOutput(ctx2));
+        osc.start(now);
+        osc.stop(now + 0.29);
+        break;
+      }
+      case "gameover": {
+        const osc = ctx2.createOscillator();
+        const gain = ctx2.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(330, now);
+        osc.frequency.linearRampToValueAtTime(293, now + 0.15);
+        osc.frequency.linearRampToValueAtTime(261, now + 0.3);
+        osc.frequency.linearRampToValueAtTime(196, now + 0.55);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+        osc.connect(gain);
+        gain.connect(sfxOutput(ctx2));
+        osc.start(now);
+        osc.stop(now + 0.62);
+        break;
+      }
+      case "victory":
+      case "win": {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const start = now + idx * 0.12;
+          const osc = ctx2.createOscillator();
+          const gain = ctx2.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.25, start);
+          gain.gain.exponentialRampToValueAtTime(0.01, start + 0.15);
+          osc.connect(gain);
+          gain.connect(sfxOutput(ctx2));
+          osc.start(start);
+          osc.stop(start + 0.16);
+        });
+        break;
+      }
+      case "tone": {
+        const freq = typeof arg === "number" ? arg : 440;
+        const osc = ctx2.createOscillator();
+        const gain = ctx2.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.connect(gain);
+        gain.connect(sfxOutput(ctx2));
+        osc.start(now);
+        osc.stop(now + 0.16);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  function playNoiseBurst(ctx2, now, duration, filterStart, filterEnd, volume, filterType = "lowpass", attack = 0) {
+    const bufferSize = Math.max(1, Math.floor(ctx2.sampleRate * duration));
+    const buffer = ctx2.createBuffer(1, bufferSize, ctx2.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const noise3 = ctx2.createBufferSource();
+    noise3.buffer = buffer;
+    const filter2 = ctx2.createBiquadFilter();
+    filter2.type = filterType;
+    filter2.frequency.setValueAtTime(Math.max(20, filterStart), now);
+    filter2.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
+    const gain = ctx2.createGain();
+    sweepEnvelope(gain.gain, now, duration, volume, attack);
+    noise3.connect(filter2);
+    filter2.connect(gain);
+    gain.connect(sfxOutput(ctx2));
+    noise3.start(now);
+    noise3.stop(now + duration + 0.01);
+  }
+  function sweepEnvelope(gain, now, duration, volume, attack) {
+    if (attack > 0 && duration > 0 && volume > 0) {
+      gain.setValueAtTime(0, now);
+      gain.linearRampToValueAtTime(volume, now + Math.min(attack, duration * 0.98));
+    } else {
+      gain.setValueAtTime(volume, now);
+    }
+    gain.exponentialRampToValueAtTime(1e-3, now + duration);
+  }
+  function playCustomSound(ctx2, def, now, arg) {
+    const duration = def.duration || 0.12;
+    const volume = def.volume !== void 0 ? def.volume : 0.25;
+    const wave = (def.wave || "square").toLowerCase();
+    if (wave === "noise") {
+      const fStart = def.filter?.start_freq || 800;
+      const fEnd = def.filter?.end_freq || 60;
+      const fType = def.filter?.filter_type || "lowpass";
+      playNoiseBurst(ctx2, now, duration, fStart, fEnd, volume, fType, def.attack);
+      return;
+    }
+    if (def.sequence && def.sequence.length > 0) {
+      let offset = 0;
+      for (const [freq, noteDur] of def.sequence) {
+        const start = now + offset;
+        const osc2 = ctx2.createOscillator();
+        const gain2 = ctx2.createGain();
+        osc2.type = wave || "square";
+        osc2.frequency.setValueAtTime(freq, start);
+        gain2.gain.setValueAtTime(volume, start);
+        gain2.gain.exponentialRampToValueAtTime(0.01, start + noteDur);
+        osc2.connect(gain2);
+        gain2.connect(sfxOutput(ctx2));
+        osc2.start(start);
+        osc2.stop(start + noteDur + 0.01);
+        offset += noteDur;
+      }
+      return;
+    }
+    let startFreq = def.freq_start || 440;
+    if (def.notes && def.notes.length > 0) {
+      startFreq = def.notes[stepIndex % def.notes.length];
+      stepIndex += 1;
+    } else if (typeof arg === "number") {
+      startFreq = arg;
+    }
+    const endFreq = def.freq_end !== null && def.freq_end !== void 0 ? def.freq_end : startFreq;
+    const osc = ctx2.createOscillator();
+    const gain = ctx2.createGain();
+    osc.type = wave || "square";
+    osc.frequency.setValueAtTime(Math.max(1, startFreq), now);
+    if (endFreq !== startFreq) {
+      if (def.curve === "linear") {
+        osc.frequency.linearRampToValueAtTime(Math.max(1, endFreq), now + duration);
+      } else {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), now + duration);
+      }
+    }
+    sweepEnvelope(gain.gain, now, duration, volume, def.attack ?? 0);
+    osc.connect(gain);
+    gain.connect(sfxOutput(ctx2));
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  }
+  var activeMusicTrackName = null;
+  var modeledVoiceTailEnd = 0;
+  var musicSchedulerTimer = null;
+  var musicMasterGain = null;
+  var musicRouting = null;
+  var clearFadingMusic;
+  var musicVolume = 0.2;
+  var musicTempoBpm = 128;
+  var musicLoop = true;
+  var isMusicPaused = false;
+  var MUSIC_LOOKAHEAD = 0.25;
+  var musicClock = null;
+  var musicPausedBeat = 0;
+  var tracksState = {};
+  function parseTrackPattern(patternStr) {
+    const events = [];
+    const clean = patternStr.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
+    const tokens2 = clean.split(/\s+/).filter(Boolean);
+    for (let i = 0; i < tokens2.length; i++) {
+      const token = tokens2[i];
+      if (token === "|") {
+        continue;
+      }
+      let noteToken = token;
+      let durationNum = 8;
+      if (token.startsWith("[") && token.includes("]")) {
+        const closeIdx = token.indexOf("]");
+        noteToken = token.slice(1, closeIdx);
+        const after = token.slice(closeIdx + 1);
+        if (after.startsWith(":")) {
+          durationNum = Number(after.slice(1)) || 8;
+        }
+      } else {
+        const parts = token.split(":");
+        noteToken = parts[0].trim();
+        durationNum = parts.length > 1 ? Number(parts[1].trim()) : 8;
+      }
+      const beats = durationNum > 0 ? 4 / durationNum : 0.5;
+      if (noteToken === "-" || noteToken.toUpperCase() === "R" || noteToken === "_") {
+        events.push({ stepId: i, pitch: 0, beats, isRest: true, isDrum: false });
+        continue;
+      }
+      const subNotes = noteToken.split(/[,+]/).map((s) => s.trim()).filter(Boolean);
+      const drumNames = ["kick", "snare", "hihat", "crash", "tom"];
+      if (subNotes.length > 1) {
+        const isAnyDrum = subNotes.some((s) => drumNames.includes(s.toLowerCase()));
+        const pitches = subNotes.map((s) => {
+          if (drumNames.includes(s.toLowerCase())) return s.toLowerCase();
+          return parseNoteToFreq(s);
+        });
+        events.push({
+          stepId: i,
+          pitch: pitches[0],
+          pitches,
+          beats,
+          isRest: false,
+          isDrum: isAnyDrum
+        });
+      } else {
+        const s = subNotes[0] || noteToken;
+        if (drumNames.includes(s.toLowerCase())) {
+          events.push({ stepId: i, pitch: s.toLowerCase(), beats, isRest: false, isDrum: true });
+        } else {
+          events.push({ stepId: i, pitch: parseNoteToFreq(s), beats, isRest: false, isDrum: false });
+        }
+      }
+    }
+    return events;
+  }
+  function playMusic(trackName, startBeat = 0, fadeSeconds = 0) {
+    if (!playbackUnlocked) {
+      pendingMusic = { track: trackName, beat: startBeat };
+      return;
+    }
+    const ctx2 = getAudioContext();
+    if (!ctx2) return;
+    const key2 = String(trackName || "").trim().toLowerCase();
+    const def = registeredMusic[key2];
+    if (!def) {
+      return;
+    }
+    const fade = Number.isFinite(fadeSeconds) ? Math.min(5, Math.max(0, fadeSeconds)) : 0;
+    const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, routing: musicRouting } : null;
+    if (outgoing) {
+      musicMasterGain = null;
+      musicRouting = null;
+    }
+    stopMusic();
+    activeMusicTrackName = key2;
+    musicTempoBpm = def.tempo || 128;
+    musicLoop = def.loop_track !== false;
+    musicVolume = def.volume !== void 0 ? def.volume : 0.2;
+    isMusicPaused = false;
+    tracksState = {};
+    if (def.lead) {
+      tracksState.lead = { events: parseTrackPattern(def.lead), index: 0, nextBeat: 0, instrument: "square" };
+    }
+    if (def.bass) {
+      tracksState.bass = { events: parseTrackPattern(def.bass), index: 0, nextBeat: 0, instrument: "triangle" };
+    }
+    if (def.drums) {
+      tracksState.drums = { events: parseTrackPattern(def.drums), index: 0, nextBeat: 0, instrument: "drums" };
+    }
+    if (def.tracks) {
+      for (const [tName, tVal] of Object.entries(def.tracks)) {
+        if (!tVal) continue;
+        if (typeof tVal === "string") {
+          tracksState[tName] = {
+            events: parseTrackPattern(tVal),
+            index: 0,
+            nextBeat: 0,
+            instrument: "sawtooth"
+          };
+        } else if (typeof tVal === "object" && tVal.notes) {
+          tracksState[tName] = {
+            events: parseTrackPattern(tVal.notes),
+            index: 0,
+            nextBeat: 0,
+            instrument: tVal.instrument || "sawtooth",
+            volume: tVal.volume,
+            pan: tVal.pan,
+            muted: tVal.muted
+          };
+        }
+      }
+    }
+    const arrangement = arrangements.get(key2);
+    if (arrangement) {
+      tracksState = /* @__PURE__ */ Object.create(null);
+      for (const [channel, events] of Object.entries(arrangement.tracks)) {
+        tracksState[channel] = {
+          events,
+          index: 0,
+          nextBeat: 0,
+          instrument: channel === "drums" ? "drums" : channel === "bass" ? "triangle" : "square"
+        };
+      }
+    }
+    for (const [channel, instrument] of Object.entries(def.instruments ?? {})) {
+      if (Object.prototype.hasOwnProperty.call(tracksState, channel)) tracksState[channel].instrument = instrument;
+    }
+    const startTime = ctx2.currentTime + 0.05;
+    startMusicAtBeat(ctx2, key2, startBeat, startTime, outgoing ? fade : 0);
+    if (outgoing) fadeOutMusic(ctx2, outgoing, startTime, fade);
+  }
+  function musicTiming(track) {
+    const def = registeredMusic[track];
+    const timeSignature = def?.time_signature || "4/4";
+    const beatsPerBar = timeSignature.startsWith("3/") ? 3 : 4;
+    const maxTrackBeats = Math.max(0, ...Object.values(tracksState).map(
+      (state) => state.events.reduce((sum, event) => sum + event.beats, 0)
+    ));
+    const appBars = syncPageAudio ? Number(window?.__RuneWeb?.ctx?.()?.app?.state?.bars) : 0;
+    const totalBars = appBars > 0 ? appBars : def?.bars || (maxTrackBeats ? Math.ceil(maxTrackBeats / beatsPerBar) : 4);
+    return { timeSignature, totalBars, totalBeats: Math.max(maxTrackBeats, totalBars * beatsPerBar) };
+  }
+  function generateReverbImpulse(ctx2, decay = 1.5, preDelay = 0.01, reverse = false) {
+    const sampleRate = ctx2.sampleRate || 44100;
+    const length = Math.max(128, Math.floor(sampleRate * Math.max(0.05, Math.min(10, decay))));
+    const buffer = ctx2.createBuffer(2, length, sampleRate);
+    const left = buffer.getChannelData(0);
+    const right = buffer.getChannelData(1);
+    const preDelaySamples = Math.floor(sampleRate * Math.max(0, preDelay));
+    for (let i = 0; i < length; i++) {
+      if (i < preDelaySamples) {
+        left[i] = 0;
+        right[i] = 0;
+      } else {
+        const idx = reverse ? length - 1 - i : i - preDelaySamples;
+        const progress = idx / (length - preDelaySamples);
+        const env = Math.exp(-3.5 * progress);
+        left[i] = (Math.random() * 2 - 1) * env;
+        right[i] = (Math.random() * 2 - 1) * env;
+      }
+    }
+    return buffer;
+  }
+  function generateBitcrushCurve(bits = 8, drive = 0) {
+    const n = 4096;
+    const curve = new Float32Array(n);
+    const clampedBits = Math.max(2, Math.min(16, bits));
+    const steps = Math.pow(2, clampedBits);
+    const driveGain = 1 + Math.max(0, Math.min(5, drive * 4));
+    for (let i = 0; i < n; i++) {
+      let x = i * 2 / (n - 1) - 1;
+      if (drive > 0) {
+        x = Math.tanh(x * driveGain);
+      }
+      if (clampedBits < 16) {
+        x = Math.round(x * (steps / 2)) / (steps / 2);
+      }
+      curve[i] = Math.max(-1, Math.min(1, x));
+    }
+    return curve;
+  }
+  function buildMusicEffectsBus(ctx2, def, channels2, destination, timing) {
+    const fx = def.effects || {};
+    const reverbConfig = fx.reverb || def.reverb;
+    const delayConfig = fx.delay || def.delay;
+    const filterConfig = fx.filter || def.filter;
+    const crushConfig = fx.crush || fx.drive || def.crush;
+    const chorusConfig = fx.chorus || def.chorus;
+    const trackFx = def.track_effects || fx.tracks || {};
+    if (!reverbConfig && !delayConfig && !filterConfig && !crushConfig && !chorusConfig && !Object.keys(trackFx).length) {
+      return null;
+    }
+    const nodesToClean = [];
+    const lfoNodes = [];
+    let filterPhase;
+    const tempoHandlers = [];
+    const amountFor = (channel, effect, config) => {
+      if (!config) return 0;
+      const sends = trackFx[channel];
+      const override = sends?.[effect] ?? (effect === "crush" ? sends?.drive : void 0);
+      if (override !== void 0) return Math.max(0, Math.min(1, override));
+      const selected = config.channels ?? config.tracks ?? fx.channels;
+      return !selected || selected.includes(channel) ? 1 : 0;
+    };
+    const inserts = /* @__PURE__ */ new Map();
+    const insertInput = (filtered, crushed) => {
+      const key2 = Number(filtered) + Number(crushed) * 2;
+      const cached = inserts.get(key2);
+      if (cached) return cached;
+      const input = ctx2.createGain();
+      inserts.set(key2, input);
+      nodesToClean.push(input);
+      let head = input;
+      if (filtered && filterConfig && typeof ctx2.createBiquadFilter === "function") {
+        const node = ctx2.createBiquadFilter();
+        node.type = filterConfig.type ?? "lowpass";
+        const cutoff = filterConfig.cutoff ?? filterConfig.frequency ?? 4e3;
+        node.frequency.setValueAtTime(Math.max(20, Math.min(2e4, cutoff)), ctx2.currentTime);
+        node.Q.setValueAtTime(Math.max(0.1, filterConfig.q ?? filterConfig.resonance ?? 1), ctx2.currentTime);
+        const modulation = filterConfig.lfo;
+        const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
+        if (modulation && depth > 0 && node.detune && typeof ctx2.createOscillator === "function") {
+          const lfo = ctx2.createOscillator();
+          lfo.type = modulation.wave ?? "sine";
+          const synced = filterLfoDivision(modulation.division);
+          const start = synced ? timing?.start ?? ctx2.currentTime : ctx2.currentTime;
+          const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
+          lfo.frequency.setValueAtTime(rate, start);
+          const amount = ctx2.createGain();
+          amount.gain.setValueAtTime(depth * 1200, ctx2.currentTime);
+          lfo.connect(amount);
+          amount.connect(node.detune);
+          lfo.start(start);
+          filterPhase ?? (filterPhase = (time = ctx2.currentTime) => time < start ? void 0 : (time - start) * rate % 1);
+          if (synced) {
+            tempoHandlers.push((scheduledUntil, mark) => {
+              lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
+              if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
+            });
+          }
+          lfoNodes.push(lfo);
+          nodesToClean.push(amount);
+        }
+        head.connect(node);
+        head = node;
+        nodesToClean.push(node);
+      }
+      if (crushed && crushConfig && typeof ctx2.createWaveShaper === "function") {
+        const node = ctx2.createWaveShaper();
+        node.curve = generateBitcrushCurve(crushConfig.bits ?? 8, crushConfig.drive ?? 0);
+        node.oversample = "none";
+        head.connect(node);
+        head = node;
+        nodesToClean.push(node);
+      }
+      head.connect(destination);
+      return input;
+    };
+    let delayInput = null;
+    if (delayConfig && typeof ctx2.createDelay === "function") {
+      delayInput = ctx2.createGain();
+      delayInput.gain.setValueAtTime(1, ctx2.currentTime);
+      nodesToClean.push(delayInput);
+      const dNode = ctx2.createDelay(5);
+      const dTime = Math.max(0.01, Math.min(4, delayConfig.time ?? 0.25));
+      dNode.delayTime.setValueAtTime(dTime, ctx2.currentTime);
+      const dampFilter = ctx2.createBiquadFilter();
+      dampFilter.type = "lowpass";
+      const dampFreq = delayConfig.damping || delayConfig.filter || 2800;
+      dampFilter.frequency.setValueAtTime(dampFreq, ctx2.currentTime);
+      const fbGain = ctx2.createGain();
+      const fbVal = Math.max(0, Math.min(0.92, delayConfig.feedback ?? 0.35));
+      fbGain.gain.setValueAtTime(fbVal, ctx2.currentTime);
+      const delayWet = ctx2.createGain();
+      const dWetVal = Math.max(0, Math.min(1, delayConfig.wet ?? 0.25));
+      delayWet.gain.setValueAtTime(dWetVal, ctx2.currentTime);
+      delayInput.connect(dNode);
+      dNode.connect(dampFilter);
+      dampFilter.connect(fbGain);
+      fbGain.connect(dNode);
+      dampFilter.connect(delayWet);
+      delayWet.connect(destination);
+      nodesToClean.push(dNode, dampFilter, fbGain, delayWet);
+    }
+    let revInput = null;
+    if (reverbConfig && typeof ctx2.createConvolver === "function") {
+      revInput = ctx2.createGain();
+      revInput.gain.setValueAtTime(1, ctx2.currentTime);
+      nodesToClean.push(revInput);
+      const conv = ctx2.createConvolver();
+      conv.buffer = generateReverbImpulse(
+        ctx2,
+        reverbConfig.decay ?? 1.5,
+        reverbConfig.pre_delay ?? 0.01,
+        reverbConfig.reverse ?? false
+      );
+      revInput.connect(conv);
+      nodesToClean.push(conv);
+      let revOut = conv;
+      if (reverbConfig.filter) {
+        const rf = ctx2.createBiquadFilter();
+        rf.type = "lowpass";
+        rf.frequency.setValueAtTime(reverbConfig.filter, ctx2.currentTime);
+        conv.connect(rf);
+        revOut = rf;
+        nodesToClean.push(rf);
+      }
+      const revWet = ctx2.createGain();
+      const wetVal = Math.max(0, Math.min(1, reverbConfig.wet ?? 0.25));
+      revWet.gain.setValueAtTime(wetVal, ctx2.currentTime);
+      revOut.connect(revWet);
+      revWet.connect(destination);
+      nodesToClean.push(revWet);
+    }
+    let chorusInput = null;
+    if (chorusConfig && typeof ctx2.createDelay === "function" && typeof ctx2.createOscillator === "function") {
+      chorusInput = ctx2.createGain();
+      chorusInput.gain.setValueAtTime(1, ctx2.currentTime);
+      nodesToClean.push(chorusInput);
+      const cd = ctx2.createDelay(0.1);
+      const baseDelay = chorusConfig.delay ?? 0.018;
+      cd.delayTime.setValueAtTime(baseDelay, ctx2.currentTime);
+      const lfo = ctx2.createOscillator();
+      lfo.type = "sine";
+      const rate = chorusConfig.rate ?? 1.2;
+      lfo.frequency.setValueAtTime(rate, ctx2.currentTime);
+      const lfoGain = ctx2.createGain();
+      const depth = chorusConfig.depth ?? 25e-4;
+      lfoGain.gain.setValueAtTime(depth, ctx2.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(cd.delayTime);
+      lfo.start(ctx2.currentTime);
+      lfoNodes.push(lfo);
+      const chorusWet = ctx2.createGain();
+      const cWetVal = Math.max(0, Math.min(1, chorusConfig.wet ?? 0.3));
+      chorusWet.gain.setValueAtTime(cWetVal, ctx2.currentTime);
+      chorusInput.connect(cd);
+      cd.connect(chorusWet);
+      chorusWet.connect(destination);
+      nodesToClean.push(cd, lfoGain, chorusWet);
+    }
+    const masterInput = insertInput(amountFor("", "filter", filterConfig) > 0, amountFor("", "crush", crushConfig) > 0);
+    const channelGains = {};
+    for (const channel of channels2) {
+      const gain = ctx2.createGain();
+      gain.connect(insertInput(amountFor(channel, "filter", filterConfig) > 0, amountFor(channel, "crush", crushConfig) > 0));
+      nodesToClean.push(gain);
+      const sends = [
+        { name: "delay", input: delayInput, config: delayConfig },
+        { name: "reverb", input: revInput, config: reverbConfig },
+        { name: "chorus", input: chorusInput, config: chorusConfig }
+      ];
+      for (const { name: name2, input, config } of sends) {
+        if (!input) continue;
+        const amount = amountFor(channel, name2, config);
+        if (amount <= 0) continue;
+        const send = ctx2.createGain();
+        send.gain.setValueAtTime(amount, ctx2.currentTime);
+        gain.connect(send);
+        send.connect(input);
+        nodesToClean.push(send);
+      }
+      channelGains[channel] = gain;
+    }
+    const cleanup = () => {
+      for (const lfo of lfoNodes) {
+        try {
+          lfo.stop();
+        } catch {
+        }
+        try {
+          lfo.disconnect();
+        } catch {
+        }
+      }
+      for (const n of nodesToClean) {
+        try {
+          n.disconnect?.();
+        } catch {
+        }
+      }
+    };
+    return {
+      masterInput,
+      channelGains,
+      lfoNodes,
+      filterPhase,
+      syncFilterTempo: (until, mark) => tempoHandlers.forEach((update) => update(until, mark)),
+      cleanup
+    };
+  }
+  function createMusicRouting(ctx2, destination, channels2) {
+    const outputs = Object.fromEntries(channels2.map((channel) => [channel, ctx2.createGain()]));
+    const postMix = ctx2.createGain();
+    let trackBus = null;
+    let masterBus = null;
+    let lastTracks;
+    let lastMaster;
+    function apply(def, start, clock) {
+      const timing = { start, bpm: clock.tempoAt(start) };
+      const trackKey = JSON.stringify([
+        def.effects,
+        def.track_effects,
+        def.filter,
+        def.crush,
+        def.delay,
+        def.reverb,
+        def.chorus
+      ]);
+      const masterKey = JSON.stringify(def.master_effects ?? null);
+      const changes = clock.pendingTempoChanges(start);
+      const syncPending = (bus) => {
+        for (const mark of changes) bus?.syncFilterTempo?.(mark.time - 1e-6, mark);
+      };
+      if (masterKey !== lastMaster) {
+        const next2 = buildMusicEffectsBus(ctx2, { effects: def.master_effects }, ["master"], destination, timing);
+        syncPending(next2);
+        postMix.disconnect();
+        postMix.connect(next2?.channelGains.master ?? destination);
+        masterBus?.cleanup();
+        masterBus = next2;
+        lastMaster = masterKey;
+      }
+      if (trackKey !== lastTracks) {
+        const next2 = buildMusicEffectsBus(ctx2, def, channels2, postMix, timing);
+        syncPending(next2);
+        for (const [channel, input] of Object.entries(outputs)) {
+          input.disconnect();
+          input.connect(next2?.channelGains[channel] ?? postMix);
+        }
+        trackBus?.cleanup();
+        trackBus = next2;
+        lastTracks = trackKey;
+      }
+    }
+    return {
+      outputs,
+      apply,
+      syncFilterTempo(until, mark) {
+        trackBus?.syncFilterTempo?.(until, mark);
+        masterBus?.syncFilterTempo?.(until, mark);
+      },
+      cleanup() {
+        for (const input of Object.values(outputs)) input.disconnect();
+        postMix.disconnect();
+        trackBus?.cleanup();
+        masterBus?.cleanup();
+      }
+    };
+  }
+  function startMusicAtBeat(ctx2, trackName, startBeat, startTime = ctx2.currentTime + 0.05, fade = 0) {
+    modeledVoiceTailEnd = 0;
+    const timing = musicTiming(trackName);
+    const beat = Math.max(0, Math.min(timing.totalBeats - 1e-6, Number.isFinite(startBeat) ? startBeat : 0));
+    for (const track of Object.values(tracksState)) {
+      let onset = 0;
+      track.index = track.events.findIndex((event) => {
+        if (onset + event.beats > beat) return true;
+        onset += event.beats;
+        return false;
+      });
+      if (track.index < 0) track.index = track.events.length;
+      track.nextBeat = track.index === track.events.length ? onset : beat;
+      track.elapsedInNote = track.index === track.events.length ? 0 : beat - onset;
+    }
+    musicMasterGain = ctx2.createGain();
+    if (fade > 0) {
+      musicMasterGain.gain.setValueAtTime(0, startTime);
+      musicMasterGain.gain.linearRampToValueAtTime(musicVolume, startTime + fade);
+    } else {
+      musicMasterGain.gain.setValueAtTime(musicVolume, ctx2.currentTime);
+    }
+    musicMasterGain.connect(audioOutput(ctx2));
+    musicClock = new MusicClock(startTime, musicTempoBpm, beat);
+    musicRouting = createMusicRouting(ctx2, musicMasterGain, Object.keys(tracksState));
+    musicRouting.apply(registeredMusic[trackName], startTime, musicClock);
+    for (const [channel, track] of Object.entries(tracksState)) {
+      if (track.muted) musicRouting.outputs[channel].gain.setValueAtTime(0, ctx2.currentTime);
+    }
+    audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
+    audioSync.onPlay({ ...timing, track: trackName, tempo: musicTempoBpm, startTime, startBeat: beat, clock: musicClock });
+    scheduleMusicTicks();
+    musicSchedulerTimer = setInterval(scheduleMusicTicks, 25);
+  }
+  function stopMusic() {
+    pendingMusic = null;
+    audioSync.onStop();
+    if (musicSchedulerTimer) {
+      clearInterval(musicSchedulerTimer);
+      musicSchedulerTimer = null;
+    }
+    activeMusicTrackName = null;
+    modeledVoiceTailEnd = 0;
+    musicPausedBeat = 0;
+    isMusicPaused = false;
+    tracksState = {};
+    musicClock = null;
+    clearFadingMusic?.();
+    disconnectMusicGain();
+  }
+  function fadeOutMusic(ctx2, outgoing, startTime, fade) {
+    const gain = outgoing.gain.gain;
+    const volume = gain.value;
+    gain.cancelScheduledValues(ctx2.currentTime);
+    gain.setValueAtTime(volume, startTime);
+    const endTime = startTime + fade;
+    gain.linearRampToValueAtTime(0, endTime);
+    let timer;
+    function dispose() {
+      clearTimeout(timer);
+      outgoing.routing?.cleanup();
+      outgoing.gain.disconnect();
+      clearFadingMusic = void 0;
+    }
+    function checkTail() {
+      if (ctx2.currentTime >= endTime) dispose();
+      else timer = setTimeout(checkTail, Math.max(25, (endTime - ctx2.currentTime) * 1e3));
+    }
+    timer = setTimeout(checkTail, (endTime - ctx2.currentTime) * 1e3);
+    clearFadingMusic = dispose;
+  }
+  function disconnectMusicGain() {
+    musicRouting?.cleanup();
+    musicRouting = null;
+    if (!musicMasterGain) return;
+    musicMasterGain.disconnect();
+    musicMasterGain = null;
+  }
+  function pauseMusic() {
+    if (isMusicPaused || !activeMusicTrackName) return;
+    musicPausedBeat = audioSync.getSnapshot().currentBeat;
+    isMusicPaused = true;
+    if (musicSchedulerTimer) {
+      clearInterval(musicSchedulerTimer);
+      musicSchedulerTimer = null;
+    }
+    clearFadingMusic?.();
+    disconnectMusicGain();
+    audioSync.onPause(musicPausedBeat);
+  }
+  function resumeMusic() {
+    const ctx2 = getAudioContext();
+    if (!ctx2 || !isMusicPaused || !activeMusicTrackName) return;
+    isMusicPaused = false;
+    startMusicAtBeat(ctx2, activeMusicTrackName, musicPausedBeat);
+  }
+  function setMusicTempo(bpm) {
+    if (!(bpm > 20 && bpm < 400) || bpm === musicTempoBpm) return;
+    musicTempoBpm = bpm;
+    if (audioCtx && activeMusicTrackName && !isMusicPaused) {
+      const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;
+      const mark = musicClock?.changeAfter(bpm, scheduledUntil);
+      musicRouting?.syncFilterTempo(scheduledUntil, mark);
+    }
+  }
+  function setMusicVolume(vol) {
+    musicVolume = Math.max(0, Math.min(1, vol));
+    if (musicMasterGain && audioCtx) {
+      musicMasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      musicMasterGain.gain.setValueAtTime(musicVolume, audioCtx.currentTime);
+    }
+  }
+  function setMusicEffects(tracks, master, sends) {
+    if (!activeMusicTrackName) return;
+    const current = registeredMusic[activeMusicTrackName];
+    const definition = {
+      ...current,
+      effects: tracks,
+      master_effects: master,
+      track_effects: sends,
+      reverb: null,
+      delay: null,
+      filter: null,
+      crush: null,
+      chorus: null
+    };
+    registeredMusic[activeMusicTrackName] = definition;
+    if (audioCtx && musicClock) musicRouting?.apply(definition, audioCtx.currentTime, musicClock);
+  }
+  function setTrackInstrument(channel, instrument, voice) {
+    if (Object.prototype.hasOwnProperty.call(tracksState, channel)) {
+      if (voice) validateVoice(voice);
+      tracksState[channel].instrument = instrument;
+      tracksState[channel].voice = voice;
+    }
+  }
+  function setTrackMute(channel, muted) {
+    if (tracksState[channel]) {
+      tracksState[channel].muted = muted;
+      if (audioCtx) musicRouting?.outputs[channel]?.gain.setValueAtTime(muted ? 0 : 1, audioCtx.currentTime);
+    }
+  }
+  function scheduleMusicTicks() {
+    const ctx2 = getAudioContext();
+    const clock = musicClock;
+    if (!ctx2 || !clock || !musicMasterGain || isMusicPaused || !activeMusicTrackName) return;
+    const lookaheadWindow = ctx2.currentTime + MUSIC_LOOKAHEAD;
+    const { totalBeats: songTotalBeats } = musicTiming(activeMusicTrackName);
+    let allFinished = true;
+    for (const [trackKey, track] of Object.entries(tracksState)) {
+      if (!track || !track.events.length) continue;
+      while (true) {
+        if (track.index >= track.events.length) {
+          if (musicLoop) {
+            if (songTotalBeats > 0) {
+              const currentIteration = Math.floor((track.nextBeat - 1e-4) / songTotalBeats);
+              track.nextBeat = (currentIteration + 1) * songTotalBeats;
+            }
+            track.index = 0;
+          } else {
+            break;
+          }
+        }
+        const eventTime = clock.timeAt(track.nextBeat);
+        if (eventTime >= lookaheadWindow) break;
+        const event = track.events[track.index];
+        const remainingBeats = event.beats - (track.elapsedInNote ?? 0);
+        const eventDurationSec = clock.timeAt(track.nextBeat + remainingBeats) - eventTime;
+        if (!track.muted && !event.isRest && eventTime >= ctx2.currentTime - 0.05) {
+          const targetDest = musicRouting?.outputs[trackKey] ?? musicMasterGain;
+          scheduleTrackNote(ctx2, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument, track.voice);
+        }
+        track.nextBeat += remainingBeats;
+        track.elapsedInNote = 0;
+        track.index += 1;
+      }
+      if (track.index < track.events.length || musicLoop) {
+        allFinished = false;
+      }
+    }
+    if (allFinished && !musicLoop && ctx2.currentTime >= Math.max(clock.timeAt(songTotalBeats), modeledVoiceTailEnd)) {
+      stopMusic();
+    }
+  }
+  function auditionMusicNote(note, instrument, voice, bpm) {
+    if (audioMuted) return;
+    const event = parseTrackPattern(note)[0];
+    if (!event || event.isRest) return;
+    const ctx2 = getAudioContext();
+    if (!ctx2) return;
+    if (voice) validateVoice(voice);
+    playTrackNote(ctx2, "", event, ctx2.currentTime, 0.24, audioOutput(ctx2), instrument, voice, bpm);
+  }
+  function scheduleTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride) {
+    audioSync.enqueueNote({
+      channel,
+      stepId: event.stepId ?? -1,
+      pitch: event.pitch,
+      startTime: time,
+      endTime: time + durationSec,
+      beat: 0,
+      bar: 1
+    });
+    playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride);
+    if (instrumentOverride?.startsWith("voice:") && activeMusicTrackName) {
+      const voice = voiceOverride ?? registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()] ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
+      if (voice) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + voice.envelope.release + 5e-3);
+    }
+  }
+  function playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride, bpm = musicClock?.tempoAt(time) ?? musicTempoBpm) {
+    const isDrumChannel = channel === "drums" || instrumentOverride === "drums" || event.isDrum;
+    const pitchesToPlay = event.pitches && event.pitches.length > 0 ? event.pitches : [event.pitch];
+    const chordGainMultiplier = 1 / Math.sqrt(Math.max(1, pitchesToPlay.length));
+    for (const p of pitchesToPlay) {
+      if (isDrumChannel || typeof p === "string") {
+        const drumType = String(p).toLowerCase();
+        if (drumType === "kick") {
+          const osc2 = ctx2.createOscillator();
+          const gain2 = ctx2.createGain();
+          osc2.type = "sine";
+          osc2.frequency.setValueAtTime(130, time);
+          osc2.frequency.exponentialRampToValueAtTime(32, time + Math.min(durationSec, 0.08));
+          gain2.gain.setValueAtTime(0.4 * chordGainMultiplier, time);
+          gain2.gain.exponentialRampToValueAtTime(1e-3, time + Math.min(durationSec, 0.08));
+          osc2.connect(gain2);
+          gain2.connect(destination);
+          osc2.start(time);
+          osc2.stop(time + Math.min(durationSec, 0.09));
+        } else if (drumType === "snare") {
+          playNoiseBurstToDestination(ctx2, time, Math.min(durationSec, 0.09), 1600, 300, 0.3 * chordGainMultiplier, destination, "bandpass");
+        } else if (drumType === "hihat") {
+          playNoiseBurstToDestination(ctx2, time, Math.min(durationSec, 0.04), 7e3, 5e3, 0.15 * chordGainMultiplier, destination, "highpass");
+        } else if (drumType === "crash") {
+          playNoiseBurstToDestination(ctx2, time, Math.min(durationSec, 0.25), 5e3, 1e3, 0.2 * chordGainMultiplier, destination, "bandpass");
+        } else if (drumType === "tom") {
+          const osc2 = ctx2.createOscillator();
+          const gain2 = ctx2.createGain();
+          osc2.type = "triangle";
+          osc2.frequency.setValueAtTime(220, time);
+          osc2.frequency.exponentialRampToValueAtTime(70, time + Math.min(durationSec, 0.12));
+          gain2.gain.setValueAtTime(0.35 * chordGainMultiplier, time);
+          gain2.gain.exponentialRampToValueAtTime(1e-3, time + Math.min(durationSec, 0.12));
+          osc2.connect(gain2);
+          gain2.connect(destination);
+          osc2.start(time);
+          osc2.stop(time + Math.min(durationSec, 0.13));
+        }
+        continue;
+      }
+      const freq = typeof p === "number" ? p : parseNoteToFreq(p);
+      if (freq <= 0) continue;
+      const inst = instrumentOverride || (channel === "bass" ? "triangle" : "square");
+      if (inst.startsWith("voice:")) {
+        const name2 = inst.slice(6).toLowerCase();
+        const voice = voiceOverride ?? (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name2] : void 0) ?? registeredVoices.get(name2);
+        if (!voice) throw new Error(`Unknown music voice: ${name2}`);
+        playModeledVoice(ctx2, voice, freq, time, durationSec, destination, chordGainMultiplier, bpm);
+        continue;
+      }
+      const osc = ctx2.createOscillator();
+      const gain = ctx2.createGain();
+      if (inst === "brass" || inst === "strings" || inst === "bell") {
+        const isBell = inst === "bell";
+        const isStrings = inst === "strings";
+        const length = Math.max(0.06, durationSec * (isBell ? 1.25 : 1));
+        const attack = Math.min(length * 0.25, isStrings ? 0.06 : 0.018);
+        osc.type = inst === "brass" ? "sawtooth" : isStrings ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, time);
+        const peak = (isStrings ? 0.13 : 0.23) * chordGainMultiplier;
+        gain.gain.setValueAtTime(1e-3, time);
+        gain.gain.linearRampToValueAtTime(peak, time + attack);
+        if (isBell) {
+          gain.gain.exponentialRampToValueAtTime(1e-3, time + length);
+        } else {
+          const sustainLevel = peak * 0.82;
+          const releaseTime = Math.min(0.04, durationSec * 0.08);
+          const sustainEnd = time + Math.max(attack, durationSec - releaseTime);
+          gain.gain.linearRampToValueAtTime(sustainLevel, time + attack + 0.04);
+          gain.gain.setValueAtTime(sustainLevel, sustainEnd);
+          gain.gain.exponentialRampToValueAtTime(1e-3, time + durationSec);
+        }
+        const filter2 = ctx2.createBiquadFilter();
+        filter2.type = "lowpass";
+        filter2.frequency.setValueAtTime(Math.min(9e3, freq * (inst === "brass" ? 5 : 3)), time);
+        osc.connect(filter2);
+        filter2.connect(gain);
+        gain.connect(destination);
+        osc.start(time);
+        osc.stop(time + (isBell ? length : durationSec) + 0.015);
+      } else if (inst === "sawtooth" || inst === "synth") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, time);
+        const releaseTime = Math.min(0.035, durationSec * 0.08);
+        const sustainEnd = time + Math.max(0.02, durationSec - releaseTime);
+        const peak = 0.18 * chordGainMultiplier;
+        gain.gain.setValueAtTime(peak, time);
+        if (sustainEnd > time + 0.04) {
+          gain.gain.setValueAtTime(peak * 0.85, sustainEnd);
+        }
+        gain.gain.exponentialRampToValueAtTime(2e-3, time + durationSec);
+        osc.connect(gain);
+        gain.connect(destination);
+        osc.start(time);
+        osc.stop(time + durationSec + 0.01);
+      } else if (inst === "triangle" || inst === "bass") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, time);
+        const noteSoundLen = durationSec * 0.9;
+        const peak = 0.28 * chordGainMultiplier;
+        gain.gain.setValueAtTime(peak, time);
+        const sustainEnd = time + durationSec * 0.82;
+        if (sustainEnd > time + 0.04) {
+          gain.gain.setValueAtTime(peak * 0.9, sustainEnd);
+        }
+        gain.gain.exponentialRampToValueAtTime(3e-3, time + noteSoundLen);
+        osc.connect(gain);
+        gain.connect(destination);
+        osc.start(time);
+        osc.stop(time + noteSoundLen + 0.01);
+      } else if (inst === "sine") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, time);
+        const releaseTime = Math.min(0.03, durationSec * 0.08);
+        const sustainEnd = time + Math.max(0.02, durationSec - releaseTime);
+        const peak = 0.25 * chordGainMultiplier;
+        gain.gain.setValueAtTime(peak, time);
+        if (sustainEnd > time + 0.04) {
+          gain.gain.setValueAtTime(peak * 0.9, sustainEnd);
+        }
+        gain.gain.exponentialRampToValueAtTime(2e-3, time + durationSec);
+        osc.connect(gain);
+        gain.connect(destination);
+        osc.start(time);
+        osc.stop(time + durationSec + 0.01);
+      } else if (inst === "pluck") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, time);
+        const noteSoundLen = Math.min(durationSec * 0.85, 0.45);
+        gain.gain.setValueAtTime(0.3 * chordGainMultiplier, time);
+        gain.gain.exponentialRampToValueAtTime(1e-3, time + noteSoundLen);
+        osc.connect(gain);
+        gain.connect(destination);
+        osc.start(time);
+        osc.stop(time + noteSoundLen + 0.01);
+      } else {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, time);
+        const releaseTime = Math.min(0.03, durationSec * 0.08);
+        const sustainEnd = time + Math.max(0.02, durationSec - releaseTime);
+        const peak = 0.2 * chordGainMultiplier;
+        gain.gain.setValueAtTime(peak, time);
+        if (sustainEnd > time + 0.04) {
+          gain.gain.setValueAtTime(peak * 0.85, sustainEnd);
+        }
+        gain.gain.exponentialRampToValueAtTime(2e-3, time + durationSec);
+        osc.connect(gain);
+        gain.connect(destination);
+        osc.start(time);
+        osc.stop(time + durationSec + 0.01);
+      }
+    }
+  }
+  function playNoiseBurstToDestination(ctx2, now, duration, filterStart, filterEnd, volume, destination, filterType = "lowpass") {
+    const bufferSize = Math.max(1, Math.floor(ctx2.sampleRate * duration));
+    const buffer = ctx2.createBuffer(1, bufferSize, ctx2.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const noise3 = ctx2.createBufferSource();
+    noise3.buffer = buffer;
+    const filter2 = ctx2.createBiquadFilter();
+    filter2.type = filterType;
+    filter2.frequency.setValueAtTime(Math.max(20, filterStart), now);
+    filter2.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
+    const gain = ctx2.createGain();
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(1e-3, now + duration);
+    noise3.connect(filter2);
+    filter2.connect(gain);
+    gain.connect(destination);
+    noise3.start(now);
+    noise3.stop(now + duration + 0.01);
+  }
+
+  // src/audio_preview.ts
+  var scheduleIntervalMs = 20;
+  var scheduleAhead = 0.15;
+  var minimumLeadTime = 5e-3;
+  var AudioPreview = class {
+    constructor() {
+      this.bus = null;
+      this.channels = /* @__PURE__ */ new Map();
+      this.loopChannels = /* @__PURE__ */ new Map();
+      this.muted = /* @__PURE__ */ new Set();
+      this.held = /* @__PURE__ */ new Map();
+      this.origin = 0;
+      this.scheduled = 0;
+      this.frame = 0;
+      this.outputGain = 1;
+      this.bpm = 120;
+      this.scopeId = "";
+      this.effectsKey = "";
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.suspend();
+      });
+      window.addEventListener("pagehide", () => this.suspend());
+      window.addEventListener("blur", () => {
+        this.releaseAll();
+        this.suspended?.("blur");
+      });
+    }
+    onSuspend(callback) {
+      this.suspended = callback;
+    }
+    suspend() {
+      this.stop();
+      this.suspended?.("hidden");
+    }
+    configure(effects, bpm, gain, scopeId = "", start) {
+      const audio = getAudioContext();
+      if (!audio) return;
+      this.scopeId = scopeId;
+      this.bpm = bpm;
+      this.outputGain = Math.max(0, Math.min(Number.isFinite(gain) ? gain : 1, 1));
+      if (!this.analyser) {
+        this.analyser = audio.createAnalyser();
+        this.analyser.fftSize = 1024;
+        this.input = audio.createGain();
+        const limiter = audio.createDynamicsCompressor();
+        this.analyser.connect(limiter);
+        limiter.connect(audio.destination);
+      }
+      const input = this.input;
+      input.gain.value = this.outputGain;
+      const key2 = JSON.stringify([effects, bpm]);
+      if (key2 !== this.effectsKey || start !== void 0) {
+        input.disconnect();
+        this.bus?.cleanup();
+        this.bus = buildMusicEffectsBus(audio, { effects }, ["lead"], this.analyser, { start: start ?? audio.currentTime, bpm });
+        input.connect(this.bus?.channelGains.lead ?? this.analyser);
+        this.effectsKey = key2;
+      }
+      if (scopeId && !this.frame) this.paint();
+    }
+    output(audio, channel, loop) {
+      if (!this.input) this.configure({}, 120, this.outputGain);
+      const mixer = loop ? this.loopChannels : this.channels;
+      let out = mixer.get(channel);
+      if (!out) {
+        out = audio.createGain();
+        out.connect(this.input);
+        mixer.set(channel, out);
+      }
+      return out;
+    }
+    mute(channels2) {
+      this.muted = new Set(channels2);
+      for (const [name2, gain] of [...this.channels, ...this.loopChannels]) {
+        gain.gain.setTargetAtTime(this.muted.has(name2) ? 0 : 1, gain.context.currentTime, 5e-3);
+      }
+    }
+    hit(audio, note, time, gate, loop = false) {
+      if (this.muted.has(note.channel)) return;
+      validateVoice(note.voice);
+      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop), 1, this.bpm);
+    }
+    note(note, gate) {
+      const audio = getAudioContext();
+      if (audio) this.hit(audio, note, audio.currentTime, gate);
+    }
+    hold(id, note) {
+      if (this.held.has(id) || this.muted.has(note.channel)) return;
+      const audio = getAudioContext();
+      if (!audio) return;
+      validateVoice(note.voice);
+      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42, this.bpm));
+    }
+    release(id) {
+      this.held.get(id)?.();
+      this.held.delete(id);
+    }
+    releaseAll() {
+      for (const id of this.held.keys()) this.release(id);
+    }
+    play(sequence, stepChanged) {
+      this.stopLoop();
+      const audio = getAudioContext();
+      if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
+      const duration = 15 / sequence.bpm;
+      this.origin = audio.currentTime + 0.055;
+      this.configure(sequence.effects, sequence.bpm, sequence.gain, sequence.scope ?? this.scopeId, this.origin);
+      this.sequence = sequence;
+      this.scheduled = 0;
+      const tick = () => {
+        const active2 = this.sequence;
+        if (!active2) return;
+        const now = audio.currentTime;
+        this.scheduled = Math.max(this.scheduled, Math.ceil((now + minimumLeadTime - this.origin) / duration));
+        while (this.origin + this.scheduled * duration < now + scheduleAhead) {
+          const notes = active2.steps[this.scheduled % active2.steps.length];
+          const time = this.origin + this.scheduled++ * duration;
+          for (const note of notes) this.hit(audio, note, time, duration, true);
+        }
+      };
+      tick();
+      this.timer = setInterval(tick, scheduleIntervalMs);
+      if (!sequence.clock && !stepChanged) return;
+      const style = document.documentElement.style;
+      let prior = -2;
+      const paintClock = () => {
+        const active2 = this.sequence;
+        if (!active2) return;
+        const at = audioPresentationTime(audio);
+        const position = Math.floor((at - this.origin) / duration);
+        const step = position < 0 ? -1 : position % active2.steps.length;
+        const voiceLfo = active2.steps[step]?.find((note) => note.voice.effects?.filter.lfo)?.voice.effects?.filter.lfo;
+        const stepStart = this.origin + position * duration;
+        const phase = this.bus?.filterPhase?.(at) ?? (voiceLfo ? (at - stepStart) * filterLfoRate(voiceLfo, active2.bpm) % 1 : void 0);
+        this.clockFrame = requestAnimationFrame(paintClock);
+        if (sequence.clock) {
+          if (step !== prior) {
+            style.setProperty("--audio-preview-playing", step < 0 ? "0" : "1");
+            style.setProperty("--audio-preview-step", String(Math.max(0, step)));
+          }
+          if (phase !== void 0) style.setProperty("--audio-preview-phase", String(phase));
+        }
+        if (step !== prior) {
+          prior = step;
+          stepChanged?.(step, phase);
+        }
+      };
+      this.clockFrame = requestAnimationFrame(paintClock);
+    }
+    updateSteps(steps) {
+      if (this.sequence && steps.length === this.sequence.steps.length) this.sequence.steps = steps;
+    }
+    stopLoop() {
+      if (this.timer !== void 0) clearInterval(this.timer);
+      this.timer = void 0;
+      if (this.clockFrame !== void 0) cancelAnimationFrame(this.clockFrame);
+      this.clockFrame = void 0;
+      if (this.sequence?.clock) {
+        const style = document.documentElement.style;
+        style.removeProperty("--audio-preview-playing");
+        style.removeProperty("--audio-preview-step");
+        style.removeProperty("--audio-preview-phase");
+      }
+      this.sequence = void 0;
+      for (const channel of this.loopChannels.values()) channel.disconnect();
+      this.loopChannels.clear();
+    }
+    stop() {
+      this.releaseAll();
+      this.stopLoop();
+      for (const channel of this.channels.values()) channel.disconnect();
+      this.channels.clear();
+      this.muted.clear();
+      this.effectsKey = "";
+      this.bus?.cleanup();
+      this.bus = null;
+      this.input?.disconnect();
+      if (this.frame) cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+    paint() {
+      const analyser = this.analyser;
+      const samples = new Float32Array(analyser.fftSize);
+      const draw = () => {
+        const canvas = document.getElementById(this.scopeId);
+        if (!(canvas instanceof HTMLCanvasElement)) {
+          this.frame = 0;
+          return;
+        }
+        const context = canvas.getContext("2d");
+        const width = canvas.width;
+        const height = canvas.height;
+        analyser.getFloatTimeDomainData(samples);
+        if (context) {
+          const begin = Math.max(0, samples.findIndex((value, i) => i > 0 && samples[i - 1] < 0 && value >= 0));
+          context.clearRect(0, 0, width, height);
+          context.beginPath();
+          context.strokeStyle = getComputedStyle(canvas).color;
+          for (let x = 0; x < width; x++) {
+            const y = height / 2 - samples[(begin + Math.floor(x / width * 450)) % samples.length] * height / 2;
+            if (x === 0) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.stroke();
+        }
+        this.frame = requestAnimationFrame(draw);
+      };
+      this.frame = requestAnimationFrame(draw);
+    }
+  };
 
   // src/builtins/command.ts
   var STOP = "stop";
@@ -10284,1821 +12366,6 @@ var __RunePixel3DRuntime = (() => {
     return void 0;
   }
 
-  // src/music_clock.ts
-  var MusicClock = class {
-    constructor(time, bpm, beat = 0) {
-      this.marks = [{ time, bpm, beat }];
-    }
-    at(position, key2) {
-      let i = this.marks.length - 1;
-      while (i > 0 && this.marks[i][key2] > position) i--;
-      return this.marks[i];
-    }
-    beatAt(time) {
-      const mark = this.at(time, "time");
-      return mark.beat + (time - mark.time) / (60 / mark.bpm);
-    }
-    timeAt(beat) {
-      const mark = this.at(beat, "beat");
-      return mark.time + (beat - mark.beat) * (60 / mark.bpm);
-    }
-    tempoAt(time) {
-      return this.at(time, "time").bpm;
-    }
-    changeAfter(bpm, scheduledUntil) {
-      while (this.marks.length > 1 && this.marks[this.marks.length - 1].time > scheduledUntil) {
-        this.marks.pop();
-      }
-      if (this.tempoAt(scheduledUntil) === bpm) return;
-      const beat = Math.max(Math.floor(this.beatAt(scheduledUntil)) + 1, this.marks[0].beat);
-      this.marks.push({ beat, time: this.timeAt(beat), bpm });
-    }
-  };
-
-  // src/studio_sequencer.ts
-  var TICKS_PER_WHOLE = 16;
-  var STUDIO_TICK_WIDTH = 30;
-  var STUDIO_STRIP_TICK_WIDTH = 48;
-  function studioBarTicks(timeSignature) {
-    return timeSignature === "3/4" ? 12 : 16;
-  }
-  function studioTokenTicks(token, barTicks) {
-    const denominator = Number(token.match(/:([\d.]+)$/)?.[1]) || 8;
-    return denominator === 1 ? barTicks : Math.max(1, Math.round(TICKS_PER_WHOLE / denominator));
-  }
-  function withTicks(token, ticks) {
-    return token.replace(/:[\d.]+$/, "") + ":" + TICKS_PER_WHOLE / ticks;
-  }
-  function isStudioRest(token) {
-    return /^(?:-|rest|r|_)(?::|$)/i.test(token);
-  }
-  function scoreMeasures(score, barTicks) {
-    const clean = score.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
-    const tokens2 = (part) => part.trim().match(/\[[^\]]*\](?::[^\s]+)?|\S+/g) ?? [];
-    if (clean.includes("|")) return clean.split("|").map(tokens2);
-    const measures = [[]];
-    let tick = 0;
-    for (const token of tokens2(clean)) {
-      if (tick >= barTicks) {
-        measures.push([]);
-        tick = 0;
-      }
-      measures[measures.length - 1].push(token);
-      tick += studioTokenTicks(token, barTicks);
-    }
-    return measures;
-  }
-  function measureSpans(tokens2, barTicks, clip) {
-    const spans = [];
-    let tick = 0;
-    for (const token of tokens2) {
-      if (clip && tick >= barTicks) break;
-      const duration = studioTokenTicks(token, barTicks);
-      const ticks = clip ? Math.min(duration, barTicks - tick) : duration;
-      if (!isStudioRest(token)) spans.push({ token, tick, ticks });
-      tick += ticks;
-    }
-    return spans;
-  }
-  function appendRests(tokens2, ticks) {
-    for (const length of [16, 8, 4, 2, 1]) {
-      while (ticks >= length) {
-        tokens2.push(withTicks("-", length));
-        ticks -= length;
-      }
-    }
-  }
-  function serializeMeasure(spans, barTicks, pad) {
-    const tokens2 = [];
-    let tick = 0;
-    for (const span of spans) {
-      appendRests(tokens2, span.tick - tick);
-      tokens2.push(withTicks(span.token.replace(/\s+/g, ""), span.ticks));
-      tick = span.tick + span.ticks;
-    }
-    if (pad) appendRests(tokens2, barTicks - tick);
-    return tokens2.join(" ");
-  }
-  function studioTrackPattern(score, barTicks, bars) {
-    const measures = scoreMeasures(score, barTicks);
-    return Array.from(
-      { length: bars },
-      (_, index2) => serializeMeasure(measureSpans(measures[index2] ?? [], barTicks, true), barTicks, true)
-    ).join(" | ");
-  }
-  function editStudioTrack(score, barTicks, bars, edit) {
-    const measures = scoreMeasures(score, barTicks);
-    while (measures.length < bars) measures.push([]);
-    if (edit.kind === "addBar" || edit.kind === "duplicateBar" || edit.kind === "deleteBar") {
-      if (edit.kind === "deleteBar") measures.splice(edit.bar - 1, 1);
-      else measures.splice(bars, 0, edit.kind === "duplicateBar" ? measures[edit.bar - 1] : []);
-      return { score: measures.map((tokens2) => tokens2.join(" ")).join(" | "), bar: 0, tick: -1 };
-    }
-    if (edit.kind === "delete" && edit.tick !== void 0) {
-      const spans = measureSpans(measures[edit.bar - 1] ?? [], barTicks, false);
-      const index2 = spans.findIndex((span) => span.tick === edit.tick);
-      if (index2 < 0) return;
-      spans.splice(index2, 1);
-      measures[edit.bar - 1] = [serializeMeasure(spans, barTicks, false)];
-      return { score: measures.map((tokens2) => tokens2.join(" ")).join(" | ").trim(), bar: edit.bar, tick: edit.tick };
-    }
-  }
-  function studioStretchTicks(ticks, delta, limit) {
-    const lengths = [.../* @__PURE__ */ new Set([1, 2, 4, 8, limit])].filter((length) => length > 0 && length <= limit).sort((a, b) => a - b);
-    if (delta > 0) return lengths.find((length) => length > ticks) ?? ticks;
-    return lengths.filter((length) => length < ticks).pop() ?? ticks;
-  }
-  var STUDIO_STEP_IDS_PER_VOICE = 1e3;
-  function tokenPitches(token) {
-    return token.replace(/:[\d.]+$/, "").replace(/[\[\]]/g, "").split(/[,+]/);
-  }
-  function studioScoreLanes(score, barTicks) {
-    return score.split("\n").flatMap((line) => {
-      if (!/[\[+,]/.test(line)) return [line];
-      const measures = scoreMeasures(line, barTicks).map((tokens2) => measureSpans(tokens2, barTicks, false));
-      const count = Math.max(1, ...measures.flatMap((spans) => spans.map((span) => tokenPitches(span.token).length)));
-      return Array.from({ length: count }, (_, index2) => measures.map((spans) => {
-        const part = [];
-        for (const span of spans) {
-          const pitch = tokenPitches(span.token)[index2];
-          if (pitch) part.push({ ...span, token: pitch });
-        }
-        return serializeMeasure(part, barTicks, false);
-      }).join(" | "));
-    });
-  }
-  function studioTrackPatterns(score, barTicks, bars) {
-    return studioScoreLanes(score, barTicks).map((lane) => studioTrackPattern(lane, barTicks, bars));
-  }
-  function pitchKey(pitch) {
-    const match = /^([A-G])([#b]?)(\d+)$/i.exec(pitch);
-    if (!match) return pitch.toLowerCase();
-    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-    const accidental = match[2] === "#" ? 1 : match[2] ? -1 : 0;
-    return String(Number(match[3]) * 12 + semitones[match[1].toUpperCase()] + accidental);
-  }
-  function placeStudioNote(score, barTicks, bars, edit) {
-    const { bar, tick, source, resizeBy } = edit;
-    if (bar < 1 || bar > bars || tick < 0 || tick >= barTicks) return;
-    const lanes = studioScoreLanes(score, barTicks).map((lane2) => scoreMeasures(lane2, barTicks));
-    for (const lane2 of lanes) while (lane2.length < bars) lane2.push([]);
-    const sourceSpans = source ? measureSpans(lanes[source.lane]?.[source.bar - 1] ?? [], barTicks, false) : void 0;
-    const original = sourceSpans?.find((span) => span.tick === source?.tick);
-    if (source && !original) return;
-    const originalTicks = original && source ? Math.min(original.ticks, barTicks - source.tick) : 0;
-    const targetSpans = lanes.map((lane2, index2) => {
-      const spans = measureSpans(lane2[bar - 1] ?? [], barTicks, false);
-      return source?.bar === bar && source.lane === index2 ? spans.filter((span) => span.tick !== source.tick) : spans;
-    });
-    const samePitch = targetSpans.flat().filter((span) => pitchKey(tokenPitches(span.token)[0]) === pitchKey(edit.pitch));
-    const next2 = Math.min(barTicks, ...samePitch.filter((span) => span.tick > tick).map((span) => span.tick));
-    const requested = source ? originalTicks + (resizeBy ?? 0) : edit.ticks ?? 1;
-    const ticks = !source || resizeBy !== void 0 ? Math.max(1, Math.min(next2 - tick, requested)) : requested;
-    const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + ticks;
-    if (tick + ticks > barTicks || samePitch.some(overlaps)) return { ticks, valid: false };
-    if (source && source.bar === bar && source.tick === tick && original && tokenPitches(original.token)[0] === edit.pitch && ticks === originalTicks) return { ticks, valid: true, lane: source.lane };
-    const preferred = source?.lane ?? 0;
-    let lane = targetSpans[preferred] && !targetSpans[preferred].some(overlaps) ? preferred : targetSpans.findIndex((spans) => !spans.some(overlaps));
-    if (lane === -1) {
-      lane = lanes.length;
-      lanes.push(Array.from({ length: bars }, () => []));
-      targetSpans.push([]);
-    }
-    if (source && sourceSpans) {
-      const remaining = sourceSpans.filter((span) => span.tick !== source.tick);
-      lanes[source.lane][source.bar - 1] = [serializeMeasure(remaining, barTicks, false)];
-    }
-    const target = targetSpans[lane];
-    target.push({ token: edit.pitch, tick, ticks });
-    target.sort((a, b) => a.tick - b.tick);
-    lanes[lane][bar - 1] = [serializeMeasure(target, barTicks, false)];
-    const joined = lanes.map((measures) => Array.from(measures, (tokens2) => tokens2?.join(" ") || "").join(" | ").trim());
-    while (joined.length > 1 && !/[^|\s]/.test(joined[joined.length - 1])) joined.pop();
-    return { ticks, valid: true, lane, score: joined.join("\n") };
-  }
-
-  // src/audio_sync.ts
-  var AudioSyncEngine = class {
-    constructor() {
-      this.scheduledNotes = [];
-      this.listeners = /* @__PURE__ */ new Set();
-      this.animFrameId = null;
-      this.isPlaying = false;
-      this.isPaused = false;
-      this.activeTrackName = null;
-      this.tempoBpm = 128;
-      this.timeSignature = "4/4";
-      this.totalBars = 4;
-      this.totalBeats = 16;
-      this.clock = new MusicClock(0, 128);
-      this.parkedBeat = 0;
-      this.syncPage = true;
-      this.getAudioCtx = null;
-      this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
-      this.lastActiveBar = -1;
-      this.channelStepIds = {};
-    }
-    /**
-     * Configure the audio context provider and track metadata.
-     */
-    configure(options) {
-      this.getAudioCtx = options.getAudioContext;
-      this.syncPage = options.syncPage ?? true;
-    }
-    /**
-     * Subscribe a callback to audio sync updates.
-     */
-    subscribe(listener) {
-      this.listeners.add(listener);
-      return () => {
-        this.listeners.delete(listener);
-      };
-    }
-    /**
-     * Record a scheduled note with its precise Web Audio hardware timestamp.
-     */
-    enqueueNote(note) {
-      this.scheduledNotes.push(note);
-    }
-    /**
-     * Notify sync engine that playback has started or resumed.
-     */
-    onPlay(params) {
-      this.isPlaying = true;
-      this.isPaused = false;
-      this.activeTrackName = params.track;
-      this.tempoBpm = params.tempo;
-      this.timeSignature = params.timeSignature;
-      this.totalBars = params.totalBars;
-      this.totalBeats = params.totalBeats;
-      this.clock = params.clock ?? new MusicClock(params.startTime, params.tempo);
-      this.parkedBeat = params.startBeat ?? 0;
-      this.scheduledNotes = [];
-      this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
-      this.lastActiveBar = -1;
-      this.channelStepIds = {};
-      this.startLoop();
-    }
-    /**
-     * Notify sync engine that playback has paused.
-     */
-    onPause(beat = this.getSnapshot().currentBeat) {
-      this.tempoBpm = this.getSnapshot().tempo;
-      this.parkedBeat = beat;
-      this.isPaused = true;
-      this.stopLoop();
-      const snapshot = this.getSnapshot();
-      this.updatePageState(snapshot.currentBeat, snapshot.currentBar, snapshot.progressPercent, snapshot.activeStepId);
-      this.broadcastSnapshot();
-    }
-    /**
-     * Notify sync engine that playback has stopped.
-     */
-    onStop() {
-      this.isPlaying = false;
-      this.isPaused = false;
-      this.activeTrackName = null;
-      this.parkedBeat = 0;
-      this.scheduledNotes = [];
-      this.channelStepIds = {};
-      this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
-      this.lastActiveBar = -1;
-      this.stopLoop();
-      this.clearVisuals();
-      this.broadcastSnapshot();
-    }
-    /**
-     * Get current snapshot of the audio sync state.
-     */
-    getSnapshot() {
-      const ctx2 = this.getAudioCtx ? this.getAudioCtx() : null;
-      const outputLatency = ctx2 ? (ctx2.outputLatency || 0) + (ctx2.baseLatency || 0) : 0;
-      const visualTime = ctx2 ? Math.max(0, ctx2.currentTime - outputLatency) : 0;
-      const beat = this.isPlaying && !this.isPaused && this.totalBeats > 0 ? Math.max(this.parkedBeat, this.clock.beatAt(visualTime)) % this.totalBeats : this.parkedBeat;
-      const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
-      const currentBeat = beat;
-      const currentBar = Math.min(this.totalBars, Math.floor(currentBeat / beatsPerBar) + 1);
-      const progressPercent = this.totalBeats > 0 ? currentBeat / this.totalBeats * 100 : 0;
-      return {
-        isPlaying: this.isPlaying,
-        isPaused: this.isPaused,
-        track: this.activeTrackName,
-        tempo: this.isPlaying && !this.isPaused ? this.clock.tempoAt(visualTime) : this.tempoBpm,
-        timeSignature: this.timeSignature,
-        currentBeat,
-        currentBar,
-        totalBars: this.totalBars,
-        totalBeats: this.totalBeats,
-        progressPercent,
-        activeStepId: this.lastActiveStepId,
-        activeBar: currentBar,
-        channelStepIds: { ...this.channelStepIds }
-      };
-    }
-    startLoop() {
-      if (typeof window === "undefined") return;
-      if (this.animFrameId) {
-        cancelAnimationFrame(this.animFrameId);
-        this.animFrameId = null;
-      }
-      const tick = () => {
-        if (!this.isPlaying || this.isPaused) {
-          return;
-        }
-        this.updateFrame();
-        this.animFrameId = requestAnimationFrame(tick);
-      };
-      this.animFrameId = requestAnimationFrame(tick);
-    }
-    stopLoop() {
-      if (typeof window === "undefined") return;
-      if (this.animFrameId) {
-        cancelAnimationFrame(this.animFrameId);
-        this.animFrameId = null;
-      }
-    }
-    updateFrame() {
-      const ctx2 = this.getAudioCtx ? this.getAudioCtx() : null;
-      if (!ctx2) return;
-      const outputLatency = (ctx2.outputLatency || 0) + (ctx2.baseLatency || 0);
-      const visualTime = ctx2.currentTime - outputLatency;
-      this.scheduledNotes = this.scheduledNotes.filter((n) => n.endTime >= visualTime - 0.5);
-      const activeVoice = this.getActiveVoice();
-      const currentStepIds = [];
-      this.channelStepIds = {};
-      for (const note of this.scheduledNotes) {
-        if (visualTime < note.startTime || visualTime >= note.endTime) continue;
-        this.channelStepIds[note.channel] = note.stepId;
-        if (note.channel === activeVoice) currentStepIds.push(note.stepId);
-        else if (note.channel.startsWith(activeVoice + "_studio_")) {
-          const lane = Number(note.channel.slice(activeVoice.length + "_studio_".length));
-          if (Number.isInteger(lane) && lane > 0) currentStepIds.push(note.stepId + lane * STUDIO_STEP_IDS_PER_VOICE);
-        }
-      }
-      const currentStepId = currentStepIds[0] ?? -1;
-      const changedSteps = currentStepIds.length !== this.lastActiveStepIds.length || currentStepIds.some((id, index2) => id !== this.lastActiveStepIds[index2]);
-      const elapsedBeat = Math.max(this.parkedBeat, this.clock.beatAt(visualTime));
-      const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
-      const currentBeat = this.totalBeats > 0 ? elapsedBeat % this.totalBeats : elapsedBeat;
-      const currentBar = Math.min(this.totalBars, Math.floor(currentBeat / beatsPerBar) + 1);
-      const progressPercent = this.totalBeats > 0 ? currentBeat / this.totalBeats * 100 : 0;
-      if (this.syncPage && typeof document !== "undefined" && document.documentElement) {
-        const rootStyle = document.documentElement.style;
-        rootStyle.setProperty("--music-beat", currentBeat.toFixed(3));
-        rootStyle.setProperty("--music-bar", String(currentBar));
-        rootStyle.setProperty("--music-progress", `${progressPercent.toFixed(2)}%`);
-        rootStyle.setProperty("--music-seq-left", `${Math.round(currentBeat * 120)}px`);
-        rootStyle.setProperty("--music-playing", this.isPlaying ? "1" : "0");
-      }
-      if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepIds, changedSteps);
-      if (changedSteps || currentBar !== this.lastActiveBar) {
-        this.lastActiveStepIds = currentStepIds;
-        this.lastActiveStepId = currentStepId;
-        this.lastActiveBar = currentBar;
-        this.updatePageState(currentBeat, currentBar, progressPercent, currentStepId);
-        this.broadcastSnapshot();
-      }
-    }
-    updatePageState(beat, bar, progress, step) {
-      if (!this.syncPage || typeof window === "undefined") return;
-      try {
-        const state = window?.__RuneWeb?.ctx?.()?.app?.state;
-        if (state) {
-          state.playback_step_id = step;
-          state.playback_bar = bar;
-          state.playback_beat = beat;
-          state.playback_progress = progress;
-          state.playback_playing = this.isPlaying && !this.isPaused;
-        }
-      } catch (_) {
-      }
-    }
-    updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepIds, changedSteps) {
-      if (typeof document === "undefined") return;
-      const progressPlayheads = document.querySelectorAll(
-        '[data-sync-playhead="progress"], #ruler-playhead'
-      );
-      progressPlayheads.forEach((el) => {
-        el.style.left = `${Math.min(100, Math.max(0, progressPercent))}%`;
-        el.style.display = "block";
-      });
-      const beatPlayheads = document.querySelectorAll(
-        '[data-sync-playhead="beat"], #seq-playhead'
-      );
-      const beatPosition = (el) => {
-        const bar = Number(el.dataset.syncViewBar) || 0;
-        if (bar && currentBar !== bar) return;
-        const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
-        const beat = bar ? currentBeat - (bar - 1) * beatsPerBar : currentBeat;
-        return Math.round(beat * (Number(el.dataset.syncPixelsPerBeat) || 120));
-      };
-      beatPlayheads.forEach((el) => {
-        const pxLeft = beatPosition(el.parentElement ?? el);
-        el.style.display = pxLeft === void 0 ? "none" : "block";
-        if (pxLeft !== void 0) el.style.left = `${pxLeft}px`;
-      });
-      const scrollContainers = document.querySelectorAll(
-        '[data-sync-scroll="beat"], .matrix-timeline-scroll'
-      );
-      scrollContainers.forEach((container) => {
-        const pxLeft = beatPosition(container);
-        if (pxLeft === void 0) return;
-        if (pxLeft > container.scrollLeft + container.clientWidth - 140) {
-          container.scrollLeft = pxLeft - 60;
-        } else if (pxLeft < container.scrollLeft) {
-          container.scrollLeft = Math.max(0, pxLeft - 60);
-        }
-      });
-      if (currentBar !== this.lastActiveBar) {
-        document.querySelectorAll(".playing-bar, [data-sync-playing-bar]").forEach((el) => {
-          el.classList.remove("playing-bar");
-          el.removeAttribute("data-sync-playing-bar");
-        });
-        document.querySelectorAll(
-          `[data-sync-bar="${currentBar}"], .ruler-bar-item[data-bar-num="${currentBar}"]`
-        ).forEach((el) => {
-          el.classList.add("playing-bar");
-          el.setAttribute("data-sync-playing-bar", "true");
-        });
-      }
-      if (changedSteps) {
-        document.querySelectorAll(".playing-step-now, [data-sync-playing-step]").forEach((el) => {
-          el.classList.remove("playing-step-now");
-          el.removeAttribute("data-sync-playing-step");
-        });
-      }
-      for (const id of currentStepIds) {
-        document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]`).forEach((el) => {
-          el.classList.add("playing-step-now");
-          el.setAttribute("data-sync-playing-step", "true");
-        });
-      }
-    }
-    clearVisuals() {
-      if (!this.syncPage || typeof document === "undefined") return;
-      if (document.documentElement) {
-        const rootStyle = document.documentElement.style;
-        rootStyle.setProperty("--music-beat", "0");
-        rootStyle.setProperty("--music-bar", "1");
-        rootStyle.setProperty("--music-progress", "0%");
-        rootStyle.setProperty("--music-seq-left", "0px");
-        rootStyle.setProperty("--music-playing", "0");
-      }
-      document.querySelectorAll(".playing-bar, [data-sync-playing-bar]").forEach((el) => {
-        el.classList.remove("playing-bar");
-        el.removeAttribute("data-sync-playing-bar");
-      });
-      document.querySelectorAll(".playing-step-now, [data-sync-playing-step]").forEach((el) => {
-        el.classList.remove("playing-step-now");
-        el.removeAttribute("data-sync-playing-step");
-      });
-      const rulerPlayhead = document.getElementById("ruler-playhead");
-      if (rulerPlayhead) {
-        rulerPlayhead.style.left = "0%";
-      }
-      const seqPlayhead = document.getElementById("seq-playhead");
-      if (seqPlayhead) {
-        seqPlayhead.style.left = "0px";
-      }
-      try {
-        const appState = window?.__RuneWeb?.ctx?.()?.app?.state;
-        if (appState) {
-          appState.playback_step_id = -1;
-          appState.playback_bar = 1;
-          appState.playback_beat = 0;
-          appState.playback_progress = 0;
-          appState.playback_playing = false;
-        }
-      } catch (_) {
-      }
-    }
-    broadcastSnapshot() {
-      const snapshot = this.getSnapshot();
-      for (const listener of this.listeners) {
-        try {
-          listener(snapshot);
-        } catch (err) {
-          console.error("[AudioSyncEngine] Listener error:", err);
-        }
-      }
-      if (typeof window !== "undefined") {
-        try {
-          window.dispatchEvent(new CustomEvent("rune:music-sync", { detail: snapshot }));
-        } catch (_) {
-        }
-      }
-    }
-    getActiveVoice() {
-      if (!this.syncPage) return "lead";
-      try {
-        const voice = window?.__RuneWeb?.ctx?.()?.app?.state?.active_voice;
-        return String(voice || "lead");
-      } catch {
-        return "lead";
-      }
-    }
-  };
-  var audioSync = new AudioSyncEngine();
-
-  // src/music_arrangement.ts
-  function compileMusicArrangement(def, parse) {
-    if (!Object.keys(def.sections ?? {}).length && !def.arrangement?.length) return null;
-    const parts = def.sections ?? {}, form = def.arrangement ?? [];
-    if (!Object.keys(parts).length || Object.keys(parts).length > 32 || !form.length || form.length > 128)
-      throw new Error("Music needs 1-32 sections and 1-128 arrangement entries");
-    if (def.lead || def.bass || def.drums || Object.keys(def.tracks ?? {}).length || def.bars != null)
-      throw new Error("Arranged music declares bars and note tracks inside sections");
-    if (!["4/4", "3/4"].includes(def.time_signature ?? "4/4")) throw new Error("Arranged music supports 4/4 or 3/4 time");
-    const beatsPerBar = def.time_signature === "3/4" ? 3 : 4;
-    const channels2 = /* @__PURE__ */ new Set();
-    const parsed = /* @__PURE__ */ Object.create(null);
-    for (const [name2, part] of Object.entries(parts)) {
-      const tracks = Object.entries(part).filter(([key2]) => key2 !== "bars");
-      if (!name2 || !Number.isInteger(part.bars) || part.bars < 1 || part.bars > 64 || !tracks.length || tracks.length > 16)
-        throw new Error(`Music section ${name2} needs 1-64 integer bars and 1-16 tracks`);
-      parsed[name2] = /* @__PURE__ */ Object.create(null);
-      for (const [channel, notes] of tracks) {
-        if (typeof notes !== "string") throw new Error(`Music section ${name2}/${channel} needs note text`);
-        const events = parse(notes);
-        const duration = events.reduce((sum, e) => sum + e.beats, 0);
-        if (!Number.isFinite(duration) || duration > part.bars * beatsPerBar + 1e-8)
-          throw new Error(`Music section ${name2}/${channel} exceeds its declared bars`);
-        parsed[name2][channel] = events;
-        channels2.add(channel);
-      }
-    }
-    const result = { bars: 0, tracks: /* @__PURE__ */ Object.create(null), sections: [] };
-    for (const channel of channels2) result.tracks[channel] = [];
-    for (const cue of form) {
-      const name2 = typeof cue === "string" ? cue : cue.section;
-      const repeat = typeof cue === "string" ? 1 : cue.repeat;
-      if (!Object.prototype.hasOwnProperty.call(parts, name2)) throw new Error(`Unknown music section: ${name2}`);
-      if (!Number.isInteger(repeat) || repeat < 1 || repeat > 16) throw new Error("Music section repeat must be an integer from 1 to 16");
-      for (let i = 0; i < repeat; i++) {
-        const beats = parts[name2].bars * beatsPerBar;
-        if (result.bars + parts[name2].bars > 512) throw new Error("Music arrangement exceeds 512 bars");
-        result.sections.push({ name: name2, startBeat: result.bars * beatsPerBar, beats });
-        result.bars += parts[name2].bars;
-        for (const channel of channels2) {
-          const events = parsed[name2][channel] ?? [];
-          const duration = events.reduce((sum, e) => sum + e.beats, 0);
-          const offset = result.tracks[channel].length;
-          result.tracks[channel].push(...events.map((e, index2) => ({ ...e, stepId: offset + index2 })));
-          if (duration < beats) result.tracks[channel].push({ stepId: -1, pitch: 0, beats: beats - duration, isRest: true, isDrum: false });
-        }
-      }
-    }
-    return result;
-  }
-
-  // src/voice_synth.ts
-  var noiseBuffers = /* @__PURE__ */ new WeakMap();
-  function bounded(value, low, high, label) {
-    if (!Number.isFinite(value) || value < low || value > high)
-      throw new Error(`Voice ${label} must be between ${low} and ${high}`);
-  }
-  function validateEnvelope(env) {
-    for (const key2 of ["attack", "decay", "release"]) bounded(env[key2], 0, 5, key2);
-    bounded(env.sustain, 0, 1, "sustain");
-  }
-  function validateFilter(filter) {
-    if (!["lowpass", "highpass", "bandpass"].includes(filter.type)) throw new Error("Unknown voice filter");
-    bounded(filter.cutoff, 20, 2e4, "filter cutoff");
-    bounded(filter.q, 0.1, 10, "filter q");
-    bounded(filter.attack, 0, 5, "filter attack");
-    if (filter.start !== void 0) bounded(filter.start, 20, 2e4, "filter start");
-  }
-  function validateVoice(voice) {
-    bounded(voice.volume, 0, 0.5, "volume");
-    validateEnvelope(voice.envelope);
-    if (Object.keys(voice.envelopes).length > 8) throw new Error("Voice supports at most eight envelopes");
-    for (const env of Object.values(voice.envelopes)) validateEnvelope(env);
-    if (voice.filter) validateFilter(voice.filter);
-    if (voice.vibrato) {
-      bounded(voice.vibrato.rate, 0.1, 12, "vibrato rate");
-      bounded(voice.vibrato.depth, 0, 50, "vibrato depth");
-      bounded(voice.vibrato.delay, 0, 10, "vibrato delay");
-      bounded(voice.vibrato.attack, 0, 5, "vibrato attack");
-    }
-    if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer) => layer.level > 0)) throw new Error("Voice needs 1-8 audible layers");
-    for (const layer of voice.layers) {
-      if (layer.kind !== "noise" && layer.kind !== "oscillator") throw new Error("Unknown voice layer");
-      if (layer.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer.wave ?? ""))
-        throw new Error("Unknown voice waveform");
-      if (layer.kind === "noise" && (layer.ratio !== 1 || layer.detune !== 0))
-        throw new Error("Noise layers do not have ratio or detune");
-      bounded(layer.ratio, 0.125, 16, "ratio");
-      bounded(layer.detune, -100, 100, "detune");
-      bounded(layer.level, 0, 1, "layer level");
-      if (layer.envelope && !Object.prototype.hasOwnProperty.call(voice.envelopes, layer.envelope))
-        throw new Error(`Unknown voice envelope: ${layer.envelope}`);
-      if (layer.filter) validateFilter(layer.filter);
-    }
-  }
-  function envelope(param, env, time, gate, peak) {
-    const scale = Math.min(1, gate / Math.max(1e-6, env.attack + env.decay));
-    const attack = env.attack * scale, decay = env.decay * scale;
-    param.setValueAtTime(0, time);
-    if (attack > 0) param.linearRampToValueAtTime(peak, time + attack);
-    else param.setValueAtTime(peak, time);
-    if (decay > 0) param.linearRampToValueAtTime(peak * env.sustain, time + attack + decay);
-    else param.setValueAtTime(peak * env.sustain, time + attack);
-    param.setValueAtTime(peak * env.sustain, time + gate);
-    if (env.release > 0) param.linearRampToValueAtTime(0, time + gate + env.release);
-    else param.setValueAtTime(0, time + gate);
-  }
-  function makeFilter(ctx2, def, time, gate) {
-    const node = ctx2.createBiquadFilter();
-    node.type = def.type;
-    const ceiling = ctx2.sampleRate * 0.45;
-    node.frequency.setValueAtTime(Math.min(def.start ?? def.cutoff, ceiling), time);
-    if (def.start !== void 0 && def.attack > 0)
-      node.frequency.exponentialRampToValueAtTime(Math.min(def.cutoff, ceiling), time + Math.min(gate, def.attack));
-    else node.frequency.setValueAtTime(Math.min(def.cutoff, ceiling), time);
-    node.Q.setValueAtTime(def.q, time);
-    return node;
-  }
-  function noiseBuffer(ctx2) {
-    const cached = noiseBuffers.get(ctx2);
-    if (cached) return cached;
-    const buffer = ctx2.createBuffer(1, Math.ceil(ctx2.sampleRate), ctx2.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    noiseBuffers.set(ctx2, buffer);
-    return buffer;
-  }
-  function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1) {
-    if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
-      throw new Error("Voice needs a positive finite pitch and note duration");
-    const amplitude = ctx2.createGain();
-    envelope(amplitude.gain, voice.envelope, time, gate, voice.volume * chordGain);
-    amplitude.connect(destination);
-    const nodes = [amplitude];
-    const rootFilter = voice.filter ? makeFilter(ctx2, voice.filter, time, gate) : null;
-    if (rootFilter) {
-      rootFilter.connect(amplitude);
-      nodes.push(rootFilter);
-    }
-    const sources = [];
-    const oscillators = [];
-    const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
-    const end = time + gate + voice.envelope.release + 5e-3;
-    for (const layer of voice.layers) {
-      if (layer.level === 0) continue;
-      let source;
-      if (layer.kind === "oscillator") {
-        const pitch = frequency * layer.ratio * Math.pow(2, layer.detune / 1200);
-        if (pitch >= ctx2.sampleRate * 0.49) continue;
-        if (!layer.wave) throw new Error("Voice oscillator needs a waveform");
-        const oscillator = ctx2.createOscillator();
-        oscillator.type = layer.wave;
-        oscillator.frequency.setValueAtTime(pitch, time);
-        oscillators.push(oscillator);
-        source = oscillator;
-      } else {
-        const noise3 = ctx2.createBufferSource();
-        noise3.buffer = noiseBuffer(ctx2);
-        noise3.loop = true;
-        source = noise3;
-      }
-      const level = ctx2.createGain();
-      const env = layer.envelope ? voice.envelopes[layer.envelope] : void 0;
-      if (env) envelope(level.gain, env, time, gate, layer.level / total);
-      else level.gain.setValueAtTime(layer.level / total, time);
-      if (layer.filter) {
-        const filter = makeFilter(ctx2, layer.filter, time, gate);
-        source.connect(filter);
-        filter.connect(level);
-        nodes.push(filter);
-      } else source.connect(level);
-      level.connect(rootFilter ?? amplitude);
-      nodes.push(level);
-      sources.push(source);
-    }
-    const vibrato = voice.vibrato;
-    let modulator = null;
-    if (vibrato && vibrato.depth > 0 && vibrato.delay < gate && oscillators.length) {
-      modulator = ctx2.createOscillator();
-      modulator.type = "sine";
-      modulator.frequency.setValueAtTime(vibrato.rate, time);
-      const depth = ctx2.createGain();
-      depth.gain.setValueAtTime(0, time);
-      depth.gain.setValueAtTime(0, time + vibrato.delay);
-      const bloom = Math.min(vibrato.attack, gate - vibrato.delay);
-      if (bloom > 0) depth.gain.linearRampToValueAtTime(vibrato.depth, time + vibrato.delay + bloom);
-      else depth.gain.setValueAtTime(vibrato.depth, time + vibrato.delay);
-      modulator.connect(depth);
-      for (const oscillator of oscillators) depth.connect(oscillator.detune);
-      nodes.push(depth);
-      modulator.start(time);
-      modulator.stop(end);
-    }
-    let pending = sources.length;
-    const cleanup = () => {
-      for (const node of nodes) node.disconnect();
-      modulator?.disconnect();
-    };
-    if (!pending) {
-      cleanup();
-      return;
-    }
-    for (const source of sources) {
-      source.onended = () => {
-        source.disconnect();
-        if (--pending === 0) cleanup();
-      };
-      source.start(time);
-      source.stop(end);
-    }
-  }
-
-  // src/audio.ts
-  var audioCtx = null;
-  var stepIndex = 0;
-  var masterGain = null;
-  var audioMuted = false;
-  var syncPageAudio = true;
-  var playbackUnlocked = true;
-  var pendingMusic = null;
-  function configureAudioHost(options) {
-    syncPageAudio = options.syncPage;
-    playbackUnlocked = !options.deferPlayback;
-    pendingMusic = null;
-    audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
-  }
-  function unlockAudio() {
-    playbackUnlocked = true;
-    const context = getAudioContext();
-    const track = pendingMusic;
-    pendingMusic = null;
-    if (track) playMusic(track.track, track.beat);
-    return context;
-  }
-  function setAudioMuted(muted) {
-    audioMuted = muted;
-    if (masterGain && audioCtx) masterGain.gain.setValueAtTime(muted ? 0 : 1, audioCtx.currentTime);
-  }
-  var sfxMasterGain = null;
-  function sfxOutput(ctx2) {
-    if (!sfxMasterGain) {
-      sfxMasterGain = ctx2.createGain();
-      sfxMasterGain.gain.setValueAtTime(0.65, ctx2.currentTime);
-      sfxMasterGain.connect(audioOutput(ctx2));
-    }
-    return sfxMasterGain;
-  }
-  function audioOutput(ctx2) {
-    if (!masterGain) {
-      masterGain = ctx2.createGain();
-      masterGain.gain.setValueAtTime(audioMuted ? 0 : 1, ctx2.currentTime);
-      masterGain.connect(ctx2.destination);
-    }
-    return masterGain;
-  }
-  var registeredSounds = {};
-  var registeredMusic = {};
-  var registeredVoices = /* @__PURE__ */ new Map();
-  var arrangements = /* @__PURE__ */ new Map();
-  function registerSounds(definitions2) {
-    if (!definitions2) return;
-    for (const [key2, val] of Object.entries(definitions2)) {
-      registeredSounds[key2.toLowerCase()] = val;
-    }
-  }
-  function registerMusic(definitions2) {
-    if (!definitions2) return;
-    for (const [key2, val] of Object.entries(definitions2)) {
-      const name2 = key2.toLowerCase();
-      for (const voice of Object.values(val.voices ?? {})) {
-        validateVoice(voice);
-      }
-      for (const instrument of Object.values(val.instruments ?? {})) {
-        if (instrument.startsWith("voice:") && !Object.prototype.hasOwnProperty.call(val.voices ?? {}, instrument.slice(6).toLowerCase()))
-          throw new Error(`Unknown music voice: ${instrument}`);
-      }
-      const arrangement = compileMusicArrangement(val, parseTrackPattern);
-      for (const [voiceName, voice] of Object.entries(val.voices ?? {}))
-        registeredVoices.set(voiceName.toLowerCase(), voice);
-      if (arrangement) arrangements.set(name2, arrangement);
-      else arrangements.delete(name2);
-      registeredMusic[name2] = arrangement ? { ...val, bars: arrangement.bars } : val;
-    }
-  }
-  function getAudioContext() {
-    if (!playbackUnlocked || typeof window === "undefined") return null;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!audioCtx) {
-      audioCtx = new AudioCtx();
-    }
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {
-      });
-    }
-    return audioCtx;
-  }
-  var NOTE_OFFSETS = {
-    C: 0,
-    D: 2,
-    E: 4,
-    F: 5,
-    G: 7,
-    A: 9,
-    B: 11
-  };
-  function parseNoteToFreq(noteStr) {
-    const trimmed = noteStr.trim();
-    const num = Number(trimmed);
-    if (!isNaN(num) && num > 0) return num;
-    const match = trimmed.toUpperCase().match(/^([A-G])([#B]?)([0-8])$/);
-    if (!match) return 440;
-    const [, letter, accidental, octaveStr] = match;
-    let semitone = NOTE_OFFSETS[letter] || 0;
-    if (accidental === "#") semitone += 1;
-    else if (accidental === "B") semitone -= 1;
-    const octave = parseInt(octaveStr, 10);
-    const midi = (octave + 1) * 12 + semitone;
-    return 440 * Math.pow(2, (midi - 69) / 12);
-  }
-  function playSound(type, arg) {
-    if (audioMuted) return;
-    const ctx2 = getAudioContext();
-    if (!ctx2) return;
-    const now = ctx2.currentTime;
-    const soundName = String(type || "").trim().toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(registeredSounds, soundName)) {
-      playCustomSound(ctx2, registeredSounds[soundName], now, arg);
-      return;
-    }
-    switch (soundName) {
-      case "laser":
-      case "pew":
-      case "fire": {
-        const osc = ctx2.createOscillator();
-        const gain = ctx2.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
-        gain.gain.setValueAtTime(0.25, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-        osc.connect(gain);
-        gain.connect(sfxOutput(ctx2));
-        osc.start(now);
-        osc.stop(now + 0.13);
-        break;
-      }
-      case "hit":
-      case "damage": {
-        const osc = ctx2.createOscillator();
-        const gain = ctx2.createGain();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(180, now);
-        osc.frequency.exponentialRampToValueAtTime(40, now + 0.09);
-        gain.gain.setValueAtTime(0.35, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
-        osc.connect(gain);
-        gain.connect(sfxOutput(ctx2));
-        osc.start(now);
-        osc.stop(now + 0.1);
-        break;
-      }
-      case "explosion":
-      case "boom": {
-        playNoiseBurst(ctx2, now, 0.35, 800, 60, 0.45);
-        break;
-      }
-      case "step":
-      case "move": {
-        const steps = [110, 98, 87, 82];
-        const freq = steps[stepIndex % steps.length];
-        stepIndex += 1;
-        const osc = ctx2.createOscillator();
-        const gain = ctx2.createGain();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
-        osc.connect(gain);
-        gain.connect(sfxOutput(ctx2));
-        osc.start(now);
-        osc.stop(now + 0.09);
-        break;
-      }
-      case "coin":
-      case "powerup": {
-        const osc = ctx2.createOscillator();
-        const gain = ctx2.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(587.33, now);
-        osc.frequency.setValueAtTime(880, now + 0.08);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
-        osc.connect(gain);
-        gain.connect(sfxOutput(ctx2));
-        osc.start(now);
-        osc.stop(now + 0.29);
-        break;
-      }
-      case "gameover": {
-        const osc = ctx2.createOscillator();
-        const gain = ctx2.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(330, now);
-        osc.frequency.linearRampToValueAtTime(293, now + 0.15);
-        osc.frequency.linearRampToValueAtTime(261, now + 0.3);
-        osc.frequency.linearRampToValueAtTime(196, now + 0.55);
-        gain.gain.setValueAtTime(0.3, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
-        osc.connect(gain);
-        gain.connect(sfxOutput(ctx2));
-        osc.start(now);
-        osc.stop(now + 0.62);
-        break;
-      }
-      case "victory":
-      case "win": {
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((freq, idx) => {
-          const start = now + idx * 0.12;
-          const osc = ctx2.createOscillator();
-          const gain = ctx2.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(freq, start);
-          gain.gain.setValueAtTime(0.25, start);
-          gain.gain.exponentialRampToValueAtTime(0.01, start + 0.15);
-          osc.connect(gain);
-          gain.connect(sfxOutput(ctx2));
-          osc.start(start);
-          osc.stop(start + 0.16);
-        });
-        break;
-      }
-      case "tone": {
-        const freq = typeof arg === "number" ? arg : 440;
-        const osc = ctx2.createOscillator();
-        const gain = ctx2.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
-        osc.connect(gain);
-        gain.connect(sfxOutput(ctx2));
-        osc.start(now);
-        osc.stop(now + 0.16);
-        break;
-      }
-      default:
-        break;
-    }
-  }
-  function playNoiseBurst(ctx2, now, duration, filterStart, filterEnd, volume, filterType = "lowpass", attack = 0) {
-    const bufferSize = Math.max(1, Math.floor(ctx2.sampleRate * duration));
-    const buffer = ctx2.createBuffer(1, bufferSize, ctx2.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i += 1) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    const noise3 = ctx2.createBufferSource();
-    noise3.buffer = buffer;
-    const filter = ctx2.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(Math.max(20, filterStart), now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
-    const gain = ctx2.createGain();
-    sweepEnvelope(gain.gain, now, duration, volume, attack);
-    noise3.connect(filter);
-    filter.connect(gain);
-    gain.connect(sfxOutput(ctx2));
-    noise3.start(now);
-    noise3.stop(now + duration + 0.01);
-  }
-  function sweepEnvelope(gain, now, duration, volume, attack) {
-    if (attack > 0 && duration > 0 && volume > 0) {
-      gain.setValueAtTime(0, now);
-      gain.linearRampToValueAtTime(volume, now + Math.min(attack, duration * 0.98));
-    } else {
-      gain.setValueAtTime(volume, now);
-    }
-    gain.exponentialRampToValueAtTime(1e-3, now + duration);
-  }
-  function playCustomSound(ctx2, def, now, arg) {
-    const duration = def.duration || 0.12;
-    const volume = def.volume !== void 0 ? def.volume : 0.25;
-    const wave = (def.wave || "square").toLowerCase();
-    if (wave === "noise") {
-      const fStart = def.filter?.start_freq || 800;
-      const fEnd = def.filter?.end_freq || 60;
-      const fType = def.filter?.filter_type || "lowpass";
-      playNoiseBurst(ctx2, now, duration, fStart, fEnd, volume, fType, def.attack);
-      return;
-    }
-    if (def.sequence && def.sequence.length > 0) {
-      let offset = 0;
-      for (const [freq, noteDur] of def.sequence) {
-        const start = now + offset;
-        const osc2 = ctx2.createOscillator();
-        const gain2 = ctx2.createGain();
-        osc2.type = wave || "square";
-        osc2.frequency.setValueAtTime(freq, start);
-        gain2.gain.setValueAtTime(volume, start);
-        gain2.gain.exponentialRampToValueAtTime(0.01, start + noteDur);
-        osc2.connect(gain2);
-        gain2.connect(sfxOutput(ctx2));
-        osc2.start(start);
-        osc2.stop(start + noteDur + 0.01);
-        offset += noteDur;
-      }
-      return;
-    }
-    let startFreq = def.freq_start || 440;
-    if (def.notes && def.notes.length > 0) {
-      startFreq = def.notes[stepIndex % def.notes.length];
-      stepIndex += 1;
-    } else if (typeof arg === "number") {
-      startFreq = arg;
-    }
-    const endFreq = def.freq_end !== null && def.freq_end !== void 0 ? def.freq_end : startFreq;
-    const osc = ctx2.createOscillator();
-    const gain = ctx2.createGain();
-    osc.type = wave || "square";
-    osc.frequency.setValueAtTime(Math.max(1, startFreq), now);
-    if (endFreq !== startFreq) {
-      if (def.curve === "linear") {
-        osc.frequency.linearRampToValueAtTime(Math.max(1, endFreq), now + duration);
-      } else {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), now + duration);
-      }
-    }
-    sweepEnvelope(gain.gain, now, duration, volume, def.attack ?? 0);
-    osc.connect(gain);
-    gain.connect(sfxOutput(ctx2));
-    osc.start(now);
-    osc.stop(now + duration + 0.01);
-  }
-  var activeMusicTrackName = null;
-  var modeledVoiceTailEnd = 0;
-  var musicSchedulerTimer = null;
-  var musicMasterGain = null;
-  var musicEffectsBus = null;
-  var clearFadingMusic;
-  var musicVolume = 0.2;
-  var musicTempoBpm = 128;
-  var musicLoop = true;
-  var isMusicPaused = false;
-  var MUSIC_LOOKAHEAD = 0.25;
-  var musicClock = null;
-  var musicPausedBeat = 0;
-  var tracksState = {};
-  function parseTrackPattern(patternStr) {
-    const events = [];
-    const clean = patternStr.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
-    const tokens2 = clean.split(/\s+/).filter(Boolean);
-    for (let i = 0; i < tokens2.length; i++) {
-      const token = tokens2[i];
-      if (token === "|") {
-        continue;
-      }
-      let noteToken = token;
-      let durationNum = 8;
-      if (token.startsWith("[") && token.includes("]")) {
-        const closeIdx = token.indexOf("]");
-        noteToken = token.slice(1, closeIdx);
-        const after = token.slice(closeIdx + 1);
-        if (after.startsWith(":")) {
-          durationNum = Number(after.slice(1)) || 8;
-        }
-      } else {
-        const parts = token.split(":");
-        noteToken = parts[0].trim();
-        durationNum = parts.length > 1 ? Number(parts[1].trim()) : 8;
-      }
-      const beats = durationNum > 0 ? 4 / durationNum : 0.5;
-      if (noteToken === "-" || noteToken.toUpperCase() === "R" || noteToken === "_") {
-        events.push({ stepId: i, pitch: 0, beats, isRest: true, isDrum: false });
-        continue;
-      }
-      const subNotes = noteToken.split(/[,+]/).map((s) => s.trim()).filter(Boolean);
-      const drumNames = ["kick", "snare", "hihat", "crash", "tom"];
-      if (subNotes.length > 1) {
-        const isAnyDrum = subNotes.some((s) => drumNames.includes(s.toLowerCase()));
-        const pitches = subNotes.map((s) => {
-          if (drumNames.includes(s.toLowerCase())) return s.toLowerCase();
-          return parseNoteToFreq(s);
-        });
-        events.push({
-          stepId: i,
-          pitch: pitches[0],
-          pitches,
-          beats,
-          isRest: false,
-          isDrum: isAnyDrum
-        });
-      } else {
-        const s = subNotes[0] || noteToken;
-        if (drumNames.includes(s.toLowerCase())) {
-          events.push({ stepId: i, pitch: s.toLowerCase(), beats, isRest: false, isDrum: true });
-        } else {
-          events.push({ stepId: i, pitch: parseNoteToFreq(s), beats, isRest: false, isDrum: false });
-        }
-      }
-    }
-    return events;
-  }
-  function playMusic(trackName, startBeat = 0, fadeSeconds = 0) {
-    if (!playbackUnlocked) {
-      pendingMusic = { track: trackName, beat: startBeat };
-      return;
-    }
-    const ctx2 = getAudioContext();
-    if (!ctx2) return;
-    const key2 = String(trackName || "").trim().toLowerCase();
-    const def = registeredMusic[key2];
-    if (!def) {
-      return;
-    }
-    const fade = Number.isFinite(fadeSeconds) ? Math.min(5, Math.max(0, fadeSeconds)) : 0;
-    const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, effects: musicEffectsBus } : null;
-    if (outgoing) {
-      musicMasterGain = null;
-      musicEffectsBus = null;
-    }
-    stopMusic();
-    activeMusicTrackName = key2;
-    musicTempoBpm = def.tempo || 128;
-    musicLoop = def.loop_track !== false;
-    musicVolume = def.volume !== void 0 ? def.volume : 0.2;
-    isMusicPaused = false;
-    tracksState = {};
-    if (def.lead) {
-      tracksState.lead = { events: parseTrackPattern(def.lead), index: 0, nextBeat: 0, instrument: "square" };
-    }
-    if (def.bass) {
-      tracksState.bass = { events: parseTrackPattern(def.bass), index: 0, nextBeat: 0, instrument: "triangle" };
-    }
-    if (def.drums) {
-      tracksState.drums = { events: parseTrackPattern(def.drums), index: 0, nextBeat: 0, instrument: "drums" };
-    }
-    if (def.tracks) {
-      for (const [tName, tVal] of Object.entries(def.tracks)) {
-        if (!tVal) continue;
-        if (typeof tVal === "string") {
-          tracksState[tName] = {
-            events: parseTrackPattern(tVal),
-            index: 0,
-            nextBeat: 0,
-            instrument: "sawtooth"
-          };
-        } else if (typeof tVal === "object" && tVal.notes) {
-          tracksState[tName] = {
-            events: parseTrackPattern(tVal.notes),
-            index: 0,
-            nextBeat: 0,
-            instrument: tVal.instrument || "sawtooth",
-            volume: tVal.volume,
-            pan: tVal.pan,
-            muted: tVal.muted
-          };
-        }
-      }
-    }
-    const arrangement = arrangements.get(key2);
-    if (arrangement) {
-      tracksState = /* @__PURE__ */ Object.create(null);
-      for (const [channel, events] of Object.entries(arrangement.tracks)) {
-        tracksState[channel] = {
-          events,
-          index: 0,
-          nextBeat: 0,
-          instrument: channel === "drums" ? "drums" : channel === "bass" ? "triangle" : "square"
-        };
-      }
-    }
-    for (const [channel, instrument] of Object.entries(def.instruments ?? {})) {
-      if (Object.prototype.hasOwnProperty.call(tracksState, channel)) tracksState[channel].instrument = instrument;
-    }
-    const startTime = ctx2.currentTime + 0.05;
-    startMusicAtBeat(ctx2, key2, startBeat, startTime, outgoing ? fade : 0);
-    if (outgoing) fadeOutMusic(ctx2, outgoing, startTime, fade);
-  }
-  function musicTiming(track) {
-    const def = registeredMusic[track];
-    const timeSignature = def?.time_signature || "4/4";
-    const beatsPerBar = timeSignature.startsWith("3/") ? 3 : 4;
-    const maxTrackBeats = Math.max(0, ...Object.values(tracksState).map(
-      (state) => state.events.reduce((sum, event) => sum + event.beats, 0)
-    ));
-    const appBars = syncPageAudio ? Number(window?.__RuneWeb?.ctx?.()?.app?.state?.bars) : 0;
-    const totalBars = appBars > 0 ? appBars : def?.bars || (maxTrackBeats ? Math.ceil(maxTrackBeats / beatsPerBar) : 4);
-    return { timeSignature, totalBars, totalBeats: Math.max(maxTrackBeats, totalBars * beatsPerBar) };
-  }
-  function generateReverbImpulse(ctx2, decay = 1.5, preDelay = 0.01, reverse = false) {
-    const sampleRate = ctx2.sampleRate || 44100;
-    const length = Math.max(128, Math.floor(sampleRate * Math.max(0.05, Math.min(10, decay))));
-    const buffer = ctx2.createBuffer(2, length, sampleRate);
-    const left = buffer.getChannelData(0);
-    const right = buffer.getChannelData(1);
-    const preDelaySamples = Math.floor(sampleRate * Math.max(0, preDelay));
-    for (let i = 0; i < length; i++) {
-      if (i < preDelaySamples) {
-        left[i] = 0;
-        right[i] = 0;
-      } else {
-        const idx = reverse ? length - 1 - i : i - preDelaySamples;
-        const progress = idx / (length - preDelaySamples);
-        const env = Math.exp(-3.5 * progress);
-        left[i] = (Math.random() * 2 - 1) * env;
-        right[i] = (Math.random() * 2 - 1) * env;
-      }
-    }
-    return buffer;
-  }
-  function generateBitcrushCurve(bits = 8, drive = 0) {
-    const n = 4096;
-    const curve = new Float32Array(n);
-    const clampedBits = Math.max(2, Math.min(16, bits));
-    const steps = Math.pow(2, clampedBits);
-    const driveGain = 1 + Math.max(0, Math.min(5, drive * 4));
-    for (let i = 0; i < n; i++) {
-      let x = i * 2 / (n - 1) - 1;
-      if (drive > 0) {
-        x = Math.tanh(x * driveGain);
-      }
-      if (clampedBits < 16) {
-        x = Math.round(x * (steps / 2)) / (steps / 2);
-      }
-      curve[i] = Math.max(-1, Math.min(1, x));
-    }
-    return curve;
-  }
-  function buildMusicEffectsBus(ctx2, def, channels2, destination) {
-    const fx = def.effects || {};
-    const reverbConfig = fx.reverb || def.reverb;
-    const delayConfig = fx.delay || def.delay;
-    const filterConfig = fx.filter || def.filter;
-    const crushConfig = fx.crush || fx.drive || def.crush;
-    const chorusConfig = fx.chorus || def.chorus;
-    const trackFx = def.track_effects || fx.tracks || {};
-    if (!reverbConfig && !delayConfig && !filterConfig && !crushConfig && !chorusConfig && !Object.keys(trackFx).length) {
-      return null;
-    }
-    const nodesToClean = [];
-    const lfoNodes = [];
-    const dryBus = ctx2.createGain();
-    dryBus.gain.setValueAtTime(1, ctx2.currentTime);
-    nodesToClean.push(dryBus);
-    let insertHead = dryBus;
-    if (filterConfig && typeof ctx2.createBiquadFilter === "function") {
-      const fNode = ctx2.createBiquadFilter();
-      fNode.type = filterConfig.type || "lowpass";
-      const cutoff = filterConfig.cutoff || filterConfig.frequency || 4e3;
-      fNode.frequency.setValueAtTime(Math.max(20, Math.min(2e4, cutoff)), ctx2.currentTime);
-      const q = filterConfig.q || filterConfig.resonance || 1;
-      fNode.Q.setValueAtTime(Math.max(0.1, q), ctx2.currentTime);
-      insertHead.connect(fNode);
-      insertHead = fNode;
-      nodesToClean.push(fNode);
-    }
-    if (crushConfig && typeof ctx2.createWaveShaper === "function") {
-      const wsNode = ctx2.createWaveShaper();
-      const bits = crushConfig.bits !== void 0 ? crushConfig.bits : 8;
-      const drive = crushConfig.drive !== void 0 ? crushConfig.drive : 0;
-      wsNode.curve = generateBitcrushCurve(bits, drive);
-      wsNode.oversample = "none";
-      insertHead.connect(wsNode);
-      insertHead = wsNode;
-      nodesToClean.push(wsNode);
-    }
-    insertHead.connect(destination);
-    let delayInput = null;
-    if (delayConfig && typeof ctx2.createDelay === "function") {
-      delayInput = ctx2.createGain();
-      delayInput.gain.setValueAtTime(1, ctx2.currentTime);
-      nodesToClean.push(delayInput);
-      const dNode = ctx2.createDelay(5);
-      const dTime = Math.max(0.01, Math.min(4, delayConfig.time ?? 0.25));
-      dNode.delayTime.setValueAtTime(dTime, ctx2.currentTime);
-      const dampFilter = ctx2.createBiquadFilter();
-      dampFilter.type = "lowpass";
-      const dampFreq = delayConfig.damping || delayConfig.filter || 2800;
-      dampFilter.frequency.setValueAtTime(dampFreq, ctx2.currentTime);
-      const fbGain = ctx2.createGain();
-      const fbVal = Math.max(0, Math.min(0.92, delayConfig.feedback ?? 0.35));
-      fbGain.gain.setValueAtTime(fbVal, ctx2.currentTime);
-      const delayWet = ctx2.createGain();
-      const dWetVal = Math.max(0, Math.min(1, delayConfig.wet ?? 0.25));
-      delayWet.gain.setValueAtTime(dWetVal, ctx2.currentTime);
-      delayInput.connect(dNode);
-      dNode.connect(dampFilter);
-      dampFilter.connect(fbGain);
-      fbGain.connect(dNode);
-      dampFilter.connect(delayWet);
-      delayWet.connect(destination);
-      nodesToClean.push(dNode, dampFilter, fbGain, delayWet);
-    }
-    let revInput = null;
-    if (reverbConfig && typeof ctx2.createConvolver === "function") {
-      revInput = ctx2.createGain();
-      revInput.gain.setValueAtTime(1, ctx2.currentTime);
-      nodesToClean.push(revInput);
-      const conv = ctx2.createConvolver();
-      conv.buffer = generateReverbImpulse(
-        ctx2,
-        reverbConfig.decay ?? 1.5,
-        reverbConfig.pre_delay ?? 0.01,
-        reverbConfig.reverse ?? false
-      );
-      revInput.connect(conv);
-      nodesToClean.push(conv);
-      let revOut = conv;
-      if (reverbConfig.filter) {
-        const rf = ctx2.createBiquadFilter();
-        rf.type = "lowpass";
-        rf.frequency.setValueAtTime(reverbConfig.filter, ctx2.currentTime);
-        conv.connect(rf);
-        revOut = rf;
-        nodesToClean.push(rf);
-      }
-      const revWet = ctx2.createGain();
-      const wetVal = Math.max(0, Math.min(1, reverbConfig.wet ?? 0.25));
-      revWet.gain.setValueAtTime(wetVal, ctx2.currentTime);
-      revOut.connect(revWet);
-      revWet.connect(destination);
-      nodesToClean.push(revWet);
-    }
-    let chorusInput = null;
-    if (chorusConfig && typeof ctx2.createDelay === "function" && typeof ctx2.createOscillator === "function") {
-      chorusInput = ctx2.createGain();
-      chorusInput.gain.setValueAtTime(1, ctx2.currentTime);
-      nodesToClean.push(chorusInput);
-      const cd = ctx2.createDelay(0.1);
-      const baseDelay = chorusConfig.delay ?? 0.018;
-      cd.delayTime.setValueAtTime(baseDelay, ctx2.currentTime);
-      const lfo = ctx2.createOscillator();
-      lfo.type = "sine";
-      const rate = chorusConfig.rate ?? 1.2;
-      lfo.frequency.setValueAtTime(rate, ctx2.currentTime);
-      const lfoGain = ctx2.createGain();
-      const depth = chorusConfig.depth ?? 25e-4;
-      lfoGain.gain.setValueAtTime(depth, ctx2.currentTime);
-      lfo.connect(lfoGain);
-      lfoGain.connect(cd.delayTime);
-      lfo.start(ctx2.currentTime);
-      lfoNodes.push(lfo);
-      const chorusWet = ctx2.createGain();
-      const cWetVal = Math.max(0, Math.min(1, chorusConfig.wet ?? 0.3));
-      chorusWet.gain.setValueAtTime(cWetVal, ctx2.currentTime);
-      chorusInput.connect(cd);
-      cd.connect(chorusWet);
-      chorusWet.connect(destination);
-      nodesToClean.push(cd, lfoGain, chorusWet);
-    }
-    const masterInput = ctx2.createGain();
-    masterInput.gain.setValueAtTime(1, ctx2.currentTime);
-    masterInput.connect(dryBus);
-    nodesToClean.push(masterInput);
-    const channelGains = {};
-    for (const ch of channels2) {
-      const cg = ctx2.createGain();
-      cg.gain.setValueAtTime(1, ctx2.currentTime);
-      cg.connect(dryBus);
-      nodesToClean.push(cg);
-      const chFx = trackFx[ch] || {};
-      if (delayInput) {
-        let dSend = 0;
-        if (chFx.delay !== void 0) {
-          dSend = chFx.delay;
-        } else if (delayConfig?.tracks) {
-          dSend = delayConfig.tracks.includes(ch) ? 1 : 0;
-        } else {
-          dSend = ch === "drums" || ch === "bass" ? 0 : 1;
-        }
-        if (dSend > 0) {
-          const sg = ctx2.createGain();
-          sg.gain.setValueAtTime(dSend, ctx2.currentTime);
-          cg.connect(sg);
-          sg.connect(delayInput);
-          nodesToClean.push(sg);
-        }
-      }
-      if (revInput) {
-        let rSend = 0;
-        if (chFx.reverb !== void 0) {
-          rSend = chFx.reverb;
-        } else if (reverbConfig?.tracks) {
-          rSend = reverbConfig.tracks.includes(ch) ? 1 : 0;
-        } else {
-          rSend = ch === "bass" ? 0.05 : ch === "drums" ? 0.25 : 1;
-        }
-        if (rSend > 0) {
-          const sg = ctx2.createGain();
-          sg.gain.setValueAtTime(rSend, ctx2.currentTime);
-          cg.connect(sg);
-          sg.connect(revInput);
-          nodesToClean.push(sg);
-        }
-      }
-      if (chorusInput) {
-        let cSend = 0;
-        if (chFx.chorus !== void 0) {
-          cSend = chFx.chorus;
-        } else {
-          cSend = ch === "drums" || ch === "bass" ? 0 : 0.8;
-        }
-        if (cSend > 0) {
-          const sg = ctx2.createGain();
-          sg.gain.setValueAtTime(cSend, ctx2.currentTime);
-          cg.connect(sg);
-          sg.connect(chorusInput);
-          nodesToClean.push(sg);
-        }
-      }
-      channelGains[ch] = cg;
-    }
-    const cleanup = () => {
-      for (const lfo of lfoNodes) {
-        try {
-          lfo.stop();
-        } catch {
-        }
-        try {
-          lfo.disconnect();
-        } catch {
-        }
-      }
-      for (const n of nodesToClean) {
-        try {
-          n.disconnect?.();
-        } catch {
-        }
-      }
-    };
-    return {
-      masterInput,
-      channelGains,
-      lfoNodes,
-      cleanup
-    };
-  }
-  function startMusicAtBeat(ctx2, trackName, startBeat, startTime = ctx2.currentTime + 0.05, fade = 0) {
-    modeledVoiceTailEnd = 0;
-    const timing = musicTiming(trackName);
-    const beat = Math.max(0, Math.min(timing.totalBeats - 1e-6, Number.isFinite(startBeat) ? startBeat : 0));
-    for (const track of Object.values(tracksState)) {
-      let onset = 0;
-      track.index = track.events.findIndex((event) => {
-        if (onset + event.beats > beat) return true;
-        onset += event.beats;
-        return false;
-      });
-      if (track.index < 0) track.index = track.events.length;
-      track.nextBeat = track.index === track.events.length ? onset : beat;
-      track.elapsedInNote = track.index === track.events.length ? 0 : beat - onset;
-    }
-    musicMasterGain = ctx2.createGain();
-    if (fade > 0) {
-      musicMasterGain.gain.setValueAtTime(0, startTime);
-      musicMasterGain.gain.linearRampToValueAtTime(musicVolume, startTime + fade);
-    } else {
-      musicMasterGain.gain.setValueAtTime(musicVolume, ctx2.currentTime);
-    }
-    musicMasterGain.connect(audioOutput(ctx2));
-    const def = registeredMusic[trackName];
-    musicEffectsBus = def ? buildMusicEffectsBus(ctx2, def, Object.keys(tracksState), musicMasterGain) : null;
-    musicClock = new MusicClock(startTime, musicTempoBpm, beat);
-    audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
-    audioSync.onPlay({ ...timing, track: trackName, tempo: musicTempoBpm, startTime, startBeat: beat, clock: musicClock });
-    scheduleMusicTicks();
-    musicSchedulerTimer = setInterval(scheduleMusicTicks, 25);
-  }
-  function stopMusic() {
-    pendingMusic = null;
-    audioSync.onStop();
-    if (musicSchedulerTimer) {
-      clearInterval(musicSchedulerTimer);
-      musicSchedulerTimer = null;
-    }
-    activeMusicTrackName = null;
-    modeledVoiceTailEnd = 0;
-    musicPausedBeat = 0;
-    isMusicPaused = false;
-    tracksState = {};
-    musicClock = null;
-    clearFadingMusic?.();
-    disconnectMusicGain();
-  }
-  function fadeOutMusic(ctx2, outgoing, startTime, fade) {
-    const gain = outgoing.gain.gain;
-    const volume = gain.value;
-    gain.cancelScheduledValues(ctx2.currentTime);
-    gain.setValueAtTime(volume, startTime);
-    const endTime = startTime + fade;
-    gain.linearRampToValueAtTime(0, endTime);
-    let timer;
-    function dispose() {
-      clearTimeout(timer);
-      outgoing.effects?.cleanup();
-      outgoing.gain.disconnect();
-      clearFadingMusic = void 0;
-    }
-    function checkTail() {
-      if (ctx2.currentTime >= endTime) dispose();
-      else timer = setTimeout(checkTail, Math.max(25, (endTime - ctx2.currentTime) * 1e3));
-    }
-    timer = setTimeout(checkTail, (endTime - ctx2.currentTime) * 1e3);
-    clearFadingMusic = dispose;
-  }
-  function disconnectMusicGain() {
-    if (musicEffectsBus) {
-      musicEffectsBus.cleanup();
-      musicEffectsBus = null;
-    }
-    if (!musicMasterGain) return;
-    musicMasterGain.disconnect();
-    musicMasterGain = null;
-  }
-  function pauseMusic() {
-    if (isMusicPaused || !activeMusicTrackName) return;
-    musicPausedBeat = audioSync.getSnapshot().currentBeat;
-    isMusicPaused = true;
-    if (musicSchedulerTimer) {
-      clearInterval(musicSchedulerTimer);
-      musicSchedulerTimer = null;
-    }
-    clearFadingMusic?.();
-    disconnectMusicGain();
-    audioSync.onPause(musicPausedBeat);
-  }
-  function resumeMusic() {
-    const ctx2 = getAudioContext();
-    if (!ctx2 || !isMusicPaused || !activeMusicTrackName) return;
-    isMusicPaused = false;
-    startMusicAtBeat(ctx2, activeMusicTrackName, musicPausedBeat);
-  }
-  function setMusicTempo(bpm) {
-    if (!(bpm > 20 && bpm < 400) || bpm === musicTempoBpm) return;
-    musicTempoBpm = bpm;
-    if (audioCtx && activeMusicTrackName && !isMusicPaused) {
-      musicClock?.changeAfter(bpm, audioCtx.currentTime + MUSIC_LOOKAHEAD);
-    }
-  }
-  function setMusicVolume(vol) {
-    musicVolume = Math.max(0, Math.min(1, vol));
-    if (musicMasterGain && audioCtx) {
-      musicMasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
-      musicMasterGain.gain.setValueAtTime(musicVolume, audioCtx.currentTime);
-    }
-  }
-  function setTrackInstrument(channel, instrument, includeStudioLayers = false) {
-    for (const [name2, track] of Object.entries(tracksState)) {
-      if (name2 === channel || includeStudioLayers && name2.startsWith(channel + "_studio_")) {
-        track.instrument = instrument;
-      }
-    }
-  }
-  function scheduleMusicTicks() {
-    const ctx2 = getAudioContext();
-    const clock = musicClock;
-    if (!ctx2 || !clock || !musicMasterGain || isMusicPaused || !activeMusicTrackName) return;
-    const lookaheadWindow = ctx2.currentTime + MUSIC_LOOKAHEAD;
-    const { totalBeats: songTotalBeats } = musicTiming(activeMusicTrackName);
-    let allFinished = true;
-    for (const [trackKey, track] of Object.entries(tracksState)) {
-      if (!track || !track.events.length || track.muted) continue;
-      while (true) {
-        if (track.index >= track.events.length) {
-          if (musicLoop) {
-            if (songTotalBeats > 0) {
-              const currentIteration = Math.floor((track.nextBeat - 1e-4) / songTotalBeats);
-              track.nextBeat = (currentIteration + 1) * songTotalBeats;
-            }
-            track.index = 0;
-          } else {
-            break;
-          }
-        }
-        const eventTime = clock.timeAt(track.nextBeat);
-        if (eventTime >= lookaheadWindow) break;
-        const event = track.events[track.index];
-        const remainingBeats = event.beats - (track.elapsedInNote ?? 0);
-        const eventDurationSec = clock.timeAt(track.nextBeat + remainingBeats) - eventTime;
-        if (!event.isRest && eventTime >= ctx2.currentTime - 0.05) {
-          const targetDest = musicEffectsBus ? musicEffectsBus.channelGains[trackKey] || musicEffectsBus.masterInput : musicMasterGain;
-          scheduleTrackNote(ctx2, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument);
-        }
-        track.nextBeat += remainingBeats;
-        track.elapsedInNote = 0;
-        track.index += 1;
-      }
-      if (track.index < track.events.length || musicLoop) {
-        allFinished = false;
-      }
-    }
-    if (allFinished && !musicLoop && ctx2.currentTime >= Math.max(clock.timeAt(songTotalBeats), modeledVoiceTailEnd)) {
-      stopMusic();
-    }
-  }
-  function auditionMusicNote(note, instrument) {
-    if (audioMuted) return;
-    const event = parseTrackPattern(note)[0];
-    if (!event || event.isRest) return;
-    const ctx2 = getAudioContext();
-    if (ctx2) playTrackNote(ctx2, "", event, ctx2.currentTime, 0.24, audioOutput(ctx2), instrument);
-  }
-  function scheduleTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride) {
-    audioSync.enqueueNote({
-      channel,
-      stepId: event.stepId ?? -1,
-      pitch: event.pitch,
-      startTime: time,
-      endTime: time + durationSec,
-      beat: 0,
-      bar: 1
-    });
-    playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride);
-    if (instrumentOverride?.startsWith("voice:") && activeMusicTrackName) {
-      const voice = registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()] ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
-      if (voice) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + voice.envelope.release + 5e-3);
-    }
-  }
-  function playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride) {
-    const isDrumChannel = channel === "drums" || instrumentOverride === "drums" || event.isDrum;
-    const pitchesToPlay = event.pitches && event.pitches.length > 0 ? event.pitches : [event.pitch];
-    const chordGainMultiplier = 1 / Math.sqrt(Math.max(1, pitchesToPlay.length));
-    for (const p of pitchesToPlay) {
-      if (isDrumChannel || typeof p === "string") {
-        const drumType = String(p).toLowerCase();
-        if (drumType === "kick") {
-          const osc2 = ctx2.createOscillator();
-          const gain2 = ctx2.createGain();
-          osc2.type = "sine";
-          osc2.frequency.setValueAtTime(130, time);
-          osc2.frequency.exponentialRampToValueAtTime(32, time + Math.min(durationSec, 0.08));
-          gain2.gain.setValueAtTime(0.4 * chordGainMultiplier, time);
-          gain2.gain.exponentialRampToValueAtTime(1e-3, time + Math.min(durationSec, 0.08));
-          osc2.connect(gain2);
-          gain2.connect(destination);
-          osc2.start(time);
-          osc2.stop(time + Math.min(durationSec, 0.09));
-        } else if (drumType === "snare") {
-          playNoiseBurstToDestination(ctx2, time, Math.min(durationSec, 0.09), 1600, 300, 0.3 * chordGainMultiplier, destination, "bandpass");
-        } else if (drumType === "hihat") {
-          playNoiseBurstToDestination(ctx2, time, Math.min(durationSec, 0.04), 7e3, 5e3, 0.15 * chordGainMultiplier, destination, "highpass");
-        } else if (drumType === "crash") {
-          playNoiseBurstToDestination(ctx2, time, Math.min(durationSec, 0.25), 5e3, 1e3, 0.2 * chordGainMultiplier, destination, "bandpass");
-        } else if (drumType === "tom") {
-          const osc2 = ctx2.createOscillator();
-          const gain2 = ctx2.createGain();
-          osc2.type = "triangle";
-          osc2.frequency.setValueAtTime(220, time);
-          osc2.frequency.exponentialRampToValueAtTime(70, time + Math.min(durationSec, 0.12));
-          gain2.gain.setValueAtTime(0.35 * chordGainMultiplier, time);
-          gain2.gain.exponentialRampToValueAtTime(1e-3, time + Math.min(durationSec, 0.12));
-          osc2.connect(gain2);
-          gain2.connect(destination);
-          osc2.start(time);
-          osc2.stop(time + Math.min(durationSec, 0.13));
-        }
-        continue;
-      }
-      const freq = typeof p === "number" ? p : parseNoteToFreq(p);
-      if (freq <= 0) continue;
-      const inst = instrumentOverride || (channel === "bass" ? "triangle" : "square");
-      if (inst.startsWith("voice:")) {
-        const name2 = inst.slice(6).toLowerCase();
-        const voice = (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name2] : void 0) ?? registeredVoices.get(name2);
-        if (!voice) throw new Error(`Unknown music voice: ${name2}`);
-        playModeledVoice(ctx2, voice, freq, time, durationSec, destination, chordGainMultiplier);
-        continue;
-      }
-      const osc = ctx2.createOscillator();
-      const gain = ctx2.createGain();
-      if (inst === "brass" || inst === "strings" || inst === "bell") {
-        const isBell = inst === "bell";
-        const isStrings = inst === "strings";
-        const length = Math.max(0.06, durationSec * (isBell ? 1.25 : 1));
-        const attack = Math.min(length * 0.25, isStrings ? 0.06 : 0.018);
-        osc.type = inst === "brass" ? "sawtooth" : isStrings ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(freq, time);
-        const peak = (isStrings ? 0.13 : 0.23) * chordGainMultiplier;
-        gain.gain.setValueAtTime(1e-3, time);
-        gain.gain.linearRampToValueAtTime(peak, time + attack);
-        if (isBell) {
-          gain.gain.exponentialRampToValueAtTime(1e-3, time + length);
-        } else {
-          const sustainLevel = peak * 0.82;
-          const releaseTime = Math.min(0.04, durationSec * 0.08);
-          const sustainEnd = time + Math.max(attack, durationSec - releaseTime);
-          gain.gain.linearRampToValueAtTime(sustainLevel, time + attack + 0.04);
-          gain.gain.setValueAtTime(sustainLevel, sustainEnd);
-          gain.gain.exponentialRampToValueAtTime(1e-3, time + durationSec);
-        }
-        const filter = ctx2.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(Math.min(9e3, freq * (inst === "brass" ? 5 : 3)), time);
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(destination);
-        osc.start(time);
-        osc.stop(time + (isBell ? length : durationSec) + 0.015);
-      } else if (inst === "sawtooth" || inst === "synth") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(freq, time);
-        const releaseTime = Math.min(0.035, durationSec * 0.08);
-        const sustainEnd = time + Math.max(0.02, durationSec - releaseTime);
-        const peak = 0.18 * chordGainMultiplier;
-        gain.gain.setValueAtTime(peak, time);
-        if (sustainEnd > time + 0.04) {
-          gain.gain.setValueAtTime(peak * 0.85, sustainEnd);
-        }
-        gain.gain.exponentialRampToValueAtTime(2e-3, time + durationSec);
-        osc.connect(gain);
-        gain.connect(destination);
-        osc.start(time);
-        osc.stop(time + durationSec + 0.01);
-      } else if (inst === "triangle" || inst === "bass") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, time);
-        const noteSoundLen = durationSec * 0.9;
-        const peak = 0.28 * chordGainMultiplier;
-        gain.gain.setValueAtTime(peak, time);
-        const sustainEnd = time + durationSec * 0.82;
-        if (sustainEnd > time + 0.04) {
-          gain.gain.setValueAtTime(peak * 0.9, sustainEnd);
-        }
-        gain.gain.exponentialRampToValueAtTime(3e-3, time + noteSoundLen);
-        osc.connect(gain);
-        gain.connect(destination);
-        osc.start(time);
-        osc.stop(time + noteSoundLen + 0.01);
-      } else if (inst === "sine") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, time);
-        const releaseTime = Math.min(0.03, durationSec * 0.08);
-        const sustainEnd = time + Math.max(0.02, durationSec - releaseTime);
-        const peak = 0.25 * chordGainMultiplier;
-        gain.gain.setValueAtTime(peak, time);
-        if (sustainEnd > time + 0.04) {
-          gain.gain.setValueAtTime(peak * 0.9, sustainEnd);
-        }
-        gain.gain.exponentialRampToValueAtTime(2e-3, time + durationSec);
-        osc.connect(gain);
-        gain.connect(destination);
-        osc.start(time);
-        osc.stop(time + durationSec + 0.01);
-      } else if (inst === "pluck") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, time);
-        const noteSoundLen = Math.min(durationSec * 0.85, 0.45);
-        gain.gain.setValueAtTime(0.3 * chordGainMultiplier, time);
-        gain.gain.exponentialRampToValueAtTime(1e-3, time + noteSoundLen);
-        osc.connect(gain);
-        gain.connect(destination);
-        osc.start(time);
-        osc.stop(time + noteSoundLen + 0.01);
-      } else {
-        osc.type = "square";
-        osc.frequency.setValueAtTime(freq, time);
-        const releaseTime = Math.min(0.03, durationSec * 0.08);
-        const sustainEnd = time + Math.max(0.02, durationSec - releaseTime);
-        const peak = 0.2 * chordGainMultiplier;
-        gain.gain.setValueAtTime(peak, time);
-        if (sustainEnd > time + 0.04) {
-          gain.gain.setValueAtTime(peak * 0.85, sustainEnd);
-        }
-        gain.gain.exponentialRampToValueAtTime(2e-3, time + durationSec);
-        osc.connect(gain);
-        gain.connect(destination);
-        osc.start(time);
-        osc.stop(time + durationSec + 0.01);
-      }
-    }
-  }
-  function playNoiseBurstToDestination(ctx2, now, duration, filterStart, filterEnd, volume, destination, filterType = "lowpass") {
-    const bufferSize = Math.max(1, Math.floor(ctx2.sampleRate * duration));
-    const buffer = ctx2.createBuffer(1, bufferSize, ctx2.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i += 1) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    const noise3 = ctx2.createBufferSource();
-    noise3.buffer = buffer;
-    const filter = ctx2.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(Math.max(20, filterStart), now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
-    const gain = ctx2.createGain();
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(1e-3, now + duration);
-    noise3.connect(filter);
-    filter.connect(gain);
-    gain.connect(destination);
-    noise3.start(now);
-    noise3.stop(now + duration + 0.01);
-  }
-
   // src/pixel3d/enhanced_lighting.ts
   var TILE = 4;
   var GLASS_TINT = 15780225;
@@ -13146,6 +13413,92 @@ var __RunePixel3DRuntime = (() => {
   }
 
   // src/statement.ts
+  var previews = /* @__PURE__ */ new WeakMap();
+  function browserAction(s, locals) {
+    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|scroll[.]reveal|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+    if (!match) return false;
+    const scope = buildScope(locals, s);
+    const args = match[3].trim() ? splitTopLevel2(match[3], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
+    const context = ctx();
+    if (match[1] === "file.read_text") {
+      const input = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
+      const file = input && input instanceof HTMLInputElement ? input.files?.[0] : void 0;
+      if (file && input instanceof HTMLInputElement) {
+        input.value = "";
+        const send = (result) => withContext(context, () => context.app.invokeAction(String(args[1]), [result, args[2]]));
+        void file.text().then(send, () => send(null));
+      }
+      return true;
+    }
+    if (match[1] === "scroll.reveal") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => {
+        const container = document.getElementById(String(args[0]));
+        if (!container) return;
+        const anchor = container.querySelector(String(args[1]));
+        const fraction = Math.min(1, Math.max(0, Number(args[2]) || 0));
+        const top = anchor ? container.scrollTop + anchor.getBoundingClientRect().top - container.getBoundingClientRect().top : Number(args[3]) || 0;
+        container.scrollTop = top - container.clientHeight * fraction;
+      });
+      return true;
+    }
+    if (match[1] === "pointer.capture") {
+      const element = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
+      const id = Number(args[1]);
+      try {
+        element?.setPointerCapture?.(id);
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
+      }
+      return true;
+    }
+    if (match[1] === "focus") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => document.getElementById(String(args[0]))?.focus());
+      return true;
+    }
+    if (typeof document === "undefined") return true;
+    let preview = previews.get(context);
+    if (!preview) {
+      preview = new AudioPreview();
+      previews.set(context, preview);
+    }
+    switch (match[2]) {
+      case "configure":
+        preview.configure(args[0] ?? {}, Number(args[1]), Number(args[2]), String(args[3] ?? ""));
+        break;
+      case "note":
+        preview.note(args[0], Number(args[1]));
+        break;
+      case "hold":
+        preview.hold(String(args[0]), args[1]);
+        break;
+      case "release":
+        preview.release(String(args[0]));
+        break;
+      case "mute":
+        preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []);
+        break;
+      case "steps":
+        preview.updateSteps(args[0]);
+        break;
+      case "play": {
+        const action = typeof args[1] === "string" ? args[1] : void 0;
+        preview.play(args[0], action ? (step, phase) => withContext(context, () => context.app.invokeAction(action, [step, phase])) : void 0);
+        break;
+      }
+      case "on_suspend":
+        preview.onSuspend((reason) => withContext(context, () => context.app.invokeAction(String(args[0]), [reason])));
+        break;
+      case "stop_loop":
+        preview.stopLoop();
+        break;
+      case "stop":
+        preview.stop();
+        break;
+      default:
+        throw new Error(`Unknown audio preview action: ${match[2]}`);
+    }
+    return true;
+  }
   function assignPath2(pathExpr, value, locals) {
     const segments = splitPathSegments2(pathExpr);
     if (!segments.length) return;
@@ -13342,6 +13695,7 @@ var __RunePixel3DRuntime = (() => {
       ctx().app.invokeAction(match[1], args, locals);
       return true;
     }
+    if (browserAction(trimmed, locals)) return true;
     if (trimmed.startsWith("sound ") || trimmed.startsWith("sound.") || trimmed.startsWith("play_sound(")) {
       let soundName = "";
       let argVal = void 0;
@@ -13395,6 +13749,30 @@ var __RunePixel3DRuntime = (() => {
         if (!isNaN(val)) setMusicVolume(val);
         return true;
       }
+      if (trimmed.startsWith("music.effects(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [track, master, sends] = splitTopLevel2(trimmed.slice("music.effects(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setMusicEffects(track, master, sends);
+        return true;
+      }
+      if (trimmed.startsWith("music.mute(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [channel, muted] = splitTopLevel2(trimmed.slice("music.mute(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setTrackMute(String(channel), muted === true);
+        return true;
+      }
+      if (trimmed.startsWith("music.instrument(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [channel, instrument, voice] = splitTopLevel2(trimmed.slice("music.instrument(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setTrackInstrument(String(channel), String(instrument), voice);
+        return true;
+      }
+      if (trimmed.startsWith("music.audition(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [note, instrument, voice, bpm] = splitTopLevel2(trimmed.slice("music.audition(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        auditionMusicNote(String(note), String(instrument), voice, typeof bpm === "number" && Number.isFinite(bpm) && bpm > 0 ? bpm : void 0);
+        return true;
+      }
       if (trimmed.startsWith("music.compose(") || trimmed.startsWith("music.register(")) {
         const inner = trimmed.slice(trimmed.indexOf("(") + 1, -1);
         const parts = splitTopLevel2(inner, ",");
@@ -13407,8 +13785,6 @@ var __RunePixel3DRuntime = (() => {
           const timeSig = parts.length > 5 ? String(evaluateExpression2(parts[5], buildScope(locals, trimmed))) : "4/4";
           const state = ctx().app.state;
           const songBars = Number(state.bars) || 4;
-          const locked = state.studio_fixed_bars === true;
-          const studioParts = locked ? studioSongParts(state, studioBarTicks(timeSig), songBars) : void 0;
           registerMusic({
             [name2]: {
               music_type: "8bit",
@@ -13417,13 +13793,9 @@ var __RunePixel3DRuntime = (() => {
               bars: songBars,
               loop_track: true,
               volume: 0.2,
-              lead: studioParts?.lead[0] ?? lead,
-              bass: studioParts?.bass[0] ?? bass,
-              drums: studioParts?.drums[0] ?? drums,
-              ...studioParts ? {
-                tracks: { chords: studioParts.chords[0], ...studioParts.layers },
-                instruments: studioParts.instruments
-              } : {}
+              lead,
+              bass,
+              drums
             }
           });
         }
@@ -13487,10 +13859,8 @@ var __RunePixel3DRuntime = (() => {
         syncSequencerState(state);
         const step = state.active_steps.find((s) => s.id === id);
         if (step && !step.is_bar && !step.is_rest) {
-          state.selected_note = state.studio_fixed_bars === true ? step.chord_notes[0] : step.note;
-          if (state.studio_fixed_bars === true) {
-            auditionStudioNote(state, voice, String(state.selected_note));
-          } else if (step.is_chord && step.chord_notes && step.chord_notes.length > 0) {
+          state.selected_note = step.note;
+          if (step.is_chord && step.chord_notes && step.chord_notes.length > 0) {
             for (const cn of step.chord_notes) {
               if (voice === "drums" || ["kick", "snare", "hihat"].includes(cn)) {
                 playSound("drum_" + cn);
@@ -13513,16 +13883,6 @@ var __RunePixel3DRuntime = (() => {
         if (typeof ctx().app.render === "function") {
           ctx().app.render();
         }
-      }
-      return true;
-    }
-    if (trimmed.startsWith("music.edit_steps(") && trimmed.endsWith(")")) {
-      const state = ctx().app.state;
-      if (state.studio_fixed_bars === true) {
-        const scope = buildScope(locals, trimmed);
-        const args = splitTopLevel2(trimmed.slice("music.edit_steps(".length, -1), ",");
-        const [kind, first, second] = args.map((arg) => evaluateExpression2(arg, scope));
-        editStudioSequence(state, String(kind), first, second);
       }
       return true;
     }
@@ -14291,7 +14651,7 @@ var __RunePixel3DRuntime = (() => {
     }
     return 12;
   }
-  function parseTrackToSteps(scoreStr, selectedIdx, timeSignature = "4/4", selectedBar = 0, fixedBars = false) {
+  function parseTrackToSteps(scoreStr, selectedIdx, timeSignature = "4/4", selectedBar = 0) {
     if (!scoreStr) return [];
     const tokens2 = String(scoreStr).trim().split(/\s+/).filter(Boolean);
     const steps = [];
@@ -14370,10 +14730,7 @@ var __RunePixel3DRuntime = (() => {
         beats = 2;
       } else if (dur === ":1") {
         lenLabel = "1/1";
-        beats = fixedBars ? 4 : beatsPerBar;
-      } else if (fixedBars) {
-        beats = 4 / Number(dur.slice(1));
-        lenLabel = Math.round(beats * 4) + "/16";
+        beats = beatsPerBar;
       }
       let pitchClass = "step-note";
       if (isRest) pitchClass = "step-rest";
@@ -14393,7 +14750,7 @@ var __RunePixel3DRuntime = (() => {
       const totalLeft = Math.round(totalBeatOffset * 120);
       const barLeft = Math.round(currentBeatInBar * 120);
       const matrixLeft = selectedBar > 0 ? barLeft : totalLeft;
-      const matrixWidth = Math.max(fixedBars ? 1 : 34, Math.round(beats * 120) - 4);
+      const matrixWidth = Math.max(34, Math.round(beats * 120) - 4);
       const stripWidth = Math.max(54, Math.round(beats * 140));
       const displayNote = isRest ? "REST" : isChord ? pitch.startsWith("[") ? pitch : `[${pitch}]` : pitch;
       steps.push({
@@ -14432,188 +14789,372 @@ var __RunePixel3DRuntime = (() => {
     }
     return steps;
   }
-  var STUDIO_VOICES = ["lead", "bass", "chords", "drums"];
-  var STUDIO_PITCHES = Object.keys(PITCH_ROWS).filter((pitch) => /^[A-G]#?\d$/.test(pitch)).sort((a, b) => PITCH_ROWS[a] - PITCH_ROWS[b]);
-  var DRUM_PITCHES = ["hihat", "snare", "kick"];
-  function studioSongParts(state, barTicks, bars) {
-    const voicePatterns = (voice) => studioTrackPatterns(String(state[voice + "_track"] || ""), barTicks, bars);
-    const lead = voicePatterns("lead");
-    const bass = voicePatterns("bass");
-    const chords = voicePatterns("chords");
-    const drums = voicePatterns("drums");
-    const layers = {};
-    const instruments = {};
-    for (const [voice, patterns] of Object.entries({ lead, bass, chords, drums })) {
-      const instrument = String(state[voice + "_instrument"]);
-      instruments[voice] = instrument;
-      for (let lane = 1; lane < patterns.length; lane++) {
-        const name2 = voice + "_studio_" + lane;
-        layers[name2] = patterns[lane];
-        instruments[name2] = instrument;
-      }
-    }
-    return { lead, bass, chords, drums, layers, instruments };
-  }
   function syncSequencerState(state) {
     const voice = String(state.active_voice || "lead");
-    const timeSignature = String(state.time_signature || "4/4");
-    const selectedBar = Number(state.selected_bar ?? 0);
-    const selectedId = Number(state.selected_step_id ?? -1);
     const score = String(state[voice + "_track"] || "");
-    if (state.studio_fixed_bars !== true) {
-      state.active_steps = parseTrackToSteps(score, selectedId, timeSignature, selectedBar);
-      return;
-    }
-    state.active_instrument = state[voice + "_instrument"];
-    if (state.studio_selection_count) {
-      state.studio_selected_notes = {};
-      state.studio_selection_count = 0;
-    }
-    const barTicks = studioBarTicks(timeSignature);
-    const bars = Number(state.bars) || 1;
-    const parts = studioSongParts(state, barTicks, bars);
-    const patterns = parts[voice] ?? parts.lead;
-    const steps = patterns.flatMap(
-      (pattern, lane) => parseTrackToSteps(pattern, selectedId - lane * STUDIO_STEP_IDS_PER_VOICE, timeSignature, selectedBar, true).map((step) => ({ ...step, id: Number(step.id) + lane * STUDIO_STEP_IDS_PER_VOICE, lane }))
+    state.active_steps = parseTrackToSteps(
+      score,
+      Number(state.selected_step_id ?? -1),
+      String(state.time_signature || "4/4"),
+      Number(state.selected_bar ?? 0)
     );
-    state.studio_timeline_width = (selectedBar ? 1 : bars) * barTicks * STUDIO_TICK_WIDTH;
-    const stripTickWidth = STUDIO_STRIP_TICK_WIDTH;
-    state.studio_strip_width = (selectedBar ? 1 : bars) * barTicks * stripTickWidth;
-    state.studio_strip_height = patterns.length * 88 - 4;
-    for (const step of steps) {
-      step.strip_top = Number(step.lane) * 88;
-      step.strip_left = Math.round(Number(step.matrix_left) / STUDIO_TICK_WIDTH) * stripTickWidth;
-      if (step.is_bar) {
-        step.bar_num = Number(step.bar_num) + 1;
-        step.len_label = "BAR " + step.bar_num;
-        continue;
-      }
-      const tick = Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
-      const ticks = Math.round(Number(step.beats) * 4);
-      step.step_num = tick + 1;
-      step.strip_width = ticks * stripTickWidth - 4;
-      if (!step.is_rest) {
-        const limit = studioNoteLimit(steps, step, barTicks);
-        step.can_stretch = studioStretchTicks(ticks, 1, limit) > ticks;
-        step.can_shorten = ticks > 1;
-      }
-    }
-    state.active_steps = steps;
-    for (const channel of STUDIO_VOICES) {
-      state[channel + "_export"] = parts[channel][0];
-    }
-    state.layer_exports = Object.entries(parts.layers).map(([name2, pattern]) => "\n" + name2 + ":\n    " + pattern + "\n").join("");
-    state.export_instruments_body = JSON.stringify(parts.instruments).slice(1, -1);
   }
-  function studioNoteLimit(steps, step, barTicks) {
-    const start = Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH;
-    const next2 = steps.filter((other) => !other.is_bar && !other.is_rest && other.bar_num === step.bar_num && other.pitch_row === step.pitch_row).map((other) => Number(other.matrix_bar_left) / STUDIO_TICK_WIDTH).filter((tick) => tick > start);
-    return Math.min(barTicks, ...next2) - start;
+
+  // src/voice_source.ts
+  var defaultEnvelope = { attack: 0.01, decay: 0.08, sustain: 0.75, release: 0.12 };
+  var defaultModEnvelope = { attack: 0.01, decay: 0.24, sustain: 0.25, release: 0.18 };
+  var voiceFields = ["volume", "envelope", "envelopes", "filter", "vibrato", "fm", "modulator", "effects"];
+  function fields(raw, label, allowed) {
+    const value = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Voice ${label} must be an object`);
+    const object = value;
+    const unexpected = allowed && Object.keys(object).find((key2) => !allowed.includes(key2));
+    if (unexpected) throw new Error(`Unknown Voice ${label} property: ${unexpected}`);
+    return object;
   }
-  function auditionStudioNote(state, voice, note) {
-    auditionMusicNote(note, String(state[voice + "_instrument"]));
+  function numeric2(raw, label, fallback) {
+    if (raw === void 0 && fallback !== void 0) return fallback;
+    if (typeof raw === "string" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) raw = Number(raw);
+    if (typeof raw !== "number" || !Number.isFinite(raw)) throw new Error(`Voice ${label} must be numeric`);
+    return raw;
   }
-  function editStudioSequence(state, kind, first, second) {
-    const voice = String(state.active_voice || "lead");
-    if (kind === "audition") {
-      const note2 = String(first);
-      state.selected_note = note2;
-      auditionStudioNote(state, voice, note2);
-      return;
+  function envelope2(raw, defaults = defaultEnvelope) {
+    const object = raw === void 0 ? {} : fields(raw, "envelope", Object.keys(defaults));
+    return {
+      attack: numeric2(object.attack, "attack", defaults.attack),
+      decay: numeric2(object.decay, "decay", defaults.decay),
+      sustain: numeric2(object.sustain, "sustain", defaults.sustain),
+      release: numeric2(object.release, "release", defaults.release)
+    };
+  }
+  function filter(raw, effect = false) {
+    const object = fields(raw, "filter", ["type", "cutoff", "q", "start", "attack", "lfo", "frequency", "resonance"]);
+    return {
+      type: object.type ?? (effect ? "lowpass" : void 0),
+      cutoff: numeric2(object.cutoff ?? object.frequency, "filter cutoff", effect ? 4e3 : void 0),
+      q: numeric2(object.q ?? object.resonance, "filter q", 0.7),
+      attack: numeric2(object.attack, "filter attack", 0),
+      ...object.start === void 0 ? {} : { start: numeric2(object.start, "filter start") },
+      ...object.lfo === void 0 ? {} : { lfo: object.lfo }
+    };
+  }
+  function layer(line) {
+    if (typeof line !== "string") throw new Error("Voice layers must be text instructions");
+    const words = line.trim().split(/\s+/);
+    const kind = words.shift();
+    if (kind !== "noise" && kind !== "oscillator") throw new Error(`Unknown Voice layer: ${kind}`);
+    const wave = kind === "oscillator" ? words.shift() : void 0;
+    const attributes = /* @__PURE__ */ new Map();
+    for (const word of words) {
+      if (word.startsWith("#")) break;
+      const [key2, value, extra] = word.split("=");
+      if (!["level", "ratio", "detune", "envelope", "filter", "cutoff", "q"].includes(key2))
+        throw new Error(`Unknown Voice layer property: ${key2}`);
+      if (!value || extra !== void 0 || attributes.has(key2))
+        throw new Error(`Invalid or duplicate Voice layer property: ${key2}`);
+      attributes.set(key2, value);
     }
-    if (kind === "instrument") {
-      if (voice === "drums") return;
-      const instrument = String(first);
-      state[voice + "_instrument"] = instrument;
-      setTrackInstrument(voice, instrument, true);
-      syncSequencerState(state);
-      state.status_message = "Set " + voice + " instrument sound to " + instrument;
-      return;
+    if (kind === "noise" && (attributes.has("ratio") || attributes.has("detune")))
+      throw new Error("Voice noise layers have no ratio or detune");
+    const filterType = attributes.get("filter");
+    if (!filterType && (attributes.has("cutoff") || attributes.has("q")))
+      throw new Error("Voice cutoff and q need a layer filter");
+    return {
+      kind,
+      ...kind === "oscillator" ? { wave } : {},
+      level: numeric2(attributes.get("level"), "level", 0.5),
+      ratio: numeric2(attributes.get("ratio"), "ratio", 1),
+      detune: numeric2(attributes.get("detune"), "detune", 0),
+      ...attributes.has("envelope") ? { envelope: attributes.get("envelope") } : {},
+      ...filterType ? { filter: filter({
+        type: filterType,
+        cutoff: attributes.get("cutoff") ?? 2e3,
+        q: attributes.get("q")
+      }) } : {}
+    };
+  }
+  function compileVoice(section, racks) {
+    const kv = fields(section.kv, "declaration", voiceFields);
+    if (Object.keys(section.series).some((key2) => key2 !== "layers"))
+      throw new Error("Voice supports a layers: block");
+    if (kv.fm !== void 0 && typeof kv.fm !== "boolean") throw new Error("Voice fm must be a boolean");
+    if (kv.modulator !== void 0 && kv.fm !== true) throw new Error("Voice modulator requires fm = true");
+    const named = kv.envelopes === void 0 ? {} : fields(kv.envelopes, "named envelopes");
+    const voice = {
+      volume: numeric2(kv.volume, "volume", 0.22),
+      envelope: envelope2(kv.envelope),
+      envelopes: Object.fromEntries(Object.entries(named).map(([name2, value]) => [name2, envelope2(value)])),
+      layers: (section.series.layers ?? []).map(layer)
+    };
+    if (kv.filter !== void 0) voice.filter = filter(kv.filter);
+    if (kv.vibrato !== void 0) {
+      const v = fields(kv.vibrato, "vibrato", ["rate", "depth", "delay", "attack"]);
+      voice.vibrato = {
+        rate: numeric2(v.rate, "vibrato rate"),
+        depth: numeric2(v.depth, "vibrato depth"),
+        delay: numeric2(v.delay, "vibrato delay", 0),
+        attack: numeric2(v.attack, "vibrato attack", 0)
+      };
     }
-    const barTicks = studioBarTicks(String(state.time_signature));
-    const bars = Number(state.bars) || 1;
-    const selectedBar = Number(state.selected_bar) || 0;
-    const trackKey = voice + "_track";
-    const score = String(state[trackKey] || "");
-    let bar = selectedBar;
-    let tick = -1;
-    let note = "";
-    let lane = 0;
-    if (kind === "addBar" || kind === "duplicateBar" || kind === "deleteBar") {
-      if (kind === "deleteBar" ? bars <= 1 : bars >= 8) return;
-      for (const channel of STUDIO_VOICES) {
-        const key2 = channel + "_track";
-        state[key2] = studioScoreLanes(String(state[key2] || ""), barTicks).map(
-          (voiceScore) => editStudioTrack(voiceScore, barTicks, bars, { kind, bar: selectedBar || bars })?.score ?? voiceScore
-        ).join("\n");
+    if (kv.fm) {
+      const fm = kv.modulator === void 0 ? {} : fields(kv.modulator, "modulator", ["ratio", "depth", "envelope"]);
+      voice.fm = {
+        ratio: numeric2(fm.ratio, "modulator ratio", 2),
+        depth: numeric2(fm.depth, "modulator depth", 2),
+        envelope: fm.envelope === void 0 ? { ...defaultModEnvelope } : envelope2(fm.envelope)
+      };
+    }
+    if (kv.effects !== void 0) {
+      let source = kv.effects;
+      if (typeof source === "string" && !source.trimStart().startsWith("{")) {
+        const rack = racks.get(source.trim().toLowerCase());
+        if (!rack) throw new Error(`Unknown AudioEffects: ${source}`);
+        source = rack.kv;
       }
-      state.bars = bars + (kind === "deleteBar" ? -1 : 1);
-      state.selected_bar = kind === "deleteBar" ? Math.min(selectedBar || bars, bars - 1) : state.bars;
-      state.selected_step_id = -1;
-      syncSequencerState(state);
-      state.status_message = kind === "deleteBar" ? "Deleted bar " + (selectedBar || bars) : "Added bar " + state.bars;
-      return;
+      const effects = fields(source, "effects", ["filter"]);
+      voice.effects = { filter: filter(effects.filter, true) };
     }
-    if (kind === "matrix") {
-      const column = Math.floor(Number(first) / STUDIO_TICK_WIDTH);
-      const pitches = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
-      note = pitches[Math.floor(Number(second) / (voice === "drums" ? 48 : 28))];
-      bar = selectedBar || Math.floor(column / barTicks) + 1;
-      tick = column % barTicks;
-      if (!note) return;
-      const ticks = studioTokenTicks(note + String(state.active_duration || ":8"), barTicks);
-      const result = placeStudioNote(score, barTicks, bars, { bar, tick, pitch: note, ticks });
-      if (!result?.score) return;
-      state[trackKey] = result.score;
-      selectStudioPosition(state, bar, tick, result.lane ?? 0);
-    } else {
-      const lanes = studioScoreLanes(score, barTicks);
-      if (kind === "delete" || kind === "stretch") {
-        const steps = state.active_steps;
-        const step = steps.find((step2) => step2.id === Number(first) && !step2.is_rest && !step2.is_bar);
-        if (!step) return;
-        bar = Number(step.bar_num);
-        tick = Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
-        lane = Number(step.lane);
-        if (kind === "stretch") {
-          const ticks = Math.round(Number(step.beats) * 4);
-          const targetTicks = studioStretchTicks(ticks, Number(second), studioNoteLimit(steps, step, barTicks));
-          const pitch = step.chord_notes[0];
-          const result = placeStudioNote(score, barTicks, bars, {
-            bar,
-            tick,
-            pitch,
-            source: { bar, tick, lane },
-            resizeBy: targetTicks - ticks
-          });
-          if (!result?.score) return;
-          state[trackKey] = result.score;
-          selectStudioPosition(state, bar, tick, result.lane ?? 0);
-        } else {
-          const result = editStudioTrack(lanes[lane], barTicks, bars, { kind, bar, tick });
-          if (!result) return;
-          lanes[lane] = result.score;
-          while (lanes.length > 1 && !/[^|\s]/.test(lanes[lanes.length - 1])) lanes.pop();
-          state[trackKey] = lanes.join("\n");
-          selectStudioPosition(state, bar, tick, lane, false);
+    validateVoice(voice);
+    return voice;
+  }
+  function formatVoice(name2, voice) {
+    const lines = [`@Voice/${name2}`, `volume = ${voice.volume}`, `envelope = ${JSON.stringify(voice.envelope)}`];
+    if (Object.keys(voice.envelopes).length) lines.push(`envelopes = ${JSON.stringify(voice.envelopes)}`);
+    if (voice.filter) lines.push(`filter = ${JSON.stringify(voice.filter)}`);
+    if (voice.effects) lines.push(`effects = ${JSON.stringify(voice.effects)}`);
+    if (voice.vibrato) lines.push(`vibrato = ${JSON.stringify(voice.vibrato)}`);
+    if (voice.fm) lines.push("fm = true", `modulator = ${JSON.stringify(voice.fm)}`);
+    lines.push("layers:");
+    for (const item of voice.layers) {
+      let line = item.kind === "noise" ? "    noise" : `    oscillator ${item.wave} ratio=${item.ratio} detune=${item.detune}`;
+      line += ` level=${item.level}`;
+      if (item.envelope) line += ` envelope=${item.envelope}`;
+      if (item.filter) line += ` filter=${item.filter.type} cutoff=${item.filter.cutoff} q=${item.filter.q}`;
+      lines.push(line);
+    }
+    return lines.join("\n") + "\n";
+  }
+  function compileVoiceSource(source) {
+    const voices = [];
+    if (source.length > 128 * 1024) return { voices, error: "Rune source must be at most 128 KiB of text" };
+    const document2 = parseRuneSource(source).sections;
+    const racks = new Map(document2.filter((section) => section.kind.toLowerCase() === "audioeffects").map((section) => [section.name.toLowerCase(), section]));
+    const sections = document2.filter((section) => section.kind.toLowerCase() === "voice");
+    if (sections.length > 64) return { voices, error: "At most 64 Voices may be declared" };
+    const names = /* @__PURE__ */ new Set();
+    for (const section of sections) {
+      const name2 = section.name.toLowerCase();
+      try {
+        if (!name2) throw new Error("Expected @Voice/<name>");
+        if (names.has(name2)) throw new Error(`Duplicate Voice: ${name2}`);
+        const definition = compileVoice(section, racks);
+        voices.push({ name: name2, definition, source: formatVoice(name2, definition) });
+        names.add(name2);
+      } catch (error) {
+        return { voices: [], error: `@Voice/${name2}: ${error instanceof Error ? error.message : String(error)}` };
+      }
+    }
+    return { voices };
+  }
+
+  // src/score_editing.ts
+  var TICKS_PER_WHOLE = 16;
+  function scoreTokenTicks(token, barTicks) {
+    const denominator = Number(token.match(/:([\d.]+)$/)?.[1]) || 8;
+    return denominator === 1 ? barTicks : Math.max(1, Math.round(TICKS_PER_WHOLE / denominator));
+  }
+  function withTicks(token, ticks) {
+    return token.replace(/:[\d.]+$/, "") + ":" + TICKS_PER_WHOLE / ticks;
+  }
+  function isScoreRest(token) {
+    return /^(?:-|rest|r|_)(?::|$)/i.test(token);
+  }
+  function scoreMeasures(score, barTicks) {
+    const clean = score.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
+    const tokens2 = (part) => part.trim().match(/\[[^\]]*\](?::[^\s]+)?|\S+/g) ?? [];
+    if (clean.includes("|")) return clean.split("|").map(tokens2);
+    const measures = [[]];
+    let tick = 0;
+    for (const token of tokens2(clean)) {
+      if (tick >= barTicks) {
+        measures.push([]);
+        tick = 0;
+      }
+      measures[measures.length - 1].push(token);
+      tick += scoreTokenTicks(token, barTicks);
+    }
+    return measures;
+  }
+  function measureSpans(tokens2, barTicks, clip) {
+    const spans = [];
+    let tick = 0;
+    for (const token of tokens2) {
+      if (clip && tick >= barTicks) break;
+      const duration = scoreTokenTicks(token, barTicks);
+      const ticks = clip ? Math.min(duration, barTicks - tick) : duration;
+      if (!isScoreRest(token)) spans.push({ token, tick, ticks });
+      tick += ticks;
+    }
+    return spans;
+  }
+  function appendRests(tokens2, ticks) {
+    for (const length of [16, 8, 4, 2, 1]) {
+      while (ticks >= length) {
+        tokens2.push(withTicks("-", length));
+        ticks -= length;
+      }
+    }
+  }
+  function serializeMeasure(spans, barTicks, pad) {
+    const tokens2 = [];
+    let tick = 0;
+    for (const span of spans) {
+      appendRests(tokens2, span.tick - tick);
+      tokens2.push(withTicks(span.token.replace(/\s+/g, ""), span.ticks));
+      tick = span.tick + span.ticks;
+    }
+    if (pad) appendRests(tokens2, barTicks - tick);
+    return tokens2.join(" ");
+  }
+  function scoreTrackPattern(score, barTicks, bars) {
+    const measures = scoreMeasures(score, barTicks);
+    return Array.from(
+      { length: bars },
+      (_, index2) => serializeMeasure(measureSpans(measures[index2] ?? [], barTicks, true), barTicks, true)
+    ).join(" | ");
+  }
+  function tokenPitches(token) {
+    return token.replace(/:[\d.]+$/, "").replace(/[\[\]]/g, "").split(/[,+]/);
+  }
+  function scoreLanes(score, barTicks) {
+    return score.split("\n").flatMap((line) => {
+      if (!/[\[+,]/.test(line)) return [line];
+      const measures = scoreMeasures(line, barTicks).map((tokens2) => measureSpans(tokens2, barTicks, false));
+      const count = Math.max(1, ...measures.flatMap((spans) => spans.map((span) => tokenPitches(span.token).length)));
+      return Array.from({ length: count }, (_, index2) => measures.map((spans) => {
+        const part = [];
+        for (const span of spans) {
+          const pitch = tokenPitches(span.token)[index2];
+          if (pitch) part.push({ ...span, token: pitch });
         }
-      } else return;
-    }
-    if (note) {
-      state.selected_note = note;
-      auditionStudioNote(state, voice, note);
-      state.status_message = "Placed " + note + " in bar " + bar;
-    } else {
-      state.status_message = (kind === "delete" ? "Removed note from bar " : "Resized note in bar ") + bar;
-    }
+        return serializeMeasure(part, barTicks, false);
+      }).join(" | "));
+    });
   }
-  function selectStudioPosition(state, bar, tick, lane, select = true) {
-    syncSequencerState(state);
-    const selected = select ? state.active_steps.find((step) => !step.is_rest && !step.is_bar && step.bar_num === bar && step.lane === lane && step.matrix_bar_left === tick * STUDIO_TICK_WIDTH) : void 0;
-    state.selected_step_id = selected?.id ?? -1;
+  function scoreTrackMeasures(score, barTicks) {
+    return scoreLanes(score, barTicks).map(
+      (lane) => scoreMeasures(lane, barTicks).map((tokens2) => tokens2.join(" "))
+    );
+  }
+  function scoreTrackPatterns(score, barTicks, bars) {
+    return scoreLanes(score, barTicks).map((lane) => scoreTrackPattern(lane, barTicks, bars));
+  }
+  function pitchKey(pitch) {
+    const match = /^([A-G])([#b]?)(\d+)$/i.exec(pitch);
+    if (!match) return pitch.toLowerCase();
+    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const accidental = match[2] === "#" ? 1 : match[2] ? -1 : 0;
+    return String(Number(match[3]) * 12 + semitones[match[1].toUpperCase()] + accidental);
+  }
+  function placeScoreNote(score, barTicks, bars, edit) {
+    const { bar, tick, source, resizeBy } = edit;
+    if (bar < 1 || bar > bars || tick < 0 || tick >= barTicks) return;
+    const lanes = scoreLanes(score, barTicks).map((lane2) => scoreMeasures(lane2, barTicks));
+    for (const lane2 of lanes) while (lane2.length < bars) lane2.push([]);
+    const sourceSpans = source ? measureSpans(lanes[source.lane]?.[source.bar - 1] ?? [], barTicks, false) : void 0;
+    const original = sourceSpans?.find((span) => span.tick === source?.tick);
+    if (source && !original) return;
+    const originalTicks = original && source ? Math.min(original.ticks, barTicks - source.tick) : 0;
+    const targetSpans = lanes.map((lane2, index2) => {
+      const spans = measureSpans(lane2[bar - 1] ?? [], barTicks, false);
+      return source?.bar === bar && source.lane === index2 ? spans.filter((span) => span.tick !== source.tick) : spans;
+    });
+    const samePitch = targetSpans.flat().filter((span) => pitchKey(tokenPitches(span.token)[0]) === pitchKey(edit.pitch));
+    const next2 = Math.min(barTicks, ...samePitch.filter((span) => span.tick > tick).map((span) => span.tick));
+    const requested = source ? originalTicks + (resizeBy ?? 0) : edit.ticks ?? 1;
+    const ticks = !source || resizeBy !== void 0 ? Math.max(1, Math.min(next2 - tick, requested)) : requested;
+    const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + ticks;
+    if (tick + ticks > barTicks || samePitch.some(overlaps)) return { ticks, valid: false };
+    if (source && source.bar === bar && source.tick === tick && original && tokenPitches(original.token)[0] === edit.pitch && ticks === originalTicks) return { ticks, valid: true, lane: source.lane };
+    const preferred = source?.lane ?? 0;
+    let lane = targetSpans[preferred] && !targetSpans[preferred].some(overlaps) ? preferred : targetSpans.findIndex((spans) => !spans.some(overlaps));
+    if (lane === -1) {
+      lane = lanes.length;
+      lanes.push(Array.from({ length: bars }, () => []));
+      targetSpans.push([]);
+    }
+    if (source && sourceSpans) {
+      const remaining = sourceSpans.filter((span) => span.tick !== source.tick);
+      lanes[source.lane][source.bar - 1] = [serializeMeasure(remaining, barTicks, false)];
+    }
+    const target = targetSpans[lane];
+    target.push({ token: edit.pitch, tick, ticks });
+    target.sort((a, b) => a.tick - b.tick);
+    lanes[lane][bar - 1] = [serializeMeasure(target, barTicks, false)];
+    const joined = lanes.map((measures) => Array.from(measures, (tokens2) => tokens2?.join(" ") || "").join(" | ").trim());
+    while (joined.length > 1 && !/[^|\s]/.test(joined[joined.length - 1])) joined.pop();
+    return { ticks, valid: true, lane, score: joined.join("\n") };
+  }
+  function removeScoreNote(score, barTicks, bars, bar, tick, lane) {
+    const lanes = scoreLanes(score, barTicks);
+    if (bar < 1 || bar > bars || lanes[lane] === void 0) return;
+    const measures = scoreMeasures(lanes[lane], barTicks);
+    const spans = measureSpans(measures[bar - 1] ?? [], barTicks, false);
+    const remaining = spans.filter((span) => span.tick !== tick);
+    if (remaining.length === spans.length) return;
+    while (measures.length < bars) measures.push([]);
+    measures[bar - 1] = [serializeMeasure(remaining, barTicks, false)];
+    lanes[lane] = measures.map((tokens2) => tokens2.join(" ")).join(" | ").trim();
+    while (lanes.length > 1 && !/[^|\s]/.test(lanes[lanes.length - 1])) lanes.pop();
+    return lanes.join("\n");
+  }
+  function pasteScoreNotes(score, barTicks, bars, start, notes) {
+    const lanes = scoreLanes(score, barTicks).map((lane) => scoreMeasures(lane, barTicks));
+    const measures = /* @__PURE__ */ new Map();
+    for (const note of notes) {
+      const column = start + note.offset;
+      const bar = Math.floor(column / barTicks);
+      const tick = column % barTicks;
+      if (bar < 0 || bar >= bars || tick + note.ticks > barTicks) return { error: "bars" };
+      let spans = measures.get(bar);
+      if (!spans) {
+        spans = lanes.map((lane2) => measureSpans(lane2[bar] ?? [], barTicks, false));
+        measures.set(bar, spans);
+      }
+      const pitch = pitchKey(note.pitch);
+      const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + note.ticks;
+      if (spans.some((lane2) => lane2.some((span) => overlaps(span) && pitchKey(tokenPitches(span.token)[0]) === pitch))) {
+        return { error: "overlap" };
+      }
+      let lane = spans.findIndex((part) => !part.some(overlaps));
+      if (lane === -1) {
+        lane = spans.length;
+        lanes.push([]);
+        for (const measure of measures.values()) measure.push([]);
+      }
+      spans[lane].push({ token: note.pitch, tick, ticks: note.ticks });
+    }
+    for (const [bar, spans] of measures) {
+      for (const [index2, lane] of spans.entries()) {
+        lane.sort((a, b) => a.tick - b.tick);
+        lanes[index2][bar] = [serializeMeasure(lane, barTicks, false)];
+      }
+    }
+    for (const lane of lanes) while (lane.length < bars) lane.push([]);
+    return { score: lanes.map((lane) => Array.from(lane, (tokens2) => tokens2?.join(" ") ?? "").join(" | ").trim()).join("\n") };
   }
 
   // src/expression.ts
+  var hostExpressions = /* @__PURE__ */ new Map([
+    ["dom.bounds", (id) => typeof document === "undefined" ? null : document.getElementById(String(id))?.getBoundingClientRect() ?? null],
+    ["voice.compile", (source) => compileVoiceSource(String(source ?? ""))],
+    ["score.measures", (score, ticks) => scoreTrackMeasures(String(score), Number(ticks))],
+    ["score.patterns", (score, ticks, bars) => scoreTrackPatterns(String(score), Number(ticks), Number(bars))],
+    ["score.note_ticks", (token, ticks) => scoreTokenTicks(String(token), Number(ticks))],
+    ["score.place_note", (score, ticks, bars, edit) => placeScoreNote(String(score), Number(ticks), Number(bars), edit)],
+    ["score.paste_notes", (score, ticks, bars, start, notes) => pasteScoreNotes(String(score), Number(ticks), Number(bars), Number(start), notes)],
+    ["score.remove_note", (score, ticks, bars, bar, tick, lane) => removeScoreNote(String(score), Number(ticks), Number(bars), Number(bar), Number(tick), Number(lane))]
+  ]);
   var MAX_DEPTH2 = 64;
   var voxelFunctions = {
     voxel_world: (width, height, depth, materials, options) => voxelWorld(width, height, depth, materials, options),
@@ -14770,9 +15311,9 @@ var __RunePixel3DRuntime = (() => {
     if (helper.entity) {
       if (args.length > 2) throw new Error(`${name2} accepts id and optional fields`);
       if (typeof args[0] !== "string" || !args[0]) throw new Error(`${name2} requires a nonempty stable string id`);
-      const fields = args[1] === void 0 ? {} : args[1];
-      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new Error(`${name2} fields must be a record`);
-      for (const key2 of Object.keys(fields)) {
+      const fields2 = args[1] === void 0 ? {} : args[1];
+      if (!fields2 || typeof fields2 !== "object" || Array.isArray(fields2)) throw new Error(`${name2} fields must be a record`);
+      for (const key2 of Object.keys(fields2)) {
         if (!Object.prototype.hasOwnProperty.call(helper.entity, key2)) throw new Error(`Unknown ${name2} field: ${key2}`);
       }
       if (entityConstructionDepth >= MAX_DEPTH2) throw new Error(`Entity composition is too deep or cyclic: ${name2}`);
@@ -14780,7 +15321,7 @@ var __RunePixel3DRuntime = (() => {
       try {
         const value = { id: args[0], __type: name2 };
         for (const [key2, expression] of Object.entries(helper.entity)) {
-          value[key2] = Object.prototype.hasOwnProperty.call(fields, key2) ? Reflect.get(fields, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
+          value[key2] = Object.prototype.hasOwnProperty.call(fields2, key2) ? Reflect.get(fields2, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
         }
         return value;
       } finally {
@@ -14931,7 +15472,15 @@ var __RunePixel3DRuntime = (() => {
       }
       return (scope) => pathFn(scope);
     }
-    const core = compileCoreExpression(trimmed);
+    const context = currentContext();
+    const core = compileCoreExpression(trimmed, (name2) => {
+      const host = hostExpressions.get(name2);
+      if (host) return (_scope, args) => host(...args);
+      if (!context) return void 0;
+      const helper = callableName(name2, "helper");
+      if (!context.helperDefinitions[helper]) return void 0;
+      return (scope, args) => callHelper(helper, args, scope, nextDepth);
+    });
     if (core) return core;
     if (trimmed.startsWith('"')) {
       try {
@@ -20006,11 +20555,11 @@ void main() {
         clear();
         const action = form.dataset.pixelAction;
         const previous2 = game.app.state.status;
-        const fields = /* @__PURE__ */ Object.create(null);
+        const fields2 = /* @__PURE__ */ Object.create(null);
         new FormData(form).forEach((value, name2) => {
-          if (typeof value === "string") fields[name2] = value;
+          if (typeof value === "string") fields2[name2] = value;
         });
-        if (action) game.activate(action, [fields]);
+        if (action) game.activate(action, [fields2]);
         if (game.app.state.status !== previous2) canvas.focus({ preventScroll: true });
       });
     }
@@ -20159,14 +20708,14 @@ void main() {
     }
     function toggleGpu() {
       if (gpuToggle?.checked && !gpu) {
-        const layer = document.createElement("canvas");
-        layer.dataset.pixelGpuSurface = "true";
-        layer.setAttribute("aria-hidden", "true");
-        layer.style.cssText = "position:absolute;pointer-events:none";
-        layer.hidden = true;
+        const layer2 = document.createElement("canvas");
+        layer2.dataset.pixelGpuSurface = "true";
+        layer2.setAttribute("aria-hidden", "true");
+        layer2.style.cssText = "position:absolute;pointer-events:none";
+        layer2.hidden = true;
         try {
-          gpu = createWebGlRenderer(layer, game.config.models);
-          if (gpu) gpuLighting = createGpuLighting(layer);
+          gpu = createWebGlRenderer(layer2, game.config.models);
+          if (gpu) gpuLighting = createGpuLighting(layer2);
         } catch (error) {
           console.warn("Pixel 3D WebGL setup failed", error);
         }
@@ -20174,11 +20723,11 @@ void main() {
           cpuFallback("Accelerated WebGL 2 is unavailable. Using the CPU renderer.");
           return;
         }
-        gpuCanvas = layer;
+        gpuCanvas = layer2;
         gpu.setPalette(paletteColors);
-        surface.prepend(layer);
+        surface.prepend(layer2);
         fitViewport();
-        listen(layer, "webglcontextlost", () => cpuFallback("WebGL context lost. Using the CPU renderer."));
+        listen(layer2, "webglcontextlost", () => cpuFallback("WebGL context lost. Using the CPU renderer."));
       }
       if (gpuCanvas && !gpuToggle?.checked) gpuCanvas.hidden = true;
       overlayKey = void 0;

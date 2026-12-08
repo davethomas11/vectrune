@@ -47,15 +47,38 @@ export function readScope(element: Element): Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 export function bindEvent(eventName: string): void {
+  const selector = `[data-on-${eventName}]`;
+  if (eventName === 'windowblur') {
+    window.addEventListener('blur', () => {
+      document.querySelectorAll(selector).forEach(element => {
+        const spec = parseHandlerSpec(element.getAttribute('data-on-windowblur') ?? '');
+        if (!spec?.name) return;
+        const locals = readScope(element);
+        const scope = buildScope(locals);
+        ctx().app.invokeAction(spec.name, spec.args.map(arg => evaluateExpression(arg, scope)), locals);
+      });
+    });
+    return;
+  }
   document.addEventListener(eventName, function (event: Event) {
-    const selector = `[data-on-${eventName}]`;
     const element =
       event.target && (event.target as Element).closest
         ? (event.target as Element).closest(selector)
         : null;
     if (!element) return;
+    const handledKeys = eventName === 'keydown' ? element.getAttribute('data-handle-keys') : null;
+    if (handledKeys) {
+      if (!handledKeys.split(/\s+/).includes((event as KeyboardEvent).key)) return;
+      event.preventDefault();
+    }
     const linkClick = eventName === 'click' && element.tagName === 'A';
-    const mouse = event as MouseEvent;
+    const mouse = event as PointerEvent;
+    if (eventName === 'pointerdown' && element.hasAttribute('data-capture-pointer')) {
+      if (mouse.button !== 0 || !mouse.isPrimary || (element as HTMLInputElement).disabled || element.getAttribute('aria-disabled') === 'true') return;
+      event.preventDefault();
+      (element as HTMLElement).focus({ preventScroll: true });
+      element.setPointerCapture?.(mouse.pointerId);
+    }
     // Let the browser handle opening links in another tab/window without
     // changing the current page's state.
     if (linkClick && (mouse.ctrlKey || mouse.metaKey || mouse.shiftKey || mouse.altKey
@@ -77,10 +100,19 @@ export function bindEvent(eventName: string): void {
     const locals = readScope(element);
     
     if (spec.name) {
+      const needsBounds = spec.args.some(arg => /event\.(localX|localY|width)\b/.test(arg));
+      const bounds = needsBounds ? element.getBoundingClientRect() : undefined;
       const scope = buildScope(
         Object.assign({}, locals, {
           this: element,
-          event: { offsetX: mouse.offsetX, offsetY: mouse.offsetY },
+          event: {
+            offsetX: mouse.offsetX, offsetY: mouse.offsetY,
+            clientX: mouse.clientX, clientY: mouse.clientY,
+            localX: bounds ? mouse.clientX - bounds.left : undefined,
+            localY: bounds ? mouse.clientY - bounds.top : undefined,
+            width: bounds?.width, pointerId: mouse.pointerId, button: mouse.button,
+            isPrimary: mouse.isPrimary, targetId: (event.target as Element | null)?.id, shiftKey: mouse.shiftKey, key: (event as KeyboardEvent).key,
+          },
         }),
       );
       const args = spec.args.map((arg) =>
@@ -100,7 +132,7 @@ export function bindEvent(eventName: string): void {
         document.getElementById(id)?.scrollIntoView();
       });
     }
-  });
+  }, eventName === 'pointerleave' || eventName === 'toggle');
 }
 
 // ---------------------------------------------------------------------------

@@ -39,6 +39,11 @@ view:
                     h3 "%i18n.SiteMenu.studio_music_title%"
                     p "%i18n.SiteMenu.studio_music_desc%"
                     span .studio-card-cta "%i18n.SiteMenu.studio_music_cta%"
+                a .studio-feature-card href="{i18n.Common.base_path}voice-modeler" data-route-link=true click="navigate('voice-modeler')":
+                    span .studio-card-tag "@Voice"
+                    h3 "%i18n.VoiceModeler.title%"
+                    p "%i18n.VoiceModeler.description%"
+                    span .studio-card-cta "%i18n.VoiceModeler.standalone% →"
         QuickstartSection
         SandboxSection code="{raw ../../../examples/beginner/app.rune}"
         section .card .developer-callout:

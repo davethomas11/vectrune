@@ -106,6 +106,21 @@ describe('renderElement', () => {
     setupTestContext({ count: 5 });
   });
 
+  it('memoizes keyed subtrees until their declared revision changes', () => {
+    const app = setupTestContext({ revision: 1, title: 'First' });
+    const element = {
+      tag: 'section', classes: [], id: 'keyed', events: {}, for_each: null,
+      attrs: { memo: '{revision}' }, text: null, children: [{ Text: '{title}' }],
+    };
+    expect(renderElement(element, {})).toBe('<section id="keyed" data-rune-memo="1">First</section>');
+    app.state.title = 'Second';
+    expect(renderElement(element, {})).toContain('>First<');
+    app.state.revision = 2;
+    expect(renderElement(element, {})).toBe('<section id="keyed" data-rune-memo="2">Second</section>');
+    setupTestContext({ revision: 2, title: 'Other app' });
+    expect(renderElement(element, {})).toContain('>Other app<');
+  });
+
   it('prefixes hosted URLs while keeping displayed source literal', () => {
     vi.stubGlobal('document', { querySelector: () => ({ getAttribute: () => '/guide/' }) });
     try {

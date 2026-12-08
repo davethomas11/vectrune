@@ -35,6 +35,8 @@ view:
                     "glowtide-aquarium" -> GlowtideAquariumPage
                     "star-viper"      -> StarViperPage
                     "evergreen"       -> EvergreenPage
+                    "voice-modeler"     -> VoiceModelerPage
+                    "voice-studio"     -> VoiceModelerPage
                     "studio"          -> RuneStudioPage
                     "music"           -> RuneStudioPage
                     "model-studio"    -> ModelStudioPage

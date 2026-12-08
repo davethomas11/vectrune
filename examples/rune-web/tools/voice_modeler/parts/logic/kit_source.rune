@@ -1,0 +1,166 @@
+@Logic/voice_modeler
+
+func find_kit_choices(source):
+    local choices = []
+    local kits = named_sections(source, "kit")
+    local patterns = named_sections(source, "percussion")
+    for kit in kits:
+        local matches =
+            patterns.filter(pattern=>(pattern.kv.kit??"").toLowerCase() == kit.name.toLowerCase())
+        if len(matches) == 0:
+            choices.push({"kit": kit, "label": kit.name})
+        for pattern in matches:
+            choices.push({"kit": kit, "pattern": pattern, "label": kit.name + " / " + pattern.name})
+    return choices
+
+func pad_labels(source, name):
+    local marker = "# Voice Modeler pad names "
+    local lines = source.split("\n")
+    for line, index in lines:
+        if line.trim().toLowerCase() == "@kit/" + name.toLowerCase():
+            local next = (lines[index + 1] ?? "").trim()
+            if next.startsWith(marker):
+                return json.try_parse(next.slice(len(marker)))??{}
+    return {}
+
+func decode_kit(source, choice):
+    local kit = choice.kit
+    local pattern = choice.pattern
+    local kit_name = kit.name.toLowerCase()
+    local names = pad_labels(source, kit_name)
+    local definitions = named_sections(source, "voice")
+    local items = []
+    local used = []
+    local keys = keys(kit.kv)
+    if len(keys) < 1 or len(keys) > 64 or len(entries(kit.series)) > 0:
+        return {"error": "@Kit/" + kit_name + " needs 1–64 named pad mappings"}
+    for key in keys:
+        local id = key.toLowerCase()
+        if !regex_match(id, "^[a-z0-9_-]+$") or id == "kit" or id == "meter" or used.includes(id):
+            return {"error": "Invalid or duplicate pad name: " + key}
+        used.push(id)
+        local config = kit.kv[key]
+        local source_id = (config.voice ?? "").trim().toLowerCase()
+        if source_id.startsWith("voice:"):
+            source_id = source_id.slice(6)
+        local definition = lookup_section(definitions, source_id)
+        if definition == null:
+            return {"error": "Missing @Voice for pad " + key}
+        local decoded = decode_voice(definition, source)
+        if decoded.error != "":
+            return {"error": key + ": " + decoded.error}
+        local pitch = note_pitch(config.note ?? "C4")
+        if pitch == null:
+            return {"error": "Invalid note for pad " + key}
+        local template = drum_templates.find(pad => pad.kind == id)
+        local kind = template
+            ? template.kind
+            : (decoded.model.layers[0].source == "noise" ? "noise": "oscillator")
+        local label = names[id] ?? (template ? template.label : key)
+        items.push(
+            {
+                "id": id,
+                "label": label,
+                "kind": kind,
+                "pitch": pitch,
+                "patch": decoded.model,
+                "custom": true,
+                "steps": [],
+                "original_steps": [],
+                "muted": false,
+                "solo": false
+            }
+        )
+    local chosen = ""
+    local tempo = 112
+    if pattern != null:
+        if (pattern.kv.meter ?? "4/4") != "4/4":
+            return {"error": "The drum sequencer imports one bar in 4/4"}
+        local lanes = []
+        for field in entries(pattern.kv):
+            if field.key != "kit" and field.key != "meter":
+                lanes.push(field)
+        for field in entries(pattern.series):
+            lanes.push({"key": field.key, "value": field.value.join("|")})
+        if len(lanes) == 0:
+            return {"error": "@Percussion/" + pattern.name + " needs at least one lane"}
+        local seen = []
+        for row in lanes:
+            local id = row.key.toLowerCase()
+            local index = items.findIndex(pad => pad.id == id)
+            if index < 0 or seen.includes(id):
+                return {"error": "Unknown or duplicate percussion lane: " + row.key}
+            seen.push(id)
+            local ticks = regex_replace(row.value, "\\s+", "").toLowerCase()
+            if !regex_match(ticks, "^[.x]{16}$"):
+                return {"error": "Lane " + row.key + " needs one bar of 16 steps (x or .)"}
+            local hits = step_columns.filter(step => ticks.slice(step, step + 1) == "x")
+            items[index].steps = hits
+            items[index].original_steps = deep_clone(hits)
+        local scores = named_sections(source, "music")
+        chosen = pattern.name.toLowerCase()
+        local score = scores.find(item => [(chosen), "pattern:" + chosen].includes((item.kv.percussion ?? "").toLowerCase()))
+        if score != null:
+            tempo = bound_number(score.kv.tempo ?? score.kv.bpm, 128, 40, 240)
+            if tempo == null or tempo != round(tempo):
+                return {"error": "The drum sequencer tempo must be 40–240 BPM"}
+    return {
+        "pads": items,
+        "name": kit_name,
+        "pattern": chosen == kit_name ? "": chosen,
+        "tempo": tempo
+    }
+
+action readKitSource(value):
+    kit_file_request += 1
+    kit_input = value
+    kit_choices = find_kit_choices(value)
+    kit_import_index = 0
+    kit_notice = ""
+    if value.trim() != "" and len(kit_choices) == 0:
+        kit_notice = "No @Kit declarations found"
+
+action readKitFile:
+    kit_file_request += 1
+    file.read_text("kit-file", "kitFileRead", kit_file_request)
+
+action kitFileRead(raw, request):
+    if request == kit_file_request:
+        if raw == null:
+            kit_notice = "Could not read the selected Rune file"
+        else:
+            call readKitSource raw
+
+action pickKitImport(index):
+    kit_import_index = to_number(index)
+
+action applyKitImport:
+    local choice = kit_choices[kit_import_index]
+    if choice == null:
+        kit_notice = "Paste or choose a Rune file with an @Kit declaration"
+    else:
+        local loaded = decode_kit(kit_input, choice)
+        if loaded.error:
+            kit_notice = loaded.error
+        else:
+            call stopSequence
+            pads = loaded.pads
+            pad_index = 0
+            layer = 0
+            new_pad_name = ""
+            kit_name = loaded.name
+            pattern_name = loaded.pattern
+            kit_bpm = loaded.tempo
+            restored_beat = true
+            call updateMonitoring
+            kit_notice = "Imported @Kit/" + kit_name + " with " + len(pads) + (len(pads) == 1 ? " pad" : " pads")
+
+action copyKit:
+    clipboard.copy(kit_source)
+    voice_notice = "Copied drum kit"
+
+action saveKit:
+    download(replace_all(kit_id, "/", "-") + ".rune", kit_source)
+
+action setKitSourceOpen(open):
+    kit_source_open = open

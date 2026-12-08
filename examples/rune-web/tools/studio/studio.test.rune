@@ -1,0 +1,71 @@
+#!RUNE
+# Native web tests exercise the real HTTP router and server-rendered markup.
+# Client actions and mocked effects are covered by studio.logic.test.rune.
+# Real browser interactions are covered by the Playwright companion.
+import "rune_studio.rune"
+
+@Test/Studio/Document
+run:
+    req = { path: "/" }
+    page = test-request req
+    assert page.status == 200
+    assert page.headers["content-type"] contains "text/html"
+    assert page.text contains "<!DOCTYPE html>"
+    assert page.text contains "<title>Rune Studio — 8-Bit Chiptune DAW</title>"
+    assert page.text contains "<h1 class=\"studio-title\">RUNE STUDIO</h1>"
+
+@Test/Studio/InitialEditor
+run:
+    req = { path: "/" }
+    page = test-request req
+    assert page.status == 200
+    assert page.text contains "<div class=\"piano-matrix-rack\">"
+    assert page.text contains "<span class=\"badge-val\">E4</span>"
+    assert page.text contains "<span class=\"badge-sub\">:8</span>"
+    assert page.text contains "Glass Circuit is ready to play."
+
+@Test/Studio/Presets
+run:
+    req = { path: "/" }
+    page = test-request req
+    assert page.status == 200
+    assert page.text contains ">VectRaiders</option>"
+    assert page.text contains ">VectWorms</option>"
+    assert page.text contains ">Cyber Run</option>"
+    assert page.text contains ">Moonlight Dungeon</option>"
+    assert page.text contains ">Victory Fanfare</option>"
+
+@Test/Studio/TransportAndStorageControls
+run:
+    req = { path: "/" }
+    page = test-request req
+    assert page.status == 200
+    assert page.text contains ">▶ Play</button>"
+    assert page.text contains "aria-label=\"Back to start\""
+    assert page.text contains "aria-label=\"Previous bar\""
+    assert page.text contains "aria-label=\"Next bar\""
+    assert page.text contains ">Save</button>"
+    assert page.text contains ">Reload current saved song</option>"
+    assert page.text contains ">Export .rune</button>"
+    assert page.text contains "data-on-click=\"exportRune\""
+    assert page.text contains ">New Song</button>"
+
+@Test/Studio/Head
+run:
+    req = { method: "HEAD", path: "/" }
+    page = test-request req
+    assert page.status == 200
+    assert page.headers["content-type"] contains "text/html"
+    assert page.text == ""
+
+@Test/Studio/UnknownPage
+run:
+    req = { path: "/__missing_studio_page__" }
+    page = test-request req
+    assert page.status == 404
+
+@Test/Studio/UnsupportedMethod
+run:
+    req = { method: "POST", path: "/", body: { action: "playTrack" } }
+    page = test-request req
+    assert page.status == 405

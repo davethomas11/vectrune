@@ -1,0 +1,14 @@
+@Component/VoiceModelerPage
+view:
+    div .page .application-guide .tool-workspace-page:
+        header .tool-header-bar:
+            div .tool-header-main:
+                h1 "%i18n.VoiceModeler.title%"
+                p .tool-header-desc "%i18n.VoiceModeler.description%"
+            div .tool-header-actions:
+                a .tool-standalone-link href="/assets/tools/voice-modeler/index.html" target=_blank rel=noopener "%i18n.VoiceModeler.standalone% ↗"
+
+        WebExample title="{i18n.VoiceModeler.title}" preview="/assets/tools/voice-modeler/index.html" files="{sources ../../../examples/rune-web/tools/voice_modeler/voice_modeler.rune}" show_heading=false tool=true
+
+        div .tool-below-fold:
+            RunExampleLocally example="voice_modeler" source="examples/rune-web/tools/voice_modeler/voice_modeler.rune"

@@ -1,0 +1,80 @@
+@Component/StudioMixer
+view:
+    section .studio-mixer aria-label="Effects mixer":
+        div .mixer-heading:
+            h2 "Effects mixer"
+            label .mixer-level:
+                span "Master volume"
+                input type=range aria-label="Master volume" min=0 max=100 value="{volume}" change="changeVolume(to_number(this.value))"
+                output "{volume}%"
+
+        div .mixer-channels role=group aria-label="Mixer channels":
+            for channel in mix_channels:
+                button .mixer-channel .mix-{channel.color} {.mix-selected when mix_channel == channel.id} type=button data-global-keys=false aria-pressed="{mix_channel == channel.id}" click="selectMixChannel(channel.id)":
+                    strong "{channel.label}"
+                    span "{mix_count(channel.id) + ' FX'}"
+
+        div .mixer-rack:
+            div .mixer-rack-title:
+                h3 "{mix_channel_name} effects"
+                if mix_channel != 'master':
+                    button .mixer-mute {.mix-muted when studio_muted(mix_channel)} type=button data-global-keys=false aria-label="Mute {mix_channel_name}" aria-pressed="{studio_muted(mix_channel)}" click="toggleTrackMute(mix_channel)" "{studio_muted(mix_channel) ? 'Muted' : 'Mute'}"
+            div .mixer-slots role=group aria-label="Effects":
+                for unit in mix_units:
+                    div .mixer-slot {.mix-open when mix_effect == unit.id}:
+                        button .mix-edit type=button data-global-keys=false aria-pressed="{mix_effect == unit.id}" click="selectMixEffect(unit.id)" "{unit.label}"
+                        button .mix-power type=button data-global-keys=false role=switch aria-checked="{mix_enabled(mix_channel, unit.id)}" aria-label="Enable {unit.label} on {mix_channel_name}" click="toggleMixEffect(unit.id)" "{mix_enabled(mix_channel, unit.id) ? 'On' : 'Off'}"
+
+            div .mixer-controls:
+                div .mixer-controls-title:
+                    h4 "{mix_active_unit.label}"
+                    if mix_channel != 'master':
+                        span "Shared settings for tracks with this effect on"
+                div .mixer-parameters:
+                    if mix_channel != 'master' and mix_active_unit.send:
+                        label .mixer-param .mix-send-control:
+                            span "{mix_channel_name} send"
+                            input type=range aria-label="{mix_channel_name} send" min=0 max=100 value="{round(mix_send(mix_channel, mix_effect) * 100)}" change="changeMixSend(this.value)" disabled="{!mix_enabled(mix_channel, mix_effect)}"
+                            output "{round(mix_send(mix_channel, mix_effect) * 100)}%"
+                    if mix_effect == 'filter':
+                        label .mixer-param .mix-choice:
+                            span "Filter mode"
+                            select aria-label="Filter mode" change="changeMixSetting('type', this.value)":
+                                option value=lowpass selected="{mix_current.type == 'lowpass'}" "Low-pass"
+                                option value=highpass selected="{mix_current.type == 'highpass'}" "High-pass"
+                                option value=bandpass selected="{mix_current.type == 'bandpass'}" "Band-pass"
+                                option value=notch selected="{mix_current.type == 'notch'}" "Notch"
+                    for control in mix_active_unit.controls:
+                        label .mixer-param:
+                            span "{control.label}"
+                            input type=range aria-label="{control.label}" min="{control.min}" max="{control.max}" step="{control.step}" value="{mix_current[control.id]}" change="changeMixSetting(control.id, to_number(this.value))"
+                            output "{mix_current[control.id]} {control.unit}"
+                if mix_effect == 'filter':
+                    div .mixer-parameters .mixer-modulation:
+                        label .mixer-param .mix-choice:
+                            span "Filter modulation"
+                            select aria-label="Filter modulation" change="changeMixLfo('mode', this.value)":
+                                option value=off selected="{mix_current_lfo.mode == 'off'}" "Off"
+                                option value=rate selected="{mix_current_lfo.mode == 'rate'}" "Free rate"
+                                option value=division selected="{mix_current_lfo.mode == 'division'}" "Tempo sync"
+                        if mix_current_lfo.mode == 'rate':
+                            label .mixer-param:
+                                span "LFO rate"
+                                input type=range aria-label="LFO rate" min=0.05 max=20 step=0.05 value="{mix_current_lfo.rate}" change="changeMixLfo('rate', to_number(this.value))"
+                                output "{mix_current_lfo.rate} Hz"
+                        if mix_current_lfo.mode == 'division':
+                            label .mixer-param .mix-choice:
+                                span "Beat division"
+                                select aria-label="Beat division" change="changeMixLfo('division', this.value)":
+                                    for division in ['1/1', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4T', '1/8T', '1/16T', '1/4D', '1/8D']:
+                                        option value="{division}" selected="{mix_current_lfo.division == division}" "{division}"
+                        if mix_current_lfo.mode != 'off':
+                            label .mixer-param .mix-choice:
+                                span "LFO shape"
+                                select aria-label="LFO shape" change="changeMixLfo('wave', this.value)":
+                                    for wave in ['sine', 'triangle', 'square', 'sawtooth']:
+                                        option value="{wave}" selected="{mix_current_lfo.wave == wave}" "{wave}"
+                            label .mixer-param:
+                                span "LFO depth"
+                                input type=range aria-label="LFO depth" min=0 max=4 step=0.05 value="{mix_current_lfo.depth}" change="changeMixLfo('depth', to_number(this.value))"
+                                output "{mix_current_lfo.depth} oct"

@@ -1,0 +1,198 @@
+#!RUNE
+# Pure-Rune logic tests: vectrune test examples/rune-web/tools/model_studio --type logic
+import "model_studio.rune"
+
+@Test/ModelStudioLogic/InitialPreset
+type = logic
+page = model_studio
+setup:
+    invoke initStudio
+run:
+    assert state.model_id == "knight"
+    assert state.model_title == "Dungeon Knight"
+    assert state.viewport_resolution == "1280x800"
+    assert derived.clip_count == 3
+    assert derived.active_clip_id == "idle"
+    assert derived.frame_count == 2
+    assert derived.primitive_count == 12
+    assert derived.exported_rune contains "@Palette/knight"
+    assert derived.exported_rune contains "@Model/knight_f1"
+    assert derived.exported_rune contains "@Animation/knight/idle"
+    assert derived.exported_rune contains "@Animation/knight/walk"
+    assert derived.exported_rune contains "@Animation/knight/slash"
+    invoke setViewportResolution "768x480"
+    assert state.viewport_resolution == "768x480"
+
+@Test/ModelStudioLogic/PrimitiveEditingAndUndo
+type = logic
+page = model_studio
+setup:
+    invoke initStudio
+run:
+    invoke addPrimitive "sphere"
+    assert derived.primitive_count == 13
+    assert derived.sel_kind == "sphere"
+    invoke nudgePrimitive ["radius", 0.5]
+    assert derived.sel_radius == 3
+    invoke nudgePrimitive ["order", 2]
+    assert derived.sel_order == 2
+    assert derived.exported_rune contains "\"order\":2"
+    invoke mirrorPrimitive [13, "y"]
+    assert derived.primitive_count == 14
+    assert derived.sel_order == 2
+    assert derived.can_undo == true
+    invoke undoEdit
+    assert derived.primitive_count == 13
+    invoke redoEdit
+    assert derived.primitive_count == 14
+
+@Test/ModelStudioLogic/PaletteAndEmissive
+type = logic
+page = model_studio
+setup:
+    invoke initStudio
+run:
+    invoke setNewColorHex "#ff2a85"
+    invoke addPaletteColor
+    assert derived.exported_rune contains "#ff2a85"
+    invoke toggleEmissive "a"
+    invoke addPrimitive "cylinder"
+    assert derived.exported_rune contains "emissive ="
+
+@Test/ModelStudioLogic/AnimatorFramesAndTransforms
+type = logic
+page = model_studio
+setup:
+    invoke initStudio
+run:
+    invoke duplicateCurrentFrame
+    assert derived.frame_count == 3
+    invoke nudgeFrameTransform ["angle", 30]
+    assert derived.frame_angle == 30
+    invoke nudgeFrameTransform ["dissolve", 0.2]
+    assert derived.frame_dissolve == 0.2
+    invoke changeFps 2
+    assert state.fps == 6
+    invoke setPlaybackMode "loop"
+    assert state.playback_mode == "loop"
+    invoke playAnimation
+    assert state.is_playing == true
+    invoke pauseAnimation
+    assert state.is_playing == false
+    invoke stopAnimation
+    assert state.is_playing == false
+    assert state.active_frame_index == 0
+
+@Test/ModelStudioLogic/MultiClipAndAnimationRoundTrip
+type = logic
+page = model_studio
+setup:
+    invoke initStudio
+run:
+    invoke selectClip 2
+    assert derived.active_clip_id == "slash"
+    assert state.playback_mode == "once"
+    assert derived.frame_count == 3
+    invoke addClip
+    assert derived.clip_count == 4
+    invoke renameCurrentClip "Victory Jump"
+    assert derived.active_clip_id == "victory_jump"
+    assert derived.exported_rune contains "@Animation/knight/victory_jump"
+    invoke selectClip 1
+    assert derived.active_clip_id == "walk"
+    invoke copyCurrentPose
+    assert derived.has_copied_pose == true
+    invoke selectClip 3
+    invoke pasteCopiedPose
+    assert derived.frame_count == 2
+    invoke duplicateCurrentClip
+    assert derived.clip_count == 5
+    invoke deleteCurrentClip
+    assert derived.clip_count == 4
+    invoke undoEdit
+    assert derived.clip_count == 5
+    invoke setImportCode "@Palette/gem\ncolors = {\"g\": \"#39ff14\", \"c\": \"#00e5ff\"}\n\n@Model/gem_f1\npalette = gem\nunit = 0.25\nshapes:\n    {\"type\": \"sphere\", \"center\": [0, 0, 2], \"radius\": 2, \"color\": \"g\"}\n\n@Animation/gem/idle\nfps = 5\nmode = \"pingpong\"\ninterpolate = true\nframes:\n    {\"model\": \"gem_f1\", \"label\": \"Low\"}\n    {\"model\": \"gem_f1\", \"label\": \"High\", \"z\": 0.5, \"angle\": 45, \"scale\": 1.1}\n\n@Animation/gem/burst\nfps = 12\nmode = \"once\"\ninterpolate = false\nframes = [\"gem_f1\", \"gem_f1\"]\n"
+    invoke importRuneCode
+    assert state.model_id == "gem"
+    assert derived.clip_count == 2
+    assert derived.active_clip_id == "idle"
+    assert state.fps == 5
+    assert state.playback_mode == "pingpong"
+    assert derived.frame_count == 2
+    assert derived.sel_kind == "sphere"
+    invoke selectClip 1
+    assert derived.active_clip_id == "burst"
+    assert state.fps == 12
+    assert state.playback_mode == "once"
+    assert state.interpolate_transforms == false
+
+@Test/ModelStudioLogic/SaveLoadExportImport
+type = logic
+page = model_studio
+setup:
+    invoke initStudio
+run:
+    invoke selectPreset "neon_drone"
+    assert state.model_id == "neon_drone"
+    assert derived.clip_count == 3
+    invoke renameModel "Custom Scout"
+    invoke saveToStorage
+    assert mock.storage.rune_model_studio_last == "neon_drone"
+    invoke newModel
+    assert derived.clip_count == 1
+    assert derived.frame_count == 1
+    invoke openModel "saved:neon_drone"
+    assert state.model_title == "Custom Scout"
+    assert derived.clip_count == 3
+    invoke exportRune
+    assert mock.downloads[0].filename == "neon_drone.rune"
+    assert mock.downloads[0].content contains "@Palette/drone"
+    assert mock.downloads[0].content contains "@Animation/neon_drone/hover"
+    assert mock.downloads[0].content contains "@Animation/neon_drone/scan"
+    invoke copyRuneCode
+    assert mock.clipboard[0] == mock.downloads[0].content
+    invoke setImportCode "@Palette/gem\ncolors = {\n    \"g\": \"#39ff14\",\n    \"c\": \"#00e5ff\"\n}\n\n@Model/gem_f1\npalette = gem\nunit = 0.25\nshapes:\n    {\"type\":\"sphere\",\"center\":[0,0,2],\"radius\":2,\"color\":\"g\"}\n\n@Logic/gem_anim\nstate:\n    anim_step_ticks = 5\n    anim_mode = \"pingpong\"\n    anim_frames = [\n        {\n            \"model\": \"gem_f1\",\n            \"label\": \"Low\",\n            \"x\": 0,\n            \"y\": 0,\n            \"z\": 0,\n            \"angle\": 0,\n            \"pitch\": 0,\n            \"scale\": 1,\n            \"dissolve\": 0\n        },\n        {\n            \"model\": \"gem_f1\",\n            \"label\": \"High\",\n            \"x\": 0,\n            \"y\": 0,\n            \"z\": 0.5,\n            \"angle\": 45,\n            \"pitch\": 0,\n            \"scale\": 1.1,\n            \"dissolve\": 0\n        }\n    ]\n"
+    invoke importRuneCode
+    assert state.model_id == "gem"
+    assert derived.clip_count == 1
+    assert derived.frame_count == 2
+    assert state.playback_mode == "pingpong"
+    assert derived.sel_kind == "sphere"
+
+@Test/ModelStudioLogic/ViewportToolboxModes
+type = logic
+page = model_studio
+setup:
+    invoke initStudio
+run:
+    assert state.tool_mode == "select"
+    invoke setToolMode "move"
+    assert state.tool_mode == "move"
+    invoke onViewportGizmo {"phase": "start", "axis": "x", "mode": "move", "delta": 0}
+    invoke onViewportGizmo {"phase": "drag", "axis": "x", "mode": "move", "delta": 3}
+    assert derived.sel_from_x == 7
+    invoke onViewportGizmo {"phase": "end", "axis": "x", "mode": "move", "delta": 3}
+    assert derived.can_undo == true
+    invoke undoEdit
+    assert derived.sel_from_x == 4
+    invoke setToolMode "resize"
+    assert state.tool_mode == "resize"
+    invoke onViewportGizmo {"phase": "start", "axis": "z", "mode": "resize", "delta": 0}
+    invoke onViewportGizmo {"phase": "drag", "axis": "z", "mode": "resize", "delta": 2}
+    assert derived.sel_size_z == 4
+    invoke onViewportGizmo {"phase": "end", "axis": "z", "mode": "resize", "delta": 2}
+    invoke setPlaceKind "box"
+    assert state.tool_mode == "place"
+    invoke onViewportHit {"id": 12, "model_index": 0, "face": [0, 0, 1], "point": [0, 0, 1], "grid": [5, 4, 11], "hit_floor": false}
+    assert derived.primitive_count == 13
+    assert derived.sel_from_z == 11
+    invoke onViewportHit {"id": null, "model_index": -1, "face": [0, 0, 1], "point": [0, 0, 0], "grid": [0, 0, 0], "hit_floor": true}
+    assert derived.primitive_count == 14
+    assert derived.sel_from_z == 0
+    invoke setToolMode "paint"
+    invoke selectColor "d"
+    invoke onViewportHit {"id": 14, "model_index": 0, "face": [0, 0, 1], "point": [0, 0, 0], "grid": [0, 0, 0], "hit_floor": false}
+    assert derived.sel_color == "d"
+    invoke setToolMode "erase"
+    invoke onViewportHit {"id": 14, "model_index": 0, "face": [0, 0, 1], "point": [0, 0, 0], "grid": [0, 0, 0], "hit_floor": false}
+    assert derived.primitive_count == 13

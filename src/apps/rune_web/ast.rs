@@ -114,6 +114,8 @@ pub struct MusicDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effects: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master_effects: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub track_effects: Option<serde_json::Value>,
 }
 

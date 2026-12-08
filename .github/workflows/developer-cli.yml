@@ -8,7 +8,8 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'examples/testing/**'
-      - 'examples/rune-web/studio/**'
+      - 'examples/rune-web/tools/studio/**'
+      - 'examples/rune-web/tools/voice_modeler/**'
       - 'examples/games/monster_city/**'
       - 'examples/games/vect_breach/**'
       - 'examples/games/idle_aquarium/**'
@@ -35,7 +36,8 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'examples/testing/**'
-      - 'examples/rune-web/studio/**'
+      - 'examples/rune-web/tools/studio/**'
+      - 'examples/rune-web/tools/voice_modeler/**'
       - 'examples/games/monster_city/**'
       - 'examples/games/vect_breach/**'
       - 'examples/games/idle_aquarium/**'
@@ -135,13 +137,16 @@ jobs:
         run: target/debug/vectrune test examples/testing --json
       - name: Lint Rune Studio
         if: env.FULL_COVERAGE == 'true'
-        run: target/debug/vectrune check examples/rune-web/studio --deny-warnings
+        run: target/debug/vectrune check examples/rune-web/tools/studio --deny-warnings
       - name: Check Studio test formatting
         if: env.FULL_COVERAGE == 'true'
-        run: target/debug/vectrune fmt examples/rune-web/studio/studio.test.rune --check
+        run: target/debug/vectrune fmt examples/rune-web/tools/studio/studio.test.rune --check
       - name: Run Rune Studio native and logic tests
         if: env.FULL_COVERAGE == 'true'
-        run: target/debug/vectrune test examples/rune-web/studio --json
+        run: target/debug/vectrune test examples/rune-web/tools/studio --json
+      - name: Test Voice Modeler Rune actions
+        if: env.FULL_COVERAGE == 'true'
+        run: target/debug/vectrune test examples/rune-web/tools/voice_modeler --type logic --json
       - name: Verify downloaded starter workflow
         if: env.FULL_COVERAGE == 'true'
         run: python tests/browser/test_developer_starter.py

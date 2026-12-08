@@ -215,12 +215,23 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     shutil.copyfile(SITE.parent / "tools/LICENSE.txt", tools / "license.txt")
     for slug, entry in [("rune-studio", "studio/rune_studio.rune"),
                         ("model-studio", "model_studio/model_studio.rune"),
+                        ("voice-modeler", "voice_modeler/voice_modeler.rune"),
                         ("api-studio", "api_studio/api_studio.rune")]:
         tool = tools / slug
         tool.mkdir(parents=True, exist_ok=True)
-        result = subprocess.run([binary, str(SITE.parent / "examples/rune-web" / entry), "-o", "html"], capture_output=True, text=True, encoding="utf-8", check=True)
+        result = subprocess.run([binary, str(SITE.parent / "examples/rune-web/tools" / entry), "-o", "html"], capture_output=True, text=True, encoding="utf-8", check=True)
         html = result.stdout.replace('</head>', '<link rel="license" href="../license.txt"></head>', 1)
         (tool / "index.html").write_text(html, encoding="utf-8")
+    legacy_voice = tools / "voice-studio"
+    legacy_voice.mkdir(exist_ok=True)
+    (legacy_voice / "index.html").write_text(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<title>Voice Modeler</title>'
+        '<meta http-equiv="refresh" content="0; url=../voice-modeler/index.html">'
+        '<link rel="canonical" href="../voice-modeler/index.html"></head>'
+        '<body><a href="../voice-modeler/index.html">Open Voice Modeler</a></body></html>\n',
+        encoding="utf-8",
+    )
     from build_developer_starter import archive
     developer = assets / 'content/developer'
     developer.mkdir(parents=True, exist_ok=True)

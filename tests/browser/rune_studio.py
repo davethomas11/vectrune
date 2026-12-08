@@ -20,10 +20,20 @@ from rune_web_guide import QuietHandler, ROOT
 def studio_preview():
     with tempfile.TemporaryDirectory(prefix='rune-studio-browser-') as directory:
         result = subprocess.run(
-            [str(ROOT / 'target/debug/vectrune'), str(ROOT / 'examples/rune-web/studio/rune_studio.rune'), '-o', 'html'],
+            [str(ROOT / 'target/debug/vectrune'), str(ROOT / 'examples/rune-web/tools/studio/rune_studio.rune'), '-o', 'html'],
             capture_output=True, text=True, check=True,
         )
         Path(directory, 'index.html').write_text(result.stdout, encoding='utf-8')
+        assets = Path(directory, 'assets/tools')
+        modeler = assets / 'voice-modeler/index.html'
+        modeler.parent.mkdir(parents=True)
+        modeler.write_bytes(subprocess.check_output([
+            str(ROOT / 'target/debug/vectrune'),
+            str(ROOT / 'examples/rune-web/tools/voice_modeler/voice_modeler.rune'), '-o', 'html',
+        ]))
+        studio = assets / 'rune-studio/index.html'
+        studio.parent.mkdir()
+        studio.write_text(result.stdout, encoding='utf-8')
         server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=directory))
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -108,6 +118,10 @@ def check_note_drags(page):
     expect(moved).to_have_css('width', '116px')
     drag_mouse(page, moved.locator('[data-studio-resize]'), -60)
     expect(moved).to_have_css('width', '56px')
+    page.get_by_role('button', name='Lengthen', exact=True).click()
+    expect(moved).to_have_css('width', '116px')
+    page.get_by_role('button', name='Shorten', exact=True).click()
+    expect(moved).to_have_css('width', '56px')
     expect(notes).to_have_count(2)
     expect(grid).to_have_css('width', '1920px')
 
@@ -150,10 +164,22 @@ def check_polyphony(page):
     song = Path(exported.value.path()).read_text(encoding='utf-8')
     assert 'lead_studio_1:\n    ' in song
     assert '"lead_studio_1":"square"' in song
+    assert page.locator('.code-preview').inner_text() == song
+    with tempfile.TemporaryDirectory(prefix='rune-studio-export-') as directory:
+        score = Path(directory, exported.value.suggested_filename)
+        score.write_text(song, encoding='utf-8')
+        subprocess.run(
+            [str(ROOT / 'target/debug/vectrune'), 'check', str(score)],
+            capture_output=True, text=True, check=True,
+        )
     page.keyboard.press('Space')
     page.wait_for_function("""() => {
         const channels = window.audioSync.getSnapshot().channelStepIds;
-        return 'lead' in channels && 'lead_studio_1' in channels;
+        return ['lead', 'lead_studio_1'].every(channel =>
+            [...document.querySelectorAll('.matrix-note-block.playing-step-now')].some(note =>
+                note.dataset.syncChannel === channel && Number(note.dataset.syncStep) === channels[channel]
+            )
+        );
     }""")
     page.locator('.btn-pause').click()
     page.locator('[data-on-click="setLowerTab(\'tracks\')"]').click()
@@ -175,6 +201,10 @@ def check_copy_paste(page):
             position={'x': 10, 'y': 12}, modifiers=['Shift'],
         )
     expect(selected).to_have_count(2)
+    page.keyboard.press('Control+a')
+    expect(selected).to_have_count(4)
+    page.keyboard.press('Escape')
+    expect(selected).to_have_count(0)
 
     tools = page.locator('.matrix-note-tools')
     tools.get_by_role('button', name='Select', exact=True).click()
@@ -225,11 +255,19 @@ def check_transport(page):
     page.mouse.up()
     expect(rail).to_have_attribute('aria-valuenow', '10')
     expect(playhead).to_have_css('left', re.compile(r'.+px'))
+    grid = page.locator('#studio-matrix-notes')
+    revision = grid.get_attribute('data-rune-memo')
     page.keyboard.press('Space')
     expect(page.locator('.btn-pause')).to_be_visible()
     for button in page.locator('.btn-transport-seek').all():
         expect(button).to_be_hidden()
     page.wait_for_function('() => window.audioSync.getSnapshot().currentBeat > 10.25')
+    expect(grid).to_have_attribute('data-rune-memo', revision)
+    page.wait_for_function("document.getElementById('studio-matrix-viewport').scrollLeft > 0")
+    assert page.evaluate('''() => {
+        const beat = Number(document.documentElement.style.getPropertyValue('--music-beat'));
+        return Math.abs(parseFloat(getComputedStyle(document.getElementById('seq-playhead')).left) - beat * 120) < 1;
+    }''')
     page.keyboard.press('Space')
     expect(page.locator('.status-txt')).to_contain_text('Paused')
     frozen = page.evaluate('window.audioSync.getSnapshot().currentBeat')
@@ -289,6 +327,10 @@ def check_touch_editor_and_strip(browser, base):
     viewport.evaluate('element => { element.scrollLeft = 180; element.scrollTop = 140; }')
     assert abs(keys.bounding_box()['x'] - initial_key_x) < 2
     assert viewport.evaluate('element => element.scrollTop') > 80
+    scroll = viewport.evaluate('element => [element.scrollLeft, element.scrollTop]')
+    page.evaluate("window.runeWebApp.invokeAction('changeTempo', [4])")
+    expect(page.locator('.bpm-badge')).to_have_text('118 BPM')
+    assert viewport.evaluate('element => [element.scrollLeft, element.scrollTop]') == scroll
     assert page.evaluate('document.documentElement.scrollWidth === window.innerWidth')
     viewport.evaluate('element => { element.scrollLeft = 0; element.scrollTop = 0; }')
     page.locator('.voice-tab[data-on-click="selectVoice(\'drums\')"]').tap()
@@ -304,6 +346,15 @@ def check_touch_editor_and_strip(browser, base):
     expect(note).to_have_css('left', '90px')
     drag_touch(session, note.locator('[data-studio-resize]'), 30)
     expect(note).to_have_css('width', '86px')
+
+    # A canceled touch drag clears its preview and leaves the score intact.
+    x, y = drag_origin(note.locator('.matrix-note-body'))
+    session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+    session.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x + 30, 'y': y}]})
+    expect(page.locator('.studio-drag-preview')).to_have_count(1)
+    session.send('Input.dispatchTouchEvent', {'type': 'touchCancel', 'touchPoints': []})
+    expect(page.locator('.studio-drag-preview')).to_have_count(0)
+    expect(note).to_have_css('left', '90px')
 
     page.locator('[data-on-click="setEditorMode(\'strip\')"]').tap()
     strip = page.locator('.step-strip')
@@ -342,6 +393,19 @@ def check_touch_editor_and_strip(browser, base):
     for pitch in ('hihat', 'kick'):
         note.filter(has=page.locator('.matrix-note-pitch', has_text=pitch)).tap(position={'x': 10, 'y': 12})
     expect(grid.locator('.selected-step')).to_have_count(2)
+    grid.tap(position={'x': 105, 'y': 54})
+    expect(grid.locator('.selected-step')).to_have_count(0)
+
+    # Drag across two drum rows to select both hits without inserting a note.
+    bounds = grid.bounding_box()
+    x, y = bounds['x'], bounds['y']
+    session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x + 12, 'y': y + 6}]})
+    session.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x + 91, 'y': y + 138}]})
+    expect(page.locator('.studio-note-marquee')).to_be_visible()
+    session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    expect(page.locator('.studio-note-marquee')).to_have_count(0)
+    expect(grid.locator('.selected-step')).to_have_count(2)
+    expect(note).to_have_count(2)
     tools.get_by_role('button', name='Copy', exact=True).tap()
     expect(page.locator('.status-txt')).to_have_text('Copied 2 notes')
     tools.get_by_role('button', name='Paste', exact=True).tap()
@@ -406,6 +470,200 @@ def check_song_projects(page):
     page.get_by_label('Open song').select_option('vectraiders')
 
 
+
+def check_custom_voices(browser, base):
+    context = browser.new_context(accept_downloads=True, viewport={'width': 1280, 'height': 950})
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.add_init_script("""(() => {
+        const frequencies = new WeakSet();
+        window.studioFmCount = 0;
+        const oscillator = AudioContext.prototype.createOscillator;
+        AudioContext.prototype.createOscillator = function () {
+            const node = oscillator.call(this);
+            frequencies.add(node.frequency);
+            return node;
+        };
+        const connect = GainNode.prototype.connect;
+        GainNode.prototype.connect = function (target, ...args) {
+            if (frequencies.has(target)) window.studioFmCount += 1;
+            return connect.call(this, target, ...args);
+        };
+    })()""")
+    page.goto(base)
+    page.get_by_label('Open song').select_option('glass_circuit')
+    expect(page.get_by_label('Custom voice for lead')).to_have_value('voice:glass_keys')
+    page.locator('.piano-roll').get_by_role('button', name='E4', exact=True).click()
+    page.wait_for_function('window.studioFmCount > 0', timeout=5000)
+    page.evaluate('window.studioFmCount = 0')
+    page.locator('.btn-play').click()
+    page.wait_for_function('window.studioFmCount > 0', timeout=5000)
+    page.locator('.btn-pause').click()
+
+    page.get_by_role('button', name='Bass triangle', exact=True).click()
+    page.get_by_role('button', name='Import @Voice', exact=True).click()
+    page.get_by_label('Or paste Rune source').fill('@Voice/broken\nmodulator = {"ratio":2}\nlayers:\n    oscillator sine')
+    expect(page.locator('.studio-voice-notice')).to_contain_text('modulator requires fm = true')
+    expect(page.get_by_role('button', name='Use on bass')).to_be_disabled()
+    page.get_by_label('Choose Rune file').set_input_files({
+        'name': 'custom-voices.rune',
+        'mimeType': 'text/plain',
+        'buffer': b'@Voice/unused\nlayers:\n    oscillator triangle\n\n@Voice/file_pad\nlayers:\n    oscillator sine',
+    })
+    page.get_by_label('Voice to add').select_option(label='file_pad')
+    page.get_by_role('button', name='Use on bass').click()
+    expect(page.get_by_label('Custom voice for bass')).to_have_value('voice:file_pad')
+
+    with page.expect_popup() as popup:
+        page.get_by_role('link', name='Open Voice Modeler').click()
+    modeler = popup.value
+    modeler.get_by_label('Preset', exact=True).select_option('fm_bell')
+    modeler.locator('[data-voice-name]').fill('Transit Chime')
+    modeler.get_by_text('Rune source', exact=True).click()
+    modeler.get_by_role('button', name='Send to Rune Studio').click()
+    with modeler.expect_popup() as popup:
+        modeler.get_by_role('link', name='Open Rune Studio').click()
+    fresh_studio = popup.value
+    expect(fresh_studio.locator('.studio-voice-notice')).to_have_text('Voice from Voice Modeler is ready to add.')
+    expect(fresh_studio.get_by_role('button', name='Use on lead')).to_be_enabled()
+    fresh_studio.close()
+
+    # The same handoff can be accepted by a Studio tab that already has a song open.
+    modeler.get_by_role('button', name='Send to Rune Studio').click()
+    page.locator('.voice-tab[data-on-click="selectVoice(\'chords\')"]').click()
+    page.get_by_role('button', name='Get from Voice Modeler').click()
+    page.get_by_role('button', name='Use on chords').click()
+    expect(page.get_by_label('Custom voice for chords')).to_have_value('voice:transit_chime')
+    page.get_by_role('button', name='Save', exact=True).click()
+    page.reload()
+    page.get_by_label('Open song').select_option('saved:glass_circuit')
+    page.locator('.voice-tab[data-on-click="selectVoice(\'chords\')"]').click()
+    expect(page.get_by_label('Custom voice for chords')).to_have_value('voice:transit_chime')
+
+    with page.expect_download() as exported:
+        page.get_by_role('button', name='Export .rune').click()
+    song = Path(exported.value.path()).read_text(encoding='utf-8')
+    assert '@Voice/glass_keys' in song and '@Voice/file_pad' in song and '@Voice/transit_chime' in song
+    assert '@Voice/unused' not in song
+    assert '"chords_studio_1":"voice:transit_chime"' in song
+    with tempfile.TemporaryDirectory(prefix='custom-voice-export-') as directory:
+        score = Path(directory, 'glass_circuit.rune')
+        score.write_text(song, encoding='utf-8')
+        subprocess.run([str(ROOT / 'target/debug/vectrune'), 'check', str(score)], check=True, capture_output=True)
+        player = Path(directory, 'export-player.rune')
+        player.write_text('''import "glass_circuit.rune"
+
+@App
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Page/home
+view:
+    p "Exported score"
+''', encoding='utf-8')
+        html = subprocess.check_output([str(ROOT / 'target/debug/vectrune'), str(player), '-o', 'html'], text=True)
+        assert '"glass_keys"' in html and '"voice:transit_chime"' in html
+    assert not errors, errors
+    context.close()
+
+
+
+def check_mixer(browser, base):
+    context = browser.new_context(accept_downloads=True, viewport={'width': 1280, 'height': 950})
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.add_init_script("""(() => {
+        window.filterCutoffs = [];
+        const create = AudioContext.prototype.createBiquadFilter;
+        AudioContext.prototype.createBiquadFilter = function () {
+            const filter = create.call(this);
+            const set = filter.frequency.setValueAtTime.bind(filter.frequency);
+            filter.frequency.setValueAtTime = (value, at) => {
+                window.filterCutoffs.push(value);
+                return set(value, at);
+            };
+            return filter;
+        };
+    })()""")
+    page.goto(base)
+    expect(page.get_by_label('Song title')).to_have_value('Glass Circuit')
+    expect(page.get_by_label('Custom voice for lead')).to_have_value('voice:glass_keys')
+    timeline = page.locator('#studio-matrix-viewport')
+    timeline.evaluate('node => { node.scrollLeft = 85; node.scrollTop = 180; }')
+    before = timeline.evaluate('node => [node.scrollLeft, node.scrollTop]')
+    mixer_button = page.get_by_role('button', name='Mixer', exact=True)
+    mixer_button.click()
+    mixer = page.get_by_role('region', name='Effects mixer')
+    expect(mixer).to_be_visible()
+    expect(mixer.get_by_role('switch', name='Enable Filter on Master')).to_be_checked()
+    page.get_by_role('button', name='Piano roll', exact=True).click()
+    expect(timeline).to_be_visible()
+    assert timeline.evaluate('node => [node.scrollLeft, node.scrollTop]') == before
+
+    mixer_button.click()
+    page.locator('.btn-play').click()
+    page.wait_for_function('window.audioSync.getSnapshot().currentBeat > .5')
+    mixer.get_by_role('slider', name='Cutoff').evaluate("""node => {
+        node.value = '6400'; node.dispatchEvent(new Event('change', {bubbles:true}));
+    }""")
+    page.wait_for_function('window.filterCutoffs.includes(6400)')
+    assert page.evaluate('window.audioSync.getSnapshot().currentBeat') > .5
+    expect(page.locator('.btn-pause')).to_be_visible()
+    mixer.get_by_label('Filter modulation').select_option('division')
+    mixer.get_by_label('Beat division').select_option('1/16T')
+
+    mixer.get_by_role('button', name=re.compile('^Bass')).click()
+    delay = mixer.get_by_role('switch', name='Enable Delay on Bass')
+    delay.press('Space')
+    expect(delay).to_be_checked()
+    expect(page.locator('.btn-pause')).to_be_visible()
+    mixer.get_by_role('slider', name='Bass send').evaluate("""node => {
+        node.value = '23'; node.dispatchEvent(new Event('change', {bubbles:true}));
+    }""")
+    expect(mixer.get_by_text('23%', exact=True)).to_be_visible()
+    mute = mixer.get_by_role('button', name='Mute Bass')
+    mute.click()
+    expect(mute).to_have_attribute('aria-pressed', 'true')
+    page.locator('.btn-pause').click()
+    page.get_by_role('button', name='Save', exact=True).click()
+    page.reload()
+    page.get_by_label('Open song').select_option('saved:glass_circuit')
+    mixer_button.click()
+    expect(mixer.get_by_label('Beat division')).to_have_value('1/16T')
+    mixer.get_by_role('button', name=re.compile('^Bass')).click()
+    mixer.get_by_role('button', name='Delay', exact=True).click()
+    expect(mixer.get_by_role('slider', name='Bass send')).to_have_value('23')
+    with page.expect_download() as exported:
+        page.get_by_role('button', name='Export .rune').click()
+    text = Path(exported.value.path()).read_text(encoding='utf-8')
+    assert 'master_effects = "glass_circuit/master"' in text
+    assert '"bass":{"delay":0.23}' in text
+    assert '"chords_studio_1":{"reverb":0.7}' in text
+    with tempfile.TemporaryDirectory(prefix='studio-mix-export-') as directory:
+        output = Path(directory, 'mix.rune')
+        output.write_text(text, encoding='utf-8')
+        subprocess.run([str(ROOT / 'target/debug/vectrune'), 'check', str(output)], check=True, capture_output=True)
+    assert not errors, errors
+    context.close()
+
+    mobile = browser.new_page(has_touch=True, is_mobile=True, viewport={'width': 390, 'height': 844})
+    mobile.goto(base)
+    mobile.get_by_role('button', name='Mixer', exact=True).tap()
+    mobile_mixer = mobile.get_by_role('region', name='Effects mixer')
+    mobile_mixer.get_by_role('button', name=re.compile('^Drums')).tap()
+    chorus = mobile_mixer.get_by_role('switch', name='Enable Chorus on Drums')
+    chorus.tap()
+    expect(chorus).to_be_checked()
+    assert mobile.evaluate('document.documentElement.scrollWidth === window.innerWidth')
+    mobile.close()
+
+
 def check(base):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -434,13 +692,13 @@ def check(base):
         })();""")
         page.goto(base)
         expect(page.locator('.studio-title')).to_have_text('RUNE STUDIO')
-        expect(page.locator('.bpm-badge')).to_have_text('136 BPM')
-        expect(page.get_by_label('Song title')).to_have_value('VectWorms')
+        expect(page.locator('.bpm-badge')).to_have_text('114 BPM')
+        expect(page.get_by_label('Song title')).to_have_value('Glass Circuit')
         fields = ['selected_song', 'song_title', 'tempo', 'time_signature', 'bars',
                   'lead_instrument', 'bass_instrument', 'chords_instrument',
                   'lead_track', 'bass_track', 'chords_track', 'drums_track']
         initial = page.evaluate('(fields) => Object.fromEntries(fields.map(key => [key, runeWebApp.state[key]]))', fields)
-        page.get_by_label('Open song').select_option('vectworms')
+        page.get_by_label('Open song').select_option('glass_circuit')
         assert page.evaluate('(fields) => Object.fromEntries(fields.map(key => [key, runeWebApp.state[key]]))', fields) == initial
         check_song_projects(page)
         check_note_drags(page)
@@ -516,8 +774,10 @@ def check(base):
         assert not errors, errors
         context.close()
         check_touch_editor_and_strip(browser, base)
+        check_custom_voices(browser, base)
+        check_mixer(browser, base)
         browser.close()
-    print('Studio browser checks pass: new and saved songs, fixed 4/4 and 3/4 bars, polyphonic playback and copy/paste, keyboard audition and instrument switching, pause/resume and seek, grid placement, mouse and touch matrix editing, read-only Strip playback, right-click and touch removal, Save/Load, Play/Pause, and .rune export', flush=True)
+    print('Studio browser checks pass: new and saved songs, fixed 4/4 and 3/4 bars, polyphonic playback and copy/paste, keyboard audition and instrument switching, pause/resume and seek, grid placement, mouse and touch matrix editing, read-only Strip playback, right-click and touch removal, Save/Load, Play/Pause, custom-voice transfer, and .rune export', flush=True)
 
 
 if __name__ == '__main__':

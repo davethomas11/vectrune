@@ -1,0 +1,107 @@
+@Logic/studio
+
+state:
+    studio_custom_voices = []
+    studio_voice_definitions = {}
+    studio_voice_export = ""
+    studio_voice_import_open = false
+    studio_voice_input = ""
+    studio_voice_choices = []
+    studio_voice_choice = 0
+    studio_voice_notice = ""
+    studio_voice_file_request = 0
+    glass_keys_patch = "@Voice/glass_keys\nvolume = 0.26\nenvelope = {\"attack\":0.006,\"decay\":0.34,\"sustain\":0.24,\"release\":0.32}\nfm = true\nmodulator = {\"ratio\":2.01,\"depth\":1.7,\"envelope\":{\"attack\":0.004,\"decay\":0.21,\"sustain\":0.08,\"release\":0.19}}\nlayers:\n    oscillator sine ratio=1 level=0.74\n    oscillator triangle ratio=2 detune=3 level=0.12\n    oscillator sine ratio=3 level=0.06\n"
+
+func voice_definition(instrument):
+    if instrument.startsWith("voice:"):
+        local name = instrument.slice(6)
+        local item = studio_custom_voices.find(voice => voice.name == name)
+        return item.definition ?? null
+    return null
+
+func instrument_label(instrument):
+    if !instrument.startsWith("voice:"):
+        return instrument
+    local words = []
+    for word in regex_replace(instrument.slice(6), "[_/-]+", " ").trim().split(" "):
+        words.push(word.slice(0, 1).toUpperCase() + word.slice(1))
+    return words.join(" ")
+
+action toggleStudioVoiceImport:
+    studio_voice_import_open = !studio_voice_import_open
+    if studio_voice_import_open and studio_voice_input == "":
+        call readStudioVoiceInbox false
+
+action readStudioVoiceInbox(show_empty):
+    local source = storage.get("vectrune.studio.voice-inbox.v1", "")
+    if source != "":
+        call readStudioVoiceSource source
+        studio_voice_import_open = true
+        if len(studio_voice_choices) > 0:
+            studio_voice_notice = "Voice from Voice Modeler is ready to add."
+        storage.remove("vectrune.studio.voice-inbox.v1")
+    else if show_empty:
+        studio_voice_notice = "Send a voice from Voice Modeler first, or choose a Rune file."
+
+action readStudioVoiceSource(source):
+    studio_voice_file_request += 1
+    studio_voice_input = source
+    local result = voice.compile(source)
+    studio_voice_choices = result.voices
+    studio_voice_choice = 0
+    studio_voice_notice = result.error ?? ""
+    if studio_voice_notice == "" and source.trim() != "" and len(studio_voice_choices) == 0:
+        studio_voice_notice = "No @Voice declarations found."
+
+action readStudioVoiceFile:
+    studio_voice_file_request += 1
+    file.read_text("studio-voice-file", "studioVoiceFileRead", studio_voice_file_request)
+
+action studioVoiceFileRead(source, request):
+    if request == studio_voice_file_request:
+        if source == null:
+            studio_voice_notice = "Could not read the selected Rune file."
+        else:
+            call readStudioVoiceSource source
+
+action pickStudioVoice(index):
+    studio_voice_choice = to_number(index)
+
+action addStudioVoiceToTrack:
+    if active_voice == "drums":
+        stop
+    local patch = studio_voice_choices[studio_voice_choice]
+    if patch == null:
+        stop
+    local base = patch.name
+    if ["__proto__", "constructor", "prototype"].includes(base):
+        base = "voice-" + base
+    local name = base
+    local existing = studio_custom_voices.find(voice => voice.name == name)
+    if existing == null or json.stringify(existing.definition) != json.stringify(patch.definition):
+        if len(studio_custom_voices) >= 64:
+            studio_voice_notice = "This song already has 64 custom voices."
+            stop
+        if existing != null:
+            for suffix in range(2, len(studio_custom_voices) + 3):
+                local candidate = base + "-" + suffix
+                if !studio_custom_voices.some(voice => voice.name == candidate):
+                    name = candidate
+                    stop
+        local source = "@Voice/" + name + patch.source.slice(patch.source.indexOf("\n"))
+        studio_custom_voices.push({"name": name, "definition": patch.definition, "source": source})
+    call setVoiceInstrument "voice:" + name
+    studio_voice_notice =
+        "Applied " + instrument_label("voice:" + name) + " to " + active_voice + "."
+    status_message = studio_voice_notice
+
+action chooseStudioVoice(instrument):
+    if instrument != "" and voice_definition(instrument) != null:
+        call setVoiceInstrument instrument
+
+func restoreStudioInstrument(instrument, fallback):
+    if instrument == null:
+        return fallback
+    if instrument.startsWith("voice:") and voice_definition(instrument) == null:
+        return fallback
+    return instrument

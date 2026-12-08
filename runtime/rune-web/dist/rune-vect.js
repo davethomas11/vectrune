@@ -868,6 +868,7 @@ var __RuneVect = (() => {
     max: Math.max,
     sqrt: Math.sqrt,
     pow: Math.pow,
+    ln: Math.log,
     sin: (x) => Math.sin(x * Math.PI / 180),
     cos: (x) => Math.cos(x * Math.PI / 180),
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),

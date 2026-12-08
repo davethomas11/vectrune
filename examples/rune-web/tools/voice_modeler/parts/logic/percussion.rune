@@ -1,0 +1,232 @@
+@Logic/voice_modeler
+
+func pad_note(pitch):
+    if pitch == 11:
+        return "Cb0"
+    if pitch == 120:
+        return "B#8"
+    local notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    return notes[pitch % 12] + (floor(pitch / 12) - 1)
+
+func note_pitch(note):
+    local match = regex_match(note.trim().toUpperCase(), "^([A-G])([#B]?)([0-8])$")
+    if !match:
+        return null
+    local letters = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+    return (to_number(match[3]) + 1) * 12 + letters[match[1]] + (match[2] == "#" ? 1 : (match[2] == "B" ? -1 : 0))
+
+func format_kit(name, pattern, items, bpm):
+    if len(items) == 0 or items.some(pad => patch_error(pad.patch) != ""):
+        return ""
+    local voices = []
+    local mapping = []
+    local names = {}
+    local lanes = []
+    local use_pattern = pattern == "" ? name : pattern
+    for pad in items:
+        local instrument = name + "/" + pad.id
+        voices.push(format_voice(instrument, pad.patch))
+        names[pad.id] = pad.label
+        mapping.push(pad.id + " = " + json.stringify({"voice": instrument, "note": pad_note(pad.pitch)}))
+        if len(pad.steps) > 0:
+            local ticks = ""
+            for step in step_columns:
+                if step > 0 and step % 4 == 0:
+                    ticks += " "
+                ticks += pad.steps.includes(step) ? "x" : "."
+            lanes.push(pad.id + " = " + json.stringify(ticks))
+    if len(lanes) == 0:
+        lanes.push(items[0].id + ' = ".... .... .... ...."')
+    local kit = "@Kit/" + name + "\n# Voice Modeler pad names " + json.stringify(names) + "\n" + mapping.join("\n") + "\n"
+    local beat = "@Percussion/" + use_pattern + "\nkit = " + json.stringify(name) + "\n" + lanes.join("\n") + "\n"
+    local score = "@Music/" + replace_all(name, "/", "_") + "\ntempo = " + bpm + "\nbars = 1\nloop = true\nvolume = 0.25\npercussion = " + json.stringify("pattern:" + use_pattern) + "\n"
+    return voices.join("\n") + "\n" + kit + "\n" + beat + "\n" + score
+
+func drum_grid_pads(pads):
+    local rows = []
+    for pad in pads:
+        rows.push([pad.kind, pad.label, pad.steps, pad.muted, pad.solo])
+    return rows
+
+func inaudible(items, pad):
+    return pad.muted == true or (!pad.solo and items.some(item => item.solo == true))
+
+action editKitName(value):
+    kit_name = value
+
+action selectPad(index):
+    if pad_index != index:
+        pad_index = index
+        layer = 0
+
+action hitPad(index):
+    if mode == "percussion" and index < len(pads):
+        call selectPad index
+        local pad = pads[index]
+        if !inaudible(pads, pad) and patch_error(pad.patch) == "":
+            if !sequence_playing:
+                audio.preview.configure({}, kit_bpm, 0.25)
+            audio.preview.note(audition_pad(pad), 15 / kit_bpm)
+
+func free_label(items, label, base, skip):
+    local used_ids = []
+    local used_labels = []
+    for item, index in items:
+        if index != skip:
+            used_ids.push(item.id)
+            used_labels.push(item.label.toLowerCase())
+    local id = base
+    local title = label
+    if used_ids.includes(id) or used_labels.includes(title.toLowerCase()):
+        for n in range(2, 67):
+            id = base + "_" + n
+            title = label + " " + n
+            if !used_ids.includes(id) and !used_labels.includes(title.toLowerCase()):
+                return {"id": id, "label": title}
+    return {"id": id, "label": title}
+
+func slug_pad(label):
+    local slug = replace_all(section_name(label), "/", "_")
+    return slug == "kit" or slug == "meter" ? "pad_" + slug : slug
+
+action renamePad(value):
+    local label = value.trim()
+    if label != "" and label != pads[pad_index].label:
+        local identity = free_label(pads, label, slug_pad(label), pad_index)
+        pads[pad_index].label = identity.label
+        pads[pad_index].id = identity.id
+        call updateMonitoring
+        call updateSequence
+
+action insertPad(template, requested):
+    if len(pads) < 64 and template:
+        local pad = deep_clone(template)
+        local label = requested.trim() == "" ? pad.label : requested.trim()
+        local base = label == pad.label ? pad.id : slug_pad(label)
+        local identity = free_label(pads, label, base, -1)
+        pad.id = identity.id
+        pad.label = identity.label
+        pad.steps = []
+        pad.original_steps = []
+        pad.muted = false
+        pad.solo = false
+        pads.push(pad)
+        pad_index = len(pads) - 1
+        layer = 0
+        new_pad_name = ""
+        call updateMonitoring
+        focus("pad-" + pad_index)
+
+action addPad:
+    local template = drum_templates.find(pad => pad.kind == pad_type)
+    call insertPad template, new_pad_name
+
+action duplicatePad:
+    call insertPad pads[pad_index], pads[pad_index].label
+
+action removePad:
+    if len(pads) > 1:
+        pads = remove_at(pads, pad_index)
+        pad_index = min(pad_index, len(pads) - 1)
+        layer = 0
+        call updateMonitoring
+        call updateSequence
+        focus("pad-" + pad_index)
+
+action setPadType(value):
+    pad_type = value
+
+action setNewPadName(value):
+    new_pad_name = value
+
+action updateMonitoring:
+    audio.preview.mute(pads.filter(pad => inaudible(pads, pad)).map(pad => pad.id))
+
+action monitorPad(index, control):
+    if control == "mute":
+        pads[index].muted = !pads[index].muted
+    else:
+        pads[index].solo = !pads[index].solo
+    call updateMonitoring
+
+action toggleDrum(index, step):
+    local hits = pads[index].steps
+    if hits.includes(step):
+        pads[index].steps = hits.filter(value => value != step)
+    else:
+        pads[index].steps = insert_at(hits, len(hits), step)
+        if !sequence_playing:
+            call hitPad index
+    call updateSequence
+
+action fillDrums(restore):
+    for pad, index in pads:
+        pads[index].steps = restore ? deep_clone(pad.original_steps) : []
+    call updateSequence
+
+action moveDrumCell(row, step, key):
+    local lane = row
+    local tick = step
+    if key == "ArrowLeft":
+        tick -= 1
+    if key == "ArrowRight":
+        tick += 1
+    if key == "ArrowUp":
+        lane -= 1
+    if key == "ArrowDown":
+        lane += 1
+    if lane != row or tick != step:
+        drum_focus = "drum-step-" + clamp(lane, 0, len(pads) - 1) + "-" + clamp(tick, 0, 15)
+        focus(drum_focus)
+
+action setPadKnob(setting, value):
+    pads[pad_index][setting] = value
+    if setting != "pitch":
+        local pad = pads[pad_index]
+        pads[pad_index].patch = quick_patch(pad)
+    call refreshKnobAudio false
+
+func quick_patch(pad):
+    local model = deep_clone(drum_templates.find(item => item.kind == pad.kind).patch)
+    local snap = pad.snap
+    model.volume = pad.level
+    model.envelope.release = pad.decay
+    model.filter.cutoff = pad.tone
+    match pad.kind:
+        "kick":
+            model.layers[1].level = snap
+        "snare":
+            model.layers[1].level = 0.34 + snap * 0.62
+            model.layers[2].level = snap * 0.55
+        "hat":
+            model.layers[1].level = snap * 0.4
+            model.layers[2].level = snap * 0.34
+        "clap":
+            model.layers[1].level = 0.17 + snap * 0.71
+        "tom":
+            model.layers[2].level = snap * 0.8
+        "open_hat":
+            model.layers[1].level = 0.12 + snap * 0.25
+            model.layers[2].level = 0.08 + snap * 0.19
+        "rim":
+            model.layers[1].level = 0.18 + snap * 0.50
+            model.layers[2].level = snap * 0.48
+        "shaker":
+            model.layers[1].level = 0.08 + snap * 0.74
+        "crash":
+            model.layers[2].level = 0.05 + snap * 0.24
+            model.layers[3].level = snap * 0.23
+        "oscillator", "noise":
+            if snap > 0:
+                local accent = deep_clone(drum_templates[0].patch.layers[1])
+                accent.level = snap
+                if pad.kind == "noise":
+                    accent.source = "noise"
+                    accent.filter.type = "highpass"
+                    accent.filter.cutoff = 6800
+                model.layers.push(accent)
+    return model
+
+action commitPadName(value, key):
+    if key == "Enter":
+        call renamePad value

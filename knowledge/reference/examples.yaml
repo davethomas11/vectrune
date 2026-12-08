@@ -4,10 +4,10 @@ examples:
   - id: example.web.model-studio
     title: Rune Model Studio
     summary: Browser-based Pixel-3D model editor and pose/transform animator built in Rune-Web with live analytic raycaster previews, emissive palettes, local saves, and .rune import/export.
-    source_path: examples/rune-web/model_studio/model_studio.rune
+    source_path: examples/rune-web/tools/model_studio/model_studio.rune
     companion_files:
-      - examples/rune-web/model_studio/model_studio.logic.test.rune
-      - examples/rune-web/model_studio/model_studio.test.rune
+      - examples/rune-web/tools/model_studio/model_studio.logic.test.rune
+      - examples/rune-web/tools/model_studio/model_studio.test.rune
     app_type: REST
     concepts:
       - authentic Pixel-3D analytic block and shape viewport embedded in Rune-Web
@@ -17,12 +17,12 @@ examples:
     builtins: []
     runtime_context: []
     cli_workflows:
-      - vectrune examples/rune-web/model_studio/model_studio.rune
-      - vectrune examples/rune-web/model_studio/model_studio.rune -o html > model-studio.html
-      - vectrune test examples/rune-web/model_studio
+      - vectrune examples/rune-web/tools/model_studio/model_studio.rune
+      - vectrune examples/rune-web/tools/model_studio/model_studio.rune -o html > model-studio.html
+      - vectrune test examples/rune-web/tools/model_studio
     test_refs:
-      - examples/rune-web/model_studio/model_studio.logic.test.rune
-      - examples/rune-web/model_studio/model_studio.test.rune
+      - examples/rune-web/tools/model_studio/model_studio.logic.test.rune
+      - examples/rune-web/tools/model_studio/model_studio.test.rune
       - runtime/rune-web/tests/pixel3d_view.test.ts
       - tests/browser/model_studio.py
     related_knowledge:

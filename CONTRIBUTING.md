@@ -40,6 +40,13 @@ A pull request should describe:
 - How the change was tested
 - Whether AI was involved
 
+## Vectrune application architecture
+
+Follow the [application and runtime boundaries](AGENTS.md#vectrune-application-and-runtime-boundaries)
+when building tools, games, and examples. In review, check that the app owns
+its state and workflows and that each shared host addition can be documented and
+tested independently of that app.
+
 ## Testing
 
 Run the relevant Vectrune tests before submitting a pull request.

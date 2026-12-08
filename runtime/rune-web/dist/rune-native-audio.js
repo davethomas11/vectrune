@@ -35,6 +35,7 @@ var __RuneNativeAudio = (() => {
       this.changed = changed;
       this.pitch = pitch;
       this.events = [];
+      this.retainHistory = false;
       this.modulations = [];
     }
     get value() {
@@ -47,7 +48,8 @@ var __RuneNativeAudio = (() => {
       this.events.push({ value, time, ramp });
       this.events.sort((a, b) => a.time - b.time);
       const now = host().__runeAudioNow();
-      while (this.events.length > 1 && this.events[1].time <= now) this.initial = this.events.shift().value;
+      while (!this.retainHistory && this.events.length > 1 && this.events[1].time <= now)
+        this.initial = this.events.shift().value;
       this.changed();
       return this;
     }
@@ -105,31 +107,38 @@ var __RuneNativeAudio = (() => {
       send({ kind: "gain", gain: this.descriptor() });
     }
   };
+  var FilterDetune = class extends Param {
+    atNote(noteTime) {
+      if (!this.lfo) return;
+      const { start, frequency, wave, depth } = this.lfo;
+      const at = Math.max(start, noteTime);
+      let segment = start;
+      let phase = 0;
+      const { initial, events } = frequency.snapshot();
+      let rate = initial;
+      for (const event of events) {
+        if (event.time > at) break;
+        if (event.time > segment) {
+          phase += (event.time - segment) * rate;
+          segment = event.time;
+        }
+        rate = event.value;
+      }
+      phase += (at - segment) * rate;
+      const changes = events.filter((event) => event.time > at).map((event) => ({ time: event.time, rate: event.value }));
+      return { start: at, phase: phase % 1, rate, wave, depth, changes };
+    }
+  };
   var Filter = class extends Node {
     constructor() {
       super(...arguments);
       this.type = "lowpass";
       this.frequency = new Param(350);
       this.Q = new Param(1);
+      this.detune = new FilterDetune(0);
     }
-  };
-  var Delay = class extends Node {
-    constructor() {
-      super(...arguments);
-      this.delayTime = new Param(0.25);
-    }
-  };
-  var Convolver = class extends Node {
-    constructor() {
-      super(...arguments);
-      this.buffer = null;
-    }
-  };
-  var WaveShaper = class extends Node {
-    constructor() {
-      super(...arguments);
-      this.curve = null;
-      this.oversample = "none";
+    descriptor(noteTime) {
+      return { kind: this.type, frequency: this.frequency.snapshot(), q: this.Q.value, lfo: this.detune.atNote(noteTime) };
     }
   };
   var Source = class extends Node {
@@ -137,13 +146,22 @@ var __RuneNativeAudio = (() => {
       super();
       this.noise = noise;
       this.type = "sine";
-      this.frequency = new Param(440);
+      this.frequency = new Param(440, () => {
+      }, true);
       this.detune = new Param(0, () => {
       }, true);
       this.startTime = 0;
     }
     start(time = host().__runeAudioNow()) {
       this.startTime = time;
+      const amount = this.target;
+      if (!(amount instanceof Gain)) return;
+      for (const param of amount.paramTargets) {
+        if (param instanceof FilterDetune) {
+          this.frequency.retainHistory = true;
+          param.lfo = { start: time, frequency: this.frequency, wave: this.type, depth: amount.gain.value };
+        }
+      }
     }
     stop(end) {
       const gains = [];
@@ -162,7 +180,7 @@ var __RuneNativeAudio = (() => {
           gains.push(node.descriptor());
         }
         if (node.connected) controls.push(...node.paramTargets);
-        if (node instanceof Filter) filters.push({ kind: node.type, frequency: node.frequency.snapshot(), q: node.Q.value });
+        if (node instanceof Filter) filters.push(node.descriptor(this.startTime));
         node = node.target;
       }
       if (routed && controls.length) {
@@ -179,6 +197,7 @@ var __RuneNativeAudio = (() => {
         end,
         frequency: this.frequency.snapshot(),
         modulations: this.detune.modulations,
+        fm: this.frequency.modulations[0],
         routes: gains.map((g) => g.id),
         gains,
         filters,
@@ -209,15 +228,6 @@ var __RuneNativeAudio = (() => {
     }
     createBiquadFilter() {
       return new Filter();
-    }
-    createDelay(_max) {
-      return new Delay();
-    }
-    createConvolver() {
-      return new Convolver();
-    }
-    createWaveShaper() {
-      return new WaveShaper();
     }
     createBuffer(channels, length) {
       if (channels < 1 || channels > 2 || length < 1 || length > this.sampleRate * 60) throw new Error("Invalid native synth buffer");

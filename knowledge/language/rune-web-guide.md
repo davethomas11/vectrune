@@ -349,7 +349,7 @@ Keep the imported `parts/style.rune` next to the example when copying it. Each a
 
 The guide and instructions are localized in English, Spanish and French. Canonical example code and its small demo UI remain in English so the displayed source matches the runnable files exactly.
 
-The teaching site's shared `WebExample` takes a single source bundle prop, for example `files="{sources ../../../examples/rune-web/studio/rune_studio.rune}"`. The build-time `sources` directive follows the compiler's imports, including recursive directory imports, and embeds an array of `{path, code}` records. The entry file appears first, followed by imported files in path order. Paths resolve relative to the declaring Rune file. Missing files and import cycles fail the build with loader diagnostics. Only loaded Rune files are included; unrelated sibling files are excluded.
+The teaching site's shared `WebExample` takes a single source bundle prop, for example `files="{sources ../../../examples/rune-web/tools/studio/rune_studio.rune}"`. The build-time `sources` directive follows the compiler's imports, including recursive directory imports, and embeds an array of `{path, code}` records. The entry file appears first, followed by imported files in path order. Paths resolve relative to the declaring Rune file. Missing files and import cycles fail the build with loader diagnostics. Only loaded Rune files are included; unrelated sibling files are excluded.
 
 The source explorer provides filename filtering, file counts, copy and download controls, and native keyboard-accessible disclosures. The first file opens automatically, with one file expanded at a time. Source content preserves its newlines, indentation, quotes, backslashes and literal template braces through both server and browser rendering. Run `python3 tests/browser/source_explorer.py` to verify all source files for the games and Rune Studio, controls, Example Lab, three locales and mobile widths.
 
@@ -399,7 +399,7 @@ Select **New Song** to start a blank four-bar arrangement in 4/4 at 120 BPM. Ent
 
 ### Rune Studio's fixed measures
 
-Open the [Rune Studio example](../../examples/rune-web/studio/rune_studio.rune) and choose **4/4** or **3/4** in the transport. Each bar has 16 or 12 sixteenth-note positions, respectively. Tap the piano roll to place a note at that pitch and position. Stack pitches in the same column to build a chord, or stagger the pitches to make them overlap with independent timing. The **STRIP** is a playback view that shows overlapping pitches on separate rows. Right-click a note or tap its **×** to remove that pitch. Drag one note to move it in time, drag it vertically in the piano roll to change its pitch, or drag its right edge to resize it. Each note stays within its bar and leaves existing notes in place. Separate pitches can overlap.
+Open the [Rune Studio example](../../examples/rune-web/tools/studio/rune_studio.rune) and choose **4/4** or **3/4** in the transport. Each bar has 16 or 12 sixteenth-note positions, respectively. Tap the piano roll to place a note at that pitch and position. Stack pitches in the same column to build a chord, or stagger the pitches to make them overlap with independent timing. The **STRIP** is a playback view that shows overlapping pitches on separate rows. Right-click a note or tap its **×** to remove that pitch. Drag one note to move it in time, drag it vertically in the piano roll to change its pitch, or drag its right edge to resize it. Each note stays within its bar and leaves existing notes in place. Separate pitches can overlap.
 
 Use **Select** to tap several notes or drag a box around them. On desktop, hold **Shift** while clicking notes or dragging a selection box. Choose **Copy**, then **Paste**, and tap the grid where the first copied note should start. **Ctrl/Cmd+C** and **Ctrl/Cmd+V** use the same in-session clipboard. Pasting preserves the notes' pitches, lengths, and spacing. Choose a clearer destination or add a bar if a pasted note would cross a bar line, go past the end of the song, or collide with an existing note of the same pitch.
 
@@ -407,9 +407,36 @@ The piano-roll keys, bottom keyboard, and drum pads audition their pitches witho
 
 Press **Space** to play or pause. While stopped or paused, click or drag the top of the master ruler, or drag the piano roll or Strip playhead handle, to choose a starting beat. Play resumes at that position. The arrows beside Play jump to the previous or next bar while paused. The double-left arrow returns to the beginning. These controls hide during playback. The bar controls apply to all instruments, and Save and Load remember every pitch and the bar count. Playback and .rune exports include the silence between notes and at the ends of bars, and export overlapping pitches as parallel named tracks.
 
+Rune Studio opens on **Glass Circuit**, with Glass Keys on Lead and a
+starting mix. Open **Mixer** next to **Piano roll** and **Strip**. Choose
+Master to process the combined song, or choose Lead, Bass, Chords, or
+Drums to enable effects on that track. Delay, reverb, and chorus have
+individual track send levels. Track effect settings are shared by the
+channels receiving that effect. Master settings are independent.
+
+Change the output level with **Master volume**. The mixer includes filter
+modulation with free-rate and beat-division options. Mix changes apply
+during playback and save with the song. Export writes separate track and
+master racks, with sends expanded to every parallel score lane that belongs
+to the selected track.
+
+Use **Import @Voice** on Lead, Bass, or Chords to apply a portable voice file,
+pasted Rune source, or a patch from Voice Modeler. **Glass Circuit** is a
+preset with a modeled lead instrument. Studio includes used voice declarations
+in its exported score and stores imported voices with the saved song.
+
+`voice.compile(source)` reads portable voice patches for a Rune-Web app.
+It returns a list with the name, validated playback definition, and canonical
+Rune source of each patch. Pass definitions in the `voices` dictionary of
+`music.compose_song` to use `voice:<name>` as a track instrument. An explicit
+definition can also be passed to `music.audition` or `music.instrument`
+for an immediate audition or a live channel change.
+
 Older scores with notes beyond an explicit bar boundary show and play only the portion that fits the selected meter. The saved score retains those notes, so widening the meter can reveal them again.
 
-Studio sets `studio_fixed_bars = true` and uses the browser host's `music.edit_steps` action statement. Its matrix supplies the click coordinates through `event.offsetX` and `event.offsetY`. An element with `on_contextmenu="deleteStep(step.id)"` handles right-clicks and suppresses the browser menu over that element.
+The Studio Rune actions own note placement, selection, audition, move and resize gestures, and the in-session clipboard. The grid is memoized and the gesture overlays render beside it, so a preview can update while the grid stays in place. Score edits reuse the fixed-measure operations `score.place_note`, `score.remove_note`, and `score.paste_notes`. These take score text and return a result for the caller to apply. They preserve parallel lanes and check pitch overlap. Paste checks the full batch before returning a changed score.
+
+Studio also owns bar editing and note-grid layout in Rune. Add, Duplicate, and Delete apply to every voice. Duplicate appends a copy of the selected bar, or the last bar in the all-bars view. The editor uses `score.measures(text, bar_ticks)` to read unpadded measures by lane and `score.patterns(text, bar_ticks, bars)` to build padded playback lanes. Those same playback lanes supply its exported `@Music` declaration. Score APIs take plain score text and leave app state and layout to the caller.
 
 The deployed v0.2.20 site passed `python3 tests/browser/teaching_ux.py --url https://vectrune.com` on 12 November 2026: 75 successful route/locale responses, repeated language switches with refresh, malformed-locale recovery, desktop/mobile layouts, sandbox Apply/Send/Reset, source downloads, and Studio Save/Load/export. Use `--url` for future deployment smoke checks; this mode reads the public route inventory and does not rebuild or start a local server. The implementation is commit `749ba4a` and deployment run [43281949980](https://github.com/davethomas11/vectrune/actions/runs/43281949980).
 
@@ -467,13 +494,88 @@ Any Rune-Web app can record and replay state snapshots without manually managing
 
 ### Keybindings with inline arguments
 
-`@Logic` `keys:` maps `KeyboardEvent.code` or `.key` names to bare actions or action calls with evaluated arguments. Shortcuts automatically ignore events while focused inside `<input>`, `<textarea>`, `<select>`, or `contentEditable` elements, or when `Cmd`/`Ctrl`/`Alt` is held:
+`@Logic` `keys:` maps `KeyboardEvent.code` or `.key` names to bare actions or action calls with evaluated arguments. Shortcuts automatically ignore events while focused inside `<input>`, `<textarea>`, `<select>`, or `contentEditable` elements, or when a modifier chord is held without an explicit binding. Declare chords such as
+`Control+c` and `Meta+c` to opt in. These copy shortcuts yield to the browser
+when the user has selected page text.
 
 ```rune
 keys:
     Digit1 -> setToolMode("select")
     Digit2 -> setToolMode("move")
+    Control+a -> selectAll
+    Meta+a -> selectAll
 ```
+
+Use a `.up` suffix such as `KeyA.up` to dispatch a separate action on key
+release. Pointer handlers can use `event.pointerId`, `event.clientX`,
+`event.clientY`, `event.button`, `event.isPrimary`, `event.shiftKey`, and
+`event.targetId` for the ID of the element that received the event.
+`dom.bounds(id)` gives viewport-relative bounds. On an interactive control,
+`data-capture-pointer=true` captures a primary pointer on press. Use
+`pointer.capture(element_id, pointer_id)` inside a pointer action to capture
+later, for example after the pointer has moved far enough to start a drag.
+Handle `on_pointercancel`, `on_lostpointercapture`, and `on_windowblur` to
+clear an unfinished gesture. Use `data-global-keys=true` on a control such as
+a range input when it should keep receiving configured app shortcuts.
+`data-handle-keys` limits a delegated key handler to a space-separated list
+and prevents the default action for those keys. Use `focus(id)` to focus an
+element after rendering. A `details` element can opt in to preserving its user
+toggle across reactive renders with `data-preserve-open=true`.
+
+`file.read_text(input_id, action, request_id)` reads an existing file input
+after a user selection. The action receives the file text (or null on failure)
+and the request ID. Use the ID to ignore a result after the user changes the input.
+
+For dynamic instrument audition, `audio.preview.configure(effects, bpm, gain, canvas_id)`
+sets the effect bus and optionally attaches a waveform canvas.
+`audio.preview.note(note, gate_seconds)` plays a modeled note, while
+`audio.preview.hold(id, note)` and `audio.preview.release(id)` control its gate.
+A note contains a channel, a pitch string, and a compiled modeled voice.
+`audio.preview.play({steps, bpm, effects, gain}, action)` loops a list of
+sixteenth-note steps, each containing notes. An optional action gets the
+current step and filter LFO phase. Set `clock: true` in the sequence to drive
+CSS custom properties `--audio-preview-step`, `--audio-preview-playing`,
+and `--audio-preview-phase` from the audible clock without rendering the
+page for each beat. The optional `scope` field selects a waveform canvas. Use `audio.preview.steps(steps)`
+to replace upcoming steps, `audio.preview.mute(channels)` to mute channels,
+and `audio.preview.stop()` to stop playback and release held notes. Register an
+action with `audio.preview.on_suspend(action)` to clear app state when the
+browser hides or blurs the page.
+
+Studio’s transport uses Rune actions for keyboard and pointer seeking. While
+playing, its CSS positions both playheads using the shared `--music-beat`,
+`--music-bar`, and `--music-progress` clock properties. Use
+`data-sync-playhead="css"` for a playhead styled with these properties and
+`data-sync-slider="beat"` for a disabled range control that announces the
+live beat. A timeline with `data-sync-scroll="beat"` follows playback.
+Its optional `data-sync-view-bar` and `data-sync-pixels-per-beat` settings
+identify the visible bar and scale. For a polyphonic score view, set
+`data-sync-channel` to the named playback channel and `data-sync-step` to its
+zero-based score token index, counting rests and bar separators. Rune-Web
+highlights each sounding channel independently. Use `music.instrument(channel,
+instrument)` to change the sound of future notes on a named playback channel.
+
+Pointer actions can read `event.clientX`, `event.localX`, and `event.width`
+for seeking against an element. Use `scroll.reveal(id, selector, fraction, fallback_top)`
+to scroll a viewport vertically after rendering. The selected descendant
+appears at the given fraction of the viewport height, and an offset can be
+given for the empty case.
+
+### Memoize a view subtree
+
+Set `memo` on an element with a stable, unique ID. Rune-Web reuses the last
+rendered subtree while the memo value is unchanged. Include every reactive
+value the subtree reads in its key, including relevant props or loop values.
+The initial server render still emits ordinary HTML.
+
+```rune
+section #results memo="{json.stringify([query, rows])}":
+    for row in rows:
+        p "{row.title}"
+```
+
+Use this for large views that change less often than the surrounding controls.
+Keep dynamic values that must update independently outside the memoized subtree.
 
 ### Fine-grained DOM morphing and Pixel-3D preview canvases
 
@@ -485,4 +587,4 @@ Any Rune-Web tool can embed an interactive Pixel-3D preview canvas:
 canvas data-pixel3d-view=main data-pixel3d-orbit=onViewportOrbit data-pixel3d-hit=onViewportHit data-pixel3d-gizmo=onViewportGizmo
 ```
 
-Draw scenes from `@Logic` with `pixel3d.draw("main", scene)`, where `scene` may include `width`/`height` (up to `1920×1200`), `camera`, `grid`, `axes`, `glow`, `hud`, `models`, an optional interactive 3D axis `gizmo` (`"move"` or `"resize"`), and a hover `place_preview` wireframe. See [Model Studio](../../examples/rune-web/model_studio/model_studio.rune) for a full pure-Rune editor using `computed:`, `watch`, `history`, `rune.parse`, `rune.format`, parametrized `@Component` props (`AxisStepper`), and `pixel3d.draw`.
+Draw scenes from `@Logic` with `pixel3d.draw("main", scene)`, where `scene` may include `width`/`height` (up to `1920×1200`), `camera`, `grid`, `axes`, `glow`, `hud`, `models`, an optional interactive 3D axis `gizmo` (`"move"` or `"resize"`), and a hover `place_preview` wireframe. See [Model Studio](../../examples/rune-web/tools/model_studio/model_studio.rune) for a full pure-Rune editor using `computed:`, `watch`, `history`, `rune.parse`, `rune.format`, parametrized `@Component` props (`AxisStepper`), and `pixel3d.draw`.
