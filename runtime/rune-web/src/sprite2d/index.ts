@@ -179,6 +179,10 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
   }) as EventListener);
 
   let touchButtonId = 0;
+  const menuKeys: Record<string, string> = {
+    left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
+    fire: 'Enter', roll: 'KeyE', power: 'KeyE',
+  };
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sprite2d-input]'))) {
     const action = button.dataset.sprite2dInput!;
     const source = `dom:${touchButtonId++}`;
@@ -188,6 +192,12 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
       canvas.focus();
       if (game.inCutscene) {
         game.advanceCutscene();
+        return;
+      }
+      if (game.app.state.status === 'map' && menuKeys[action] && game.key(menuKeys[action])) {
+        clear();
+        previous = 0;
+        accumulator = 0;
         return;
       }
       if (game.app.state.status !== 'playing') {
@@ -242,6 +252,16 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
 
   for (const btn of Array.from(document.querySelectorAll('[data-sprite2d-start]'))) {
     listen(btn, 'click', () => start(true));
+  }
+  for (const btn of Array.from(document.querySelectorAll<HTMLElement>('[data-sprite2d-action]'))) {
+    listen(btn, 'click', () => {
+      unlockAudio();
+      game.activate(btn.dataset.sprite2dAction!);
+      clear();
+      previous = 0;
+      accumulator = 0;
+      canvas.focus();
+    });
   }
   for (const btn of Array.from(document.querySelectorAll('[data-sprite2d-pause]'))) {
     listen(btn, 'click', () => {

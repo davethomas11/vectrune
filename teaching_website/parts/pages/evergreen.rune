@@ -1,0 +1,17 @@
+@Component/EvergreenPage
+view:
+    div .page .application-guide .space-invaders-page:
+        section .card .showcase-intro:
+            div .section-heading:
+                span .tag .tag-advanced "Sprite2D"
+                h1 "%i18n.Evergreen.title%"
+                p .lead "%i18n.Evergreen.description%"
+            a .secondary-cta href="/assets/games/evergreen/index.html" target=_blank rel=noopener "%i18n.Evergreen.standalone%"
+
+        WebExample game=true title="{i18n.Evergreen.title}" preview="/assets/games/evergreen/index.html" files="{sources ../../../examples/games/evergreen/evergreen.rune}" show_heading=false
+
+        section .card:
+            h2 "%i18n.Evergreen.controls_title%"
+            p "%i18n.Evergreen.controls%"
+            p "%i18n.Evergreen.save%"
+            a href="/assets/games/license.txt" "%i18n.Evergreen.license%"

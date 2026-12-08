@@ -1,4 +1,13 @@
 @I18N/en_us
+Evergreen {
+    title = "The Last Light of Evergreen"
+    description = "Explore a connected valley with Pip, solve six dungeons, and restore the lost memories of Mirsklight."
+    standalone = "Open Evergreen in a new tab"
+    controls_title = "Controls and saves"
+    controls = "Move with WASD or the arrow keys, swing your sword with Space, and interact with E. Press N for the atlas. You can also play with a controller or the on-screen controls."
+    save = "Your progress is saved in this browser. The embedded game and the standalone page share the same save."
+    license = "Game license"
+}
 StarViper {
     title = "Star Viper"
     description = "Chart a branching route across six themed Outer Rim sectors, dodge fire with barrel rolls, and battle six bosses in Vectrune's Sprite2D vector engine."

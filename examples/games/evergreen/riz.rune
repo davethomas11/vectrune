@@ -1,0 +1,316 @@
+@Logic/evergreen
+state:
+    riz_region = 4
+    riz_door_x = 1690
+    riz_door_y = 443
+    riz_chest_x = 1260
+    riz_chest_y = 350
+    riz_stone_size = 72
+    riz_layout = [[636,306,780,234],[780,378,636,378]]
+    riz_stones = []
+    riz_sockets = []
+    riz_solved = false
+    spin_swing_pending = false
+    spin_charge_armed = false
+    spin_charge = 0
+    spin_charge_goal = 42
+    spin_buffer = 0
+    spin_ticks = 0
+    spin_duration = 23
+    spin_reach = 148
+    spin_blocked = false
+
+action dress_riz_chamber:
+    area_name = "Root Cathedral · Chamber of Riz"
+    accent = "#d4c289"
+    region_tint = "#b6a47c"
+    landmarks[0].sprite = "riz/door"
+    landmarks[1].kind = "riz_chest"
+    landmarks[1].sprite = profile.riz_necklace ? "chest/open" : "chest"
+    riz_solved = profile.riz_necklace
+    riz_stones = []
+    riz_sockets = []
+    for tile, i in riz_layout:
+        socket = {"sprite":i == 0 ? "riz/socket/sun" : "riz/socket/moon","x":tile[2],"y":tile[3]}
+        riz_sockets.push(socket)
+        terrain_art.push(socket)
+        stone = {"sprite":i == 0 ? "riz/stone/sun" : "riz/stone/moon","x":tile[0],"y":tile[1]}
+        if riz_solved:
+            stone.x = socket.x
+            stone.y = socket.y
+        riz_stones.push(stone)
+        landmarks.push(stone)
+        walls.push({"kind":"riz_stone","slot":i,"x":stone.x-23,"y":stone.y-18,"w":46,"h":36})
+    for x in [564,636,708,780,852]:
+        for y in [234,306,378,450]:
+            ground.push({"kind":"rect","x":x-32,"y":y-32,"w":64,"h":64,"r":6,
+                "fill":"#8c986b","stroke":"#9aa378","width":1,"alpha":0.24})
+    for pier in [[780,306],[636,450]]:
+        x = pier[0]
+        y = pier[1]
+        walls.push({"kind":"riz_pier","x":x-23,"y":y-18,"w":46,"h":36})
+        scenery.push({"sprite":"pillar/root","x":x,"y":y+18,"scale":0.67})
+    landmarks.push({"sprite":"puzzle/valve","kind":"riz_reset","x":425,"y":350})
+    for part in [[164,130],[410,80]]:
+        walls.push({"x":1060,"y":part[0],"w":24,"h":part[1]})
+        ground.push({"kind":"rect","x":1060,"y":part[0],"w":24,"h":part[1],"fill":"#1d3232","stroke":"#858467","width":2})
+    if !riz_solved:
+        walls.push({"kind":"riz_seal","x":1060,"y":294,"w":24,"h":116})
+        landmarks.push({"sprite":"dungeon/seal","kind":"riz_seal","x":1072,"y":410,"visible":true})
+    ground.push({"kind":"ellipse","x":riz_chest_x,"y":riz_chest_y,"rx":105,"ry":50,"fill":"#c6ae70","alpha":0.15})
+
+action riz_chamber_interact(preview):
+    if player.x < 151 && abs(player.y-350) < 63:
+        interaction_label = "Return to the Root Cathedral"
+        stop when preview
+        call exit_secret_cellar
+        stop
+    if abs(player.x-riz_chest_x) < 60 && abs(player.y-riz_chest_y) < 52:
+        interaction_label = profile.riz_necklace ? "Inspect the empty chest" : "Open the necklace chest"
+        stop when preview || pickup_ticks > 0
+        if !riz_solved:
+            notice = "Match both stones to their sockets to unseal the chamber."
+        else if profile.riz_necklace:
+            notice = "The chest is empty."
+        else:
+            profile.riz_necklace = true
+            for landmark in landmarks:
+                if landmark.kind == "riz_chest":
+                    landmark.sprite = "chest/open"
+            notice = "Necklace of Riz found. Swing, keep holding SWORD to charge, then release to spin."
+            call start_pickup "item/riz_necklace", -1
+        notice_ticks = 320
+        call refresh_hud
+        stop
+    if !riz_solved && abs(player.x-425) < 48 && abs(player.y-350) < 46:
+        interaction_label = "Reset the rune stones"
+        stop when preview
+        for tile, i in riz_layout:
+            call move_riz_stone i,tile[0],tile[1]
+        call order_static
+        sound.play "puzzle_turn"
+        notice = "Both stones slide back into place."
+        notice_ticks = 180
+        stop
+    if !riz_solved:
+        nearby_stone = -1
+        closest = 55*55
+        for stone, i in riz_stones:
+            dx = player.x-stone.x
+            dy = player.y-stone.y
+            distance_sq = dx*dx+dy*dy
+            if distance_sq < closest:
+                nearby_stone = i
+                closest = distance_sq
+        if nearby_stone >= 0:
+            interaction_label = "Push the rune stone"
+            stop when preview
+            call push_riz_stone nearby_stone
+            stop
+    stop when preview
+    notice = "Push the sun and moon stones onto their matching sockets. The west lever resets them."
+    notice_ticks = 270
+
+action push_riz_stone(slot):
+    stone = riz_stones[slot]
+    dx = stone.x-player.x
+    dy = stone.y-player.y
+    x = stone.x
+    y = stone.y
+    if abs(dx) >= abs(dy):
+        x += dx > 0 ? riz_stone_size : -riz_stone_size
+    else:
+        y += dy > 0 ? riz_stone_size : -riz_stone_size
+    other = riz_stones[1-slot]
+    if x < 564 || x > 852 || y < 234 || y > 450 || (x == other.x && y == other.y)
+        || (x == 780 && y == 306) || (x == 636 && y == 450):
+        notice = "The stone won't move that way. Try another side, or use the west lever."
+        notice_ticks = 190
+        stop
+    call move_riz_stone slot,x,y
+    call order_static
+    sound.play "puzzle_turn"
+    if riz_stones[0].x == riz_sockets[0].x && riz_stones[0].y == riz_sockets[0].y
+        && riz_stones[1].x == riz_sockets[1].x && riz_stones[1].y == riz_sockets[1].y:
+        riz_solved = true
+        call open_dungeon_seal "riz_seal"
+        call burst 1072,330,"#efcf81"
+        notice = "The runes light up. The necklace chest is open to you."
+        notice_ticks = 260
+
+action move_riz_stone(slot,x,y):
+    riz_stones[slot].x = x
+    riz_stones[slot].y = y
+    for wall in walls:
+        if wall.kind == "riz_stone" && wall.slot == slot:
+            wall.x = x-23
+            wall.y = y-18
+
+action cancel_charged_sword:
+    spin_swing_pending = false
+    spin_charge_armed = false
+    spin_charge = 0
+    spin_buffer = 0
+    spin_ticks = 0
+
+action charge_sword(held):
+    if !held:
+        spin_swing_pending = false
+        spin_charge_armed = false
+        if spin_charge >= spin_charge_goal:
+            spin_buffer = 8
+        spin_charge = 0
+    else if !fire_held:
+        sword_buffer = 8
+        spin_swing_pending = true
+    else if spin_charge_armed && sword_ticks == 0 && spin_charge < spin_charge_goal:
+        if spin_charge == 0:
+            sound.play "riz_charge"
+        spin_charge += 1
+        if spin_charge == spin_charge_goal:
+            sound.play "riz_ready"
+
+action spin_sword:
+    stop when status != "playing" || !profile.riz_necklace || sword_cd > 0 || sword_ticks > 0 || spin_ticks > 0 || dodge_ticks > 0 || tool_ticks > 0
+    spin_buffer = 0
+    sword_buffer = 0
+    sword_cd = 48
+    spin_ticks = spin_duration
+    swing_x = face_x
+    swing_y = face_y
+    swing_id += 1
+    sound.play "riz_spin"
+    shake_ticks = 7
+
+action resolve_spin:
+    elapsed = spin_duration-spin_ticks
+    stop when spin_ticks == 0 || elapsed < 4 || elapsed > 10 || status != "playing"
+    for target in enemies:
+        dx = target.x-player.x
+        dy = target.y-player.y
+        distance = sqrt(dx*dx+dy*dy)
+        if target.visible && target.last_swing != swing_id && distance <= spin_reach:
+            call check_spin_cover target.x,target.y,distance
+            if !spin_blocked:
+                target.last_swing = swing_id
+                damage = profile.memories >= 3 ? 4 : 3
+                hitstop = 2
+                call hit_enemy target,damage,dx/max(1,distance),dy/max(1,distance)
+
+action check_spin_cover(x,y,distance):
+    spin_blocked = false
+    steps = ceil(distance/9)
+    for i in range(1,steps):
+        step_x = player.x+(x-player.x)*i/steps
+        step_y = player.y+(y-player.y)*i/steps
+        for wall in walls:
+            if step_x > wall.x && step_x < wall.x+wall.w && step_y > wall.y && step_y < wall.y+wall.h:
+                spin_blocked = true
+
+action draw_charged_sword:
+    if spin_charge > 0:
+        fraction = spin_charge/spin_charge_goal
+        full = spin_charge == spin_charge_goal
+        lighting.push({"sprite":"glow","x":player.x,"y":player.y-24,"scale":0.38+fraction*0.42,"alpha":0.16+fraction*0.26})
+        effects.push({"kind":"ring","id":"riz_charge_ring","x":player.x,"y":player.y-6,"r":15+fraction*21,
+            "stroke":full ? "#fff0b3" : "#f0b395","width":full ? 3 : 1.5,"alpha":0.35+fraction*0.45})
+    if spin_ticks > 0:
+        elapsed = spin_duration-spin_ticks
+        if elapsed >= 4 && elapsed <= 13:
+            fade = 1-(elapsed-4)/10
+            sword_effects.push({"kind":"ring","id":"riz_spin_wave","x":player.x,"y":player.y-8,"r":spin_reach,
+                "stroke":"#ffda94","width":2+fade*4,"alpha":fade*0.46})
+            for i in range(0,11):
+                a = spin_angle-i*13
+                b = a-13
+                sword_effects.push({"kind":"poly","points":[
+                    [player.x+cos(a)*34,player.y-8+sin(a)*34],
+                    [player.x+cos(a)*spin_reach,player.y-8+sin(a)*spin_reach],
+                    [player.x+cos(b)*spin_reach,player.y-8+sin(b)*spin_reach],
+                    [player.x+cos(b)*34,player.y-8+sin(b)*34]],
+                    "fill":"#ffe8ab","alpha":fade*(1-i/11)*0.47})
+
+@Sprite/riz/door
+size = [74,97]
+origin = [37,86]
+shapes:
+    ellipse 37 86 33 8 fill=#152b28 opacity=0.7
+    path "M 7 84 V 38 Q 10 11 37 5 Q 66 13 67 38 V 84 Z" fill=#66785e stroke=#a99f77/2
+    path "M 15 83 V 41 Q 18 20 37 14 Q 56 20 59 41 V 83 Z" fill=#253f35 stroke=#78856b/2
+    path "M 38 20 L 35 41 L 39 59 L 36 81 M 18 68 H 30 M 46 68 H 56" fill=none stroke=#b2a47a/1.4
+    circle 44 60 2 fill=#e4c78a
+
+@Sprite/riz/socket
+size = [66,54]
+origin = [33,28]
+shapes:
+    ellipse 33 28 30 22 fill=#213d36 stroke=#a6a273/2
+    ellipse 33 28 23 16 fill=#405740 stroke=#bec29a/1.5
+
+@Sprite/riz/socket/sun
+extends = riz/socket
+shapes:
+    circle 33 28 8 fill=none stroke=#f0bd78/2
+    path "M 33 15 V 20 M 33 36 V 41 M 20 28 H 25 M 41 28 H 46" fill=none stroke=#f0bd78/2
+
+@Sprite/riz/socket/moon
+extends = riz/socket
+shapes:
+    path "M 38 18 Q 25 19 25 29 Q 27 39 40 35 Q 31 32 32 26 Q 33 21 38 18 Z" fill=#9bded0
+
+@Sprite/riz/stone
+size = [58,65]
+origin = [29,53]
+shapes:
+    ellipse 29 55 27 7 fill=#1c3230 opacity=0.72
+    path "M 5 48 L 9 21 L 21 9 L 42 14 L 52 27 L 51 49 L 42 55 L 15 55 Z" fill=#647267 stroke=#a9af8d/2
+    path "M 9 21 L 21 9 L 42 14 L 45 20 L 24 25 Z" fill=#8a947c
+    path "M 13 45 L 17 31 L 42 30 L 46 46 L 40 52 L 20 52 Z" fill=#3c5148
+
+@Sprite/riz/stone/sun
+extends = riz/stone
+shapes:
+    circle 30 40 6 fill=none stroke=#f0bd78/2
+    path "M 30 30 V 34 M 30 46 V 50 M 20 40 H 24 M 36 40 H 41" fill=none stroke=#f0bd78/2
+
+@Sprite/riz/stone/moon
+extends = riz/stone
+shapes:
+    path "M 34 32 Q 22 33 23 41 Q 25 49 37 47 Q 29 44 30 39 Q 31 35 34 32 Z" fill=#9bded0
+
+@Sprite/item/riz_necklace
+size = [66,68]
+origin = [33,39]
+defs:
+    gold = linear(17 15 -> 46 60, #fff0b4 0, #c69857 0.65, #8a5a40 1)
+    gem = linear(28 40 -> 40 56, #efb1ad 0, #b26788 0.57, #784566 1)
+shapes:
+    path "M 28 7 Q 14 4 11 14 Q 7 25 17 35 L 29 44 M 38 7 Q 52 4 55 14 Q 59 25 49 35 L 37 44" fill=none stroke=#4c4039/5 cap=round
+    path "M 28 7 Q 14 4 11 14 Q 7 25 17 35 L 29 44 M 38 7 Q 52 4 55 14 Q 59 25 49 35 L 37 44" fill=none stroke=gold/2.6 cap=round
+    path "M 15 27 L 19 29 M 20 32 L 24 34 M 46 31 L 50 28 M 41 35 L 45 33" fill=none stroke=#ffe7a2/1.4 cap=round
+    rect 28 4 10 5 rx=2.5 fill=#cca567 stroke=#f7df9f/1
+    ellipse 33 44 3.5 4 fill=#786045 stroke=#e4bc78/1.6
+    path "M 33 46 Q 40 46 44 52 L 40 59 L 33 64 L 26 59 L 22 52 Q 26 46 33 46 Z" fill=#5f4143 stroke=gold/2.8
+    path "M 33 47 L 40 52 L 37 58 L 33 61 L 29 58 L 26 52 Z" fill=gem stroke=#fecbb5/1
+    path "M 33 47 L 33 54 L 26 52 Z" fill=#ffd1bc
+    path "M 33 54 L 40 52 L 37 58 L 33 61 Z" fill=#824a70 opacity=0.76
+    circle 30 51 1.2 fill=#fff5d6
+
+@Sound/riz_charge
+wave = sine
+freq = 145 -> 230
+attack = 65ms
+duration = 470ms
+volume = 0.055
+
+@Sound/riz_ready
+wave = triangle
+sequence = D5:55ms, A5:115ms
+volume = 0.085
+
+@Sound/riz_spin
+wave = noise
+filter = bandpass 1800 -> 380
+attack = 14ms
+duration = 360ms
+volume = 0.12

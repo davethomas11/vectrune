@@ -8,7 +8,7 @@ class Param {
   cancelScheduledValues = vi.fn();
 }
 class Node {
-  gain = new Param(); frequency = new Param(); Q = new Param(); delayTime = new Param();
+  gain = new Param(); frequency = new Param(); detune = new Param(); Q = new Param(); delayTime = new Param();
   connect = vi.fn(); disconnect = vi.fn(); start = vi.fn(); stop = vi.fn();
   type = 'square'; buffer: unknown; curve: unknown; oversample = 'none';
 }
@@ -46,6 +46,23 @@ beforeEach(async () => {
 afterEach(() => { audio.stopMusic(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('shared audio lifecycle', () => {
+  it('keeps a modeled voice release after the unchanged final musical gate', () => {
+    audio.configureAudioHost({syncPage:false});
+    audio.registerMusic({flute_song:{tempo:120,bars:1,loop_track:false,lead:'D5:1',
+      instruments:{lead:'voice:flute'},voices:{flute:{
+        volume:.2,envelope:{attack:.04,decay:.12,sustain:.8,release:.5},envelopes:{},
+        layers:[{kind:'oscillator',wave:'sine',ratio:1,detune:0,level:1}],
+        vibrato:{rate:5,depth:8,delay:.12,attack:.24},
+      }}}});
+    audio.playMusic('flute_song');
+    const context = Context.instances[0];
+    expect(context.oscillators).toHaveLength(2);
+    expect(context.oscillators[0].stop.mock.calls[0][0]).toBeCloseTo(2.555);
+    context.currentTime = 2.1; vi.advanceTimersByTime(25);
+    expect(sync.audioSync.getSnapshot().isPlaying).toBe(true);
+    context.currentTime = 2.56; vi.advanceTimersByTime(25);
+    expect(sync.audioSync.getSnapshot().isPlaying).toBe(false);
+  });
   it('keeps the outgoing tail connected while the incoming track fades in', () => {
     audio.configureAudioHost({syncPage:false});
     audio.playMusic('march');
@@ -80,6 +97,29 @@ describe('shared audio lifecycle', () => {
     expect(gain.setValueAtTime).toHaveBeenCalledWith(0, 0);
     expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.044, 2.15);
     expect(gain.exponentialRampToValueAtTime).toHaveBeenCalledWith(0.001, 2.5);
+  });
+
+  it('keeps outgoing notes and effects connected throughout a two-second outdoor handoff', () => {
+    audio.configureAudioHost({syncPage:false});
+    audio.playMusic('march');
+    const context = Context.instances[0], outgoing = context.gains[0];
+    audio.registerMusic({woods:{tempo:104,volume:.1,loop_track:true,lead:'E4:1'}});
+    context.currentTime = .4;
+    const before = context.gains.length;
+    audio.playMusic('woods',0,2);
+    const incoming = context.gains[before];
+    expect(outgoing.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0,2.45);
+    expect(incoming.gain.setValueAtTime).toHaveBeenCalledWith(0,.45);
+    expect(incoming.gain.linearRampToValueAtTime).toHaveBeenCalledWith(.1,2.45);
+    context.currentTime = 1;
+    vi.advanceTimersByTime(2100);
+    expect(outgoing.disconnect).not.toHaveBeenCalled();
+    context.currentTime = 2.46;
+    vi.advanceTimersByTime(1500);
+    expect(outgoing.disconnect).toHaveBeenCalledOnce();
+    expect(incoming.disconnect).not.toHaveBeenCalled();
+    expect(sync.audioSync.getSnapshot().track).toBe('woods');
+    expect(vi.getTimerCount()).toBe(1);
   });
 
   it('lets the final arranged note ring out before stopping a one-shot song', () => {

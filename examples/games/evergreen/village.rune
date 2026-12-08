@@ -1,0 +1,216 @@
+@Logic/evergreen
+state:
+    tree_lines = [
+        "The statue has no face; the bark is split. Pip: The tree is still listening.",
+        "A green bud opens above the scars. The tree remembers how to grow.",
+        "Sap runs again. The leaves remember the sound of rain.",
+        "The branches uncurl. A bird has come back to nest.",
+        "Flowers grow between the scars. The past can become something new.",
+        "The tree is whole. Its light belongs to everyone now."
+    ]
+    village_chatter = [
+        [
+            "Mara: I set two bowls again. The other one always goes cold.",
+            "Mara: Some nights I leave the lamp lit. No one knocks.",
+            "Mara: I can almost remember who used to sit here."
+        ],
+        [
+            "Ferryman: A bridge is a promise. I still keep watch.",
+            "Ferryman: I could swear I used to know every bend.",
+            "Ferryman: When the water comes, I'll be ready."
+        ],
+        [
+            "Smith: You mend one small thing, then the next.",
+            "Smith: That blade could tell a story. Be gentle with it.",
+            "Smith: A warm forge makes a cold day bearable."
+        ],
+        [
+            "Archivist: I write down names so they don't drift away.",
+            "Archivist: An empty page is not the same as an ending.",
+            "Archivist: Pip, would you like to sign your name?"
+        ],
+        [
+            "Child: I saved a spot on the bridge for my friend. I can't remember their name.",
+            "Child: It was louder here before. Wasn't it?",
+            "Child: I don't like how quiet the road gets at night."
+        ]
+    ]
+    village_hope = [
+        ["Mara: A neighbor stayed for supper. I had to find another spoon.", "Mara: The new roof held through the rain. I slept all night."],
+        ["Ferryman: I caught myself humming on the bank. It felt strange at first.", "Ferryman: Someone asked if I would teach them to mend a net."],
+        ["Smith: A fence needs mending. I lit the forge this morning.", "Smith: I've started putting names on the handles again."],
+        ["Archivist: Someone brought me a name I hadn't written down.", "Archivist: I found room for the new arrivals in the old ledger."],
+        ["Child: Someone laughed near the tree today. I went to see who it was.", "Child: I think there might be enough of us for a game tomorrow."]
+    ]
+    village_joy = [
+        ["Mara: We ran out of bowls! Bring yours next time and stay for supper.", "Mara: I know who sits at every place now. There's one for you, too."],
+        ["Ferryman: The children asked me to teach them my old ferry song. They sing it louder than I ever did.", "Ferryman: We tied ribbons to the rail. Watch them when the wind comes."],
+        ["Smith: They're lining up for garden tools. I never thought I'd be so glad for a queue.", "Smith: Listen to that hammer! The whole lane knows the forge is back."],
+        ["Archivist: We filled the last page. I bought a bigger book.", "Archivist: Tomorrow we're writing down new stories."],
+        ["Child: We have enough people for two teams! Pip can be on mine.", "Child: When the lanterns come on, meet us at the bridge."]
+    ]
+
+action create_villagers:
+    npcs = [
+        {
+            "id": 0,
+            "sprite": "villager/mara",
+            "x": 180,
+            "y": 412,
+            "route": [[180, 412], [185, 340], [260, 355]],
+            "waypoint": 1,
+            "wait": 80,
+            "talk": 0,
+            "chatter": 0,
+            "activity": "SETTING THE TABLE"
+        },
+        {
+            "id": 1,
+            "sprite": "villager/ferry",
+            "x": 325,
+            "y": 412,
+            "route": [[325, 412], [400, 380], [575, 350]],
+            "waypoint": 1,
+            "wait": 120,
+            "talk": 0,
+            "chatter": 0,
+            "activity": "WATCHING THE RIVER"
+        },
+        {
+            "id": 2,
+            "sprite": "villager/smith",
+            "x": 470,
+            "y": 412,
+            "route": [[470, 412], [500, 460], [520, 410]],
+            "waypoint": 1,
+            "wait": 160,
+            "talk": 0,
+            "chatter": 0,
+            "activity": "MENDING A TOOL"
+        },
+        {
+            "id": 3,
+            "sprite": "villager/archive",
+            "x": 555,
+            "y": 445,
+            "route": [[555, 445], [550, 410], [550, 480]],
+            "waypoint": 1,
+            "wait": 200,
+            "talk": 0,
+            "chatter": 0,
+            "activity": "READING OLD NAMES"
+        },
+        {
+            "id": 4,
+            "sprite": "villager/child",
+            "x": 760,
+            "y": 412,
+            "route": [[760, 412], [780, 380], [830, 460], [740, 490]],
+            "waypoint": 1,
+            "wait": 30,
+            "talk": 0,
+            "chatter": 0,
+            "activity": "CHASING FIREFLIES"
+        }
+    ]
+    for npc in npcs:
+        npc.present = npc.id == 0 || npc.id == 4 || profile.memories >= npc.id || profile.restored[npc.id]
+        if npc.id == 2:
+            npc.present = profile.smith_rescued
+            npc.x = forge_x + 95 - village_x
+            npc.y = forge_y + 7 - village_y
+            npc.route = [[npc.x,npc.y],[npc.x+28,npc.y+24]]
+    returning_people = [
+        {"name":"Rowan","sprite":"villager/child","activity":"PLANTING SEEDS","line":"The soil is soft again. I can plant something for next year.","route":[[355,496],[327,503],[359,462]]},
+        {"name":"Lark","sprite":"villager/ferry","activity":"FETCHING WATER","line":"Water in the well. I never thought I would hear that sound again.","route":[[274,317],[318,336],[349,316]]},
+        {"name":"Sable","sprite":"villager/smith","activity":"REPAIRING A FENCE","line":"We have enough wood for a new gate. Someone left a stack by the road.","route":[[390,500],[435,512],[464,531]]},
+        {"name":"Ione","sprite":"villager/archive","activity":"HANGING BUNTING","line":"I found the old festival ribbons. I think we are ready to use them.","route":[[549,485],[529,504],[513,473]]},
+        {"name":"Aster","sprite":"villager/mara","activity":"LIGHTING LANTERNS","line":"Leave the lamps burning tonight. Someone else might be on the way home.","route":[[825,338],[844,376],[818,403]]}
+    ]
+    for i in range(0,min(5,profile.memories)):
+        resident = returning_people[i]
+        npcs.push({"id":i+5,"name":resident.name,"sprite":resident.sprite,"activity":resident.activity,"line":resident.line,"route":resident.route,"x":resident.route[0][0],"y":resident.route[0][1],"waypoint":1,"wait":92+i*30,"talk":0,"present":true})
+    for npc in npcs:
+        npc.x += village_x
+        npc.y += village_y
+        for point in npc.route:
+            point[0] += village_x
+            point[1] += village_y
+
+action update_villagers:
+    stop when room == "dungeon"
+    for npc in npcs:
+        if npc.present:
+            call update_villager npc
+
+action update_villager(npc):
+    npc.talk = max(0, npc.talk - 1)
+    npc.wait = max(0, npc.wait - 1)
+    near_player = abs(player.x - npc.x) < 45 && abs(player.y - npc.y) < 45
+    npc.walking = false
+    if npc.talk == 0 && npc.wait == 0 && !near_player:
+        target = npc.route[npc.waypoint]
+        dx = target[0] - npc.x
+        dy = target[1] - npc.y
+        distance = max(1, sqrt(dx * dx + dy * dy))
+        if distance < 4:
+            npc.waypoint = (npc.waypoint + 1) % npc.route.length
+            npc.wait = npc.id == 4 ? 45 : 160 + npc.id * 25
+        else:
+            stride = npc.id == 4 ? 1.1 : 0.55
+            before_x = npc.x
+            before_y = npc.y
+            call move_actor npc, dx / distance * stride, dy / distance * stride, 9
+            moved_x = npc.x - before_x
+            moved_y = npc.y - before_y
+            npc.walking = moved_x != 0 || moved_y != 0
+            if npc.walking:
+                npc.step_distance = ((npc.step_distance == null ? 0 : npc.step_distance) + sqrt(moved_x * moved_x + moved_y * moved_y)) % 12
+                if moved_x != 0:
+                    npc.flip_x = moved_x < 0
+    npc.sprite = npc.id >= 5 ? npc.arrival_sprite : [
+        "villager/mara",
+        "villager/ferry",
+        "villager/smith",
+        "villager/archive",
+        "villager/child"
+    ][npc.id]
+    if npc.walking && npc.step_distance >= 6:
+        npc.sprite += "/step"
+    npc.sy = 1 + (npc.walking ? sin(npc.step_distance * 30) * 0.02 : sin(clock * 2 + npc.id * 57) * 0.01)
+    npc.rot = npc.id == 2 && !npc.walking && npc.talk == 0 ? sin(clock * 11.5) * 0.035 : 0
+
+action talk_to(npc):
+    stop when !npc.present
+    index = npc.id
+    npc.talk = 300
+    npc.flip_x = player.x < npc.x
+    if index >= 5:
+        call speak npc.name, npc.line, npc.x, npc.y, 300
+        call refresh_hud
+        stop
+    if profile.restored[index] && profile.secrets[index] && !profile.threads[index]:
+        profile.threads[index] = true
+        notice = remembered[index]
+        call burst npc.x, npc.y, "#e6d5a1"
+        sound.play "memory"
+    else:
+        lines = profile.memories >= 4 ? village_joy[index] : (profile.memories > 0 ? village_hope[index] : village_chatter[index])
+        notice = lines[npc.chatter % lines.length]
+        if index == 4 && !profile.smith_rescued && npc.chatter % 2 == 0:
+            notice = "I saw a troll drag the blacksmith east, toward the Seed Vault."
+        npc.chatter += 1
+        if !profile.threads[index] && profile.restored[index] && npc.chatter % 3 == 0:
+            notice = villagers[index] + ": A keepsake from " + regions[index] + " might help me remember."
+    call speak villagers[index], notice, npc.x, npc.y, 300
+    call refresh_hud
+
+action rest_at_tree:
+    if hp < max_hp:
+        hp = max_hp
+        notice = "The tree shares its light. You and Pip rest beneath its branches."
+        call burst player.x, player.y, "#c5dda6"
+        sound.play "heal"
+    else:
+        notice = tree_lines[tree_stage]
+    notice_ticks = 300

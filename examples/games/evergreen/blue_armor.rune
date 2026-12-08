@@ -1,0 +1,153 @@
+# The armor palette is shared by every directional and action pose.
+@Defs/blue_armor
+defs:
+    cloak = linear(10 20 -> 37 46, #a8d5ef 0, #567eab 0.48, #365873 1)
+    tunic = linear(16 23 -> 31 42, #a5cae2 0, #537ca7 0.52, #284a68 1)
+
+@Sprite/wanderer/blue
+extends = wanderer
+use_defs = blue_armor
+
+@Sprite/wanderer/up/blue
+extends = wanderer/up
+use_defs = blue_armor
+
+@Sprite/wanderer/side/blue
+extends = wanderer/side
+use_defs = blue_armor
+
+@Sprite/wanderer/step/blue
+extends = wanderer/step
+use_defs = blue_armor
+
+@Sprite/wanderer/up_step/blue
+extends = wanderer/up_step
+use_defs = blue_armor
+
+@Sprite/wanderer/side_step/blue
+extends = wanderer/side_step
+use_defs = blue_armor
+
+@Sprite/wanderer/diagonal_down/blue
+extends = wanderer/diagonal_down
+use_defs = blue_armor
+
+@Sprite/wanderer/diagonal_up/blue
+extends = wanderer/diagonal_up
+use_defs = blue_armor
+
+@Sprite/wanderer/diagonal_down_step/blue
+extends = wanderer/diagonal_down_step
+use_defs = blue_armor
+
+@Sprite/wanderer/diagonal_up_step/blue
+extends = wanderer/diagonal_up_step
+use_defs = blue_armor
+
+@Sprite/wanderer/attack_diagonal_down/blue
+extends = wanderer/attack_diagonal_down
+use_defs = blue_armor
+
+@Sprite/wanderer/attack_diagonal_up/blue
+extends = wanderer/attack_diagonal_up
+use_defs = blue_armor
+
+@Sprite/wanderer/bow_diagonal_down/blue
+extends = wanderer/bow_diagonal_down
+use_defs = blue_armor
+
+@Sprite/wanderer/bow_diagonal_up/blue
+extends = wanderer/bow_diagonal_up
+use_defs = blue_armor
+
+@Sprite/wanderer/hurt_diagonal_down/blue
+extends = wanderer/hurt_diagonal_down
+use_defs = blue_armor
+
+@Sprite/wanderer/hurt_diagonal_up/blue
+extends = wanderer/hurt_diagonal_up
+use_defs = blue_armor
+
+@Sprite/wanderer/follow/blue
+extends = wanderer/follow
+use_defs = blue_armor
+
+@Sprite/wanderer/follow_side/blue
+extends = wanderer/follow_side
+use_defs = blue_armor
+
+@Sprite/wanderer/follow_up/blue
+extends = wanderer/follow_up
+use_defs = blue_armor
+
+@Sprite/wanderer/follow_diagonal_down/blue
+extends = wanderer/follow_diagonal_down
+use_defs = blue_armor
+
+@Sprite/wanderer/follow_diagonal_up/blue
+extends = wanderer/follow_diagonal_up
+use_defs = blue_armor
+
+@Sprite/wanderer/land/blue
+extends = wanderer/land
+use_defs = blue_armor
+
+@Sprite/wanderer/land_side/blue
+extends = wanderer/land_side
+use_defs = blue_armor
+
+@Sprite/wanderer/land_up/blue
+extends = wanderer/land_up
+use_defs = blue_armor
+
+@Sprite/wanderer/land_diagonal_down/blue
+extends = wanderer/land_diagonal_down
+use_defs = blue_armor
+
+@Sprite/wanderer/land_diagonal_up/blue
+extends = wanderer/land_diagonal_up
+use_defs = blue_armor
+
+@Sprite/wanderer/saddle_hop/blue
+extends = wanderer/saddle_hop
+use_defs = blue_armor
+
+@Sprite/wanderer/saddle_swing/blue
+extends = wanderer/saddle_swing
+use_defs = blue_armor
+
+@Sprite/wanderer/attack/blue
+extends = wanderer/attack
+use_defs = blue_armor
+
+@Sprite/wanderer/attack_side/blue
+extends = wanderer/attack_side
+use_defs = blue_armor
+
+@Sprite/wanderer/attack_up/blue
+extends = wanderer/attack_up
+use_defs = blue_armor
+
+@Sprite/wanderer/hurt/blue
+extends = wanderer/hurt
+use_defs = blue_armor
+
+@Sprite/wanderer/hurt_side/blue
+extends = wanderer/hurt_side
+use_defs = blue_armor
+
+@Sprite/wanderer/hurt_up/blue
+extends = wanderer/hurt_up
+use_defs = blue_armor
+
+@Sprite/wanderer/bow/blue
+extends = wanderer/bow
+use_defs = blue_armor
+
+@Sprite/wanderer/bow_up/blue
+extends = wanderer/bow_up
+use_defs = blue_armor
+
+@Sprite/wanderer/bow_side/blue
+extends = wanderer/bow_side
+use_defs = blue_armor

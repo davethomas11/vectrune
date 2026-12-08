@@ -1,0 +1,2023 @@
+#!RUNE
+import "evergreen.rune"
+
+@Test/Evergreen/VillageAndTravel
+type = logic
+page = evergreen
+run:
+    invoke start
+    assert state.room == "village"
+    assert state.hp == 3
+    assert state.world_width == 5760
+    assert state.world_height == 4320
+    assert state.entrances.length == 5
+    assert state.camera.x == 1670
+    invoke position [1868,1555]
+    invoke interact
+    assert state.notice == "A locked house. Your own handwriting is scratched on the door."
+    invoke position [2340,1610]
+    invoke interact
+    assert state.notice == "This bridge crosses a river that isn't here."
+    invoke position [2470,800]
+    invoke interact
+    assert state.room != "dungeon"
+    invoke walk_into_entrance
+    assert state.room == "dungeon"
+    assert state.region == 1
+    assert state.profile.memories == 0
+    invoke exit_dungeon
+    invoke position [1000,435]
+    invoke walk_into_entrance
+    assert state.room == "dungeon"
+    assert state.region == 0
+    assert state.camera.x == 0
+    assert state.camera.y == 0
+    invoke position [76,354]
+    invoke interact
+    assert state.room == "field"
+    assert state.player.x == 1000
+    assert state.player.y == 470
+    assert state.world_width == 5760
+
+@Test/Evergreen/WalkingAcrossConnectedRegionsScrollsBothAxes
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke position [2100,1250]
+    invoke walk_input [100,{"up":true}]
+    assert state.player.y < 1000
+    assert state.room == "field"
+    assert state.region == 1
+    assert state.camera.y < 800
+    invoke walk_input [260,{"left":true}]
+    assert state.region == 0
+    assert state.player.x < 1440
+    assert state.camera.x < 1040
+    assert state.ground.length < state.world_ground.length
+    invoke position [1000,435]
+    invoke walk_into_entrance
+    assert state.room == "dungeon"
+    assert state.region == 0
+
+@Test/Evergreen/RegionalPuzzlesAndFurnaceTimer
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke travel ["dungeon",0]
+    invoke light_lantern 1
+    assert state.sequence == 0
+    invoke solve_regional_puzzle
+    assert state.puzzle == true
+    invoke light_lantern 2
+    assert state.sequence == 3
+    invoke travel ["dungeon",1]
+    invoke position [367,247]
+    invoke move_player [12,0]
+    assert state.player.x == 367
+    invoke use_dungeon_control 0
+    assert state.tide_ticks == state.tide_duration
+    invoke move_player [12,0]
+    assert state.player.x == 367
+    invoke settle_test_tide
+    invoke move_player [12,0]
+    assert state.player.x == 379
+    assert state.puzzle == false
+    invoke use_dungeon_control 2
+    invoke use_dungeon_control 1
+    invoke settle_test_tide
+    invoke use_dungeon_control 3
+    assert state.tide_north == true
+    assert state.tide_south == true
+    assert state.puzzle == true
+    invoke travel ["dungeon",2]
+    invoke remove_enemies
+    invoke use_dungeon_control 0
+    invoke use_dungeon_control 1
+    assert state.ember_timer == 480
+    assert state.puzzle_controls[1].lit == true
+    invoke expire_furnace
+    assert state.ember_timer == 0
+    assert state.puzzle_controls[1].lit == false
+    invoke solve_regional_puzzle
+    assert state.puzzle == true
+    invoke travel ["dungeon",3]
+    invoke use_dungeon_control 1
+    assert state.puzzle == false
+    invoke use_dungeon_control 0
+    assert state.puzzle == true
+    invoke travel ["dungeon",4]
+    invoke position [500,307]
+    invoke use_dungeon_control 0
+    assert state.root_seed.y == 425
+    invoke use_dungeon_control 1
+    assert state.root_seed.y == 345
+    invoke solve_regional_puzzle
+    assert state.puzzle == true
+    assert state.root_seed.x == 580
+    assert state.root_seed.y == 265
+
+@Test/Evergreen/CombatCooldownFacingAndDodge
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["field",0]
+run:
+    invoke position [630,440]
+    invoke face [1,0]
+    invoke sword
+    assert state.enemies[0].hp == 2
+    assert state.sword_ticks == 24
+    invoke age 4
+    assert state.enemies[0].hp == 2
+    invoke age 1
+    assert state.enemies[0].hp == 1
+    assert state.equipment[0].sprite == "blade"
+    assert state.equipment[0].scale <= 0.6
+    assert state.enemies[0].sprite == "echo/hit"
+    assert state.hitstop == 2
+    assert state.impacts[0].damage == 1
+    assert state.player.sprite == "wanderer/attack_side"
+    invoke sword
+    assert state.enemies[0].hp == 1
+    invoke age 2
+    assert state.sword_ticks == 19
+    invoke age 21
+    assert state.enemies[0].hp == 1
+    invoke sword
+    invoke age 5
+    assert state.enemies[0].visible == false
+    invoke position [945,575]
+    invoke face [1,0]
+    invoke age 28
+    invoke sword
+    invoke age 5
+    assert state.enemies[1].hp == 2
+    invoke tick {"power":true}
+    assert state.dodge_cd == 50
+    assert state.invulnerable > 0
+    invoke tick {"power":true}
+    assert state.dodge_cd == 49
+
+@Test/Evergreen/InteractionPromptPreviewsTheCurrentSluiceAction
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",1]
+run:
+    invoke position [245,350]
+    invoke refresh_hud
+    assert state.interaction_label == "Raise the water"
+    assert state.tide_high == false
+    invoke interact
+    assert state.tide_high == true
+    invoke refresh_hud
+    assert state.interaction_label == "Watch the water"
+    invoke settle_test_tide
+    invoke refresh_hud
+    assert state.interaction_label == "Lower the water"
+    invoke position [76,354]
+    invoke refresh_hud
+    assert state.interaction_label == "Leave the dungeon"
+    assert state.room == "dungeon"
+
+@Test/Evergreen/ShortDodgePressSurvivesCooldownButAnEarlyPressExpires
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke remove_enemies
+run:
+    invoke tick {"power":true}
+    invoke age 20
+    invoke tick {"power":true}
+    invoke age 29
+    assert state.dodge_cd == 0
+    assert state.dodge_ticks == 0
+    invoke tick {"power":true}
+    invoke age 44
+    invoke tick {"power":true}
+    invoke age 4
+    assert state.dodge_cd == 1
+    invoke age 1
+    assert state.dodge_cd == 50
+    assert state.dodge_ticks == 12
+
+@Test/Evergreen/DodgeCommitsAllMovementTicksAndBuffersASwordTap
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke prepare_tool_target
+    invoke remove_enemies
+    invoke prepare_owned_bombs
+run:
+    invoke tick {"power":true, "fire":true}
+    assert state.swing_id == 0
+    invoke age 9
+    invoke tick {"fire":true, "left":true}
+    assert state.player.flip_x == false
+    invoke tick {"tool":true}
+    assert state.player.x == 472
+    assert state.dodge_ticks == 1
+    assert state.profile.bombs == 3
+    assert state.swing_id == 0
+    invoke age 1
+    assert state.dodge_ticks == 0
+    assert state.sword_ticks == 24
+    assert state.swing_id == 1
+
+@Test/Evergreen/SwordTapDuringHitstopQueuesAndTravelClearsQueuedInputs
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke prepare_tool_target
+    invoke remove_enemies
+run:
+    invoke set_combat_recovery
+    invoke tick {"fire":true}
+    invoke age 1
+    assert state.swing_id == 0
+    invoke age 2
+    assert state.swing_id == 1
+    invoke age 22
+    invoke tick {"power":true, "fire":true}
+    assert state.sword_buffer > 0
+    assert state.dodge_buffer > 0
+    invoke travel ["village",0]
+    invoke age 8
+    assert state.swing_id == 1
+    assert state.dodge_ticks == 0
+
+@Test/Evergreen/CollisionAndTelegraph
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+run:
+    invoke position [360,340]
+    invoke move_player [20,0]
+    assert state.player.x == 360
+    invoke position [340,450]
+    invoke arm_enemy
+    invoke update_enemies
+    assert state.enemies[0].phase == "windup"
+    assert state.enemies[0].timer == 32
+    assert state.hp == 3
+    invoke age 32
+    assert state.enemies[0].phase == "charge"
+
+@Test/Evergreen/AltarGatesAndMapRestoration
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke travel ["dungeon",0]
+    invoke restore_memory
+    assert state.profile.memories == 0
+    invoke light_lantern 0
+    invoke light_lantern 1
+    invoke light_lantern 2
+    invoke restore_memory
+    assert state.profile.memories == 0
+    invoke remove_enemies
+    invoke solve_tool_trial
+    invoke restore_memory
+    assert state.profile.memories == 1
+    assert state.room == "village"
+    assert state.max_hp == 3
+    assert state.tree_stage == 1
+    assert state.status == "cinematic"
+    invoke next_story
+    invoke position [1868,1555]
+    invoke interact
+    assert state.notice == "Inside: photographs of you. You were here before you remembered."
+    invoke complete_region 0
+    assert state.profile.memories == 1
+    invoke complete_region 1
+    assert state.profile.memories == 2
+    assert state.tree_stage == 2
+    invoke inspect_restoration
+    assert state.river_restored == true
+    assert state.house_restored == true
+
+@Test/Evergreen/GuardianCanBeSettledAndCannotChargeThroughWalls
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+run:
+    invoke wall_charge
+    invoke update_enemies
+    assert state.enemies[1].x == 365
+    assert state.enemies[1].phase == "stunned"
+    assert state.enemies[1].timer == 68
+    invoke boss_arena
+    invoke fight_guardian
+    assert state.enemies[1].visible == false
+    assert state.enemies[1].hp == 0
+    assert state.hp > 0
+
+@Test/Evergreen/KeepsakeSharingIsOptionalAndIdempotent
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke travel ["field",0]
+    invoke position [980,630]
+    invoke interact
+    assert state.keepsakes[0].revealed == true
+    assert state.profile.secrets[0] == false
+    invoke interact
+    assert state.profile.secrets[0] == true
+    invoke travel ["village",0]
+    invoke stand_by_npc 0
+    invoke interact
+    assert state.profile.threads[0] == false
+    invoke complete_region 0
+    invoke stand_by_npc 0
+    invoke interact
+    assert state.profile.threads[0] == true
+    invoke interact
+    invoke refresh_hud
+    assert state.threads == 1
+
+@Test/Evergreen/AllEndingsAndReturnWithoutChoosing
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke complete_region 0
+    invoke complete_region 1
+    invoke complete_region 2
+    invoke complete_region 3
+    invoke complete_region 4
+    assert state.status == "playing"
+    assert state.profile.final_complete == false
+    invoke complete_final
+    assert state.status == "map"
+    assert state.profile.memories == 5
+    invoke finish 2
+    assert state.status == "map"
+    assert state.profile.ending == ""
+    invoke onKey "KeyE"
+    assert state.room == "village"
+    assert state.status == "playing"
+    invoke complete_region 4
+    invoke complete_final
+    invoke onClick [190,430]
+    assert state.profile.ending == "preserve"
+    assert state.pip.visible == true
+    invoke start
+    invoke complete_region 4
+    invoke complete_final
+    invoke onKey "Digit2"
+    assert state.profile.ending == "restore"
+    assert state.pip.visible == false
+    invoke start
+    invoke share_all
+    invoke complete_region 4
+    invoke complete_final
+    invoke onKey "ArrowRight"
+    invoke onKey "ArrowRight"
+    invoke onKey "Enter"
+    assert state.profile.ending == "share"
+    assert state.pip.visible == true
+    assert state.status == "won"
+
+@Test/Evergreen/DeathPreservesProgress
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke complete_region 0
+    invoke travel ["field",1]
+    invoke prepare_contact [1,0]
+    invoke update_enemies
+    assert state.status == "fallen"
+    invoke start
+    assert state.profile.memories == 1
+    assert state.room == "village"
+    assert state.hp == 3
+    assert state.pip.visible == true
+
+@Test/Evergreen/DirectionalAnimationAndDepthOrdering
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke tick {"right":true}
+    assert state.player.sprite == "wanderer/diagonal_down"
+    invoke walk 9
+    assert state.player.sprite == "wanderer/side_step"
+    invoke tick {"left":true}
+    assert state.player.sprite == "wanderer/diagonal_up_step"
+    assert state.player.flip_x == false
+    invoke tick {"left":true}
+    invoke tick {"left":true}
+    invoke tick {"left":true}
+    invoke tick {"left":true}
+    invoke tick {"left":true}
+    assert state.player.flip_x == true
+    invoke tick {"up":true}
+    invoke tick {"up":true}
+    invoke tick {"up":true}
+    assert state.player_turn_angle == 270
+    assert state.player.flip_x == false
+    invoke age 6
+    assert state.player.sprite == "wanderer/up"
+    invoke inspect_depth
+    assert state.depth_ordered == true
+    assert state.player_instances == 1
+    invoke travel ["dungeon",0]
+    invoke light_lantern 0
+    invoke refresh_hud
+    assert state.lanterns[0].sprite == "lantern/lit"
+    invoke inspect_depth
+    assert state.depth_ordered == true
+    assert state.lantern_instances == 3
+
+@Test/Evergreen/WaterAndCombatParticlesAnimate
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["field",1]
+run:
+    assert state.water.length > 0
+    invoke remember_ripple
+    invoke tick {}
+    assert state.water[0].x != state.first_ripple_x
+    invoke travel ["field",0]
+    invoke position [630,440]
+    invoke face [1,0]
+    invoke sword
+    invoke age 5
+    assert state.sparks.length == 9
+    assert state.shake_ticks == 5
+    invoke remove_enemies
+    invoke age 35
+    assert state.sparks.length == 0
+    assert state.shake_ticks == 0
+
+@Test/Evergreen/SwordLocksFacingAndAlternatesSweeps
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+run:
+    invoke position [310,440]
+    invoke face [-1,0]
+    invoke sword
+    invoke tick {"right":true}
+    assert state.swing_x == -1
+    assert state.face_x == 1
+    assert state.player.flip_x == true
+    invoke age 4
+    assert state.enemies[0].hp == 1
+    assert state.swing_direction == -1
+    invoke age 23
+    assert state.equipment.length == 2
+    invoke sword
+    invoke refresh_hud
+    assert state.swing_direction == 1
+    assert state.equipment.length == 3
+    invoke tick {"power":true}
+    assert state.sword_ticks == 0
+    assert state.equipment.length == 2
+
+@Test/Evergreen/VillagersWalkPauseAndStayOutOfRestoredRiver
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke age 200
+    assert state.npcs[0].y < 1670
+    assert state.npcs[4].x > 2445
+    invoke stand_by_npc 0
+    invoke interact
+    assert state.npcs[0].talk == 300
+    invoke remember_npc
+    invoke age 60
+    assert state.npcs[0].x == state.npc_x
+    assert state.npcs[0].y == state.npc_y
+    invoke preview_tree 2
+    invoke travel ["village",0]
+    invoke age 250
+    invoke inspect_npc_walls
+    assert state.npcs_clear == true
+    assert state.npcs[3].x < 2290
+
+@Test/Evergreen/TreeHealsAcrossAllSixSavedMemoryStages
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke inspect_tree
+    assert state.tree_sprite == "briar/dormant"
+    invoke preview_tree 1
+    assert state.profile.memories == 1
+    invoke travel ["village",0]
+    invoke inspect_tree
+    assert state.tree_sprite == "briar/buds"
+    invoke preview_tree 2
+    invoke travel ["village",0]
+    invoke inspect_tree
+    assert state.tree_sprite == "briar/young"
+    invoke preview_tree 3
+    invoke travel ["village",0]
+    invoke inspect_tree
+    assert state.tree_sprite == "tree"
+    invoke preview_tree 4
+    invoke travel ["village",0]
+    invoke inspect_tree
+    assert state.tree_sprite == "tree/heart"
+    invoke preview_tree 5
+    invoke travel ["village",0]
+    invoke inspect_tree
+    assert state.tree_sprite == "briar/bloom"
+    invoke wound_at_tree
+    invoke interact
+    assert state.hp == 8
+    assert state.profile.memories == 5
+
+@Test/Evergreen/MusicFollowsVillageExplorationGuardianAndRestoration
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    assert state.music_track == "opening_day"
+    invoke confirm_journey
+    assert state.music_track == "evergreen"
+    assert mock.audio contains {"operation":"music.play","args":["evergreen",0,2]}
+    invoke confirm_journey
+    assert state.music_track == "evergreen"
+    assert mock.audio.length == 3
+    invoke travel ["field",0]
+    assert state.music_track == "wandering"
+    assert mock.audio contains {"operation":"music.play","args":["wandering",0,2]}
+    invoke travel ["dungeon",0]
+    assert state.music_track == "roots"
+    assert mock.audio contains {"operation":"music.play","args":["roots",0,1.2]}
+    invoke position [2360,350]
+    invoke select_music
+    assert state.music_track == "guardian_song"
+    assert mock.audio contains {"operation":"music.play","args":["guardian_song",0,0.65]}
+    invoke position [110,350]
+    invoke select_music
+    assert state.music_track == "guardian_song"
+    invoke remove_enemies
+    invoke select_music
+    assert state.music_track == "roots"
+    invoke preview_tree 3
+    invoke travel ["village",0]
+    assert state.music_track == "shared_light"
+
+@Test/Evergreen/MusicBoundaryKeepsItsThemeUntilClearOfTheVillage
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke confirm_journey
+run:
+    invoke position [2150,1070]
+    invoke select_music
+    assert state.room == "field"
+    assert state.music_track == "evergreen"
+    invoke position [2150,1090]
+    invoke select_music
+    invoke position [2150,1070]
+    invoke select_music
+    assert state.music_track == "evergreen"
+    assert mock.audio.length == 3
+    invoke position [2150,910]
+    invoke select_music
+    assert state.music_track == "wandering"
+    assert mock.audio.length == 4
+    invoke position [2150,1090]
+    invoke select_music
+    assert state.room == "village"
+    assert state.music_track == "wandering"
+    invoke position [2150,1230]
+    invoke select_music
+    assert state.music_track == "wandering"
+    assert mock.audio.length == 4
+    invoke position [2150,1250]
+    invoke select_music
+    assert state.music_track == "evergreen"
+    assert mock.audio.length == 5
+    assert mock.audio contains {"operation":"music.play","args":["evergreen",0,2]}
+
+@Test/Evergreen/BiomeBordersBlendWithoutHardColorSeams
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke inspect_biome_seams
+    assert state.maximum_color_jump <= 6
+    assert state.blend_cells > 1000
+    assert state.biome_floor.length > 1000
+    assert state.local_floor_count == 0
+
+@Test/Evergreen/DungeonChambersOpenInPuzzleAndCombatOrder
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+run:
+    assert state.world_width == 2880
+    assert state.enemies.length == 3
+    assert state.enemies[1].x == 2475
+    invoke position [920,350]
+    invoke move_player [12,0]
+    assert state.player.x == 920
+    invoke light_lantern 0
+    invoke light_lantern 1
+    invoke light_lantern 2
+    invoke move_player [12,0]
+    assert state.player.x == 932
+    invoke position [1880,350]
+    invoke move_player [12,0]
+    assert state.player.x == 1880
+    invoke settle_small_echoes
+    invoke refresh_hud
+    assert state.dungeon_sanctum_open == false
+    invoke solve_tool_trial
+    assert state.dungeon_sanctum_open == true
+    invoke position [1880,350]
+    invoke move_player [12,0]
+    assert state.player.x == 1892
+    invoke position [2450,350]
+    invoke refresh_hud
+    invoke age 20
+    assert state.dungeon_chamber == 2
+    assert state.camera.x > 1800
+    assert state.ground.length < state.world_ground.length
+    assert state.profile.memories == 0
+
+@Test/Evergreen/DungeonSpringReliefAndEntranceReturn
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke position [1000,435]
+    invoke walk_into_entrance
+run:
+    invoke position [1430,240]
+    invoke interact
+    assert state.dungeon_read == true
+    assert state.notice == state.dungeon_words[0]
+    invoke position [1430,465]
+    invoke interact
+    assert state.dungeon_rest_used == false
+    invoke wound_in_dungeon
+    invoke interact
+    assert state.hp == 3
+    assert state.dungeon_rest_used == true
+    invoke interact
+    assert state.hp == 3
+    invoke position [2680,455]
+    invoke interact
+    assert state.room == "dungeon"
+    invoke light_lantern 0
+    invoke light_lantern 1
+    invoke light_lantern 2
+    invoke remove_enemies
+    invoke solve_tool_trial
+    invoke position [2680,455]
+    invoke interact
+    assert state.room == "dungeon"
+    invoke position [76,354]
+    invoke interact
+    assert state.room == "field"
+    assert state.player.x == 1000
+    assert state.player.y == 470
+    assert state.profile.memories == 0
+    invoke travel ["dungeon",0]
+    assert state.dungeon_rest_used == false
+    assert state.dungeon_read == false
+
+@Test/Evergreen/GuardianRemembersAtHalfHealth
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+run:
+    invoke remembering_guardian
+    invoke update_enemies
+    assert state.enemies[1].phase == "windup"
+    assert state.enemies[1].timer == 36
+    assert state.enemies[1].vx > 5
+
+@Test/Evergreen/GuardianChargeCannotBeInterruptedBySword
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+run:
+    invoke remembering_guardian
+    invoke update_enemies
+    invoke face_guardian
+    invoke sword
+    invoke age 5
+    assert state.enemies[1].hp == 2
+    assert state.enemies[1].phase == "windup"
+    assert state.enemies[1].timer == 31
+    invoke age 33
+    assert state.enemies[1].phase == "charge"
+
+@Test/Evergreen/GuardianPatternsWaitForChargeRecoveryAndOfferTheirOwnOpening
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+    invoke prepare_guardian_cadence
+run:
+    invoke advance_guardian 1
+    assert state.enemies[1].phase == "windup"
+    invoke advance_guardian 44
+    assert state.enemies[1].pattern_timer == 0
+    assert state.hazards.length == 0
+    invoke advance_guardian 25
+    assert state.enemies[1].phase == "stunned"
+    assert state.enemies[1].timer == 48
+    assert state.hazards.length == 0
+    invoke advance_guardian 48
+    assert state.enemies[1].phase == "casting"
+    assert state.enemies[1].pattern_count == 1
+    assert state.hazards[0].age == 1
+    invoke advance_guardian 108
+    assert state.enemies[1].phase == "casting"
+    assert state.hazards.length == 3
+    invoke advance_guardian 1
+    assert state.hazards.length == 0
+    assert state.enemies[1].phase == "stunned"
+    assert state.enemies[1].timer == 50
+
+@Test/Evergreen/DungeonSpringScalesWithCrystalCapacity
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+    invoke prepare_spring_capacity
+run:
+    invoke position [1430,465]
+    invoke interact
+    assert state.max_hp == 9
+    assert state.hp == 6
+    assert state.dungeon_rest_used == true
+    invoke interact
+    assert state.hp == 6
+
+@Test/Evergreen/DungeonArtAndTransientEffects
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",2]
+run:
+    invoke inspect_dungeon_art
+    assert state.dungeon_lights.length == 6
+    assert state.art_panels == 15
+    assert state.art_props == 8
+    assert state.art_medallions == 1
+    assert state.art_relief == "dungeon/relief/ember"
+    invoke travel ["dungeon",3]
+    assert state.reflections.length == 2
+    assert state.reflections[0].sy < 0
+    invoke solve_regional_puzzle
+    invoke refresh_hud
+    assert state.seal_blooms.length == 1
+    assert state.seal_blooms[0].life == 30
+    invoke age 30
+    assert state.seal_blooms.length == 0
+    invoke walk 15
+    assert state.floor_dust.length > 0
+    invoke age 18
+    assert state.floor_dust.length == 0
+    invoke position [1430,465]
+    invoke wound_in_dungeon
+    invoke interact
+    invoke refresh_hud
+    invoke inspect_dungeon_art
+    assert state.art_spring == "dungeon/spring/quiet"
+    assert state.profile.memories == 0
+
+@Test/Evergreen/HitFeedbackFadesWithoutChangingProgressOrRepeatingDamage
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",0]
+run:
+    invoke position [310,440]
+    invoke face [-1,0]
+    invoke sword
+    invoke age 5
+    assert state.enemies[0].sprite == "echo/hit"
+    assert state.enemies[0].hp == 1
+    invoke age 10
+    assert state.enemies[0].sprite == "echo"
+    assert state.enemies[0].hp == 1
+    invoke age 13
+    invoke sword
+    invoke age 5
+    assert state.enemies[0].visible == false
+    assert state.remnants.length == 1
+    invoke age 30
+    assert state.remnants.length == 0
+    assert state.impacts.length == 0
+    assert state.profile.memories == 0
+    invoke prepare_contact [2,10]
+    invoke update_enemies
+    invoke refresh_hud
+    assert state.hurt_ticks == 14
+    assert state.player.sprite == "wanderer/hurt_side"
+    assert state.player.flip_x == true
+    assert state.hurt_x == 1
+    invoke inspect_hurt_rim
+    assert state.hurt_edges == 4
+
+@Test/Evergreen/FarCountryHasTrailsAndTheCrownDoesNotWrapTheMap
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    assert state.world_width == 5760
+    assert state.world_height == 4320
+    assert state.waystones.length == 6
+    invoke position [5450,3000]
+    invoke snap_camera
+    assert state.region == 4
+    assert state.room == "field"
+    assert state.camera.x == 4800
+    invoke enter_final
+    assert state.final_dungeon == true
+    assert state.room == "dungeon"
+
+@Test/Evergreen/GuardiansHaveDistinctModelsAndTelegraphedAttacks
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke inspect_boss_patterns
+    assert state.boss_models == ["boss/stag","boss/tide","boss/forge","boss/mirror","boss/root"]
+    assert state.boss_attacks == ["seed","wave","ember","mirror","root"]
+    assert state.boss_warnings == [60,60,55,70,65]
+    assert state.hp > 0
+
+@Test/Evergreen/MirrorBeamDamageMatchesItsVisibleBounds
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke prepare_mirror_warning
+run:
+    invoke update_boss_patterns
+    assert state.hp == 5
+    invoke position [2200,175]
+    invoke update_boss_patterns
+    assert state.hp == 4
+    assert state.invulnerable == 75
+    invoke refresh_hud
+    invoke inspect_beam
+    assert state.beam_flames == 10
+
+@Test/Evergreen/FinalTrialNeedsThreeMemoryPairsBeforeTheKeepersChoice
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke preview_tree 5
+run:
+    invoke enter_final
+    assert state.final_dungeon == true
+    assert state.puzzle_controls.length == 6
+    assert state.enemies[1].base_sprite == "boss/crown"
+    invoke use_dungeon_control 0
+    invoke use_dungeon_control 3
+    assert state.crown_pairs[0] == true
+    assert state.puzzle == false
+    invoke remove_enemies
+    invoke restore_memory
+    assert state.profile.final_complete == false
+    invoke use_dungeon_control 1
+    invoke use_dungeon_control 4
+    invoke use_dungeon_control 2
+    invoke use_dungeon_control 5
+    assert state.puzzle == true
+    invoke solve_tool_trial
+    invoke restore_memory
+    assert state.status == "cinematic"
+    assert state.profile.final_complete == true
+    invoke onKey "KeyE"
+    invoke age 1
+    assert state.story_index == 1
+    invoke onClick [480,470]
+    assert state.story_index == 2
+    invoke onKey "Enter"
+    assert state.status == "map"
+    invoke finish 0
+    assert state.status == "won"
+    invoke reach_late_ending
+    assert state.ending_ticks == 500
+    assert state.pip.visible == true
+
+@Test/Evergreen/HealingAndPipPresentationHaveFiniteAnimation
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke complete_region 0
+    assert state.tree_heal_ticks == 240
+    assert state.story_kind == "healing"
+    invoke refresh_hud
+    invoke inspect_growth
+    assert state.healing_marks == 19
+    invoke age 250
+    assert state.tree_heal_ticks == 0
+    assert state.pip.sx > 0.9
+    assert state.pip.sy < 1.1
+    invoke inspect_growth
+    assert state.healing_marks == 0
+
+@Test/Evergreen/TitleAndConfirmedResetPreserveOrReplaceTheJourney
+type = logic
+page = evergreen
+setup:
+    invoke saved_journey
+    invoke start
+run:
+    invoke show_title
+    assert state.menu == "title"
+    assert state.profile.memories == 3
+    invoke request_reset
+    invoke age 3
+    assert state.menu == "reset"
+    assert state.profile.memories == 3
+    invoke menu_choose
+    assert state.menu == "title"
+    invoke menu_click [480,444]
+    assert state.status == "playing"
+    assert state.profile.memories == 3
+    invoke request_reset
+    invoke menu_key "ArrowRight"
+    invoke menu_key "Enter"
+    assert state.status == "playing"
+    assert state.menu == ""
+    assert state.profile.memories == 0
+    assert state.profile.secrets == [false,false,false,false,false]
+    assert state.profile.threads == [false,false,false,false,false]
+    assert state.profile.ending == ""
+    assert state.profile.final_complete == false
+    assert state.hp == 3
+    assert state.tree_stage == 0
+    assert state.hazards.length == 0
+    assert state.remnants.length == 0
+
+@Test/Evergreen/VillagerChatsUseCompactSpeechBubbles
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke position [1860,1672]
+    invoke interact
+    assert state.chat_name == "Mara"
+    assert state.chat_text == state.village_chatter[0][0]
+    invoke inspect_chat
+    assert state.chat_bubbles == 1
+    invoke age 20
+    assert state.npcs[0].x == 1860
+    invoke position [2050,1800]
+    invoke age 1
+    assert state.chat_ticks == 0
+    invoke prepare_mara_keepsake
+    invoke position [1860,1672]
+    invoke interact
+    assert state.profile.threads[0] == true
+    assert state.chat_text == state.remembered[0]
+
+@Test/Evergreen/NorthSwordAndTrailStayInFrontOfTheWandererNotPip
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke face [0,-1]
+    invoke sword
+    invoke age 6
+    invoke inspect_sword_depth
+    assert state.blade_index > state.player_index
+    assert state.pip_index > state.blade_index
+    assert state.equipment[0].depth == state.player.y
+    assert state.sword_effects.length == 8
+    invoke inspect_depth
+    assert state.depth_ordered == true
+
+@Test/Evergreen/RoadsUseContinuousFeatheredRibbons
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke inspect_roads
+    assert state.road_ribbons == 250
+    assert state.road_ellipses == 0
+    assert state.road_grain > 210
+
+@Test/Evergreen/VillageResidentsReturnAndTheirDialogueBrightens
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    assert state.npcs[0].present == true
+    assert state.npcs[4].present == true
+    assert state.npcs[1].present == false
+    assert state.npcs[2].present == false
+    assert state.npcs[3].present == false
+    invoke stand_by_npc 0
+    invoke interact
+    assert state.chat_text == state.village_chatter[0][0]
+    invoke complete_region 3
+    assert state.profile.memories == 1
+    assert state.npcs[3].present == true
+    assert state.npcs[2].present == false
+    invoke stand_by_npc 0
+    invoke interact
+    assert state.chat_text == state.village_hope[0][0]
+    invoke preview_tree 5
+    invoke travel ["village",0]
+    invoke stand_by_npc 0
+    invoke interact
+    assert state.chat_text == state.village_joy[0][0]
+
+@Test/Evergreen/DiagonalFacingTracksMovementAndCommittedSwordAim
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke remove_enemies
+run:
+    invoke tick {"up":true,"right":true}
+    invoke tick {"up":true,"right":true}
+    invoke tick {"up":true,"right":true}
+    invoke tick {"up":true,"right":true}
+    assert state.player.sprite == "wanderer/diagonal_up"
+    assert state.player.flip_x == false
+    invoke tick {"up":true,"left":true,"fire":true}
+    assert state.player.sprite == "wanderer/attack_diagonal_up"
+    assert state.player.flip_x == true
+    invoke tick {"down":true,"right":true}
+    assert state.player.sprite == "wanderer/attack_diagonal_up"
+    assert state.player.flip_x == true
+    invoke age 28
+    assert state.player.sprite == "wanderer/diagonal_down"
+    invoke tick {"down":true,"left":true,"power":true}
+    assert state.player.sprite == "wanderer/diagonal_down_step"
+    assert state.player.flip_x == true
+
+@Logic/evergreen
+state:
+    river_restored = false
+    house_restored = false
+    depth_ordered = false
+    player_instances = 0
+    lantern_instances = 0
+    first_ripple_x = 0
+    npc_x = 0
+    npc_y = 0
+    npcs_clear = true
+    tree_sprite = ""
+    maximum_color_jump = 0
+    blend_cells = 0
+    local_floor_count = 0
+    hurt_edges = 0
+    art_panels = 0
+    art_props = 0
+    art_medallions = 0
+    art_relief = ""
+    art_spring = ""
+    boss_models = []
+    boss_attacks = []
+    boss_warnings = []
+    healing_marks = 0
+    beam_flames = 0
+    chat_bubbles = 0
+    blade_index = -1
+    player_index = -1
+    pip_index = -1
+    road_ribbons = 0
+    road_ellipses = 0
+    road_grain = 0
+    crystal_count = 0
+    filled_crystals = 0
+
+action inspect_crystals:
+    crystal_count = 0
+    filled_crystals = 0
+    for item in hud:
+        if item.id == "life_crystal":
+            crystal_count += 1
+            if item.sprite == "life/crystal":
+                filled_crystals += 1
+
+action tool_test_gold(amount):
+    profile.gold = amount
+
+action prepare_tool_target:
+    call travel "dungeon", 0
+    player.x = 400
+    player.y = 450
+    face_x = 1
+    face_y = 0
+    walls = []
+    enemies = [enemies[0]]
+    enemies[0].x = 450
+    enemies[0].y = 450
+    enemies[0].hp = 5
+
+action prepare_owned_bombs:
+    profile.gear[0] = true
+    profile.bombs = 3
+    call equip_bombs
+
+action set_combat_recovery:
+    hitstop = 2
+    sword_cd = 4
+    dodge_cd = 30
+
+action update_tool_ticks(count):
+    for i in range(0, count):
+        call update_items
+
+action prepare_arrow_wall:
+    walls = [{"x": 445, "y": 420, "w": 20, "h": 60}]
+    enemies = []
+
+action prepare_defeat:
+    hp = 1
+    invulnerable = 0
+    call hurt_player 1
+
+action collect_target_gold:
+    player.x = drops[0].x
+    player.y = drops[0].y
+    call update_items
+
+action defeat_guardian:
+    call travel "dungeon", 0
+    call hit_enemy enemies[1], 100, 1, 0
+
+action saved_journey:
+    profile = {
+        "memories": 3,
+        "threads": [true, false, false, false, false],
+        "secrets": [true, true, false, false, false],
+        "ending": "preserve",
+        "final_complete": true
+    }
+
+action prepare_mara_keepsake:
+    profile.memories = 1
+    profile.restored[0] = true
+    profile.secrets[0] = true
+
+action inspect_chat:
+    chat_bubbles = 0
+    for item in hud:
+        if item.id == "speech_bubble":
+            chat_bubbles += 1
+
+action inspect_sword_depth:
+    for item, i in actors:
+        if item.sprite == "blade":
+            blade_index = i
+        if item.sprite == player.sprite && item.x == player.x && item.y == player.y:
+            player_index = i
+        if item.sprite == pip.sprite && item.x == pip.x && item.y == pip.y:
+            pip_index = i
+
+action inspect_roads:
+    road_ribbons = 0
+    road_ellipses = 0
+    road_grain = 0
+    for shape in world_ground:
+        if shape.id == "soft_road":
+            if shape.kind == "poly":
+                road_ribbons += 1
+            else:
+                road_ellipses += 1
+        if shape.id == "road_grain":
+            road_grain += 1
+
+action prepare_mirror_warning:
+    call travel "dungeon", 3
+    hp = 5
+    invulnerable = 0
+    player.x = 2200
+    player.y = 164
+    enemies[1].pattern_timer = 100000
+    hazards = [
+        {
+            "kind": "mirror",
+            "x": 2200,
+            "y": 350,
+            "age": 70,
+            "warning": 70,
+            "life": 100,
+            "radius": 14,
+            "color": "#d7c7f1"
+        }
+    ]
+
+action inspect_beam:
+    beam_flames = 0
+    for mark in effects:
+        if mark.id == "boss_blue_fire" && mark.x == 2200 && mark.sx == 0.74:
+            beam_flames += 1
+
+action inspect_growth:
+    healing_marks = 0
+    for mark in effects:
+        if mark.id == "tree_healing" || mark.id == "tree_healing_ring":
+            healing_marks += 1
+
+action inspect_boss_patterns:
+    boss_models = []
+    boss_attacks = []
+    boss_warnings = []
+    for r in range(0, 5):
+        call travel "dungeon", r
+        player.x = enemies[1].x - 80
+        player.y = 350
+        enemies[1].pattern_timer = 0
+        call update_boss_patterns
+        boss_models.push(enemies[1].base_sprite)
+        boss_attacks.push(hazards[0].kind)
+        boss_warnings.push(hazards[0].warning)
+
+action inspect_dungeon_art:
+    art_panels = 0
+    art_props = 0
+    art_medallions = 0
+    for item in world_terrain:
+        if item.sprite == "dungeon/masonry"
+            || item.sprite == "dungeon/masonry/ember"
+            || item.sprite == "dungeon/masonry/moon":
+            art_panels += 1
+        if item.sprite == "dungeon/medallion"
+            || item.sprite == "dungeon/medallion/tide"
+            || item.sprite == "dungeon/medallion/ember"
+            || item.sprite == "dungeon/medallion/moon"
+            || item.sprite == "dungeon/medallion/root":
+            art_medallions += 1
+        if item.kind == "dungeon_prop":
+            art_props += 1
+    for item in world_scenery:
+        if item.kind == "dungeon_prop":
+            art_props += 1
+    for item in landmarks:
+        if item.kind == "relief":
+            art_relief = item.sprite
+        if item.kind == "spring":
+            art_spring = item.sprite
+
+action inspect_restoration:
+    river_restored = false
+    house_restored = false
+    for item in world_terrain:
+        if item.id == "river" && item.sprite == "briar/riverbed/restored":
+            river_restored = true
+    for item in scenery:
+        if item.id == "returned_house" && item.alpha == 1:
+            house_restored = true
+
+action inspect_depth:
+    depth_ordered = true
+    previous_y = 0
+    player_instances = 0
+    lantern_instances = 0
+    for item in actors:
+        item_depth = item.depth == null ? item.y : item.depth
+        if item_depth < previous_y:
+            depth_ordered = false
+        previous_y = item_depth
+        if item.sprite == player.sprite && item.x == player.x && item.y == player.y:
+            player_instances += 1
+        if item.sprite == "lantern" || item.sprite == "lantern/lit":
+            lantern_instances += 1
+
+action walk(count):
+    for i in range(0, count):
+        call tick {"right":true}
+
+action remember_ripple:
+    first_ripple_x = water[0].x
+
+action position(x, y):
+    player.x = x
+    player.y = y
+    call locate_player
+
+action snap_camera:
+    camera_snap = true
+    call follow_camera
+
+action face(x, y):
+    face_x = x
+    face_y = y
+
+action age(count):
+    for i in range(0, count):
+        call tick {}
+
+action remove_enemies:
+    enemies = []
+
+action settle_small_echoes:
+    enemies[0].visible = false
+    enemies[2].visible = false
+
+action wound_in_dungeon:
+    hp = 1
+
+action prepare_spring_capacity:
+    profile.boss_crystals = [true, true, true, true, true, true]
+    call update_capacity
+    hp = 1
+
+action remembering_guardian:
+    enemies[1].hp = 3
+    player.x = enemies[1].x + 100
+    player.y = enemies[1].y
+
+action prepare_guardian_cadence:
+    player.x = 2375
+    player.y = 350
+    invulnerable = 10000
+    walls = []
+    enemies[1].pattern_timer = 2
+
+action advance_guardian(frames):
+    for i in range(0, frames):
+        call update_enemies
+        call update_boss_patterns
+
+action face_guardian:
+    player.x = enemies[1].x + 40
+    player.y = enemies[1].y
+    face_x = -1
+    face_y = 0
+
+action arm_enemy:
+    invulnerable = 0
+    enemies[0].x = 270
+    enemies[0].y = 450
+
+action solve_tool_trial:
+    profile.gear[trial_tool] = true
+    if trial_tool == 0 && profile.bombs == 0:
+        profile.bombs = 1
+    if trial_tool == 2 && profile.arrows == 0:
+        profile.arrows = 12
+    player.x = trial_rack_x
+    player.y = trial_rack_y
+    call interact
+    player.x = 1760
+    player.y = 350
+    face_x = 1
+    face_y = 0
+    item_cd = 0
+    sword_ticks = 0
+    dodge_ticks = 0
+    call use_item
+    for i in range(0, max(62, bomb_fuse_ticks)):
+        call update_items
+    call refresh_hud
+
+action reach_late_ending:
+    ending_ticks = 499
+    call age 1
+
+action expire_furnace:
+    ember_timer = 1
+    call age 1
+
+action settle_test_tide:
+    for tick in range(0,tide_duration):
+        call advance_tide
+
+action use_dungeon_control(index):
+    call use_puzzle_control puzzle_controls[index]
+
+action solve_regional_puzzle:
+    if final_dungeon:
+        for pair in [[0,3],[1,4],[2,5]]:
+            call use_dungeon_control pair[0]
+            call use_dungeon_control pair[1]
+    else if region == 0:
+        for index in [0,1,2]:
+            call light_lantern index
+    else if region == 1:
+        call use_dungeon_control 0
+        call settle_test_tide
+        call use_dungeon_control 2
+        call use_dungeon_control 1
+        call settle_test_tide
+        call use_dungeon_control 3
+    else if region == 2:
+        for index in [0,1,2]:
+            call use_dungeon_control index
+    else if region == 3:
+        for index in [0,1]:
+            call use_dungeon_control index
+    else if region == 4:
+        call position 500,384
+        call use_dungeon_control 0
+        call position 451,265
+        call use_dungeon_control 0
+
+action complete_region(index):
+    call travel "dungeon", index
+    call solve_regional_puzzle
+    enemies = []
+    call solve_tool_trial
+    call restore_memory
+    if status == "cinematic":
+        call next_story
+
+action complete_final:
+    call enter_final
+    call solve_regional_puzzle
+    enemies = []
+    call solve_tool_trial
+    call restore_memory
+    for i in range(0, 3):
+        call next_story
+
+action share_all:
+    call unlock_test_forge
+    profile.secrets = [true, true, true, true, true]
+    call travel "village", 0
+    for i in [0,1,2,3,4]:
+        player.x = npcs[i].x
+        player.y = npcs[i].y
+        call interact
+
+action prepare_contact(health, offset_x):
+    hp = health
+    invulnerable = 0
+    target = enemies[0].visible ? enemies[0] : enemies[1]
+    player.x = target.x + offset_x
+    player.y = target.y
+    target.phase = "charge"
+    target.timer = 5
+    target.vx = 0
+    target.vy = 0
+
+action wall_charge:
+    enemies[0].visible = false
+    enemies[1].x = 365
+    enemies[1].y = 340
+    enemies[1].phase = "charge"
+    enemies[1].vx = 4.5
+    enemies[1].vy = 0
+    enemies[1].timer = 20
+
+action boss_arena:
+    enemies[1].x = 740
+    enemies[1].y = 340
+    enemies[1].phase = "walk"
+    invulnerable = 300
+
+action fight_guardian:
+    for i in range(0, 6):
+        player.x = enemies[1].x - 40
+        player.y = enemies[1].y
+        face_x = 1
+        face_y = 0
+        call tick {"fire":true}
+        for j in range(0, 28):
+            call tick {}
+
+action walk_input(count, input):
+    invulnerable = 10000
+    for i in range(0, count):
+        call tick input
+
+action stand_by_npc(index):
+    player.x = npcs[index].x + 20
+    player.y = npcs[index].y
+
+action remember_npc:
+    npc_x = npcs[0].x
+    npc_y = npcs[0].y
+
+action inspect_npc_walls:
+    npcs_clear = true
+    for npc in npcs:
+        for wall in walls:
+            if npc.x > wall.x - 9
+                && npc.x < wall.x + wall.w + 9
+                && npc.y > wall.y - 8
+                && npc.y < wall.y + wall.h + 8:
+                npcs_clear = false
+
+action inspect_tree:
+    for item in scenery:
+        if item.id == "briar_tree":
+            tree_sprite = item.sprite
+
+action preview_tree(next_memories):
+    profile.memories = next_memories
+    for i in range(0,5):
+        profile.restored[i] = i < next_memories
+        profile.boss_crystals[i] = i < next_memories
+    call update_capacity
+
+action wound_at_tree:
+    hp = 1
+    player.x = tree_x
+    player.y = tree_y + 48
+
+action inspect_biome_seams:
+    maximum_color_jump = 0
+    for point in [[1440,500],[1440,1500],[2880,500],[2880,1500],[700,1080],[2150,1080],[3600,1080]]:
+        call sample_biome point[0] - 16, point[1] - 16
+        before_color = [color[0], color[1], color[2]]
+        call sample_biome point[0] + 16, point[1] + 16
+        for channel in [0,1,2]:
+            maximum_color_jump =
+                max(maximum_color_jump, abs(before_color[channel] - color[channel]))
+    blend_cells = 0
+    local_floor_count = 0
+    for shape in world_ground:
+        if shape.id == "biome_blend":
+            blend_cells += 1
+        if shape.id == "room_floor":
+            local_floor_count += 1
+
+action inspect_hurt_rim:
+    hurt_edges = 0
+    for item in hud:
+        if item.id == "hurt_rim":
+            hurt_edges += 1
+
+action collect_all_boss_upgrades:
+    for guardian_region in range(0,5):
+        call travel "dungeon", guardian_region
+        call hit_enemy enemies[1], 100, 1, 0
+        call collect_target_gold
+    call enter_final
+    call hit_enemy enemies[1], 100, 1, 0
+    call collect_target_gold
+
+action share_region(index):
+    if index == 2 && !profile.smith_rescued:
+        call unlock_test_forge
+        call travel "village", 0
+    profile.secrets[index] = true
+    call stand_by_npc index
+    call interact
+
+@Test/Evergreen/LostRubyUnlocksBombSalesFromAnOldSurveyChest
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke talk_to_shopkeeper
+    assert state.profile.lost_ruby == 1
+    assert state.chat_text == state.ruby_hint
+    invoke open_shop
+    invoke buy_item 0
+    assert state.profile.bombs == 0
+    assert state.profile.gold == 12
+    invoke close_shop
+    invoke mark_survey_gold_collected
+    invoke open_reach_cache
+    assert state.profile.lost_ruby == 2
+    assert state.profile.gold == 12
+    invoke talk_to_shopkeeper
+    assert state.profile.lost_ruby == 3
+    invoke open_shop
+    invoke buy_item 0
+    assert state.profile.bombs == 3
+    assert state.profile.gold == 0
+    invoke mimic_missing_ruby_state
+    invoke migrate_items
+    assert state.profile.lost_ruby == 3
+
+@Test/Evergreen/ToolsMigrateOldSavesAndShopPurchasesAreAtomic
+type = logic
+page = evergreen
+run:
+    invoke saved_journey
+    invoke start
+    assert state.profile.gold == 12
+    assert state.profile.memories == 3
+    assert state.profile.gear == [false,false,false,false]
+    invoke open_shop
+    invoke buy_item 1
+    assert state.profile.gold == 12
+    assert state.profile.arrows == 0
+    invoke unlock_test_bomb_sales
+    invoke start
+    assert state.profile.gear[0] == true
+    assert state.profile.bombs == 3
+    assert state.profile.gold == 0
+    invoke buy_item 1
+    assert state.profile.gear[1] == false
+    assert state.profile.gold == 0
+    invoke tool_test_gold 100
+    assert state.profile.gear[1] == false
+    invoke close_shop
+    invoke unlock_test_forge
+    invoke open_forge
+    invoke buy_item 0
+    assert state.profile.gold == 72
+    assert state.profile.arrows == 12
+    invoke close_shop
+    invoke open_shop
+    invoke buy_item 1
+    assert state.profile.gold == 64
+    assert state.profile.arrows == 24
+    invoke close_shop
+    invoke equip_bombs
+    invoke cycle_item
+    assert state.selected_item == 2
+    invoke cycle_item
+    assert state.selected_item == 0
+
+@Test/Evergreen/ToolsBombsOpenOptionalPersistentCaches
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke unlock_test_bomb_sales
+    invoke open_shop
+    invoke buy_item 0
+    invoke close_shop
+    invoke remove_enemies
+run:
+    invoke position [2740,1968]
+    invoke face [0,-1]
+    invoke use_item
+    assert state.profile.bombs == 2
+    invoke update_tool_ticks 77
+    assert state.profile.caves[0] == false
+    invoke update_tool_ticks 1
+    assert state.profile.caves[0] == true
+    assert state.projectiles.length == 0
+    invoke enter_cave 0
+    assert state.cave_active == true
+    assert state.world_width == 1440
+    assert state.enemies.length == 3
+    invoke take_treasure 0
+    assert state.profile.gold == 0
+    invoke remove_enemies
+    invoke take_treasure 0
+    invoke take_treasure 0
+    assert state.profile.gold == 24
+    assert state.profile.treasures[0] == true
+    invoke exit_cave
+    assert state.cave_active == false
+    assert state.player.x == 2740
+    assert state.player.y == 1968
+    assert state.profile.caves[0] == true
+    invoke request_reset
+    invoke menu_key "ArrowRight"
+    invoke menu_key "Enter"
+    assert state.profile.gold == 12
+    assert state.profile.gear == [false,false,false,false]
+    assert state.profile.caves == [false,false,false]
+
+@Test/Evergreen/ToolsBoomerangReturnsAndArrowsStopAtWalls
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke open_shop
+    invoke tool_test_gold 100
+    invoke close_shop
+    invoke grant_test_boomerang
+    invoke unlock_test_forge
+    invoke open_forge
+    invoke buy_item 0
+    invoke close_shop
+    invoke prepare_tool_target
+run:
+    invoke equip_boomerang
+    invoke use_item
+    invoke update_tool_ticks 1
+    assert state.item_trails.length == 1
+    assert state.item_trails[0].kind == "boomerang"
+    invoke update_tool_ticks 20
+    invoke use_item
+    assert state.projectiles.length == 1
+    assert state.enemies[0].hp == 4
+    assert state.enemies[0].timer == 60
+    invoke update_tool_ticks 99
+    assert state.projectiles.length == 0
+    assert state.enemies[0].hp == 4
+    invoke prepare_tool_target
+    invoke equip_bow
+    invoke use_item
+    invoke update_tool_ticks 7
+    assert state.projectiles.length == 0
+    assert state.bow_pending == true
+    invoke update_tool_ticks 1
+    assert state.enemies[0].hp == 3
+    assert state.profile.arrows == 11
+    invoke update_tool_ticks 20
+    invoke prepare_arrow_wall
+    invoke use_item
+    invoke update_tool_ticks 11
+    assert state.projectiles.length == 0
+    assert state.profile.arrows == 10
+
+@Test/Evergreen/ToolsPotionsAndCanceledBowDrawsPreserveInventory
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke open_shop
+    invoke tool_test_gold 100
+run:
+    invoke buy_item 2
+    assert state.profile.gold == 90
+    assert state.profile.potions == 1
+    invoke close_shop
+    invoke unlock_test_forge
+    invoke open_forge
+    invoke buy_item 0
+    invoke close_shop
+    invoke drink_potion
+    assert state.profile.potions == 1
+    invoke wound_in_dungeon
+    invoke drink_potion
+    assert state.hp == 3
+    assert state.profile.potions == 0
+    invoke equip_bow
+    invoke use_item
+    assert state.profile.arrows == 11
+    invoke cancel_tool
+    assert state.profile.arrows == 12
+    invoke update_tool_ticks 24
+    invoke use_item
+    assert state.bow_pending == true
+    invoke request_reset
+    invoke menu_key "ArrowRight"
+    invoke menu_key "Enter"
+    assert state.profile.arrows == 0
+    assert state.profile.potions == 0
+
+@Test/Evergreen/ToolsCrystalsAndPipDefeatRecoverOnContinue
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke prepare_defeat
+    invoke age 30
+    invoke inspect_crystals
+    assert state.hp == 0
+    assert state.crystal_count == 3
+    assert state.filled_crystals == 0
+    assert state.pip.sprite == "pip/fall"
+    assert state.pip.alpha == 0.75
+    invoke age 90
+    assert state.pip.visible == false
+    assert state.pip.alpha == 0
+    assert state.fallen_gold == 3
+    invoke start
+    assert state.hp == 3
+    assert state.pip.visible == true
+    assert state.fallen_ticks == 0
+    assert state.rebirth_ticks == 48
+    assert state.profile.gold == 9
+    assert state.story_active == false
+
+@Test/Evergreen/ArcheryTrialRequiresBuyingABowAndReturning
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["dungeon",1]
+run:
+    invoke position [1750,250]
+    invoke interact
+    assert state.profile.gear[2] == false
+    assert state.profile.arrows == 0
+    invoke exit_dungeon
+    invoke tool_test_gold 28
+    invoke unlock_test_forge
+    invoke position [2450,2262]
+    invoke interact
+    invoke buy_item 0
+    assert state.profile.gold == 0
+    invoke close_shop
+    invoke travel ["dungeon",1]
+    invoke solve_regional_puzzle
+    invoke settle_small_echoes
+    invoke solve_tool_trial
+    assert state.trial_done == true
+    assert state.dungeon_sanctum_open == true
+    assert state.profile.arrows == 11
+
+@Logic/evergreen
+action walk_into_entrance:
+    call tick {"up":true}
+    for i in range(0,entry_duration):
+        if entry_ticks > 0:
+            call advance_walk_in
+
+action mimic_missing_ruby_state:
+    profile.lost_ruby = 0
+
+action mark_survey_gold_collected:
+    profile.reach_cache = true
+
+action unlock_test_bomb_sales:
+    profile.lost_ruby = 3
+
+action unlock_test_forge:
+    profile.smith_rescued = true
+    profile.troll_down = true
+
+action grant_test_boomerang:
+    profile.gear[1] = true
+
+@Test/Evergreen/ToolsCreatureRolesGoldAndGuardianDissolve
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    assert state.enemies[0].kind == "prowler"
+    assert state.enemies[1].kind == "spitter"
+    assert state.enemies[2].kind == "wisp"
+    invoke defeat_guardian
+    assert state.remnants[0].life == 72
+    invoke collect_target_gold
+    assert state.profile.gold == 32
+    invoke age 24
+    assert state.remnants[0].life == 48
+    assert state.remnants[0].alpha < 0.5
+    invoke age 48
+    assert state.remnants.length == 0
+
+@Test/Evergreen/ToolsRegionalMusicHasBorderHysteresis
+type = logic
+page = evergreen
+setup:
+    invoke start
+    invoke travel ["field",1]
+run:
+    assert state.music_track == "valley_song"
+    invoke position [1450,500]
+    invoke age 120
+    assert state.music_track == "valley_song"
+    invoke position [1430,500]
+    invoke age 60
+    assert state.music_track == "valley_song"
+    invoke position [1450,500]
+    invoke age 60
+    assert state.music_track == "valley_song"
+    invoke position [1300,500]
+    invoke age 121
+    assert state.music_track == "wandering"
+    invoke travel ["field",2]
+    assert state.music_track == "highland_song"
+    invoke travel ["field",3]
+    assert state.music_track == "marsh_song"
+
+@Test/Evergreen/ProgressionBossCrystalsExpandOnlyOnPickupOnce
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    assert state.hp == 3
+    assert state.max_hp == 3
+    invoke defeat_guardian
+    assert state.drops.length == 2
+    assert state.max_hp == 3
+    assert state.profile.boss_crystals[0] == false
+    invoke travel ["village",0]
+    invoke defeat_guardian
+    assert state.drops.length == 2
+    invoke collect_target_gold
+    assert state.max_hp == 4
+    assert state.hp == 4
+    assert state.profile.boss_crystals[0] == true
+    invoke defeat_guardian
+    assert state.drops.length == 1
+    invoke collect_target_gold
+    assert state.max_hp == 4
+    invoke show_title
+    invoke start
+    assert state.hp == 4
+    assert state.profile.memories == 0
+    invoke request_reset
+    invoke menu_key "ArrowRight"
+    invoke menu_key "Enter"
+    assert state.max_hp == 3
+    assert state.profile.boss_crystals == [false,false,false,false,false,false]
+
+@Test/Evergreen/ProgressionAllDungeonsOpenAndMemoriesRestoreInAnyOrder
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke position [5100,2730]
+    invoke walk_into_entrance
+    assert state.final_dungeon == true
+    assert state.profile.memories == 0
+    invoke exit_dungeon
+    invoke complete_region 4
+    assert state.profile.memories == 1
+    assert state.profile.restored == [false,false,false,false,true]
+    assert state.max_hp == 3
+    invoke inspect_restoration
+    assert state.river_restored == false
+    invoke share_region 4
+    assert state.profile.threads[4] == true
+    assert state.profile.threads[0] == false
+    invoke complete_region 4
+    assert state.profile.memories == 1
+    invoke complete_region 1
+    assert state.profile.memories == 2
+    assert state.profile.restored == [false,true,false,false,true]
+    invoke inspect_restoration
+    assert state.river_restored == true
+    invoke complete_region 3
+    invoke complete_region 0
+    invoke complete_region 2
+    assert state.profile.memories == 5
+    assert state.profile.restored == [true,true,true,true,true]
+
+@Test/Evergreen/ProgressionLegacySavesCreditEarnedBossCrystals
+type = logic
+page = evergreen
+run:
+    invoke saved_journey
+    invoke start
+    assert state.profile.restored == [true,true,true,false,false]
+    assert state.profile.boss_crystals == [true,true,true,false,false,true]
+    assert state.max_hp == 7
+
+@Test/Evergreen/ProgressionSixUniqueBossCrystalsReachNineLife
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke collect_all_boss_upgrades
+    assert state.profile.boss_crystals == [true,true,true,true,true,true]
+    assert state.max_hp == 9
+    assert state.hp == 9
+    assert state.profile.memories == 0
+
+@Test/Evergreen/ProgressionEarlyRestoreEndingHealsWorldWithoutFreeLife
+type = logic
+page = evergreen
+setup:
+    invoke start
+run:
+    invoke complete_final
+    invoke finish 1
+    assert state.profile.ending == "restore"
+    assert state.profile.restored == [true,true,true,true,true]
+    assert state.profile.memories == 5
+    assert state.tree_stage == 5
+    assert state.max_hp == 3

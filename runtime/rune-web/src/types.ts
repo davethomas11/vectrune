@@ -254,6 +254,27 @@ export interface MusicEffectsConfig {
 }
 
 /** Background music definition from `@Music`. */
+export interface VoiceEnvelope {
+  attack: number; decay: number; sustain: number; release: number;
+}
+export interface VoiceFilter {
+  type: 'lowpass' | 'highpass' | 'bandpass';
+  cutoff: number; q: number; start?: number; attack: number;
+}
+export interface VoiceDefinition {
+  volume: number;
+  envelope: VoiceEnvelope;
+  envelopes: Record<string, VoiceEnvelope>;
+  layers: Array<{
+    kind: 'oscillator' | 'noise';
+    wave?: 'sine' | 'triangle' | 'sawtooth' | 'square';
+    ratio: number; detune: number; level: number;
+    envelope?: string; filter?: VoiceFilter;
+  }>;
+  filter?: VoiceFilter;
+  vibrato?: { rate: number; depth: number; delay: number; attack: number };
+}
+
 export interface MusicDefinition {
   music_type?: '8bit' | 'chiptune' | 'synth' | string;
   tempo?: number;
@@ -268,6 +289,7 @@ export interface MusicDefinition {
   sections?: Record<string, { bars: number; [channel: string]: string | number }>;
   arrangement?: Array<string | { section: string; repeat: number }>;
   instruments?: Record<string, string>;
+  voices?: Record<string, VoiceDefinition>;
   effects?: MusicEffectsConfig | null;
   track_effects?: Record<string, { reverb?: number; delay?: number; chorus?: number; filter?: number }> | null;
   reverb?: ReverbEffectConfig | null;

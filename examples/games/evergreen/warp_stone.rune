@@ -1,0 +1,195 @@
+@Logic/evergreen
+state:
+    warp_ticks = 0
+    warp_departure_ticks = 24
+    warp_arrival_ticks = 24
+    warp_destination = null
+
+action dress_warp_cellar:
+    area_name = "Drowned Temple · Sunken Reliquary"
+    accent = "#a1dcdd"
+    region_tint = "#56818a"
+    ground[0].fill = "#23383e"
+    landmarks[0].sprite = "warp/stairs/up"
+    landmarks[1].kind = "warp_chest"
+    landmarks[1].sprite = profile.warp_stone ? "chest/open" : "chest"
+    for enemy, i in enemies:
+        enemy.visible = !profile.warp_stone
+        enemy.hp = i == 0 ? 4 : 3
+        enemy.max_hp = enemy.hp
+    enemies[1].y = 305
+    enemies[2].y = 390
+    ground.push({"kind":"ellipse","x":1260,"y":350,"rx":124,"ry":68,
+        "fill":"#5aa6ab","alpha":0.3,"stroke":"#8dc3bd","width":2})
+    scenery.push({"sprite":"warp/reliquary","x":1260,"y":329})
+    for x, i in [293,615,893,1165,1360]:
+        y = i%2 == 0 ? 252 : 458
+        ground.push({"kind":"ellipse","x":x,"y":y,"rx":64,"ry":20,"fill":"#438692","alpha":0.38,
+            "stroke":"#77a6a7","width":1})
+        scenery.push({"sprite":"crystal","x":x-30,"y":y+5,"scale":0.64})
+
+action check_atlas_warp(site):
+    atlas_can_warp = false
+    stop when site == null || !profile.warp_stone || room == "dungeon"
+    if site.kind == "checkpoint":
+        atlas_can_warp = profile.checkpoints[site.index]
+    else if site.kind == "waystone":
+        atlas_can_warp = profile.map_known.includes(site.id)
+
+action confirm_atlas_selection:
+    call warp_to_site atlas_entries[atlas_choice]
+    if !atlas_can_warp:
+        call close_atlas
+
+action warp_to_site(site):
+    call check_atlas_warp site
+    stop when menu != "atlas" || !atlas_can_warp || warp_ticks > 0
+    landing = null
+    south_offset = site.kind == "checkpoint" ? 30 : 34
+    for offset in [[0,south_offset],[34,0],[-34,0],[0,-34],[0,62],[62,0],[-62,0],[0,-62]]:
+        x = site.x + offset[0]
+        y = site.y + offset[1]
+        clear = x >= 48 && x <= world_width-48 && y >= 100 && y <= world_height-40
+        for wall in walls:
+            if x > wall.x-11 && x < wall.x+wall.w+11 && y > wall.y-8 && y < wall.y+wall.h+8:
+                clear = false
+                break
+        if clear:
+            landing = [x,y]
+            break
+    if landing == null:
+        call close_atlas
+        notice = site.kind == "checkpoint" ? "The restoration stone is blocked." : "The waystone is blocked."
+        notice_ticks = 190
+        call refresh_hud
+        stop
+    call cancel_tool
+    story_active = false
+    chat_ticks = 0
+    guarding = false
+    dodge_ticks = 0
+    sword_ticks = 0
+    call cancel_charged_sword
+    hurt_ticks = 0
+    moving = false
+    player_walk_blend = 0
+    warp_destination = {"x":landing[0],"y":landing[1],"name":site.name}
+    warp_ticks = warp_departure_ticks + warp_arrival_ticks
+    sound.play "warp_gather"
+    call close_atlas
+
+action advance_warp:
+    warp_ticks -= 1
+    if warp_ticks > warp_arrival_ticks:
+        pip.x += (player.x-26-pip.x)*0.22
+        pip.y += (player.y-11-pip.y)*0.22
+    if warp_ticks == 0:
+        warp_destination = null
+        player.alpha = 1
+        pip.alpha = 0.85
+    stop when warp_ticks != warp_arrival_ticks
+    player.x = warp_destination.x
+    player.y = warp_destination.y
+    call place_horse_near_player
+    pip.x = player.x-28
+    pip.y = player.y-8
+    camera_snap = true
+    invulnerable = max(invulnerable,45)
+    call locate_player
+    music_village = room == "village"
+    music_region = region
+    sound.play "warp_travel"
+    notice = "Arrived at " + warp_destination.name + "."
+    notice_ticks = 240
+    call select_music
+
+action pose_warp:
+    stop when warp_ticks <= 0
+    leaving = warp_ticks > warp_arrival_ticks
+    age = leaving ? warp_departure_ticks + warp_arrival_ticks - warp_ticks : warp_arrival_ticks - warp_ticks
+    light = leaving ? clamp((age-9)/12,0,1) : clamp(age/17,0,1)
+    ease = light*light*(3-2*light)
+    visibility = leaving ? 1-ease : ease
+    if leaving:
+        player.sprite = "wanderer/prize"
+        player.flip_x = false
+    player.alpha = visibility
+    pip.alpha = visibility*0.92
+    player.sx = 0.76+0.24*visibility
+    player.sy = 0.84+0.16*visibility
+    pip.sx = player.sx
+    pip.sy = player.sy
+    player.rot = 0.07*sin(age*20)*(1-visibility)
+
+action warp_effects:
+    stop when warp_ticks <= 0
+    leaving = warp_ticks > warp_arrival_ticks
+    age = leaving ? warp_departure_ticks + warp_arrival_ticks - warp_ticks : warp_arrival_ticks - warp_ticks
+    progress = age / (leaving ? warp_departure_ticks : warp_arrival_ticks)
+    glow = leaving ? min(1,0.24+progress*1.45) : 1-progress
+    center_x = player.x-12
+    center_y = player.y-19
+    lighting.push({"sprite":"glow/rebirth","id":"warp_glow","x":center_x,"y":center_y-8,
+        "scale":1+glow*0.45,"alpha":glow*0.68})
+    effects.push({"kind":"ellipse","id":"warp_ring","x":center_x,"y":player.y+3,
+        "rx":18+progress*39,"ry":5+progress*12,"stroke":"#b9fff0","width":2,"alpha":glow*0.68})
+    spread = leaving ? 45-progress*28 : 12+progress*49
+    for i in range(0,18):
+        angle = age*17+i*56
+        radius = spread+(i%3)*6
+        lift = (i%6)*7+(leaving ? progress*32 : -progress*9)
+        x = center_x+cos(angle)*radius
+        y = center_y+sin(angle)*radius*0.38-lift
+        effects.push({"kind":"line","id":"warp_swirl","x1":x,"y1":y,
+            "x2":center_x+cos(angle-25)*radius,"y2":center_y+sin(angle-25)*radius*0.38-lift+3,
+            "stroke":i%3 == 0 ? "#fff0b4" : "#94efda","width":1+i%3,"alpha":glow*(0.38+(i%3)*0.16)})
+    if leaving && age < 20:
+        fade = min(1,(20-age)/6)
+        y = player.y-54-age*0.65
+        lighting.push({"sprite":"glow","id":"warp_stone_glow","x":player.x,"y":y,"scale":0.95+progress*0.56,"alpha":fade*glow})
+        item_art.push({"sprite":"item/warp_stone","id":"warp_raised_stone","x":player.x,"y":y,"scale":0.68+progress*0.32,
+            "rot":sin(age*17)*0.15,"alpha":fade})
+
+@Sound/warp_gather
+wave = triangle
+freq = 346 -> 697
+attack = 43ms
+duration = 340ms
+volume = 0.09
+
+@Sound/warp_travel
+wave = sine
+sequence = A4:75ms, E5:90ms, B5:135ms, E6:220ms
+volume = 0.11
+
+@Sprite/item/warp_stone
+size = [46, 56]
+origin = [23, 28]
+defs:
+    glass = linear(8 9 -> 38 48, #e6fff0 0, #79cbbf 0.38, #477aa0 1)
+shapes:
+    path "M 23 3 L 37 13 L 41 31 L 30 49 L 16 52 L 6 38 L 7 18 Z" fill=glass stroke=#b6e4dc/2
+    path "M 23 3 L 21 19 L 7 18 M 37 13 L 30 26 L 41 31 M 16 52 L 21 38 L 30 49" fill=none stroke=#4c8e96/2
+    path "M 29 19 Q 17 13 14 26 Q 12 37 23 38 Q 33 38 31 29 Q 30 23 23 25 L 21 29 M 22 23 L 20 30 L 27 30" fill=none stroke=#fff4bb/2.4 cap=round
+
+@Sprite/warp/stairs
+extends = grove/stairs
+shapes:
+    path "M 13 30 Q 39 42 59 35 Q 74 31 93 39 M 18 54 Q 42 63 64 56 Q 78 52 87 58" fill=none stroke=#84c9c7/2 opacity=0.74
+    circle 13 19 3 fill=#a7f1e6
+    circle 91 19 3 fill=#a7f1e6
+
+@Sprite/warp/stairs/up
+extends = grove/stairs/up
+shapes:
+    circle 13 19 3 fill=#a7f1e6
+    circle 91 19 3 fill=#a7f1e6
+
+@Sprite/warp/reliquary
+size = [148, 126]
+origin = [74, 100]
+shapes:
+    ellipse 74 99 68 17 fill=#17313c opacity=0.6
+    path "M 17 101 L 18 47 L 40 18 L 74 7 L 108 18 L 130 46 L 131 101 L 112 100 L 110 53 L 90 32 L 74 26 L 58 32 L 38 53 L 36 100 Z" fill=#576f76 stroke=#a0bdb7/2
+    path "M 24 81 V 53 L 45 26 M 123 81 V 53 L 104 26" fill=none stroke=#7fb6b4/4
+    path "M 74 10 L 84 19 L 74 28 L 64 19 Z" fill=#9cccbe stroke=#d3eee2/1.5

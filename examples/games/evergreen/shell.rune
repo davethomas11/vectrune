@@ -1,0 +1,228 @@
+@Page/evergreen_shell
+title = The Last Light of Evergreen
+logic = evergreen_shell
+style = evergreen_shell
+view:
+    main .cabinet:
+        header:
+            h1 "The Last Light of Evergreen"
+        div .toolbar:
+            button .primary data-sprite2d-action=continue_journey "Begin / Continue"
+            button data-sprite2d-action=show_title "Title / T"
+            button data-sprite2d-action=request_reset "New game / R"
+            button data-sprite2d-action=toggle_satchel "Satchel / I"
+            button data-sprite2d-action=toggle_atlas "Atlas / N"
+            button data-sprite2d-pause=true "Pause / P"
+            button data-sprite2d-mute=true "Sound / U"
+            button data-sprite2d-fullscreen=true "Fullscreen / F"
+        div .stage:
+            canvas data-rune-sprite2d=true width=960 height=640 tabindex=0 aria-label="Evergreen adventure. WASD or arrows move, Space sword, E interact, Shift dodge, X item, Q cycle tools. Enter begins or continues."
+        div .controls:
+            div .dpad role=group aria-label="Movement":
+                button .move-up data-sprite2d-input=up aria-label="Move up" "↑"
+                button .move-left data-sprite2d-input=left aria-label="Move left" "←"
+                button .move-down data-sprite2d-input=down aria-label="Move down" "↓"
+                button .move-right data-sprite2d-input=right aria-label="Move right" "→"
+            div .actions role=group aria-label="Actions":
+                button data-sprite2d-input=power "DODGE"
+                button data-sprite2d-input=roll "INTERACT"
+                button .primary data-sprite2d-input=fire "SWORD"
+                button data-sprite2d-input=tool "ITEM / X"
+                button data-sprite2d-input=guard "SHIELD / B"
+                button data-sprite2d-action=cycle_item "CYCLE / Q"
+                button data-sprite2d-action=drink_potion "POTION / H"
+                button data-sprite2d-action=cast_magic "CAST / C"
+                button data-sprite2d-action=whistle_for_horse "WHISTLE / L"
+        details .control-guide:
+            summary "Keyboard and gamepad controls"
+            dl:
+                dt "Move"
+                dd "WASD or arrows · Left stick"
+                dt "Sword"
+                dd "Space or J · Bottom face button"
+                dt "Interact"
+                dd "E or Z · Right face button"
+                dt "Dodge"
+                dd "Shift or K · Left face button"
+                dt "Use item"
+                dd "X · Top face button"
+                dt "Hold shield"
+                dd "B · Left stick click"
+                dt "Open satchel"
+                dd "I · Right trigger"
+                dt "Cycle item"
+                dd "Q · Left shoulder"
+                dt "Drink potion"
+                dd "H · Right shoulder"
+                dt "Cast spell"
+                dd "C · Left trigger"
+                dt "Call horse"
+                dd "L · D-pad Up"
+                dt "Switch spell"
+                dd "V or tap a spell in the satchel"
+                dt "Pause"
+                dd "P · Start"
+                dt "Toggle minimap"
+                dd "M"
+                dt "Open atlas"
+                dd "N · Right stick click"
+        div .notes:
+            section:
+                h2 "Dungeons & caves"
+                p "Landmarks appear on the map when you approach them. Press M to hide the minimap or N to inspect the atlas."
+            section:
+                h2 "Mirsklight Outfitters"
+                p "Follow the village's south trail to buy tools and potions. Open the satchel with I and use the equipped tool with X."
+            section:
+                h2 "Blacksmith"
+                p "Free the blacksmith from the Seed Vault to open his forge east of the south trail."
+            section:
+                h2 "Keepsakes"
+                p "Search stones for keepsakes and bring them to the villagers. Sharing their memories changes the ending."
+        footer:
+            p "Progress, gold and purchased tools save in this browser. New game asks before erasing progress; Title / T leaves your save intact."
+            p "Original art, story adaptation and music. Vectrune Games Source-Available License; see the included LICENSE.txt."
+
+@Logic/evergreen_shell
+state:
+    label = "Evergreen"
+
+@Style/evergreen_shell
+rules:
+    :root:
+        color-scheme = dark
+    *:
+        box-sizing = border-box
+    body:
+        margin = 0
+        background = radial-gradient(ellipse at 50% 0%, #243c3a 0%, #101e26 54%)
+        color = #eee1bc
+        font-family = ui-monospace, SFMono-Regular, Consolas, monospace
+    .cabinet:
+        max-width = 1016px
+        margin = auto
+        padding = clamp(12px, 3vw, 28px)
+    header:
+        padding-bottom = 12px
+        border-bottom = 1px solid #61746d
+    h1:
+        font-family = Georgia, serif
+        font-size = clamp(26px, 4.8vw, 44px)
+        font-weight = 400
+        margin = 8px 0
+    .toolbar:
+        display = flex
+        flex-wrap = wrap
+        gap = 8px
+        margin = 12px 0
+    .controls:
+        display = grid
+        grid-template-columns = repeat(auto-fit, minmax(min(100%, 175px), 1fr))
+        gap = 8px
+        margin-top = 14px
+    .dpad, .actions:
+        display = grid
+        grid-template-columns = repeat(3, minmax(0, 1fr))
+        gap = 4px
+        width = min(100%, 280px)
+    .actions:
+        justify-self = end
+    .move-up:
+        grid-column = 2
+        grid-row = 1
+    .move-left:
+        grid-column = 1
+        grid-row = 2
+    .move-down:
+        grid-column = 2
+        grid-row = 2
+    .move-right:
+        grid-column = 3
+        grid-row = 2
+    .dpad button:
+        font-size = 20px
+        padding = 4px
+    .actions button:
+        font-size = 10px
+        padding = 6px 2px
+    .control-guide:
+        margin-top = 12px
+        padding = 0 12px
+        border = 1px solid #5d7770
+        border-radius = 4px
+        background = #152e33
+    .control-guide summary:
+        min-height = 44px
+        padding = 14px 0
+        font-size = 12px
+        cursor = pointer
+    .control-guide summary:focus-visible:
+        outline = 2px solid #f2dfa6
+        outline-offset = 2px
+    .control-guide dl:
+        display = grid
+        grid-template-columns = minmax(70px, max-content) 1fr
+        gap = 8px 16px
+        margin = 0 0 14px
+        font-size = 12px
+        line-height = 1.5
+    .control-guide dd:
+        margin = 0
+        color = #bdcdb9
+    button:
+        font = inherit
+        font-size = 11px
+        min-height = 44px
+        padding = 10px 16px
+        color = #e7dcb6
+        border = 1px solid #5d7770
+        border-radius = 4px
+        background = #1b3539
+        cursor = pointer
+        touch-action = none
+    button:hover, button[aria-pressed="true"]:
+        background = #355653
+    button.primary:
+        background = #e6d6a5
+        color = #203735
+    button.primary:hover, button.primary[aria-pressed="true"]:
+        background = #f7e7b8
+    button:focus-visible, canvas:focus-visible:
+        outline = 2px solid #f2dfa6
+        outline-offset = 3px
+    .stage:
+        border = 1px solid #7c9483
+        background = #0b1c28
+        box-shadow = 0 16px 40px #0006
+        display = flex
+        justify-content = center
+        align-items = center
+    .stage:fullscreen:
+        background = #10231f
+        border = 0
+    canvas:
+        display = block
+        width = 100%
+        max-width = 960px
+        height = auto
+        aspect-ratio = 3 / 2
+        touch-action = none
+    .notes:
+        display = grid
+        grid-template-columns = repeat(auto-fit, minmax(220px, 1fr))
+        gap = 24px
+        margin-top = 28px
+        border-top = 1px solid #47604c
+        padding-top = 20px
+    h2:
+        font-family = Georgia, serif
+        font-size = 19px
+        font-weight = 400
+        color = #e6d6a5
+    p:
+        font-size = 12px
+        line-height = 1.8
+        color = #a7b79e
+    footer:
+        margin-top = 24px
+        border-top = 1px solid #47604c

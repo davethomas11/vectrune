@@ -1,0 +1,89 @@
+@Logic/evergreen
+state:
+    pickup_ticks = 0
+    pickup_sprite = ""
+    pickup_life_slot = -1
+    pickup_hold_ticks = 36
+    pickup_fly_ticks = 16
+    pickup_pop_ticks = 12
+
+action start_pickup(sprite, life_slot):
+    pickup_sprite = sprite
+    pickup_life_slot = life_slot
+    pickup_ticks = pickup_hold_ticks + (life_slot >= 0 ? pickup_fly_ticks + pickup_pop_ticks : 0)
+    call cancel_tool
+    call cancel_charged_sword
+    guarding = false
+    sword_ticks = 0
+    dodge_ticks = 0
+    sword_buffer = 0
+    dodge_buffer = 0
+    hurt_ticks = 0
+    sound.play "pickup_fanfare"
+    call burst player.x, player.y - 48, "#f8ebb2"
+
+action pickup_hud:
+    stop when pickup_ticks <= 0 || status != "playing"
+    x = 480 + (player.x - camera.x - 480) * camera.zoom
+    y = 320 + (player.y - camera.y - 320) * camera.zoom - 64 * camera.zoom
+    age = pickup_hold_ticks + (pickup_life_slot >= 0 ? pickup_fly_ticks + pickup_pop_ticks : 0) - pickup_ticks
+    if pickup_life_slot >= 0 && pickup_ticks <= pickup_pop_ticks:
+        progress = 1 - pickup_ticks / pickup_pop_ticks
+        hud.push({"kind":"ring","id":"pickup_life_pop","x":710+pickup_life_slot*20,"y":57,
+            "r":8+progress*11,"stroke":"#f6f0ac","width":2,"alpha":1-progress})
+        stop
+    t = 0
+    scale = 1.2
+    if pickup_life_slot >= 0:
+        t = clamp((age - pickup_hold_ticks) / pickup_fly_ticks, 0, 1)
+        t = t*t*(3-2*t)
+        x += (710 + pickup_life_slot*20 - x)*t
+        y += (57 - y)*t - 21*sin(t*180)
+        scale = 1.4 - 0.4*t
+    rise = max(0, 1-age/9)
+    y += 19*rise*rise
+    shine = 0.65 + 0.22*sin(age*14)
+    hud.push({"sprite":"glow","id":"pickup_glow","x":x,"y":y,"scale":1.35-t*0.75,"alpha":shine})
+    hud.push({"sprite":pickup_sprite,"id":"pickup_reward","x":x,"y":y,"scale":scale,"rot":0.09*sin(age*9)})
+    for i in [0,1,2,3]:
+        angle = i*90 + age*5
+        distance = (18+i%2*8)*(1-t*0.55)
+        hud.push({"kind":"circle","x":x+cos(angle)*distance,"y":y+sin(angle)*distance,
+            "r":1.6-t*0.6,"fill":"#fff3bd","alpha":shine})
+
+@Sound/pickup_fanfare
+wave = triangle
+sequence = G5:90ms, B5:90ms, D6:115ms, G6:235ms
+volume = 0.13
+
+@Sprite/wanderer/prize
+size = [48, 60]
+origin = [24, 48]
+defs:
+    cloak = linear(10 20 -> 37 46, #e6c78d 0, #b4935d 0.45, #72513d 1)
+    tunic = linear(16 23 -> 31 42, #769b81 0, #426952 0.55, #263e37 1)
+    skin = linear(16 8 -> 33 27, #ffe1b5 0, #e4b78d 0.6, #b47e64 1)
+    hair = linear(13 5 -> 31 21, #695044 0, #3e3033 1)
+shapes:
+    ellipse 24 50 17 5 fill=#071a2460
+    path "M 14 23 Q 24 18 35 24 L 42 44 Q 25 50 7 43 Z" fill=cloak stroke=#403d32/1
+    path "M 10 40 Q 23 45 39 40 L 42 44 Q 23 49 7 43 Z" fill=#d9b676
+    rect 16 39 7 13 rx=3 fill=#504139
+    rect 27 39 7 13 rx=3 fill=#504139
+    ellipse 18 52 6 3 fill=#302e31
+    ellipse 31 52 6 3 fill=#302e31
+    path "M 13 29 Q 5 22 6 10 L 10 5 L 15 7 L 13 14 L 20 23 M 34 29 Q 43 22 42 10 L 38 5 L 33 7 L 35 14 L 29 23" fill=cloak stroke=#555043/1.4
+    path "M 16 24 Q 24 20 32 25 L 35 41 Q 25 46 13 40 Z" fill=tunic stroke=#283c32/1
+    path "M 12 35 L 35 36 L 35 40 L 13 39 Z" fill=#705344
+    rect 24 36 5 5 rx=1 fill=#e8c98a
+    circle 12 6 4 fill=skin stroke=#83634c/1
+    circle 36 6 4 fill=skin stroke=#83634c/1
+    ellipse 24 16 10 11 fill=skin stroke=#5d4238/1
+    path "M 14 17 Q 12 6 23 4 Q 35 4 35 17 L 29 11 L 26 15 L 21 11 L 16 17 Z" fill=hair
+    circle 20 18 1.1 fill=#433836
+    circle 28 18 1.1 fill=#433836
+    path "M 21 22 Q 24 25 27 22" fill=none stroke=#805442/1.2 cap=round
+
+@Sprite/wanderer/prize/blue
+extends = wanderer/prize
+use_defs = blue_armor

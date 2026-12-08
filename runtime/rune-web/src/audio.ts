@@ -7,6 +7,8 @@ import type { SoundDefinition, MusicDefinition } from './types';
 import { audioSync } from './audio_sync';
 import { MusicClock } from './music_clock';
 import { compileMusicArrangement, type MusicArrangement } from './music_arrangement';
+import { playModeledVoice, validateVoice } from './voice_synth';
+import type { VoiceDefinition } from './types';
 
 let audioCtx: AudioContext | null = null;
 let stepIndex = 0;
@@ -60,6 +62,7 @@ function audioOutput(ctx: AudioContext): GainNode {
 
 const registeredSounds: Record<string, SoundDefinition> = {};
 const registeredMusic: Record<string, MusicDefinition> = {};
+const registeredVoices = new Map<string, VoiceDefinition>();
 const arrangements = new Map<string, MusicArrangement>();
 
 export function registerSounds(definitions?: Record<string, SoundDefinition>): void {
@@ -73,7 +76,16 @@ export function registerMusic(definitions?: Record<string, MusicDefinition>): vo
   if (!definitions) return;
   for (const [key, val] of Object.entries(definitions)) {
     const name = key.toLowerCase();
+    for (const voice of Object.values(val.voices ?? {})) {
+      validateVoice(voice);
+    }
+    for (const instrument of Object.values(val.instruments ?? {})) {
+      if (instrument.startsWith('voice:') && !Object.prototype.hasOwnProperty.call(val.voices ?? {}, instrument.slice(6).toLowerCase()))
+        throw new Error(`Unknown music voice: ${instrument}`);
+    }
     const arrangement = compileMusicArrangement(val, parseTrackPattern);
+    for (const [voiceName, voice] of Object.entries(val.voices ?? {}))
+      registeredVoices.set(voiceName.toLowerCase(), voice);
     if (arrangement) arrangements.set(name, arrangement);
     else arrangements.delete(name);
     registeredMusic[name] = arrangement ? { ...val, bars: arrangement.bars } : val;
@@ -438,6 +450,7 @@ interface MusicEffectsBus {
 }
 
 let activeMusicTrackName: string | null = null;
+let modeledVoiceTailEnd = 0;
 let musicSchedulerTimer: any = null;
 let musicMasterGain: GainNode | null = null;
 let musicEffectsBus: MusicEffectsBus | null = null;
@@ -895,6 +908,7 @@ function buildMusicEffectsBus(
 
 function startMusicAtBeat(ctx: AudioContext, trackName: string, startBeat: number,
   startTime = ctx.currentTime + 0.05, fade = 0): void {
+  modeledVoiceTailEnd = 0;
   const timing = musicTiming(trackName);
   const beat = Math.max(0, Math.min(timing.totalBeats - 0.000001, Number.isFinite(startBeat) ? startBeat : 0));
   for (const track of Object.values(tracksState)) {
@@ -942,6 +956,7 @@ export function stopMusic(): void {
     musicSchedulerTimer = null;
   }
   activeMusicTrackName = null;
+  modeledVoiceTailEnd = 0;
   musicPausedBeat = 0;
   isMusicPaused = false;
   tracksState = {};
@@ -1083,7 +1098,7 @@ function scheduleMusicTicks(): void {
   }
 
   // Scheduling the final note is not the end of its audible duration.
-  if (allFinished && !musicLoop && ctx.currentTime >= clock.timeAt(songTotalBeats)) {
+  if (allFinished && !musicLoop && ctx.currentTime >= Math.max(clock.timeAt(songTotalBeats), modeledVoiceTailEnd)) {
     stopMusic();
   }
 }
@@ -1117,6 +1132,11 @@ function scheduleTrackNote(
   });
 
   playTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride);
+  if (instrumentOverride?.startsWith('voice:') && activeMusicTrackName) {
+    const voice = registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()]
+      ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
+    if (voice) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + voice.envelope.release + .005);
+  }
 }
 
 function playTrackNote(
@@ -1180,10 +1200,17 @@ function playTrackNote(
     const freq = typeof p === 'number' ? p : parseNoteToFreq(p);
     if (freq <= 0) continue;
 
+    const inst = instrumentOverride || (channel === 'bass' ? 'triangle' : 'square');
+    if (inst.startsWith('voice:')) {
+      const name = inst.slice(6).toLowerCase();
+      const voice = (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name] : undefined)
+        ?? registeredVoices.get(name);
+      if (!voice) throw new Error(`Unknown music voice: ${name}`);
+      playModeledVoice(ctx, voice, freq, time, durationSec, destination, chordGainMultiplier);
+      continue;
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-
-    const inst = instrumentOverride || (channel === 'bass' ? 'triangle' : 'square');
 
     if (inst === 'brass' || inst === 'strings' || inst === 'bell') {
       // Portable voices: ordinary oscillators, filters and gain envelopes also

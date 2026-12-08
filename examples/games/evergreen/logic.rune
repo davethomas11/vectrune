@@ -1,0 +1,1413 @@
+@Logic/evergreen
+state:
+    status = "map"
+    menu = "title"
+    menu_choice = 0
+    menu_held = false
+    menu_return_status = "map"
+    menu_return_menu = "title"
+    profile = {
+        "memories": 0,
+        "threads": [false, false, false, false, false],
+        "secrets": [false, false, false, false, false],
+        "ending": "",
+        "final_complete": false,
+        "gold": 12,
+        "gear": [false, false, false, false],
+        "bombs": 0,
+        "arrows": 0,
+        "caves": [false, false, false],
+        "treasures": [false, false, false],
+        "potions": 0,
+        "smith_rescued": false,
+        "troll_down": false,
+        "shield": false,
+        "blue_armor": false,
+        "opening_seen": false,
+        "map_known": [""],
+        "spells": [false, false],
+        "spell": 0,
+        "glowdust": 0,
+        "reach_cache": false,
+        "lost_ruby": 0,
+        "field_caches": [false,false,false,false],
+        "restored": [false, false, false, false, false],
+        "boss_crystals": [false, false, false, false, false, false],
+        "grove_chest": false,
+        "warp_stone": false,
+        "riz_necklace": false,
+        "pond_crystal": false,
+        "horse_rescued": false,
+        "checkpoints": [false, false, false, false, false, false, false, false],
+        "active_checkpoint": -1
+    }
+    room = "village"
+    region = 0
+    camera = {"x": 0, "y": 0, "zoom": 1}
+    player = {"sprite": "wanderer", "x": 470, "y": 360, "visible": true}
+    pip = {"sprite": "pip", "x": 440, "y": 350, "visible": true}
+    hp = 3
+    max_hp = 3
+    last_memory = 0
+    clock = 0
+    face_x = 0
+    face_y = 1
+    player_turn_angle = 90
+    player_turn_step = 0
+    player_walk_blend = 0
+    player_directions = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]]
+    invulnerable = 0
+    sword_cd = 0
+    sword_ticks = 0
+    sword_buffer = 0
+    dodge_cd = 0
+    dodge_ticks = 0
+    dodge_landing_ticks = 0
+    dodge_buffer = 0
+    dodge_x = 0
+    dodge_y = 1
+    footstep_distance = 0
+    use_held = false
+    power_held = false
+    fire_held = false
+    notice = ""
+    notice_ticks = 0
+    hint = ""
+    interaction_label = ""
+    interaction_lantern = -1
+    journal = "A bridge without a river. A face without a name."
+    effects = []
+    hud = []
+    threads = 0
+    secret_count = 0
+    remaining = 0
+    choice = 0
+    ending_title = ""
+    ending_line = ""
+    ending_detail = ""
+    swing_x = 0
+    swing_y = 1
+    swing_id = 0
+    swing_direction = 1
+    swing_angle = 0
+    equipment = []
+    sword_effects = []
+    chat_ticks = 0
+    chat_name = ""
+    chat_text = ""
+    chat_x = 0
+    chat_y = 0
+    boss_music = false
+    hitstop = 0
+    hurt_ticks = 0
+    hurt_x = 0
+    hurt_y = -1
+
+action initialize:
+    call migrate_items
+    call build_world
+    call prepare_creatures
+    call refresh_hud
+
+action start:
+    call migrate_items
+    if menu == "satchel":
+        call close_satchel
+        stop
+    if menu == "atlas":
+        call close_atlas
+        stop
+    if menu == "shop":
+        call buy_item menu_choice
+        stop
+    if menu == "reset":
+        call cancel_reset
+        stop
+    if status == "cinematic" && menu == "":
+        call next_story
+        story_held = true
+        call refresh_hud
+        stop
+    if status == "playing" && story_active && story_kind == "arrival":
+        story_active = false
+        call select_music
+        call refresh_hud
+        stop
+    stop when status == "playing" || (status == "map" && menu == "")
+    returning_from_defeat = status == "fallen"
+    menu = ""
+    call reset_magic
+    guarding = false
+    shield_flash = 0
+    shield_recoil = 0
+    pip_attack_cd = 0
+    menu_choice = 0
+    menu_held = true
+    status = "playing"
+    room = "village"
+    call cancel_horse_call
+    final_dungeon = false
+    cave_active = false
+    cellar_region = -1
+    cellar_upper = null
+    grove_chest_ticks = 0
+    grove_chest_zoom_out_ticks = 0
+    pickup_ticks = 0
+    entry_ticks = 0
+    entry_fade_ticks = 0
+    entry_target = null
+    warp_ticks = 0
+    warp_destination = null
+    if profile.ending != "":
+        profile.final_complete = true
+    call update_capacity
+    hp = max_hp
+    invulnerable = 90
+    sword_cd = 0
+    dodge_cd = 0
+    dodge_ticks = 0
+    dodge_landing_ticks = 0
+    sword_ticks = 0
+    call cancel_charged_sword
+    footstep_distance = 0
+    dodge_buffer = 0
+    sword_buffer = 0
+    hitstop = 0
+    hurt_ticks = 0
+    fallen_ticks = 0
+    shake_ticks = 0
+    rebirth_ticks = 0
+    item_cd = 0
+    item_held = false
+    projectiles = []
+    call cancel_tool
+    item_trails = []
+    pond_marks = []
+    drops = []
+    blasts = []
+    chat_ticks = 0
+    hazards = []
+    sparks = []
+    impacts = []
+    remnants = []
+    floor_dust = []
+    pip_trail = []
+    tree_heal_ticks = 0
+    ending_ticks = 0
+    swing_id = 0
+    face_x = 0
+    face_y = 1
+    player_turn_angle = 90
+    player_turn_step = 0
+    player_walk_blend = 0
+    moving = false
+    swing_x = 0
+    swing_y = 1
+    journal = "A bridge without a river. A face without a name."
+    use_held = false
+    power_held = false
+    fire_held = false
+    pip.visible = true
+    pip.alpha = 1
+    player.alpha = 1
+    call build_world
+    call prepare_creatures
+    notice = returning_from_defeat ? "You lost " + fallen_gold + " gold. Pip brings you back to Mirsklight." : "Pip is ready to travel."
+    notice_ticks = 300
+    music_track = ""
+    music_village = true
+    music_region = 0
+    music_candidate = -1
+    music_boundary_ticks = 0
+    story_active = false
+    call place_at_restoration_point returning_from_defeat
+    call place_horse_near_player
+    if returning_from_defeat:
+        rebirth_x = player.x
+        rebirth_y = player.y
+        rebirth_ticks = rebirth_duration
+        sound.play "rebirth"
+    if !profile.opening_seen:
+        profile.opening_seen = true
+        call begin_story "arrival"
+    call select_music
+    call refresh_hud
+
+action travel(destination, next_region):
+    horse_mounted = false
+    horse_pull_ticks = 0
+    call cancel_horse_call
+    if story_kind == "arrival":
+        story_active = false
+    call migrate_items
+    call reset_magic
+    guarding = false
+    shield_flash = 0
+    shield_recoil = 0
+    pip_attack_cd = 0
+    call cancel_tool
+    item_trails = []
+    pond_marks = []
+    projectiles = []
+    drops = []
+    blasts = []
+    rebirth_ticks = 0
+    grove_chest_ticks = 0
+    grove_chest_zoom_out_ticks = 0
+    pickup_ticks = 0
+    entry_ticks = 0
+    entry_fade_ticks = 0
+    entry_target = null
+    warp_ticks = 0
+    warp_destination = null
+    music_region = next_region
+    chat_ticks = 0
+    room = destination
+    if destination != "dungeon":
+        cave_active = false
+        cellar_region = -1
+        cellar_upper = null
+        final_dungeon = false
+    hazards = []
+    music_village = destination == "village"
+    region = next_region
+    invulnerable = 60
+    dodge_ticks = 0
+    dodge_landing_ticks = 0
+    sword_ticks = 0
+    call cancel_charged_sword
+    footstep_distance = 0
+    player_turn_angle = (atan2(face_y, face_x) + 360) % 360
+    player_turn_step = 0
+    player_walk_blend = 0
+    moving = false
+    dodge_buffer = 0
+    sword_buffer = 0
+    hitstop = 0
+    hurt_ticks = 0
+    boss_music = false
+    call build_world
+    call prepare_creatures
+    call select_music
+    if room == "dungeon" && !cave_active && !final_dungeon:
+        story_active = false
+        call speak "Pip", pip_lines[region], pip.x, pip.y, 300
+    call refresh_hud
+
+action tick(input):
+    clock += 1
+    if horse_transfer != null && clock-horse_transfer.start >= horse_transfer_duration:
+        horse_transfer = null
+    moving = false
+    if menu != "":
+        call cancel_charged_sword
+        fire_held = input.fire
+        call menu_tick input
+        call refresh_hud
+        stop
+    chat_ticks = max(0, chat_ticks - 1)
+    if chat_name != "Pip" && (abs(player.x - chat_x) > 110 || abs(player.y - chat_y) > 110):
+        chat_ticks = 0
+    cinematic_tick = status == "cinematic"
+    call advance_story input
+    if story_active && story_kind == "arrival":
+        call opening_hud
+        stop
+    if status == "fallen":
+        fallen_ticks = min(120, fallen_ticks+1)
+        if fallen_ticks == 15:
+            sound.play "defeat_mid"
+        if fallen_ticks == 30:
+            sound.play "defeat_low"
+        call age_presentation
+        call refresh_hud
+        stop
+    if cinematic_tick || status == "won":
+        call age_presentation
+        call refresh_hud
+        stop
+    if status == "map":
+        if input.left && choice > 0 && clock % 12 == 0:
+            choice -= 1
+        if input.right && choice < 2 && clock % 12 == 0:
+            choice += 1
+        if input.fire && !fire_held:
+            call finish choice
+        if input.roll && !use_held:
+            status = "playing"
+            call travel "village", 0
+        fire_held = input.fire
+        use_held = input.roll
+        call refresh_hud
+        stop
+    if status != "playing":
+        call refresh_hud
+        stop
+    call advance_tide
+    if entry_ticks > 0 || warp_ticks > 0:
+        if warp_ticks > 0:
+            call advance_warp
+        else:
+            call advance_walk_in
+        fire_held = input.fire
+        use_held = input.roll
+        power_held = input.power
+        item_held = input.tool
+        call age_presentation
+        call refresh_hud
+        stop
+    entry_fade_ticks = max(0,entry_fade_ticks-1)
+    if pickup_ticks > 0 || grove_chest_ticks > 0:
+        if grove_chest_ticks > 0:
+            call advance_grove_chest
+        else:
+            pickup_ticks -= 1
+        fire_held = input.fire
+        use_held = input.roll
+        power_held = input.power
+        item_held = input.tool
+        call age_presentation
+        call refresh_hud
+        stop
+    grove_chest_zoom_out_ticks = max(0, grove_chest_zoom_out_ticks - 1)
+    call age_presentation
+    if horse_mounted && (input.fire || input.tool || input.power || input.guard):
+        call dismount_horse
+    invulnerable = max(0, invulnerable - 1)
+    magic_cd = max(0, magic_cd - 1)
+    flash_ticks = max(0, flash_ticks - 1)
+    ward_ticks = max(0, ward_ticks - 1)
+    sword_cd = max(0, sword_cd - 1)
+    dodge_cd = max(0, dodge_cd - 1)
+    notice_ticks = max(0, notice_ticks - 1)
+    sword_buffer = max(0, sword_buffer - 1)
+    dodge_buffer = max(0, dodge_buffer - 1)
+    spin_buffer = max(0,spin_buffer-1)
+    if profile.riz_necklace:
+        call charge_sword input.fire
+    else if input.fire && !fire_held:
+        sword_buffer = 8
+    if input.power && !power_held:
+        dodge_buffer = 8
+    fire_held = input.fire
+    power_held = input.power
+    dodge_ready = dodge_buffer > 0 && dodge_cd == 0
+    if hitstop > 0 && !dodge_ready:
+        hitstop -= 1
+        call refresh_hud
+        stop
+    hitstop = 0
+    sword_ticks = max(0, sword_ticks - 1)
+    spin_ticks = max(0,spin_ticks-1)
+    dodge_landing_ticks = dodge_ticks == 1 ? 6 : max(0, dodge_landing_ticks - 1)
+    dodge_ticks = max(0, dodge_ticks - 1)
+    if ember_timer > 0:
+        ember_timer -= 1
+        if ember_timer == 0 && !puzzle:
+            sound.play "lantern_douse"
+            for control in puzzle_controls:
+                control.lit = false
+            notice = "The furnace cooled. Pump it again and dodge between the steam valves."
+            notice_ticks = 180
+    mx = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+    my = (input.down ? 1 : 0) - (input.up ? 1 : 0)
+    if mx != 0 || my != 0:
+        length = sqrt(mx * mx + my * my)
+        mx /= length
+        my /= length
+        face_x = mx
+        face_y = my
+    if dodge_ready:
+        call cancel_tool
+        dodge_buffer = 0
+        sword_buffer = 0
+        sword_ticks = 0
+        call cancel_charged_sword
+        dodge_ticks = 12
+        dodge_landing_ticks = 0
+        dodge_cd = 50
+        invulnerable = max(invulnerable, 18)
+        dodge_x = face_x
+        dodge_y = face_y
+        footstep_distance = 0
+        sound.play "dodge"
+    speed = horse_mounted ? horse_ride_speed : 2.7
+    if sword_ticks > 0:
+        speed *= 0.65
+    if spin_charge > 0 || spin_ticks > 0:
+        speed *= 0.87
+    if tool_ticks > 0 && tool_kind == "bow":
+        speed *= 0.55
+    if dodge_ticks > 0:
+        mx = dodge_x
+        my = dodge_y
+        speed = 6
+    before_x = player.x
+    before_y = player.y
+    call move_player mx * speed, my * speed
+    call locate_player
+    call check_restoration_contact before_x, before_y
+    call check_walk_in before_x, before_y
+    if entry_ticks > 0:
+        call refresh_hud
+        stop
+    if dodge_ticks == 0 && (player.x != before_x || player.y != before_y):
+        stride_x = player.x - before_x
+        stride_y = player.y - before_y
+        footstep_distance += sqrt(stride_x * stride_x + stride_y * stride_y)
+        step_distance = horse_mounted ? horse_step_distance : 36
+        if footstep_distance >= step_distance:
+            footstep_distance -= step_distance
+            sound.play (horse_mounted ? "horse_step" : (room == "dungeon" ? "step_stone" : "step_earth"))
+    moving = player.x != before_x || player.y != before_y
+    call update_horse before_x,before_y
+    if moving && clock % (dodge_ticks > 0 ? 3 : 12) == 0:
+        floor_dust.push({"x": player.x, "y": player.y + 2, "life": 18})
+    pip.x += (player.x - face_x * 28 - pip.x) * 0.07
+    pip.y += (player.y - face_y * 28 - 8 - pip.y) * 0.07
+    pip.alpha = 0.8 + sin(clock * 2.9) * 0.15
+    player.alpha = invulnerable > 0 && clock % 10 < 4 ? 0.4 : 1
+    if spin_buffer > 0:
+        call spin_sword
+    else if (!profile.riz_necklace && input.fire) || sword_buffer > 0 || spin_swing_pending:
+        call sword
+    call resolve_sword
+    call resolve_spin
+    if input.tool && !item_held:
+        call use_item
+    item_held = input.tool
+    if input.roll && !use_held:
+        call interact
+    use_held = input.roll
+    if status == "playing" && grove_chest_ticks == 0:
+        guarding = profile.shield && input.guard && sword_ticks == 0 && spin_ticks == 0 && spin_charge == 0 && dodge_ticks == 0 && tool_ticks == 0
+        call update_pip_attack
+        call update_items
+    if status == "playing" && pickup_ticks == 0 && grove_chest_ticks == 0:
+        call update_enemies
+    if status == "playing" && pickup_ticks == 0 && grove_chest_ticks == 0:
+        call update_boss_patterns
+        call update_villagers
+        call select_music
+        call update_player_locomotion
+    call refresh_hud
+
+action update_player_locomotion:
+    target_x = face_x
+    target_y = face_y
+    if dodge_ticks > 0:
+        target_x = dodge_x
+        target_y = dodge_y
+    else if sword_ticks > 0:
+        target_x = swing_x
+        target_y = swing_y
+    else if tool_ticks > 0:
+        target_x = tool_x
+        target_y = tool_y
+    target_angle = (atan2(target_y, target_x) + 360) % 360
+    if dodge_ticks > 0 || sword_ticks > 0 || tool_ticks > 0:
+        player_turn_angle = target_angle
+        player_turn_step = 0
+        dodge_landing_ticks = 0
+        if sword_ticks > 0 && sword_ticks <= 6:
+            player_walk_blend = clamp(player_walk_blend + (moving ? 1 : -1), 0, 6)
+        else:
+            player_walk_blend = 0
+    else:
+        delta = (target_angle - player_turn_angle + 540) % 360 - 180
+        player_turn_step = clamp(delta, -32, 32)
+        player_turn_angle = (player_turn_angle + player_turn_step + 360) % 360
+        player_walk_blend = clamp(player_walk_blend + (moving ? 1 : -1), 0, 6)
+
+action move_player(dx, dy):
+    call move_actor player, dx, dy, 11
+
+action sword:
+    stop when status != "playing" || sword_cd > 0 || sword_ticks > 0 || spin_ticks > 0 || dodge_ticks > 0 || tool_ticks > 0
+    sword_cd = 28
+    sword_ticks = 24
+    sword_buffer = 0
+    swing_x = face_x
+    swing_y = face_y
+    swing_direction *= -1
+    swing_id += 1
+    if spin_swing_pending:
+        spin_swing_pending = false
+        spin_charge_armed = fire_held
+    sound.play "sword"
+
+action resolve_sword:
+    elapsed = 24 - sword_ticks
+    stop when sword_ticks == 0 || elapsed < 5 || elapsed > 12 || status != "playing"
+    for enemy in enemies:
+        dx = enemy.x - player.x
+        dy = enemy.y - player.y
+        distance = sqrt(dx * dx + dy * dy)
+        if enemy.visible
+            && enemy.last_swing != swing_id
+            && distance < (enemy.boss ? 85: 65)
+            && dx * swing_x + dy * swing_y > - 12:
+            enemy.last_swing = swing_id
+            hitstop = 2
+            damage = 1 + (profile.memories >= 3 ? 1 : 0)
+            call hit_enemy enemy, damage, swing_x, swing_y
+
+action update_enemies:
+    stop when status != "playing"
+    for enemy in enemies:
+        if enemy.visible && status == "playing" && enemy.phase != "casting":
+            before_x = enemy.x
+            before_y = enemy.y
+            dx = player.x - enemy.x
+            dy = player.y - enemy.y
+            distance = max(1, sqrt(dx * dx + dy * dy))
+            if (enemy.kind == "spitter" || enemy.kind == "wisp") && enemy.phase != "stunned":
+                call ranged_enemy enemy, dx, dy, distance
+            else if enemy.phase == "stunned":
+                enemy.timer -= 1
+                if enemy.timer <= 0:
+                    enemy.phase = "walk"
+            else if enemy.phase == "windup":
+                enemy.timer -= 1
+                if enemy.timer <= 0:
+                    enemy.phase = "charge"
+                    enemy.timer = enemy.boss ? 24 : 16
+            else if enemy.phase == "charge":
+                nx = clamp(enemy.x + enemy.vx, 60, world_width - 60)
+                ny = clamp(enemy.y + enemy.vy, room == "dungeon" ? 175 : 100, world_height - (room == "dungeon" ? 160 : 40))
+                blocked = false
+                for wall in walls:
+                    if nx > wall.x - 14
+                        && nx < wall.x + wall.w + 14
+                        && ny > wall.y - 12
+                        && ny < wall.y + wall.h + 12:
+                        blocked = true
+                if blocked:
+                    enemy.timer = 0
+                else:
+                    enemy.x = nx
+                    enemy.y = ny
+                enemy.timer -= 1
+                if enemy.timer <= 0:
+                    enemy.phase = "stunned"
+                    call begin_enemy_follow enemy, "charge", 18
+                    if enemy.boss:
+                        remembering = enemy.hp * 2 <= enemy.max_hp
+                        enemy.timer = blocked ? (remembering ? 54 : 68) : (remembering ? 36 : 48)
+                    else:
+                        enemy.timer = 40
+            else:
+                if distance < 250:
+                    nx = enemy.x + dx / distance * (enemy.boss ? 0.7 : 0.9)
+                    ny = enemy.y + dy / distance * (enemy.boss ? 0.7 : 0.9)
+                    blocked = false
+                    for wall in walls:
+                        if nx > wall.x - 14
+                            && nx < wall.x + wall.w + 14
+                            && ny > wall.y - 12
+                            && ny < wall.y + wall.h + 12:
+                            blocked = true
+                    if !blocked:
+                        enemy.x = nx
+                        enemy.y = ny
+                if distance < 150 && (!enemy.boss || enemy.pattern_timer > 1):
+                    enemy.phase = "windup"
+                    remembering = enemy.boss && enemy.hp * 2 <= enemy.max_hp
+                    enemy.timer = enemy.boss ? (remembering ? 36 : 45) : (enemy.kind == "bat" ? 23 : 32)
+                    charge_speed = enemy.boss ? (remembering ? 5.2 : 4.5) : (enemy.kind == "bat" ? 4.6 : (enemy.kind == "snake" ? 4.1 : 3.5))
+                    enemy.vx = dx / distance * charge_speed
+                    enemy.vy = dy / distance * charge_speed
+                    enemy.turn_angle = (atan2(dy, dx) + 360) % 360
+                    sound.play (enemy.boss ? "guardian_charge_warning" : "charge_warning")
+            if enemy.phase == "walk" && (enemy.x != before_x || enemy.y != before_y):
+                call record_enemy_step enemy, enemy.x - before_x, enemy.y - before_y
+            else:
+                enemy.walking = false
+            if enemy.walking || enemy.walk_blend > 0 || enemy.turn_step != 0
+                || (enemy.phase == "walk" && enemy.turn_angle != enemy.move_angle):
+                call ease_enemy_locomotion enemy
+            hit_distance = sqrt((player.x - enemy.x) * (player.x - enemy.x) + (player.y - enemy.y) * (player.y - enemy.y))
+            if hit_distance < (enemy.boss ? 32: 23)
+                && invulnerable == 0
+                && enemy.phase != "stunned"
+                && enemy.phase != "windup":
+                call burst player.x, player.y, "#e1ab98"
+                impact_x = player.x - enemy.x
+                impact_y = player.y - enemy.y
+                if impact_x == 0 && impact_y == 0 && enemy.phase == "charge":
+                    impact_x = enemy.vx
+                    impact_y = enemy.vy
+                counter_ready = shield_flash == 0
+                call hurt_player 1, impact_x, impact_y
+                if shield_blocked && counter_ready:
+                    call hit_enemy enemy, 1, face_x, face_y
+
+action interact:
+    if story_kind == "arrival":
+        story_active = false
+    call resolve_interaction false
+
+action resolve_interaction(preview):
+    interaction_label = ""
+    interaction_lantern = -1
+    stop when status != "playing"
+    if room != "dungeon":
+        if horse != null:
+            call horse_interact preview
+            stop when interaction_label != ""
+        if abs(player.x-smith_sign_x) < 45 && abs(player.y-smith_sign_y) < 42:
+            interaction_label = "Read the blacksmith's sign"
+            stop when preview
+            notice = profile.smith_rescued ? "Blacksmith found! Forge open east of the south trail." : "Blacksmith abducted. Tracks lead east of Mirsklight to the Seed Vault."
+            notice_ticks = 360
+            stop
+        if abs(player.x-forge_x) < 64 && abs(player.y-forge_y) < 54:
+            interaction_label = profile.smith_rescued ? "Browse the blacksmith's forge" : "Inspect the closed forge"
+            stop when preview
+            if profile.smith_rescued:
+                call open_forge
+            else:
+                notice = "The blacksmith was taken to the Seed Vault. Break the cave seal and defeat the troll."
+                notice_ticks = 300
+            stop
+        if abs(player.x - wizard_x) < 58 && abs(player.y - wizard_y) < 56:
+            interaction_label = "Enter the wizard tower"
+            stop when preview
+            call open_magic_shop
+            stop
+        if abs(player.x - reach_cache_x) < 55 && abs(player.y - reach_cache_y) < 48:
+            interaction_label = "Inspect the surveyor's chest"
+            stop when preview
+            call open_reach_cache
+            stop
+        field_cache_index = -1
+        for discovery, i in field_discoveries:
+            if abs(player.x - discovery.x) < 52 && abs(player.y - discovery.y) < 50:
+                field_cache_index = i
+                break
+        if field_cache_index >= 0:
+            call count_monster_guards "cache",field_cache_index
+            interaction_label = profile.field_caches[field_cache_index] ? "Read the cache note"
+                : (ward_guards > 0 ? "Ward active · Clear the echoes" : "Search the cache")
+            stop when preview
+            call search_field_cache field_cache_index
+            stop
+        if abs(player.x-shopkeeper_x) < 45 && abs(player.y-shopkeeper_y) < 46:
+            interaction_label = profile.lost_ruby == 2 ? "Return the lost ruby" : "Talk to the shopkeeper"
+            stop when preview
+            call talk_to_shopkeeper
+            stop
+        if abs(player.x-shop_x) < 65 && abs(player.y-shop_y) < 55:
+            interaction_label = profile.lost_ruby == 2 ? "Return the lost ruby"
+                : (profile.lost_ruby == 0 ? "Talk to the shopkeeper" : "Browse Mirsklight Outfitters")
+            stop when preview
+            if profile.lost_ruby == 0 || profile.lost_ruby == 2:
+                call talk_to_shopkeeper
+            else:
+                call open_shop
+            stop
+        for stone in waystones:
+            if abs(player.x - stone.x) < 60 && abs(player.y - stone.y) < 55:
+                interaction_label = "Read waystone"
+                stop when preview
+                notice = stone.text
+                notice_ticks = 420
+                call begin_story "road"
+                stop
+        nearby_villager = null
+        villager_distance = 45*45*2
+        for npc in npcs:
+            dx = player.x - npc.x
+            dy = player.y - npc.y
+            distance = dx*dx + dy*dy
+            if npc.present && abs(dx) < 45 && abs(dy) < 45 && distance < villager_distance:
+                nearby_villager = npc
+                villager_distance = distance
+        if nearby_villager != null:
+            villager_id = nearby_villager.id
+            interaction_label = villager_id >= 5 ? "Talk to " + nearby_villager.name : (profile.restored[villager_id] && profile.secrets[villager_id] && !profile.threads[villager_id]
+                ? "Share keepsake with " + villagers[villager_id]
+                : "Talk to " + villagers[villager_id])
+            stop when preview
+            call talk_to nearby_villager
+            stop
+        if abs(player.x - tree_x) < 70 && abs(player.y - tree_y - 18) < 65:
+            interaction_label = hp < max_hp ? "Rest at the Mirsklight tree" : "Listen at the Mirsklight tree"
+            stop when preview
+            call rest_at_tree
+            stop
+        for keepsake in keepsakes:
+            if keepsake.visible
+                && abs(player.x - keepsake.x) < 65
+                && abs(player.y - keepsake.y) < 55:
+                interaction_label = keepsake.revealed ? "Pick up keepsake" : "Search the stone"
+                stop when preview
+                if !keepsake.revealed:
+                    keepsake.revealed = true
+                    keepsake.sprite = "flower"
+                    notice = "Pip found a keepsake under the stone. E to pick it up."
+                else:
+                    profile.secrets[keepsake.region] = true
+                    keepsake.visible = false
+                    notice = "Share this keepsake with " + villagers[keepsake.region] + " in Mirsklight."
+                    sound.play "memory"
+                notice_ticks = 300
+                stop
+        if room == "village"
+            && abs(player.x - village_x - 188) < 70
+            && abs(player.y - village_y - 295) < 60:
+            interaction_label = "Look inside the cottage"
+            stop when preview
+            notice = profile.restored[0]
+                ? "Inside: photographs of you. You were here before you remembered."
+                : "A locked house. Your own handwriting is scratched on the door."
+            notice_ticks = 240
+            stop
+        if room == "village"
+            && abs(player.x - village_x - 660) < 90
+            && abs(player.y - village_y - 350) < 60:
+            interaction_label = "Inspect the bridge"
+            stop when preview
+            notice = profile.restored[1]
+                ? "The river is back. The bridge finally leads somewhere."
+                : "This bridge crosses a river that isn't here."
+            notice_ticks = 240
+            stop
+        stop when preview
+        notice = room == "village"
+            ? "The northern trail leads to Sunken Valley; the woods lie northwest."
+            : "Follow the paths. The small map marks dungeon entrances and Mirsklight."
+        notice_ticks = 240
+        stop
+    if cave_active:
+        if cellar_region >= 0:
+            call secret_cellar_interact preview
+        else:
+            call cave_interact preview
+        stop
+    if abs(player.x - 76) < 45 && abs(player.y - 354) < 50:
+        interaction_label = "Leave the dungeon"
+        stop when preview
+        call exit_dungeon
+        stop
+    call preview_dungeon_puzzle
+    if puzzle_target != null:
+        stop when preview
+        call use_puzzle_control puzzle_target
+        stop
+    if !puzzle:
+        lamp_index = -1
+        reach = 58
+        for lamp, i in lanterns:
+            dx = player.x - lamp.x
+            dy = player.y - lamp.y
+            distance = sqrt(dx * dx + dy * dy)
+            if !lamp.lit && distance < reach:
+                lamp_index = i
+                reach = distance
+        if lamp_index >= 0:
+            interaction_lantern = lamp_index
+            interaction_label = ["Light the west lantern", "Light the north lantern", "Light the east lantern"][lamp_index]
+            stop when preview
+            call light_lantern lamp_index
+            stop
+    call dungeon_interact preview
+
+action light_lantern(index):
+    stop when puzzle || region != 0 || room != "dungeon" || cave_active
+    if index != sequence:
+        sound.play "lantern_douse"
+        for lamp in lanterns:
+            lamp.lit = false
+        sequence = 0
+        notice = "The seeds fall silent. Start WEST, then NORTH, then EAST."
+        notice_ticks = 240
+        stop
+    lanterns[index].lit = true
+    sequence += 1
+    sound.play "lantern"
+    if sequence == 3:
+        call finish_dungeon_puzzle
+
+action restore_memory:
+    stop when cave_active
+    remaining = 0
+    for enemy in enemies:
+        if enemy.visible:
+            remaining += 1
+    if !puzzle || !trial_done || remaining > 0:
+        notice = !puzzle
+            ? "The altar sleeps. Solve the chamber puzzle first."
+            : (!trial_done ? "The altar sleeps. Open the tool seal in the gallery." : "The altar is guarded by " + remaining + " restless echoes.")
+        notice_ticks = 210
+        stop
+    if final_dungeon:
+        profile.final_complete = true
+        status = "cinematic"
+        call begin_story "keeper"
+        call select_music
+        call refresh_hud
+        stop
+    healed = !profile.restored[region]
+    if healed:
+        profile.restored[region] = true
+        profile.memories += 1
+        hp = max_hp
+        journal = discoveries[region]
+        last_memory = region
+        sound.play "memory"
+    call travel "village", 0
+    if healed:
+        status = "cinematic"
+        call begin_story "healing"
+    notice = journal
+    notice_ticks = 420
+    call refresh_hud
+
+action finish(selected):
+    stop when status != "map"
+    threads = 0
+    for thread in profile.threads:
+        if thread:
+            threads += 1
+    if selected == 2 && threads < 5:
+        notice = "Share all five keepsakes in Mirsklight. E returns; no choice is made."
+        notice_ticks = 300
+        stop
+    profile.ending = ["preserve", "restore", "share"][selected]
+    if selected != 0:
+        profile.restored = [true, true, true, true, true]
+        profile.memories = 5
+    ending_title =
+        ["A QUIET, INCOMPLETE WORLD", "THE WORLD REMEMBERS", "NO ONE CARRIES IT ALONE"][selected]
+    ending_line = [
+        "Pip stays. The Keeper rests beside a tree that still forgets.",
+        "Rivers and people return. Pip becomes a song in the leaves.",
+        "The memories find a home in everyone. Pip opens his eyes."
+    ][selected]
+    ending_detail = [
+        "You chose a small light. There is love here, even now.",
+        "You hold his memory gently. Nothing loved is truly gone.",
+        "'I'm still Pip,' he says. 'Can we go somewhere new?'"
+    ][selected]
+    pip.visible = selected != 1
+    status = "won"
+    ending_ticks = 0
+    tree_heal_ticks = selected == 0 ? 0 : 240
+    story_active = false
+    call travel "village", 0
+    pip.visible = selected != 1
+    call select_music
+
+action onKey(code):
+    if menu != "":
+        call menu_key code
+        call refresh_hud
+        stop
+    if status == "cinematic":
+        if code == "Enter" || code == "Space" || code == "KeyE" || code == "KeyJ":
+            call next_story
+            story_held = true
+        call refresh_hud
+        stop
+    stop when status != "map"
+    if code == "ArrowLeft" || code == "KeyA":
+        choice = max(0, choice - 1)
+    if code == "ArrowRight" || code == "KeyD":
+        choice = min(2, choice + 1)
+    if code == "Enter" || code == "Space" || code == "KeyJ":
+        call finish choice
+    if code == "KeyE" || code == "KeyZ":
+        status = "playing"
+        call travel "village", 0
+    if code == "Digit1":
+        call finish 0
+    if code == "Digit2":
+        call finish 1
+    if code == "Digit3":
+        call finish 2
+    call refresh_hud
+
+action onClick(x, y):
+    if menu != "":
+        call menu_click x, y
+        call refresh_hud
+        stop
+    if status == "cinematic":
+        call next_story
+        call refresh_hud
+        stop
+    stop when status != "map"
+    if x > 55 && x < 905 && y > 463 && y < 513:
+        status = "playing"
+        call travel "village", 0
+        stop
+    if y > 405 && y < 455:
+        if x > 55 && x < 325:
+            call finish 0
+        if x > 345 && x < 615:
+            call finish 1
+        if x > 635 && x < 905:
+            call finish 2
+    call refresh_hud
+
+action refresh_hud:
+    call update_dungeon
+    call animate_world
+    call discover_map_sites
+    call resolve_interaction true
+    threads = 0
+    secret_count = 0
+    remaining = 0
+    for thread in profile.threads:
+        if thread:
+            threads += 1
+    for secret in profile.secrets:
+        if secret:
+            secret_count += 1
+    for enemy in enemies:
+        if enemy.visible:
+            remaining += 1
+    hint = profile.memories == 0
+        ? "Follow the northwest trail to Hollow Grove, or explore any marked dungeon."
+        : "All six dungeons are open. Explore any root, or the Crown in the far southeast."
+    if room == "field":
+        hint = "Explore the connected world. E: enter a marked dungeon or search a keepsake."
+        if area_name == "Lantern Reach":
+            hint = "Follow the shore road. Reedwater Causeway leads back toward Mirsklight."
+    if room != "dungeon" && profile.memories == 5 && !profile.final_complete:
+        hint = crown_route_hint
+    if room == "dungeon" && !cave_active:
+        hint = final_dungeon ? crown_clue : clues[region]
+        if puzzle:
+            hint = remaining > 0
+                ? "Follow the open roots. Echoes remaining: " + remaining
+                : "E at the sanctum altar: restore this memory."
+            if !dungeon_sanctum_open:
+                for enemy in enemies:
+                    if enemy.visible && !enemy.boss:
+                        hint = "Clear the echo in " + chamber_names[region][floor(clamp(enemy.x, 0, 2879) / 960)] + " to open the sanctum."
+                        break
+                if !trial_done && dungeon_chamber == 1:
+                    hint = profile.gear[trial_tool] ? trial_instructions[trial_tool] : trial_sources[trial_tool]
+            else if dungeon_chamber == 1:
+                hint = "E: read the relief / rest at the spring. The guardian waits east."
+    if cellar_region == 0:
+        hint = "Defeat the snake and both bats to open the chest. The stairs lead back to Hollow Grove."
+    else if cellar_region == 1:
+        hint = "Settle the drowned echoes to open the chest. The stairs lead back to the Drowned Temple."
+    else if cellar_region == riz_region:
+        hint = profile.riz_necklace ? "Swing, keep holding SWORD until the charge shines, then release to spin."
+            : (riz_solved ? "The eastern chest holds the Necklace of Riz." : "Match the sun and moon stones to their sockets. E pushes a stone or uses the reset lever.")
+    else if cellar_region == whip_region:
+        hint = profile.pond_crystal ? "The west door leads back to the Mirror Sanctuary."
+            : "Deep water surrounds the crystal. Try a tool from shore."
+    else if cave_active:
+        hint = "E: leave by the west entrance / search the eastern chest. Settle the cave echoes first."
+    effects = []
+    sword_effects = []
+    call ambient_effects
+    call entry_approach_labels
+    call show_restoration_points
+    call draw_monster_wards
+    call rebirth_effects
+    call grove_chest_light
+    call draw_charged_sword
+    if sword_ticks > 0:
+        angle = swing_angle
+        for i in range(0, 8):
+            a = angle - i * 8 * swing_direction
+            b = a - 8 * swing_direction
+            ax = swing_x * cos(a) - swing_y * sin(a)
+            ay = swing_y * cos(a) + swing_x * sin(a)
+            bx = swing_x * cos(b) - swing_y * sin(b)
+            by = swing_y * cos(b) + swing_x * sin(b)
+            sword_effects.push(
+                {
+                    "kind": "poly",
+                    "points": [
+                        [player.x + ax * 22, player.y - 14 + ay * 22],
+                        [player.x + ax * 53, player.y - 14 + ay * 53],
+                        [player.x + bx * 53, player.y - 14 + by * 53],
+                        [player.x + bx * 22, player.y - 14 + by * 22]
+                    ],
+                    "fill": "#f4e4b5",
+                    "alpha": (24 - sword_ticks) >= 5 && sword_ticks >= 11 ? (1 - i / 8) * 0.45: 0
+                }
+            )
+    effects.push(
+        {
+            "kind": "circle",
+            "x": pip.x,
+            "y": pip.y - 6,
+            "r": 25 + sin(clock * 2.9) * 4,
+            "fill": "#e3e7a1",
+            "alpha": pip.visible ? 0.06 * pip.alpha: 0
+        }
+    )
+    call draw_dungeon_puzzle_effects
+    for lamp, i in lanterns:
+        effects.push(
+            {
+                "kind": "circle",
+                "x": lamp.x,
+                "y": lamp.y - 16,
+                "r": lamp.lit ? 23: 8,
+                "fill": lamp.lit ? "#ffe3a0": "#abc4a1",
+                "alpha": lamp.lit ? 0.3: 0.1
+            }
+        )
+        if i == interaction_lantern:
+            effects.push({"kind": "ring", "x": lamp.x, "y": lamp.y - 16, "r": 19, "stroke": "#f1dfac", "width": 2})
+        if lamp.lit && abs(player.x - lamp.x) < 65 && abs(player.y - lamp.y) < 65:
+            effects.push(
+                {
+                    "kind": "text",
+                    "x": lamp.x,
+                    "y": lamp.y + 23,
+                    "text": "LIT",
+                    "size": 11,
+                    "align": "center",
+                    "fill": "#e3dba7"
+                }
+            )
+    for enemy in enemies:
+        if enemy.visible && enemy.boss:
+            effects.push(
+                {
+                    "kind": "rect",
+                    "x": enemy.x - 32,
+                    "y": enemy.y - 95,
+                    "w": 64,
+                    "h": 5,
+                    "r": 2,
+                    "fill": "#21343c"
+                }
+            )
+            effects.push(
+                {
+                    "kind": "rect",
+                    "x": enemy.x - 32,
+                    "y": enemy.y - 95,
+                    "w": 64 * enemy.hp / enemy.max_hp,
+                    "h": 5,
+                    "r": 2,
+                    "fill": enemy.hp * 2 <= enemy.max_hp ? "#ed9875": "#e3b8ad"
+                }
+            )
+    hud = [
+        {"sprite": "journal/frame", "x": 0, "y": 0},
+        {
+            "kind": "text",
+            "x": 28,
+            "y": 24,
+            "text": "THE LAST LIGHT OF",
+            "size": 10,
+            "fill": "#96b39a"
+        },
+        {
+            "kind": "text",
+            "x": 28,
+            "y": 51,
+            "text": "EVERGREEN",
+            "size": 27,
+            "fill": "#f0e2b4",
+            "weight": "800"
+        },
+        {"kind": "text", "x": 390, "y": 34, "text": area_name, "size": 17, "fill": accent},
+        {
+            "kind": "text",
+            "x": 390,
+            "y": 58,
+            "text": "MEMORIES " + profile.memories + "/5   SHARED " + threads + "/5" + (room == "dungeon" && !cave_active && (final_dungeon ? profile.final_complete : profile.restored[region]) ? "   ·   CLEARED" : ""),
+            "size": 11,
+            "fill": "#a9c0a1"
+        },
+        {
+            "kind": "text",
+            "x": 926,
+            "y": 29,
+            "text": "LIGHT " + hp + "/" + max_hp,
+            "size": 12,
+            "align": "right",
+            "fill": "#e6c590"
+        },
+        {
+            "kind": "text",
+            "x": 28,
+            "y": 558,
+            "text": "PIP'S JOURNAL  /  KEEPSAKES " + secret_count + "/5",
+            "size": 10,
+            "fill": "#b3c398"
+        },
+        {
+            "kind": "text",
+            "x": 28,
+            "y": 585,
+            "text": notice_ticks > 0 ? notice: journal,
+            "size": 14,
+            "fill": "#eee1bc"
+        },
+        {"kind": "text", "x": 28, "y": 616, "text": hint, "size": 12, "fill": "#9cb7a3"},
+        {
+            "kind": "text",
+            "x": 925,
+            "y": 558,
+            "text": dodge_cd == 0 ? "DODGE READY": "DODGE RECOVERING",
+            "size": 10,
+            "align": "right",
+            "fill": "#b3c398"
+        },
+        {"kind": "rect", "x": 815, "y": 566, "w": 110, "h": 3, "fill": "#314a40"},
+        {"kind": "rect", "x": 815, "y": 566, "w": 110 * (1 - dodge_cd / 50), "h": 3, "fill": "#b3c398"}
+    ]
+    if interaction_label != "":
+        hud.push({"kind": "rect", "id": "interaction_prompt", "x": 324, "y": 543, "w": 452, "h": 28, "r": 4, "fill": "#2a4842", "stroke": "#829982", "width": 1})
+        hud.push({"kind": "rect", "x": 332, "y": 548, "w": 84, "h": 18, "r": 3, "fill": "#e6d6a5"})
+        hud.push({"kind": "text", "x": 374, "y": 557, "text": "E / INTERACT", "size": 10, "align": "center", "fill": "#203735"})
+        hud.push({"kind": "text", "x": 428, "y": 557, "text": interaction_label, "size": 13, "fill": "#f4e6bd"})
+    if hurt_ticks > 0:
+        for edge in [{"x":0,"y":80,"w":960,"h":5},{"x":0,"y":531,"w":960,"h":5},{"x":0,"y":80,"w":5,"h":456},{"x":955,"y":80,"w":5,"h":456}]:
+            hud.push(
+                {
+                    "kind": "rect",
+                    "id": "hurt_rim",
+                    "x": edge.x,
+                    "y": edge.y,
+                    "w": edge.w,
+                    "h": edge.h,
+                    "fill": "#e2a090",
+                    "alpha": hurt_ticks / 14 * 0.7
+                }
+            )
+    visible_crystals = max_hp - (pickup_ticks > pickup_pop_ticks && pickup_life_slot >= 0 ? 1 : 0)
+    for i in range(0, visible_crystals):
+        pop = pickup_ticks > 0 && i == pickup_life_slot ? max(0,sin(pickup_ticks/pickup_pop_ticks*180)) : 0
+        hud.push(
+            {
+                "sprite": i < hp ? "life/crystal": "life/empty",
+                "id": "life_crystal",
+                "x": 710 + i * 20,
+                "y": 57,
+                "scale": 1 + pop*0.55 + (i == hp - 1 && hurt_ticks > 0 ? sin(clock * 40) * 0.12 : 0)
+            }
+        )
+    call map_hud
+    call villager_hud
+    call dungeon_map
+    if room == "dungeon" && !cave_active && region == 1:
+        hud.push({"kind":"text","id":"temple_tide","x":480,"y":115,"align":"center","size":14,
+            "text":tide_ticks > 0 ? (tide_high ? "WATER RISING" : "WATER LOWERING")
+                : (tide_high ? "HIGH WATER  ·  NORTH BRIDGE" : "LOW WATER  ·  SOUTH CAUSEWAY"),"fill":"#c4e6df"})
+    if ember_timer > 0 && !puzzle:
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 115,
+                "text": "EMBERS: " + ceil(ember_timer / 60) + "s",
+                "size": 16,
+                "align": "center",
+                "fill": "#f2cb78"
+            }
+        )
+    if status == "ready" || (status == "fallen" && fallen_ticks >= 90):
+        hud.push({"kind": "rect", "x": 0, "y": 80, "w": 960, "h": 456, "fill": "#102824", "alpha": 0.8})
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 225,
+                "text": status == "ready" ? "THE LAST LIGHT OF EVERGREEN": (status == "fallen" ? "PIP WILL NOT FORGET YOU": ending_title),
+                "size": 29,
+                "align": "center",
+                "weight": "800",
+                "fill": "#efdfa8"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 276,
+                "text": status == "fallen" ? fallen_gold + " GOLD LOST   ·   " + profile.gold + " GOLD REMAINING" : "The world isn't dying. It is trying to forget.",
+                "size": 15,
+                "align": "center",
+                "fill": "#bdd0ad"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 310,
+                "text": status == "won" ? ending_detail: "You aren't chosen. You are simply someone who cares.",
+                "size": 14,
+                "align": "center",
+                "fill": "#bdd0ad"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 386,
+                "text": status == "ready" ? "ENTER / BEGIN: explore the northwest woods": "Press Enter to respawn",
+                "size": 15,
+                "align": "center",
+                "fill": "#f0d99c"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 428,
+                "text": "WASD move   SPACE sword   E interact   SHIFT dodge",
+                "size": 12,
+                "align": "center",
+                "fill": "#9bb49d"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 461,
+                "text": "Five memories. Five keepsakes. Three ways to let the light live.",
+                "size": 12,
+                "align": "center",
+                "fill": "#9bb49d"
+            }
+        )
+    if status == "map":
+        hud.push(
+            {
+                "kind": "rect",
+                "x": 24,
+                "y": 182,
+                "w": 912,
+                "h": 342,
+                "fill": "#142c29f5",
+                "stroke": "#b6bc8e",
+                "width": 1
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 220,
+                "text": "THE KEEPER'S LAST QUESTION",
+                "size": 25,
+                "align": "center",
+                "fill": "#efdfa8"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 262,
+                "text": "People broke the Evergreen. One person gave their life to contain it.",
+                "size": 14,
+                "align": "center",
+                "fill": "#c4d1b5"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 294,
+                "text": "Pip is that person's last memory. Restoring everything may erase him.",
+                "size": 14,
+                "align": "center",
+                "fill": "#c4d1b5"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 333,
+                "text": threads == 5 ? "But the village remembers. Nobody has to carry the past alone.": "Share five keepsakes with the village to discover another way.",
+                "size": 14,
+                "align": "center",
+                "fill": "#efdfa8"
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 375,
+                "text": "Arrows select / SWORD confirms / E returns to village",
+                "size": 12,
+                "align": "center",
+                "fill": "#9cb7a3"
+            }
+        )
+        for i in [0,1,2]:
+            hud.push(
+                {
+                    "kind": "rect",
+                    "x": 55 + i * 290,
+                    "y": 405,
+                    "w": 270,
+                    "h": 50,
+                    "fill": choice == i ? "#526b4e": "#243e36",
+                    "stroke": "#a6b78d",
+                    "width": choice == i ? 3: 1
+                }
+            )
+            hud.push(
+                {
+                    "kind": "text",
+                    "x": 190 + i * 290,
+                    "y": 431,
+                    "text": [
+                        "1  PRESERVE / PIP STAYS",
+                        "2  RESTORE / LET PIP GO",
+                        threads == 5 ? "3  SHARE / A NEW BEGINNING": "3  SHARE / NEED 5 THREADS"
+                    ][i],
+                    "size": 12,
+                    "align": "center",
+                    "fill": "#efdfa8"
+                }
+            )
+        hud.push(
+            {
+                "kind": "rect",
+                "x": 55,
+                "y": 463,
+                "w": 850,
+                "h": 50,
+                "fill": "#243e36",
+                "stroke": "#a6b78d",
+                "width": 1
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 488,
+                "text": "RETURN TO THE VILLAGE / NO CHOICE IS MADE",
+                "size": 12,
+                "align": "center",
+                "fill": "#c4d1b5"
+            }
+        )
+    call adventure_hud
+    call items_hud
+    call warp_effects
+    call magic_hud
+    call pickup_hud
+    call walk_in_hud
+    if menu != "":
+        call menu_hud
+    else if story_active && story_kind == "arrival":
+        call opening_hud
+    else if story_active && story_kind == "healing":
+        call memory_scene_hud

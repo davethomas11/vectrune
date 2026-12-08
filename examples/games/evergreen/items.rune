@@ -1,0 +1,1314 @@
+@Logic/evergreen
+state:
+    selected_item = 0
+    item_cd = 0
+    item_held = false
+    projectile_id = 0
+    projectiles = []
+    bomb_land_tick = 5
+    bomb_fuse_ticks = 78
+    bomb_blast_ticks = 36
+    drops = []
+    blasts = []
+    item_art = []
+    fallen_ticks = 0
+    fallen_gold = 0
+    cave_active = false
+    cave_index = 0
+    tool_ticks = 0
+    tool_kind = ""
+    tool_x = 0
+    tool_y = 1
+    bow_pending = false
+    item_trails = []
+    shop_x = 2153
+    shop_y = 2176
+    shopkeeper_x = 2250
+    shopkeeper_y = 2206
+    ruby_hint = "I left my ruby in a survey chest across Reedwater Causeway. Follow the south trail to Lantern Reach."
+    caves = [
+        {"x": 2740, "y": 1880, "name": "The Seed Vault"},
+        {"x": 2750, "y": 1350, "name": "The Ferryman's Cache"},
+        {"x": 4730, "y": 2430, "name": "The Eastern Watch"}
+    ]
+    item_names = ["BOMBS", "BOOMERANG", "BOW", "WHIP"]
+    item_icons = ["item/bomb", "item/boomerang", "item/bow", "item/whip"]
+    shop_magic = false
+    shop_forge = false
+    shop_last_slot = 3
+    outfitter_slots = [0,3,4,5]
+
+action migrate_items:
+    if profile.horse_rescued == null:
+        profile.horse_rescued = false
+    if profile.pond_crystal == null:
+        profile.pond_crystal = false
+    if profile.riz_necklace == null:
+        profile.riz_necklace = false
+    if profile.warp_stone == null:
+        profile.warp_stone = false
+    if profile.checkpoints == null:
+        profile.checkpoints = []
+    for slot in range(profile.checkpoints.length, 8):
+        profile.checkpoints.push(false)
+    if profile.active_checkpoint == null:
+        profile.active_checkpoint = -1
+    if profile.smith_rescued == null:
+        profile.smith_rescued = false
+    if profile.troll_down == null:
+        profile.troll_down = false
+    if profile.shield == null:
+        profile.shield = false
+    if profile.blue_armor == null:
+        profile.blue_armor = false
+    if profile.gold == null:
+        profile.gold = 12
+    if profile.gear == null:
+        profile.gear = []
+    for slot in range(profile.gear.length,item_names.length):
+        profile.gear.push(false)
+    # The ruby progresses from unmentioned to heard about, carried, and returned.
+    if profile.gear[0]:
+        profile.lost_ruby = 3
+    else if profile.lost_ruby == null:
+        profile.lost_ruby = 0
+    if profile.bombs == null:
+        profile.bombs = 0
+    if profile.arrows == null:
+        profile.arrows = 0
+    if profile.caves == null:
+        profile.caves = [false, false, false]
+    if profile.treasures == null:
+        profile.treasures = [false, false, false]
+    if profile.potions == null:
+        profile.potions = 0
+    if profile.opening_seen == null:
+        profile.opening_seen = true
+    if profile.spells == null:
+        profile.spells = [false, false]
+    if profile.spell == null:
+        profile.spell = 0
+    if profile.glowdust == null:
+        profile.glowdust = 0
+    if profile.field_caches == null:
+        profile.field_caches = [false,false,false,false]
+    if profile.reach_cache == null:
+        profile.reach_cache = false
+    if profile.restored == null:
+        profile.restored = [false, false, false, false, false]
+        for i in range(0,5):
+            profile.restored[i] = i < profile.memories
+    if profile.boss_crystals == null:
+        profile.boss_crystals = [false, false, false, false, false, false]
+        for i in range(0,5):
+            profile.boss_crystals[i] = profile.restored[i]
+        profile.boss_crystals[5] = profile.final_complete == true || profile.ending != ""
+    if profile.map_known == null || profile.map_known.length == 0 || profile.map_known[0] == "":
+        profile.map_known = ["briar"]
+        for i in range(0,5):
+            if profile.restored[i] || profile.boss_crystals[i]:
+                profile.map_known.push("dungeon_" + i)
+        for i in range(0, caves.length):
+            if profile.caves[i] || profile.treasures[i]:
+                profile.map_known.push("cave_" + i)
+        if profile.final_complete || profile.boss_crystals[5]:
+            profile.map_known.push("crown")
+        if profile.gear[0] || profile.gear[1] || profile.gear[2] || profile.potions > 0:
+            profile.map_known.push("shop")
+        if profile.spells[0] || profile.spells[1]:
+            profile.map_known.push("wizard")
+        if profile.reach_cache:
+            profile.map_known.push("reach_cache")
+
+action update_capacity:
+    max_hp = profile.pond_crystal ? 4 : 3
+    for collected in profile.boss_crystals:
+        if collected:
+            max_hp += 1
+
+action build_item_world:
+    call clear_item_approach shop_x,shop_y,215
+    all_landmarks.push({"sprite": "shop/stall", "x": shop_x, "y": shop_y, "scale": 1.55, "kind": "shop"})
+    all_landmarks.push({"sprite":"villager/merchant","x":shopkeeper_x,"y":shopkeeper_y,"kind":"shopkeeper"})
+    all_landmarks.push({"sprite": "shop/sign", "x": shop_x + 114, "y": shop_y - 18, "kind": "shop_sign"})
+    all_landmarks.push({"sprite": "shop/sign", "x": smith_sign_x, "y": smith_sign_y, "kind": "smith_sign"})
+    for cave, i in caves:
+        call clear_item_approach cave.x,cave.y,240
+        approach = {
+            "kind": "ellipse",
+            "x": cave.x,
+            "y": cave.y + 90,
+            "rx": 90,
+            "ry": 40,
+            "fill": "#b1b298",
+            "alpha": 0.13
+        }
+        call shift_shape approach,0,0
+        all_ground.push(approach)
+        all_landmarks.push({"sprite": "cave/arch", "x": cave.x, "y": cave.y, "kind": "cave"})
+        if !profile.caves[i]:
+            all_landmarks.push(
+                {
+                    "sprite": "cave/cracked",
+                    "x": cave.x,
+                    "y": cave.y + 72,
+                    "kind": "crack",
+                    "cave": i
+                }
+            )
+            all_walls.push({"x": cave.x - 90, "y": cave.y + 40, "w": 180, "h": 24, "kind": "crack", "cave": i})
+        all_walls.push({"x": cave.x - 100, "y": cave.y - 140, "w": 200, "h": 18})
+        all_walls.push({"x": cave.x - 100, "y": cave.y - 140, "w": 18, "h": 180})
+        all_walls.push({"x": cave.x + 82, "y": cave.y - 140, "w": 18, "h": 180})
+
+action clear_item_approach(x,y,radius):
+    clear_scenery = []
+    for decoration in all_scenery:
+        foliage = decoration.sprite == "tree" || decoration.sprite == "tree/heart" || decoration.sprite == "willow" || decoration.sprite == "willow/moon" || decoration.sprite == "dead_tree" || decoration.sprite == "pine" || decoration.sprite == "bush"
+        if !foliage
+            || abs(decoration.x - x) > radius
+            || abs(decoration.y - y) > radius
+            || decoration.id == "briar_tree":
+            clear_scenery.push(decoration)
+    all_scenery = clear_scenery
+
+action talk_to_shopkeeper:
+    if profile.lost_ruby == 2:
+        profile.lost_ruby = 3
+        call speak "Shopkeeper","My ruby! Thank you. I can sell you bombs now.",shopkeeper_x,shopkeeper_y,350
+        sound.play "memory"
+    else if profile.lost_ruby < 2:
+        profile.lost_ruby = 1
+        call speak "Shopkeeper",ruby_hint,shopkeeper_x,shopkeeper_y,440
+    else:
+        call speak "Shopkeeper","Need bombs or a refill? Have a look at the cart.",shopkeeper_x,shopkeeper_y,280
+    call refresh_hud
+
+action open_shop:
+    call open_catalog false
+
+action open_catalog(magic):
+    stop when status != "playing"
+    menu_return_status = status
+    menu_return_menu = ""
+    menu = "shop"
+    shop_magic = magic
+    shop_forge = false
+    shop_last_slot = 3
+    menu_choice = 0
+    menu_held = true
+    status = "map"
+    notice = magic ? "The wizard trades spells and glowdust for gold."
+        : (profile.lost_ruby < 3 ? "Bomb sales open when you return the shopkeeper's ruby." : "Bomb kits, refills and healing potions.")
+    call refresh_hud
+
+action close_shop:
+    stop when menu != "shop"
+    menu = ""
+    status = "playing"
+    use_held = true
+    call select_music
+    call refresh_hud
+
+action buy_item(index):
+    stop when menu != "shop"
+    if shop_magic:
+        call buy_magic index
+        stop
+    if shop_forge:
+        call buy_forge_item index
+        stop
+    if index < 0 || index >= outfitter_slots.length:
+        stop
+    index = outfitter_slots[index]
+    if index == 5:
+        call close_shop
+        stop
+    if index < 0 || index > 4:
+        notice = "Choose an item from the shop."
+        call refresh_hud
+        stop
+    if index == 0 && profile.lost_ruby < 3:
+        notice = "Return the shopkeeper's ruby before buying bombs."
+        call refresh_hud
+        stop
+    if index == 3 && !profile.gear[2]:
+        notice = "Buy a bow at the blacksmith before buying arrows."
+        call refresh_hud
+        stop
+    if (index == 0 && profile.bombs > 17) || (index == 3 && profile.arrows > 87):
+        notice = "Your pack is too full for another bundle. No gold was spent."
+        call refresh_hud
+        stop
+    if index == 4 && profile.potions >= 5:
+        notice = "Five potions fill the satchel. No gold was spent."
+        call refresh_hud
+        stop
+    cost = [profile.gear[0] ? 6: 12, 20, 28, 8, 10][index]
+    if profile.gold < cost:
+        notice = "Not enough gold. Settle echoes or search a cracked-wall cache."
+        call refresh_hud
+        stop
+    profile.gold -= cost
+    if index == 0:
+        profile.gear[0] = true
+        profile.bombs += 3
+        selected_item = 0
+    if index == 3:
+        profile.arrows += 12
+    if index == 4:
+        profile.potions += 1
+    notice = [
+        "Three bombs packed. Throw one beside a cracked wall.",
+        "Your boomerang returns and stuns echoes.",
+        "Bow equipped, with twelve arrows. Face your target and press X.",
+        "Twelve arrows packed.",
+        "Healing potion packed. H / POTION restores four crystals."
+    ][index]
+    sound.play "memory"
+    call refresh_hud
+
+action equip_item(index):
+    if menu == "shop":
+        call buy_item index
+        stop
+    stop when status != "playing"
+    if index < 0 || index >= item_names.length:
+        notice = "Choose a tool you own."
+        notice_ticks = 180
+        stop
+    if !profile.gear[index]:
+        notice = trial_sources[index]
+        notice_ticks = 180
+        stop
+    selected_item = index
+    notice = item_names[index] + " equipped. X / ITEM uses it; Q cycles tools."
+    notice_ticks = 180
+
+action equip_bombs:
+    call equip_item 0
+action equip_boomerang:
+    call equip_item 1
+action equip_bow:
+    call equip_item 2
+action cycle_item:
+    stop when status != "playing"
+    found = false
+    for offset in range(1,item_names.length+1):
+        candidate = (selected_item + offset) % item_names.length
+        if !found && profile.gear[candidate]:
+            call equip_item candidate
+            found = true
+    if !found:
+        notice = "Buy bombs at Mirsklight Outfitters or search Hollow Grove for the boomerang."
+        notice_ticks = 180
+
+action use_item:
+    stop when status != "playing" || item_cd > 0 || sword_ticks > 0 || spin_ticks > 0 || spin_charge > 0 || dodge_ticks > 0
+    if !profile.gear[selected_item]:
+        notice = trial_sources[selected_item]
+        notice_ticks = 180
+        stop
+    if (selected_item == 0 && profile.bombs == 0) || (selected_item == 2 && profile.arrows == 0):
+        notice = "Out of ammunition. Buy a refill at Mirsklight Outfitters."
+        notice_ticks = 180
+        stop
+    if selected_item == whip_slot:
+        call use_whip
+        stop
+    boomerang_out = false
+    for shot in projectiles:
+        if selected_item == 1 && shot.kind == "boomerang":
+            boomerang_out = true
+    if boomerang_out:
+        notice = "Wait for your boomerang to return."
+        notice_ticks = 120
+        stop
+    tool_kind = ["bomb", "boomerang", "bow"][selected_item]
+    tool_ticks = selected_item == 2 ? 20 : 16
+    tool_x = face_x
+    tool_y = face_y
+    if selected_item == 2:
+        profile.arrows -= 1
+        bow_pending = true
+        item_cd = 24
+        sound.play "bow_draw"
+        stop
+    projectile_id += 1
+    kind = ["bomb", "boomerang", "arrow"][selected_item]
+    projectiles.push(
+        {
+            "id": projectile_id,
+            "kind": kind,
+            "x": player.x + face_x * 32,
+            "y": player.y + face_y * 32,
+            "vx": face_x * (selected_item == 2 ? 9: 6),
+            "vy": face_y * (selected_item == 2 ? 9: 6),
+            "aim_x": face_x,
+            "aim_y": face_y,
+            "age": 0,
+            "life": selected_item == 0 ? bomb_fuse_ticks : 120,
+            "return_tick": profile.blue_armor ? 44 : 28,
+            "fetch": selected_item == 1 && profile.blue_armor,
+            "cargo": [],
+            "fuse_phase": 0,
+            "returning": false,
+            "visible": true
+        }
+    )
+    if selected_item == 0:
+        profile.bombs -= 1
+    item_cd = selected_item == 0 ? 30 : 20
+    if selected_item != 0:
+        sound.play "throw"
+
+action cancel_tool:
+    if bow_pending:
+        profile.arrows += 1
+    bow_pending = false
+    tool_ticks = 0
+    tool_kind = ""
+
+action drink_potion:
+    stop when status != "playing"
+    if profile.potions == 0:
+        notice = "No healing potions. Mirsklight Outfitters sells them for 10 gold."
+    else if hp >= max_hp:
+        notice = "Your crystals are full. The potion stays in your satchel."
+    else:
+        profile.potions -= 1
+        hp = min(max_hp,hp+4)
+        invulnerable = max(invulnerable,30)
+        notice = "Warm light returns to your crystals."
+        sound.play "heal"
+        call burst player.x, player.y, "#bfe7b0"
+    notice_ticks = 240
+    call refresh_hud
+
+action tool_equipment:
+    aim_angle = atan2(tool_y, tool_x)
+    angle = aim_angle * 0.01745329252
+    player.flip_x = tool_x < 0 && abs(tool_x) > abs(tool_y)
+    player.sprite = abs(tool_x) > abs(tool_y)
+        ? (tool_kind == "bow" ? "wanderer/bow_side": "wanderer/attack_side")
+        : (tool_y < 0 ? (tool_kind == "bow" ? "wanderer/bow_up": "wanderer/attack_up"): (tool_kind == "bow" ? "wanderer/bow": "wanderer/attack"))
+    if tool_x != 0 && tool_y != 0:
+        player.flip_x = tool_x < 0
+        player.sprite = (tool_kind == "bow" ? "wanderer/bow_" : "wanderer/attack_") + (tool_y < 0 ? "diagonal_up" : "diagonal_down")
+    player.rot = tool_kind == "bow" ? -sin(aim_angle)*0.035 : sin(tool_ticks*11.5)*0.08
+    if tool_kind == "bow":
+        equipment.push(
+            {
+                "sprite": bow_pending ? "item/bow/drawn": "item/bow",
+                "x": player.x + tool_x * 19,
+                "y": player.y - 20 + tool_y * 16,
+                "rot": angle,
+                "scale": 0.8,
+                "depth": player.y
+            }
+        )
+        if bow_pending:
+            equipment.push(
+                {
+                    "sprite": "item/arrow",
+                    "x": player.x + tool_x * (15 + (20 - tool_ticks) * 0.6),
+                    "y": player.y - 20 + tool_y * 15,
+                    "rot": angle,
+                    "scale": 0.75,
+                    "depth": player.y
+                }
+            )
+    else if tool_kind == "catch" || tool_ticks >= 12:
+        equipment.push(
+            {
+                "sprite": "item/" + (tool_kind == "catch" ? "boomerang": tool_kind),
+                "x": player.x + tool_x * 20,
+                "y": player.y - 23 + tool_y * 10,
+                "rot": angle,
+                "scale": 0.7,
+                "depth": player.y
+            }
+        )
+
+action hit_enemy(enemy, damage, dx, dy):
+    stop when !enemy.visible
+    call update_enemy_facing enemy
+    distance = sqrt(dx * dx + dy * dy)
+    enemy.hit_x = distance > 0 ? dx / distance : 0
+    enemy.hit_y = distance > 0 ? dy / distance : 0
+    enemy.hit_ticks = 12
+    angle = atan2(dy, dx)
+    impacts.push(
+        {
+            "x": enemy.x,
+            "y": enemy.y - (enemy.boss ? 45: 22),
+            "life": 18,
+            "damage": damage,
+            "angle": angle
+        }
+    )
+    sound.play (enemy.boss ? "guardian_impact" : "impact")
+    call burst enemy.x, enemy.y, "#f3dda1"
+    shake_ticks = 5
+    enemy.hp -= damage
+    call move_actor enemy, dx*20, dy*20, 14
+    if !enemy.boss:
+        enemy.phase = "stunned"
+        enemy.timer = 20
+        enemy.follow_ticks = 0
+    if enemy.hp <= 0:
+        enemy.visible = false
+        if enemy.kind == "troll":
+            profile.troll_down = true
+            notice = "The troll is down. Free the blacksmith in the east alcove."
+            notice_ticks = 300
+        drops.push({"x": enemy.x, "y": enemy.y, "value": enemy.boss ? 20: 4})
+        if enemy.boss:
+            crystal_slot = final_dungeon ? 5 : region
+            if !profile.boss_crystals[crystal_slot]:
+                drops.push({"kind": "life", "slot": crystal_slot, "x": enemy.x, "y": enemy.y})
+        remnants.push(
+            {
+                "sprite": enemy.base_sprite,
+                "base_sprite": enemy.base_sprite,
+                "kind": enemy.kind,
+                "x": enemy.x,
+                "y": enemy.y,
+                "origin_x": enemy.x,
+                "origin_y": enemy.y,
+                "hit_x": enemy.hit_x,
+                "hit_y": enemy.hit_y,
+                "facing_x": enemy.facing_x,
+                "facing_y": enemy.facing_y,
+                "life": enemy.boss ? 72: 24,
+                "max_life": enemy.boss ? 72: 24,
+                "boss": enemy.boss,
+                "alpha": 0.7,
+                "sx": 1,
+                "sy": 0.92,
+                "rot": enemy.hit_x * 0.20
+            }
+        )
+        sound.play "settle"
+        call burst enemy.x, enemy.y, "#b9d8c5"
+        if enemy.boss:
+            notice = "The echo rests. Collect its life crystal to carry more light."
+            notice_ticks = 210
+
+action hurt_player(amount, dx, dy, reflecting):
+    call check_shield dx, dy
+    if shield_blocked:
+        call shield_block reflecting
+        stop
+    stop when invulnerable > 0 || status != "playing"
+    if ward_ticks > 0:
+        ward_ticks = 0
+        invulnerable = 24
+        sound.play "ward_block"
+        call burst player.x, player.y, "#e8d599"
+        stop
+    hp = max(0, hp - amount)
+    call dismount_horse
+    call cancel_charged_sword
+    invulnerable = 75
+    if dx == null || dy == null || (dx == 0 && dy == 0):
+        dx = -face_x
+        dy = -face_y
+    impact_length = max(0.001, sqrt(dx * dx + dy * dy))
+    hurt_x = dx / impact_length
+    hurt_y = dy / impact_length
+    hurt_ticks = 14
+    dodge_landing_ticks = 0
+    shake_ticks = 8
+    if hp == 0:
+        call cancel_tool
+        fallen_gold = min(30, ceil(profile.gold / 4))
+        profile.gold -= fallen_gold
+        notice = "Defeated. You lost " + fallen_gold + " gold."
+        notice_ticks = 240
+        status = "fallen"
+        fallen_ticks = 0
+        rebirth_ticks = 0
+        dodge_ticks = 0
+        sword_ticks = 0
+        chat_ticks = 0
+        story_active = false
+        projectiles = []
+        music.stop
+        sound.play "defeat_high"
+    else:
+        sound.play "hurt"
+
+action explode_bomb(shot):
+    call check_tool_trial "bomb", shot.x, shot.y
+    blasts.push({"x": shot.x, "y": shot.y, "life": bomb_blast_ticks})
+    sound.play "bomb"
+    for enemy in enemies:
+        dx = enemy.x-shot.x
+        dy = enemy.y-shot.y
+        distance = max(1, sqrt(dx*dx+dy*dy))
+        if distance < 96:
+            call hit_enemy enemy, 3, dx/distance, dy/distance
+    if room != "dungeon":
+        for cave, i in caves:
+            nearest_x = clamp(shot.x,cave.x-90,cave.x+90)
+            nearest_y = clamp(shot.y,cave.y+40,cave.y+64)
+            wall_distance = sqrt((shot.x-nearest_x)*(shot.x-nearest_x)+(shot.y-nearest_y)*(shot.y-nearest_y))
+            if !profile.caves[i] && wall_distance < 96:
+                profile.caves[i] = true
+                open_walls = []
+                for wall in walls:
+                    if wall.kind != "crack" || wall.cave != i:
+                        open_walls.push(wall)
+                walls = open_walls
+                for landmark in landmarks:
+                    if landmark.kind == "crack" && landmark.cave == i:
+                        landmark.visible = false
+                notice = cave.name + " opens. Step inside and search the chest."
+                notice_ticks = 300
+                call burst cave.x,cave.y+50,"#bdc3a0"
+
+action aim_reflected_shot(shot):
+    stop when shot.shooter_index == null
+    shooter = enemies[shot.shooter_index]
+    stop when shooter == null || !shooter.visible
+    dx = shooter.x - shot.x
+    dy = shooter.y - shot.y
+    distance = sqrt(dx * dx + dy * dy)
+    stop when distance < 0.001
+    speed = sqrt(shot.vx * shot.vx + shot.vy * shot.vy)
+    shot.vx = dx / distance * speed
+    shot.vy = dy / distance * speed
+
+action update_items:
+    item_cd = max(0, item_cd-1)
+    tool_ticks = max(0,tool_ticks-1)
+    if bow_pending && tool_ticks == 12:
+        projectile_id += 1
+        projectiles.push(
+            {
+                "id": projectile_id,
+                "kind": "arrow",
+                "x": player.x + tool_x * 32,
+                "y": player.y + tool_y * 32,
+                "vx": tool_x * 9,
+                "vy": tool_y * 9,
+                "age": 0,
+                "life": 120,
+                "returning": false,
+                "visible": true
+            }
+        )
+        bow_pending = false
+        sound.play "bow_release"
+    live_trails = []
+    for trail in item_trails:
+        trail.life -= 1
+        if trail.life > 0:
+            live_trails.push(trail)
+    item_trails = live_trails
+    live_shots = []
+    for shot in projectiles:
+        stop when status != "playing"
+        shot.age += 1
+        if shot.kind == "whip":
+            call update_whip_shot shot
+        else if shot.kind == "bomb":
+            if shot.age == bomb_land_tick:
+                sound.play "bomb_set"
+            if shot.age >= shot.life:
+                call explode_bomb shot
+                shot.visible = false
+            else:
+                call update_bomb_fuse shot
+        else:
+            return_tick = shot.return_tick == null ? 28 : shot.return_tick
+            if shot.kind == "boomerang" && !shot.returning && shot.age < return_tick:
+                bend = sin(shot.age / return_tick * 180) * 1.05
+                shot.vx = shot.aim_x*6-shot.aim_y*bend
+                shot.vy = shot.aim_y*6+shot.aim_x*bend
+            if shot.kind == "boomerang" && (shot.returning || shot.age >= return_tick):
+                shot.returning = true
+                dx = player.x-shot.x
+                dy = player.y-shot.y
+                distance = max(1, sqrt(dx*dx+dy*dy))
+                shot.vx = dx/distance*8
+                shot.vy = dy/distance*8
+                if distance < 18:
+                    shot.visible = false
+                    if shot.fetch:
+                        for coin in shot.cargo:
+                            coin.x = player.x
+                            coin.y = player.y
+                            drops.push(coin)
+                        shot.cargo = []
+                    sound.play "catch"
+                    tool_kind = "catch"
+                    tool_ticks = 8
+            if shot.kind == "reflected_seed":
+                call aim_reflected_shot shot
+            if shot.visible && (shot.kind == "arrow" || shot.kind == "boomerang" || shot.kind == "reflected_seed"):
+                trail_angle = atan2(shot.vy, shot.vx)
+                item_trails.push(
+                    {
+                        "kind": shot.kind,
+                        "x": shot.x,
+                        "y": shot.y - 10,
+                        "angle": trail_angle,
+                        "life": 8
+                    }
+                )
+            for step in [0,1,2]:
+                if shot.visible:
+                    shot.x += shot.vx/3
+                    shot.y += shot.vy/3
+                    for wall in walls:
+                        if !shot.returning && !(shot.kind == "boomerang" && wall.kind == "whip_pond")
+                            && shot.x > wall.x - 4
+                            && shot.x < wall.x + wall.w + 4
+                            && shot.y > wall.y - 4
+                            && shot.y < wall.y + wall.h + 4:
+                            if shot.kind == "boomerang":
+                                shot.returning = true
+                            else:
+                                shot.visible = false
+                    if shot.visible && shot.kind == "spit":
+                        if abs(shot.x-player.x) < 14 && abs(shot.y-player.y) < 14:
+                            call hurt_player 1, shot.vx, shot.vy, true
+                            if shield_blocked:
+                                projection = shot.vx * face_x + shot.vy * face_y
+                                shot.vx = (shot.vx - 2 * projection * face_x) * 1.4
+                                shot.vy = (shot.vy - 2 * projection * face_y) * 1.4
+                                shot.x = player.x + face_x * 18
+                                shot.y = player.y + face_y * 18
+                                call shield_reflect shot.x, shot.y
+                                shot.kind = "reflected_seed"
+                                call aim_reflected_shot shot
+                                shot.age = 0
+                                shot.life = 90
+                            else:
+                                shot.visible = false
+                    else if shot.visible:
+                        if trial_tool >= 0 && !trial_done && !shot.returning:
+                            call check_tool_trial shot.kind, shot.x, shot.y
+                            if trial_done && shot.kind == "arrow":
+                                shot.visible = false
+                        for enemy in enemies:
+                            if shot.visible && enemy.visible
+                                && abs(shot.x - enemy.x) < (enemy.boss ? 34: 20)
+                                && abs(shot.y - enemy.y) < (enemy.boss ? 34: 20):
+                                if shot.kind == "arrow" || shot.kind == "reflected_seed" || shot.kind == "pip_bolt":
+                                    speed = max(1,sqrt(shot.vx*shot.vx+shot.vy*shot.vy))
+                                    if shot.kind == "reflected_seed":
+                                        call burst shot.x, shot.y + 2, "#fff2a4"
+                                    call hit_enemy enemy, (shot.kind == "pip_bolt" ? 1 : 2), shot.vx/speed, shot.vy/speed
+                                    shot.visible = false
+                                    break
+                                else if shot.kind == "boomerang" && enemy.last_boomerang != shot.id:
+                                    enemy.last_boomerang = shot.id
+                                    speed = max(1,sqrt(shot.vx*shot.vx+shot.vy*shot.vy))
+                                    call hit_enemy enemy, 1, shot.vx/speed, shot.vy/speed
+                                    if !enemy.boss && enemy.visible:
+                                        enemy.timer = 60
+        if shot.kind == "boomerang":
+            call update_boomerang_crystal shot
+        if shot.fetch && shot.visible:
+            uncollected = []
+            for coin in drops:
+                if coin.kind != "life" && !coin.tugged_by && abs(coin.x-shot.x) < 22 && abs(coin.y-shot.y) < 22:
+                    shot.cargo.push(coin)
+                else:
+                    uncollected.push(coin)
+            drops = uncollected
+        if shot.kind == "boomerang" && (shot.x <= 0 || shot.x >= world_width || shot.y <= 0 || shot.y >= world_height):
+            shot.x = clamp(shot.x, 1, world_width - 1)
+            shot.y = clamp(shot.y, 1, world_height - 1)
+            shot.returning = true
+        if shot.visible
+            && shot.age < shot.life
+            && shot.x > 0
+            && shot.x < world_width
+            && shot.y > 0
+            && shot.y < world_height:
+            live_shots.push(shot)
+        else if shot.fetch:
+            for coin in shot.cargo:
+                coin.x = shot.x
+                coin.y = shot.y
+                drops.push(coin)
+    projectiles = status == "playing" ? live_shots : []
+    live_drops = []
+    for coin in drops:
+        if !coin.tugged_by && (!coin.pond || coin.pond_retrieved)
+            && abs(coin.x-player.x) < 28 && abs(coin.y-player.y) < 28:
+            if coin.kind == "life":
+                collected = coin.pond ? profile.pond_crystal : profile.boss_crystals[coin.slot]
+                if !collected:
+                    if coin.pond:
+                        profile.pond_crystal = true
+                    else:
+                        profile.boss_crystals[coin.slot] = true
+                    call update_capacity
+                    hp = max_hp
+                    notice =
+                        "A life crystal takes root. Your light can hold " + max_hp + " crystals."
+                    notice_ticks = 300
+                    call start_pickup "life/crystal", max_hp - 1
+            else:
+                profile.gold += coin.value
+                sound.play "coin"
+        else:
+            live_drops.push(coin)
+    drops = live_drops
+    live_blasts = []
+    for blast in blasts:
+        blast.life -= 1
+        if blast.life > 0:
+            live_blasts.push(blast)
+    blasts = live_blasts
+
+action update_bomb_fuse(shot):
+    progress = shot.age / shot.life
+    next_progress = (shot.age + 1) / shot.life
+    phase = progress * (720 + 840 * progress)
+    next_phase = next_progress * (720 + 840 * next_progress)
+    # Each flash peaks at a full turn. Play the tick on the frame closest to that peak.
+    if floor((phase + next_phase) / 720) > floor((shot.fuse_phase + phase) / 720):
+        sound.play "bomb_tick"
+    shot.fuse_phase = phase
+    if shot.age % 4 == 0:
+        item_trails.push({"kind": "smoke", "x": shot.x + 4, "y": shot.y - 23, "life": 18})
+    if shot.age == shot.life - 16:
+        sound.play "fuse"
+
+action items_hud:
+    item_art = []
+    hud.push(
+        {
+            "kind": "text",
+            "x": 270,
+            "y": 24,
+            "text": "GOLD " + profile.gold,
+            "size": 11,
+            "fill": "#e9d091"
+        }
+    )
+    has_equipped_tool = profile.gear[selected_item]
+    if has_equipped_tool:
+        hud.push({"sprite":item_icons[selected_item],"id":"equipped_tool","x":274,"y":48,"scale":0.41})
+    hud.push(
+        {
+            "kind": "text",
+            "x": has_equipped_tool ? 286 : 270,
+            "y": 48,
+            "text": profile.gear[selected_item] ? item_names[selected_item] + (selected_item == 0 ? " " + profile.bombs : (selected_item == 2 ? " " + profile.arrows : "")) : "ITEMS / I",
+            "size": 10,
+            "fill": "#abc9ad"
+        }
+    )
+    for shot in projectiles:
+        angle = atan2(shot.vy, shot.vx) * 0.01745329252
+        hop = 0
+        fuse_glow = 0
+        if shot.kind == "bomb":
+            fuse_progress = shot.age / shot.life
+            fuse_wave = 0.5 + 0.5 * cos(shot.fuse_phase)
+            fuse_glow = fuse_wave * fuse_wave * fuse_wave
+            if shot.age < bomb_land_tick:
+                drop_progress = shot.age / bomb_land_tick
+                hop = 10 * (1 - drop_progress * drop_progress)
+            else:
+                bounce_progress = min(1, (shot.age - bomb_land_tick) / 10)
+                hop = 32 * bounce_progress * (1 - bounce_progress)
+        if shot.kind == "whip":
+            call draw_whip_shot shot
+        else:
+            item_art.push(
+                {
+                    "sprite": "item/" + (shot.kind == "reflected_seed" ? "pip_bolt" : shot.kind),
+                    "x": shot.x,
+                    "y": shot.y - (shot.kind == "bomb" ? 3 : 10) - hop,
+                    "rot": shot.kind == "boomerang" ? shot.age * 0.55: (shot.kind == "arrow" ? angle: sin(shot.age * 20) * 0.1),
+                    "scale": shot.kind == "bomb" ? 1 + fuse_glow * fuse_progress * 0.08 : 1
+                }
+            )
+        if shot.fetch && shot.cargo.length > 0:
+            item_art.push({"sprite":"item/gold", "x":shot.x,"y":shot.y+1,"scale":0.55})
+        if shot.kind == "bomb":
+            effects.push(
+                {
+                    "kind": "ellipse",
+                    "x": shot.x,
+                    "y": shot.y + 3,
+                    "rx": 12 - hop * 0.2,
+                    "ry": 3,
+                    "fill": "#152d2c",
+                    "alpha": 0.35
+                }
+            )
+            effects.push({"kind":"circle", "x":shot.x, "y":shot.y - 12 - hop, "r":11, "fill":"#ffb66d", "alpha":fuse_glow * 0.46})
+            for i in [0,1,2]:
+                effects.push(
+                    {
+                        "kind": "circle",
+                        "id": "bomb_fuse",
+                        "x": shot.x + 6 + sin(shot.age * 58 + i * 120) * 5,
+                        "y": shot.y - 27 - hop - i * 3,
+                        "r": i == 0 ? 2 + fuse_glow * 2 : 1,
+                        "fill": i == 0 ? "#fff3c4": "#e8af69",
+                        "alpha": i == 0 ? 0.3 + fuse_glow * 0.65 : 0.55 + sin(shot.age * 44 + i * 120) * 0.25
+                    }
+                )
+    for trail in item_trails:
+        if trail.kind == "smoke":
+            effects.push(
+                {
+                    "kind": "circle",
+                    "x": trail.x,
+                    "y": trail.y - (18 - trail.life) * 0.8,
+                    "r": 2 + (18 - trail.life) * 0.22,
+                    "fill": "#c5c6ac",
+                    "alpha": trail.life / 18 * 0.2
+                }
+            )
+        else if trail.kind == "reflected_seed":
+            glow = trail.life / 8
+            tail_x = trail.x - cos(trail.angle) * 7
+            tail_y = trail.y - sin(trail.angle) * 7
+            effects.push({"kind":"line", "id":"reflected_trail", "x1":trail.x, "y1":trail.y,
+                "x2":tail_x, "y2":tail_y, "stroke":"#77e5ff", "width":6*glow, "alpha":0.32*glow})
+            effects.push({"kind":"line", "x1":trail.x, "y1":trail.y, "x2":tail_x,
+                "y2":tail_y, "stroke":"#fff4b9", "width":2*glow, "alpha":0.75*glow})
+        else if trail.kind == "boomerang":
+            item_art.push(
+                {
+                    "sprite": "item/boomerang",
+                    "x": trail.x,
+                    "y": trail.y,
+                    "rot": trail.angle * 0.01745329252 + trail.life * 0.6,
+                    "scale": 0.9,
+                    "alpha": trail.life / 8 * 0.16
+                }
+            )
+        else:
+            effects.push(
+                {
+                    "kind": "line",
+                    "x1": trail.x,
+                    "y1": trail.y,
+                    "x2": trail.x - cos(trail.angle) * 16,
+                    "y2": trail.y - sin(trail.angle) * 16,
+                    "stroke": "#e2d7ae",
+                    "width": 1.5,
+                    "alpha": trail.life / 8 * 0.25
+                }
+            )
+    for coin in drops:
+        item_art.push(
+            {
+                "sprite": coin.kind == "life" ? "life/crystal": "item/gold",
+                "x": coin.x,
+                "y": coin.y - 8 + sin(clock * 4.6) * 3,
+                "rot": sin(clock * 2.9) * 0.15,
+                "scale": coin.kind == "life" ? 1.4: 1
+            }
+        )
+    for blast in blasts:
+        progress = 1 - blast.life / bomb_blast_ticks
+        effects.push(
+            {
+                "kind": "circle",
+                "id": "bomb_flash",
+                "x": blast.x,
+                "y": blast.y - 8,
+                "r": 45 + progress * 50,
+                "fill": "#fff0bd",
+                "alpha": max(0, 1 - progress * 5) * 0.7
+            }
+        )
+        effects.push(
+            {
+                "kind": "circle",
+                "x": blast.x,
+                "y": blast.y,
+                "r": 96 * progress,
+                "stroke": "#f4d8a0",
+                "width": 4,
+                "alpha": blast.life / bomb_blast_ticks * 0.7
+            }
+        )
+        for i in range(0,10):
+            a = i * 36
+            effects.push(
+                {
+                    "kind": "circle",
+                    "id": "bomb_smoke",
+                    "x": blast.x + cos(a) * progress * 70,
+                    "y": blast.y - 8 + sin(a) * progress * 35 - progress * 25,
+                    "r": 5 + progress * 15,
+                    "fill": i % 2 == 0 ? "#b6b9a1": "#778d82",
+                    "alpha": blast.life / bomb_blast_ticks * 0.4
+                }
+            )
+            effects.push(
+                {
+                    "kind": "circle",
+                    "x": blast.x + cos(a) * progress * 96,
+                    "y": blast.y - 8 + sin(a) * progress * 60,
+                    "r": max(1, 4 - progress * 4),
+                    "fill": "#ebbd7a",
+                    "alpha": blast.life / bomb_blast_ticks
+                }
+            )
+    if room != "dungeon" && abs(player.x - shop_x) < 600 && abs(player.y - shop_y) < 380:
+        effects.push(
+            {
+                "kind": "text",
+                "x": shop_x,
+                "y": shop_y + 28,
+                "text": "MIRSKLIGHT OUTFITTERS",
+                "size": 11,
+                "align": "center",
+                "fill": "#eedba0"
+            }
+        )
+        effects.push(
+            {
+                "kind": "text",
+                "x": shop_x,
+                "y": shop_y - 148,
+                "text": "TOOLS + HEALING",
+                "size": 10,
+                "align": "center",
+                "fill": "#f4e4ae"
+            }
+        )
+    if room != "dungeon" && abs(player.x - wizard_x) < 420 && abs(player.y - wizard_y) < 300:
+        effects.push({"kind":"text","x":wizard_x,"y":wizard_y+29,"text":"WIZARD TOWER","size":11,"align":"center","fill":"#e0caeb"})
+    if room != "dungeon" && abs(player.x - forge_x) < 420 && abs(player.y - forge_y) < 300:
+        effects.push({"kind":"text","x":forge_x,"y":forge_y+29,"text":profile.smith_rescued ? "BLACKSMITH'S FORGE" : "FORGE CLOSED","size":11,"align":"center","fill":"#e9d5a3"})
+    hud.push(
+        {
+            "kind": "text",
+            "x": 270,
+            "y": 68,
+            "text": "POTIONS " + profile.potions + " / H",
+            "size": 9,
+            "fill": "#bdd59c"
+        }
+    )
+    if cave_active && map_visible:
+        call minimap_atlas_label 153
+        hud.push(
+            {
+                "kind": "text",
+                "x": 815,
+                "y": 114,
+                "text": "CAVE / WEST: EXIT",
+                "size": 10,
+                "fill": accent
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 815,
+                "y": 134,
+                "text": "EAST: TREASURE",
+                "size": 10,
+                "fill": accent
+            }
+        )
+    if status == "fallen":
+        hud.push(
+            {
+                "kind": "text",
+                "x": 480,
+                "y": 112,
+                "text": "Pip's light scatters... a memory can find its way home.",
+                "size": 13,
+                "align": "center",
+                "fill": "#d7e5b0"
+            }
+        )
+        for i in range(0, 12):
+            effects.push(
+                {
+                    "kind": "circle",
+                    "x": pip.x + cos(i * 30) * fallen_ticks * 0.5,
+                    "y": pip.y - 20 + sin(i * 30) * fallen_ticks * 0.25 - fallen_ticks * 0.4,
+                    "r": 2,
+                    "fill": "#d7e5b0",
+                    "alpha": max(0, 1 - fallen_ticks / 120)
+                }
+            )
+
+action shop_hud:
+    hud = [{"sprite":shop_magic ? "shop/interior/magic" : "shop/interior","x":0,"y":0}]
+    hud.push(
+        {
+            "kind": "rect",
+            "x": 475,
+            "y": 135,
+            "w": 435,
+            "h": 400,
+            "r": 14,
+            "fill": shop_magic ? "#243541" : "#223b36",
+            "stroke": shop_magic ? "#978cab" : "#928761",
+            "width": 2
+        }
+    )
+    hud.push({"sprite":shop_magic ? "item/flash" : (shop_forge ? "villager/smith" : "villager/merchant"),"x":860,"y":95,"scale":1})
+    hud.push(
+        {
+            "kind": "text",
+            "x": 55,
+            "y": 70,
+            "text": shop_magic ? "WIZARD TOWER" : (shop_forge ? "BLACKSMITH’S FORGE" : "MIRSKLIGHT OUTFITTERS"),
+            "size": 27,
+            "fill": "#f0dfa8"
+        }
+    )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 55,
+            "y": 103,
+            "text": shop_magic ? "Spells and glowdust" : (shop_forge ? "Bows, shields and armor" : "Tools for forgotten roads. Light for the journey home."),
+            "size": 12,
+            "fill": "#b9cfa7"
+        }
+    )
+    labels = [
+        profile.gear[0] ? "BOMB REFILL / 3": "BOMB KIT / 3",
+        "ARROW REFILL / 12",
+        "HEALING POTION",
+        "LEAVE SHOP"
+    ]
+    prices = [profile.gear[0] ? 6: 12, 8, 10, 0]
+    icons = ["bomb", "arrow", "potion", "gold"]
+    owned_rows = [false,false,false,false]
+    descriptions = [
+        [
+            "Clear cracked stone to reveal caves.",
+            "The fuse lasts 1.3 seconds.",
+            "Pack holds 20 bombs."
+        ],
+        [
+            "Twelve arrows for an owned bow.",
+            "Arrows stop at walls and the first target.",
+            "Quiver holds 99 arrows."
+        ],
+        [
+            "Carry warm light in a little glass bottle.",
+            "H / POTION restores four crystals.",
+            "Five bottles fit in your satchel."
+        ],
+        [
+            "The paths are waiting for you.",
+            "Your purchases save with your journey.",
+            "E / Escape also leaves the shop."
+        ]
+    ]
+    bomb_sales_locked = !shop_magic && !shop_forge && profile.lost_ruby < 3
+    if bomb_sales_locked:
+        descriptions[0] = ["Bring back the shopkeeper's lost ruby.", "Look for a survey chest in Lantern Reach.", "Talk to the shopkeeper for directions."]
+    if shop_forge:
+        labels = ["BOW + 12 ARROWS","MIRROR SHIELD","BLUE ARMOR","LEAVE SHOP"]
+        prices = forge_prices
+        icons = ["bow","shield","blue_armor","gold"]
+        owned_rows = [profile.gear[2],profile.shield,profile.blue_armor,false]
+        descriptions = [
+            ["Draw, aim and release a swift arrow.", "Includes twelve arrows.", "Refills are at Mirsklight Outfitters."],
+            ["Hold B to guard in the direction you face.", "Reflects shots and counters close hits.", "Keep threats in front of the shield."],
+            ["Pip automatically fires at nearby enemies.", "Your boomerang flies farther and fetches drops.", "The armor is equipped on purchase."],
+            ["Return to the south trail."]
+        ]
+    if shop_magic:
+        owned_rows = [profile.spells[0],profile.spells[1],false,false]
+        labels = [spell_names[0], spell_names[1], "GLOWDUST / 3", "LEAVE SHOP"]
+        prices = magic_prices
+        icons = ["flash", "ward", "glowdust", "gold"]
+        descriptions = [
+            ["Send a flash of light through nearby echoes.", "Stuns smaller echoes and clears hostile bolts.", "Includes 3 charges. C / CAST uses one charge."],
+            ["Raise a ward for up to five seconds.", "The ward absorbs one hit, then fades.", "Includes 3 charges. C / CAST uses one charge."],
+            ["Refill three charges of glowdust.", "Both spells draw from the same pouch.", "The pouch holds nine charges."],
+            ["Return to the southern road."]
+        ]
+    for label, i in labels:
+        hud.push(
+            {
+                "kind": "rect",
+                "x": 50,
+                "y": 142 + i * 55,
+                "w": 390,
+                "h": 49,
+                "r": 8,
+                "fill": menu_choice == i ? (shop_magic ? "#51546b" : "#4a5945") : "#1b3332",
+                "stroke": menu_choice == i ? "#e7d69d": "#7c8065",
+                "width": 2
+            }
+        )
+        hud.push({"sprite": "item/" + icons[i], "x": 79, "y": 171 + i * 55, "scale": 0.7})
+        hud.push(
+            {
+                "kind": "text",
+                "x": 108,
+                "y": 171 + i * 55,
+                "text": label,
+                "size": 12,
+                "fill": "#ebdfb8"
+            }
+        )
+        owned = owned_rows[i]
+        hud.push(
+            {
+                "kind": "text",
+                "x": 420,
+                "y": 171 + i * 55,
+                "align": "right",
+                "text": bomb_sales_locked && i == 0 ? "RUBY NEEDED" : (owned ? "OWNED": (i == shop_last_slot ? "E": prices[i] + " G")),
+                "size": 11,
+                "fill": owned ? "#b3d3aa": "#e8ce8e"
+            }
+        )
+    hud.push({"kind": "text", "x": 80, "y": 510, "text": notice, "size": 12, "fill": "#d4dda9"})
+    hud[hud.length-1].x = 55
+    hud[hud.length-1].y = 564
+    owned = owned_rows[menu_choice]
+    locked_selection = bomb_sales_locked && menu_choice == 0
+    affordable = !locked_selection && profile.gold >= prices[menu_choice]
+    hud.push({"sprite":"shop/display","x":688,"y":267})
+    hud.push(
+        {
+            "sprite": "item/" + icons[menu_choice],
+            "x": 688,
+            "y": 236,
+            "scale": 2.25,
+            "rot": sin(clock * 1.15) * 0.06
+        }
+    )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 692,
+            "y": 304,
+            "align": "center",
+            "text": labels[menu_choice],
+            "size": 18,
+            "fill": "#f0dda4"
+        }
+    )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 692,
+            "y": 165,
+            "align": "center",
+            "text": "YOUR PURSE / " + profile.gold + " GOLD",
+            "size": 13,
+            "fill": "#e9d091"
+        }
+    )
+    for line,i in descriptions[menu_choice]:
+        hud.push(
+            {
+                "kind": "text",
+                "x": 505,
+                "y": 330 + i * 24,
+                "text": line,
+                "size": 11,
+                "fill": "#c5d8b6"
+            }
+        )
+    button_label = menu_choice == shop_last_slot
+        ? "RETURN TO THE PATHS"
+        : (locked_selection ? "RETURN THE LOST RUBY" : (owned ? "ALREADY OWNED" : (affordable ? "BUY / " + prices[menu_choice] + " GOLD" : "NEED " + prices[menu_choice] + " GOLD")))
+    hud.push(
+        {
+            "kind": "rect",
+            "x": 535,
+            "y": 425,
+            "w": 340,
+            "h": 50,
+            "r": 8,
+            "fill": affordable && !owned ? "#d4cf97": "#455e4b",
+            "stroke": "#a0b28b",
+            "width": 2
+        }
+    )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 705,
+            "y": 455,
+            "align": "center",
+            "text": button_label,
+            "size": 13,
+            "fill": affordable && !owned ? "#213f35": "#cfdbb8"
+        }
+    )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 705,
+            "y": 510,
+            "align": "center",
+            "text": "LEAVE SHOP / E",
+            "size": 12,
+            "fill": "#c1d4b1"
+        }
+    )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 55,
+            "y": 593,
+            "text": "UP / DOWN or tap: select   ENTER / SWORD: buy   1-" + shop_last_slot + ": quick buy   E: leave",
+            "size": 11,
+            "fill": "#a8c09f"
+        }
+    )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 55,
+            "y": 504,
+            "text": shop_magic ? "GLOWDUST: " + profile.glowdust + " / 9" : "PACK: " + profile.bombs + " bombs / " + profile.arrows + " arrows / " + profile.potions + " potions",
+            "size": 11,
+            "fill": "#a8c09f"
+        }
+    )
+
+action take_treasure(index):
+    if index < 0 || index >= caves.length:
+        notice = "That memory cache does not exist."
+        notice_ticks = 180
+        call refresh_hud
+        stop
+    if !cave_active || cave_index != index:
+        notice = "Enter the cave to search its chest."
+        notice_ticks = 240
+        stop
+    call count_monster_guards "room",-1
+    if !profile.treasures[index] && ward_guards > 0:
+        notice = "The chest's light is tangled with the echoes. Let them rest first."
+        notice_ticks = 240
+        stop
+    if !profile.caves[index]:
+        notice = "A cracked wall seals this cache. A bomb might open it."
+    else if profile.treasures[index]:
+        notice = "This memory chest has already been searched."
+    else:
+        profile.treasures[index] = true
+        profile.gold += 24+index*12
+        notice = [
+            "Seeds kept for a spring someone never saw. Found 24 gold.",
+            "A ferryman saved these coins for the return journey. Found 36 gold.",
+            "The eastern watch never stopped waiting. Found 48 gold."
+        ][index]
+        for landmark in landmarks:
+            if landmark.kind == "treasure" && landmark.cave == index:
+                landmark.sprite = "chest/open"
+        sound.play "memory"
+    notice_ticks = 300

@@ -588,6 +588,7 @@
       "runtime": "Sprite-2D browser host",
       "sources": [
         "src/apps/sprite2d/mod.rs",
+        "runtime/rune-web/src/sprite2d/index.ts",
         "runtime/rune-web/src/sprite2d/engine.ts",
         "knowledge/runtime/sprite2d.md",
         "examples/games/star_viper/star_viper.rune"
@@ -598,7 +599,10 @@
       "parameters": [],
       "aliases": [],
       "notes": [
-        "Gradients are referenced by bare name (fill=hull). Sprites inherit with extends = <parent>."
+        "Gradients are referenced by bare name (fill=hull). Sprites inherit with extends = <parent>.",
+        "Browser shell buttons can use data-sprite2d-action=<action> to invoke a scene logic action, immediately persist configured save state and return focus to the canvas. Use the game action for confirmation before destructive operations.",
+        "An optional onPlayClick(x, y) scene action receives canvas mouse clicks or taps in scene coordinates while status is playing.",
+        "For status = map with onKey, shell touch directions navigate with arrow keys, sword confirms with Enter, and interact/dodge sends E to cancel rather than automatically confirming the selection."
       ],
       "fields": []
     },
@@ -1141,7 +1145,7 @@
           "name": "instruments",
           "type": "object",
           "default": "channel defaults",
-          "description": "Map standard/custom channels to shared synth instrument names. Other named string/series fields define up to five custom tracks."
+          "description": "Map standard/custom channels to shared synth instrument names or voice:<name> for a declared @Voice. Other named string/series fields define up to five custom tracks."
         }
       ]
     },
@@ -5866,7 +5870,7 @@
           "name": "instruments",
           "type": "object",
           "default": "channel defaults",
-          "description": "Channel-to-synth-voice map. Supports square, sine, triangle, bass, sawtooth, synth, pluck, drums, brass, strings and bell. Works with legacy tracks and arranged sections in browser/native hosts."
+          "description": "Channel-to-synth-voice map. Supports square, sine, triangle, bass, sawtooth, synth, pluck, drums, brass, strings and bell, or voice:<name> for a declared @Voice. Works with legacy tracks and arranged sections in browser/native hosts."
         },
         {
           "name": "effects",
@@ -5880,6 +5884,35 @@
           "default": "—",
           "description": "Per-channel effect send levels (e.g. {lead: {reverb: 0.4, delay: 0.3}, bass: {reverb: 0, delay: 0}}). By default melodic tracks send 100% and bass/drums avoid muddy echoes."
         }
+      ]
+    },
+    {
+      "id": "voice",
+      "category": "declarations",
+      "name": "@Voice",
+      "runtime": "Rune-Web / Pixel / Sprite2D / Pixel 3D / ASCII music",
+      "signature": "@Voice/<name>",
+      "summary": "Model a reusable layered instrument for @Music and @AsciiMusic.",
+      "sources": ["src/apps/rune_web/voices.rs", "runtime/rune-web/src/voice_synth.ts"],
+      "returns": "A bounded additive/subtractive voice embedded in each score that uses it.",
+      "errors": "Unknown models, envelopes, properties, primitives and invalid numeric bounds fail before export.",
+      "example": "@Voice/flute\nvolume = 0.25\nenvelope = {\"attack\":0.04,\"release\":0.16}\nvibrato = {\"rate\":5,\"depth\":8,\"delay\":0.12,\"attack\":0.24}\nlayers:\n    oscillator sine ratio=1 level=0.8\n    oscillator sine ratio=2 level=0.12\n    noise level=0.02 filter=bandpass cutoff=1600 q=0.7\n\n@Music/theme\ninstruments = {\"lead\":\"voice:flute\"}\nlead = D4:4 F4:4 A4:4 D5:4",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Case-insensitive names; explicit voice:<name> instrument references. Existing builtin instruments and scores stay compatible.",
+        "Browser and native PCM support layered oscillators/noise, envelopes, filters and delayed sine vibrato; this is not physical acoustic simulation.",
+        "At most 64 models, 1-8 layers per model, eight named envelopes; at least one positive layer level.",
+        "Layer levels are normalized; chord headroom remains separate. Release follows the unchanged musical gate.",
+        "See knowledge/runtime/music-voices.md for units, numeric bounds and copyable flute/string models."
+      ],
+      "fields": [
+        {"name":"volume","type":"number","default":"0.22","description":"Voice gain, 0-0.5."},
+        {"name":"envelope","type":"object","default":"ADSR 0.01/0.08/0.75/0.12","description":"attack, decay, sustain, release; times in seconds (0-5), sustain 0-1."},
+        {"name":"envelopes","type":"object","default":"{}","description":"Up to eight named ADSR envelopes; a layer envelope multiplies the root envelope."},
+        {"name":"filter","type":"object","default":"none","description":"type lowpass/highpass/bandpass, cutoff 20-20000 Hz, q 0.1-10 (default 0.7); optional start cutoff and attack seconds for brightness sweeps."},
+        {"name":"vibrato","type":"object","default":"none","description":"rate 0.1-12 Hz, depth 0-50 cents, optional delay 0-10 seconds and attack 0-5 seconds; oscillator layers only."},
+        {"name":"layers","type":"instruction block","default":"required","description":"oscillator sine/triangle/sawtooth/square or noise; attributes ratio (0.125-16), detune (-100-100 cents), level (0-1), envelope, filter, cutoff and q. Noise rejects ratio/detune. Defaults: ratio 1, detune 0, level 0.5."}
       ]
     },
     {

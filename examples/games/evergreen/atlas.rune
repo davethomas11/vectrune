@@ -1,0 +1,259 @@
+@Logic/evergreen
+state:
+    map_visible = true
+    map_sites = []
+    map_roads = []
+    room_roads = []
+    atlas_entries = []
+    atlas_choice = 0
+    atlas_first_row = 0
+    minimap_frame = {"x":804,"y":94,"w":138,"h":90}
+    map_palette = [
+        "#456747", "#3d6160", "#5b4e49", "#4d614d",
+        "#3b4b61", "#577448", "#4d614d", "#4d614d",
+        "#3b4b61", "#4a6948", "#4d614d", "#4d614d",
+        "#375753", "#375753", "#375753", "#375753"
+    ]
+
+action build_atlas_sites:
+    map_sites = [
+        {"id":"briar","name":"Mirsklight","kind":"village","x":tree_x,"y":tree_y},
+        {"id":"shop","name":"Mirsklight Outfitters","kind":"shop","x":shop_x,"y":shop_y},
+        {"id":"forge","name":"Blacksmith's Forge","kind":"shop","x":forge_x,"y":forge_y},
+        {"id":"wizard","name":"Wizard Tower","kind":"magic","x":wizard_x,"y":wizard_y}
+    ]
+    for gate in entrances:
+        map_sites.push({"id":"dungeon_" + gate.region,"name":dungeons[gate.region],"kind":"dungeon","index":gate.region,"x":gate.x,"y":gate.y})
+    map_sites.push({"id":"crown","name":"Crown of Remembering","kind":"dungeon","index":5,"x":final_gate_x,"y":final_gate_y})
+    for cave, i in caves:
+        map_sites.push({"id":"cave_" + i,"name":cave.name,"kind":"cave","index":i,"x":cave.x,"y":cave.y})
+    map_sites.push({"id":"reach_cache","name":"Surveyor's Chest","kind":"cache","x":reach_cache_x,"y":reach_cache_y})
+    map_sites.push({"id":"mire_hollow","name":"Mire Hollow","kind":"horse_site","x":horse_bog_x,"y":horse_bog_y})
+    for discovery, i in field_discoveries:
+        map_sites.push({"id":"field_"+i,"name":discovery.name,"kind":"field_cache","index":i,"x":discovery.x,"y":discovery.y})
+    stone_names = ["Old Map Waystone","Watch Bell Waystone","Orchard Waystone","Marsh Waystone","Causeway Waystone","Surveyor's Waystone"]
+    for stone, i in waystones:
+        map_sites.push({"id":"stone_" + i,"name":stone_names[i],"kind":"waystone","x":stone.x,"y":stone.y})
+    for point in restoration_points:
+        name = point.index < 5 ? point.name.slice(4) + " Stone" : (point.index == 5 ? "Crown Restoration Stone" : point.name + " Stone")
+        map_sites.push({"id":"checkpoint_"+point.index,"name":name,"kind":"checkpoint","index":point.index,"x":point.x,"y":point.y})
+
+action discover_map_sites:
+    stop when room == "dungeon" || status != "playing"
+    for site in map_sites:
+        if site.kind != "checkpoint" && !profile.map_known.includes(site.id) && abs(player.x - site.x) < 220 && abs(player.y - site.y) < 175:
+            profile.map_known.push(site.id)
+
+action toggle_minimap:
+    if menu == "atlas":
+        map_visible = false
+        call close_atlas
+    else if status == "playing" && menu == "":
+        map_visible = !map_visible
+        call refresh_hud
+
+action toggle_atlas:
+    stop when warp_ticks > 0
+    if menu == "atlas":
+        call close_atlas
+    else if status == "playing" && menu == "":
+        atlas_entries = []
+        atlas_choice = 0
+        for site in map_sites:
+            known = site.kind == "checkpoint" ? profile.checkpoints[site.index] : profile.map_known.includes(site.id)
+            if known:
+                if site.kind == "checkpoint" && site.index == profile.active_checkpoint:
+                    atlas_choice = atlas_entries.length
+                atlas_entries.push(site)
+        if atlas_entries.length == 0:
+            stop
+        atlas_first_row = max(0, atlas_choice-8)
+        status = "map"
+        menu = "atlas"
+        menu_held = true
+        call refresh_hud
+
+action onPlayClick(x,y):
+    stop when !map_visible || (story_active && story_kind == "arrival")
+    if x >= minimap_frame.x && x < minimap_frame.x + minimap_frame.w
+        && y >= minimap_frame.y && y < minimap_frame.y + minimap_frame.h + 17:
+        call toggle_atlas
+
+action close_atlas:
+    stop when menu != "atlas"
+    menu = ""
+    status = "playing"
+    use_held = true
+    call refresh_hud
+
+action select_atlas_entry(index):
+    atlas_choice = clamp(index, 0, atlas_entries.length - 1)
+    atlas_first_row = clamp(atlas_first_row, max(0, atlas_choice-8), atlas_choice)
+
+action atlas_key(code):
+    if code == "ArrowUp" || code == "KeyW" || code == "ArrowLeft" || code == "KeyA":
+        call select_atlas_entry atlas_choice-1
+    if code == "ArrowDown" || code == "KeyS" || code == "ArrowRight" || code == "KeyD":
+        call select_atlas_entry atlas_choice+1
+    if code == "KeyM":
+        call toggle_minimap
+    if code == "Enter" || code == "Space" || code == "KeyJ":
+        call confirm_atlas_selection
+    if code == "KeyN" || code == "Escape" || code == "KeyE":
+        call close_atlas
+
+action atlas_click(x,y):
+    if x >= 567 && x <= 738 && y >= 548 && y <= 594:
+        call check_atlas_warp atlas_entries[atlas_choice]
+        if atlas_can_warp:
+            call confirm_atlas_selection
+        stop
+    if x >= 756 && x <= 907 && y >= 548 && y <= 594:
+        call close_atlas
+        stop
+    if x >= 626 && x <= 905 && y >= 151 && y < 421:
+        call select_atlas_entry atlas_first_row + floor((y-151)/30)
+        stop
+    if x >= 54 && x <= 600 && y >= 126 && y <= 536:
+        terrain_w = chunk_width * overworld_columns
+        terrain_h = chunk_height * overworld_rows
+        nearest = -1
+        distance = 121
+        for site, i in atlas_entries:
+            dx = x - 54 - site.x / terrain_w * 546
+            dy = y - 126 - site.y / terrain_h * 410
+            if dx*dx+dy*dy < distance:
+                distance = dx*dx+dy*dy
+                nearest = i
+        if nearest >= 0:
+            call select_atlas_entry nearest
+
+action draw_map_board(x,y,w,h,large):
+    terrain_w = chunk_width * overworld_columns
+    terrain_h = chunk_height * overworld_rows
+    for i in range(0, map_palette.length):
+        hud.push({"kind":"rect","x":x + (i % overworld_columns) * w / overworld_columns,"y":y + floor(i / overworld_columns) * h / overworld_rows,"w":w / overworld_columns - 1,"h":h / overworld_rows - 1,"fill":map_palette[i]})
+    if large:
+        roads = map_roads.slice(0)
+        for discovery, i in field_discoveries:
+            if profile.map_known.includes("field_"+i):
+                roads.push(discovery.trail)
+        for road in roads:
+            for i in range(0,road.length-1):
+                a = road[i]
+                b = road[i+1]
+                hud.push({"kind":"line","x1":x+a[0]/terrain_w*w,"y1":y+a[1]/terrain_h*h,"x2":x+b[0]/terrain_w*w,"y2":y+b[1]/terrain_h*h,"stroke":"#d3c495","width":1.7,"alpha":0.44})
+    for site in map_sites:
+        if site.kind != "checkpoint" && profile.map_known.includes(site.id):
+            map_x = x + site.x / terrain_w * w
+            map_y = y + site.y / terrain_h * h
+            cleared = site.kind == "dungeon" && (site.index == 5 ? profile.final_complete : profile.restored[site.index])
+            color = site.kind == "dungeon"
+                ? "#f1d598"
+                : (site.kind == "magic" ? "#dbc0ef" : (site.kind == "cave" ? "#a7ddd7" : (site.kind == "shop" ? "#edb884" : "#b7c9a4")))
+            radius = large ? 5 : 2.7
+            if cleared:
+                hud.push({"sprite":"memory/check","id":"map_"+site.id,"x":map_x,"y":map_y,"scale":large ? 0.7 : 0.38})
+            else if large && site.kind == "waystone" && profile.warp_stone:
+                hud.push({"sprite":"item/warp_stone","id":"map_"+site.id,"x":map_x,"y":map_y,"scale":0.29})
+            else if site.kind == "field_cache":
+                hud.push({"kind":"rect","id":"map_"+site.id,"x":map_x-radius,"y":map_y-radius,"w":radius*2,"h":radius*2,
+                    "r":1,"fill":profile.field_caches[site.index] ? "#b7d099" : "#e1aa78","stroke":"#233733","width":1})
+            else if site.kind == "dungeon" || site.kind == "magic":
+                hud.push({"kind":"poly","id":"map_"+site.id,"points":[[map_x,map_y-radius],[map_x+radius,map_y],[map_x,map_y+radius],[map_x-radius,map_y]],"fill":color,"stroke":"#233733","width":1})
+            else:
+                hud.push({"kind":"circle","id":"map_"+site.id,"x":map_x,"y":map_y,"r":radius,"fill":color,"stroke":"#233733","width":1})
+    marker_x = room == "dungeon" ? return_x : player.x
+    marker_y = room == "dungeon" ? return_y : player.y
+    if marker_x > 0 && marker_y > 0:
+        hud.push({"kind":"circle","x":x+marker_x/terrain_w*w,"y":y+marker_y/terrain_h*h,"r":large ? 4.5 : 3,"fill":"#fff7e1","stroke":"#1c3030","width":1.4})
+    if large:
+        for point in restoration_points:
+            if profile.checkpoints[point.index]:
+                map_x = x + point.x / terrain_w * w
+                map_y = y + point.y / terrain_h * h
+                active = point.index == profile.active_checkpoint
+                if active:
+                    hud.push({"kind":"ring","id":"map_respawn_ring","x":map_x,"y":map_y,"r":9.5,"stroke":"#f5d990","width":1.5})
+                hud.push({"sprite":active ? "checkpoint/map/active" : "checkpoint/map","id":"map_checkpoint_"+point.index,
+                    "x":map_x,"y":map_y,"scale":active ? 0.83 : 0.72})
+
+action map_hud:
+    stop when room == "dungeon" || !map_visible
+    hud.push({"kind":"rect","id":"minimap","x":minimap_frame.x,"y":minimap_frame.y,"w":minimap_frame.w,"h":minimap_frame.h,"fill":"#132b29dd","stroke":"#99af8270","width":1})
+    call draw_map_board 808,98,132,80,false
+    call minimap_atlas_label 195
+
+action minimap_atlas_label(y):
+    hud.push({"kind":"text","x":810,"y":y,"text":"TAP / N: ATLAS  ·  M: HIDE","size":8,"fill":"#c5d6bb"})
+
+action atlas_hud:
+    hud = [
+        {"kind":"rect","x":0,"y":0,"w":960,"h":640,"fill":"#112a30"},
+        {"kind":"rect","x":27,"y":27,"w":906,"h":586,"r":12,"stroke":"#91a18c","width":2},
+        {"kind":"text","x":54,"y":65,"text":"EVERGREEN ATLAS","size":30,"fill":"#f3e4b5"},
+        {"kind":"text","x":54,"y":99,"text":"Discovered places","size":14,"fill":"#b9c8af"},
+        {"kind":"text","x":596,"y":100,"text":"N ↑","size":13,"align":"right","fill":"#dccba3"},
+        {"kind":"rect","x":621,"y":125,"w":286,"h":412,"r":7,"fill":"#203b3d","stroke":"#6a8a7a","width":1}
+    ]
+    if profile.memories == 5 && !profile.final_complete:
+        hud.push({"kind":"text","x":189,"y":99,"text":crown_route_hint,"size":11,"fill":"#efd49e"})
+    call draw_map_board 54,126,546,410,true
+    site = atlas_entries[atlas_choice]
+    terrain_w = chunk_width * overworld_columns
+    terrain_h = chunk_height * overworld_rows
+    hud.push({"kind":"ring","x":54+site.x/terrain_w*546,"y":126+site.y/terrain_h*410,"r":9,"stroke":"#fff0bb","width":2})
+    hud.push({"kind":"text","x":638,"y":136,"text":"PLACES  " + (atlas_choice+1) + " / " + atlas_entries.length,"size":11,"fill":"#bcd4b9"})
+    for i in range(atlas_first_row,min(atlas_entries.length,atlas_first_row+9)):
+        entry = atlas_entries[i]
+        row_y = 151 + (i-atlas_first_row)*30
+        active = entry.kind == "checkpoint" && entry.index == profile.active_checkpoint
+        if active:
+            hud.push({"kind":"rect","x":626,"y":row_y,"w":276,"h":28,"r":4,"fill":"#504633","stroke":"#d7b86f","width":1})
+        else if i == atlas_choice:
+            hud.push({"kind":"rect","x":626,"y":row_y,"w":276,"h":28,"r":4,"fill":"#39574c"})
+        hud.push({"kind":"text","x":638,"y":row_y+14,"text":entry.name,"size":13,"fill":i == atlas_choice || active ? "#f4e4b6" : "#c2d0b8"})
+        if entry.kind == "dungeon":
+            cleared = entry.index == 5 ? profile.final_complete : profile.restored[entry.index]
+            hud.push({"kind":"text","id":"atlas_status_"+entry.id,"x":889,"y":row_y+14,"align":"right",
+                "text":cleared ? "CLEARED" : "OPEN","size":10,"fill":cleared ? "#b6e399" : "#efd295"})
+        else if entry.kind == "checkpoint":
+            hud.push({"kind":"text","id":"atlas_status_"+entry.id,"x":889,"y":row_y+14,"align":"right",
+                "text":active ? "RESPAWN" : "LIT","size":10,"fill":active ? "#f5d990" : "#a9d9bf"})
+    label = site.kind == "dungeon" ? ((site.index == 5 ? profile.final_complete : profile.restored[site.index]) ? "Cleared" : "Memory awaits") : "Discovered"
+    if site.kind == "cave":
+        label = profile.treasures[site.index] ? "Cache collected" : (profile.caves[site.index] ? "Entrance open" : "Entrance sealed")
+    if site.kind == "cache" && profile.reach_cache:
+        label = profile.lost_ruby < 2 ? "Survey the chest again" : "Cache collected"
+    else if site.kind == "horse_site":
+        label = profile.horse_rescued ? "Horse rescued" : "A horse is trapped in the bog"
+    else if site.kind == "field_cache":
+        label = profile.field_caches[site.index] ? "Cache collected" : "Guarded cache"
+    else if site.id == "forge":
+        label = profile.smith_rescued ? "Bow, shield and blue armor" : "Closed until the blacksmith is freed"
+    else if site.kind == "shop":
+        label = profile.lost_ruby == 3 ? "Bombs, ammunition and potions" : "Return the lost ruby to unlock bombs"
+    else if site.kind == "magic":
+        label = "Spells and glowdust"
+    else if site.kind == "village":
+        label = "Rest at the Mirsklight tree"
+    else if site.kind == "waystone":
+        label = !profile.warp_stone ? "Warp Stone: below the Drowned Temple" : (room == "dungeon" ? "Warp travel is available outdoors" : "Fast travel destination")
+    else if site.kind == "checkpoint":
+        label = site.index == profile.active_checkpoint ? "Active respawn point" : "Activated restoration stone"
+    hud.push({"kind":"line","x1":635,"y1":428,"x2":895,"y2":428,"stroke":"#618073","width":1})
+    hud.push({"kind":"text","x":638,"y":453,"text":site.name,"size":15,"fill":"#f4e4b6"})
+    hud.push({"kind":"text","x":638,"y":482,"text":label,"size":12,"fill":"#bed8bc"})
+    hud.push({"kind":"text","x":638,"y":505,"text":round(site.x) + " E  /  " + round(site.y) + " S","size":11,"fill":"#aabfb3"})
+    hud.push({"sprite":"memory/check","x":61,"y":554,"scale":0.65})
+    hud.push({"kind":"text","x":73,"y":554,"text":"Cleared    Gold: open dungeon    Blue: cave    Violet: magic","size":11,"fill":"#d5cea9"})
+    hud.push({"sprite":"checkpoint/map","x":61,"y":579,"scale":0.72})
+    hud.push({"kind":"text","x":73,"y":579,"text":"Restoration stone    Square: field cache","size":11,"fill":"#d5cea9"})
+    hud.push({"sprite":"checkpoint/map/active","x":215,"y":579,"scale":0.72})
+    hud.push({"kind":"text","x":227,"y":579,"text":"Respawn point   ·   Arrows or tap to inspect","size":11,"fill":"#d5cea9"})
+    call check_atlas_warp site
+    if atlas_can_warp:
+        hud.push({"kind":"rect","id":"atlas_fast_travel","x":567,"y":548,"w":171,"h":46,"r":5,"fill":"#8fc2b3","stroke":"#d7e9c7","width":1})
+        hud.push({"kind":"text","x":652,"y":571,"text":"WARP / ENTER","size":13,"align":"center","fill":"#183c39"})
+    hud.push({"kind":"rect","x":756,"y":548,"w":151,"h":46,"r":5,"fill":"#dfcca0"})
+    hud.push({"kind":"text","x":831,"y":571,"text":"CLOSE / N","size":13,"align":"center","fill":"#213c39"})

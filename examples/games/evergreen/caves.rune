@@ -1,0 +1,203 @@
+@Logic/evergreen
+action enter_cave(index):
+    stop when status != "playing"
+    if index < 0 || index >= caves.length:
+        notice = "That cave does not exist."
+        notice_ticks = 180
+        stop
+    if !profile.caves[index]:
+        notice = "Loose, cracked stone seals the cave. A bomb could clear it."
+        notice_ticks = 240
+        stop
+    cave_active = true
+    cave_index = index
+    return_x = caves[index].x
+    return_y = caves[index].y+88
+    final_dungeon = false
+    call travel "dungeon", [0,1,4][index]
+    line = "A little world under the roots. Something is guarding that chest."
+    if cave_index == smith_cave && !profile.smith_rescued:
+        line = "The blacksmith is locked in the east alcove. The troll has the key."
+    call speak "Pip", line, pip.x, pip.y, 300
+    story_active = false
+    call refresh_hud
+
+action exit_cave:
+    stop when !cave_active
+    outside_x = return_x
+    outside_y = return_y
+    outside_region = region
+    cave_active = false
+    call travel "field", outside_region
+    player.x = outside_x
+    player.y = outside_y
+    call place_horse_near_player
+    pip.x = player.x-25
+    pip.y = player.y-8
+    call locate_player
+    camera_snap = true
+    use_held = true
+    notice = "The cave breathes open behind you."
+    notice_ticks = 180
+    call refresh_hud
+
+action cave_interact(preview):
+    if player.x < 150 && abs(player.y-350) < 75:
+        interaction_label = "Leave the cave"
+        stop when preview
+        call exit_cave
+    else if cave_index == smith_cave && !profile.smith_rescued && abs(player.x-1240) < 64 && abs(player.y-246) < 52:
+        interaction_label = profile.troll_down ? "Free the blacksmith" : "Ward active · Defeat the troll"
+        stop when preview
+        if !profile.troll_down:
+            call speak "Smith", "The troll has the key. Wait for its charge, then strike!", 1240, 239, 300
+        else:
+            profile.smith_rescued = true
+            for landmark in landmarks:
+                if landmark.kind == "smith_cage":
+                    landmark.visible = false
+            call speak "Smith", "You saved me! Meet me at the forge east of Mirsklight's south trail.", 1240, 239, 360
+            sound.play "memory"
+        call refresh_hud
+    else if abs(player.x-1260) < 60 && abs(player.y-350) < 65:
+        call count_monster_guards "room",-1
+        interaction_label = profile.treasures[cave_index] ? "Inspect the empty chest"
+            : (ward_guards > 0 ? "Ward active · Clear the echoes" : "Search the chest")
+        stop when preview
+        call take_treasure cave_index
+    else:
+        stop when preview
+        call speak "Pip", "Follow the lanterns east. The west opening leads back outside.", pip.x, pip.y, 240
+
+action build_cave:
+    world_width = 1440
+    world_height = 640
+    area_name = caves[cave_index].name
+    accent = ["#c5d7a0", "#b4d7d4", "#e1ce9f"][cave_index]
+    region_tint = accent
+    ground = [{"kind": "rect", "x": 0, "y": 80, "w": 1440, "h": 456, "fill": "#293e3c"}]
+    scenery = []
+    terrain_art = []
+    water_zones = []
+    dungeon_lights = []
+    lanterns = []
+    enemies = []
+    sparks = []
+    walls = [{"x": 0, "y": 145, "w": 1440, "h": 20}, {"x": 0, "y": 490, "w": 1440, "h": 25}]
+    landmarks = [
+        {"sprite": "cave/exit", "x": 70, "y": 350, "kind": "cave_exit"},
+        {
+            "sprite": profile.treasures[cave_index] ? "chest/open": "chest",
+            "x": 1260,
+            "y": 350,
+            "kind": "treasure",
+            "cave": cave_index
+        }
+    ]
+    if cellar_region < 0 && cave_index == smith_cave && !profile.smith_rescued:
+        landmarks.push({"sprite":"villager/smith","x":1240,"y":239,"kind":"prisoner"})
+        landmarks.push({"sprite":"cave/prison_gate","x":1240,"y":246,"kind":"smith_cage"})
+    puzzle = false
+    sequence = 0
+    ember_timer = 0
+    framing = [{"sprite": "vignette", "x": 0, "y": 80, "alpha": 0.65}]
+    player.x = 155
+    player.y = 350
+    pip.x = 125
+    pip.y = 340
+    for i in range(0,36):
+        x = 25+i*40
+        scenery.push(
+            {
+                "sprite": "cave/rock",
+                "x": x,
+                "y": 180 + sin(i * 1.7) * 9,
+                "scale": 0.9 + i % 3 * 0.15
+            }
+        )
+        scenery.push({"sprite": "cave/rock", "x": x, "y": 535 + sin(i * 1.3) * 8, "scale": 1.1 + i % 3 * 0.1})
+    for row in range(0,7):
+        for col in range(0,24):
+            ground.push(
+                {
+                    "kind": "ellipse",
+                    "x": col * 60 + 23 + row % 2 * 20,
+                    "y": 195 + row * 43,
+                    "rx": 16 + col % 4 * 4,
+                    "ry": 5,
+                    "fill": (col + row) % 3 == 0 ? "#9aa58a": "#122f2c",
+                    "alpha": 0.12
+                }
+            )
+    for i in range(0,9):
+        scenery.push(
+            {
+                "sprite": cave_index == 1 ? "crystal": "mushroom",
+                "x": 250 + i * 125,
+                "y": i % 2 == 0 ? 205: 465,
+                "scale": 0.7
+            }
+        )
+    if cellar_region != riz_region && cellar_region != whip_region:
+        for obstacle in [{"x":440,"y":200,"w":90,"h":80},{"x":760,"y":415,"w":110,"h":75},{"x":1020,"y":200,"w":75,"h":90}]:
+            walls.push(obstacle)
+            scenery.push(
+                {
+                    "sprite": "cave/rock",
+                    "x": obstacle.x + obstacle.w / 2,
+                    "y": obstacle.y + obstacle.h,
+                    "sx": obstacle.w / 90,
+                    "sy": obstacle.h / 65
+                }
+            )
+    for i in [0,1,2]:
+        x = 300+i*420
+        lanterns.push({"sprite": "lantern/lit", "x": x, "y": 205, "lit": true})
+        if cellar_region != riz_region && cellar_region != whip_region:
+            model = ["echo", "echo/tide", "echo/root"][cave_index]
+            enemies.push(
+                {
+                    "sprite": model,
+                    "base_sprite": model,
+                    "x": 440 + i * 300,
+                    "y": 350,
+                    "hp": 3 + cave_index,
+                    "max_hp": 3 + cave_index,
+                    "boss": false,
+                    "visible": true,
+                    "phase": "walk",
+                    "timer": 0,
+                    "vx": 0,
+                    "vy": 0,
+                    "hit_ticks": 0
+                }
+            )
+    if cellar_region == 0:
+        call dress_grove_cellar
+    else if cellar_region == 1:
+        call dress_warp_cellar
+    else if cellar_region == riz_region:
+        call dress_riz_chamber
+    else if cellar_region == whip_region:
+        call dress_whip_chamber
+    else if cave_index == smith_cave:
+        troll = enemies[2]
+        troll.troll = true
+        troll.sprite = "cave/troll"
+        troll.base_sprite = troll.sprite
+        troll.hp = 6
+        troll.max_hp = 6
+        troll.visible = !profile.troll_down
+    ground.push({"kind": "ellipse", "x": 1260, "y": 350, "rx": 100, "ry": 52, "fill": accent, "alpha": 0.08})
+    for shape in ground:
+        call shift_shape shape,0,0
+    world_ground = ground
+    world_terrain = terrain_art
+    world_water = water_zones
+    world_scenery = scenery
+    world_static = []
+    for collection in [scenery,landmarks,lanterns]:
+        for item in collection:
+            world_static.push(item)
+    call order_static
+    camera_snap = true

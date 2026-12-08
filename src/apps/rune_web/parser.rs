@@ -482,6 +482,7 @@ pub fn parse_rune_web_frontend(
 
     // Extract @Music sections (@Music/<name> or @Music with name = ...)
     let mut music = HashMap::new();
+    let voices = super::voices::parse_voice_sections(doc)?;
     for section in &doc.sections {
         if !section.path.is_empty() && section.path[0].eq_ignore_ascii_case("Music") {
             let music_name = if section.path.len() > 1 {
@@ -491,7 +492,9 @@ pub fn parse_rune_web_frontend(
             } else {
                 continue;
             };
-            music.insert(music_name, parse_music_section(section)?);
+            let mut definition = parse_music_section(section)?;
+            super::voices::resolve_music_voices(&mut definition, &voices)?;
+            music.insert(music_name, definition);
         }
     }
 
@@ -829,7 +832,7 @@ pub(crate) fn parse_music_section(section: &crate::rune_ast::Section) -> Result<
         .map_err(|e| ParseError(format!("Music instruments need channel-to-instrument names: {e}")))?
         .unwrap_or_default();
     for instrument in instruments.values() {
-        if !matches!(instrument.as_str(), "square" | "sine" | "triangle" | "bass" | "sawtooth" | "synth" | "pluck" | "drums" | "brass" | "strings" | "bell") {
+        if !matches!(instrument.as_str(), "square" | "sine" | "triangle" | "bass" | "sawtooth" | "synth" | "pluck" | "drums" | "brass" | "strings" | "bell") && !instrument.starts_with("voice:") {
             return Err(ParseError(format!("Unknown music instrument: {instrument}")));
         }
     }
@@ -910,6 +913,7 @@ pub(crate) fn parse_music_section(section: &crate::rune_ast::Section) -> Result<
         sections,
         arrangement,
         instruments,
+        voices: HashMap::new(),
         effects,
         track_effects,
     })

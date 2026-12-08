@@ -1,89 +1,119 @@
 {
-  "version": "0.3.17",
+  "version": "0.3.18",
   "locales": {
     "en_us": {
-      "intro": "Build and test Rune and native add-ons locally, wrap existing CLIs as Vectrune commands, and try Star Viper in your browser.",
-      "summary": "Vectrune adds local add-on installs, approved CLI commands, and new authoring guides, plus Sprite2D and compiled game logic.",
+      "intro": "Play The Last Light of Evergreen, try direct browser networking with StaticMesh, and compile small REST apps with Tiny Rune.",
+      "summary": "Vectrune adds the Evergreen Sprite2D adventure, StaticMesh browser networking, experimental Tiny Rune compilation, and modeled music voices.",
       "highlights": [
         {
-          "title": "Local add-ons and CLI commands",
+          "title": "The Last Light of Evergreen",
           "items": [
-            "Install Rune and native add-ons from a checkout or a built library and manifest. Use global installs across projects without changing a committed manifest or lockfile.",
-            "Wrap existing executables as Vectrune commands with operator approval, explicit arguments, timeouts, and output limits on macOS and Linux."
+            "Explore six dungeons with Pip, restore Mirsklight’s memories, and uncover tools, waystones, and a rideable horse.",
+            "Play in the showcase or in a separate tab using the same browser save."
           ]
         },
         {
-          "title": "Add-on guides and catalog",
+          "title": "StaticMesh and Tiny Rune",
           "items": [
-            "Find guides for Rune packages, manifests, publishing, and the native C ABI, with a complete downloadable Rust example.",
-            "Submit individual package entries to the catalog. The default Cloudflare and Vault packages move to v0.2.0 and v0.1.2."
+            "Exchange data between browsers over WebRTC, with manual and LAN invitation examples.",
+            "Check and compile supported Rune REST apps for Linux, macOS, Windows, or the ARM64 QEMU target."
           ]
         },
         {
-          "title": "Sprite2D and browser games",
+          "title": "Modeled music and arcade fixes",
           "items": [
-            "Try the Sprite2D renderer and compiled Rune game logic in Star Viper. Neon Circuit’s desktop weapon wheel works with compiled actions.",
-            "Embedded game frames stay attached during page updates, and Glowtide shows how to resume a paused game."
+            "Define reusable music voices with oscillator and noise layers, envelopes, filters, and vibrato.",
+            "VectRaiders movement and the VectWorms music loop have been fixed."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Crea y prueba complementos Rune y nativos en local, integra herramientas de línea de comandos en Vectrune y juega a Star Viper en el navegador.",
-      "summary": "Vectrune añade instalación local de complementos, comandos con aprobación, nuevas guías de creación, Sprite2D y lógica de juego compilada.",
+      "intro": "Juega a The Last Light of Evergreen, conecta navegadores con StaticMesh y compila pequeñas aplicaciones REST con Tiny Rune.",
+      "summary": "Vectrune incorpora la aventura Sprite2D Evergreen, conexiones entre navegadores con StaticMesh, compilación experimental con Tiny Rune e instrumentos musicales modelados.",
       "highlights": [
         {
-          "title": "Complementos locales y comandos",
+          "title": "The Last Light of Evergreen",
           "items": [
-            "Instala complementos Rune y nativos desde una copia local o desde una biblioteca compilada y su manifiesto. Las instalaciones globales se pueden usar en varios proyectos sin modificar el manifiesto ni el archivo de bloqueo del repositorio.",
-            "Integra ejecutables como comandos de Vectrune en macOS y Linux, con aprobación del operador, argumentos explícitos y límites de tiempo y de salida."
+            "Explora seis mazmorras con Pip, recupera los recuerdos de Mirsklight y descubre herramientas, piedras de viaje y un caballo que puedes montar.",
+            "Juega en la página de muestra o en otra pestaña con la misma partida guardada."
           ]
         },
         {
-          "title": "Guías de complementos y catálogo",
+          "title": "StaticMesh y Tiny Rune",
           "items": [
-            "Consulta las guías de paquetes Rune, manifiestos, publicación y la ABI nativa de C con un ejemplo completo en Rust que puedes descargar.",
-            "Envía entradas individuales al catálogo. Las versiones predeterminadas de Cloudflare y Vault pasan a v0.2.0 y v0.1.2."
+            "Intercambia datos entre navegadores mediante WebRTC con ejemplos de invitaciones manuales y por red local.",
+            "Comprueba y compila aplicaciones REST Rune compatibles para Linux, macOS, Windows o el entorno QEMU ARM64."
           ]
         },
         {
-          "title": "Sprite2D y juegos en el navegador",
+          "title": "Instrumentos y correcciones de juegos",
           "items": [
-            "Prueba el renderizador Sprite2D y la lógica Rune compilada en Star Viper. La rueda de armas de Neon Circuit funciona en escritorio con acciones compiladas.",
-            "Los juegos incrustados permanecen en la página mientras se actualiza. Glowtide muestra un control para reanudar la partida."
+            "Define instrumentos reutilizables con capas de osciladores y ruido, envolventes, filtros y vibrato.",
+            "Se han corregido el movimiento de VectRaiders y el bucle musical de VectWorms."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Créez et testez des extensions Rune et natives en local, intégrez des outils en ligne de commande à Vectrune et jouez à Star Viper dans votre navigateur.",
-      "summary": "Vectrune ajoute l’installation locale d’extensions, des commandes soumises à approbation, de nouveaux guides, Sprite2D et la logique de jeu compilée.",
+      "intro": "Jouez à The Last Light of Evergreen, connectez des navigateurs avec StaticMesh et compilez de petites applications REST avec Tiny Rune.",
+      "summary": "Vectrune ajoute l’aventure Sprite2D Evergreen, les connexions entre navigateurs avec StaticMesh, la compilation expérimentale Tiny Rune et les instruments modélisés.",
       "highlights": [
         {
-          "title": "Extensions locales et commandes",
+          "title": "The Last Light of Evergreen",
           "items": [
-            "Installez des extensions Rune et natives à partir d’une copie locale ou d’une bibliothèque compilée accompagnée de son manifeste. Une installation globale est accessible à plusieurs projets sans modifier leur manifeste ni leur fichier de verrouillage versionnés.",
-            "Intégrez des exécutables comme commandes Vectrune sur macOS et Linux, avec l’approbation de l’opérateur, des arguments explicites et des limites de durée et de sortie."
+            "Explorez six donjons avec Pip, retrouvez les souvenirs de Mirsklight et découvrez des outils, des pierres de voyage et un cheval à monter.",
+            "Jouez dans la page de présentation ou dans un autre onglet avec la même sauvegarde."
           ]
         },
         {
-          "title": "Guides des extensions et catalogue",
+          "title": "StaticMesh et Tiny Rune",
           "items": [
-            "Consultez les guides des paquets Rune, des manifestes, de la publication et de l’ABI C native, avec un exemple Rust complet à télécharger.",
-            "Soumettez une entrée par paquet au catalogue. Les versions par défaut de Cloudflare et Vault passent à v0.2.0 et v0.1.2."
+            "Échangez des données entre navigateurs via WebRTC avec des exemples d’invitations manuelles et en réseau local.",
+            "Vérifiez et compilez les applications REST Rune compatibles pour Linux, macOS, Windows ou la cible ARM64 de QEMU."
           ]
         },
         {
-          "title": "Sprite2D et jeux dans le navigateur",
+          "title": "Instruments et correctifs de jeux",
           "items": [
-            "Essayez le moteur de rendu Sprite2D et la logique Rune compilée dans Star Viper. La roue des armes de Neon Circuit fonctionne sur ordinateur avec les actions compilées.",
-            "Les jeux intégrés restent en place pendant les mises à jour de la page. Glowtide affiche une commande pour reprendre la partie."
+            "Définissez des instruments réutilisables combinant oscillateurs, bruit, enveloppes, filtres et vibrato.",
+            "Les déplacements dans VectRaiders et la boucle musicale de VectWorms ont été corrigés."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.3.18",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune adds the Evergreen Sprite2D adventure, StaticMesh browser networking, experimental Tiny Rune compilation, and modeled music voices.",
+      "highlights": [
+        {
+          "title": "The Last Light of Evergreen",
+          "items": [
+            "Explore six dungeons with Pip, restore Mirsklight’s memories, and uncover tools, waystones, and a rideable horse.",
+            "Play in the showcase or in a separate tab using the same browser save."
+          ]
+        },
+        {
+          "title": "StaticMesh and Tiny Rune",
+          "items": [
+            "Exchange data between browsers over WebRTC, with manual and LAN invitation examples.",
+            "Check and compile supported Rune REST apps for Linux, macOS, Windows, or the ARM64 QEMU target."
+          ]
+        },
+        {
+          "title": "Modeled music and arcade fixes",
+          "items": [
+            "Define reusable music voices with oscillator and noise layers, envelopes, filters, and vibrato.",
+            "VectRaiders movement and the VectWorms music loop have been fixed."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.3.17",
       "tagged_on": "2026-12-03",

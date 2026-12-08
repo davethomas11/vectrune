@@ -1,0 +1,258 @@
+@Sprite/pip/listen
+extends = pip
+shapes:
+    path "M 13 32 Q 24 37 36 31 L 33 36 L 17 37 Z" fill=#739e9b stroke=#426b6b/1
+    path "M 31 34 L 40 37 L 35 42 L 30 36 Z" fill=#b6d1ba stroke=#739e9b/1
+    path "M 22 35 Q 26 31 29 34 Q 27 38 22 35 Z" fill=#d4db9f stroke=#527a68/0.85
+    path "M 7 25 Q 2 21 5 17 M 38 27 Q 44 23 41 19" fill=none stroke=#d8e8b3/1.2 cap=round
+
+@Sprite/pip/blink
+extends = pip/listen
+shapes:
+    ellipse 21 23 4 5 fill=body
+    ellipse 31 23 4 5 fill=body
+    path "M 18 24 Q 21 27 24 24 M 28 24 Q 31 27 34 24" fill=none stroke=#315a50/1.5 cap=round
+
+@Sprite/pip/alert
+extends = pip/listen
+shapes:
+    path "M 17 17 L 22 16 M 28 16 L 34 18" fill=none stroke=#487a60/1.2
+    ellipse 27 31 2 2.5 fill=#587969
+
+@Sprite/pip/song
+extends = pip/listen
+shapes:
+    path "M 17 17 Q 22 14 25 17 M 29 17 Q 33 14 36 17" fill=none stroke=#6b9266/1.2
+    circle 26 31 2.5 fill=#587969
+    circle 26 30 1 fill=#e8dda7
+
+@Sprite/pip/sad
+extends = pip/listen
+shapes:
+    path "M 17 17 L 24 15 M 28 15 L 35 17" fill=none stroke=#547a61/1.2
+    ellipse 27 31 5 3 fill=body
+    path "M 23 32 Q 27 29 31 32" fill=none stroke=#647f65/1.2 cap=round
+
+@Sprite/pip/wing
+size = [27, 23]
+origin = [4, 17]
+defs:
+    leaf = linear(24 2 -> 4 19, #f2ebbd 0, #b3cd98 0.52, #6a9d82 1)
+shapes:
+    path "M 3 17 Q 7 6 20 3 Q 25 3 24 8 Q 21 17 14 17 Q 10 22 3 17 Z" fill=leaf stroke=#688f74/1
+    path "M 7 16 Q 12 10 19 7 M 11 15 Q 16 13 20 12" fill=none stroke=#e7e7b6/1 cap=round
+
+@Sprite/entrance/grove
+size = [160, 184]
+origin = [80, 164]
+defs:
+    frame = linear(20 10 -> 131 167, #b2bd88 0, #637b57 0.5, #31493d 1)
+shapes:
+    ellipse 80 167 72 14 fill=#102a2a opacity=0.5
+    path "M 25 165 L 24 77 Q 30 19 80 26 Q 140 24 138 78 L 139 165 L 111 164 L 114 83 Q 112 51 80 54 Q 46 52 48 85 L 50 165 Z" fill=frame stroke=#afbe93/2
+    path "M 50 165 L 48 85 Q 46 52 80 54 Q 112 51 114 83 L 111 164 Z" fill=#142e30
+    path "M 26 118 Q 7 96 24 69 M 134 125 Q 153 98 135 79 M 51 45 L 34 15 L 18 8 M 110 44 L 126 15 L 144 11" fill=none stroke=#839765/9 cap=round
+    ellipse 41 29 14 6 fill=#b4c580
+    ellipse 128 34 14 6 fill=#a5bb75
+    path "M 37 130 L 34 159 M 124 132 L 129 159" fill=none stroke=#d0cca0/3
+    circle 80 45 8 fill=#dedaa4 stroke=#f4e7b8/2
+
+@Sprite/entrance/tide
+size = [160, 184]
+origin = [80, 164]
+defs:
+    frame = linear(30 12 -> 125 167, #b3d3ce 0, #5f8e99 0.45, #304d65 1)
+shapes:
+    ellipse 80 166 76 14 fill=#467e8c opacity=0.5
+    path "M 23 164 L 20 63 Q 80 -7 140 63 L 137 164 L 111 164 L 113 78 Q 80 38 47 78 L 49 164 Z" fill=frame stroke=#b2d8d1/2
+    path "M 49 164 L 47 78 Q 80 38 113 78 L 111 164 Z" fill=#183947
+    path "M 10 156 Q 43 138 78 155 Q 115 137 151 157 M 15 167 Q 42 150 80 169 Q 115 151 148 168" fill=none stroke=#97d5ce/3
+    path "M 65 26 Q 80 12 95 26 L 101 48 L 60 48 Z" fill=#d6d8ab stroke=#74988e/2
+    circle 81 49 4 fill=#f3e5bb
+    path "M 23 142 L 15 125 M 137 142 L 146 122" fill=none stroke=#75ad9f/4
+
+@Sprite/entrance/forge
+size = [160, 184]
+origin = [80, 164]
+defs:
+    frame = linear(20 20 -> 140 164, #d0a584 0, #8c665e 0.45, #423946 1)
+shapes:
+    ellipse 80 167 72 12 fill=#1c2530 opacity=0.6
+    poly 19,165 19,43 40,20 120,20 141,43 141,165 112,165 112,67 48,67 48,165 fill=frame stroke=#d9b18b/2
+    rect 48 67 64 97 fill=#302633
+    poly 48,39 80,13 111,39 100,54 61,54 fill=#544657 stroke=#d3a079/2
+    path "M 67 48 L 79 28 L 92 48 Z" fill=#f2c18d
+    path "M 30 80 L 30 151 M 129 80 L 129 151" fill=none stroke=#ecb181/4
+    circle 30 64 10 fill=#5f4c53 stroke=#d5a17d/3
+    circle 130 64 10 fill=#5f4c53 stroke=#d5a17d/3
+    rect 12 153 44 13 rx=3 fill=#8a6e5a
+    rect 104 153 44 13 rx=3 fill=#8a6e5a
+
+@Sprite/entrance/mirror
+size = [160, 184]
+origin = [80, 164]
+defs:
+    mirror = linear(30 20 -> 135 163, #e5dfed 0, #9998c8 0.45, #474d79 1)
+shapes:
+    ellipse 80 166 73 12 fill=#7f88ba opacity=0.3
+    poly 18,164 26,53 80,5 134,53 142,164 110,164 107,72 80,44 53,72 50,164 fill=mirror stroke=#d6d5eb/2
+    poly 50,164 53,72 80,44 107,72 110,164 fill=#293550
+    path "M 30 151 L 38 65 L 80 24 L 121 65 L 130 151" fill=none stroke=#eff0ea/2 opacity=0.65
+    poly 64,28 80,12 96,28 80,41 fill=#dddce7
+    path "M 58 127 L 103 82 M 59 153 L 105 108" fill=none stroke=#9dbbc9/4 opacity=0.3
+
+@Sprite/entrance/root
+extends = entrance/grove
+defs:
+    frame = linear(20 10 -> 131 167, #d7d5a1 0, #89a879 0.5, #456656 1)
+shapes:
+    path "M 18 150 Q 47 123 60 148 Q 79 172 102 145 Q 126 123 145 155" fill=none stroke=#bad18c/8
+    circle 80 45 12 fill=#e5d9a0 stroke=#fff1b8/2
+    path "M 70 45 L 80 33 L 90 45 L 80 55 Z" fill=#87af80
+
+@Sprite/entrance/crown
+extends = entrance/root
+shapes:
+    path "M 40 54 Q 30 7 59 14 Q 80 -1 101 14 Q 134 5 119 56" fill=#6e9d70 stroke=#c1d398/3
+    path "M 50 23 L 61 5 L 74 19 L 86 2 L 101 23 L 111 12" fill=none stroke=#e9dca3/4
+    ellipse 80 90 23 34 fill=#d7e5aa opacity=0.15
+    path "M 63 86 Q 80 63 97 87 M 62 104 Q 80 80 98 105" fill=none stroke=#e6e8b7/2
+
+@Sprite/boss/stag
+size = [144, 144]
+origin = [72, 120]
+defs:
+    body = radial(62 51 76, #c8d1a0 0, #668c69 0.5, #294c47 1)
+shapes:
+    ellipse 72 123 63 13 fill=#122a31 opacity=0.5
+    path "M 36 78 L 22 112 L 40 116 L 52 91 M 101 80 L 122 110 L 102 116 L 87 90" fill=body stroke=#a9bc8d/2
+    ellipse 72 79 43 31 fill=body stroke=#a9bc8d/2
+    path "M 55 66 L 45 33 L 61 21 L 84 21 L 102 36 L 88 66 L 72 78 Z" fill=body stroke=#c5cfa2/2
+    path "M 50 38 L 32 16 L 12 11 M 33 17 L 35 2 M 91 39 L 111 16 L 133 9 M 111 16 L 109 1" fill=none stroke=#d1c29a/7 cap=round
+    path "M 19 12 L 28 4 M 39 25 L 49 11 M 125 12 L 117 3 M 104 25 L 97 10" fill=none stroke=#e4d1a5/3 cap=round
+    path "M 71 27 L 79 39 L 72 58 L 65 39 Z M 59 57 L 72 66 L 86 57" fill=#335a50 stroke=#aac698/1.5
+    ellipse 61 44 4 6 fill=#f3dca3
+    ellipse 85 44 4 6 fill=#f3dca3
+    path "M 51 88 Q 70 100 97 84 M 57 69 L 72 81 L 87 68" fill=none stroke=#d2d6a7/3
+
+@Sprite/boss/tide
+size = [144, 144]
+origin = [72, 120]
+defs:
+    body = radial(54 43 88, #d1e2ce 0, #80b6b8 0.5, #304f76 1)
+shapes:
+    ellipse 72 125 65 12 fill=#163b4c opacity=0.5
+    path "M 35 72 Q 18 97 35 123 M 58 80 Q 42 106 54 131 M 88 82 Q 104 106 89 132 M 108 72 Q 129 100 109 123" fill=none stroke=#99cec8/8 cap=round
+    path "M 13 80 Q 17 12 72 10 Q 132 15 132 80 Q 70 108 13 80 Z" fill=body stroke=#b7d8ce/2
+    ellipse 72 78 55 15 fill=#d6d9b3 opacity=0.6
+    ellipse 55 48 5 8 fill=#f2e6af
+    ellipse 90 48 5 8 fill=#f2e6af
+    path "M 33 55 Q 72 22 112 58" fill=none stroke=#e0e8d2/3 opacity=0.6
+    path "M 24 69 Q 42 24 65 20 M 81 20 Q 108 34 121 70 M 31 79 Q 72 99 114 79" fill=none stroke=#e4eee0/1.6 opacity=0.67
+    circle 37 72 3 fill=#a6dad1
+    circle 102 69 2 fill=#ddf3df
+
+@Sprite/boss/forge
+size = [144, 144]
+origin = [72, 120]
+defs:
+    body = linear(30 18 -> 111 125, #e1b58c 0, #a67864 0.5, #493d4b 1)
+shapes:
+    ellipse 72 124 66 12 fill=#242430 opacity=0.55
+    rect 34 90 22 35 rx=6 fill=body stroke=#e0b88b/2
+    rect 90 90 22 35 rx=6 fill=body stroke=#e0b88b/2
+    rect 15 43 26 54 rx=8 fill=body stroke=#e0b88b/2
+    rect 108 43 26 54 rx=8 fill=body stroke=#e0b88b/2
+    poly 35,39 53,16 98,16 115,39 106,101 43,101 fill=body stroke=#d7b38f/3
+    circle 75 66 24 fill=#42333e stroke=#ecc68f/4
+    poly 64,76 71,48 81,60 87,45 89,77 fill=#f2c68b
+    path "M 54 32 L 67 37 M 84 37 L 97 32" fill=none stroke=#fff0ba/5
+    path "M 20 54 L 36 54 M 19 72 L 36 72 M 112 54 L 129 54 M 111 72 L 129 72 M 49 93 L 100 93" fill=none stroke=#563f43/3
+    path "M 60 66 L 69 75 L 74 63 L 82 78 L 89 70" fill=none stroke=#fff0bb/2.5 cap=round
+    circle 54 47 2.8 fill=#debc91
+    circle 96 49 2.8 fill=#debc91
+
+@Sprite/boss/mirror
+size = [144, 144]
+origin = [72, 120]
+defs:
+    body = linear(33 14 -> 115 118, #d1d6e4 0, #8e90bc 0.5, #414970 1)
+shapes:
+    ellipse 72 124 62 10 fill=#657398 opacity=0.3
+    path "M 72 8 L 113 52 L 102 65 L 132 120 L 72 103 L 12 120 L 42 65 L 31 52 Z" fill=body stroke=#d8d8e3/2
+    poly 55,48 72,23 90,48 83,76 61,76 fill=#24384f stroke=#dce0e5/2
+    path "M 63 53 L 68 48 M 78 48 L 84 53" fill=none stroke=#f5ead0/3
+    path "M 35 90 L 59 75 M 86 74 L 112 91" fill=none stroke=#c4cde0/3
+    path "M 47 99 L 72 87 L 97 99" fill=none stroke=#91b4c6/4
+    path "M 34 52 L 56 35 L 54 49 L 44 62 Z M 91 49 L 89 35 L 110 52 L 100 64 Z" fill=#c9e1e6 opacity=0.58
+    path "M 14 118 L 60 86 L 50 107 Z M 130 117 L 86 86 L 95 107 Z" fill=#475378 opacity=0.64
+    path "M 68 61 L 73 57 L 78 61 L 73 69 Z" fill=#a6cfdf
+
+@Sprite/boss/root
+size = [144, 144]
+origin = [72, 120]
+defs:
+    body = radial(58 45 69, #f0e8b2 0, #9eb98a 0.5, #456b61 1)
+shapes:
+    ellipse 72 123 66 14 fill=#2b554b opacity=0.4
+    path "M 39 90 Q 6 70 24 31 Q 49 7 72 20 Q 110 0 128 39 Q 142 78 108 96 L 96 123 L 72 100 L 44 122 Z" fill=body stroke=#c8d39b/3
+    ellipse 73 63 31 38 fill=#284c47 stroke=#d2d69f/3
+    path "M 53 63 L 72 32 L 95 63 L 73 92 Z" fill=body stroke=#eee4b1/2
+    path "M 23 48 L 43 60 M 104 61 L 128 44 M 48 15 L 54 32 M 99 14 L 93 34" fill=none stroke=#e1dba7/4
+    path "M 23 58 Q 27 82 45 91 L 48 106 M 119 59 Q 116 82 100 96 L 98 110 M 31 31 L 42 38 M 108 30 L 98 39" fill=none stroke=#487362/2.5 cap=round
+    path "M 58 63 L 73 40 L 88 63 L 73 83 Z" fill=#bdc994 stroke=#668e74/1.6
+
+@Sprite/boss/crown
+extends = boss/root
+shapes:
+    path "M 20 67 L 0 44 L 18 42 L 3 21 L 41 44 M 123 67 L 144 44 L 125 41 L 141 21 L 105 44" fill=#c5cfa1 stroke=#ede0a9/2
+    poly 42,35 44,8 60,23 73,1 87,23 101,8 102,35 fill=#e0c78d stroke=#fff0b9/2
+    circle 73 60 11 fill=#fff2c7
+
+@Sprite/boss/stag/hit
+extends = boss/stag
+defs:
+    body = radial(62 51 76, #fff6d8 0, #e1dcc0 0.5, #9cbaaa 1)
+
+@Sprite/boss/tide/hit
+extends = boss/tide
+defs:
+    body = radial(54 43 88, #fff6d8 0, #e1dcc0 0.5, #9cbaaa 1)
+
+@Sprite/boss/forge/hit
+extends = boss/forge
+defs:
+    body = linear(30 18 -> 111 125, #fff6d8 0, #e1dcc0 0.5, #9cbaaa 1)
+
+@Sprite/boss/mirror/hit
+extends = boss/mirror
+defs:
+    body = linear(33 14 -> 115 118, #fff6d8 0, #e1dcc0 0.5, #9cbaaa 1)
+
+@Sprite/boss/root/hit
+extends = boss/root
+defs:
+    body = radial(58 45 69, #fff6d8 0, #e1dcc0 0.5, #9cbaaa 1)
+
+@Sprite/boss/crown/hit
+extends = boss/crown
+defs:
+    body = radial(58 45 69, #fff6d8 0, #e1dcc0 0.5, #9cbaaa 1)
+
+@Sprite/briar/lights
+size = [256, 256]
+origin = [128, 218]
+defs:
+    bark = linear(82 107 -> 174 219, #c3b183 0, #8a785b 0.5, #485d48 1)
+    ember = radial(127 174 26, #fff1bb 0, #cce2a4 0.4, #82b99100 1)
+shapes:
+    path "M 119 174 Q 98 180 103 202 L 80 223 L 108 212 L 123 219 M 139 170 Q 155 187 150 208 L 175 222 L 145 216 L 136 222" fill=none stroke=bark/8 cap=round
+    ellipse 128 184 15 22 fill=#233f39 stroke=#b9bc87/3
+    ellipse 127 180 28 33 fill=ember
+    path "M 108 140 Q 70 121 39 132 M 145 126 Q 185 103 225 119" fill=none stroke=#9da878/4 cap=round
+    path "M 53 129 L 53 166 M 84 126 L 84 153 M 179 112 L 179 146 M 210 115 L 210 164" fill=none stroke=#cad09a/1.2
+    ellipse 53 168 6 9 fill=#dce8a7 stroke=#afbe83/1
+    ellipse 84 155 5 7 fill=#e8dda7 stroke=#afbe83/1
+    ellipse 179 148 5 7 fill=#dce8a7 stroke=#afbe83/1
+    ellipse 210 167 6 9 fill=#e8dda7 stroke=#afbe83/1
+    path "M 56 120 L 49 111 L 58 113 Z M 197 109 L 205 97 L 208 110 Z" fill=#c4d496

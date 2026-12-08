@@ -1,0 +1,50 @@
+Vectrune Games Source-Available License
+
+Copyright (c) 2026 David Thomas. All rights reserved.
+
+Covered games
+
+This license applies to all current and future standalone games under
+examples/ that are owned by David Thomas, whether they are published on
+vectrune.com or kept in the repository. It includes the game-specific source,
+documentation, artwork, audio, other assets, and corresponding builds,
+including game materials in the ASCII Animator example archive.
+
+The covered projects include the games under examples/games/ and
+examples/ascii/games/, and the standalone games in examples/ascii/:
+borrowed_morning.rune and its companion directory, descent.rune, halls.rune,
+meteors.rune, paddle.rune, and sentinel.rune.
+
+General-purpose teaching snippets and runtime code remain under the
+repository license. Materials supplied under separate license notices remain
+governed by those notices.
+
+What you may do
+
+David Thomas grants you a limited, nonexclusive, royalty-free license to play
+the official games on vectrune.com and to view and download their published
+source and assets. You may make private copies, build and run them locally,
+and modify them for personal, noncommercial use, including study and
+experimentation. Keep the copyright and license notices with your copies.
+You may share links to the official game pages and source.
+
+What requires written permission
+
+Without prior written permission from David Thomas, you may not redistribute,
+republish, mirror, publicly host, or otherwise make the covered materials
+available to others, whether free of charge or for payment. You may not sell,
+sublicense, or commercially exploit the covered materials, including by
+charging for access or bundling them with a paid product or service. These
+restrictions apply to the source, assets, and compiled or exported builds,
+in whole or in part, whether unchanged or modified.
+
+Existing rights and warranty
+
+This license preserves rights available under applicable law, applicable
+platform terms (including GitHub's public repository forking rights), and
+separate licenses already granted for earlier copies. David Thomas reserves
+all other rights in the covered materials.
+
+The covered materials are provided as is, without warranties of any kind.
+To the extent permitted by applicable law, David Thomas is not liable for
+claims or damages arising from their use.

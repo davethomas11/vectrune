@@ -4,6 +4,35 @@ purpose:
   - shared knowledge source for AI and docs
   - stable reference layer between runtime behavior and rendered docs
 pages:
+  - id: examples.evergreen
+    path: examples/evergreen.md
+    kind: page
+    title: The Last Light of Evergreen
+    audience: [ai, human]
+    sources:
+      - examples/games/evergreen/adventure.rune
+      - examples/games/evergreen/adventure_art.rune
+      - examples/games/evergreen/overworld.rune
+      - examples/games/evergreen/menus.rune
+      - examples/games/evergreen/items.rune
+      - examples/games/evergreen/items_art.rune
+      - examples/games/evergreen/caves.rune
+      - examples/games/evergreen/creatures.rune
+      - examples/games/evergreen/region_music.rune
+      - examples/games/evergreen/evergreen.test.rune
+      - tests/browser/evergreen.py
+  - id: runtime.music-voices
+    path: runtime/music-voices.md
+    kind: page
+    title: Modeled Music Voices
+    audience: [ai, human]
+    sources:
+      - src/apps/rune_web/voices.rs
+      - runtime/rune-web/src/voice_synth.ts
+      - runtime/rune-web/src/pixel/native_audio.ts
+      - src/apps/pixel/native_audio.rs
+      - tests/music_voices.rs
+      - examples/games/evergreen/voices.rune
   - id: runtime.mcp-servers
     path: runtime/mcp-servers.md
     kind: page

@@ -20,6 +20,20 @@ from build_api_docs import build_docs
 
 
 class ReferenceInventoryTests(unittest.TestCase):
+    def test_modeled_voice_fields_and_walkthrough_reach_generated_docs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch('reference_inventory.help_entries', return_value=[]):
+                build_docs(folder, BINARY, selected_routes=['docs/library/declarations'])
+            page = Path(folder, 'docs/library/declarations/index.html').read_text(encoding='utf-8')
+            self.assertIn('id="voice"', page)
+            self.assertIn('voice:flute', page)
+            self.assertIn('oscillator sine ratio=2 level=0.12', page)
+            search = json.loads(Path(folder, 'docs/search-index.json').read_text(encoding='utf-8'))
+            voice = next(item for item in search if item['name'] == '@Voice')
+            self.assertIn('ASCII music', voice['runtime'])
+        source = json.loads((ROOT / 'knowledge/reference/api-docs.json').read_text(encoding='utf-8'))
+        self.assertIn('Modeled instruments', json.dumps(source))
+
     def test_example_catalog_sources_and_companions_exist(self):
         catalog = json.loads((ROOT / 'language/docs/data/examples.json').read_text(encoding='utf-8'))
         for entry in catalog['examples']:

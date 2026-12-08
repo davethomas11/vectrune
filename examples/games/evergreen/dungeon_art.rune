@@ -1,0 +1,417 @@
+@Logic/evergreen
+action dress_dungeon:
+    for shape in ground:
+        if shape.kind == "rect" && shape.w == 37:
+            variation = (floor(shape.x / 40) * 17 + floor(shape.y / 37) * 23) % 11
+            shape.fill = ["#b7c6a2", "#99c2c3", "#c7a28c", "#aebbd4", "#b6c699"][region]
+            shape.alpha = 0.022 + variation * 0.004
+    for row in range(0, 12):
+        for col in range(0, 72):
+            variation = (col * 17 + row * 23) % 11
+            x = col * 40 + (row % 2) * 12
+            y = 90 + row * 37
+            if variation < 3:
+                ground.push(
+                    {
+                        "kind": "poly",
+                        "points": [[x + 2, y + 3], [x + 8, y + 3], [x + 3, y + 10]],
+                        "fill": "#152e36",
+                        "alpha": 0.24
+                    }
+                )
+                ground.push(
+                    {
+                        "kind": "line",
+                        "x1": x + 12,
+                        "y1": y + 4,
+                        "x2": x + 28,
+                        "y2": y + 4,
+                        "stroke": accent,
+                        "alpha": 0.14,
+                        "width": 1
+                    }
+                )
+            if variation == 1 && (region == 0 || region == 4):
+                ground.push(
+                    {
+                        "kind": "ellipse",
+                        "x": x + 25,
+                        "y": y + 29,
+                        "rx": 8,
+                        "ry": 3,
+                        "fill": "#93ad78",
+                        "alpha": 0.18
+                    }
+                )
+    for chamber in [0,1,2]:
+        ox = chamber * 960
+        for i in range(0, 5):
+            terrain_art.push(
+                {
+                    "sprite": region == 2 ? "dungeon/masonry/ember": (region == 3 ? "dungeon/masonry/moon": "dungeon/masonry"),
+                    "x": ox + i * 192,
+                    "y": 80
+                }
+            )
+        for point in [{"x":200,"y":240},{"x":800,"y":240}]:
+            fixture = {
+                "sprite": "dungeon/lamp/lit",
+                "x": ox + point.x,
+                "y": point.y,
+                "kind": "dungeon_light"
+            }
+            dungeon_lights.push(fixture)
+            landmarks.push(fixture)
+        for i in range(0, 9):
+            scenery.push(
+                {
+                    "sprite": i % 3 == 0 ? "mushroom": "stone",
+                    "x": ox + 115 + i * 83,
+                    "y": 490 + (i % 3) * 10,
+                    "scale": 0.28 + (i % 3) * 0.08,
+                    "alpha": 0.6
+                }
+            )
+    terrain_art.push(
+        {
+            "sprite": [
+                "dungeon/medallion",
+                "dungeon/medallion/tide",
+                "dungeon/medallion/ember",
+                "dungeon/medallion/moon",
+                "dungeon/medallion/root"
+            ][region],
+            "x": 2475,
+            "y": 350
+        }
+    )
+
+action animate_dungeon:
+    stop when room != "dungeon" || cave_active
+    for fixture, i in dungeon_lights:
+        fixture.sprite = (region == 3 ? "dungeon/lamp/moon" : "dungeon/lamp") + (floor(clock / 6 + i) % 2 == 0 ? "/lit" : "/flicker")
+        lighting.push(
+            {
+                "sprite": region == 3 ? "glow/moon": "glow/ember",
+                "x": fixture.x,
+                "y": fixture.y - 36,
+                "scale": 0.8,
+                "alpha": 0.55 + sin(clock * 6.9 + i * 115) * 0.08
+            }
+        )
+    lighting.push(
+        {
+            "sprite": region == 3 ? "glow/moon": "glow",
+            "x": 1430,
+            "y": 441,
+            "scale": 0.75,
+            "alpha": dungeon_rest_used ? 0.12: 0.6
+        }
+    )
+    lighting.push({"sprite": "glow", "x": 1430, "y": 166, "scale": 0.65, "alpha": dungeon_read ? 0.35: 0.1})
+    if region == 0 || region == 4 || region == 3:
+        for chamber in [0,1,2]:
+            lighting.push(
+                {
+                    "sprite": region == 3 ? "dungeon/moonbeam": "shafts",
+                    "x": chamber * 960 + (region == 3 ? 300: 0),
+                    "y": 80,
+                    "alpha": region == 3 ? 0.4: 0.2
+                }
+            )
+    for bloom in seal_blooms:
+        lighting.push(
+            {
+                "sprite": "glow",
+                "x": bloom.x,
+                "y": bloom.y,
+                "scale": 0.5 + (30 - bloom.life) / 30,
+                "alpha": bloom.life / 30
+            }
+        )
+
+action dungeon_atmosphere:
+    stop when room != "dungeon" || cave_active
+    for i in range(0, dungeon_rest_used ? 0 : 3):
+        effects.push(
+            {
+                "kind": "circle",
+                "id": "spring_drop",
+                "x": 1430 + (i % 2) * 2 - 1,
+                "y": 415 + (clock * 0.7 + i * 9) % 24,
+                "r": 1.3,
+                "fill": "#e0f0d1",
+                "alpha": 0.7
+            }
+        )
+    for bloom in seal_blooms:
+        progress = (30 - bloom.life) / 30
+        for i in range(0, 8):
+            angle = i * 45 + progress * 40
+            x = bloom.x + cos(angle) * (10 + progress * 58)
+            y = bloom.y + sin(angle) * (8 + progress * 35) - progress * 12
+            effects.push(
+                {
+                    "kind": "ellipse",
+                    "id": "seal_petals",
+                    "x": x,
+                    "y": y,
+                    "rx": 3,
+                    "ry": 1.5,
+                    "fill": "#d7dfa4",
+                    "alpha": bloom.life / 30
+                }
+            )
+    if region == 2:
+        for i in range(0, 10):
+            effects.push(
+                {
+                    "kind": "circle",
+                    "x": camera.x + 110 + (i * 79) % 780,
+                    "y": 500 - (clock * 0.65 + i * 43) % 280,
+                    "r": i % 3 == 0 ? 1.8: 1,
+                    "fill": "#efc18d",
+                    "alpha": 0.25 + sin(clock * 4.6 + i * 57) * 0.12
+                }
+            )
+
+@Sprite/dungeon/masonry
+size = [192, 88]
+origin = [0, 0]
+defs:
+    stone = linear(0 0 -> 0 84, #819387 0, #465f5b 0.2, #2a4347 0.85, #172e33 1)
+shapes:
+    rect 0 0 192 84 fill=stone
+    path "M 0 9 L 192 9 M 0 34 L 192 34 M 0 59 L 192 59 M 48 9 L 48 34 M 143 9 L 143 34 M 95 34 L 95 59 M 48 59 L 48 82 M 143 59 L 143 82" fill=none stroke=#152c32/2
+    path "M 2 11 L 44 11 M 52 11 L 138 11 M 99 36 L 187 36 M 3 61 L 43 61" fill=none stroke=#b2bda0/1 opacity=0.25
+    path "M 20 14 L 27 22 L 22 28 M 164 38 L 155 45 L 160 51" fill=none stroke=#a0ac99/1 opacity=0.25
+    path "M 0 77 L 192 77 L 192 82 L 0 82 Z" fill=#a0ab8c opacity=0.28
+    rect 0 82 192 6 fill=#102a32 opacity=0.35
+
+@Sprite/dungeon/masonry/ember
+extends = dungeon/masonry
+defs:
+    stone = linear(0 0 -> 0 84, #b29a80 0, #77626a 0.2, #433d4e 0.85, #302c40 1)
+
+@Sprite/dungeon/masonry/moon
+extends = dungeon/masonry
+defs:
+    stone = linear(0 0 -> 0 84, #adb2c5 0, #626d88 0.2, #39445f 0.85, #252f4b 1)
+
+@Sprite/dungeon/bed
+size = [180, 200]
+origin = [0, 0]
+defs:
+    soil = linear(0 10 -> 0 180, #4e6853 0, #263f39 1)
+    rim = linear(0 0 -> 180 200, #b2baa1 0, #708b7e 0.45, #3f5c60 1)
+shapes:
+    path "M 12 7 L 151 7 L 158 12 L 174 9 L 174 182 L 165 197 L 16 197 L 5 185 L 5 25 Z" fill=#102c32 opacity=0.5
+    path "M 9 1 L 151 1 L 158 6 L 175 3 L 175 181 L 165 191 L 14 191 L 2 180 L 2 20 Z" fill=rim stroke=#314e50/2
+    path "M 16 13 L 161 13 L 162 171 L 151 177 L 22 177 L 14 166 Z" fill=soil stroke=#c0c4a0/1 opacity=0.95
+    path "M 12 6 L 145 6 M 6 25 L 6 174 M 23 182 L 154 182 M 170 17 L 170 168" fill=none stroke=#d8d7b1/2 opacity=0.45
+    path "M 36 1 L 36 13 M 95 1 L 95 13 M 148 177 L 148 190 M 2 75 L 15 75 M 162 121 L 175 121" fill=none stroke=#344f52/2
+
+@Sprite/dungeon/bed/roots
+extends = dungeon/bed
+shapes:
+    path "M 22 155 Q 66 94 141 41 M 60 118 Q 63 63 110 24 M 91 81 Q 114 111 151 145 M 72 102 Q 38 78 31 42" fill=none stroke=#172f2f/11 cap=round
+    path "M 22 152 Q 66 91 141 38 M 60 115 Q 63 60 110 21 M 91 78 Q 114 108 151 142 M 72 99 Q 38 75 31 39" fill=none stroke=#a2a078/5 cap=round
+    path "M 22 151 Q 66 90 141 37 M 91 77 Q 114 107 151 141" fill=none stroke=#d0c397/1.5
+    ellipse 37 36 12 6 fill=#8fab7b
+    ellipse 145 43 11 6 fill=#a1b784
+    ellipse 118 114 12 5 fill=#739667
+    ellipse 30 149 10 4 fill=#9db782
+    circle 42 150 3 fill=#d9bc97
+    circle 47 153 2 fill=#ead2a5
+    path "M 125 162 L 128 152 L 134 160 M 42 101 L 47 94 L 49 104" fill=none stroke=#afbe89/2
+
+@Sprite/dungeon/bed/pool
+extends = dungeon/bed
+defs:
+    soil = linear(0 10 -> 0 180, #234c5b 0, #3d737b 0.55, #193d50 1)
+shapes:
+    path "M 22 31 L 61 31 M 111 45 L 147 45 M 47 79 L 115 79 M 23 125 L 60 125 M 99 153 L 150 153" fill=none stroke=#b0d7cd/2 opacity=0.3
+    path "M 38 137 L 47 103 L 57 137 L 68 99 L 80 137 L 87 106 L 99 137 L 110 99 L 122 137" fill=none stroke=#71989a/3 opacity=0.35
+    ellipse 117 31 20 8 fill=#cee4d0 opacity=0.08
+
+@Sprite/dungeon/bed/mirror
+extends = dungeon/bed
+defs:
+    soil = linear(0 10 -> 180 180, #8a94a978 0, #3d4865 0.35, #6c7b9780 0.65, #293b59 1)
+shapes:
+    path "M 16 54 L 162 54 M 16 95 L 162 95 M 16 136 L 162 136 M 62 13 L 62 177 M 111 13 L 111 177" fill=none stroke=#afbacc/1 opacity=0.3
+    path "M 22 75 L 75 21 M 103 169 L 154 116" fill=none stroke=#d8e5e4/3 opacity=0.22
+    path "M 30 157 L 55 127 L 80 157 L 105 127 L 130 157 L 155 127" fill=none stroke=#b7bed0/2 opacity=0.2
+
+@Sprite/dungeon/engine
+size = [180, 200]
+origin = [90, 200]
+defs:
+    copper = linear(18 20 -> 159 185, #d0b394 0, #9a7765 0.35, #534451 1)
+    iron = linear(20 10 -> 150 190, #95a4a0 0, #526b70 0.45, #283b4e 1)
+    glass = radial(84 85 40, #efdc9e 0, #81a492 0.45, #344b55 1)
+shapes:
+    ellipse 90 185 86 13 fill=#211c32 opacity=0.45
+    path "M 12 166 L 168 166 L 176 190 L 4 190 Z" fill=iron stroke=#a0937b/2
+    rect 16 18 28 155 rx=6 fill=copper stroke=#3b3847/2
+    rect 136 18 28 155 rx=6 fill=copper stroke=#3b3847/2
+    path "M 44 40 L 62 40 L 62 61 M 136 40 L 118 40 L 118 61 M 43 151 L 67 151 L 67 129 M 136 151 L 114 151 L 114 129" fill=none stroke=#c5b092/9
+    circle 90 92 53 fill=iron stroke=#b7a488/4
+    circle 90 92 40 fill=copper stroke=#394c54/3
+    circle 90 92 29 fill=glass stroke=#d3c49a/2
+    path "M 90 68 L 84 88 L 95 94 L 88 115 M 56 68 L 69 77 M 114 76 L 128 64 M 61 115 L 47 126" fill=none stroke=#f4d8a0/3
+    path "M 16 49 L 44 49 M 16 87 L 44 87 M 136 118 L 164 118 M 136 155 L 164 155" fill=none stroke=#554451/3
+    rect 67 147 47 25 rx=4 fill=#263d48 stroke=#b8a386/2
+    path "M 73 164 L 81 153 L 87 162 L 97 152 L 106 160" fill=none stroke=#b3c39c/2
+    path "M 22 24 L 31 63 L 24 75 M 154 28 L 145 70 L 155 82" fill=none stroke=#e4bc93/2
+    circle 31 157 4 fill=#d4bc92
+    circle 149 157 4 fill=#d4bc92
+    path "M 47 5 L 74 29 L 63 41 L 36 16 Z M 107 15 L 125 3 L 145 19 L 125 28 Z" fill=iron stroke=#b9b196/1
+
+@Sprite/dungeon/lamp
+size = [48, 64]
+origin = [24, 56]
+defs:
+    brass = linear(8 20 -> 39 57, #ddc297 0, #9b8869 0.45, #4c5353 1)
+    fire = radial(24 15 22, #fff5c8 0, #edc281 0.45, #b88162 1)
+shapes:
+    ellipse 24 57 21 5 fill=#122a31 opacity=0.45
+    path "M 17 35 L 31 35 L 33 52 L 39 56 L 9 56 L 15 52 Z" fill=brass stroke=#394f51/1.5
+    path "M 6 26 Q 24 34 42 26 L 37 38 Q 24 43 11 38 Z" fill=brass stroke=#594e49/1.5
+    path "M 11 28 Q 24 33 37 28" fill=none stroke=#f0d6a3/2
+
+@Sprite/dungeon/lamp/lit
+extends = dungeon/lamp
+shapes:
+    path "M 13 28 Q 9 18 19 12 Q 23 8 22 2 Q 33 9 31 18 Q 38 12 37 22 Q 37 31 13 28 Z" fill=fire
+    path "M 20 27 Q 17 21 24 16 Q 28 21 29 27 Z" fill=#fff2c3
+
+@Sprite/dungeon/lamp/flicker
+extends = dungeon/lamp
+shapes:
+    path "M 12 28 Q 12 19 23 11 Q 29 6 31 3 Q 35 15 28 21 Q 37 14 37 23 Q 33 33 12 28 Z" fill=fire
+    path "M 19 28 Q 18 22 26 18 Q 29 23 27 28 Z" fill=#fff2c3
+
+@Sprite/dungeon/lamp/moon/lit
+extends = dungeon/lamp/lit
+defs:
+    fire = radial(24 15 22, #f1f5dc 0, #b6d2da 0.45, #6d89a9 1)
+
+@Sprite/dungeon/lamp/moon/flicker
+extends = dungeon/lamp/flicker
+defs:
+    fire = radial(24 15 22, #f1f5dc 0, #b6d2da 0.45, #6d89a9 1)
+
+@Sprite/dungeon/moonbeam
+size = [300, 456]
+origin = [0, 0]
+defs:
+    moon = linear(65 0 -> 225 440, #d0deed26 0, #b6c4db0d 0.6, #b6c4db00 1)
+shapes:
+    poly 10,0 65,0 227,456 109,456 fill=moon
+    poly 107,0 130,0 291,456 247,456 fill=moon
+
+@Sprite/dungeon/spring
+size = [96, 96]
+origin = [48, 84]
+defs:
+    stone = linear(12 14 -> 84 86, #c8cbb0 0, #8aab9b 0.4, #46676a 1)
+    water = radial(46 66 40, #d2e5c1 0, #75b9ad 0.5, #3d717d 1)
+shapes:
+    ellipse 48 85 44 9 fill=#142e36 opacity=0.4
+    path "M 10 61 L 16 82 Q 48 96 80 82 L 86 61 Z" fill=stone stroke=#3c6163/2
+    ellipse 48 61 39 16 fill=stone stroke=#bfcdb1/2
+    ellipse 48 62 29 11 fill=water stroke=#577f7a/1
+    path "M 35 60 L 37 18 Q 48 7 59 18 L 61 60" fill=stone stroke=#4b736b/2
+    path "M 43 27 Q 48 20 53 27 L 53 36 L 43 36 Z" fill=#3b6665
+    path "M 46 34 L 46 58 M 50 34 L 50 58" fill=none stroke=#d8edd1/2 opacity=0.8
+    path "M 23 66 Q 34 72 43 69 M 55 68 Q 66 72 75 65" fill=none stroke=#e1edd0/1.5
+    path "M 18 78 L 22 85 M 76 78 L 72 85" fill=none stroke=#cbd5b8/2
+    ellipse 28 79 7 3 fill=#8fb68a
+    ellipse 71 77 8 3 fill=#a8c594
+
+@Sprite/dungeon/spring/quiet
+extends = dungeon/spring
+defs:
+    water = radial(46 66 40, #89a69b 0, #557d7a 0.5, #3c626c 1)
+
+@Sprite/dungeon/medallion
+size = [480, 300]
+origin = [240, 150]
+defs:
+    floor = radial(240 150 226, #b3bf9840 0, #57776220 0.6, #263f3900 1)
+    rune = linear(30 40 -> 440 260, #cfcd9d80 0, #7d9a8560 1)
+shapes:
+    ellipse 240 150 225 137 fill=floor
+    ellipse 240 150 206 121 fill=none stroke=#122d3340/8
+    path "M 59 95 A 206 121 0 0 1 344 39 M 367 51 A 206 121 0 0 1 436 183 M 425 203 A 206 121 0 0 1 144 258 M 123 247 A 206 121 0 0 1 38 125" fill=none stroke=rune/3
+    ellipse 240 150 175 99 fill=none stroke=#b7c09b40/1.5
+    path "M 232 28 L 240 40 L 248 28 L 240 18 Z M 433 142 L 446 150 L 433 158 L 420 150 Z M 232 270 L 240 258 L 248 270 L 240 282 Z M 47 142 L 34 150 L 47 158 L 60 150 Z" fill=rune
+    path "M 126 64 L 153 76 M 332 230 L 352 244 M 48 178 L 68 170 M 414 104 L 432 96" fill=none stroke=#bfc4a260/3
+    path "M 175 74 L 188 115 L 177 127 M 345 169 L 327 183 L 333 205 M 235 237 L 230 258" fill=none stroke=#172f3535/2
+
+@Sprite/dungeon/medallion/tide
+extends = dungeon/medallion
+defs:
+    floor = radial(240 150 226, #a4d2c240 0, #3f819120 0.6, #23455b00 1)
+shapes:
+    path "M 173 133 Q 195 119 218 133 Q 240 147 263 133 Q 285 119 307 133 M 173 155 Q 195 141 218 155 Q 240 169 263 155 Q 285 141 307 155 M 196 176 Q 218 162 240 176 Q 263 190 285 176" fill=none stroke=#a9ceba50/4
+
+@Sprite/dungeon/medallion/ember
+extends = dungeon/medallion
+defs:
+    floor = radial(240 150 226, #caa18240 0, #87534d20 0.6, #47324700 1)
+shapes:
+    path "M 240 109 L 214 151 L 236 146 L 224 186 L 268 139 L 246 143 Z" fill=#d1ad7c50 stroke=#eac49760/1
+    path "M 98 180 L 148 167 L 171 178 M 313 121 L 336 99 L 381 96" fill=none stroke=#dbac7940/3
+
+@Sprite/dungeon/medallion/moon
+extends = dungeon/medallion
+defs:
+    floor = radial(240 150 226, #b4bddb40 0, #697aab20 0.6, #303e6300 1)
+shapes:
+    path "M 264 109 A 40 40 0 1 0 264 187 A 32 32 0 0 1 264 109 Z" fill=#d2d8e450
+    path "M 192 135 L 196 142 L 204 146 L 196 150 L 192 157 L 188 150 L 180 146 L 188 142 Z" fill=#d5dce450
+
+@Sprite/dungeon/medallion/root
+extends = dungeon/medallion
+shapes:
+    path "M 237 186 L 240 126 M 240 150 L 216 133 L 205 114 M 240 141 L 263 126 L 276 112 M 240 163 L 266 156 L 283 163 M 239 176 L 222 183 L 202 180" fill=none stroke=#beca9250/5 cap=round
+    ellipse 218 129 12 5 fill=#c5d59d40
+    ellipse 264 123 12 5 fill=#c5d59d40
+
+@Sprite/dungeon/relief/roads
+extends = dungeon/relief
+shapes:
+    path "M 28 77 Q 63 67 53 26 M 51 53 L 25 41 M 56 43 L 78 31 M 35 66 L 74 72" fill=none stroke=#d6d0a3/3
+    path "M 21 28 L 34 28 L 34 41 L 21 41 Z M 68 20 L 80 20 L 80 31 L 68 31 Z M 67 70 L 81 70 L 81 81 L 67 81 Z" fill=#a9b89a
+    path "M 18 27 L 28 19 L 39 27 M 64 20 L 74 12 L 85 20" fill=none stroke=#d6d0a3/2
+
+@Sprite/dungeon/relief/tide
+extends = dungeon/relief
+shapes:
+    path "M 28 31 L 74 31 L 72 61 L 30 61 Z M 39 31 L 39 61 M 51 31 L 51 61 M 63 31 L 63 61 M 25 69 Q 38 61 51 69 Q 64 77 78 69 M 25 80 Q 38 72 51 80 Q 64 88 78 80" fill=none stroke=#c3d7c2/2.5
+    path "M 33 40 L 36 40 M 45 49 L 48 49 M 56 40 L 59 40 M 67 49 L 70 49" fill=none stroke=#e0dcc0/2
+
+@Sprite/dungeon/relief/ember
+extends = dungeon/relief
+shapes:
+    circle 52 50 23 fill=none stroke=#d9c099/3
+    circle 52 50 12 fill=none stroke=#a9b89a/2
+    path "M 51 33 L 46 48 L 57 54 L 51 69 M 27 33 L 19 25 M 76 34 L 84 26 M 28 68 L 19 77 M 76 67 L 84 76 M 35 82 L 69 82" fill=none stroke=#d9c099/3
+
+@Sprite/dungeon/relief/moon
+extends = dungeon/relief
+shapes:
+    path "M 59 28 A 16 16 0 1 0 59 57 A 13 13 0 0 1 59 28 Z" fill=#d7d9d4
+    path "M 32 79 L 38 55 L 52 51 L 66 57 L 72 79 M 41 64 L 29 64 L 25 76" fill=none stroke=#c8cfd6/3
+    circle 26 59 6 fill=#b9c8a4
+    path "M 74 23 L 76 28 L 81 30 L 76 32 L 74 37 L 72 32 L 67 30 L 72 28 Z" fill=#d7d9d4
+
+@Sprite/dungeon/relief/root
+extends = dungeon/relief
+shapes:
+    path "M 24 66 Q 52 85 80 66 L 75 80 L 29 80 Z M 29 40 L 43 35 L 61 35 L 75 40 L 70 58 L 62 53 L 62 65 L 42 65 L 42 53 L 33 58 Z" fill=none stroke=#d6d0a3/2.5
+    path "M 42 25 L 61 20 L 61 32 M 42 25 L 42 36" fill=none stroke=#c9d6af/2
+    circle 39 37 3 fill=#c9d6af
+    circle 58 33 3 fill=#c9d6af

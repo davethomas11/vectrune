@@ -1,0 +1,254 @@
+@Logic/evergreen
+state:
+    whip_region = 3
+    whip_slot = 3
+    whip_door_x = 1700
+    whip_door_y = 448
+    whip_chest_x = 420
+    whip_chest_y = 350
+    whip_range = 254
+    whip_speed = 23
+    pond_x = 654
+    pond_y = 215
+    pond_w = 272
+    pond_h = 258
+    pond_marks = []
+
+action dress_whip_chamber:
+    area_name = "Mirror Sanctuary · Stillwater Vault"
+    accent = "#acd6d2"
+    region_tint = "#91aab2"
+    landmarks[0].sprite = "riz/door"
+    landmarks[1].kind = "whip_chest"
+    landmarks[1].x = whip_chest_x
+    landmarks[1].y = whip_chest_y
+    landmarks[1].sprite = profile.gear[whip_slot] ? "chest/open" : "chest"
+    walls.push({"kind":"whip_pond","x":pond_x,"y":pond_y,"w":pond_w,"h":pond_h})
+    terrain_art.push({"sprite":"dungeon/bed/pool","x":pond_x,"y":pond_y,"sx":pond_w/180,"sy":pond_h/200})
+    water_zones.push({"x":pond_x+8,"y":pond_y+8,"w":pond_w-16,"h":pond_h-16})
+    scenery.push({"sprite":"reeds","x":pond_x+22,"y":pond_y+pond_h-8,"scale":0.8})
+    scenery.push({"sprite":"reeds","x":pond_x+pond_w-30,"y":pond_y+pond_h-10,"scale":0.74})
+    scenery.push({"sprite":"lily","x":pond_x+62,"y":pond_y+64,"scale":0.82})
+    scenery.push({"sprite":"lily","x":pond_x+pond_w-61,"y":pond_y+pond_h-65,"scale":0.72})
+    if !profile.pond_crystal:
+        drops.push({"kind":"life","pond":true,"x":pond_x+pond_w/2,"y":pond_y+pond_h/2})
+
+action whip_chamber_interact(preview):
+    if player.x < 151 && abs(player.y-350) < 63:
+        interaction_label = "Return to the Mirror Sanctuary"
+        stop when preview
+        call exit_secret_cellar
+        stop
+    if abs(player.x-whip_chest_x) < 58 && abs(player.y-whip_chest_y) < 53:
+        interaction_label = profile.gear[whip_slot] ? "Inspect the empty chest" : "Open the whip chest"
+        stop when preview || pickup_ticks > 0
+        if profile.gear[whip_slot]:
+            notice = "The chest is empty."
+        else:
+            profile.gear[whip_slot] = true
+            selected_item = whip_slot
+            for landmark in landmarks:
+                if landmark.kind == "whip_chest":
+                    landmark.sprite = "chest/open"
+            notice = "Whip found. Face the pond crystal from shore and press X / ITEM to pull it in."
+            call start_pickup "item/whip", -1
+        notice_ticks = 300
+        call refresh_hud
+        stop
+    stop when preview
+    notice = "Deep water surrounds the crystal. Try a tool from the bank."
+    notice_ticks = 210
+
+action equip_whip:
+    stop when menu == "shop"
+    call equip_item whip_slot
+
+action use_whip:
+    whip_out = false
+    for shot in projectiles:
+        if shot.kind == "whip":
+            whip_out = true
+    stop when whip_out
+    tool_kind = "whip"
+    tool_x = face_x
+    tool_y = face_y
+    tool_ticks = 24
+    item_cd = 28
+    projectile_id += 1
+    projectiles.push({"kind":"whip","id":projectile_id,"x":player.x,"y":player.y,
+        "aim_x":face_x,"aim_y":face_y,"age":0,"life":70,"distance":0,"visible":true,"returning":false})
+    sound.play "whip_crack"
+
+action update_whip_shot(shot):
+    if shot.returning:
+        dx = player.x-shot.x
+        dy = player.y-shot.y
+        distance = sqrt(dx*dx+dy*dy)
+        if distance <= whip_speed || shot.age >= shot.life:
+            if shot.grabbed != null:
+                shot.grabbed.x = player.x
+                shot.grabbed.y = player.y
+                shot.grabbed.tugged_by = 0
+                if shot.grabbed.pond:
+                    shot.grabbed.pond_retrieved = true
+            shot.visible = false
+            stop
+        shot.x += dx/distance*whip_speed
+        shot.y += dy/distance*whip_speed
+        if shot.grabbed != null:
+            if shot.grabbed.pond:
+                call leave_pond_ripple shot.grabbed.x,shot.grabbed.y
+            shot.grabbed.x = shot.x
+            shot.grabbed.y = shot.y
+        stop
+    for step in [0,1,2]:
+        if !shot.returning:
+            call extend_whip shot
+
+action extend_whip(shot):
+    step_length = min(whip_speed/3,whip_range-shot.distance)
+    x = shot.x+shot.aim_x*step_length
+    y = shot.y+shot.aim_y*step_length
+    if x < 1 || x >= world_width || y < 1 || y >= world_height:
+        shot.returning = true
+        stop
+    for wall in walls:
+        if wall.kind != "whip_pond" && wall.kind != "horse_bog" && x > wall.x && x < wall.x+wall.w && y > wall.y && y < wall.y+wall.h:
+            shot.returning = true
+    stop when shot.returning
+    shot.x = x
+    shot.y = y
+    shot.distance += step_length
+    call try_free_horse shot
+    stop when shot.returning
+    candidate = null
+    for loose_item in drops:
+        if !loose_item.tugged_by && abs(loose_item.x-x) < 21 && abs(loose_item.y-y) < 21:
+            if candidate == null || loose_item.kind == "life":
+                candidate = loose_item
+    if candidate != null:
+        shot.grabbed = candidate
+        candidate.tugged_by = shot.id
+        shot.returning = true
+        sound.play "whip_grab"
+        stop
+    for target in enemies:
+        reach = target.boss ? 31 : 21
+        if !shot.returning && target.visible && abs(target.x-x) < reach && abs(target.y-y) < reach:
+            shot.returning = true
+            call hit_enemy target,2,shot.aim_x,shot.aim_y
+    if shot.distance >= whip_range:
+        shot.returning = true
+
+action update_boomerang_crystal(shot):
+    if shot.heavy_drop != null:
+        crystal = shot.heavy_drop
+        dx = player.x-crystal.x
+        dy = player.y-crystal.y
+        length = max(1,sqrt(dx*dx+dy*dy))
+        if crystal.pond:
+            crystal.x = clamp(crystal.x+dx/length*2.5,pond_x+43,pond_x+pond_w-43)
+            crystal.y = clamp(crystal.y+dy/length*2.5,pond_y+43,pond_y+pond_h-43)
+        else:
+            call move_actor crystal,dx/length*2.5,dy/length*2.5,3
+        shot.heavy_ticks -= 1
+        if shot.heavy_ticks <= 0 || !shot.visible || shot.age >= shot.life:
+            crystal.tugged_by = 0
+            shot.heavy_drop = null
+            if crystal.pond:
+                call splash_pond_crystal crystal.x,crystal.y
+            call speak "Pip","That crystal's too heavy for the boomerang. Try something else!",pip.x,pip.y,250
+        stop
+    stop when shot.heavy_attempt || !shot.visible
+    for loose_item in drops:
+        if !shot.heavy_attempt && loose_item.kind == "life" && !loose_item.tugged_by
+            && abs(loose_item.x-shot.x) < 24 && abs(loose_item.y-shot.y) < 24:
+            shot.heavy_attempt = true
+            shot.heavy_ticks = 10
+            shot.heavy_drop = loose_item
+            loose_item.tugged_by = shot.id
+            shot.returning = true
+
+action leave_pond_ripple(x,y):
+    stop when x <= pond_x || x >= pond_x+pond_w || y <= pond_y || y >= pond_y+pond_h
+    pond_marks.push({"kind":"wake","x":x,"y":y,"life":24,"duration":24})
+
+action splash_pond_crystal(x,y):
+    pond_marks.push({"kind":"splash","x":x,"y":y,"life":28,"duration":28})
+    sound.play "pond_splash"
+
+action age_crystal_water:
+    stop when pond_marks.length == 0
+    live_marks = []
+    for mark in pond_marks:
+        mark.life -= 1
+        if mark.life > 0:
+            live_marks.push(mark)
+    pond_marks = live_marks
+
+action draw_crystal_water:
+    for mark in pond_marks:
+        fade = mark.life/mark.duration
+        progress = 1-fade
+        splash = mark.kind == "splash"
+        radius = splash ? 8+33*progress : 5+15*progress
+        water.push({"kind":"ellipse","id":splash ? "pond_crystal_splash" : "pond_crystal_ripple",
+            "x":mark.x,"y":mark.y,"rx":radius,"ry":radius*0.36,"stroke":"#b8e5e4",
+            "width":splash ? 1.8 : 1.15,"alpha":fade*(splash ? 0.78 : 0.50)})
+        if splash:
+            inner = max(2,radius-8)
+            water.push({"kind":"ellipse","x":mark.x,"y":mark.y,"rx":inner,"ry":inner*0.34,
+                "stroke":"#e1f4df","width":1,"alpha":fade*0.64})
+            if progress < 0.72:
+                flight = progress/0.72
+                for i in range(0,7):
+                    a = 28+i*51
+                    distance = flight*(15+i%3*7)
+                    y = mark.y+sin(a)*distance*0.39-4*flight*(1-flight)*(15+i%3*5)
+                    water.push({"kind":"ellipse","id":"pond_crystal_droplet","x":mark.x+cos(a)*distance,"y":y,
+                        "rx":1.2+i%2*0.6,"ry":1.6+i%2*0.8,"fill":"#d8f4f0","alpha":0.85*(1-flight)})
+
+action draw_whip_shot(shot):
+    tip_y = shot.y-10
+    handle_x = player.x+shot.aim_x*9
+    handle_y = player.y-13+shot.aim_y*5
+    bow_x = (handle_x+shot.x)/2-shot.aim_y*5*sin(shot.age*33)
+    bow_y = (handle_y+tip_y)/2+shot.aim_x*5*sin(shot.age*33)
+    sword_effects.push({"kind":"line","id":"whip_lash","x1":handle_x,"y1":handle_y,"x2":bow_x,"y2":bow_y,
+        "stroke":"#4f3233","width":5,"alpha":0.8})
+    sword_effects.push({"kind":"line","x1":bow_x,"y1":bow_y,"x2":shot.x,"y2":tip_y,"stroke":"#4f3233","width":4,"alpha":0.8})
+    sword_effects.push({"kind":"line","x1":handle_x,"y1":handle_y,"x2":bow_x,"y2":bow_y,"stroke":"#d8a873","width":2.5})
+    sword_effects.push({"kind":"line","x1":bow_x,"y1":bow_y,"x2":shot.x,"y2":tip_y,"stroke":"#f8d395","width":1.8})
+    if shot.grabbed != null:
+        effects.push({"kind":"ring","x":shot.x,"y":tip_y,"r":14,"stroke":"#eedda2","width":1.8,"alpha":0.64})
+
+@Sprite/item/whip
+size = [59,57]
+origin = [29,33]
+shapes:
+    path "M 12 43 L 23 33 C 14 25 14 13 26 9 C 38 5 51 16 47 28 C 43 39 28 39 24 30 C 20 22 30 16 36 20 C 41 25 34 31 31 27" fill=none stroke=#523635/5 cap=round
+    path "M 14 40 L 23 33 C 14 25 14 13 26 9 C 38 5 51 16 47 28 C 43 39 28 39 24 30 C 20 22 30 16 36 20 C 41 25 34 31 31 27" fill=none stroke=#cc9c6b/2.6 cap=round
+    path "M 9 48 L 20 38" fill=none stroke=#563f3c/8 cap=round
+    path "M 10 46 L 18 39" fill=none stroke=#a47b58/4 cap=round
+    path "M 16 43 L 19 46 M 12 46 L 15 49" fill=none stroke=#e4be81/1.5
+
+@Sound/whip_crack
+wave = noise
+filter = bandpass 2400 -> 870
+attack = 4ms
+duration = 145ms
+volume = 0.095
+
+@Sound/whip_grab
+wave = triangle
+freq = 410 -> 290
+attack = 5ms
+duration = 95ms
+volume = 0.06
+
+@Sound/pond_splash
+wave = noise
+filter = bandpass 1480 -> 360
+attack = 8ms
+duration = 225ms
+volume = 0.069

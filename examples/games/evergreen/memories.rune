@@ -1,0 +1,204 @@
+@Logic/evergreen
+state:
+    memory_scene_ticks = 210
+    memory_titles = ["Lanterns in the Orchard", "Stones on the River", "The First Furrow", "The Marsh Crossing", "A Tree for Tomorrow", "The Keeper Remembers"]
+    memory_captions = [
+        "Neighbours light the orchard path together.",
+        "A child skips stones across the river.",
+        "A farmer and his cow turn the earth for spring.",
+        "Two travellers share a lantern across the marsh.",
+        "A family plants a sapling in the village.",
+        "The Keeper remembers who carried the light."
+    ]
+    memory_backdrops = ["memory/orchard","memory/river","memory/fields","memory/marsh","memory/garden","memory/crown"]
+
+action dungeon_gate_label(world_x, world_y, name, cleared):
+    stop when abs(player.x-world_x) > 210 || abs(player.y-world_y) > 190
+    x = 480 + (world_x-camera.x-480)*camera.zoom
+    y = 320 + (world_y-camera.y-320)*camera.zoom + 28*camera.zoom
+    stop when x < 0 || x > 960 || y < 75 || y > 520
+    x = clamp(x, 104, 856)
+    hud.push({"kind":"rect","id":"dungeon_gate_status","x":x-101,"y":y-13,"w":202,"h":41,"r":6,"fill":"#142c2cf2","stroke":cleared ? "#b5dc96" : "#ae9563","width":1})
+    hud.push({"kind":"text","x":x,"y":y,"text":name,"align":"center","size":13,"fill":"#f5e8c5"})
+    if cleared:
+        hud.push({"sprite":"memory/check","x":x-57,"y":y+16,"scale":0.6})
+    hud.push({"kind":"text","id":"dungeon_walk_in","x":x,"y":y+16,"text":cleared ? "CLEARED · WALK IN" : "MEMORY AWAITS · WALK IN","align":"center","size":10,"fill":cleared ? "#c2e7a6" : "#e7c985"})
+
+action memory_scene_hud:
+    progress = clamp(story_ticks / memory_scene_ticks, 0, 1)
+    hud = [{"kind":"rect","x":0,"y":0,"w":960,"h":640,"fill":"#10232b"}]
+    call memory_tableau last_memory,0,66,1,progress
+    hud.push({"kind":"rect","x":0,"y":66,"w":960,"h":480,"fill":"#10232b",
+        "alpha":max(0,1-story_ticks/22,(story_ticks-memory_scene_ticks+26)/26)})
+    village_complete = profile.memories == 5 && !profile.final_complete
+    hud.push({"kind":"text","x":480,"y":36,"text":village_complete ? "MIRSKLIGHT RESTORED" : "MEMORY RESTORED",
+        "align":"center","size":14,"fill":"#bed4a9"})
+    hud.push({"kind":"text","x":480,"y":565,"text":memory_titles[last_memory],"align":"center","size":23,"fill":"#f5e3b6"})
+    hud.push({"kind":"text","x":480,"y":592,"text":memory_captions[last_memory],"align":"center","size":14,"fill":"#d0dbc2"})
+    hud.push({"kind":"text","x":480,"y":618,
+        "text":village_complete ? "Next · The Crown of Remembering     E / ENTER / TAP to continue" : "E / ENTER / TAP to continue",
+        "align":"center","size":11,"fill":"#adc3b2"})
+
+action memory_tableau(index, x, y, scale, progress):
+    hud.push({"sprite":memory_backdrops[index],"id":"memory_art_"+index,"x":x,"y":y,"scale":scale})
+    if index == 0:
+        for lamp, i in [290,480,645]:
+            warmth = 0.3 + 0.65*clamp(progress*5-i*0.8,0,1)
+            hud.push({"sprite":"glow","x":x+lamp*scale,"y":y+(303+i*12)*scale,"scale":scale*1.35,"alpha":warmth*0.6})
+            hud.push({"sprite":"lantern/lit","x":x+lamp*scale,"y":y+(340+i*12)*scale,"scale":scale*1.5,"alpha":warmth})
+        hud.push({"sprite":"villager/mara","x":x+(230+progress*182)*scale,"y":y+(363+sin(progress*1400)*4)*scale,"scale":scale*2})
+        hud.push({"sprite":"villager/child","x":x+(680-progress*86)*scale,"y":y+392*scale,"scale":scale*1.8,"flip_x":true})
+    else if index == 1:
+        hop = abs(sin(progress*520))*24
+        hud.push({"sprite":"villager/child","x":x+(311+progress*148)*scale,"y":y+(335-hop)*scale,"scale":scale*2.35})
+        for i in [0,1,2]:
+            ripple = clamp(progress*3-i*0.7,0,1)
+            hud.push({"kind":"ellipse","x":x+(510+i*82)*scale,"y":y+(323+i*25)*scale,
+                "rx":(8+ripple*33)*scale,"ry":(3+ripple*8)*scale,"stroke":"#fff3bd","width":max(1,scale*2),"alpha":4*ripple*(1-ripple)})
+    else if index == 2:
+        stride = 180*progress
+        step = sin(progress*1320)*5
+        hud.push({"kind":"line","x1":x+(340+stride)*scale,"y1":y+348*scale,"x2":x+(511+stride)*scale,"y2":y+306*scale,
+            "stroke":"#715740","width":max(1,scale*4)})
+        hud.push({"sprite":"memory/plow","x":x+(341+stride)*scale,"y":y+372*scale,"scale":scale*1.7})
+        hud.push({"sprite":"villager/ferry","x":x+(322+stride)*scale,"y":y+(363-step)*scale,"scale":scale*2.1})
+        hud.push({"sprite":"memory/cow","x":x+(548+stride)*scale,"y":y+(356+step)*scale,"scale":scale*2.15})
+        for i in [0,1,2,3,4]:
+            dust = (progress*4+i*0.2)%1
+            hud.push({"kind":"circle","x":x+(318+stride-dust*45)*scale,"y":y+(366-dust*19)*scale,
+                "r":(3+dust*6)*scale,"fill":"#ecd1a0","alpha":0.6*(1-dust)})
+    else if index == 3:
+        hud.push({"sprite":"villager/mara","x":x+(322+progress*103)*scale,"y":y+327*scale,"scale":scale*2})
+        hud.push({"sprite":"villager/ferry","x":x+(634-progress*95)*scale,"y":y+329*scale,"scale":scale*2,"flip_x":true})
+        hud.push({"sprite":"glow","x":x+(415+progress*100)*scale,"y":y+267*scale,"scale":scale*2.1,"alpha":0.76})
+        hud.push({"sprite":"lantern/lit","x":x+(415+progress*100)*scale,"y":y+303*scale,"scale":scale*1.35})
+    else if index == 4:
+        hud.push({"sprite":"villager/mara","x":x+388*scale,"y":y+369*scale,"scale":scale*2.1})
+        hud.push({"sprite":"villager/child","x":x+559*scale,"y":y+(373-abs(sin(progress*500))*9)*scale,"scale":scale*1.85,"flip_x":true})
+        hud.push({"sprite":"memory/sapling","x":x+480*scale,"y":y+365*scale,"scale":scale*2,"rot":sin(progress*360)*0.07})
+        for i in [0,1,2,3]:
+            drift = (progress+i*0.23)%1
+            hud.push({"kind":"circle","x":x+(433+i*34+sin(drift*250)*18)*scale,"y":y+(335-drift*100)*scale,
+                "r":2.5*scale,"fill":"#ffe9a7","alpha":0.8*(1-drift)})
+    else:
+        hud.push({"sprite":"keeper","x":x+403*scale,"y":y+373*scale,"scale":scale*2.3})
+        hud.push({"sprite":"glow","x":x+536*scale,"y":y+268*scale,"scale":scale*2,"alpha":0.55})
+        hud.push({"sprite":"pip/listen","x":x+536*scale,"y":y+282*scale,"scale":scale*1.9})
+
+@Sprite/memory/check
+size = [24, 24]
+origin = [12, 12]
+shapes:
+    circle 12 12 10 fill=#294f44 stroke=#d2eda5/1.6
+    path "M 7 12 L 10.5 15.5 L 17 8.5" fill=none stroke=#e8f5bd/2.4 cap=round
+
+@Sprite/memory/orchard
+size = [960, 480]
+origin = [0, 0]
+defs:
+    sky = linear(0 0 -> 0 350, #233d50 0, #8e9a84 1)
+shapes:
+    rect 0 0 960 480 fill=sky
+    circle 738 92 44 fill=#f4d891
+    path "M0 279 Q135 158 320 253 Q498 158 681 253 Q827 199 960 248 V480 H0 Z" fill=#435c50
+    path "M0 324 Q185 268 330 309 Q551 253 960 350 V480 H0 Z" fill=#354f3f
+    path "M830 322 Q612 349 561 480 H236 Q390 360 830 322 Z" fill=#a18d6a
+    path "M0 45 Q103 48 151 159 Q205 186 172 267 L125 295 L120 384 H50 L70 240 Q-12 250 0 45 Z M960 30 Q816 52 818 160 Q766 215 833 260 L872 264 L882 386 H934 L916 253 L960 242 Z" fill=#263f3b
+    path "M 61 285 Q205 242 290 320 M 881 295 Q803 274 739 315" fill=none stroke=#4e6746/5
+
+@Sprite/memory/river
+size = [960, 480]
+origin = [0, 0]
+defs:
+    sky = linear(0 0 -> 0 320, #709eaa 0, #f1d9a4 1)
+    water = linear(0 210 -> 0 480, #8ec7bf 0, #36697d 1)
+shapes:
+    rect 0 0 960 480 fill=sky
+    path "M0 229 Q143 132 306 216 Q498 129 643 218 Q791 149 960 222 V480 H0 Z" fill=#6d8a77
+    path "M474 226 Q704 208 960 224 V480 H335 Q231 419 418 352 Q565 295 474 226 Z" fill=water
+    path "M0 264 Q282 232 452 270 Q484 308 316 359 Q190 424 317 480 H0 Z" fill=#8ca271
+    path "M0 328 Q225 294 395 309 Q300 381 221 399 L104 480 H0 Z" fill=#aabb80
+    path "M588 275 H683 M740 294 H824 M530 369 H631 M657 402 H814 M797 248 H923 M489 435 H558" fill=none stroke=#d5e7cc/3 cap=round
+
+@Sprite/memory/fields
+size = [960, 480]
+origin = [0, 0]
+defs:
+    sky = linear(0 0 -> 0 300, #d2936e 0, #f4dc9b 1)
+shapes:
+    rect 0 0 960 480 fill=sky
+    circle 760 91 54 fill=#fae6ad
+    path "M0 263 L158 151 L333 240 L463 175 L638 239 L810 164 L960 250 V480 H0 Z" fill=#a27662
+    path "M0 264 Q364 230 960 267 V480 H0 Z" fill=#b2915b
+    path "M0 317 Q381 276 960 288 M0 358 Q417 292 960 316 M0 406 Q458 318 960 355 M90 480 Q520 358 960 401 M407 480 Q660 424 960 459" fill=none stroke=#72523d/7 opacity=0.72
+    path "M0 256 Q132 238 223 249" fill=none stroke=#62714f/12
+
+@Sprite/memory/marsh
+size = [960, 480]
+origin = [0, 0]
+defs:
+    sky = linear(0 0 -> 0 350, #253454 0, #879bad 1)
+shapes:
+    rect 0 0 960 480 fill=sky
+    circle 550 91 53 fill=#e1e7cb
+    path "M0 260 Q155 178 350 242 Q514 206 669 244 Q833 178 960 249 V480 H0 Z" fill=#39545c
+    path "M0 295 Q182 257 299 324 Q533 364 680 300 Q802 273 960 308 V480 H0 Z" fill=#456877
+    path "M20 432 H170 M395 384 H572 M688 430 H873 M86 334 H198 M723 368 H807" fill=none stroke=#a9c6c1/3 cap=round opacity=.7
+    path "M206 341 Q487 281 757 341 L757 366 Q484 313 206 366 Z" fill=#796f62 stroke=#b4a584/3
+    path "M268 332 V384 M367 318 V373 M484 314 V370 M604 318 V371 M705 332 V388" fill=none stroke=#4b4c4a/8
+    path "M0 480 Q79 416 182 421 L128 480 M960 480 Q869 408 796 428 L859 480" fill=#334c4c
+
+@Sprite/memory/garden
+size = [960, 480]
+origin = [0, 0]
+defs:
+    sky = linear(0 0 -> 0 350, #719e94 0, #e0dba4 1)
+shapes:
+    rect 0 0 960 480 fill=sky
+    path "M0 270 Q156 152 339 239 Q507 157 652 239 Q862 161 960 242 V480 H0 Z" fill=#758c69
+    path "M0 329 Q266 261 494 317 Q729 260 960 314 V480 H0 Z" fill=#829c64
+    path "M209 305 H328 V232 L269 189 L209 232 Z M655 304 H782 V229 L724 180 L655 229 Z" fill=#c5a777 stroke=#6e7760/5
+    path "M202 232 L269 182 L336 232 Z M644 231 L724 173 L791 231 Z" fill=#8c614d
+    path "M250 306 V258 H276 V306 M710 304 V257 H739 V304" fill=#5e6253
+    ellipse 476 365 89 26 fill=#927555
+    path "M0 435 Q236 405 333 457 M623 462 Q789 400 960 422" fill=none stroke=#adc681/6
+
+@Sprite/memory/crown
+size = [960, 480]
+origin = [0, 0]
+defs:
+    light = radial(490 245 420, #657c7b 0, #23364c 0.58, #162738 1)
+shapes:
+    rect 0 0 960 480 fill=light
+    circle 491 173 106 fill=#bfd1a7 opacity=0.18
+    path "M0 0 H239 Q159 81 237 166 Q291 220 229 332 L300 480 H0 Z M960 0 H721 Q807 88 731 173 Q671 228 742 333 L664 480 H960 Z" fill=#1b343c
+    path "M0 423 Q307 365 482 385 Q671 364 960 425 V480 H0 Z" fill=#304650
+    ellipse 484 369 132 29 fill=#6e8d84 stroke=#9ab2a1/3
+
+@Sprite/memory/cow
+size = [124, 84]
+origin = [62, 75]
+shapes:
+    ellipse 60 75 51 6 fill=#594c3e opacity=0.38
+    path "M27 53 L25 73 H32 L41 53 M75 53 L79 74 H86 L90 51" fill=#765044 stroke=#573b35/2
+    path "M18 39 Q10 29 13 18 M24 30 Q46 14 75 25 L91 29 L96 46 Q85 58 64 59 H37 Q23 55 20 44 Z" fill=#d8b489 stroke=#64483c/2.5
+    path "M29 30 Q43 22 54 24 L63 34 L51 49 L35 46 Z M67 54 Q73 34 87 33 L93 47 L85 54 Z" fill=#91624a
+    path "M89 28 L95 18 L100 31 M105 30 L115 19 L113 35" fill=#edddae stroke=#755645/1.5
+    path "M86 35 Q93 26 107 30 L117 41 Q116 55 101 55 Q87 52 86 35 Z" fill=#bd946e stroke=#63483b/2
+    ellipse 109 47 9 5 fill=#ddbc9f
+    circle 102 37 1.8 fill=#342e2c
+    path "M82 31 L79 55 M82 31 L94 36" fill=none stroke=#745441/3
+
+@Sprite/memory/plow
+size = [75, 43]
+origin = [36, 37]
+shapes:
+    path "M4 7 L25 29 L63 20 M12 5 L33 28 L65 22" fill=none stroke=#7c5238/3 cap=round
+    path "M28 28 L56 26 L41 38 H20 Z" fill=#666e66 stroke=#473f34/1.5
+
+@Sprite/memory/sapling
+size = [44, 52]
+origin = [22, 48]
+shapes:
+    path "M21 48 Q25 30 20 20 L26 19 Q29 31 24 48 Z" fill=#895e3e
+    path "M22 29 Q8 29 7 14 Q19 13 23 25 Q21 9 33 4 Q38 16 25 27 Q31 20 39 23 Q36 33 24 33 Z" fill=#98b96a stroke=#59794e/1.5

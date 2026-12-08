@@ -95,11 +95,19 @@ struct Filter {
     q: f64,
 }
 #[derive(Debug, Deserialize)]
+struct PitchModulation {
+    start: f64,
+    rate: f64,
+    depth: Envelope,
+}
+#[derive(Debug, Deserialize)]
 struct VoiceSpec {
     wave: Wave,
     start: f64,
     end: f64,
     frequency: Envelope,
+    #[serde(default)]
+    modulations: Vec<PitchModulation>,
     #[serde(default)]
     routes: Vec<u64>,
     gains: Vec<Gain>,
@@ -125,7 +133,12 @@ impl Command {
                     && v.frequency.valid()
                     && v.gains.len() <= 8
                     && v.routes.len() <= 8
-                    && v.filters.len() <= 2
+                    && v.filters.len() <= 4
+                    && v.modulations.len() <= 4
+                    && v.modulations.iter().all(|m| m.start.is_finite() && m.start >= 0.0
+                        && m.rate.is_finite() && (0.1..=20.0).contains(&m.rate)
+                        && m.depth.valid() && m.depth.initial.abs() <= 1000.0
+                        && m.depth.events.iter().all(|e| e.value.abs() <= 1000.0))
                     && v.gains.iter().all(|g| g.envelope.valid())
                     && v.filters
                         .iter()
@@ -267,6 +280,7 @@ impl Bridge {
                 },
             }],
             filters: vec![],
+            modulations: vec![],
             seed: route as u32,
         });
         if sender.push(command).is_err() {
@@ -376,8 +390,9 @@ struct Voice {
     spec: VoiceSpec,
     phase: f64,
     noise: u32,
-    filters: [Biquad; 2],
+    filters: [Biquad; 4],
     filter_tick: u8,
+    pitch_scale: f64,
 }
 fn blep(phase: f64, delta: f64) -> f64 {
     if phase < delta {
@@ -392,7 +407,14 @@ fn blep(phase: f64, delta: f64) -> f64 {
 }
 impl Voice {
     fn sample(&mut self, time: f64, rate: f64) -> f64 {
-        let delta = (self.spec.frequency.at(time) / rate).clamp(0.000001, 0.49);
+        if !self.spec.modulations.is_empty() && self.filter_tick % 8 == 0 {
+            let cents: f64 = self.spec.modulations.iter().map(|m| {
+                if time < m.start { 0.0 }
+                else { ((time - m.start) * m.rate * std::f64::consts::TAU).sin() * m.depth.at(time) }
+            }).sum();
+            self.pitch_scale = 2.0_f64.powf(cents / 1200.0);
+        }
+        let delta = (self.spec.frequency.at(time) * self.pitch_scale / rate).clamp(0.000001, 0.49);
         let p = self.phase;
         let mut value = match self.spec.wave {
             Wave::Sine => (p * std::f64::consts::TAU).sin(),
@@ -482,8 +504,9 @@ impl Mixer {
                         noise: spec.seed.max(1),
                         spec,
                         phase: 0.0,
-                        filters: [Biquad::default(); 2],
+                        filters: [Biquad::default(); 4],
                         filter_tick: 0,
+                        pitch_scale: 1.0,
                     });
                 }
             }
@@ -634,6 +657,39 @@ mod tests {
         assert_eq!(envelope.at(1.5), 4.0);
         assert_eq!(envelope.at(2.5), 8.0);
         assert_eq!(envelope.at(3.0), 0.0);
+    }
+    #[test]
+    fn pitch_modulation_is_delayed_audible_bounded_and_releases() {
+        let render = |modulated| {
+            let (mut mixer, bridge) = Mixer::new(48000);
+            let mut spec: VoiceSpec = serde_json::from_value(serde_json::json!({
+                "wave":"sine","start":0,"end":0.5,"frequency":{"initial":440,"events":[]},
+                "gains":[],"filters":[],"seed":1
+            })).unwrap();
+            if modulated {
+                spec.modulations.push(serde_json::from_value(serde_json::json!({
+                    "start":0,"rate":5,"depth":{"initial":0,"events":[
+                        {"time":0.1,"value":0,"ramp":"set"},
+                        {"time":0.2,"value":50,"ramp":"linear"}
+                    ]}
+                })).unwrap());
+            }
+            let command = Command::Voice(spec);
+            assert!(command.valid());
+            bridge.sender.as_ref().unwrap().push(command).unwrap();
+            let data = mixer.render(28800);
+            assert!(data.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+            assert!(data[24000..].iter().all(|s| *s == 0.0));
+            mixer.commands();
+            assert!(mixer.voices.is_empty());
+            data
+        };
+        let plain = render(false);
+        let vibrato = render(true);
+        assert_eq!(&plain[..4800], &vibrato[..4800]);
+        let difference: Vec<f32> = plain[9600..24000].iter()
+            .zip(&vibrato[9600..24000]).map(|(a,b)| a-b).collect();
+        assert!(rms(&difference) > 0.05);
     }
     #[test]
     fn title_shop_and_page_changes_keep_one_audible_native_music_scheduler() {

@@ -1,0 +1,971 @@
+@Logic/evergreen
+state:
+    actors = []
+    terrain_art = []
+    static_draw = []
+    water = []
+    water_zones = []
+    lighting = []
+    framing = []
+    sparks = []
+    moving = false
+    shake_ticks = 0
+    rebirth_duration = 48
+    rebirth_ticks = 0
+    rebirth_x = 0
+    rebirth_y = 0
+    region_tint = "#c3d397"
+    ground_cache_x = -10000
+    ground_cache_y = -10000
+    impacts = []
+    remnants = []
+    floor_dust = []
+    reflections = []
+
+action decorate_room:
+    terrain_art = []
+    water_zones = []
+    sparks = []
+    region_tint = room == "village"
+        ? "#c3d397"
+        : ["#c3d397", "#9ccec9", "#e0b995", "#b8c8ec", "#d8d4a7"][region]
+    framing = [{"sprite": "vignette", "x": 0, "y": 80, "alpha": room == "dungeon" ? 0.8: 0.55}]
+    if room != "dungeon":
+        for i in range(0, 32):
+            x = 70 + (i * 137) % 830
+            y = 225 + (i * 73) % 265
+            if abs(y - 345) > 40:
+                sprite = i % 4 == 0 ? "flower" : "grass"
+                if room == "field" && region == 2:
+                    sprite = i % 4 == 0 ? "stone" : "grass/ash"
+                scenery.push(
+                    {
+                        "sprite": sprite,
+                        "x": x,
+                        "y": y,
+                        "scale": 0.55 + (i % 4) * 0.13,
+                        "alpha": 0.65 + (i % 3) * 0.1
+                    }
+                )
+    if room == "village":
+        terrain_art.push(
+            {
+                "id": "river",
+                "sprite": profile.restored[1] ? "briar/riverbed/restored": "briar/riverbed/dry",
+                "x": 660,
+                "y": 145
+            }
+        )
+        terrain_art.push({"sprite": "briar/bridge", "x": 660, "y": 350})
+        scenery.push({"sprite": tree_stage >= 2 ? "well" : "well/ruined", "x": 305, "y": 302, "scale": 0.8})
+        scenery.push({"sprite": "fence", "x": 190, "y": 318, "scale": 0.8})
+        scenery.push({"sprite": "fence", "x": 252, "y": 505, "scale": 0.65})
+        for i in range(0, 7):
+            scenery.push({"sprite": "bush", "x": 100 + i * 29, "y": 310 + sin(i) * 10, "scale": 0.5})
+        for i in range(0, tree_stage + 1):
+            scenery.push({"sprite": "flower", "x": 280 + i * 26, "y": 475 + (i % 2) * 17, "scale": 0.7})
+        if profile.restored[1]:
+            water_zones =
+                [{"x": 639, "y": 168, "w": 42, "h": 149}, {"x": 639, "y": 389, "w": 42, "h": 81}]
+            for i in range(0, 6):
+                scenery.push({"sprite": "reeds", "x": 607 + (i % 2) * 102, "y": [210, 245, 278, 305, 418, 444][i], "scale": 0.65})
+            scenery.push({"sprite": "lily", "x": 662, "y": 255, "scale": 0.75})
+            scenery.push({"sprite": "lily", "x": 680, "y": 445, "scale": 0.6})
+        ground.push(
+            {
+                "kind": "ellipse",
+                "x": 473,
+                "y": 319,
+                "rx": 50,
+                "ry": 16,
+                "fill": "#b9b492",
+                "alpha": 0.3,
+                "stroke": "#cfca9f70",
+                "width": 2
+            }
+        )
+    else if room == "field":
+        for i in range(0, 7):
+            scenery.push(
+                {
+                    "sprite": ["mushroom", "reeds", "stone", "crystal", "mushroom"][region],
+                    "x": 170 + i * 94,
+                    "y": 455 + sin(i * 2) * 20,
+                    "scale": 0.5 + (i % 3) * 0.15
+                }
+            )
+        if region == 0 || region == 4:
+            for i in range(0, 6):
+                scenery.push({"sprite": "bush", "x": 180 + i * 112, "y": 207 + (i % 2) * 13, "scale": 0.65})
+        if region == 1 || region == 3:
+            water_zones =
+                [{"x": 400, "y": 170, "w": 180, "h": 55}, {"x": 630, "y": 445, "w": 66, "h": 31}]
+            ground.push(
+                {
+                    "kind": "ellipse",
+                    "x": 490,
+                    "y": 193,
+                    "rx": 95,
+                    "ry": 36,
+                    "fill": "#a0b8a5",
+                    "alpha": 0.18
+                }
+            )
+            ground.push(
+                {
+                    "kind": "ellipse",
+                    "x": 490,
+                    "y": 193,
+                    "rx": 84,
+                    "ry": 27,
+                    "fill": region == 1 ? "#345d65": "#425c77"
+                }
+            )
+            scenery.push({"sprite": "lily", "x": 520, "y": 194, "scale": 0.65})
+            scenery.push({"sprite": "reeds", "x": 585, "y": 222, "scale": 0.7})
+        if region == 2:
+            for i in range(0, 8):
+                ground.push(
+                    {
+                        "kind": "line",
+                        "x1": 200 + i * 83,
+                        "y1": 200 + (i % 3) * 66,
+                        "x2": 213 + i * 83,
+                        "y2": 221 + (i % 3) * 66,
+                        "stroke": "#da9c6f",
+                        "width": 1.5,
+                        "alpha": 0.3
+                    }
+                )
+            scenery.push({"sprite": "pillar", "x": 695, "y": 226, "scale": 0.8})
+            scenery.push({"sprite": "banner", "x": 798, "y": 270, "scale": 0.8})
+        if region == 4:
+            scenery.push({"sprite": "tree/heart", "x": 768, "y": 242, "scale": 1.7, "sway": 0.003})
+            terrain_art.push({"sprite": "root_trail", "x": 165, "y": 263, "alpha": 0.55})
+    else:
+        ground.push(
+            {
+                "kind": "ellipse",
+                "x": 840,
+                "y": 272,
+                "rx": 73,
+                "ry": 34,
+                "fill": "#161f2e",
+                "alpha": 0.2,
+                "stroke": region_tint + "60",
+                "width": 2
+            }
+        )
+        ground.push(
+            {
+                "kind": "ellipse",
+                "x": 840,
+                "y": 272,
+                "rx": 57,
+                "ry": 27,
+                "stroke": region_tint + "70",
+                "width": 1
+            }
+        )
+        for i in range(0, 6):
+            scenery.push(
+                {
+                    "sprite": [
+                        "pillar",
+                        "pillar",
+                        "pillar/ember",
+                        "pillar/moon",
+                        "pillar/root"
+                    ][region],
+                    "x": 160 + i * 133,
+                    "y": 162,
+                    "scale": 0.75
+                }
+            )
+        for wall in walls:
+            if region != 1:
+                scenery.push(
+                    {
+                        "sprite": [
+                            "root_column",
+                            "root_column",
+                            "fortress_column",
+                            "mirror_column",
+                            "root_column"
+                        ][region],
+                        "x": wall.x + wall.w / 2,
+                        "y": wall.y + wall.h,
+                        "scale": 1.04
+                    }
+                )
+        scenery.push({"sprite": region == 3 ? "crystal": "banner", "x": 875, "y": 410, "scale": 0.8})
+        scenery.push(
+            {
+                "sprite": region == 4 ? "tree": "pillar",
+                "x": 820,
+                "y": 175,
+                "scale": region == 4 ? 0.8: 0.75
+            }
+        )
+        if region == 0 || region == 4:
+            terrain_art.push({"sprite": "root_trail", "x": 170, "y": 294, "alpha": region == 4 ? 0.55: 0.28})
+
+action insert_actor(item):
+    ordered = []
+    placed = false
+    item_depth = item.depth == null ? item.y : item.depth
+    for other in actors:
+        other_depth = other.depth == null ? other.y : other.depth
+        if !placed && item_depth < other_depth:
+            ordered.push(item)
+            placed = true
+        ordered.push(other)
+    if !placed:
+        ordered.push(item)
+    actors = ordered
+
+action animate_world:
+    call follow_camera
+    view_left = camera.x - 160
+    view_right = camera.x + 1120
+    view_top = camera.y + 10
+    view_bottom = camera.y + 720
+    if floor(camera.x / 40) != ground_cache_x || floor(camera.y / 40) != ground_cache_y:
+        ground_cache_x = floor(camera.x / 40)
+        ground_cache_y = floor(camera.y / 40)
+        ground = []
+        for shape in world_ground:
+            if shape.right >= camera.x - 50
+                && shape.left <= camera.x + 1010
+                && shape.bottom >= camera.y + 30
+                && shape.top <= camera.y + 586:
+                ground.push(shape)
+    terrain_art = []
+    for item in world_terrain:
+        if item.x > camera.x - 960
+            && item.x < view_right
+            && item.y > camera.y - 400
+            && item.y < view_bottom:
+            terrain_art.push(item)
+    water_zones = []
+    for zone in world_water:
+        if zone.x + zone.w > view_left
+            && zone.x < view_right
+            && zone.y + zone.h > view_top
+            && zone.y < view_bottom:
+            water_zones.push(zone)
+    pace = player_walk_blend / 6
+    walk_weight = pace * pace * (3 - 2 * pace)
+    step_frame = walk_weight >= 0.5 && footstep_distance >= 18
+    recoiling = status == "playing" && hurt_ticks > 0 && dodge_ticks == 0
+    hurt_pose = recoiling && hurt_ticks >= 8 && sword_ticks == 0 && tool_ticks == 0
+    player.flip_x = false
+    direction = player_directions[floor((player_turn_angle + 22.5) / 45) % 8]
+    pose_x = direction[0]
+    pose_y = direction[1]
+    if horse_mounted:
+        direction = player_directions[horse.heading]
+        pose_x = direction[0]
+        pose_y = direction[1]
+        step_frame = false
+    else if dodge_ticks > 0:
+        pose_x = dodge_x
+        pose_y = dodge_y
+        step_frame = true
+    else if spin_ticks > 0:
+        spin_age = spin_duration-spin_ticks
+        spin_angle = atan2(swing_y,swing_x) + min(1,spin_age/16)*360
+        spin_heading = (spin_angle+720)%360
+        direction = player_directions[floor((spin_heading+22.5)/45)%8]
+        pose_x = direction[0]
+        pose_y = direction[1]
+        step_frame = false
+    else if sword_ticks > 0:
+        pose_x = swing_x
+        pose_y = swing_y
+        step_frame = sword_ticks <= 3 && step_frame
+    else if hurt_pose:
+        impact_angle = (atan2(-hurt_y, -hurt_x) + 360) % 360
+        direction = player_directions[floor((impact_angle + 22.5) / 45) % 8]
+        pose_x = direction[0]
+        pose_y = direction[1]
+        step_frame = false
+    diagonal_pose = pose_x != 0 && pose_y != 0
+    if diagonal_pose:
+        player.sprite = pose_y < 0 ? "wanderer/diagonal_up" : "wanderer/diagonal_down"
+        if step_frame:
+            player.sprite += "_step"
+        player.flip_x = pose_x < 0
+    else if abs(pose_x) > abs(pose_y):
+        player.sprite = step_frame ? "wanderer/side_step" : "wanderer/side"
+        player.flip_x = pose_x < 0
+    else if pose_y < 0:
+        player.sprite = step_frame ? "wanderer/up_step" : "wanderer/up"
+    else:
+        player.sprite = step_frame ? "wanderer/step" : "wanderer"
+    stride = sin(footstep_distance * 20)
+    breath = sin(clock * 2.75)
+    player.sx = 1 + breath * 0.010 * (1 - walk_weight) + stride * 0.022 * walk_weight
+    player.sy = 1 + breath * 0.024 * (1 - walk_weight) - stride * 0.025 * walk_weight
+    player.rot = player_turn_step * 0.0018 + stride * 0.025 * walk_weight
+    equipment = []
+    if sword_ticks > 0:
+        elapsed = 24 - sword_ticks
+        finish_progress = clamp((elapsed - 13) / 11, 0, 1)
+        finish_weight = 1 - finish_progress * finish_progress * (3 - 2 * finish_progress)
+        swing_angle = swing_direction * (elapsed < 5 ? -34 - elapsed * 9 : (elapsed <= 12 ? -80 + (elapsed - 5) / 7 * 160 : 92 - (1 - finish_weight) * 58))
+        blade_angle = atan2(swing_y, swing_x) + swing_angle
+        if sword_ticks > 3:
+            action_pose = elapsed >= 13 ? "wanderer/follow" : "wanderer/attack"
+            if diagonal_pose:
+                player.sprite = action_pose + (pose_y < 0 ? "_diagonal_up" : "_diagonal_down")
+            else if pose_x != 0:
+                player.sprite = action_pose + "_side"
+            else:
+                player.sprite = action_pose + (pose_y < 0 ? "_up" : "")
+        extension = elapsed >= 13 ? finish_weight : 0
+        player.rot += (sin(swing_angle) * (0.12 + 0.14 * extension) - player.rot) * finish_weight
+        player.sx += extension * 0.08
+        player.sy += (0.97 - extension * 0.10 - player.sy) * finish_weight
+        equipment.push(
+            {
+                "sprite": "blade",
+                "x": player.x + cos(blade_angle) * (11 + extension * 4),
+                "y": player.y - 16 + extension * 5 + sin(blade_angle) * (9 + extension * 3),
+                "rot": (blade_angle + 90) * 0.01745329252,
+                "scale": 0.55,
+                "alpha": min(1, sword_ticks / 5),
+                "depth": player.y
+            }
+        )
+    if spin_charge > 0:
+        crouch = spin_charge/spin_charge_goal
+        player.sx += 0.07*crouch
+        player.sy -= 0.10*crouch
+    if spin_ticks > 0:
+        twist = sin((spin_duration-spin_ticks)*180/spin_duration)
+        player.sx += 0.12*twist
+        player.sy -= 0.11*twist
+        player.rot = 0.18*sin(spin_angle)*twist
+        equipment.push({"sprite":"blade","x":player.x+cos(spin_angle)*30,"y":player.y-13+sin(spin_angle)*18,
+            "rot":(spin_angle+90)*0.01745329252,"scale":0.69,"alpha":min(1,spin_ticks/5),"depth":player.y})
+    if dodge_ticks > 0:
+        dodge_pose = sin(dodge_ticks / 13 * 180)
+        player.rot = dodge_x * dodge_pose * 0.2
+        player.sx = 1 + dodge_pose * 0.1
+        player.sy = 1 - dodge_pose * 0.16
+    if (dodge_ticks > 0 && dodge_ticks <= 3) || (dodge_landing_ticks > 0 && sword_ticks == 0 && tool_ticks == 0 && hurt_ticks == 0):
+        landing = dodge_ticks > 0 ? (4 - dodge_ticks) / 4 : dodge_landing_ticks / 6
+        landing_weight = landing * landing * (3 - 2 * landing)
+        if landing >= 0.5:
+            if diagonal_pose:
+                player.sprite = pose_y < 0 ? "wanderer/land_diagonal_up" : "wanderer/land_diagonal_down"
+            else if pose_x != 0:
+                player.sprite = "wanderer/land_side"
+            else:
+                player.sprite = pose_y < 0 ? "wanderer/land_up" : "wanderer/land"
+        player.rot += dodge_x * 0.16 * landing_weight
+        player.sx += (1.12 - player.sx) * landing_weight
+        player.sy += (0.76 - player.sy) * landing_weight
+    else if hurt_pose:
+        player.sprite = abs(pose_x) > abs(pose_y)
+            ? "wanderer/hurt_side"
+            : (pose_y < 0 ? "wanderer/hurt_up": "wanderer/hurt")
+        if diagonal_pose:
+            player.sprite = pose_y < 0 ? "wanderer/hurt_diagonal_up" : "wanderer/hurt_diagonal_down"
+    if tool_ticks > 0:
+        call tool_equipment
+    player_draw_x = player.x
+    player_draw_y = player.y
+    transfer_x = 0
+    transfer_y = 0
+    rider_over_saddle = horse_mounted
+    mounting_pose = status == "playing" && horse_transfer != null && entry_ticks == 0 && warp_ticks == 0 &&
+        pickup_ticks == 0 && sword_ticks == 0 && dodge_ticks == 0 && tool_ticks == 0 && !recoiling
+    if horse_mounted:
+        seat = horse_seats[horse.heading]
+        player_draw_y += horse.bob + seat[1]
+        player_draw_x += seat[0]
+        player.rot = horse.turn*0.0017
+    if mounting_pose:
+        progress = clamp((clock-horse_transfer.start)/horse_transfer_duration,0,1)
+        ease = progress*progress*(3-2*progress)
+        transfer_x = horse_transfer.dx*(1-ease)
+        transfer_y = horse_transfer.dy*(1-ease)
+        arc = sin(progress*180)
+        side = horse_transfer.side
+        if horse_mounted:
+            player_draw_x = player.x+(player_draw_x-player.x+transfer_x)*ease
+            player_draw_y = player.y+(player_draw_y-player.y+transfer_y)*ease-arc*13
+            player.rot += side*arc*0.25
+        else:
+            player_draw_x += horse_transfer.seat_x*(1-ease)+side*arc*14
+            player_draw_y += horse_transfer.seat_y*(1-ease)-arc*9
+            player.rot += side*arc*0.30
+            rider_over_saddle = progress < 0.5
+        if progress >= 0.2 && progress < 0.8:
+            player.sprite = horse_mounted ? "wanderer/saddle_hop" : "wanderer/saddle_swing"
+            player.flip_x = side < 0
+        if progress >= 0.8 && !horse_mounted:
+            player.sy -= sin((progress-0.8)*900)*0.12
+    if recoiling:
+        time_left = hurt_ticks / 14
+        recoil = time_left * time_left * (3 - 2 * time_left)
+        offset_x = hurt_x * 9 * recoil
+        offset_y = hurt_y * 8 * recoil
+        player_draw_x += offset_x
+        player_draw_y += offset_y
+        player.rot += hurt_x * 0.26 * recoil
+        player.sx += 0.07 * recoil
+        player.sy -= 0.13 * recoil
+        if hurt_ticks > 9:
+            player.alpha = 1
+        for item in equipment:
+            item.x += offset_x
+            item.y += offset_y
+    pip.sprite = story_active
+        ? (story_kind == "keeper" ? "pip/sad": "pip/alert")
+        : (clock % 210 < 9 ? "pip/blink": (profile.memories >= 4 && clock % 360 < 90 ? "pip/song": "pip/listen"))
+    pip_bob = sin(clock * 3.15)
+    pip.sy = 1 + pip_bob * 0.035
+    pip.sx = 1 - pip_bob * 0.025
+    pip.flip_x = player.x < pip.x
+    pip.rot = sin(clock * 2.6) * 0.06 + (moving ? sin(clock * 9) * 0.04 : 0)
+    if status == "fallen":
+        turn = floor(fallen_ticks / 4) % 4
+        player.sprite = ["wanderer", "wanderer/side", "wanderer/up", "wanderer/side"][turn]
+        player.flip_x = turn == 3
+        player.rot = sin(fallen_ticks * 24) * 0.1
+        player.alpha = 1
+        if fallen_ticks >= 48:
+            fall = min(1, (fallen_ticks - 48) / 14)
+            player.sprite = "wanderer/hurt"
+            player.flip_x = false
+            player.rot = 1.35 * sin(fall * 90)
+        fade = fallen_ticks/120
+        pip.sprite = fallen_ticks < 20 ? "pip/sad" : "pip/fall"
+        pip.rot = fade*0.9
+        pip.sx = 1-fade*0.15
+        pip.sy = 1-fade*0.55
+        pip.alpha = 1-fade
+        if fallen_ticks >= 120:
+            pip.visible = false
+    if rebirth_ticks > 0:
+        player.alpha = min(1, 0.2 + (rebirth_duration - rebirth_ticks) / 18)
+    if pickup_ticks > 0:
+        player.sprite = "wanderer/prize"
+        player.flip_x = false
+        player.rot = 0
+        player.sx = 1
+        player.sy = 1
+        player.alpha = 1
+    if entry_ticks > 0:
+        age = entry_duration-entry_ticks
+        progress = age/entry_duration
+        stairs = entry_target.kind == "stairs"
+        player.sprite = floor(age/4)%2 == 0 ? "wanderer/up_step" : "wanderer/up"
+        player.sx = 1-progress*(stairs ? 0.29 : 0.17)
+        player.sy = player.sx
+        player.rot = sin(age*33)*0.025
+        player.alpha = 1-clamp((progress-0.55)/0.45,0,1)
+        pip.alpha = 0.85*player.alpha
+        if stairs:
+            player_draw_y += 15*progress*progress
+    call pose_warp
+    if profile.blue_armor:
+        player.sprite += "/blue"
+    if guarding && status == "playing":
+        recoil = shield_recoil / 9
+        retreat = 8 * recoil * recoil
+        shield_pose = abs(face_x) < 0.38 ? "item/shield" : (abs(face_y) < 0.38 ? "item/shield/edge" : "item/shield/diagonal")
+        equipment.push({
+            "sprite":shield_pose, "id":"raised_shield", "flip_x":face_x < -0.38,
+            "x":player_draw_x+face_x*(17-retreat), "y":player_draw_y-16+face_y*(12-retreat),
+            "depth":face_y < -0.4 ? player.y-0.1 : player.y,
+            "rot":face_x*0.18 - (face_x+face_y*0.4)*0.26*recoil,
+            "scale":0.72 + shield_flash*0.016, "alpha":player.alpha
+        })
+    wing_angle = pip.rot*57.2957795
+    for side in [-1,1]:
+        shoulder_x = side*11*pip.sx
+        shoulder_y = -8*pip.sy
+        equipment.push(
+            {
+                "sprite": "pip/wing",
+                "x": pip.x+cos(wing_angle)*shoulder_x-sin(wing_angle)*shoulder_y,
+                "y": pip.y+sin(wing_angle)*shoulder_x+cos(wing_angle)*shoulder_y,
+                "rot": pip.rot + side * (0.16 + sin(clock * 10) * (moving ? 0.32 : 0.22)),
+                "sx": 0.79*pip.sx,
+                "sy": 0.79*pip.sy,
+                "flip_x": side < 0,
+                "visible": pip.visible,
+                "alpha": pip.alpha,
+                "depth": pip.y-0.08
+            }
+        )
+    call update_dungeon_puzzle_sprites
+    actors = []
+    for item in static_draw:
+        if item.x > view_left && item.x < view_right && item.y > view_top && item.y < view_bottom:
+            if item.kind == "prisoner" && profile.smith_rescued && (chat_name != "Smith" || chat_ticks == 0):
+                continue
+            actors.push(item)
+    call draw_horse transfer_x,transfer_y,rider_over_saddle
+    for tree, i in actors:
+        if tree.sway > 0:
+            tree.rot = sin(clock * 1.05 + tree.x * 0.11 + tree.y * 0.07) * tree.sway
+        if tree.id == "briar_tree":
+            tree.sy = 1 + sin(clock * 1.05) * 0.012 + (tree_heal_ticks > 0 ? sin(tree_heal_ticks * 2) * 0.035 : 0)
+    for lamp in lanterns:
+        lamp.sprite = lamp.lit ? "lantern/lit" : "lantern"
+    if room != "dungeon":
+        for npc in npcs:
+            if npc.present && npc.x > view_left && npc.x < view_right && npc.y > view_top && npc.y < view_bottom:
+                call insert_actor npc
+    for enemy in enemies:
+        if enemy.visible
+            && enemy.x > view_left
+            && enemy.x < view_right
+            && enemy.y > view_top
+            && enemy.y < view_bottom:
+            call animate_enemy enemy
+            if enemy.boss:
+                call boss_details enemy
+    for remnant in remnants:
+        if remnant.x > view_left
+            && remnant.x < view_right
+            && remnant.y > view_top
+            && remnant.y < view_bottom:
+            call insert_actor remnant
+            call enemy_face remnant, remnant.facing_x, remnant.facing_y
+            if remnant.kind == "spitter":
+                call spitter_legs remnant, remnant.facing_x, remnant.facing_y, 0, 0
+    if entry_ticks > 0 && entry_target.kind == "stairs":
+        call insert_actor {"sprite":player.sprite,"x":player.x,"y":player_draw_y,"depth":entry_target.y+1,
+            "alpha":player.alpha,"sx":player.sx,"sy":player.sy,"rot":player.rot}
+    else if recoiling || horse_mounted || mounting_pose:
+        call insert_actor {
+            "sprite": player.sprite, "x": player_draw_x, "y": player_draw_y,
+            "depth": player.y, "visible": player.visible, "alpha": player.alpha,
+            "sx": player.sx, "sy": player.sy, "rot": player.rot, "flip_x": player.flip_x
+        }
+    else:
+        call insert_actor player
+    call insert_actor pip
+    for item in equipment:
+        call insert_actor item
+    call draw_grove_chest_lid
+    water = []
+    for zone in water_zones:
+        for i in range(0, 10):
+            x = zone.x + 10 + (i * 29 + clock * 0.08) % max(1, zone.w - 25)
+            y = zone.y + 7 + (i * 41 + clock * 0.12) % max(1, zone.h - 16)
+            water.push(
+                {
+                    "kind": "ellipse",
+                    "x": x,
+                    "y": y,
+                    "rx": 6 + i % 5,
+                    "ry": 1.4,
+                    "stroke": "#b5d9cd",
+                    "width": 1,
+                    "alpha": 0.16 + sin(clock * 1.43 + i * 57) * 0.08
+                }
+            )
+    call draw_dungeon_water
+    call draw_crystal_water
+    lighting = []
+    if room != "dungeon":
+        lighting.push(
+            {
+                "sprite": "shafts",
+                "x": camera.x,
+                "y": camera.y + 80,
+                "alpha": room == "village" || region == 0 || region == 4 ? 1: 0.4
+            }
+        )
+    lighting.push(
+        {
+            "sprite": "glow",
+            "x": pip.x,
+            "y": pip.y - 12,
+            "scale": 0.55,
+            "alpha": (0.6 + sin(clock * 2.3) * 0.15) * pip.alpha,
+            "visible": pip.visible
+        }
+    )
+    if room == "village":
+        for house, i in [{"x": 158,"y": 253},{"x": 228,"y": 449},{"x": 711,"y": 449}]:
+            if (i == 0 && tree_stage >= 1) || (i == 1 && tree_stage >= 3) || (i == 2 && profile.restored[1]):
+                lighting.push(
+                    {
+                        "sprite": "glow",
+                        "x": house.x + village_x,
+                        "y": house.y + village_y,
+                        "scale": 0.45,
+                        "alpha": 0.35
+                    }
+                )
+        lighting.push(
+            {
+                "sprite": "glow",
+                "x": tree_x,
+                "y": tree_y - 42,
+                "scale": 0.6 + tree_stage * 0.14,
+                "alpha": 0.1 + tree_stage * 0.06 + sin(clock * 1.43) * 0.04
+            }
+        )
+    else if room == "dungeon":
+        lighting.push(
+            {
+                "sprite": region == 3 ? "glow/moon": "glow",
+                "x": altar_x,
+                "y": 244,
+                "scale": 1.3,
+                "alpha": 0.35 + sin(clock * 1.43) * 0.05
+            }
+        )
+    for lamp in lanterns:
+        if lamp.lit:
+            lighting.push(
+                {
+                    "sprite": region == 2 ? "glow/ember": "glow",
+                    "x": lamp.x,
+                    "y": lamp.y - 20,
+                    "scale": 0.7,
+                    "alpha": 0.7 + sin(clock * 5.7 + lamp.x) * 0.1
+                }
+            )
+    call animate_dungeon
+    reflections = []
+    if room == "dungeon" && region == 3:
+        reflections.push(
+            {
+                "sprite": player.sprite,
+                "x": player_draw_x,
+                "y": player_draw_y + 8,
+                "sx": 0.95,
+                "sy": -0.32,
+                "flip_x": player.flip_x,
+                "alpha": 0.12
+            }
+        )
+        if pip.visible:
+            reflections.push({"sprite": "pip", "x": pip.x, "y": pip.y + 8, "sx": 0.9, "sy": -0.35, "alpha": 0.08})
+    camera.shake_x = sin(clock * 103) * shake_ticks * 0.35
+    camera.shake_y = cos(clock * 74) * shake_ticks * 0.2
+    if blasts.length > 0:
+        blast_age = bomb_blast_ticks - blasts[blasts.length - 1].life
+        if blast_age < 12:
+            shake_fade = 1 - blast_age / 12
+            camera.shake_x = -cos((blast_age - 1) * 110) * 4 * shake_fade
+            camera.shake_y = sin(blast_age * 135) * 2.5 * shake_fade
+
+action rebirth_effects:
+    stop when rebirth_ticks == 0
+    age = rebirth_duration - rebirth_ticks
+    progress = age / rebirth_duration
+    fade = 1 - progress
+    beam_alpha = min(1, 0.6 + age / 12) * max(0, 1 - age / 32)
+    lighting.push({
+        "sprite": "glow/rebirth", "id": "rebirth_beam",
+        "x": rebirth_x, "y": rebirth_y,
+        "sx": 0.8 + progress * 0.3, "sy": 1 + progress * 0.3,
+        "alpha": beam_alpha
+    })
+    radius = 12 + progress * 66
+    effects.push({
+        "kind": "ellipse", "id": "rebirth_ring",
+        "x": rebirth_x, "y": rebirth_y,
+        "rx": radius, "ry": radius * 0.35,
+        "stroke": "#f6e4ac", "width": 1 + fade * 2, "alpha": fade * 0.8
+    })
+    for i in range(0, 12):
+        angle = i * 137 + age * 2
+        distance = (0.4 + i % 4 * 0.16) * radius
+        rise = age * (0.7 + i % 3 * 0.38)
+        effects.push({
+            "kind": "circle", "id": "rebirth_mote",
+            "x": rebirth_x + cos(angle) * distance,
+            "y": rebirth_y - 12 + sin(angle) * distance * 0.35 - rise,
+            "r": 1 + (i % 3) * fade,
+            "fill": i % 2 == 0 ? "#fff2c4" : "#b8e8c4", "alpha": fade * 0.85
+        })
+
+action burst(x, y, color):
+    for i in range(0, 9):
+        sparks.push(
+            {
+                "x": x,
+                "y": y - 12,
+                "vx": cos(i * 40) * (1 + i % 3),
+                "vy": sin(i * 40) * 2 - 1,
+                "life": 22 + i,
+                "color": color
+            }
+        )
+
+action age_presentation:
+    call age_monster_wards
+    call age_crystal_water
+    shake_ticks = max(0, shake_ticks - 1)
+    shield_flash = max(0, shield_flash - 1)
+    shield_recoil = max(0, shield_recoil - 1)
+    rebirth_ticks = max(0, rebirth_ticks - 1)
+    hurt_ticks = max(0, hurt_ticks - 1)
+    live_pip_trail = []
+    for mote in pip_trail:
+        mote.life -= 1
+        mote.y -= 0.25
+        if mote.life > 0:
+            live_pip_trail.push(mote)
+    pip_trail = live_pip_trail
+    if pip.visible && clock % 6 == 0 && moving:
+        pip_trail.push({"x": pip.x, "y": pip.y, "life": 36})
+    live_dust = []
+    for dust in floor_dust:
+        dust.life -= 1
+        if dust.life > 0:
+            live_dust.push(dust)
+    floor_dust = live_dust
+    live_blooms = []
+    for bloom in seal_blooms:
+        bloom.life -= 1
+        if bloom.life > 0:
+            live_blooms.push(bloom)
+    seal_blooms = live_blooms
+    for enemy in enemies:
+        enemy.hit_ticks = max(0, enemy.hit_ticks - 1)
+        enemy.follow_ticks = max(0, enemy.follow_ticks - 1)
+    remaining_impacts = []
+    for impact in impacts:
+        impact.life -= 1
+        if impact.life > 0:
+            remaining_impacts.push(impact)
+    impacts = remaining_impacts
+    remaining_remnants = []
+    for remnant in remnants:
+        remnant.life -= 1
+        if remnant.life > 0:
+            fade = remnant.life / remnant.max_life
+            progress = 1 - fade
+            drift = (remnant.boss ? 22 : 14) * (1 - fade * fade)
+            remnant.x = remnant.origin_x + remnant.hit_x * drift
+            remnant.y = remnant.origin_y + remnant.hit_y * drift - 8 * progress * progress
+            remnant.rot = remnant.hit_x * (0.20 + progress * 0.27)
+            remnant.alpha = fade * 0.7
+            remnant.sx = 1 + progress * 0.18
+            remnant.sy = 0.92 - progress * 0.38
+            remaining_remnants.push(remnant)
+    remnants = remaining_remnants
+    alive = []
+    for spark in sparks:
+        spark.life -= 1
+        if !spark.reflection:
+            spark.x += spark.vx
+            spark.y += spark.vy
+            spark.vy += 0.035
+        if spark.life > 0:
+            alive.push(spark)
+    sparks = alive
+
+action ambient_effects:
+    call dungeon_atmosphere
+    for mote in pip_trail:
+        effects.push(
+            {
+                "kind": "circle",
+                "id": "pip_memory_mote",
+                "x": mote.x,
+                "y": mote.y,
+                "r": 1.8,
+                "fill": "#e2e4ad",
+                "alpha": mote.life / 36 * 0.45
+            }
+        )
+    if room != "dungeon" && tree_heal_ticks > 0:
+        growth = (240 - tree_heal_ticks) / 240
+        for i in range(0, 18):
+            angle = i * 20 + clock * 0.86
+            effects.push(
+                {
+                    "kind": "ellipse",
+                    "id": "tree_healing",
+                    "x": tree_x + cos(angle) * (30 + growth * 125),
+                    "y": tree_y - 75 + sin(angle) * 70 - growth * 85,
+                    "rx": 3,
+                    "ry": 6,
+                    "fill": "#e2e6af",
+                    "alpha": sin(growth * 180) * 0.75
+                }
+            )
+        effects.push(
+            {
+                "kind": "ellipse",
+                "id": "tree_healing_ring",
+                "x": tree_x,
+                "y": tree_y,
+                "rx": 35 + growth * 170,
+                "ry": 14 + growth * 45,
+                "stroke": "#e2e6af",
+                "width": 3,
+                "alpha": (1 - growth) * 0.6
+            }
+        )
+    for dust in floor_dust:
+        effects.push(
+            {
+                "kind": "ellipse",
+                "id": "footfall",
+                "x": dust.x,
+                "y": dust.y,
+                "rx": 3 + (18 - dust.life) * 0.25,
+                "ry": 1.5 + (18 - dust.life) * 0.06,
+                "fill": "#d6ccae",
+                "alpha": dust.life / 18 * 0.18
+            }
+        )
+    for enemy in enemies:
+        if enemy.visible && enemy.phase == "charge":
+            for i in range(0, 4):
+                effects.push(
+                    {
+                        "kind": "ellipse",
+                        "x": enemy.x - enemy.vx * (i + 1) * 2,
+                        "y": enemy.y - enemy.vy * (i + 1) * 2 + 4,
+                        "rx": 4 + i,
+                        "ry": 2,
+                        "fill": region_tint,
+                        "alpha": (4 - i) * 0.035
+                    }
+                )
+    for i in range(0, 18):
+        x = camera.x + 48 + (i * 157 + clock * 0.15) % 860
+        y = camera.y + 158 + (i * 71 + sin(clock * 0.92 + i * 57) * 12) % 347
+        alpha = 0.12 + (sin(clock * 2 + i * 115) + 1) * 0.16
+        effects.push(
+            {
+                "kind": "circle",
+                "x": x,
+                "y": y,
+                "r": i % 4 == 0 ? 2: 1,
+                "fill": region_tint,
+                "alpha": alpha
+            }
+        )
+        if room != "dungeon" && i % 4 == 0:
+            effects.push(
+                {
+                    "kind": "ellipse",
+                    "x": x + 2,
+                    "y": y,
+                    "rx": 3,
+                    "ry": 1,
+                    "fill": region_tint,
+                    "alpha": alpha * 0.55
+                }
+            )
+    if room != "village" && (region == 1 || region == 3):
+        for i in range(0, 4):
+            effects.push(
+                {
+                    "kind": "ellipse",
+                    "x": camera.x + (i * 300 + clock * 0.25) % 1100 - 70,
+                    "y": camera.y + 380 + i * 29,
+                    "rx": 115,
+                    "ry": 10,
+                    "fill": "#c5d7e0",
+                    "alpha": 0.035
+                }
+            )
+    if room == "village":
+        for i in range(0, tree_stage * 2):
+            effects.push(
+                {
+                    "kind": "ellipse",
+                    "x": tree_x + sin(clock * 0.57 + i * 75) * 75,
+                    "y": tree_y - 100 + (clock * 0.25 + i * 19) % 115,
+                    "rx": 3,
+                    "ry": 1.5,
+                    "fill": tree_stage == 5 ? "#f1cebf": "#cfdea1",
+                    "alpha": 0.55
+                }
+            )
+    for impact in impacts:
+        alpha = impact.life / 18
+        effects.push(
+            {
+                "kind": "line",
+                "id": "hit_slash",
+                "x1": impact.x - cos(impact.angle + 40) * 18,
+                "y1": impact.y - sin(impact.angle + 40) * 18,
+                "x2": impact.x + cos(impact.angle + 40) * 18,
+                "y2": impact.y + sin(impact.angle + 40) * 18,
+                "stroke": "#fff0cd",
+                "width": 3 * alpha,
+                "alpha": alpha
+            }
+        )
+        effects.push(
+            {
+                "kind": "ring",
+                "x": impact.x,
+                "y": impact.y,
+                "r": 8 + (18 - impact.life) * 1.3,
+                "stroke": "#eddbab",
+                "width": 1.5,
+                "alpha": alpha * 0.5
+            }
+        )
+        effects.push(
+            {
+                "kind": "text",
+                "id": "damage_number",
+                "x": impact.x,
+                "y": impact.y - 24 - (18 - impact.life) * 0.65,
+                "text": "-" + impact.damage,
+                "size": 13,
+                "align": "center",
+                "fill": "#fff0cd",
+                "alpha": alpha
+            }
+        )
+    for spark in sparks:
+        if spark.reflection:
+            fade = spark.life / 9
+            radius = 10 + (1 - fade) * 15
+            effects.push({"kind":"circle", "id":"shield_spark", "x":spark.x,"y":spark.y,
+                "r":radius,"fill":"#ffda7d","alpha":fade*0.38})
+            effects.push({"kind":"circle", "x":spark.x,"y":spark.y,
+                "r":5*fade,"fill":"#fff9e3","alpha":fade})
+            for angle in [20, 75, 135, 190, 255, 315]:
+                dx = cos(angle)
+                dy = sin(angle)
+                effects.push({"kind":"line", "x1":spark.x+dx*radius*0.35,"y1":spark.y+dy*radius*0.35,
+                    "x2":spark.x+dx*radius,"y2":spark.y+dy*radius,"stroke":"#fff3b5",
+                    "width":1+fade*1.5,"alpha":fade})
+            continue
+        effects.push(
+            {
+                "kind": "line",
+                "x1": spark.x,
+                "y1": spark.y,
+                "x2": spark.x - spark.vx * 2,
+                "y2": spark.y - spark.vy * 2,
+                "stroke": spark.color,
+                "width": 1.8,
+                "alpha": min(1, spark.life / 15)
+            }
+        )
+    if dodge_ticks > 0:
+        effects.push(
+            {
+                "kind": "ellipse",
+                "x": player.x - dodge_x * 20,
+                "y": player.y - dodge_y * 20 - 8,
+                "rx": 15,
+                "ry": 6,
+                "fill": "#d4d8aa",
+                "alpha": 0.16
+            }
+        )

@@ -1,0 +1,54 @@
+@Sprite/shop/interior
+size = [960, 640]
+origin = [0, 0]
+defs:
+    wall = linear(0 0 -> 0 640, #2e483e 0, #24392f 0.4, #112b2e 1)
+    brass = linear(80 0 -> 820 640, #d1b781 0, #8e825f 0.55, #647156 1)
+    shadow = radial(478 265 555, #141f2200 0.4, #0b191d8e 1)
+shapes:
+    rect 0 0 960 640 fill=wall
+    path "M 58 140 L 58 573 M 104 140 L 104 573 M 155 140 L 155 573 M 207 140 L 207 573 M 260 140 L 260 573 M 316 140 L 316 573 M 368 140 L 368 573 M 434 140 L 434 573 M 477 140 L 477 573 M 534 140 L 534 573 M 592 140 L 592 573 M 659 140 L 659 573 M 714 140 L 714 573 M 775 140 L 775 573 M 837 140 L 837 573 M 898 140 L 898 573" fill=none stroke=#192e2e/2 opacity=0.48
+    rect 0 0 960 640 fill=shadow
+    rect 24 24 912 592 rx=15 fill=none stroke=brass/2
+    rect 32 32 896 576 rx=11 fill=none stroke=#938767/1 opacity=0.55
+    path "M 50 119 L 909 119 M 52 544 L 909 544 M 53 577 L 909 577" fill=none stroke=brass/1
+    path "M 43 51 L 51 43 L 59 51 L 51 59 Z M 901 51 L 909 43 L 917 51 L 909 59 Z M 43 588 L 51 580 L 59 588 L 51 596 Z M 901 588 L 909 580 L 917 588 L 909 596 Z" fill=brass
+
+@Sprite/shop/interior/magic
+extends = shop/interior
+defs:
+    wall = linear(0 0 -> 0 640, #394553 0, #283a43 0.4, #191f32 1)
+    brass = linear(80 0 -> 820 640, #e0c7a8 0, #8785aa 0.55, #69668b 1)
+
+@Sprite/shop/display
+size = [226, 145]
+origin = [113, 109]
+defs:
+    light = radial(113 73 70, #e4c99046 0, #d1b98213 0.58, #d1b98200 1)
+    wood = linear(0 99 -> 0 131, #b3935f 0, #745c43 0.55, #463d35 1)
+shapes:
+    circle 113 73 70 fill=light
+    ellipse 113 118 94 13 fill=#12282b opacity=0.7
+    path "M 34 102 L 192 102 L 204 111 L 192 129 L 34 129 L 22 111 Z" fill=wood stroke=#313d35/2
+    path "M 22 110 L 204 110 M 36 125 L 191 125" fill=none stroke=#d3ac6c/1.5
+    path "M 49 117 L 57 112 L 65 117 L 57 122 Z M 161 117 L 169 112 L 177 117 L 169 122 Z" fill=#cfaa68
+
+@Sprite/villager/merchant
+extends = villager
+defs:
+    coat = linear(12 20 -> 34 44, #d8a58b 0, #ae7767 0.6, #734b52 1)
+shapes:
+    path "M 16 30 L 24 33 L 33 30 L 31 37 L 23 38 L 18 35 Z" fill=#ddb989 stroke=#926951/1
+    rect 28 36 9 7 rx=2 fill=#846451 stroke=#5d4644/1
+    circle 32 38 1 fill=#f3d6a1
+
+@Sprite/item/ruby
+size = [40,40]
+origin = [20,20]
+shapes:
+    path "M 4 14 L 12 6 L 28 6 L 36 14 L 31 27 L 20 35 L 9 27 Z" fill=#a83b5e stroke=#f9ad9f/2
+    path "M 4 14 L 12 6 L 17 13 L 12 27 Z" fill=#f19799
+    path "M 12 6 H 28 L 25 13 H 17 Z" fill=#ffd0b3
+    path "M 17 13 L 25 13 L 31 27 L 20 35 L 12 27 Z" fill=#d85772 stroke=#f0848c/1
+    path "M 28 6 L 36 14 L 31 27 L 25 13 Z" fill=#c64d6c
+    path "M 20 35 L 24 24 L 31 27 Z" fill=#8c3157

@@ -13,7 +13,8 @@ const send = (command: unknown) => host().__runeAudioSend(JSON.stringify(command
 
 class Param {
   events: Event[] = [];
-  constructor(private initial: number, private changed: () => void = () => {}) {}
+  modulations: Array<{ start:number; rate:number; depth:ReturnType<Param['snapshot']> }> = [];
+  constructor(private initial: number, private changed: () => void = () => {}, public pitch = false) {}
   get value(): number { return this.events[this.events.length - 1]?.value ?? this.initial; }
   set value(value: number) { this.setValueAtTime(value,host().__runeAudioNow()); }
   private add(value: number,time: number,ramp: Event['ramp']): this {
@@ -36,9 +37,17 @@ class Param {
 class Node {
   id = nextNode++;
   target: Node | null = null;
+  paramTargets: Param[] = [];
   connected = true;
   published = false;
-  connect(target: Node): Node { this.target = target; this.connected = true; return target; }
+  connect(target: Node): Node;
+  connect(target: Param): Param;
+  connect(target: Node | Param): Node | Param {
+    if (target instanceof Param) {
+      if (!this.paramTargets.includes(target)) this.paramTargets.push(target);
+    } else this.target = target;
+    this.connected = true; return target;
+  }
   disconnect(): void {
     this.connected = false;
     if (this instanceof Gain && this.published) this.publish();
@@ -65,12 +74,15 @@ class WaveShaper extends Node {
 }
 class Source extends Node {
   type = 'sine'; frequency = new Param(440);
+  detune = new Param(0,() => {},true);
   buffer: unknown;
   private startTime = 0;
   constructor(private noise = false) { super(); }
   start(time = host().__runeAudioNow()): void { this.startTime = time; }
   stop(end: number): void {
     const gains: ReturnType<Gain['descriptor']>[] = [];
+    const gainNodes: Gain[] = [];
+    const controls: Param[] = [...this.paramTargets];
     const filters: { kind:string; frequency:ReturnType<Param['snapshot']>; q:number }[] = [];
     let node = this.target, routed = this.connected, reachesOutput = false;
     const visited = new Set<Node>();
@@ -78,13 +90,21 @@ class Source extends Node {
       if (visited.has(node)) throw new Error('Cyclic native audio graph');
       visited.add(node); routed &&= node.connected;
       if (node instanceof Destination) reachesOutput = true;
-      if (node instanceof Gain) { node.published = true; gains.push(node.descriptor()); }
+      if (node instanceof Gain) { gainNodes.push(node); gains.push(node.descriptor()); }
+      if (node.connected) controls.push(...node.paramTargets);
       if (node instanceof Filter) filters.push({kind:node.type,frequency:node.frequency.snapshot(),q:node.Q.value});
       node = node.target;
     }
+    if (routed && controls.length) {
+      const depth = gains[gains.length - 1]?.envelope ?? { initial:1, events:[] };
+      for (const param of controls) if (param.pitch)
+        param.modulations.push({start:this.startTime,rate:this.frequency.value,depth});
+    }
     if (!routed || !reachesOutput) return;
+    for (const gain of gainNodes) gain.published = true;
     send({kind:'voice',wave:this.noise ? 'noise' : this.type,start:this.startTime,end,
-      frequency:this.frequency.snapshot(),routes:gains.map(g => g.id),gains,filters,seed:this.id});
+      frequency:this.frequency.snapshot(),modulations:this.detune.modulations,
+      routes:gains.map(g => g.id),gains,filters,seed:this.id});
   }
 }
 class AudioContext {

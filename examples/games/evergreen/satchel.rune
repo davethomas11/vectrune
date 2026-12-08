@@ -1,0 +1,223 @@
+@Logic/evergreen
+state:
+    satchel_memories = false
+    satchel_entries = []
+    satchel_grid_x = 80
+    satchel_grid_y = 157
+    satchel_columns = 4
+    satchel_column_step = 118
+    satchel_row_step = 90
+    satchel_tile_w = 110
+    satchel_tile_h = 82
+
+action toggle_satchel:
+    stop when warp_ticks > 0
+    if menu == "satchel":
+        call close_satchel
+    else if status == "playing" && menu == "":
+        menu = "satchel"
+        satchel_memories = false
+        call build_satchel_entries
+        menu_choice = satchel_entries.length > 0 ? 0 : -1
+        for entry, i in satchel_entries:
+            if entry.kind == "tool" && entry.slot == selected_item:
+                menu_choice = i
+        menu_held = true
+        status = "map"
+        call refresh_hud
+
+action build_satchel_entries:
+    satchel_entries = []
+    tool_titles = ["Bombs","Boomerang","Bow","Whip"]
+    tool_notes = [
+        ["Break cracked stone or hit nearby echoes.","X / ITEM places a bomb."],
+        ["Stun echoes. With blue armor it fetches gold.","X / ITEM throws it. It comes back."],
+        ["Fire a straight shot at distant echoes.","X / ITEM uses one arrow."],
+        ["Strike distant echoes or pull loose items in.","Face the target and press X / ITEM."]
+    ]
+    for title, i in tool_titles:
+        if profile.gear[i]:
+            count = i == 0 ? profile.bombs+" bombs" : (i == 2 ? profile.arrows+" arrows" : "Reusable")
+            satchel_entries.push({"id":"tool_"+i,"kind":"tool","slot":i,"group":"TOOL","name":title,
+                "sprite":item_icons[i],"stock":count,"notes":tool_notes[i]})
+    if profile.potions > 0:
+        satchel_entries.push({"id":"potion","group":"SUPPLY","name":"Healing Potion","sprite":"item/potion",
+            "stock":profile.potions+" carried","notes":["Restores up to four light crystals.","Press H / POTION while playing."]})
+    if profile.spells[0]:
+        satchel_entries.push({"id":"flash","kind":"spell","slot":0,"group":"SPELL","name":"Pip's Flash","sprite":spell_icons[0],
+            "stock":profile.glowdust+" charges","notes":["Stuns echoes and clears hostile bolts.","Press C / CAST to use one charge."]})
+    if profile.spells[1]:
+        satchel_entries.push({"id":"ward","kind":"spell","slot":1,"group":"SPELL","name":"Root Ward","sprite":spell_icons[1],
+            "stock":profile.glowdust+" charges","notes":["A short-lived ward absorbs one hit.","Press C / CAST to use one charge."]})
+    if profile.glowdust > 0:
+        satchel_entries.push({"id":"glowdust","group":"SUPPLY","name":"Glowdust","sprite":"item/glowdust",
+            "stock":profile.glowdust+" charges","notes":["Both spells share this pouch.","The wizard tower sells refills."]})
+    if profile.shield:
+        satchel_entries.push({"id":"shield","group":"GEAR","name":"Mirror Shield","sprite":"item/shield",
+            "stock":"Hold B to guard","notes":["Guard in the direction you face.","Reflects incoming shots."]})
+    if profile.blue_armor:
+        satchel_entries.push({"id":"armor","group":"GEAR","name":"Blue Armor","sprite":"item/blue_armor",
+            "stock":"Always equipped","notes":["Pip attacks nearby enemies.","Your boomerang reaches farther and fetches gold."]})
+    if profile.riz_necklace:
+        satchel_entries.push({"id":"riz_necklace","group":"RELIC","name":"Necklace of Riz","sprite":"item/riz_necklace",
+            "stock":"Charged Spin","notes":["Press Sword to swing, then keep holding.","Release after the ring shines to spin."]})
+    if profile.warp_stone:
+        satchel_entries.push({"id":"warp_stone","group":"RELIC","name":"Warp Stone","sprite":"item/warp_stone",
+            "stock":"Fast travel","notes":["Choose a waystone or lit restoration stone.","Select Warp in the atlas while outdoors."]})
+    if profile.lost_ruby == 2:
+        satchel_entries.push({"id":"lost_ruby","group":"QUEST ITEM","name":"Lost Ruby","sprite":"item/ruby",
+            "stock":"For the shopkeeper","notes":["Return it to Mirsklight Outfitters","to unlock bomb sales."]})
+
+action close_satchel:
+    stop when menu != "satchel"
+    menu = ""
+    status = "playing"
+    use_held = true
+    call refresh_hud
+
+action choose_satchel_item:
+    stop when satchel_memories || menu_choice < 0
+    entry = satchel_entries[menu_choice]
+    if entry.kind == "tool":
+        selected_item = entry.slot
+        call close_satchel
+    else if entry.kind == "spell":
+        call select_spell entry.slot
+
+action move_satchel_choice(dx,dy):
+    stop when menu_choice < 0 || satchel_memories
+    count = satchel_entries.length
+    if dx != 0:
+        menu_choice = (menu_choice + dx + count) % count
+    else:
+        rows = ceil(count/satchel_columns)
+        row = (floor(menu_choice/satchel_columns) + dy + rows) % rows
+        menu_choice = min(row*satchel_columns + menu_choice%satchel_columns, count-1)
+
+action satchel_key(code):
+    if code == "KeyG":
+        call toggle_memories
+        stop
+    if code == "ArrowLeft" || code == "KeyA":
+        call move_satchel_choice -1,0
+    if code == "ArrowRight" || code == "KeyD":
+        call move_satchel_choice 1,0
+    if code == "ArrowUp" || code == "KeyW":
+        call move_satchel_choice 0,-1
+    if code == "ArrowDown" || code == "KeyS":
+        call move_satchel_choice 0,1
+    if code == "Enter" || code == "Space" || code == "KeyJ":
+        call choose_satchel_item
+    if code == "KeyI" || code == "Escape" || code == "KeyE" || code == "KeyZ":
+        call close_satchel
+
+action satchel_click(x,y):
+    if y >= 531 && y <= 567:
+        if x >= 690 && x <= 855:
+            call toggle_memories
+        else if x >= 80 && x <= 234:
+            call close_satchel
+        stop
+    stop when satchel_memories
+    if x >= 592 && x <= 854 && y >= 449 && y <= 494:
+        call choose_satchel_item
+        stop
+    local_x = x-satchel_grid_x
+    local_y = y-satchel_grid_y
+    stop when local_x < 0 || local_y < 0
+    column = floor(local_x/satchel_column_step)
+    slot = floor(local_y/satchel_row_step)*satchel_columns+column
+    if column < satchel_columns && slot < satchel_entries.length
+        && local_x%satchel_column_step < satchel_tile_w && local_y%satchel_row_step < satchel_tile_h:
+        menu_choice = slot
+        entry = satchel_entries[slot]
+        if entry.kind == "spell":
+            call select_spell entry.slot
+
+action satchel_hud:
+    hud = [
+        {"kind":"rect","x":0,"y":0,"w":960,"h":640,"fill":"#0a1c24","alpha":0.94},
+        {"kind":"rect","x":46,"y":49,"w":865,"h":557,"r":11,"fill":"#091a21"},
+        {"kind":"rect","x":46,"y":42,"w":865,"h":557,"r":11,"fill":"#15323a","stroke":"#829a88","width":2},
+        {"kind":"text","x":80,"y":83,"text":satchel_memories ? "MEMORIES" : "WANDERER'S SATCHEL","size":29,"fill":"#f2e1b3"},
+        {"kind":"text","x":876,"y":85,"text":satchel_memories ? profile.memories+" / 5 VILLAGE MEMORIES" : profile.gold+" GOLD",
+            "align":"right","size":15,"fill":"#e7cf8d"},
+        {"kind":"line","x1":80,"y1":109,"x2":876,"y2":109,"stroke":"#698778","width":1},
+        {"kind":"line","x1":80,"y1":520,"x2":876,"y2":520,"stroke":"#506e65","width":1}
+    ]
+    hud.push({"kind":"rect","x":80,"y":531,"w":154,"h":36,"r":5,"fill":"#203e42","stroke":"#799486","width":1})
+    hud.push({"kind":"text","x":157,"y":549,"text":"BACK TO GAME","align":"center","size":12,"fill":"#e5e1be"})
+    hud.push({"kind":"rect","x":690,"y":531,"w":165,"h":36,"r":5,"fill":"#2c4d46","stroke":"#a1ae8d","width":1})
+    hud.push({"kind":"text","x":772,"y":549,"text":satchel_memories ? "SATCHEL / G" : "MEMORIES / G","align":"center","size":12,"fill":"#f0e2b4"})
+    if satchel_memories:
+        call memory_collection_hud
+        stop
+    hud.push({"kind":"text","x":80,"y":137,"text":"COLLECTED ITEMS","size":12,"fill":"#c5d7bc"})
+    call draw_satchel_grid
+    call draw_satchel_detail
+    hud.push({"kind":"text","x":459,"y":550,"text":"ARROWS / TAP  Browse     ENTER  Select     I / ESC  Close",
+        "align":"center","size":10,"fill":"#bccbb5"})
+
+action draw_satchel_grid:
+    if !satchel_entries.length:
+        hud.push({"kind":"text","x":82,"y":181,"text":"Your satchel is empty.","size":16,"fill":"#d5dec6"})
+    for entry, i in satchel_entries:
+        x = satchel_grid_x+(i%satchel_columns)*satchel_column_step
+        y = satchel_grid_y+floor(i/satchel_columns)*satchel_row_step
+        focused = i == menu_choice
+        equipped = (entry.kind == "tool" && selected_item == entry.slot) || (entry.kind == "spell" && profile.spell == entry.slot)
+        hud.push({"kind":"rect","id":"satchel_tile_"+entry.id,"x":x,"y":y,"w":satchel_tile_w,"h":satchel_tile_h,"r":7,
+            "fill":focused ? "#34574f" : "#203d40","stroke":focused ? "#ebd299" : "#628275","width":focused ? 2 : 1})
+        hud.push({"kind":"ellipse","x":x+55,"y":y+46,"rx":24,"ry":5,"fill":"#122d33","alpha":0.72})
+        hud.push({"sprite":entry.sprite,"id":"satchel_"+entry.id,"x":x+55,"y":y+35,"scale":0.76})
+        hud.push({"kind":"text","x":x+55,"y":y+67,"text":entry.name,"align":"center","size":11,"fill":"#eee1c0"})
+        if equipped:
+            hud.push({"sprite":"memory/check","x":x+95,"y":y+13,"scale":0.64})
+
+action draw_satchel_detail:
+    stop when menu_choice < 0
+    entry = satchel_entries[menu_choice]
+    hud.push({"kind":"rect","id":"satchel_detail","x":570,"y":127,"w":306,"h":380,"r":9,
+        "fill":"#102b34","stroke":"#6f8c82","width":1.5})
+    hud.push({"kind":"text","x":598,"y":152,"text":entry.group,"size":11,"fill":"#bacdb2"})
+    hud.push({"kind":"circle","x":723,"y":231,"r":62,"fill":"#1e4042","stroke":"#456b5d","width":1.5})
+    hud.push({"kind":"circle","x":723,"y":231,"r":55,"stroke":"#638373","width":1,"alpha":0.47})
+    hud.push({"kind":"ellipse","x":723,"y":275,"rx":39,"ry":7,"fill":"#0c2630","alpha":0.7})
+    hud.push({"sprite":entry.sprite,"id":"satchel_preview_"+entry.id,"x":723,"y":228,"scale":entry.id == "riz_necklace" ? 1.68 : 1.44})
+    hud.push({"kind":"text","x":723,"y":316,"text":entry.name,"align":"center","size":21,"fill":"#f3dfb1"})
+    stock = entry.stock
+    if entry.kind == "tool" && selected_item == entry.slot:
+        stock += "  ·  Equipped"
+    else if entry.kind == "spell" && profile.spell == entry.slot:
+        stock += "  ·  Selected spell"
+    hud.push({"kind":"text","x":723,"y":344,"text":stock,"align":"center","size":12,"fill":"#dbbe82"})
+    hud.push({"kind":"line","x1":597,"y1":364,"x2":849,"y2":364,"stroke":"#4c6a60","width":1})
+    for note, i in entry.notes:
+        hud.push({"kind":"text","x":723,"y":386+i*20,"text":note,"align":"center","size":11,"fill":"#d1dec4"})
+    if entry.kind == "tool" || entry.kind == "spell":
+        hud.push({"kind":"rect","id":"satchel_equip","x":592,"y":449,"w":262,"h":45,"r":6,"fill":"#e5ce98","stroke":"#f5dca4","width":1})
+        hud.push({"kind":"text","x":723,"y":472,"text":entry.kind == "tool" ? "EQUIP & RETURN" : "SELECT SPELL",
+            "align":"center","size":13,"fill":"#203735"})
+
+action toggle_memories:
+    stop when menu != "satchel"
+    satchel_memories = !satchel_memories
+    call refresh_hud
+
+action memory_collection_hud:
+    for i in range(0,6):
+        x = 117 + (i%3)*246
+        y = 150 + floor(i/3)*190
+        cleared = i == 5 ? profile.final_complete : profile.restored[i]
+        known = cleared || profile.map_known.includes(i == 5 ? "crown" : "dungeon_"+i)
+        hud.push({"kind":"rect","id":"memory_card_"+i,"x":x,"y":y,"w":234,"h":176,"r":6,"fill":"#1c3b3c","stroke":cleared ? "#b1cc8b" : "#55736a","width":1})
+        if cleared:
+            call memory_tableau i,x+9,y+8,0.225,0.44
+            hud.push({"sprite":"memory/check","x":x+218,"y":y+138,"scale":0.76})
+        else:
+            hud.push({"kind":"rect","x":x+9,"y":y+8,"w":216,"h":108,"r":3,"fill":"#132b32"})
+            hud.push({"kind":"poly","points":[[x+117,y+37],[x+138,y+62],[x+117,y+87],[x+96,y+62]],"stroke":"#576d66","width":1.5})
+        name = known ? (i == 5 ? "Crown of Remembering" : dungeons[i]) : "Undiscovered"
+        hud.push({"kind":"text","x":x+12,"y":y+136,"text":name,"size":13,"fill":"#eee3bf"})
+        hud.push({"kind":"text","id":"memory_state_"+i,"x":x+12,"y":y+157,"text":cleared ? "Cleared · "+memory_titles[i] : (known ? "Memory awaits" : "Explore to reveal"),"size":11,"fill":cleared ? "#c8e5ab" : "#a7bcae"})
+    hud.push({"kind":"text","x":459,"y":549,"text":"I / ESC closes the satchel","align":"center","size":11,"fill":"#bccbb5"})

@@ -1,0 +1,202 @@
+@Logic/evergreen
+state:
+    forge_x = 2450
+    forge_y = 2240
+    smith_cave = 0
+    forge_prices = [28, 32, 650, 0]
+    smith_sign_x = 2215
+    smith_sign_y = 1910
+    guarding = false
+    shield_blocked = false
+    shield_flash = 0
+    shield_recoil = 0
+    pip_attack_cd = 0
+
+action build_forge:
+    call clear_item_approach forge_x,forge_y,165
+    call build_trail [[2150,2240],[2315,2258],[2450,2240]], true
+    all_landmarks.push({"sprite":profile.smith_rescued ? "forge/open" : "forge/closed", "x":forge_x,"y":forge_y,"kind":"forge"})
+    all_walls.push({"x":forge_x-58,"y":forge_y-62,"w":116,"h":38})
+
+action open_forge:
+    stop when !profile.smith_rescued || status != "playing"
+    call open_catalog false
+    shop_forge = true
+    shop_last_slot = 3
+    notice = "Smith: I owe you my forge. Hold B to raise a shield and send shots back."
+    call refresh_hud
+
+action buy_forge_item(index):
+    stop when !profile.smith_rescued || index < 0 || index > 3
+    if index == 3:
+        call close_shop
+        stop
+    owned = [profile.gear[2], profile.shield, profile.blue_armor][index]
+    if owned:
+        notice = "You already own that gear."
+    else if profile.gold < forge_prices[index]:
+        notice = "Not enough gold. Try the caves or settle nearby echoes."
+    else:
+        profile.gold -= forge_prices[index]
+        if index == 0:
+            profile.gear[2] = true
+            profile.arrows = min(99, profile.arrows + 12)
+            selected_item = 2
+        else if index == 1:
+            profile.shield = true
+        else:
+            profile.blue_armor = true
+        notice = ["Bow equipped with twelve arrows.", "Hold B to block and reflect attacks from the front.", "Blue armor equipped. Pip can now fire, and the boomerang carries drops."][index]
+        sound.play "memory"
+    call refresh_hud
+
+action check_shield(dx, dy):
+    shield_blocked = false
+    stop when !guarding || status != "playing" || dx == null || dy == null
+    distance = sqrt(dx * dx + dy * dy)
+    shield_blocked = distance > 0 && -(dx * face_x + dy * face_y) >= distance * 0.70710678
+
+action shield_block(reflecting):
+    if shield_flash == 0 && !reflecting:
+        sound.play "ward_block"
+        call burst player.x + face_x * 19, player.y + face_y * 14, "#cfdfef"
+    shield_flash = 10
+
+action shield_reflect(x, y):
+    shield_recoil = 9
+    sound.play "shield_clang"
+    sound.play "shield_clang_edge"
+    sparks.push({"x": x, "y": y - 10, "vx": 0, "vy": 0, "life": 9, "reflection": true})
+
+action update_pip_attack:
+    stop when !profile.blue_armor || !pip.visible || story_active
+    pip_attack_cd = max(0, pip_attack_cd - 1)
+    stop when pip_attack_cd > 0
+    target = null
+    nearest = 165 * 165
+    for enemy in enemies:
+        if enemy.visible:
+            dx = enemy.x - pip.x
+            dy = enemy.y - pip.y
+            distance_sq = dx * dx + dy * dy
+            if distance_sq < nearest:
+                clear = true
+                for wall in walls:
+                    if wall.x < max(pip.x, enemy.x) && wall.x + wall.w > min(pip.x, enemy.x)
+                        && wall.y < max(pip.y, enemy.y) && wall.y + wall.h > min(pip.y, enemy.y):
+                        for step in [1,2,3,4,5,6,7,8,9]:
+                            x = pip.x + dx * step / 10
+                            y = pip.y + dy * step / 10
+                            if x > wall.x && x < wall.x + wall.w && y > wall.y && y < wall.y + wall.h:
+                                clear = false
+                if clear:
+                    target = enemy
+                    nearest = distance_sq
+    stop when target == null
+    distance = max(1, sqrt(nearest))
+    projectile_id += 1
+    projectiles.push({"id":projectile_id,"kind":"pip_bolt","x":pip.x,"y":pip.y,"vx":(target.x-pip.x)/distance*7,"vy":(target.y-pip.y)/distance*7,"age":0,"life":26,"visible":true,"returning":false})
+    pip_attack_cd = 72
+    sound.play "lantern_douse"
+
+@Sprite/forge/closed
+size = [160, 136]
+origin = [80, 111]
+shapes:
+    ellipse 80 113 75 13 fill=#152b27 opacity=0.54
+    rect 18 52 124 58 rx=6 fill=#66665e stroke=#a3a286/2
+    path "M 9 56 L 25 34 L 80 22 L 137 34 L 151 56 Z" fill=#527579 stroke=#9eb6a9/2
+    path "M 27 53 L 42 38 M 63 51 L 72 29 M 97 51 L 91 29 M 132 53 L 119 38" fill=none stroke=#7c9390/2
+    rect 104 13 22 28 rx=3 fill=#80847b stroke=#b4b098/2
+    path "M 34 107 L 34 80 L 44 67 L 79 67 L 88 80 L 88 107 Z" fill=#393f3b stroke=#9a9475/2
+    path "M 31 84 L 89 99 M 33 101 L 89 78" fill=none stroke=#9b7651/7
+    rect 105 80 24 20 rx=4 fill=#30403d stroke=#9c9f87/2
+
+@Sprite/forge/open
+extends = forge/closed
+defs:
+    heat = radial(59 99 37, #ffd18aa0 0, #e4873b55 0.75, #e4873b00 1)
+shapes:
+    path "M 34 108 L 34 80 L 44 67 L 79 67 L 88 80 L 88 108 Z" fill=#343e3a stroke=#b2a180/2
+    circle 59 96 35 fill=heat
+    path "M 45 101 Q 44 93 54 90 Q 67 82 64 76 Q 80 91 75 101 Z" fill=#e7a360 stroke=#ffce7e/2
+    path "M 51 100 L 63 90 L 69 100 Z" fill=#f8de9f
+    path "M 102 104 L 110 97 L 106 91 L 135 91 L 131 100 L 134 106 Z" fill=#405457 stroke=#b4c5b7/2
+
+@Sprite/item/shield
+size = [40, 46]
+origin = [20, 23]
+defs:
+    steel = linear(8 6 -> 30 44, #badce3 0, #5a829a 0.45, #334e68 1)
+shapes:
+    path "M 4 8 Q 20 1 36 8 L 34 25 Q 31 36 20 42 Q 9 36 6 25 Z" fill=steel stroke=#dfd6a8/2
+    path "M 20 8 L 27 21 L 20 33 L 13 21 Z" fill=#9bbbc4 stroke=#dddfb8/1.6
+    path "M 9 12 L 12 26 M 30 12 L 28 23" fill=none stroke=#e0f2e8/1.5
+
+@Sprite/item/shield/diagonal
+size = [40, 46]
+origin = [20, 23]
+defs:
+    steel = linear(7 7 -> 32 38, #c3e1e6 0, #6e96aa 0.42, #355166 1)
+shapes:
+    path "M 7 7 Q 20 3 34 12 L 32 27 Q 28 37 18 43 Q 22 34 22 21 Z" fill=#304953 stroke=#988967/2
+    path "M 7 7 Q 19 4 30 11 L 27 25 Q 24 35 18 41 Q 9 36 8 25 Z" fill=steel stroke=#e6d8ab/2
+    path "M 19 11 L 23 21 L 18 31 L 14 21 Z" fill=#a7c9cf stroke=#dce9d8/1.4
+    path "M 11 12 L 12 24 M 31 15 L 29 26" fill=none stroke=#e3f3ed/1.3
+
+@Sprite/item/shield/edge
+size = [40, 46]
+origin = [20, 23]
+defs:
+    steel = linear(12 8 -> 28 32, #b3d7df 0, #577f98 0.52, #314c62 1)
+shapes:
+    path "M 12 8 Q 22 4 29 12 L 27 25 Q 24 37 19 42 Q 15 36 14 25 Z" fill=steel stroke=#d8c79a/2
+    path "M 13 9 Q 18 21 19 40 Q 26 29 27 12 Q 22 7 13 9 Z" fill=#bddce1 stroke=#f0e5b9/1.1
+    path "M 21 13 L 23 22 L 20 29 L 19 21 Z" fill=#7ca1ad
+
+@Sprite/item/blue_armor
+size = [54, 56]
+origin = [27, 30]
+defs:
+    steel = linear(10 5 -> 41 51, #b2d4eb 0, #6297bf 0.46, #365c82 1)
+shapes:
+    path "M 7 16 L 15 6 L 22 8 Q 27 20 32 8 L 39 6 L 47 16 L 42 26 L 39 48 Q 27 54 15 48 L 12 26 Z" fill=steel stroke=#d3e2d8/2
+    path "M 15 19 Q 27 30 39 19 M 15 29 Q 27 37 39 29 M 18 41 Q 27 45 36 41" fill=none stroke=#d1e5ec/2
+    path "M 27 19 L 32 25 L 27 31 L 22 25 Z" fill=#ecd59a
+
+@Sprite/item/pip_bolt
+size = [24, 24]
+origin = [12, 12]
+shapes:
+    circle 12 12 10 fill=#99e7ff52
+    path "M 12 1 L 15 9 L 23 12 L 15 15 L 12 23 L 9 15 L 1 12 L 9 9 Z" fill=#9bdff4 stroke=#e8f9e6/1.2
+
+@Sprite/cave/troll
+size = [116, 110]
+origin = [58, 86]
+defs:
+    hide = radial(46 32 65, #be9e73 0, #798361 0.58, #385650 1)
+shapes:
+    ellipse 58 90 49 12 fill=#182e2d opacity=0.58
+    path "M 25 62 L 45 62 L 44 88 Q 31 96 18 89 Z M 71 62 L 91 62 L 98 89 Q 83 96 72 88 Z" fill=#4f6151 stroke=#334b43/2
+    path "M 30 36 Q 14 37 10 74 L 23 81 L 43 59 M 86 36 Q 103 38 108 74 L 95 81 L 72 59" fill=hide stroke=#42584a/3
+    path "M 32 27 Q 57 18 85 29 L 92 67 Q 58 87 23 66 Z" fill=hide stroke=#a4a179/2
+    path "M 34 35 L 22 10 L 47 21 M 80 35 L 94 10 L 70 21" fill=#8d895f stroke=#beab80/2
+    path "M 35 31 Q 57 13 81 31 L 86 53 L 75 65 L 42 65 L 31 53 Z" fill=hide stroke=#797c59/2
+    path "M 41 38 L 55 41 L 52 46 L 42 44 Z M 61 41 L 75 38 L 74 44 L 64 46 Z" fill=#efcc83
+    path "M 45 54 Q 58 50 73 54 L 72 61 L 45 61 Z" fill=#354643
+    path "M 46 60 L 47 52 L 52 60 Z M 64 60 L 69 52 L 71 60 Z" fill=#e2d7b3
+    path "M 31 69 Q 56 79 85 69" fill=none stroke=#73583e/5
+
+@Sprite/cave/troll/hit
+extends = cave/troll
+defs:
+    hide = radial(46 32 65, #fff0d0 0, #d8ccb0 0.58, #9eaea0 1)
+
+@Sprite/cave/prison_gate
+size = [104, 92]
+origin = [52, 79]
+shapes:
+    rect 5 6 94 69 rx=6 fill=none stroke=#a09979/5
+    path "M 19 9 L 19 73 M 36 9 L 36 73 M 52 9 L 52 73 M 68 9 L 68 73 M 85 9 L 85 73 M 6 24 L 98 24 M 6 57 L 98 57" fill=none stroke=#7a8275/4
+    rect 44 41 16 19 rx=3 fill=#ae915d stroke=#dfbf81/2

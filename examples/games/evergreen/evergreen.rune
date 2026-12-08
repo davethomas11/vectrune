@@ -1,0 +1,137 @@
+#!RUNE
+import "sprites.rune"
+import "scenery.rune"
+import "presentation.rune"
+import "world.rune"
+import "overworld.rune"
+import "village.rune"
+import "village_growth.rune"
+import "dungeons.rune"
+import "dungeon_puzzles.rune"
+import "dungeon_art.rune"
+import "dungeon_layouts.rune"
+import "logic.rune"
+import "shell.rune"
+import "sound.rune"
+import "voices.rune"
+import "adventure.rune"
+import "adventure_art.rune"
+import "exploration.rune"
+import "menus.rune"
+import "title_art.rune"
+import "items.rune"
+import "creatures.rune"
+import "enemy_faces.rune"
+import "items_art.rune"
+import "trials.rune"
+import "satchel.rune"
+import "magic.rune"
+import "opening.rune"
+import "boss_effects.rune"
+import "shop_art.rune"
+import "atlas.rune"
+import "region_music.rune"
+import "caves.rune"
+import "forge.rune"
+import "blue_armor.rune"
+import "memories.rune"
+import "grove_cellar.rune"
+import "riz.rune"
+import "whip.rune"
+import "horse.rune"
+import "monster_wards.rune"
+import "pickup.rune"
+import "entry.rune"
+import "checkpoints.rune"
+import "warp_stone.rune"
+
+@App
+name = The Last Light of Evergreen
+type = sprite2d
+scene = evergreen
+resolution = [960, 640]
+tick_rate = 60
+port = 3032
+shell = evergreen_shell
+
+@Controls/evergreen
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right
+    ArrowUp -> up
+    ArrowDown -> down
+    KeyA -> left
+    KeyD -> right
+    KeyW -> up
+    KeyS -> down
+    Space -> fire
+    KeyJ -> fire
+    KeyE -> roll
+    KeyZ -> roll
+    ShiftLeft -> power
+    ShiftRight -> power
+    KeyK -> power
+    KeyX -> tool
+    KeyB -> guard
+commands:
+    KeyI -> toggle_satchel
+    KeyC -> cast_magic
+    KeyV -> cycle_spell
+    Enter -> confirm_journey
+    KeyP -> host.pause
+    KeyM -> toggle_minimap
+    KeyN -> toggle_atlas
+    KeyU -> host.mute
+    KeyF -> host.fullscreen
+    KeyT -> show_title
+    KeyR -> request_reset
+    KeyQ -> cycle_item
+    KeyH -> drink_potion
+    KeyL -> whistle_for_horse
+    Digit1 -> equip_bombs
+    Digit2 -> equip_boomerang
+    Digit3 -> equip_bow
+    Digit4 -> equip_whip
+gamepad:
+    Axis0- -> left
+    Axis0+ -> right
+    Axis1- -> up
+    Axis1+ -> down
+    Button0 -> fire
+    Button1 -> roll
+    Button2 -> power
+    Button3 -> tool
+    Button4 -> {"command": "cycle_item"}
+    Button5 -> {"command": "drink_potion"}
+    Button6 -> {"command": "cast_magic"}
+    Button7 -> {"command": "toggle_satchel"}
+    Button9 -> {"command": "host.pause"}
+    Button11 -> {"command": "toggle_atlas"}
+    Button12 -> {"command": "whistle_for_horse"}
+    Button10 -> guard
+    Button8 -> {"command": "confirm_journey"}
+
+@Scene/evergreen
+logic = evergreen
+controls = evergreen
+background = "#142c29"
+camera = camera
+persistence = {"key": "last-light-evergreen-v1", "state": "profile", "interval_ticks": 60}
+layers = [
+    {"type":"shapes","state":"ground"},
+    {"type":"sprites","state":"terrain_art"},
+    {"type":"shapes","state":"water"},
+    {"type":"sprites","state":"reflections"},
+    {"type":"shapes","state":"sword_effects"},
+    {"type":"sprites","state":"actors"},
+    {"type":"sprites","state":"item_art"},
+    {"type":"sprites","state":"lighting","blend":"screen"},
+    {"type":"shapes","state":"effects"},
+    {"type":"ui","state":"framing"},
+    {"type":"ui","state":"hud"}
+]
+
+@Page/evergreen
+logic = evergreen
+view:
+    canvas data-rune-sprite2d=true

@@ -1,0 +1,525 @@
+@Logic/evergreen
+state:
+    chunk_width = 1440
+    chunk_height = 1080
+    world_width = 5760
+    world_height = 4320
+    overworld_columns = 4
+    overworld_rows = 4
+    room_inset_x = 240
+    room_inset_y = 180
+    village_x = 1680
+    village_y = 1260
+    tree_x = 2153
+    tree_y = 1552
+    world_ground = []
+    biome_floor = []
+    world_scenery = []
+    world_terrain = []
+    world_water = []
+    world_static = []
+    entrances = []
+    keepsakes = []
+    npcs = []
+    map_chunks = [
+        {"x": 0, "y": 0, "region": 0},
+        {"x": 1440, "y": 0, "region": 1},
+        {"x": 2880, "y": 0, "region": 2},
+        {"x": 0, "y": 1080, "region": 3},
+        {"x": 2880, "y": 1080, "region": 4}
+    ]
+    entrance_local = [
+        {"x": 760, "y": 225},
+        {"x": 790, "y": 590},
+        {"x": 730, "y": 230},
+        {"x": 235, "y": 565},
+        {"x": 790, "y": 360}
+    ]
+    return_x = 0
+    return_y = 0
+    tree_stage = 0
+    music_track = ""
+    music_village = true
+    music_fade = 0
+    camera_snap = true
+    biome_colors =
+        [[69, 103, 71], [61, 97, 96], [91, 78, 73], [59, 75, 97], [74, 105, 72], [77, 97, 77]]
+    biome_trees = ["tree", "willow", "dead_tree", "willow/moon", "tree", "tree/heart"]
+
+action build_world:
+    trial_tool = -1
+    trial_done = false
+    remnants = []
+    impacts = []
+    floor_dust = []
+    seal_blooms = []
+    ground_cache_x = -10000
+    ground_cache_y = -10000
+    requested_room = room
+    requested_region = region
+    if room == "dungeon":
+        if cave_active:
+            call build_cave
+            stop
+        world_width = 2880
+        world_height = 640
+        call build_room
+        call decorate_room
+        call build_dungeon
+        for enemy in enemies:
+            enemy.base_sprite = enemy.sprite
+            enemy.hit_ticks = 0
+        world_ground = ground
+        world_terrain = terrain_art
+        world_water = water_zones
+        world_scenery = scenery
+        world_static = []
+        for collection in [scenery, landmarks, lanterns]:
+            for item in collection:
+                world_static.push(item)
+        call order_static
+        camera_snap = true
+        stop
+    world_width = chunk_width * overworld_columns
+    world_height = chunk_height * overworld_rows
+    all_ground = []
+    map_roads = []
+    call build_biome_floor
+    all_scenery = []
+    all_terrain = []
+    all_water = []
+    all_walls = []
+    all_enemies = []
+    all_landmarks = []
+    entrances = []
+    keepsakes = []
+    for index in range(0, 6):
+        ox = (index % 3) * chunk_width + room_inset_x
+        oy = floor(index / 3) * chunk_height + room_inset_y
+        region = [0, 1, 2, 3, 0, 4][index]
+        room = index == 4 ? "village" : "field"
+        room_roads = []
+        call build_room
+        if room == "field":
+            landmarks = []
+            gate = {
+                "sprite": [
+                    "entrance/grove",
+                    "entrance/tide",
+                    "entrance/forge",
+                    "entrance/mirror",
+                    "entrance/root"
+                ][region],
+                "x": entrance_local[region].x,
+                "y": entrance_local[region].y,
+                "region": region,
+                "kind": "dungeon"
+            }
+            landmarks.push(gate)
+            entrances.push(gate)
+            keepsake = {
+                "sprite": profile.secrets[region] ? "flower": "stone",
+                "x": 740,
+                "y": 450,
+                "region": region,
+                "revealed": false,
+                "visible": !profile.secrets[region],
+                "kind": "keepsake"
+            }
+            landmarks.push(keepsake)
+            keepsakes.push(keepsake)
+        call decorate_room
+        for road in room_roads:
+            translated_road = []
+            for point in road:
+                translated_road.push([point[0]+ox,point[1]+oy])
+            map_roads.push(translated_road)
+        for shape in ground:
+            if shape.id != "room_floor":
+                call shift_shape shape, ox, oy
+                all_ground.push(shape)
+        for collection in [scenery, landmarks, terrain_art, walls, water_zones, enemies]:
+            for item in collection:
+                item.x += ox
+                item.y += oy
+        for item in scenery:
+            all_scenery.push(item)
+        for item in terrain_art:
+            all_terrain.push(item)
+        for item in water_zones:
+            all_water.push(item)
+        for item in walls:
+            all_walls.push(item)
+        for item in enemies:
+            item.region = region
+            item.base_sprite = item.sprite
+            item.hit_ticks = 0
+            all_enemies.push(item)
+        for item in landmarks:
+            all_landmarks.push(item)
+    call connect_trails
+    call populate_outskirts
+    call build_far_country
+    call build_item_world
+    call build_forge
+    call build_wizard_tower
+    call build_restoration_points
+    call build_field_discoveries
+    call build_horse_rescue
+    call build_atlas_sites
+    world_ground = all_ground
+    scenery = all_scenery
+    world_scenery = scenery
+    world_terrain = all_terrain
+    world_water = all_water
+    walls = all_walls
+    enemies = all_enemies
+    landmarks = all_landmarks
+    lanterns = []
+    world_static = []
+    for collection in [scenery, landmarks]:
+        for item in collection:
+            world_static.push(item)
+    call order_static
+    call create_villagers
+    if requested_room == "village":
+        player.x = village_x + 470
+        player.y = village_y + 360
+    else:
+        player.x = map_chunks[requested_region].x + room_inset_x + 180
+        player.y = map_chunks[requested_region].y + room_inset_y + 350
+    pip.x = player.x - 28
+    pip.y = player.y - 8
+    camera_snap = true
+    call locate_player
+    call place_horse_near_player
+
+action sample_biome(x, y):
+    sample_x = x + sin(y / 170) * 90 + sin(y / 73) * 25
+    sample_y = y + sin(x / 190) * 80 + sin(x / 83) * 25
+    left_column = sample_x < chunk_width * 1.5 ? 0 : 1
+    blend_x = clamp((sample_x - (left_column + 1) * chunk_width + 280) / 560, 0, 1)
+    blend_y = clamp((sample_y - chunk_height + 280) / 560, 0, 1)
+    blend_x = blend_x * blend_x * (3 - 2 * blend_x)
+    blend_y = blend_y * blend_y * (3 - 2 * blend_y)
+    north = []
+    south = []
+    color = []
+    for channel in [0,1,2]:
+        north.push(biome_colors[left_column][channel] * (1 - blend_x) + biome_colors[left_column + 1][channel] * blend_x)
+        south.push(biome_colors[left_column + 3][channel] * (1 - blend_x) + biome_colors[left_column + 4][channel] * blend_x)
+        color.push(round(north[channel] * (1 - blend_y) + south[channel] * blend_y))
+    east_blend = clamp((x - chunk_width * 3 + 280) / 560, 0, 1)
+    south_blend = clamp((y - chunk_height * 2 + 280) / 560, 0, 1)
+    reach_blend = clamp((sample_y - chunk_height * 3 + 280) / 560, 0, 1)
+    east_blend = east_blend * east_blend * (3 - 2 * east_blend)
+    south_blend = south_blend * south_blend * (3 - 2 * south_blend)
+    for channel in [0,1,2]:
+        color[channel] =
+            round(color[channel] * (1 - east_blend) + biome_colors[5][channel] * east_blend)
+        color[channel] = round(color[channel] * (1 - south_blend) + biome_colors[x < chunk_width ? 3 : 5][channel] * south_blend)
+        color[channel] = round(color[channel] * (1 - reach_blend) + [55, 87, 83][channel] * reach_blend)
+    biome_fill = "rgb(" + color[0] + "," + color[1] + "," + color[2] + ")"
+
+action build_biome_floor:
+    if biome_floor.length > 0:
+        for shape in biome_floor:
+            all_ground.push(shape)
+        stop
+    for tile in range(0, overworld_columns * overworld_rows):
+        fill = [
+            "#456747",
+            "#3d6160",
+            "#5b4e49",
+            "#4d614d",
+            "#3b4b61",
+            "#4a6948",
+            "#4d614d",
+            "#4d614d",
+            "#3b4b61",
+            "#4d614d",
+            "#4d614d",
+            "#4d614d",
+            "#375753",
+            "#375753",
+            "#375753",
+            "#375753"
+        ][tile]
+        shape = {
+            "kind": "rect",
+            "id": "biome_floor",
+            "x": (tile % overworld_columns) * chunk_width,
+            "y": floor(tile / overworld_columns) * chunk_height,
+            "w": chunk_width,
+            "h": chunk_height,
+            "fill": fill
+        }
+        call shift_shape shape, 0, 0
+        all_ground.push(shape)
+    for row in range(0, ceil(world_height / 64)):
+        for col in range(0, ceil(world_width / 64)):
+            x = col * 64
+            y = row * 64
+            if abs(x - chunk_width) < 416
+                || abs(x - chunk_width * 2) < 416
+                || abs(y - chunk_height) < 416
+                || abs(x - chunk_width * 3) < 416
+                || abs(y - chunk_height * 2) < 416
+                || abs(y - chunk_height * 3) < 416:
+                call sample_biome x + 32, y + 32
+                shape = {
+                    "kind": "rect",
+                    "id": "biome_blend",
+                    "x": x,
+                    "y": y,
+                    "w": 64,
+                    "h": min(64, world_height - y),
+                    "fill": biome_fill
+                }
+                call shift_shape shape, 0, 0
+                all_ground.push(shape)
+    for row in range(0, ceil(world_height / 96)):
+        for col in range(0, ceil(world_width / 96)):
+            x = col * 96 + (row % 2) * 12
+            y = row * 96
+            noise = (col * 17 + row * 23) % 11
+            shape = {
+                "kind": "ellipse",
+                "id": "biome_texture",
+                "x": x + 13 + noise,
+                "y": y + 14,
+                "rx": 14 + noise,
+                "ry": 6 + noise / 2,
+                "fill": noise < 5 ? "#bdc991": "#213e38",
+                "alpha": 0.045 + noise * 0.004
+            }
+            call shift_shape shape, 0, 0
+            all_ground.push(shape)
+            if noise < 4:
+                shape = {
+                    "kind": "line",
+                    "id": "biome_texture",
+                    "x1": x + 8,
+                    "y1": y + 22,
+                    "x2": x + 13,
+                    "y2": y + 19,
+                    "stroke": "#c1c98c",
+                    "width": 1,
+                    "alpha": 0.25
+                }
+                call shift_shape shape, 0, 0
+                all_ground.push(shape)
+    for shape in all_ground:
+        biome_floor.push(shape)
+
+action connect_trails:
+    for tile in range(0, 6):
+        ox = (tile % 3) * chunk_width
+        oy = floor(tile / 3) * chunk_height
+        call build_trail [[ox,oy + 530],[ox + 120,oy + 530],[ox + 240,oy + 530]], true
+        call build_trail [[ox + 1200,oy + 530],[ox + 1320,oy + 530],[ox + 1440,oy + 530]], true
+        call build_trail [[ox + 713,oy],[ox + 713,oy + 90],[ox + 713,oy + 180]], true
+        call build_trail [[ox + 713,oy + 900],[ox + 713,oy + 990],[ox + 713,oy + 1080]], true
+
+action populate_outskirts:
+    for tile in range(0, 6):
+        ox = (tile % 3) * chunk_width
+        oy = floor(tile / 3) * chunk_height
+        for i in range(0, 75):
+            x = 55 + (i * 173 + tile * 71) % 1330
+            y = 70 + (i * 211 + tile * 47) % 950
+            outside_room = x < 220 || x > 1220 || y < 160 || y > 920
+            if outside_room && abs(x - 717) > 80 && abs(y - 530) > 80:
+                call sample_biome x + ox, y + oy
+                column = left_column + ((i * 17) % 100 < blend_x * 100 ? 1 : 0)
+                row = (i * 31) % 100 < blend_y * 100 ? 1 : 0
+                palette = row * 3 + column
+                all_scenery.push(
+                    {
+                        "sprite": i % 3 == 0 ? biome_trees[palette]: (palette == 2 ? "grass/ash": (palette == 1 || palette == 3 ? "reeds": "grass")),
+                        "x": x + ox,
+                        "y": y + oy,
+                        "scale": 0.7 + (i % 4) * 0.1,
+                        "sway": i % 3 == 0 ? 0.004: 0
+                    }
+                )
+            if outside_room:
+                shape = {
+                    "kind": "ellipse",
+                    "x": x + ox,
+                    "y": y + oy,
+                    "rx": 16,
+                    "ry": 7,
+                    "fill": "#bdc991",
+                    "alpha": 0.06
+                }
+                call shift_shape shape, 0, 0
+                all_ground.push(shape)
+
+action shift_shape(shape, ox, oy):
+    if shape.kind == "poly":
+        left = 10000
+        top = 10000
+        right = 0
+        bottom = 0
+        for point in shape.points:
+            point[0] += ox
+            point[1] += oy
+            left = min(left, point[0])
+            top = min(top, point[1])
+            right = max(right, point[0])
+            bottom = max(bottom, point[1])
+        shape.left = left
+        shape.top = top
+        shape.right = right
+        shape.bottom = bottom
+    else if shape.kind == "line":
+        shape.x1 += ox
+        shape.x2 += ox
+        shape.y1 += oy
+        shape.y2 += oy
+        shape.left = min(shape.x1, shape.x2) - 4
+        shape.right = max(shape.x1, shape.x2) + 4
+        shape.top = min(shape.y1, shape.y2) - 4
+        shape.bottom = max(shape.y1, shape.y2) + 4
+    else:
+        shape.x += ox
+        shape.y += oy
+        if shape.kind == "rect":
+            shape.left = shape.x
+            shape.top = shape.y
+            shape.right = shape.x + shape.w
+            shape.bottom = shape.y + shape.h
+        else:
+            rx = shape.kind == "ellipse" ? shape.rx : shape.r
+            ry = shape.kind == "ellipse" ? shape.ry : shape.r
+            shape.left = shape.x - rx
+            shape.right = shape.x + rx
+            shape.top = shape.y - ry
+            shape.bottom = shape.y + ry
+
+action order_static:
+    static_draw = []
+    for bucket in range(0, ceil(world_height / 64) + 3):
+        actors = []
+        for item in world_static:
+            if item.y >= bucket * 64 && item.y < (bucket + 1) * 64:
+                call insert_actor item
+        for item in actors:
+            static_draw.push(item)
+
+action locate_player:
+    stop when room == "dungeon"
+    previous_room = room
+    previous_region = region
+    tile = min(1, floor(clamp(player.y, 0, world_height - 1) / chunk_height)) * 3 + min(2, floor(clamp(player.x, 0, world_width - 1) / chunk_width))
+    room = tile == 4 ? "village" : "field"
+    region = [0, 1, 2, 3, 0, 4][tile]
+    if player.x >= chunk_width * 3 || player.y >= chunk_height * 2:
+        room = "field"
+        region = player.x < chunk_width ? 3 : 4
+    area_name = room == "village" ? "Mirsklight" : regions[region]
+    accent = room == "village"
+        ? "#d7daa1"
+        : ["#b9d798", "#9ccdcc", "#e5b38a", "#bdaddb", "#e3dba7"][region]
+    call sample_biome player.x, player.y
+    region_tint = biome_fill
+    if player.y >= chunk_height * 3:
+        area_name = "Lantern Reach"
+        accent = "#b8d5ce"
+    if previous_room != room || previous_region != region:
+        notice = room == "village"
+            ? "Pip: We're home. The tree looks a little less lonely."
+            : pip_lines[region]
+        notice_ticks = 240
+        if status == "playing":
+            call select_music
+
+action follow_camera:
+    zoom_in_ticks = 8
+    rebirth_age = rebirth_duration - rebirth_ticks
+    zoom_progress = min(rebirth_age / zoom_in_ticks, rebirth_ticks / (rebirth_duration - zoom_in_ticks))
+    rebirth_zoom = 0.12 * zoom_progress * zoom_progress * (3 - 2 * zoom_progress)
+    chest_progress = grove_chest_ticks > 0
+        ? clamp((grove_chest_duration - grove_chest_ticks) / 20, 0, 1)
+        : grove_chest_zoom_out_ticks / grove_chest_zoom_out_duration
+    chest_zoom = 0.10 * chest_progress * chest_progress * (3 - 2 * chest_progress)
+    camera.zoom = 1 + max(rebirth_zoom, chest_zoom)
+    zoom_margin = 480 - 480 / (1 + chest_zoom)
+    camera_left = -zoom_margin
+    camera_right = world_width - 960 + zoom_margin
+    target_x = clamp(player.x - 480, camera_left, camera_right)
+    target_y = room == "dungeon" ? 0 : clamp(player.y - 308, -80, world_height - 536)
+    if camera_snap:
+        camera.x = target_x
+        camera.y = target_y
+        camera_snap = false
+    else:
+        camera.x = clamp(camera.x + (target_x - camera.x) * 0.12, camera_left, camera_right)
+        camera.y += (target_y - camera.y) * 0.12
+
+action exit_dungeon:
+    leaving_region = region
+    call travel "field", leaving_region
+    player.x = return_x
+    player.y = return_y
+    call place_horse_near_player
+    pip.x = player.x - 24
+    pip.y = player.y - 8
+    camera_snap = true
+    call locate_player
+    call refresh_hud
+
+action villager_hud:
+    stop when room == "dungeon"
+    for npc in npcs:
+        screen_x = 480 + (npc.x - camera.x - 480) * camera.zoom
+        screen_y = 320 + (npc.y - camera.y - 320) * camera.zoom
+        if npc.present && screen_x > 35 && screen_x < 925 && screen_y > 100 && screen_y < 505:
+            hud.push(
+                {
+                    "kind": "text",
+                    "x": screen_x,
+                    "y": screen_y + 20 * camera.zoom,
+                    "text": npc.id >= 5 ? npc.name : villagers[npc.id] + (profile.threads[npc.id] ? " +": ""),
+                    "size": 10,
+                    "align": "center",
+                    "fill": "#e5d7ac"
+                }
+            )
+            if !npc.walking && npc.talk == 0 && clock % 360 < 160:
+                hud.push(
+                    {
+                        "kind": "text",
+                        "x": screen_x,
+                        "y": screen_y - 58 * camera.zoom,
+                        "text": npc.activity,
+                        "size": 8,
+                        "align": "center",
+                        "fill": "#c5d1af"
+                    }
+                )
+
+action move_actor(actor, dx, dy, radius):
+    low_y = room == "dungeon" ? 164 : 100
+    high_y = room == "dungeon" ? 490 : world_height - 40
+    nx = clamp(actor.x + dx, 48, world_width - 48)
+    blocked = false
+    for wall in walls:
+        if nx > wall.x - radius
+            && nx < wall.x + wall.w + radius
+            && actor.y > wall.y - 8
+            && actor.y < wall.y + wall.h + 8:
+            blocked = true
+    if !blocked:
+        actor.x = nx
+    ny = clamp(actor.y + dy, low_y, high_y)
+    blocked = false
+    for wall in walls:
+        if actor.x > wall.x - radius
+            && actor.x < wall.x + wall.w + radius
+            && ny > wall.y - 8
+            && ny < wall.y + wall.h + 8:
+            blocked = true
+    if !blocked:
+        actor.y = ny

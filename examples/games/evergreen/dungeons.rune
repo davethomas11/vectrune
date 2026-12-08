@@ -1,0 +1,395 @@
+@Logic/evergreen
+state:
+    altar_x = 2760
+    altar_y = 275
+    dungeon_chamber = 0
+    dungeon_sanctum_open = false
+    dungeon_altar_ready = false
+    dungeon_rest_used = false
+    dungeon_read = false
+    dungeon_lights = []
+    seal_blooms = []
+    if !final_dungeon:
+        chamber_names[4] = ["Shared Roots", "The Last Offering", "Evergreen Heart"]
+    chamber_names = [
+        ["Seed Vestibule", "Forgotten Roads", "Grove Heart"],
+        ["River Bells", "Names Underwater", "Tide Sanctum"],
+        ["Ember Relay", "The Broken Engine", "Ash Sanctum"],
+        ["False Sunrise", "Hall of Reflections", "Moon Sanctum"],
+        ["Shared Roots", "The Last Offering", "Evergreen Heart"]
+    ]
+    dungeon_words = [
+        "A road carved into the roots leads to a hundred villages. Someone scratched out every destination.",
+        "Each stone bears a name. Pip whispers them without knowing why. These people were not lost; they were erased.",
+        "The machine was built by ordinary hands. Beside it: 'We thought we could ask the tree to give us more.'",
+        "A young Keeper carries a wounded stranger through the fire. The face in the silver is Pip's.",
+        "An empty bowl, a small coat, a song written for two voices. The sacrifice was a person, not a prophecy."
+    ]
+
+action build_dungeon:
+    dungeon_chamber = 0
+    dungeon_sanctum_open = false
+    dungeon_altar_ready = false
+    dungeon_rest_used = false
+    dungeon_read = false
+    dungeon_lights = []
+    seal_blooms = []
+    for enemy in enemies:
+        if enemy.boss:
+            enemy.pattern_timer = 100
+            enemy.pattern_count = 0
+    for landmark in landmarks:
+        if landmark.sprite == "altar":
+            landmark.x = altar_x
+            landmark.y = altar_y
+        if landmark.sprite == "keeper":
+            landmark.x = altar_x - 25
+    enemies[1].x = 2475
+    enemies.push(
+        {
+            "sprite": ["echo", "echo/tide", "echo/ember", "echo/moon", "echo/root"][region],
+            "x": 1780,
+            "y": 350,
+            "hp": 2,
+            "max_hp": 2,
+            "timer": 0,
+            "phase": "walk",
+            "vx": 0,
+            "vy": 0,
+            "boss": false,
+            "visible": true
+        }
+    )
+    ground.push({"kind": "rect", "x": 960, "y": 80, "w": 1920, "h": 456, "fill": floor_color})
+    for row in range(0, 12):
+        for col in range(24, 72):
+            ground.push(
+                {
+                    "kind": "rect",
+                    "x": col * 40 + (row % 2) * 12 + 1,
+                    "y": 91 + row * 37,
+                    "w": 37,
+                    "h": 34,
+                    "r": 3,
+                    "fill": "#ced2b5",
+                    "alpha": (col * 7 + row * 13) % 5 == 0 ? 0.12: 0.05,
+                    "stroke": "#14293535",
+                    "width": 1
+                }
+            )
+    for chamber in [1,2]:
+        ox = chamber * 960
+        ground.push(
+            {
+                "kind": "rect",
+                "x": ox + 38,
+                "y": 312,
+                "w": 884,
+                "h": 76,
+                "r": 18,
+                "fill": accent,
+                "alpha": 0.07
+            }
+        )
+        ground.push(
+            {
+                "kind": "ellipse",
+                "x": ox + 475,
+                "y": 350,
+                "rx": 165,
+                "ry": 94,
+                "stroke": accent + "50",
+                "width": 2
+            }
+        )
+        for i in range(0, 13):
+            scenery.push(
+                {
+                    "sprite": [
+                        "pillar",
+                        "pillar",
+                        "pillar/ember",
+                        "pillar/moon",
+                        "pillar/root"
+                    ][region],
+                    "x": ox + 24 + i * 76,
+                    "y": 148,
+                    "scale": 0.92
+                }
+            )
+            scenery.push({"sprite": "stone", "x": ox + 32 + i * 76, "y": 565, "scale": 0.95})
+        for i in range(0, 6):
+            scenery.push(
+                {
+                    "sprite": [
+                        "pillar",
+                        "pillar",
+                        "pillar/ember",
+                        "pillar/moon",
+                        "pillar/root"
+                    ][region],
+                    "x": ox + 160 + i * 133,
+                    "y": 180,
+                    "scale": 0.7
+                }
+            )
+    for boundary in [936,1896]:
+        walls.push({"x": boundary, "y": 164, "w": 24, "h": 130, "kind": "partition"})
+        walls.push({"x": boundary, "y": 410, "w": 24, "h": 80, "kind": "partition"})
+        ground.push(
+            {
+                "kind": "rect",
+                "x": boundary,
+                "y": 80,
+                "w": 24,
+                "h": 214,
+                "fill": "#172c30",
+                "stroke": accent + "60",
+                "width": 2
+            }
+        )
+        ground.push(
+            {
+                "kind": "rect",
+                "x": boundary,
+                "y": 410,
+                "w": 24,
+                "h": 126,
+                "fill": "#172c30",
+                "stroke": accent + "60",
+                "width": 2
+            }
+        )
+        scenery.push({"sprite": "pillar/root", "x": boundary + 12, "y": 298, "scale": 0.75})
+        scenery.push({"sprite": "pillar/root", "x": boundary + 12, "y": 492, "scale": 0.75})
+    walls.push({"x": 936, "y": 294, "w": 24, "h": 116, "kind": "puzzle_seal"})
+    walls.push({"x": 1896, "y": 294, "w": 24, "h": 116, "kind": "guard_seal"})
+    landmarks.push({"sprite": "dungeon/seal", "x": 948, "y": 410, "kind": "puzzle_seal", "visible": true})
+    landmarks.push({"sprite": "dungeon/seal", "x": 1908, "y": 410, "kind": "guard_seal", "visible": true})
+    landmarks.push(
+        {
+            "sprite": [
+                "dungeon/relief/roads",
+                "dungeon/relief/tide",
+                "dungeon/relief/ember",
+                "dungeon/relief/moon",
+                "dungeon/relief/root"
+            ][region],
+            "x": 1430,
+            "y": 218,
+            "kind": "relief"
+        }
+    )
+    landmarks.push({"sprite": "dungeon/spring", "x": 1430, "y": 465, "scale": 0.85, "kind": "spring"})
+    call build_tool_trial
+    if region == 0 && !final_dungeon:
+        landmarks.push({"sprite":"grove/stairs", "x":grove_stairs_x,"y":grove_stairs_y,"kind":"grove_stairs"})
+    else if region == 1 && !final_dungeon:
+        landmarks.push({"sprite":"warp/stairs", "x":warp_stairs_x,"y":warp_stairs_y,"kind":"warp_stairs"})
+    if region == riz_region && !final_dungeon:
+        landmarks.push({"sprite":"riz/door","kind":"riz_door","x":riz_door_x,"y":riz_door_y})
+    if region == whip_region:
+        landmarks.push({"sprite":"riz/door","kind":"whip_door","x":whip_door_x,"y":whip_door_y})
+    call build_dungeon_puzzle
+    call build_dungeon_layout
+    if region == 0 || region == 4:
+        terrain_art.push({"sprite": "root_trail", "x": 1070, "y": 294, "alpha": 0.35})
+        terrain_art.push({"sprite": "root_trail", "x": 2160, "y": 294, "alpha": 0.45})
+    if region == 2:
+        for i in range(0, 9):
+            ground.push(
+                {
+                    "kind": "line",
+                    "x1": 1130 + i * 65,
+                    "y1": 340,
+                    "x2": 1146 + i * 65,
+                    "y2": 363,
+                    "stroke": "#efad76",
+                    "alpha": 0.4,
+                    "width": 2
+                }
+            )
+            scenery.push({"sprite": "banner", "x": 2040 + i * 85, "y": 205, "scale": 0.65})
+    if region == 3:
+        for i in range(0, 7):
+            scenery.push({"sprite": "crystal", "x": 1090 + i * 110, "y": 230, "scale": 0.55})
+            ground.push(
+                {
+                    "kind": "ellipse",
+                    "x": 1090 + i * 110,
+                    "y": 285,
+                    "rx": 25,
+                    "ry": 10,
+                    "fill": "#aec5e6",
+                    "alpha": 0.12
+                }
+            )
+    ground.push(
+        {
+            "kind": "ellipse",
+            "x": altar_x,
+            "y": altar_y,
+            "rx": 73,
+            "ry": 34,
+            "fill": "#161f2e",
+            "stroke": accent + "90",
+            "width": 2
+        }
+    )
+    call dress_dungeon
+    for shape in ground:
+        call shift_shape shape, 0, 0
+
+action open_dungeon_seal(kind):
+    open_walls = []
+    for wall in walls:
+        if wall.kind != kind:
+            open_walls.push(wall)
+    walls = open_walls
+    for landmark in landmarks:
+        if landmark.kind == kind && landmark.visible:
+            landmark.visible = false
+            seal_blooms.push({"x": landmark.x, "y": landmark.y - 58, "life": 30})
+            sound.play "seal_open"
+
+action update_dungeon:
+    stop when room != "dungeon" || cave_active
+    if final_dungeon:
+        area_name = "The Crown of Remembering"
+    dungeon_chamber = floor(clamp(player.x, 0, 2879) / 960)
+    small_echoes = 0
+    all_echoes = 0
+    for enemy in enemies:
+        if enemy.visible:
+            all_echoes += 1
+            if !enemy.boss:
+                small_echoes += 1
+    dungeon_altar_ready = puzzle && trial_done && all_echoes == 0
+    for landmark in landmarks:
+        if landmark.kind == "spring":
+            landmark.sprite = dungeon_rest_used ? "dungeon/spring/quiet" : "dungeon/spring"
+    if puzzle && trial_done && small_echoes == 0 && !dungeon_sanctum_open:
+        dungeon_sanctum_open = true
+        call open_dungeon_seal "guard_seal"
+        notice = "The sanctum roots unfold. Pip: We can let this memory rest."
+        notice_ticks = 240
+
+action dungeon_interact(preview):
+    if !preview:
+        call update_dungeon
+    if region == riz_region && !final_dungeon && abs(player.x-riz_door_x) < 50 && abs(player.y-riz_door_y) < 48:
+        interaction_label = "Open the hidden door"
+        stop when preview
+        call begin_walk_in "riz_door",riz_region,riz_door_x,riz_door_y
+        stop
+    if region == whip_region && abs(player.x-whip_door_x) < 50 && abs(player.y-whip_door_y) < 48:
+        interaction_label = "Open the Stillwater door"
+        stop when preview
+        call begin_walk_in "whip_door",whip_region,whip_door_x,whip_door_y
+        stop
+    if trial_tool >= 0 && !trial_done && abs(player.x - trial_rack_x) < 55 && abs(player.y - trial_rack_y) < 54:
+        interaction_label = "Read the trial instructions"
+        stop when preview
+        call read_trial_instructions
+        stop
+    if trial_tool >= 0 && !trial_done && abs(player.x - trial_target_x) < 55 && abs(player.y - trial_target_y) < 55:
+        interaction_label = "Inspect the trial seal"
+        stop when preview
+        call read_trial_instructions
+        stop
+    if abs(player.x - 1430) < 65 && abs(player.y - 218) < 58:
+        interaction_label = "Read the relief"
+        stop when preview
+        dungeon_read = true
+        notice = dungeon_words[region]
+        notice_ticks = 480
+        stop
+    if abs(player.x - 1430) < 65 && abs(player.y - 465) < 58:
+        interaction_label = !dungeon_rest_used && hp < max_hp ? "Rest at the spring" : "Inspect the spring"
+        stop when preview
+        if dungeon_rest_used:
+            notice = "The spring is quiet. Its light will return on your next visit."
+        else if hp >= max_hp:
+            notice = "Pip: Let's leave this little light for when we need it."
+        else:
+            recovered = min(max_hp - hp, ceil(max_hp / 2))
+            hp += recovered
+            dungeon_rest_used = true
+            notice = "The spring remembers the rain. Light restored: " + recovered + "."
+            sound.play "heal"
+        notice_ticks = 240
+        stop
+    if abs(player.x - altar_x) < 55 && abs(player.y - altar_y) < 58:
+        call count_monster_guards "room",-1
+        interaction_label = dungeon_altar_ready
+            ? (final_dungeon ? "Speak to the Keeper" : (profile.restored[region] ? "Return to Mirsklight" : "Restore the memory"))
+            : (ward_guards > 0 ? "Ward active · Clear the echoes" : "Inspect the altar")
+        stop when preview
+        call restore_memory
+        stop
+    stop when preview
+    notice = dungeon_chamber == 0 ? (final_dungeon ? crown_clue : clues[region]) : chamber_names[region][dungeon_chamber]
+    notice_ticks = 240
+
+action dungeon_map:
+    stop when room != "dungeon" || cave_active || !map_visible
+    for i in [0,1,2]:
+        hud.push(
+            {
+                "kind": "rect",
+                "x": 810 + i * 43,
+                "y": 99,
+                "w": 39,
+                "h": 27,
+                "r": 3,
+                "fill": i == dungeon_chamber ? "#d4c395": "#314a43",
+                "stroke": "#a0b28d",
+                "width": 1
+            }
+        )
+        hud.push(
+            {
+                "kind": "text",
+                "x": 829 + i * 43,
+                "y": 117,
+                "text": "" + (i + 1),
+                "size": 11,
+                "align": "center",
+                "fill": i == dungeon_chamber ? "#233630": "#d1d4b1"
+            }
+        )
+    hud.push(
+        {
+            "kind": "text",
+            "x": 810,
+            "y": 143,
+            "text": chamber_names[region][dungeon_chamber],
+            "size": 8,
+            "fill": "#dfd5b0"
+        }
+    )
+    call minimap_atlas_label 161
+
+@Sprite/dungeon/seal
+size = [64, 128]
+origin = [32, 128]
+defs:
+    roots = linear(8 5 -> 56 120, #adc09a 0, #638371 0.45, #304f47 1)
+    memory = radial(31 61 15, #fff6cf 0, #e8dda0 0.5, #aeae74 1)
+shapes:
+    ellipse 32 121 29 7 fill=#112c32 opacity=0.5
+    path "M 14 123 C 5 94 36 78 15 47 C 2 26 28 13 24 3 L 33 3 C 39 27 15 33 27 53 C 46 87 17 100 24 123 Z" fill=roots stroke=#a4b892/1
+    path "M 42 125 C 56 95 26 72 46 42 C 56 26 37 12 42 4 L 50 4 C 45 24 64 33 54 53 C 35 81 66 108 51 125 Z" fill=#456858 stroke=#a4b892/1
+    path "M 12 82 Q 32 66 55 80 M 16 46 Q 35 59 54 42" fill=none stroke=#d4d8a0/3
+    ellipse 34 65 7 11 fill=memory stroke=#fff1c1/1
+
+@Sprite/dungeon/relief
+size = [104, 104]
+origin = [52, 104]
+defs:
+    stone = linear(12 5 -> 91 99, #839d90 0, #526c68 0.5, #334e50 1)
+shapes:
+    ellipse 52 99 49 6 fill=#13292e opacity=0.4
+    rect 5 5 94 94 rx=9 fill=stone stroke=#a5b6a0/3
+    rect 13 13 78 77 rx=5 fill=#344d50 stroke=#839b8c/1
+    path "M 20 86 L 39 83 M 59 84 L 83 86" fill=none stroke=#7e9991/2

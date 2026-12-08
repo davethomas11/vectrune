@@ -1,4 +1,13 @@
 @I18N/es
+Evergreen {
+    title = "The Last Light of Evergreen"
+    description = "Explora un valle conectado con Pip, resuelve seis mazmorras y recupera los recuerdos perdidos de Mirsklight."
+    standalone = "Abrir Evergreen en una pestaña nueva"
+    controls_title = "Controles y partidas guardadas"
+    controls = "Muévete con WASD o las flechas, usa la espada con la barra espaciadora e interactúa con E. Pulsa N para abrir el atlas. También puedes jugar con un mando o con los controles en pantalla."
+    save = "Tu progreso se guarda en este navegador. El juego integrado y la página independiente comparten la misma partida."
+    license = "Licencia del juego"
+}
 StarViper {
     title = "Star Viper"
     description = "Traza una ruta ramificada por seis sectores temáticos del Borde Exterior, esquiva disparos con giros de tonel y enfréntate a seis jefes con el motor Sprite2D de Vectrune."
