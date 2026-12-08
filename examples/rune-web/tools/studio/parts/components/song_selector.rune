@@ -3,7 +3,7 @@ view:
     section .song-selector aria-label="Song":
         label .song-title-label for=studio-song-title:
             span .ctrl-label "Song title"
-            input #studio-song-title .song-title-input type=text aria-label="Song title" maxlength="80" value="{song_title}" data-studio-song-title="{selected_song}" on_input="renameSong(this.value)"
+            input #studio-song-title .song-title-input type=text aria-label="Song title" maxlength="80" value="{song_title}" data-preserve-draft=true on_input="renameSong(this.value)"
         div .song-actions:
             button .btn-storage .btn-new-song click="newSong" "New Song"
             select .song-open aria-label="Open song" change="openSong(this.value)":
@@ -19,5 +19,6 @@ view:
                     option value=cyber_run "Cyber Run"
                     option value=moonlight "Moonlight Dungeon"
                     option value=victory "Victory Fanfare"
+                    option value=glass_circuit "Glass Circuit · Custom voice"
             button .btn-storage click="saveToStorage" "Save"
             button .btn-storage click="exportRune" "Export .rune"

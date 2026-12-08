@@ -92,16 +92,6 @@ class Filter extends Node {
     return { kind: this.type, frequency: this.frequency.snapshot(), q: this.Q.value, lfo: this.detune.atNote(noteTime) };
   }
 }
-class Delay extends Node {
-  delayTime = new Param(0.25);
-}
-class Convolver extends Node {
-  buffer: unknown = null;
-}
-class WaveShaper extends Node {
-  curve: unknown = null;
-  oversample = 'none';
-}
 class Source extends Node {
   type = 'sine'; frequency = new Param(440, () => {}, true);
   detune = new Param(0,() => {},true);
@@ -110,7 +100,7 @@ class Source extends Node {
   constructor(private noise = false) { super(); }
   start(time = host().__runeAudioNow()): void {
     this.startTime = time;
-    // A score filter's LFO runs continuously. Capture it before queuing any notes.
+    // Capture filter modulation before publishing the routed carrier notes.
     const amount = this.target;
     if (!(amount instanceof Gain)) return;
     for (const param of amount.paramTargets) {
@@ -158,9 +148,6 @@ class AudioContext {
   createOscillator(): Source { return new Source(); }
   createBufferSource(): Source { return new Source(true); }
   createBiquadFilter(): Filter { return new Filter(); }
-  createDelay(_max?: number): Delay { return new Delay(); }
-  createConvolver(): Convolver { return new Convolver(); }
-  createWaveShaper(): WaveShaper { return new WaveShaper(); }
   createBuffer(channels: number,length: number) {
     if (channels < 1 || channels > 2 || length < 1 || length > this.sampleRate * 60) throw new Error('Invalid native synth buffer');
     const data = [new Float32Array(length), new Float32Array(length)];

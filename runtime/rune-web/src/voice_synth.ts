@@ -1,3 +1,4 @@
+import { filterLfoRate, validateFilterLfo } from './filter_lfo';
 import type { VoiceDefinition, VoiceEnvelope, VoiceFilter } from './types';
 
 const noiseBuffers = new WeakMap<AudioContext, AudioBuffer>();
@@ -11,11 +12,12 @@ function validateEnvelope(env: VoiceEnvelope): void {
   bounded(env.sustain, 0, 1, 'sustain');
 }
 function validateFilter(filter: VoiceFilter): void {
-  if (!['lowpass', 'highpass', 'bandpass'].includes(filter.type)) throw new Error('Unknown voice filter');
+  if (!['lowpass', 'highpass', 'bandpass', 'notch'].includes(filter.type)) throw new Error('Unknown voice filter');
   bounded(filter.cutoff, 20, 20000, 'filter cutoff');
   bounded(filter.q, .1, 10, 'filter q');
   bounded(filter.attack, 0, 5, 'filter attack');
   if (filter.start !== undefined) bounded(filter.start, 20, 20000, 'filter start');
+  if (filter.lfo !== undefined) validateFilterLfo(filter.lfo);
 }
 export function validateVoice(voice: VoiceDefinition): void {
   bounded(voice.volume, 0, .5, 'volume');
@@ -23,6 +25,7 @@ export function validateVoice(voice: VoiceDefinition): void {
   if (Object.keys(voice.envelopes).length > 8) throw new Error('Voice supports at most eight envelopes');
   for (const env of Object.values(voice.envelopes)) validateEnvelope(env);
   if (voice.filter) validateFilter(voice.filter);
+  if (voice.effects) validateFilter(voice.effects.filter);
   if (voice.vibrato) {
     bounded(voice.vibrato.rate, .1, 12, 'vibrato rate');
     bounded(voice.vibrato.depth, 0, 50, 'vibrato depth');
@@ -89,23 +92,23 @@ function noiseBuffer(ctx: AudioContext): AudioBuffer {
 /** Additive/subtractive voice; the score's note gate and mix routing stay unchanged. */
 export function playModeledVoice(
   ctx: AudioContext, voice: VoiceDefinition, frequency: number, time: number,
-  gate: number, destination: AudioNode, chordGain = 1,
+  gate: number, destination: AudioNode, chordGain = 1, bpm = 120,
 ): void {
-  scheduleVoice(ctx, voice, frequency, time, gate, destination, chordGain, false);
+  scheduleVoice(ctx, voice, frequency, time, gate, destination, chordGain, false, bpm);
 }
 
 /** Start an audition note with a gate that ends at key-up. */
 export function holdModeledVoice(
   ctx: AudioContext, voice: VoiceDefinition, frequency: number, destination: AudioNode,
-  gain: number,
+  gain: number, bpm = 120,
 ): () => void {
-  return scheduleVoice(ctx, voice, frequency, ctx.currentTime, 60, destination, gain, true)
+  return scheduleVoice(ctx, voice, frequency, ctx.currentTime, 60, destination, gain, true, bpm)
     ?? (() => {});
 }
 
 function scheduleVoice(
   ctx: AudioContext, voice: VoiceDefinition, frequency: number, time: number,
-  gate: number, destination: AudioNode, chordGain: number, held: boolean,
+  gate: number, destination: AudioNode, chordGain: number, held: boolean, bpm: number,
 ): (() => void) | undefined {
   if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
     throw new Error('Voice needs a positive finite pitch and note duration');
@@ -113,11 +116,28 @@ function scheduleVoice(
   envelope(amplitude.gain, voice.envelope, time, gate, voice.volume * chordGain);
   amplitude.connect(destination);
   const nodes: AudioNode[] = [amplitude];
-  const rootFilter = voice.filter ? makeFilter(ctx, voice.filter, time, gate) : null;
-  if (rootFilter) { rootFilter.connect(amplitude); nodes.push(rootFilter); }
+  const modulators: OscillatorNode[] = [];
+  const addFilter = (def: VoiceFilter, target: AudioNode): AudioNode => {
+    const filter = makeFilter(ctx, def, time, gate);
+    filter.connect(target);
+    nodes.push(filter);
+    if (def.lfo && (def.lfo.depth ?? 1) > 0) {
+      const modulator = ctx.createOscillator();
+      const amount = ctx.createGain();
+      modulator.type = def.lfo.wave ?? 'sine';
+      modulator.frequency.setValueAtTime(filterLfoRate(def.lfo, bpm), time);
+      amount.gain.setValueAtTime((def.lfo.depth ?? 1) * 1200, time);
+      modulator.connect(amount);
+      amount.connect(filter.detune);
+      modulators.push(modulator);
+      nodes.push(amount);
+    }
+    return filter;
+  };
+  const effectsOutput = voice.effects ? addFilter(voice.effects.filter, amplitude) : amplitude;
+  const root = voice.filter ? addFilter(voice.filter, effectsOutput) : effectsOutput;
   const sources: AudioScheduledSourceNode[] = [];
   const oscillators: OscillatorNode[] = [];
-  const modulators: OscillatorNode[] = [];
   let carrierPitch = 0;
   const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
   const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
@@ -146,10 +166,9 @@ function scheduleVoice(
     }
     else level.gain.setValueAtTime(layer.level / total, time);
     if (layer.filter) {
-      const filter = makeFilter(ctx, layer.filter, time, gate);
-      source.connect(filter); filter.connect(level); nodes.push(filter);
+      source.connect(addFilter(layer.filter, level));
     } else source.connect(level);
-    level.connect(rootFilter ?? amplitude);
+    level.connect(root);
     nodes.push(level); sources.push(source);
   }
   const fm = voice.fm;

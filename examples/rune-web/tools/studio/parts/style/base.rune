@@ -140,6 +140,9 @@ rules:
         align-items = start
         gap = 0.65rem
 
+    .studio-workspace[hidden]:
+        display = none
+
     .studio-cabinet :focus-visible:
         outline = 2px solid {neon_cyan}
         outline-offset = 2px

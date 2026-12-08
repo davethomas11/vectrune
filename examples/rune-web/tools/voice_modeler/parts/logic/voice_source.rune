@@ -68,11 +68,11 @@ func read_layer(text, definitions):
         return null
     return item
 
-func decode_voice(section):
+func decode_voice(section, source):
     local fields = section.kv
     local model = deep_clone(factory_patches.aurora_pad)
     local layers = section.series.layers ?? []
-    if keys(fields).some(key => !["volume","envelope","envelopes","filter","vibrato","fm","modulator"].includes(key)) or keys(section.series).some(key => key != "layers"):
+    if keys(fields).some(key => !["volume","envelope","envelopes","filter","vibrato","fm","modulator","effects"].includes(key)) or keys(section.series).some(key => key != "layers"):
         return {"error": "Unknown Voice property"}
     if len(layers) < 1 or len(layers) > 8:
         return {"error": "Voice needs 1-8 audible layers"}
@@ -120,6 +120,13 @@ func decode_voice(section):
             return {"error": "Invalid modulator depth"}
         if !model.fm.envelope:
             return {"error": "Invalid modulator envelope"}
+    if fields.effects != null:
+        local compiled = voice.compile(source)
+        if compiled.error != null:
+            return {"error": compiled.error}
+        local name = section.name.toLowerCase()
+        local imported = compiled.voices.find(item => item.name == name)
+        model.effects = imported.definition.effects
     model.layers = []
     for raw in layers:
         local item = read_layer(raw, model.envelopes)
@@ -134,24 +141,28 @@ func named_sections(source, kind):
 func lookup_section(sections, name):
     return sections.find(section => section.name.toLowerCase() == name.toLowerCase())
 
-func read_effects(source, voice):
+func read_effects(source, voice, voice_filter):
     local sections = rune.parse(source).sections
     local match_id = "voice:" + voice.toLowerCase()
     local score = sections.find(section=>section.kind.toLowerCase() == "music" and values(section.kv.instruments??{}).some(value=>value.toLowerCase() == match_id))
     local rack = deep_clone(default_effects)
-    if score == null:
-        return {"rack": rack}
     local settings = score.kv.effects
     if regex_match(settings, "^[A-Za-z0-9_/-]+$"):
         local named = lookup_section(sections.filter(section => section.kind.toLowerCase() == "audioeffects"), settings)
         if named == null and !["off","false","null"].includes(settings):
             return {"error": "Unknown AudioEffects: " + settings}
         settings = named ? named.kv: {}
+    local uses_voice_filter = (score.kv.filter ?? settings.filter) == null and voice_filter != null
     for key in keys(rack):
         local incoming = score.kv[key]??(settings??{})[key]??null
         if key == "crush":
             incoming = incoming??score.kv.drive??(settings??{}).drive
-        if incoming:
+        if key == "filter" and uses_voice_filter:
+            incoming = voice_filter
+            rack.filter.target = "voice"
+            rack.filter.start = incoming.start
+            rack.filter.attack = incoming.attack
+        if incoming != null:
             rack[key].enabled = true
             for field in keys(rack[key]):
                 if field != "enabled" and field != "lfo":
@@ -172,7 +183,11 @@ func read_effects(source, voice):
                 rack.filter.lfo.rate = lfo.rate ?? 1
                 rack.filter.lfo.depth = lfo.depth ?? 1
                 rack.filter.lfo.wave = lfo.wave ?? "sine"
-    return {"rack": rack, "tempo": score.kv.tempo??score.kv.bpm}
+    return {
+        "rack": rack,
+        "tempo": score.kv.tempo??score.kv.bpm,
+        "uses_voice_filter": uses_voice_filter
+    }
 
 action renameVoice(value):
     voice_name = value
@@ -205,14 +220,16 @@ action applyVoiceImport:
     if section == null:
         voice_import_notice = "Paste or choose a Rune file with an @Voice declaration"
     else:
-        local result = decode_voice(section)
-        local rack = read_effects(voice_input, section.name)
+        local result = decode_voice(section, voice_input)
+        local rack = read_effects(voice_input, section.name, result.model.effects.filter)
         if result.error != "":
             voice_import_notice = result.error
         else if rack.error:
             voice_import_notice = rack.error
         else:
             patch = result.model
+            if rack.uses_voice_filter:
+                patch.effects = null
             effects = rack.rack
             voice_bpm = clamp(to_number(rack.tempo ?? voice_bpm), 40, 240)
             voice_name = section.name
@@ -232,12 +249,14 @@ action openPreset(id):
             effects = deep_clone(item.effects)
         else:
             local section = named_sections(item.source, "voice")[0]
-            local result = decode_voice(section)
-            local rack = read_effects(item.source, section.name)
+            local result = decode_voice(section, item.source)
+            local rack = read_effects(item.source, section.name, result.model.effects.filter)
             if result.error != "" or rack.error:
                 voice_notice = "Could not load saved preset"
                 return
             patch = result.model
+            if rack.uses_voice_filter:
+                patch.effects = null
             effects = rack.rack
         voice_name = item.name
         voice_bpm = clamp(to_number(item.tempo, 104), 40, 240)
@@ -287,3 +306,9 @@ action saveScore:
 
 action setVoiceSourceOpen(open):
     voice_source_open = open
+
+action sendVoiceToStudio:
+    if patch_error(patch) == "":
+        storage.set("vectrune.studio.voice-inbox.v1", format_voice(section_name(voice_name), patch, compile_voice_fx(effects)))
+        voice_sent_to_studio = true
+        voice_notice = "Voice ready in Rune Studio’s import panel"

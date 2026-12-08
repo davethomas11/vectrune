@@ -1,6 +1,6 @@
 use super::parser::ParseError;
 use crate::rune_ast::{RuneDocument, Section, Value};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 use std::collections::HashMap;
 
@@ -14,17 +14,20 @@ pub(super) fn music_json(value: &Value) -> Json {
         .unwrap_or_else(|| value.to_json())
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
-struct FilterLfo {
+pub struct FilterLfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
     rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     division: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     depth: Option<f64>,
-    #[serde(rename = "wave")]
-    _wave: Option<LfoWave>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wave: Option<LfoWave>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum LfoWave {
     Sine,
@@ -33,20 +36,10 @@ enum LfoWave {
     Sawtooth,
 }
 
-fn validate(effects: &Map<String, Json>) -> Result<(), ParseError> {
-    for key in effects.keys() {
-        // Preserve the keys accepted by inline scores, including reserved effects.
-        if !EFFECTS.contains(&key.as_str())
-            && !matches!(key.as_str(), "tracks" | "flanger" | "equalizer")
-        {
-            return Err(ParseError(format!("Unknown music effect: {key}")));
-        }
-    }
-    if let Some(lfo) = effects.get("filter").and_then(|filter| filter.get("lfo")) {
-        let lfo: FilterLfo = serde_json::from_value(lfo.clone())
-            .map_err(|error| ParseError(format!("Invalid filter LFO: {error}")))?;
-        if let Some(division) = &lfo.division {
-            if lfo.rate.is_some() {
+impl FilterLfo {
+    pub(super) fn validate(&self) -> Result<(), ParseError> {
+        if let Some(division) = &self.division {
+            if self.rate.is_some() {
                 return Err(ParseError("Filter LFO uses either rate or division".into()));
             }
             if !matches!(
@@ -68,17 +61,82 @@ fn validate(effects: &Map<String, Json>) -> Result<(), ParseError> {
                 )));
             }
         }
-        if lfo.rate.is_some_and(|rate| !(0.05..=20.0).contains(&rate)) {
+        if self.rate.is_some_and(|rate| !(0.05..=20.0).contains(&rate)) {
             return Err(ParseError("Filter LFO rate must be 0.05–20 Hz".into()));
         }
-        if lfo.depth.is_some_and(|depth| !(0.0..=4.0).contains(&depth)) {
+        if self
+            .depth
+            .is_some_and(|depth| !(0.0..=4.0).contains(&depth))
+        {
             return Err(ParseError("Filter LFO depth must be 0–4 octaves".into()));
+        }
+        Ok(())
+    }
+}
+
+fn validate_channels(value: &Json) -> Result<(), ParseError> {
+    if value.as_array().is_some_and(|names| {
+        names
+            .iter()
+            .all(|name| name.as_str().is_some_and(|name| !name.trim().is_empty()))
+    }) {
+        return Ok(());
+    }
+    Err(ParseError(
+        "Effect channels must be an array of channel names".into(),
+    ))
+}
+
+pub(super) fn validate_track_effects(value: &Json) -> Result<(), ParseError> {
+    let tracks = value
+        .as_object()
+        .ok_or_else(|| ParseError("track_effects must map channel names to effects".into()))?;
+    for (channel, effects) in tracks {
+        let effects = effects
+            .as_object()
+            .ok_or_else(|| ParseError(format!("Expected an effect map for channel {channel}")))?;
+        for (effect, value) in effects {
+            if !EFFECTS.contains(&effect.as_str()) {
+                return Err(ParseError(format!("Unknown track effect: {effect}")));
+            }
+            if !value
+                .as_f64()
+                .is_some_and(|amount| (0.0..=1.0).contains(&amount))
+            {
+                return Err(ParseError(format!(
+                    "Track effect {channel}.{effect} must be between 0 and 1"
+                )));
+            }
         }
     }
     Ok(())
 }
 
-pub(super) fn parse_audio_effects(doc: &RuneDocument) -> Result<AudioEffects, ParseError> {
+fn validate(effects: &Map<String, Json>) -> Result<(), ParseError> {
+    for (key, value) in effects {
+        match key.as_str() {
+            "channels" => validate_channels(value)?,
+            "tracks" if !value.is_null() => validate_track_effects(value)?,
+            "tracks" | "flanger" | "equalizer" => {}
+            effect if EFFECTS.contains(&effect) => {
+                for targets in ["channels", "tracks"] {
+                    if let Some(channels) = value.get(targets) {
+                        validate_channels(channels)?;
+                    }
+                }
+            }
+            _ => return Err(ParseError(format!("Unknown music effect: {key}"))),
+        }
+    }
+    if let Some(lfo) = effects.get("filter").and_then(|filter| filter.get("lfo")) {
+        let lfo: FilterLfo = serde_json::from_value(lfo.clone())
+            .map_err(|error| ParseError(format!("Invalid filter LFO: {error}")))?;
+        lfo.validate()?;
+    }
+    Ok(())
+}
+
+pub(crate) fn parse_audio_effects(doc: &RuneDocument) -> Result<AudioEffects, ParseError> {
     let mut racks = AudioEffects::new();
     for section in &doc.sections {
         if !section
@@ -114,13 +172,12 @@ pub(super) fn parse_audio_effects(doc: &RuneDocument) -> Result<AudioEffects, Pa
     Ok(racks)
 }
 
-pub(super) fn music_effects(
-    section: &Section,
+fn resolve_rack(
+    source: Option<&Value>,
     racks: &AudioEffects,
-) -> Result<Option<Json>, ParseError> {
-    let source = section.kv.get("effects");
+) -> Result<(Map<String, Json>, bool), ParseError> {
     let reference = source.and_then(Value::as_str);
-    let (mut effects, named) = match (source.map(music_json), reference) {
+    let resolved = match (source.map(music_json), reference) {
         (Some(Json::Object(inline)), _) => (inline, false),
         (_, Some(name)) => {
             let key = name.trim().to_lowercase();
@@ -135,6 +192,14 @@ pub(super) fn music_effects(
         _ => (Map::new(), false),
     };
 
+    Ok(resolved)
+}
+
+pub(super) fn music_effects(
+    section: &Section,
+    racks: &AudioEffects,
+) -> Result<Option<Json>, ParseError> {
+    let (mut effects, named) = resolve_rack(section.kv.get("effects"), racks)?;
     for key in EFFECTS {
         if let Some(value) = section.kv.get(key) {
             if named {
@@ -152,5 +217,25 @@ pub(super) fn music_effects(
         }
     }
     validate(&effects)?;
+    Ok((!effects.is_empty()).then_some(Json::Object(effects)))
+}
+
+pub(super) fn master_effects(
+    section: &Section,
+    racks: &AudioEffects,
+) -> Result<Option<Json>, ParseError> {
+    let (effects, _) = resolve_rack(section.kv.get("master_effects"), racks)?;
+    validate(&effects)?;
+    if effects.contains_key("channels")
+        || effects.contains_key("tracks")
+        || EFFECTS
+            .iter()
+            .filter_map(|key| effects.get(*key))
+            .any(|effect| effect.get("channels").is_some() || effect.get("tracks").is_some())
+    {
+        return Err(ParseError(
+            "master_effects processes the whole mix and takes no channel routing".into(),
+        ));
+    }
     Ok((!effects.is_empty()).then_some(Json::Object(effects)))
 }

@@ -38,3 +38,19 @@ export function filterLfoWave(wave: FilterLfoConfig['wave'], phase: number): num
     default: return Math.sin(phase * Math.PI * 2);
   }
 }
+
+export function validateFilterLfo(config: FilterLfoConfig): void {
+  if (!config || typeof config !== 'object' || Array.isArray(config) ||
+      Object.keys(config).some(key => !['rate', 'division', 'depth', 'wave'].includes(key)))
+    throw new Error('Invalid filter LFO');
+  if (config.division !== undefined) {
+    if (!filterLfoDivision(config.division)) throw new Error('Unknown filter LFO division');
+    if (config.rate !== undefined) throw new Error('Filter LFO uses either rate or division');
+  }
+  if (config.rate !== undefined && (!Number.isFinite(config.rate) || config.rate < .05 || config.rate > 20))
+    throw new Error('Filter LFO rate must be 0.05–20 Hz');
+  if (config.depth !== undefined && (!Number.isFinite(config.depth) || config.depth < 0 || config.depth > 4))
+    throw new Error('Filter LFO depth must be 0–4 octaves');
+  if (config.wave !== undefined && !['sine', 'triangle', 'square', 'sawtooth'].includes(config.wave))
+    throw new Error('Unknown filter LFO waveform');
+}

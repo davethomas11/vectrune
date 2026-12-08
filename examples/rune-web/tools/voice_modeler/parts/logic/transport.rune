@@ -6,12 +6,12 @@ func audition_voice(index, voice):
 func audition_pad(pad):
     return {"channel": pad.id, "pitch": pad_note(pad.pitch), "voice": compile_patch(pad.patch)}
 
-func make_steps(tab, voice_model, keys_by_step, drum_pads):
+func make_steps(tab, voice_model, keys_by_step, drum_pads, rack):
     local out = []
     if tab == "voice":
         if patch_error(voice_model) != "":
             return step_columns.map(step => [])
-        local voice = compile_patch(voice_model)
+        local voice = compile_patch(voice_model, compile_voice_fx(rack))
         for chord in keys_by_step:
             out.push(chord.map(index => audition_voice(index, voice)))
     else:
@@ -33,7 +33,7 @@ action refreshPreview:
 
 action updateSequence:
     if sequence_playing:
-        audio.preview.steps(make_steps(mode, patch, piano_steps, pads))
+        audio.preview.steps(make_steps(mode, patch, piano_steps, pads, effects))
 
 action pressPiano(index, id):
     if mode == "voice" and patch_error(patch) == "" and held_notes[id] == null:
@@ -42,7 +42,7 @@ action pressPiano(index, id):
         held_notes[id] = index
         if lfo_active(effects):
             lfo_visible = true
-        audio.preview.hold(id, audition_voice(index, compile_patch(patch)))
+        audio.preview.hold(id, audition_voice(index, compile_patch(patch, compile_voice_fx(effects))))
 
 action releasePiano(id):
     audio.preview.release(id)
@@ -102,7 +102,7 @@ action startSequence:
             call updateMonitoring
         audio.preview.play(
             {
-                "steps": make_steps(mode, patch, piano_steps, pads),
+                "steps": make_steps(mode, patch, piano_steps, pads, effects),
                 "bpm": bpm,
                 "effects": rack,
                 "gain": gain,

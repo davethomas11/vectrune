@@ -9,9 +9,11 @@ piano keys with a pointer or play C4–C5 with **A W S E D F T G Y H U J K**.
 Toggle cells in the 16-step roll to sequence a loop. Switch on **Enable FM** or
 load the **FM Bell** preset to use the modulator ratio, depth and ADSR knobs.
 
-Open **Rune source** to copy or download an `@Voice` patch. Use the same panel
-to paste Rune source or open a `.rune` file and import a voice. In a browser or
-native score, reference the patch as `voice:<name>`.
+Open **Rune source** to copy or download an `@Voice` patch. Choose
+**Send to Rune Studio** to stage the patch for a track in a Studio tab on
+the same site. Either tool can import pasted Rune source or a downloaded
+`.rune` voice file. In a browser or native score, reference the patch as
+`voice:<name>`.
 
 Open **Effects rack** to try output filter, bitcrush and drive, chorus, delay,
 and reverb. Use **Filter LFO** for cutoff sweeps and **Tempo sync** for beat

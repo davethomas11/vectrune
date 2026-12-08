@@ -1,8 +1,13 @@
 @Logic/studio
 
 action setEditorMode(mode):
+    studio_mixer_open = false
     studio_note_tool = "edit"
     editor_mode = mode
+
+action editStudioTrack(voice):
+    call selectVoice voice
+    call setEditorMode "matrix"
 
 action setLowerTab(tab):
     active_lower_tab = tab
@@ -14,12 +19,26 @@ action selectVoice(v):
         selected_note = "E4"
     active_voice = v
     selected_step_id = -1
-    music.sync_steps
+    call syncEditorNotes
     status_message = "Active Voice: " + v
     flash_type = "info"
 
 action setVoiceInstrument(inst):
-    music.edit_steps("instrument", inst)
+    match active_voice:
+        "lead":
+            lead_instrument = inst
+        "bass":
+            bass_instrument = inst
+        "chords":
+            chords_instrument = inst
+        _:
+            stop
+    local playing_lanes = studio_playing_patterns[active_voice] ?? []
+    for pattern, lane in playing_lanes:
+        music.instrument(score_channel(active_voice, lane), inst, voice_definition(inst))
+    call refreshStudioInstruments
+    studio_selected_notes = {}
+    status_message = "Set " + active_voice + " instrument sound to " + inst
 
 action selectDuration(d):
     active_duration = d
@@ -27,7 +46,7 @@ action selectDuration(d):
 action selectBar(b):
     selected_bar = b
     selected_step_id = -1
-    music.sync_steps
+    call syncEditorNotes
     if b == 0:
         status_message = "Viewing all bars"
     if b > 0:
@@ -35,19 +54,45 @@ action selectBar(b):
     flash_type = "info"
 
 action addNewBar:
-    music.edit_steps("addBar")
+    call editStudioBars "add"
 
 action duplicateCurrentBar:
-    music.edit_steps("duplicateBar")
+    call editStudioBars "duplicate"
 
 action deleteCurrentBar:
-    music.edit_steps("deleteBar")
+    call editStudioBars "delete"
+
+func edit_track_bars(track, ticks, count, source, operation):
+    local lanes = []
+    for measures in score.measures(track, ticks):
+        local visible = range(count).map(index => measures[index] ?? "")
+        local tail = measures.slice(count)
+        if operation == "delete":
+            visible = remove_at(visible, source - 1)
+        else:
+            visible.push(operation == "duplicate" ? visible[source - 1] : "")
+        lanes.push(visible.concat(tail).join(" | "))
+    return lanes.join("\n")
+
+action editStudioBars(operation):
+    local removing = operation == "delete"
+    if (removing and bars <= 1) or (!removing and bars >= 8):
+        stop
+    local ticks = measure_ticks(time_signature)
+    local source = selected_bar > 0 ? selected_bar : bars
+    lead_track = edit_track_bars(lead_track, ticks, bars, source, operation)
+    bass_track = edit_track_bars(bass_track, ticks, bars, source, operation)
+    chords_track = edit_track_bars(chords_track, ticks, bars, source, operation)
+    drums_track = edit_track_bars(drums_track, ticks, bars, source, operation)
+    bars = bars + (removing ? -1 : 1)
+    selected_bar = removing ? min(source, bars) : bars
+    selected_step_id = -1
+    call refreshStudioArrangement
+    status_message = removing ? "Deleted bar " + source : "Added bar " + bars
 
 action auditionNote(note):
-    music.edit_steps("audition", note)
-
-action placeMatrixNote(x, y):
-    music.edit_steps("matrix", x, y)
+    selected_note = note
+    music.audition(note, active_instrument, voice_definition(active_instrument), tempo)
 
 action clearActiveTrack:
     if active_voice == "lead":
@@ -59,14 +104,5 @@ action clearActiveTrack:
     if active_voice == "drums":
         drums_track = ""
     selected_step_id = -1
-    music.sync_steps
+    call refreshStudioArrangement
     status_message = "Cleared " + active_voice + " track"
-
-action selectStep(id):
-    music.select_step(id)
-
-action stretchStep(id, delta):
-    music.edit_steps("stretch", id, delta)
-
-action deleteStep(id):
-    music.edit_steps("delete", id)

@@ -21,6 +21,23 @@ import type { Scope } from './types';
 import { nearby, entityGroup } from './pixel3d/entities';
 import { sideLevel } from './pixel3d/sidemap';
 import { executeHelperSteps } from './statement';
+import { compileVoiceSource } from './voice_source';
+import { placeScoreNote, removeScoreNote, pasteScoreNotes, scoreTrackMeasures, scoreTrackPatterns, scoreTokenTicks, type ScoreNotePlacement, type ScoreCopiedNote } from './score_editing';
+
+const hostExpressions = new Map<string, (...args: unknown[]) => unknown>([
+  ['dom.bounds', id => typeof document === 'undefined'
+    ? null : document.getElementById(String(id))?.getBoundingClientRect() ?? null],
+  ['voice.compile', source => compileVoiceSource(String(source ?? ''))],
+  ['score.measures', (score, ticks) => scoreTrackMeasures(String(score), Number(ticks))],
+  ['score.patterns', (score, ticks, bars) => scoreTrackPatterns(String(score), Number(ticks), Number(bars))],
+  ['score.note_ticks', (token, ticks) => scoreTokenTicks(String(token), Number(ticks))],
+  ['score.place_note', (score, ticks, bars, edit) =>
+    placeScoreNote(String(score), Number(ticks), Number(bars), edit as ScoreNotePlacement)],
+  ['score.paste_notes', (score, ticks, bars, start, notes) =>
+    pasteScoreNotes(String(score), Number(ticks), Number(bars), Number(start), notes as ScoreCopiedNote[])],
+  ['score.remove_note', (score, ticks, bars, bar, tick, lane) =>
+    removeScoreNote(String(score), Number(ticks), Number(bars), Number(bar), Number(tick), Number(lane))],
+]);
 
 const MAX_DEPTH = 64;
 const voxelFunctions: Record<string, (...args: unknown[]) => unknown> = {
@@ -417,6 +434,8 @@ export function compileExpression(expr: string, depth = 0): CompiledExpr {
 
   const context = currentContext();
   const core = compileCoreExpression(trimmed, (name) => {
+    const host = hostExpressions.get(name);
+    if (host) return (_scope, args) => host(...args);
     if (!context) return undefined;
     const helper = callableName(name, 'helper');
     if (!context.helperDefinitions[helper]) return undefined;

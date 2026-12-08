@@ -141,25 +141,6 @@ var __RuneNativeAudio = (() => {
       return { kind: this.type, frequency: this.frequency.snapshot(), q: this.Q.value, lfo: this.detune.atNote(noteTime) };
     }
   };
-  var Delay = class extends Node {
-    constructor() {
-      super(...arguments);
-      this.delayTime = new Param(0.25);
-    }
-  };
-  var Convolver = class extends Node {
-    constructor() {
-      super(...arguments);
-      this.buffer = null;
-    }
-  };
-  var WaveShaper = class extends Node {
-    constructor() {
-      super(...arguments);
-      this.curve = null;
-      this.oversample = "none";
-    }
-  };
   var Source = class extends Node {
     constructor(noise = false) {
       super();
@@ -247,15 +228,6 @@ var __RuneNativeAudio = (() => {
     }
     createBiquadFilter() {
       return new Filter();
-    }
-    createDelay(_max) {
-      return new Delay();
-    }
-    createConvolver() {
-      return new Convolver();
-    }
-    createWaveShaper() {
-      return new WaveShaper();
     }
     createBuffer(channels, length) {
       if (channels < 1 || channels > 2 || length < 1 || length > this.sampleRate * 60) throw new Error("Invalid native synth buffer");

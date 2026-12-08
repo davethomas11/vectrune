@@ -89,6 +89,62 @@ rules:
         border-color = {neon_cyan}
         box-shadow = 0 0 12px {neon_cyan}
 
+    .studio-custom-voice:
+        flex = 1 1 100%
+        min-width = 0
+
+    .studio-voice-controls, .studio-voice-actions:
+        display = flex
+        flex-wrap = wrap
+        align-items = end
+        gap = 0.45rem 0.75rem
+
+    .studio-voice-label:
+        display = grid
+        gap = 0.25rem
+        min-width = 0
+        color = {text_muted}
+        font-size = 0.72rem
+
+    .studio-voice-import:
+        display = grid
+        gap = 0.65rem
+        margin-top = 0.5rem
+        padding = 0.65rem
+        background = #090d1a
+        border = 1px solid {grid_border}
+        border-left = 2px solid {neon_cyan}
+        border-radius = 6px
+
+    .studio-voice-select, .studio-voice-source:
+        background = {card_bg}
+        color = #e7f3ff
+        border = 1px solid {grid_border}
+        border-radius = 5px
+        padding = 0.35rem 0.5rem
+        font-family = inherit
+        font-size = 0.75rem
+        min-width = 0
+        max-width = 100%
+
+    .studio-voice-source:
+        width = 100%
+        box-sizing = border-box
+        resize = vertical
+
+    #studio-voice-file:
+        max-width = 100%
+
+    .studio-voice-link:
+        color = {neon_cyan}
+        font-size = 0.75rem
+        align-self = center
+
+    .studio-voice-notice:
+        color = {text_muted}
+        font-size = 0.75rem
+        align-self = center
+
     .duration-picker:
         display = flex
         gap = 0.4rem
@@ -235,7 +291,7 @@ rules:
         top = 0
         user-select = none
 
-    .step-chip.playing-step-now:
+    .transport-running .step-chip.playing-step-now:
         border-color = {neon_cyan} !important
         background = rgba(0, 229, 255, 0.35) !important
         box-shadow = 0 0 18px {neon_cyan} !important
@@ -437,8 +493,17 @@ rules:
         box-shadow = 0 0 10px {neon_cyan}
         z-index = 25
         pointer-events = none
-        left = 0%
+        left = var(--parked-offset, 0px)
         display = block
+
+    .seq-playhead[hidden]:
+        display = none
+
+    .seq-playhead.clock-live:
+        left = calc((var(--music-beat, 0) - var(--view-start, 0)) * var(--beat-width, 120px))
+
+    .seq-playhead.clock-bar:
+        opacity = clamp(0, 1 - max(var(--music-bar, 1) - var(--view-bar), var(--view-bar) - var(--music-bar, 1)), 1)
 
     .seq-seek-grip:
         position = absolute
@@ -519,8 +584,8 @@ rules:
         visibility = hidden
 
     .studio-note-marquee:
-        position = fixed
-        z-index = 100000
+        position = absolute
+        z-index = 25
         box-sizing = border-box
         pointer-events = none
         border = 1px solid {neon_cyan}
@@ -581,6 +646,7 @@ rules:
         flex = none
 
     .matrix-grid-surface:
+        user-select = none
         position = relative
         height = 1008px
         cursor = crosshair
@@ -630,13 +696,17 @@ rules:
         background = rgba(255, 255, 255, 0.28)
 
     .studio-drag-preview:
-        position = fixed
+        position = absolute
+        height = 24px
         pointer-events = none
         box-sizing = border-box
-        z-index = 1000
+        z-index = 24
         background = rgba(0, 229, 255, 0.25)
         border = 2px solid {neon_cyan}
         border-radius = 4px
+
+    .drum-timeline .studio-drag-preview:
+        height = 42px
 
     .studio-drag-preview.studio-drag-blocked:
         background = rgba(255, 42, 133, 0.25)
@@ -684,7 +754,7 @@ rules:
         box-shadow = 0 0 16px rgba(57, 255, 20, 0.7) !important
         z-index = 20 !important
 
-    .matrix-note-block.playing-step-now:
+    .transport-running .matrix-note-block.playing-step-now:
         border-color = #ffffff !important
         background = {neon_cyan} !important
         box-shadow = 0 0 20px {neon_cyan} !important
@@ -706,14 +776,14 @@ rules:
         font-weight = 900
         color = #ffffff
 
-    .playing-step-now .matrix-note-pitch:
+    .transport-running .playing-step-now .matrix-note-pitch:
         color = #000000
 
     .matrix-note-len:
         font-size = 9px
         color = rgba(255, 255, 255, 0.7)
 
-    .playing-step-now .matrix-note-len:
+    .transport-running .playing-step-now .matrix-note-len:
         color = rgba(0, 0, 0, 0.8)
 
     .matrix-length-controls:

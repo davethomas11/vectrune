@@ -336,6 +336,34 @@ responsive:
             grid-template-columns = repeat(3, 1fr)
 
     (max-width: 480px):
+        .song-actions:
+            width = 100%
+            display = grid
+            grid-template-columns = auto minmax(0, 1fr) auto auto
+        .song-actions .song-open:
+            min-width = 0
+            max-width = none
+            width = 100%
+        .song-actions .btn-storage:
+            padding-inline = 0.42rem
+            letter-spacing = 0
+        .transport-bar:
+            display = grid
+            grid-template-columns = max-content minmax(0, 1fr)
+        .transport-buttons, .time-sig-controls:
+            grid-column = 1
+        .tempo-controls, .mode-controls:
+            grid-column = 2
+            justify-self = end
+        .mode-controls .ctrl-label:
+            display = none
+        .mode-controls:
+            gap = 0.25rem
+        .mode-controls .btn-mode:
+            padding-inline = 0.3rem
+            font-size = 0.67rem
+            white-space = nowrap
+
         .studio-cabinet:
             padding = 0.45rem
         .song-title-label .ctrl-label, .tracks-heading, .editor-tools, .tempo-controls .ctrl-label, .ruler-hint:
@@ -391,3 +419,13 @@ responsive:
             font-size = 0.63rem
         .matrix-keys-column:
             width = 52px
+
+
+    (max-width: 360px):
+        .transport-bar:
+            display = flex
+        .song-actions:
+            grid-template-columns = auto minmax(0, 1fr) auto
+        .song-actions button:last-child:
+            grid-column = 2 / -1
+            justify-self = end

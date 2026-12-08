@@ -50,7 +50,7 @@ func patch_error(model):
         return "Voice FM needs an oscillator layer with a positive level"
     return ""
 
-func compile_patch(model):
+func compile_patch(model, local_effects):
     local voice = {
         "volume": model.volume,
         "envelope": model.envelope,
@@ -75,6 +75,9 @@ func compile_patch(model):
         }
     if model.fm.enabled:
         voice.fm = {"ratio": model.fm.ratio, "depth": model.fm.depth, "envelope": model.fm.envelope}
+    local effects = local_effects ?? model.effects
+    if effects != null:
+        voice.effects = effects
     for item, idx in model.layers:
         local voice_layer = compile_layer(item)
         if item.envelope:
@@ -101,8 +104,8 @@ func compile_layer(item):
         }
     return voice_layer
 
-func format_voice(id, model):
-    local voice = compile_patch(model)
+func format_voice(id, model, local_effects):
+    local voice = compile_patch(model, local_effects)
     local out =
         ["@Voice/" + id, "volume = " + voice.volume, "envelope = " + json.stringify(voice.envelope)]
     if len(keys(voice.envelopes)) > 0:
@@ -114,6 +117,8 @@ func format_voice(id, model):
     if voice.fm:
         out.push("fm = true")
         out.push("modulator = " + json.stringify(voice.fm))
+    if voice.effects:
+        out.push("effects = " + json.stringify(voice.effects))
     out.push("layers:")
     for voice_layer in voice.layers:
         local line = "    noise"

@@ -4530,6 +4530,22 @@
       "fields": []
     },
     {
+      "id": "scroll-reveal",
+      "category": "host",
+      "name": "scroll.reveal",
+      "signature": "scroll.reveal(container_id, descendant_selector, fraction, fallback_top)",
+      "summary": "Reveal a descendant inside a scrollable viewport after the next render.",
+      "runtime": "Rune-Web browser host",
+      "sources": ["runtime/rune-web/src/statement.ts"],
+      "returns": "Sets the viewport's vertical scroll position.",
+      "errors": "",
+      "example": "scroll.reveal(\"palette\", \".selected\", 0.25, 0)",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["The fraction is the desired height within the viewport. If the selector matches no descendant, use the fallback content offset."],
+      "fields": []
+    },
+    {
       "id": "download",
       "category": "host",
       "name": "download",
@@ -4802,6 +4818,269 @@
       "fields": []
     },
     {
+      "id": "dom-bounds",
+      "category": "host",
+      "name": "dom.bounds",
+      "signature": "dom.bounds(element_id)",
+      "summary": "Read an element’s viewport-relative rectangle.",
+      "sources": [
+        "runtime/rune-web/src/expression.ts"
+      ],
+      "returns": "Returns a rectangle with left, top, right, bottom, width, and height, or null.",
+      "errors": "",
+      "example": "bounds = dom.bounds(\"grid\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": []
+    },
+    {
+      "id": "pointer-capture",
+      "category": "host",
+      "name": "pointer.capture",
+      "signature": "pointer.capture(element_id, pointer_id)",
+      "summary": "Route subsequent pointer events to the named element for the active pointer.",
+      "sources": [
+        "runtime/rune-web/src/statement.ts"
+      ],
+      "returns": "Captures the pointer until release or cancellation.",
+      "errors": "",
+      "example": "pointer.capture(\"viewport\", pointer_id)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": []
+    },
+    {
+      "id": "score-measures",
+      "category": "host",
+      "name": "score.measures",
+      "signature": "score.measures(score, bar_ticks)",
+      "summary": "Read fixed measures from score text as monophonic lanes.",
+      "sources": [
+        "runtime/rune-web/src/score_editing.ts"
+      ],
+      "returns": "Returns arrays of unpadded measure strings, one array per lane.",
+      "errors": "",
+      "example": "measures = score.measures(track, 12)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Preserves notes that extend past a measure boundary."
+      ],
+      "fields": []
+    },
+    {
+      "id": "score-patterns",
+      "category": "host",
+      "name": "score.patterns",
+      "signature": "score.patterns(score, bar_ticks, bars)",
+      "summary": "Build fixed-measure playback patterns from score text.",
+      "sources": [
+        "runtime/rune-web/src/score_editing.ts"
+      ],
+      "returns": "Returns one score string per monophonic lane.",
+      "errors": "",
+      "example": "lanes = score.patterns(track, 16, 4)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Pads with rests and clips note durations to measure boundaries."
+      ],
+      "fields": []
+    },
+    {
+      "id": "music-instrument",
+      "category": "host",
+      "name": "music.instrument",
+      "signature": "music.instrument(channel, instrument[, voice])",
+      "summary": "Set the instrument for future notes on a named playback channel.",
+      "sources": [
+        "runtime/rune-web/src/statement.ts"
+      ],
+      "returns": "Updates the matching playback channel.",
+      "errors": "",
+      "example": "music.instrument(\"harmony\", \"sine\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Pass a compiled voice definition with a voice:<name> instrument to use that definition immediately."
+      ],
+      "fields": []
+    },
+    {
+      "id": "data-sync-channel",
+      "category": "host",
+      "name": "data-sync-channel",
+      "signature": "data-sync-channel=\"{channel}\" data-sync-step=\"{token_index}\"",
+      "summary": "Follow note playback for an explicitly named audio channel.",
+      "sources": [
+        "runtime/rune-web/src/audio_sync.ts"
+      ],
+      "returns": "Updates the element’s playing-step-now class on the shared audio clock.",
+      "errors": "",
+      "example": "div .note data-sync-channel=\"harmony\" data-sync-step=\"2\" \"E4\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Token indices are zero-based and include rests and bar separators."
+      ],
+      "fields": []
+    },
+    {
+      "id": "score-note-ticks",
+      "category": "host",
+      "name": "score.note_ticks",
+      "signature": "score.note_ticks(token, bar_ticks)",
+      "summary": "Convert a score token’s duration to sixteenth-note ticks.",
+      "sources": [
+        "runtime/rune-web/src/expression.ts"
+      ],
+      "returns": "Returns a duration in ticks. A whole-note token fills one measure.",
+      "errors": "",
+      "example": "ticks = score.note_ticks(\"C4:8\", 16)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Bars are one-based. Ticks, lanes, and absolute columns are zero-based."
+      ],
+      "fields": []
+    },
+    {
+      "id": "score-place-note",
+      "category": "host",
+      "name": "score.place_note",
+      "signature": "score.place_note(score, bar_ticks, bars, edit)",
+      "summary": "Insert, move, or resize a note in fixed-measure score text.",
+      "sources": [
+        "runtime/rune-web/src/expression.ts"
+      ],
+      "returns": "Returns validity, duration, lane when valid, and updated text when the score changes.",
+      "errors": "",
+      "example": "result = score.place_note(track, 16, 4, {\"bar\": 1, \"tick\": 0, \"pitch\": \"C4\", \"ticks\": 2})",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Bars are one-based. Ticks, lanes, and absolute columns are zero-based.",
+        "Supply a source object with bar, tick, and lane to move a note. Add resizeBy to change its duration by a number of ticks."
+      ],
+      "fields": []
+    },
+    {
+      "id": "score-remove-note",
+      "category": "host",
+      "name": "score.remove_note",
+      "signature": "score.remove_note(score, bar_ticks, bars, bar, tick, lane)",
+      "summary": "Remove the note at a given bar, tick, and lane in fixed-measure score text.",
+      "sources": [
+        "runtime/rune-web/src/expression.ts"
+      ],
+      "returns": "Returns updated score text if a note was removed.",
+      "errors": "",
+      "example": "track = score.remove_note(track, 16, 4, 1, 0, 0)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Bars are one-based. Ticks, lanes, and absolute columns are zero-based."
+      ],
+      "fields": []
+    },
+    {
+      "id": "score-paste-notes",
+      "category": "host",
+      "name": "score.paste_notes",
+      "signature": "score.paste_notes(score, bar_ticks, bars, start_column, notes)",
+      "summary": "Insert a batch of notes with offsets relative to a starting tick.",
+      "sources": [
+        "runtime/rune-web/src/expression.ts"
+      ],
+      "returns": "Returns updated score text or a bars or overlap error without changing the original.",
+      "errors": "",
+      "example": "result = score.paste_notes(track, 16, 4, 16, copied_notes)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Bars are one-based. Ticks, lanes, and absolute columns are zero-based.",
+        "Each note supplies offset, pitch, and ticks. The batch must fit in the existing measures."
+      ],
+      "fields": []
+    },
+    {
+      "id": "voice-compile",
+      "category": "host",
+      "name": "voice.compile",
+      "signature": "voice.compile(source)",
+      "summary": "Compile portable @Voice declarations from Rune source text.",
+      "sources": [
+        "runtime/rune-web/src/voice_source.ts"
+      ],
+      "returns": "An object with voices, an array of entries containing name, definition, and canonical source.",
+      "errors": "Returns an empty voices array and an error for an invalid declaration.",
+      "example": "patches = voice.compile(source)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Reads declarations locally. Other section types are skipped and import directives are not resolved."
+      ],
+      "fields": []
+    },
+    {
+      "id": "music-effects-live",
+      "category": "host",
+      "name": "music.effects",
+      "signature": "music.effects(track_rack, master_rack[, sends])",
+      "summary": "Replace the track and master effect racks on the active song.",
+      "sources": [
+        "runtime/rune-web/src/audio.ts",
+        "runtime/rune-web/src/statement.ts"
+      ],
+      "returns": "Updates live routing while playback continues. Pass null or an empty object to clear a rack.",
+      "errors": "",
+      "example": "music.effects(tracks, master, sends)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": []
+    },
+    {
+      "id": "music-mute-channel",
+      "category": "host",
+      "name": "music.mute",
+      "signature": "music.mute(channel, muted)",
+      "summary": "Mute or unmute an exact playback channel.",
+      "sources": [
+        "runtime/rune-web/src/audio.ts",
+        "runtime/rune-web/src/statement.ts"
+      ],
+      "returns": "Changes channel output while preserving playback position.",
+      "errors": "",
+      "example": "music.mute(\"lead\", true)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": []
+    },
+    {
+      "id": "music-audition",
+      "category": "host",
+      "name": "music.audition",
+      "signature": "music.audition(pitch, instrument[, voice[, bpm]])",
+      "summary": "Play a single pitch or percussion hit with a named instrument.",
+      "sources": [
+        "runtime/rune-web/src/statement.ts"
+      ],
+      "returns": "Plays a short preview.",
+      "errors": "",
+      "example": "music.audition(\"C4\", \"triangle\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Pass a compiled voice definition with a voice:<name> instrument to use that definition immediately.",
+        "Pass bpm to set the audition tempo for a beat-synced voice filter."
+      ],
+      "fields": []
+    },
+    {
       "id": "music-compose",
       "category": "host",
       "name": "music.compose",
@@ -4844,11 +5123,11 @@
       "category": "host",
       "name": "music.sync_steps",
       "signature": "music.sync_steps()",
-      "summary": "Synchronize Rune Studio step state with its song representation.",
+      "summary": "Populate active_steps from the current track in the legacy step-editor state.",
       "sources": [
         "runtime/rune-web/src/statement.ts"
       ],
-      "returns": "Mutates Studio-related state.",
+      "returns": "Updates active_steps.",
       "errors": "",
       "example": "music.sync_steps()",
       "parameters": [],
@@ -4857,37 +5136,15 @@
       "fields": []
     },
     {
-      "id": "music-edit-steps",
-      "category": "host",
-      "name": "music.edit_steps",
-      "signature": "music.edit_steps(operation[, first[, second]])",
-      "summary": "Edit a note or bar in Rune Studio's fixed-measure sequencer.",
-      "sources": [
-        "runtime/rune-web/src/statement.ts",
-        "runtime/rune-web/src/studio_sequencer.ts"
-      ],
-      "returns": "Mutates Studio track, grid, and selection state.",
-      "errors": "",
-      "example": "music.edit_steps(\"matrix\", x, y)",
-      "parameters": [],
-      "aliases": [],
-      "notes": [
-        "Available in the browser Rune-Web host and its logic-test harness with studio_fixed_bars enabled.",
-        "Use matrix with grid-relative pixel coordinates, or audition with a pitch. Use instrument with a waveform name to update the active pitched voice and its playback layers.",
-        "Use delete with a step ID or stretch with a step ID and direction. addBar, duplicateBar, and deleteBar act on the song's measures."
-      ],
-      "fields": []
-    },
-    {
       "id": "music-select-step",
       "category": "host",
       "name": "music.select_step",
       "signature": "music.select_step(id)",
-      "summary": "Select a Rune Studio piano-roll step.",
+      "summary": "Select a step in the legacy step editor.",
       "sources": [
         "runtime/rune-web/src/statement.ts"
       ],
-      "returns": "Mutates Studio selection state.",
+      "returns": "Updates the legacy selection state.",
       "errors": "",
       "example": "music.select_step(id)",
       "parameters": [],
@@ -4900,11 +5157,11 @@
       "category": "host",
       "name": "music.delete_step",
       "signature": "music.delete_step(id)",
-      "summary": "Delete a Rune Studio step by ID.",
+      "summary": "Delete a step in the legacy step editor by ID.",
       "sources": [
         "runtime/rune-web/src/statement.ts"
       ],
-      "returns": "Mutates Studio step state.",
+      "returns": "Updates the legacy track and step state.",
       "errors": "",
       "example": "music.delete_step(id)",
       "parameters": [],
@@ -4917,11 +5174,11 @@
       "category": "host",
       "name": "music.stretch_step",
       "signature": "music.stretch_step(id, duration)",
-      "summary": "Change a Rune Studio note step duration.",
+      "summary": "Change the duration of a step in the legacy step editor.",
       "sources": [
         "runtime/rune-web/src/statement.ts"
       ],
-      "returns": "Mutates Studio step state.",
+      "returns": "Updates the legacy track and step state.",
       "errors": "",
       "example": "music.stretch_step(id, duration)",
       "parameters": [],
@@ -4934,11 +5191,11 @@
       "category": "host",
       "name": "music.stack_chord_note",
       "signature": "music.stack_chord_note(id, note)",
-      "summary": "Stack a note into an existing Rune Studio step.",
+      "summary": "Stack a note into an existing step in the legacy step editor.",
       "sources": [
         "runtime/rune-web/src/statement.ts"
       ],
-      "returns": "Mutates Studio step state.",
+      "returns": "Updates the legacy track and step state.",
       "errors": "",
       "example": "music.stack_chord_note(id, note)",
       "parameters": [],
@@ -4951,11 +5208,11 @@
       "category": "host",
       "name": "music.duplicate_bar",
       "signature": "music.duplicate_bar(bar)",
-      "summary": "Duplicate a Rune Studio bar.",
+      "summary": "Duplicate a bar in the legacy step editor.",
       "sources": [
         "runtime/rune-web/src/statement.ts"
       ],
-      "returns": "Mutates Studio sequence state.",
+      "returns": "Updates the legacy track and step state.",
       "errors": "",
       "example": "music.duplicate_bar(bar)",
       "parameters": [],
@@ -4968,11 +5225,11 @@
       "category": "host",
       "name": "music.delete_bar",
       "signature": "music.delete_bar(bar)",
-      "summary": "Delete a Rune Studio bar.",
+      "summary": "Delete a bar in the legacy step editor.",
       "sources": [
         "runtime/rune-web/src/statement.ts"
       ],
-      "returns": "Mutates Studio sequence state.",
+      "returns": "Updates the legacy track and step state.",
       "errors": "",
       "example": "music.delete_bar(bar)",
       "parameters": [],
@@ -5948,10 +6205,16 @@
           "description": "Inline effect settings or the case-insensitive name of an @AudioEffects block. Top-level shorthand fills omissions in inline effects and overrides individual effect entries in a named rack."
         },
         {
+          "name": "master_effects",
+          "type": "object or AudioEffects name",
+          "default": "—",
+          "description": "Independent post-mix effects rack. Receives the combined track output and effect returns. Channel routing belongs to effects and track_effects."
+        },
+        {
           "name": "track_effects",
           "type": "object",
           "default": "—",
-          "description": "Per-channel effect send levels (e.g. {lead: {reverb: 0.4, delay: 0.3}, bass: {reverb: 0, delay: 0}}). By default melodic tracks send 100% and bass/drums avoid muddy echoes."
+          "description": "Overrides the rack send map. Use 0–1 for delay, reverb, and chorus sends. Use 0 to bypass filter, crush, or drive and a positive value to enable the insert. An explicit value overrides channel lists."
         }
       ]
     },
@@ -6040,9 +6303,15 @@
       "aliases": [],
       "notes": [
         "References may precede the rack or refer to a rack in an imported file.",
-        "The filter LFO plays in browser and native PCM game scores."
+        "Native PCM supports channel filter routing and filter LFOs. Delay, reverb, chorus and bitcrush/drive render in browsers."
       ],
       "fields": [
+        {
+          "name": "channels",
+          "type": "string array",
+          "default": "all channels",
+          "description": "Named channels that receive the rack. An effect can supply its own channels or tracks array. An explicit per-channel send or insert setting overrides the list."
+        },
         {
           "name": "filter",
           "type": "object",
@@ -6106,6 +6375,7 @@
         {"name":"envelope","type":"object","default":"ADSR 0.01/0.08/0.75/0.12","description":"attack, decay, sustain, release; times in seconds (0-5), sustain 0-1."},
         {"name":"envelopes","type":"object","default":"{}","description":"Up to eight named ADSR envelopes; a layer envelope multiplies the root envelope."},
         {"name":"filter","type":"object","default":"none","description":"type lowpass/highpass/bandpass, cutoff 20-20000 Hz, q 0.1-10 (default 0.7); optional start cutoff and attack seconds for brightness sweeps."},
+        {"name":"effects","type":"object or AudioEffects name","default":"none","description":"An inline filter effect or a named filter-only rack. Its optional LFO starts per note and uses the playing tempo for beat divisions. Supports browser and native PCM playback."},
         {"name":"vibrato","type":"object","default":"none","description":"rate 0.1-12 Hz, depth 0-50 cents, optional delay 0-10 seconds and attack 0-5 seconds; oscillator layers only."},
         {"name":"fm","type":"boolean","default":"false","description":"Enable two-operator FM on the first audible oscillator layer."},
         {"name":"modulator","type":"object","default":"ratio 2, depth 2, ADSR 0.01/0.24/0.25/0.18","description":"Requires fm = true. A sine modulator with ratio 0.125-16 relative to the carrier, depth 0-8 as a modulation index, and a separate ADSR envelope."},

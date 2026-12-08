@@ -186,9 +186,9 @@ impl Command {
                     && v.end > v.start
                     && v.end - v.start <= 60.0
                     && v.frequency.valid()
-                    && v.gains.len() <= 8
-                    && v.routes.len() <= 8
-                    && v.filters.len() <= 4
+                    && v.gains.len() <= 10
+                    && v.routes.len() <= 10
+                    && v.filters.len() <= 6
                     && v.modulations.len() <= 4
                     && v.modulations.iter().all(|m| m.start.is_finite() && m.start >= 0.0
                         && m.rate.is_finite() && (0.1..=20.0).contains(&m.rate)
@@ -454,7 +454,7 @@ struct Voice {
     spec: VoiceSpec,
     phase: f64,
     noise: u32,
-    filters: [Biquad; 4],
+    filters: [Biquad; 6],
     filter_tick: u8,
     pitch_scale: f64,
 }
@@ -579,7 +579,7 @@ impl Mixer {
                         noise: spec.seed.max(1),
                         spec,
                         phase: 0.0,
-                        filters: [Biquad::default(); 4],
+                        filters: [Biquad::default(); 6],
                         filter_tick: 0,
                         pitch_scale: 1.0,
                     });

@@ -97,5 +97,5 @@ action refreshKnobAudio(is_effect):
             knob_audio_at = at
         if is_effect:
             call refreshPreview
-        else:
+        if !is_effect or effects.filter.target == "voice":
             call updateSequence

@@ -61,7 +61,7 @@ describe('audio preview transport', () => {
 
   it('queues sound ahead of the audio clock and draws against the audible clock', () => {
     preview.play({ steps: [[note], [note]], bpm: 120, effects: {}, gain: .5, clock: true });
-    expect(playModeledVoice).toHaveBeenCalledExactlyOnceWith(audio, voice, 440, .055, .125, gain);
+    expect(playModeledVoice).toHaveBeenCalledExactlyOnceWith(audio, voice, 440, .055, .125, gain, 1, 120);
     audio.currentTime = .09;
     audio.contextTime = .04;
     vi.advanceTimersByTime(20);

@@ -1,0 +1,275 @@
+@Logic/studio
+
+state:
+    note_pointer = null
+    note_preview = null
+    note_marquee = null
+    note_clipboard = []
+    clipboard_drums = false
+    piano_pitches = [
+        "C5",
+        "B4",
+        "A#4",
+        "A4",
+        "G#4",
+        "G4",
+        "F#4",
+        "F4",
+        "E4",
+        "D#4",
+        "D4",
+        "C#4",
+        "C4",
+        "B3",
+        "A#3",
+        "A3",
+        "G#3",
+        "G3",
+        "F#3",
+        "F3",
+        "E3",
+        "D#3",
+        "D3",
+        "C#3",
+        "C3",
+        "B2",
+        "A#2",
+        "A2",
+        "G#2",
+        "G2",
+        "F#2",
+        "F2",
+        "E2",
+        "D2",
+        "C2",
+        "A1"
+    ]
+    drum_pitches = ["hihat", "snare", "kick"]
+
+computed:
+    bar_ticks = measure_ticks(time_signature)
+    first_column = max(0, selected_bar - 1) * bar_ticks
+    last_column = (selected_bar > 0 ? selected_bar : bars) * bar_ticks - 1
+    note_row_height = active_voice == "drums" ? 48 : 28
+    note_pitches = active_voice == "drums" ? drum_pitches : piano_pitches
+    studio_clipboard_count = len(note_clipboard)
+    studio_selection_count = len(keys(studio_selected_notes))
+
+keys:
+    Escape = escapeNoteTool
+    Control+a = selectAllNotes
+    Meta+a = selectAllNotes
+    Control+c = copyNotes
+    Meta+c = copyNotes
+    Control+v = togglePasteTool
+    Meta+v = togglePasteTool
+
+watch active_voice, editor_mode, studio_mixer_open, visible_score, selected_bar, time_signature:
+    call cancelNoteGesture
+
+func note_step(step):
+    return !step.is_rest and !step.is_bar
+
+func note_tick(step):
+    return round(step.matrix_bar_left / 30)
+
+func note_column(step):
+    return (step.bar_num - 1) * bar_ticks + note_tick(step)
+
+func visible_notes():
+    return active_steps.filter(step => note_step(step) and (selected_bar == 0 or step.bar_num == selected_bar))
+
+func selected_notes():
+    return visible_notes().filter(step => studio_selected_notes[step.id] or step.id == selected_step_id)
+
+func note_label(count):
+    return count + (count == 1 ? " note" : " notes")
+
+action setNoteSelection(items):
+    local selection = {}
+    for step in items:
+        selection[step.id] = true
+    studio_selected_notes = selection
+    selected_step_id = -1
+
+action escapeNoteTool:
+    call cancelNoteGesture
+    if editor_mode == "matrix" and !studio_mixer_open:
+        studio_note_tool = "edit"
+        call setNoteSelection []
+
+action toggleSelectionTool:
+    call cancelNoteGesture
+    studio_note_tool = studio_note_tool == "select" ? "edit" : "select"
+
+action selectAllNotes:
+    if editor_mode == "matrix" and !studio_mixer_open:
+        call cancelNoteGesture
+        call setNoteSelection visible_notes()
+        studio_note_tool = "select"
+
+action copyNotes:
+    if studio_mixer_open or editor_mode != "matrix":
+        stop
+    local notes = selected_notes()
+    if len(notes) == 0:
+        stop
+    local start = bars * bar_ticks
+    for step in notes:
+        start = min(start, note_column(step))
+    local copied = []
+    for step in notes:
+        copied.push(
+            {
+                "offset": note_column(step) - start,
+                "pitch": step.chord_notes[0],
+                "ticks": round(step.beats * 4)
+            }
+        )
+    note_clipboard = copied
+    clipboard_drums = active_voice == "drums"
+    status_message = "Copied " + note_label(len(copied))
+
+action togglePasteTool:
+    if studio_mixer_open or editor_mode != "matrix" or len(note_clipboard) == 0:
+        stop
+    if clipboard_drums != (active_voice == "drums"):
+        status_message = "Paste pitched notes into a pitched voice, or drum hits into Drums."
+        stop
+    call cancelNoteGesture
+    studio_note_tool = studio_note_tool == "paste" ? "edit" : "paste"
+
+action pasteNotes(x):
+    if len(note_clipboard) == 0:
+        stop
+    if clipboard_drums != (active_voice == "drums"):
+        status_message = "Paste pitched notes into a pitched voice, or drum hits into Drums."
+        stop
+    local start = first_column + floor(x / 30)
+    local result = score.paste_notes(visible_score, bar_ticks, bars, start, note_clipboard)
+    if result.error == "overlap":
+        status_message =
+            "A pasted note overlaps an existing note at the same pitch. Choose another step."
+        stop
+    if result.error == "bars":
+        status_message =
+            "The pasted notes must fit inside the existing bars. Choose another step or add a bar."
+        stop
+    call writeNoteScore result.score
+    local pasted = []
+    for step in visible_notes():
+        local offset = note_column(step) - start
+        if note_clipboard.some(note => note.offset == offset and note.pitch == step.chord_notes[0]):
+            pasted.push(step)
+    call setNoteSelection pasted
+    studio_note_tool = "select"
+    status_message = "Pasted " + note_label(len(note_clipboard))
+
+action writeNoteScore(source):
+    if active_voice == "lead":
+        lead_track = source
+    if active_voice == "bass":
+        bass_track = source
+    if active_voice == "chords":
+        chords_track = source
+    if active_voice == "drums":
+        drums_track = source
+    selected_step_id = -1
+    call refreshStudioArrangement
+
+action commitNote(result, bar, tick):
+    call writeNoteScore result.score
+    local note = active_steps.find(step => note_step(step) and step.bar_num == bar and step.lane == result.lane and note_tick(step) == tick)
+    selected_step_id = note.id ?? -1
+
+action clickNoteGrid(id, bar_marker, client_x, client_y, shifted):
+    local bounds = dom.bounds("studio-matrix-notes")
+    if !bounds:
+        stop
+    local x = client_x - bounds.left
+    if studio_note_tool == "paste":
+        call pasteNotes x
+        stop
+    if studio_note_tool == "select" or shifted:
+        local picked = selected_notes()
+        if id >= 0:
+            if picked.some(step => step.id == id):
+                call setNoteSelection picked.filter(step => step.id != id)
+            else:
+                local note = active_steps.find(step => step.id == id)
+                picked.push(note)
+                call setNoteSelection picked
+        else:
+            if !shifted:
+                call setNoteSelection []
+        stop
+    if bar_marker > 0:
+        call selectBar bar_marker
+    else:
+        if id >= 0:
+            call selectStep id
+        else:
+            call placeMatrixNote x, client_y - bounds.top
+
+action selectStep(id):
+    local step = active_steps.find(item => item.id == id and note_step(item))
+    if step:
+        call setNoteSelection []
+        selected_step_id = id
+        call auditionNote step.chord_notes[0]
+
+action placeMatrixNote(x, y):
+    local column = first_column + floor(x / 30)
+    local pitch = note_pitches[floor(y / note_row_height)]
+    if column < first_column or column > last_column or !pitch:
+        stop
+    local bar = floor(column / bar_ticks) + 1
+    local tick = column % bar_ticks
+    local ticks = score.note_ticks(pitch + active_duration, bar_ticks)
+    local result = score.place_note(
+        visible_score,
+        bar_ticks,
+        bars,
+        {"bar": bar, "tick": tick, "pitch": pitch, "ticks": ticks}
+    )
+    if result.score != null:
+        call commitNote result, bar, tick
+        call auditionNote pitch
+        status_message = "Placed " + pitch + " in bar " + bar
+
+action deleteStep(id):
+    if studio_note_tool != "edit":
+        stop
+    local step = active_steps.find(item => item.id == id and note_step(item))
+    if step:
+        local score_text = score.remove_note(visible_score, bar_ticks, bars, step.bar_num, note_tick(step), step.lane)
+        if score_text != null:
+            call writeNoteScore score_text
+            status_message = "Removed note from bar " + step.bar_num
+
+action stretchStep(id, delta):
+    local step = active_steps.find(item => item.id == id and note_step(item))
+    if !step:
+        stop
+    local tick = note_tick(step)
+    local limit = step.stretch_limit
+    local current = round(step.beats * 4)
+    local target = current
+    for length in [1, 2, 4, 8, limit]:
+        if length <= limit:
+            if delta > 0 and length > current and (target == current or length < target):
+                target = length
+            if delta < 0 and length < current and (target == current or length > target):
+                target = length
+    local source = {"bar": step.bar_num, "tick": tick, "lane": step.lane}
+    local edit = {
+        "bar": step.bar_num,
+        "tick": tick,
+        "pitch": step.chord_notes[0],
+        "source": source,
+        "resizeBy": target - current
+    }
+    local result = score.place_note(visible_score, bar_ticks, bars, edit)
+    if result.score != null:
+        call commitNote result, step.bar_num, tick
+        status_message = "Resized note in bar " + step.bar_num

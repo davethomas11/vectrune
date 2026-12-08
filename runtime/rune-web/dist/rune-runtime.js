@@ -3216,18 +3216,18 @@ var __RuneWeb = (() => {
           }
         }
         function _setOpacityIE(el, value) {
-          var filter = false, filterName = "DXImageTransform.Microsoft.Alpha";
+          var filter2 = false, filterName = "DXImageTransform.Microsoft.Alpha";
           try {
-            filter = el.filters.item(filterName);
+            filter2 = el.filters.item(filterName);
           } catch (e) {
             if (value === 1) {
               return;
             }
           }
           value = Math.round(value * 100);
-          if (filter) {
-            filter.Enabled = value !== 100;
-            filter.Opacity = value;
+          if (filter2) {
+            filter2.Enabled = value !== 100;
+            filter2.Opacity = value;
           } else {
             el.style.filter += " progid:" + filterName + "(opacity=" + value + ")";
           }
@@ -4435,8 +4435,8 @@ var __RuneWeb = (() => {
             var container = this._container;
             this._fadeAnimated = this.options.fadeAnimation && Browser.any3d;
             addClass(container, "leaflet-container" + (Browser.touch ? " leaflet-touch" : "") + (Browser.retina ? " leaflet-retina" : "") + (Browser.ielt9 ? " leaflet-oldie" : "") + (Browser.safari ? " leaflet-safari" : "") + (this._fadeAnimated ? " leaflet-fade-anim" : ""));
-            var position2 = getStyle(container, "position");
-            if (position2 !== "absolute" && position2 !== "relative" && position2 !== "fixed" && position2 !== "sticky") {
+            var position = getStyle(container, "position");
+            if (position !== "absolute" && position !== "relative" && position !== "fixed" && position !== "sticky") {
               container.style.position = "relative";
             }
             this._initPanes();
@@ -4872,12 +4872,12 @@ var __RuneWeb = (() => {
           },
           // @method setPosition(position: string): this
           // Sets the position of the control.
-          setPosition: function(position2) {
+          setPosition: function(position) {
             var map = this._map;
             if (map) {
               map.removeControl(this);
             }
-            this.options.position = position2;
+            this.options.position = position;
             if (map) {
               map.addControl(this);
             }
@@ -5023,21 +5023,21 @@ var __RuneWeb = (() => {
           },
           // @method addBaseLayer(layer: Layer, name: String): this
           // Adds a base layer (radio button entry) with the given name to the control.
-          addBaseLayer: function(layer, name2) {
-            this._addLayer(layer, name2);
+          addBaseLayer: function(layer2, name2) {
+            this._addLayer(layer2, name2);
             return this._map ? this._update() : this;
           },
           // @method addOverlay(layer: Layer, name: String): this
           // Adds an overlay (checkbox entry) with the given name to the control.
-          addOverlay: function(layer, name2) {
-            this._addLayer(layer, name2, true);
+          addOverlay: function(layer2, name2) {
+            this._addLayer(layer2, name2, true);
             return this._map ? this._update() : this;
           },
           // @method removeLayer(layer: Layer): this
           // Remove the given layer from the control.
-          removeLayer: function(layer) {
-            layer.off("add remove", this._onLayerChange, this);
-            var obj = this._getLayer(stamp(layer));
+          removeLayer: function(layer2) {
+            layer2.off("add remove", this._onLayerChange, this);
+            var obj = this._getLayer(stamp(layer2));
             if (obj) {
               this._layers.splice(this._layers.indexOf(obj), 1);
             }
@@ -5108,12 +5108,12 @@ var __RuneWeb = (() => {
               }
             }
           },
-          _addLayer: function(layer, name2, overlay2) {
+          _addLayer: function(layer2, name2, overlay2) {
             if (this._map) {
-              layer.on("add remove", this._onLayerChange, this);
+              layer2.on("add remove", this._onLayerChange, this);
             }
             this._layers.push({
-              layer,
+              layer: layer2,
               name: name2,
               overlay: overlay2
             });
@@ -5122,9 +5122,9 @@ var __RuneWeb = (() => {
                 return this.options.sortFunction(a.layer, b.layer, a.name, b.name);
               }, this));
             }
-            if (this.options.autoZIndex && layer.setZIndex) {
+            if (this.options.autoZIndex && layer2.setZIndex) {
               this._lastZIndex++;
-              layer.setZIndex(this._lastZIndex);
+              layer2.setZIndex(this._lastZIndex);
             }
             this._expandIfNotCollapsed();
           },
@@ -5195,16 +5195,16 @@ var __RuneWeb = (() => {
             if (this._preventClick) {
               return;
             }
-            var inputs = this._layerControlInputs, input, layer;
+            var inputs = this._layerControlInputs, input, layer2;
             var addedLayers = [], removedLayers = [];
             this._handlingClick = true;
             for (var i = inputs.length - 1; i >= 0; i--) {
               input = inputs[i];
-              layer = this._getLayer(input.layerId).layer;
+              layer2 = this._getLayer(input.layerId).layer;
               if (input.checked) {
-                addedLayers.push(layer);
+                addedLayers.push(layer2);
               } else if (!input.checked) {
-                removedLayers.push(layer);
+                removedLayers.push(layer2);
               }
             }
             for (i = 0; i < removedLayers.length; i++) {
@@ -5221,11 +5221,11 @@ var __RuneWeb = (() => {
             this._refocusOnMap();
           },
           _checkDisabledLayers: function() {
-            var inputs = this._layerControlInputs, input, layer, zoom2 = this._map.getZoom();
+            var inputs = this._layerControlInputs, input, layer2, zoom2 = this._map.getZoom();
             for (var i = inputs.length - 1; i >= 0; i--) {
               input = inputs[i];
-              layer = this._getLayer(input.layerId).layer;
-              input.disabled = layer.options.minZoom !== void 0 && zoom2 < layer.options.minZoom || layer.options.maxZoom !== void 0 && zoom2 > layer.options.maxZoom;
+              layer2 = this._getLayer(input.layerId).layer;
+              input.disabled = layer2.options.minZoom !== void 0 && zoom2 < layer2.options.minZoom || layer2.options.maxZoom !== void 0 && zoom2 > layer2.options.maxZoom;
             }
           },
           _expandIfNotCollapsed: function() {
@@ -6147,44 +6147,44 @@ var __RuneWeb = (() => {
         Map2.include({
           // @method addLayer(layer: Layer): this
           // Adds the given layer to the map
-          addLayer: function(layer) {
-            if (!layer._layerAdd) {
+          addLayer: function(layer2) {
+            if (!layer2._layerAdd) {
               throw new Error("The provided object is not a Layer.");
             }
-            var id = stamp(layer);
+            var id = stamp(layer2);
             if (this._layers[id]) {
               return this;
             }
-            this._layers[id] = layer;
-            layer._mapToAdd = this;
-            if (layer.beforeAdd) {
-              layer.beforeAdd(this);
+            this._layers[id] = layer2;
+            layer2._mapToAdd = this;
+            if (layer2.beforeAdd) {
+              layer2.beforeAdd(this);
             }
-            this.whenReady(layer._layerAdd, layer);
+            this.whenReady(layer2._layerAdd, layer2);
             return this;
           },
           // @method removeLayer(layer: Layer): this
           // Removes the given layer from the map.
-          removeLayer: function(layer) {
-            var id = stamp(layer);
+          removeLayer: function(layer2) {
+            var id = stamp(layer2);
             if (!this._layers[id]) {
               return this;
             }
             if (this._loaded) {
-              layer.onRemove(this);
+              layer2.onRemove(this);
             }
             delete this._layers[id];
             if (this._loaded) {
-              this.fire("layerremove", { layer });
-              layer.fire("remove");
+              this.fire("layerremove", { layer: layer2 });
+              layer2.fire("remove");
             }
-            layer._map = layer._mapToAdd = null;
+            layer2._map = layer2._mapToAdd = null;
             return this;
           },
           // @method hasLayer(layer: Layer): Boolean
           // Returns `true` if the given layer is currently added to the map
-          hasLayer: function(layer) {
-            return stamp(layer) in this._layers;
+          hasLayer: function(layer2) {
+            return stamp(layer2) in this._layers;
           },
           /* @method eachLayer(fn: Function, context?: Object): this
            * Iterates over the layers of the map, optionally specifying context of the iterator function.
@@ -6206,14 +6206,14 @@ var __RuneWeb = (() => {
               this.addLayer(layers2[i]);
             }
           },
-          _addZoomLimit: function(layer) {
-            if (!isNaN(layer.options.maxZoom) || !isNaN(layer.options.minZoom)) {
-              this._zoomBoundLayers[stamp(layer)] = layer;
+          _addZoomLimit: function(layer2) {
+            if (!isNaN(layer2.options.maxZoom) || !isNaN(layer2.options.minZoom)) {
+              this._zoomBoundLayers[stamp(layer2)] = layer2;
               this._updateZoomLevels();
             }
           },
-          _removeZoomLimit: function(layer) {
-            var id = stamp(layer);
+          _removeZoomLimit: function(layer2) {
+            var id = stamp(layer2);
             if (this._zoomBoundLayers[id]) {
               delete this._zoomBoundLayers[id];
               this._updateZoomLevels();
@@ -6252,11 +6252,11 @@ var __RuneWeb = (() => {
           },
           // @method addLayer(layer: Layer): this
           // Adds the given layer to the group.
-          addLayer: function(layer) {
-            var id = this.getLayerId(layer);
-            this._layers[id] = layer;
+          addLayer: function(layer2) {
+            var id = this.getLayerId(layer2);
+            this._layers[id] = layer2;
             if (this._map) {
-              this._map.addLayer(layer);
+              this._map.addLayer(layer2);
             }
             return this;
           },
@@ -6265,8 +6265,8 @@ var __RuneWeb = (() => {
           // @alternative
           // @method removeLayer(id: Number): this
           // Removes the layer with the given internal ID from the group.
-          removeLayer: function(layer) {
-            var id = layer in this._layers ? layer : this.getLayerId(layer);
+          removeLayer: function(layer2) {
+            var id = layer2 in this._layers ? layer2 : this.getLayerId(layer2);
             if (this._map && this._layers[id]) {
               this._map.removeLayer(this._layers[id]);
             }
@@ -6278,8 +6278,8 @@ var __RuneWeb = (() => {
           // @alternative
           // @method hasLayer(id: Number): Boolean
           // Returns `true` if the given internal ID is currently added to the group.
-          hasLayer: function(layer) {
-            var layerId = typeof layer === "number" ? layer : this.getLayerId(layer);
+          hasLayer: function(layer2) {
+            var layerId = typeof layer2 === "number" ? layer2 : this.getLayerId(layer2);
             return layerId in this._layers;
           },
           // @method clearLayers(): this
@@ -6292,11 +6292,11 @@ var __RuneWeb = (() => {
           // additional parameters. Has no effect if the layers contained do not
           // implement `methodName`.
           invoke: function(methodName) {
-            var args = Array.prototype.slice.call(arguments, 1), i, layer;
+            var args = Array.prototype.slice.call(arguments, 1), i, layer2;
             for (i in this._layers) {
-              layer = this._layers[i];
-              if (layer[methodName]) {
-                layer[methodName].apply(layer, args);
+              layer2 = this._layers[i];
+              if (layer2[methodName]) {
+                layer2[methodName].apply(layer2, args);
               }
             }
             return this;
@@ -6339,32 +6339,32 @@ var __RuneWeb = (() => {
           },
           // @method getLayerId(layer: Layer): Number
           // Returns the internal ID for a layer
-          getLayerId: function(layer) {
-            return stamp(layer);
+          getLayerId: function(layer2) {
+            return stamp(layer2);
           }
         });
         var layerGroup = function(layers2, options) {
           return new LayerGroup(layers2, options);
         };
         var FeatureGroup = LayerGroup.extend({
-          addLayer: function(layer) {
-            if (this.hasLayer(layer)) {
+          addLayer: function(layer2) {
+            if (this.hasLayer(layer2)) {
               return this;
             }
-            layer.addEventParent(this);
-            LayerGroup.prototype.addLayer.call(this, layer);
-            return this.fire("layeradd", { layer });
+            layer2.addEventParent(this);
+            LayerGroup.prototype.addLayer.call(this, layer2);
+            return this.fire("layeradd", { layer: layer2 });
           },
-          removeLayer: function(layer) {
-            if (!this.hasLayer(layer)) {
+          removeLayer: function(layer2) {
+            if (!this.hasLayer(layer2)) {
               return this;
             }
-            if (layer in this._layers) {
-              layer = this._layers[layer];
+            if (layer2 in this._layers) {
+              layer2 = this._layers[layer2];
             }
-            layer.removeEventParent(this);
-            LayerGroup.prototype.removeLayer.call(this, layer);
-            return this.fire("layerremove", { layer });
+            layer2.removeEventParent(this);
+            LayerGroup.prototype.removeLayer.call(this, layer2);
+            return this.fire("layerremove", { layer: layer2 });
           },
           // @method setStyle(style: Path options): this
           // Sets the given path options to each layer of the group that has a `setStyle` method.
@@ -6386,8 +6386,8 @@ var __RuneWeb = (() => {
           getBounds: function() {
             var bounds = new LatLngBounds();
             for (var id in this._layers) {
-              var layer = this._layers[id];
-              bounds.extend(layer.getBounds ? layer.getBounds() : layer.getLatLng());
+              var layer2 = this._layers[id];
+              bounds.extend(layer2.getBounds ? layer2.getBounds() : layer2.getLatLng());
             }
             return bounds;
           }
@@ -7500,42 +7500,42 @@ var __RuneWeb = (() => {
             if (options.filter && !options.filter(geojson)) {
               return this;
             }
-            var layer = geometryToLayer(geojson, options);
-            if (!layer) {
+            var layer2 = geometryToLayer(geojson, options);
+            if (!layer2) {
               return this;
             }
-            layer.feature = asFeature(geojson);
-            layer.defaultOptions = layer.options;
-            this.resetStyle(layer);
+            layer2.feature = asFeature(geojson);
+            layer2.defaultOptions = layer2.options;
+            this.resetStyle(layer2);
             if (options.onEachFeature) {
-              options.onEachFeature(geojson, layer);
+              options.onEachFeature(geojson, layer2);
             }
-            return this.addLayer(layer);
+            return this.addLayer(layer2);
           },
           // @method resetStyle( <Path> layer? ): this
           // Resets the given vector layer's style to the original GeoJSON style, useful for resetting style after hover events.
           // If `layer` is omitted, the style of all features in the current layer is reset.
-          resetStyle: function(layer) {
-            if (layer === void 0) {
+          resetStyle: function(layer2) {
+            if (layer2 === void 0) {
               return this.eachLayer(this.resetStyle, this);
             }
-            layer.options = extend({}, layer.defaultOptions);
-            this._setLayerStyle(layer, this.options.style);
+            layer2.options = extend({}, layer2.defaultOptions);
+            this._setLayerStyle(layer2, this.options.style);
             return this;
           },
           // @method setStyle( <Function> style ): this
           // Changes styles of GeoJSON vector layers with the given style function.
           setStyle: function(style2) {
-            return this.eachLayer(function(layer) {
-              this._setLayerStyle(layer, style2);
+            return this.eachLayer(function(layer2) {
+              this._setLayerStyle(layer2, style2);
             }, this);
           },
-          _setLayerStyle: function(layer, style2) {
-            if (layer.setStyle) {
+          _setLayerStyle: function(layer2, style2) {
+            if (layer2.setStyle) {
               if (typeof style2 === "function") {
-                style2 = style2(layer.feature);
+                style2 = style2(layer2.feature);
               }
-              layer.setStyle(style2);
+              layer2.setStyle(style2);
             }
           }
         });
@@ -7614,8 +7614,8 @@ var __RuneWeb = (() => {
           }
           return coords;
         }
-        function getFeature(layer, newGeometry) {
-          return layer.feature ? extend({}, layer.feature, { geometry: newGeometry }) : asFeature(newGeometry);
+        function getFeature(layer2, newGeometry) {
+          return layer2.feature ? extend({}, layer2.feature, { geometry: newGeometry }) : asFeature(newGeometry);
         }
         function asFeature(geojson) {
           if (geojson.type === "Feature" || geojson.type === "FeatureCollection") {
@@ -7664,8 +7664,8 @@ var __RuneWeb = (() => {
         LayerGroup.include({
           toMultiPoint: function(precision) {
             var coords = [];
-            this.eachLayer(function(layer) {
-              coords.push(layer.toGeoJSON(precision).geometry.coordinates);
+            this.eachLayer(function(layer2) {
+              coords.push(layer2.toGeoJSON(precision).geometry.coordinates);
             });
             return getFeature(this, {
               type: "MultiPoint",
@@ -7681,9 +7681,9 @@ var __RuneWeb = (() => {
               return this.toMultiPoint(precision);
             }
             var isGeometryCollection = type === "GeometryCollection", jsons = [];
-            this.eachLayer(function(layer) {
-              if (layer.toGeoJSON) {
-                var json = layer.toGeoJSON(precision);
+            this.eachLayer(function(layer2) {
+              if (layer2.toGeoJSON) {
+                var json = layer2.toGeoJSON(precision);
                 if (isGeometryCollection) {
                   jsons.push(json.geometry);
                 } else {
@@ -8051,17 +8051,17 @@ var __RuneWeb = (() => {
           // Opens or closes the overlay bound to layer depending on its current state.
           // Argument may be omitted only for overlay bound to layer.
           // Alternative to `layer.togglePopup()`/`.toggleTooltip()`.
-          toggle: function(layer) {
+          toggle: function(layer2) {
             if (this._map) {
               this.close();
             } else {
               if (arguments.length) {
-                this._source = layer;
+                this._source = layer2;
               } else {
-                layer = this._source;
+                layer2 = this._source;
               }
               this._prepareOpen();
-              this.openOn(layer._map);
+              this.openOn(layer2._map);
             }
             return this;
           },
@@ -8830,18 +8830,18 @@ var __RuneWeb = (() => {
               this.eachLayer(this._addFocusListenersOnLayer, this);
             }
           },
-          _addFocusListenersOnLayer: function(layer) {
-            var el = typeof layer.getElement === "function" && layer.getElement();
+          _addFocusListenersOnLayer: function(layer2) {
+            var el = typeof layer2.getElement === "function" && layer2.getElement();
             if (el) {
               on(el, "focus", function() {
-                this._tooltip._source = layer;
+                this._tooltip._source = layer2;
                 this.openTooltip();
               }, this);
               on(el, "blur", this.closeTooltip, this);
             }
           },
-          _setAriaDescribedByOnLayer: function(layer) {
-            var el = typeof layer.getElement === "function" && layer.getElement();
+          _setAriaDescribedByOnLayer: function(layer2) {
+            var el = typeof layer2.getElement === "function" && layer2.getElement();
             if (el) {
               el.setAttribute("aria-describedby", this._tooltip._container.id);
             }
@@ -9932,11 +9932,11 @@ var __RuneWeb = (() => {
             if (this._postponeUpdatePaths) {
               return;
             }
-            var layer;
+            var layer2;
             this._redrawBounds = null;
             for (var id in this._layers) {
-              layer = this._layers[id];
-              layer._update();
+              layer2 = this._layers[id];
+              layer2._update();
             }
             this._redraw();
           },
@@ -9964,11 +9964,11 @@ var __RuneWeb = (() => {
               this._updatePaths();
             }
           },
-          _initPath: function(layer) {
-            this._updateDashArray(layer);
-            this._layers[stamp(layer)] = layer;
-            var order = layer._order = {
-              layer,
+          _initPath: function(layer2) {
+            this._updateDashArray(layer2);
+            this._layers[stamp(layer2)] = layer2;
+            var order = layer2._order = {
+              layer: layer2,
               prev: this._drawLast,
               next: null
             };
@@ -9978,11 +9978,11 @@ var __RuneWeb = (() => {
             this._drawLast = order;
             this._drawFirst = this._drawFirst || this._drawLast;
           },
-          _addPath: function(layer) {
-            this._requestRedraw(layer);
+          _addPath: function(layer2) {
+            this._requestRedraw(layer2);
           },
-          _removePath: function(layer) {
-            var order = layer._order;
+          _removePath: function(layer2) {
+            var order = layer2._order;
             var next2 = order.next;
             var prev = order.prev;
             if (next2) {
@@ -9995,23 +9995,23 @@ var __RuneWeb = (() => {
             } else {
               this._drawFirst = next2;
             }
-            delete layer._order;
-            delete this._layers[stamp(layer)];
-            this._requestRedraw(layer);
+            delete layer2._order;
+            delete this._layers[stamp(layer2)];
+            this._requestRedraw(layer2);
           },
-          _updatePath: function(layer) {
-            this._extendRedrawBounds(layer);
-            layer._project();
-            layer._update();
-            this._requestRedraw(layer);
+          _updatePath: function(layer2) {
+            this._extendRedrawBounds(layer2);
+            layer2._project();
+            layer2._update();
+            this._requestRedraw(layer2);
           },
-          _updateStyle: function(layer) {
-            this._updateDashArray(layer);
-            this._requestRedraw(layer);
+          _updateStyle: function(layer2) {
+            this._updateDashArray(layer2);
+            this._requestRedraw(layer2);
           },
-          _updateDashArray: function(layer) {
-            if (typeof layer.options.dashArray === "string") {
-              var parts = layer.options.dashArray.split(/[, ]+/), dashArray = [], dashValue, i;
+          _updateDashArray: function(layer2) {
+            if (typeof layer2.options.dashArray === "string") {
+              var parts = layer2.options.dashArray.split(/[, ]+/), dashArray = [], dashValue, i;
               for (i = 0; i < parts.length; i++) {
                 dashValue = Number(parts[i]);
                 if (isNaN(dashValue)) {
@@ -10019,24 +10019,24 @@ var __RuneWeb = (() => {
                 }
                 dashArray.push(dashValue);
               }
-              layer.options._dashArray = dashArray;
+              layer2.options._dashArray = dashArray;
             } else {
-              layer.options._dashArray = layer.options.dashArray;
+              layer2.options._dashArray = layer2.options.dashArray;
             }
           },
-          _requestRedraw: function(layer) {
+          _requestRedraw: function(layer2) {
             if (!this._map) {
               return;
             }
-            this._extendRedrawBounds(layer);
+            this._extendRedrawBounds(layer2);
             this._redrawRequest = this._redrawRequest || requestAnimFrame(this._redraw, this);
           },
-          _extendRedrawBounds: function(layer) {
-            if (layer._pxBounds) {
-              var padding = (layer.options.weight || 0) + 1;
+          _extendRedrawBounds: function(layer2) {
+            if (layer2._pxBounds) {
+              var padding = (layer2.options.weight || 0) + 1;
               this._redrawBounds = this._redrawBounds || new Bounds();
-              this._redrawBounds.extend(layer._pxBounds.min.subtract([padding, padding]));
-              this._redrawBounds.extend(layer._pxBounds.max.add([padding, padding]));
+              this._redrawBounds.extend(layer2._pxBounds.min.subtract([padding, padding]));
+              this._redrawBounds.extend(layer2._pxBounds.max.add([padding, padding]));
             }
           },
           _redraw: function() {
@@ -10062,7 +10062,7 @@ var __RuneWeb = (() => {
             }
           },
           _draw: function() {
-            var layer, bounds = this._redrawBounds;
+            var layer2, bounds = this._redrawBounds;
             this._ctx.save();
             if (bounds) {
               var size = bounds.getSize();
@@ -10072,19 +10072,19 @@ var __RuneWeb = (() => {
             }
             this._drawing = true;
             for (var order = this._drawFirst; order; order = order.next) {
-              layer = order.layer;
-              if (!bounds || layer._pxBounds && layer._pxBounds.intersects(bounds)) {
-                layer._updatePath();
+              layer2 = order.layer;
+              if (!bounds || layer2._pxBounds && layer2._pxBounds.intersects(bounds)) {
+                layer2._updatePath();
               }
             }
             this._drawing = false;
             this._ctx.restore();
           },
-          _updatePoly: function(layer, closed) {
+          _updatePoly: function(layer2, closed) {
             if (!this._drawing) {
               return;
             }
-            var i, j, len2, p, parts = layer._parts, len = parts.length, ctx2 = this._ctx;
+            var i, j, len2, p, parts = layer2._parts, len = parts.length, ctx2 = this._ctx;
             if (!len) {
               return;
             }
@@ -10098,13 +10098,13 @@ var __RuneWeb = (() => {
                 ctx2.closePath();
               }
             }
-            this._fillStroke(ctx2, layer);
+            this._fillStroke(ctx2, layer2);
           },
-          _updateCircle: function(layer) {
-            if (!this._drawing || layer._empty()) {
+          _updateCircle: function(layer2) {
+            if (!this._drawing || layer2._empty()) {
               return;
             }
-            var p = layer._point, ctx2 = this._ctx, r = Math.max(Math.round(layer._radius), 1), s = (Math.max(Math.round(layer._radiusY), 1) || r) / r;
+            var p = layer2._point, ctx2 = this._ctx, r = Math.max(Math.round(layer2._radius), 1), s = (Math.max(Math.round(layer2._radiusY), 1) || r) / r;
             if (s !== 1) {
               ctx2.save();
               ctx2.scale(1, s);
@@ -10114,10 +10114,10 @@ var __RuneWeb = (() => {
             if (s !== 1) {
               ctx2.restore();
             }
-            this._fillStroke(ctx2, layer);
+            this._fillStroke(ctx2, layer2);
           },
-          _fillStroke: function(ctx2, layer) {
-            var options = layer.options;
+          _fillStroke: function(ctx2, layer2) {
+            var options = layer2.options;
             if (options.fill) {
               ctx2.globalAlpha = options.fillOpacity;
               ctx2.fillStyle = options.fillColor || options.color;
@@ -10125,7 +10125,7 @@ var __RuneWeb = (() => {
             }
             if (options.stroke && options.weight !== 0) {
               if (ctx2.setLineDash) {
-                ctx2.setLineDash(layer.options && layer.options._dashArray || []);
+                ctx2.setLineDash(layer2.options && layer2.options._dashArray || []);
               }
               ctx2.globalAlpha = options.opacity;
               ctx2.lineWidth = options.weight;
@@ -10138,12 +10138,12 @@ var __RuneWeb = (() => {
           // Canvas obviously doesn't have mouse events for individual drawn objects,
           // so we emulate that by calculating what's under the mouse on mousemove/click manually
           _onClick: function(e) {
-            var point = this._map.mouseEventToLayerPoint(e), layer, clickedLayer;
+            var point = this._map.mouseEventToLayerPoint(e), layer2, clickedLayer;
             for (var order = this._drawFirst; order; order = order.next) {
-              layer = order.layer;
-              if (layer.options.interactive && layer._containsPoint(point)) {
-                if (!(e.type === "click" || e.type === "preclick") || !this._map._draggableMoved(layer)) {
-                  clickedLayer = layer;
+              layer2 = order.layer;
+              if (layer2.options.interactive && layer2._containsPoint(point)) {
+                if (!(e.type === "click" || e.type === "preclick") || !this._map._draggableMoved(layer2)) {
+                  clickedLayer = layer2;
                 }
               }
             }
@@ -10157,10 +10157,10 @@ var __RuneWeb = (() => {
             this._handleMouseHover(e, point);
           },
           _handleMouseOut: function(e) {
-            var layer = this._hoveredLayer;
-            if (layer) {
+            var layer2 = this._hoveredLayer;
+            if (layer2) {
               removeClass(this._container, "leaflet-interactive");
-              this._fireEvent([layer], e, "mouseout");
+              this._fireEvent([layer2], e, "mouseout");
               this._hoveredLayer = null;
               this._mouseHoverThrottled = false;
             }
@@ -10169,11 +10169,11 @@ var __RuneWeb = (() => {
             if (this._mouseHoverThrottled) {
               return;
             }
-            var layer, candidateHoveredLayer;
+            var layer2, candidateHoveredLayer;
             for (var order = this._drawFirst; order; order = order.next) {
-              layer = order.layer;
-              if (layer.options.interactive && layer._containsPoint(point)) {
-                candidateHoveredLayer = layer;
+              layer2 = order.layer;
+              if (layer2.options.interactive && layer2._containsPoint(point)) {
+                candidateHoveredLayer = layer2;
               }
             }
             if (candidateHoveredLayer !== this._hoveredLayer) {
@@ -10193,8 +10193,8 @@ var __RuneWeb = (() => {
           _fireEvent: function(layers2, e, type) {
             this._map._fireDOMEvent(e, type || e.type, layers2);
           },
-          _bringToFront: function(layer) {
-            var order = layer._order;
+          _bringToFront: function(layer2) {
+            var order = layer2._order;
             if (!order) {
               return;
             }
@@ -10214,10 +10214,10 @@ var __RuneWeb = (() => {
             this._drawLast.next = order;
             order.next = null;
             this._drawLast = order;
-            this._requestRedraw(layer);
+            this._requestRedraw(layer2);
           },
-          _bringToBack: function(layer) {
-            var order = layer._order;
+          _bringToBack: function(layer2) {
+            var order = layer2._order;
             if (!order) {
               return;
             }
@@ -10237,7 +10237,7 @@ var __RuneWeb = (() => {
             order.next = this._drawFirst;
             this._drawFirst.prev = order;
             this._drawFirst = order;
-            this._requestRedraw(layer);
+            this._requestRedraw(layer2);
           }
         });
         function canvas(options) {
@@ -10266,35 +10266,35 @@ var __RuneWeb = (() => {
             Renderer.prototype._update.call(this);
             this.fire("update");
           },
-          _initPath: function(layer) {
-            var container = layer._container = vmlCreate("shape");
+          _initPath: function(layer2) {
+            var container = layer2._container = vmlCreate("shape");
             addClass(container, "leaflet-vml-shape " + (this.options.className || ""));
             container.coordsize = "1 1";
-            layer._path = vmlCreate("path");
-            container.appendChild(layer._path);
-            this._updateStyle(layer);
-            this._layers[stamp(layer)] = layer;
+            layer2._path = vmlCreate("path");
+            container.appendChild(layer2._path);
+            this._updateStyle(layer2);
+            this._layers[stamp(layer2)] = layer2;
           },
-          _addPath: function(layer) {
-            var container = layer._container;
+          _addPath: function(layer2) {
+            var container = layer2._container;
             this._container.appendChild(container);
-            if (layer.options.interactive) {
-              layer.addInteractiveTarget(container);
+            if (layer2.options.interactive) {
+              layer2.addInteractiveTarget(container);
             }
           },
-          _removePath: function(layer) {
-            var container = layer._container;
+          _removePath: function(layer2) {
+            var container = layer2._container;
             remove(container);
-            layer.removeInteractiveTarget(container);
-            delete this._layers[stamp(layer)];
+            layer2.removeInteractiveTarget(container);
+            delete this._layers[stamp(layer2)];
           },
-          _updateStyle: function(layer) {
-            var stroke = layer._stroke, fill = layer._fill, options = layer.options, container = layer._container;
+          _updateStyle: function(layer2) {
+            var stroke = layer2._stroke, fill = layer2._fill, options = layer2.options, container = layer2._container;
             container.stroked = !!options.stroke;
             container.filled = !!options.fill;
             if (options.stroke) {
               if (!stroke) {
-                stroke = layer._stroke = vmlCreate("stroke");
+                stroke = layer2._stroke = vmlCreate("stroke");
               }
               container.appendChild(stroke);
               stroke.weight = options.weight + "px";
@@ -10309,32 +10309,32 @@ var __RuneWeb = (() => {
               stroke.joinstyle = options.lineJoin;
             } else if (stroke) {
               container.removeChild(stroke);
-              layer._stroke = null;
+              layer2._stroke = null;
             }
             if (options.fill) {
               if (!fill) {
-                fill = layer._fill = vmlCreate("fill");
+                fill = layer2._fill = vmlCreate("fill");
               }
               container.appendChild(fill);
               fill.color = options.fillColor || options.color;
               fill.opacity = options.fillOpacity;
             } else if (fill) {
               container.removeChild(fill);
-              layer._fill = null;
+              layer2._fill = null;
             }
           },
-          _updateCircle: function(layer) {
-            var p = layer._point.round(), r = Math.round(layer._radius), r2 = Math.round(layer._radiusY || r);
-            this._setPath(layer, layer._empty() ? "M0 0" : "AL " + p.x + "," + p.y + " " + r + "," + r2 + " 0," + 65535 * 360);
+          _updateCircle: function(layer2) {
+            var p = layer2._point.round(), r = Math.round(layer2._radius), r2 = Math.round(layer2._radiusY || r);
+            this._setPath(layer2, layer2._empty() ? "M0 0" : "AL " + p.x + "," + p.y + " " + r + "," + r2 + " 0," + 65535 * 360);
           },
-          _setPath: function(layer, path) {
-            layer._path.v = path;
+          _setPath: function(layer2, path) {
+            layer2._path.v = path;
           },
-          _bringToFront: function(layer) {
-            toFront(layer._container);
+          _bringToFront: function(layer2) {
+            toFront(layer2._container);
           },
-          _bringToBack: function(layer) {
-            toBack(layer._container);
+          _bringToBack: function(layer2) {
+            toBack(layer2._container);
           }
         };
         var create = Browser.vml ? vmlCreate : svgCreate;
@@ -10368,35 +10368,35 @@ var __RuneWeb = (() => {
             this.fire("update");
           },
           // methods below are called by vector layers implementations
-          _initPath: function(layer) {
-            var path = layer._path = create("path");
-            if (layer.options.className) {
-              addClass(path, layer.options.className);
+          _initPath: function(layer2) {
+            var path = layer2._path = create("path");
+            if (layer2.options.className) {
+              addClass(path, layer2.options.className);
             }
-            if (layer.options.interactive) {
+            if (layer2.options.interactive) {
               addClass(path, "leaflet-interactive");
             }
-            this._updateStyle(layer);
-            this._layers[stamp(layer)] = layer;
+            this._updateStyle(layer2);
+            this._layers[stamp(layer2)] = layer2;
           },
-          _addPath: function(layer) {
+          _addPath: function(layer2) {
             if (!this._rootGroup) {
               this._initContainer();
             }
-            this._rootGroup.appendChild(layer._path);
-            layer.addInteractiveTarget(layer._path);
+            this._rootGroup.appendChild(layer2._path);
+            layer2.addInteractiveTarget(layer2._path);
           },
-          _removePath: function(layer) {
-            remove(layer._path);
-            layer.removeInteractiveTarget(layer._path);
-            delete this._layers[stamp(layer)];
+          _removePath: function(layer2) {
+            remove(layer2._path);
+            layer2.removeInteractiveTarget(layer2._path);
+            delete this._layers[stamp(layer2)];
           },
-          _updatePath: function(layer) {
-            layer._project();
-            layer._update();
+          _updatePath: function(layer2) {
+            layer2._project();
+            layer2._update();
           },
-          _updateStyle: function(layer) {
-            var path = layer._path, options = layer.options;
+          _updateStyle: function(layer2) {
+            var path = layer2._path, options = layer2.options;
             if (!path) {
               return;
             }
@@ -10427,23 +10427,23 @@ var __RuneWeb = (() => {
               path.setAttribute("fill", "none");
             }
           },
-          _updatePoly: function(layer, closed) {
-            this._setPath(layer, pointsToPath(layer._parts, closed));
+          _updatePoly: function(layer2, closed) {
+            this._setPath(layer2, pointsToPath(layer2._parts, closed));
           },
-          _updateCircle: function(layer) {
-            var p = layer._point, r = Math.max(Math.round(layer._radius), 1), r2 = Math.max(Math.round(layer._radiusY), 1) || r, arc = "a" + r + "," + r2 + " 0 1,0 ";
-            var d = layer._empty() ? "M0 0" : "M" + (p.x - r) + "," + p.y + arc + r * 2 + ",0 " + arc + -r * 2 + ",0 ";
-            this._setPath(layer, d);
+          _updateCircle: function(layer2) {
+            var p = layer2._point, r = Math.max(Math.round(layer2._radius), 1), r2 = Math.max(Math.round(layer2._radiusY), 1) || r, arc = "a" + r + "," + r2 + " 0 1,0 ";
+            var d = layer2._empty() ? "M0 0" : "M" + (p.x - r) + "," + p.y + arc + r * 2 + ",0 " + arc + -r * 2 + ",0 ";
+            this._setPath(layer2, d);
           },
-          _setPath: function(layer, path) {
-            layer._path.setAttribute("d", path);
+          _setPath: function(layer2, path) {
+            layer2._path.setAttribute("d", path);
           },
           // SVG does not have the concept of zIndex so we resort to changing the DOM order of elements
-          _bringToFront: function(layer) {
-            toFront(layer._path);
+          _bringToFront: function(layer2) {
+            toFront(layer2._path);
           },
-          _bringToBack: function(layer) {
-            toBack(layer._path);
+          _bringToBack: function(layer2) {
+            toBack(layer2._path);
           }
         });
         if (Browser.vml) {
@@ -10457,8 +10457,8 @@ var __RuneWeb = (() => {
           // Returns the instance of `Renderer` that should be used to render the given
           // `Path`. It will ensure that the `renderer` options of the map and paths
           // are respected, and that the renderers do exist on the map.
-          getRenderer: function(layer) {
-            var renderer = layer.options.renderer || this._getPaneRenderer(layer.options.pane) || this.options.renderer || this._renderer;
+          getRenderer: function(layer2) {
+            var renderer = layer2.options.renderer || this._getPaneRenderer(layer2.options.pane) || this.options.renderer || this._renderer;
             if (!renderer) {
               renderer = this._renderer = this._createRenderer();
             }
@@ -11873,12 +11873,12 @@ var __RuneWeb = (() => {
       const ch = source[pos];
       if (ch === "{") {
         pos++;
-        const fields = [];
+        const fields2 = [];
         skipWs2();
         if (pos >= len) return fail(true);
         if (source[pos] === "}") {
           pos++;
-          return { kind: "object", fields };
+          return { kind: "object", fields: fields2 };
         }
         while (true) {
           skipWs2();
@@ -11891,7 +11891,7 @@ var __RuneWeb = (() => {
           pos++;
           const val2 = parseValue();
           if (val2 === null) return null;
-          fields.push([key2, val2]);
+          fields2.push([key2, val2]);
           skipWs2();
           if (pos >= len) return fail(true);
           if (source[pos] === ",") {
@@ -11900,7 +11900,7 @@ var __RuneWeb = (() => {
           }
           if (source[pos] === "}") {
             pos++;
-            return { kind: "object", fields };
+            return { kind: "object", fields: fields2 };
           }
           return fail(false);
         }
@@ -15501,8 +15501,8 @@ var __RuneWeb = (() => {
     return [word, next2];
   }
   function readSelectionFields(src, i) {
-    const fields = [];
-    if (src[i] !== "{") return [fields, i];
+    const fields2 = [];
+    if (src[i] !== "{") return [fields2, i];
     i++;
     while (i < src.length) {
       i = skipWs(src, i);
@@ -15518,10 +15518,10 @@ var __RuneWeb = (() => {
       i = skipWs(src, afterName);
       if (src[i] === ":") {
         const [realName, afterReal] = readIdent(src, skipWs(src, i + 1));
-        if (realName) fields.push(realName);
+        if (realName) fields2.push(realName);
         i = skipWs(src, afterReal);
       } else {
-        fields.push(name2);
+        fields2.push(name2);
       }
       if (src[i] === "{") {
         let depth = 1;
@@ -15533,7 +15533,7 @@ var __RuneWeb = (() => {
         }
       }
     }
-    return [fields, i];
+    return [fields2, i];
   }
   function parseGraphqlOperation(source, variables) {
     const src = stripComments(source).trim();
@@ -15586,26 +15586,26 @@ var __RuneWeb = (() => {
         }
       }
       i = skipWs(src, i);
-      let selection2 = [];
+      let selection = [];
       if (src[i] === "{") {
         const [sel, afterSel] = readSelectionFields(src, i);
-        selection2 = sel;
+        selection = sel;
         i = afterSel;
       }
-      calls.push({ alias, name: name2, args, selection: selection2 });
+      calls.push({ alias, name: name2, args, selection });
     }
     if (calls.length === 0) {
       throw new Error("GraphQL selection set is empty.");
     }
     return { kind, calls };
   }
-  function projectValue(val, selection2) {
-    if (val == null || selection2.length === 0) return val;
-    if (Array.isArray(val)) return val.map((item) => projectValue(item, selection2));
+  function projectValue(val, selection) {
+    if (val == null || selection.length === 0) return val;
+    if (Array.isArray(val)) return val.map((item) => projectValue(item, selection));
     if (typeof val === "object") {
       const rec = val;
       const out = {};
-      for (const key2 of selection2) {
+      for (const key2 of selection) {
         if (key2 === "__typename") out.__typename = "Object";
         else if (key2 in rec) out[key2] = rec[key2];
         else out[key2] = null;
@@ -17895,7 +17895,7 @@ var __RuneWeb = (() => {
     return { value: box.value, changed: parent[property] };
   }
   function validate2(packet) {
-    const fields = {
+    const fields2 = {
       get: ["collection", "key"],
       get_many: ["collection", "keys"],
       scan: ["collection", "prefix", "after", "limit"],
@@ -17906,8 +17906,8 @@ var __RuneWeb = (() => {
       read: ["stream", "after", "limit", "wait_ms"],
       batch: ["operations"]
     };
-    check(packet && typeof packet === "object" && own(fields, packet.op), "unknown storage operation");
-    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields[packet.op].includes(field2), `unknown packet field: ${field2}`);
+    check(packet && typeof packet === "object" && own(fields2, packet.op), "unknown storage operation");
+    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields2[packet.op].includes(field2), `unknown packet field: ${field2}`);
     if (["get", "get_many", "scan", "put", "delete", "increment"].includes(packet.op)) name(packet.collection);
     if (["get", "put", "delete", "increment"].includes(packet.op)) key(packet.key);
     if (packet.op === "get_many") {
@@ -18174,9 +18174,9 @@ var __RuneWeb = (() => {
     constructor(time, bpm, beat = 0) {
       this.marks = [{ time, bpm, beat }];
     }
-    at(position2, key2) {
+    at(position, key2) {
       let i = this.marks.length - 1;
-      while (i > 0 && this.marks[i][key2] > position2) i--;
+      while (i > 0 && this.marks[i][key2] > position) i--;
       return this.marks[i];
     }
     beatAt(time) {
@@ -18190,6 +18190,9 @@ var __RuneWeb = (() => {
     tempoAt(time) {
       return this.at(time, "time").bpm;
     }
+    pendingTempoChanges(after) {
+      return this.marks.filter((mark) => mark.time > after);
+    }
     changeAfter(bpm, scheduledUntil) {
       while (this.marks.length > 1 && this.marks[this.marks.length - 1].time > scheduledUntil) {
         this.marks.pop();
@@ -18201,202 +18204,12 @@ var __RuneWeb = (() => {
       return mark;
     }
   };
-
-  // src/studio_sequencer.ts
-  var TICKS_PER_WHOLE = 16;
-  var STUDIO_TICK_WIDTH = 30;
-  var STUDIO_STRIP_TICK_WIDTH = 48;
-  function studioBarTicks(timeSignature) {
-    return timeSignature === "3/4" ? 12 : 16;
-  }
-  function studioTokenTicks(token, barTicks) {
-    const denominator = Number(token.match(/:([\d.]+)$/)?.[1]) || 8;
-    return denominator === 1 ? barTicks : Math.max(1, Math.round(TICKS_PER_WHOLE / denominator));
-  }
-  function withTicks(token, ticks) {
-    return token.replace(/:[\d.]+$/, "") + ":" + TICKS_PER_WHOLE / ticks;
-  }
-  function isStudioRest(token) {
-    return /^(?:-|rest|r|_)(?::|$)/i.test(token);
-  }
-  function scoreMeasures(score, barTicks) {
-    const clean = score.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
-    const tokens2 = (part) => part.trim().match(/\[[^\]]*\](?::[^\s]+)?|\S+/g) ?? [];
-    if (clean.includes("|")) return clean.split("|").map(tokens2);
-    const measures = [[]];
-    let tick = 0;
-    for (const token of tokens2(clean)) {
-      if (tick >= barTicks) {
-        measures.push([]);
-        tick = 0;
-      }
-      measures[measures.length - 1].push(token);
-      tick += studioTokenTicks(token, barTicks);
+  function audioPresentationTime(audio) {
+    const marker = audio.getOutputTimestamp?.();
+    if (marker?.performanceTime && marker.contextTime !== void 0) {
+      return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1e3);
     }
-    return measures;
-  }
-  function measureSpans(tokens2, barTicks, clip) {
-    const spans = [];
-    let tick = 0;
-    for (const token of tokens2) {
-      if (clip && tick >= barTicks) break;
-      const duration = studioTokenTicks(token, barTicks);
-      const ticks = clip ? Math.min(duration, barTicks - tick) : duration;
-      if (!isStudioRest(token)) spans.push({ token, tick, ticks });
-      tick += ticks;
-    }
-    return spans;
-  }
-  function appendRests(tokens2, ticks) {
-    for (const length of [16, 8, 4, 2, 1]) {
-      while (ticks >= length) {
-        tokens2.push(withTicks("-", length));
-        ticks -= length;
-      }
-    }
-  }
-  function serializeMeasure(spans, barTicks, pad) {
-    const tokens2 = [];
-    let tick = 0;
-    for (const span of spans) {
-      appendRests(tokens2, span.tick - tick);
-      tokens2.push(withTicks(span.token.replace(/\s+/g, ""), span.ticks));
-      tick = span.tick + span.ticks;
-    }
-    if (pad) appendRests(tokens2, barTicks - tick);
-    return tokens2.join(" ");
-  }
-  function studioTrackPattern(score, barTicks, bars) {
-    const measures = scoreMeasures(score, barTicks);
-    return Array.from(
-      { length: bars },
-      (_, index2) => serializeMeasure(measureSpans(measures[index2] ?? [], barTicks, true), barTicks, true)
-    ).join(" | ");
-  }
-  function editStudioTrack(score, barTicks, bars, edit) {
-    const measures = scoreMeasures(score, barTicks);
-    while (measures.length < bars) measures.push([]);
-    if (edit.kind === "addBar" || edit.kind === "duplicateBar" || edit.kind === "deleteBar") {
-      if (edit.kind === "deleteBar") measures.splice(edit.bar - 1, 1);
-      else measures.splice(bars, 0, edit.kind === "duplicateBar" ? measures[edit.bar - 1] : []);
-      return { score: measures.map((tokens2) => tokens2.join(" ")).join(" | "), bar: 0, tick: -1 };
-    }
-    if (edit.kind === "delete" && edit.tick !== void 0) {
-      const spans = measureSpans(measures[edit.bar - 1] ?? [], barTicks, false);
-      const index2 = spans.findIndex((span) => span.tick === edit.tick);
-      if (index2 < 0) return;
-      spans.splice(index2, 1);
-      measures[edit.bar - 1] = [serializeMeasure(spans, barTicks, false)];
-      return { score: measures.map((tokens2) => tokens2.join(" ")).join(" | ").trim(), bar: edit.bar, tick: edit.tick };
-    }
-  }
-  function studioStretchTicks(ticks, delta, limit) {
-    const lengths = [.../* @__PURE__ */ new Set([1, 2, 4, 8, limit])].filter((length) => length > 0 && length <= limit).sort((a, b) => a - b);
-    if (delta > 0) return lengths.find((length) => length > ticks) ?? ticks;
-    return lengths.filter((length) => length < ticks).pop() ?? ticks;
-  }
-  var STUDIO_STEP_IDS_PER_VOICE = 1e3;
-  function tokenPitches(token) {
-    return token.replace(/:[\d.]+$/, "").replace(/[\[\]]/g, "").split(/[,+]/);
-  }
-  function studioScoreLanes(score, barTicks) {
-    return score.split("\n").flatMap((line) => {
-      if (!/[\[+,]/.test(line)) return [line];
-      const measures = scoreMeasures(line, barTicks).map((tokens2) => measureSpans(tokens2, barTicks, false));
-      const count = Math.max(1, ...measures.flatMap((spans) => spans.map((span) => tokenPitches(span.token).length)));
-      return Array.from({ length: count }, (_, index2) => measures.map((spans) => {
-        const part = [];
-        for (const span of spans) {
-          const pitch2 = tokenPitches(span.token)[index2];
-          if (pitch2) part.push({ ...span, token: pitch2 });
-        }
-        return serializeMeasure(part, barTicks, false);
-      }).join(" | "));
-    });
-  }
-  function studioTrackPatterns(score, barTicks, bars) {
-    return studioScoreLanes(score, barTicks).map((lane) => studioTrackPattern(lane, barTicks, bars));
-  }
-  function pitchKey(pitch2) {
-    const match = /^([A-G])([#b]?)(\d+)$/i.exec(pitch2);
-    if (!match) return pitch2.toLowerCase();
-    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-    const accidental = match[2] === "#" ? 1 : match[2] ? -1 : 0;
-    return String(Number(match[3]) * 12 + semitones[match[1].toUpperCase()] + accidental);
-  }
-  function placeStudioNote(score, barTicks, bars, edit) {
-    const { bar, tick, source, resizeBy } = edit;
-    if (bar < 1 || bar > bars || tick < 0 || tick >= barTicks) return;
-    const lanes = studioScoreLanes(score, barTicks).map((lane2) => scoreMeasures(lane2, barTicks));
-    for (const lane2 of lanes) while (lane2.length < bars) lane2.push([]);
-    const sourceSpans = source ? measureSpans(lanes[source.lane]?.[source.bar - 1] ?? [], barTicks, false) : void 0;
-    const original = sourceSpans?.find((span) => span.tick === source?.tick);
-    if (source && !original) return;
-    const originalTicks = original && source ? Math.min(original.ticks, barTicks - source.tick) : 0;
-    const targetSpans = lanes.map((lane2, index2) => {
-      const spans = measureSpans(lane2[bar - 1] ?? [], barTicks, false);
-      return source?.bar === bar && source.lane === index2 ? spans.filter((span) => span.tick !== source.tick) : spans;
-    });
-    const samePitch = targetSpans.flat().filter((span) => pitchKey(tokenPitches(span.token)[0]) === pitchKey(edit.pitch));
-    const next2 = Math.min(barTicks, ...samePitch.filter((span) => span.tick > tick).map((span) => span.tick));
-    const requested = source ? originalTicks + (resizeBy ?? 0) : edit.ticks ?? 1;
-    const ticks = !source || resizeBy !== void 0 ? Math.max(1, Math.min(next2 - tick, requested)) : requested;
-    const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + ticks;
-    if (tick + ticks > barTicks || samePitch.some(overlaps)) return { ticks, valid: false };
-    if (source && source.bar === bar && source.tick === tick && original && tokenPitches(original.token)[0] === edit.pitch && ticks === originalTicks) return { ticks, valid: true, lane: source.lane };
-    const preferred = source?.lane ?? 0;
-    let lane = targetSpans[preferred] && !targetSpans[preferred].some(overlaps) ? preferred : targetSpans.findIndex((spans) => !spans.some(overlaps));
-    if (lane === -1) {
-      lane = lanes.length;
-      lanes.push(Array.from({ length: bars }, () => []));
-      targetSpans.push([]);
-    }
-    if (source && sourceSpans) {
-      const remaining = sourceSpans.filter((span) => span.tick !== source.tick);
-      lanes[source.lane][source.bar - 1] = [serializeMeasure(remaining, barTicks, false)];
-    }
-    const target = targetSpans[lane];
-    target.push({ token: edit.pitch, tick, ticks });
-    target.sort((a, b) => a.tick - b.tick);
-    lanes[lane][bar - 1] = [serializeMeasure(target, barTicks, false)];
-    const joined = lanes.map((measures) => Array.from(measures, (tokens2) => tokens2?.join(" ") || "").join(" | ").trim());
-    while (joined.length > 1 && !/[^|\s]/.test(joined[joined.length - 1])) joined.pop();
-    return { ticks, valid: true, lane, score: joined.join("\n") };
-  }
-  function pasteStudioNotes(score, barTicks, bars, start, notes) {
-    const lanes = studioScoreLanes(score, barTicks).map((lane) => scoreMeasures(lane, barTicks));
-    const measures = /* @__PURE__ */ new Map();
-    for (const note of notes) {
-      const column = start + note.offset;
-      const bar = Math.floor(column / barTicks);
-      const tick = column % barTicks;
-      if (bar < 0 || bar >= bars || tick + note.ticks > barTicks) return { error: "bars" };
-      let spans = measures.get(bar);
-      if (!spans) {
-        spans = lanes.map((lane2) => measureSpans(lane2[bar] ?? [], barTicks, false));
-        measures.set(bar, spans);
-      }
-      const pitch2 = pitchKey(note.pitch);
-      const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + note.ticks;
-      if (spans.some((lane2) => lane2.some((span) => overlaps(span) && pitchKey(tokenPitches(span.token)[0]) === pitch2))) {
-        return { error: "overlap" };
-      }
-      let lane = spans.findIndex((part) => !part.some(overlaps));
-      if (lane === -1) {
-        lane = spans.length;
-        lanes.push([]);
-        for (const measure of measures.values()) measure.push([]);
-      }
-      spans[lane].push({ token: note.pitch, tick, ticks: note.ticks });
-    }
-    for (const [bar, spans] of measures) {
-      for (const [index2, lane] of spans.entries()) {
-        lane.sort((a, b) => a.tick - b.tick);
-        lanes[index2][bar] = [serializeMeasure(lane, barTicks, false)];
-      }
-    }
-    for (const lane of lanes) while (lane.length < bars) lane.push([]);
-    return { score: lanes.map((lane) => Array.from(lane, (tokens2) => tokens2?.join(" ") ?? "").join(" | ").trim()).join("\n") };
+    return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
   }
 
   // src/audio_sync.ts
@@ -18417,7 +18230,6 @@ var __RuneWeb = (() => {
       this.syncPage = true;
       this.getAudioCtx = null;
       this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
       this.lastActiveBar = -1;
       this.channelStepIds = {};
     }
@@ -18458,7 +18270,6 @@ var __RuneWeb = (() => {
       this.parkedBeat = params.startBeat ?? 0;
       this.scheduledNotes = [];
       this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
       this.lastActiveBar = -1;
       this.channelStepIds = {};
       this.startLoop();
@@ -18486,7 +18297,6 @@ var __RuneWeb = (() => {
       this.scheduledNotes = [];
       this.channelStepIds = {};
       this.lastActiveStepId = -1;
-      this.lastActiveStepIds = [];
       this.lastActiveBar = -1;
       this.stopLoop();
       this.clearVisuals();
@@ -18497,8 +18307,7 @@ var __RuneWeb = (() => {
      */
     getSnapshot() {
       const ctx2 = this.getAudioCtx ? this.getAudioCtx() : null;
-      const outputLatency = ctx2 ? (ctx2.outputLatency || 0) + (ctx2.baseLatency || 0) : 0;
-      const visualTime = ctx2 ? Math.max(0, ctx2.currentTime - outputLatency) : 0;
+      const visualTime = ctx2 ? Math.max(0, audioPresentationTime(ctx2)) : 0;
       const beat = this.isPlaying && !this.isPaused && this.totalBeats > 0 ? Math.max(this.parkedBeat, this.clock.beatAt(visualTime)) % this.totalBeats : this.parkedBeat;
       const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
       const currentBeat = beat;
@@ -18545,23 +18354,19 @@ var __RuneWeb = (() => {
     updateFrame() {
       const ctx2 = this.getAudioCtx ? this.getAudioCtx() : null;
       if (!ctx2) return;
-      const outputLatency = (ctx2.outputLatency || 0) + (ctx2.baseLatency || 0);
-      const visualTime = ctx2.currentTime - outputLatency;
+      const visualTime = audioPresentationTime(ctx2);
       this.scheduledNotes = this.scheduledNotes.filter((n) => n.endTime >= visualTime - 0.5);
-      const activeVoice = this.getActiveVoice();
-      const currentStepIds = [];
-      this.channelStepIds = {};
+      const previous = this.channelStepIds;
+      const sounding = /* @__PURE__ */ Object.create(null);
       for (const note of this.scheduledNotes) {
-        if (visualTime < note.startTime || visualTime >= note.endTime) continue;
-        this.channelStepIds[note.channel] = note.stepId;
-        if (note.channel === activeVoice) currentStepIds.push(note.stepId);
-        else if (note.channel.startsWith(activeVoice + "_studio_")) {
-          const lane = Number(note.channel.slice(activeVoice.length + "_studio_".length));
-          if (Number.isInteger(lane) && lane > 0) currentStepIds.push(note.stepId + lane * STUDIO_STEP_IDS_PER_VOICE);
+        if (visualTime >= note.startTime && visualTime < note.endTime) {
+          sounding[note.channel] = note.stepId;
         }
       }
-      const currentStepId = currentStepIds[0] ?? -1;
-      const changedSteps = currentStepIds.length !== this.lastActiveStepIds.length || currentStepIds.some((id, index2) => id !== this.lastActiveStepIds[index2]);
+      this.channelStepIds = sounding;
+      const currentStepId = sounding[this.getActiveVoice()] ?? -1;
+      const channels2 = Object.keys(sounding);
+      const changedSteps = currentStepId !== this.lastActiveStepId || channels2.length !== Object.keys(previous).length || channels2.some((channel) => sounding[channel] !== previous[channel]);
       const elapsedBeat = Math.max(this.parkedBeat, this.clock.beatAt(visualTime));
       const beatsPerBar = this.timeSignature.startsWith("3/") ? 3 : 4;
       const currentBeat = this.totalBeats > 0 ? elapsedBeat % this.totalBeats : elapsedBeat;
@@ -18575,9 +18380,8 @@ var __RuneWeb = (() => {
         rootStyle.setProperty("--music-seq-left", `${Math.round(currentBeat * 120)}px`);
         rootStyle.setProperty("--music-playing", this.isPlaying ? "1" : "0");
       }
-      if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepIds, changedSteps);
+      if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepId, changedSteps);
       if (changedSteps || currentBar !== this.lastActiveBar) {
-        this.lastActiveStepIds = currentStepIds;
         this.lastActiveStepId = currentStepId;
         this.lastActiveBar = currentBar;
         this.updatePageState(currentBeat, currentBar, progressPercent, currentStepId);
@@ -18598,17 +18402,20 @@ var __RuneWeb = (() => {
       } catch (_) {
       }
     }
-    updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepIds, changedSteps) {
+    updateDeclarativeDom(currentBeat, progressPercent, currentBar, activeStepId, changedSteps) {
       if (typeof document === "undefined") return;
       const progressPlayheads = document.querySelectorAll(
-        '[data-sync-playhead="progress"], #ruler-playhead'
+        '[data-sync-playhead="progress"], #ruler-playhead:not([data-sync-playhead])'
       );
       progressPlayheads.forEach((el) => {
         el.style.left = `${Math.min(100, Math.max(0, progressPercent))}%`;
         el.style.display = "block";
       });
+      document.querySelectorAll('[data-sync-slider="beat"][aria-disabled="true"]').forEach((el) => {
+        el.setAttribute("aria-valuenow", String(Math.round(currentBeat * 100) / 100));
+      });
       const beatPlayheads = document.querySelectorAll(
-        '[data-sync-playhead="beat"], #seq-playhead'
+        '[data-sync-playhead="beat"], #seq-playhead:not([data-sync-playhead])'
       );
       const beatPosition = (el) => {
         const bar = Number(el.dataset.syncViewBar) || 0;
@@ -18652,8 +18459,10 @@ var __RuneWeb = (() => {
           el.removeAttribute("data-sync-playing-step");
         });
       }
-      for (const id of currentStepIds) {
-        document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]`).forEach((el) => {
+      for (const id of new Set(Object.values(this.channelStepIds))) {
+        document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]:not([data-sync-step])`).forEach((el) => {
+          const channel = el.getAttribute("data-sync-channel");
+          if ((channel === null ? activeStepId : this.channelStepIds[channel]) !== id) return;
           el.classList.add("playing-step-now");
           el.setAttribute("data-sync-playing-step", "true");
         });
@@ -18678,11 +18487,11 @@ var __RuneWeb = (() => {
         el.removeAttribute("data-sync-playing-step");
       });
       const rulerPlayhead = document.getElementById("ruler-playhead");
-      if (rulerPlayhead) {
+      if (rulerPlayhead && rulerPlayhead.getAttribute("data-sync-playhead") !== "css") {
         rulerPlayhead.style.left = "0%";
       }
       const seqPlayhead = document.getElementById("seq-playhead");
-      if (seqPlayhead) {
+      if (seqPlayhead && seqPlayhead.getAttribute("data-sync-playhead") !== "css") {
         seqPlayhead.style.left = "0px";
       }
       try {
@@ -18745,6 +18554,20 @@ var __RuneWeb = (() => {
   function filterLfoRate(config, bpm) {
     if (filterLfoDivision(config.division)) return bpm / (60 * filterLfoBeats[config.division]);
     return Math.max(0.05, Math.min(20, config.rate ?? 1));
+  }
+  function validateFilterLfo(config) {
+    if (!config || typeof config !== "object" || Array.isArray(config) || Object.keys(config).some((key2) => !["rate", "division", "depth", "wave"].includes(key2)))
+      throw new Error("Invalid filter LFO");
+    if (config.division !== void 0) {
+      if (!filterLfoDivision(config.division)) throw new Error("Unknown filter LFO division");
+      if (config.rate !== void 0) throw new Error("Filter LFO uses either rate or division");
+    }
+    if (config.rate !== void 0 && (!Number.isFinite(config.rate) || config.rate < 0.05 || config.rate > 20))
+      throw new Error("Filter LFO rate must be 0.05\u201320 Hz");
+    if (config.depth !== void 0 && (!Number.isFinite(config.depth) || config.depth < 0 || config.depth > 4))
+      throw new Error("Filter LFO depth must be 0\u20134 octaves");
+    if (config.wave !== void 0 && !["sine", "triangle", "square", "sawtooth"].includes(config.wave))
+      throw new Error("Unknown filter LFO waveform");
   }
 
   // src/music_arrangement.ts
@@ -18809,12 +18632,13 @@ var __RuneWeb = (() => {
     for (const key2 of ["attack", "decay", "release"]) bounded(env[key2], 0, 5, key2);
     bounded(env.sustain, 0, 1, "sustain");
   }
-  function validateFilter(filter) {
-    if (!["lowpass", "highpass", "bandpass"].includes(filter.type)) throw new Error("Unknown voice filter");
-    bounded(filter.cutoff, 20, 2e4, "filter cutoff");
-    bounded(filter.q, 0.1, 10, "filter q");
-    bounded(filter.attack, 0, 5, "filter attack");
-    if (filter.start !== void 0) bounded(filter.start, 20, 2e4, "filter start");
+  function validateFilter(filter2) {
+    if (!["lowpass", "highpass", "bandpass", "notch"].includes(filter2.type)) throw new Error("Unknown voice filter");
+    bounded(filter2.cutoff, 20, 2e4, "filter cutoff");
+    bounded(filter2.q, 0.1, 10, "filter q");
+    bounded(filter2.attack, 0, 5, "filter attack");
+    if (filter2.start !== void 0) bounded(filter2.start, 20, 2e4, "filter start");
+    if (filter2.lfo !== void 0) validateFilterLfo(filter2.lfo);
   }
   function validateVoice(voice) {
     bounded(voice.volume, 0, 0.5, "volume");
@@ -18822,32 +18646,33 @@ var __RuneWeb = (() => {
     if (Object.keys(voice.envelopes).length > 8) throw new Error("Voice supports at most eight envelopes");
     for (const env of Object.values(voice.envelopes)) validateEnvelope(env);
     if (voice.filter) validateFilter(voice.filter);
+    if (voice.effects) validateFilter(voice.effects.filter);
     if (voice.vibrato) {
       bounded(voice.vibrato.rate, 0.1, 12, "vibrato rate");
       bounded(voice.vibrato.depth, 0, 50, "vibrato depth");
       bounded(voice.vibrato.delay, 0, 10, "vibrato delay");
       bounded(voice.vibrato.attack, 0, 5, "vibrato attack");
     }
-    if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer) => layer.level > 0)) throw new Error("Voice needs 1-8 audible layers");
+    if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer2) => layer2.level > 0)) throw new Error("Voice needs 1-8 audible layers");
     if (voice.fm) {
       bounded(voice.fm.ratio, 0.125, 16, "modulator ratio");
       bounded(voice.fm.depth, 0, 8, "modulator depth");
       validateEnvelope(voice.fm.envelope);
-      if (!voice.layers.some((layer) => layer.kind === "oscillator" && layer.level > 0))
+      if (!voice.layers.some((layer2) => layer2.kind === "oscillator" && layer2.level > 0))
         throw new Error("Voice FM needs an oscillator layer with a positive level");
     }
-    for (const layer of voice.layers) {
-      if (layer.kind !== "noise" && layer.kind !== "oscillator") throw new Error("Unknown voice layer");
-      if (layer.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer.wave ?? ""))
+    for (const layer2 of voice.layers) {
+      if (layer2.kind !== "noise" && layer2.kind !== "oscillator") throw new Error("Unknown voice layer");
+      if (layer2.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer2.wave ?? ""))
         throw new Error("Unknown voice waveform");
-      if (layer.kind === "noise" && (layer.ratio !== 1 || layer.detune !== 0))
+      if (layer2.kind === "noise" && (layer2.ratio !== 1 || layer2.detune !== 0))
         throw new Error("Noise layers do not have ratio or detune");
-      bounded(layer.ratio, 0.125, 16, "ratio");
-      bounded(layer.detune, -100, 100, "detune");
-      bounded(layer.level, 0, 1, "layer level");
-      if (layer.envelope && !Object.prototype.hasOwnProperty.call(voice.envelopes, layer.envelope))
-        throw new Error(`Unknown voice envelope: ${layer.envelope}`);
-      if (layer.filter) validateFilter(layer.filter);
+      bounded(layer2.ratio, 0.125, 16, "ratio");
+      bounded(layer2.detune, -100, 100, "detune");
+      bounded(layer2.level, 0, 1, "layer level");
+      if (layer2.envelope && !Object.prototype.hasOwnProperty.call(voice.envelopes, layer2.envelope))
+        throw new Error(`Unknown voice envelope: ${layer2.envelope}`);
+      if (layer2.filter) validateFilter(layer2.filter);
     }
   }
   function envelope(param, env, time, gate, peak) {
@@ -18882,43 +18707,57 @@ var __RuneWeb = (() => {
     noiseBuffers.set(ctx2, buffer);
     return buffer;
   }
-  function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1) {
-    scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false);
+  function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1, bpm = 120) {
+    scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false, bpm);
   }
-  function holdModeledVoice(ctx2, voice, frequency, destination, gain) {
-    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true) ?? (() => {
+  function holdModeledVoice(ctx2, voice, frequency, destination, gain, bpm = 120) {
+    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true, bpm) ?? (() => {
     });
   }
-  function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held) {
+  function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held, bpm) {
     if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
       throw new Error("Voice needs a positive finite pitch and note duration");
     const amplitude = ctx2.createGain();
     envelope(amplitude.gain, voice.envelope, time, gate, voice.volume * chordGain);
     amplitude.connect(destination);
     const nodes = [amplitude];
-    const rootFilter = voice.filter ? makeFilter(ctx2, voice.filter, time, gate) : null;
-    if (rootFilter) {
-      rootFilter.connect(amplitude);
-      nodes.push(rootFilter);
-    }
+    const modulators = [];
+    const addFilter = (def, target) => {
+      const filter2 = makeFilter(ctx2, def, time, gate);
+      filter2.connect(target);
+      nodes.push(filter2);
+      if (def.lfo && (def.lfo.depth ?? 1) > 0) {
+        const modulator = ctx2.createOscillator();
+        const amount = ctx2.createGain();
+        modulator.type = def.lfo.wave ?? "sine";
+        modulator.frequency.setValueAtTime(filterLfoRate(def.lfo, bpm), time);
+        amount.gain.setValueAtTime((def.lfo.depth ?? 1) * 1200, time);
+        modulator.connect(amount);
+        amount.connect(filter2.detune);
+        modulators.push(modulator);
+        nodes.push(amount);
+      }
+      return filter2;
+    };
+    const effectsOutput = voice.effects ? addFilter(voice.effects.filter, amplitude) : amplitude;
+    const root = voice.filter ? addFilter(voice.filter, effectsOutput) : effectsOutput;
     const sources = [];
     const oscillators = [];
-    const modulators = [];
     let carrierPitch = 0;
     const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
-    const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
+    const total = voice.layers.reduce((sum, layer2) => sum + layer2.level, 0);
     const end = time + gate + voice.envelope.release + 5e-3;
-    for (const layer of voice.layers) {
-      if (layer.level === 0) continue;
+    for (const layer2 of voice.layers) {
+      if (layer2.level === 0) continue;
       let source;
-      if (layer.kind === "oscillator") {
-        const pitch2 = frequency * layer.ratio * Math.pow(2, layer.detune / 1200);
-        if (pitch2 >= ctx2.sampleRate * 0.49) continue;
-        if (!layer.wave) throw new Error("Voice oscillator needs a waveform");
+      if (layer2.kind === "oscillator") {
+        const pitch = frequency * layer2.ratio * Math.pow(2, layer2.detune / 1200);
+        if (pitch >= ctx2.sampleRate * 0.49) continue;
+        if (!layer2.wave) throw new Error("Voice oscillator needs a waveform");
         const oscillator = ctx2.createOscillator();
-        oscillator.type = layer.wave;
-        oscillator.frequency.setValueAtTime(pitch2, time);
-        if (!oscillators.length) carrierPitch = pitch2;
+        oscillator.type = layer2.wave;
+        oscillator.frequency.setValueAtTime(pitch, time);
+        if (!oscillators.length) carrierPitch = pitch;
         oscillators.push(oscillator);
         source = oscillator;
       } else {
@@ -18928,18 +18767,15 @@ var __RuneWeb = (() => {
         source = noise2;
       }
       const level = ctx2.createGain();
-      const env = layer.envelope ? voice.envelopes[layer.envelope] : void 0;
+      const env = layer2.envelope ? voice.envelopes[layer2.envelope] : void 0;
       if (env) {
-        envelope(level.gain, env, time, gate, layer.level / total);
-        if (held) gates.push({ param: level.gain, env, peak: layer.level / total });
-      } else level.gain.setValueAtTime(layer.level / total, time);
-      if (layer.filter) {
-        const filter = makeFilter(ctx2, layer.filter, time, gate);
-        source.connect(filter);
-        filter.connect(level);
-        nodes.push(filter);
+        envelope(level.gain, env, time, gate, layer2.level / total);
+        if (held) gates.push({ param: level.gain, env, peak: layer2.level / total });
+      } else level.gain.setValueAtTime(layer2.level / total, time);
+      if (layer2.filter) {
+        source.connect(addFilter(layer2.filter, level));
       } else source.connect(level);
-      level.connect(rootFilter ?? amplitude);
+      level.connect(root);
       nodes.push(level);
       sources.push(source);
     }
@@ -19249,14 +19085,14 @@ var __RuneWeb = (() => {
     }
     const noise2 = ctx2.createBufferSource();
     noise2.buffer = buffer;
-    const filter = ctx2.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(Math.max(20, filterStart), now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
+    const filter2 = ctx2.createBiquadFilter();
+    filter2.type = filterType;
+    filter2.frequency.setValueAtTime(Math.max(20, filterStart), now);
+    filter2.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
     const gain = ctx2.createGain();
     sweepEnvelope(gain.gain, now, duration, volume, attack);
-    noise2.connect(filter);
-    filter.connect(gain);
+    noise2.connect(filter2);
+    filter2.connect(gain);
     gain.connect(sfxOutput(ctx2));
     noise2.start(now);
     noise2.stop(now + duration + 0.01);
@@ -19328,7 +19164,7 @@ var __RuneWeb = (() => {
   var modeledVoiceTailEnd = 0;
   var musicSchedulerTimer = null;
   var musicMasterGain = null;
-  var musicEffectsBus = null;
+  var musicRouting = null;
   var clearFadingMusic;
   var musicVolume = 0.2;
   var musicTempoBpm = 128;
@@ -19406,10 +19242,10 @@ var __RuneWeb = (() => {
       return;
     }
     const fade = Number.isFinite(fadeSeconds) ? Math.min(5, Math.max(0, fadeSeconds)) : 0;
-    const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, effects: musicEffectsBus } : null;
+    const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, routing: musicRouting } : null;
     if (outgoing) {
       musicMasterGain = null;
-      musicEffectsBus = null;
+      musicRouting = null;
     }
     stopMusic();
     activeMusicTrackName = key2;
@@ -19519,9 +19355,6 @@ var __RuneWeb = (() => {
     }
     return curve;
   }
-  function isPercussionLane(channel) {
-    return channel === "drums" || channel.startsWith("percussion/");
-  }
   function buildMusicEffectsBus(ctx2, def, channels2, destination, timing) {
     const fx = def.effects || {};
     const reverbConfig = fx.reverb || def.reverb;
@@ -19536,57 +19369,69 @@ var __RuneWeb = (() => {
     const nodesToClean = [];
     const lfoNodes = [];
     let filterPhase;
-    let syncFilterTempo;
-    const dryBus = ctx2.createGain();
-    dryBus.gain.setValueAtTime(1, ctx2.currentTime);
-    nodesToClean.push(dryBus);
-    let insertHead = dryBus;
-    if (filterConfig && typeof ctx2.createBiquadFilter === "function") {
-      const fNode = ctx2.createBiquadFilter();
-      fNode.type = filterConfig.type || "lowpass";
-      const cutoff = filterConfig.cutoff || filterConfig.frequency || 4e3;
-      fNode.frequency.setValueAtTime(Math.max(20, Math.min(2e4, cutoff)), ctx2.currentTime);
-      const q = filterConfig.q || filterConfig.resonance || 1;
-      fNode.Q.setValueAtTime(Math.max(0.1, q), ctx2.currentTime);
-      const modulation = filterConfig.lfo;
-      const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
-      if (modulation && depth > 0 && fNode.detune && typeof ctx2.createOscillator === "function") {
-        const lfo = ctx2.createOscillator();
-        lfo.type = modulation.wave ?? "sine";
-        const synced = filterLfoDivision(modulation.division);
-        const start = synced ? timing?.start ?? ctx2.currentTime : ctx2.currentTime;
-        const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
-        lfo.frequency.setValueAtTime(rate, start);
-        const amount = ctx2.createGain();
-        amount.gain.setValueAtTime(depth * 1200, ctx2.currentTime);
-        lfo.connect(amount);
-        amount.connect(fNode.detune);
-        lfo.start(start);
-        filterPhase = (time = ctx2.currentTime) => time < start ? void 0 : (time - start) * rate % 1;
-        if (synced) {
-          syncFilterTempo = (scheduledUntil, mark) => {
-            lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
-            if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
-          };
+    const tempoHandlers = [];
+    const amountFor = (channel, effect, config) => {
+      if (!config) return 0;
+      const sends = trackFx[channel];
+      const override = sends?.[effect] ?? (effect === "crush" ? sends?.drive : void 0);
+      if (override !== void 0) return Math.max(0, Math.min(1, override));
+      const selected = config.channels ?? config.tracks ?? fx.channels;
+      return !selected || selected.includes(channel) ? 1 : 0;
+    };
+    const inserts = /* @__PURE__ */ new Map();
+    const insertInput = (filtered, crushed) => {
+      const key2 = Number(filtered) + Number(crushed) * 2;
+      const cached = inserts.get(key2);
+      if (cached) return cached;
+      const input = ctx2.createGain();
+      inserts.set(key2, input);
+      nodesToClean.push(input);
+      let head = input;
+      if (filtered && filterConfig && typeof ctx2.createBiquadFilter === "function") {
+        const node = ctx2.createBiquadFilter();
+        node.type = filterConfig.type ?? "lowpass";
+        const cutoff = filterConfig.cutoff ?? filterConfig.frequency ?? 4e3;
+        node.frequency.setValueAtTime(Math.max(20, Math.min(2e4, cutoff)), ctx2.currentTime);
+        node.Q.setValueAtTime(Math.max(0.1, filterConfig.q ?? filterConfig.resonance ?? 1), ctx2.currentTime);
+        const modulation = filterConfig.lfo;
+        const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
+        if (modulation && depth > 0 && node.detune && typeof ctx2.createOscillator === "function") {
+          const lfo = ctx2.createOscillator();
+          lfo.type = modulation.wave ?? "sine";
+          const synced = filterLfoDivision(modulation.division);
+          const start = synced ? timing?.start ?? ctx2.currentTime : ctx2.currentTime;
+          const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
+          lfo.frequency.setValueAtTime(rate, start);
+          const amount = ctx2.createGain();
+          amount.gain.setValueAtTime(depth * 1200, ctx2.currentTime);
+          lfo.connect(amount);
+          amount.connect(node.detune);
+          lfo.start(start);
+          filterPhase ?? (filterPhase = (time = ctx2.currentTime) => time < start ? void 0 : (time - start) * rate % 1);
+          if (synced) {
+            tempoHandlers.push((scheduledUntil, mark) => {
+              lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
+              if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
+            });
+          }
+          lfoNodes.push(lfo);
+          nodesToClean.push(amount);
         }
-        lfoNodes.push(lfo);
-        nodesToClean.push(amount);
+        head.connect(node);
+        head = node;
+        nodesToClean.push(node);
       }
-      insertHead.connect(fNode);
-      insertHead = fNode;
-      nodesToClean.push(fNode);
-    }
-    if (crushConfig && typeof ctx2.createWaveShaper === "function") {
-      const wsNode = ctx2.createWaveShaper();
-      const bits = crushConfig.bits !== void 0 ? crushConfig.bits : 8;
-      const drive = crushConfig.drive !== void 0 ? crushConfig.drive : 0;
-      wsNode.curve = generateBitcrushCurve(bits, drive);
-      wsNode.oversample = "none";
-      insertHead.connect(wsNode);
-      insertHead = wsNode;
-      nodesToClean.push(wsNode);
-    }
-    insertHead.connect(destination);
+      if (crushed && crushConfig && typeof ctx2.createWaveShaper === "function") {
+        const node = ctx2.createWaveShaper();
+        node.curve = generateBitcrushCurve(crushConfig.bits ?? 8, crushConfig.drive ?? 0);
+        node.oversample = "none";
+        head.connect(node);
+        head = node;
+        nodesToClean.push(node);
+      }
+      head.connect(destination);
+      return input;
+    };
     let delayInput = null;
     if (delayConfig && typeof ctx2.createDelay === "function") {
       delayInput = ctx2.createGain();
@@ -19670,67 +19515,28 @@ var __RuneWeb = (() => {
       chorusWet.connect(destination);
       nodesToClean.push(cd, lfoGain, chorusWet);
     }
-    const masterInput = ctx2.createGain();
-    masterInput.gain.setValueAtTime(1, ctx2.currentTime);
-    masterInput.connect(dryBus);
-    nodesToClean.push(masterInput);
+    const masterInput = insertInput(amountFor("", "filter", filterConfig) > 0, amountFor("", "crush", crushConfig) > 0);
     const channelGains = {};
-    for (const ch of channels2) {
-      const cg = ctx2.createGain();
-      cg.gain.setValueAtTime(1, ctx2.currentTime);
-      cg.connect(dryBus);
-      nodesToClean.push(cg);
-      const chFx = trackFx[ch] || {};
-      if (delayInput) {
-        let dSend = 0;
-        if (chFx.delay !== void 0) {
-          dSend = chFx.delay;
-        } else if (delayConfig?.tracks) {
-          dSend = delayConfig.tracks.includes(ch) ? 1 : 0;
-        } else {
-          dSend = isPercussionLane(ch) || ch === "bass" ? 0 : 1;
-        }
-        if (dSend > 0) {
-          const sg = ctx2.createGain();
-          sg.gain.setValueAtTime(dSend, ctx2.currentTime);
-          cg.connect(sg);
-          sg.connect(delayInput);
-          nodesToClean.push(sg);
-        }
+    for (const channel of channels2) {
+      const gain = ctx2.createGain();
+      gain.connect(insertInput(amountFor(channel, "filter", filterConfig) > 0, amountFor(channel, "crush", crushConfig) > 0));
+      nodesToClean.push(gain);
+      const sends = [
+        { name: "delay", input: delayInput, config: delayConfig },
+        { name: "reverb", input: revInput, config: reverbConfig },
+        { name: "chorus", input: chorusInput, config: chorusConfig }
+      ];
+      for (const { name: name2, input, config } of sends) {
+        if (!input) continue;
+        const amount = amountFor(channel, name2, config);
+        if (amount <= 0) continue;
+        const send = ctx2.createGain();
+        send.gain.setValueAtTime(amount, ctx2.currentTime);
+        gain.connect(send);
+        send.connect(input);
+        nodesToClean.push(send);
       }
-      if (revInput) {
-        let rSend = 0;
-        if (chFx.reverb !== void 0) {
-          rSend = chFx.reverb;
-        } else if (reverbConfig?.tracks) {
-          rSend = reverbConfig.tracks.includes(ch) ? 1 : 0;
-        } else {
-          rSend = ch === "bass" ? 0.05 : isPercussionLane(ch) ? 0.25 : 1;
-        }
-        if (rSend > 0) {
-          const sg = ctx2.createGain();
-          sg.gain.setValueAtTime(rSend, ctx2.currentTime);
-          cg.connect(sg);
-          sg.connect(revInput);
-          nodesToClean.push(sg);
-        }
-      }
-      if (chorusInput) {
-        let cSend = 0;
-        if (chFx.chorus !== void 0) {
-          cSend = chFx.chorus;
-        } else {
-          cSend = isPercussionLane(ch) || ch === "bass" ? 0 : 0.8;
-        }
-        if (cSend > 0) {
-          const sg = ctx2.createGain();
-          sg.gain.setValueAtTime(cSend, ctx2.currentTime);
-          cg.connect(sg);
-          sg.connect(chorusInput);
-          nodesToClean.push(sg);
-        }
-      }
-      channelGains[ch] = cg;
+      channelGains[channel] = gain;
     }
     const cleanup = () => {
       for (const lfo of lfoNodes) {
@@ -19755,8 +19561,67 @@ var __RuneWeb = (() => {
       channelGains,
       lfoNodes,
       filterPhase,
-      syncFilterTempo,
+      syncFilterTempo: (until, mark) => tempoHandlers.forEach((update) => update(until, mark)),
       cleanup
+    };
+  }
+  function createMusicRouting(ctx2, destination, channels2) {
+    const outputs = Object.fromEntries(channels2.map((channel) => [channel, ctx2.createGain()]));
+    const postMix = ctx2.createGain();
+    let trackBus = null;
+    let masterBus = null;
+    let lastTracks;
+    let lastMaster;
+    function apply(def, start, clock) {
+      const timing = { start, bpm: clock.tempoAt(start) };
+      const trackKey = JSON.stringify([
+        def.effects,
+        def.track_effects,
+        def.filter,
+        def.crush,
+        def.delay,
+        def.reverb,
+        def.chorus
+      ]);
+      const masterKey = JSON.stringify(def.master_effects ?? null);
+      const changes = clock.pendingTempoChanges(start);
+      const syncPending = (bus) => {
+        for (const mark of changes) bus?.syncFilterTempo?.(mark.time - 1e-6, mark);
+      };
+      if (masterKey !== lastMaster) {
+        const next2 = buildMusicEffectsBus(ctx2, { effects: def.master_effects }, ["master"], destination, timing);
+        syncPending(next2);
+        postMix.disconnect();
+        postMix.connect(next2?.channelGains.master ?? destination);
+        masterBus?.cleanup();
+        masterBus = next2;
+        lastMaster = masterKey;
+      }
+      if (trackKey !== lastTracks) {
+        const next2 = buildMusicEffectsBus(ctx2, def, channels2, postMix, timing);
+        syncPending(next2);
+        for (const [channel, input] of Object.entries(outputs)) {
+          input.disconnect();
+          input.connect(next2?.channelGains[channel] ?? postMix);
+        }
+        trackBus?.cleanup();
+        trackBus = next2;
+        lastTracks = trackKey;
+      }
+    }
+    return {
+      outputs,
+      apply,
+      syncFilterTempo(until, mark) {
+        trackBus?.syncFilterTempo?.(until, mark);
+        masterBus?.syncFilterTempo?.(until, mark);
+      },
+      cleanup() {
+        for (const input of Object.values(outputs)) input.disconnect();
+        postMix.disconnect();
+        trackBus?.cleanup();
+        masterBus?.cleanup();
+      }
     };
   }
   function startMusicAtBeat(ctx2, trackName, startBeat, startTime = ctx2.currentTime + 0.05, fade = 0) {
@@ -19782,9 +19647,12 @@ var __RuneWeb = (() => {
       musicMasterGain.gain.setValueAtTime(musicVolume, ctx2.currentTime);
     }
     musicMasterGain.connect(audioOutput(ctx2));
-    const def = registeredMusic[trackName];
-    musicEffectsBus = def ? buildMusicEffectsBus(ctx2, def, Object.keys(tracksState), musicMasterGain, { start: startTime, bpm: musicTempoBpm }) : null;
     musicClock = new MusicClock(startTime, musicTempoBpm, beat);
+    musicRouting = createMusicRouting(ctx2, musicMasterGain, Object.keys(tracksState));
+    musicRouting.apply(registeredMusic[trackName], startTime, musicClock);
+    for (const [channel, track] of Object.entries(tracksState)) {
+      if (track.muted) musicRouting.outputs[channel].gain.setValueAtTime(0, ctx2.currentTime);
+    }
     audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
     audioSync.onPlay({ ...timing, track: trackName, tempo: musicTempoBpm, startTime, startBeat: beat, clock: musicClock });
     scheduleMusicTicks();
@@ -19816,7 +19684,7 @@ var __RuneWeb = (() => {
     let timer;
     function dispose() {
       clearTimeout(timer);
-      outgoing.effects?.cleanup();
+      outgoing.routing?.cleanup();
       outgoing.gain.disconnect();
       clearFadingMusic = void 0;
     }
@@ -19828,10 +19696,8 @@ var __RuneWeb = (() => {
     clearFadingMusic = dispose;
   }
   function disconnectMusicGain() {
-    if (musicEffectsBus) {
-      musicEffectsBus.cleanup();
-      musicEffectsBus = null;
-    }
+    musicRouting?.cleanup();
+    musicRouting = null;
     if (!musicMasterGain) return;
     musicMasterGain.disconnect();
     musicMasterGain = null;
@@ -19860,7 +19726,7 @@ var __RuneWeb = (() => {
     if (audioCtx && activeMusicTrackName && !isMusicPaused) {
       const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;
       const mark = musicClock?.changeAfter(bpm, scheduledUntil);
-      musicEffectsBus?.syncFilterTempo?.(scheduledUntil, mark);
+      musicRouting?.syncFilterTempo(scheduledUntil, mark);
     }
   }
   function setMusicVolume(vol) {
@@ -19870,11 +19736,34 @@ var __RuneWeb = (() => {
       musicMasterGain.gain.setValueAtTime(musicVolume, audioCtx.currentTime);
     }
   }
-  function setTrackInstrument(channel, instrument, includeStudioLayers = false) {
-    for (const [name2, track] of Object.entries(tracksState)) {
-      if (name2 === channel || includeStudioLayers && name2.startsWith(channel + "_studio_")) {
-        track.instrument = instrument;
-      }
+  function setMusicEffects(tracks, master, sends) {
+    if (!activeMusicTrackName) return;
+    const current = registeredMusic[activeMusicTrackName];
+    const definition = {
+      ...current,
+      effects: tracks,
+      master_effects: master,
+      track_effects: sends,
+      reverb: null,
+      delay: null,
+      filter: null,
+      crush: null,
+      chorus: null
+    };
+    registeredMusic[activeMusicTrackName] = definition;
+    if (audioCtx && musicClock) musicRouting?.apply(definition, audioCtx.currentTime, musicClock);
+  }
+  function setTrackInstrument(channel, instrument, voice) {
+    if (Object.prototype.hasOwnProperty.call(tracksState, channel)) {
+      if (voice) validateVoice(voice);
+      tracksState[channel].instrument = instrument;
+      tracksState[channel].voice = voice;
+    }
+  }
+  function setTrackMute(channel, muted) {
+    if (tracksState[channel]) {
+      tracksState[channel].muted = muted;
+      if (audioCtx) musicRouting?.outputs[channel]?.gain.setValueAtTime(muted ? 0 : 1, audioCtx.currentTime);
     }
   }
   function scheduleMusicTicks() {
@@ -19885,7 +19774,7 @@ var __RuneWeb = (() => {
     const { totalBeats: songTotalBeats } = musicTiming(activeMusicTrackName);
     let allFinished = true;
     for (const [trackKey, track] of Object.entries(tracksState)) {
-      if (!track || !track.events.length || track.muted) continue;
+      if (!track || !track.events.length) continue;
       while (true) {
         if (track.index >= track.events.length) {
           if (musicLoop) {
@@ -19903,9 +19792,9 @@ var __RuneWeb = (() => {
         const event = track.events[track.index];
         const remainingBeats = event.beats - (track.elapsedInNote ?? 0);
         const eventDurationSec = clock.timeAt(track.nextBeat + remainingBeats) - eventTime;
-        if (!event.isRest && eventTime >= ctx2.currentTime - 0.05) {
-          const targetDest = musicEffectsBus ? musicEffectsBus.channelGains[trackKey] || musicEffectsBus.masterInput : musicMasterGain;
-          scheduleTrackNote(ctx2, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument);
+        if (!track.muted && !event.isRest && eventTime >= ctx2.currentTime - 0.05) {
+          const targetDest = musicRouting?.outputs[trackKey] ?? musicMasterGain;
+          scheduleTrackNote(ctx2, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument, track.voice);
         }
         track.nextBeat += remainingBeats;
         track.elapsedInNote = 0;
@@ -19919,14 +19808,16 @@ var __RuneWeb = (() => {
       stopMusic();
     }
   }
-  function auditionMusicNote(note, instrument) {
+  function auditionMusicNote(note, instrument, voice, bpm) {
     if (audioMuted) return;
     const event = parseTrackPattern(note)[0];
     if (!event || event.isRest) return;
     const ctx2 = getAudioContext();
-    if (ctx2) playTrackNote(ctx2, "", event, ctx2.currentTime, 0.24, audioOutput(ctx2), instrument);
+    if (!ctx2) return;
+    if (voice) validateVoice(voice);
+    playTrackNote(ctx2, "", event, ctx2.currentTime, 0.24, audioOutput(ctx2), instrument, voice, bpm);
   }
-  function scheduleTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride) {
+  function scheduleTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride) {
     audioSync.enqueueNote({
       channel,
       stepId: event.stepId ?? -1,
@@ -19936,13 +19827,13 @@ var __RuneWeb = (() => {
       beat: 0,
       bar: 1
     });
-    playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride);
+    playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride);
     if (instrumentOverride?.startsWith("voice:") && activeMusicTrackName) {
-      const voice = registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()] ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
+      const voice = voiceOverride ?? registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()] ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
       if (voice) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + voice.envelope.release + 5e-3);
     }
   }
-  function playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride) {
+  function playTrackNote(ctx2, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride, bpm = musicClock?.tempoAt(time) ?? musicTempoBpm) {
     const isDrumChannel = channel === "drums" || instrumentOverride === "drums" || event.isDrum;
     const pitchesToPlay = event.pitches && event.pitches.length > 0 ? event.pitches : [event.pitch];
     const chordGainMultiplier = 1 / Math.sqrt(Math.max(1, pitchesToPlay.length));
@@ -19987,9 +19878,9 @@ var __RuneWeb = (() => {
       const inst = instrumentOverride || (channel === "bass" ? "triangle" : "square");
       if (inst.startsWith("voice:")) {
         const name2 = inst.slice(6).toLowerCase();
-        const voice = (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name2] : void 0) ?? registeredVoices.get(name2);
+        const voice = voiceOverride ?? (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name2] : void 0) ?? registeredVoices.get(name2);
         if (!voice) throw new Error(`Unknown music voice: ${name2}`);
-        playModeledVoice(ctx2, voice, freq, time, durationSec, destination, chordGainMultiplier);
+        playModeledVoice(ctx2, voice, freq, time, durationSec, destination, chordGainMultiplier, bpm);
         continue;
       }
       const osc = ctx2.createOscillator();
@@ -20014,11 +19905,11 @@ var __RuneWeb = (() => {
           gain.gain.setValueAtTime(sustainLevel, sustainEnd);
           gain.gain.exponentialRampToValueAtTime(1e-3, time + durationSec);
         }
-        const filter = ctx2.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(Math.min(9e3, freq * (inst === "brass" ? 5 : 3)), time);
-        osc.connect(filter);
-        filter.connect(gain);
+        const filter2 = ctx2.createBiquadFilter();
+        filter2.type = "lowpass";
+        filter2.frequency.setValueAtTime(Math.min(9e3, freq * (inst === "brass" ? 5 : 3)), time);
+        osc.connect(filter2);
+        filter2.connect(gain);
         gain.connect(destination);
         osc.start(time);
         osc.stop(time + (isBell ? length : durationSec) + 0.015);
@@ -20104,15 +19995,15 @@ var __RuneWeb = (() => {
     }
     const noise2 = ctx2.createBufferSource();
     noise2.buffer = buffer;
-    const filter = ctx2.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(Math.max(20, filterStart), now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
+    const filter2 = ctx2.createBiquadFilter();
+    filter2.type = filterType;
+    filter2.frequency.setValueAtTime(Math.max(20, filterStart), now);
+    filter2.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), now + duration);
     const gain = ctx2.createGain();
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(1e-3, now + duration);
-    noise2.connect(filter);
-    filter.connect(gain);
+    noise2.connect(filter2);
+    filter2.connect(gain);
     gain.connect(destination);
     noise2.start(now);
     noise2.stop(now + duration + 0.01);
@@ -20122,13 +20013,6 @@ var __RuneWeb = (() => {
   var scheduleIntervalMs = 20;
   var scheduleAhead = 0.15;
   var minimumLeadTime = 5e-3;
-  function presentationTime(audio) {
-    const marker = audio.getOutputTimestamp?.();
-    if (marker?.performanceTime && marker.contextTime !== void 0) {
-      return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1e3);
-    }
-    return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
-  }
   var AudioPreview = class {
     constructor() {
       this.bus = null;
@@ -20140,6 +20024,7 @@ var __RuneWeb = (() => {
       this.scheduled = 0;
       this.frame = 0;
       this.outputGain = 1;
+      this.bpm = 120;
       this.scopeId = "";
       this.effectsKey = "";
       document.addEventListener("visibilitychange", () => {
@@ -20162,6 +20047,7 @@ var __RuneWeb = (() => {
       const audio = getAudioContext();
       if (!audio) return;
       this.scopeId = scopeId;
+      this.bpm = bpm;
       this.outputGain = Math.max(0, Math.min(Number.isFinite(gain) ? gain : 1, 1));
       if (!this.analyser) {
         this.analyser = audio.createAnalyser();
@@ -20203,7 +20089,7 @@ var __RuneWeb = (() => {
     hit(audio, note, time, gate, loop = false) {
       if (this.muted.has(note.channel)) return;
       validateVoice(note.voice);
-      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop));
+      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop), 1, this.bpm);
     }
     note(note, gate) {
       const audio = getAudioContext();
@@ -20214,7 +20100,7 @@ var __RuneWeb = (() => {
       const audio = getAudioContext();
       if (!audio) return;
       validateVoice(note.voice);
-      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42));
+      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42, this.bpm));
     }
     release(id) {
       this.held.get(id)?.();
@@ -20251,10 +20137,12 @@ var __RuneWeb = (() => {
       const paintClock = () => {
         const active2 = this.sequence;
         if (!active2) return;
-        const at = presentationTime(audio);
-        const position2 = Math.floor((at - this.origin) / duration);
-        const step = position2 < 0 ? -1 : position2 % active2.steps.length;
-        const phase = this.bus?.filterPhase?.(at);
+        const at = audioPresentationTime(audio);
+        const position = Math.floor((at - this.origin) / duration);
+        const step = position < 0 ? -1 : position % active2.steps.length;
+        const voiceLfo = active2.steps[step]?.find((note) => note.voice.effects?.filter.lfo)?.voice.effects?.filter.lfo;
+        const stepStart = this.origin + position * duration;
+        const phase = this.bus?.filterPhase?.(at) ?? (voiceLfo ? (at - stepStart) * filterLfoRate(voiceLfo, active2.bpm) % 1 : void 0);
         this.clockFrame = requestAnimationFrame(paintClock);
         if (sequence.clock) {
           if (step !== prior) {
@@ -21082,11 +20970,11 @@ var __RuneWeb = (() => {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (position2) => withContext(context, () => deliver2(onSuccess, {
-        latitude: position2.coords.latitude,
-        longitude: position2.coords.longitude,
-        accuracy: position2.coords.accuracy,
-        timestamp: position2.timestamp
+      (position) => withContext(context, () => deliver2(onSuccess, {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+        timestamp: position.timestamp
       }, locals)),
       (error) => withContext(context, () => report(onError, failure(error), locals)),
       { enableHighAccuracy: false, timeout: 1e4, maximumAge: 6e4 }
@@ -21397,15 +21285,15 @@ var __RuneWeb = (() => {
   var GLASS_TINT = 15780225;
   var FALLBACK_HAZE = 4798522;
   function viewOf(camera, dirX, dirY, fov, rowOrigin) {
-    const pitch2 = (camera.pitch ?? 0) * Math.PI / 180;
+    const pitch = (camera.pitch ?? 0) * Math.PI / 180;
     return {
       x: camera.x,
       y: camera.y,
       z: camera.height ?? 0.5,
       dirX,
       dirY,
-      cp: Math.cos(pitch2),
-      sp: Math.sin(pitch2),
+      cp: Math.cos(pitch),
+      sp: Math.sin(pitch),
       fov,
       rowOrigin
     };
@@ -21426,12 +21314,12 @@ var __RuneWeb = (() => {
     const length = horizontal ? width : height;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const i = y * width + x, position2 = horizontal ? x : y;
-        const a = position2 > 1 ? source[i - 2 * stride] : 0;
-        const b = position2 > 0 ? source[i - stride] : 0;
+        const i = y * width + x, position = horizontal ? x : y;
+        const a = position > 1 ? source[i - 2 * stride] : 0;
+        const b = position > 0 ? source[i - stride] : 0;
         const c = source[i];
-        const d = position2 + 1 < length ? source[i + stride] : 0;
-        const e = position2 + 2 < length ? source[i + 2 * stride] : 0;
+        const d = position + 1 < length ? source[i + stride] : 0;
+        const e = position + 2 < length ? source[i + 2 * stride] : 0;
         const rb = (a & 16711935) + 2 * (b & 16711935) + 4 * (c & 16711935) + 2 * (d & 16711935) + (e & 16711935) >>> 0;
         const green = ((a >>> 8 & 255) + 2 * (b >>> 8 & 255) + 4 * (c >>> 8 & 255) + 2 * (d >>> 8 & 255) + (e >>> 8 & 255)) / 10;
         target[i] = (rb & 65535) / 10 | (green | 0) << 8 | ((rb >>> 16) / 10 | 0) << 16;
@@ -21440,8 +21328,8 @@ var __RuneWeb = (() => {
   }
   function makeGlass(thing, size) {
     const angle = (thing.angle ?? 0) * Math.PI / 180;
-    const pitch2 = (thing.pitch ?? 0) * Math.PI / 180;
-    const c = Math.cos(angle), s = Math.sin(angle), cp = Math.cos(pitch2), sp = Math.sin(pitch2);
+    const pitch = (thing.pitch ?? 0) * Math.PI / 180;
+    const c = Math.cos(angle), s = Math.sin(angle), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const scale = thing.scale ?? 1;
     return {
       x: thing.x,
@@ -21775,8 +21663,8 @@ var __RuneWeb = (() => {
     }
     if (dissolve === 1) return;
     const angle = (instance.angle ?? 0) * Math.PI / 180;
-    const eye = camera.height ?? 0.5, pitch2 = (camera.pitch ?? 0) * Math.PI / 180;
-    const cp = Math.cos(pitch2), sp = Math.sin(pitch2);
+    const eye = camera.height ?? 0.5, pitch = (camera.pitch ?? 0) * Math.PI / 180;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const c = Math.cos(angle), s = Math.sin(angle);
     const tilt = instance.axisTilt ?? (instance.pitch ?? 0) * Math.PI / 180, axialScale = instance.axialScale ?? 1;
     const oriented = tilt !== 0 || axialScale !== 1;
@@ -22033,11 +21921,11 @@ var __RuneWeb = (() => {
   }
   function buildCamera(yawDeg, pitchDeg, distance, targetZ, width, height) {
     const yaw = yawDeg * Math.PI / 180;
-    const pitch2 = pitchDeg * Math.PI / 180;
+    const pitch = pitchDeg * Math.PI / 180;
     const dirX = Math.cos(yaw);
     const dirY = Math.sin(yaw);
-    const cp = Math.cos(pitch2);
-    const sp = Math.sin(pitch2);
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
     const aspect = width / Math.max(1, height);
     const fovScale = FOV_SCALE * (aspect / (16 / 10));
     return {
@@ -22374,10 +22262,10 @@ var __RuneWeb = (() => {
     const width = Math.max(80, Math.min(1920, Math.round(scene.width ?? 320)));
     const height = Math.max(60, Math.min(1200, Math.round(scene.height ?? 200)));
     const yaw = camOverride?.yaw ?? scene.camera?.yaw ?? -135;
-    const pitch2 = camOverride?.pitch ?? scene.camera?.pitch ?? -24;
+    const pitch = camOverride?.pitch ?? scene.camera?.pitch ?? -24;
     const zoom = camOverride?.zoom ?? scene.camera?.zoom ?? 4.2;
     const targetZ = scene.camera?.target_z ?? 0.85;
-    const cam = buildCamera(yaw, pitch2, zoom, targetZ, width, height);
+    const cam = buildCamera(yaw, pitch, zoom, targetZ, width, height);
     const cx = 2 * px / width - 1;
     const v = ((height >> 1) - py - 0.5) / height;
     const rxWorld = cam.dirX * cam.cp - cam.dirY * cam.fovScale * cx - cam.dirX * cam.sp * v;
@@ -23060,7 +22948,7 @@ var __RuneWeb = (() => {
   // src/statement.ts
   var previews = /* @__PURE__ */ new WeakMap();
   function browserAction(s, locals) {
-    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|focus)\((.*)\)$/.exec(s);
+    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|scroll[.]reveal|pointer[.]capture|focus)\((.*)\)$/.exec(s);
     if (!match) return false;
     const scope = buildScope(locals, s);
     const args = match[3].trim() ? splitTopLevel2(match[3], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
@@ -23072,6 +22960,27 @@ var __RuneWeb = (() => {
         input.value = "";
         const send = (result) => withContext(context, () => context.app.invokeAction(String(args[1]), [result, args[2]]));
         void file.text().then(send, () => send(null));
+      }
+      return true;
+    }
+    if (match[1] === "scroll.reveal") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => {
+        const container = document.getElementById(String(args[0]));
+        if (!container) return;
+        const anchor = container.querySelector(String(args[1]));
+        const fraction = Math.min(1, Math.max(0, Number(args[2]) || 0));
+        const top = anchor ? container.scrollTop + anchor.getBoundingClientRect().top - container.getBoundingClientRect().top : Number(args[3]) || 0;
+        container.scrollTop = top - container.clientHeight * fraction;
+      });
+      return true;
+    }
+    if (match[1] === "pointer.capture") {
+      const element = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
+      const id = Number(args[1]);
+      try {
+        element?.setPointerCapture?.(id);
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
       }
       return true;
     }
@@ -23373,6 +23282,30 @@ var __RuneWeb = (() => {
         if (!isNaN(val)) setMusicVolume(val);
         return true;
       }
+      if (trimmed.startsWith("music.effects(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [track, master, sends] = splitTopLevel2(trimmed.slice("music.effects(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setMusicEffects(track, master, sends);
+        return true;
+      }
+      if (trimmed.startsWith("music.mute(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [channel, muted] = splitTopLevel2(trimmed.slice("music.mute(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setTrackMute(String(channel), muted === true);
+        return true;
+      }
+      if (trimmed.startsWith("music.instrument(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [channel, instrument, voice] = splitTopLevel2(trimmed.slice("music.instrument(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setTrackInstrument(String(channel), String(instrument), voice);
+        return true;
+      }
+      if (trimmed.startsWith("music.audition(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [note, instrument, voice, bpm] = splitTopLevel2(trimmed.slice("music.audition(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        auditionMusicNote(String(note), String(instrument), voice, typeof bpm === "number" && Number.isFinite(bpm) && bpm > 0 ? bpm : void 0);
+        return true;
+      }
       if (trimmed.startsWith("music.compose(") || trimmed.startsWith("music.register(")) {
         const inner = trimmed.slice(trimmed.indexOf("(") + 1, -1);
         const parts = splitTopLevel2(inner, ",");
@@ -23385,8 +23318,6 @@ var __RuneWeb = (() => {
           const timeSig = parts.length > 5 ? String(evaluateExpression2(parts[5], buildScope(locals, trimmed))) : "4/4";
           const state = ctx().app.state;
           const songBars = Number(state.bars) || 4;
-          const locked = state.studio_fixed_bars === true;
-          const studioParts = locked ? studioSongParts(state, studioBarTicks(timeSig), songBars) : void 0;
           registerMusic({
             [name2]: {
               music_type: "8bit",
@@ -23395,13 +23326,9 @@ var __RuneWeb = (() => {
               bars: songBars,
               loop_track: true,
               volume: 0.2,
-              lead: studioParts?.lead[0] ?? lead,
-              bass: studioParts?.bass[0] ?? bass,
-              drums: studioParts?.drums[0] ?? drums,
-              ...studioParts ? {
-                tracks: { chords: studioParts.chords[0], ...studioParts.layers },
-                instruments: studioParts.instruments
-              } : {}
+              lead,
+              bass,
+              drums
             }
           });
         }
@@ -23465,10 +23392,8 @@ var __RuneWeb = (() => {
         syncSequencerState(state);
         const step = state.active_steps.find((s) => s.id === id);
         if (step && !step.is_bar && !step.is_rest) {
-          state.selected_note = state.studio_fixed_bars === true ? step.chord_notes[0] : step.note;
-          if (state.studio_fixed_bars === true) {
-            auditionStudioNote(state, voice, String(state.selected_note));
-          } else if (step.is_chord && step.chord_notes && step.chord_notes.length > 0) {
+          state.selected_note = step.note;
+          if (step.is_chord && step.chord_notes && step.chord_notes.length > 0) {
             for (const cn of step.chord_notes) {
               if (voice === "drums" || ["kick", "snare", "hihat"].includes(cn)) {
                 playSound("drum_" + cn);
@@ -23491,16 +23416,6 @@ var __RuneWeb = (() => {
         if (typeof ctx().app.render === "function") {
           ctx().app.render();
         }
-      }
-      return true;
-    }
-    if (trimmed.startsWith("music.edit_steps(") && trimmed.endsWith(")")) {
-      const state = ctx().app.state;
-      if (state.studio_fixed_bars === true) {
-        const scope = buildScope(locals, trimmed);
-        const args = splitTopLevel2(trimmed.slice("music.edit_steps(".length, -1), ",");
-        const [kind, first, second] = args.map((arg) => evaluateExpression2(arg, scope));
-        editStudioSequence(state, String(kind), first, second);
       }
       return true;
     }
@@ -24250,14 +24165,14 @@ var __RuneWeb = (() => {
     "snare": 1,
     "kick": 2
   };
-  function getPitchRow(pitch2, isDrum) {
+  function getPitchRow(pitch, isDrum) {
     if (isDrum) {
-      const p = pitch2.toLowerCase();
+      const p = pitch.toLowerCase();
       if (p.includes("hihat") || p.includes("crash")) return 0;
       if (p.includes("snare") || p.includes("tom")) return 1;
       return 2;
     }
-    const clean = pitch2.toUpperCase().trim();
+    const clean = pitch.toUpperCase().trim();
     if (clean in PITCH_ROWS) return PITCH_ROWS[clean];
     const match = clean.match(/^([A-G][#B]?)([0-8])$/);
     if (match) {
@@ -24269,7 +24184,7 @@ var __RuneWeb = (() => {
     }
     return 12;
   }
-  function parseTrackToSteps(scoreStr, selectedIdx, timeSignature = "4/4", selectedBar = 0, fixedBars = false) {
+  function parseTrackToSteps(scoreStr, selectedIdx, timeSignature = "4/4", selectedBar = 0) {
     if (!scoreStr) return [];
     const tokens2 = String(scoreStr).trim().split(/\s+/).filter(Boolean);
     const steps = [];
@@ -24311,27 +24226,27 @@ var __RuneWeb = (() => {
         stepInBar = 1;
         continue;
       }
-      let pitch2 = raw;
+      let pitch = raw;
       let dur = ":8";
       let isChord = false;
       let chordNotes = [];
       if (raw.startsWith("[") && raw.includes("]")) {
         const closeIdx = raw.indexOf("]");
-        pitch2 = raw.slice(1, closeIdx);
+        pitch = raw.slice(1, closeIdx);
         const after = raw.slice(closeIdx + 1);
         dur = after.startsWith(":") ? after : ":8";
         isChord = true;
-        chordNotes = pitch2.split(/[,+]/).map((s) => s.trim()).filter(Boolean);
+        chordNotes = pitch.split(/[,+]/).map((s) => s.trim()).filter(Boolean);
       } else {
         const colonIdx = raw.indexOf(":");
-        pitch2 = colonIdx !== -1 ? raw.slice(0, colonIdx) : raw;
+        pitch = colonIdx !== -1 ? raw.slice(0, colonIdx) : raw;
         dur = colonIdx !== -1 ? raw.slice(colonIdx) : ":8";
-        if (pitch2.includes("+")) {
+        if (pitch.includes("+")) {
           isChord = true;
-          chordNotes = pitch2.split("+").map((s) => s.trim()).filter(Boolean);
+          chordNotes = pitch.split("+").map((s) => s.trim()).filter(Boolean);
         }
       }
-      const isRest = pitch2 === "-" || pitch2.toLowerCase() === "rest";
+      const isRest = pitch === "-" || pitch.toLowerCase() === "rest";
       let lenLabel = "1/8";
       let beats = 0.5;
       if (dur === ":16") {
@@ -24348,22 +24263,19 @@ var __RuneWeb = (() => {
         beats = 2;
       } else if (dur === ":1") {
         lenLabel = "1/1";
-        beats = fixedBars ? 4 : beatsPerBar;
-      } else if (fixedBars) {
-        beats = 4 / Number(dur.slice(1));
-        lenLabel = Math.round(beats * 4) + "/16";
+        beats = beatsPerBar;
       }
       let pitchClass = "step-note";
       if (isRest) pitchClass = "step-rest";
       else if (isChord) pitchClass = "step-chord";
-      else if (pitch2.includes("2") || pitch2.includes("1")) pitchClass = "step-bass";
-      else if (pitch2.includes("3")) pitchClass = "step-mid-low";
-      else if (pitch2.includes("4")) pitchClass = "step-mid";
-      else if (pitch2.includes("5")) pitchClass = "step-high";
-      else if (pitch2 === "kick") pitchClass = "step-kick";
-      else if (pitch2 === "snare") pitchClass = "step-snare";
-      else if (pitch2 === "hihat") pitchClass = "step-hihat";
-      const rootPitch = isChord && chordNotes.length > 0 ? chordNotes[0] : pitch2;
+      else if (pitch.includes("2") || pitch.includes("1")) pitchClass = "step-bass";
+      else if (pitch.includes("3")) pitchClass = "step-mid-low";
+      else if (pitch.includes("4")) pitchClass = "step-mid";
+      else if (pitch.includes("5")) pitchClass = "step-high";
+      else if (pitch === "kick") pitchClass = "step-kick";
+      else if (pitch === "snare") pitchClass = "step-snare";
+      else if (pitch === "hihat") pitchClass = "step-hihat";
+      const rootPitch = isChord && chordNotes.length > 0 ? chordNotes[0] : pitch;
       const isDrumPitch = ["kick", "snare", "hihat", "crash", "tom"].includes(rootPitch.toLowerCase());
       const row = getPitchRow(rootPitch, isDrumPitch);
       const rowHeight = isDrumPitch ? 48 : 28;
@@ -24371,14 +24283,14 @@ var __RuneWeb = (() => {
       const totalLeft = Math.round(totalBeatOffset * 120);
       const barLeft = Math.round(currentBeatInBar * 120);
       const matrixLeft = selectedBar > 0 ? barLeft : totalLeft;
-      const matrixWidth = Math.max(fixedBars ? 1 : 34, Math.round(beats * 120) - 4);
+      const matrixWidth = Math.max(34, Math.round(beats * 120) - 4);
       const stripWidth = Math.max(54, Math.round(beats * 140));
-      const displayNote = isRest ? "REST" : isChord ? pitch2.startsWith("[") ? pitch2 : `[${pitch2}]` : pitch2;
+      const displayNote = isRest ? "REST" : isChord ? pitch.startsWith("[") ? pitch : `[${pitch}]` : pitch;
       steps.push({
         id: i,
         raw,
         note: displayNote,
-        chord_notes: isChord ? chordNotes : [pitch2],
+        chord_notes: isChord ? chordNotes : [pitch],
         duration: dur,
         len_label: lenLabel,
         beats,
@@ -24410,230 +24322,377 @@ var __RuneWeb = (() => {
     }
     return steps;
   }
-  var STUDIO_VOICES = ["lead", "bass", "chords", "drums"];
-  var STUDIO_PITCHES = Object.keys(PITCH_ROWS).filter((pitch2) => /^[A-G]#?\d$/.test(pitch2)).sort((a, b) => PITCH_ROWS[a] - PITCH_ROWS[b]);
-  var DRUM_PITCHES = ["hihat", "snare", "kick"];
-  function studioSongParts(state, barTicks, bars) {
-    const voicePatterns = (voice) => studioTrackPatterns(String(state[voice + "_track"] || ""), barTicks, bars);
-    const lead = voicePatterns("lead");
-    const bass = voicePatterns("bass");
-    const chords = voicePatterns("chords");
-    const drums = voicePatterns("drums");
-    const layers = {};
-    const instruments = {};
-    for (const [voice, patterns] of Object.entries({ lead, bass, chords, drums })) {
-      const instrument = String(state[voice + "_instrument"]);
-      instruments[voice] = instrument;
-      for (let lane = 1; lane < patterns.length; lane++) {
-        const name2 = voice + "_studio_" + lane;
-        layers[name2] = patterns[lane];
-        instruments[name2] = instrument;
-      }
-    }
-    return { lead, bass, chords, drums, layers, instruments };
-  }
   function syncSequencerState(state) {
     const voice = String(state.active_voice || "lead");
-    const timeSignature = String(state.time_signature || "4/4");
-    const selectedBar = Number(state.selected_bar ?? 0);
-    const selectedId = Number(state.selected_step_id ?? -1);
     const score = String(state[voice + "_track"] || "");
-    if (state.studio_fixed_bars !== true) {
-      state.active_steps = parseTrackToSteps(score, selectedId, timeSignature, selectedBar);
-      return;
-    }
-    state.active_instrument = state[voice + "_instrument"];
-    if (state.studio_selection_count) {
-      state.studio_selected_notes = {};
-      state.studio_selection_count = 0;
-    }
-    const barTicks = studioBarTicks(timeSignature);
-    const bars = Number(state.bars) || 1;
-    const parts = studioSongParts(state, barTicks, bars);
-    const patterns = parts[voice] ?? parts.lead;
-    const steps = patterns.flatMap(
-      (pattern, lane) => parseTrackToSteps(pattern, selectedId - lane * STUDIO_STEP_IDS_PER_VOICE, timeSignature, selectedBar, true).map((step) => ({ ...step, id: Number(step.id) + lane * STUDIO_STEP_IDS_PER_VOICE, lane }))
+    state.active_steps = parseTrackToSteps(
+      score,
+      Number(state.selected_step_id ?? -1),
+      String(state.time_signature || "4/4"),
+      Number(state.selected_bar ?? 0)
     );
-    state.studio_timeline_width = (selectedBar ? 1 : bars) * barTicks * STUDIO_TICK_WIDTH;
-    const stripTickWidth = STUDIO_STRIP_TICK_WIDTH;
-    state.studio_strip_width = (selectedBar ? 1 : bars) * barTicks * stripTickWidth;
-    state.studio_strip_height = patterns.length * 88 - 4;
-    for (const step of steps) {
-      step.strip_top = Number(step.lane) * 88;
-      step.strip_left = Math.round(Number(step.matrix_left) / STUDIO_TICK_WIDTH) * stripTickWidth;
-      if (step.is_bar) {
-        step.bar_num = Number(step.bar_num) + 1;
-        step.len_label = "BAR " + step.bar_num;
-        continue;
-      }
-      const tick = Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
-      const ticks = Math.round(Number(step.beats) * 4);
-      step.step_num = tick + 1;
-      step.strip_width = ticks * stripTickWidth - 4;
-      if (!step.is_rest) {
-        const limit = studioNoteLimit(steps, step, barTicks);
-        step.can_stretch = studioStretchTicks(ticks, 1, limit) > ticks;
-        step.can_shorten = ticks > 1;
-      }
-    }
-    state.active_steps = steps;
-    for (const channel of STUDIO_VOICES) {
-      state[channel + "_export"] = parts[channel][0];
-    }
-    state.layer_exports = Object.entries(parts.layers).map(([name2, pattern]) => "\n" + name2 + ":\n    " + pattern + "\n").join("");
-    state.export_instruments_body = JSON.stringify(parts.instruments).slice(1, -1);
   }
-  function studioNoteLimit(steps, step, barTicks) {
-    const start = Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH;
-    const next2 = steps.filter((other) => !other.is_bar && !other.is_rest && other.bar_num === step.bar_num && other.pitch_row === step.pitch_row).map((other) => Number(other.matrix_bar_left) / STUDIO_TICK_WIDTH).filter((tick) => tick > start);
-    return Math.min(barTicks, ...next2) - start;
+
+  // src/voice_source.ts
+  var defaultEnvelope = { attack: 0.01, decay: 0.08, sustain: 0.75, release: 0.12 };
+  var defaultModEnvelope = { attack: 0.01, decay: 0.24, sustain: 0.25, release: 0.18 };
+  var voiceFields = ["volume", "envelope", "envelopes", "filter", "vibrato", "fm", "modulator", "effects"];
+  function fields(raw, label, allowed) {
+    const value = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Voice ${label} must be an object`);
+    const object = value;
+    const unexpected = allowed && Object.keys(object).find((key2) => !allowed.includes(key2));
+    if (unexpected) throw new Error(`Unknown Voice ${label} property: ${unexpected}`);
+    return object;
   }
-  function auditionStudioNote(state, voice, note) {
-    auditionMusicNote(note, String(state[voice + "_instrument"]));
+  function numeric2(raw, label, fallback) {
+    if (raw === void 0 && fallback !== void 0) return fallback;
+    if (typeof raw === "string" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) raw = Number(raw);
+    if (typeof raw !== "number" || !Number.isFinite(raw)) throw new Error(`Voice ${label} must be numeric`);
+    return raw;
   }
-  function editStudioSequence(state, kind, first, second) {
-    const voice = String(state.active_voice || "lead");
-    if (kind === "audition") {
-      const note2 = String(first);
-      state.selected_note = note2;
-      auditionStudioNote(state, voice, note2);
-      return;
+  function envelope2(raw, defaults = defaultEnvelope) {
+    const object = raw === void 0 ? {} : fields(raw, "envelope", Object.keys(defaults));
+    return {
+      attack: numeric2(object.attack, "attack", defaults.attack),
+      decay: numeric2(object.decay, "decay", defaults.decay),
+      sustain: numeric2(object.sustain, "sustain", defaults.sustain),
+      release: numeric2(object.release, "release", defaults.release)
+    };
+  }
+  function filter(raw, effect = false) {
+    const object = fields(raw, "filter", ["type", "cutoff", "q", "start", "attack", "lfo", "frequency", "resonance"]);
+    return {
+      type: object.type ?? (effect ? "lowpass" : void 0),
+      cutoff: numeric2(object.cutoff ?? object.frequency, "filter cutoff", effect ? 4e3 : void 0),
+      q: numeric2(object.q ?? object.resonance, "filter q", 0.7),
+      attack: numeric2(object.attack, "filter attack", 0),
+      ...object.start === void 0 ? {} : { start: numeric2(object.start, "filter start") },
+      ...object.lfo === void 0 ? {} : { lfo: object.lfo }
+    };
+  }
+  function layer(line) {
+    if (typeof line !== "string") throw new Error("Voice layers must be text instructions");
+    const words = line.trim().split(/\s+/);
+    const kind = words.shift();
+    if (kind !== "noise" && kind !== "oscillator") throw new Error(`Unknown Voice layer: ${kind}`);
+    const wave = kind === "oscillator" ? words.shift() : void 0;
+    const attributes = /* @__PURE__ */ new Map();
+    for (const word of words) {
+      if (word.startsWith("#")) break;
+      const [key2, value, extra] = word.split("=");
+      if (!["level", "ratio", "detune", "envelope", "filter", "cutoff", "q"].includes(key2))
+        throw new Error(`Unknown Voice layer property: ${key2}`);
+      if (!value || extra !== void 0 || attributes.has(key2))
+        throw new Error(`Invalid or duplicate Voice layer property: ${key2}`);
+      attributes.set(key2, value);
     }
-    if (kind === "instrument") {
-      if (voice === "drums") return;
-      const instrument = String(first);
-      state[voice + "_instrument"] = instrument;
-      setTrackInstrument(voice, instrument, true);
-      syncSequencerState(state);
-      state.status_message = "Set " + voice + " instrument sound to " + instrument;
-      return;
+    if (kind === "noise" && (attributes.has("ratio") || attributes.has("detune")))
+      throw new Error("Voice noise layers have no ratio or detune");
+    const filterType = attributes.get("filter");
+    if (!filterType && (attributes.has("cutoff") || attributes.has("q")))
+      throw new Error("Voice cutoff and q need a layer filter");
+    return {
+      kind,
+      ...kind === "oscillator" ? { wave } : {},
+      level: numeric2(attributes.get("level"), "level", 0.5),
+      ratio: numeric2(attributes.get("ratio"), "ratio", 1),
+      detune: numeric2(attributes.get("detune"), "detune", 0),
+      ...attributes.has("envelope") ? { envelope: attributes.get("envelope") } : {},
+      ...filterType ? { filter: filter({
+        type: filterType,
+        cutoff: attributes.get("cutoff") ?? 2e3,
+        q: attributes.get("q")
+      }) } : {}
+    };
+  }
+  function compileVoice(section, racks) {
+    const kv = fields(section.kv, "declaration", voiceFields);
+    if (Object.keys(section.series).some((key2) => key2 !== "layers"))
+      throw new Error("Voice supports a layers: block");
+    if (kv.fm !== void 0 && typeof kv.fm !== "boolean") throw new Error("Voice fm must be a boolean");
+    if (kv.modulator !== void 0 && kv.fm !== true) throw new Error("Voice modulator requires fm = true");
+    const named = kv.envelopes === void 0 ? {} : fields(kv.envelopes, "named envelopes");
+    const voice = {
+      volume: numeric2(kv.volume, "volume", 0.22),
+      envelope: envelope2(kv.envelope),
+      envelopes: Object.fromEntries(Object.entries(named).map(([name2, value]) => [name2, envelope2(value)])),
+      layers: (section.series.layers ?? []).map(layer)
+    };
+    if (kv.filter !== void 0) voice.filter = filter(kv.filter);
+    if (kv.vibrato !== void 0) {
+      const v = fields(kv.vibrato, "vibrato", ["rate", "depth", "delay", "attack"]);
+      voice.vibrato = {
+        rate: numeric2(v.rate, "vibrato rate"),
+        depth: numeric2(v.depth, "vibrato depth"),
+        delay: numeric2(v.delay, "vibrato delay", 0),
+        attack: numeric2(v.attack, "vibrato attack", 0)
+      };
     }
-    const barTicks = studioBarTicks(String(state.time_signature));
-    const bars = Number(state.bars) || 1;
-    const selectedBar = Number(state.selected_bar) || 0;
-    const trackKey = voice + "_track";
-    const score = String(state[trackKey] || "");
-    let bar = selectedBar;
-    let tick = -1;
-    let note = "";
-    let lane = 0;
-    if (kind === "addBar" || kind === "duplicateBar" || kind === "deleteBar") {
-      if (kind === "deleteBar" ? bars <= 1 : bars >= 8) return;
-      for (const channel of STUDIO_VOICES) {
-        const key2 = channel + "_track";
-        state[key2] = studioScoreLanes(String(state[key2] || ""), barTicks).map(
-          (voiceScore) => editStudioTrack(voiceScore, barTicks, bars, { kind, bar: selectedBar || bars })?.score ?? voiceScore
-        ).join("\n");
+    if (kv.fm) {
+      const fm = kv.modulator === void 0 ? {} : fields(kv.modulator, "modulator", ["ratio", "depth", "envelope"]);
+      voice.fm = {
+        ratio: numeric2(fm.ratio, "modulator ratio", 2),
+        depth: numeric2(fm.depth, "modulator depth", 2),
+        envelope: fm.envelope === void 0 ? { ...defaultModEnvelope } : envelope2(fm.envelope)
+      };
+    }
+    if (kv.effects !== void 0) {
+      let source = kv.effects;
+      if (typeof source === "string" && !source.trimStart().startsWith("{")) {
+        const rack = racks.get(source.trim().toLowerCase());
+        if (!rack) throw new Error(`Unknown AudioEffects: ${source}`);
+        source = rack.kv;
       }
-      state.bars = bars + (kind === "deleteBar" ? -1 : 1);
-      state.selected_bar = kind === "deleteBar" ? Math.min(selectedBar || bars, bars - 1) : state.bars;
-      state.selected_step_id = -1;
-      syncSequencerState(state);
-      state.status_message = kind === "deleteBar" ? "Deleted bar " + (selectedBar || bars) : "Added bar " + state.bars;
-      return;
+      const effects = fields(source, "effects", ["filter"]);
+      voice.effects = { filter: filter(effects.filter, true) };
     }
-    if (kind === "matrix") {
-      const column = Math.floor(Number(first) / STUDIO_TICK_WIDTH);
-      const pitches = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
-      note = pitches[Math.floor(Number(second) / (voice === "drums" ? 48 : 28))];
-      bar = selectedBar || Math.floor(column / barTicks) + 1;
-      tick = column % barTicks;
-      if (!note) return;
-      const ticks = studioTokenTicks(note + String(state.active_duration || ":8"), barTicks);
-      const result = placeStudioNote(score, barTicks, bars, { bar, tick, pitch: note, ticks });
-      if (!result?.score) return;
-      state[trackKey] = result.score;
-      selectStudioPosition(state, bar, tick, result.lane ?? 0);
-    } else {
-      const lanes = studioScoreLanes(score, barTicks);
-      if (kind === "delete" || kind === "stretch") {
-        const steps = state.active_steps;
-        const step = steps.find((step2) => step2.id === Number(first) && !step2.is_rest && !step2.is_bar);
-        if (!step) return;
-        bar = Number(step.bar_num);
-        tick = Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
-        lane = Number(step.lane);
-        if (kind === "stretch") {
-          const ticks = Math.round(Number(step.beats) * 4);
-          const targetTicks = studioStretchTicks(ticks, Number(second), studioNoteLimit(steps, step, barTicks));
-          const pitch2 = step.chord_notes[0];
-          const result = placeStudioNote(score, barTicks, bars, {
-            bar,
-            tick,
-            pitch: pitch2,
-            source: { bar, tick, lane },
-            resizeBy: targetTicks - ticks
-          });
-          if (!result?.score) return;
-          state[trackKey] = result.score;
-          selectStudioPosition(state, bar, tick, result.lane ?? 0);
-        } else {
-          const result = editStudioTrack(lanes[lane], barTicks, bars, { kind, bar, tick });
-          if (!result) return;
-          lanes[lane] = result.score;
-          while (lanes.length > 1 && !/[^|\s]/.test(lanes[lanes.length - 1])) lanes.pop();
-          state[trackKey] = lanes.join("\n");
-          selectStudioPosition(state, bar, tick, lane, false);
+    validateVoice(voice);
+    return voice;
+  }
+  function formatVoice(name2, voice) {
+    const lines = [`@Voice/${name2}`, `volume = ${voice.volume}`, `envelope = ${JSON.stringify(voice.envelope)}`];
+    if (Object.keys(voice.envelopes).length) lines.push(`envelopes = ${JSON.stringify(voice.envelopes)}`);
+    if (voice.filter) lines.push(`filter = ${JSON.stringify(voice.filter)}`);
+    if (voice.effects) lines.push(`effects = ${JSON.stringify(voice.effects)}`);
+    if (voice.vibrato) lines.push(`vibrato = ${JSON.stringify(voice.vibrato)}`);
+    if (voice.fm) lines.push("fm = true", `modulator = ${JSON.stringify(voice.fm)}`);
+    lines.push("layers:");
+    for (const item of voice.layers) {
+      let line = item.kind === "noise" ? "    noise" : `    oscillator ${item.wave} ratio=${item.ratio} detune=${item.detune}`;
+      line += ` level=${item.level}`;
+      if (item.envelope) line += ` envelope=${item.envelope}`;
+      if (item.filter) line += ` filter=${item.filter.type} cutoff=${item.filter.cutoff} q=${item.filter.q}`;
+      lines.push(line);
+    }
+    return lines.join("\n") + "\n";
+  }
+  function compileVoiceSource(source) {
+    const voices = [];
+    if (source.length > 128 * 1024) return { voices, error: "Rune source must be at most 128 KiB of text" };
+    const document2 = parseRuneSource(source).sections;
+    const racks = new Map(document2.filter((section) => section.kind.toLowerCase() === "audioeffects").map((section) => [section.name.toLowerCase(), section]));
+    const sections = document2.filter((section) => section.kind.toLowerCase() === "voice");
+    if (sections.length > 64) return { voices, error: "At most 64 Voices may be declared" };
+    const names = /* @__PURE__ */ new Set();
+    for (const section of sections) {
+      const name2 = section.name.toLowerCase();
+      try {
+        if (!name2) throw new Error("Expected @Voice/<name>");
+        if (names.has(name2)) throw new Error(`Duplicate Voice: ${name2}`);
+        const definition = compileVoice(section, racks);
+        voices.push({ name: name2, definition, source: formatVoice(name2, definition) });
+        names.add(name2);
+      } catch (error) {
+        return { voices: [], error: `@Voice/${name2}: ${error instanceof Error ? error.message : String(error)}` };
+      }
+    }
+    return { voices };
+  }
+
+  // src/score_editing.ts
+  var TICKS_PER_WHOLE = 16;
+  function scoreTokenTicks(token, barTicks) {
+    const denominator = Number(token.match(/:([\d.]+)$/)?.[1]) || 8;
+    return denominator === 1 ? barTicks : Math.max(1, Math.round(TICKS_PER_WHOLE / denominator));
+  }
+  function withTicks(token, ticks) {
+    return token.replace(/:[\d.]+$/, "") + ":" + TICKS_PER_WHOLE / ticks;
+  }
+  function isScoreRest(token) {
+    return /^(?:-|rest|r|_)(?::|$)/i.test(token);
+  }
+  function scoreMeasures(score, barTicks) {
+    const clean = score.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
+    const tokens2 = (part) => part.trim().match(/\[[^\]]*\](?::[^\s]+)?|\S+/g) ?? [];
+    if (clean.includes("|")) return clean.split("|").map(tokens2);
+    const measures = [[]];
+    let tick = 0;
+    for (const token of tokens2(clean)) {
+      if (tick >= barTicks) {
+        measures.push([]);
+        tick = 0;
+      }
+      measures[measures.length - 1].push(token);
+      tick += scoreTokenTicks(token, barTicks);
+    }
+    return measures;
+  }
+  function measureSpans(tokens2, barTicks, clip) {
+    const spans = [];
+    let tick = 0;
+    for (const token of tokens2) {
+      if (clip && tick >= barTicks) break;
+      const duration = scoreTokenTicks(token, barTicks);
+      const ticks = clip ? Math.min(duration, barTicks - tick) : duration;
+      if (!isScoreRest(token)) spans.push({ token, tick, ticks });
+      tick += ticks;
+    }
+    return spans;
+  }
+  function appendRests(tokens2, ticks) {
+    for (const length of [16, 8, 4, 2, 1]) {
+      while (ticks >= length) {
+        tokens2.push(withTicks("-", length));
+        ticks -= length;
+      }
+    }
+  }
+  function serializeMeasure(spans, barTicks, pad) {
+    const tokens2 = [];
+    let tick = 0;
+    for (const span of spans) {
+      appendRests(tokens2, span.tick - tick);
+      tokens2.push(withTicks(span.token.replace(/\s+/g, ""), span.ticks));
+      tick = span.tick + span.ticks;
+    }
+    if (pad) appendRests(tokens2, barTicks - tick);
+    return tokens2.join(" ");
+  }
+  function scoreTrackPattern(score, barTicks, bars) {
+    const measures = scoreMeasures(score, barTicks);
+    return Array.from(
+      { length: bars },
+      (_, index2) => serializeMeasure(measureSpans(measures[index2] ?? [], barTicks, true), barTicks, true)
+    ).join(" | ");
+  }
+  function tokenPitches(token) {
+    return token.replace(/:[\d.]+$/, "").replace(/[\[\]]/g, "").split(/[,+]/);
+  }
+  function scoreLanes(score, barTicks) {
+    return score.split("\n").flatMap((line) => {
+      if (!/[\[+,]/.test(line)) return [line];
+      const measures = scoreMeasures(line, barTicks).map((tokens2) => measureSpans(tokens2, barTicks, false));
+      const count = Math.max(1, ...measures.flatMap((spans) => spans.map((span) => tokenPitches(span.token).length)));
+      return Array.from({ length: count }, (_, index2) => measures.map((spans) => {
+        const part = [];
+        for (const span of spans) {
+          const pitch = tokenPitches(span.token)[index2];
+          if (pitch) part.push({ ...span, token: pitch });
         }
-      } else return;
-    }
-    if (note) {
-      state.selected_note = note;
-      auditionStudioNote(state, voice, note);
-      state.status_message = "Placed " + note + " in bar " + bar;
-    } else {
-      state.status_message = (kind === "delete" ? "Removed note from bar " : "Resized note in bar ") + bar;
-    }
-  }
-  function selectStudioPosition(state, bar, tick, lane, select2 = true) {
-    syncSequencerState(state);
-    const selected = select2 ? state.active_steps.find((step) => !step.is_rest && !step.is_bar && step.bar_num === bar && step.lane === lane && step.matrix_bar_left === tick * STUDIO_TICK_WIDTH) : void 0;
-    state.selected_step_id = selected?.id ?? -1;
-  }
-  function updateStudioNoteDrag(state, id, columnDelta, rowDelta, resize, commit = false) {
-    const step = state.active_steps.find((item) => item.id === id && !item.is_rest && !item.is_bar);
-    if (!step) return;
-    const voice = String(state.active_voice);
-    const pitches = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
-    const trackKey = voice + "_track";
-    const barTicks = studioBarTicks(String(state.time_signature));
-    const bars = Number(state.bars);
-    const selectedBar = Number(state.selected_bar);
-    const bar = Number(step.bar_num);
-    const tick = Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH;
-    const sourceColumn = (bar - 1) * barTicks + tick;
-    const first = selectedBar ? (selectedBar - 1) * barTicks : 0;
-    const last = selectedBar ? selectedBar * barTicks - 1 : bars * barTicks - 1;
-    const column = resize ? sourceColumn : Math.max(first, Math.min(last, sourceColumn + columnDelta));
-    const targetBar = Math.floor(column / barTicks) + 1;
-    const targetTick = column % barTicks;
-    const sourceRow = Number(step.pitch_row);
-    const row = resize ? sourceRow : Math.max(0, Math.min(pitches.length - 1, sourceRow + rowDelta));
-    const fromPitch = step.chord_notes[0];
-    const toPitch = row === sourceRow ? fromPitch : pitches[row];
-    const result = placeStudioNote(String(state[trackKey] || ""), barTicks, bars, {
-      bar: targetBar,
-      tick: targetTick,
-      pitch: toPitch,
-      source: { bar, tick, lane: Number(step.lane) },
-      resizeBy: resize ? columnDelta : void 0
+        return serializeMeasure(part, barTicks, false);
+      }).join(" | "));
     });
-    if (!result) return;
-    if (commit && result.score !== void 0) {
-      state[trackKey] = result.score;
-      selectStudioPosition(state, targetBar, targetTick, result.lane ?? 0);
-      state.selected_note = toPitch;
-      state.status_message = (resize ? "Resized note in bar " : "Moved note to bar ") + targetBar;
+  }
+  function scoreTrackMeasures(score, barTicks) {
+    return scoreLanes(score, barTicks).map(
+      (lane) => scoreMeasures(lane, barTicks).map((tokens2) => tokens2.join(" "))
+    );
+  }
+  function scoreTrackPatterns(score, barTicks, bars) {
+    return scoreLanes(score, barTicks).map((lane) => scoreTrackPattern(lane, barTicks, bars));
+  }
+  function pitchKey(pitch) {
+    const match = /^([A-G])([#b]?)(\d+)$/i.exec(pitch);
+    if (!match) return pitch.toLowerCase();
+    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const accidental = match[2] === "#" ? 1 : match[2] ? -1 : 0;
+    return String(Number(match[3]) * 12 + semitones[match[1].toUpperCase()] + accidental);
+  }
+  function placeScoreNote(score, barTicks, bars, edit) {
+    const { bar, tick, source, resizeBy } = edit;
+    if (bar < 1 || bar > bars || tick < 0 || tick >= barTicks) return;
+    const lanes = scoreLanes(score, barTicks).map((lane2) => scoreMeasures(lane2, barTicks));
+    for (const lane2 of lanes) while (lane2.length < bars) lane2.push([]);
+    const sourceSpans = source ? measureSpans(lanes[source.lane]?.[source.bar - 1] ?? [], barTicks, false) : void 0;
+    const original = sourceSpans?.find((span) => span.tick === source?.tick);
+    if (source && !original) return;
+    const originalTicks = original && source ? Math.min(original.ticks, barTicks - source.tick) : 0;
+    const targetSpans = lanes.map((lane2, index2) => {
+      const spans = measureSpans(lane2[bar - 1] ?? [], barTicks, false);
+      return source?.bar === bar && source.lane === index2 ? spans.filter((span) => span.tick !== source.tick) : spans;
+    });
+    const samePitch = targetSpans.flat().filter((span) => pitchKey(tokenPitches(span.token)[0]) === pitchKey(edit.pitch));
+    const next2 = Math.min(barTicks, ...samePitch.filter((span) => span.tick > tick).map((span) => span.tick));
+    const requested = source ? originalTicks + (resizeBy ?? 0) : edit.ticks ?? 1;
+    const ticks = !source || resizeBy !== void 0 ? Math.max(1, Math.min(next2 - tick, requested)) : requested;
+    const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + ticks;
+    if (tick + ticks > barTicks || samePitch.some(overlaps)) return { ticks, valid: false };
+    if (source && source.bar === bar && source.tick === tick && original && tokenPitches(original.token)[0] === edit.pitch && ticks === originalTicks) return { ticks, valid: true, lane: source.lane };
+    const preferred = source?.lane ?? 0;
+    let lane = targetSpans[preferred] && !targetSpans[preferred].some(overlaps) ? preferred : targetSpans.findIndex((spans) => !spans.some(overlaps));
+    if (lane === -1) {
+      lane = lanes.length;
+      lanes.push(Array.from({ length: bars }, () => []));
+      targetSpans.push([]);
     }
-    return { valid: result.valid, ticks: result.ticks, column: column - first, row };
+    if (source && sourceSpans) {
+      const remaining = sourceSpans.filter((span) => span.tick !== source.tick);
+      lanes[source.lane][source.bar - 1] = [serializeMeasure(remaining, barTicks, false)];
+    }
+    const target = targetSpans[lane];
+    target.push({ token: edit.pitch, tick, ticks });
+    target.sort((a, b) => a.tick - b.tick);
+    lanes[lane][bar - 1] = [serializeMeasure(target, barTicks, false)];
+    const joined = lanes.map((measures) => Array.from(measures, (tokens2) => tokens2?.join(" ") || "").join(" | ").trim());
+    while (joined.length > 1 && !/[^|\s]/.test(joined[joined.length - 1])) joined.pop();
+    return { ticks, valid: true, lane, score: joined.join("\n") };
+  }
+  function removeScoreNote(score, barTicks, bars, bar, tick, lane) {
+    const lanes = scoreLanes(score, barTicks);
+    if (bar < 1 || bar > bars || lanes[lane] === void 0) return;
+    const measures = scoreMeasures(lanes[lane], barTicks);
+    const spans = measureSpans(measures[bar - 1] ?? [], barTicks, false);
+    const remaining = spans.filter((span) => span.tick !== tick);
+    if (remaining.length === spans.length) return;
+    while (measures.length < bars) measures.push([]);
+    measures[bar - 1] = [serializeMeasure(remaining, barTicks, false)];
+    lanes[lane] = measures.map((tokens2) => tokens2.join(" ")).join(" | ").trim();
+    while (lanes.length > 1 && !/[^|\s]/.test(lanes[lanes.length - 1])) lanes.pop();
+    return lanes.join("\n");
+  }
+  function pasteScoreNotes(score, barTicks, bars, start, notes) {
+    const lanes = scoreLanes(score, barTicks).map((lane) => scoreMeasures(lane, barTicks));
+    const measures = /* @__PURE__ */ new Map();
+    for (const note of notes) {
+      const column = start + note.offset;
+      const bar = Math.floor(column / barTicks);
+      const tick = column % barTicks;
+      if (bar < 0 || bar >= bars || tick + note.ticks > barTicks) return { error: "bars" };
+      let spans = measures.get(bar);
+      if (!spans) {
+        spans = lanes.map((lane2) => measureSpans(lane2[bar] ?? [], barTicks, false));
+        measures.set(bar, spans);
+      }
+      const pitch = pitchKey(note.pitch);
+      const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + note.ticks;
+      if (spans.some((lane2) => lane2.some((span) => overlaps(span) && pitchKey(tokenPitches(span.token)[0]) === pitch))) {
+        return { error: "overlap" };
+      }
+      let lane = spans.findIndex((part) => !part.some(overlaps));
+      if (lane === -1) {
+        lane = spans.length;
+        lanes.push([]);
+        for (const measure of measures.values()) measure.push([]);
+      }
+      spans[lane].push({ token: note.pitch, tick, ticks: note.ticks });
+    }
+    for (const [bar, spans] of measures) {
+      for (const [index2, lane] of spans.entries()) {
+        lane.sort((a, b) => a.tick - b.tick);
+        lanes[index2][bar] = [serializeMeasure(lane, barTicks, false)];
+      }
+    }
+    for (const lane of lanes) while (lane.length < bars) lane.push([]);
+    return { score: lanes.map((lane) => Array.from(lane, (tokens2) => tokens2?.join(" ") ?? "").join(" | ").trim()).join("\n") };
   }
 
   // src/expression.ts
+  var hostExpressions = /* @__PURE__ */ new Map([
+    ["dom.bounds", (id) => typeof document === "undefined" ? null : document.getElementById(String(id))?.getBoundingClientRect() ?? null],
+    ["voice.compile", (source) => compileVoiceSource(String(source ?? ""))],
+    ["score.measures", (score, ticks) => scoreTrackMeasures(String(score), Number(ticks))],
+    ["score.patterns", (score, ticks, bars) => scoreTrackPatterns(String(score), Number(ticks), Number(bars))],
+    ["score.note_ticks", (token, ticks) => scoreTokenTicks(String(token), Number(ticks))],
+    ["score.place_note", (score, ticks, bars, edit) => placeScoreNote(String(score), Number(ticks), Number(bars), edit)],
+    ["score.paste_notes", (score, ticks, bars, start, notes) => pasteScoreNotes(String(score), Number(ticks), Number(bars), Number(start), notes)],
+    ["score.remove_note", (score, ticks, bars, bar, tick, lane) => removeScoreNote(String(score), Number(ticks), Number(bars), Number(bar), Number(tick), Number(lane))]
+  ]);
   var MAX_DEPTH2 = 64;
   var voxelFunctions = {
     voxel_world: (width, height, depth, materials, options) => voxelWorld(width, height, depth, materials, options),
     side_level: (fg, bg, options) => sideLevel(fg, bg, options),
-    nearby: (entities, position2, radius) => nearby(entities, position2, radius),
+    nearby: (entities, position, radius) => nearby(entities, position, radius),
     entity_group: (entities) => entityGroup(entities),
     voxel_generate: (seed, biome) => voxelGenerate(seed, biome),
     voxel_move: (world, player, dx, dy, jump, movement) => voxelMove(world, player, dx, dy, jump, movement),
@@ -24785,9 +24844,9 @@ var __RuneWeb = (() => {
     if (helper.entity) {
       if (args.length > 2) throw new Error(`${name2} accepts id and optional fields`);
       if (typeof args[0] !== "string" || !args[0]) throw new Error(`${name2} requires a nonempty stable string id`);
-      const fields = args[1] === void 0 ? {} : args[1];
-      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new Error(`${name2} fields must be a record`);
-      for (const key2 of Object.keys(fields)) {
+      const fields2 = args[1] === void 0 ? {} : args[1];
+      if (!fields2 || typeof fields2 !== "object" || Array.isArray(fields2)) throw new Error(`${name2} fields must be a record`);
+      for (const key2 of Object.keys(fields2)) {
         if (!Object.prototype.hasOwnProperty.call(helper.entity, key2)) throw new Error(`Unknown ${name2} field: ${key2}`);
       }
       if (entityConstructionDepth >= MAX_DEPTH2) throw new Error(`Entity composition is too deep or cyclic: ${name2}`);
@@ -24795,7 +24854,7 @@ var __RuneWeb = (() => {
       try {
         const value = { id: args[0], __type: name2 };
         for (const [key2, expression] of Object.entries(helper.entity)) {
-          value[key2] = Object.prototype.hasOwnProperty.call(fields, key2) ? Reflect.get(fields, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
+          value[key2] = Object.prototype.hasOwnProperty.call(fields2, key2) ? Reflect.get(fields2, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
         }
         return value;
       } finally {
@@ -24948,6 +25007,8 @@ var __RuneWeb = (() => {
     }
     const context = currentContext();
     const core = compileCoreExpression(trimmed, (name2) => {
+      const host = hostExpressions.get(name2);
+      if (host) return (_scope, args) => host(...args);
       if (!context) return void 0;
       const helper = callableName(name2, "helper");
       if (!context.helperDefinitions[helper]) return void 0;
@@ -26899,7 +26960,7 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
             attribution: tileConfig.attribution
           }).addTo(map);
           const marker = L2.circleMarker([latitude, longitude], { radius: 8, color: "#126a78", fillOpacity: 0.8 }).addTo(map);
-          const select2 = (lat, lon) => withContext(captured, () => {
+          const select = (lat, lon) => withContext(captured, () => {
             const action = placeholder.dataset.mapSelect;
             if (!action) {
               console.error("Rune-Web map requires data-map-select.");
@@ -26910,13 +26971,13 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
           });
           map.on("click", (event) => {
             const point = event.latlng.wrap();
-            select2(point.lat, point.lng);
+            select(point.lat, point.lng);
           });
           placeholder.addEventListener("keydown", (event) => {
             if (event.key === "Enter" && event.target === placeholder) {
               event.preventDefault();
               const center = map.getCenter().wrap();
-              select2(center.lat, center.lng);
+              select(center.lat, center.lng);
             }
           });
           entries.set(key2, { element: placeholder, map, marker, tiles, tileUrl: tileConfig.url, attribution: tileConfig.attribution, latitude, longitude });
@@ -26930,376 +26991,6 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
       }
     }
     return { detach, restore };
-  }
-
-  // src/studio_drag.ts
-  function bindStudioNoteDrag(state) {
-    let drag;
-    document.addEventListener("pointerdown", (event) => {
-      if (drag || event.button !== 0 || !event.isPrimary || event.shiftKey || state.studio_note_tool === "select" || state.studio_note_tool === "paste" || !(event.target instanceof Element)) return;
-      const note = event.target.closest("[data-studio-note]");
-      if (!note || event.target.closest("button")) return;
-      const grid = note.closest(".matrix-grid-surface");
-      if (!grid) return;
-      drag = {
-        pointerId: event.pointerId,
-        stepId: Number(note.dataset.stepIdx),
-        resize: Boolean(event.target.closest("[data-studio-resize]")),
-        grid,
-        startX: event.clientX,
-        startY: event.clientY,
-        gridX: grid.getBoundingClientRect().left,
-        rowHeight: state.active_voice === "drums" ? 48 : 28,
-        noteHeight: note.offsetHeight
-      };
-    });
-    function update(event, commit) {
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
-      if (!drag.preview) {
-        if (commit || Math.max(Math.abs(dx), Math.abs(drag.resize ? 0 : dy)) < 5) return;
-        document.documentElement.setPointerCapture(event.pointerId);
-        drag.preview = document.createElement("div");
-        drag.preview.className = "studio-drag-preview";
-        drag.preview.setAttribute("aria-hidden", "true");
-        (document.fullscreenElement ?? document.body).append(drag.preview);
-      }
-      const grid = drag.grid.isConnected ? drag.grid : document.querySelector(".matrix-grid-surface");
-      if (!grid) return;
-      const bounds = grid.getBoundingClientRect();
-      const columnDelta = Math.round((dx + drag.gridX - bounds.left) / STUDIO_TICK_WIDTH);
-      const rowDelta = Math.round(dy / drag.rowHeight);
-      const result = updateStudioNoteDrag(state, drag.stepId, columnDelta, rowDelta, drag.resize, commit);
-      if (!result || commit) return;
-      const left = bounds.left + result.column * STUDIO_TICK_WIDTH;
-      const top = bounds.top + result.row * drag.rowHeight + 2;
-      const width = result.ticks * STUDIO_TICK_WIDTH - 4;
-      const preview = drag.preview;
-      const scroller = grid.closest("[data-studio-scroll]")?.getBoundingClientRect();
-      preview.classList.toggle("studio-drag-blocked", !result.valid);
-      Object.assign(preview.style, {
-        left: left + "px",
-        top: top + "px",
-        width: width + "px",
-        height: drag.noteHeight + "px",
-        clipPath: scroller ? `inset(0 ${Math.max(0, left + width - scroller.right)}px 0 ${Math.max(0, scroller.left - left)}px)` : ""
-      });
-    }
-    function stop() {
-      if (!drag) return;
-      drag.preview?.remove();
-      drag = void 0;
-    }
-    document.addEventListener("pointermove", (event) => update(event, false));
-    document.addEventListener("pointerup", (event) => {
-      if (drag?.pointerId !== event.pointerId) return;
-      update(event, true);
-      stop();
-    });
-    document.addEventListener("pointercancel", (event) => {
-      if (drag?.pointerId === event.pointerId) stop();
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") stop();
-    });
-    window.addEventListener("blur", stop);
-  }
-
-  // src/studio_note_tools.ts
-  var GRID = ".matrix-grid-surface";
-  var NOTE = "[data-studio-note]";
-  function notesInView(state) {
-    const bar = Number(state.selected_bar) || 0;
-    return (state.active_steps ?? []).filter((step) => !step.is_bar && !step.is_rest && (!bar || step.bar_num === bar));
-  }
-  function selection(state) {
-    const group = state.studio_selected_notes;
-    return notesInView(state).filter((step) => group?.[String(step.id)] || step.id === state.selected_step_id).map((step) => Number(step.id));
-  }
-  function select(state, ids) {
-    const unique = [...new Set(ids)];
-    state.selected_step_id = -1;
-    state.studio_selected_notes = Object.fromEntries(unique.map((id) => [id, true]));
-    state.studio_selection_count = unique.length;
-  }
-  function position(step, barTicks) {
-    return (Number(step.bar_num) - 1) * barTicks + Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
-  }
-  function pitch(step) {
-    return step.chord_notes[0];
-  }
-  function bindStudioNoteTools(state) {
-    let clipboard;
-    let marquee;
-    function copy() {
-      const ids = new Set(selection(state));
-      const selected = notesInView(state).filter((step) => ids.has(Number(step.id)));
-      if (!selected.length) return false;
-      const barTicks = studioBarTicks(String(state.time_signature));
-      const start = Math.min(...selected.map((step) => position(step, barTicks)));
-      clipboard = {
-        notes: selected.map((step) => ({
-          offset: position(step, barTicks) - start,
-          pitch: pitch(step),
-          ticks: Math.round(Number(step.beats) * 4)
-        })),
-        percussion: state.active_voice === "drums"
-      };
-      state.studio_clipboard_count = selected.length;
-      state.status_message = "Copied " + selected.length + (selected.length === 1 ? " note" : " notes");
-      return true;
-    }
-    function armPaste() {
-      if (!clipboard) return false;
-      if (clipboard.percussion !== (state.active_voice === "drums")) {
-        state.status_message = "Paste pitched notes into a pitched voice, or drum hits into Drums.";
-        return true;
-      }
-      state.studio_note_tool = state.studio_note_tool === "paste" ? "edit" : "paste";
-      return true;
-    }
-    function paste(grid, x) {
-      if (!clipboard) return;
-      if (clipboard.percussion !== (state.active_voice === "drums")) {
-        state.status_message = "Paste pitched notes into a pitched voice, or drum hits into Drums.";
-        return;
-      }
-      const barTicks = studioBarTicks(String(state.time_signature));
-      const start = Math.floor((x - grid.getBoundingClientRect().left) / STUDIO_TICK_WIDTH) + Math.max(0, Number(state.selected_bar) - 1) * barTicks;
-      const key2 = String(state.active_voice) + "_track";
-      const result = pasteStudioNotes(String(state[key2] || ""), barTicks, Number(state.bars), start, clipboard.notes);
-      if ("error" in result) {
-        state.status_message = result.error === "overlap" ? "A pasted note overlaps an existing note at the same pitch. Choose another step." : "The pasted notes must fit inside the existing bars. Choose another step or add a bar.";
-        return;
-      }
-      const pasted = new Set(clipboard.notes.map((note) => start + note.offset + ":" + note.pitch));
-      state[key2] = result.score;
-      syncSequencerState(state);
-      select(state, notesInView(state).filter((step) => pasted.has(position(step, barTicks) + ":" + pitch(step))).map((step) => Number(step.id)));
-      state.studio_note_tool = "select";
-      state.status_message = "Pasted " + clipboard.notes.length + (clipboard.notes.length === 1 ? " note" : " notes");
-    }
-    document.addEventListener("click", (event) => {
-      if (state.editor_mode !== "matrix" || !(event.target instanceof Element)) return;
-      const tool = event.target.closest("[data-studio-note-tool]")?.dataset.studioNoteTool;
-      if (tool === "select") state.studio_note_tool = state.studio_note_tool === "select" ? "edit" : "select";
-      if (tool === "copy") copy();
-      if (tool === "paste") armPaste();
-      const grid = event.target.closest(GRID);
-      if (!grid || state.studio_note_tool === "edit" && !event.shiftKey) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (state.studio_note_tool === "paste") {
-        paste(grid, event.clientX);
-        return;
-      }
-      const note = event.target.closest(NOTE);
-      if (!note) {
-        if (!event.shiftKey) select(state, []);
-        return;
-      }
-      const id = Number(note.dataset.stepIdx);
-      const ids = selection(state);
-      select(state, ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]);
-    }, true);
-    document.addEventListener("contextmenu", (event) => {
-      if (state.studio_note_tool === "edit" || !(event.target instanceof Element) || !event.target.closest(GRID)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }, true);
-    document.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || !event.isPrimary || state.studio_note_tool !== "select" && !(state.studio_note_tool === "edit" && event.shiftKey) || !(event.target instanceof Element) || !event.target.closest(GRID)) return;
-      marquee = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, additive: event.shiftKey };
-    });
-    function rectangle(event) {
-      const scroller = document.querySelector(".matrix-container");
-      const viewport = scroller?.getBoundingClientRect();
-      if (!marquee || !viewport) return;
-      const keys = scroller?.querySelector(".matrix-keys-column")?.getBoundingClientRect();
-      const x = Math.max(keys?.right ?? viewport.left, Math.min(viewport.right, event.clientX));
-      const y = Math.max(viewport.top, Math.min(viewport.bottom, event.clientY));
-      return {
-        left: Math.min(x, marquee.x),
-        right: Math.max(x, marquee.x),
-        top: Math.min(y, marquee.y),
-        bottom: Math.max(y, marquee.y)
-      };
-    }
-    document.addEventListener("pointermove", (event) => {
-      if (event.pointerId !== marquee?.pointerId) return;
-      if (!marquee.box && Math.max(Math.abs(event.clientX - marquee.x), Math.abs(event.clientY - marquee.y)) < 5) return;
-      const bounds = rectangle(event);
-      if (!bounds) return;
-      if (!marquee.box) {
-        document.documentElement.setPointerCapture(event.pointerId);
-        marquee.box = document.createElement("div");
-        marquee.box.className = "studio-note-marquee";
-        marquee.box.setAttribute("aria-hidden", "true");
-        (document.fullscreenElement ?? document.body).append(marquee.box);
-      }
-      Object.assign(marquee.box.style, {
-        left: bounds.left + "px",
-        top: bounds.top + "px",
-        width: bounds.right - bounds.left + "px",
-        height: bounds.bottom - bounds.top + "px"
-      });
-    });
-    function clearMarquee() {
-      marquee?.box?.remove();
-      marquee = void 0;
-    }
-    document.addEventListener("pointerup", (event) => {
-      if (event.pointerId !== marquee?.pointerId) return;
-      const bounds = marquee.box && rectangle(event);
-      if (bounds) {
-        const ids = marquee.additive ? selection(state) : [];
-        document.querySelectorAll(GRID + " " + NOTE).forEach((note) => {
-          const rect = note.getBoundingClientRect();
-          if (rect.left < bounds.right && rect.right > bounds.left && rect.top < bounds.bottom && rect.bottom > bounds.top) {
-            ids.push(Number(note.dataset.stepIdx));
-          }
-        });
-        select(state, ids);
-      }
-      clearMarquee();
-    });
-    document.addEventListener("pointercancel", (event) => {
-      if (event.pointerId === marquee?.pointerId) clearMarquee();
-    });
-    window.addEventListener("blur", clearMarquee);
-    window.addEventListener("keydown", (event) => {
-      if (event.defaultPrevented || state.editor_mode !== "matrix" || event.altKey) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target?.isContentEditable || target?.closest("input, textarea, select")) return;
-      if (event.key === "Escape") {
-        clearMarquee();
-        state.studio_note_tool = "edit";
-        select(state, []);
-        return;
-      }
-      if (!event.ctrlKey && !event.metaKey || event.shiftKey) return;
-      const key2 = event.key.toLowerCase();
-      if (key2 === "c" && window.getSelection()?.isCollapsed !== false && copy()) event.preventDefault();
-      if (key2 === "v" && armPaste()) event.preventDefault();
-      if (key2 === "a") {
-        event.preventDefault();
-        select(state, notesInView(state).map((step) => Number(step.id)));
-        state.studio_note_tool = "select";
-      }
-    });
-  }
-
-  // src/studio_transport.ts
-  function studioDuration(state) {
-    return studioBarTicks(String(state.time_signature)) * Number(state.bars) / 4;
-  }
-  function paintStudioPlayhead(root, state) {
-    const duration = studioDuration(state);
-    const snapshot = audioSync.getSnapshot();
-    const beat = state.is_playing && snapshot.isPlaying ? snapshot.currentBeat : Number(state.playback_beat) || 0;
-    const beatsPerBar = studioBarTicks(String(state.time_signature)) / 4;
-    const parked = Math.max(0, Math.min(duration - 1e-6, beat));
-    const bar = Math.floor(parked / beatsPerBar) + 1;
-    const ruler = root.querySelector("#ruler-playhead");
-    if (ruler) ruler.style.left = parked / duration * 100 + "%";
-    const rail = root.querySelector('[data-studio-seek="progress"]');
-    rail?.setAttribute("aria-valuemax", String(duration));
-    rail?.setAttribute("aria-valuenow", String(Math.round(parked * 100) / 100));
-    rail?.setAttribute("aria-disabled", String(Boolean(state.is_playing)));
-    const playhead = root.querySelector("#seq-playhead");
-    const scroller = playhead?.parentElement;
-    if (!playhead || !scroller) return;
-    const viewBar = Number(scroller.dataset.syncViewBar) || 0;
-    const pixelsPerBeat = Number(scroller.dataset.syncPixelsPerBeat) || 120;
-    playhead.style.display = !viewBar || viewBar === bar ? "block" : "none";
-    playhead.style.left = Math.round((parked - (viewBar ? (viewBar - 1) * beatsPerBar : 0)) * pixelsPerBeat) + "px";
-  }
-  function bindStudioTransport(app) {
-    let seek;
-    function parkAt(beat) {
-      const beatsPerBar = studioBarTicks(String(app.state.time_signature)) / 4;
-      const end = studioDuration(app.state);
-      const snapped = Math.max(0, Math.min(end - 0.25, Math.round(beat * 4) / 4));
-      app.state.playback_beat = snapped;
-      app.state.playback_bar = Math.floor(snapped / beatsPerBar) + 1;
-      app.state.playback_progress = snapped / end * 100;
-      app.state.playback_step_id = -1;
-      const root = document.getElementById("app");
-      if (root) paintStudioPlayhead(root, app.state);
-    }
-    function update(event) {
-      if (!seek || seek.pointerId !== event.pointerId || app.state.is_playing) return;
-      const x = event.clientX - seek.xOffset;
-      if (seek.mode === "progress") {
-        const bounds = document.querySelector('[data-studio-seek="progress"]')?.getBoundingClientRect();
-        if (bounds?.width) parkAt((x - bounds.left) / bounds.width * studioDuration(app.state));
-      } else {
-        const scroller = document.querySelector("[data-studio-scroll]");
-        if (!scroller) return;
-        const bar = Number(scroller.dataset.syncViewBar) || 0;
-        const pixelsPerBeat = Number(scroller.dataset.syncPixelsPerBeat) || 120;
-        const grid = scroller.querySelector(".matrix-grid-surface, .step-strip");
-        if (!grid) return;
-        const beat = (x - grid.getBoundingClientRect().left) / pixelsPerBeat;
-        const beatsPerBar = studioBarTicks(String(app.state.time_signature)) / 4;
-        parkAt(bar ? (bar - 1) * beatsPerBar + Math.max(0, Math.min(beatsPerBar - 0.25, beat)) : beat);
-      }
-    }
-    document.addEventListener("click", (event) => {
-      if (app.state.is_playing || !(event.target instanceof Element)) return;
-      const button = event.target.closest("[data-studio-seek-bar]");
-      if (!button) return;
-      const beatsPerBar = studioBarTicks(String(app.state.time_signature)) / 4;
-      const current = Math.floor((Number(app.state.playback_beat) || 0) / beatsPerBar);
-      const step = button.dataset.studioSeekBar;
-      const bar = step === "start" ? 0 : Math.max(0, Math.min(Number(app.state.bars) - 1, current + Number(step)));
-      parkAt(bar * beatsPerBar);
-      if (Number(app.state.selected_bar)) app.invokeAction("selectBar", [bar + 1]);
-    });
-    document.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || !event.isPrimary || app.state.is_playing || !(event.target instanceof Element)) return;
-      const target = event.target.closest("[data-studio-seek]");
-      if (!target) return;
-      const mode = target.dataset.studioSeek;
-      const xOffset = mode === "beat" ? event.clientX - target.parentElement.getBoundingClientRect().left : 0;
-      seek = { pointerId: event.pointerId, mode, xOffset };
-      document.documentElement.setPointerCapture(event.pointerId);
-      event.preventDefault();
-      update(event);
-    });
-    document.addEventListener("pointermove", update);
-    document.addEventListener("pointerup", (event) => {
-      if (event.pointerId !== seek?.pointerId) return;
-      update(event);
-      seek = void 0;
-    });
-    document.addEventListener("pointercancel", (event) => {
-      if (event.pointerId === seek?.pointerId) seek = void 0;
-    });
-    window.addEventListener("blur", () => {
-      seek = void 0;
-    });
-    window.addEventListener("keydown", (event) => {
-      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target?.isContentEditable || target?.closest("input, textarea, select")) return;
-      if (event.code === "Space") {
-        if (target?.closest("[data-studio-seek-bar]")) return;
-        event.preventDefault();
-        if (!event.repeat) app.invokeAction(app.state.is_playing ? "pauseTrack" : "playTrack", []);
-        return;
-      }
-      if (target?.dataset.studioSeek !== "progress" || app.state.is_playing) return;
-      const beat = Number(app.state.playback_beat) || 0;
-      const wanted = { ArrowLeft: beat - 0.25, ArrowRight: beat + 0.25, Home: 0, End: studioDuration(app.state) };
-      const position2 = wanted[event.key];
-      if (typeof position2 === "number") {
-        event.preventDefault();
-        parkAt(position2);
-        requestAnimationFrame(() => document.querySelector('[data-studio-seek="progress"]')?.focus());
-      }
-    });
   }
 
   // src/events.ts
@@ -27323,8 +27014,20 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
     }
   }
   function bindEvent(eventName) {
+    const selector = `[data-on-${eventName}]`;
+    if (eventName === "windowblur") {
+      window.addEventListener("blur", () => {
+        document.querySelectorAll(selector).forEach((element) => {
+          const spec = parseHandlerSpec(element.getAttribute("data-on-windowblur") ?? "");
+          if (!spec?.name) return;
+          const locals = readScope(element);
+          const scope = buildScope(locals);
+          ctx().app.invokeAction(spec.name, spec.args.map((arg) => evaluateExpression2(arg, scope)), locals);
+        });
+      });
+      return;
+    }
     document.addEventListener(eventName, function(event) {
-      const selector = `[data-on-${eventName}]`;
       const element = event.target && event.target.closest ? event.target.closest(selector) : null;
       if (!element) return;
       const handledKeys = eventName === "keydown" ? element.getAttribute("data-handle-keys") : null;
@@ -27335,7 +27038,7 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
       const linkClick = eventName === "click" && element.tagName === "A";
       const mouse = event;
       if (eventName === "pointerdown" && element.hasAttribute("data-capture-pointer")) {
-        if (mouse.button !== 0 || element.disabled) return;
+        if (mouse.button !== 0 || !mouse.isPrimary || element.disabled || element.getAttribute("aria-disabled") === "true") return;
         event.preventDefault();
         element.focus({ preventScroll: true });
         element.setPointerCapture?.(mouse.pointerId);
@@ -27355,10 +27058,26 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
       }
       const locals = readScope(element);
       if (spec.name) {
+        const needsBounds = spec.args.some((arg) => /event\.(localX|localY|width)\b/.test(arg));
+        const bounds = needsBounds ? element.getBoundingClientRect() : void 0;
         const scope = buildScope(
           Object.assign({}, locals, {
             this: element,
-            event: { offsetX: mouse.offsetX, offsetY: mouse.offsetY, clientY: mouse.clientY, pointerId: mouse.pointerId, shiftKey: mouse.shiftKey, key: event.key }
+            event: {
+              offsetX: mouse.offsetX,
+              offsetY: mouse.offsetY,
+              clientX: mouse.clientX,
+              clientY: mouse.clientY,
+              localX: bounds ? mouse.clientX - bounds.left : void 0,
+              localY: bounds ? mouse.clientY - bounds.top : void 0,
+              width: bounds?.width,
+              pointerId: mouse.pointerId,
+              button: mouse.button,
+              isPrimary: mouse.isPrimary,
+              targetId: event.target?.id,
+              shiftKey: mouse.shiftKey,
+              key: event.key
+            }
           })
         );
         const args = spec.args.map(
@@ -27441,13 +27160,6 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
         this.computeDerived();
         const root = document.getElementById("app");
         if (!root) return;
-        const studio = this.state.studio_fixed_bars === true;
-        const previousTimeline = studio ? root.querySelector("[data-studio-scroll]") : null;
-        const left = previousTimeline?.scrollLeft ?? 0;
-        const top = previousTimeline?.scrollTop ?? 0;
-        const title = studio ? root.querySelector("[data-studio-song-title]:focus") : null;
-        const start = title?.selectionStart ?? 0;
-        const end = title?.selectionEnd ?? start;
         const focusedInput = root.querySelector("input[id]:focus:not([value]), input[id][data-preserve-draft]:focus, textarea[id][data-preserve-draft]:focus");
         const drafts = Array.from(root.querySelectorAll("input[id][data-preserve-draft], textarea[id][data-preserve-draft]")).filter((input) => input !== focusedInput).map((input) => ({ id: input.id, value: input.value, declared: input.getAttribute("value") }));
         const inputValue = focusedInput?.value;
@@ -27481,30 +27193,6 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
                 nextInput.setSelectionRange(inputStart, inputEnd);
               } catch {
               }
-            }
-          }
-        }
-        if (studio) {
-          paintStudioPlayhead(root, this.state);
-          const timeline = root.querySelector("[data-studio-scroll]");
-          if (previousTimeline && timeline) {
-            if (timeline.dataset.studioScroll === previousTimeline.dataset.studioScroll) timeline.scrollLeft = left;
-          }
-          if (timeline?.dataset.studioVoice) {
-            if (previousTimeline?.dataset.studioViewportReady && timeline.dataset.studioVoice === previousTimeline.dataset.studioVoice) {
-              timeline.scrollTop = top;
-            } else {
-              const firstNote = timeline.querySelector(".matrix-note-block");
-              timeline.scrollTop = (firstNote?.offsetTop ?? 8 * 28) - timeline.clientHeight * 0.19;
-            }
-            timeline.dataset.studioViewportReady = "true";
-          }
-          const nextTitle = root.querySelector("[data-studio-song-title]");
-          if (nextTitle) {
-            nextTitle.value = String(this.state.song_title ?? "");
-            if (title && nextTitle.dataset.studioSongTitle === title.dataset.studioSongTitle) {
-              nextTitle.focus({ preventScroll: true });
-              nextTitle.setSelectionRange(start, end);
             }
           }
         }
@@ -27643,11 +27331,6 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
     setupMemoryUpdateListener();
     bindEvent("click");
     bindEvent("contextmenu");
-    if (app.state.studio_fixed_bars === true) {
-      bindStudioNoteDrag(app.state);
-      bindStudioNoteTools(app.state);
-      bindStudioTransport(app);
-    }
     bindEvent("change");
     bindEvent("input");
     bindEvent("toggle");
@@ -27658,24 +27341,33 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
     bindEvent("pointerup");
     bindEvent("pointerleave");
     bindEvent("pointercancel");
+    bindEvent("windowblur");
     bindEvent("touchstart");
     bindEvent("touchend");
     if (config.keys && typeof window !== "undefined") {
       const dispatchKey = (event) => {
+        if (event.defaultPrevented) return;
         const released = event.type === "keyup";
         if (released && !config.keys[event.code + ".up"] && !config.keys[event.key + ".up"]) return;
-        if (!released && (event.metaKey || event.ctrlKey || event.altKey)) return;
+        const modifiers = released ? [] : [
+          event.ctrlKey && "Control",
+          event.metaKey && "Meta",
+          event.altKey && "Alt"
+        ].filter(Boolean);
+        if (modifiers.length && event.shiftKey) return;
+        if (modifiers.length && event.key.toLowerCase() === "c" && window.getSelection()?.isCollapsed === false) return;
         const target = event.target;
+        if (!released && target?.closest("[data-global-keys=false]")) return;
         if (!released && target && (target.tagName === "INPUT" && target.dataset.globalKeys !== "true" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
           return;
         }
         const keyMap = config.keys;
-        const action = released ? keyMap[event.code + ".up"] || keyMap[event.key + ".up"] : keyMap[event.code] || keyMap[event.key] || keyMap[event.key.toLowerCase()] || keyMap[event.code.toLowerCase()];
+        const action = released ? keyMap[event.code + ".up"] || keyMap[event.key + ".up"] : modifiers.length ? keyMap[[...modifiers, event.key.toLowerCase()].join("+")] : keyMap[event.code] || keyMap[event.key] || keyMap[event.key.toLowerCase()] || keyMap[event.code.toLowerCase()];
         if (action) {
           event.preventDefault();
           const spec = parseHandlerSpec(action);
           if (spec && spec.name) {
-            const scope = buildScope({});
+            const scope = buildScope({ event: { repeat: event.repeat, shiftKey: event.shiftKey } });
             const args = spec.args.map((arg) => evaluateExpression2(arg, scope));
             app.invokeAction(spec.name, args);
           } else if (spec && spec.raw) {
@@ -27735,10 +27427,6 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
         }
       });
     }
-    if (app.state?.active_voice && !app.state.active_steps) syncSequencerState(app.state);
-    if (app.state.studio_fixed_bars === true && config.actionDefinitions.loadSongLibrary) {
-      app.invokeAction("loadSongLibrary", []);
-    }
     app.render();
     if (config.onMount) app.invokeAction(config.onMount, []);
     if (typeof document !== "undefined" && !document.querySelector("canvas[data-rune-pixel], canvas[data-rune-pixel-3d]")) markGameReady();
@@ -27760,7 +27448,6 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
         const message = JSON.parse(event.data);
         if (message.type === "memory_update") {
           app.state[message.key] = message.value;
-          if (app.state?.active_voice && !app.state.active_steps) syncSequencerState(app.state);
           app.render();
         }
       } catch (_err) {

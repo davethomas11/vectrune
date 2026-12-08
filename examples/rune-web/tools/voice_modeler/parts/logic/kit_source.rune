@@ -46,7 +46,7 @@ func decode_kit(source, choice):
         local definition = lookup_section(definitions, source_id)
         if definition == null:
             return {"error": "Missing @Voice for pad " + key}
-        local decoded = decode_voice(definition)
+        local decoded = decode_voice(definition, source)
         if decoded.error != "":
             return {"error": key + ": " + decoded.error}
         local pitch = note_pitch(config.note ?? "C4")

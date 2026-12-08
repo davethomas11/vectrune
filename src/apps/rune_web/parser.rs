@@ -7,7 +7,7 @@ use crate::rune_ast::{RuneDocument, Value};
 use std::collections::HashMap;
 
 use super::ast::*;
-use super::audio_effects::{music_effects, music_json, parse_audio_effects, AudioEffects};
+use super::audio_effects::{master_effects, music_effects, music_json, parse_audio_effects, validate_track_effects, AudioEffects};
 
 use std::cell::RefCell;
 
@@ -483,8 +483,8 @@ pub fn parse_rune_web_frontend(
 
     // Extract @Music sections (@Music/<name> or @Music with name = ...)
     let mut music = HashMap::new();
-    let voices = super::voices::parse_voice_sections(doc)?;
     let audio_effects = parse_audio_effects(doc)?;
+    let voices = super::voices::parse_voice_sections(doc, &audio_effects)?;
     let percussion = super::percussion::parse_percussion(doc, &voices)?;
     for section in &doc.sections {
         if !section.path.is_empty() && section.path[0].eq_ignore_ascii_case("Music") {
@@ -786,7 +786,7 @@ pub(crate) fn parse_music_section(
     let mut tracks = HashMap::new();
     for (k, v) in &section.kv {
         let key_str = k.to_lowercase();
-        if !matches!(key_str.as_str(), "type" | "style" | "tempo" | "bpm" | "loop" | "loop_track" | "volume" | "time_signature" | "meter" | "bars" | "measures" | "lead" | "melody" | "bass" | "drums" | "percussion" | "sections" | "arrangement" | "instruments" | "effects" | "reverb" | "delay" | "filter" | "crush" | "drive" | "chorus" | "track_effects") {
+        if !matches!(key_str.as_str(), "type" | "style" | "tempo" | "bpm" | "loop" | "loop_track" | "volume" | "time_signature" | "meter" | "bars" | "measures" | "lead" | "melody" | "bass" | "drums" | "percussion" | "sections" | "arrangement" | "instruments" | "effects" | "master_effects" | "reverb" | "delay" | "filter" | "crush" | "drive" | "chorus" | "track_effects") {
             if let Some(s) = v.as_str() {
                 let trimmed = s.trim();
                 if !trimmed.is_empty() {
@@ -797,7 +797,7 @@ pub(crate) fn parse_music_section(
     }
     for (k, items) in &section.series {
         let key_str = k.to_lowercase();
-        if !matches!(key_str.as_str(), "lead" | "melody" | "bass" | "drums" | "percussion" | "effects" | "reverb" | "delay" | "filter" | "crush" | "drive" | "chorus" | "track_effects") {
+        if !matches!(key_str.as_str(), "lead" | "melody" | "bass" | "drums" | "percussion" | "effects" | "master_effects" | "reverb" | "delay" | "filter" | "crush" | "drive" | "chorus" | "track_effects") {
             let joined = items.iter().filter_map(|v| match v {
                 Value::String(s) => {
                     let trimmed = s.trim();
@@ -843,8 +843,11 @@ pub(crate) fn parse_music_section(
     }
 
     let effects = music_effects(section, audio_effects)?;
-    let track_effects = section.kv.get("track_effects")
-        .map(|v| music_json(v));
+    let master_effects = master_effects(section, audio_effects)?;
+    let track_effects = section.kv.get("track_effects").map(music_json);
+    if let Some(sends) = track_effects.as_ref().filter(|value| !value.is_null()) {
+        validate_track_effects(sends)?;
+    }
     if !sections.is_empty() || !arrangement.is_empty() {
         if sections.is_empty() || sections.len() > 32 || arrangement.is_empty() || arrangement.len() > 128 {
             return Err(ParseError("Music needs 1-32 sections and 1-128 arrangement entries".into()));
@@ -893,6 +896,7 @@ pub(crate) fn parse_music_section(
         instruments,
         voices: HashMap::new(),
         effects,
+        master_effects,
         track_effects,
     })
 }

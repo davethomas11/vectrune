@@ -696,6 +696,24 @@ view:
 """ + source)
     html = subprocess.check_output([str(BINARY), str(fixture), '-o', 'html'], text=True)
     assert '"division":"1/8T"' in html
+
+    scope = page.get_by_label('Apply filter to')
+    scope.select_option('voice')
+    expect(generated).to_have_value(re.compile(r'^@Voice/'))
+    patch = generated.input_value().split('\n@', 1)[0]
+    assert 'effects = {"filter":' in patch and '"division":"1/8T"' in patch
+    assert '"division"' not in generated.input_value()[len(patch):]
+    page.evaluate('window.oscillatorRates = []')
+    page.get_by_role('button', name='Play C4', exact=True).focus()
+    page.keyboard.press('KeyA')
+    page.wait_for_function('window.oscillatorRates.includes(6)')
+
+    scope.select_option('score')
+    page.get_by_label('Paste Rune source').fill(patch)
+    page.get_by_role('button', name='Import @Voice').click()
+    expect(scope).to_have_value('voice')
+    expect(division).to_have_value('1/8T')
+    assert 'effects = {"filter":' in generated.input_value()
     assert not errors, errors
 
 

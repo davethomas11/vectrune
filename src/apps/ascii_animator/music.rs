@@ -7,7 +7,9 @@ use std::collections::HashMap;
 
 pub(super) fn compile(doc: &RuneDocument) -> Result<HashMap<String, MusicDefinition>> {
     let mut music = HashMap::new();
-    let voices = crate::apps::rune_web::voices::parse_voice_sections(doc)
+    let racks = crate::apps::rune_web::audio_effects::parse_audio_effects(doc)
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let voices = crate::apps::rune_web::voices::parse_voice_sections(doc, &racks)
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     for section in doc
         .sections
@@ -20,6 +22,7 @@ pub(super) fn compile(doc: &RuneDocument) -> Result<HashMap<String, MusicDefinit
                 !matches!(
                     key.as_str(),
                     "effects"
+                        | "master_effects"
                         | "track_effects"
                         | "reverb"
                         | "delay"

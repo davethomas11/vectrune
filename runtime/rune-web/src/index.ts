@@ -19,10 +19,7 @@ import { StateHistory } from './history';
 import { evaluateExpression } from './expression';
 import { createMapManager } from './map';
 import { createPixel3DViewManager } from './pixel3d_view';
-import { executeStatement, syncSequencerState } from './statement';
-import { bindStudioNoteDrag } from './studio_drag';
-import { bindStudioNoteTools } from './studio_note_tools';
-import { bindStudioTransport, paintStudioPlayhead } from './studio_transport';
+import { executeStatement } from './statement';
 import { bindEvent, parseHandlerSpec, setupMemoryUpdateListener } from './events';
 import { setupNavigator, updateSeoMetadata } from './navigator';
 import {
@@ -79,13 +76,6 @@ export function boot(
       this.computeDerived();
       const root = document.getElementById('app');
       if (!root) return;
-      const studio = this.state.studio_fixed_bars === true;
-      const previousTimeline = studio ? root.querySelector<HTMLElement>('[data-studio-scroll]') : null;
-      const left = previousTimeline?.scrollLeft ?? 0;
-      const top = previousTimeline?.scrollTop ?? 0;
-      const title = studio ? root.querySelector<HTMLInputElement>('[data-studio-song-title]:focus') : null;
-      const start = title?.selectionStart ?? 0;
-      const end = title?.selectionEnd ?? start;
       const focusedInput = root.querySelector<HTMLInputElement | HTMLTextAreaElement>('input[id]:focus:not([value]), input[id][data-preserve-draft]:focus, textarea[id][data-preserve-draft]:focus');
       const drafts = Array.from(root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[id][data-preserve-draft], textarea[id][data-preserve-draft]'))
         .filter(input => input !== focusedInput)
@@ -121,30 +111,6 @@ export function boot(
           nextInput.focus({ preventScroll: true });
           if (inputStart !== null && inputStart !== undefined && inputEnd !== null && inputEnd !== undefined) {
             try { nextInput.setSelectionRange(inputStart, inputEnd); } catch { /* e.g. type=number or color */ }
-          }
-        }
-      }
-      if (studio) {
-        paintStudioPlayhead(root, this.state);
-        const timeline = root.querySelector<HTMLElement>('[data-studio-scroll]');
-        if (previousTimeline && timeline) {
-          if (timeline.dataset.studioScroll === previousTimeline.dataset.studioScroll) timeline.scrollLeft = left;
-        }
-        if (timeline?.dataset.studioVoice) {
-          if (previousTimeline?.dataset.studioViewportReady && timeline.dataset.studioVoice === previousTimeline.dataset.studioVoice) {
-            timeline.scrollTop = top;
-          } else {
-            const firstNote = timeline.querySelector<HTMLElement>('.matrix-note-block');
-            timeline.scrollTop = (firstNote?.offsetTop ?? 8 * 28) - timeline.clientHeight * 0.19;
-          }
-          timeline.dataset.studioViewportReady = 'true';
-        }
-        const nextTitle = root.querySelector<HTMLInputElement>('[data-studio-song-title]');
-        if (nextTitle) {
-          nextTitle.value = String(this.state.song_title ?? '');
-          if (title && nextTitle.dataset.studioSongTitle === title.dataset.studioSongTitle) {
-            nextTitle.focus({ preventScroll: true });
-            nextTitle.setSelectionRange(start, end);
           }
         }
       }
@@ -312,11 +278,6 @@ export function boot(
   setupMemoryUpdateListener();
   bindEvent('click');
   bindEvent('contextmenu');
-  if (app.state.studio_fixed_bars === true) {
-    bindStudioNoteDrag(app.state);
-    bindStudioNoteTools(app.state);
-    bindStudioTransport(app);
-  }
   bindEvent('change');
   bindEvent('input');
   bindEvent('toggle');
@@ -327,16 +288,24 @@ export function boot(
   bindEvent('pointerup');
   bindEvent('pointerleave');
   bindEvent('pointercancel');
+  bindEvent('windowblur');
   bindEvent('touchstart');
   bindEvent('touchend');
 
   // Keybindings for games and interactive apps
   if (config.keys && typeof window !== 'undefined') {
     const dispatchKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       const released = event.type === 'keyup';
       if (released && !config.keys![event.code + '.up'] && !config.keys![event.key + '.up']) return;
-      if (!released && (event.metaKey || event.ctrlKey || event.altKey)) return;
+      const modifiers = released ? [] : [
+        event.ctrlKey && 'Control', event.metaKey && 'Meta', event.altKey && 'Alt',
+      ].filter(Boolean);
+      if (modifiers.length && event.shiftKey) return;
+      // Preserve copying browser text when a global editor shortcut also uses C.
+      if (modifiers.length && event.key.toLowerCase() === 'c' && window.getSelection()?.isCollapsed === false) return;
       const target = event.target as HTMLElement | null;
+      if (!released && target?.closest('[data-global-keys=false]')) return;
       if (
         !released && target &&
         ((target.tagName === 'INPUT' && target.dataset.globalKeys !== 'true') ||
@@ -347,13 +316,16 @@ export function boot(
         return;
       }
       const keyMap = config.keys!;
-      const action = released ? keyMap[event.code + '.up'] || keyMap[event.key + '.up']
-        : keyMap[event.code] || keyMap[event.key] || keyMap[event.key.toLowerCase()] || keyMap[event.code.toLowerCase()];
+      const action = released
+        ? keyMap[event.code + '.up'] || keyMap[event.key + '.up']
+        : modifiers.length
+          ? keyMap[[...modifiers, event.key.toLowerCase()].join('+')]
+          : keyMap[event.code] || keyMap[event.key] || keyMap[event.key.toLowerCase()] || keyMap[event.code.toLowerCase()];
       if (action) {
         event.preventDefault();
         const spec = parseHandlerSpec(action);
         if (spec && spec.name) {
-          const scope = buildScope({});
+          const scope = buildScope({ event: { repeat: event.repeat, shiftKey: event.shiftKey } });
           const args = spec.args.map((arg) => evaluateExpression(arg, scope));
           app.invokeAction(spec.name, args);
         } else if (spec && spec.raw) {
@@ -425,10 +397,6 @@ export function boot(
     });
   }
 
-  if (app.state?.active_voice && !app.state.active_steps) syncSequencerState(app.state);
-  if (app.state.studio_fixed_bars === true && config.actionDefinitions.loadSongLibrary) {
-    app.invokeAction('loadSongLibrary', []);
-  }
 
   app.render();
   if (config.onMount) app.invokeAction(config.onMount, []);
@@ -464,7 +432,6 @@ function setupWebSocket(endpoint: string, app: RuneApp): void {
       const message = JSON.parse(event.data);
       if (message.type === 'memory_update') {
         app.state[message.key] = message.value;
-        if (app.state?.active_voice && !app.state.active_steps) syncSequencerState(app.state);
         app.render();
       }
     } catch (_err) {

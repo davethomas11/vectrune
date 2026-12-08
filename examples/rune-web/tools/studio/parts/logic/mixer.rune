@@ -1,0 +1,215 @@
+@Logic/studio
+
+state:
+    studio_mix = {"master": {}, "track": {}, "enabled": {}, "sends": {}}
+    studio_routing = {"master": {}, "track": {}, "sends": {}}
+    studio_mixer_open = false
+    mix_channel = "master"
+    mix_effect = "filter"
+    mix_channels = [
+        {"id": "master", "label": "Master", "color": "master"},
+        {"id": "lead", "label": "Lead", "color": "lead"},
+        {"id": "bass", "label": "Bass", "color": "bass"},
+        {"id": "chords", "label": "Chords", "color": "chords"},
+        {"id": "drums", "label": "Drums", "color": "drums"}
+    ]
+    mix_units = [
+        {
+            "id": "filter",
+            "label": "Filter",
+            "send": false,
+            "controls": [
+                {
+                    "id": "cutoff",
+                    "label": "Cutoff",
+                    "min": 80,
+                    "max": 16000,
+                    "step": 20,
+                    "unit": "Hz"
+                },
+                {"id": "q", "label": "Resonance", "min": 0.1, "max": 10, "step": 0.1, "unit": ""}
+            ]
+        },
+        {
+            "id": "crush",
+            "label": "Drive",
+            "send": false,
+            "controls": [
+                {"id": "drive", "label": "Drive", "min": 0, "max": 1, "step": 0.01, "unit": ""},
+                {"id": "bits", "label": "Resolution", "min": 2, "max": 16, "step": 1, "unit": "bit"}
+            ]
+        },
+        {
+            "id": "delay",
+            "label": "Delay",
+            "send": true,
+            "controls": [
+                {"id": "time", "label": "Time", "min": 0.02, "max": 1.5, "step": 0.01, "unit": "s"},
+                {
+                    "id": "feedback",
+                    "label": "Feedback",
+                    "min": 0,
+                    "max": 0.9,
+                    "step": 0.01,
+                    "unit": ""
+                },
+                {"id": "wet", "label": "Mix", "min": 0, "max": 1, "step": 0.01, "unit": ""}
+            ]
+        },
+        {
+            "id": "reverb",
+            "label": "Reverb",
+            "send": true,
+            "controls": [
+                {"id": "decay", "label": "Decay", "min": 0.1, "max": 6, "step": 0.1, "unit": "s"},
+                {"id": "wet", "label": "Mix", "min": 0, "max": 1, "step": 0.01, "unit": ""}
+            ]
+        },
+        {
+            "id": "chorus",
+            "label": "Chorus",
+            "send": true,
+            "controls": [
+                {"id": "rate", "label": "Rate", "min": 0.1, "max": 8, "step": 0.1, "unit": "Hz"},
+                {
+                    "id": "depth",
+                    "label": "Depth",
+                    "min": 0,
+                    "max": 0.02,
+                    "step": 0.0005,
+                    "unit": "s"
+                },
+                {"id": "wet", "label": "Mix", "min": 0, "max": 1, "step": 0.01, "unit": ""}
+            ]
+        }
+    ]
+    mix_defaults = {
+        "filter": {"type": "lowpass", "cutoff": 4200, "q": 0.8},
+        "crush": {"bits": 10, "drive": 0.22},
+        "delay": {"time": 0.28, "feedback": 0.32, "wet": 0.28},
+        "reverb": {"decay": 1.6, "wet": 0.28},
+        "chorus": {"rate": 1.2, "depth": 0.0025, "wet": 0.3}
+    }
+    mix_lfo_defaults = {"mode": "off", "rate": 2, "division": "1/8", "depth": 1, "wave": "sine"}
+
+computed:
+    mix_active_unit = mix_units.find(unit => unit.id == mix_effect)
+    mix_channel_name = mix_channels.find(item => item.id == mix_channel).label
+    mix_current = mix_settings(mix_channel == "master" ? "master" : "track", mix_effect)
+    mix_current_lfo = mix_current.lfo ?? mix_lfo_defaults
+
+func mix_settings(scope, effect):
+    return studio_mix[scope][effect] ?? mix_defaults[effect]
+
+func mix_enabled(channel, effect):
+    if channel == "master":
+        return studio_mix.enabled[effect] == true
+    return studio_mix.sends[channel][effect].enabled == true
+
+func mix_count(channel):
+    return len(mix_units.filter(unit => mix_enabled(channel, unit.id)))
+
+func mix_send(channel, effect):
+    return studio_mix.sends[channel][effect].amount ?? 0.65
+
+func compile_mix_effect(scope, effect):
+    local config = deep_clone(mix_settings(scope, effect))
+    if effect == "filter" and config.lfo != null:
+        local lfo = config.lfo
+        config.lfo = null
+        if lfo.mode == "rate":
+            config.lfo = {"rate": lfo.rate, "wave": lfo.wave, "depth": lfo.depth}
+        if lfo.mode == "division":
+            config.lfo = {"division": lfo.division, "wave": lfo.wave, "depth": lfo.depth}
+        return config.lfo == null ? {
+            "type": config.type,
+            "cutoff": config.cutoff,
+            "q": config.q
+        }: config
+    return config
+
+func compile_studio_routing(patterns):
+    local master = {}
+    local track = {}
+    local sends = {}
+    for unit in mix_units:
+        if mix_enabled("master", unit.id):
+            master[unit.id] = compile_mix_effect("master", unit.id)
+        if studio_voices.some(voice => mix_enabled(voice, unit.id)):
+            track[unit.id] = compile_mix_effect("track", unit.id)
+    if len(keys(track)) > 0:
+        track.channels = []
+    for voice in studio_voices:
+        local routes = {}
+        for unit in mix_units:
+            if mix_enabled(voice, unit.id):
+                routes[unit.id] = unit.send ? mix_send(voice, unit.id) : 1
+        if len(keys(routes)) > 0:
+            for pattern, lane in patterns[voice] ?? []:
+                sends[score_channel(voice, lane)] = routes
+    return {"master": master, "track": track, "sends": sends}
+
+action refreshStudioMix:
+    studio_routing = compile_studio_routing(studio_patterns??{})
+    if is_playing or is_paused:
+        local live = compile_studio_routing(studio_playing_patterns)
+        music.effects(live.track, live.master, live.sends)
+
+action resetStudioMix:
+    studio_mix = {"master": {}, "track": {}, "enabled": {}, "sends": {}}
+
+action glassCircuitMix:
+    studio_mix = {
+        "master": {"filter": {"type": "lowpass", "cutoff": 10800, "q": 0.7}},
+        "track": {"delay": {"time": 0.28, "feedback": 0.32, "wet": 0.28}},
+        "enabled": {"filter": true},
+        "sends": {
+            "lead": {"delay": {"enabled": true, "amount": 0.58}},
+            "chords": {"reverb": {"enabled": true, "amount": 0.7}}
+        }
+    }
+
+action toggleStudioMixer:
+    studio_mixer_open = !studio_mixer_open
+
+action selectMixChannel(channel):
+    mix_channel = channel
+
+action selectMixEffect(effect):
+    mix_effect = effect
+
+action toggleMixEffect(effect):
+    local enabled = !mix_enabled(mix_channel, effect)
+    if mix_channel == "master":
+        studio_mix.enabled[effect] = enabled
+    else:
+        local channel = mix_channel
+        if studio_mix.sends[channel] == null:
+            studio_mix.sends[channel] = {}
+        studio_mix.sends[channel][effect] =
+            {"enabled": enabled, "amount": mix_send(channel, effect)}
+    mix_effect = effect
+    call refreshStudioMix
+
+action changeMixSend(raw):
+    local amount = clamp(to_number(raw) / 100, 0, 1)
+    local channel = mix_channel
+    if channel != "master" and mix_enabled(channel, mix_effect):
+        studio_mix.sends[channel][mix_effect].amount = amount
+        call refreshStudioMix
+
+action changeMixSetting(key, value):
+    local scope = mix_channel == "master" ? "master" : "track"
+    local effect = mix_effect
+    local config = deep_clone(mix_settings(scope, effect))
+    config[key] = value
+    studio_mix[scope][effect] = config
+    call refreshStudioMix
+
+action changeMixLfo(key, value):
+    local scope = mix_channel == "master" ? "master" : "track"
+    local config = deep_clone(mix_settings(scope, "filter"))
+    config.lfo = deep_clone(config.lfo ?? mix_lfo_defaults)
+    config.lfo[key] = value
+    studio_mix[scope].filter = config
+    call refreshStudioMix

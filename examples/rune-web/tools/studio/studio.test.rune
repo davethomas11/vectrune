@@ -22,7 +22,7 @@ run:
     assert page.text contains "<div class=\"piano-matrix-rack\">"
     assert page.text contains "<span class=\"badge-val\">E4</span>"
     assert page.text contains "<span class=\"badge-sub\">:8</span>"
-    assert page.text contains "Open a preset or start a new song."
+    assert page.text contains "Glass Circuit is ready to play."
 
 @Test/Studio/Presets
 run:

@@ -1,5 +1,9 @@
 //! Bounded, portable layered instruments shared by browser and native music.
-use super::{ast::MusicDefinition, parser::ParseError};
+use super::{
+    ast::MusicDefinition,
+    audio_effects::{music_json, AudioEffects, FilterLfo},
+    parser::ParseError,
+};
 use crate::rune_ast::{RuneDocument, Value};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -27,13 +31,16 @@ impl Default for VoiceEnvelope {
 pub struct VoiceFilter {
     #[serde(rename = "type")]
     pub kind: String,
+    #[serde(alias = "frequency")]
     pub cutoff: f64,
-    #[serde(default = "default_q")]
+    #[serde(default = "default_q", alias = "resonance")]
     pub q: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<f64>,
     #[serde(default)]
     pub attack: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lfo: Option<FilterLfo>,
 }
 fn default_q() -> f64 {
     0.7
@@ -95,6 +102,13 @@ pub struct VoiceDefinition {
     pub vibrato: Option<VoiceVibrato>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fm: Option<VoiceFm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effects: Option<VoiceEffects>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VoiceEffects {
+    pub filter: VoiceFilter,
 }
 fn error(message: impl Into<String>) -> ParseError {
     ParseError(message.into())
@@ -119,14 +133,22 @@ fn envelope_valid(env: &VoiceEnvelope) -> Result<(), ParseError> {
     bounded(env.sustain, 0.0, 1.0, "sustain")
 }
 fn filter_valid(filter: &VoiceFilter) -> Result<(), ParseError> {
-    if !matches!(filter.kind.as_str(), "lowpass" | "highpass" | "bandpass") {
-        return Err(error("Voice filter must be lowpass, highpass or bandpass"));
+    if !matches!(
+        filter.kind.as_str(),
+        "lowpass" | "highpass" | "bandpass" | "notch"
+    ) {
+        return Err(error(
+            "Voice filter must be lowpass, highpass, bandpass or notch",
+        ));
     }
     bounded(filter.cutoff, 20.0, 20000.0, "filter cutoff")?;
     bounded(filter.q, 0.1, 10.0, "filter q")?;
     bounded(filter.attack, 0.0, 5.0, "filter attack")?;
     if let Some(start) = filter.start {
         bounded(start, 20.0, 20000.0, "filter start")?;
+    }
+    if let Some(lfo) = &filter.lfo {
+        lfo.validate()?;
     }
     Ok(())
 }
@@ -192,6 +214,7 @@ fn layer(line: &str) -> Result<VoiceLayer, ParseError> {
             q: number("q", 0.7)?,
             start: None,
             attack: 0.0,
+            lfo: None,
         })
     } else {
         if attributes.contains_key("cutoff") || attributes.contains_key("q") {
@@ -216,8 +239,44 @@ fn layer(line: &str) -> Result<VoiceLayer, ParseError> {
     }
     Ok(result)
 }
+fn voice_effects(value: &Value, racks: &AudioEffects) -> Result<VoiceEffects, ParseError> {
+    let effects = match music_json(value) {
+        serde_json::Value::Object(effects) => effects,
+        serde_json::Value::String(name) => racks
+            .get(&name.trim().to_lowercase())
+            .cloned()
+            .ok_or_else(|| error(format!("Unknown AudioEffects: {name}")))?,
+        _ => {
+            return Err(error(
+                "Voice effects expects an object or AudioEffects name",
+            ))
+        }
+    };
+    if effects.keys().any(|key| key != "filter") {
+        return Err(error("Voice effects supports only a filter"));
+    }
+    let mut filter = effects
+        .get("filter")
+        .and_then(serde_json::Value::as_object)
+        .cloned()
+        .ok_or_else(|| error("Voice effects needs a filter object"))?;
+    filter
+        .entry("type")
+        .or_insert_with(|| serde_json::json!("lowpass"));
+    if !filter.contains_key("frequency") {
+        filter
+            .entry("cutoff")
+            .or_insert_with(|| serde_json::json!(4000));
+    }
+    let filter: VoiceFilter = serde_json::from_value(serde_json::Value::Object(filter))
+        .map_err(|e| error(format!("Invalid Voice effects filter: {e}")))?;
+    filter_valid(&filter)?;
+    Ok(VoiceEffects { filter })
+}
+
 pub(crate) fn parse_voice_sections(
     doc: &RuneDocument,
+    racks: &AudioEffects,
 ) -> Result<HashMap<String, VoiceDefinition>, ParseError> {
     let mut voices = HashMap::new();
     for section in &doc.sections {
@@ -235,7 +294,14 @@ pub(crate) fn parse_voice_sections(
         for key in section.kv.keys() {
             if !matches!(
                 key.as_str(),
-                "volume" | "envelope" | "envelopes" | "filter" | "vibrato" | "fm" | "modulator"
+                "volume"
+                    | "envelope"
+                    | "envelopes"
+                    | "filter"
+                    | "vibrato"
+                    | "fm"
+                    | "modulator"
+                    | "effects"
             ) {
                 return Err(error(format!("Unknown Voice {name} property: {key}")));
             }
@@ -245,13 +311,17 @@ pub(crate) fn parse_voice_sections(
         }
         let fm = match section.kv.get("fm") {
             Some(Value::Bool(true)) => Some(
-                section.kv.get("modulator")
+                section
+                    .kv
+                    .get("modulator")
                     .map(|value| json(value, "modulator"))
                     .transpose()?
                     .unwrap_or_default(),
             ),
             None | Some(Value::Bool(false)) if !section.kv.contains_key("modulator") => None,
-            None | Some(Value::Bool(false)) => return Err(error("Voice modulator requires fm = true")),
+            None | Some(Value::Bool(false)) => {
+                return Err(error("Voice modulator requires fm = true"))
+            }
             _ => return Err(error("Voice fm must be a boolean")),
         };
         let mut voice = VoiceDefinition {
@@ -284,6 +354,11 @@ pub(crate) fn parse_voice_sections(
                 .map(|v| json(v, "vibrato"))
                 .transpose()?,
             fm,
+            effects: section
+                .kv
+                .get("effects")
+                .map(|value| voice_effects(value, racks))
+                .transpose()?,
             layers: Vec::new(),
         };
         bounded(voice.volume, 0.0, 0.5, "volume")?;
@@ -333,9 +408,14 @@ pub(crate) fn parse_voice_sections(
             ));
         }
         if voice.fm.is_some()
-            && !voice.layers.iter().any(|layer| layer.kind == "oscillator" && layer.level > 0.0)
+            && !voice
+                .layers
+                .iter()
+                .any(|layer| layer.kind == "oscillator" && layer.level > 0.0)
         {
-            return Err(error("Voice FM needs an oscillator layer with a positive level"));
+            return Err(error(
+                "Voice FM needs an oscillator layer with a positive level",
+            ));
         }
         if voices.insert(name.clone(), voice).is_some() {
             return Err(error(format!("Duplicate Voice: {name}")));

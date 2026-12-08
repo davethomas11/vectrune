@@ -10,6 +10,8 @@ action renameSong(title):
 
 action newSong:
     call stopTrack
+    call resetStudioMix
+    volume = 20
     let number = storage.get("rune_studio_song_number")
     number = (number ?? 0) + 1
     storage.set("rune_studio_song_number", number)
@@ -23,6 +25,7 @@ action newSong:
     selected_note = "E4"
     active_duration = ":8"
     active_voice = "lead"
+    studio_custom_voices = []
     lead_instrument = "square"
     bass_instrument = "triangle"
     chords_instrument = "sawtooth"
@@ -35,15 +38,16 @@ action newSong:
     chords_muted = false
     drums_muted = false
     editor_mode = "matrix"
+    studio_mixer_open = false
     studio_note_tool = "edit"
     active_lower_tab = "tracks"
-    music.sync_steps
+    call refreshStudioArrangement
     status_message = "New song ready. Name it and place notes in the piano roll."
 
 action openSong(key):
     if key == "reload_saved":
         call loadFromStorage
-    if key == "vectraiders" or key == "vectworms" or key == "cyber_run" or key == "moonlight" or key == "victory":
+    if key == "vectraiders" or key == "vectworms" or key == "cyber_run" or key == "moonlight" or key == "victory" or key == "glass_circuit":
         call selectSong key
     for entry in saved_songs:
         if entry.key == key:
@@ -52,6 +56,9 @@ action openSong(key):
 
 action selectSong(name):
     selected_song = name
+    studio_custom_voices = []
+    call resetStudioMix
+    volume = 20
     if name == "vectraiders":
         song_title = "VectRaiders"
         tempo = 144
@@ -115,25 +122,41 @@ action selectSong(name):
         chords_track = "[C4,E4,G4]:1 | [D4,F#4,A4]:1 | [E4,G4,C5]:2 [C4,E4,G4]:2"
         drums_track = "kick:4 snare:4 kick:8 kick:8 snare:4 | kick:4 snare:4 kick:8 kick:8 snare:4 | kick:8 kick:8 snare:8 snare:8 kick:2"
 
+    if name == "glass_circuit":
+        call glassCircuitMix
+        song_title = "Glass Circuit"
+        tempo = 114
+        time_signature = "4/4"
+        bars = 4
+        studio_custom_voices = voice.compile(glass_keys_patch).voices
+        lead_instrument = "voice:glass_keys"
+        bass_instrument = "triangle"
+        chords_instrument = "sine"
+        lead_track = "A4:8 -:8 E4:8 G4:8 B4:4 A4:8 E4:8 | F4:8 A4:8 C5:4 A4:8 -:8 G4:8 E4:8 | D4:8 A4:8 C5:4 B4:8 G4:8 E4:4 | G4:8 E4:8 B4:4 A4:4 -:4"
+        bass_track = "A2:4 -:8 E2:8 A2:4 G2:4 | F2:4 C2:4 F2:4 E2:4 | D2:4 -:8 A2:8 D2:4 E2:4 | E2:4 B2:4 E2:4 -:4"
+        chords_track = "[A3,C4,E4]:2 -:2 | [A3,C4,F4]:2 -:2 | [A3,C4,D4]:2 -:2 | [G#3,B3,E4]:2 -:2"
+        drums_track = "kick:4 snare:4 kick:8 hihat:8 snare:4 | kick:4 snare:4 hihat:8 kick:8 snare:4 | kick:4 snare:4 kick:8 hihat:8 snare:4 | kick:8 hihat:8 snare:4 kick:4 -:4"
+
     selected_step_id = -1
     selected_bar = 0
     playback_beat = 0
     playback_bar = 1
     playback_progress = 0
     is_paused = false
-    music.sync_steps
-    music.compose(selected_song, tempo, lead_track, bass_track, drums_track, time_signature)
+    call refreshStudioArrangement
     status_message = "Loaded preset: " + song_title + " (" + time_signature + " Time)"
     flash_type = "info"
     if is_playing:
         music.stop
-        music.play(selected_song)
+        call startStudioPlayback 0
+    else:
+        call registerStudioSong
 
 action setTimeSignature(sig):
     time_signature = sig
     selected_step_id = -1
-    music.sync_steps
-    music.compose(selected_song, tempo, lead_track, bass_track, drums_track, time_signature)
+    call refreshStudioArrangement
+    call registerStudioSong
     status_message = "Time signature set to " + sig
     flash_type = "info"
 
@@ -146,11 +169,14 @@ action saveToStorage:
         {
             "title": song_title,
             "tempo": tempo,
+            "volume": volume,
+            "mix": studio_mix,
             "time_signature": time_signature,
             "bars": bars,
             "lead_instrument": lead_instrument,
             "bass_instrument": bass_instrument,
             "chords_instrument": chords_instrument,
+            "voice_source": studio_custom_voices.map(voice=>voice.source).join("\n"),
             "lead": lead_track,
             "bass": bass_track,
             "chords": chords_track,
@@ -169,11 +195,15 @@ action loadFromStorage:
     if saved != null:
         song_title = saved.title ?? song_title
         tempo = saved.tempo ?? tempo
+        volume = saved.volume ?? 20
+        call resetStudioMix
+        studio_mix = saved.mix ?? studio_mix
         time_signature = saved.time_signature ?? time_signature
         bars = saved.bars ?? bars
-        lead_instrument = saved.lead_instrument ?? lead_instrument
-        bass_instrument = saved.bass_instrument ?? bass_instrument
-        chords_instrument = saved.chords_instrument ?? chords_instrument
+        studio_custom_voices = voice.compile(saved.voice_source ?? "").voices
+        lead_instrument = restoreStudioInstrument(saved.lead_instrument, "square")
+        bass_instrument = restoreStudioInstrument(saved.bass_instrument, "triangle")
+        chords_instrument = restoreStudioInstrument(saved.chords_instrument, "sine")
         selected_bar = 0
         playback_beat = 0
         playback_bar = 1
@@ -184,25 +214,28 @@ action loadFromStorage:
         chords_track = saved.chords ?? chords_track
         drums_track = saved.drums ?? drums_track
         selected_step_id = -1
-        music.sync_steps
+        call refreshStudioArrangement
         status_message = "Restored " + song_title + " from saved browser data."
         flash_type = "success"
         if is_playing:
             music.stop
-            music.compose(selected_song, tempo, lead_track, bass_track, drums_track, time_signature)
-            music.play(selected_song)
+            call startStudioPlayback 0
     if saved == null:
         status_message = "No saved browser data found for " + song_title
         flash_type = "warning"
 
 action exportRune:
-    code = "# " + song_title + " — Generated with Rune Studio\n\n@Music/" + selected_song + "\ntype = 8bit\ntempo = " + tempo + "\ntime_signature = " + time_signature + "\nbars = " + bars + "\nloop = true\nvolume = 0.2\ninstruments = {" + export_instruments_body + "}\n\nlead:\n    " + lead_export + "\n\nbass:\n    " + bass_export + "\n\nchords:\n    " + chords_export + "\n\ndrums:\n    " + drums_export + "\n" + layer_exports
+    if studio_patterns == null:
+        call refreshStudioArrangement
+    local code = studio_code()
     download(selected_song + ".rune", code)
     status_message = "Exported " + selected_song + ".rune!"
     flash_type = "success"
 
 action copyCode:
-    code = "# " + song_title + " — Generated with Rune Studio\n\n@Music/" + selected_song + "\ntype = 8bit\ntempo = " + tempo + "\ntime_signature = " + time_signature + "\nbars = " + bars + "\nloop = true\nvolume = 0.2\ninstruments = {" + export_instruments_body + "}\n\nlead:\n    " + lead_export + "\n\nbass:\n    " + bass_export + "\n\nchords:\n    " + chords_export + "\n\ndrums:\n    " + drums_export + "\n" + layer_exports
+    if studio_patterns == null:
+        call refreshStudioArrangement
+    local code = studio_code()
     copy(code)
     status_message = "Copied .rune code to clipboard!"
     flash_type = "success"

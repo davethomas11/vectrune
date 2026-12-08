@@ -2,6 +2,7 @@
 aot = disabled
 
 state:
+    voice_sent_to_studio = false
     ready = false
     mode = "voice"
     empty_pad = {"label": "", "custom": false}
@@ -58,7 +59,9 @@ computed:
     voice_id = section_name(voice_name)
     kit_id = section_name(kit_name)
     voice_error = patch_error(patch)
-    voice_source = voice_source_open and voice_error == "" ? format_voice(voice_id, patch) : ""
+    voice_source = voice_source_open and voice_error == ""
+        ? format_voice(voice_id, patch, compile_voice_fx(effects))
+        : ""
     active_effects = compile_fx(effects)
     voice_score = voice_source_open and voice_error == ""
         ? format_score(voice_id, voice_source, active_effects, voice_bpm)

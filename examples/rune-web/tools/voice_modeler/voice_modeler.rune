@@ -98,6 +98,9 @@ view:
                 div .export-actions:
                     button type=button data-copy-voice=true click="copyVoice" disabled="{voice_error != ''}" "Copy Rune source"
                     button type=button data-save-voice=true click="saveVoice" disabled="{voice_error != ''}" "Download @Voice .rune"
+                    button type=button click="sendVoiceToStudio" disabled="{voice_error != ''}" "Send to Rune Studio"
+                    if voice_sent_to_studio:
+                        a href="/assets/tools/rune-studio/index.html" target=_blank rel=noopener "Open Rune Studio ↗"
                     button type=button data-save-score=true click="saveScore" disabled="{voice_error != ''}" "Download browser score"
                 textarea data-voice-code=true readonly=true rows=10 aria-label="Generated Rune source" "{generated_voice}"
                 div .import-panel:

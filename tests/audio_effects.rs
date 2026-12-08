@@ -10,6 +10,7 @@ fn imported_rack_can_be_reused_and_overridden_without_changing_inline_effects() 
         directory.path().join("racks.rune"),
         r#"
 @AudioEffects/Stage/Sweep
+channels = ["lead", "bass"]
 filter = {"type":"lowpass","cutoff":800,"lfo":{"rate":1.25,"depth":2,"wave":"triangle"}}
 delay = {"time":0.24}
 crush = {"bits":8}
@@ -34,7 +35,7 @@ lead = A4:1
 effects = stage/sweep
 delay = {"time":0.12}
 drive = {"bits":16,"drive":0.3}
-track_effects = {"lead":{"delay":0}}
+track_effects = {"lead":{"delay":0,"filter":0,"drive":1}}
 lead = C4:1
 @Music/inline
 effects = {"delay":{"time":0.31}}
@@ -48,6 +49,11 @@ lead = C4:1
 effects = stage/pulse
 tempo = 140
 lead = C4:1
+@Music/mastered
+effects = stage/sweep
+master_effects = "stage/pulse"
+lead = C4:1
+
 "#,
     )
     .unwrap();
@@ -57,6 +63,7 @@ lead = C4:1
     let overridden = music["override"].effects.as_ref().unwrap();
     let inline = music["inline"].effects.as_ref().unwrap();
     assert_eq!(reused["filter"]["lfo"]["wave"], "triangle");
+    assert_eq!(reused["channels"], serde_json::json!(["lead", "bass"]));
     assert_eq!(reused["tracks"]["lead"]["delay"], 0.65);
     assert_eq!(reused["delay"]["time"], 0.24);
     assert_eq!(overridden["filter"], reused["filter"]);
@@ -73,6 +80,12 @@ lead = C4:1
     let synced = &music["synced"].effects.as_ref().unwrap()["filter"]["lfo"];
     assert_eq!(synced["division"], "1/8T");
     assert!(synced.get("rate").is_none());
+    let mastered = &music["mastered"];
+    assert_eq!(mastered.effects.as_ref().unwrap()["delay"]["time"], 0.24);
+    assert_eq!(
+        mastered.master_effects.as_ref().unwrap()["filter"]["lfo"]["division"],
+        "1/8T"
+    );
 }
 
 #[test]
@@ -91,6 +104,18 @@ fn invalid_audio_effects_fail_during_compilation() {
             "Duplicate AudioEffects",
         ),
         ("@AudioEffects/rack\nflter = {}", "Unknown music effect"),
+        (
+            "@AudioEffects/rack\nchannels = [\"lead\"]\nfilter = {}\n@Music/song\nmaster_effects = rack\nlead = A4:1",
+            "master_effects processes the whole mix",
+        ),
+        (
+            "@AudioEffects/rack\nchannels = [3]",
+            "array of channel names",
+        ),
+        (
+            "@Music/song\ntrack_effects = {\"lead\":{\"delay\":2}}\nlead = A4:1",
+            "must be between 0 and 1",
+        ),
         (
             "@AudioEffects/rack\nfilter = {\"lfo\":{\"rate\":0}}",
             "Filter LFO rate",
@@ -170,4 +195,57 @@ carrier.stop(1.0);
     assert!(energy(28800, 33600) < 0.05);
     assert!(energy(39360, 44160) > 10.0);
     assert_eq!(bridge.stats.dropped.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn voice_effects_resolve_a_rack_and_render_the_lfo_in_native_pcm() {
+    let doc = parse_rune(
+        r#"
+@Page/home
+view:
+    p "Voice filter"
+@AudioEffects/wobble
+filter = {"cutoff":300,"q":0.7,"lfo":{"division":"1/2","depth":2,"wave":"square"}}
+@Voice/bell
+effects = "Wobble"
+envelope = {"attack":0,"decay":0,"sustain":1,"release":0}
+layers:
+    oscillator sine
+@Music/song
+tempo = 120
+bars = 1
+loop = false
+instruments = {"lead":"voice:bell"}
+lead = B5:1
+"#,
+    )
+    .unwrap();
+    let music = parse_rune_web_frontend(&doc, "home").unwrap().music;
+    assert!(music["song"].effects.is_none());
+    let voice = serde_json::to_value(&music["song"].voices["bell"]).unwrap();
+    assert_eq!(voice["effects"]["filter"]["lfo"]["division"], "1/2");
+
+    let runtime = rquickjs::Runtime::new().unwrap();
+    let context = rquickjs::Context::full(&runtime).unwrap();
+    let (mut mixer, bridge) = Mixer::new(48000);
+    bridge.install(&context).unwrap();
+    context.with(|ctx| {
+        ctx.eval::<(), _>(include_str!("../runtime/rune-web/dist/rune-ascii-audio.js"))
+            .unwrap();
+        ctx.eval::<(), _>(format!(
+            "__RuneAsciiAudio.register({}); __RuneAsciiAudio.play('song');",
+            serde_json::to_string(&music).unwrap()
+        ))
+        .unwrap();
+    });
+    mixer.commands();
+    let pcm: Vec<_> = (0..48000).map(|_| mixer.sample()).collect();
+    let energy = |start, end| {
+        pcm[start..end]
+            .iter()
+            .map(|sample| f64::from(*sample).powi(2))
+            .sum::<f64>()
+    };
+    assert!(energy(9600, 14400) > 1.0);
+    assert!(energy(28800, 33600) < energy(9600, 14400) * 0.01);
 }

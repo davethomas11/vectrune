@@ -274,11 +274,15 @@ def check(base, directory, screenshots):
         expect(page).to_have_url(base + '/fr/studio/')
         expect(page.locator('html')).to_have_attribute('lang', 'fr')
         expect(page.locator('main')).to_have_attribute('data-route', 'studio')
-        expect(page.locator('.source-file')).to_have_count(15)
+        app_parts = ROOT / 'examples/rune-web/tools/studio/parts'
+        expect(page.locator('.source-file')).to_have_count(len(list(app_parts.rglob('*.rune'))) + 1)
         studio = page.frame_locator('.example-preview')
-        expect(studio.get_by_label('Song title')).to_have_value('VectWorms')
+        expect(studio.get_by_label('Song title')).to_have_value('Glass Circuit')
         tempo = studio.locator('body').evaluate('() => runeWebApp.state.tempo')
-        assert tempo == 136
+        assert tempo == 114
+        studio.get_by_role('button', name='Mixer', exact=True).click()
+        expect(studio.get_by_role('switch', name='Enable Filter on Master')).to_be_checked()
+        studio.get_by_role('button', name='Piano roll', exact=True).click()
         studio.get_by_role('button', name='+4', exact=True).click()
         studio.locator('[data-on-click="saveToStorage"]').click()
         studio.get_by_role('button', name='+4', exact=True).click()
@@ -287,7 +291,7 @@ def check(base, directory, screenshots):
         with page.expect_download() as exported:
             studio.locator('[data-on-click="exportRune"]').click()
         song = Path(exported.value.path()).read_text()
-        assert '@Music/vectworms' in song and f'tempo = {tempo + 4}' in song
+        assert '@Music/glass_circuit' in song and f'tempo = {tempo + 4}' in song
         print('Studio Save/Load works in the embedded preview and EXPORT .RUNE downloads the song', flush=True)
         # Destination links keep a useful URL for native new-tab navigation.
         with context.expect_page() as event:

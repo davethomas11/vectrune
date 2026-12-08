@@ -1,13 +1,7 @@
-// Studio scores are edited in sixteenth-note ticks and projected into fixed measures.
+// Fixed-measure score editing in sixteenth-note ticks.
 const TICKS_PER_WHOLE = 16;
-export const STUDIO_TICK_WIDTH = 30;
-export const STUDIO_STRIP_TICK_WIDTH = 48;
 
-export function studioBarTicks(timeSignature: string): number {
-  return timeSignature === '3/4' ? 12 : 16;
-}
-
-export function studioTokenTicks(token: string, barTicks: number): number {
+export function scoreTokenTicks(token: string, barTicks: number): number {
   const denominator = Number(token.match(/:([\d.]+)$/)?.[1]) || 8;
   return denominator === 1 ? barTicks : Math.max(1, Math.round(TICKS_PER_WHOLE / denominator));
 }
@@ -16,7 +10,7 @@ function withTicks(token: string, ticks: number): string {
   return token.replace(/:[\d.]+$/, '') + ':' + TICKS_PER_WHOLE / ticks;
 }
 
-export function isStudioRest(token: string): boolean {
+export function isScoreRest(token: string): boolean {
   return /^(?:-|rest|r|_)(?::|$)/i.test(token);
 }
 
@@ -35,25 +29,25 @@ function scoreMeasures(score: string, barTicks: number): string[][] {
       tick = 0;
     }
     measures[measures.length - 1].push(token);
-    tick += studioTokenTicks(token, barTicks);
+    tick += scoreTokenTicks(token, barTicks);
   }
   return measures;
 }
 
-interface StudioSpan {
+interface ScoreSpan {
   token: string;
   tick: number;
   ticks: number;
 }
 
-function measureSpans(tokens: string[], barTicks: number, clip: boolean): StudioSpan[] {
-  const spans: StudioSpan[] = [];
+function measureSpans(tokens: string[], barTicks: number, clip: boolean): ScoreSpan[] {
+  const spans: ScoreSpan[] = [];
   let tick = 0;
   for (const token of tokens) {
     if (clip && tick >= barTicks) break;
-    const duration = studioTokenTicks(token, barTicks);
+    const duration = scoreTokenTicks(token, barTicks);
     const ticks = clip ? Math.min(duration, barTicks - tick) : duration;
-    if (!isStudioRest(token)) spans.push({ token, tick, ticks });
+    if (!isScoreRest(token)) spans.push({ token, tick, ticks });
     tick += ticks;
   }
   return spans;
@@ -68,7 +62,7 @@ function appendRests(tokens: string[], ticks: number): void {
   }
 }
 
-function serializeMeasure(spans: StudioSpan[], barTicks: number, pad: boolean): string {
+function serializeMeasure(spans: ScoreSpan[], barTicks: number, pad: boolean): string {
   const tokens: string[] = [];
   let tick = 0;
   for (const span of spans) {
@@ -80,51 +74,18 @@ function serializeMeasure(spans: StudioSpan[], barTicks: number, pad: boolean): 
   return tokens.join(' ');
 }
 
-export function studioTrackPattern(score: string, barTicks: number, bars: number): string {
+export function scoreTrackPattern(score: string, barTicks: number, bars: number): string {
   const measures = scoreMeasures(score, barTicks);
   return Array.from({ length: bars }, (_, index) =>
     serializeMeasure(measureSpans(measures[index] ?? [], barTicks, true), barTicks, true),
   ).join(' | ');
 }
 
-export function editStudioTrack(
-  score: string,
-  barTicks: number,
-  bars: number,
-  edit: { kind: string; bar: number; tick?: number },
-): { score: string; bar: number; tick: number } | undefined {
-  const measures = scoreMeasures(score, barTicks);
-  while (measures.length < bars) measures.push([]);
-  if (edit.kind === 'addBar' || edit.kind === 'duplicateBar' || edit.kind === 'deleteBar') {
-    if (edit.kind === 'deleteBar') measures.splice(edit.bar - 1, 1);
-    else measures.splice(bars, 0, edit.kind === 'duplicateBar' ? measures[edit.bar - 1] : []);
-    return { score: measures.map(tokens => tokens.join(' ')).join(' | '), bar: 0, tick: -1 };
-  }
-
-  if (edit.kind === 'delete' && edit.tick !== undefined) {
-    const spans = measureSpans(measures[edit.bar - 1] ?? [], barTicks, false);
-    const index = spans.findIndex(span => span.tick === edit.tick);
-    if (index < 0) return;
-    spans.splice(index, 1);
-    measures[edit.bar - 1] = [serializeMeasure(spans, barTicks, false)];
-    return { score: measures.map(tokens => tokens.join(' ')).join(' | ').trim(), bar: edit.bar, tick: edit.tick };
-  }
-}
-
-export function studioStretchTicks(ticks: number, delta: number, limit: number): number {
-  const lengths = [...new Set([1, 2, 4, 8, limit])].filter(length => length > 0 && length <= limit)
-    .sort((a, b) => a - b);
-  if (delta > 0) return lengths.find(length => length > ticks) ?? ticks;
-  return lengths.filter(length => length < ticks).pop() ?? ticks;
-}
-
-export const STUDIO_STEP_IDS_PER_VOICE = 1000;
-
 function tokenPitches(token: string): string[] {
   return token.replace(/:[\d.]+$/, '').replace(/[\[\]]/g, '').split(/[,+]/);
 }
 
-export function studioScoreLanes(score: string, barTicks: number): string[] {
+export function scoreLanes(score: string, barTicks: number): string[] {
   return score.split('\n').flatMap(line => {
     if (!/[\[+,]/.test(line)) return [line];
     const measures = scoreMeasures(line, barTicks).map(tokens => measureSpans(tokens, barTicks, false));
@@ -140,8 +101,15 @@ export function studioScoreLanes(score: string, barTicks: number): string[] {
   });
 }
 
-export function studioTrackPatterns(score: string, barTicks: number, bars: number): string[] {
-  return studioScoreLanes(score, barTicks).map(lane => studioTrackPattern(lane, barTicks, bars));
+/** Return unpadded measure text for each monophonic lane. */
+export function scoreTrackMeasures(score: string, barTicks: number): string[][] {
+  return scoreLanes(score, barTicks).map(lane =>
+    scoreMeasures(lane, barTicks).map(tokens => tokens.join(' ')),
+  );
+}
+
+export function scoreTrackPatterns(score: string, barTicks: number, bars: number): string[] {
+  return scoreLanes(score, barTicks).map(lane => scoreTrackPattern(lane, barTicks, bars));
 }
 
 function pitchKey(pitch: string): string {
@@ -152,7 +120,7 @@ function pitchKey(pitch: string): string {
   return String(Number(match[3]) * 12 + semitones[match[1].toUpperCase()] + accidental);
 }
 
-export interface StudioNotePlacement {
+export interface ScoreNotePlacement {
   bar: number;
   tick: number;
   pitch: string;
@@ -161,10 +129,10 @@ export interface StudioNotePlacement {
   resizeBy?: number;
 }
 
-export function placeStudioNote(score: string, barTicks: number, bars: number, edit: StudioNotePlacement) {
+export function placeScoreNote(score: string, barTicks: number, bars: number, edit: ScoreNotePlacement) {
   const { bar, tick, source, resizeBy } = edit;
   if (bar < 1 || bar > bars || tick < 0 || tick >= barTicks) return;
-  const lanes = studioScoreLanes(score, barTicks).map(lane => scoreMeasures(lane, barTicks));
+  const lanes = scoreLanes(score, barTicks).map(lane => scoreMeasures(lane, barTicks));
   for (const lane of lanes) while (lane.length < bars) lane.push([]);
   const sourceSpans = source ? measureSpans(lanes[source.lane]?.[source.bar - 1] ?? [], barTicks, false) : undefined;
   const original = sourceSpans?.find(span => span.tick === source?.tick);
@@ -178,7 +146,7 @@ export function placeStudioNote(score: string, barTicks: number, bars: number, e
   const next = Math.min(barTicks, ...samePitch.filter(span => span.tick > tick).map(span => span.tick));
   const requested = source ? originalTicks + (resizeBy ?? 0) : edit.ticks ?? 1;
   const ticks = !source || resizeBy !== undefined ? Math.max(1, Math.min(next - tick, requested)) : requested;
-  const overlaps = (span: StudioSpan) => tick < span.tick + span.ticks && span.tick < tick + ticks;
+  const overlaps = (span: ScoreSpan) => tick < span.tick + span.ticks && span.tick < tick + ticks;
 
   if (tick + ticks > barTicks || samePitch.some(overlaps)) return { ticks, valid: false };
   if (source && source.bar === bar && source.tick === tick && original && tokenPitches(original.token)[0] === edit.pitch &&
@@ -207,22 +175,37 @@ export function placeStudioNote(score: string, barTicks: number, bars: number, e
   return { ticks, valid: true, lane, score: joined.join('\n') };
 }
 
-export interface StudioCopiedNote {
+/** Remove a note from one lane of a fixed-measure score. */
+export function removeScoreNote(score: string, barTicks: number, bars: number, bar: number, tick: number, lane: number) {
+  const lanes = scoreLanes(score, barTicks);
+  if (bar < 1 || bar > bars || lanes[lane] === undefined) return;
+  const measures = scoreMeasures(lanes[lane], barTicks);
+  const spans = measureSpans(measures[bar - 1] ?? [], barTicks, false);
+  const remaining = spans.filter(span => span.tick !== tick);
+  if (remaining.length === spans.length) return;
+  while (measures.length < bars) measures.push([]);
+  measures[bar - 1] = [serializeMeasure(remaining, barTicks, false)];
+  lanes[lane] = measures.map(tokens => tokens.join(' ')).join(' | ').trim();
+  while (lanes.length > 1 && !/[^|\s]/.test(lanes[lanes.length - 1])) lanes.pop();
+  return lanes.join('\n');
+}
+
+export interface ScoreCopiedNote {
   offset: number;
   pitch: string;
   ticks: number;
 }
 
 /** Build the entire paste before committing, keeping every original note in place. */
-export function pasteStudioNotes(
+export function pasteScoreNotes(
   score: string,
   barTicks: number,
   bars: number,
   start: number,
-  notes: StudioCopiedNote[],
+  notes: ScoreCopiedNote[],
 ): { score: string } | { error: 'bars' | 'overlap' } {
-  const lanes = studioScoreLanes(score, barTicks).map(lane => scoreMeasures(lane, barTicks));
-  const measures = new Map<number, StudioSpan[][]>();
+  const lanes = scoreLanes(score, barTicks).map(lane => scoreMeasures(lane, barTicks));
+  const measures = new Map<number, ScoreSpan[][]>();
   for (const note of notes) {
     const column = start + note.offset;
     const bar = Math.floor(column / barTicks);
@@ -235,7 +218,7 @@ export function pasteStudioNotes(
       measures.set(bar, spans);
     }
     const pitch = pitchKey(note.pitch);
-    const overlaps = (span: StudioSpan) => tick < span.tick + span.ticks && span.tick < tick + note.ticks;
+    const overlaps = (span: ScoreSpan) => tick < span.tick + span.ticks && span.tick < tick + note.ticks;
     if (spans.some(lane => lane.some(span => overlaps(span) && pitchKey(tokenPitches(span.token)[0]) === pitch))) {
       return { error: 'overlap' };
     }

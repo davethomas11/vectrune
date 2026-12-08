@@ -2359,12 +2359,12 @@ var __RuneWeb = (() => {
       const ch = source[pos];
       if (ch === "{") {
         pos++;
-        const fields = [];
+        const fields2 = [];
         skipWs2();
         if (pos >= len) return fail(true);
         if (source[pos] === "}") {
           pos++;
-          return { kind: "object", fields };
+          return { kind: "object", fields: fields2 };
         }
         while (true) {
           skipWs2();
@@ -2377,7 +2377,7 @@ var __RuneWeb = (() => {
           pos++;
           const val2 = parseValue();
           if (val2 === null) return null;
-          fields.push([key2, val2]);
+          fields2.push([key2, val2]);
           skipWs2();
           if (pos >= len) return fail(true);
           if (source[pos] === ",") {
@@ -2386,7 +2386,7 @@ var __RuneWeb = (() => {
           }
           if (source[pos] === "}") {
             pos++;
-            return { kind: "object", fields };
+            return { kind: "object", fields: fields2 };
           }
           return fail(false);
         }
@@ -5987,8 +5987,8 @@ var __RuneWeb = (() => {
     return [word, next2];
   }
   function readSelectionFields(src, i) {
-    const fields = [];
-    if (src[i] !== "{") return [fields, i];
+    const fields2 = [];
+    if (src[i] !== "{") return [fields2, i];
     i++;
     while (i < src.length) {
       i = skipWs(src, i);
@@ -6004,10 +6004,10 @@ var __RuneWeb = (() => {
       i = skipWs(src, afterName);
       if (src[i] === ":") {
         const [realName, afterReal] = readIdent(src, skipWs(src, i + 1));
-        if (realName) fields.push(realName);
+        if (realName) fields2.push(realName);
         i = skipWs(src, afterReal);
       } else {
-        fields.push(name2);
+        fields2.push(name2);
       }
       if (src[i] === "{") {
         let depth = 1;
@@ -6019,7 +6019,7 @@ var __RuneWeb = (() => {
         }
       }
     }
-    return [fields, i];
+    return [fields2, i];
   }
   function parseGraphqlOperation(source, variables) {
     const src = stripComments(source).trim();
@@ -8096,6 +8096,8 @@ var __RuneWeb = (() => {
   };
   var playSound = (...args) => record("sound.play", args);
   var auditionMusicNote = (...args) => record("music.audition", args);
+  var setMusicEffects = (...args) => record("music.effects", args);
+  var setTrackMute = (...args) => record("music.mute", args);
   var setTrackInstrument = (...args) => record("music.instrument", args);
   var playMusic = (...args) => record("music.play", args);
   var stopMusic = () => record("music.stop", []);
@@ -8307,7 +8309,7 @@ var __RuneWeb = (() => {
     return { value: box.value, changed: parent[property] };
   }
   function validate2(packet) {
-    const fields = {
+    const fields2 = {
       get: ["collection", "key"],
       get_many: ["collection", "keys"],
       scan: ["collection", "prefix", "after", "limit"],
@@ -8318,8 +8320,8 @@ var __RuneWeb = (() => {
       read: ["stream", "after", "limit", "wait_ms"],
       batch: ["operations"]
     };
-    check(packet && typeof packet === "object" && own(fields, packet.op), "unknown storage operation");
-    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields[packet.op].includes(field2), `unknown packet field: ${field2}`);
+    check(packet && typeof packet === "object" && own(fields2, packet.op), "unknown storage operation");
+    for (const field2 of Object.keys(packet)) check(field2 === "op" || fields2[packet.op].includes(field2), `unknown packet field: ${field2}`);
     if (["get", "get_many", "scan", "put", "delete", "increment"].includes(packet.op)) name(packet.collection);
     if (["get", "put", "delete", "increment"].includes(packet.op)) key(packet.key);
     if (packet.op === "get_many") {
@@ -8581,6 +8583,51 @@ var __RuneWeb = (() => {
     } while (true);
   }
 
+  // src/music_clock.ts
+  function audioPresentationTime(audio) {
+    const marker = audio.getOutputTimestamp?.();
+    if (marker?.performanceTime && marker.contextTime !== void 0) {
+      return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1e3);
+    }
+    return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
+  }
+
+  // src/filter_lfo.ts
+  var filterLfoBeats = {
+    "1/1": 4,
+    "1/2": 2,
+    "1/4": 1,
+    "1/8": 0.5,
+    "1/16": 0.25,
+    "1/32": 0.125,
+    "1/4T": 2 / 3,
+    "1/8T": 1 / 3,
+    "1/16T": 1 / 6,
+    "1/4D": 1.5,
+    "1/8D": 0.75
+  };
+  function filterLfoDivision(value) {
+    return typeof value === "string" && Object.prototype.hasOwnProperty.call(filterLfoBeats, value);
+  }
+  function filterLfoRate(config2, bpm) {
+    if (filterLfoDivision(config2.division)) return bpm / (60 * filterLfoBeats[config2.division]);
+    return Math.max(0.05, Math.min(20, config2.rate ?? 1));
+  }
+  function validateFilterLfo(config2) {
+    if (!config2 || typeof config2 !== "object" || Array.isArray(config2) || Object.keys(config2).some((key2) => !["rate", "division", "depth", "wave"].includes(key2)))
+      throw new Error("Invalid filter LFO");
+    if (config2.division !== void 0) {
+      if (!filterLfoDivision(config2.division)) throw new Error("Unknown filter LFO division");
+      if (config2.rate !== void 0) throw new Error("Filter LFO uses either rate or division");
+    }
+    if (config2.rate !== void 0 && (!Number.isFinite(config2.rate) || config2.rate < 0.05 || config2.rate > 20))
+      throw new Error("Filter LFO rate must be 0.05\u201320 Hz");
+    if (config2.depth !== void 0 && (!Number.isFinite(config2.depth) || config2.depth < 0 || config2.depth > 4))
+      throw new Error("Filter LFO depth must be 0\u20134 octaves");
+    if (config2.wave !== void 0 && !["sine", "triangle", "square", "sawtooth"].includes(config2.wave))
+      throw new Error("Unknown filter LFO waveform");
+  }
+
   // src/voice_synth.ts
   var noiseBuffers = /* @__PURE__ */ new WeakMap();
   function bounded(value, low, high, label) {
@@ -8591,12 +8638,13 @@ var __RuneWeb = (() => {
     for (const key2 of ["attack", "decay", "release"]) bounded(env[key2], 0, 5, key2);
     bounded(env.sustain, 0, 1, "sustain");
   }
-  function validateFilter(filter) {
-    if (!["lowpass", "highpass", "bandpass"].includes(filter.type)) throw new Error("Unknown voice filter");
-    bounded(filter.cutoff, 20, 2e4, "filter cutoff");
-    bounded(filter.q, 0.1, 10, "filter q");
-    bounded(filter.attack, 0, 5, "filter attack");
-    if (filter.start !== void 0) bounded(filter.start, 20, 2e4, "filter start");
+  function validateFilter(filter2) {
+    if (!["lowpass", "highpass", "bandpass", "notch"].includes(filter2.type)) throw new Error("Unknown voice filter");
+    bounded(filter2.cutoff, 20, 2e4, "filter cutoff");
+    bounded(filter2.q, 0.1, 10, "filter q");
+    bounded(filter2.attack, 0, 5, "filter attack");
+    if (filter2.start !== void 0) bounded(filter2.start, 20, 2e4, "filter start");
+    if (filter2.lfo !== void 0) validateFilterLfo(filter2.lfo);
   }
   function validateVoice(voice) {
     bounded(voice.volume, 0, 0.5, "volume");
@@ -8604,32 +8652,33 @@ var __RuneWeb = (() => {
     if (Object.keys(voice.envelopes).length > 8) throw new Error("Voice supports at most eight envelopes");
     for (const env of Object.values(voice.envelopes)) validateEnvelope(env);
     if (voice.filter) validateFilter(voice.filter);
+    if (voice.effects) validateFilter(voice.effects.filter);
     if (voice.vibrato) {
       bounded(voice.vibrato.rate, 0.1, 12, "vibrato rate");
       bounded(voice.vibrato.depth, 0, 50, "vibrato depth");
       bounded(voice.vibrato.delay, 0, 10, "vibrato delay");
       bounded(voice.vibrato.attack, 0, 5, "vibrato attack");
     }
-    if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer) => layer.level > 0)) throw new Error("Voice needs 1-8 audible layers");
+    if (voice.layers.length < 1 || voice.layers.length > 8 || !voice.layers.some((layer2) => layer2.level > 0)) throw new Error("Voice needs 1-8 audible layers");
     if (voice.fm) {
       bounded(voice.fm.ratio, 0.125, 16, "modulator ratio");
       bounded(voice.fm.depth, 0, 8, "modulator depth");
       validateEnvelope(voice.fm.envelope);
-      if (!voice.layers.some((layer) => layer.kind === "oscillator" && layer.level > 0))
+      if (!voice.layers.some((layer2) => layer2.kind === "oscillator" && layer2.level > 0))
         throw new Error("Voice FM needs an oscillator layer with a positive level");
     }
-    for (const layer of voice.layers) {
-      if (layer.kind !== "noise" && layer.kind !== "oscillator") throw new Error("Unknown voice layer");
-      if (layer.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer.wave ?? ""))
+    for (const layer2 of voice.layers) {
+      if (layer2.kind !== "noise" && layer2.kind !== "oscillator") throw new Error("Unknown voice layer");
+      if (layer2.kind === "oscillator" && !["sine", "triangle", "sawtooth", "square"].includes(layer2.wave ?? ""))
         throw new Error("Unknown voice waveform");
-      if (layer.kind === "noise" && (layer.ratio !== 1 || layer.detune !== 0))
+      if (layer2.kind === "noise" && (layer2.ratio !== 1 || layer2.detune !== 0))
         throw new Error("Noise layers do not have ratio or detune");
-      bounded(layer.ratio, 0.125, 16, "ratio");
-      bounded(layer.detune, -100, 100, "detune");
-      bounded(layer.level, 0, 1, "layer level");
-      if (layer.envelope && !Object.prototype.hasOwnProperty.call(voice.envelopes, layer.envelope))
-        throw new Error(`Unknown voice envelope: ${layer.envelope}`);
-      if (layer.filter) validateFilter(layer.filter);
+      bounded(layer2.ratio, 0.125, 16, "ratio");
+      bounded(layer2.detune, -100, 100, "detune");
+      bounded(layer2.level, 0, 1, "layer level");
+      if (layer2.envelope && !Object.prototype.hasOwnProperty.call(voice.envelopes, layer2.envelope))
+        throw new Error(`Unknown voice envelope: ${layer2.envelope}`);
+      if (layer2.filter) validateFilter(layer2.filter);
     }
   }
   function envelope(param, env, time, gate, peak) {
@@ -8664,41 +8713,55 @@ var __RuneWeb = (() => {
     noiseBuffers.set(ctx2, buffer);
     return buffer;
   }
-  function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1) {
-    scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false);
+  function playModeledVoice(ctx2, voice, frequency, time, gate, destination, chordGain = 1, bpm = 120) {
+    scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, false, bpm);
   }
-  function holdModeledVoice(ctx2, voice, frequency, destination, gain) {
-    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true) ?? (() => {
+  function holdModeledVoice(ctx2, voice, frequency, destination, gain, bpm = 120) {
+    return scheduleVoice(ctx2, voice, frequency, ctx2.currentTime, 60, destination, gain, true, bpm) ?? (() => {
     });
   }
-  function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held) {
+  function scheduleVoice(ctx2, voice, frequency, time, gate, destination, chordGain, held, bpm) {
     if (!Number.isFinite(frequency) || frequency <= 0 || !Number.isFinite(gate) || gate <= 0)
       throw new Error("Voice needs a positive finite pitch and note duration");
     const amplitude = ctx2.createGain();
     envelope(amplitude.gain, voice.envelope, time, gate, voice.volume * chordGain);
     amplitude.connect(destination);
     const nodes = [amplitude];
-    const rootFilter = voice.filter ? makeFilter(ctx2, voice.filter, time, gate) : null;
-    if (rootFilter) {
-      rootFilter.connect(amplitude);
-      nodes.push(rootFilter);
-    }
+    const modulators = [];
+    const addFilter = (def, target) => {
+      const filter2 = makeFilter(ctx2, def, time, gate);
+      filter2.connect(target);
+      nodes.push(filter2);
+      if (def.lfo && (def.lfo.depth ?? 1) > 0) {
+        const modulator = ctx2.createOscillator();
+        const amount = ctx2.createGain();
+        modulator.type = def.lfo.wave ?? "sine";
+        modulator.frequency.setValueAtTime(filterLfoRate(def.lfo, bpm), time);
+        amount.gain.setValueAtTime((def.lfo.depth ?? 1) * 1200, time);
+        modulator.connect(amount);
+        amount.connect(filter2.detune);
+        modulators.push(modulator);
+        nodes.push(amount);
+      }
+      return filter2;
+    };
+    const effectsOutput = voice.effects ? addFilter(voice.effects.filter, amplitude) : amplitude;
+    const root = voice.filter ? addFilter(voice.filter, effectsOutput) : effectsOutput;
     const sources = [];
     const oscillators = [];
-    const modulators = [];
     let carrierPitch = 0;
     const gates = held ? [{ param: amplitude.gain, env: voice.envelope, peak: voice.volume * chordGain }] : [];
-    const total = voice.layers.reduce((sum, layer) => sum + layer.level, 0);
+    const total = voice.layers.reduce((sum, layer2) => sum + layer2.level, 0);
     const end = time + gate + voice.envelope.release + 5e-3;
-    for (const layer of voice.layers) {
-      if (layer.level === 0) continue;
+    for (const layer2 of voice.layers) {
+      if (layer2.level === 0) continue;
       let source;
-      if (layer.kind === "oscillator") {
-        const pitch = frequency * layer.ratio * Math.pow(2, layer.detune / 1200);
+      if (layer2.kind === "oscillator") {
+        const pitch = frequency * layer2.ratio * Math.pow(2, layer2.detune / 1200);
         if (pitch >= ctx2.sampleRate * 0.49) continue;
-        if (!layer.wave) throw new Error("Voice oscillator needs a waveform");
+        if (!layer2.wave) throw new Error("Voice oscillator needs a waveform");
         const oscillator = ctx2.createOscillator();
-        oscillator.type = layer.wave;
+        oscillator.type = layer2.wave;
         oscillator.frequency.setValueAtTime(pitch, time);
         if (!oscillators.length) carrierPitch = pitch;
         oscillators.push(oscillator);
@@ -8710,18 +8773,15 @@ var __RuneWeb = (() => {
         source = noise2;
       }
       const level = ctx2.createGain();
-      const env = layer.envelope ? voice.envelopes[layer.envelope] : void 0;
+      const env = layer2.envelope ? voice.envelopes[layer2.envelope] : void 0;
       if (env) {
-        envelope(level.gain, env, time, gate, layer.level / total);
-        if (held) gates.push({ param: level.gain, env, peak: layer.level / total });
-      } else level.gain.setValueAtTime(layer.level / total, time);
-      if (layer.filter) {
-        const filter = makeFilter(ctx2, layer.filter, time, gate);
-        source.connect(filter);
-        filter.connect(level);
-        nodes.push(filter);
+        envelope(level.gain, env, time, gate, layer2.level / total);
+        if (held) gates.push({ param: level.gain, env, peak: layer2.level / total });
+      } else level.gain.setValueAtTime(layer2.level / total, time);
+      if (layer2.filter) {
+        source.connect(addFilter(layer2.filter, level));
       } else source.connect(level);
-      level.connect(rootFilter ?? amplitude);
+      level.connect(root);
       nodes.push(level);
       sources.push(source);
     }
@@ -8805,13 +8865,6 @@ var __RuneWeb = (() => {
   var scheduleIntervalMs = 20;
   var scheduleAhead = 0.15;
   var minimumLeadTime = 5e-3;
-  function presentationTime(audio) {
-    const marker = audio.getOutputTimestamp?.();
-    if (marker?.performanceTime && marker.contextTime !== void 0) {
-      return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1e3);
-    }
-    return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
-  }
   var AudioPreview = class {
     constructor() {
       this.bus = null;
@@ -8823,6 +8876,7 @@ var __RuneWeb = (() => {
       this.scheduled = 0;
       this.frame = 0;
       this.outputGain = 1;
+      this.bpm = 120;
       this.scopeId = "";
       this.effectsKey = "";
       document.addEventListener("visibilitychange", () => {
@@ -8845,6 +8899,7 @@ var __RuneWeb = (() => {
       const audio = getAudioContext();
       if (!audio) return;
       this.scopeId = scopeId;
+      this.bpm = bpm;
       this.outputGain = Math.max(0, Math.min(Number.isFinite(gain) ? gain : 1, 1));
       if (!this.analyser) {
         this.analyser = audio.createAnalyser();
@@ -8886,7 +8941,7 @@ var __RuneWeb = (() => {
     hit(audio, note, time, gate, loop = false) {
       if (this.muted.has(note.channel)) return;
       validateVoice(note.voice);
-      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop));
+      playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop), 1, this.bpm);
     }
     note(note, gate) {
       const audio = getAudioContext();
@@ -8897,7 +8952,7 @@ var __RuneWeb = (() => {
       const audio = getAudioContext();
       if (!audio) return;
       validateVoice(note.voice);
-      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42));
+      this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), 0.42, this.bpm));
     }
     release(id) {
       this.held.get(id)?.();
@@ -8934,10 +8989,12 @@ var __RuneWeb = (() => {
       const paintClock = () => {
         const active2 = this.sequence;
         if (!active2) return;
-        const at = presentationTime(audio);
+        const at = audioPresentationTime(audio);
         const position = Math.floor((at - this.origin) / duration);
         const step = position < 0 ? -1 : position % active2.steps.length;
-        const phase = this.bus?.filterPhase?.(at);
+        const voiceLfo = active2.steps[step]?.find((note) => note.voice.effects?.filter.lfo)?.voice.effects?.filter.lfo;
+        const stepStart = this.origin + position * duration;
+        const phase = this.bus?.filterPhase?.(at) ?? (voiceLfo ? (at - stepStart) * filterLfoRate(voiceLfo, active2.bpm) % 1 : void 0);
         this.clockFrame = requestAnimationFrame(paintClock);
         if (sequence.clock) {
           if (step !== prior) {
@@ -10075,168 +10132,6 @@ var __RuneWeb = (() => {
     return void 0;
   }
 
-  // src/studio_sequencer.ts
-  var TICKS_PER_WHOLE = 16;
-  var STUDIO_TICK_WIDTH = 30;
-  var STUDIO_STRIP_TICK_WIDTH = 48;
-  function studioBarTicks(timeSignature) {
-    return timeSignature === "3/4" ? 12 : 16;
-  }
-  function studioTokenTicks(token, barTicks) {
-    const denominator = Number(token.match(/:([\d.]+)$/)?.[1]) || 8;
-    return denominator === 1 ? barTicks : Math.max(1, Math.round(TICKS_PER_WHOLE / denominator));
-  }
-  function withTicks(token, ticks) {
-    return token.replace(/:[\d.]+$/, "") + ":" + TICKS_PER_WHOLE / ticks;
-  }
-  function isStudioRest(token) {
-    return /^(?:-|rest|r|_)(?::|$)/i.test(token);
-  }
-  function scoreMeasures(score, barTicks) {
-    const clean = score.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
-    const tokens2 = (part) => part.trim().match(/\[[^\]]*\](?::[^\s]+)?|\S+/g) ?? [];
-    if (clean.includes("|")) return clean.split("|").map(tokens2);
-    const measures = [[]];
-    let tick = 0;
-    for (const token of tokens2(clean)) {
-      if (tick >= barTicks) {
-        measures.push([]);
-        tick = 0;
-      }
-      measures[measures.length - 1].push(token);
-      tick += studioTokenTicks(token, barTicks);
-    }
-    return measures;
-  }
-  function measureSpans(tokens2, barTicks, clip) {
-    const spans = [];
-    let tick = 0;
-    for (const token of tokens2) {
-      if (clip && tick >= barTicks) break;
-      const duration = studioTokenTicks(token, barTicks);
-      const ticks = clip ? Math.min(duration, barTicks - tick) : duration;
-      if (!isStudioRest(token)) spans.push({ token, tick, ticks });
-      tick += ticks;
-    }
-    return spans;
-  }
-  function appendRests(tokens2, ticks) {
-    for (const length of [16, 8, 4, 2, 1]) {
-      while (ticks >= length) {
-        tokens2.push(withTicks("-", length));
-        ticks -= length;
-      }
-    }
-  }
-  function serializeMeasure(spans, barTicks, pad) {
-    const tokens2 = [];
-    let tick = 0;
-    for (const span of spans) {
-      appendRests(tokens2, span.tick - tick);
-      tokens2.push(withTicks(span.token.replace(/\s+/g, ""), span.ticks));
-      tick = span.tick + span.ticks;
-    }
-    if (pad) appendRests(tokens2, barTicks - tick);
-    return tokens2.join(" ");
-  }
-  function studioTrackPattern(score, barTicks, bars) {
-    const measures = scoreMeasures(score, barTicks);
-    return Array.from(
-      { length: bars },
-      (_, index2) => serializeMeasure(measureSpans(measures[index2] ?? [], barTicks, true), barTicks, true)
-    ).join(" | ");
-  }
-  function editStudioTrack(score, barTicks, bars, edit) {
-    const measures = scoreMeasures(score, barTicks);
-    while (measures.length < bars) measures.push([]);
-    if (edit.kind === "addBar" || edit.kind === "duplicateBar" || edit.kind === "deleteBar") {
-      if (edit.kind === "deleteBar") measures.splice(edit.bar - 1, 1);
-      else measures.splice(bars, 0, edit.kind === "duplicateBar" ? measures[edit.bar - 1] : []);
-      return { score: measures.map((tokens2) => tokens2.join(" ")).join(" | "), bar: 0, tick: -1 };
-    }
-    if (edit.kind === "delete" && edit.tick !== void 0) {
-      const spans = measureSpans(measures[edit.bar - 1] ?? [], barTicks, false);
-      const index2 = spans.findIndex((span) => span.tick === edit.tick);
-      if (index2 < 0) return;
-      spans.splice(index2, 1);
-      measures[edit.bar - 1] = [serializeMeasure(spans, barTicks, false)];
-      return { score: measures.map((tokens2) => tokens2.join(" ")).join(" | ").trim(), bar: edit.bar, tick: edit.tick };
-    }
-  }
-  function studioStretchTicks(ticks, delta, limit) {
-    const lengths = [.../* @__PURE__ */ new Set([1, 2, 4, 8, limit])].filter((length) => length > 0 && length <= limit).sort((a, b) => a - b);
-    if (delta > 0) return lengths.find((length) => length > ticks) ?? ticks;
-    return lengths.filter((length) => length < ticks).pop() ?? ticks;
-  }
-  var STUDIO_STEP_IDS_PER_VOICE = 1e3;
-  function tokenPitches(token) {
-    return token.replace(/:[\d.]+$/, "").replace(/[\[\]]/g, "").split(/[,+]/);
-  }
-  function studioScoreLanes(score, barTicks) {
-    return score.split("\n").flatMap((line) => {
-      if (!/[\[+,]/.test(line)) return [line];
-      const measures = scoreMeasures(line, barTicks).map((tokens2) => measureSpans(tokens2, barTicks, false));
-      const count = Math.max(1, ...measures.flatMap((spans) => spans.map((span) => tokenPitches(span.token).length)));
-      return Array.from({ length: count }, (_, index2) => measures.map((spans) => {
-        const part = [];
-        for (const span of spans) {
-          const pitch = tokenPitches(span.token)[index2];
-          if (pitch) part.push({ ...span, token: pitch });
-        }
-        return serializeMeasure(part, barTicks, false);
-      }).join(" | "));
-    });
-  }
-  function studioTrackPatterns(score, barTicks, bars) {
-    return studioScoreLanes(score, barTicks).map((lane) => studioTrackPattern(lane, barTicks, bars));
-  }
-  function pitchKey(pitch) {
-    const match = /^([A-G])([#b]?)(\d+)$/i.exec(pitch);
-    if (!match) return pitch.toLowerCase();
-    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-    const accidental = match[2] === "#" ? 1 : match[2] ? -1 : 0;
-    return String(Number(match[3]) * 12 + semitones[match[1].toUpperCase()] + accidental);
-  }
-  function placeStudioNote(score, barTicks, bars, edit) {
-    const { bar, tick, source, resizeBy } = edit;
-    if (bar < 1 || bar > bars || tick < 0 || tick >= barTicks) return;
-    const lanes = studioScoreLanes(score, barTicks).map((lane2) => scoreMeasures(lane2, barTicks));
-    for (const lane2 of lanes) while (lane2.length < bars) lane2.push([]);
-    const sourceSpans = source ? measureSpans(lanes[source.lane]?.[source.bar - 1] ?? [], barTicks, false) : void 0;
-    const original = sourceSpans?.find((span) => span.tick === source?.tick);
-    if (source && !original) return;
-    const originalTicks = original && source ? Math.min(original.ticks, barTicks - source.tick) : 0;
-    const targetSpans = lanes.map((lane2, index2) => {
-      const spans = measureSpans(lane2[bar - 1] ?? [], barTicks, false);
-      return source?.bar === bar && source.lane === index2 ? spans.filter((span) => span.tick !== source.tick) : spans;
-    });
-    const samePitch = targetSpans.flat().filter((span) => pitchKey(tokenPitches(span.token)[0]) === pitchKey(edit.pitch));
-    const next2 = Math.min(barTicks, ...samePitch.filter((span) => span.tick > tick).map((span) => span.tick));
-    const requested = source ? originalTicks + (resizeBy ?? 0) : edit.ticks ?? 1;
-    const ticks = !source || resizeBy !== void 0 ? Math.max(1, Math.min(next2 - tick, requested)) : requested;
-    const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + ticks;
-    if (tick + ticks > barTicks || samePitch.some(overlaps)) return { ticks, valid: false };
-    if (source && source.bar === bar && source.tick === tick && original && tokenPitches(original.token)[0] === edit.pitch && ticks === originalTicks) return { ticks, valid: true, lane: source.lane };
-    const preferred = source?.lane ?? 0;
-    let lane = targetSpans[preferred] && !targetSpans[preferred].some(overlaps) ? preferred : targetSpans.findIndex((spans) => !spans.some(overlaps));
-    if (lane === -1) {
-      lane = lanes.length;
-      lanes.push(Array.from({ length: bars }, () => []));
-      targetSpans.push([]);
-    }
-    if (source && sourceSpans) {
-      const remaining = sourceSpans.filter((span) => span.tick !== source.tick);
-      lanes[source.lane][source.bar - 1] = [serializeMeasure(remaining, barTicks, false)];
-    }
-    const target = targetSpans[lane];
-    target.push({ token: edit.pitch, tick, ticks });
-    target.sort((a, b) => a.tick - b.tick);
-    lanes[lane][bar - 1] = [serializeMeasure(target, barTicks, false)];
-    const joined = lanes.map((measures) => Array.from(measures, (tokens2) => tokens2?.join(" ") || "").join(" | ").trim());
-    while (joined.length > 1 && !/[^|\s]/.test(joined[joined.length - 1])) joined.pop();
-    return { ticks, valid: true, lane, score: joined.join("\n") };
-  }
-
   // src/pixel3d/enhanced_lighting.ts
   function blendColor(color, tint, alpha) {
     const red = color & 255, green = color >>> 8 & 255, blue = color >>> 16 & 255;
@@ -10958,7 +10853,7 @@ var __RuneWeb = (() => {
   // src/statement.ts
   var previews = /* @__PURE__ */ new WeakMap();
   function browserAction(s, locals) {
-    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|focus)\((.*)\)$/.exec(s);
+    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|scroll[.]reveal|pointer[.]capture|focus)\((.*)\)$/.exec(s);
     if (!match) return false;
     const scope = buildScope(locals, s);
     const args = match[3].trim() ? splitTopLevel2(match[3], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
@@ -10970,6 +10865,27 @@ var __RuneWeb = (() => {
         input.value = "";
         const send = (result) => withContext(context, () => context.app.invokeAction(String(args[1]), [result, args[2]]));
         void file.text().then(send, () => send(null));
+      }
+      return true;
+    }
+    if (match[1] === "scroll.reveal") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => {
+        const container = document.getElementById(String(args[0]));
+        if (!container) return;
+        const anchor = container.querySelector(String(args[1]));
+        const fraction = Math.min(1, Math.max(0, Number(args[2]) || 0));
+        const top = anchor ? container.scrollTop + anchor.getBoundingClientRect().top - container.getBoundingClientRect().top : Number(args[3]) || 0;
+        container.scrollTop = top - container.clientHeight * fraction;
+      });
+      return true;
+    }
+    if (match[1] === "pointer.capture") {
+      const element = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
+      const id = Number(args[1]);
+      try {
+        element?.setPointerCapture?.(id);
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
       }
       return true;
     }
@@ -11271,6 +11187,30 @@ var __RuneWeb = (() => {
         if (!isNaN(val)) setMusicVolume(val);
         return true;
       }
+      if (trimmed.startsWith("music.effects(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [track, master, sends] = splitTopLevel2(trimmed.slice("music.effects(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setMusicEffects(track, master, sends);
+        return true;
+      }
+      if (trimmed.startsWith("music.mute(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [channel, muted] = splitTopLevel2(trimmed.slice("music.mute(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setTrackMute(String(channel), muted === true);
+        return true;
+      }
+      if (trimmed.startsWith("music.instrument(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [channel, instrument, voice] = splitTopLevel2(trimmed.slice("music.instrument(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        setTrackInstrument(String(channel), String(instrument), voice);
+        return true;
+      }
+      if (trimmed.startsWith("music.audition(") && trimmed.endsWith(")")) {
+        const scope = buildScope(locals, trimmed);
+        const [note, instrument, voice, bpm] = splitTopLevel2(trimmed.slice("music.audition(".length, -1), ",").map((arg) => evaluateExpression2(arg, scope));
+        auditionMusicNote(String(note), String(instrument), voice, typeof bpm === "number" && Number.isFinite(bpm) && bpm > 0 ? bpm : void 0);
+        return true;
+      }
       if (trimmed.startsWith("music.compose(") || trimmed.startsWith("music.register(")) {
         const inner = trimmed.slice(trimmed.indexOf("(") + 1, -1);
         const parts = splitTopLevel2(inner, ",");
@@ -11283,8 +11223,6 @@ var __RuneWeb = (() => {
           const timeSig = parts.length > 5 ? String(evaluateExpression2(parts[5], buildScope(locals, trimmed))) : "4/4";
           const state = ctx().app.state;
           const songBars = Number(state.bars) || 4;
-          const locked = state.studio_fixed_bars === true;
-          const studioParts = locked ? studioSongParts(state, studioBarTicks(timeSig), songBars) : void 0;
           registerMusic({
             [name2]: {
               music_type: "8bit",
@@ -11293,13 +11231,9 @@ var __RuneWeb = (() => {
               bars: songBars,
               loop_track: true,
               volume: 0.2,
-              lead: studioParts?.lead[0] ?? lead,
-              bass: studioParts?.bass[0] ?? bass,
-              drums: studioParts?.drums[0] ?? drums,
-              ...studioParts ? {
-                tracks: { chords: studioParts.chords[0], ...studioParts.layers },
-                instruments: studioParts.instruments
-              } : {}
+              lead,
+              bass,
+              drums
             }
           });
         }
@@ -11363,10 +11297,8 @@ var __RuneWeb = (() => {
         syncSequencerState(state);
         const step = state.active_steps.find((s) => s.id === id);
         if (step && !step.is_bar && !step.is_rest) {
-          state.selected_note = state.studio_fixed_bars === true ? step.chord_notes[0] : step.note;
-          if (state.studio_fixed_bars === true) {
-            auditionStudioNote(state, voice, String(state.selected_note));
-          } else if (step.is_chord && step.chord_notes && step.chord_notes.length > 0) {
+          state.selected_note = step.note;
+          if (step.is_chord && step.chord_notes && step.chord_notes.length > 0) {
             for (const cn of step.chord_notes) {
               if (voice === "drums" || ["kick", "snare", "hihat"].includes(cn)) {
                 playSound("drum_" + cn);
@@ -11389,16 +11321,6 @@ var __RuneWeb = (() => {
         if (typeof ctx().app.render === "function") {
           ctx().app.render();
         }
-      }
-      return true;
-    }
-    if (trimmed.startsWith("music.edit_steps(") && trimmed.endsWith(")")) {
-      const state = ctx().app.state;
-      if (state.studio_fixed_bars === true) {
-        const scope = buildScope(locals, trimmed);
-        const args = splitTopLevel2(trimmed.slice("music.edit_steps(".length, -1), ",");
-        const [kind, first, second] = args.map((arg) => evaluateExpression2(arg, scope));
-        editStudioSequence(state, String(kind), first, second);
       }
       return true;
     }
@@ -12167,7 +12089,7 @@ var __RuneWeb = (() => {
     }
     return 12;
   }
-  function parseTrackToSteps(scoreStr, selectedIdx, timeSignature = "4/4", selectedBar = 0, fixedBars = false) {
+  function parseTrackToSteps(scoreStr, selectedIdx, timeSignature = "4/4", selectedBar = 0) {
     if (!scoreStr) return [];
     const tokens2 = String(scoreStr).trim().split(/\s+/).filter(Boolean);
     const steps = [];
@@ -12246,10 +12168,7 @@ var __RuneWeb = (() => {
         beats = 2;
       } else if (dur === ":1") {
         lenLabel = "1/1";
-        beats = fixedBars ? 4 : beatsPerBar;
-      } else if (fixedBars) {
-        beats = 4 / Number(dur.slice(1));
-        lenLabel = Math.round(beats * 4) + "/16";
+        beats = beatsPerBar;
       }
       let pitchClass = "step-note";
       if (isRest) pitchClass = "step-rest";
@@ -12269,7 +12188,7 @@ var __RuneWeb = (() => {
       const totalLeft = Math.round(totalBeatOffset * 120);
       const barLeft = Math.round(currentBeatInBar * 120);
       const matrixLeft = selectedBar > 0 ? barLeft : totalLeft;
-      const matrixWidth = Math.max(fixedBars ? 1 : 34, Math.round(beats * 120) - 4);
+      const matrixWidth = Math.max(34, Math.round(beats * 120) - 4);
       const stripWidth = Math.max(54, Math.round(beats * 140));
       const displayNote = isRest ? "REST" : isChord ? pitch.startsWith("[") ? pitch : `[${pitch}]` : pitch;
       steps.push({
@@ -12308,188 +12227,372 @@ var __RuneWeb = (() => {
     }
     return steps;
   }
-  var STUDIO_VOICES = ["lead", "bass", "chords", "drums"];
-  var STUDIO_PITCHES = Object.keys(PITCH_ROWS).filter((pitch) => /^[A-G]#?\d$/.test(pitch)).sort((a, b) => PITCH_ROWS[a] - PITCH_ROWS[b]);
-  var DRUM_PITCHES = ["hihat", "snare", "kick"];
-  function studioSongParts(state, barTicks, bars) {
-    const voicePatterns = (voice) => studioTrackPatterns(String(state[voice + "_track"] || ""), barTicks, bars);
-    const lead = voicePatterns("lead");
-    const bass = voicePatterns("bass");
-    const chords = voicePatterns("chords");
-    const drums = voicePatterns("drums");
-    const layers = {};
-    const instruments = {};
-    for (const [voice, patterns] of Object.entries({ lead, bass, chords, drums })) {
-      const instrument = String(state[voice + "_instrument"]);
-      instruments[voice] = instrument;
-      for (let lane = 1; lane < patterns.length; lane++) {
-        const name2 = voice + "_studio_" + lane;
-        layers[name2] = patterns[lane];
-        instruments[name2] = instrument;
-      }
-    }
-    return { lead, bass, chords, drums, layers, instruments };
-  }
   function syncSequencerState(state) {
     const voice = String(state.active_voice || "lead");
-    const timeSignature = String(state.time_signature || "4/4");
-    const selectedBar = Number(state.selected_bar ?? 0);
-    const selectedId = Number(state.selected_step_id ?? -1);
     const score = String(state[voice + "_track"] || "");
-    if (state.studio_fixed_bars !== true) {
-      state.active_steps = parseTrackToSteps(score, selectedId, timeSignature, selectedBar);
-      return;
-    }
-    state.active_instrument = state[voice + "_instrument"];
-    if (state.studio_selection_count) {
-      state.studio_selected_notes = {};
-      state.studio_selection_count = 0;
-    }
-    const barTicks = studioBarTicks(timeSignature);
-    const bars = Number(state.bars) || 1;
-    const parts = studioSongParts(state, barTicks, bars);
-    const patterns = parts[voice] ?? parts.lead;
-    const steps = patterns.flatMap(
-      (pattern, lane) => parseTrackToSteps(pattern, selectedId - lane * STUDIO_STEP_IDS_PER_VOICE, timeSignature, selectedBar, true).map((step) => ({ ...step, id: Number(step.id) + lane * STUDIO_STEP_IDS_PER_VOICE, lane }))
+    state.active_steps = parseTrackToSteps(
+      score,
+      Number(state.selected_step_id ?? -1),
+      String(state.time_signature || "4/4"),
+      Number(state.selected_bar ?? 0)
     );
-    state.studio_timeline_width = (selectedBar ? 1 : bars) * barTicks * STUDIO_TICK_WIDTH;
-    const stripTickWidth = STUDIO_STRIP_TICK_WIDTH;
-    state.studio_strip_width = (selectedBar ? 1 : bars) * barTicks * stripTickWidth;
-    state.studio_strip_height = patterns.length * 88 - 4;
-    for (const step of steps) {
-      step.strip_top = Number(step.lane) * 88;
-      step.strip_left = Math.round(Number(step.matrix_left) / STUDIO_TICK_WIDTH) * stripTickWidth;
-      if (step.is_bar) {
-        step.bar_num = Number(step.bar_num) + 1;
-        step.len_label = "BAR " + step.bar_num;
-        continue;
-      }
-      const tick = Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
-      const ticks = Math.round(Number(step.beats) * 4);
-      step.step_num = tick + 1;
-      step.strip_width = ticks * stripTickWidth - 4;
-      if (!step.is_rest) {
-        const limit = studioNoteLimit(steps, step, barTicks);
-        step.can_stretch = studioStretchTicks(ticks, 1, limit) > ticks;
-        step.can_shorten = ticks > 1;
-      }
-    }
-    state.active_steps = steps;
-    for (const channel of STUDIO_VOICES) {
-      state[channel + "_export"] = parts[channel][0];
-    }
-    state.layer_exports = Object.entries(parts.layers).map(([name2, pattern]) => "\n" + name2 + ":\n    " + pattern + "\n").join("");
-    state.export_instruments_body = JSON.stringify(parts.instruments).slice(1, -1);
   }
-  function studioNoteLimit(steps, step, barTicks) {
-    const start = Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH;
-    const next2 = steps.filter((other) => !other.is_bar && !other.is_rest && other.bar_num === step.bar_num && other.pitch_row === step.pitch_row).map((other) => Number(other.matrix_bar_left) / STUDIO_TICK_WIDTH).filter((tick) => tick > start);
-    return Math.min(barTicks, ...next2) - start;
+
+  // src/voice_source.ts
+  var defaultEnvelope = { attack: 0.01, decay: 0.08, sustain: 0.75, release: 0.12 };
+  var defaultModEnvelope = { attack: 0.01, decay: 0.24, sustain: 0.25, release: 0.18 };
+  var voiceFields = ["volume", "envelope", "envelopes", "filter", "vibrato", "fm", "modulator", "effects"];
+  function fields(raw, label, allowed) {
+    const value = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Voice ${label} must be an object`);
+    const object = value;
+    const unexpected = allowed && Object.keys(object).find((key2) => !allowed.includes(key2));
+    if (unexpected) throw new Error(`Unknown Voice ${label} property: ${unexpected}`);
+    return object;
   }
-  function auditionStudioNote(state, voice, note) {
-    auditionMusicNote(note, String(state[voice + "_instrument"]));
+  function numeric2(raw, label, fallback) {
+    if (raw === void 0 && fallback !== void 0) return fallback;
+    if (typeof raw === "string" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) raw = Number(raw);
+    if (typeof raw !== "number" || !Number.isFinite(raw)) throw new Error(`Voice ${label} must be numeric`);
+    return raw;
   }
-  function editStudioSequence(state, kind, first, second) {
-    const voice = String(state.active_voice || "lead");
-    if (kind === "audition") {
-      const note2 = String(first);
-      state.selected_note = note2;
-      auditionStudioNote(state, voice, note2);
-      return;
+  function envelope2(raw, defaults = defaultEnvelope) {
+    const object = raw === void 0 ? {} : fields(raw, "envelope", Object.keys(defaults));
+    return {
+      attack: numeric2(object.attack, "attack", defaults.attack),
+      decay: numeric2(object.decay, "decay", defaults.decay),
+      sustain: numeric2(object.sustain, "sustain", defaults.sustain),
+      release: numeric2(object.release, "release", defaults.release)
+    };
+  }
+  function filter(raw, effect = false) {
+    const object = fields(raw, "filter", ["type", "cutoff", "q", "start", "attack", "lfo", "frequency", "resonance"]);
+    return {
+      type: object.type ?? (effect ? "lowpass" : void 0),
+      cutoff: numeric2(object.cutoff ?? object.frequency, "filter cutoff", effect ? 4e3 : void 0),
+      q: numeric2(object.q ?? object.resonance, "filter q", 0.7),
+      attack: numeric2(object.attack, "filter attack", 0),
+      ...object.start === void 0 ? {} : { start: numeric2(object.start, "filter start") },
+      ...object.lfo === void 0 ? {} : { lfo: object.lfo }
+    };
+  }
+  function layer(line) {
+    if (typeof line !== "string") throw new Error("Voice layers must be text instructions");
+    const words = line.trim().split(/\s+/);
+    const kind = words.shift();
+    if (kind !== "noise" && kind !== "oscillator") throw new Error(`Unknown Voice layer: ${kind}`);
+    const wave = kind === "oscillator" ? words.shift() : void 0;
+    const attributes = /* @__PURE__ */ new Map();
+    for (const word of words) {
+      if (word.startsWith("#")) break;
+      const [key2, value, extra] = word.split("=");
+      if (!["level", "ratio", "detune", "envelope", "filter", "cutoff", "q"].includes(key2))
+        throw new Error(`Unknown Voice layer property: ${key2}`);
+      if (!value || extra !== void 0 || attributes.has(key2))
+        throw new Error(`Invalid or duplicate Voice layer property: ${key2}`);
+      attributes.set(key2, value);
     }
-    if (kind === "instrument") {
-      if (voice === "drums") return;
-      const instrument = String(first);
-      state[voice + "_instrument"] = instrument;
-      setTrackInstrument(voice, instrument, true);
-      syncSequencerState(state);
-      state.status_message = "Set " + voice + " instrument sound to " + instrument;
-      return;
+    if (kind === "noise" && (attributes.has("ratio") || attributes.has("detune")))
+      throw new Error("Voice noise layers have no ratio or detune");
+    const filterType = attributes.get("filter");
+    if (!filterType && (attributes.has("cutoff") || attributes.has("q")))
+      throw new Error("Voice cutoff and q need a layer filter");
+    return {
+      kind,
+      ...kind === "oscillator" ? { wave } : {},
+      level: numeric2(attributes.get("level"), "level", 0.5),
+      ratio: numeric2(attributes.get("ratio"), "ratio", 1),
+      detune: numeric2(attributes.get("detune"), "detune", 0),
+      ...attributes.has("envelope") ? { envelope: attributes.get("envelope") } : {},
+      ...filterType ? { filter: filter({
+        type: filterType,
+        cutoff: attributes.get("cutoff") ?? 2e3,
+        q: attributes.get("q")
+      }) } : {}
+    };
+  }
+  function compileVoice(section, racks) {
+    const kv = fields(section.kv, "declaration", voiceFields);
+    if (Object.keys(section.series).some((key2) => key2 !== "layers"))
+      throw new Error("Voice supports a layers: block");
+    if (kv.fm !== void 0 && typeof kv.fm !== "boolean") throw new Error("Voice fm must be a boolean");
+    if (kv.modulator !== void 0 && kv.fm !== true) throw new Error("Voice modulator requires fm = true");
+    const named = kv.envelopes === void 0 ? {} : fields(kv.envelopes, "named envelopes");
+    const voice = {
+      volume: numeric2(kv.volume, "volume", 0.22),
+      envelope: envelope2(kv.envelope),
+      envelopes: Object.fromEntries(Object.entries(named).map(([name2, value]) => [name2, envelope2(value)])),
+      layers: (section.series.layers ?? []).map(layer)
+    };
+    if (kv.filter !== void 0) voice.filter = filter(kv.filter);
+    if (kv.vibrato !== void 0) {
+      const v = fields(kv.vibrato, "vibrato", ["rate", "depth", "delay", "attack"]);
+      voice.vibrato = {
+        rate: numeric2(v.rate, "vibrato rate"),
+        depth: numeric2(v.depth, "vibrato depth"),
+        delay: numeric2(v.delay, "vibrato delay", 0),
+        attack: numeric2(v.attack, "vibrato attack", 0)
+      };
     }
-    const barTicks = studioBarTicks(String(state.time_signature));
-    const bars = Number(state.bars) || 1;
-    const selectedBar = Number(state.selected_bar) || 0;
-    const trackKey = voice + "_track";
-    const score = String(state[trackKey] || "");
-    let bar = selectedBar;
-    let tick = -1;
-    let note = "";
-    let lane = 0;
-    if (kind === "addBar" || kind === "duplicateBar" || kind === "deleteBar") {
-      if (kind === "deleteBar" ? bars <= 1 : bars >= 8) return;
-      for (const channel of STUDIO_VOICES) {
-        const key2 = channel + "_track";
-        state[key2] = studioScoreLanes(String(state[key2] || ""), barTicks).map(
-          (voiceScore) => editStudioTrack(voiceScore, barTicks, bars, { kind, bar: selectedBar || bars })?.score ?? voiceScore
-        ).join("\n");
+    if (kv.fm) {
+      const fm = kv.modulator === void 0 ? {} : fields(kv.modulator, "modulator", ["ratio", "depth", "envelope"]);
+      voice.fm = {
+        ratio: numeric2(fm.ratio, "modulator ratio", 2),
+        depth: numeric2(fm.depth, "modulator depth", 2),
+        envelope: fm.envelope === void 0 ? { ...defaultModEnvelope } : envelope2(fm.envelope)
+      };
+    }
+    if (kv.effects !== void 0) {
+      let source = kv.effects;
+      if (typeof source === "string" && !source.trimStart().startsWith("{")) {
+        const rack = racks.get(source.trim().toLowerCase());
+        if (!rack) throw new Error(`Unknown AudioEffects: ${source}`);
+        source = rack.kv;
       }
-      state.bars = bars + (kind === "deleteBar" ? -1 : 1);
-      state.selected_bar = kind === "deleteBar" ? Math.min(selectedBar || bars, bars - 1) : state.bars;
-      state.selected_step_id = -1;
-      syncSequencerState(state);
-      state.status_message = kind === "deleteBar" ? "Deleted bar " + (selectedBar || bars) : "Added bar " + state.bars;
-      return;
+      const effects = fields(source, "effects", ["filter"]);
+      voice.effects = { filter: filter(effects.filter, true) };
     }
-    if (kind === "matrix") {
-      const column = Math.floor(Number(first) / STUDIO_TICK_WIDTH);
-      const pitches = voice === "drums" ? DRUM_PITCHES : STUDIO_PITCHES;
-      note = pitches[Math.floor(Number(second) / (voice === "drums" ? 48 : 28))];
-      bar = selectedBar || Math.floor(column / barTicks) + 1;
-      tick = column % barTicks;
-      if (!note) return;
-      const ticks = studioTokenTicks(note + String(state.active_duration || ":8"), barTicks);
-      const result = placeStudioNote(score, barTicks, bars, { bar, tick, pitch: note, ticks });
-      if (!result?.score) return;
-      state[trackKey] = result.score;
-      selectStudioPosition(state, bar, tick, result.lane ?? 0);
-    } else {
-      const lanes = studioScoreLanes(score, barTicks);
-      if (kind === "delete" || kind === "stretch") {
-        const steps = state.active_steps;
-        const step = steps.find((step2) => step2.id === Number(first) && !step2.is_rest && !step2.is_bar);
-        if (!step) return;
-        bar = Number(step.bar_num);
-        tick = Math.round(Number(step.matrix_bar_left) / STUDIO_TICK_WIDTH);
-        lane = Number(step.lane);
-        if (kind === "stretch") {
-          const ticks = Math.round(Number(step.beats) * 4);
-          const targetTicks = studioStretchTicks(ticks, Number(second), studioNoteLimit(steps, step, barTicks));
-          const pitch = step.chord_notes[0];
-          const result = placeStudioNote(score, barTicks, bars, {
-            bar,
-            tick,
-            pitch,
-            source: { bar, tick, lane },
-            resizeBy: targetTicks - ticks
-          });
-          if (!result?.score) return;
-          state[trackKey] = result.score;
-          selectStudioPosition(state, bar, tick, result.lane ?? 0);
-        } else {
-          const result = editStudioTrack(lanes[lane], barTicks, bars, { kind, bar, tick });
-          if (!result) return;
-          lanes[lane] = result.score;
-          while (lanes.length > 1 && !/[^|\s]/.test(lanes[lanes.length - 1])) lanes.pop();
-          state[trackKey] = lanes.join("\n");
-          selectStudioPosition(state, bar, tick, lane, false);
+    validateVoice(voice);
+    return voice;
+  }
+  function formatVoice(name2, voice) {
+    const lines = [`@Voice/${name2}`, `volume = ${voice.volume}`, `envelope = ${JSON.stringify(voice.envelope)}`];
+    if (Object.keys(voice.envelopes).length) lines.push(`envelopes = ${JSON.stringify(voice.envelopes)}`);
+    if (voice.filter) lines.push(`filter = ${JSON.stringify(voice.filter)}`);
+    if (voice.effects) lines.push(`effects = ${JSON.stringify(voice.effects)}`);
+    if (voice.vibrato) lines.push(`vibrato = ${JSON.stringify(voice.vibrato)}`);
+    if (voice.fm) lines.push("fm = true", `modulator = ${JSON.stringify(voice.fm)}`);
+    lines.push("layers:");
+    for (const item of voice.layers) {
+      let line = item.kind === "noise" ? "    noise" : `    oscillator ${item.wave} ratio=${item.ratio} detune=${item.detune}`;
+      line += ` level=${item.level}`;
+      if (item.envelope) line += ` envelope=${item.envelope}`;
+      if (item.filter) line += ` filter=${item.filter.type} cutoff=${item.filter.cutoff} q=${item.filter.q}`;
+      lines.push(line);
+    }
+    return lines.join("\n") + "\n";
+  }
+  function compileVoiceSource(source) {
+    const voices = [];
+    if (source.length > 128 * 1024) return { voices, error: "Rune source must be at most 128 KiB of text" };
+    const document2 = parseRuneSource(source).sections;
+    const racks = new Map(document2.filter((section) => section.kind.toLowerCase() === "audioeffects").map((section) => [section.name.toLowerCase(), section]));
+    const sections = document2.filter((section) => section.kind.toLowerCase() === "voice");
+    if (sections.length > 64) return { voices, error: "At most 64 Voices may be declared" };
+    const names = /* @__PURE__ */ new Set();
+    for (const section of sections) {
+      const name2 = section.name.toLowerCase();
+      try {
+        if (!name2) throw new Error("Expected @Voice/<name>");
+        if (names.has(name2)) throw new Error(`Duplicate Voice: ${name2}`);
+        const definition = compileVoice(section, racks);
+        voices.push({ name: name2, definition, source: formatVoice(name2, definition) });
+        names.add(name2);
+      } catch (error) {
+        return { voices: [], error: `@Voice/${name2}: ${error instanceof Error ? error.message : String(error)}` };
+      }
+    }
+    return { voices };
+  }
+
+  // src/score_editing.ts
+  var TICKS_PER_WHOLE = 16;
+  function scoreTokenTicks(token, barTicks) {
+    const denominator = Number(token.match(/:([\d.]+)$/)?.[1]) || 8;
+    return denominator === 1 ? barTicks : Math.max(1, Math.round(TICKS_PER_WHOLE / denominator));
+  }
+  function withTicks(token, ticks) {
+    return token.replace(/:[\d.]+$/, "") + ":" + TICKS_PER_WHOLE / ticks;
+  }
+  function isScoreRest(token) {
+    return /^(?:-|rest|r|_)(?::|$)/i.test(token);
+  }
+  function scoreMeasures(score, barTicks) {
+    const clean = score.replace(/^\s*#.*$/gm, "").replace(/\s+#.*$/gm, "");
+    const tokens2 = (part) => part.trim().match(/\[[^\]]*\](?::[^\s]+)?|\S+/g) ?? [];
+    if (clean.includes("|")) return clean.split("|").map(tokens2);
+    const measures = [[]];
+    let tick = 0;
+    for (const token of tokens2(clean)) {
+      if (tick >= barTicks) {
+        measures.push([]);
+        tick = 0;
+      }
+      measures[measures.length - 1].push(token);
+      tick += scoreTokenTicks(token, barTicks);
+    }
+    return measures;
+  }
+  function measureSpans(tokens2, barTicks, clip) {
+    const spans = [];
+    let tick = 0;
+    for (const token of tokens2) {
+      if (clip && tick >= barTicks) break;
+      const duration = scoreTokenTicks(token, barTicks);
+      const ticks = clip ? Math.min(duration, barTicks - tick) : duration;
+      if (!isScoreRest(token)) spans.push({ token, tick, ticks });
+      tick += ticks;
+    }
+    return spans;
+  }
+  function appendRests(tokens2, ticks) {
+    for (const length of [16, 8, 4, 2, 1]) {
+      while (ticks >= length) {
+        tokens2.push(withTicks("-", length));
+        ticks -= length;
+      }
+    }
+  }
+  function serializeMeasure(spans, barTicks, pad) {
+    const tokens2 = [];
+    let tick = 0;
+    for (const span of spans) {
+      appendRests(tokens2, span.tick - tick);
+      tokens2.push(withTicks(span.token.replace(/\s+/g, ""), span.ticks));
+      tick = span.tick + span.ticks;
+    }
+    if (pad) appendRests(tokens2, barTicks - tick);
+    return tokens2.join(" ");
+  }
+  function scoreTrackPattern(score, barTicks, bars) {
+    const measures = scoreMeasures(score, barTicks);
+    return Array.from(
+      { length: bars },
+      (_, index2) => serializeMeasure(measureSpans(measures[index2] ?? [], barTicks, true), barTicks, true)
+    ).join(" | ");
+  }
+  function tokenPitches(token) {
+    return token.replace(/:[\d.]+$/, "").replace(/[\[\]]/g, "").split(/[,+]/);
+  }
+  function scoreLanes(score, barTicks) {
+    return score.split("\n").flatMap((line) => {
+      if (!/[\[+,]/.test(line)) return [line];
+      const measures = scoreMeasures(line, barTicks).map((tokens2) => measureSpans(tokens2, barTicks, false));
+      const count = Math.max(1, ...measures.flatMap((spans) => spans.map((span) => tokenPitches(span.token).length)));
+      return Array.from({ length: count }, (_, index2) => measures.map((spans) => {
+        const part = [];
+        for (const span of spans) {
+          const pitch = tokenPitches(span.token)[index2];
+          if (pitch) part.push({ ...span, token: pitch });
         }
-      } else return;
-    }
-    if (note) {
-      state.selected_note = note;
-      auditionStudioNote(state, voice, note);
-      state.status_message = "Placed " + note + " in bar " + bar;
-    } else {
-      state.status_message = (kind === "delete" ? "Removed note from bar " : "Resized note in bar ") + bar;
-    }
+        return serializeMeasure(part, barTicks, false);
+      }).join(" | "));
+    });
   }
-  function selectStudioPosition(state, bar, tick, lane, select = true) {
-    syncSequencerState(state);
-    const selected = select ? state.active_steps.find((step) => !step.is_rest && !step.is_bar && step.bar_num === bar && step.lane === lane && step.matrix_bar_left === tick * STUDIO_TICK_WIDTH) : void 0;
-    state.selected_step_id = selected?.id ?? -1;
+  function scoreTrackMeasures(score, barTicks) {
+    return scoreLanes(score, barTicks).map(
+      (lane) => scoreMeasures(lane, barTicks).map((tokens2) => tokens2.join(" "))
+    );
+  }
+  function scoreTrackPatterns(score, barTicks, bars) {
+    return scoreLanes(score, barTicks).map((lane) => scoreTrackPattern(lane, barTicks, bars));
+  }
+  function pitchKey(pitch) {
+    const match = /^([A-G])([#b]?)(\d+)$/i.exec(pitch);
+    if (!match) return pitch.toLowerCase();
+    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const accidental = match[2] === "#" ? 1 : match[2] ? -1 : 0;
+    return String(Number(match[3]) * 12 + semitones[match[1].toUpperCase()] + accidental);
+  }
+  function placeScoreNote(score, barTicks, bars, edit) {
+    const { bar, tick, source, resizeBy } = edit;
+    if (bar < 1 || bar > bars || tick < 0 || tick >= barTicks) return;
+    const lanes = scoreLanes(score, barTicks).map((lane2) => scoreMeasures(lane2, barTicks));
+    for (const lane2 of lanes) while (lane2.length < bars) lane2.push([]);
+    const sourceSpans = source ? measureSpans(lanes[source.lane]?.[source.bar - 1] ?? [], barTicks, false) : void 0;
+    const original = sourceSpans?.find((span) => span.tick === source?.tick);
+    if (source && !original) return;
+    const originalTicks = original && source ? Math.min(original.ticks, barTicks - source.tick) : 0;
+    const targetSpans = lanes.map((lane2, index2) => {
+      const spans = measureSpans(lane2[bar - 1] ?? [], barTicks, false);
+      return source?.bar === bar && source.lane === index2 ? spans.filter((span) => span.tick !== source.tick) : spans;
+    });
+    const samePitch = targetSpans.flat().filter((span) => pitchKey(tokenPitches(span.token)[0]) === pitchKey(edit.pitch));
+    const next2 = Math.min(barTicks, ...samePitch.filter((span) => span.tick > tick).map((span) => span.tick));
+    const requested = source ? originalTicks + (resizeBy ?? 0) : edit.ticks ?? 1;
+    const ticks = !source || resizeBy !== void 0 ? Math.max(1, Math.min(next2 - tick, requested)) : requested;
+    const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + ticks;
+    if (tick + ticks > barTicks || samePitch.some(overlaps)) return { ticks, valid: false };
+    if (source && source.bar === bar && source.tick === tick && original && tokenPitches(original.token)[0] === edit.pitch && ticks === originalTicks) return { ticks, valid: true, lane: source.lane };
+    const preferred = source?.lane ?? 0;
+    let lane = targetSpans[preferred] && !targetSpans[preferred].some(overlaps) ? preferred : targetSpans.findIndex((spans) => !spans.some(overlaps));
+    if (lane === -1) {
+      lane = lanes.length;
+      lanes.push(Array.from({ length: bars }, () => []));
+      targetSpans.push([]);
+    }
+    if (source && sourceSpans) {
+      const remaining = sourceSpans.filter((span) => span.tick !== source.tick);
+      lanes[source.lane][source.bar - 1] = [serializeMeasure(remaining, barTicks, false)];
+    }
+    const target = targetSpans[lane];
+    target.push({ token: edit.pitch, tick, ticks });
+    target.sort((a, b) => a.tick - b.tick);
+    lanes[lane][bar - 1] = [serializeMeasure(target, barTicks, false)];
+    const joined = lanes.map((measures) => Array.from(measures, (tokens2) => tokens2?.join(" ") || "").join(" | ").trim());
+    while (joined.length > 1 && !/[^|\s]/.test(joined[joined.length - 1])) joined.pop();
+    return { ticks, valid: true, lane, score: joined.join("\n") };
+  }
+  function removeScoreNote(score, barTicks, bars, bar, tick, lane) {
+    const lanes = scoreLanes(score, barTicks);
+    if (bar < 1 || bar > bars || lanes[lane] === void 0) return;
+    const measures = scoreMeasures(lanes[lane], barTicks);
+    const spans = measureSpans(measures[bar - 1] ?? [], barTicks, false);
+    const remaining = spans.filter((span) => span.tick !== tick);
+    if (remaining.length === spans.length) return;
+    while (measures.length < bars) measures.push([]);
+    measures[bar - 1] = [serializeMeasure(remaining, barTicks, false)];
+    lanes[lane] = measures.map((tokens2) => tokens2.join(" ")).join(" | ").trim();
+    while (lanes.length > 1 && !/[^|\s]/.test(lanes[lanes.length - 1])) lanes.pop();
+    return lanes.join("\n");
+  }
+  function pasteScoreNotes(score, barTicks, bars, start, notes) {
+    const lanes = scoreLanes(score, barTicks).map((lane) => scoreMeasures(lane, barTicks));
+    const measures = /* @__PURE__ */ new Map();
+    for (const note of notes) {
+      const column = start + note.offset;
+      const bar = Math.floor(column / barTicks);
+      const tick = column % barTicks;
+      if (bar < 0 || bar >= bars || tick + note.ticks > barTicks) return { error: "bars" };
+      let spans = measures.get(bar);
+      if (!spans) {
+        spans = lanes.map((lane2) => measureSpans(lane2[bar] ?? [], barTicks, false));
+        measures.set(bar, spans);
+      }
+      const pitch = pitchKey(note.pitch);
+      const overlaps = (span) => tick < span.tick + span.ticks && span.tick < tick + note.ticks;
+      if (spans.some((lane2) => lane2.some((span) => overlaps(span) && pitchKey(tokenPitches(span.token)[0]) === pitch))) {
+        return { error: "overlap" };
+      }
+      let lane = spans.findIndex((part) => !part.some(overlaps));
+      if (lane === -1) {
+        lane = spans.length;
+        lanes.push([]);
+        for (const measure of measures.values()) measure.push([]);
+      }
+      spans[lane].push({ token: note.pitch, tick, ticks: note.ticks });
+    }
+    for (const [bar, spans] of measures) {
+      for (const [index2, lane] of spans.entries()) {
+        lane.sort((a, b) => a.tick - b.tick);
+        lanes[index2][bar] = [serializeMeasure(lane, barTicks, false)];
+      }
+    }
+    for (const lane of lanes) while (lane.length < bars) lane.push([]);
+    return { score: lanes.map((lane) => Array.from(lane, (tokens2) => tokens2?.join(" ") ?? "").join(" | ").trim()).join("\n") };
   }
 
   // src/expression.ts
+  var hostExpressions = /* @__PURE__ */ new Map([
+    ["dom.bounds", (id) => typeof document === "undefined" ? null : document.getElementById(String(id))?.getBoundingClientRect() ?? null],
+    ["voice.compile", (source) => compileVoiceSource(String(source ?? ""))],
+    ["score.measures", (score, ticks) => scoreTrackMeasures(String(score), Number(ticks))],
+    ["score.patterns", (score, ticks, bars) => scoreTrackPatterns(String(score), Number(ticks), Number(bars))],
+    ["score.note_ticks", (token, ticks) => scoreTokenTicks(String(token), Number(ticks))],
+    ["score.place_note", (score, ticks, bars, edit) => placeScoreNote(String(score), Number(ticks), Number(bars), edit)],
+    ["score.paste_notes", (score, ticks, bars, start, notes) => pasteScoreNotes(String(score), Number(ticks), Number(bars), Number(start), notes)],
+    ["score.remove_note", (score, ticks, bars, bar, tick, lane) => removeScoreNote(String(score), Number(ticks), Number(bars), Number(bar), Number(tick), Number(lane))]
+  ]);
   var MAX_DEPTH2 = 64;
   var voxelFunctions = {
     voxel_world: (width, height, depth, materials, options) => voxelWorld(width, height, depth, materials, options),
@@ -12646,9 +12749,9 @@ var __RuneWeb = (() => {
     if (helper.entity) {
       if (args.length > 2) throw new Error(`${name2} accepts id and optional fields`);
       if (typeof args[0] !== "string" || !args[0]) throw new Error(`${name2} requires a nonempty stable string id`);
-      const fields = args[1] === void 0 ? {} : args[1];
-      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new Error(`${name2} fields must be a record`);
-      for (const key2 of Object.keys(fields)) {
+      const fields2 = args[1] === void 0 ? {} : args[1];
+      if (!fields2 || typeof fields2 !== "object" || Array.isArray(fields2)) throw new Error(`${name2} fields must be a record`);
+      for (const key2 of Object.keys(fields2)) {
         if (!Object.prototype.hasOwnProperty.call(helper.entity, key2)) throw new Error(`Unknown ${name2} field: ${key2}`);
       }
       if (entityConstructionDepth >= MAX_DEPTH2) throw new Error(`Entity composition is too deep or cyclic: ${name2}`);
@@ -12656,7 +12759,7 @@ var __RuneWeb = (() => {
       try {
         const value = { id: args[0], __type: name2 };
         for (const [key2, expression] of Object.entries(helper.entity)) {
-          value[key2] = Object.prototype.hasOwnProperty.call(fields, key2) ? Reflect.get(fields, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
+          value[key2] = Object.prototype.hasOwnProperty.call(fields2, key2) ? Reflect.get(fields2, key2) : evaluateExpression2(expression, { id: args[0] }, depth + 1);
         }
         return value;
       } finally {
@@ -12809,6 +12912,8 @@ var __RuneWeb = (() => {
     }
     const context = currentContext();
     const core = compileCoreExpression(trimmed, (name2) => {
+      const host = hostExpressions.get(name2);
+      if (host) return (_scope, args) => host(...args);
       if (!context) return void 0;
       const helper = callableName(name2, "helper");
       if (!context.helperDefinitions[helper]) return void 0;
@@ -13577,7 +13682,6 @@ var __RuneWeb = (() => {
       loadingChunks: {}
     });
     app.state = makeReactive({ ...config.stateJson, i18n: config.i18nData });
-    if (typeof app.state.active_voice === "string") syncSequencerState(app.state);
     app.computeDerived();
     flush();
   }

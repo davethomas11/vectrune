@@ -7,6 +7,11 @@ view:
             section .module:
                 EffectSwitch title="Output filter" effect="filter"
                 label .field:
+                    span "Apply filter to"
+                    select data-setting=effects.filter.target disabled="{fx_disabled(effects, 'effects.filter.target')}" change="editEffect('effects.filter.target', this.value)":
+                        option value=score selected="{effects.filter.target != 'voice'}" "Song mix"
+                        option value=voice selected="{effects.filter.target == 'voice'}" "Voice patch"
+                label .field:
                     span "Mode"
                     select data-setting=effects.filter.type disabled="{fx_disabled(effects, 'effects.filter.type')}" change="editEffect('effects.filter.type', this.value)":
                         option value=lowpass selected="{fx_value(effects, 'effects.filter.type') == 'lowpass'}" "Low-pass"

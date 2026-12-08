@@ -9,7 +9,7 @@ import { MusicClock } from './music_clock';
 import { filterLfoDivision, filterLfoRate } from './filter_lfo';
 import { compileMusicArrangement, type MusicArrangement } from './music_arrangement';
 import { playModeledVoice, validateVoice } from './voice_synth';
-import type { VoiceDefinition } from './types';
+import type { MusicEffectsConfig, TrackEffects, VoiceDefinition } from './types';
 
 let audioCtx: AudioContext | null = null;
 let stepIndex = 0;
@@ -438,6 +438,7 @@ export interface TrackPlaybackState {
   nextBeat: number;
   elapsedInNote?: number;
   instrument?: string;
+  voice?: VoiceDefinition;
   volume?: number;
   pan?: number;
   muted?: boolean;
@@ -456,7 +457,7 @@ let activeMusicTrackName: string | null = null;
 let modeledVoiceTailEnd = 0;
 let musicSchedulerTimer: any = null;
 let musicMasterGain: GainNode | null = null;
-let musicEffectsBus: MusicEffectsBus | null = null;
+let musicRouting: ReturnType<typeof createMusicRouting> | null = null;
 let clearFadingMusic: (() => void) | undefined;
 let musicVolume = 0.2;
 let musicTempoBpm = 128;
@@ -476,7 +477,7 @@ export function parseTrackPattern(patternStr: string): ParsedNoteEvent[] {
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (token === '|') {
-      // Bar marker: preserves token indexing alignment with parseTrackToSteps
+      // Bar marker: preserves token indices for score views
       continue;
     }
 
@@ -548,12 +549,12 @@ export function playMusic(trackName: string, startBeat = 0, fadeSeconds = 0): vo
   }
 
   const fade = Number.isFinite(fadeSeconds) ? Math.min(5, Math.max(0, fadeSeconds)) : 0;
-  const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, effects: musicEffectsBus } : null;
+  const outgoing = fade > 0 && musicMasterGain ? { gain: musicMasterGain, routing: musicRouting } : null;
   if (outgoing) {
     // The scheduler will stop with the old track. Keep its submitted voices
     // and effects connected long enough to carry the tail across the handoff.
     musicMasterGain = null;
-    musicEffectsBus = null;
+    musicRouting = null;
   }
   stopMusic();
 
@@ -651,7 +652,7 @@ function generateReverbImpulse(ctx: AudioContext, decay = 1.5, preDelay = 0.01, 
   return buffer;
 }
 
-function generateBitcrushCurve(bits = 8, drive = 0): Float32Array {
+function generateBitcrushCurve(bits = 8, drive = 0) {
   const n = 4096;
   const curve = new Float32Array(n);
   const clampedBits = Math.max(2, Math.min(16, bits));
@@ -669,10 +670,6 @@ function generateBitcrushCurve(bits = 8, drive = 0): Float32Array {
     curve[i] = Math.max(-1, Math.min(1, x));
   }
   return curve;
-}
-
-function isPercussionLane(channel: string): boolean {
-  return channel === 'drums' || channel.startsWith('percussion/');
 }
 
 export function buildMusicEffectsBus(
@@ -697,60 +694,76 @@ export function buildMusicEffectsBus(
   const nodesToClean: (AudioNode | { disconnect: () => void })[] = [];
   const lfoNodes: OscillatorNode[] = [];
   let filterPhase: MusicEffectsBus['filterPhase'];
-  let syncFilterTempo: MusicEffectsBus['syncFilterTempo'];
+  const tempoHandlers: NonNullable<MusicEffectsBus['syncFilterTempo']>[] = [];
 
-  const dryBus = ctx.createGain();
-  dryBus.gain.setValueAtTime(1.0, ctx.currentTime);
-  nodesToClean.push(dryBus);
+  const amountFor = (
+    channel: string,
+    effect: keyof TrackEffects,
+    config?: { channels?: string[]; tracks?: string[] } | null,
+  ): number => {
+    if (!config) return 0;
+    const sends = trackFx[channel];
+    const override = sends?.[effect] ?? (effect === 'crush' ? sends?.drive : undefined);
+    if (override !== undefined) return Math.max(0, Math.min(1, override));
+    const selected = config.channels ?? config.tracks ?? fx.channels;
+    return !selected || selected.includes(channel) ? 1 : 0;
+  };
 
-  let insertHead: AudioNode = dryBus;
-  if (filterConfig && typeof ctx.createBiquadFilter === 'function') {
-    const fNode = ctx.createBiquadFilter();
-    fNode.type = (filterConfig.type as BiquadFilterType) || 'lowpass';
-    const cutoff = filterConfig.cutoff || filterConfig.frequency || 4000;
-    fNode.frequency.setValueAtTime(Math.max(20, Math.min(20000, cutoff)), ctx.currentTime);
-    const q = filterConfig.q || filterConfig.resonance || 1.0;
-    fNode.Q.setValueAtTime(Math.max(0.1, q), ctx.currentTime);
-    const modulation = filterConfig.lfo;
-    const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
-    if (modulation && depth > 0 && fNode.detune && typeof ctx.createOscillator === 'function') {
-      const lfo = ctx.createOscillator();
-      lfo.type = modulation.wave ?? 'sine';
-      const synced = filterLfoDivision(modulation.division);
-      const start = synced ? timing?.start ?? ctx.currentTime : ctx.currentTime;
-      const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
-      lfo.frequency.setValueAtTime(rate, start);
-      const amount = ctx.createGain();
-      amount.gain.setValueAtTime(depth * 1200, ctx.currentTime);
-      lfo.connect(amount);
-      amount.connect(fNode.detune);
-      lfo.start(start);
-      filterPhase = (time = ctx.currentTime) => time < start ? undefined : ((time - start) * rate) % 1;
-      if (synced) {
-        syncFilterTempo = (scheduledUntil, mark) => {
-          lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
-          if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
-        };
+  // Channels with the same insert settings share the original mix path.
+  const inserts = new Map<number, GainNode>();
+  const insertInput = (filtered: boolean, crushed: boolean): GainNode => {
+    const key = Number(filtered) + Number(crushed) * 2;
+    const cached = inserts.get(key);
+    if (cached) return cached;
+    const input = ctx.createGain();
+    inserts.set(key, input);
+    nodesToClean.push(input);
+    let head: AudioNode = input;
+    if (filtered && filterConfig && typeof ctx.createBiquadFilter === 'function') {
+      const node = ctx.createBiquadFilter();
+      node.type = filterConfig.type ?? 'lowpass';
+      const cutoff = filterConfig.cutoff ?? filterConfig.frequency ?? 4000;
+      node.frequency.setValueAtTime(Math.max(20, Math.min(20000, cutoff)), ctx.currentTime);
+      node.Q.setValueAtTime(Math.max(.1, filterConfig.q ?? filterConfig.resonance ?? 1), ctx.currentTime);
+      const modulation = filterConfig.lfo;
+      const depth = Math.max(0, Math.min(4, modulation?.depth ?? 1));
+      if (modulation && depth > 0 && node.detune && typeof ctx.createOscillator === 'function') {
+        const lfo = ctx.createOscillator();
+        lfo.type = modulation.wave ?? 'sine';
+        const synced = filterLfoDivision(modulation.division);
+        const start = synced ? timing?.start ?? ctx.currentTime : ctx.currentTime;
+        const rate = filterLfoRate(modulation, timing?.bpm ?? (def.tempo || 128));
+        lfo.frequency.setValueAtTime(rate, start);
+        const amount = ctx.createGain();
+        amount.gain.setValueAtTime(depth * 1200, ctx.currentTime);
+        lfo.connect(amount);
+        amount.connect(node.detune);
+        lfo.start(start);
+        filterPhase ??= (time = ctx.currentTime) => time < start ? undefined : ((time - start) * rate) % 1;
+        if (synced) {
+          tempoHandlers.push((scheduledUntil, mark) => {
+            lfo.frequency.cancelScheduledValues(Math.max(start + 1e-6, scheduledUntil));
+            if (mark) lfo.frequency.setValueAtTime(filterLfoRate(modulation, mark.bpm), mark.time);
+          });
+        }
+        lfoNodes.push(lfo);
+        nodesToClean.push(amount);
       }
-      lfoNodes.push(lfo);
-      nodesToClean.push(amount);
+      head.connect(node);
+      head = node;
+      nodesToClean.push(node);
     }
-    insertHead.connect(fNode);
-    insertHead = fNode;
-    nodesToClean.push(fNode);
-  }
-
-  if (crushConfig && typeof (ctx as any).createWaveShaper === 'function') {
-    const wsNode = (ctx as any).createWaveShaper();
-    const bits = crushConfig.bits !== undefined ? crushConfig.bits : 8;
-    const drive = crushConfig.drive !== undefined ? crushConfig.drive : 0;
-    wsNode.curve = generateBitcrushCurve(bits, drive);
-    wsNode.oversample = 'none';
-    insertHead.connect(wsNode);
-    insertHead = wsNode;
-    nodesToClean.push(wsNode);
-  }
-  insertHead.connect(destination);
+    if (crushed && crushConfig && typeof ctx.createWaveShaper === 'function') {
+      const node = ctx.createWaveShaper();
+      node.curve = generateBitcrushCurve(crushConfig.bits ?? 8, crushConfig.drive ?? 0);
+      node.oversample = 'none';
+      head.connect(node);
+      head = node;
+      nodesToClean.push(node);
+    }
+    head.connect(destination);
+    return input;
+  };
 
   let delayInput: GainNode | null = null;
   if (delayConfig && typeof (ctx as any).createDelay === 'function') {
@@ -853,73 +866,28 @@ export function buildMusicEffectsBus(
     nodesToClean.push(cd, lfoGain, chorusWet);
   }
 
-  const masterInput = ctx.createGain();
-  masterInput.gain.setValueAtTime(1.0, ctx.currentTime);
-  masterInput.connect(dryBus);
-  nodesToClean.push(masterInput);
-
+  const masterInput = insertInput(amountFor('', 'filter', filterConfig) > 0, amountFor('', 'crush', crushConfig) > 0);
   const channelGains: Record<string, GainNode> = {};
-  for (const ch of channels) {
-    const cg = ctx.createGain();
-    cg.gain.setValueAtTime(1.0, ctx.currentTime);
-    cg.connect(dryBus);
-    nodesToClean.push(cg);
-
-    const chFx = trackFx[ch] || {};
-
-    if (delayInput) {
-      let dSend = 0;
-      if (chFx.delay !== undefined) {
-        dSend = chFx.delay;
-      } else if (delayConfig?.tracks) {
-        dSend = delayConfig.tracks.includes(ch) ? 1.0 : 0;
-      } else {
-        dSend = (isPercussionLane(ch) || ch === 'bass') ? 0 : 1.0;
-      }
-      if (dSend > 0) {
-        const sg = ctx.createGain();
-        sg.gain.setValueAtTime(dSend, ctx.currentTime);
-        cg.connect(sg);
-        sg.connect(delayInput);
-        nodesToClean.push(sg);
-      }
+  for (const channel of channels) {
+    const gain = ctx.createGain();
+    gain.connect(insertInput(amountFor(channel, 'filter', filterConfig) > 0, amountFor(channel, 'crush', crushConfig) > 0));
+    nodesToClean.push(gain);
+    const sends = [
+      { name: 'delay', input: delayInput, config: delayConfig },
+      { name: 'reverb', input: revInput, config: reverbConfig },
+      { name: 'chorus', input: chorusInput, config: chorusConfig },
+    ] as const;
+    for (const { name, input, config } of sends) {
+      if (!input) continue;
+      const amount = amountFor(channel, name, config);
+      if (amount <= 0) continue;
+      const send = ctx.createGain();
+      send.gain.setValueAtTime(amount, ctx.currentTime);
+      gain.connect(send);
+      send.connect(input);
+      nodesToClean.push(send);
     }
-
-    if (revInput) {
-      let rSend = 0;
-      if (chFx.reverb !== undefined) {
-        rSend = chFx.reverb;
-      } else if (reverbConfig?.tracks) {
-        rSend = reverbConfig.tracks.includes(ch) ? 1.0 : 0;
-      } else {
-        rSend = ch === 'bass' ? 0.05 : isPercussionLane(ch) ? 0.25 : 1.0;
-      }
-      if (rSend > 0) {
-        const sg = ctx.createGain();
-        sg.gain.setValueAtTime(rSend, ctx.currentTime);
-        cg.connect(sg);
-        sg.connect(revInput);
-        nodesToClean.push(sg);
-      }
-    }
-
-    if (chorusInput) {
-      let cSend = 0;
-      if (chFx.chorus !== undefined) {
-        cSend = chFx.chorus;
-      } else {
-        cSend = (isPercussionLane(ch) || ch === 'bass') ? 0 : 0.8;
-      }
-      if (cSend > 0) {
-        const sg = ctx.createGain();
-        sg.gain.setValueAtTime(cSend, ctx.currentTime);
-        cg.connect(sg);
-        sg.connect(chorusInput);
-        nodesToClean.push(sg);
-      }
-    }
-
-    channelGains[ch] = cg;
+    channelGains[channel] = gain;
   }
 
   const cleanup = () => {
@@ -937,8 +905,66 @@ export function buildMusicEffectsBus(
     channelGains,
     lfoNodes,
     filterPhase,
-    syncFilterTempo,
+    syncFilterTempo: (until, mark) => tempoHandlers.forEach(update => update(until, mark)),
     cleanup,
+  };
+}
+
+function createMusicRouting(ctx: AudioContext, destination: GainNode, channels: string[]) {
+  // Scheduled sources keep these inputs when an effects rack is rebuilt.
+  const outputs = Object.fromEntries(channels.map(channel => [channel, ctx.createGain()]));
+  const postMix = ctx.createGain();
+  let trackBus: MusicEffectsBus | null = null;
+  let masterBus: MusicEffectsBus | null = null;
+  let lastTracks: string | undefined;
+  let lastMaster: string | undefined;
+
+  function apply(def: MusicDefinition, start: number, clock: MusicClock): void {
+    const timing = { start, bpm: clock.tempoAt(start) };
+    const trackKey = JSON.stringify([
+      def.effects, def.track_effects, def.filter, def.crush, def.delay, def.reverb, def.chorus,
+    ]);
+    const masterKey = JSON.stringify(def.master_effects ?? null);
+    const changes = clock.pendingTempoChanges(start);
+    const syncPending = (bus: MusicEffectsBus | null) => {
+      for (const mark of changes) bus?.syncFilterTempo?.(mark.time - 1e-6, mark);
+    };
+
+    if (masterKey !== lastMaster) {
+      const next = buildMusicEffectsBus(ctx, { effects: def.master_effects }, ['master'], destination, timing);
+      syncPending(next);
+      postMix.disconnect();
+      postMix.connect(next?.channelGains.master ?? destination);
+      masterBus?.cleanup();
+      masterBus = next;
+      lastMaster = masterKey;
+    }
+    if (trackKey !== lastTracks) {
+      const next = buildMusicEffectsBus(ctx, def, channels, postMix, timing);
+      syncPending(next);
+      for (const [channel, input] of Object.entries(outputs)) {
+        input.disconnect();
+        input.connect(next?.channelGains[channel] ?? postMix);
+      }
+      trackBus?.cleanup();
+      trackBus = next;
+      lastTracks = trackKey;
+    }
+  }
+
+  return {
+    outputs,
+    apply,
+    syncFilterTempo(until: number, mark?: { time: number; bpm: number }) {
+      trackBus?.syncFilterTempo?.(until, mark);
+      masterBus?.syncFilterTempo?.(until, mark);
+    },
+    cleanup() {
+      for (const input of Object.values(outputs)) input.disconnect();
+      postMix.disconnect();
+      trackBus?.cleanup();
+      masterBus?.cleanup();
+    },
   };
 }
 
@@ -967,11 +993,12 @@ function startMusicAtBeat(ctx: AudioContext, trackName: string, startBeat: numbe
     musicMasterGain.gain.setValueAtTime(musicVolume, ctx.currentTime);
   }
   musicMasterGain.connect(audioOutput(ctx));
-  const def = registeredMusic[trackName];
-  musicEffectsBus = def
-    ? buildMusicEffectsBus(ctx, def, Object.keys(tracksState), musicMasterGain, { start: startTime, bpm: musicTempoBpm })
-    : null;
   musicClock = new MusicClock(startTime, musicTempoBpm, beat);
+  musicRouting = createMusicRouting(ctx, musicMasterGain, Object.keys(tracksState));
+  musicRouting.apply(registeredMusic[trackName], startTime, musicClock);
+  for (const [channel, track] of Object.entries(tracksState)) {
+    if (track.muted) musicRouting.outputs[channel].gain.setValueAtTime(0, ctx.currentTime);
+  }
   audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
   audioSync.onPlay({ ...timing, track: trackName, tempo: musicTempoBpm, startTime, startBeat: beat, clock: musicClock });
   scheduleMusicTicks();
@@ -1003,7 +1030,7 @@ export function stopMusic(): void {
   disconnectMusicGain();
 }
 
-function fadeOutMusic(ctx: AudioContext, outgoing: {gain: GainNode; effects: MusicEffectsBus | null},
+function fadeOutMusic(ctx: AudioContext, outgoing: {gain: GainNode; routing: ReturnType<typeof createMusicRouting> | null},
   startTime: number, fade: number): void {
   const gain = outgoing.gain.gain;
   const volume = gain.value;
@@ -1015,7 +1042,7 @@ function fadeOutMusic(ctx: AudioContext, outgoing: {gain: GainNode; effects: Mus
   let timer: ReturnType<typeof setTimeout>;
   function dispose(): void {
     clearTimeout(timer);
-    outgoing.effects?.cleanup();
+    outgoing.routing?.cleanup();
     outgoing.gain.disconnect();
     clearFadingMusic = undefined;
   }
@@ -1028,10 +1055,8 @@ function fadeOutMusic(ctx: AudioContext, outgoing: {gain: GainNode; effects: Mus
 }
 
 function disconnectMusicGain(): void {
-  if (musicEffectsBus) {
-    musicEffectsBus.cleanup();
-    musicEffectsBus = null;
-  }
+  musicRouting?.cleanup();
+  musicRouting = null;
   if (!musicMasterGain) return;
   musicMasterGain.disconnect();
   musicMasterGain = null;
@@ -1063,7 +1088,7 @@ export function setMusicTempo(bpm: number): void {
   if (audioCtx && activeMusicTrackName && !isMusicPaused) {
     const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;
     const mark = musicClock?.changeAfter(bpm, scheduledUntil);
-    musicEffectsBus?.syncFilterTempo?.(scheduledUntil, mark);
+    musicRouting?.syncFilterTempo(scheduledUntil, mark);
   }
 }
 
@@ -1075,17 +1100,31 @@ export function setMusicVolume(vol: number): void {
   }
 }
 
-export function setTrackInstrument(channel: string, instrument: string, includeStudioLayers = false): void {
-  for (const [name, track] of Object.entries(tracksState)) {
-    if (name === channel || (includeStudioLayers && name.startsWith(channel + '_studio_'))) {
-      track.instrument = instrument;
-    }
+export function setMusicEffects(
+  tracks: MusicEffectsConfig | null,
+  master: MusicEffectsConfig | null,
+  sends: Record<string, TrackEffects> | null,
+): void {
+  if (!activeMusicTrackName) return;
+  const current = registeredMusic[activeMusicTrackName];
+  const definition = { ...current, effects: tracks, master_effects: master, track_effects: sends,
+    reverb: null, delay: null, filter: null, crush: null, chorus: null };
+  registeredMusic[activeMusicTrackName] = definition;
+  if (audioCtx && musicClock) musicRouting?.apply(definition, audioCtx.currentTime, musicClock);
+}
+
+export function setTrackInstrument(channel: string, instrument: string, voice?: VoiceDefinition): void {
+  if (Object.prototype.hasOwnProperty.call(tracksState, channel)) {
+    if (voice) validateVoice(voice);
+    tracksState[channel].instrument = instrument;
+    tracksState[channel].voice = voice;
   }
 }
 
 export function setTrackMute(channel: string, muted: boolean): void {
   if (tracksState[channel]) {
     tracksState[channel].muted = muted;
+    if (audioCtx) musicRouting?.outputs[channel]?.gain.setValueAtTime(muted ? 0 : 1, audioCtx.currentTime);
   }
 }
 
@@ -1101,7 +1140,7 @@ function scheduleMusicTicks(): void {
   let allFinished = true;
 
   for (const [trackKey, track] of Object.entries(tracksState)) {
-    if (!track || !track.events.length || track.muted) continue;
+    if (!track || !track.events.length) continue;
 
     while (true) {
       if (track.index >= track.events.length) {
@@ -1122,9 +1161,9 @@ function scheduleMusicTicks(): void {
       const remainingBeats = event.beats - (track.elapsedInNote ?? 0);
       const eventDurationSec = clock.timeAt(track.nextBeat + remainingBeats) - eventTime;
 
-      if (!event.isRest && eventTime >= ctx.currentTime - 0.05) {
-        const targetDest = musicEffectsBus ? (musicEffectsBus.channelGains[trackKey] || musicEffectsBus.masterInput) : musicMasterGain;
-        scheduleTrackNote(ctx, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument);
+      if (!track.muted && !event.isRest && eventTime >= ctx.currentTime - 0.05) {
+        const targetDest = musicRouting?.outputs[trackKey] ?? musicMasterGain;
+        scheduleTrackNote(ctx, trackKey, event, eventTime, eventDurationSec, targetDest, track.instrument, track.voice);
       }
 
       track.nextBeat += remainingBeats;
@@ -1143,12 +1182,14 @@ function scheduleMusicTicks(): void {
   }
 }
 
-export function auditionMusicNote(note: string, instrument: string): void {
+export function auditionMusicNote(note: string, instrument: string, voice?: VoiceDefinition, bpm?: number): void {
   if (audioMuted) return;
   const event = parseTrackPattern(note)[0];
   if (!event || event.isRest) return;
   const ctx = getAudioContext();
-  if (ctx) playTrackNote(ctx, '', event, ctx.currentTime, 0.24, audioOutput(ctx), instrument);
+  if (!ctx) return;
+  if (voice) validateVoice(voice);
+  playTrackNote(ctx, '', event, ctx.currentTime, 0.24, audioOutput(ctx), instrument, voice, bpm);
 }
 
 function scheduleTrackNote(
@@ -1159,6 +1200,7 @@ function scheduleTrackNote(
   durationSec: number,
   destination: GainNode,
   instrumentOverride?: string,
+  voiceOverride?: VoiceDefinition,
 ): void {
   // Enqueue precise Web Audio hardware timestamp for sample-accurate visual sync
   audioSync.enqueueNote({
@@ -1171,9 +1213,9 @@ function scheduleTrackNote(
     bar: 1,
   });
 
-  playTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride);
+  playTrackNote(ctx, channel, event, time, durationSec, destination, instrumentOverride, voiceOverride);
   if (instrumentOverride?.startsWith('voice:') && activeMusicTrackName) {
-    const voice = registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()]
+    const voice = voiceOverride ?? registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()]
       ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
     if (voice) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + voice.envelope.release + .005);
   }
@@ -1187,6 +1229,8 @@ function playTrackNote(
   durationSec: number,
   destination: GainNode,
   instrumentOverride?: string,
+  voiceOverride?: VoiceDefinition,
+  bpm = musicClock?.tempoAt(time) ?? musicTempoBpm,
 ): void {
   const isDrumChannel = channel === 'drums' || instrumentOverride === 'drums' || event.isDrum;
 
@@ -1243,10 +1287,10 @@ function playTrackNote(
     const inst = instrumentOverride || (channel === 'bass' ? 'triangle' : 'square');
     if (inst.startsWith('voice:')) {
       const name = inst.slice(6).toLowerCase();
-      const voice = (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name] : undefined)
+      const voice = voiceOverride ?? (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.voices?.[name] : undefined)
         ?? registeredVoices.get(name);
       if (!voice) throw new Error(`Unknown music voice: ${name}`);
-      playModeledVoice(ctx, voice, freq, time, durationSec, destination, chordGainMultiplier);
+      playModeledVoice(ctx, voice, freq, time, durationSec, destination, chordGainMultiplier, bpm);
       continue;
     }
     const osc = ctx.createOscillator();

@@ -56,6 +56,24 @@ list. Layers that reference the same named envelope share its settings.
 Import reads declarations locally, and the piano roll auditions the selected
 voice.
 
+### Use a modeled voice in Rune Studio
+
+In Voice Modeler, open **Rune source** and choose **Send to Rune Studio**.
+Open Studio on the same site, or use **Import @Voice → Get from Voice Modeler**
+in a Studio tab you already have open. For a local build or a file from someone
+else, paste the Rune source or choose a Rune file in the same import panel.
+
+Choose Lead, Bass, or Chords, select a patch if the file contains more than one,
+and apply it to the track. The custom voice is available to the other pitched
+tracks in that song. Audition it from Studio's keys or play the arrangement.
+Save keeps imported patches with the song. Export includes the `@Voice`
+declarations used by its tracks and parallel layers. A `@Music` section or
+effects rack in the imported file stays with the original score.
+
+Open **Glass Circuit · Custom voice** from Studio's song list to hear the
+Glass Keys FM patch on Lead. Its export includes the patch and the full
+arrangement.
+
 ### Effects rack
 
 Open **Effects rack** to audition the browser score effects on live keys and
@@ -105,6 +123,82 @@ and replace its sends with `track_effects`. Inline `effects = { ... }` and
 top-level shorthand still work. With an inline object, its properties take
 priority over shorthand.
 
+#### Route the rack by channel
+
+Set `channels` to the named channels that should receive the rack. Omit the
+list to apply it to every channel. An individual effect can specify its
+own `channels` list, also accepted as `tracks`. Use an empty list to bypass
+an effect everywhere until a channel opts in.
+
+```rune
+@AudioEffects/verse
+channels = ["lead", "harmony"]
+filter = {"cutoff":900,"lfo":{"division":"1/8","depth":2}}
+delay = {"time":0.25,"wet":0.2,"channels":["harmony"]}
+
+@Music/theme
+effects = "verse"
+track_effects = {"lead":{"filter":0},"harmony":{"delay":0.35}}
+lead = C4:4 E4:4 G4:4 A4:4
+bass = C2:2 G2:2
+harmony = E3:2 B3:2
+```
+
+`track_effects` overrides the rack's send map for that score. An explicit
+channel value overrides the channel list. Use values from 0–1 for delay,
+reverb, and chorus sends. For the filter and bitcrush/drive inserts, 0
+bypasses the insert and a positive value enables it. The channel's dry
+signal remains routed through its enabled inserts. Browser playback
+supports the full rack. Native PCM supports filter routing, including
+the filter LFO.
+
+#### Process the combined song
+
+In `@Music`, set `master_effects` to a named `@AudioEffects` rack or an inline
+effect object. This stage receives the combined track output, including
+its effect returns. Configure channel routing through `effects` and
+`track_effects`. The master rack processes the entire mix.
+
+```rune
+@AudioEffects/master_filter
+filter = {"type":"lowpass","cutoff":10800,"q":0.7}
+
+@Music/theme
+master_effects = "master_filter"
+lead = C4:4 E4:4 G4:4 A4:4
+```
+
+Rune Studio's **Mixer** exposes these layers as **Master** and the four
+track channels. Its saved songs and exports preserve the two racks.
+
+#### Put filter modulation in a voice
+
+In Voice Modeler, enable the output filter and set **Apply filter to → Voice
+patch** to keep the filter settings in the exported `@Voice`. This filter
+travels with the instrument into Rune Studio or any score that uses it.
+Choose **Song mix** to export it as a score effect.
+
+```rune
+@AudioEffects/reed-motion
+filter = {"type":"lowpass","cutoff":900,"lfo":{"division":"1/8T","depth":2,"wave":"triangle"}}
+
+@Voice/reed
+effects = "reed-motion"
+layers:
+    oscillator sawtooth level=0.6
+
+@Music/theme
+tempo = 120
+instruments = {"lead":"voice:reed"}
+lead = E4:2 G4:2
+bass = C2:1
+```
+
+A voice accepts an inline `effects = {"filter":{...}}` object or a named
+filter-only rack. Each note starts its own modulation cycle, using the
+score tempo for beat divisions. This works in browser and native PCM,
+including voices used by `@AsciiMusic`.
+
 `filter.lfo.rate` sets a free-running speed in Hz (0.05–20, default 1).
 Use `division` for a tempo-linked cycle instead of `rate`. Straight divisions
 are `1/1`, `1/2`, `1/4`, `1/8`, `1/16`, and `1/32`. Triplet divisions are
@@ -113,7 +207,7 @@ cycle of `1/8` at 140 BPM takes half a quarter-note beat (about 4.67 Hz).
 The depth is cutoff excursion in octaves on either side of center
 (0–4, default 1).
 `wave` accepts `sine` (default), `triangle`, `square`, or `sawtooth`.
-The LFO runs on the score's output filter in browser and native PCM game
+The score LFO runs on the routed filter in browser and native PCM game
 playback. Browser tempo changes update the LFO at the scheduler's tempo
 boundary. Native notes use the tempo changes known when they are scheduled.
 `@AsciiMusic` supports portable voice filters.

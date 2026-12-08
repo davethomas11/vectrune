@@ -1,5 +1,7 @@
 import { buildMusicEffectsBus, getAudioContext, parseNoteToFreq } from './audio';
 import type { MusicEffectsConfig, VoiceDefinition } from './types';
+import { audioPresentationTime } from './music_clock';
+import { filterLfoRate } from './filter_lfo';
 import { holdModeledVoice, playModeledVoice, validateVoice } from './voice_synth';
 
 type Note = { channel: string; pitch: string; voice: VoiceDefinition };
@@ -16,14 +18,6 @@ const scheduleIntervalMs = 20;
 const scheduleAhead = .15;
 const minimumLeadTime = .005;
 
-function presentationTime(audio: AudioContext): number {
-  const marker = audio.getOutputTimestamp?.();
-  if (marker?.performanceTime && marker.contextTime !== undefined) {
-    return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1000);
-  }
-  return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
-}
-
 export class AudioPreview {
   private analyser?: AnalyserNode;
   private input?: GainNode;
@@ -39,6 +33,7 @@ export class AudioPreview {
   private scheduled = 0;
   private frame = 0;
   private outputGain = 1;
+  private bpm = 120;
   private scopeId = '';
   private effectsKey = '';
   private suspended?: (reason: 'hidden' | 'blur') => void;
@@ -65,6 +60,7 @@ export class AudioPreview {
     const audio = getAudioContext();
     if (!audio) return;
     this.scopeId = scopeId;
+    this.bpm = bpm;
     this.outputGain = Math.max(0, Math.min(Number.isFinite(gain) ? gain : 1, 1));
     if (!this.analyser) {
       this.analyser = audio.createAnalyser();
@@ -109,7 +105,7 @@ export class AudioPreview {
   private hit(audio: AudioContext, note: Note, time: number, gate: number, loop = false): void {
     if (this.muted.has(note.channel)) return;
     validateVoice(note.voice);
-    playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop));
+    playModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), time, gate, this.output(audio, note.channel, loop), 1, this.bpm);
   }
 
   note(note: Note, gate: number): void {
@@ -122,7 +118,7 @@ export class AudioPreview {
     const audio = getAudioContext();
     if (!audio) return;
     validateVoice(note.voice);
-    this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), .42));
+    this.held.set(id, holdModeledVoice(audio, note.voice, parseNoteToFreq(note.pitch), this.output(audio, note.channel, false), .42, this.bpm));
   }
 
   release(id: string): void {
@@ -164,10 +160,13 @@ export class AudioPreview {
     const paintClock = () => {
       const active = this.sequence;
       if (!active) return;
-      const at = presentationTime(audio);
+      const at = audioPresentationTime(audio);
       const position = Math.floor((at - this.origin) / duration);
       const step = position < 0 ? -1 : position % active.steps.length;
-      const phase = this.bus?.filterPhase?.(at);
+      const voiceLfo = active.steps[step]?.find(note => note.voice.effects?.filter.lfo)?.voice.effects?.filter.lfo;
+      const stepStart = this.origin + position * duration;
+      const phase = this.bus?.filterPhase?.(at) ??
+        (voiceLfo ? ((at - stepStart) * filterLfoRate(voiceLfo, active.bpm)) % 1 : undefined);
       this.clockFrame = requestAnimationFrame(paintClock);
       if (sequence.clock) {
         if (step !== prior) {

@@ -9,16 +9,29 @@ func compile_fx(rack):
                 if field != "enabled":
                     entry[field] = rack[key][field]
             out[key] = entry
-    if rack.filter and rack.filter.enabled:
-        local f = rack.filter
-        out.filter = {"type": f.type, "cutoff": f.cutoff, "q": f.q}
-        if f.lfo.enabled:
-            out.filter.lfo = {"depth": f.lfo.depth, "wave": f.lfo.wave}
-            if f.lfo.sync:
-                out.filter.lfo.division = f.lfo.division
-            else:
-                out.filter.lfo.rate = f.lfo.rate
+    if rack.filter and rack.filter.enabled and rack.filter.target != "voice":
+        out.filter = compile_filter_fx(rack.filter)
     return out
+
+func compile_filter_fx(f):
+    local filter = {"type": f.type, "cutoff": f.cutoff, "q": f.q}
+    if f.start != null:
+        filter.start = f.start
+        filter.attack = f.attack ?? 0
+    if f.lfo.enabled:
+        filter.lfo = {"depth": f.lfo.depth, "wave": f.lfo.wave}
+        if f.lfo.sync:
+            filter.lfo.division = f.lfo.division
+        else:
+            filter.lfo.rate = f.lfo.rate
+    return filter
+
+func compile_voice_fx(rack):
+    if rack.filter.enabled and rack.filter.target == "voice":
+        local filter = compile_filter_fx(rack.filter)
+        filter.attack = rack.filter.attack ?? 0
+        return {"filter": filter}
+    return null
 
 func format_score(id, voice, rack, bpm):
     local name = id + "_fx"
@@ -60,6 +73,8 @@ action editEffect(setting, value):
     else:
         effects[rack_key][field] = value
     call refreshKnobAudio true
+    if setting == "effects.filter.target" and value != "voice":
+        call updateSequence
 
 func lfo_active(rack):
     return rack.filter and rack.filter.enabled and rack.filter.lfo.enabled

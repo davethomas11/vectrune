@@ -32,6 +32,10 @@ export class MusicClock {
     return this.at(time, 'time').bpm;
   }
 
+  pendingTempoChanges(after: number): TempoMark[] {
+    return this.marks.filter(mark => mark.time > after);
+  }
+
   changeAfter(bpm: number, scheduledUntil: number): TempoMark | undefined {
     // Already submitted voices keep their timestamps. Replace any change
     // beyond lookahead and place the new tempo on the next whole beat.
@@ -44,4 +48,12 @@ export class MusicClock {
     this.marks.push(mark);
     return mark;
   }
+}
+
+export function audioPresentationTime(audio: AudioContext): number {
+  const marker = audio.getOutputTimestamp?.();
+  if (marker?.performanceTime && marker.contextTime !== undefined) {
+    return Math.min(audio.currentTime, marker.contextTime + (performance.now() - marker.performanceTime) / 1000);
+  }
+  return audio.currentTime - (audio.baseLatency || 0) - (audio.outputLatency || 0);
 }

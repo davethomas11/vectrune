@@ -1,22 +1,19 @@
 @Logic/studio
 
 state:
-    selected_song = "vectworms"
-    song_title = "VectWorms"
+    selected_song = "glass_circuit"
+    song_title = "Glass Circuit"
     saved_songs = []
-    tempo = 136
+    tempo = 114
     time_signature = "4/4"
     bars = 4
-    studio_fixed_bars = true
     studio_note_tool = "edit"
     studio_selected_notes = {}
-    studio_selection_count = 0
-    studio_clipboard_count = 0
     volume = 20
     is_playing = false
     is_paused = false
     is_fullscreen = false
-    status_message = "Open a preset or start a new song."
+    status_message = "Glass Circuit is ready to play."
     flash_type = "info"
     active_voice = "lead"
     active_duration = ":8"
@@ -33,18 +30,17 @@ state:
     playback_progress = 0
     playback_playing = false
 
-    lead_instrument = "pulse"
+    lead_instrument = "voice:glass_keys"
     bass_instrument = "triangle"
     chords_instrument = "sine"
     drums_instrument = "drums"
-    active_instrument = "pulse"
 
     lead_muted = false
     bass_muted = false
     chords_muted = false
     drums_muted = false
 
-    lead_track = "C4:8 E4:8 G4:8 A4:8 G4:8 E4:8 C4:8 D4:8 | E4:8 G4:8 A4:8 C5:8 B4:4 G4:4 | A4:8 G4:8 E4:8 C4:8 D4:8 E4:8 D4:4 | C4:2 -:2"
-    bass_track = "C2:4 G2:4 C2:4 G2:4 | E2:4 B2:4 E2:4 B2:4 | F2:4 C3:4 G2:4 D3:4 | C2:4 G2:4 C2:2"
-    chords_track = "[C4,E4,G4]:2 [C4,E4,G4]:2 | [E4,G4,B4]:2 [E4,G4,B4]:2 | [F4,A4,C5]:2 [G4,B4,D5]:2 | [C4,E4,G4]:2 -:2"
-    drums_track = "kick:4 snare:4 kick:8 kick:8 snare:4 | kick:4 snare:4 kick:8 hihat:8 snare:4 | kick:4 snare:4 kick:8 kick:8 snare:4 | kick:4 snare:4 kick:2"
+    lead_track = ""
+    bass_track = ""
+    chords_track = ""
+    drums_track = ""

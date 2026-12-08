@@ -195,17 +195,18 @@ describe('shared audio lifecycle', () => {
     audio.playMusic('march'); expect(vi.getTimerCount()).toBe(1);
     audio.stopMusic(); expect(vi.getTimerCount()).toBe(0);
   });
-  it('updates the active instrument on the base voice and its polyphonic lanes', () => {
+  it('updates each named playback channel independently', () => {
     audio.configureAudioHost({ syncPage: false });
     audio.registerMusic({ layers: {
       tempo: 120, lead: 'C4:4 D4:4', bass: 'C2:4 D2:4',
-      tracks: { lead_studio_1: 'E4:4 F4:4' },
-      instruments: { lead_studio_1: 'square' },
+      tracks: { harmony: 'E4:4 F4:4' },
+      instruments: { harmony: 'square' },
     } });
     audio.playMusic('layers');
     const context = Context.instances[0];
     const initial = context.oscillators.length;
-    audio.setTrackInstrument('lead', 'sine', true);
+    audio.setTrackInstrument('lead', 'sine');
+    audio.setTrackInstrument('harmony', 'sine');
     context.currentTime = 0.4;
     vi.advanceTimersByTime(25);
     expect(context.oscillators.slice(initial).map(oscillator => oscillator.type)).toEqual(['sine', 'triangle', 'sine']);
@@ -357,4 +358,95 @@ describe('shared audio lifecycle', () => {
     createDelaySpy.mockRestore();
     createConvolverSpy.mockRestore();
   });
+  it('routes inserts and sends by channel, with song overrides taking precedence', () => {
+    const ctx = new Context();
+    const destination = new Node();
+    const filter = vi.spyOn(ctx, 'createBiquadFilter');
+    const shaper = vi.spyOn(ctx, 'createWaveShaper');
+    const bus = audio.buildMusicEffectsBus(ctx as unknown as AudioContext, {
+      effects: {
+        channels: ['lead'],
+        filter: { cutoff: 1200 },
+        chorus: { tracks: ['bass'] },
+        crush: { channels: ['lead'] },
+      },
+      track_effects: { lead: { crush: 0 }, bass: { filter: 1, chorus: .25 } },
+    }, ['lead', 'bass', 'drums'], destination as unknown as GainNode)!;
+    const channels = bus.channelGains as unknown as Record<string, Node>;
+    const first = (node: Node): Node => node.connect.mock.calls[0][0] as Node;
+    expect(first(channels.lead)).toBe(first(channels.bass));
+    expect(first(first(channels.lead))).toBe(filter.mock.results[0].value);
+    expect(first(first(channels.drums))).toBe(destination);
+    expect(channels.lead.connect).toHaveBeenCalledTimes(1);
+    expect(channels.bass.connect.mock.calls[1][0].gain.value).toBe(.25);
+    // The unnamed fallback goes straight to the destination when a list is present.
+    expect(shaper).not.toHaveBeenCalled();
+    bus.cleanup();
+  });
+
+  it('sends every channel to enabled effects when the rack has no channel list', () => {
+    const ctx = new Context();
+    const bus = audio.buildMusicEffectsBus(ctx as unknown as AudioContext, {
+      effects: { delay: {}, chorus: {}, reverb: {} },
+    }, ['lead', 'bass', 'drums'], new Node() as unknown as GainNode)!;
+    for (const channel of Object.values(bus.channelGains) as unknown as Node[]) {
+      expect(channel.connect).toHaveBeenCalledTimes(4);
+    }
+    bus.cleanup();
+  });
+
+  it('uses the playing tempo for a filter LFO on an individual voice', () => {
+    audio.configureAudioHost({ syncPage: false });
+    audio.registerMusic({ voice_route: {
+      tempo: 150,
+      lead: 'C4:4',
+      bass: 'C2:4',
+      instruments: { lead: 'voice:reed' },
+      voices: { reed: {
+        volume: .2,
+        envelope: { attack: 0, decay: .1, sustain: 1, release: .05 },
+        envelopes: {},
+        layers: [{ kind: 'oscillator', wave: 'sine', level: 1, ratio: 1, detune: 0 }],
+        effects: { filter: { type: 'lowpass', cutoff: 600, q: 1, attack: 0, lfo: { division: '1/8', wave: 'square' } } },
+      } },
+    } });
+    audio.playMusic('voice_route');
+    const ctx = Context.instances[0];
+    const modulation = ctx.oscillators.find(node => node.frequency.value === 5)!;
+    expect(modulation.frequency.setValueAtTime).toHaveBeenCalledWith(5, .05);
+    expect(modulation.type).toBe('square');
+    expect(ctx.oscillators).toHaveLength(3);
+  });
+
+  it('changes a post-mix rack without restarting playback or replacing the track rack', () => {
+    audio.configureAudioHost({ syncPage: false });
+    const tracks = { filter: { channels: ['lead'], cutoff: 3000 } };
+    audio.registerMusic({ mixed: {
+      lead: 'A4:1', bass: 'A2:1', tempo: 120,
+      effects: tracks, master_effects: { filter: { cutoff: 8000 } },
+    } });
+    const filters = vi.spyOn(Context.prototype, 'createBiquadFilter');
+    try {
+      audio.playMusic('mixed');
+      const ctx = Context.instances[0];
+      const byCutoff = (cutoff: number) => filters.mock.results.find(result => result.value.frequency.value === cutoff)?.value;
+      const master = byCutoff(8000);
+      const track = byCutoff(3000);
+      expect(master).toBeDefined();
+      expect(track).toBeDefined();
+      ctx.currentTime = .4;
+      const beat = sync.audioSync.getSnapshot().currentBeat;
+      const sourceCount = ctx.oscillators.length;
+      audio.setMusicEffects(tracks, { filter: { cutoff: 6400 } }, null);
+      expect(byCutoff(6400)).toBeDefined();
+      expect(master.disconnect).toHaveBeenCalled();
+      expect(track.disconnect).not.toHaveBeenCalled();
+      expect(ctx.oscillators).toHaveLength(sourceCount);
+      expect(sync.audioSync.getSnapshot().currentBeat).toBe(beat);
+      expect(vi.getTimerCount()).toBe(1);
+    } finally {
+      filters.mockRestore();
+    }
+  });
+
 });

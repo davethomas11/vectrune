@@ -1,5 +1,4 @@
-import { MusicClock } from './music_clock';
-import { STUDIO_STEP_IDS_PER_VOICE } from './studio_sequencer';
+import { audioPresentationTime, MusicClock } from './music_clock';
 
 // ============================================================================
 // Internal Audio Sync Engine for VectRune / Rune-Web
@@ -59,7 +58,6 @@ class AudioSyncEngine {
   private getAudioCtx: (() => AudioContext | null) | null = null;
 
   private lastActiveStepId = -1;
-  private lastActiveStepIds: number[] = [];
   private lastActiveBar = -1;
   private channelStepIds: Record<string, number> = {};
 
@@ -115,7 +113,6 @@ class AudioSyncEngine {
     this.parkedBeat = params.startBeat ?? 0;
     this.scheduledNotes = [];
     this.lastActiveStepId = -1;
-    this.lastActiveStepIds = [];
     this.lastActiveBar = -1;
     this.channelStepIds = {};
 
@@ -146,7 +143,6 @@ class AudioSyncEngine {
     this.scheduledNotes = [];
     this.channelStepIds = {};
     this.lastActiveStepId = -1;
-    this.lastActiveStepIds = [];
     this.lastActiveBar = -1;
 
     this.stopLoop();
@@ -159,8 +155,7 @@ class AudioSyncEngine {
    */
   public getSnapshot(): AudioSyncSnapshot {
     const ctx = this.getAudioCtx ? this.getAudioCtx() : null;
-    const outputLatency = ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0;
-    const visualTime = ctx ? Math.max(0, ctx.currentTime - outputLatency) : 0;
+    const visualTime = ctx ? Math.max(0, audioPresentationTime(ctx)) : 0;
     const beat = this.isPlaying && !this.isPaused && this.totalBeats > 0
       ? Math.max(this.parkedBeat, this.clock.beatAt(visualTime)) % this.totalBeats
       : this.parkedBeat;
@@ -217,30 +212,24 @@ class AudioSyncEngine {
     const ctx = this.getAudioCtx ? this.getAudioCtx() : null;
     if (!ctx) return;
 
-    // Sample-accurate output sync: audio latency compensation
-    const outputLatency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
-    const visualTime = ctx.currentTime - outputLatency;
+    const visualTime = audioPresentationTime(ctx);
 
     // Housekeeping: remove old scheduled notes that have passed
     this.scheduledNotes = this.scheduledNotes.filter((n) => n.endTime >= visualTime - 0.5);
 
     // Find sounding step for each channel right now
-    const activeVoice = this.getActiveVoice();
-    const currentStepIds: number[] = [];
-    this.channelStepIds = {};
-
+    const previous = this.channelStepIds;
+    const sounding: Record<string, number> = Object.create(null);
     for (const note of this.scheduledNotes) {
-      if (visualTime < note.startTime || visualTime >= note.endTime) continue;
-      this.channelStepIds[note.channel] = note.stepId;
-      if (note.channel === activeVoice) currentStepIds.push(note.stepId);
-      else if (note.channel.startsWith(activeVoice + '_studio_')) {
-        const lane = Number(note.channel.slice(activeVoice.length + '_studio_'.length));
-        if (Number.isInteger(lane) && lane > 0) currentStepIds.push(note.stepId + lane * STUDIO_STEP_IDS_PER_VOICE);
+      if (visualTime >= note.startTime && visualTime < note.endTime) {
+        sounding[note.channel] = note.stepId;
       }
     }
-    const currentStepId = currentStepIds[0] ?? -1;
-    const changedSteps = currentStepIds.length !== this.lastActiveStepIds.length ||
-      currentStepIds.some((id, index) => id !== this.lastActiveStepIds[index]);
+    this.channelStepIds = sounding;
+    const currentStepId = sounding[this.getActiveVoice()] ?? -1;
+    const channels = Object.keys(sounding);
+    const changedSteps = currentStepId !== this.lastActiveStepId || channels.length !== Object.keys(previous).length ||
+      channels.some(channel => sounding[channel] !== previous[channel]);
 
     // Calculate current beat and bar based on exact hardware audio clock
     const elapsedBeat = Math.max(this.parkedBeat, this.clock.beatAt(visualTime));
@@ -260,11 +249,10 @@ class AudioSyncEngine {
     }
 
     // 2. Update generic declarative DOM data attributes
-    if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepIds, changedSteps);
+    if (this.syncPage) this.updateDeclarativeDom(currentBeat, progressPercent, currentBar, currentStepId, changedSteps);
 
     // 3. Update reactive state if app is present (on note/bar transitions)
     if (changedSteps || currentBar !== this.lastActiveBar) {
-      this.lastActiveStepIds = currentStepIds;
       this.lastActiveStepId = currentStepId;
       this.lastActiveBar = currentBar;
 
@@ -292,23 +280,27 @@ class AudioSyncEngine {
     currentBeat: number,
     progressPercent: number,
     currentBar: number,
-    currentStepIds: number[],
+    activeStepId: number,
     changedSteps: boolean,
   ): void {
     if (typeof document === 'undefined') return;
 
     // Declarative playhead elements: [data-sync-playhead="progress"] or #ruler-playhead
     const progressPlayheads = document.querySelectorAll<HTMLElement>(
-      '[data-sync-playhead="progress"], #ruler-playhead',
+      '[data-sync-playhead="progress"], #ruler-playhead:not([data-sync-playhead])',
     );
     progressPlayheads.forEach((el) => {
       el.style.left = `${Math.min(100, Math.max(0, progressPercent))}%`;
       el.style.display = 'block';
     });
 
+    document.querySelectorAll<HTMLElement>('[data-sync-slider="beat"][aria-disabled="true"]').forEach((el) => {
+      el.setAttribute('aria-valuenow', String(Math.round(currentBeat * 100) / 100));
+    });
+
     // Declarative beat playhead elements: [data-sync-playhead="beat"] or #seq-playhead
     const beatPlayheads = document.querySelectorAll<HTMLElement>(
-      '[data-sync-playhead="beat"], #seq-playhead',
+      '[data-sync-playhead="beat"], #seq-playhead:not([data-sync-playhead])',
     );
     const beatPosition = (el: HTMLElement): number | undefined => {
       const bar = Number(el.dataset.syncViewBar) || 0;
@@ -360,8 +352,10 @@ class AudioSyncEngine {
         el.removeAttribute('data-sync-playing-step');
       });
     }
-    for (const id of currentStepIds) {
-      document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]`).forEach(el => {
+    for (const id of new Set(Object.values(this.channelStepIds))) {
+      document.querySelectorAll(`[data-sync-step="${id}"], [data-step-idx="${id}"]:not([data-sync-step])`).forEach(el => {
+        const channel = el.getAttribute('data-sync-channel');
+        if ((channel === null ? activeStepId : this.channelStepIds[channel]) !== id) return;
         el.classList.add('playing-step-now');
         el.setAttribute('data-sync-playing-step', 'true');
       });
@@ -391,11 +385,11 @@ class AudioSyncEngine {
     });
 
     const rulerPlayhead = document.getElementById('ruler-playhead');
-    if (rulerPlayhead) {
+    if (rulerPlayhead && rulerPlayhead.getAttribute('data-sync-playhead') !== 'css') {
       rulerPlayhead.style.left = '0%';
     }
     const seqPlayhead = document.getElementById('seq-playhead');
-    if (seqPlayhead) {
+    if (seqPlayhead && seqPlayhead.getAttribute('data-sync-playhead') !== 'css') {
       seqPlayhead.style.left = '0px';
     }
 
