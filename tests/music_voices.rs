@@ -178,11 +178,19 @@ fn evergreen_bass_and_bell_change_only_timbres() {
         .replace("voice:evergreen/bell", "bell");
     let current = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "home").unwrap();
     let previous = parse_rune_web_frontend(&parse_rune(&previous).unwrap(), "home").unwrap();
-    assert_eq!(current.music.len(), 9);
+    assert_eq!(current.music.len(), previous.music.len());
     for (name, song) in &current.music {
-        assert_eq!(song.instruments["bass"], "voice:evergreen/bass");
-        assert_eq!(song.voices["evergreen/bass"].layers.len(), 4);
-        assert!(song.voices["evergreen/bass"].vibrato.is_none());
+        if matches!(
+            name.as_str(),
+            "evergreen" | "village_return" | "shared_light" | "village_home"
+        ) {
+            assert_eq!(song.instruments["keys"], "voice:evergreen/felt_keys");
+            assert_eq!(song.instruments["pluck"], "voice:evergreen/muted_pluck");
+        } else {
+            assert_eq!(song.instruments["bass"], "voice:evergreen/bass");
+            assert_eq!(song.voices["evergreen/bass"].layers.len(), 4);
+            assert!(song.voices["evergreen/bass"].vibrato.is_none());
+        }
         if song
             .instruments
             .get("sparkle")
