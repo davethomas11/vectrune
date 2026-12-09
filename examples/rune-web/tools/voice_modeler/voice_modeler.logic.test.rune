@@ -234,3 +234,10 @@ run:
     assert state.patch.layers[0].filter.sweep == true
     assert state.patch.layers[0].filter.lfo.enabled == true
     assert state.patch.layers[0].filter.lfo.division == "1/8"
+    invoke openPreset "evolving_nebula"
+    assert state.patch.layers.length == 5
+    assert state.patch.layers[0].filter.lfo.enabled == true
+    assert state.effects.reverb.enabled == true
+    invoke openPreset "koto_guzheng"
+    assert state.patch.layers.length == 4
+    assert state.patch.layers[0].filter.sweep == true

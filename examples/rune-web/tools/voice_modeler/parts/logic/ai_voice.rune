@@ -169,6 +169,35 @@ func build_ai_model(data):
             layer_item.level = ai_clamp(item.level, 0.55, 0, 1)
             layer_item.ratio = src == "noise" ? 1 : ai_clamp(item.ratio, 1, 0.125, 16)
             layer_item.detune = src == "noise" ? 0 : ai_clamp(item.detune, 0, -100, 100)
+            if item.envelope != null and item.envelope.attack != null:
+                layer_item.envelope = true
+                layer_item.adsr = {
+                    "attack": ai_clamp(item.envelope.attack, 0.01, 0, 5),
+                    "decay": ai_clamp(item.envelope.decay, 0.2, 0, 5),
+                    "sustain": ai_clamp(item.envelope.sustain, 0.5, 0, 1),
+                    "release": ai_clamp(item.envelope.release, 0.2, 0, 5)
+                }
+            if item.filter != null and item.filter.type != null and item.filter.type != "off":
+                local lf = item.filter
+                local lft = ["lowpass", "highpass", "bandpass"].includes(lf.type) ? lf.type : "lowpass"
+                layer_item.filter.type = lft
+                layer_item.filter.cutoff = ai_clamp(lf.cutoff, 1800, 20, 20000)
+                layer_item.filter.q = ai_clamp(lf.q, 1.0, 0.1, 10)
+                if lf.start != null:
+                    layer_item.filter.sweep = true
+                    layer_item.filter.start = ai_clamp(lf.start, 600, 20, 20000)
+                    layer_item.filter.attack = ai_clamp(lf.attack, 0.25, 0, 5)
+                if lf.lfo != null and lf.lfo.enabled != false:
+                    layer_item.filter.lfo.enabled = true
+                    layer_item.filter.lfo.wave = normalize_lfo_wave(lf.lfo.wave)
+                    layer_item.filter.lfo.depth = ai_clamp(lf.lfo.depth, 1.2, 0.1, 4)
+                    local ldiv = lf.lfo.division != null ? ("" + lf.lfo.division).trim().toUpperCase() : ""
+                    if ["1/1", "1/2", "1/4", "1/8", "1/8T", "1/16"].includes(ldiv):
+                        layer_item.filter.lfo.sync = true
+                        layer_item.filter.lfo.division = ldiv
+                    else:
+                        layer_item.filter.lfo.sync = false
+                        layer_item.filter.lfo.rate = ai_clamp(lf.lfo.rate, 1.5, 0.1, 20)
             model.layers.push(layer_item)
     if len(model.layers) == 0:
         local fallback_layer = deep_clone(new_layer)
