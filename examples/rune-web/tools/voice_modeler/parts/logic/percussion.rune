@@ -212,8 +212,7 @@ action setDrumSubdivision(sub):
         pads[index].original_steps = rescale_drum_steps(pad.original_steps, old_count, new_count)
     drum_subdivision = next
     drum_focus = "drum-step-0-0"
-    if sequence_playing and mode == "percussion":
-        call startSequence
+    call updateSequence
 
 action moveDrumCell(row, step, key):
     local lane = row

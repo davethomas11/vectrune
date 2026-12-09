@@ -63,7 +63,7 @@ action refreshPreview:
 
 action updateSequence:
     if sequence_playing:
-        audio.preview.steps(make_steps(mode, patch, piano_steps, pads, effects))
+        audio.preview.steps(make_steps(mode, patch, piano_steps, pads, effects), mode == "voice" ? 16 : drum_step_count)
 
 action pressPianoKey(offset, id):
     call pressPiano ((piano_octave + 1) * 12 + offset), id

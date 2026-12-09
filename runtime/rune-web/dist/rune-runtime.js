@@ -20120,15 +20120,18 @@ var __RuneWeb = (() => {
       this.stopLoop();
       const audio = getAudioContext();
       if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
-      const stepsPerBar = Number.isFinite(sequence.steps_per_bar) && sequence.steps_per_bar > 0 ? sequence.steps_per_bar : 16;
-      const duration = 240 / sequence.bpm / stepsPerBar;
+      const stepDurationOf = (seq) => {
+        const stepsPerBar = Number.isFinite(seq.steps_per_bar) && seq.steps_per_bar > 0 ? seq.steps_per_bar : 16;
+        return 240 / seq.bpm / stepsPerBar;
+      };
       this.origin = audio.currentTime + 0.055;
       this.configure(sequence.effects, sequence.bpm, sequence.gain, sequence.scope ?? this.scopeId, this.origin);
       this.sequence = sequence;
       this.scheduled = 0;
       const tick = () => {
         const active2 = this.sequence;
-        if (!active2) return;
+        if (!active2 || !active2.steps.length) return;
+        const duration = stepDurationOf(active2);
         const now = audio.currentTime;
         this.scheduled = Math.max(this.scheduled, Math.ceil((now + minimumLeadTime - this.origin) / duration));
         while (this.origin + this.scheduled * duration < now + scheduleAhead) {
@@ -20142,9 +20145,11 @@ var __RuneWeb = (() => {
       if (!sequence.clock && !stepChanged) return;
       const style = document.documentElement.style;
       let prior = -2;
+      let priorSteps = -1;
       const paintClock = () => {
         const active2 = this.sequence;
-        if (!active2) return;
+        if (!active2 || !active2.steps.length) return;
+        const duration = stepDurationOf(active2);
         const at = audioPresentationTime(audio);
         const position = Math.floor((at - this.origin) / duration);
         const step = position < 0 ? -1 : position % active2.steps.length;
@@ -20153,22 +20158,34 @@ var __RuneWeb = (() => {
         const phase = this.bus?.filterPhase?.(at) ?? (voiceLfo ? (at - stepStart) * filterLfoRate(voiceLfo, active2.bpm) % 1 : void 0);
         this.clockFrame = requestAnimationFrame(paintClock);
         if (sequence.clock) {
-          if (step !== prior) {
+          if (step !== prior || active2.steps.length !== priorSteps) {
             style.setProperty("--audio-preview-playing", step < 0 ? "0" : "1");
             style.setProperty("--audio-preview-step", String(Math.max(0, step)));
             style.setProperty("--audio-preview-steps", String(active2.steps.length));
           }
           if (phase !== void 0) style.setProperty("--audio-preview-phase", String(phase));
         }
-        if (step !== prior) {
+        if (step !== prior || active2.steps.length !== priorSteps) {
           prior = step;
+          priorSteps = active2.steps.length;
           stepChanged?.(step, phase);
         }
       };
       this.clockFrame = requestAnimationFrame(paintClock);
     }
-    updateSteps(steps) {
-      if (this.sequence && steps.length === this.sequence.steps.length) this.sequence.steps = steps;
+    updateSteps(steps, stepsPerBar) {
+      if (!this.sequence || !steps.length) return;
+      if (stepsPerBar !== void 0 && Number.isFinite(stepsPerBar) && stepsPerBar > 0) {
+        const oldStepsPerBar = Number.isFinite(this.sequence.steps_per_bar) && this.sequence.steps_per_bar > 0 ? this.sequence.steps_per_bar : 16;
+        const oldDuration = 240 / this.sequence.bpm / oldStepsPerBar;
+        const newDuration = 240 / this.sequence.bpm / stepsPerBar;
+        const scheduledTime = this.origin + this.scheduled * oldDuration;
+        this.sequence.steps = steps;
+        this.sequence.steps_per_bar = stepsPerBar;
+        this.scheduled = Math.max(0, Math.ceil((scheduledTime - this.origin - 1e-6) / newDuration));
+      } else if (steps.length === this.sequence.steps.length) {
+        this.sequence.steps = steps;
+      }
     }
     stopLoop() {
       if (this.timer !== void 0) clearInterval(this.timer);
@@ -23649,7 +23666,10 @@ self.onmessage = (message) => handler.onmessage(message);
         preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []);
         break;
       case "steps":
-        preview.updateSteps(args[0]);
+        preview.updateSteps(
+          args[0],
+          args[1] !== void 0 ? Number(args[1]) : void 0
+        );
         break;
       case "play": {
         const action = typeof args[1] === "string" ? args[1] : void 0;
