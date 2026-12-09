@@ -8,6 +8,7 @@ type Note = { channel: string; pitch: string; voice: VoiceDefinition; steps?: nu
 type Sequence = {
   steps: Note[][];
   bpm: number;
+  steps_per_bar?: number;
   effects: MusicEffectsConfig;
   gain: number;
   scope?: string;
@@ -134,7 +135,10 @@ export class AudioPreview {
     this.stopLoop();
     const audio = getAudioContext();
     if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
-    const duration = 15 / sequence.bpm;
+    const stepsPerBar = Number.isFinite(sequence.steps_per_bar) && (sequence.steps_per_bar as number) > 0
+      ? (sequence.steps_per_bar as number)
+      : 16;
+    const duration = (240 / sequence.bpm) / stepsPerBar;
     this.origin = audio.currentTime + .055;
     this.configure(sequence.effects, sequence.bpm, sequence.gain, sequence.scope ?? this.scopeId, this.origin);
     this.sequence = sequence;
@@ -172,6 +176,7 @@ export class AudioPreview {
         if (step !== prior) {
           style.setProperty('--audio-preview-playing', step < 0 ? '0' : '1');
           style.setProperty('--audio-preview-step', String(Math.max(0, step)));
+          style.setProperty('--audio-preview-steps', String(active.steps.length));
         }
         if (phase !== undefined) style.setProperty('--audio-preview-phase', String(phase));
       }
@@ -196,6 +201,7 @@ export class AudioPreview {
       const style = document.documentElement.style;
       style.removeProperty('--audio-preview-playing');
       style.removeProperty('--audio-preview-step');
+      style.removeProperty('--audio-preview-steps');
       style.removeProperty('--audio-preview-phase');
     }
     this.sequence = undefined;

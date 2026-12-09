@@ -11206,7 +11206,8 @@ var __RunePixel3DRuntime = (() => {
       this.stopLoop();
       const audio = getAudioContext();
       if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
-      const duration = 15 / sequence.bpm;
+      const stepsPerBar = Number.isFinite(sequence.steps_per_bar) && sequence.steps_per_bar > 0 ? sequence.steps_per_bar : 16;
+      const duration = 240 / sequence.bpm / stepsPerBar;
       this.origin = audio.currentTime + 0.055;
       this.configure(sequence.effects, sequence.bpm, sequence.gain, sequence.scope ?? this.scopeId, this.origin);
       this.sequence = sequence;
@@ -11241,6 +11242,7 @@ var __RunePixel3DRuntime = (() => {
           if (step !== prior) {
             style.setProperty("--audio-preview-playing", step < 0 ? "0" : "1");
             style.setProperty("--audio-preview-step", String(Math.max(0, step)));
+            style.setProperty("--audio-preview-steps", String(active2.steps.length));
           }
           if (phase !== void 0) style.setProperty("--audio-preview-phase", String(phase));
         }
@@ -11263,6 +11265,7 @@ var __RunePixel3DRuntime = (() => {
         const style = document.documentElement.style;
         style.removeProperty("--audio-preview-playing");
         style.removeProperty("--audio-preview-step");
+        style.removeProperty("--audio-preview-steps");
         style.removeProperty("--audio-preview-phase");
       }
       this.sequence = void 0;

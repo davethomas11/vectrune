@@ -81,25 +81,30 @@ func decode_ai_effects(raw_fx, data):
         rack.reverb.wet = ai_clamp(r.wet, 0.32, 0, 1)
     return rack
 
-func parse_ai_steps(lane):
+func parse_ai_steps(lane, target_count):
+    local max_steps = target_count ?? 16
     local out = []
     if lane == null:
         return out
     if lane.steps != null and len(lane.steps) > 0:
         for raw in lane.steps:
             local idx = round(to_number(raw, -1))
-            if idx >= 0 and idx < 16 and !out.includes(idx):
+            if idx >= 0 and idx < max_steps and !out.includes(idx):
                 out.push(idx)
         return out
     local joined = lane.b1 != null
         ? ((lane.b1 ?? "....") + (lane.b2 ?? "....") + (lane.b3 ?? "....") + (lane.b4 ?? "...."))
         : (lane.pattern ?? "")
     local pat = regex_replace(joined.trim(), "\\s+", "")
-    for i in range(min(16, len(pat))):
+    local raw_len = len(pat)
+    local raw_hits = []
+    for i in range(min(max(raw_len, max_steps), raw_len)):
         local ch = pat.slice(i, i + 1).toLowerCase()
         if ch == "x" or ch == "1" or ch == "o":
-            out.push(i)
-    return out
+            raw_hits.push(i)
+    if raw_len > 0 and raw_len != max_steps:
+        return rescale_drum_steps(raw_hits, raw_len, max_steps)
+    return raw_hits
 
 func find_pad_for_lane(items, raw_name):
     local q = (raw_name ?? "").trim().toLowerCase()
@@ -240,7 +245,10 @@ func decode_ai_beat_json(raw):
         return {"error": "AI beat had no lanes"}
     local name = (data.name ?? "ai_beat").trim()
     local bpm = data.bpm != null ? round(ai_clamp(data.bpm, kit_bpm, 40, 240)) : kit_bpm
-    return {"name": name == "" ? "ai_beat" : name, "bpm": bpm, "lanes": lanes, "error": ""}
+    local sub = data.subdivision != null ? ("" + data.subdivision).trim().toUpperCase() : "1/16"
+    if !drum_subdivisions.includes(sub):
+        sub = "1/16"
+    return {"name": name == "" ? "ai_beat" : name, "bpm": bpm, "subdivision": sub, "lanes": lanes, "error": ""}
 
 func decode_ai_kit_json(raw):
     local body = extract_json_object(raw)
@@ -252,6 +260,10 @@ func decode_ai_kit_json(raw):
     local raw_pads = data.pads ?? []
     if len(raw_pads) == 0:
         return {"error": "AI kit had no pads"}
+    local sub = data.subdivision != null ? ("" + data.subdivision).trim().toUpperCase() : "1/16"
+    if !drum_subdivisions.includes(sub):
+        sub = "1/16"
+    local step_count = drum_subdivision_steps(sub)
     local built = []
     for item in raw_pads:
         if len(built) < 8:
@@ -264,7 +276,7 @@ func decode_ai_kit_json(raw):
                 local kind = (item.kind ?? "perc").toLowerCase().trim()
                 if !["kick", "snare", "hat", "clap", "tom", "perc"].includes(kind):
                     kind = "perc"
-                local steps = parse_ai_steps(item)
+                local steps = parse_ai_steps(item, step_count)
                 built.push({
                     "id": identity.id,
                     "label": identity.label,
@@ -282,7 +294,7 @@ func decode_ai_kit_json(raw):
         return {"error": "No valid drum pads in AI kit"}
     local name = (data.name ?? "ai_kit").trim()
     local bpm = data.bpm != null ? round(ai_clamp(data.bpm, kit_bpm, 40, 240)) : kit_bpm
-    return {"name": name == "" ? "ai_kit" : name, "bpm": bpm, "pads": built, "error": ""}
+    return {"name": name == "" ? "ai_kit" : name, "bpm": bpm, "subdivision": sub, "pads": built, "error": ""}
 
 watch ai:
     if ai.generation > ai_applied_generation:
@@ -374,20 +386,26 @@ action applyAiVoice:
         else:
             for item in pads:
                 item.steps = []
+            local next_sub = beat.subdivision ?? "1/16"
+            local next_count = drum_subdivision_steps(next_sub)
+            drum_subdivision = next_sub
             local matched = 0
             for lane in beat.lanes:
                 local idx = find_pad_for_lane(pads, lane.pad)
                 if idx >= 0:
-                    local steps = parse_ai_steps(lane)
+                    local steps = parse_ai_steps(lane, next_count)
                     pads[idx].steps = steps
                     pads[idx].original_steps = deep_clone(steps)
                     matched += 1
             kit_bpm = beat.bpm
             pattern_name = section_name(beat.name)
             restored_beat = true
-            ai_drum_notice = "Loaded AI beat '" + beat.name + "' (" + beat.bpm + " BPM, " + matched + " lanes). Press Play beat."
+            ai_drum_notice = "Loaded AI beat '" + beat.name + "' (" + beat.bpm + " BPM, " + next_sub + ", " + matched + " lanes). Press Play beat."
             voice_notice = "Loaded AI beat: " + beat.name
-            call updateSequence
+            if sequence_playing and mode == "percussion":
+                call startSequence
+            else:
+                call updateSequence
     else if ai_target == "kit":
         local kit = decode_ai_kit_json(ai.output)
         if kit.error != "":
@@ -399,11 +417,15 @@ action applyAiVoice:
             kit_name = kit.name
             pattern_name = section_name(kit.name)
             kit_bpm = kit.bpm
+            drum_subdivision = kit.subdivision ?? "1/16"
             restored_beat = true
-            ai_drum_notice = "Loaded AI kit '" + kit.name + "' (" + len(kit.pads) + " pads, " + kit.bpm + " BPM). Press Play beat."
+            ai_drum_notice = "Loaded AI kit '" + kit.name + "' (" + len(kit.pads) + " pads, " + kit.bpm + " BPM, " + drum_subdivision + "). Press Play beat."
             voice_notice = "Loaded AI kit: " + kit.name
             call updateMonitoring
-            call updateSequence
+            if sequence_playing and mode == "percussion":
+                call startSequence
+            else:
+                call updateSequence
     else if ai_target == "drum" or mode == "percussion":
         local result = decode_ai_voice_json(ai.output)
         if result.error != "":

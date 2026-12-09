@@ -72,7 +72,7 @@ fn parse_kit(
     for (key, value) in &section.kv {
         let key = key.to_ascii_lowercase();
         if key.is_empty()
-            || matches!(key.as_str(), "kit" | "meter")
+            || matches!(key.as_str(), "kit" | "meter" | "subdivision")
             || !key
                 .bytes()
                 .all(|ch| ch.is_ascii_alphanumeric() || ch == b'_' || ch == b'-')
@@ -125,18 +125,39 @@ fn parse_pattern(
         .get("meter")
         .map(|value| value.as_str().unwrap_or(""))
         .unwrap_or("4/4");
-    let steps_per_bar = match meter {
-        "4/4" => 16,
-        "3/4" => 12,
+    let beats_per_bar = match meter {
+        "4/4" => 4,
+        "3/4" => 3,
         _ => {
             return Err(ParseError(format!(
                 "Percussion {name} meter must be 4/4 or 3/4"
             )))
         }
     };
+    let subdivision = section
+        .kv
+        .get("subdivision")
+        .map(|value| value.as_str().unwrap_or(""))
+        .unwrap_or("1/16")
+        .trim()
+        .to_ascii_uppercase();
+    let (steps_per_beat, note_divisor) = match subdivision.as_str() {
+        "1/4" => (1usize, 4usize),
+        "1/8" => (2, 8),
+        "1/8T" => (3, 12),
+        "1/16" => (4, 16),
+        "1/16T" => (6, 24),
+        "1/32" => (8, 32),
+        _ => {
+            return Err(ParseError(format!(
+                "Percussion {name} subdivision must be 1/4, 1/8, 1/8T, 1/16, 1/16T, or 1/32"
+            )))
+        }
+    };
+    let steps_per_bar = beats_per_bar * steps_per_beat;
     let mut rows = HashMap::new();
     for (key, value) in &section.kv {
-        if matches!(key.as_str(), "kit" | "meter") {
+        if matches!(key.as_str(), "kit" | "meter" | "subdivision") {
             continue;
         }
         let line = value
@@ -197,9 +218,9 @@ fn parse_pattern(
                     .iter()
                     .map(|step| {
                         if *step == b'.' {
-                            "R:16".to_owned()
+                            format!("R:{note_divisor}")
                         } else {
-                            format!("{}:16", pad.note)
+                            format!("{}:{note_divisor}", pad.note)
                         }
                     })
                     .collect::<Vec<_>>()

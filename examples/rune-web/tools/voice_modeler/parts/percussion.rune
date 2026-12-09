@@ -51,6 +51,10 @@ view:
                     h2 "Drum sequencer"
                     p .roll-help "Toggle steps to build a one-bar loop."
                 div .transport:
+                    div .drum-grid-sizes role=group aria-label="Drum grid note size":
+                        span .drum-grid-label "Grid"
+                        for sub in drum_subdivisions:
+                            button type=button data-drum-sub="{sub}" aria-pressed="{drum_subdivision == sub}" click="setDrumSubdivision(sub)" "{sub}"
                     button .play type=button data-drum-play=true click="toggleSequence" aria-pressed="{sequence_playing and mode == 'percussion'}" "{sequence_playing and mode == 'percussion' ? '❚❚ Stop loop' : '▶ Play beat'}"
                     button type=button data-drum-stop=true click="stopSequence" "■ Stop beat"
                     label .bpm-field:
@@ -59,17 +63,17 @@ view:
                     button type=button data-drum-clear=true click="fillDrums(false)" "Clear beat"
                     button type=button data-drum-demo=true click="fillDrums(true)" "{restored_beat ? 'Restore imported beat' : 'Demo beat'}"
             div .roll-scroll:
-                div #drum-grid .drum-grid memo="{drum_grid_version}" data-drum-grid=true role=group aria-label="Drum step sequencer":
+                div #drum-grid .drum-grid memo="{drum_grid_version}" data-drum-grid=true role=group aria-label="Drum step sequencer" style="--drum-steps: {drum_step_count}; grid-template-columns: var(--lane-width) repeat({drum_step_count}, minmax({drum_step_count > 16 ? 16 : 20}px, 1fr));":
                     div .sequence-playhead aria-hidden=true
                     span
-                    for step in step_columns:
-                        span .beat-number "{step_labels[step]}"
+                    for step in drum_step_columns:
+                        span .beat-number "{drum_step_labels[step]}"
                     for row in range(pads.length):
                         div .drum-lane-header data-key="lane-{row}":
                             button .drum-lane type=button aria-label="Play {pads[row].label}" click="hitPad(row)" "{pads[row].label}"
                             DrumMonitor row="{row}" compact=true
-                        for step in step_columns:
-                            button .step-cell .drum-step {.is-beat when step % 4 == 0} id="drum-step-{row}-{step}" type=button data-drum-kind="{pads[row].kind}" aria-label="{pads[row].label}, step {step + 1}" aria-pressed="{pads[row].steps.includes(step)}" tabindex="{drum_focus == 'drum-step-' + row + '-' + step ? 0 : -1}" click="toggleDrum(row, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="moveDrumCell(row, step, event.key)"
+                        for step in drum_step_columns:
+                            button .step-cell .drum-step {.is-beat when step % drum_steps_per_beat == 0} id="drum-step-{row}-{step}" type=button data-drum-kind="{pads[row].kind}" aria-label="{pads[row].label}, step {step + 1}" aria-pressed="{pads[row].steps.includes(step)}" tabindex="{drum_focus == 'drum-step-' + row + '-' + step ? 0 : -1}" click="toggleDrum(row, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="moveDrumCell(row, step, event.key)"
         details .module .export-module data-preserve-open=true on_toggle="setKitSourceOpen(this.open)":
             summary "Drum kit Rune source"
             div .export-actions:
