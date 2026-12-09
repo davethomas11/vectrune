@@ -67,6 +67,11 @@ view:
                             optgroup label="Winds & percussion":
                                 option value=breath_flute selected="{preset_id == 'breath_flute'}" "Breath Flute"
                                 option value=dust_snare selected="{preset_id == 'dust_snare'}" "Dust Snare"
+                            optgroup label="Advanced & layered":
+                                option value=koto_guzheng selected="{preset_id == 'koto_guzheng'}" "Koto / Guzheng"
+                                option value=cyberpunk_acid selected="{preset_id == 'cyberpunk_acid'}" "Cyberpunk Acid"
+                                option value=evolving_nebula selected="{preset_id == 'evolving_nebula'}" "Evolving Nebula"
+                                option value=crystalline_harp selected="{preset_id == 'crystalline_harp'}" "Crystalline Harp"
                             if saved_presets.length > 0:
                                 optgroup label="My presets" data-user-presets=true:
                                     for item, i in saved_presets:
