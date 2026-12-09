@@ -57,12 +57,17 @@ func decode_kit(source, choice):
             ? template.kind
             : (decoded.model.layers[0].source == "noise" ? "noise": "oscillator")
         local label = names[id] ?? (template ? template.label : key)
+        local quick = pad_quick_values(decoded.model)
         items.push(
             {
                 "id": id,
                 "label": label,
                 "kind": kind,
                 "pitch": pitch,
+                "decay": quick.decay,
+                "tone": quick.tone,
+                "snap": quick.snap,
+                "level": quick.level,
                 "patch": decoded.model,
                 "custom": true,
                 "steps": [],

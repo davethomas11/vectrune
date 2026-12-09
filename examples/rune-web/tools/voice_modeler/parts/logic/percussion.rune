@@ -229,6 +229,25 @@ action moveDrumCell(row, step, key):
         drum_focus = "drum-step-" + clamp(lane, 0, len(pads) - 1) + "-" + clamp(tick, 0, drum_step_count - 1)
         focus(drum_focus)
 
+func pad_quick_values(model):
+    local env = (model ?? {}).envelope ?? {}
+    local flt = (model ?? {}).filter ?? {}
+    local layers = (model ?? {}).layers ?? []
+    local noise_layer = layers.find(item => item.source == "noise")
+    local snap_val = noise_layer != null
+        ? clamp(to_number(noise_layer.level, 0.5), 0, 1)
+        : (len(layers) > 1 ? clamp(to_number(layers[1].level, 0.4), 0, 1) : clamp((to_number(flt.q, 0.9) - 0.7) / 3.5, 0, 1))
+    local decay_val = clamp(max(to_number(env.decay, 0.2), to_number(env.release, 0.08)), 0.02, 1.4)
+    local tone_val = flt.type != null and flt.type != "off"
+        ? clamp(to_number(flt.cutoff, 2400), 20, 20000)
+        : 12000
+    return {
+        "decay": round_to(decay_val, 2),
+        "tone": round(tone_val),
+        "snap": round_to(snap_val, 2),
+        "level": clamp(to_number((model ?? {}).volume, 0.28), 0, 0.5)
+    }
+
 action setPadKnob(setting, value):
     pads[pad_index][setting] = value
     if setting != "pitch":
@@ -236,6 +255,23 @@ action setPadKnob(setting, value):
         if pad.custom:
             if setting == "level":
                 pads[pad_index].patch.volume = value
+            else if setting == "decay":
+                pads[pad_index].patch.envelope.decay = value
+                pads[pad_index].patch.envelope.release = round_to(clamp(value * 0.55, 0.02, 1.4), 3)
+            else if setting == "tone":
+                if pads[pad_index].patch.filter.type == "off":
+                    pads[pad_index].patch.filter.type = "lowpass"
+                    pads[pad_index].patch.filter.q = 0.9
+                pads[pad_index].patch.filter.cutoff = value
+            else if setting == "snap":
+                local layers = pads[pad_index].patch.layers
+                local noise_idx = layers.findIndex(item => item.source == "noise")
+                if noise_idx >= 0:
+                    pads[pad_index].patch.layers[noise_idx].level = value
+                else if len(layers) > 1:
+                    pads[pad_index].patch.layers[1].level = value
+                else:
+                    pads[pad_index].patch.filter.q = round_to(0.7 + value * 3.5, 2)
         else:
             pads[pad_index].patch = quick_patch(pad)
     call refreshKnobAudio false

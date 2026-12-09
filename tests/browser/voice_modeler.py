@@ -464,7 +464,7 @@ def check_percussion(page, output):
     shape = advanced.get_by_label('Source')
     expect(shape).to_have_value('sine')
     shape.select_option('triangle')
-    expect(page.locator('[data-drum-quick] [data-setting="tone"]')).to_be_hidden()
+    expect(page.locator('[data-drum-quick] [data-setting="tone"]')).to_be_visible()
     page.get_by_role('button', name='Duplicate pad').click()
     expect(pad_name).to_have_value('Sub Kick 2')
     expect(shape).to_have_value('triangle')

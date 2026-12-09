@@ -187,7 +187,12 @@ action replaceEdited(model):
         patch = model
         voice_notice = patch_error(patch)
     else:
+        local quick = pad_quick_values(model)
         pads[pad_index].patch = model
+        pads[pad_index].decay = quick.decay
+        pads[pad_index].tone = quick.tone
+        pads[pad_index].snap = quick.snap
+        pads[pad_index].level = quick.level
         pads[pad_index].custom = true
         voice_notice = patch_error(model)
     call refreshKnobAudio false

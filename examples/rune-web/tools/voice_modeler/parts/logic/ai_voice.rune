@@ -277,12 +277,16 @@ func decode_ai_kit_json(raw):
                 if !["kick", "snare", "hat", "clap", "tom", "perc"].includes(kind):
                     kind = "perc"
                 local steps = parse_ai_steps(item, step_count)
+                local quick = pad_quick_values(model)
                 built.push({
                     "id": identity.id,
                     "label": identity.label,
                     "kind": kind,
                     "pitch": round(ai_clamp(item.pitch, 48, 11, 120)),
-                    "level": model.volume,
+                    "decay": quick.decay,
+                    "tone": quick.tone,
+                    "snap": quick.snap,
+                    "level": quick.level,
                     "patch": model,
                     "steps": steps,
                     "original_steps": deep_clone(steps),
@@ -431,8 +435,12 @@ action applyAiVoice:
         if result.error != "":
             ai_drum_notice = result.error + ". Try generating again."
         else if pad_index < len(pads):
+            local quick = pad_quick_values(result.model)
             pads[pad_index].patch = result.model
-            pads[pad_index].level = result.model.volume
+            pads[pad_index].decay = quick.decay
+            pads[pad_index].tone = quick.tone
+            pads[pad_index].snap = quick.snap
+            pads[pad_index].level = quick.level
             pads[pad_index].custom = true
             if result.pitch != null:
                 pads[pad_index].pitch = result.pitch

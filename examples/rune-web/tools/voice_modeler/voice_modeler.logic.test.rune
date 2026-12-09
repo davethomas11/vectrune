@@ -134,6 +134,14 @@ run:
     assert state.pads[1].custom == true
     assert state.pads[1].patch.layers.length == 2
     assert state.pads[1].patch.layers[1].source == "noise"
+    assert state.pads[1].tone == 950
+    assert state.pads[1].snap == 0.85
+    invoke setPadKnob ["tone", 2400]
+    invoke setPadKnob ["decay", 0.35]
+    invoke setPadKnob ["snap", 0.5]
+    assert state.pads[1].patch.filter.cutoff == 2400
+    assert state.pads[1].patch.envelope.decay == 0.35
+    assert state.pads[1].patch.layers[1].level == 0.5
     assert state.ai_drum_notice contains "Crisp AI Snare"
     assert derived.kit_source contains "@Voice/machine_kit/crisp_ai_snare"
 

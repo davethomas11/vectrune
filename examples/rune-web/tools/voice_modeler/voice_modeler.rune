@@ -166,7 +166,7 @@ view:
 @Component/VoiceKnob
 props: [title, setting, min, max, step]
 view:
-    label .knob hidden="{mode == 'percussion' and !setting.includes('.') and setting != 'pitch' and setting != 'volume' and active_pad.custom}" style="{knob_style(setting, min, max)}":
+    label .knob style="{knob_style(setting, min, max)}":
         span .knob-face:
             span .knob-cap:
                 span .knob-pointer
