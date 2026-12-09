@@ -196,7 +196,8 @@ func decode_ai_voice_json(raw):
     local rack = decode_ai_effects(data.effects, data)
     local bpm = data.bpm != null ? round(ai_clamp(data.bpm, voice_bpm, 40, 240)) : null
     local pitch = data.pitch != null ? round(ai_clamp(data.pitch, 48, 11, 120)) : null
-    return {"model": model, "rack": rack, "bpm": bpm, "pitch": pitch, "name": name, "error": ""}
+    local melody = data.melody != null ? ("" + data.melody).trim() : ""
+    return {"model": model, "rack": rack, "bpm": bpm, "pitch": pitch, "melody": melody, "name": name, "error": ""}
 
 func decode_ai_beat_json(raw):
     local body = extract_json_object(raw)
@@ -262,6 +263,9 @@ watch ai:
 action toggleAiIncludeEffects(enabled):
     ai_include_effects = enabled == true
 
+action toggleAiIncludeMelody(enabled):
+    ai_include_melody = enabled == true
+
 action resetEffects:
     effects = deep_clone(default_effects)
     ai_voice_notice = "Effects rack reset."
@@ -287,6 +291,8 @@ action generateAiVoice:
     local sys = ai_include_effects
         ? ai_voice_system
         : (ai_voice_system + "\n\nFor this request, OMIT the effects field and focus purely on the raw synth layers, envelopes, filter, vibrato, and FM.")
+    if ai_include_melody:
+        sys = sys + "\n\nAlso include a 'melody' string of space-separated notes with 16th-step lengths totaling 16 steps (e.g. 'C3:2 D#3:2 G3:4 F3:2 D#3:2 C3:4' or chords 'C4+E4+G4:8 F4+A4+C5:8') that fits this sound."
     local schema = ai_include_effects ? ai_voice_schema : ai_voice_schema_dry
     call ai.generate sys, schema
     start-timer aiMatrixTick 75ms
@@ -404,6 +410,14 @@ action applyAiVoice:
             local fx_names = ai_include_effects ? keys(compile_fx(result.rack)) : []
             if ai_include_effects and result.rack.filter.lfo.enabled:
                 fx_names = fx_names.map(item => item == "filter" ? "filter+LFO" : item)
+            if ai_include_melody and result.melody != "":
+                local parsed_melody = parse_melody_lines([result.melody])
+                if parsed_melody.has_melody:
+                    piano_steps = parsed_melody.steps
+                    if parsed_melody.octave != null:
+                        piano_octave = parsed_melody.octave
+                        scroll.reveal("piano-scroll", "#piano-key-" + ((piano_octave + 2) * 12), 0.04, 0)
+                    fx_names.push("melody")
             local fx_tag = len(fx_names) > 0 ? " + " + fx_names.join(", ") : ""
             ai_voice_notice = "Loaded AI voice '" + result.name + "'" + fx_tag + ". Play A–K or press Play to audition."
             voice_notice = "Loaded AI voice: " + result.name + fx_tag

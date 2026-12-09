@@ -26,13 +26,13 @@ func knob_label(setting):
     local value = knob_value(setting)
     if setting == "pitch":
         return pad_note(value)
-    if setting == "tone" or setting.endsWith(".cutoff") or setting.endsWith(".damping") or setting == "effects.reverb.filter" or setting == "filter.start" or setting.endsWith(".rate"):
+    if setting == "tone" or setting.endsWith(".cutoff") or setting.endsWith(".damping") or setting == "effects.reverb.filter" or setting.endsWith(".start") or setting.endsWith(".rate"):
         return value + " Hz"
     if setting.endsWith(".attack") or setting.endsWith(".decay") or setting.endsWith(".release") or setting.endsWith(".delay") or ["effects.delay.time","effects.reverb.pre_delay","effects.chorus.depth"].includes(setting):
         return value + " s"
     if setting.endsWith(".detune") or setting == "vibrato.depth":
         return value + " ct"
-    if setting == "effects.filter.lfo.depth":
+    if setting == "effects.filter.lfo.depth" or setting == "layer.filter.lfo.depth":
         return value + " oct"
     if setting.endsWith(".ratio"):
         return "×" + value
