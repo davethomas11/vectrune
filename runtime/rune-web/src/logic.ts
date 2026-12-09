@@ -1,5 +1,5 @@
 // Shared action and derived-state execution for browser and embedded tests.
-import { ctx } from './context';
+import { ctx, withContext } from './context';
 import { evaluateExpression, resolveValue } from './expression';
 import { buildScope } from './scope';
 import { normalizeLiteral, valueToString } from './utils';
@@ -70,11 +70,17 @@ function flushWatchers(): void {
   }
   if (triggered.length === 0) return;
   context.runningWatchers = true;
+  const prevOwner = context.logicOwner;
+  const prevState = context.logicState;
+  context.logicOwner = undefined;
+  context.logicState = undefined;
   try {
     for (const w of triggered) {
       executeSteps(w.steps || [], {});
     }
   } finally {
+    context.logicOwner = prevOwner;
+    context.logicState = prevState;
     context.runningWatchers = false;
   }
 }

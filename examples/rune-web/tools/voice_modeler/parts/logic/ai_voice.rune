@@ -1,0 +1,411 @@
+@Logic/voice_modeler
+
+func ai_clamp(raw, fallback, lower, upper):
+    local value = raw == null ? fallback : to_number(raw, null)
+    if value == null:
+        return fallback
+    return clamp(value, lower, upper)
+
+func extract_json_object(raw):
+    local text = (raw ?? "").trim()
+    text = regex_replace(text, "^[^{]*", "")
+    text = regex_replace(text, "[^}]*$", "")
+    if !text.startsWith("{") or !text.endsWith("}"):
+        return ""
+    return text
+
+func normalize_lfo_wave(raw):
+    local w = (raw ?? "sine").toLowerCase().trim()
+    if w == "saw":
+        return "sawtooth"
+    if w == "tri":
+        return "triangle"
+    if w == "sqr":
+        return "square"
+    if ["sine", "triangle", "square", "sawtooth"].includes(w):
+        return w
+    return "sine"
+
+func decode_ai_effects(raw_fx, data):
+    local rack = deep_clone(default_effects)
+    local fx = raw_fx ?? {}
+    local f = fx.filter
+    local lfo = (f ?? {}).lfo ?? fx.lfo ?? ((data ?? {}).filter ?? {}).lfo ?? (data ?? {}).lfo
+    local has_lfo = lfo != null and lfo.enabled != false
+    if (f != null and f.enabled != false and f.type != "off") or has_lfo:
+        local fsrc = f ?? (data ?? {}).filter ?? {}
+        local ftype = fsrc.type ?? "lowpass"
+        if !["lowpass", "highpass", "bandpass", "notch"].includes(ftype):
+            ftype = "lowpass"
+        rack.filter.enabled = true
+        rack.filter.type = ftype
+        rack.filter.cutoff = ai_clamp(fsrc.cutoff, has_lfo ? 650 : 1200, 20, 20000)
+        rack.filter.q = ai_clamp(fsrc.q, has_lfo ? 2.5 : 1.8, 0.1, 10)
+        if has_lfo:
+            rack.filter.lfo.enabled = true
+            rack.filter.lfo.wave = normalize_lfo_wave(lfo.wave)
+            rack.filter.lfo.depth = ai_clamp(lfo.depth, 2.0, 0.1, 4)
+            local div = lfo.division != null ? ("" + lfo.division).trim().toUpperCase() : ""
+            if ["1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4D", "1/8D"].includes(div):
+                rack.filter.lfo.sync = true
+                rack.filter.lfo.division = div
+            else:
+                rack.filter.lfo.sync = false
+                rack.filter.lfo.rate = ai_clamp(lfo.rate, 2, 0.05, 20)
+    if fx.crush != null and fx.crush.enabled != false:
+        local c = fx.crush
+        rack.crush.enabled = true
+        rack.crush.bits = round(ai_clamp(c.bits, 10, 2, 16))
+        rack.crush.drive = ai_clamp(c.drive, 0.35, 0, 1.25)
+    if fx.chorus != null and fx.chorus.enabled != false:
+        local ch = fx.chorus
+        rack.chorus.enabled = true
+        rack.chorus.rate = ai_clamp(ch.rate, 1.2, 0.1, 8)
+        rack.chorus.depth = ai_clamp(ch.depth, 0.0025, 0.0005, 0.01)
+        rack.chorus.delay = ai_clamp(ch.delay, 0.018, 0.005, 0.04)
+        rack.chorus.wet = ai_clamp(ch.wet, 0.35, 0, 1)
+    if fx.delay != null and fx.delay.enabled != false:
+        local d = fx.delay
+        rack.delay.enabled = true
+        rack.delay.time = ai_clamp(d.time, 0.28, 0.04, 1.0)
+        rack.delay.feedback = ai_clamp(d.feedback, 0.38, 0, 0.85)
+        rack.delay.damping = ai_clamp(d.damping, 2800, 300, 12000)
+        rack.delay.wet = ai_clamp(d.wet, 0.28, 0, 1)
+    if fx.reverb != null and fx.reverb.enabled != false:
+        local r = fx.reverb
+        rack.reverb.enabled = true
+        rack.reverb.decay = ai_clamp(r.decay, 2.2, 0.2, 6.0)
+        rack.reverb.pre_delay = ai_clamp(r.pre_delay, 0.015, 0, 0.1)
+        rack.reverb.reverse = r.reverse == true
+        rack.reverb.filter = ai_clamp(r.filter, 8000, 400, 20000)
+        rack.reverb.wet = ai_clamp(r.wet, 0.32, 0, 1)
+    return rack
+
+func parse_ai_steps(lane):
+    local out = []
+    if lane == null:
+        return out
+    if lane.steps != null and len(lane.steps) > 0:
+        for raw in lane.steps:
+            local idx = round(to_number(raw, -1))
+            if idx >= 0 and idx < 16 and !out.includes(idx):
+                out.push(idx)
+        return out
+    local joined = lane.b1 != null
+        ? ((lane.b1 ?? "....") + (lane.b2 ?? "....") + (lane.b3 ?? "....") + (lane.b4 ?? "...."))
+        : (lane.pattern ?? "")
+    local pat = regex_replace(joined.trim(), "\\s+", "")
+    for i in range(min(16, len(pat))):
+        local ch = pat.slice(i, i + 1).toLowerCase()
+        if ch == "x" or ch == "1" or ch == "o":
+            out.push(i)
+    return out
+
+func find_pad_for_lane(items, raw_name):
+    local q = (raw_name ?? "").trim().toLowerCase()
+    if q == "":
+        return -1
+    for item, idx in items:
+        if item.id.toLowerCase() == q or item.label.toLowerCase() == q or item.kind.toLowerCase() == q:
+            return idx
+    for item, idx in items:
+        if item.id.toLowerCase().includes(q) or item.label.toLowerCase().includes(q) or q.includes(item.kind.toLowerCase()):
+            return idx
+    return -1
+
+func build_ai_model(data):
+    local model = deep_clone(factory_patches.aurora_pad)
+    model.envelopes = {}
+    model.effects = null
+    model.volume = ai_clamp(data.volume, 0.24, 0.05, 0.5)
+    local env = data.envelope ?? {}
+    model.envelope = {
+        "attack": ai_clamp(env.attack, 0.04, 0, 5),
+        "decay": ai_clamp(env.decay, 0.35, 0, 5),
+        "sustain": ai_clamp(env.sustain, 0.65, 0, 1),
+        "release": ai_clamp(env.release, 0.5, 0, 5)
+    }
+    local flt = data.filter ?? {}
+    local ftype = flt.type ?? "off"
+    if !["off", "lowpass", "highpass", "bandpass"].includes(ftype):
+        ftype = "lowpass"
+    model.filter = deep_clone(new_layer.filter)
+    model.filter.type = ftype
+    model.filter.cutoff = ai_clamp(flt.cutoff, 1800, 20, 20000)
+    model.filter.q = ai_clamp(flt.q, 1.0, 0.1, 10)
+    if flt.start != null and ftype != "off":
+        model.filter.sweep = true
+        model.filter.start = ai_clamp(flt.start, 600, 20, 20000)
+        model.filter.attack = ai_clamp(flt.attack, 0.35, 0, 5)
+    local vib = data.vibrato ?? {}
+    model.vibrato = {
+        "enabled": vib.enabled == true,
+        "rate": ai_clamp(vib.rate, 5, 0.1, 12),
+        "depth": ai_clamp(vib.depth, 10, 0, 50),
+        "delay": ai_clamp(vib.delay, 0.2, 0, 10),
+        "attack": ai_clamp(vib.attack, 0.3, 0, 5)
+    }
+    local fm = data.fm ?? {}
+    model.fm = {
+        "enabled": fm.enabled == true,
+        "ratio": ai_clamp(fm.ratio, 2, 0.125, 16),
+        "depth": ai_clamp(fm.depth, 2, 0, 8),
+        "envelope": {
+            "attack": ai_clamp((fm.envelope ?? {}).attack, 0.01, 0, 5),
+            "decay": ai_clamp((fm.envelope ?? {}).decay, 0.4, 0, 5),
+            "sustain": ai_clamp((fm.envelope ?? {}).sustain, 0.2, 0, 1),
+            "release": ai_clamp((fm.envelope ?? {}).release, 0.3, 0, 5)
+        }
+    }
+    local raw_layers = data.layers ?? []
+    model.layers = []
+    for item in raw_layers:
+        if len(model.layers) < 8:
+            local src = item.source ?? item.wave ?? "sawtooth"
+            if !keys(wave_labels).includes(src):
+                src = "sawtooth"
+            local layer_item = deep_clone(new_layer)
+            layer_item.source = src
+            layer_item.level = ai_clamp(item.level, 0.55, 0, 1)
+            layer_item.ratio = src == "noise" ? 1 : ai_clamp(item.ratio, 1, 0.125, 16)
+            layer_item.detune = src == "noise" ? 0 : ai_clamp(item.detune, 0, -100, 100)
+            model.layers.push(layer_item)
+    if len(model.layers) == 0:
+        local fallback_layer = deep_clone(new_layer)
+        fallback_layer.source = "sawtooth"
+        fallback_layer.level = 0.6
+        model.layers.push(fallback_layer)
+    if model.fm.enabled and !model.layers.some(item => item.source != "noise" and item.level > 0):
+        model.fm.enabled = false
+    return model
+
+func decode_ai_voice_json(raw):
+    local body = extract_json_object(raw)
+    if body == "":
+        return {"error": "AI did not return a JSON object"}
+    local data = json.try_parse(body)
+    if data == null:
+        return {"error": "Could not parse AI voice JSON"}
+    local model = build_ai_model(data)
+    local err = patch_error(model)
+    if err != "":
+        return {"error": err}
+    local name = (data.name ?? "ai_voice").trim()
+    if name == "":
+        name = "ai_voice"
+    local rack = decode_ai_effects(data.effects, data)
+    local bpm = data.bpm != null ? round(ai_clamp(data.bpm, voice_bpm, 40, 240)) : null
+    local pitch = data.pitch != null ? round(ai_clamp(data.pitch, 48, 11, 120)) : null
+    return {"model": model, "rack": rack, "bpm": bpm, "pitch": pitch, "name": name, "error": ""}
+
+func decode_ai_beat_json(raw):
+    local body = extract_json_object(raw)
+    if body == "":
+        return {"error": "AI did not return a JSON object"}
+    local data = json.try_parse(body)
+    if data == null:
+        return {"error": "Could not parse AI beat JSON"}
+    local lanes = data.lanes ?? []
+    if len(lanes) == 0:
+        return {"error": "AI beat had no lanes"}
+    local name = (data.name ?? "ai_beat").trim()
+    local bpm = data.bpm != null ? round(ai_clamp(data.bpm, kit_bpm, 40, 240)) : kit_bpm
+    return {"name": name == "" ? "ai_beat" : name, "bpm": bpm, "lanes": lanes, "error": ""}
+
+func decode_ai_kit_json(raw):
+    local body = extract_json_object(raw)
+    if body == "":
+        return {"error": "AI did not return a JSON object"}
+    local data = json.try_parse(body)
+    if data == null:
+        return {"error": "Could not parse AI kit JSON"}
+    local raw_pads = data.pads ?? []
+    if len(raw_pads) == 0:
+        return {"error": "AI kit had no pads"}
+    local built = []
+    for item in raw_pads:
+        if len(built) < 8:
+            local model = build_ai_model(item)
+            if patch_error(model) == "":
+                local label = (item.name ?? "Pad").trim()
+                if label == "":
+                    label = "Pad"
+                local identity = free_label(built, label, slug_pad(label), -1)
+                local kind = (item.kind ?? "perc").toLowerCase().trim()
+                if !["kick", "snare", "hat", "clap", "tom", "perc"].includes(kind):
+                    kind = "perc"
+                local steps = parse_ai_steps(item)
+                built.push({
+                    "id": identity.id,
+                    "label": identity.label,
+                    "kind": kind,
+                    "pitch": round(ai_clamp(item.pitch, 48, 11, 120)),
+                    "level": model.volume,
+                    "patch": model,
+                    "steps": steps,
+                    "original_steps": deep_clone(steps),
+                    "custom": true,
+                    "muted": false,
+                    "solo": false
+                })
+    if len(built) == 0:
+        return {"error": "No valid drum pads in AI kit"}
+    local name = (data.name ?? "ai_kit").trim()
+    local bpm = data.bpm != null ? round(ai_clamp(data.bpm, kit_bpm, 40, 240)) : kit_bpm
+    return {"name": name == "" ? "ai_kit" : name, "bpm": bpm, "pads": built, "error": ""}
+
+watch ai:
+    if ai.generation > ai_applied_generation:
+        ai_applied_generation = ai.generation
+        call applyAiVoice
+
+action toggleAiIncludeEffects(enabled):
+    ai_include_effects = enabled == true
+
+action resetEffects:
+    effects = deep_clone(default_effects)
+    ai_voice_notice = "Effects rack reset."
+    voice_notice = "Effects rack reset"
+    call refreshPreview
+    call updateSequence
+
+action copyAiCookbook:
+    clipboard.copy(ai_rune_cookbook)
+    ai_voice_notice = "Copied Rune AI cookbook! Paste into ChatGPT, Claude, or Gemini, then paste the result into Rune source -> Import."
+    ai_drum_notice = "Copied Rune AI cookbook! Paste into ChatGPT, Claude, or Gemini, then paste the result into Drum kit Rune source -> Import kit."
+    voice_notice = "Copied Rune AI cookbook"
+
+action aiMatrixTick:
+    call ai.tickMatrix
+    if !ai.overlay_active:
+        stop-timer
+
+action generateAiVoice:
+    stop when ai.prompt == "" or ai.busy
+    ai_target = "voice"
+    ai_voice_notice = "Designing voice patch..."
+    local sys = ai_include_effects
+        ? ai_voice_system
+        : (ai_voice_system + "\n\nFor this request, OMIT the effects field and focus purely on the raw synth layers, envelopes, filter, vibrato, and FM.")
+    local schema = ai_include_effects ? ai_voice_schema : ai_voice_schema_dry
+    call ai.generate sys, schema
+    start-timer aiMatrixTick 75ms
+
+action aiPromptKey(key, shift):
+    if key == "Enter" and !shift:
+        call generateAiVoice
+
+action tryAiIdea(idea):
+    stop when ai.busy
+    call ai.setPrompt idea
+    call generateAiVoice
+
+action setAiDrumMode(next_mode):
+    ai_drum_mode = next_mode
+    ai_drum_notice = ""
+
+action generateAiDrum:
+    stop when ai.prompt == "" or ai.busy
+    if ai_drum_mode == "beat":
+        ai_target = "beat"
+        ai_drum_notice = "Programming 16-step beat..."
+        local pad_list = pads.map(item => item.id + " (" + item.label + ")").join(", ")
+        local sys = ai_beat_system + "\n\nCurrent kit pads: " + pad_list
+        call ai.generate sys, ai_beat_schema
+    else if ai_drum_mode == "kit":
+        ai_target = "kit"
+        ai_drum_notice = "Designing full drum kit & beat..."
+        call ai.generate ai_kit_system, ai_kit_schema
+    else:
+        ai_target = "drum"
+        ai_drum_notice = "Designing drum pad..."
+        call ai.generate ai_drum_system, ai_drum_schema
+    start-timer aiMatrixTick 75ms
+
+action aiDrumPromptKey(key, shift):
+    if key == "Enter" and !shift:
+        call generateAiDrum
+
+action tryAiDrumIdea(idea):
+    stop when ai.busy
+    call ai.setPrompt idea
+    call generateAiDrum
+
+action applyAiVoice:
+    if ai_target == "beat":
+        local beat = decode_ai_beat_json(ai.output)
+        if beat.error != "":
+            ai_drum_notice = beat.error + ". Try generating again."
+        else:
+            for item in pads:
+                item.steps = []
+            local matched = 0
+            for lane in beat.lanes:
+                local idx = find_pad_for_lane(pads, lane.pad)
+                if idx >= 0:
+                    local steps = parse_ai_steps(lane)
+                    pads[idx].steps = steps
+                    pads[idx].original_steps = deep_clone(steps)
+                    matched += 1
+            kit_bpm = beat.bpm
+            pattern_name = section_name(beat.name)
+            restored_beat = true
+            ai_drum_notice = "Loaded AI beat '" + beat.name + "' (" + beat.bpm + " BPM, " + matched + " lanes). Press Play beat."
+            voice_notice = "Loaded AI beat: " + beat.name
+            call updateSequence
+    else if ai_target == "kit":
+        local kit = decode_ai_kit_json(ai.output)
+        if kit.error != "":
+            ai_drum_notice = kit.error + ". Try generating again."
+        else:
+            pads = kit.pads
+            pad_index = 0
+            layer = 0
+            kit_name = kit.name
+            pattern_name = section_name(kit.name)
+            kit_bpm = kit.bpm
+            restored_beat = true
+            ai_drum_notice = "Loaded AI kit '" + kit.name + "' (" + len(kit.pads) + " pads, " + kit.bpm + " BPM). Press Play beat."
+            voice_notice = "Loaded AI kit: " + kit.name
+            call updateMonitoring
+            call updateSequence
+    else if ai_target == "drum" or mode == "percussion":
+        local result = decode_ai_voice_json(ai.output)
+        if result.error != "":
+            ai_drum_notice = result.error + ". Try generating again."
+        else if pad_index < len(pads):
+            pads[pad_index].patch = result.model
+            pads[pad_index].level = result.model.volume
+            pads[pad_index].custom = true
+            if result.pitch != null:
+                pads[pad_index].pitch = result.pitch
+            local identity = free_label(pads, result.name, slug_pad(result.name), pad_index)
+            pads[pad_index].label = identity.label
+            pads[pad_index].id = identity.id
+            layer = 0
+            ai_drum_notice = "Loaded AI drum '" + identity.label + "' (" + pad_note(pads[pad_index].pitch) + "). Hit the pad or press Play beat."
+            voice_notice = "Loaded AI drum: " + identity.label
+            call updateMonitoring
+            call updateSequence
+            call hitPad pad_index
+    else:
+        local result = decode_ai_voice_json(ai.output)
+        if result.error != "":
+            ai_voice_notice = result.error + ". Try generating again."
+        else:
+            patch = result.model
+            if ai_include_effects:
+                effects = result.rack
+            if result.bpm != null:
+                voice_bpm = result.bpm
+            voice_name = result.name
+            preset_id = "custom"
+            layer = 0
+            local fx_names = ai_include_effects ? keys(compile_fx(result.rack)) : []
+            if ai_include_effects and result.rack.filter.lfo.enabled:
+                fx_names = fx_names.map(item => item == "filter" ? "filter+LFO" : item)
+            local fx_tag = len(fx_names) > 0 ? " + " + fx_names.join(", ") : ""
+            ai_voice_notice = "Loaded AI voice '" + result.name + "'" + fx_tag + ". Play A–K or press Play to audition."
+            voice_notice = "Loaded AI voice: " + result.name + fx_tag
+            call refreshPreview
+            call updateSequence

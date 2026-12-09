@@ -182,7 +182,7 @@ func read_effects(source, voice, voice_filter):
                 rack.filter.lfo.division = lfo.division ?? "1/8"
                 rack.filter.lfo.rate = lfo.rate ?? 1
                 rack.filter.lfo.depth = lfo.depth ?? 1
-                rack.filter.lfo.wave = lfo.wave ?? "sine"
+                rack.filter.lfo.wave = normalize_lfo_wave(lfo.wave)
     return {
         "rack": rack,
         "tempo": score.kv.tempo??score.kv.bpm,
@@ -215,7 +215,111 @@ action voiceFileRead(raw, request):
 action pickVoiceImport(index):
     voice_import_index = to_number(index)
 
+func parse_music_melody(source, voice_name):
+    local sections = rune.parse(source).sections
+    local match_id = "voice:" + voice_name.toLowerCase()
+    local music_sections = sections.filter(section => section.kind.toLowerCase() == "music")
+    local score = music_sections.find(section => values(section.kv.instruments ?? {}).some(value => value.toLowerCase() == match_id))
+    if score == null and len(music_sections) > 0:
+        score = music_sections[0]
+    if score == null:
+        return {"has_melody": false, "steps": [], "tempo": null}
+    local tempo = score.kv.tempo ?? score.kv.bpm
+    local lines = score.series.lead ?? score.series.melody ?? []
+    local grid = step_columns.map(step => [])
+    local cursor = 0
+    local note_count = 0
+    local min_midi = 84
+    for line in lines:
+        local clean = regex_replace((line ?? "").trim(), "\\s+#.*$", "")
+        for token in clean.split(" "):
+            local tok = token.trim()
+            if tok != "" and cursor < 16:
+                local parts = tok.split(":")
+                local pitch_part = parts[0].trim()
+                local dur = len(parts) > 1 ? max(1, round(to_number(parts[1], 4))) : 4
+                local clamped_dur = min(dur, 16 - cursor)
+                local upper = pitch_part.toUpperCase()
+                if !["R", "-", "_", ".", "REST"].includes(upper):
+                    local chord = []
+                    for note_tok in replace_all(pitch_part, ",", "+").split("+"):
+                        local midi_num = note_pitch(note_tok)
+                        if midi_num != null:
+                            local clamped_midi = clamp(midi_num, 36, 84)
+                            if clamped_midi < min_midi:
+                                min_midi = clamped_midi
+                            if !chord.some(item => item.midi == clamped_midi):
+                                chord.push({"midi": clamped_midi, "dur": clamped_dur})
+                    if len(chord) > 0:
+                        grid[cursor] = chord
+                        note_count += 1
+                cursor += dur
+    local target_oct = note_count > 0 ? clamp(floor(min_midi / 12) - 1, 2, 5) : null
+    return {"has_melody": note_count > 0, "steps": grid, "tempo": tempo, "octave": target_oct}
+
+func has_rune_import_header(text):
+    local lower = (text ?? "").toLowerCase()
+    return lower.includes("@voice/") or lower.includes("@audioeffects/") or lower.includes("@kit/") or lower.includes("@percussion/")
+
+action setAutoPlayOnImport(enabled):
+    auto_play_on_import = enabled == true
+
+action dismissImportToast:
+    import_toast = ""
+
+action tickImportPreview:
+    import_preview_ticks -= 1
+    if import_preview_ticks <= 0:
+        stop-timer
+        call stopSequence
+
+action triggerImportPreview(bpm):
+    if auto_play_on_import:
+        call startSequence
+        local bar_ms = round(240000 / clamp(to_number(bpm, 112), 40, 240))
+        import_preview_ticks = max(1, round(bar_ms / 100))
+        start-timer tickImportPreview 100ms
+
+action pasteAndImportVoice(from_drawer):
+    clipboard.read_text("handleVoiceClipboard", from_drawer)
+
+action handleVoiceClipboard(text, from_drawer):
+    if text == null or text.trim() == "":
+        voice_import_notice = "Clipboard access denied or empty. Paste into the box below with Ctrl+V."
+        import_toast = "Clipboard access denied — paste with Ctrl+V in Rune source below."
+    else:
+        call readVoiceSource text
+        if len(voice_choices) > 0:
+            call applyVoiceImportWithOptions from_drawer, true
+        else:
+            import_toast = "No @Voice/ block found in clipboard."
+
+action onPasteVoice(text):
+    local raw = text ?? ""
+    if has_rune_import_header(raw):
+        paste_debounce_kind = "voice"
+        paste_debounce_source = raw
+        start-timer runDebouncedPaste 150ms
+
+action runDebouncedPaste:
+    stop-timer
+    local src = paste_debounce_source
+    local kind = paste_debounce_kind
+    paste_debounce_source = ""
+    paste_debounce_kind = ""
+    if kind == "voice" and src.trim() != "":
+        call readVoiceSource src
+        if len(voice_choices) > 0:
+            call applyVoiceImportWithOptions true, true
+    else if kind == "kit" and src.trim() != "":
+        call readKitSource src
+        if len(kit_choices) > 0:
+            call applyKitImportWithOptions true, true
+
 action applyVoiceImport:
+    call applyVoiceImportWithOptions true, false
+
+action applyVoiceImportWithOptions(from_drawer, allow_autoplay):
     local section = voice_choices[voice_import_index]
     if section == null:
         voice_import_notice = "Paste or choose a Rune file with an @Voice declaration"
@@ -224,20 +328,42 @@ action applyVoiceImport:
         local rack = read_effects(voice_input, section.name, result.model.effects.filter)
         if result.error != "":
             voice_import_notice = result.error
+            import_toast = result.error
         else if rack.error:
             voice_import_notice = rack.error
+            import_toast = rack.error
         else:
             patch = result.model
             if rack.uses_voice_filter:
                 patch.effects = null
             effects = rack.rack
-            voice_bpm = clamp(to_number(rack.tempo ?? voice_bpm), 40, 240)
+            local melody = parse_music_melody(voice_input, section.name)
+            local next_tempo = melody.tempo ?? rack.tempo ?? voice_bpm
+            voice_bpm = clamp(to_number(next_tempo, voice_bpm), 40, 240)
+            if melody.has_melody:
+                piano_steps = melody.steps
+                if melody.octave != null:
+                    piano_octave = melody.octave
+                    scroll.reveal("piano-scroll", "#piano-key-" + ((piano_octave + 2) * 12), 0.04, 0)
             voice_name = section.name
             preset_id = "custom"
             layer = 0
-            voice_import_notice = "Imported @Voice/" + section.name
+            local fx_count = len(keys(compile_fx(effects)))
+            local extras = []
+            if fx_count > 0:
+                extras.push("effects")
+            if melody.has_melody:
+                extras.push("melody")
+            local suffix = len(extras) > 0 ? (" + " + extras.join(" + ")) : ""
+            voice_import_notice = "Imported @Voice/" + section.name + suffix
+            import_toast = "Imported " + section.name + suffix
+            voice_notice = import_toast
             call refreshPreview
             call updateSequence
+            if from_drawer:
+                scroll.into_view("voice-panel")
+            if allow_autoplay:
+                call triggerImportPreview voice_bpm
 
 action openPreset(id):
     if id.startsWith("saved:"):
@@ -266,9 +392,13 @@ action openPreset(id):
         if factory_effects[id]:
             effects = deep_clone(factory_effects[id].rack)
             voice_bpm = factory_effects[id].tempo
+        else:
+            effects = deep_clone(default_effects)
     preset_id = id
     layer = 0
     voice_notice = "Ready"
+    if !sequence_playing:
+        audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
     call refreshPreview
     call updateSequence
 

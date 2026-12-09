@@ -332,6 +332,8 @@ export interface MusicDefinition {
 /** Configuration passed to boot(). */
 export interface RuneWebConfig {
   onMount?: string | null;
+  webLlm?: import('./webllm').WebLlmConfig | null;
+  midiController?: import('./midi').MidiControllerConfig | null;
   dataSources?: Record<string, import('./datasource').DataSource>;
   pageTree: ViewNode;
   derivedDefinitions: Record<string, DerivedDefinition>;

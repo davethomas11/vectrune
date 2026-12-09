@@ -134,7 +134,31 @@ action kitFileRead(raw, request):
 action pickKitImport(index):
     kit_import_index = to_number(index)
 
+action pasteAndImportKit(from_drawer):
+    clipboard.read_text("handleKitClipboard", from_drawer)
+
+action handleKitClipboard(text, from_drawer):
+    if text == null or text.trim() == "":
+        kit_notice = "Clipboard access denied or empty. Paste into the box below with Ctrl+V."
+        import_toast = "Clipboard access denied — paste with Ctrl+V in Drum kit Rune source below."
+    else:
+        call readKitSource text
+        if len(kit_choices) > 0:
+            call applyKitImportWithOptions from_drawer, true
+        else:
+            import_toast = "No @Kit/ block found in clipboard."
+
+action onPasteKit(text):
+    local raw = text ?? ""
+    if has_rune_import_header(raw):
+        paste_debounce_kind = "kit"
+        paste_debounce_source = raw
+        start-timer runDebouncedPaste 150ms
+
 action applyKitImport:
+    call applyKitImportWithOptions true, false
+
+action applyKitImportWithOptions(from_drawer, allow_autoplay):
     local choice = kit_choices[kit_import_index]
     if choice == null:
         kit_notice = "Paste or choose a Rune file with an @Kit declaration"
@@ -142,6 +166,7 @@ action applyKitImport:
         local loaded = decode_kit(kit_input, choice)
         if loaded.error:
             kit_notice = loaded.error
+            import_toast = loaded.error
         else:
             call stopSequence
             pads = loaded.pads
@@ -154,6 +179,13 @@ action applyKitImport:
             restored_beat = true
             call updateMonitoring
             kit_notice = "Imported @Kit/" + kit_name + " with " + len(pads) + (len(pads) == 1 ? " pad" : " pads")
+            local has_beat = pads.some(p => len(p.steps) > 0)
+            import_toast = "Imported " + kit_name + " (" + len(pads) + (len(pads) == 1 ? " pad" : " pads") + (has_beat ? " + beat" : "") + ")"
+            voice_notice = import_toast
+            if from_drawer:
+                scroll.into_view("percussion-panel")
+            if allow_autoplay and has_beat:
+                call triggerImportPreview kit_bpm
 
 action copyKit:
     clipboard.copy(kit_source)

@@ -3908,6 +3908,59 @@
       ]
     },
     {
+      "id": "web-llm",
+      "category": "declarations",
+      "name": "@WebLLM",
+      "signature": "@WebLLM",
+      "summary": "Configure opt-in in-browser LLM generation on a Rune-Web page backed by WebLLM (WebGPU).",
+      "sources": [
+        "src/apps/rune_web/parser.rs",
+        "runtime/rune-web/src/webllm.ts",
+        "runtime/rune-web/src/webllm_host.ts",
+        "examples/rune-web/lib/ai_assist/ai_assist.rune"
+      ],
+      "returns": "",
+      "errors": "Rejects duplicate @WebLLM sections, unknown keys, non-positive size_mb, or non-https module_url values.",
+      "example": "@WebLLM\nmodel = Qwen2.5-1.5B-Instruct-q4f16_1-MLC\nsize_mb = 1000",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Nothing is imported or downloaded until an action calls webllm.install or webllm.generate. Downloaded weights are cached in browser storage per origin and shared across pages on the same domain.",
+        "Rune-Web action statements are webllm.subscribe({status, progress, token, done, error}), webllm.select(modelId), webllm.install([modelId]), webllm.generate(prompt, {system, messages, schema, max_tokens, temperature}), webllm.cancel(), and webllm.remove([modelId])."
+      ],
+      "fields": [
+        {"name": "model", "type": "string", "default": "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", "description": "Default MLC WebLLM model ID to download and run on WebGPU."},
+        {"name": "size_mb", "type": "number", "default": "0", "description": "Approximate download size in MB displayed to the visitor before downloading."},
+        {"name": "module_url", "type": "string", "default": "pinned @mlc-ai/web-llm ESM URL", "description": "Optional HTTPS (or localhost) ES module URL for the WebLLM runtime."}
+      ]
+    },
+    {
+      "id": "midi-controller",
+      "category": "declarations",
+      "name": "@MidiController",
+      "signature": "@MidiController",
+      "summary": "Configure opt-in Web MIDI controller input on a Rune-Web page for keyboards, drum pads, and CC knobs.",
+      "sources": [
+        "src/apps/rune_web/parser.rs",
+        "runtime/rune-web/src/midi.ts",
+        "runtime/rune-web/src/midi_host.ts",
+        "examples/rune-web/lib/midi_controller/midi_controller.rune"
+      ],
+      "returns": "",
+      "errors": "Rejects duplicate @MidiController sections, unknown keys, invalid channel values, or non-boolean sysex.",
+      "example": "@MidiController\nchannel = all\nsysex = false",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Browser MIDI permission is only requested when an action calls midi.connect(). Requires a secure context (https:// or http://localhost) in Chrome, Edge, or Firefox.",
+        "Rune-Web action statements are midi.subscribe({status, devices, note_on, note_off, cc, pitch_bend, error}), midi.connect(), midi.select(deviceId), and midi.disconnect()."
+      ],
+      "fields": [
+        {"name": "channel", "type": "string | integer", "default": "all", "description": "Filter incoming MIDI messages to 'all' or a specific channel from 1 to 16."},
+        {"name": "sysex", "type": "boolean", "default": "false", "description": "Whether to request SysEx permission from the browser MIDI API."}
+      ]
+    },
+    {
       "id": "navigator",
       "category": "declarations",
       "name": "@Navigator",

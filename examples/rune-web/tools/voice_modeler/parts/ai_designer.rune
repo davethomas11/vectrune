@@ -1,0 +1,131 @@
+@Component/VoiceAiDesigner
+view:
+    details #ai-designer .module .ai-designer data-preserve-open=true:
+        summary .ai-designer-summary:
+            span .ai-designer-heading:
+                span .ai-chevron aria-hidden=true "▸"
+                span .ai-spark aria-hidden=true "✦"
+                span .ai-designer-title "AI sound designer"
+                span .ai-designer-sub "Describe any synth patch & effects — local WebGPU"
+            span .ai-designer-right:
+                span .ai-pill {.is-ready when ai.status == 'ready' || ai.status == 'generating'} {.is-busy when ai.status == 'downloading' || ai.status == 'loading'} {.is-cached when ai.status == 'installed'} "{ai.status == 'not_installed' ? 'Local AI' : ai.status_label}"
+                span .ai-toggle-hint aria-hidden=true "Open"
+        div .ai-designer-body:
+            AiModelManager ai="{ai}" module="ai"
+            div .ai-designer-ideas:
+                span .ai-ideas-label "Try an idea"
+                div .ai-ideas-list:
+                    button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiIdea('Warm detuned analog pad with chorus and cavern reverb')" "Cavern pad"
+                    button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiIdea('Glassy FM church bell with shimmer reverb and subtle delay')" "Glassy FM bell"
+                    button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiIdea('Dubstep wobble bass at 140 BPM with synced 1/8 filter LFO and bitcrush drive')" "Dubstep wobble"
+                    button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiIdea('Lo-fi bitcrushed electric keys with warm tape delay and reverb')" "Lo-fi keys"
+                    button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiIdea('Breathy ambient flute with soft noise, vibrato, and gentle reverb')" "Breathy flute"
+            div .ai-designer-options:
+                label .ai-toggle:
+                    input type=checkbox checked="{ai_include_effects}" change="toggleAiIncludeEffects(this.checked)"
+                    span "Include effects rack in generation"
+                button .ai-btn .is-small .is-ghost type=button click="resetEffects" "Reset effects"
+            div .ai-designer-composer:
+                textarea .ai-input rows=2 placeholder="Describe a sound (e.g. 'shimmering detuned pad with slow filter sweep') — Enter to generate" disabled="{ai.status == 'unsupported'}" data-handle-keys="Enter" on_keydown="aiPromptKey(event.key, event.shiftKey)" on_input="ai.setPrompt(this.value)" "{ai.prompt}"
+                div .ai-composer-actions:
+                    if ai.busy:
+                        button .ai-btn .is-danger type=button click="ai.cancel()" "Stop"
+                    else:
+                        button .ai-btn .is-primary type=button disabled="{ai.status == 'unsupported' || ai.prompt == ''}" click="generateAiVoice" "Generate voice"
+            if ai_voice_notice != "":
+                p .ai-designer-status role=status "{ai_voice_notice}"
+            if ai.busy && ai.output != "":
+                pre .ai-designer-stream "{ai.output}"
+            if !ai.busy && ai.output != "":
+                details .ai-designer-raw:
+                    summary "Last AI JSON"
+                    pre .ai-designer-stream "{ai.output}"
+            BrowserAiGuide target="voice"
+
+@Component/DrumAiDesigner
+view:
+    details #ai-drum-designer .module .ai-designer data-preserve-open=true:
+        summary .ai-designer-summary:
+            span .ai-designer-heading:
+                span .ai-chevron aria-hidden=true "▸"
+                span .ai-spark aria-hidden=true "✦"
+                span .ai-designer-title "AI drum designer"
+                span .ai-designer-sub "Generate a pad, 16-step beat, or full drum kit — local WebGPU"
+            span .ai-designer-right:
+                span .ai-pill {.is-ready when ai.status == 'ready' || ai.status == 'generating'} {.is-busy when ai.status == 'downloading' || ai.status == 'loading'} {.is-cached when ai.status == 'installed'} "{ai.status == 'not_installed' ? 'Local AI' : ai.status_label}"
+                span .ai-toggle-hint aria-hidden=true "Open"
+        div .ai-designer-body:
+            AiModelManager ai="{ai}" module="ai"
+            div .ai-mode-bar role=group aria-label="AI drum generation mode":
+                button .ai-mode-btn {.is-active when ai_drum_mode == 'pad'} type=button click="setAiDrumMode('pad')" "Selected pad ({active_pad.label})"
+                button .ai-mode-btn {.is-active when ai_drum_mode == 'beat'} type=button click="setAiDrumMode('beat')" "Beat pattern"
+                button .ai-mode-btn {.is-active when ai_drum_mode == 'kit'} type=button click="setAiDrumMode('kit')" "Full kit + beat"
+            if ai_drum_mode == "pad":
+                div .ai-designer-ideas:
+                    span .ai-ideas-label "Try a drum"
+                    div .ai-ideas-list:
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Deep booming 808 sub kick with punchy low sine and short click')" "808 sub kick"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Crisp snare drum with snappy triangle body and bright noise wire')" "Crisp snare"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Tight metallic closed hi-hat with highpass noise and FM clang')" "Closed hi-hat"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Snappy electronic hand clap with resonant bandpass noise')" "Hand clap"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Punchy sci-fi FM synth tom with metallic ring and tight decay')" "FM laser tom"
+            if ai_drum_mode == "beat":
+                div .ai-designer-ideas:
+                    span .ai-ideas-label "Try a beat"
+                    div .ai-ideas-list:
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Classic 90 BPM boom-bap hip-hop groove with syncopated kick and crisp hats')" "Boom-bap 90 BPM"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Driving 124 BPM house beat with four-on-the-floor kick and offbeat hats')" "House 124 BPM"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('140 BPM half-time trap beat with snare on beat 3 and rolling hi-hats')" "Trap 140 BPM"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('160 BPM energetic breakbeat with syncopated snare ghost notes')" "Breakbeat 160 BPM"
+            if ai_drum_mode == "kit":
+                div .ai-designer-ideas:
+                    span .ai-ideas-label "Try a full kit"
+                    div .ai-ideas-list:
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Complete 808 trap drum kit at 140 BPM with sub kick, snare, tight hat, clap, and rim')" "808 trap kit"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Warm dusty lo-fi hip-hop kit at 84 BPM with soft kick, papery snare, shaker hat, and rim')" "Lo-fi dusty kit"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Dark industrial techno kit at 132 BPM with punchy kick, metallic FM snare, sharp hat, and clang')" "Industrial techno"
+                        button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiDrumIdea('Retro 8-bit chiptune drum kit at 128 BPM using square, triangle, and noise hits')" "8-bit chiptune kit"
+            div .ai-designer-composer:
+                textarea .ai-input rows=2 placeholder="{ai_drum_mode == 'kit' ? 'Describe a full drum kit & beat (e.g. 808 trap kit at 140 BPM) — Enter to generate' : (ai_drum_mode == 'beat' ? 'Describe a 16-step groove for your current pads — Enter to generate' : ('Describe a drum sound for ' + active_pad.label + ' — Enter to generate'))}" disabled="{ai.status == 'unsupported'}" data-handle-keys="Enter" on_keydown="aiDrumPromptKey(event.key, event.shiftKey)" on_input="ai.setPrompt(this.value)" "{ai.prompt}"
+                div .ai-composer-actions:
+                    if ai.busy:
+                        button .ai-btn .is-danger type=button click="ai.cancel()" "Stop"
+                    else:
+                        button .ai-btn .is-primary type=button disabled="{ai.status == 'unsupported' || ai.prompt == ''}" click="generateAiDrum" "{ai_drum_mode == 'kit' ? 'Generate kit' : (ai_drum_mode == 'beat' ? 'Generate beat' : 'Generate pad')}"
+            if ai_drum_notice != "":
+                p .ai-designer-status role=status "{ai_drum_notice}"
+            if !ai.busy && ai.output != "":
+                details .ai-designer-raw:
+                    summary "Last AI JSON"
+                    pre .ai-designer-stream "{ai.output}"
+            BrowserAiGuide target="drum"
+
+@Component/BrowserAiGuide
+props: [target]
+view:
+    details .ai-browser-guide:
+        summary "⚡ Faster: Use your browser's AI (Gemini, Copilot, ChatGPT, Claude)"
+        div .ai-guide-body:
+            p .roll-help "This page includes a hidden Vectrune Rune cookbook in its page metadata so browser-sidebar AIs can read the exact @Voice, @AudioEffects, @Kit, and @Percussion syntax automatically."
+            ol .ai-guide-steps:
+                li "Open your browser's AI sidebar (or click Copy AI cookbook below to paste into ChatGPT, Claude, or Gemini)."
+                li "Ask for any sound or beat — e.g. 'Generate a Vectrune @Voice for a shimmering FM bell with reverb' or 'Generate a Vectrune @Kit and @Percussion beat for 140 BPM trap'."
+                if target == "drum":
+                    li "Scroll to Drum kit Rune source → Paste drum kit Rune source, paste the code, and click Import kit."
+                else:
+                    li "Scroll to Rune source → Paste Rune source, paste the code, and click Import @Voice."
+            div .ai-guide-actions:
+                button .ai-btn .is-small type=button click="copyAiCookbook" "Copy AI cookbook prompt"
+                if target == "drum":
+                    button .ai-btn .is-small .is-primary type=button click="pasteAndImportKit(false)" "Paste & Import Rune"
+                else:
+                    button .ai-btn .is-small .is-primary type=button click="pasteAndImportVoice(false)" "Paste & Import Rune"
+                label .ai-toggle:
+                    input type=checkbox checked="{auto_play_on_import}" change="setAutoPlayOnImport(this.checked)"
+                    span "Auto-play on import"
+
+@Component/VoiceAiCookbookMeta
+view:
+    article #vectrune-ai-cookbook .ai-cookbook-meta data-ai-cookbook="vectrune-voice-modeler" aria-hidden=true:
+        h2 "Vectrune Voice Modeler AI Cookbook"
+        pre "{ai_rune_cookbook}"

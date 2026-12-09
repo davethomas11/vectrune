@@ -183,7 +183,11 @@ action setPadKnob(setting, value):
     pads[pad_index][setting] = value
     if setting != "pitch":
         local pad = pads[pad_index]
-        pads[pad_index].patch = quick_patch(pad)
+        if pad.custom:
+            if setting == "level":
+                pads[pad_index].patch.volume = value
+        else:
+            pads[pad_index].patch = quick_patch(pad)
     call refreshKnobAudio false
 
 func quick_patch(pad):

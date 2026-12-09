@@ -1,5 +1,5 @@
-use super::ast::{HelperDefinition, LogicDefinition};
-use super::parser::{parse_logic_section, ParseError};
+use super::ast::{HelperDefinition, LogicDefinition, StyleDefinition};
+use super::parser::{parse_logic_section, parse_style_refs, ParseError};
 use crate::rune_ast::{RuneDocument, Section};
 use std::collections::HashMap;
 
@@ -56,6 +56,7 @@ fn names(section: &Section, key: &str) -> Result<Vec<String>, ParseError> {
 pub(super) fn attach(
     doc: &RuneDocument,
     logics: &mut HashMap<String, LogicDefinition>,
+    styles: &HashMap<String, StyleDefinition>,
 ) -> Result<(), ParseError> {
     let mut definitions = HashMap::new();
     for section in &doc.sections {
@@ -106,6 +107,17 @@ pub(super) fn attach(
                 }
                 let exports = names(module, "exports")?;
                 check_exports(&parsed, &exports)?;
+                let module_styles = parse_style_refs(module, "style")?;
+                for style_name in module_styles {
+                    if !styles.contains_key(&style_name) {
+                        return Err(ParseError(format!(
+                            "@Module/{target} references unknown style: {style_name}"
+                        )));
+                    }
+                    if !logic.style_refs.contains(&style_name) {
+                        logic.style_refs.push(style_name);
+                    }
+                }
                 let state = parsed
                     .state
                     .iter()
@@ -206,6 +218,11 @@ pub(super) fn attach(
 }
 
 fn validate_definition(section: &Section, parsed: &LogicDefinition) -> Result<(), ParseError> {
+    if section.path.first().is_some_and(|kind| kind == "Type") && section.kv.contains_key("style") {
+        return Err(ParseError(
+            "Type does not support style; attach style to @Module or @Page".into(),
+        ));
+    }
     if !parsed.derived.is_empty()
         || !parsed.locals.is_empty()
         || parsed.timer.is_some()
@@ -335,5 +352,88 @@ mod tests {
         }
         let quoted = source.replace("pet = null", "pet = \"Companion(id)\"");
         assert!(parse_rune_web_frontend(&parse_rune(&quoted).unwrap(), "home").is_ok());
+    }
+
+    #[test]
+    fn attaches_single_and_multiple_styles_from_modules_under_page_styles() {
+        let source = r#"@Style/mod_base
+tokens:
+    accent = red
+    pad = 6px
+rules:
+    .widget:
+        color = {accent}
+        padding = {pad}
+
+@Style/mod_extra
+rules:
+    .badge:
+        display = inline-block
+
+@Style/page_theme
+tokens:
+    accent = green
+
+@Module/SingleStyled
+style = mod_base
+exports = ["ping"]
+action ping:
+    log "ok"
+
+@Module/MultiStyled
+style = ["mod_base", "mod_extra"]
+exports = ["pong"]
+action pong:
+    log "ok"
+
+@Logic/app
+modules = {"a": "SingleStyled", "b": "MultiStyled"}
+
+@Page/home
+logic = app
+style = page_theme
+view:
+    div .widget "Hi"
+"#;
+        let frontend = parse_rune_web_frontend(&parse_rune(source).unwrap(), "home").unwrap();
+        assert_eq!(
+            frontend.logic_definitions["app"].style_refs,
+            vec!["mod_base", "mod_extra"]
+        );
+        let html = crate::apps::rune_web::render_frontend_shell(
+            &frontend,
+            "home",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+        );
+        assert!(html.contains("--accent: green;"), "{html}");
+        assert!(html.contains("--pad: 6px;"), "{html}");
+        assert!(html.contains(".badge {"), "{html}");
+        assert!(!html.contains("--accent: red;"), "{html}");
+
+        let missing = source.replace("style = mod_base", "style = unknown_style");
+        let err = parse_rune_web_frontend(&parse_rune(&missing).unwrap(), "home").unwrap_err();
+        assert!(err.to_string().contains("unknown style: unknown_style"), "{err}");
+
+        let on_type = r#"@Style/s
+rules:
+    .x:
+        color = red
+@Type/Pet
+style = s
+state:
+    name = "a"
+@Logic/app
+types = ["Pet"]
+@Page/home
+logic = app
+view:
+    p "Hi"
+"#;
+        let err = parse_rune_web_frontend(&parse_rune(on_type).unwrap(), "home").unwrap_err();
+        assert!(err.to_string().contains("Type does not support style"), "{err}");
     }
 }

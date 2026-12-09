@@ -496,7 +496,23 @@ fn render_frontend_shell(
         .map(|tree| render_view_node(tree, &runtime_data, &locals))
         .unwrap_or_else(|| String::from("<p>Page not found</p>"));
 
-    let style_html = render_styles(frontend, page.and_then(|p| p.style_ref.clone()));
+    let mut style_refs = Vec::new();
+    if let Some(logic_def) = &logic {
+        for name in &logic_def.style_refs {
+            if !style_refs.contains(name) {
+                style_refs.push(name.clone());
+            }
+        }
+    }
+    if let Some(page_def) = page {
+        for name in &page_def.style_refs {
+            if let Some(pos) = style_refs.iter().position(|existing| existing == name) {
+                style_refs.remove(pos);
+            }
+            style_refs.push(name.clone());
+        }
+    }
+    let style_html = render_styles(frontend, &style_refs);
     let logic_html = render_logic(
         page_tree,
         logic,
@@ -509,6 +525,8 @@ fn render_frontend_shell(
         frontend.sounds.clone(),
         frontend.music.clone(),
         frontend.data_sources.clone(),
+        frontend.web_llm.clone(),
+        frontend.midi_controller.clone(),
         page.and_then(|p| p.on_mount.clone()),
         page.and_then(|p| p.static_mesh.clone()).map(|mut mesh| {
             mesh.invite_origin = invite_origin.map(str::to_owned);
@@ -1287,12 +1305,18 @@ pub(crate) fn html_escape(s: &str) -> String {
 
 /// Render inline CSS from the page's style definition.
 /// Uses the CSS compiler to resolve tokens, presets, and inheritance.
-fn render_styles(frontend: &ast::RuneWebFrontend, style_ref: Option<String>) -> String {
-    let style_def = style_ref.and_then(|ref_name| frontend.style_definitions.get(&ref_name));
-
-    if let Some(style) = style_def {
-        let mut compiler = css::CssCompiler::new(style);
-        let compiled_css = compiler.compile(&style.rules);
+fn render_styles(frontend: &ast::RuneWebFrontend, style_refs: &[String]) -> String {
+    let mut combined = ast::StyleDefinition::default();
+    let mut found = false;
+    for ref_name in style_refs {
+        if let Some(style) = frontend.style_definitions.get(ref_name) {
+            combined.merge_from(style);
+            found = true;
+        }
+    }
+    if found {
+        let mut compiler = css::CssCompiler::new(&combined);
+        let compiled_css = compiler.compile(&combined.rules);
         format!("<style>\n{}</style>", compiled_css)
     } else {
         String::new()
@@ -1313,6 +1337,8 @@ fn render_logic(
     sounds: std::collections::HashMap<String, ast::SoundDefinition>,
     music: std::collections::HashMap<String, ast::MusicDefinition>,
     data_sources: serde_json::Value,
+    web_llm: serde_json::Value,
+    midi_controller: serde_json::Value,
     on_mount: Option<String>,
     static_mesh: Option<ast::StaticMeshDefinition>,
 ) -> String {
@@ -1332,7 +1358,7 @@ fn render_logic(
                 sounds,
                 music,
             );
-            let js_code = codegen.with_data_sources(data_sources).with_on_mount(on_mount)
+            let js_code = codegen.with_data_sources(data_sources).with_web_llm(web_llm).with_midi_controller(midi_controller).with_on_mount(on_mount)
                 .with_static_mesh(static_mesh).generate();
             format!("<script>\n{}</script>", js_code)
         }

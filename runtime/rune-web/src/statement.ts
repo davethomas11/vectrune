@@ -8,6 +8,8 @@ import { AudioPreview } from './audio_preview';
 // ============================================================================
 
 import { ctx } from './context';
+import { runWebLlmAction } from './webllm_host';
+import { runMidiAction } from './midi_host';
 import { evaluateExpression } from './expression';
 import { getWindowProp } from './globals';
 import { interpolate } from './interpolation';
@@ -17,20 +19,40 @@ import { parseFetchAssignment, runFetchAssignment, reportFetchFailure } from "./
 import { splitTopLevel, valueToString, normalizeLiteral } from './utils';
 import { auditionMusicNote, playSound, playMusic, setTrackInstrument, stopMusic, pauseMusic, resumeMusic, setMusicTempo, setMusicVolume, setMusicEffects, setTrackMute, registerMusic, registerSounds } from './audio';
 import { setStorageItem, removeStorageItem, clearStorage } from './storage';
-import type { ActionStep, MusicEffectsConfig, Scope, TrackEffects, VoiceDefinition } from './types';
+import type { ActionStep, MusicEffectsConfig, RuneApp, Scope, TrackEffects, VoiceDefinition } from './types';
 import { NO_ACTION, STOP } from './builtins/command';
 import { drawPixel3DView, type Pixel3DScene } from './pixel3d_view';
 import { entityMoved, entitiesChanged } from './pixel3d/entities';
 import { callableName, moduleState } from './modular';
 
-const previews = new WeakMap<RuneContext, AudioPreview>();
+const previews = new WeakMap<RuneApp, AudioPreview>();
 
 function browserAction(s: string, locals: Record<string, unknown>): boolean {
-  const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|scroll[.]reveal|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+  const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
   if (!match) return false;
   const scope = buildScope(locals, s);
-  const args = match[3].trim() ? splitTopLevel(match[3], ',').map(arg => evaluateExpression(arg, scope)) : [];
+  const args = match[5].trim() ? splitTopLevel(match[5], ',').map(arg => evaluateExpression(arg, scope)) : [];
   const context = ctx();
+  if (match[3] !== undefined) return runWebLlmAction(match[3], args);
+  if (match[4] !== undefined) return runMidiAction(match[4], args);
+  if (match[1] === 'clipboard.read_text') {
+    const send = (result: string | null) => withContext(context, () => {
+      context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);
+      context.app.render();
+    });
+    if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function') {
+      void navigator.clipboard.readText().then(send, () => send(null));
+    } else {
+      send(null);
+    }
+    return true;
+  }
+  if (match[1] === 'scroll.into_view') {
+    if (typeof document !== 'undefined') requestAnimationFrame(() => {
+      document.getElementById(String(args[0]))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return true;
+  }
   if (match[1] === 'file.read_text') {
     const input = typeof document === 'undefined' ? null : document.getElementById(String(args[0]));
     const file = input && input instanceof HTMLInputElement ? input.files?.[0] : undefined;
@@ -69,10 +91,10 @@ function browserAction(s: string, locals: Record<string, unknown>): boolean {
     return true;
   }
   if (typeof document === 'undefined') return true;
-  let preview = previews.get(context);
+  let preview = previews.get(context.app);
   if (!preview) {
     preview = new AudioPreview();
-    previews.set(context, preview);
+    previews.set(context.app, preview);
   }
   switch (match[2]) {
     case 'configure': preview.configure((args[0] ?? {}) as Parameters<AudioPreview["configure"]>[0], Number(args[1]), Number(args[2]), String(args[3] ?? "")); break;

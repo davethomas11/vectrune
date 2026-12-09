@@ -1,0 +1,58 @@
+#!RUNE
+import "ai_assist_demo.rune"
+
+@Test/AiAssist/TracksModelStatusProgressAndCachedList
+type = logic
+page = home
+setup:
+    invoke startAi
+run:
+    invoke ai.onStatus ["not_installed", "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", 1000, []]
+    assert state.ai.status == "not_installed"
+    assert state.ai.active_label == "Qwen 2.5 1.5B"
+    assert state.ai.installed_models.length == 0
+    invoke ai.onStatus ["downloading", "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", 1000, []]
+    invoke ai.onProgress [0.42, "Fetching shard 4/10"]
+    assert state.ai.progress_pct == 42
+    assert state.ai.progress_text == "Fetching shard 4/10"
+    invoke ai.onStatus ["ready", "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", 1000, ["Qwen2.5-1.5B-Instruct-q4f16_1-MLC"]]
+    assert state.ai.status == "ready"
+    assert state.ai.status_label == "Ready in GPU"
+    assert state.ai.installed_models.length == 1
+    assert state.ai.manager_open == false
+
+@Test/AiAssist/ChatConversationLifecycle
+type = logic
+page = home
+setup:
+    invoke startAi
+    invoke ai.onStatus ["ready", "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", 1000, ["Qwen2.5-1.5B-Instruct-q4f16_1-MLC"]]
+run:
+    invoke ai.setPrompt ["Hello there"]
+    invoke ai.sendChat [""]
+    assert state.ai.prompt == ""
+    assert state.ai.messages.length == 1
+    assert state.ai.messages[0].role == "user"
+    assert state.ai.messages[0].content == "Hello there"
+    invoke ai.onToken ["Hi!", "Hi!"]
+    invoke ai.onToken [" How can I help?", "Hi! How can I help?"]
+    assert state.ai.output == "Hi! How can I help?"
+    invoke ai.onDone ["Hi! How can I help?"]
+    assert state.ai.busy == false
+    assert state.ai.generation == 1
+    invoke ai.clearChat
+    assert state.ai.messages.length == 0
+
+@Test/AiAssist/ManagerToggleAndErrors
+type = logic
+page = home
+setup:
+    invoke startAi
+run:
+    invoke ai.toggleManager
+    assert state.ai.manager_open == false
+    invoke ai.onError ["network down"]
+    assert state.ai.error == "network down"
+    assert state.ai.busy == false
+    invoke ai.retry
+    assert state.ai.error == "WebGPU is not available in this browser."

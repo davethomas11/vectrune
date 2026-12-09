@@ -1,0 +1,63 @@
+@Logic/voice_modeler
+
+watch midi:
+    if midi.event_seq > midi_applied_seq:
+        midi_applied_seq = midi.event_seq
+        call handleMidiEvent
+
+action handleMidiEvent:
+    local ev = midi.last_event
+    stop when ev == null or ev.kind == null
+    if ev.kind == "note_on":
+        local key_name = pad_note(clamp(ev.note, 11, 120))
+        midi_last_key = key_name
+        if !midi_active_notes.includes(key_name):
+            midi_active_notes.push(key_name)
+        if mode == "voice":
+            stop when patch_error(patch) != ""
+            local id = "midi-" + ev.note
+            if !sequence_playing:
+                audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
+            if held_notes[id] != null:
+                audio.preview.release(id)
+            local voice = compile_patch(patch, compile_voice_fx(effects))
+            local vel = clamp(to_number(ev.velocity, 1), 0.1, 1)
+            voice.volume = round_to(clamp(voice.volume * (0.25 + 0.75 * vel), 0.01, 0.5), 4)
+            held_notes[id] = clamp(ev.note, 11, 120)
+            if lfo_active(effects):
+                lfo_visible = true
+            audio.preview.hold(id, {"channel": "voice", "pitch": key_name, "voice": voice})
+        else if len(pads) > 0:
+            local target = -1
+            for p, idx in pads:
+                if target < 0 and p.pitch == ev.note:
+                    target = idx
+            if target < 0 and ev.note >= 36 and ev.note - 36 < len(pads):
+                target = ev.note - 36
+            if target < 0:
+                target = ev.note % len(pads)
+            call hitPad target
+    else if ev.kind == "note_off":
+        local key_name = pad_note(clamp(ev.note, 11, 120))
+        midi_active_notes = midi_active_notes.filter(item => item != key_name)
+        if mode == "voice":
+            call releasePiano ("midi-" + ev.note)
+    else if ev.kind == "cc":
+        local cc = to_number(ev.cc, -1)
+        local norm = clamp(to_number(ev.value, 0) / 127, 0, 1)
+        if cc == 123:
+            midi_active_notes = []
+            held_notes = {}
+            audio.preview.stop()
+        else if cc == 74:
+            local cutoff = round(60 * pow(16000 / 60, norm))
+            if mode == "voice" and patch.filter.type == "off":
+                call editSetting "filter.type", "lowpass"
+            call editSetting "filter.cutoff", cutoff
+        else if cc == 71:
+            call editSetting "filter.q", round_to(0.2 + norm * 8.8, 2)
+        else if cc == 1:
+            call editSetting "vibrato.enabled", norm > 0
+            call editSetting "vibrato.depth", round_to(norm * 35, 1)
+        else if cc == 7:
+            call editSetting "volume", round_to(0.02 + norm * 0.48, 3)

@@ -12,6 +12,12 @@ pub struct RuneWebFrontend {
     /// Browser-safe datasource settings; native paths and secrets are excluded.
     #[serde(default)]
     pub data_sources: serde_json::Value,
+    /// Browser-safe `@WebLLM` settings (`null` when the page does not use local AI).
+    #[serde(default)]
+    pub web_llm: serde_json::Value,
+    /// Browser-safe `@MidiController` settings (`null` when the page does not use Web MIDI).
+    #[serde(default)]
+    pub midi_controller: serde_json::Value,
     /// All page views, keyed by name (e.g., "tic-tac-toe")
     pub page_views: HashMap<String, PageDefinition>,
 
@@ -239,8 +245,9 @@ pub struct PageDefinition {
     /// Meta description for SEO and social previews
     pub description: Option<String>,
 
-    /// Reference to the style definition to apply
-    pub style_ref: Option<String>,
+    /// References to style definitions to apply (in cascade order)
+    #[serde(default)]
+    pub style_refs: Vec<String>,
 
     /// Reference to the logic definition for client behavior
     pub logic_ref: Option<String>,
@@ -385,6 +392,34 @@ pub struct StyleDefinition {
     pub fullscreen: HashMap<String, HashMap<String, String>>,
 }
 
+impl StyleDefinition {
+    /// Merge another style into this one; later tokens, presets, and rule properties win.
+    pub fn merge_from(&mut self, other: &StyleDefinition) {
+        for (k, v) in &other.tokens {
+            self.tokens.insert(k.clone(), v.clone());
+        }
+        for (k, props) in &other.presets {
+            self.presets
+                .entry(k.clone())
+                .or_default()
+                .extend(props.iter().map(|(pk, pv)| (pk.clone(), pv.clone())));
+        }
+        for (selector, props) in &other.rules {
+            self.rules
+                .entry(selector.clone())
+                .or_default()
+                .extend(props.iter().map(|(pk, pv)| (pk.clone(), pv.clone())));
+        }
+        self.responsive.extend(other.responsive.iter().cloned());
+        for (selector, props) in &other.fullscreen {
+            self.fullscreen
+                .entry(selector.clone())
+                .or_default()
+                .extend(props.iter().map(|(pk, pv)| (pk.clone(), pv.clone())));
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResponsiveStyleRule {
     pub condition: String,
@@ -403,6 +438,10 @@ pub struct ViewConditionalBranch {
 pub struct LogicDefinition {
     /// Local state variables with initial values
     pub state: HashMap<String, String>,
+
+    /// Style names attached by mounted `@Module` definitions (in attachment order)
+    #[serde(default)]
+    pub style_refs: Vec<String>,
 
     /// Template locals / constants (not exported to public stateJson)
     #[serde(default)]

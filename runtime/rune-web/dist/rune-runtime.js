@@ -74,7 +74,7 @@ var __RuneWeb = (() => {
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
   var __publicField = (obj, key2, value) => __defNormalProp(obj, typeof key2 !== "symbol" ? key2 + "" : key2, value);
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/utf8.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/utils/utf8.mjs
   function utf8Count(str) {
     const strLength = str.length;
     let byteLength = 0;
@@ -201,7 +201,7 @@ var __RuneWeb = (() => {
   }
   var sharedTextEncoder, TEXT_ENCODER_THRESHOLD, CHUNK_SIZE, sharedTextDecoder, TEXT_DECODER_THRESHOLD;
   var init_utf8 = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/utf8.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/utils/utf8.mjs"() {
       sharedTextEncoder = new TextEncoder();
       TEXT_ENCODER_THRESHOLD = 50;
       CHUNK_SIZE = 4096;
@@ -210,10 +210,10 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/ExtData.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/ExtData.mjs
   var ExtData;
   var init_ExtData = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/ExtData.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/ExtData.mjs"() {
       ExtData = class {
         constructor(type, data) {
           __publicField(this, "type");
@@ -225,10 +225,10 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/DecodeError.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/DecodeError.mjs
   var DecodeError;
   var init_DecodeError = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/DecodeError.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/DecodeError.mjs"() {
       DecodeError = class _DecodeError extends Error {
         constructor(message) {
           super(message);
@@ -244,7 +244,7 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/int.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/utils/int.mjs
   function setUint64(view, offset, value) {
     const high = value / 4294967296;
     const low = value;
@@ -269,12 +269,12 @@ var __RuneWeb = (() => {
   }
   var UINT32_MAX;
   var init_int = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/int.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/utils/int.mjs"() {
       UINT32_MAX = 4294967295;
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/timestamp.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/timestamp.mjs
   function encodeTimeSpecToTimestamp({ sec, nsec }) {
     if (sec >= 0 && nsec >= 0 && sec <= TIMESTAMP64_MAX_SEC) {
       if (nsec === 0 && sec <= TIMESTAMP32_MAX_SEC) {
@@ -347,7 +347,7 @@ var __RuneWeb = (() => {
   }
   var EXT_TIMESTAMP, TIMESTAMP32_MAX_SEC, TIMESTAMP64_MAX_SEC, timestampExtension;
   var init_timestamp = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/timestamp.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/timestamp.mjs"() {
       init_DecodeError();
       init_int();
       EXT_TIMESTAMP = -1;
@@ -361,10 +361,10 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/ExtensionCodec.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/ExtensionCodec.mjs
   var _ExtensionCodec, ExtensionCodec;
   var init_ExtensionCodec = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/ExtensionCodec.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/ExtensionCodec.mjs"() {
       init_ExtData();
       init_timestamp();
       _ExtensionCodec = class _ExtensionCodec {
@@ -431,7 +431,7 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/typedArrays.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/utils/typedArrays.mjs
   function isArrayBufferLike(buffer) {
     return buffer instanceof ArrayBuffer || typeof SharedArrayBuffer !== "undefined" && buffer instanceof SharedArrayBuffer;
   }
@@ -447,14 +447,14 @@ var __RuneWeb = (() => {
     }
   }
   var init_typedArrays = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/typedArrays.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/utils/typedArrays.mjs"() {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/Encoder.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/Encoder.mjs
   var DEFAULT_MAX_DEPTH, DEFAULT_INITIAL_BUFFER_SIZE, Encoder;
   var init_Encoder = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/Encoder.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/Encoder.mjs"() {
       init_utf8();
       init_ExtensionCodec();
       init_int();
@@ -863,30 +863,30 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/encode.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/encode.mjs
   function encode(value, options) {
     const encoder = new Encoder(options);
     return encoder.encodeSharedRef(value);
   }
   var init_encode = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/encode.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/encode.mjs"() {
       init_Encoder();
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/prettyByte.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/utils/prettyByte.mjs
   function prettyByte(byte) {
     return `${byte < 0 ? "-" : ""}0x${Math.abs(byte).toString(16).padStart(2, "0")}`;
   }
   var init_prettyByte = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/prettyByte.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/utils/prettyByte.mjs"() {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/CachedKeyDecoder.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/CachedKeyDecoder.mjs
   var DEFAULT_MAX_KEY_LENGTH, DEFAULT_MAX_LENGTH_PER_KEY, CachedKeyDecoder;
   var init_CachedKeyDecoder = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/CachedKeyDecoder.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/CachedKeyDecoder.mjs"() {
       init_utf8();
       DEFAULT_MAX_KEY_LENGTH = 16;
       DEFAULT_MAX_LENGTH_PER_KEY = 16;
@@ -945,10 +945,10 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/Decoder.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/Decoder.mjs
   var STATE_ARRAY, STATE_MAP_KEY, STATE_MAP_VALUE, mapKeyConverter, StackPool, HEAD_BYTE_REQUIRED, EMPTY_VIEW, EMPTY_BYTES, MORE_DATA, sharedCachedKeyDecoder, Decoder;
   var init_Decoder = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/Decoder.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/Decoder.mjs"() {
       init_prettyByte();
       init_ExtensionCodec();
       init_int();
@@ -1587,7 +1587,7 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/decode.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/decode.mjs
   function decode(buffer, options) {
     const decoder = new Decoder(options);
     return decoder.decode(buffer);
@@ -1597,12 +1597,12 @@ var __RuneWeb = (() => {
     return decoder.decodeMulti(buffer);
   }
   var init_decode = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/decode.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/decode.mjs"() {
       init_Decoder();
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/stream.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/utils/stream.mjs
   function isAsyncIterable(object) {
     return object[Symbol.asyncIterator] != null;
   }
@@ -1628,11 +1628,11 @@ var __RuneWeb = (() => {
     }
   }
   var init_stream = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/utils/stream.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/utils/stream.mjs"() {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/decodeAsync.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/decodeAsync.mjs
   async function decodeAsync(streamLike, options) {
     const stream = ensureAsyncIterable(streamLike);
     const decoder = new Decoder(options);
@@ -1649,13 +1649,13 @@ var __RuneWeb = (() => {
     return decoder.decodeStream(stream);
   }
   var init_decodeAsync = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/decodeAsync.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/decodeAsync.mjs"() {
       init_Decoder();
       init_stream();
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/index.mjs
+  // node_modules/@msgpack/msgpack/dist.esm/index.mjs
   var dist_exports = {};
   __export(dist_exports, {
     DecodeError: () => DecodeError,
@@ -1677,7 +1677,7 @@ var __RuneWeb = (() => {
     encodeTimestampExtension: () => encodeTimestampExtension
   });
   var init_dist = __esm({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/@msgpack/msgpack/dist.esm/index.mjs"() {
+    "node_modules/@msgpack/msgpack/dist.esm/index.mjs"() {
       init_encode();
       init_decode();
       init_decodeAsync();
@@ -1690,9 +1690,9 @@ var __RuneWeb = (() => {
     }
   });
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/leaflet/dist/leaflet-src.js
+  // node_modules/leaflet/dist/leaflet-src.js
   var require_leaflet_src = __commonJS({
-    "../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/leaflet/dist/leaflet-src.js"(exports, module) {
+    "node_modules/leaflet/dist/leaflet-src.js"(exports, module) {
       (function(global, factory) {
         typeof exports === "object" && typeof module !== "undefined" ? factory(exports) : typeof define === "function" && define.amd ? define(["exports"], factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, factory(global.leaflet = {}));
       })(exports, (function(exports2) {
@@ -16430,12 +16430,19 @@ var __RuneWeb = (() => {
     if (c.logicOwner && !owner) throw new Error(`Scoped logic cannot call unscoped member: ${name2}`);
     if (definition.private && c.logicOwner !== owner) throw new Error(`Private Rune-Web member: ${name2}`);
     if (!owner && !c.logicState) return run();
-    if (!owner) return withContext({ ...c, logicState: void 0, logicOwner: void 0 }, run);
-    const state = owner.startsWith("@") ? receiver : c.app.state[owner];
-    if (!state || typeof state !== "object" || Array.isArray(state)) {
-      throw new Error(`Rune-Web ${name2} requires ${owner.startsWith("@") ? "an entity receiver" : "module state"}`);
+    const scoped = !owner ? { ...c, logicState: void 0, logicOwner: void 0 } : (() => {
+      const state = owner.startsWith("@") ? receiver : c.app.state[owner];
+      if (!state || typeof state !== "object" || Array.isArray(state)) {
+        throw new Error(`Rune-Web ${name2} requires ${owner.startsWith("@") ? "an entity receiver" : "module state"}`);
+      }
+      return { ...c, logicState: state, logicOwner: owner };
+    })();
+    try {
+      return withContext(scoped, run);
+    } finally {
+      if ((scoped.stateVersion || 0) > (c.stateVersion || 0)) c.stateVersion = scoped.stateVersion;
+      if (scoped.watcherSnapshots && !c.watcherSnapshots) c.watcherSnapshots = scoped.watcherSnapshots;
     }
-    return withContext({ ...c, logicState: state, logicOwner: owner }, run);
   }
   var moduleNames = /* @__PURE__ */ new WeakMap();
   var readonlyValues = /* @__PURE__ */ new WeakMap();
@@ -20126,7 +20133,7 @@ var __RuneWeb = (() => {
         while (this.origin + this.scheduled * duration < now + scheduleAhead) {
           const notes = active2.steps[this.scheduled % active2.steps.length];
           const time = this.origin + this.scheduled++ * duration;
-          for (const note of notes) this.hit(audio, note, time, duration, true);
+          for (const note of notes) this.hit(audio, note, time, duration * Math.max(1, Number(note.steps) || 1), true);
         }
       };
       tick();
@@ -20219,6 +20226,614 @@ var __RuneWeb = (() => {
       this.frame = requestAnimationFrame(draw);
     }
   };
+
+  // src/webllm.ts
+  var DEFAULT_WEBLLM_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
+  var DEFAULT_WEBLLM_MODULE_URL = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm";
+  var INSTALLED_REGISTRY_KEY = "vectrune:webllm:installed";
+  var installedKey = (model) => `vectrune:webllm:installed:${model}`;
+  function readInstalledModels() {
+    try {
+      if (typeof localStorage === "undefined") return [];
+      const list = [];
+      const raw = localStorage.getItem(INSTALLED_REGISTRY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (typeof item === "string" && item && !list.includes(item)) list.push(item);
+          }
+        }
+      }
+      return list;
+    } catch {
+      return [];
+    }
+  }
+  function writeInstalledModels(models) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(INSTALLED_REGISTRY_KEY, JSON.stringify(models));
+    } catch {
+    }
+  }
+  function readFlag(model) {
+    try {
+      if (typeof localStorage === "undefined") return false;
+      return localStorage.getItem(installedKey(model)) === "1" || readInstalledModels().includes(model);
+    } catch {
+      return false;
+    }
+  }
+  function writeFlag(model, value) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      const list = readInstalledModels();
+      if (value) {
+        localStorage.setItem(installedKey(model), "1");
+        if (!list.includes(model)) writeInstalledModels([...list, model]);
+      } else {
+        localStorage.removeItem(installedKey(model));
+        writeInstalledModels(list.filter((m) => m !== model));
+      }
+    } catch {
+    }
+  }
+  function parseSchema(schema) {
+    if (schema == null) return void 0;
+    if (typeof schema === "string") {
+      const trimmed = schema.trim();
+      if (!trimmed) return void 0;
+      JSON.parse(trimmed);
+      return trimmed;
+    }
+    return JSON.stringify(schema);
+  }
+  var WebLlm = class {
+    constructor(backend) {
+      this.backend = backend;
+      this.config = {};
+      this.engine = null;
+      this.installing = null;
+      this.generation = 0;
+      this.run = 0;
+      this.busy = false;
+      this.state = "not_installed";
+      this.subscribers = /* @__PURE__ */ new Map();
+    }
+    get model() {
+      return this.activeModel ?? this.config.model ?? DEFAULT_WEBLLM_MODEL;
+    }
+    get status() {
+      return this.state;
+    }
+    get installedModels() {
+      const list = readInstalledModels();
+      if (readFlag(this.model) && !list.includes(this.model)) list.push(this.model);
+      return list;
+    }
+    /**
+     * Register handlers under a key (one subscription per key; re-subscribing replaces it).
+     * The current status is delivered immediately. Returns an unsubscribe function.
+     */
+    subscribe(key2, handlers) {
+      this.subscribers.set(key2, handlers);
+      handlers.status?.([this.state, this.model, this.config.size_mb ?? 0, this.installedModels]);
+      return () => {
+        if (this.subscribers.get(key2) === handlers) this.subscribers.delete(key2);
+      };
+    }
+    configure(config) {
+      this.config = config ?? {};
+      this.activeModel = void 0;
+      this.engine = null;
+      this.installing = null;
+      this.generation++;
+      this.run++;
+      this.busy = false;
+      this.requester = void 0;
+      this.setStatus(!this.backend.isSupported() ? "unsupported" : readFlag(this.model) ? "installed" : "not_installed");
+    }
+    emit(name2, args) {
+      const targeted = this.requester !== void 0 && (name2 === "token" || name2 === "done" || name2 === "error" && this.busy);
+      for (const [key2, handlers] of [...this.subscribers.entries()]) {
+        if (targeted && key2 !== this.requester) continue;
+        handlers[name2]?.(args);
+      }
+    }
+    setStatus(status) {
+      this.state = status;
+      this.emit("status", [status, this.model, this.config.size_mb ?? 0, this.installedModels]);
+    }
+    fail(error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.setStatus("error");
+      this.emit("error", [message]);
+    }
+    /** Switch the active model ID without downloading it yet. */
+    async select(modelId) {
+      const next2 = String(modelId || "").trim();
+      if (!next2 || next2 === this.model) return;
+      this.generation++;
+      this.run++;
+      this.busy = false;
+      this.requester = void 0;
+      const engine = this.engine;
+      this.engine = null;
+      this.installing = null;
+      this.activeModel = next2;
+      try {
+        await engine?.unload?.();
+      } catch {
+      }
+      this.setStatus(!this.backend.isSupported() ? "unsupported" : readFlag(this.model) ? "installed" : "not_installed");
+    }
+    /** Download (first use) and load the active or specified model. Resolves when ready. */
+    async install(modelId) {
+      const requested = typeof modelId === "string" ? modelId.trim() : "";
+      if (requested && requested !== this.model) {
+        await this.select(requested);
+      }
+      if (this.engine) {
+        if (this.state === "error") this.setStatus("ready");
+        return;
+      }
+      if (this.installing) return this.installing;
+      if (!this.backend.isSupported()) {
+        this.setStatus("unsupported");
+        this.emit("error", ["WebGPU is not available in this browser."]);
+        return;
+      }
+      const targetModel = this.model;
+      const cached = readFlag(targetModel);
+      const epoch = this.generation;
+      this.setStatus(cached ? "loading" : "downloading");
+      this.installing = (async () => {
+        try {
+          const engine = await this.backend.createEngine(targetModel, (fraction, text) => {
+            if (epoch === this.generation) this.emit("progress", [Math.max(0, Math.min(1, fraction)), text]);
+          });
+          if (epoch !== this.generation) {
+            void engine.unload?.();
+            return;
+          }
+          this.engine = engine;
+          writeFlag(targetModel, true);
+          this.setStatus("ready");
+        } catch (error) {
+          if (epoch === this.generation) this.fail(error);
+        } finally {
+          if (epoch === this.generation) this.installing = null;
+        }
+      })();
+      return this.installing;
+    }
+    async generate(prompt, options = {}, requester) {
+      if (this.busy) {
+        this.emit("error", ["A generation is already running."]);
+        return;
+      }
+      if (!this.engine && !this.backend.isSupported()) {
+        this.setStatus("unsupported");
+        this.emit("error", ["WebGPU is not available in this browser."]);
+        return;
+      }
+      this.busy = true;
+      this.requester = requester;
+      const id = ++this.run;
+      await this.install();
+      const engine = this.engine;
+      if (id !== this.run) return;
+      if (!engine) {
+        this.busy = false;
+        this.requester = void 0;
+        return;
+      }
+      this.setStatus("generating");
+      let text = "";
+      try {
+        const messages = [];
+        if (options.system) messages.push({ role: "system", content: options.system });
+        if (Array.isArray(options.messages) && options.messages.length > 0) {
+          for (const msg of options.messages) {
+            if (msg && typeof msg.role === "string" && typeof msg.content === "string") {
+              messages.push({ role: msg.role, content: msg.content });
+            }
+          }
+          if (prompt) messages.push({ role: "user", content: prompt });
+        } else {
+          messages.push({ role: "user", content: prompt });
+        }
+        const schema = parseSchema(options.schema);
+        const request2 = {
+          messages,
+          stream: true,
+          max_tokens: options.max_tokens ?? 1024,
+          temperature: options.temperature ?? 0.6
+        };
+        if (schema) request2.response_format = { type: "json_object", schema };
+        const stream = await engine.chat.completions.create(request2);
+        for await (const chunk of stream) {
+          if (id !== this.run) return;
+          const delta = chunk?.choices?.[0]?.delta?.content ?? "";
+          if (!delta) continue;
+          text += delta;
+          this.emit("token", [delta, text]);
+        }
+        if (id !== this.run) return;
+        this.setStatus("ready");
+        this.emit("done", [text]);
+        this.busy = false;
+        this.requester = void 0;
+      } catch (error) {
+        if (id === this.run) {
+          this.fail(error);
+          this.busy = false;
+          this.requester = void 0;
+        }
+      }
+    }
+    cancel() {
+      if (!this.busy) return;
+      this.run++;
+      this.busy = false;
+      this.requester = void 0;
+      try {
+        this.engine?.interruptGenerate?.();
+      } catch {
+      }
+      this.setStatus(this.engine ? "ready" : this.state === "error" ? "error" : "not_installed");
+    }
+    async remove(modelId) {
+      const target = typeof modelId === "string" && modelId.trim() ? modelId.trim() : this.model;
+      const removingActive = target === this.model;
+      if (removingActive) {
+        this.generation++;
+        this.run++;
+        this.busy = false;
+        this.requester = void 0;
+        const engine = this.engine;
+        this.engine = null;
+        this.installing = null;
+        try {
+          await engine?.unload?.();
+          await this.backend.removeModel(target);
+        } catch (error) {
+          this.fail(error);
+          return;
+        }
+        writeFlag(target, false);
+        this.setStatus(this.backend.isSupported() ? "not_installed" : "unsupported");
+        return;
+      }
+      try {
+        await this.backend.removeModel(target);
+      } catch (error) {
+        this.fail(error);
+        return;
+      }
+      writeFlag(target, false);
+      this.setStatus(this.state);
+    }
+  };
+  function checkModuleUrl(url) {
+    const parsed = new URL(url, typeof location === "undefined" ? "https://localhost/" : location.href);
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && parsed.hostname === "localhost")) {
+      throw new Error("@WebLLM module_url must use https");
+    }
+    return parsed.href;
+  }
+  function createBrowserBackend(getModuleUrl) {
+    let module = null;
+    let loadedFrom = "";
+    const load = () => {
+      const url = checkModuleUrl(getModuleUrl() ?? DEFAULT_WEBLLM_MODULE_URL);
+      if (!module || loadedFrom !== url) {
+        loadedFrom = url;
+        module = import(
+          /* @vite-ignore */
+          url
+        );
+      }
+      return module;
+    };
+    return {
+      isSupported: () => typeof navigator !== "undefined" && "gpu" in navigator,
+      async createEngine(model, onProgress) {
+        const webllm = await load();
+        const initProgressCallback = (report2) => onProgress(report2.progress ?? 0, report2.text ?? "");
+        if (typeof Worker !== "undefined" && typeof Blob !== "undefined") {
+          const source = `import { WebWorkerMLCEngineHandler } from ${JSON.stringify(loadedFrom)};
+const handler = new WebWorkerMLCEngineHandler();
+self.onmessage = (message) => handler.onmessage(message);
+`;
+          const workerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+          try {
+            return await webllm.CreateWebWorkerMLCEngine(new Worker(workerUrl, { type: "module" }), model, { initProgressCallback });
+          } catch (error) {
+            if (typeof webllm.CreateMLCEngine !== "function") throw error;
+          } finally {
+            URL.revokeObjectURL(workerUrl);
+          }
+        }
+        return webllm.CreateMLCEngine(model, { initProgressCallback });
+      },
+      async removeModel(model) {
+        const webllm = await load();
+        if (typeof webllm.deleteModelAllInfoInCache === "function") await webllm.deleteModelAllInfoInCache(model);
+      }
+    };
+  }
+
+  // src/webllm_host.ts
+  var moduleUrl;
+  var webLlm = new WebLlm(createBrowserBackend(() => moduleUrl));
+  var EVENTS = ["status", "progress", "token", "done", "error"];
+  function configureWebLlm(config) {
+    moduleUrl = config?.module_url;
+    webLlm.configure(config);
+  }
+  function subscribe(spec) {
+    const context = currentContext();
+    if (!context) throw new Error("webllm.subscribe requires a running app");
+    if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw new Error("webllm.subscribe expects an object of action names");
+    const names = spec;
+    for (const key2 of Object.keys(names)) {
+      if (!EVENTS.includes(key2)) throw new Error(`Unknown webllm event: ${key2}`);
+      if (typeof names[key2] !== "string") throw new Error(`webllm.subscribe ${key2} must be an action name`);
+    }
+    const owner = context.logicOwner ?? "";
+    const root = rootContext ?? context;
+    const handlers = {};
+    for (const key2 of EVENTS) {
+      const action = names[key2];
+      if (!action) continue;
+      const qualified = owner ? `${owner}.${action}` : action;
+      handlers[key2] = (args) => {
+        withContext(root, () => {
+          root.app.invokeAction(qualified, args);
+          root.app.render();
+        });
+      };
+    }
+    webLlm.subscribe(owner, handlers);
+  }
+  var rootContext = null;
+  function setWebLlmRootContext(context) {
+    rootContext = context;
+  }
+  function runWebLlmAction(name2, args) {
+    switch (name2) {
+      case "subscribe":
+        subscribe(args[0]);
+        return true;
+      case "select":
+        void webLlm.select(String(args[0] ?? ""));
+        return true;
+      case "install":
+        void webLlm.install(args[0] != null ? String(args[0]) : void 0);
+        return true;
+      case "generate": {
+        const options = args[1] ?? {};
+        void webLlm.generate(String(args[0] ?? ""), typeof options === "object" ? options : {}, currentContext()?.logicOwner ?? "");
+        return true;
+      }
+      case "cancel":
+        webLlm.cancel();
+        return true;
+      case "remove":
+        void webLlm.remove(args[0] != null ? String(args[0]) : void 0);
+        return true;
+      default:
+        throw new Error(`Unknown webllm action: ${name2}`);
+    }
+  }
+
+  // src/midi.ts
+  function listInputs(access) {
+    if (!access) return [];
+    const raw = access.inputs;
+    const iter = typeof raw?.values === "function" ? raw.values() : raw;
+    return Array.from(iter);
+  }
+  function toDeviceInfo(input) {
+    return {
+      id: String(input.id ?? ""),
+      name: String(input.name || "MIDI Input"),
+      manufacturer: String(input.manufacturer || ""),
+      state: String(input.state || "connected")
+    };
+  }
+  var MidiController = class {
+    constructor(backend) {
+      this.backend = backend;
+      this.config = {};
+      this.access = null;
+      this.attached = /* @__PURE__ */ new Map();
+      this.selected = "all";
+      this.state = "disconnected";
+      this.subscribers = /* @__PURE__ */ new Map();
+    }
+    get status() {
+      return this.state;
+    }
+    get selectedDevice() {
+      return this.selected;
+    }
+    get devices() {
+      return listInputs(this.access).map(toDeviceInfo);
+    }
+    subscribe(key2, handlers) {
+      this.subscribers.set(key2, handlers);
+      handlers.status?.([this.state, this.selected, this.devices]);
+      return () => {
+        if (this.subscribers.get(key2) === handlers) this.subscribers.delete(key2);
+      };
+    }
+    configure(config) {
+      this.detachInputs();
+      if (this.access) this.access.onstatechange = null;
+      this.access = null;
+      this.config = config ?? {};
+      this.selected = "all";
+      this.setStatus(this.backend.isSupported() ? "disconnected" : "unsupported");
+    }
+    emit(name2, args) {
+      for (const handlers of [...this.subscribers.values()]) handlers[name2]?.(args);
+    }
+    setStatus(status) {
+      this.state = status;
+      this.emit("status", [status, this.selected, this.devices]);
+    }
+    detachInputs() {
+      for (const input of this.attached.values()) input.onmidimessage = null;
+      this.attached.clear();
+    }
+    rebindInputs() {
+      this.detachInputs();
+      const inputs = listInputs(this.access);
+      if (this.selected !== "all" && !inputs.some((input) => input.id === this.selected)) {
+        this.selected = "all";
+      }
+      for (const input of inputs) {
+        if (this.selected !== "all" && input.id !== this.selected) continue;
+        const deviceName = String(input.name || "MIDI Input");
+        input.onmidimessage = (event) => this.handleMessage(event?.data, deviceName);
+        this.attached.set(input.id, input);
+      }
+      this.emit("devices", [this.devices]);
+    }
+    channelAllowed(channel) {
+      const filter2 = this.config.channel;
+      return filter2 == null || filter2 === "all" || Number(filter2) === channel;
+    }
+    handleMessage(data, deviceName) {
+      if (!data || data.length < 2) return;
+      const status = data[0] & 240;
+      const channel = (data[0] & 15) + 1;
+      if (!this.channelAllowed(channel)) return;
+      const d1 = data[1] & 127;
+      const d2 = data.length > 2 ? data[2] & 127 : 0;
+      if (status === 144) {
+        if (d2 > 0) this.emit("note_on", [d1, Number((d2 / 127).toFixed(4)), channel, deviceName]);
+        else this.emit("note_off", [d1, channel, deviceName]);
+      } else if (status === 128) {
+        this.emit("note_off", [d1, channel, deviceName]);
+      } else if (status === 176) {
+        this.emit("cc", [d1, d2, channel, deviceName]);
+      } else if (status === 224) {
+        const value = (d2 << 7 | d1) - 8192;
+        this.emit("pitch_bend", [Number((value / 8192).toFixed(4)), channel, deviceName]);
+      }
+    }
+    async connect() {
+      if (typeof window !== "undefined" && window.isSecureContext === false) {
+        this.setStatus("error");
+        this.emit("error", ["Web MIDI requires https:// or http://localhost (current page is not a secure context)."]);
+        return;
+      }
+      if (!this.backend.isSupported()) {
+        this.setStatus("unsupported");
+        this.emit("error", ["Web MIDI is not available in this browser. Try Chrome, Edge, or Firefox."]);
+        return;
+      }
+      if (this.access) {
+        this.rebindInputs();
+        this.setStatus("connected");
+        return;
+      }
+      this.setStatus("connecting");
+      try {
+        const access = await this.backend.requestAccess(this.config.sysex === true);
+        this.access = access;
+        access.onstatechange = () => {
+          this.rebindInputs();
+          this.setStatus("connected");
+        };
+        this.rebindInputs();
+        this.setStatus("connected");
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.setStatus("error");
+        this.emit("error", [message]);
+      }
+    }
+    select(deviceId) {
+      const next2 = String(deviceId || "all").trim() || "all";
+      this.selected = next2;
+      if (this.access) this.rebindInputs();
+      this.setStatus(this.state);
+    }
+    disconnect() {
+      this.detachInputs();
+      if (this.access) this.access.onstatechange = null;
+      this.access = null;
+      this.selected = "all";
+      this.setStatus(this.backend.isSupported() ? "disconnected" : "unsupported");
+    }
+  };
+  function createBrowserMidiBackend() {
+    return {
+      isSupported: () => typeof navigator !== "undefined" && typeof navigator.requestMIDIAccess === "function",
+      requestAccess(sysex) {
+        return navigator.requestMIDIAccess({ sysex });
+      }
+    };
+  }
+
+  // src/midi_host.ts
+  var midiController = new MidiController(createBrowserMidiBackend());
+  var EVENTS2 = ["status", "devices", "note_on", "note_off", "cc", "pitch_bend", "error"];
+  var rootContext2 = null;
+  function setMidiRootContext(context) {
+    rootContext2 = context;
+  }
+  function configureMidiController(config) {
+    midiController.configure(config);
+  }
+  function subscribe2(spec) {
+    const context = currentContext();
+    if (!context) throw new Error("midi.subscribe requires a running app");
+    if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw new Error("midi.subscribe expects an object of action names");
+    const names = spec;
+    for (const key2 of Object.keys(names)) {
+      if (!EVENTS2.includes(key2)) throw new Error(`Unknown midi event: ${key2}`);
+      if (typeof names[key2] !== "string") throw new Error(`midi.subscribe ${key2} must be an action name`);
+    }
+    const owner = context.logicOwner ?? "";
+    const root = rootContext2 ?? context;
+    const handlers = {};
+    for (const key2 of EVENTS2) {
+      const action = names[key2];
+      if (!action) continue;
+      const qualified = owner ? `${owner}.${action}` : action;
+      handlers[key2] = (args) => {
+        withContext(root, () => {
+          root.app.invokeAction(qualified, args);
+          root.app.render();
+        });
+      };
+    }
+    midiController.subscribe(owner, handlers);
+  }
+  function runMidiAction(name2, args) {
+    switch (name2) {
+      case "subscribe":
+        subscribe2(args[0]);
+        return true;
+      case "connect":
+        void midiController.connect();
+        return true;
+      case "select":
+        midiController.select(String(args[0] ?? "all"));
+        return true;
+      case "disconnect":
+        midiController.disconnect();
+        return true;
+      default:
+        throw new Error(`Unknown midi action: ${name2}`);
+    }
+  }
 
   // src/builtins/command.ts
   var STOP = "stop";
@@ -22948,11 +23563,31 @@ var __RuneWeb = (() => {
   // src/statement.ts
   var previews = /* @__PURE__ */ new WeakMap();
   function browserAction(s, locals) {
-    const match = /^(audio[.]preview[.]([a-z_]+)|file[.]read_text|scroll[.]reveal|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
     if (!match) return false;
     const scope = buildScope(locals, s);
-    const args = match[3].trim() ? splitTopLevel2(match[3], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
+    const args = match[5].trim() ? splitTopLevel2(match[5], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
     const context = ctx();
+    if (match[3] !== void 0) return runWebLlmAction(match[3], args);
+    if (match[4] !== void 0) return runMidiAction(match[4], args);
+    if (match[1] === "clipboard.read_text") {
+      const send = (result) => withContext(context, () => {
+        context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);
+        context.app.render();
+      });
+      if (typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function") {
+        void navigator.clipboard.readText().then(send, () => send(null));
+      } else {
+        send(null);
+      }
+      return true;
+    }
+    if (match[1] === "scroll.into_view") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => {
+        document.getElementById(String(args[0]))?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      return true;
+    }
     if (match[1] === "file.read_text") {
       const input = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
       const file = input && input instanceof HTMLInputElement ? input.files?.[0] : void 0;
@@ -22989,10 +23624,10 @@ var __RuneWeb = (() => {
       return true;
     }
     if (typeof document === "undefined") return true;
-    let preview = previews.get(context);
+    let preview = previews.get(context.app);
     if (!preview) {
       preview = new AudioPreview();
-      previews.set(context, preview);
+      previews.set(context.app, preview);
     }
     switch (match[2]) {
       case "configure":
@@ -25630,11 +26265,17 @@ var __RuneWeb = (() => {
     }
     if (triggered.length === 0) return;
     context.runningWatchers = true;
+    const prevOwner = context.logicOwner;
+    const prevState = context.logicState;
+    context.logicOwner = void 0;
+    context.logicState = void 0;
     try {
       for (const w of triggered) {
         executeSteps2(w.steps || [], {});
       }
     } finally {
+      context.logicOwner = prevOwner;
+      context.logicState = prevState;
       context.runningWatchers = false;
     }
   }
@@ -26209,7 +26850,7 @@ var __RuneWeb = (() => {
     }
   };
 
-  // ../../../../../Users/davidthomas/dev/rune/runtime/rune-web/node_modules/leaflet/dist/leaflet.css
+  // node_modules/leaflet/dist/leaflet.css
   var leaflet_default = `/* required styles */\r
 \r
 .leaflet-pane,\r
@@ -27076,7 +27717,8 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
               isPrimary: mouse.isPrimary,
               targetId: event.target?.id,
               shiftKey: mouse.shiftKey,
-              key: event.key
+              key: event.key,
+              clipboardText: eventName === "paste" ? event.clipboardData?.getData("text/plain") ?? "" : void 0
             }
           })
         );
@@ -27292,6 +27934,13 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
     app.state = makeReactive(
       Object.assign({}, config.stateJson, { i18n: config.i18nData })
     );
+    {
+      const context = ctx();
+      configureWebLlm(config.webLlm);
+      setWebLlmRootContext(context);
+      configureMidiController(config.midiController);
+      setMidiRootContext(context);
+    }
     if (installStaticMesh) {
       const context = ctx();
       context.staticMesh = installStaticMesh((action, args) => {
@@ -27333,6 +27982,7 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
     bindEvent("contextmenu");
     bindEvent("change");
     bindEvent("input");
+    bindEvent("paste");
     bindEvent("toggle");
     bindEvent("keydown");
     bindEvent("pointerdown");

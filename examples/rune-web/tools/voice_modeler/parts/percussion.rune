@@ -1,6 +1,7 @@
 @Component/VoicePercussionPanel
 view:
     div #percussion-panel .rack-panel role=tabpanel aria-labelledby=percussion-tab hidden="{mode != 'percussion'}":
+        DrumAiDesigner
         section .module:
             header .module-head .roll-head:
                 div:
@@ -77,14 +78,18 @@ view:
             textarea data-kit-code=true readonly=true rows=10 aria-label="Generated drum kit Rune source" "{kit_source}"
             div .import-panel:
                 label .field:
-                    span "Paste drum kit Rune source"
-                    textarea data-kit-import=true rows=5 spellcheck=false on_input="readKitSource(this.value)" "{kit_input}"
+                    span "Paste drum kit Rune source (auto-imports on paste)"
+                    textarea data-kit-import=true rows=5 spellcheck=false on_paste="onPasteKit(event.clipboardText)" on_input="readKitSource(this.value)" "{kit_input}"
                 div .export-actions:
+                    button .ai-btn .is-small .is-primary type=button data-paste-import-kit=true click="pasteAndImportKit(true)" "Paste & Import Rune"
                     input #kit-file type=file change="readKitFile" accept=".rune,.vect,text/plain" data-kit-file=true aria-label="Choose drum kit Rune file"
                     select data-kit-choice=true hidden="{kit_choices.length < 2}" aria-label="Kit and pattern to import" change="pickKitImport(this.value)":
                         for item, index in kit_choices:
                             option value="{index}" selected="{kit_import_index == index}" "{item.label}"
                     button type=button data-import-kit=true click="applyKitImport" "Import kit"
+                    label .ai-toggle:
+                        input type=checkbox checked="{auto_play_on_import}" change="setAutoPlayOnImport(this.checked)"
+                        span "Auto-play on import"
                 p .roll-help role=status data-kit-import-status=true "{kit_notice}"
 
 @Component/DrumMonitor
