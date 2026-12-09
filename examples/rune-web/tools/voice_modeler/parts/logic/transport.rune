@@ -1,7 +1,37 @@
 @Logic/voice_modeler
 
-func audition_voice(index, voice):
-    return {"channel": "voice", "pitch": piano_pitches[index], "voice": voice}
+func note_midi(item):
+    return item != null and item.midi != null ? item.midi : (60 + to_number(item, 0))
+
+func note_dur(item):
+    return item != null and item.dur != null ? max(1, to_number(item.dur, 1)) : 1
+
+func piano_label(midi_num):
+    return replace_all(pad_note(midi_num), "#", "♯")
+
+func piano_is_sharp(midi_num):
+    return pad_note(midi_num).includes("#")
+
+func piano_key_hint(midi_num, oct):
+    local base = (oct + 1) * 12
+    local diff = midi_num - base
+    if diff >= 0 and diff <= 12:
+        return piano_keys.slice(diff, diff + 1)
+    return ""
+
+func step_has_head(steps, midi_num, col):
+    local chord = steps[col] ?? []
+    return chord.some(item => note_midi(item) == midi_num)
+
+func step_has_tail(steps, midi_num, col):
+    for s in range(col):
+        local chord = steps[s] ?? []
+        if chord.some(item => note_midi(item) == midi_num and s + note_dur(item) > col):
+            return true
+    return false
+
+func audition_voice(midi_num, voice, dur_steps):
+    return {"channel": "voice", "pitch": pad_note(clamp(midi_num, 11, 120)), "voice": voice, "steps": dur_steps ?? 1}
 
 func audition_pad(pad):
     return {"channel": pad.id, "pitch": pad_note(pad.pitch), "voice": compile_patch(pad.patch)}
@@ -13,7 +43,7 @@ func make_steps(tab, voice_model, keys_by_step, drum_pads, rack):
             return step_columns.map(step => [])
         local voice = compile_patch(voice_model, compile_voice_fx(rack))
         for chord in keys_by_step:
-            out.push(chord.map(index => audition_voice(index, voice)))
+            out.push(chord.map(item => audition_voice(note_midi(item), voice, note_dur(item))))
     else:
         local notes = drum_pads.map(pad => audition_pad(pad))
         for step in step_columns:
@@ -35,14 +65,17 @@ action updateSequence:
     if sequence_playing:
         audio.preview.steps(make_steps(mode, patch, piano_steps, pads, effects))
 
-action pressPiano(index, id):
+action pressPianoKey(offset, id):
+    call pressPiano ((piano_octave + 1) * 12 + offset), id
+
+action pressPiano(midi_num, id):
     if mode == "voice" and patch_error(patch) == "" and held_notes[id] == null:
         if !sequence_playing and len(keys(held_notes)) == 0:
             audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
-        held_notes[id] = index
+        held_notes[id] = midi_num
         if lfo_active(effects):
             lfo_visible = true
-        audio.preview.hold(id, audition_voice(index, compile_patch(patch, compile_voice_fx(effects))))
+        audio.preview.hold(id, audition_voice(midi_num, compile_patch(patch, compile_voice_fx(effects)), 1))
 
 action releasePiano(id):
     audio.preview.release(id)
@@ -52,16 +85,29 @@ action releasePiano(id):
             active[key] = held_notes[key]
     held_notes = active
 
-action togglePiano(index, step):
-    local chord = piano_steps[step]
-    if chord.includes(index):
-        piano_steps[step] = chord.filter(note => note != index)
+action shiftOctave(delta):
+    piano_octave = clamp(piano_octave + delta, 2, 5)
+    local top_midi = (piano_octave + 2) * 12
+    scroll.reveal("piano-scroll", "#piano-key-" + top_midi, 0.04, 0)
+
+action setNoteLength(steps_len):
+    piano_note_len = clamp(to_number(steps_len, 1), 1, 8)
+
+action togglePiano(midi_num, step):
+    local chord = piano_steps[step] ?? []
+    if chord.some(item => note_midi(item) == midi_num):
+        piano_steps[step] = chord.filter(item => note_midi(item) != midi_num)
     else:
-        piano_steps[step] = insert_at(chord, len(chord), index)
+        local dur = min(piano_note_len, 16 - step)
+        piano_steps[step] = insert_at(chord, len(chord), {"midi": midi_num, "dur": dur})
+        for later in range(step + 1, min(16, step + dur)):
+            local row = piano_steps[later] ?? []
+            if row.some(item => note_midi(item) == midi_num):
+                piano_steps[later] = row.filter(item => note_midi(item) != midi_num)
     call updateSequence
 
-action movePianoCell(midi, step, key):
-    local note = midi
+action movePianoCell(midi_num, step, key):
+    local note = midi_num
     local tick = step
     if key == "ArrowLeft":
         tick -= 1
@@ -71,8 +117,8 @@ action movePianoCell(midi, step, key):
         note += 1
     if key == "ArrowDown":
         note -= 1
-    if note != midi or tick != step:
-        piano_focus = "piano-step-" + clamp(note, 0, 12) + "-" + clamp(tick, 0, 15)
+    if note != midi_num or tick != step:
+        piano_focus = "piano-step-" + clamp(note, 36, 84) + "-" + clamp(tick, 0, 15)
         focus(piano_focus)
 
 action fillPiano(with_demo):

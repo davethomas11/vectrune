@@ -8985,7 +8985,7 @@ var __RuneWeb = (() => {
         while (this.origin + this.scheduled * duration < now + scheduleAhead) {
           const notes = active2.steps[this.scheduled % active2.steps.length];
           const time = this.origin + this.scheduled++ * duration;
-          for (const note of notes) this.hit(audio, note, time, duration, true);
+          for (const note of notes) this.hit(audio, note, time, duration * Math.max(1, Number(note.steps) || 1), true);
         }
       };
       tick();

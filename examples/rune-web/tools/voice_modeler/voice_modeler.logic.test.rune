@@ -160,7 +160,7 @@ run:
     assert state.midi.last_label == "E4 · vel 80%"
     assert state.midi_last_key == "E4"
     assert state.midi_active_notes[0] == "E4"
-    assert state.held_notes["midi-64"] == 4
+    assert state.held_notes["midi-64"] == 64
     invoke midi.onNoteOff [64, 1, "MPK Mini"]
     assert state.held_notes == {}
     assert state.midi_active_notes.length == 0
@@ -187,11 +187,19 @@ run:
     assert state.voice_name == "koto_guzheng_clean"
     assert state.voice_bpm == 96
     assert state.effects.reverb.enabled == true
-    assert state.piano_steps[0][0] == 2
-    assert state.piano_steps[2][0] == 4
-    assert state.piano_steps[4][0] == 7
-    assert state.piano_steps[8][0] == 9
-    assert state.piano_steps[12][0] == 12
+    assert state.piano_steps[0][0].midi == 62
+    assert state.piano_steps[0][0].dur == 2
+    assert state.piano_steps[2][0].midi == 64
+    assert state.piano_steps[4][0].midi == 67
+    assert state.piano_steps[4][0].dur == 4
+    assert state.piano_steps[8][0].midi == 69
+    assert state.piano_steps[12][0].midi == 72
     assert state.import_toast == "Imported koto_guzheng_clean + effects + melody"
+    invoke shiftOctave -1
+    assert state.piano_octave == 3
+    invoke setNoteLength 4
+    invoke togglePiano [50, 0]
+    assert state.piano_steps[0][1].midi == 50
+    assert state.piano_steps[0][1].dur == 4
     invoke dismissImportToast
     assert state.import_toast == ""

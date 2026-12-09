@@ -61,17 +61,15 @@ state:
     restored_beat = false
     held_notes = {}
     sequence_playing = false
-    piano_focus = "piano-step-12-0"
+    piano_focus = "piano-step-72-0"
+    piano_octave = 4
+    piano_note_len = 1
+    piano_rows = [84, 83, 82, 81, 80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 68, 67, 66, 65, 64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36]
     drum_focus = "drum-step-0-0"
     lfo_visible = false
     step_columns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-    piano_pitches =
-        ["C4", "C#4", "D4", "D#4", "E4", "F4", "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5"]
-    piano_labels =
-        ["C4", "C♯4", "D4", "D♯4", "E4", "F4", "F♯4", "G4", "G♯4", "A4", "A♯4", "B4", "C5"]
     piano_keys = "AWSEDFTGYHUJK"
-    piano_demo =
-        [[0, 4, 7], [], [7], [], [9], [], [7], [4], [5, 9], [], [12], [], [7, 11], [], [9], [7]]
+    piano_demo = [[{"midi": 60, "dur": 2}, {"midi": 64, "dur": 2}, {"midi": 67, "dur": 2}], [], [{"midi": 67, "dur": 2}], [], [{"midi": 69, "dur": 2}], [], [{"midi": 67, "dur": 1}], [{"midi": 64, "dur": 1}], [{"midi": 65, "dur": 2}, {"midi": 69, "dur": 2}], [], [{"midi": 72, "dur": 2}], [], [{"midi": 67, "dur": 2}, {"midi": 71, "dur": 2}], [], [{"midi": 69, "dur": 1}], [{"midi": 67, "dur": 1}]]
     piano_steps = []
     kit_demo = [[0, 6, 8, 14], [4, 12], [0, 2, 4, 6, 8, 10, 12, 14], [12], [15]]
     wave_labels =
@@ -94,10 +92,10 @@ computed:
     generated_voice = len(keys(active_effects)) > 0 ? voice_score : voice_source
     kit_source = kit_source_open ? format_kit(kit_id, pattern_name, pads, kit_bpm) : ""
     effects_view_version = json.stringify([effects, voice_bpm, lfo_visible, sequence_playing])
-    piano_grid_version = json.stringify([piano_steps, held_notes, piano_focus])
+    piano_grid_version = json.stringify([piano_steps, held_notes, piano_focus, piano_octave])
     drum_grid_version = json.stringify([drum_grid_pads(pads), drum_focus])
     scope_range = mode == "voice"
-        ? "C4–C5 / 16 STEPS"
+        ? ("C" + piano_octave + "–C" + (piano_octave + 1) + " / 16 STEPS")
         : (len(pads) + (len(pads) == 1 ? " PAD / 16 STEPS": " PADS / 16 STEPS"))
 
 action init:
@@ -116,6 +114,7 @@ action init:
             pad.custom = false
             pads.push(pad)
     ready = true
+    scroll.reveal("piano-scroll", "#piano-key-72", 0.04, 0)
 
 action switchTab(tab, focus_tab):
     if mode != tab:
@@ -138,31 +137,31 @@ action tabKey(key):
         call switchTab "percussion", true
 
 keys:
-    KeyA = pressPiano(0, "key-0")
+    KeyA = pressPianoKey(0, "key-0")
     KeyA.up = releasePiano("key-0")
-    KeyW = pressPiano(1, "key-1")
+    KeyW = pressPianoKey(1, "key-1")
     KeyW.up = releasePiano("key-1")
-    KeyS = pressPiano(2, "key-2")
+    KeyS = pressPianoKey(2, "key-2")
     KeyS.up = releasePiano("key-2")
-    KeyE = pressPiano(3, "key-3")
+    KeyE = pressPianoKey(3, "key-3")
     KeyE.up = releasePiano("key-3")
-    KeyD = pressPiano(4, "key-4")
+    KeyD = pressPianoKey(4, "key-4")
     KeyD.up = releasePiano("key-4")
-    KeyF = pressPiano(5, "key-5")
+    KeyF = pressPianoKey(5, "key-5")
     KeyF.up = releasePiano("key-5")
-    KeyT = pressPiano(6, "key-6")
+    KeyT = pressPianoKey(6, "key-6")
     KeyT.up = releasePiano("key-6")
-    KeyG = pressPiano(7, "key-7")
+    KeyG = pressPianoKey(7, "key-7")
     KeyG.up = releasePiano("key-7")
-    KeyY = pressPiano(8, "key-8")
+    KeyY = pressPianoKey(8, "key-8")
     KeyY.up = releasePiano("key-8")
-    KeyH = pressPiano(9, "key-9")
+    KeyH = pressPianoKey(9, "key-9")
     KeyH.up = releasePiano("key-9")
-    KeyU = pressPiano(10, "key-10")
+    KeyU = pressPianoKey(10, "key-10")
     KeyU.up = releasePiano("key-10")
-    KeyJ = pressPiano(11, "key-11")
+    KeyJ = pressPianoKey(11, "key-11")
     KeyJ.up = releasePiano("key-11")
-    KeyK = pressPiano(12, "key-12")
+    KeyK = pressPianoKey(12, "key-12")
     KeyK.up = releasePiano("key-12")
     Digit1 = hitPad(0)
     Numpad1 = hitPad(0)

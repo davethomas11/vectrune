@@ -21,10 +21,7 @@ action handleMidiEvent:
             local voice = compile_patch(patch, compile_voice_fx(effects))
             local vel = clamp(to_number(ev.velocity, 1), 0.1, 1)
             voice.volume = round_to(clamp(voice.volume * (0.25 + 0.75 * vel), 0.01, 0.5), 4)
-            if ev.note >= 60 and ev.note <= 72:
-                held_notes[id] = ev.note - 60
-            else:
-                held_notes[id] = -1
+            held_notes[id] = clamp(ev.note, 11, 120)
             if lfo_active(effects):
                 lfo_visible = true
             audio.preview.hold(id, {"channel": "voice", "pitch": key_name, "voice": voice})

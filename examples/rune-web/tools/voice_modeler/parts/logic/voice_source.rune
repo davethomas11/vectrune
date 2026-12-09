@@ -229,6 +229,7 @@ func parse_music_melody(source, voice_name):
     local grid = step_columns.map(step => [])
     local cursor = 0
     local note_count = 0
+    local min_midi = 84
     for line in lines:
         local clean = regex_replace((line ?? "").trim(), "\\s+#.*$", "")
         for token in clean.split(" "):
@@ -237,20 +238,24 @@ func parse_music_melody(source, voice_name):
                 local parts = tok.split(":")
                 local pitch_part = parts[0].trim()
                 local dur = len(parts) > 1 ? max(1, round(to_number(parts[1], 4))) : 4
+                local clamped_dur = min(dur, 16 - cursor)
                 local upper = pitch_part.toUpperCase()
                 if !["R", "-", "_", ".", "REST"].includes(upper):
                     local chord = []
                     for note_tok in replace_all(pitch_part, ",", "+").split("+"):
                         local midi_num = note_pitch(note_tok)
                         if midi_num != null:
-                            local idx = midi_num == 72 ? 12 : (((midi_num - 60) % 12) + 12) % 12
-                            if !chord.includes(idx):
-                                chord.push(idx)
+                            local clamped_midi = clamp(midi_num, 36, 84)
+                            if clamped_midi < min_midi:
+                                min_midi = clamped_midi
+                            if !chord.some(item => item.midi == clamped_midi):
+                                chord.push({"midi": clamped_midi, "dur": clamped_dur})
                     if len(chord) > 0:
                         grid[cursor] = chord
                         note_count += 1
                 cursor += dur
-    return {"has_melody": note_count > 0, "steps": grid, "tempo": tempo}
+    local target_oct = note_count > 0 ? clamp(floor(min_midi / 12) - 1, 2, 5) : null
+    return {"has_melody": note_count > 0, "steps": grid, "tempo": tempo, "octave": target_oct}
 
 func has_rune_import_header(text):
     local lower = (text ?? "").toLowerCase()
@@ -337,6 +342,9 @@ action applyVoiceImportWithOptions(from_drawer, allow_autoplay):
             voice_bpm = clamp(to_number(next_tempo, voice_bpm), 40, 240)
             if melody.has_melody:
                 piano_steps = melody.steps
+                if melody.octave != null:
+                    piano_octave = melody.octave
+                    scroll.reveal("piano-scroll", "#piano-key-" + ((piano_octave + 2) * 12), 0.04, 0)
             voice_name = section.name
             preset_id = "custom"
             layer = 0

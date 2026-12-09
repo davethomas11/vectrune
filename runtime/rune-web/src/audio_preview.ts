@@ -4,7 +4,7 @@ import { audioPresentationTime } from './music_clock';
 import { filterLfoRate } from './filter_lfo';
 import { holdModeledVoice, playModeledVoice, validateVoice } from './voice_synth';
 
-type Note = { channel: string; pitch: string; voice: VoiceDefinition };
+type Note = { channel: string; pitch: string; voice: VoiceDefinition; steps?: number };
 type Sequence = {
   steps: Note[][];
   bpm: number;
@@ -148,7 +148,7 @@ export class AudioPreview {
       while (this.origin + this.scheduled * duration < now + scheduleAhead) {
         const notes = active.steps[this.scheduled % active.steps.length];
         const time = this.origin + this.scheduled++ * duration;
-        for (const note of notes) this.hit(audio, note, time, duration, true);
+        for (const note of notes) this.hit(audio, note, time, duration * Math.max(1, Number(note.steps) || 1), true);
       }
     };
     tick();
