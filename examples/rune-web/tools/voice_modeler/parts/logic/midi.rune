@@ -16,8 +16,10 @@ action handleMidiEvent:
         if mode == "voice":
             stop when patch_error(patch) != ""
             local id = "midi-" + ev.note
-            if !sequence_playing and len(keys(held_notes)) == 0:
+            if !sequence_playing:
                 audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
+            if held_notes[id] != null:
+                audio.preview.release(id)
             local voice = compile_patch(patch, compile_voice_fx(effects))
             local vel = clamp(to_number(ev.velocity, 1), 0.1, 1)
             voice.volume = round_to(clamp(voice.volume * (0.25 + 0.75 * vel), 0.01, 0.5), 4)

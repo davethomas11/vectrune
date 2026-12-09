@@ -392,9 +392,13 @@ action openPreset(id):
         if factory_effects[id]:
             effects = deep_clone(factory_effects[id].rack)
             voice_bpm = factory_effects[id].tempo
+        else:
+            effects = deep_clone(default_effects)
     preset_id = id
     layer = 0
     voice_notice = "Ready"
+    if !sequence_playing:
+        audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
     call refreshPreview
     call updateSequence
 
