@@ -120,7 +120,7 @@ view:
                             for step in step_columns:
                                 button .step-cell {.is-sharp when r.sharp} {.is-beat when step % 4 == 0} style="grid-row: {r.row}; grid-column: {step + 2};" id="piano-step-{r.midi}-{step}" type=button aria-label="{r.label}, step {step + 1}" tabindex="{piano_focus == 'piano-step-' + r.midi + '-' + step ? 0 : -1}" click="togglePiano(r.midi, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="movePianoCell(r.midi, step, event.key)"
                         for bar in piano_note_bars:
-                            div .piano-note-bar style="grid-row: {bar.row}; grid-column: {bar.col} / span {bar.dur};":
+                            div .piano-note-bar style="grid-row: {bar.row}; grid-column: {bar.col} / span {bar.dur}; --note-start: {bar.step}; --note-end: {bar.step + bar.dur - 1};":
                                 button .piano-note-body type=button aria-label="Remove {bar.label} at step {bar.step + 1}, {bar.dur} steps" click="removePianoNote(bar.midi, bar.step)":
                                     span .piano-note-label "{bar.label}"
                                 span .piano-note-resize role=slider aria-label="Resize {bar.label} duration" aria-valuemin=1 aria-valuemax=16 aria-valuenow="{bar.dur}" data-capture-pointer=true on_pointerdown="beginNoteResize(bar.midi, bar.step, bar.dur, event.clientX, event.pointerId)" on_pointermove="moveNoteResize(event.clientX, event.pointerId)" on_lostpointercapture="endNoteResize(event.pointerId)" ""

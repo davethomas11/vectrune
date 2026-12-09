@@ -73,7 +73,7 @@ view:
                             button .drum-lane type=button aria-label="Play {pads[row].label}" click="hitPad(row)" "{pads[row].label}"
                             DrumMonitor row="{row}" compact=true
                         for step in drum_step_columns:
-                            button .step-cell .drum-step {.is-beat when step % drum_steps_per_beat == 0} id="drum-step-{row}-{step}" type=button data-drum-kind="{pads[row].kind}" aria-label="{pads[row].label}, step {step + 1}" aria-pressed="{pads[row].steps.includes(step)}" tabindex="{drum_focus == 'drum-step-' + row + '-' + step ? 0 : -1}" click="toggleDrum(row, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="moveDrumCell(row, step, event.key)"
+                            button .step-cell .drum-step {.is-beat when step % drum_steps_per_beat == 0} style="--step-idx: {step};" id="drum-step-{row}-{step}" type=button data-drum-kind="{pads[row].kind}" aria-label="{pads[row].label}, step {step + 1}" aria-pressed="{pads[row].steps.includes(step)}" tabindex="{drum_focus == 'drum-step-' + row + '-' + step ? 0 : -1}" click="toggleDrum(row, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="moveDrumCell(row, step, event.key)"
         details .module .export-module data-preserve-open=true on_toggle="setKitSourceOpen(this.open)":
             summary "Drum kit Rune source"
             div .export-actions:
