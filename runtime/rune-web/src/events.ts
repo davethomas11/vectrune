@@ -112,6 +112,7 @@ export function bindEvent(eventName: string): void {
             localY: bounds ? mouse.clientY - bounds.top : undefined,
             width: bounds?.width, pointerId: mouse.pointerId, button: mouse.button,
             isPrimary: mouse.isPrimary, targetId: (event.target as Element | null)?.id, shiftKey: mouse.shiftKey, key: (event as KeyboardEvent).key,
+            clipboardText: eventName === 'paste' ? ((event as ClipboardEvent).clipboardData?.getData('text/plain') ?? '') : undefined,
           },
         }),
       );

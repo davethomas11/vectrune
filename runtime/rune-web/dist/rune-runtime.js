@@ -23563,13 +23563,31 @@ self.onmessage = (message) => handler.onmessage(message);
   // src/statement.ts
   var previews = /* @__PURE__ */ new WeakMap();
   function browserAction(s, locals) {
-    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|scroll[.]reveal|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
     if (!match) return false;
     const scope = buildScope(locals, s);
     const args = match[5].trim() ? splitTopLevel2(match[5], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
     const context = ctx();
     if (match[3] !== void 0) return runWebLlmAction(match[3], args);
     if (match[4] !== void 0) return runMidiAction(match[4], args);
+    if (match[1] === "clipboard.read_text") {
+      const send = (result) => withContext(context, () => {
+        context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);
+        context.app.render();
+      });
+      if (typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function") {
+        void navigator.clipboard.readText().then(send, () => send(null));
+      } else {
+        send(null);
+      }
+      return true;
+    }
+    if (match[1] === "scroll.into_view") {
+      if (typeof document !== "undefined") requestAnimationFrame(() => {
+        document.getElementById(String(args[0]))?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      return true;
+    }
     if (match[1] === "file.read_text") {
       const input = typeof document === "undefined" ? null : document.getElementById(String(args[0]));
       const file = input && input instanceof HTMLInputElement ? input.files?.[0] : void 0;
@@ -27699,7 +27717,8 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
               isPrimary: mouse.isPrimary,
               targetId: event.target?.id,
               shiftKey: mouse.shiftKey,
-              key: event.key
+              key: event.key,
+              clipboardText: eventName === "paste" ? event.clipboardData?.getData("text/plain") ?? "" : void 0
             }
           })
         );
@@ -27963,6 +27982,7 @@ svg.leaflet-image-layer.leaflet-interactive path {\r
     bindEvent("contextmenu");
     bindEvent("change");
     bindEvent("input");
+    bindEvent("paste");
     bindEvent("toggle");
     bindEvent("keydown");
     bindEvent("pointerdown");

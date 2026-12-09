@@ -290,6 +290,7 @@ export function boot(
   bindEvent('contextmenu');
   bindEvent('change');
   bindEvent('input');
+  bindEvent('paste');
   bindEvent('toggle');
   bindEvent('keydown');
   bindEvent('pointerdown');

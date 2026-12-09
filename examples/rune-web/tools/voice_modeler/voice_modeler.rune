@@ -121,9 +121,10 @@ view:
                 textarea data-voice-code=true readonly=true rows=10 aria-label="Generated Rune source" "{generated_voice}"
                 div .import-panel:
                     label .field:
-                        span "Paste Rune source"
-                        textarea data-voice-import=true rows=5 placeholder="@Voice/name" spellcheck=false on_input="readVoiceSource(this.value)" "{voice_input}"
+                        span "Paste Rune source (auto-imports on paste)"
+                        textarea data-voice-import=true rows=5 placeholder="@Voice/name" spellcheck=false on_paste="onPasteVoice(event.clipboardText)" on_input="readVoiceSource(this.value)" "{voice_input}"
                     div .export-actions:
+                        button .ai-btn .is-small .is-primary type=button data-paste-import-voice=true click="pasteAndImportVoice(true)" "Paste & Import Rune"
                         label .field:
                             span "Or choose a .rune file"
                             input #voice-file data-voice-file=true type=file change="readVoiceFile" accept=".rune,text/plain"
@@ -131,6 +132,9 @@ view:
                             for item, i in voice_choices:
                                 option value="{i}" selected="{voice_import_index == i}" "{item.name}"
                         button type=button data-import-voice=true click="applyVoiceImport" "Import @Voice"
+                        label .ai-toggle:
+                            input type=checkbox data-autoplay-import=true checked="{auto_play_on_import}" change="setAutoPlayOnImport(this.checked)"
+                            span "Auto-play on import"
                     p .roll-help data-import-status=true role=status "{voice_import_notice}"
         VoicePercussionPanel
         footer .rack-footer:
@@ -138,6 +142,11 @@ view:
             span data-rack-range=true "{scope_range}"
         AiMatrixOverlay ai="{ai}" module="ai" label="SYNTHESIZING RUNE VOICE"
         VoiceAiCookbookMeta
+        if import_toast != "":
+            div .import-toast role=status aria-live=polite:
+                span .import-toast-dot aria-hidden=true ""
+                span .import-toast-text "{import_toast}"
+                button .import-toast-close type=button aria-label="Dismiss notification" click="dismissImportToast" "✕"
 
 @Component/VoiceKnob
 props: [title, setting, min, max, step]

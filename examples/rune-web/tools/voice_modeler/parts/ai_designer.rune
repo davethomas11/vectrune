@@ -116,6 +116,13 @@ view:
                     li "Scroll to Rune source → Paste Rune source, paste the code, and click Import @Voice."
             div .ai-guide-actions:
                 button .ai-btn .is-small type=button click="copyAiCookbook" "Copy AI cookbook prompt"
+                if target == "drum":
+                    button .ai-btn .is-small .is-primary type=button click="pasteAndImportKit(false)" "Paste & Import Rune"
+                else:
+                    button .ai-btn .is-small .is-primary type=button click="pasteAndImportVoice(false)" "Paste & Import Rune"
+                label .ai-toggle:
+                    input type=checkbox checked="{auto_play_on_import}" change="setAutoPlayOnImport(this.checked)"
+                    span "Auto-play on import"
 
 @Component/VoiceAiCookbookMeta
 view:

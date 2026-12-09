@@ -175,7 +175,48 @@ rules:
 
     .ai-guide-actions:
         display = flex
+        flex-wrap = wrap
+        align-items = center
         gap = 8px
+
+    .import-toast:
+        position = fixed
+        right = 18px
+        bottom = 18px
+        z-index = 120
+        display = inline-flex
+        align-items = center
+        gap = 10px
+        max-width = min(460px, 92vw)
+        padding = 10px 14px
+        border-radius = 10px
+        background = #162124
+        border = 1px solid {mint / 65%}
+        box-shadow = 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 18px {mint / 20%}
+        color = {ink}
+        font-size = 0.84rem
+        font-weight = 600
+
+    .import-toast-dot:
+        width = 8px
+        height = 8px
+        border-radius = 999px
+        background = {mint}
+        box-shadow = 0 0 8px {mint}
+        flex-shrink = 0
+
+    .import-toast-close:
+        padding = 2px 6px
+        border = 1px solid transparent
+        border-radius = 5px
+        background = transparent
+        color = {muted}
+        font-size = 0.78rem
+        cursor = pointer
+
+    .import-toast-close:hover:
+        color = {ink}
+        border-color = {seam}
 
     .ai-cookbook-meta:
         position = absolute

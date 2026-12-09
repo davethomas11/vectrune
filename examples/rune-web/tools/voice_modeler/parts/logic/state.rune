@@ -41,6 +41,11 @@ state:
     voice_import_index = 0
     voice_import_notice = ""
     voice_file_request = 0
+    auto_play_on_import = true
+    import_toast = ""
+    paste_debounce_source = ""
+    paste_debounce_kind = ""
+    import_preview_ticks = 0
     kit_name = "machine_kit"
     pattern_name = ""
     kit_bpm = 112

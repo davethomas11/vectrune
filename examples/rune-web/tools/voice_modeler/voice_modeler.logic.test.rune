@@ -173,3 +173,25 @@ run:
     invoke switchTab ["percussion", false]
     invoke midi.onNoteOn [37, 0.9, 1, "MPK Mini"]
     assert state.pad_index == 1
+
+@Test/VoiceModeler/PasteImportLoadsMusicMelodyAndToast
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    invoke handleVoiceClipboard [null, true]
+    assert state.voice_import_notice contains "Clipboard access denied"
+    invoke setAutoPlayOnImport false
+    invoke handleVoiceClipboard ["@Voice/koto_guzheng_clean\nvolume = 0.28\nenvelope = {\"attack\":0.005,\"decay\":0.35,\"sustain\":0.1,\"release\":0.6}\nlayers:\n    oscillator triangle level=0.8 ratio=1 detune=0\n\n@AudioEffects/koto_fx\nreverb = {\"decay\":2.4,\"pre_delay\":0.01,\"reverse\":false,\"filter\":8000,\"wet\":0.3}\n\n@Music/koto_preview\ntempo = 96\nbars = 1\ninstruments = {\"lead\":\"voice:koto_guzheng_clean\"}\neffects = \"koto_fx\"\nlead:\n    D4:2 E4:2 G4:4 A4:4 C5:4\n", true]
+    assert state.voice_name == "koto_guzheng_clean"
+    assert state.voice_bpm == 96
+    assert state.effects.reverb.enabled == true
+    assert state.piano_steps[0][0] == 2
+    assert state.piano_steps[2][0] == 4
+    assert state.piano_steps[4][0] == 7
+    assert state.piano_steps[8][0] == 9
+    assert state.piano_steps[12][0] == 12
+    assert state.import_toast == "Imported koto_guzheng_clean + effects + melody"
+    invoke dismissImportToast
+    assert state.import_toast == ""

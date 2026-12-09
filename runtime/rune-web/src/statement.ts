@@ -28,13 +28,31 @@ import { callableName, moduleState } from './modular';
 const previews = new WeakMap<RuneApp, AudioPreview>();
 
 function browserAction(s: string, locals: Record<string, unknown>): boolean {
-  const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|scroll[.]reveal|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+  const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
   if (!match) return false;
   const scope = buildScope(locals, s);
   const args = match[5].trim() ? splitTopLevel(match[5], ',').map(arg => evaluateExpression(arg, scope)) : [];
   const context = ctx();
   if (match[3] !== undefined) return runWebLlmAction(match[3], args);
   if (match[4] !== undefined) return runMidiAction(match[4], args);
+  if (match[1] === 'clipboard.read_text') {
+    const send = (result: string | null) => withContext(context, () => {
+      context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);
+      context.app.render();
+    });
+    if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function') {
+      void navigator.clipboard.readText().then(send, () => send(null));
+    } else {
+      send(null);
+    }
+    return true;
+  }
+  if (match[1] === 'scroll.into_view') {
+    if (typeof document !== 'undefined') requestAnimationFrame(() => {
+      document.getElementById(String(args[0]))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return true;
+  }
   if (match[1] === 'file.read_text') {
     const input = typeof document === 'undefined' ? null : document.getElementById(String(args[0]));
     const file = input && input instanceof HTMLInputElement ? input.files?.[0] : undefined;
