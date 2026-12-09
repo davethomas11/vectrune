@@ -94,11 +94,6 @@ view:
                             button type=button data-octave=down disabled="{piano_octave <= 2}" click="shiftOctave(-1)" "Oct −"
                             span .roll-octave-badge "C{piano_octave}–C{piano_octave + 1}"
                             button type=button data-octave=up disabled="{piano_octave >= 5}" click="shiftOctave(1)" "Oct +"
-                        div .roll-len-group role=group aria-label="Note length":
-                            button {.is-active when piano_note_len == 1} type=button click="setNoteLength(1)" "1/16"
-                            button {.is-active when piano_note_len == 2} type=button click="setNoteLength(2)" "1/8"
-                            button {.is-active when piano_note_len == 4} type=button click="setNoteLength(4)" "1/4"
-                            button {.is-active when piano_note_len == 8} type=button click="setNoteLength(8)" "1/2"
                         button .play type=button data-transport=play click="toggleSequence" aria-pressed="{sequence_playing and mode == 'voice'}" "{sequence_playing and mode == 'voice' ? '❚❚ Pause' : '▶ Play'}"
                         button type=button data-transport=stop click="stopSequence" "■ Stop"
                         label .bpm-field:
@@ -111,14 +106,19 @@ view:
                         div .sequence-playhead aria-hidden=true
                         span .beat-corner
                         for step in step_columns:
-                            span .beat-number "{step_labels[step]}"
-                        for note in piano_rows:
-                            button #piano-key-{note} .piano-key {.is-sharp when piano_is_sharp(note)} {.is-octave-c when note % 12 == 0} {.is-playing when values(held_notes).includes(note)} type=button aria-label="Play {piano_label(note)}" on_pointerdown="pressPiano(note, 'pointer-' + note)" on_pointerup="releasePiano('pointer-' + note)" on_pointerleave="releasePiano('pointer-' + note)" on_pointercancel="releasePiano('pointer-' + note)":
-                                span "{piano_label(note)}"
-                                if piano_key_hint(note, piano_octave) != "":
-                                    kbd "{piano_key_hint(note, piano_octave)}"
+                            span .beat-number style="grid-row: 1; grid-column: {step + 2};" "{step_labels[step]}"
+                        for r in piano_row_meta:
+                            button #piano-key-{r.midi} .piano-key {.is-sharp when r.sharp} {.is-octave-c when r.is_c} {.is-playing when values(held_notes).includes(r.midi)} style="grid-row: {r.row}; grid-column: 1;" type=button aria-label="Play {r.label}" on_pointerdown="pressPiano(r.midi, 'pointer-' + r.midi)" on_pointerup="releasePiano('pointer-' + r.midi)" on_pointerleave="releasePiano('pointer-' + r.midi)" on_pointercancel="releasePiano('pointer-' + r.midi)":
+                                span "{r.label}"
+                                if piano_key_hint(r.midi, piano_octave) != "":
+                                    kbd "{piano_key_hint(r.midi, piano_octave)}"
                             for step in step_columns:
-                                button .step-cell {.is-sharp when piano_is_sharp(note)} {.is-beat when step % 4 == 0} {.is-sustain when step_has_tail(piano_steps, note, step)} id="piano-step-{note}-{step}" type=button aria-label="{piano_label(note)}, step {step + 1}" aria-pressed="{step_has_head(piano_steps, note, step)}" tabindex="{piano_focus == 'piano-step-' + note + '-' + step ? 0 : -1}" click="togglePiano(note, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="movePianoCell(note, step, event.key)"
+                                button .step-cell {.is-sharp when r.sharp} {.is-beat when step % 4 == 0} style="grid-row: {r.row}; grid-column: {step + 2};" id="piano-step-{r.midi}-{step}" type=button aria-label="{r.label}, step {step + 1}" tabindex="{piano_focus == 'piano-step-' + r.midi + '-' + step ? 0 : -1}" click="togglePiano(r.midi, step)" data-handle-keys="ArrowLeft ArrowRight ArrowUp ArrowDown" on_keydown="movePianoCell(r.midi, step, event.key)"
+                        for bar in piano_note_bars:
+                            div .piano-note-bar style="grid-row: {bar.row}; grid-column: {bar.col} / span {bar.dur};":
+                                button .piano-note-body type=button aria-label="Remove {bar.label} at step {bar.step + 1}, {bar.dur} steps" click="removePianoNote(bar.midi, bar.step)":
+                                    span .piano-note-label "{bar.label}"
+                                span .piano-note-resize role=slider aria-label="Resize {bar.label} duration" aria-valuemin=1 aria-valuemax=16 aria-valuenow="{bar.dur}" data-capture-pointer=true on_pointerdown="beginNoteResize(bar.midi, bar.step, bar.dur, event.clientX, event.pointerId)" on_pointermove="moveNoteResize(event.clientX, event.pointerId)" on_lostpointercapture="endNoteResize(event.pointerId)" ""
             details .module .export-module data-preserve-open=true on_toggle="setVoiceSourceOpen(this.open)":
                 summary "Rune source"
                 div .export-actions:

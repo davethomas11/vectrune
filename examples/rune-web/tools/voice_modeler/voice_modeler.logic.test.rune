@@ -201,5 +201,9 @@ run:
     invoke togglePiano [50, 0]
     assert state.piano_steps[0][1].midi == 50
     assert state.piano_steps[0][1].dur == 4
+    invoke beginNoteResize [50, 0, 4, 100, 1]
+    invoke moveNoteResize [172, 1]
+    invoke endNoteResize 1
+    assert state.piano_steps[0][1].dur == 6
     invoke dismissImportToast
     assert state.import_toast == ""

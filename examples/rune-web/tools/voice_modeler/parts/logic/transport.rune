@@ -19,16 +19,16 @@ func piano_key_hint(midi_num, oct):
         return piano_keys.slice(diff, diff + 1)
     return ""
 
-func step_has_head(steps, midi_num, col):
-    local chord = steps[col] ?? []
-    return chord.some(item => note_midi(item) == midi_num)
-
-func step_has_tail(steps, midi_num, col):
-    for s in range(col):
-        local chord = steps[s] ?? []
-        if chord.some(item => note_midi(item) == midi_num and s + note_dur(item) > col):
-            return true
-    return false
+func collect_piano_bars(steps):
+    local bars = []
+    for col in range(len(steps)):
+        local chord = steps[col] ?? []
+        for item in chord:
+            local m = note_midi(item)
+            if m >= 36 and m <= 84:
+                local d = min(note_dur(item), 16 - col)
+                bars.push({"midi": m, "step": col, "dur": d, "row": (84 - m) + 2, "col": col + 2, "label": piano_label(m)})
+    return bars
 
 func audition_voice(midi_num, voice, dur_steps):
     return {"channel": "voice", "pitch": pad_note(clamp(midi_num, 11, 120)), "voice": voice, "steps": dur_steps ?? 1}
@@ -92,6 +92,44 @@ action shiftOctave(delta):
 
 action setNoteLength(steps_len):
     piano_note_len = clamp(to_number(steps_len, 1), 1, 8)
+
+action removePianoNote(midi_num, step):
+    local chord = piano_steps[step] ?? []
+    piano_steps[step] = chord.filter(item => note_midi(item) != midi_num)
+    call updateSequence
+
+action setPianoNoteDur(midi_num, step, next_dur):
+    local dur = clamp(round(next_dur), 1, 16 - step)
+    local chord = piano_steps[step] ?? []
+    local updated = []
+    for item in chord:
+        if note_midi(item) == midi_num:
+            updated.push({"midi": midi_num, "dur": dur})
+        else:
+            updated.push(item)
+    piano_steps[step] = updated
+    for later in range(step + 1, min(16, step + dur)):
+        local row = piano_steps[later] ?? []
+        if row.some(item => note_midi(item) == midi_num):
+            piano_steps[later] = row.filter(item => note_midi(item) != midi_num)
+    call updateSequence
+
+action beginNoteResize(midi_num, step, dur, x, pointer):
+    note_drag = {"midi": midi_num, "step": step, "dur": dur, "x": x, "pointer": pointer}
+
+action moveNoteResize(x, pointer):
+    if note_drag != null and note_drag.pointer == pointer:
+        local delta = round((x - note_drag.x) / 36)
+        local target_dur = clamp(note_drag.dur + delta, 1, 16 - note_drag.step)
+        local chord = piano_steps[note_drag.step] ?? []
+        local cur = chord.find(item => note_midi(item) == note_drag.midi)
+        if cur != null and note_dur(cur) != target_dur:
+            piano_note_len = target_dur
+            call setPianoNoteDur note_drag.midi, note_drag.step, target_dur
+
+action endNoteResize(pointer):
+    if note_drag != null and note_drag.pointer == pointer:
+        note_drag = null
 
 action togglePiano(midi_num, step):
     local chord = piano_steps[step] ?? []
