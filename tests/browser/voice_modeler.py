@@ -221,6 +221,7 @@ def check_presets(page, output):
         };
     """)
     page.goto(output.as_uri())
+    page.get_by_label('Preset').select_option('aurora_pad')
     page.get_by_text('Rune source', exact=True).click()
     preset = page.get_by_label('Preset')
     export = page.get_by_label('Generated Rune source')
@@ -318,6 +319,7 @@ def check_effects(page, output):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(output.as_uri())
+    page.get_by_label('Preset').select_option('aurora_pad')
     page.get_by_text('Rune source', exact=True).click()
     generated = page.get_by_label('Generated Rune source')
     expect(generated).to_have_value(re.compile(r'^@Voice/'))
@@ -462,7 +464,7 @@ def check_percussion(page, output):
     shape = advanced.get_by_label('Source')
     expect(shape).to_have_value('sine')
     shape.select_option('triangle')
-    expect(page.locator('[data-drum-quick] [data-setting="tone"]')).to_be_hidden()
+    expect(page.locator('[data-drum-quick] [data-setting="tone"]')).to_be_visible()
     page.get_by_role('button', name='Duplicate pad').click()
     expect(pad_name).to_have_value('Sub Kick 2')
     expect(shape).to_have_value('triangle')

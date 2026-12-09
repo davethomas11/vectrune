@@ -46,7 +46,7 @@ func make_steps(tab, voice_model, keys_by_step, drum_pads, rack):
             out.push(chord.map(item => audition_voice(note_midi(item), voice, note_dur(item))))
     else:
         local notes = drum_pads.map(pad => audition_pad(pad))
-        for step in step_columns:
+        for step in range(drum_step_count):
             local hits = []
             for pad, index in drum_pads:
                 if pad.steps.includes(step) and patch_error(pad.patch) == "":
@@ -63,7 +63,7 @@ action refreshPreview:
 
 action updateSequence:
     if sequence_playing:
-        audio.preview.steps(make_steps(mode, patch, piano_steps, pads, effects))
+        audio.preview.steps(make_steps(mode, patch, piano_steps, pads, effects), mode == "voice" ? 16 : drum_step_count)
 
 action pressPianoKey(offset, id):
     call pressPiano ((piano_octave + 1) * 12 + offset), id
@@ -188,6 +188,7 @@ action startSequence:
             {
                 "steps": make_steps(mode, patch, piano_steps, pads, effects),
                 "bpm": bpm,
+                "steps_per_bar": mode == "voice" ? 16 : drum_step_count,
                 "effects": rack,
                 "gain": gain,
                 "scope": mode == "voice" ? "voice-scope": "",

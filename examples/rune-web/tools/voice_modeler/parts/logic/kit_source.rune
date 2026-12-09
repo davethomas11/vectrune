@@ -57,12 +57,17 @@ func decode_kit(source, choice):
             ? template.kind
             : (decoded.model.layers[0].source == "noise" ? "noise": "oscillator")
         local label = names[id] ?? (template ? template.label : key)
+        local quick = pad_quick_values(decoded.model)
         items.push(
             {
                 "id": id,
                 "label": label,
                 "kind": kind,
                 "pitch": pitch,
+                "decay": quick.decay,
+                "tone": quick.tone,
+                "snap": quick.snap,
+                "level": quick.level,
                 "patch": decoded.model,
                 "custom": true,
                 "steps": [],
@@ -73,17 +78,29 @@ func decode_kit(source, choice):
         )
     local chosen = ""
     local tempo = 112
+    local subdivision = "1/16"
     if pattern != null:
         if (pattern.kv.meter ?? "4/4") != "4/4":
             return {"error": "The drum sequencer imports one bar in 4/4"}
+        local explicit_sub = pattern.kv.subdivision != null ? ("" + pattern.kv.subdivision).trim().toUpperCase() : ""
+        if explicit_sub != "" and !drum_subdivisions.includes(explicit_sub):
+            return {"error": "Unsupported subdivision: " + explicit_sub + " (use 1/4, 1/8, 1/8T, 1/16, 1/16T, or 1/32)"}
         local lanes = []
         for field in entries(pattern.kv):
-            if field.key != "kit" and field.key != "meter":
+            if field.key != "kit" and field.key != "meter" and field.key != "subdivision":
                 lanes.push(field)
         for field in entries(pattern.series):
             lanes.push({"key": field.key, "value": field.value.join("|")})
         if len(lanes) == 0:
             return {"error": "@Percussion/" + pattern.name + " needs at least one lane"}
+        if explicit_sub != "":
+            subdivision = explicit_sub
+        else:
+            local first_ticks = regex_replace(lanes[0].value, "\\s+", "")
+            local inferred = steps_to_subdivision(len(first_ticks))
+            if inferred != "":
+                subdivision = inferred
+        local expected = drum_subdivision_steps(subdivision)
         local seen = []
         for row in lanes:
             local id = row.key.toLowerCase()
@@ -92,9 +109,12 @@ func decode_kit(source, choice):
                 return {"error": "Unknown or duplicate percussion lane: " + row.key}
             seen.push(id)
             local ticks = regex_replace(row.value, "\\s+", "").toLowerCase()
-            if !regex_match(ticks, "^[.x]{16}$"):
-                return {"error": "Lane " + row.key + " needs one bar of 16 steps (x or .)"}
-            local hits = step_columns.filter(step => ticks.slice(step, step + 1) == "x")
+            if len(ticks) != expected or !regex_match(ticks, "^[.x]+$"):
+                return {"error": "Lane " + row.key + " needs one bar of " + expected + " steps (x or .) for " + subdivision}
+            local hits = []
+            for step in range(expected):
+                if ticks.slice(step, step + 1) == "x":
+                    hits.push(step)
             items[index].steps = hits
             items[index].original_steps = deep_clone(hits)
         local scores = named_sections(source, "music")
@@ -108,7 +128,8 @@ func decode_kit(source, choice):
         "pads": items,
         "name": kit_name,
         "pattern": chosen == kit_name ? "": chosen,
-        "tempo": tempo
+        "tempo": tempo,
+        "subdivision": subdivision
     }
 
 action readKitSource(value):
@@ -176,6 +197,7 @@ action applyKitImportWithOptions(from_drawer, allow_autoplay):
             kit_name = loaded.name
             pattern_name = loaded.pattern
             kit_bpm = loaded.tempo
+            drum_subdivision = loaded.subdivision ?? "1/16"
             restored_beat = true
             call updateMonitoring
             kit_notice = "Imported @Kit/" + kit_name + " with " + len(pads) + (len(pads) == 1 ? " pad" : " pads")

@@ -917,6 +917,62 @@ state:
                     }
                 }
             ]
+        },
+        "koto_guzheng": {
+            "envelope": {"attack": 0.004, "decay": 0.45, "sustain": 0.16, "release": 0.72},
+            "envelopes": {},
+            "filter": {"type": "lowpass", "cutoff": 4200, "q": 0.9, "start": 800, "attack": 0.2, "sweep": false},
+            "vibrato": {"enabled": true, "rate": 4.2, "depth": 5, "delay": 0.28, "attack": 0.35},
+            "fm": {"enabled": false, "ratio": 2, "depth": 1.2, "envelope": {"attack": 0.005, "decay": 0.18, "sustain": 0.05, "release": 0.15}},
+            "volume": 0.28,
+            "layers": [
+                {"source": "triangle", "level": 0.75, "ratio": 1, "detune": 0, "envelope": true, "adsr": {"attack": 0.003, "decay": 0.34, "sustain": 0.08, "release": 0.55}, "filter": {"type": "lowpass", "cutoff": 950, "q": 1.6, "start": 4800, "attack": 0.18, "sweep": true}},
+                {"source": "sawtooth", "level": 0.32, "ratio": 2, "detune": 4, "envelope": true, "adsr": {"attack": 0.002, "decay": 0.16, "sustain": 0.02, "release": 0.14}, "filter": {"type": "bandpass", "cutoff": 2200, "q": 1.8, "start": 800, "attack": 0.2, "sweep": false}},
+                {"source": "sine", "level": 0.24, "ratio": 3, "detune": -3, "envelope": true, "adsr": {"attack": 0.003, "decay": 0.22, "sustain": 0.04, "release": 0.25}, "filter": {"type": "off", "cutoff": 2400, "q": 0.7, "start": 800, "attack": 0.2, "sweep": false}},
+                {"source": "noise", "level": 0.22, "ratio": 1, "detune": 0, "envelope": true, "adsr": {"attack": 0.001, "decay": 0.035, "sustain": 0, "release": 0.02}, "filter": {"type": "highpass", "cutoff": 3800, "q": 1.0, "start": 800, "attack": 0.2, "sweep": false}}
+            ]
+        },
+        "cyberpunk_acid": {
+            "envelope": {"attack": 0.005, "decay": 0.28, "sustain": 0.2, "release": 0.22},
+            "envelopes": {},
+            "filter": {"type": "lowpass", "cutoff": 480, "q": 5.2, "start": 3800, "attack": 0.09, "sweep": true},
+            "vibrato": {"enabled": false, "rate": 4.8, "depth": 8, "delay": 0.2, "attack": 0.3},
+            "fm": {"enabled": true, "ratio": 2, "depth": 1.85, "envelope": {"attack": 0.004, "decay": 0.16, "sustain": 0.05, "release": 0.12}},
+            "volume": 0.3,
+            "layers": [
+                {"source": "sawtooth", "level": 0.8, "ratio": 0.5, "detune": -6, "envelope": false, "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12}, "filter": {"type": "lowpass", "cutoff": 950, "q": 2.6, "start": 800, "attack": 0.2, "sweep": false, "lfo": {"enabled": true, "sync": true, "division": "1/8", "rate": 2, "depth": 1.6, "wave": "sawtooth"}}},
+                {"source": "square", "level": 0.55, "ratio": 0.5, "detune": 7, "envelope": true, "adsr": {"attack": 0.003, "decay": 0.2, "sustain": 0.1, "release": 0.14}, "filter": {"type": "off", "cutoff": 2400, "q": 0.7, "start": 800, "attack": 0.2, "sweep": false}},
+                {"source": "sine", "level": 0.48, "ratio": 0.25, "detune": 0, "envelope": false, "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12}, "filter": {"type": "off", "cutoff": 2400, "q": 0.7, "start": 800, "attack": 0.2, "sweep": false}}
+            ]
+        },
+        "evolving_nebula": {
+            "envelope": {"attack": 0.45, "decay": 0.6, "sustain": 0.82, "release": 1.6},
+            "envelopes": {},
+            "filter": {"type": "lowpass", "cutoff": 2600, "q": 1.1, "start": 480, "attack": 0.65, "sweep": true},
+            "vibrato": {"enabled": true, "rate": 4.2, "depth": 7, "delay": 0.3, "attack": 0.5},
+            "fm": {"enabled": false, "ratio": 2, "depth": 1.5, "envelope": {"attack": 0.01, "decay": 0.24, "sustain": 0.25, "release": 0.18}},
+            "volume": 0.24,
+            "layers": [
+                {"source": "sawtooth", "level": 0.46, "ratio": 1, "detune": -11, "envelope": true, "adsr": {"attack": 0.55, "decay": 0.45, "sustain": 0.85, "release": 1.2}, "filter": {"type": "lowpass", "cutoff": 1200, "q": 1.8, "start": 800, "attack": 0.2, "sweep": false, "lfo": {"enabled": true, "sync": false, "division": "1/4", "rate": 0.35, "depth": 1.4, "wave": "sine"}}},
+                {"source": "sawtooth", "level": 0.46, "ratio": 1, "detune": 11, "envelope": true, "adsr": {"attack": 0.55, "decay": 0.45, "sustain": 0.85, "release": 1.2}, "filter": {"type": "lowpass", "cutoff": 1400, "q": 1.6, "start": 800, "attack": 0.2, "sweep": false, "lfo": {"enabled": true, "sync": false, "division": "1/4", "rate": 0.25, "depth": 1.2, "wave": "triangle"}}},
+                {"source": "sine", "level": 0.48, "ratio": 0.5, "detune": 0, "envelope": false, "adsr": {"attack": 0.01, "decay": 0.08, "sustain": 0.75, "release": 0.12}, "filter": {"type": "off", "cutoff": 2400, "q": 0.7, "start": 800, "attack": 0.2, "sweep": false}},
+                {"source": "triangle", "level": 0.28, "ratio": 1.5, "detune": 5, "envelope": true, "adsr": {"attack": 0.7, "decay": 0.5, "sustain": 0.75, "release": 1.4}, "filter": {"type": "bandpass", "cutoff": 1800, "q": 2.0, "start": 800, "attack": 0.2, "sweep": false, "lfo": {"enabled": true, "sync": true, "division": "1/4", "rate": 1, "depth": 1.1, "wave": "triangle"}}},
+                {"source": "noise", "level": 0.11, "ratio": 1, "detune": 0, "envelope": true, "adsr": {"attack": 0.8, "decay": 0.5, "sustain": 0.6, "release": 1.3}, "filter": {"type": "highpass", "cutoff": 4200, "q": 0.8, "start": 800, "attack": 0.2, "sweep": false}}
+            ]
+        },
+        "crystalline_harp": {
+            "envelope": {"attack": 0.004, "decay": 0.55, "sustain": 0.18, "release": 1.3},
+            "envelopes": {},
+            "filter": {"type": "off", "cutoff": 4000, "q": 0.7, "start": 800, "attack": 0.2, "sweep": false},
+            "vibrato": {"enabled": true, "rate": 5.0, "depth": 5, "delay": 0.35, "attack": 0.4},
+            "fm": {"enabled": true, "ratio": 3.0, "depth": 2.2, "envelope": {"attack": 0.002, "decay": 0.24, "sustain": 0.06, "release": 0.32}},
+            "volume": 0.26,
+            "layers": [
+                {"source": "sine", "level": 0.85, "ratio": 1, "detune": 0, "envelope": true, "adsr": {"attack": 0.003, "decay": 0.32, "sustain": 0.12, "release": 0.9}, "filter": {"type": "off", "cutoff": 2400, "q": 0.7, "start": 800, "attack": 0.2, "sweep": false}},
+                {"source": "triangle", "level": 0.38, "ratio": 2, "detune": 4, "envelope": true, "adsr": {"attack": 0.004, "decay": 0.26, "sustain": 0.08, "release": 0.7}, "filter": {"type": "lowpass", "cutoff": 1400, "q": 1.4, "start": 6000, "attack": 0.22, "sweep": true}},
+                {"source": "sine", "level": 0.22, "ratio": 3, "detune": -5, "envelope": true, "adsr": {"attack": 0.001, "decay": 0.1, "sustain": 0, "release": 0.08}, "filter": {"type": "off", "cutoff": 2400, "q": 0.7, "start": 800, "attack": 0.2, "sweep": false}},
+                {"source": "triangle", "level": 0.2, "ratio": 4, "detune": 6, "envelope": true, "adsr": {"attack": 0.35, "decay": 0.45, "sustain": 0.35, "release": 1.1}, "filter": {"type": "highpass", "cutoff": 2200, "q": 0.9, "start": 800, "attack": 0.2, "sweep": false}}
+            ]
         }
     }
     factory_effects = {
@@ -1045,6 +1101,46 @@ state:
                 }
             },
             "tempo": 140
+        },
+        "koto_guzheng": {
+            "rack": {
+                "filter": {"enabled": false, "type": "lowpass", "cutoff": 4000, "q": 1, "lfo": {"enabled": false, "sync": false, "division": "1/8", "rate": 1, "depth": 1, "wave": "sine"}},
+                "crush": {"enabled": false, "bits": 8, "drive": 0},
+                "chorus": {"enabled": false, "rate": 1.2, "depth": 0.0025, "delay": 0.018, "wet": 0.3},
+                "delay": {"enabled": true, "time": 0.31, "feedback": 0.28, "damping": 3200, "wet": 0.2},
+                "reverb": {"enabled": true, "decay": 2.4, "pre_delay": 0.012, "reverse": false, "filter": 9000, "wet": 0.3}
+            },
+            "tempo": 96
+        },
+        "cyberpunk_acid": {
+            "rack": {
+                "filter": {"enabled": false, "type": "lowpass", "cutoff": 950, "q": 2.8, "lfo": {"enabled": false, "sync": true, "division": "1/8", "rate": 1, "depth": 1.8, "wave": "sawtooth"}},
+                "crush": {"enabled": true, "bits": 10, "drive": 0.42},
+                "chorus": {"enabled": false, "rate": 1.2, "depth": 0.0025, "delay": 0.018, "wet": 0.3},
+                "delay": {"enabled": true, "time": 0.18, "feedback": 0.28, "damping": 2600, "wet": 0.2},
+                "reverb": {"enabled": true, "decay": 1.2, "pre_delay": 0.008, "reverse": false, "filter": 4200, "wet": 0.16}
+            },
+            "tempo": 128
+        },
+        "evolving_nebula": {
+            "rack": {
+                "filter": {"enabled": false, "type": "lowpass", "cutoff": 4000, "q": 1, "lfo": {"enabled": false, "sync": false, "division": "1/8", "rate": 1, "depth": 1, "wave": "sine"}},
+                "crush": {"enabled": false, "bits": 8, "drive": 0},
+                "chorus": {"enabled": true, "rate": 0.85, "depth": 0.0032, "delay": 0.02, "wet": 0.38},
+                "delay": {"enabled": true, "time": 0.38, "feedback": 0.36, "damping": 2400, "wet": 0.22},
+                "reverb": {"enabled": true, "decay": 4.2, "pre_delay": 0.02, "reverse": false, "filter": 8500, "wet": 0.46}
+            },
+            "tempo": 86
+        },
+        "crystalline_harp": {
+            "rack": {
+                "filter": {"enabled": false, "type": "lowpass", "cutoff": 4000, "q": 1, "lfo": {"enabled": false, "sync": false, "division": "1/8", "rate": 1, "depth": 1, "wave": "sine"}},
+                "crush": {"enabled": false, "bits": 8, "drive": 0},
+                "chorus": {"enabled": true, "rate": 1.1, "depth": 0.0022, "delay": 0.016, "wet": 0.26},
+                "delay": {"enabled": true, "time": 0.28, "feedback": 0.34, "damping": 4200, "wet": 0.24},
+                "reverb": {"enabled": true, "decay": 3.2, "pre_delay": 0.015, "reverse": false, "filter": 12000, "wet": 0.36}
+            },
+            "tempo": 104
         }
     }
     default_effects = {
@@ -1087,7 +1183,15 @@ state:
             "q": 0.7,
             "start": 800,
             "attack": 0.2,
-            "sweep": false
+            "sweep": false,
+            "lfo": {
+                "enabled": false,
+                "sync": false,
+                "division": "1/8",
+                "rate": 2,
+                "depth": 1,
+                "wave": "sine"
+            }
         }
     }
     drum_templates = [

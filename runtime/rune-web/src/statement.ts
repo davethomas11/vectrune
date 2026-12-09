@@ -102,7 +102,10 @@ function browserAction(s: string, locals: Record<string, unknown>): boolean {
     case 'hold': preview.hold(String(args[0]), args[1] as Parameters<AudioPreview["hold"]>[1]); break;
     case 'release': preview.release(String(args[0])); break;
     case 'mute': preview.mute(Array.isArray(args[0]) ? args[0].map(String) : []); break;
-    case 'steps': preview.updateSteps(args[0] as Parameters<AudioPreview["updateSteps"]>[0]); break;
+    case 'steps': preview.updateSteps(
+      args[0] as Parameters<AudioPreview["updateSteps"]>[0],
+      args[1] !== undefined ? Number(args[1]) : undefined,
+    ); break;
     case 'play': {
       const action = typeof args[1] === 'string' ? args[1] : undefined;
       preview.play(args[0] as Parameters<AudioPreview["play"]>[0], action ? (step, phase) =>

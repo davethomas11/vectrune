@@ -215,17 +215,7 @@ action voiceFileRead(raw, request):
 action pickVoiceImport(index):
     voice_import_index = to_number(index)
 
-func parse_music_melody(source, voice_name):
-    local sections = rune.parse(source).sections
-    local match_id = "voice:" + voice_name.toLowerCase()
-    local music_sections = sections.filter(section => section.kind.toLowerCase() == "music")
-    local score = music_sections.find(section => values(section.kv.instruments ?? {}).some(value => value.toLowerCase() == match_id))
-    if score == null and len(music_sections) > 0:
-        score = music_sections[0]
-    if score == null:
-        return {"has_melody": false, "steps": [], "tempo": null}
-    local tempo = score.kv.tempo ?? score.kv.bpm
-    local lines = score.series.lead ?? score.series.melody ?? []
+func parse_melody_lines(lines):
     local grid = step_columns.map(step => [])
     local cursor = 0
     local note_count = 0
@@ -255,7 +245,21 @@ func parse_music_melody(source, voice_name):
                         note_count += 1
                 cursor += dur
     local target_oct = note_count > 0 ? clamp(floor(min_midi / 12) - 1, 2, 5) : null
-    return {"has_melody": note_count > 0, "steps": grid, "tempo": tempo, "octave": target_oct}
+    return {"has_melody": note_count > 0, "steps": grid, "octave": target_oct}
+
+func parse_music_melody(source, voice_name):
+    local sections = rune.parse(source).sections
+    local match_id = "voice:" + voice_name.toLowerCase()
+    local music_sections = sections.filter(section => section.kind.toLowerCase() == "music")
+    local score = music_sections.find(section => values(section.kv.instruments ?? {}).some(value => value.toLowerCase() == match_id))
+    if score == null and len(music_sections) > 0:
+        score = music_sections[0]
+    if score == null:
+        return {"has_melody": false, "steps": [], "tempo": null, "octave": null}
+    local tempo = score.kv.tempo ?? score.kv.bpm
+    local lines = score.series.lead ?? score.series.melody ?? []
+    local parsed = parse_melody_lines(lines)
+    return {"has_melody": parsed.has_melody, "steps": parsed.steps, "tempo": tempo, "octave": parsed.octave}
 
 func has_rune_import_header(text):
     local lower = (text ?? "").toLowerCase()
@@ -267,18 +271,9 @@ action setAutoPlayOnImport(enabled):
 action dismissImportToast:
     import_toast = ""
 
-action tickImportPreview:
-    import_preview_ticks -= 1
-    if import_preview_ticks <= 0:
-        stop-timer
-        call stopSequence
-
 action triggerImportPreview(bpm):
     if auto_play_on_import:
         call startSequence
-        local bar_ms = round(240000 / clamp(to_number(bpm, 112), 40, 240))
-        import_preview_ticks = max(1, round(bar_ms / 100))
-        start-timer tickImportPreview 100ms
 
 action pasteAndImportVoice(from_drawer):
     clipboard.read_text("handleVoiceClipboard", from_drawer)

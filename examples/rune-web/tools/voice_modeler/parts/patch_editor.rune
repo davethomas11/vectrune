@@ -27,16 +27,61 @@ view:
                             VoiceKnob title="Ratio" setting="layer.ratio" min="0.125" max="16" step="0.001"
                             VoiceKnob title="Detune" setting="layer.detune" min="-100" max="100" step="1"
                     details .layer-mods id="{fm_id + '-layer-mods'}" memo="{json.stringify(layer_details(edit_patch.layers, layer))}" data-preserve-open=true:
-                        summary "Layer envelope & filter"
-                        label .check:
-                            input type=checkbox data-setting=layer.envelope checked="{setting_value(edit_patch, 'layer.envelope', layer) == true}" change="editSetting('layer.envelope', this.checked)"
-                            span "Use layer envelope"
-                        div .knobs:
-                            VoiceKnob title="Attack" setting="layer.adsr.attack" min="0" max="5" step="0.001"
-                            VoiceKnob title="Decay" setting="layer.adsr.decay" min="0" max="5" step="0.001"
-                            VoiceKnob title="Sustain" setting="layer.adsr.sustain" min="0" max="1" step="0.01"
-                            VoiceKnob title="Release" setting="layer.adsr.release" min="0" max="5" step="0.001"
-                        VoiceFilter title="Layer filter" prefix="layer.filter"
+                        summary "Advanced layer settings (envelope, filter, LFO)"
+                        div .layer-adv-grid:
+                            div .layer-adv-group:
+                                div .layer-adv-head:
+                                    label .check:
+                                        input type=checkbox data-setting=layer.envelope checked="{setting_value(edit_patch, 'layer.envelope', layer) == true}" change="editSetting('layer.envelope', this.checked)"
+                                        span "Pre-group layer envelope"
+                                    div .layer-env-presets role=group aria-label="Layer envelope presets":
+                                        button type=button click="applyLayerEnvPreset('pluck')" "Pluck"
+                                        button type=button click="applyLayerEnvPreset('transient')" "Transient"
+                                        button type=button click="applyLayerEnvPreset('swell')" "Swell"
+                                        button type=button click="applyLayerEnvPreset('pad')" "Pad"
+                                        button type=button click="applyLayerEnvPreset('sustain')" "Sustained"
+                                div .knobs:
+                                    VoiceKnob title="Attack" setting="layer.adsr.attack" min="0" max="5" step="0.001"
+                                    VoiceKnob title="Decay" setting="layer.adsr.decay" min="0" max="5" step="0.001"
+                                    VoiceKnob title="Sustain" setting="layer.adsr.sustain" min="0" max="1" step="0.01"
+                                    VoiceKnob title="Release" setting="layer.adsr.release" min="0" max="5" step="0.001"
+                            div .layer-adv-group:
+                                VoiceFilter title="Layer filter" prefix="layer.filter"
+                                label .check:
+                                    input type=checkbox data-setting=layer.filter.sweep checked="{setting_value(edit_patch, 'layer.filter.sweep', layer) == true}" disabled="{setting_disabled(edit_patch, 'layer.filter.sweep', layer)}" change="editSetting('layer.filter.sweep', this.checked)"
+                                    span "Sweep layer cutoff"
+                                div .knobs:
+                                    VoiceKnob title="Start" setting="layer.filter.start" min="20" max="20000" step="1"
+                                    VoiceKnob title="Sweep time" setting="layer.filter.attack" min="0" max="5" step="0.001"
+                            div .layer-adv-group:
+                                div .layer-adv-head:
+                                    label .check:
+                                        input type=checkbox role=switch data-setting=layer.filter.lfo.enabled checked="{setting_value(edit_patch, 'layer.filter.lfo.enabled', layer) == true}" disabled="{setting_disabled(edit_patch, 'layer.filter.lfo.enabled', layer)}" change="editSetting('layer.filter.lfo.enabled', this.checked)"
+                                        span "Layer filter LFO"
+                                    label .check:
+                                        input type=checkbox role=switch data-setting=layer.filter.lfo.sync checked="{setting_value(edit_patch, 'layer.filter.lfo.sync', layer) == true}" disabled="{setting_disabled(edit_patch, 'layer.filter.lfo.sync', layer)}" change="editSetting('layer.filter.lfo.sync', this.checked)"
+                                        span "Tempo sync"
+                                div .layer-lfo-row:
+                                    label .field:
+                                        span "Wave"
+                                        select data-setting=layer.filter.lfo.wave disabled="{setting_disabled(edit_patch, 'layer.filter.lfo.wave', layer)}" change="editSetting('layer.filter.lfo.wave', this.value)":
+                                            option value=sine selected="{setting_value(edit_patch, 'layer.filter.lfo.wave', layer) == 'sine'}" "Sine"
+                                            option value=triangle selected="{setting_value(edit_patch, 'layer.filter.lfo.wave', layer) == 'triangle'}" "Triangle"
+                                            option value=square selected="{setting_value(edit_patch, 'layer.filter.lfo.wave', layer) == 'square'}" "Square"
+                                            option value=sawtooth selected="{setting_value(edit_patch, 'layer.filter.lfo.wave', layer) == 'sawtooth'}" "Saw"
+                                    label .field hidden="{setting_value(edit_patch, 'layer.filter.lfo.sync', layer) != true}":
+                                        span "Division"
+                                        select data-setting=layer.filter.lfo.division disabled="{setting_disabled(edit_patch, 'layer.filter.lfo.division', layer)}" change="editSetting('layer.filter.lfo.division', this.value)":
+                                            option value="1/1" selected="{setting_value(edit_patch, 'layer.filter.lfo.division', layer) == '1/1'}" "1/1"
+                                            option value="1/2" selected="{setting_value(edit_patch, 'layer.filter.lfo.division', layer) == '1/2'}" "1/2"
+                                            option value="1/4" selected="{setting_value(edit_patch, 'layer.filter.lfo.division', layer) == '1/4'}" "1/4"
+                                            option value="1/8" selected="{setting_value(edit_patch, 'layer.filter.lfo.division', layer) == '1/8'}" "1/8"
+                                            option value="1/8T" selected="{setting_value(edit_patch, 'layer.filter.lfo.division', layer) == '1/8T'}" "1/8T"
+                                            option value="1/16" selected="{setting_value(edit_patch, 'layer.filter.lfo.division', layer) == '1/16'}" "1/16"
+                                div .knobs:
+                                    div hidden="{setting_value(edit_patch, 'layer.filter.lfo.sync', layer) == true}":
+                                        VoiceKnob title="LFO rate" setting="layer.filter.lfo.rate" min="0.1" max="20" step="0.1"
+                                    VoiceKnob title="LFO depth" setting="layer.filter.lfo.depth" min="0" max="4" step="0.05"
                 section .module id="{fm_id + '-envelope'}" memo="{json.stringify([ready, edit_patch.envelope])}":
                     header .module-head:
                         h2 "Amplitude"

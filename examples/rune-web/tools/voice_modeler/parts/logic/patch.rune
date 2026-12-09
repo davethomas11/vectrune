@@ -14,12 +14,20 @@ func field_root(model, path, index):
         return model.layers[index]
     return model
 
+func default_layer_lfo():
+    return {"enabled": false, "sync": false, "division": "1/8", "rate": 2, "depth": 1, "wave": "sine"}
+
 func setting_value(model, setting, index):
     local path = setting.split(".")
     local value = field_root(model, path, index)
     local start = path[0] == "layer" ? 1 : 0
     for key in path.slice(start):
-        value = value[key]
+        if value == null:
+            return null
+        if key == "lfo" and value.lfo == null:
+            value = default_layer_lfo()
+        else:
+            value = value[key]
     return value
 
 func setting_disabled(model, setting, index):
@@ -31,7 +39,12 @@ func setting_disabled(model, setting, index):
         if path[1] == "adsr":
             return !item.envelope
         if path[1] == "filter" and path[2] != "type":
-            return item.filter.type == "off"
+            if item.filter.type == "off":
+                return true
+            if path[2] == "start" or path[2] == "attack":
+                return !item.filter.sweep
+            if path[2] == "lfo" and path[3] != "enabled":
+                return !((item.filter.lfo ?? {}).enabled == true)
     if path[0] == "filter" and path[1] != "type":
         return model.filter.type == "off" or ((path[1] == "start" or path[1] == "attack") and !model.filter.sweep)
     if path[0] == "vibrato" and path[1] != "enabled":
@@ -96,12 +109,22 @@ func compile_layer(item):
         ? {"kind": "noise", "level": item.level, "ratio": 1, "detune": 0}
         : {"kind": "oscillator", "wave": item.source, "ratio": item.ratio, "detune": item.detune, "level": item.level}
     if item.filter.type != "off":
-        voice_layer.filter = {
+        local flt = {
             "type": item.filter.type,
             "cutoff": item.filter.cutoff,
             "q": item.filter.q,
-            "attack": 0
+            "attack": item.filter.sweep ? (item.filter.attack ?? 0) : 0
         }
+        if item.filter.sweep:
+            flt.start = item.filter.start ?? 800
+        local lfo = item.filter.lfo
+        if lfo != null and lfo.enabled == true:
+            flt.lfo = {"depth": lfo.depth ?? 1, "wave": lfo.wave ?? "sine"}
+            if lfo.sync == true:
+                flt.lfo.division = lfo.division ?? "1/8"
+            else:
+                flt.lfo.rate = lfo.rate ?? 2
+        voice_layer.filter = flt
     return voice_layer
 
 func format_voice(id, model, local_effects):
@@ -138,11 +161,16 @@ func edit_model(model, index, setting, value):
     local field = parts[0]
     local sub = parts[1]
     local leaf = parts[2]
+    local deep = parts[3]
     if field == "layer":
         if len(parts) == 2:
             copy.layers[index][sub] = value
         if len(parts) == 3:
             copy.layers[index][sub][leaf] = value
+        if len(parts) == 4:
+            if copy.layers[index][sub][leaf] == null:
+                copy.layers[index][sub][leaf] = default_layer_lfo()
+            copy.layers[index][sub][leaf][deep] = value
     else if setting == "source":
         copy.layers[index].source = value
     else:
@@ -159,7 +187,12 @@ action replaceEdited(model):
         patch = model
         voice_notice = patch_error(patch)
     else:
+        local quick = pad_quick_values(model)
         pads[pad_index].patch = model
+        pads[pad_index].decay = quick.decay
+        pads[pad_index].tone = quick.tone
+        pads[pad_index].snap = quick.snap
+        pads[pad_index].level = quick.level
         pads[pad_index].custom = true
         voice_notice = patch_error(model)
     call refreshKnobAudio false
@@ -167,6 +200,21 @@ action replaceEdited(model):
 action editSetting(setting, value):
     local model = mode == "voice" ? patch : pads[pad_index].patch
     call replaceEdited edit_model(model, layer, setting, value)
+
+action applyLayerEnvPreset(kind):
+    local presets = {
+        "pluck": {"attack": 0.003, "decay": 0.22, "sustain": 0.04, "release": 0.18},
+        "transient": {"attack": 0.001, "decay": 0.06, "sustain": 0, "release": 0.04},
+        "swell": {"attack": 0.55, "decay": 0.4, "sustain": 0.85, "release": 0.9},
+        "pad": {"attack": 0.35, "decay": 0.5, "sustain": 0.78, "release": 1.2},
+        "sustain": {"attack": 0.01, "decay": 0.12, "sustain": 0.92, "release": 0.2}
+    }
+    local chosen = presets[kind]
+    stop when chosen == null
+    local copy = deep_clone(mode == "voice" ? patch : pads[pad_index].patch)
+    copy.layers[layer].envelope = true
+    copy.layers[layer].adsr = deep_clone(chosen)
+    call replaceEdited copy
 
 action selectLayer(index, should_focus):
     layer = index

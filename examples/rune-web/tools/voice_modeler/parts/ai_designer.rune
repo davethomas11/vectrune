@@ -21,9 +21,13 @@ view:
                     button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiIdea('Lo-fi bitcrushed electric keys with warm tape delay and reverb')" "Lo-fi keys"
                     button .ai-idea-chip type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="tryAiIdea('Breathy ambient flute with soft noise, vibrato, and gentle reverb')" "Breathy flute"
             div .ai-designer-options:
-                label .ai-toggle:
-                    input type=checkbox checked="{ai_include_effects}" change="toggleAiIncludeEffects(this.checked)"
-                    span "Include effects rack in generation"
+                div .ai-options-toggles:
+                    label .ai-toggle:
+                        input type=checkbox checked="{ai_include_effects}" change="toggleAiIncludeEffects(this.checked)"
+                        span "Include effects rack"
+                    label .ai-toggle:
+                        input type=checkbox data-ai-include-melody=true checked="{ai_include_melody}" change="toggleAiIncludeMelody(this.checked)"
+                        span "Update piano roll melody"
                 button .ai-btn .is-small .is-ghost type=button click="resetEffects" "Reset effects"
             div .ai-designer-composer:
                 textarea .ai-input rows=2 placeholder="Describe a sound (e.g. 'shimmering detuned pad with slow filter sweep') — Enter to generate" disabled="{ai.status == 'unsupported'}" data-handle-keys="Enter" on_keydown="aiPromptKey(event.key, event.shiftKey)" on_input="ai.setPrompt(this.value)" "{ai.prompt}"

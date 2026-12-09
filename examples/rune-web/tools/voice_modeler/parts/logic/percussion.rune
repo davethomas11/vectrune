@@ -15,9 +15,41 @@ func note_pitch(note):
     local letters = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
     return (to_number(match[3]) + 1) * 12 + letters[match[1]] + (match[2] == "#" ? 1 : (match[2] == "B" ? -1 : 0))
 
-func format_kit(name, pattern, items, bpm):
+func drum_subdivision_steps(sub):
+    local key = (sub ?? "1/16").trim().toUpperCase()
+    local table = {"1/4": 4, "1/8": 8, "1/8T": 12, "1/16": 16, "1/16T": 24, "1/32": 32}
+    return table[key] ?? 16
+
+func steps_to_subdivision(count):
+    local table = {"4": "1/4", "8": "1/8", "12": "1/8T", "16": "1/16", "24": "1/16T", "32": "1/32"}
+    return table["" + count] ?? ""
+
+func make_drum_step_labels(count):
+    local per_beat = max(1, floor(count / 4))
+    local out = []
+    for i in range(count):
+        if i % per_beat == 0:
+            out.push("" + (floor(i / per_beat) + 1))
+        else:
+            out.push("·")
+    return out
+
+func rescale_drum_steps(steps, old_count, new_count):
+    if old_count == new_count:
+        return deep_clone(steps)
+    local out = []
+    for step in steps:
+        local mapped = clamp(round(step * new_count / old_count), 0, new_count - 1)
+        if !out.includes(mapped):
+            out.push(mapped)
+    return out
+
+func format_kit(name, pattern, items, bpm, subdivision):
     if len(items) == 0 or items.some(pad => patch_error(pad.patch) != ""):
         return ""
+    local sub = (subdivision ?? "1/16").trim().toUpperCase()
+    local count = drum_subdivision_steps(sub)
+    local per_beat = max(1, floor(count / 4))
     local voices = []
     local mapping = []
     local names = {}
@@ -30,15 +62,21 @@ func format_kit(name, pattern, items, bpm):
         mapping.push(pad.id + " = " + json.stringify({"voice": instrument, "note": pad_note(pad.pitch)}))
         if len(pad.steps) > 0:
             local ticks = ""
-            for step in step_columns:
-                if step > 0 and step % 4 == 0:
+            for step in range(count):
+                if step > 0 and step % per_beat == 0:
                     ticks += " "
                 ticks += pad.steps.includes(step) ? "x" : "."
             lanes.push(pad.id + " = " + json.stringify(ticks))
     if len(lanes) == 0:
-        lanes.push(items[0].id + ' = ".... .... .... ...."')
+        local empty_bar = ""
+        for step in range(count):
+            if step > 0 and step % per_beat == 0:
+                empty_bar += " "
+            empty_bar += "."
+        lanes.push(items[0].id + " = " + json.stringify(empty_bar))
     local kit = "@Kit/" + name + "\n# Voice Modeler pad names " + json.stringify(names) + "\n" + mapping.join("\n") + "\n"
-    local beat = "@Percussion/" + use_pattern + "\nkit = " + json.stringify(name) + "\n" + lanes.join("\n") + "\n"
+    local sub_line = sub != "1/16" ? ("subdivision = " + json.stringify(sub) + "\n") : ""
+    local beat = "@Percussion/" + use_pattern + "\nkit = " + json.stringify(name) + "\n" + sub_line + lanes.join("\n") + "\n"
     local score = "@Music/" + replace_all(name, "/", "_") + "\ntempo = " + bpm + "\nbars = 1\nloop = true\nvolume = 0.25\npercussion = " + json.stringify("pattern:" + use_pattern) + "\n"
     return voices.join("\n") + "\n" + kit + "\n" + beat + "\n" + score
 
@@ -87,7 +125,7 @@ func free_label(items, label, base, skip):
 
 func slug_pad(label):
     local slug = replace_all(section_name(label), "/", "_")
-    return slug == "kit" or slug == "meter" ? "pad_" + slug : slug
+    return slug == "kit" or slug == "meter" or slug == "subdivision" ? "pad_" + slug : slug
 
 action renamePad(value):
     local label = value.trim()
@@ -164,6 +202,18 @@ action fillDrums(restore):
         pads[index].steps = restore ? deep_clone(pad.original_steps) : []
     call updateSequence
 
+action setDrumSubdivision(sub):
+    local next = (sub ?? "1/16").trim().toUpperCase()
+    stop when !drum_subdivisions.includes(next) or next == drum_subdivision
+    local old_count = drum_subdivision_steps(drum_subdivision)
+    local new_count = drum_subdivision_steps(next)
+    for pad, index in pads:
+        pads[index].steps = rescale_drum_steps(pad.steps, old_count, new_count)
+        pads[index].original_steps = rescale_drum_steps(pad.original_steps, old_count, new_count)
+    drum_subdivision = next
+    drum_focus = "drum-step-0-0"
+    call updateSequence
+
 action moveDrumCell(row, step, key):
     local lane = row
     local tick = step
@@ -176,8 +226,27 @@ action moveDrumCell(row, step, key):
     if key == "ArrowDown":
         lane += 1
     if lane != row or tick != step:
-        drum_focus = "drum-step-" + clamp(lane, 0, len(pads) - 1) + "-" + clamp(tick, 0, 15)
+        drum_focus = "drum-step-" + clamp(lane, 0, len(pads) - 1) + "-" + clamp(tick, 0, drum_step_count - 1)
         focus(drum_focus)
+
+func pad_quick_values(model):
+    local env = (model ?? {}).envelope ?? {}
+    local flt = (model ?? {}).filter ?? {}
+    local layers = (model ?? {}).layers ?? []
+    local noise_layer = layers.find(item => item.source == "noise")
+    local snap_val = noise_layer != null
+        ? clamp(to_number(noise_layer.level, 0.5), 0, 1)
+        : (len(layers) > 1 ? clamp(to_number(layers[1].level, 0.4), 0, 1) : clamp((to_number(flt.q, 0.9) - 0.7) / 3.5, 0, 1))
+    local decay_val = clamp(max(to_number(env.decay, 0.2), to_number(env.release, 0.08)), 0.02, 1.4)
+    local tone_val = flt.type != null and flt.type != "off"
+        ? clamp(to_number(flt.cutoff, 2400), 20, 20000)
+        : 12000
+    return {
+        "decay": round_to(decay_val, 2),
+        "tone": round(tone_val),
+        "snap": round_to(snap_val, 2),
+        "level": clamp(to_number((model ?? {}).volume, 0.28), 0, 0.5)
+    }
 
 action setPadKnob(setting, value):
     pads[pad_index][setting] = value
@@ -186,6 +255,23 @@ action setPadKnob(setting, value):
         if pad.custom:
             if setting == "level":
                 pads[pad_index].patch.volume = value
+            else if setting == "decay":
+                pads[pad_index].patch.envelope.decay = value
+                pads[pad_index].patch.envelope.release = round_to(clamp(value * 0.55, 0.02, 1.4), 3)
+            else if setting == "tone":
+                if pads[pad_index].patch.filter.type == "off":
+                    pads[pad_index].patch.filter.type = "lowpass"
+                    pads[pad_index].patch.filter.q = 0.9
+                pads[pad_index].patch.filter.cutoff = value
+            else if setting == "snap":
+                local layers = pads[pad_index].patch.layers
+                local noise_idx = layers.findIndex(item => item.source == "noise")
+                if noise_idx >= 0:
+                    pads[pad_index].patch.layers[noise_idx].level = value
+                else if len(layers) > 1:
+                    pads[pad_index].patch.layers[1].level = value
+                else:
+                    pads[pad_index].patch.filter.q = round_to(0.7 + value * 3.5, 2)
         else:
             pads[pad_index].patch = quick_patch(pad)
     call refreshKnobAudio false

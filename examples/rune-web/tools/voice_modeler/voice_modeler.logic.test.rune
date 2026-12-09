@@ -8,7 +8,9 @@ setup:
     invoke init
 run:
     invoke setVoiceSourceOpen true
-    assert state.patch.layers.length == 3
+    assert state.preset_id == "koto_guzheng"
+    assert state.patch.layers.length == 4
+    assert state.effects.reverb.enabled == true
     invoke renameVoice "Midnight Pulse"
     invoke editSetting ["fm.enabled", true]
     invoke editSetting ["fm.ratio", 3]
@@ -57,6 +59,19 @@ run:
     assert state.pads[0].steps[0] == 3
     assert state.pattern_name == "hit"
     assert derived.kit_source contains "@Voice/new/wood"
+    invoke setDrumSubdivision "1/32"
+    assert state.drum_subdivision == "1/32"
+    assert derived.drum_step_count == 32
+    assert state.pads[0].steps[0] == 6
+    assert derived.kit_source contains "subdivision = \"1/32\""
+    invoke readKitSource "@Voice/hat\nlayers:\n    noise level=0.8\n@Kit/trap\nhat = {\"voice\":\"hat\",\"note\":\"G#5\"}\n@Percussion/roll\nkit = trap\nsubdivision = \"1/32\"\nhat = \"x.x.x.x. x.x.xxxx x.x.x.x. xxxx.xxx\"\n"
+    invoke applyKitImport
+    assert state.drum_subdivision == "1/32"
+    assert state.pads[0].steps.length == 21
+    invoke setDrumSubdivision "1/8T"
+    assert state.drum_subdivision == "1/8T"
+    assert derived.drum_step_count == 12
+    assert derived.kit_source contains "subdivision = \"1/8T\""
 
 @Test/VoiceModeler/AiVoiceJsonAppliesAndClampsToRack
 type = logic
@@ -119,6 +134,14 @@ run:
     assert state.pads[1].custom == true
     assert state.pads[1].patch.layers.length == 2
     assert state.pads[1].patch.layers[1].source == "noise"
+    assert state.pads[1].tone == 950
+    assert state.pads[1].snap == 0.85
+    invoke setPadKnob ["tone", 2400]
+    invoke setPadKnob ["decay", 0.35]
+    invoke setPadKnob ["snap", 0.5]
+    assert state.pads[1].patch.filter.cutoff == 2400
+    assert state.pads[1].patch.envelope.decay == 0.35
+    assert state.pads[1].patch.layers[1].level == 0.5
     assert state.ai_drum_notice contains "Crisp AI Snare"
     assert derived.kit_source contains "@Voice/machine_kit/crisp_ai_snare"
 
@@ -207,3 +230,37 @@ run:
     assert state.piano_steps[0][1].dur == 6
     invoke dismissImportToast
     assert state.import_toast == ""
+
+@Test/VoiceModeler/AiMelodyToggleAndLayerAdvancedSettings
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    invoke toggleAiIncludeMelody true
+    invoke ai.onDone ["{\"name\":\"Bass Line\",\"volume\":0.26,\"envelope\":{\"attack\":0.01,\"decay\":0.25,\"sustain\":0.4,\"release\":0.2},\"layers\":[{\"source\":\"sawtooth\",\"level\":0.7,\"ratio\":0.5}],\"effects\":{},\"melody\":\"C3:2 D#3:2 G3:4\"}"]
+    assert state.piano_octave == 3
+    assert state.piano_steps[0][0].midi == 48
+    assert state.piano_steps[0][0].dur == 2
+    assert state.piano_steps[4][0].midi == 55
+    assert state.piano_steps[4][0].dur == 4
+    assert state.ai_voice_notice contains "melody"
+    invoke applyLayerEnvPreset "pluck"
+    assert state.patch.layers[0].envelope == true
+    assert state.patch.layers[0].adsr.attack == 0.003
+    invoke editSetting ["layer.filter.type", "lowpass"]
+    invoke editSetting ["layer.filter.sweep", true]
+    invoke editSetting ["layer.filter.start", 3200]
+    invoke editSetting ["layer.filter.lfo.enabled", true]
+    invoke editSetting ["layer.filter.lfo.sync", true]
+    invoke editSetting ["layer.filter.lfo.division", "1/8"]
+    assert state.patch.layers[0].filter.sweep == true
+    assert state.patch.layers[0].filter.lfo.enabled == true
+    assert state.patch.layers[0].filter.lfo.division == "1/8"
+    invoke openPreset "evolving_nebula"
+    assert state.patch.layers.length == 5
+    assert state.patch.layers[0].filter.lfo.enabled == true
+    assert state.effects.reverb.enabled == true
+    invoke openPreset "koto_guzheng"
+    assert state.patch.layers.length == 4
+    assert state.patch.layers[0].filter.sweep == true

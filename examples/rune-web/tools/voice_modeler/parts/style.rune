@@ -246,15 +246,19 @@ rules:
         border-bottom-color = {mint / 45%}
 
     .piano-note-bar:
+        --note-active = calc(var(--audio-preview-playing, 0) * clamp(0, var(--audio-preview-step, -99) - var(--note-start, 99) + 1, 1) * clamp(0, var(--note-end, -99) - var(--audio-preview-step, -99) + 1, 1))
         position = relative
-        z-index = 2
+        z-index = calc(2 + var(--note-active))
         display = flex
         align-items = stretch
         margin = 1px
         border-radius = 5px
         background = linear-gradient(180deg, {mint}, #45b89a)
         border = 1px solid #b4ffee
-        box-shadow = 0 1px 6px {mint / 35%}
+        box-shadow = 0 0 calc(6px + var(--note-active) * 18px) rgba(116, 227, 196, calc(0.35 + var(--note-active) * 0.65)), inset 0 0 calc(var(--note-active) * 10px) rgba(255, 255, 255, calc(var(--note-active) * 0.78))
+        filter = brightness(calc(1 + var(--note-active) * 0.36))
+        transform = scaleY(calc(1 + var(--note-active) * 0.08))
+        transition = box-shadow 70ms ease, filter 70ms ease, transform 70ms ease
         overflow = hidden
         min-width = 0
 
@@ -357,6 +361,79 @@ rules:
         align-items = center
         justify-content = space-between
         gap = 8px
+
+    .ai-options-toggles:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 14px
+
+    .rack-instrument:has(.layer-mods[open]):
+        grid-template-columns = repeat(4, minmax(0, 1fr))
+
+    .layers-module:has(.layer-mods[open]):
+        grid-column = 1 / -1
+
+    .layers-module:has(.layer-mods[open]) .layer-bank:
+        grid-template-columns = repeat(auto-fit, minmax(92px, 1fr))
+
+    .layers-module:has(.layer-mods[open]) .layer-edit:
+        grid-template-columns = minmax(140px, 220px) minmax(0, 1fr)
+        align-items = center
+        gap = 12px
+
+    .layer-adv-grid:
+        display = grid
+        grid-template-columns = repeat(3, minmax(0, 1fr))
+        gap = 10px
+        margin-top = 10px
+
+    .layer-adv-group:
+        display = grid
+        align-content = start
+        gap = 8px
+        padding = 10px
+        border = 1px solid {seam}
+        border-radius = 6px
+        background = #1a2124
+
+    .layer-adv-head:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 8px
+
+    .layer-adv-group .check:
+        margin-top = 0
+
+    .layer-adv-group .filter-controls:
+        margin-top = 0
+
+    .layer-env-presets:
+        display = flex
+        flex-wrap = wrap
+        gap = 4px
+
+    .layer-env-presets button:
+        padding = 3px 8px
+        font-size = 0.72rem
+        border-radius = 999px
+        border = 1px solid {seam}
+        background = #141a1d
+        color = {muted}
+
+    .layer-env-presets button:hover:
+        border-color = {mint}
+        color = {mint}
+
+    .layer-lfo-row:
+        display = flex
+        flex-wrap = wrap
+        gap = 8px
+
+    .layer-lfo-row .field:
+        flex = 1 1 90px
 
     .ai-toggle:
         display = inline-flex
@@ -801,12 +878,45 @@ rules:
         grid-template-columns = 130px repeat(16, minmax(20px, 1fr))
         min-width = 480px
 
+    .drum-grid-sizes:
+        display = inline-flex
+        align-items = center
+        gap = 2px
+        padding = 2px 4px
+        border = 1px solid {seam}
+        border-radius = 7px
+        background = #111618
+
+    .drum-grid-label:
+        padding = 0 5px
+        font-family = ui-monospace, monospace
+        font-size = 0.68rem
+        font-weight = 700
+        text-transform = uppercase
+        letter-spacing = 0.06em
+        color = {muted}
+
+    .drum-grid-sizes button:
+        padding = 3px 6px
+        border = 1px solid transparent
+        border-radius = 5px
+        background = transparent
+        color = {muted}
+        font-family = ui-monospace, monospace
+        font-size = 0.7rem
+        font-weight = 700
+
+    .drum-grid-sizes button[aria-pressed=true]:
+        background = {mint / 18%}
+        border-color = {mint / 65%}
+        color = {mint}
+
     .sequence-playhead:
         position = absolute
         top = 0
         bottom = 0
-        left = calc(var(--lane-width) + 2px + (100% - var(--lane-width)) * var(--audio-preview-step, 0) / 16)
-        width = calc((100% - var(--lane-width)) / 16 - 2px)
+        left = calc(var(--lane-width) + 2px + (100% - var(--lane-width)) * var(--audio-preview-step, 0) / var(--drum-steps, 16))
+        width = calc((100% - var(--lane-width)) / var(--drum-steps, 16) - 2px)
         opacity = var(--audio-preview-playing, 0)
         z-index = 2
         pointer-events = none
@@ -952,7 +1062,11 @@ rules:
         height = 27px
 
     .drum-grid .drum-step[aria-pressed=true]:
+        --hit-active = calc(var(--audio-preview-playing, 0) * clamp(0, var(--audio-preview-step, -99) - var(--step-idx, 99) + 1, 1) * clamp(0, var(--step-idx, -99) - var(--audio-preview-step, -99) + 1, 1))
         background = var(--drum-color, #ffb56c)
+        box-shadow = 0 0 calc(var(--hit-active) * 14px) var(--drum-color, #ffb56c), inset 0 0 calc(var(--hit-active) * 8px) rgba(255, 255, 255, calc(var(--hit-active) * 0.65))
+        filter = brightness(calc(1 + var(--hit-active) * 0.42))
+        transition = box-shadow 60ms ease, filter 60ms ease
 
     .beat-number:
         text-align = center
@@ -989,6 +1103,7 @@ rules:
     .piano-key.is-playing:
         background = {mint}
         color = #152824
+        box-shadow = 0 0 14px {mint / 75%}
 
     .step-cell:
         background = #161d20
@@ -1159,6 +1274,15 @@ responsive:
     (max-width: 885px):
         .rack-instrument:
             grid-template-columns = repeat(3, minmax(0, 1fr))
+
+        .rack-instrument:has(.layer-mods[open]):
+            grid-template-columns = repeat(2, minmax(0, 1fr))
+
+        .layer-adv-grid:
+            grid-template-columns = minmax(0, 1fr)
+
+        .layers-module:has(.layer-mods[open]) .layer-edit:
+            grid-template-columns = minmax(0, 1fr)
 
         .effects-modules:
             grid-template-columns = repeat(3, minmax(0, 1fr))

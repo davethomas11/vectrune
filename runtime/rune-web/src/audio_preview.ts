@@ -8,6 +8,7 @@ type Note = { channel: string; pitch: string; voice: VoiceDefinition; steps?: nu
 type Sequence = {
   steps: Note[][];
   bpm: number;
+  steps_per_bar?: number;
   effects: MusicEffectsConfig;
   gain: number;
   scope?: string;
@@ -134,14 +135,20 @@ export class AudioPreview {
     this.stopLoop();
     const audio = getAudioContext();
     if (!audio || !sequence.steps.length || !Number.isFinite(sequence.bpm) || sequence.bpm <= 0) return;
-    const duration = 15 / sequence.bpm;
+    const stepDurationOf = (seq: Sequence) => {
+      const stepsPerBar = Number.isFinite(seq.steps_per_bar) && (seq.steps_per_bar as number) > 0
+        ? (seq.steps_per_bar as number)
+        : 16;
+      return (240 / seq.bpm) / stepsPerBar;
+    };
     this.origin = audio.currentTime + .055;
     this.configure(sequence.effects, sequence.bpm, sequence.gain, sequence.scope ?? this.scopeId, this.origin);
     this.sequence = sequence;
     this.scheduled = 0;
     const tick = () => {
       const active = this.sequence;
-      if (!active) return;
+      if (!active || !active.steps.length) return;
+      const duration = stepDurationOf(active);
       const now = audio.currentTime;
       // Keep the transport on its absolute grid after a stall. Never bunch up missed hits.
       this.scheduled = Math.max(this.scheduled, Math.ceil((now + minimumLeadTime - this.origin) / duration));
@@ -157,9 +164,11 @@ export class AudioPreview {
 
     const style = document.documentElement.style;
     let prior = -2;
+    let priorSteps = -1;
     const paintClock = () => {
       const active = this.sequence;
-      if (!active) return;
+      if (!active || !active.steps.length) return;
+      const duration = stepDurationOf(active);
       const at = audioPresentationTime(audio);
       const position = Math.floor((at - this.origin) / duration);
       const step = position < 0 ? -1 : position % active.steps.length;
@@ -169,22 +178,37 @@ export class AudioPreview {
         (voiceLfo ? ((at - stepStart) * filterLfoRate(voiceLfo, active.bpm)) % 1 : undefined);
       this.clockFrame = requestAnimationFrame(paintClock);
       if (sequence.clock) {
-        if (step !== prior) {
+        if (step !== prior || active.steps.length !== priorSteps) {
           style.setProperty('--audio-preview-playing', step < 0 ? '0' : '1');
           style.setProperty('--audio-preview-step', String(Math.max(0, step)));
+          style.setProperty('--audio-preview-steps', String(active.steps.length));
         }
         if (phase !== undefined) style.setProperty('--audio-preview-phase', String(phase));
       }
-      if (step !== prior) {
+      if (step !== prior || active.steps.length !== priorSteps) {
         prior = step;
+        priorSteps = active.steps.length;
         stepChanged?.(step, phase);
       }
     };
     this.clockFrame = requestAnimationFrame(paintClock);
   }
 
-  updateSteps(steps: Note[][]): void {
-    if (this.sequence && steps.length === this.sequence.steps.length) this.sequence.steps = steps;
+  updateSteps(steps: Note[][], stepsPerBar?: number): void {
+    if (!this.sequence || !steps.length) return;
+    if (stepsPerBar !== undefined && Number.isFinite(stepsPerBar) && stepsPerBar > 0) {
+      const oldStepsPerBar = Number.isFinite(this.sequence.steps_per_bar) && (this.sequence.steps_per_bar as number) > 0
+        ? (this.sequence.steps_per_bar as number)
+        : 16;
+      const oldDuration = (240 / this.sequence.bpm) / oldStepsPerBar;
+      const newDuration = (240 / this.sequence.bpm) / stepsPerBar;
+      const scheduledTime = this.origin + this.scheduled * oldDuration;
+      this.sequence.steps = steps;
+      this.sequence.steps_per_bar = stepsPerBar;
+      this.scheduled = Math.max(0, Math.ceil((scheduledTime - this.origin - 1e-6) / newDuration));
+    } else if (steps.length === this.sequence.steps.length) {
+      this.sequence.steps = steps;
+    }
   }
 
   stopLoop(): void {
@@ -196,6 +220,7 @@ export class AudioPreview {
       const style = document.documentElement.style;
       style.removeProperty('--audio-preview-playing');
       style.removeProperty('--audio-preview-step');
+      style.removeProperty('--audio-preview-steps');
       style.removeProperty('--audio-preview-phase');
     }
     this.sequence = undefined;
