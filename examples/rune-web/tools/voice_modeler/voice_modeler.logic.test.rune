@@ -59,6 +59,19 @@ run:
     assert state.pads[0].steps[0] == 3
     assert state.pattern_name == "hit"
     assert derived.kit_source contains "@Voice/new/wood"
+    invoke setDrumSubdivision "1/32"
+    assert state.drum_subdivision == "1/32"
+    assert derived.drum_step_count == 32
+    assert state.pads[0].steps[0] == 6
+    assert derived.kit_source contains "subdivision = \"1/32\""
+    invoke readKitSource "@Voice/hat\nlayers:\n    noise level=0.8\n@Kit/trap\nhat = {\"voice\":\"hat\",\"note\":\"G#5\"}\n@Percussion/roll\nkit = trap\nsubdivision = \"1/32\"\nhat = \"x.x.x.x. x.x.xxxx x.x.x.x. xxxx.xxx\"\n"
+    invoke applyKitImport
+    assert state.drum_subdivision == "1/32"
+    assert state.pads[0].steps.length == 21
+    invoke setDrumSubdivision "1/8T"
+    assert state.drum_subdivision == "1/8T"
+    assert derived.drum_step_count == 12
+    assert derived.kit_source contains "subdivision = \"1/8T\""
 
 @Test/VoiceModeler/AiVoiceJsonAppliesAndClampsToRack
 type = logic

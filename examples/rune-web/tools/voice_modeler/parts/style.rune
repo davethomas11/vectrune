@@ -874,12 +874,45 @@ rules:
         grid-template-columns = 130px repeat(16, minmax(20px, 1fr))
         min-width = 480px
 
+    .drum-grid-sizes:
+        display = inline-flex
+        align-items = center
+        gap = 2px
+        padding = 2px 4px
+        border = 1px solid {seam}
+        border-radius = 7px
+        background = #111618
+
+    .drum-grid-label:
+        padding = 0 5px
+        font-family = ui-monospace, monospace
+        font-size = 0.68rem
+        font-weight = 700
+        text-transform = uppercase
+        letter-spacing = 0.06em
+        color = {muted}
+
+    .drum-grid-sizes button:
+        padding = 3px 6px
+        border = 1px solid transparent
+        border-radius = 5px
+        background = transparent
+        color = {muted}
+        font-family = ui-monospace, monospace
+        font-size = 0.7rem
+        font-weight = 700
+
+    .drum-grid-sizes button[aria-pressed=true]:
+        background = {mint / 18%}
+        border-color = {mint / 65%}
+        color = {mint}
+
     .sequence-playhead:
         position = absolute
         top = 0
         bottom = 0
-        left = calc(var(--lane-width) + 2px + (100% - var(--lane-width)) * var(--audio-preview-step, 0) / 16)
-        width = calc((100% - var(--lane-width)) / 16 - 2px)
+        left = calc(var(--lane-width) + 2px + (100% - var(--lane-width)) * var(--audio-preview-step, 0) / var(--drum-steps, 16))
+        width = calc((100% - var(--lane-width)) / var(--drum-steps, 16) - 2px)
         opacity = var(--audio-preview-playing, 0)
         z-index = 2
         pointer-events = none
