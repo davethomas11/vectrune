@@ -364,12 +364,34 @@ rules:
         align-items = center
         gap = 14px
 
+    .rack-instrument:has(.layer-mods[open]):
+        grid-template-columns = repeat(4, minmax(0, 1fr))
+
+    .layers-module:has(.layer-mods[open]):
+        grid-column = 1 / -1
+
+    .layers-module:has(.layer-mods[open]) .layer-bank:
+        grid-template-columns = repeat(auto-fit, minmax(92px, 1fr))
+
+    .layers-module:has(.layer-mods[open]) .layer-edit:
+        grid-template-columns = minmax(140px, 220px) minmax(0, 1fr)
+        align-items = center
+        gap = 12px
+
+    .layer-adv-grid:
+        display = grid
+        grid-template-columns = repeat(3, minmax(0, 1fr))
+        gap = 10px
+        margin-top = 10px
+
     .layer-adv-group:
         display = grid
+        align-content = start
         gap = 8px
-        padding-top = 8px
-        margin-top = 8px
-        border-top = 1px solid {seam}
+        padding = 10px
+        border = 1px solid {seam}
+        border-radius = 6px
+        background = #1a2124
 
     .layer-adv-head:
         display = flex
@@ -377,6 +399,12 @@ rules:
         align-items = center
         justify-content = space-between
         gap = 8px
+
+    .layer-adv-group .check:
+        margin-top = 0
+
+    .layer-adv-group .filter-controls:
+        margin-top = 0
 
     .layer-env-presets:
         display = flex
@@ -399,6 +427,9 @@ rules:
         display = flex
         flex-wrap = wrap
         gap = 8px
+
+    .layer-lfo-row .field:
+        flex = 1 1 90px
 
     .ai-toggle:
         display = inline-flex
@@ -1201,6 +1232,15 @@ responsive:
     (max-width: 885px):
         .rack-instrument:
             grid-template-columns = repeat(3, minmax(0, 1fr))
+
+        .rack-instrument:has(.layer-mods[open]):
+            grid-template-columns = repeat(2, minmax(0, 1fr))
+
+        .layer-adv-grid:
+            grid-template-columns = minmax(0, 1fr)
+
+        .layers-module:has(.layer-mods[open]) .layer-edit:
+            grid-template-columns = minmax(0, 1fr)
 
         .effects-modules:
             grid-template-columns = repeat(3, minmax(0, 1fr))
