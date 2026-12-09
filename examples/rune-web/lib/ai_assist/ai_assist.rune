@@ -1,0 +1,1045 @@
+#!RUNE
+# AiAssist: reusable, opt-in local AI model manager and assistant components
+# for Rune-Web pages. Powered by WebLLM (WebGPU).
+#
+# Quick start:
+#   import "path/to/lib/ai_assist/ai_assist.rune"
+#
+#   @WebLLM
+#   model = Qwen2.5-1.5B-Instruct-q4f16_1-MLC
+#   size_mb = 1000
+#
+#   @Logic/app
+#   modules = {"ai": "AiAssist"}
+#   action startAi:
+#       call ai.init
+#
+#   @Page/home
+#   logic = app
+#   on_mount = startAi
+#   view:
+#       AiChatPanel ai="{ai}" module="ai"
+#       # or just the model loader plugin:
+#       # AiModelManager ai="{ai}" module="ai"
+#       # or single-shot tool generation:
+#       # AiAssistPanel ai="{ai}" module="ai" system="..." schema="..."
+
+@Module/AiAssist
+style = ai_assist
+exports = ["init", "toggleManager", "install", "installModel", "removeModel", "retry", "setPrompt", "generate", "sendChat", "chatKey", "quickPrompt", "clearChat", "cancel", "remove", "tickMatrix", "onStatus", "onProgress", "onToken", "onDone", "onError"]
+state:
+    status = "not_installed"
+    status_label = "Not installed"
+    model = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC"
+    active_label = "Qwen 2.5 1.5B"
+    size_mb = 1000
+    installed_models = []
+    catalog = [{"id": "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", "label": "Qwen 2.5 0.5B", "size_mb": 450, "tag": "Fast", "note": "Smallest download, quick replies"}, {"id": "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", "label": "Qwen 2.5 1.5B", "size_mb": 1000, "tag": "Balanced", "note": "Best all-around speed and quality"}, {"id": "Llama-3.2-1B-Instruct-q4f16_1-MLC", "label": "Llama 3.2 1B", "size_mb": 880, "tag": "Compact", "note": "Lightweight chat model by Meta"}, {"id": "Qwen2.5-3B-Instruct-q4f16_1-MLC", "label": "Qwen 2.5 3B", "size_mb": 1900, "tag": "Quality", "note": "Stronger reasoning, needs more VRAM"}]
+    manager_open = true
+    progress = 0
+    progress_pct = 0
+    progress_text = ""
+    prompt = ""
+    output = ""
+    error = ""
+    busy = false
+    chat_mode = false
+    overlay_active = false
+    parsing = false
+    parse_ticks = 0
+    parse_pct = 0
+    matrix_tick = 0
+    matrix_glyphs = "@Voice01{}[]FMHz~:=+-*#<>/\\$%&?^!QWERTYUIOPASDFGHJKLZXCVBNM0123456789"
+    matrix_cols = []
+    dance_chars = []
+    messages = []
+    generation = 0
+
+func label_for(model_id):
+    for item in catalog:
+        if item.id == model_id:
+            return item.label
+    return model_id
+
+func describe_status(next):
+    if next == "ready":
+        return "Ready in GPU"
+    if next == "generating":
+        return "Generating"
+    if next == "downloading":
+        return "Downloading"
+    if next == "loading":
+        return "Loading"
+    if next == "installed":
+        return "Cached locally"
+    if next == "unsupported":
+        return "WebGPU required"
+    if next == "error":
+        return "Error"
+    return "Not installed"
+
+action init:
+    webllm.subscribe({"status": "onStatus", "progress": "onProgress", "token": "onToken", "done": "onDone", "error": "onError"})
+
+action toggleManager:
+    manager_open = !manager_open
+
+action install:
+    error = ""
+    progress = 0
+    progress_pct = 0
+    progress_text = "Starting..."
+    webllm.install()
+
+action installModel(model_id):
+    stop when busy
+    error = ""
+    progress = 0
+    progress_pct = 0
+    progress_text = "Preparing " + label_for(model_id) + "..."
+    webllm.install(model_id)
+
+action removeModel(model_id):
+    stop when busy
+    error = ""
+    if model_id == model:
+        output = ""
+    webllm.remove(model_id)
+
+action retry:
+    error = ""
+    progress = 0
+    progress_pct = 0
+    webllm.install()
+
+action setPrompt(text):
+    prompt = text
+
+func glyph_at(src, idx):
+    local pool = src != "" ? src : matrix_glyphs
+    local n = len(pool)
+    if n == 0:
+        return "0"
+    local pos = ((idx % n) + n) % n
+    local ch = pool.slice(pos, pos + 1)
+    return ch == " " || ch == "\n" || ch == "\r" || ch == "\t" ? matrix_glyphs.slice((idx % len(matrix_glyphs)), (idx % len(matrix_glyphs)) + 1) : ch
+
+func build_matrix_cols(t, src):
+    local cols = []
+    for c in range(16):
+        local speed = 1 + (c % 3)
+        local offset = (t * speed + c * 7) % 18
+        local tail = ""
+        for r in range(10):
+            tail += glyph_at(src, t * 3 + c * 11 + r * 5) + "\n"
+        local head = glyph_at(src, t * 5 + c * 13 + 99)
+        local top = ((offset * 6) - 18)
+        cols.push({"left": (3 + c * 6.1), "top": top, "tail": tail, "head": head, "bright": ((t + c) % 4 == 0)})
+    return cols
+
+func build_dance_chars(t, src, intense):
+    local pool = src != "" ? src : matrix_glyphs
+    local count = intense ? 28 : 12
+    local chars = []
+    for i in range(count):
+        local seed = t * 17 + i * 31
+        local ch = glyph_at(pool, seed + i * 7)
+        local x = 4 + ((seed * 13 + i * 29) % 92)
+        local y = 6 + ((seed * 19 + i * 37) % 86)
+        local flash = ((t + i) % 3 == 0)
+        local warm = ((t + i * 2) % 5 == 0)
+        local size = intense ? (1.1 + ((seed % 10) * 0.12)) : (0.9 + ((seed % 6) * 0.08))
+        chars.push({"ch": ch, "x": x, "y": y, "flash": flash, "warm": warm, "size": size})
+    return chars
+
+action tickMatrix:
+    if !overlay_active:
+        return
+    matrix_tick += 1
+    matrix_cols = build_matrix_cols(matrix_tick, output)
+    dance_chars = build_dance_chars(matrix_tick, output, parsing)
+    if parsing:
+        parse_ticks += 1
+        parse_pct = min(100, round(parse_ticks * 100 / 14))
+        if parse_ticks >= 14:
+            parsing = false
+            overlay_active = false
+            parse_ticks = 0
+            parse_pct = 0
+
+action generate(system, schema):
+    stop when prompt == "" || busy
+    error = ""
+    output = ""
+    busy = true
+    chat_mode = false
+    overlay_active = true
+    parsing = false
+    parse_ticks = 0
+    parse_pct = 0
+    matrix_tick = 1
+    matrix_cols = build_matrix_cols(1, "")
+    dance_chars = build_dance_chars(1, "", false)
+    webllm.generate(prompt, {"system": system, "schema": schema})
+
+action sendChat(system):
+    stop when prompt == "" || busy
+    local text = prompt
+    prompt = ""
+    error = ""
+    output = ""
+    busy = true
+    chat_mode = true
+    messages.push({"role": "user", "content": text})
+    local sys = system == "" || system == null ? "You are a helpful, concise AI assistant running locally in the user's browser." : system
+    webllm.generate("", {"system": sys, "messages": messages})
+
+action chatKey(key, shift, system):
+    if key == "Enter" && !shift:
+        call sendChat system
+
+action quickPrompt(text, system):
+    stop when busy
+    prompt = text
+    call sendChat system
+
+action clearChat:
+    stop when busy
+    messages = []
+    output = ""
+    error = ""
+
+action cancel:
+    if chat_mode && output != "":
+        messages.push({"role": "assistant", "content": output + " [stopped]"})
+    output = ""
+    chat_mode = false
+    busy = false
+    overlay_active = false
+    parsing = false
+    parse_ticks = 0
+    webllm.cancel()
+
+action remove:
+    stop when busy
+    output = ""
+    error = ""
+    webllm.remove()
+
+action onStatus(next, model_id, size, installed):
+    status = next
+    status_label = describe_status(next)
+    model = model_id
+    active_label = label_for(model_id)
+    if size != null && size > 0:
+        size_mb = size
+    if installed != null:
+        installed_models = installed
+    if next == "ready":
+        manager_open = false
+    if next == "error" || next == "unsupported" || next == "not_installed":
+        busy = false
+        chat_mode = false
+        overlay_active = false
+        parsing = false
+
+action onProgress(fraction, text):
+    progress = fraction
+    progress_pct = round(fraction * 100)
+    progress_text = text
+
+action onToken(delta, text):
+    output = text
+
+action onDone(text):
+    if chat_mode:
+        messages.push({"role": "assistant", "content": text})
+        output = ""
+        chat_mode = false
+        overlay_active = false
+        parsing = false
+    else:
+        output = text
+        if overlay_active:
+            parsing = true
+            parse_ticks = 0
+            parse_pct = 10
+            matrix_cols = build_matrix_cols(matrix_tick + 1, text)
+            dance_chars = build_dance_chars(matrix_tick + 1, text, true)
+    busy = false
+    generation += 1
+
+action onError(message):
+    error = message
+    busy = false
+    chat_mode = false
+    overlay_active = false
+    parsing = false
+
+# ---------------------------------------------------------------------------
+# Reusable Model Manager Plugin UI
+# Drop into any Rune-Web tool or page to let visitors inspect, download,
+# switch, load, and remove local WebLLM models.
+# ---------------------------------------------------------------------------
+
+@Component/AiModelManager
+props: [ai, module]
+view:
+    section .ai-plugin aria-label="Local AI model manager":
+        div .ai-bar:
+            div .ai-bar-status:
+                span .ai-dot {.is-ready when ai.status == 'ready' || ai.status == 'generating'} {.is-busy when ai.status == 'downloading' || ai.status == 'loading'} {.is-cached when ai.status == 'installed'} {.is-error when ai.status == 'error' || ai.status == 'unsupported'} aria-hidden=true ""
+                div .ai-bar-meta:
+                    span .ai-bar-title "{ai.active_label}"
+                    span .ai-pill {.is-ready when ai.status == 'ready' || ai.status == 'generating'} {.is-busy when ai.status == 'downloading' || ai.status == 'loading'} {.is-cached when ai.status == 'installed'} {.is-error when ai.status == 'error' || ai.status == 'unsupported'} "{ai.status_label}"
+            div .ai-bar-actions:
+                if ai.status == "installed":
+                    button .ai-btn .is-primary type=button click="{module}.install()" "Load into GPU"
+                if ai.status == "not_installed":
+                    button .ai-btn .is-primary type=button click="{module}.install()" "Download"
+                button .ai-btn .is-ghost type=button aria-expanded="{ai.manager_open}" click="{module}.toggleManager()" "Models ({ai.installed_models.length} cached)"
+
+        if ai.status == "downloading" || ai.status == "loading":
+            div .ai-progress-card role=status:
+                div .ai-progress-head:
+                    span "{ai.status == 'downloading' ? 'Downloading' : 'Loading'} {ai.active_label}"
+                    span .ai-pct "{ai.progress_pct}%"
+                progress .ai-progress max=1 value="{ai.progress}"
+                p .ai-progress-detail "{ai.progress_text}"
+
+        if ai.status == "unsupported":
+            div .ai-banner .is-warn role=status:
+                p "Local AI needs a browser with WebGPU enabled (recent Chrome, Edge, or Safari)."
+
+        if ai.error != "":
+            div .ai-banner .is-error role=alert:
+                p "{ai.error}"
+                button .ai-btn type=button click="{module}.retry()" "Try again"
+
+        if ai.manager_open && ai.status != "unsupported":
+            div .ai-drawer:
+                p .ai-privacy "Models download once into browser storage and run locally on your GPU via WebGPU. Nothing is sent to a server, and cached models are shared across pages on this site."
+
+                div .ai-section:
+                    div .ai-section-head:
+                        h3 "Downloaded on this device"
+                        span .ai-count "{ai.installed_models.length}"
+                    if ai.installed_models.length == 0:
+                        p .ai-empty-inline "No models downloaded yet. Pick one below to get started."
+                    else:
+                        div .ai-installed-list:
+                            for mid in ai.installed_models:
+                                div .ai-installed-row:
+                                    div .ai-installed-info:
+                                        span .ai-installed-id "{mid}"
+                                        if mid == ai.model && (ai.status == "ready" || ai.status == "generating"):
+                                            span .ai-pill .is-ready "Loaded"
+                                        else:
+                                            span .ai-pill .is-cached "Cached"
+                                    div .ai-row-actions:
+                                        if mid != ai.model || (ai.status != "ready" && ai.status != "generating"):
+                                            button .ai-btn .is-small type=button disabled="{ai.busy || ai.status == 'downloading' || ai.status == 'loading'}" click="{module}.installModel(mid)" "Load"
+                                        button .ai-btn .is-small .is-danger type=button disabled="{ai.busy || ai.status == 'downloading' || ai.status == 'loading'}" click="{module}.removeModel(mid)" "Remove"
+
+                div .ai-section:
+                    div .ai-section-head:
+                        h3 "Available models"
+                    div .ai-catalog:
+                        for item in ai.catalog:
+                            div .ai-model-card {.is-active when item.id == ai.model}:
+                                div .ai-model-top:
+                                    strong .ai-model-name "{item.label}"
+                                    span .ai-tag "{item.tag}"
+                                p .ai-model-note "{item.note}"
+                                div .ai-model-foot:
+                                    span .ai-size "~{item.size_mb} MB"
+                                    if item.id == ai.model && (ai.status == "ready" || ai.status == "generating"):
+                                        span .ai-pill .is-ready "Active"
+                                    else:
+                                        button .ai-btn .is-small {.is-primary when item.id == ai.model} type=button disabled="{ai.busy || ai.status == 'downloading' || ai.status == 'loading'}" click="{module}.installModel(item.id)" "{ai.installed_models.includes(item.id) ? 'Load' : 'Download'}"
+
+# ---------------------------------------------------------------------------
+# Reusable In-Browser Chat Panel
+# ---------------------------------------------------------------------------
+
+@Component/AiChatPanel
+props: [ai, module, system?, placeholder?, title?]
+view:
+    section .ai-chat-shell aria-label="Local AI chat":
+        AiModelManager ai="{ai}" module="{module}"
+        div .ai-chat-card:
+            header .ai-chat-header:
+                h2 .ai-chat-title "{title ?? 'Local AI Chat'}"
+                button .ai-btn .is-ghost .is-small type=button hidden="{ai.messages.length == 0}" disabled="{ai.busy}" click="{module}.clearChat()" "Clear chat"
+
+            div .ai-chat-log role=log aria-live=polite:
+                if ai.messages.length == 0 && !ai.busy:
+                    div .ai-chat-empty:
+                        p .ai-chat-empty-title "Chat directly with a local model"
+                        p .ai-chat-empty-sub "Download or load a model above, or click a starter prompt to begin."
+                        div .ai-starters:
+                            button .ai-starter type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="{module}.quickPrompt('Explain how WebGPU runs AI models in a browser in 3 short sentences.', system)" "Explain WebGPU AI"
+                            button .ai-starter type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="{module}.quickPrompt('Write a short haiku about analog synthesizers.', system)" "Synth haiku"
+                            button .ai-starter type=button disabled="{ai.status == 'unsupported' || ai.busy}" click="{module}.quickPrompt('Give me 3 creative ideas for a small browser-based music tool.', system)" "Music tool ideas"
+                for msg in ai.messages:
+                    article .ai-msg {.is-user when msg.role == 'user'} {.is-assistant when msg.role != 'user'}:
+                        span .ai-msg-role "{msg.role == 'user' ? 'You' : ai.active_label}"
+                        div .ai-msg-body "{msg.content}"
+                if ai.busy && ai.chat_mode:
+                    article .ai-msg .is-assistant .is-streaming:
+                        span .ai-msg-role "{ai.active_label}"
+                        div .ai-msg-body "{ai.output == '' ? 'Thinking...' : ai.output}"
+
+            div .ai-composer:
+                textarea .ai-input rows=2 placeholder="{placeholder ?? 'Type a message... (Enter to send)'}" disabled="{ai.status == 'unsupported'}" data-handle-keys="Enter" on_keydown="{module}.chatKey(event.key, event.shiftKey, system)" on_input="{module}.setPrompt(this.value)" "{ai.prompt}"
+                div .ai-composer-actions:
+                    if ai.busy:
+                        button .ai-btn .is-danger type=button click="{module}.cancel()" "Stop"
+                    else:
+                        button .ai-btn .is-primary type=button disabled="{ai.status == 'unsupported' || ai.prompt == ''}" click="{module}.sendChat(system)" "Send"
+
+# ---------------------------------------------------------------------------
+# Single-shot Generation Panel (for tool pages like Voice Modeler)
+# ---------------------------------------------------------------------------
+
+@Component/AiAssistPanel
+props: [ai, module, system, schema?, placeholder?]
+view:
+    section .ai-assist-shell aria-label="AI assistance":
+        AiModelManager ai="{ai}" module="{module}"
+        if ai.status == "installed" || ai.status == "ready" || ai.status == "generating":
+            div .ai-composer:
+                textarea .ai-input rows=3 placeholder="{placeholder ?? 'Describe what you want to generate...'}" on_input="{module}.setPrompt(this.value)" "{ai.prompt}"
+                div .ai-composer-actions:
+                    if ai.busy:
+                        button .ai-btn .is-danger type=button click="{module}.cancel()" "Stop"
+                    else:
+                        button .ai-btn .is-primary type=button disabled="{ai.prompt == ''}" click="{module}.generate(system, schema)" "Generate with AI"
+
+# ---------------------------------------------------------------------------
+# Full-page Matrix Generation & Parsing Overlay
+# Drop into any tool page to lock interaction while generating & parsing code.
+# ---------------------------------------------------------------------------
+
+@Component/AiMatrixOverlay
+props: [ai, module, label?]
+view:
+    div .ai-matrix-overlay {.is-parsing when ai.parsing} hidden="{!ai.overlay_active}" role=dialog aria-modal=true aria-label="AI code generation":
+        div .ai-matrix-rain aria-hidden=true:
+            for col in ai.matrix_cols:
+                div .ai-matrix-col {.is-bright when col.bright} style="left: {col.left}%; top: {col.top}%;":
+                    span .ai-matrix-tail "{col.tail}"
+                    span .ai-matrix-head "{col.head}"
+        div .ai-dance-layer {.is-parsing when ai.parsing} aria-hidden=true:
+            for glyph in ai.dance_chars:
+                span .ai-dance-char {.is-flash when glyph.flash} {.is-warm when glyph.warm} style="left: {glyph.x}%; top: {glyph.y}%; font-size: {glyph.size}rem;" "{glyph.ch}"
+        div .ai-matrix-hud:
+            div .ai-matrix-hud-head:
+                div .ai-matrix-badge:
+                    span .ai-dot {.is-busy when !ai.parsing} {.is-ready when ai.parsing} aria-hidden=true ""
+                    span .ai-matrix-phase "{ai.parsing ? 'PARSING & LOADING PATCH' : (ai.status == 'downloading' ? 'DOWNLOADING MODEL' : (ai.status == 'loading' ? 'LOADING MODEL INTO GPU' : (label ?? 'SYNTHESIZING RUNE CODE')))}"
+                span .ai-matrix-meta "{ai.parsing ? (ai.parse_pct + '%') : ((ai.status == 'downloading' || ai.status == 'loading') ? (ai.progress_pct + '%') : (ai.output.length + ' chars'))}"
+            if ai.status == "downloading" || ai.status == "loading":
+                progress .ai-progress max=1 value="{ai.progress}"
+            if ai.parsing:
+                progress .ai-progress max=100 value="{ai.parse_pct}"
+            pre .ai-matrix-code "{(ai.status == 'downloading' || ai.status == 'loading') ? (ai.progress_text == '' ? ('Preparing ' + ai.active_label + '...') : ai.progress_text) : (ai.output == '' ? 'Initializing neural synthesis...' : (ai.output.length > 900 ? '...' + ai.output.slice(ai.output.length - 900) : ai.output))}█"
+            div .ai-matrix-foot:
+                span .ai-matrix-model "{ai.active_label} · WebGPU local"
+                if ai.busy:
+                    button .ai-btn .is-danger .is-small type=button click="{module}.cancel()" "Abort"
+
+# ---------------------------------------------------------------------------
+# Themeable default styles (attached automatically by @Module/AiAssist).
+# Pages can override any --ai_* token in their own @Style.
+# ---------------------------------------------------------------------------
+
+@Style/ai_assist
+tokens:
+    ai_bg = #0e1216
+    ai_surface = #161c22
+    ai_surface_2 = #1e262e
+    ai_border = #2b3540
+    ai_text = #e8eef3
+    ai_muted = #95a4b3
+    ai_accent = #5eead4
+    ai_accent_ink = #091315
+    ai_success = #34d399
+    ai_warn = #fbbf24
+    ai_danger = #f87171
+    ai_radius = 12px
+
+rules:
+    .ai-plugin, .ai-chat-shell, .ai-assist-shell:
+        display = grid
+        gap = 0.85rem
+        color = {ai_text}
+        font-family = system-ui, -apple-system, Segoe UI, Roboto, sans-serif
+
+    .ai-plugin:
+        background = {ai_surface}
+        border = 1px solid {ai_border}
+        border-radius = {ai_radius}
+        padding = 0.9rem 1rem
+
+    .ai-bar:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 0.75rem
+
+    .ai-bar-status:
+        display = flex
+        align-items = center
+        gap = 0.65rem
+
+    .ai-bar-meta:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 0.5rem
+
+    .ai-bar-title:
+        font-weight = 600
+        font-size = 0.95rem
+
+    .ai-bar-actions:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 0.5rem
+
+    .ai-dot:
+        width = 10px
+        height = 10px
+        border-radius = 999px
+        background = {ai_muted}
+        flex-shrink = 0
+
+    .ai-dot.is-ready:
+        background = {ai_success}
+        box-shadow = 0 0 0 4px {ai_success / 18%}
+
+    .ai-dot.is-busy:
+        background = {ai_warn}
+        box-shadow = 0 0 0 4px {ai_warn / 20%}
+
+    .ai-dot.is-cached:
+        background = {ai_accent}
+
+    .ai-dot.is-error:
+        background = {ai_danger}
+
+    .ai-pill:
+        display = inline-flex
+        align-items = center
+        padding = 0.15rem 0.55rem
+        border-radius = 999px
+        font-size = 0.75rem
+        font-weight = 600
+        background = {ai_surface_2}
+        color = {ai_muted}
+        border = 1px solid {ai_border}
+
+    .ai-pill.is-ready:
+        color = {ai_success}
+        border-color = {ai_success / 35%}
+        background = {ai_success / 10%}
+
+    .ai-pill.is-busy:
+        color = {ai_warn}
+        border-color = {ai_warn / 35%}
+        background = {ai_warn / 10%}
+
+    .ai-pill.is-cached:
+        color = {ai_accent}
+        border-color = {ai_accent / 30%}
+        background = {ai_accent / 8%}
+
+    .ai-pill.is-error:
+        color = {ai_danger}
+        border-color = {ai_danger / 35%}
+        background = {ai_danger / 10%}
+
+    .ai-btn:
+        appearance = none
+        border = 1px solid {ai_border}
+        background = {ai_surface_2}
+        color = {ai_text}
+        border-radius = 8px
+        padding = 0.45rem 0.85rem
+        font-size = 0.875rem
+        font-weight = 600
+        cursor = pointer
+        transition = background 120ms ease, border-color 120ms ease, opacity 120ms ease
+
+    .ai-btn:hover:
+        border-color = {ai_accent}
+
+    .ai-btn:disabled:
+        opacity = 0.42
+        cursor = default
+
+    .ai-btn.is-primary:
+        background = {ai_accent}
+        color = {ai_accent_ink}
+        border-color = {ai_accent}
+
+    .ai-btn.is-ghost:
+        background = transparent
+
+    .ai-btn.is-danger:
+        color = {ai_danger}
+        border-color = {ai_danger / 40%}
+        background = {ai_danger / 8%}
+
+    .ai-btn.is-small:
+        padding = 0.28rem 0.65rem
+        font-size = 0.8rem
+
+    .ai-progress-card:
+        display = grid
+        gap = 0.4rem
+        padding = 0.75rem
+        border-radius = 10px
+        background = {ai_surface_2}
+        border = 1px solid {ai_border}
+
+    .ai-progress-head:
+        display = flex
+        justify-content = space-between
+        align-items = center
+        font-size = 0.85rem
+        font-weight = 600
+
+    .ai-pct:
+        color = {ai_accent}
+        font-variant-numeric = tabular-nums
+
+    .ai-progress:
+        width = 100%
+        height = 8px
+        accent-color = {ai_accent}
+
+    .ai-progress-detail:
+        margin = 0
+        font-size = 0.78rem
+        color = {ai_muted}
+        word-break = break-word
+
+    .ai-banner:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 0.75rem
+        padding = 0.7rem 0.85rem
+        border-radius = 10px
+        font-size = 0.88rem
+
+    .ai-banner p:
+        margin = 0
+
+    .ai-banner.is-warn:
+        background = {ai_warn / 10%}
+        border = 1px solid {ai_warn / 35%}
+        color = {ai_warn}
+
+    .ai-banner.is-error:
+        background = {ai_danger / 10%}
+        border = 1px solid {ai_danger / 35%}
+        color = {ai_danger}
+
+    .ai-drawer:
+        display = grid
+        gap = 1rem
+        padding-top = 0.85rem
+        border-top = 1px solid {ai_border}
+
+    .ai-privacy:
+        margin = 0
+        font-size = 0.84rem
+        line-height = 1.45
+        color = {ai_muted}
+
+    .ai-section:
+        display = grid
+        gap = 0.55rem
+
+    .ai-section-head:
+        display = flex
+        align-items = center
+        gap = 0.5rem
+
+    .ai-section-head h3:
+        margin = 0
+        font-size = 0.82rem
+        text-transform = uppercase
+        letter-spacing = 0.06em
+        color = {ai_muted}
+
+    .ai-count:
+        font-size = 0.75rem
+        padding = 0.05rem 0.45rem
+        border-radius = 999px
+        background = {ai_surface_2}
+        color = {ai_text}
+
+    .ai-empty-inline:
+        margin = 0
+        font-size = 0.85rem
+        color = {ai_muted}
+
+    .ai-installed-list:
+        display = grid
+        gap = 0.45rem
+
+    .ai-installed-row:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 0.5rem
+        padding = 0.55rem 0.75rem
+        border-radius = 9px
+        background = {ai_surface_2}
+        border = 1px solid {ai_border}
+
+    .ai-installed-info:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 0.5rem
+
+    .ai-installed-id:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.8rem
+
+    .ai-row-actions:
+        display = flex
+        gap = 0.4rem
+
+    .ai-catalog:
+        display = grid
+        grid-template-columns = repeat(auto-fit, minmax(210px, 1fr))
+        gap = 0.65rem
+
+    .ai-model-card:
+        display = grid
+        gap = 0.45rem
+        padding = 0.75rem
+        border-radius = 10px
+        background = {ai_surface_2}
+        border = 1px solid {ai_border}
+
+    .ai-model-card.is-active:
+        border-color = {ai_accent}
+
+    .ai-model-top:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        gap = 0.5rem
+
+    .ai-model-name:
+        font-size = 0.92rem
+
+    .ai-tag:
+        font-size = 0.72rem
+        font-weight = 600
+        padding = 0.1rem 0.45rem
+        border-radius = 999px
+        background = {ai_surface}
+        color = {ai_accent}
+        border = 1px solid {ai_border}
+
+    .ai-model-note:
+        margin = 0
+        font-size = 0.8rem
+        line-height = 1.35
+        color = {ai_muted}
+
+    .ai-model-foot:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        gap = 0.5rem
+        margin-top = 0.15rem
+
+    .ai-size:
+        font-size = 0.78rem
+        color = {ai_muted}
+        font-variant-numeric = tabular-nums
+
+    .ai-chat-card:
+        display = grid
+        grid-template-rows = auto 1fr auto
+        min-height = 460px
+        background = {ai_surface}
+        border = 1px solid {ai_border}
+        border-radius = {ai_radius}
+        overflow = hidden
+
+    .ai-chat-header:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        padding = 0.75rem 1rem
+        border-bottom = 1px solid {ai_border}
+
+    .ai-chat-title:
+        margin = 0
+        font-size = 1rem
+        font-weight = 600
+
+    .ai-chat-log:
+        display = flex
+        flex-direction = column
+        gap = 0.75rem
+        padding = 1rem
+        max-height = 55vh
+        overflow-y = auto
+
+    .ai-chat-empty:
+        margin = auto
+        text-align = center
+        max-width = 460px
+        padding = 1.5rem 0.5rem
+        display = grid
+        gap = 0.65rem
+
+    .ai-chat-empty-title:
+        margin = 0
+        font-size = 1.05rem
+        font-weight = 600
+
+    .ai-chat-empty-sub:
+        margin = 0
+        font-size = 0.88rem
+        color = {ai_muted}
+
+    .ai-starters:
+        display = flex
+        flex-wrap = wrap
+        justify-content = center
+        gap = 0.5rem
+        margin-top = 0.35rem
+
+    .ai-starter:
+        appearance = none
+        border = 1px solid {ai_border}
+        background = {ai_surface_2}
+        color = {ai_text}
+        border-radius = 999px
+        padding = 0.4rem 0.8rem
+        font-size = 0.82rem
+        cursor = pointer
+
+    .ai-starter:hover:
+        border-color = {ai_accent}
+        color = {ai_accent}
+
+    .ai-starter:disabled:
+        opacity = 0.45
+        cursor = default
+
+    .ai-msg:
+        display = grid
+        gap = 0.25rem
+        max-width = 82%
+        padding = 0.7rem 0.9rem
+        border-radius = 12px
+        line-height = 1.5
+        font-size = 0.93rem
+
+    .ai-msg.is-user:
+        align-self = flex-end
+        background = {ai_accent / 14%}
+        border = 1px solid {ai_accent / 35%}
+
+    .ai-msg.is-assistant:
+        align-self = flex-start
+        background = {ai_surface_2}
+        border = 1px solid {ai_border}
+
+    .ai-msg.is-streaming:
+        border-color = {ai_accent}
+
+    .ai-msg-role:
+        font-size = 0.72rem
+        font-weight = 700
+        text-transform = uppercase
+        letter-spacing = 0.05em
+        color = {ai_muted}
+
+    .ai-msg-body:
+        white-space = pre-wrap
+        word-break = break-word
+
+    .ai-composer:
+        display = flex
+        align-items = flex-end
+        gap = 0.6rem
+        padding = 0.8rem 1rem
+        border-top = 1px solid {ai_border}
+        background = {ai_bg}
+
+    .ai-input:
+        flex = 1
+        resize = vertical
+        min-height = 2.6rem
+        max-height = 10rem
+        padding = 0.6rem 0.75rem
+        border-radius = 9px
+        border = 1px solid {ai_border}
+        background = {ai_surface}
+        color = {ai_text}
+        font = inherit
+        font-size = 0.92rem
+        line-height = 1.4
+
+    .ai-input:focus:
+        outline = 2px solid {ai_accent}
+        outline-offset = 1px
+
+    .ai-composer-actions:
+        display = flex
+        gap = 0.45rem
+
+    .ai-matrix-overlay:
+        position = fixed
+        inset = 0
+        z-index = 9999
+        display = grid
+        place-items = center
+        padding = 1.25rem
+        background = rgba(5, 9, 11, 0.88)
+        backdrop-filter = blur(6px)
+        overflow = hidden
+        user-select = none
+
+    .ai-matrix-overlay[hidden]:
+        display = none
+
+    .ai-matrix-overlay.is-parsing:
+        background = rgba(4, 12, 12, 0.92)
+
+    .ai-matrix-rain:
+        position = absolute
+        inset = 0
+        pointer-events = none
+        overflow = hidden
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        background = repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.22) 3px)
+
+    .ai-matrix-col:
+        position = absolute
+        display = flex
+        flex-direction = column
+        align-items = center
+        font-size = 0.88rem
+        line-height = 1.25
+        letter-spacing = 0.08em
+        white-space = pre
+        color = {ai_accent / 42%}
+        text-shadow = 0 0 8px {ai_accent / 45%}
+        transition = top 70ms linear
+
+    .ai-matrix-col.is-bright:
+        color = {ai_accent / 72%}
+
+    .ai-matrix-head:
+        color = #ffffff
+        font-weight = 700
+        text-shadow = 0 0 10px {ai_accent}, 0 0 22px {ai_accent}
+
+    .ai-dance-layer:
+        position = absolute
+        inset = 0
+        pointer-events = none
+        overflow = hidden
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+
+    .ai-dance-char:
+        position = absolute
+        font-weight = 700
+        color = {ai_accent / 75%}
+        text-shadow = 0 0 10px {ai_accent}, 0 0 20px {ai_accent / 55%}
+        transition = left 70ms ease-out, top 70ms ease-out, opacity 70ms ease-out
+
+    .ai-dance-char.is-flash:
+        color = #ffffff
+        text-shadow = 0 0 14px #ffffff, 0 0 28px {ai_accent}
+
+    .ai-dance-char.is-warm:
+        color = {ai_warn}
+        text-shadow = 0 0 14px {ai_warn}, 0 0 26px {ai_warn / 60%}
+
+    .ai-matrix-hud:
+        position = relative
+        z-index = 2
+        width = min(840px, 94vw)
+        display = grid
+        gap = 0.75rem
+        padding = 1.15rem 1.35rem
+        border-radius = {ai_radius}
+        background = rgba(12, 18, 21, 0.92)
+        border = 1px solid {ai_accent / 55%}
+        box-shadow = 0 0 40px {ai_accent / 22%}, 0 24px 60px rgba(0, 0, 0, 0.7)
+
+    .ai-matrix-hud-head:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        gap = 0.75rem
+
+    .ai-matrix-badge:
+        display = flex
+        align-items = center
+        gap = 0.6rem
+
+    .ai-matrix-phase:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.85rem
+        font-weight = 700
+        letter-spacing = 0.1em
+        color = {ai_accent}
+        text-shadow = 0 0 10px {ai_accent / 50%}
+
+    .ai-matrix-meta:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.8rem
+        color = {ai_muted}
+        font-variant-numeric = tabular-nums
+
+    .ai-matrix-code:
+        margin = 0
+        padding = 0.9rem 1rem
+        min-height = 240px
+        max-height = 56vh
+        display = flex
+        flex-direction = column
+        justify-content = flex-end
+        overflow = hidden
+        border-radius = 8px
+        background = rgba(6, 10, 12, 0.94)
+        border = 1px solid {ai_border}
+        color = {ai_accent}
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.84rem
+        line-height = 1.45
+        white-space = pre-wrap
+        word-break = break-word
+        text-shadow = 0 0 6px {ai_accent / 35%}
+
+    .ai-matrix-foot:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        gap = 0.75rem
+
+    .ai-matrix-model:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.76rem
+        color = {ai_muted}

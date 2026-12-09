@@ -156,6 +156,8 @@ pub fn parse_rune_web_frontend(
         }
     }
 
+    apply_style_uses(doc, &mut style_definitions)?;
+
     // Extract @Logic sections
     for section in &doc.sections {
         if section.path.len() == 2 && section.path[0] == "Logic" {
@@ -260,7 +262,7 @@ pub fn parse_rune_web_frontend(
         }
     }
 
-    super::modular::attach(doc, &mut logic_definitions)?;
+    super::modular::attach(doc, &mut logic_definitions, &style_definitions)?;
 
     for (page_name, page) in &page_views {
         let logic = page.logic_ref.as_ref().and_then(|name| logic_definitions.get(name));
@@ -508,8 +510,12 @@ pub fn parse_rune_web_frontend(
             let config = ["type", "mode", "database", "endpoint", "store"].into_iter().filter_map(|key| s.kv.get(key).map(|v| (key.to_string(), v.to_json()))).collect::<serde_json::Map<_, _>>();
             (s.path[1].clone(), serde_json::Value::Object(config))
         }).collect::<serde_json::Map<_, _>>();
+    let web_llm = parse_web_llm(doc)?;
+    let midi_controller = parse_midi_controller(doc)?;
     Ok(RuneWebFrontend {
         data_sources: serde_json::Value::Object(data_sources),
+        web_llm,
+        midi_controller,
         page_views,
         component_definitions: resolved_components,
         style_definitions,
@@ -521,6 +527,86 @@ pub fn parse_rune_web_frontend(
         sounds,
         music,
     })
+}
+
+/// Parse the optional `@WebLLM` section into browser-safe settings.
+fn parse_web_llm(doc: &RuneDocument) -> Result<serde_json::Value, ParseError> {
+    let mut sections = doc.sections.iter().filter(|s| s.path.len() == 1 && s.path[0] == "WebLLM");
+    let Some(section) = sections.next() else { return Ok(serde_json::Value::Null) };
+    if sections.next().is_some() {
+        return Err(ParseError("Duplicate @WebLLM".into()));
+    }
+    for key in section.kv.keys() {
+        if !matches!(key.as_str(), "model" | "module_url" | "size_mb") {
+            return Err(ParseError(format!("Unknown @WebLLM setting: {key}")));
+        }
+    }
+    let mut config = serde_json::Map::new();
+    for key in ["model", "module_url"] {
+        if let Some(value) = section.kv.get(key) {
+            let text = value.to_json();
+            let text = text.as_str().map(str::trim).filter(|t| !t.is_empty())
+                .ok_or_else(|| ParseError(format!("@WebLLM {key} must be text")))?;
+            if key == "module_url" && !(text.starts_with("https://") || text.starts_with("http://localhost") || text.starts_with('/')) {
+                return Err(ParseError("@WebLLM module_url must use https".into()));
+            }
+            config.insert(key.into(), serde_json::Value::String(text.into()));
+        }
+    }
+    if let Some(value) = section.kv.get("size_mb") {
+        let size = value.to_json().as_f64().filter(|n| n.is_finite() && *n > 0.0)
+            .ok_or_else(|| ParseError("@WebLLM size_mb must be a positive number".into()))?;
+        config.insert("size_mb".into(), serde_json::json!(size));
+    }
+    Ok(serde_json::Value::Object(config))
+}
+
+/// Parse the optional `@MidiController` section into browser-safe Web MIDI settings.
+fn parse_midi_controller(doc: &RuneDocument) -> Result<serde_json::Value, ParseError> {
+    let mut sections = doc.sections.iter().filter(|s| s.path.len() == 1 && s.path[0] == "MidiController");
+    let Some(section) = sections.next() else { return Ok(serde_json::Value::Null) };
+    if sections.next().is_some() {
+        return Err(ParseError("Duplicate @MidiController".into()));
+    }
+    for key in section.kv.keys() {
+        if !matches!(key.as_str(), "channel" | "sysex") {
+            return Err(ParseError(format!("Unknown @MidiController setting: {key}")));
+        }
+    }
+    let mut config = serde_json::Map::new();
+    if let Some(value) = section.kv.get("channel") {
+        let json = value.to_json();
+        if let Some(text) = json.as_str() {
+            let trimmed = text.trim();
+            if trimmed.eq_ignore_ascii_case("all") {
+                config.insert("channel".into(), serde_json::Value::String("all".into()));
+            } else if let Ok(n) = trimmed.parse::<u8>() {
+                if (1..=16).contains(&n) {
+                    config.insert("channel".into(), serde_json::json!(n));
+                } else {
+                    return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+                }
+            } else {
+                return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+            }
+        } else if let Some(n) = json.as_f64() {
+            if n.fract() == 0.0 && (1.0..=16.0).contains(&n) {
+                config.insert("channel".into(), serde_json::json!(n as u8));
+            } else {
+                return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+            }
+        } else {
+            return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+        }
+    }
+    if let Some(value) = section.kv.get("sysex") {
+        let json = value.to_json();
+        let enabled = json.as_bool()
+            .or_else(|| json.as_str().and_then(|s| match s.trim() { "true" => Some(true), "false" => Some(false), _ => None }))
+            .ok_or_else(|| ParseError("@MidiController sysex must be true or false".into()))?;
+        config.insert("sysex".into(), serde_json::Value::Bool(enabled));
+    }
+    Ok(serde_json::Value::Object(config))
 }
 
 fn parse_duration_sec(s: &str) -> f64 {
@@ -1001,11 +1087,7 @@ fn parse_page_section(
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
-    let style_ref = section
-        .kv
-        .get("style")
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
+    let style_refs = parse_style_refs(section, "style")?;
 
     let logic_ref = section
         .kv
@@ -1032,7 +1114,7 @@ fn parse_page_section(
     Ok(PageDefinition {
         title,
         description,
-        style_ref,
+        style_refs,
         logic_ref,
         on_mount: section.kv.get("on_mount").and_then(|v| v.as_str()).map(|s| s.to_string()),
         static_mesh,
@@ -1928,7 +2010,126 @@ fn parse_match_structure(sig: &str, values: &Value, bindings: &HashMap<String, S
     Ok(ViewNode::Match { expression, cases })
 }
 
-/// Parse a `@Style/<name>` section.
+/// Parse a `style` field that accepts either a single style name (`style = app`)
+/// or a list of style names (`style = ["base", "app"]` or `style = [base, app]`).
+pub(super) fn parse_style_refs(
+    section: &crate::rune_ast::Section,
+    key: &str,
+) -> Result<Vec<String>, ParseError> {
+    let Some(value) = section.kv.get(key) else {
+        return Ok(Vec::new());
+    };
+    let label = section.path.join("/");
+    let invalid = || {
+        ParseError(format!(
+            "@{label} {key} must be a style name or list of style names"
+        ))
+    };
+    let mut out = Vec::new();
+    let mut push_unique = |name: &str| -> Result<(), ParseError> {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(invalid());
+        }
+        if !out.iter().any(|existing: &String| existing == trimmed) {
+            out.push(trimmed.to_string());
+        }
+        Ok(())
+    };
+    match value {
+        Value::List(items) => {
+            for item in items {
+                let text = item.as_str().ok_or_else(invalid)?;
+                push_unique(text)?;
+            }
+        }
+        Value::String(text) => {
+            let trimmed = text.trim();
+            if trimmed.starts_with('[') {
+                let json: serde_json::Value =
+                    serde_json::from_str(trimmed).map_err(|_| invalid())?;
+                let items = json.as_array().ok_or_else(invalid)?;
+                for item in items {
+                    let name = item.as_str().ok_or_else(invalid)?;
+                    push_unique(name)?;
+                }
+            } else {
+                push_unique(trimmed)?;
+            }
+        }
+        _ => return Err(invalid()),
+    }
+    Ok(out)
+}
+
+/// Resolve `uses = ["library_style"]` on `@Style/<name>`: the used styles form the base
+/// and the using style overrides them per token, preset and property.
+fn apply_style_uses(
+    doc: &RuneDocument,
+    styles: &mut HashMap<String, StyleDefinition>,
+) -> Result<(), ParseError> {
+    let mut uses: HashMap<String, Vec<String>> = HashMap::new();
+    for section in &doc.sections {
+        if section.path.len() != 2 || section.path[0] != "Style" {
+            continue;
+        }
+        let Some(value) = section.kv.get("uses") else { continue };
+        let invalid = || ParseError(format!("@Style/{} uses must be a list of style names", section.path[1]));
+        let mut json = value.to_json();
+        if let Some(text) = json.as_str() {
+            json = serde_json::from_str(text).map_err(|_| invalid())?;
+        }
+        let items = json.as_array().ok_or_else(invalid)?;
+        let entry = uses.entry(section.path[1].clone()).or_default();
+        for item in items {
+            let name = item.as_str().map(str::trim).filter(|n| !n.is_empty()).ok_or_else(invalid)?;
+            if !entry.iter().any(|existing| existing == name) {
+                entry.push(name.to_string());
+            }
+        }
+    }
+    fn resolve(
+        name: &str,
+        styles: &HashMap<String, StyleDefinition>,
+        uses: &HashMap<String, Vec<String>>,
+        stack: &mut Vec<String>,
+        done: &mut HashMap<String, StyleDefinition>,
+    ) -> Result<StyleDefinition, ParseError> {
+        if let Some(style) = done.get(name) {
+            return Ok(style.clone());
+        }
+        if stack.iter().any(|entry| entry == name) {
+            return Err(ParseError(format!("Style uses cycle: {} -> {name}", stack.join(" -> "))));
+        }
+        let own = styles
+            .get(name)
+            .ok_or_else(|| ParseError(format!("Unknown style: {name}")))?
+            .clone();
+        stack.push(name.to_string());
+        let mut merged = StyleDefinition::default();
+        for used in uses.get(name).into_iter().flatten() {
+            let base = resolve(used, styles, uses, stack, done)
+                .map_err(|e| if e.0.starts_with("Unknown style:") { ParseError(format!("@Style/{name} uses unknown style: {used}")) } else { e })?;
+            merged.merge_from(&base);
+        }
+        stack.pop();
+        merged.merge_from(&own);
+        done.insert(name.to_string(), merged.clone());
+        Ok(merged)
+    }
+    let mut done = HashMap::new();
+    let names: Vec<String> = uses.keys().cloned().collect();
+    for name in names {
+        resolve(&name, styles, &uses, &mut Vec::new(), &mut done)?;
+    }
+    for (name, style) in done {
+        if uses.contains_key(&name) {
+            styles.insert(name, style);
+        }
+    }
+    Ok(())
+}
+
 fn parse_style_section(section: &crate::rune_ast::Section) -> Result<StyleDefinition, ParseError> {
     let mut tokens = HashMap::new();
     let mut presets = HashMap::new();
@@ -2297,6 +2498,7 @@ pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<
 
     Ok(LogicDefinition {
         state,
+        style_refs: Vec::new(),
         locals,
         derived,
         computed,
@@ -2627,6 +2829,113 @@ mod tests {
         let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
         let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
         assert!(html.contains(&super::super::html_escape(source)));
+    }
+
+    #[test]
+    fn web_llm_section_is_optional_validated_and_emitted_for_the_browser() {
+        let page = "@Page/demo\nview:\n    p \"Hi\"\n";
+        let none = parse_rune_web_frontend(&parse_rune(page).unwrap(), "demo").unwrap();
+        assert!(none.web_llm.is_null());
+        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None);
+        assert!(html.contains("webLlm: null"));
+
+        let source = format!("@WebLLM\nmodel = Qwen2.5-1.5B-Instruct-q4f16_1-MLC\nsize_mb = 1000\n\n{page}");
+        let frontend = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "demo").unwrap();
+        assert_eq!(frontend.web_llm["model"], "Qwen2.5-1.5B-Instruct-q4f16_1-MLC");
+        assert_eq!(frontend.web_llm["size_mb"], 1000.0);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+        assert!(html.contains("webLlm: {\"model\":\"Qwen2.5-1.5B-Instruct-q4f16_1-MLC\",\"size_mb\":1000.0}"));
+
+        for (bad, message) in [
+            ("@WebLLM\nmodule_url = http://example.com/x.js\n", "must use https"),
+            ("@WebLLM\nsize_mb = 0\n", "positive number"),
+            ("@WebLLM\nmodle = x\n", "Unknown @WebLLM setting"),
+        ] {
+            let error = parse_rune_web_frontend(&parse_rune(&format!("{bad}\n{page}")).unwrap(), "demo").unwrap_err();
+            assert!(error.to_string().contains(message), "{bad}: {error}");
+        }
+    }
+
+    #[test]
+    fn styles_compose_with_uses_and_the_user_overrides_tokens_and_properties() {
+        let source = "@Style/lib\ntokens:\n    accent = red\n    gap = 1px\nrules:\n    .box:\n        color = {accent}\n        padding = {gap}\n\n@Style/app\nuses = [\"lib\"]\ntokens:\n    accent = blue\nrules:\n    .box:\n        padding = 9px\n\n@Page/demo\nstyle = app\nview:\n    p \"Hi\"\n";
+        let frontend = parse_rune_web_frontend(&parse_rune(source).unwrap(), "demo").unwrap();
+        let app = &frontend.style_definitions["app"];
+        assert_eq!(app.tokens["accent"], "blue");
+        assert_eq!(app.tokens["gap"], "1px");
+        assert_eq!(app.rules[".box"]["color"], "{accent}");
+        assert_eq!(app.rules[".box"]["padding"], "9px");
+        assert_eq!(frontend.style_definitions["lib"].tokens["accent"], "red");
+
+        for (bad, message) in [
+            ("@Style/a\nuses = [\"b\"]\n@Style/b\nuses = [\"a\"]\n", "cycle"),
+            ("@Style/a\nuses = [\"missing\"]\n", "unknown style: missing"),
+            ("@Style/a\nuses = nope\n", "list of style names"),
+        ] {
+            let error = parse_rune_web_frontend(&parse_rune(&format!("{bad}@Page/demo\nview:\n    p \"Hi\"\n")).unwrap(), "demo").unwrap_err();
+            assert!(error.to_string().contains(message), "{bad}: {error}");
+        }
+    }
+
+    #[test]
+    fn page_accepts_multiple_styles_in_cascade_order() {
+        let source = r#"@Style/base
+tokens:
+    accent = red
+    gap = 4px
+rules:
+    .box:
+        color = {accent}
+        padding = {gap}
+
+@Style/theme
+tokens:
+    accent = blue
+rules:
+    .box:
+        padding = 12px
+
+@Page/demo
+style = ["base", "theme"]
+view:
+    p .box "Hi"
+"#;
+        let frontend = parse_rune_web_frontend(&parse_rune(source).unwrap(), "demo").unwrap();
+        assert_eq!(frontend.page_views["demo"].style_refs, vec!["base", "theme"]);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+        assert!(html.contains("--accent: blue;"), "{html}");
+        assert!(html.contains("--gap: 4px;"), "{html}");
+        assert!(html.contains("padding: 12px;"), "{html}");
+        assert!(!html.contains("--accent: red;"), "{html}");
+
+        let invalid = "@Page/demo\nstyle = [123]\nview:\n    p \"Hi\"\n";
+        let error = parse_rune_web_frontend(&parse_rune(invalid).unwrap(), "demo").unwrap_err();
+        assert!(error.to_string().contains("style name or list of style names"), "{error}");
+    }
+
+    #[test]
+    fn midi_controller_section_is_optional_validated_and_emitted_for_the_browser() {
+        let page = "@Page/demo\nview:\n    p \"Hi\"\n";
+        let none = parse_rune_web_frontend(&parse_rune(page).unwrap(), "demo").unwrap();
+        assert!(none.midi_controller.is_null());
+        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None);
+        assert!(html.contains("midiController: null"));
+
+        let source = format!("@MidiController\nchannel = 2\nsysex = false\n\n{page}");
+        let frontend = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "demo").unwrap();
+        assert_eq!(frontend.midi_controller["channel"], 2);
+        assert_eq!(frontend.midi_controller["sysex"], false);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+        assert!(html.contains("midiController: {\"channel\":2,\"sysex\":false}"));
+
+        for (bad, message) in [
+            ("@MidiController\nchannel = 17\n", "1..16"),
+            ("@MidiController\nsysex = maybe\n", "true or false"),
+            ("@MidiController\nport = 1\n", "Unknown @MidiController setting"),
+        ] {
+            let error = parse_rune_web_frontend(&parse_rune(&format!("{bad}\n{page}")).unwrap(), "demo").unwrap_err();
+            assert!(error.to_string().contains(message), "{bad}: {error}");
+        }
     }
 
     #[test]

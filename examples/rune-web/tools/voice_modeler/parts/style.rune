@@ -6,6 +6,18 @@ tokens:
     amber = #ffb56c
     mint = #74e3c4
     seam = #394043
+    ai_bg = #101416
+    ai_surface = #192023
+    ai_surface_2 = #13181a
+    ai_border = #394043
+    ai_text = #e7ebe9
+    ai_muted = #a4adaf
+    ai_accent = #74e3c4
+    ai_accent_ink = #0e1416
+    ai_success = #74e3c4
+    ai_warn = #ffb56c
+    ai_danger = #ff7a7a
+    ai_radius = 9px
 
 rules:
     *:
@@ -38,6 +50,232 @@ rules:
 
     .voice-rack:
         max-width = 1450px
+
+    .ai-designer:
+        margin = 0
+        padding = 12px 14px
+        border-color = {mint / 42%}
+        background = radial-gradient(ellipse at top left, {mint / 14%}, transparent 58%), #182023
+        box-shadow = inset 0 1px {mint / 18%}, 0 6px 20px rgba(0, 0, 0, 0.28)
+        transition = border-color 140ms ease, box-shadow 140ms ease
+
+    .ai-designer:hover:
+        border-color = {mint / 72%}
+        box-shadow = inset 0 1px {mint / 26%}, 0 8px 24px rgba(0, 0, 0, 0.34)
+
+    .ai-designer-summary:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 10px
+        padding = 2px 0
+        list-style = none
+        cursor = pointer
+
+    .ai-designer-summary::-webkit-details-marker:
+        display = none
+
+    .ai-designer-heading:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 8px
+
+    .ai-chevron:
+        display = inline-grid
+        place-items = center
+        width = 22px
+        height = 22px
+        border-radius = 6px
+        background = {mint / 14%}
+        border = 1px solid {mint / 35%}
+        color = {mint}
+        font-size = 0.82rem
+        line-height = 1
+        transition = transform 160ms ease, background 140ms ease
+
+    .ai-designer[open] .ai-chevron:
+        transform = rotate(90deg)
+        background = {mint / 24%}
+
+    .ai-designer-right:
+        display = flex
+        align-items = center
+        gap = 8px
+
+    .ai-toggle-hint:
+        font-size = 0.76rem
+        font-weight = 650
+        color = {mint}
+        letter-spacing = 0.03em
+
+    .ai-designer[open] .ai-toggle-hint:
+        display = none
+
+    .ai-spark:
+        color = {mint}
+        font-size = 0.95rem
+        text-shadow = 0 0 10px {mint / 65%}
+
+    .ai-designer-title:
+        font-size = 0.96rem
+        font-weight = 700
+        color = {ink}
+
+    .ai-designer-sub:
+        font-size = 0.82rem
+        font-weight = 400
+        color = {muted}
+
+    .ai-designer-body:
+        display = grid
+        gap = 14px
+        margin-top = 12px
+        padding-top = 14px
+        border-top = 1px solid {seam}
+
+    .ai-designer-raw summary:
+        cursor = pointer
+        font-size = 0.78rem
+        font-weight = 600
+        color = {muted}
+        padding = 2px 0
+
+    .ai-designer-raw[open] .ai-designer-stream:
+        margin-top = 8px
+
+    .ai-browser-guide:
+        padding = 8px 10px
+        border-radius = 8px
+        border = 1px solid {seam}
+        background = #12171a
+
+    .ai-browser-guide summary:
+        cursor = pointer
+        font-size = 0.8rem
+        font-weight = 650
+        color = {amber}
+
+    .ai-guide-body:
+        display = grid
+        gap = 8px
+        margin-top = 8px
+        padding-top = 8px
+        border-top = 1px solid {seam}
+
+    .ai-guide-steps:
+        margin = 0
+        padding-left = 18px
+        display = grid
+        gap = 4px
+        font-size = 0.8rem
+        line-height = 1.45
+        color = {ink}
+
+    .ai-guide-actions:
+        display = flex
+        gap = 8px
+
+    .ai-cookbook-meta:
+        position = absolute
+        width = 1px
+        height = 1px
+        padding = 0
+        margin = -1px
+        overflow = hidden
+        clip = rect(0, 0, 0, 0)
+        white-space = nowrap
+        border = 0
+
+    .ai-designer-ideas:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 8px
+
+    .ai-ideas-label:
+        font-size = 0.74rem
+        font-weight = 700
+        letter-spacing = 0.08em
+        text-transform = uppercase
+        color = {muted}
+
+    .ai-ideas-list:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+
+    .ai-idea-chip:
+        padding = 4px 10px
+        border-radius = 999px
+        border = 1px solid {seam}
+        background = #141a1d
+        color = {ink}
+        font-size = 0.78rem
+
+    .ai-idea-chip:hover:
+        border-color = {mint}
+        color = {mint}
+
+    .ai-designer-composer:
+        display = flex
+        align-items = flex-end
+        gap = 8px
+
+    .ai-designer-options:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 8px
+
+    .ai-toggle:
+        display = inline-flex
+        align-items = center
+        gap = 7px
+        font-size = 0.82rem
+        color = {muted}
+        cursor = pointer
+
+    .ai-toggle input:
+        accent-color = {mint}
+
+    .ai-mode-bar:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+
+    .ai-mode-btn:
+        padding = 6px 12px
+        border-radius = 7px
+        border = 1px solid {seam}
+        background = #12171a
+        color = {muted}
+        font-size = 0.8rem
+        font-weight = 700
+
+    .ai-mode-btn.is-active:
+        border-color = {mint}
+        background = {mint / 14%}
+        color = {mint}
+
+    .ai-designer-status:
+        margin = 0
+        font-size = 0.82rem
+        color = {mint}
+
+    .ai-designer-stream:
+        margin = 0
+        padding = 8px 10px
+        border-radius = 8px
+        border = 1px solid {seam}
+        background = #101416
+        color = {muted}
+        font-size = 0.76rem
+        max-height = 110px
+        overflow = auto
+        white-space = pre-wrap
         margin = auto
         padding = clamp(10px, 1.35vw, 20px)
         border = 1px solid #465051
@@ -61,6 +299,46 @@ rules:
         border-radius = 9px
         background = radial-gradient(ellipse at top left, #344140, transparent 72%), #1d2427
         box-shadow = inset 0 1px #ffffff12
+
+    .rack-header-top:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 12px
+
+    .midi-key-readout:
+        display = inline-flex
+        align-items = center
+        gap = 8px
+        padding = 6px 12px
+        border-radius = 8px
+        border = 1px solid {seam}
+        background = #101518
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        transition = border-color 100ms ease, box-shadow 100ms ease, background 100ms ease
+
+    .midi-key-readout.is-active:
+        border-color = {mint}
+        background = {mint / 14%}
+        box-shadow = 0 0 16px {mint / 30%}
+
+    .midi-key-label:
+        font-size = 0.68rem
+        font-weight = 700
+        letter-spacing = 0.1em
+        color = {muted}
+
+    .midi-key-value:
+        font-size = 0.92rem
+        font-weight = 700
+        color = {mint}
+        min-width = 3.2ch
+        text-align = center
+
+    .midi-key-readout.is-active .midi-key-value:
+        color = #ffffff
+        text-shadow = 0 0 10px {mint}
 
     .rack-workspace:
         display = flex

@@ -1,6 +1,15 @@
 #!RUNE
 
 import "parts"
+import "../../lib/ai_assist/ai_assist.rune"
+import "../../lib/midi_controller/midi_controller.rune"
+
+@WebLLM
+model = Qwen2.5-1.5B-Instruct-q4f16_1-MLC
+size_mb = 1000
+
+@MidiController
+channel = all
 
 @App
 name = VoiceModeler
@@ -22,9 +31,11 @@ on_mount = init
 view:
     main .voice-rack:
         header .rack-header:
-            div:
-                p .rack-brand "VECTRUNE AUDIO"
-                h1 "Voice Modeler"
+            div .rack-header-top:
+                div:
+                    p .rack-brand "VECTRUNE AUDIO"
+                    h1 "Voice Modeler"
+                MidiControlButton midi="{midi}" module="midi" hint="Keys play Voice · Pads trigger Drums · CC74 Cutoff · CC71 Res · CC1 Vibrato · CC7 Vol"
             div .rack-workspace:
                 div .rack-tabs role=tablist aria-label="Instrument builder":
                     button #voice-tab type=button role=tab aria-controls=voice-panel aria-selected="{mode == 'voice'}" tabindex="{mode == 'voice' ? 0 : -1}" click="switchTab('voice', false)" data-handle-keys="ArrowLeft ArrowRight Home End" on_keydown="tabKey(event.key)" data-rack-tab=voice:
@@ -66,13 +77,18 @@ view:
                         input data-voice-name=true type=text value="{voice_name}" on_input="renameVoice(this.value)" maxlength=48 spellcheck=false
                     button .save-preset type=button data-save-preset=true disabled="{voice_error != '' or voice_name.trim() == ''}" click="savePreset" "Save preset"
         div #voice-panel .rack-panel role=tabpanel aria-labelledby=voice-tab hidden="{mode != 'voice'}":
+            VoiceAiDesigner
             VoicePatchEditor fm_id="fm-controls" show_scope=true
             VoiceEffectsRack
             section .module .roll-module:
                 header .module-head .roll-head:
-                    div:
+                    div .roll-title-group:
                         h2 "Piano roll"
-                        p .roll-help "Click a step to place a note. Play live with A W S E D F T G Y H U J K."
+                        p .roll-help "Click a step to place a note. Play live with A W S E D F T G Y H U J K or a MIDI keyboard."
+                    if midi.status == "connected" || midi_last_key != "":
+                        div .midi-key-readout {.is-active when midi_active_notes.length > 0} role=status:
+                            span .midi-key-label "MIDI KEY"
+                            span .midi-key-value "{midi_active_notes.length > 0 ? midi_active_notes.join(' · ') : (midi_last_key == '' ? 'READY' : midi_last_key)}"
                     div .transport:
                         button .play type=button data-transport=play click="toggleSequence" aria-pressed="{sequence_playing and mode == 'voice'}" "{sequence_playing and mode == 'voice' ? '❚❚ Pause' : '▶ Play'}"
                         button type=button data-transport=stop click="stopSequence" "■ Stop"
@@ -120,6 +136,8 @@ view:
         footer .rack-footer:
             span data-rack-status=true role=status "{voice_notice == '' ? 'Ready' : voice_notice}"
             span data-rack-range=true "{scope_range}"
+        AiMatrixOverlay ai="{ai}" module="ai" label="SYNTHESIZING RUNE VOICE"
+        VoiceAiCookbookMeta
 
 @Component/VoiceKnob
 props: [title, setting, min, max, step]

@@ -7,6 +7,8 @@
 
 import { createLogicApp } from './logic';
 import { configureDataSources } from './datasource';
+import { configureWebLlm, setWebLlmRootContext } from './webllm_host';
+import { configureMidiController, setMidiRootContext } from './midi_host';
 export { requestDataSource, setDataSourceToken } from './datasource';
 import { beginGameLoading, markGameReady } from './game_ready';
 import { initContext, ctx, withContext } from './context';
@@ -228,6 +230,14 @@ export function boot(
   app.state = makeReactive(
     Object.assign({}, config.stateJson, { i18n: config.i18nData }),
   );
+
+  {
+    const context = ctx();
+    configureWebLlm(config.webLlm);
+    setWebLlmRootContext(context);
+    configureMidiController(config.midiController);
+    setMidiRootContext(context);
+  }
 
   if (installStaticMesh) {
     const context = ctx();

@@ -1,6 +1,7 @@
 @Component/VoicePercussionPanel
 view:
     div #percussion-panel .rack-panel role=tabpanel aria-labelledby=percussion-tab hidden="{mode != 'percussion'}":
+        DrumAiDesigner
         section .module:
             header .module-head .roll-head:
                 div:

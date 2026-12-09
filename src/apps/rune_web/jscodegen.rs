@@ -14,6 +14,8 @@ use std::collections::HashMap;
 /// JavaScript code generator from a page + logic definition.
 pub struct JsCodegen {
     data_sources: serde_json::Value,
+    web_llm: serde_json::Value,
+    midi_controller: serde_json::Value,
     on_mount: Option<String>,
     static_mesh: Option<super::ast::StaticMeshDefinition>,
     page: ViewNode,
@@ -43,9 +45,11 @@ impl JsCodegen {
         sounds: HashMap<String, super::ast::SoundDefinition>,
         music: HashMap<String, super::ast::MusicDefinition>,
     ) -> Self {
-        JsCodegen { data_sources: serde_json::json!({}), on_mount: None, static_mesh: None, page, logic, i18n_json, ws_endpoint, memory_seed, navigator, seo, optimizer, sounds, music }
+        JsCodegen { data_sources: serde_json::json!({}), web_llm: serde_json::Value::Null, midi_controller: serde_json::Value::Null, on_mount: None, static_mesh: None, page, logic, i18n_json, ws_endpoint, memory_seed, navigator, seo, optimizer, sounds, music }
     }
 
+    pub fn with_web_llm(mut self, config: serde_json::Value) -> Self { self.web_llm = config; self }
+    pub fn with_midi_controller(mut self, config: serde_json::Value) -> Self { self.midi_controller = config; self }
     pub fn with_data_sources(mut self, sources: serde_json::Value) -> Self { self.data_sources = sources; self }
     pub fn with_on_mount(mut self, action: Option<String>) -> Self { self.on_mount = action; self }
     pub fn with_static_mesh(mut self, mesh: Option<super::ast::StaticMeshDefinition>) -> Self {
@@ -97,6 +101,8 @@ impl JsCodegen {
 
         let state_json = self.generate_state_json();
         let data_sources = self.data_sources.to_string().replace('<', "\\u003c");
+        let web_llm = self.web_llm.to_string().replace('<', "\\u003c");
+        let midi_controller = self.midi_controller.to_string().replace('<', "\\u003c");
         let on_mount = serde_json::to_string(&self.on_mount).unwrap_or_else(|_| "null".to_string()).replace('<', "\\u003c");
         let ws_endpoint = if let Some(endpoint) = &self.ws_endpoint {
             format!("'{}'", endpoint)
@@ -146,6 +152,8 @@ __RuneWeb.boot({{
   i18nData: {i18n_json},
   stateJson: {state_json},
   dataSources: {data_sources},
+  webLlm: {web_llm},
+  midiController: {midi_controller},
   onMount: {on_mount},
   wsEndpoint: {ws_endpoint},
   timer: {timer_json},

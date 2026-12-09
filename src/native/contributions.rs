@@ -39,6 +39,7 @@ pub(crate) fn reserved_sections() -> &'static [String] {
             "Logic",
             "Map",
             "Memory",
+            "MidiController",
             "Model",
             "Module",
             "Music",
@@ -64,6 +65,7 @@ pub(crate) fn reserved_sections() -> &'static [String] {
             "Type",
             "Values",
             "View",
+            "WebLLM",
             "WebSocket",
             "World",
         ]

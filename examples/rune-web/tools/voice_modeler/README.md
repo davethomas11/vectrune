@@ -35,9 +35,22 @@ an `@Percussion` pattern, and a `@Music` score that references the pattern.
 Reopen a saved kit from a file or pasted source using **Import kit** under
 **Drum kit Rune source**.
 
+Open **AI sound designer** (on the Voice tab) or **AI drum designer** (on the
+Percussion tab) to generate synth patches, rack effects, single drum pads,
+16-step beats, or full drum kits from text prompts. Models run locally on your
+GPU via WebLLM (`@WebLLM`) and download only when you opt in.
+
+Click **Bring your own MIDI** in the top-right header to connect a USB or
+virtual MIDI keyboard or drum pad via Web MIDI (`@MidiController`). MIDI keys
+play across octaves on the Voice tab (with CC 74 cutoff, CC 71 resonance, CC 1
+vibrato, and CC 7 volume) and trigger pads on the Percussion tab.
+
 The rack’s state, views, preset library, and score editing and codecs are
 implemented in Rune. The shared Rune-Web audio preview API supplies synthesis,
 timed playback, and the live waveform. Run the headless app workflows with
 `vectrune test examples/rune-web/tools/voice_modeler --type logic`.
 
 This standalone tool is distributed under the [Vectrune tool license](../../../../tools/LICENSE.txt).
+WebLLM is distributed under the Apache-2.0 license; optional downloadable models
+retain their respective licenses (Qwen2.5 models are Apache-2.0; Llama 3.2 uses
+the Llama 3.2 Community License).

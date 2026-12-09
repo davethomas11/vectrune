@@ -3,6 +3,7 @@
 state:
     knob_drag = null
     knob_audio_at = 0
+    knob_audition_at = 0
 
 func is_quick(setting):
     return mode == "percussion" and ["pitch","decay","tone","snap","level"].includes(setting)
@@ -90,6 +91,25 @@ action endKnob(pointer):
         knob_drag = null
         call refreshKnobAudio setting.startsWith("effects.")
 
+action auditionKnob(is_effect):
+    local at = now()
+    stop when knob_drag != null and at - knob_audition_at < 220
+    knob_audition_at = at
+    if mode == "voice":
+        stop when patch_error(patch) != ""
+        local voice = compile_patch(patch, compile_voice_fx(effects))
+        if len(keys(held_notes)) > 0:
+            if is_effect:
+                call refreshPreview
+            if !is_effect or effects.filter.target == "voice":
+                for id in keys(held_notes):
+                    audio.preview.hold(id, audition_voice(held_notes[id], voice))
+        else if !sequence_playing:
+            audio.preview.configure(compile_fx(effects), voice_bpm, 1, "voice-scope")
+            audio.preview.note(audition_voice(0, voice), 0.28)
+    else if !sequence_playing and pad_index < len(pads):
+        call hitPad pad_index
+
 action refreshKnobAudio(is_effect):
     local at = now()
     if knob_drag == null or at - knob_audio_at >= 80:
@@ -99,3 +119,4 @@ action refreshKnobAudio(is_effect):
             call refreshPreview
         if !is_effect or effects.filter.target == "voice":
             call updateSequence
+        call auditionKnob is_effect

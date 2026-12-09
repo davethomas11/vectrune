@@ -1,0 +1,75 @@
+#!RUNE
+import "../ai_assist.rune"
+
+@App
+name = AiAssistChatDemo
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@WebLLM
+model = Qwen2.5-1.5B-Instruct-q4f16_1-MLC
+size_mb = 1000
+
+@Logic/demo
+modules = {"ai": "AiAssist"}
+
+action startAi:
+    call ai.init
+
+@Style/demo
+rules:
+    *:
+        box-sizing = border-box
+
+    body:
+        margin = 0
+        min-height = 100vh
+        background = #090c10
+        color = #e8eef3
+        font-family = system-ui, -apple-system, Segoe UI, Roboto, sans-serif
+        padding = clamp(12px, 3vw, 28px)
+
+    .demo-shell:
+        max-width = 860px
+        margin = 0 auto
+        display = grid
+        gap = 1rem
+
+    .demo-header:
+        display = grid
+        gap = 0.25rem
+
+    .demo-kicker:
+        margin = 0
+        font-size = 0.75rem
+        font-weight = 700
+        letter-spacing = 0.1em
+        text-transform = uppercase
+        color = #5eead4
+
+    .demo-header h1:
+        margin = 0
+        font-size = 1.55rem
+
+    .demo-sub:
+        margin = 0
+        font-size = 0.92rem
+        color = #95a4b3
+
+@Page/home
+title = Vectrune Local AI Chat
+description = Run an in-browser AI chatbot locally on WebGPU with Vectrune and WebLLM.
+style = demo
+logic = demo
+on_mount = startAi
+view:
+    main .demo-shell:
+        header .demo-header:
+            p .demo-kicker "VECTRUNE WEBLLM"
+            h1 "Local AI Chat"
+            p .demo-sub "Choose a model below to download once into browser storage and chat directly on your GPU."
+        AiChatPanel ai="{ai}" module="ai" title="Conversation" placeholder="Ask anything..."

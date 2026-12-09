@@ -1,0 +1,314 @@
+#!RUNE
+# MidiController: reusable, opt-in Web MIDI device picker and monitor
+# for Rune-Web music tools and instruments.
+#
+# Quick start:
+#   import "path/to/lib/midi_controller/midi_controller.rune"
+#
+#   @MidiController
+#   channel = all
+#
+#   @Logic/app
+#   modules = {"midi": "MidiController"}
+#   action startApp:
+#       call midi.init
+#   watch midi:
+#       if midi.event_seq > last_midi_seq:
+#           last_midi_seq = midi.event_seq
+#           call handleMidi
+#
+#   @Page/home
+#   view:
+#       MidiControlButton midi="{midi}" module="midi"
+
+@Module/MidiController
+style = midi_controller
+exports = ["init", "toggle", "close", "connect", "select", "disconnect", "onStatus", "onDevices", "onNoteOn", "onNoteOff", "onCc", "onPitchBend", "onError"]
+state:
+    status = "disconnected"
+    status_detail = "Click Connect to request browser MIDI access."
+    selected = "all"
+    devices = []
+    open = false
+    error = ""
+    last_label = ""
+    event_seq = 0
+    last_event = {}
+
+func note_name(num):
+    local names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    return names[num % 12] + (floor(num / 12) - 1)
+
+action init:
+    midi.subscribe({"status": "onStatus", "devices": "onDevices", "note_on": "onNoteOn", "note_off": "onNoteOff", "cc": "onCc", "pitch_bend": "onPitchBend", "error": "onError"})
+
+action toggle:
+    open = !open
+
+action close:
+    open = false
+
+action connect:
+    error = ""
+    status_detail = "Requesting browser MIDI permission..."
+    midi.connect()
+
+action select(device_id):
+    selected = device_id
+    midi.select(device_id)
+
+action disconnect:
+    error = ""
+    last_label = ""
+    midi.disconnect()
+
+action onStatus(next, sel, list):
+    status = next
+    if sel != null:
+        selected = sel
+    if list != null:
+        devices = list
+    if next == "connected":
+        status_detail = len(devices) > 0 ? ("Connected · " + len(devices) + (len(devices) == 1 ? " device ready" : " devices ready")) : "Connected · no MIDI inputs detected yet"
+    else if next == "connecting":
+        status_detail = "Waiting for browser MIDI permission..."
+    else if next == "unsupported":
+        status_detail = "Web MIDI is not supported in this browser."
+    else if next == "error":
+        status_detail = "Could not connect to MIDI."
+    else:
+        status_detail = "Click Connect to request browser MIDI access."
+
+action onDevices(list):
+    if list != null:
+        devices = list
+
+action onNoteOn(note, velocity, channel, device):
+    last_label = note_name(note) + " · vel " + round(velocity * 100) + "%"
+    last_event = {"kind": "note_on", "note": note, "velocity": velocity, "channel": channel, "device": device}
+    event_seq += 1
+
+action onNoteOff(note, channel, device):
+    last_event = {"kind": "note_off", "note": note, "channel": channel, "device": device}
+    event_seq += 1
+
+action onCc(cc, value, channel, device):
+    last_label = "CC " + cc + " · " + value
+    last_event = {"kind": "cc", "cc": cc, "value": value, "channel": channel, "device": device}
+    event_seq += 1
+
+action onPitchBend(value, channel, device):
+    last_label = "Bend " + round(value * 100) + "%"
+    last_event = {"kind": "pitch_bend", "value": value, "channel": channel, "device": device}
+    event_seq += 1
+
+action onError(message):
+    error = message
+
+@Component/MidiControlButton
+props: [midi, module, hint?]
+view:
+    div .midi-widget:
+        button .midi-trigger {.is-connected when midi.status == 'connected'} {.is-error when midi.status == 'error'} type=button aria-expanded="{midi.open}" click="{module}.toggle()":
+            span .midi-dot {.is-connected when midi.status == 'connected'} {.is-error when midi.status == 'error' || midi.status == 'unsupported'} aria-hidden=true ""
+            span .midi-trigger-text "{midi.status == 'connected' ? ('MIDI (' + midi.devices.length + ')') : 'Bring your own MIDI'}"
+        if midi.open:
+            div .midi-popover role=dialog aria-label="MIDI controller":
+                div .midi-pop-head:
+                    strong "MIDI device"
+                    button .midi-close type=button aria-label="Close MIDI panel" click="{module}.close()" "✕"
+                p .midi-status-line role=status "{midi.status_detail}"
+                if midi.status == "unsupported":
+                    p .midi-note "Web MIDI requires Chrome, Edge, or Firefox over https or localhost."
+                if midi.status == "disconnected" || midi.status == "connecting" || midi.status == "error":
+                    p .midi-note "Plug in a USB or virtual MIDI keyboard or drum pad, then click Connect to grant browser MIDI access."
+                    button .midi-btn .is-primary type=button disabled="{midi.status == 'connecting'}" click="{module}.connect()" "{midi.status == 'connecting' ? 'Connecting...' : 'Connect MIDI device'}"
+                if midi.status == "connected":
+                    if midi.devices.length == 0:
+                        p .midi-note "No MIDI inputs detected yet. Make sure your keyboard is powered on and not locked exclusively by another DAW, then click Rescan."
+                    else:
+                        label .midi-field:
+                            span "Input device"
+                            select .midi-select change="{module}.select(this.value)":
+                                option value="all" selected="{midi.selected == 'all'}" "All MIDI inputs ({midi.devices.length})"
+                                for dev in midi.devices:
+                                    option value="{dev.id}" selected="{midi.selected == dev.id}" "{dev.name}"
+                    div .midi-activity:
+                        span .midi-activity-label "Activity"
+                        span .midi-activity-value "{midi.last_label == '' ? 'Play a note or turn a knob...' : midi.last_label}"
+                    if hint != null && hint != "":
+                        p .midi-hint "{hint}"
+                    div .midi-pop-actions:
+                        button .midi-btn type=button click="{module}.connect()" "Rescan"
+                        button .midi-btn type=button click="{module}.disconnect()" "Disconnect"
+                if midi.error != "":
+                    p .midi-error role=alert "{midi.error}"
+
+@Style/midi_controller
+tokens:
+    midi_surface = #192023
+    midi_surface_2 = #12171a
+    midi_border = #394043
+    midi_text = #e7ebe9
+    midi_muted = #a4adaf
+    midi_accent = #74e3c4
+    midi_accent_ink = #0e1416
+    midi_danger = #ff7a7a
+    midi_radius = 8px
+
+rules:
+    .midi-widget:
+        position = relative
+        display = inline-flex
+        align-items = center
+
+    .midi-trigger:
+        display = inline-flex
+        align-items = center
+        gap = 7px
+        padding = 6px 12px
+        border-radius = {midi_radius}
+        border = 1px solid {midi_border}
+        background = {midi_surface_2}
+        color = {midi_text}
+        font-size = 0.8rem
+        font-weight = 650
+        white-space = nowrap
+        cursor = pointer
+        transition = border-color 120ms ease, background 120ms ease
+
+    .midi-trigger:hover:
+        border-color = {midi_accent}
+
+    .midi-trigger.is-connected:
+        border-color = {midi_accent / 65%}
+        background = {midi_accent / 12%}
+
+    .midi-trigger.is-error:
+        border-color = {midi_danger / 65%}
+
+    .midi-dot:
+        width = 8px
+        height = 8px
+        border-radius = 999px
+        background = {midi_muted}
+        flex-shrink = 0
+
+    .midi-dot.is-connected:
+        background = {midi_accent}
+        box-shadow = 0 0 0 3px {midi_accent / 22%}
+
+    .midi-dot.is-error:
+        background = {midi_danger}
+
+    .midi-popover:
+        position = absolute
+        top = calc(100% + 8px)
+        right = 0
+        z-index = 60
+        width = min(320px, 88vw)
+        display = grid
+        gap = 10px
+        padding = 12px 14px
+        border-radius = 10px
+        background = {midi_surface}
+        border = 1px solid {midi_accent / 45%}
+        box-shadow = 0 14px 36px rgba(0, 0, 0, 0.55)
+        color = {midi_text}
+
+    .midi-pop-head:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        gap = 8px
+        font-size = 0.88rem
+
+    .midi-close:
+        padding = 2px 6px
+        border-radius = 5px
+        border = 1px solid transparent
+        background = transparent
+        color = {midi_muted}
+        font-size = 0.8rem
+        cursor = pointer
+
+    .midi-close:hover:
+        color = {midi_text}
+        border-color = {midi_border}
+
+    .midi-note, .midi-hint:
+        margin = 0
+        font-size = 0.79rem
+        line-height = 1.4
+        color = {midi_muted}
+
+    .midi-status-line:
+        margin = 0
+        padding = 6px 9px
+        border-radius = 6px
+        background = {midi_surface_2}
+        border = 1px solid {midi_border}
+        font-size = 0.78rem
+        color = {midi_accent}
+
+    .midi-field:
+        display = grid
+        gap = 4px
+        font-size = 0.76rem
+        color = {midi_muted}
+
+    .midi-select:
+        width = 100%
+        padding = 6px 8px
+        border-radius = 6px
+        border = 1px solid {midi_border}
+        background = {midi_surface_2}
+        color = {midi_text}
+        font-size = 0.82rem
+
+    .midi-activity:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        gap = 8px
+        padding = 6px 9px
+        border-radius = 7px
+        background = {midi_surface_2}
+        border = 1px solid {midi_border}
+        font-size = 0.78rem
+
+    .midi-activity-label:
+        color = {midi_muted}
+        text-transform = uppercase
+        letter-spacing = 0.06em
+        font-size = 0.7rem
+        font-weight = 700
+
+    .midi-activity-value:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        color = {midi_accent}
+
+    .midi-pop-actions:
+        display = flex
+        justify-content = flex-end
+        gap = 6px
+
+    .midi-btn:
+        padding = 6px 12px
+        border-radius = 7px
+        border = 1px solid {midi_border}
+        background = {midi_surface_2}
+        color = {midi_text}
+        font-size = 0.8rem
+        font-weight = 650
+        cursor = pointer
+
+    .midi-btn.is-primary:
+        background = {midi_accent}
+        color = {midi_accent_ink}
+        border-color = {midi_accent}
+
+    .midi-error:
+        margin = 0
+        font-size = 0.78rem
+        color = {midi_danger}

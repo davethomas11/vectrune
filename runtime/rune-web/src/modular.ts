@@ -17,12 +17,21 @@ export function inLogicScope<T>(
   if (c.logicOwner && !owner) throw new Error(`Scoped logic cannot call unscoped member: ${name}`);
   if (definition.private && c.logicOwner !== owner) throw new Error(`Private Rune-Web member: ${name}`);
   if (!owner && !c.logicState) return run();
-  if (!owner) return withContext({ ...c, logicState: undefined, logicOwner: undefined }, run);
-  const state = owner.startsWith('@') ? receiver : c.app.state[owner];
-  if (!state || typeof state !== 'object' || Array.isArray(state)) {
-    throw new Error(`Rune-Web ${name} requires ${owner.startsWith('@') ? 'an entity receiver' : 'module state'}`);
+  const scoped = !owner
+    ? { ...c, logicState: undefined, logicOwner: undefined }
+    : (() => {
+        const state = owner.startsWith('@') ? receiver : c.app.state[owner];
+        if (!state || typeof state !== 'object' || Array.isArray(state)) {
+          throw new Error(`Rune-Web ${name} requires ${owner.startsWith('@') ? 'an entity receiver' : 'module state'}`);
+        }
+        return { ...c, logicState: state as Record<string, unknown>, logicOwner: owner };
+      })();
+  try {
+    return withContext(scoped, run);
+  } finally {
+    if ((scoped.stateVersion || 0) > (c.stateVersion || 0)) c.stateVersion = scoped.stateVersion;
+    if (scoped.watcherSnapshots && !c.watcherSnapshots) c.watcherSnapshots = scoped.watcherSnapshots;
   }
-  return withContext({ ...c, logicState: state as Record<string, unknown>, logicOwner: owner }, run);
 }
 
 const moduleNames = new WeakMap<object, Set<string>>();

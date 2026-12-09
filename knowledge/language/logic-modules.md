@@ -96,8 +96,11 @@ Normal Rune-Web events accept qualified actions: `click=wallet.earn(10)` and
 
 ## Current limits and workflows
 
-Modules support `state`, `action`, and `func`, with at least one callable member.
-Types support fields and actions, not `func`. Field/member names must be distinct
+Modules support `state`, `action`, `func`, and optional `style` (a single `@Style`
+name or a list of `@Style` names), with at least one callable member. Attached
+module styles apply before the page's own `style` (which may also be a single
+style name or a list of styles), so page tokens and rules override module
+defaults automatically. Types support fields and actions, not `func` or `style`. Field/member names must be distinct
 identifiers; `id`, `__type`, `self`, `constructor`, `prototype`, and `__proto__`
 are reserved member names. Define timers, keys, derived values and local state
 in the owning `@Logic`, not inside modules/types. Nested module/type declarations

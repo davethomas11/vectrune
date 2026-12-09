@@ -57,3 +57,119 @@ run:
     assert state.pads[0].steps[0] == 3
     assert state.pattern_name == "hit"
     assert derived.kit_source contains "@Voice/new/wood"
+
+@Test/VoiceModeler/AiVoiceJsonAppliesAndClampsToRack
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    invoke setVoiceSourceOpen true
+    invoke ai.onDone ["```json\n{\"name\":\"Neon Bell\",\"bpm\":140,\"volume\":0.9,\"envelope\":{\"attack\":0.01,\"decay\":0.7,\"sustain\":0.2,\"release\":1.1},\"filter\":{\"type\":\"lowpass\",\"cutoff\":3200,\"q\":1.8},\"fm\":{\"enabled\":true,\"ratio\":3.5,\"depth\":2.4},\"layers\":[{\"source\":\"sine\",\"level\":0.75,\"ratio\":1,\"detune\":-4},{\"source\":\"triangle\",\"level\":0.45,\"ratio\":2,\"detune\":4}],\"effects\":{\"filter\":{\"enabled\":true,\"type\":\"lowpass\",\"cutoff\":700,\"q\":2.5,\"lfo\":{\"enabled\":true,\"division\":\"1/8\",\"depth\":2.2,\"wave\":\"sine\"}},\"reverb\":{\"enabled\":true,\"decay\":3.0,\"wet\":0.4},\"delay\":{\"enabled\":true,\"time\":0.3,\"feedback\":0.4,\"wet\":0.25}}}\n```"]
+    assert state.ai_applied_generation == 1
+    assert state.ai_voice_notice contains "Neon Bell"
+    assert state.voice_name == "Neon Bell"
+    assert state.voice_bpm == 140
+    assert state.preset_id == "custom"
+    assert state.patch.volume == 0.5
+    assert state.patch.fm.enabled == true
+    assert state.patch.fm.ratio == 3.5
+    assert state.patch.layers.length == 2
+    assert state.patch.layers[0].source == "sine"
+    assert state.effects.filter.enabled == true
+    assert state.effects.filter.lfo.enabled == true
+    assert state.effects.filter.lfo.sync == true
+    assert state.effects.filter.lfo.division == "1/8"
+    assert state.effects.reverb.enabled == true
+    assert state.effects.delay.enabled == true
+    assert derived.voice_source contains "@Voice/neon_bell"
+    assert derived.voice_source contains "fm = true"
+    assert derived.generated_voice contains "@AudioEffects/neon_bell_fx"
+    invoke toggleAiIncludeEffects false
+    invoke ai.onDone ["{\"name\":\"Dry Five\",\"volume\":0.25,\"envelope\":{\"attack\":0.01,\"decay\":0.3,\"sustain\":0.5,\"release\":0.4},\"layers\":[{\"source\":\"sine\",\"level\":0.6,\"ratio\":0.5},{\"source\":\"sawtooth\",\"level\":0.5,\"ratio\":1,\"detune\":-8},{\"source\":\"sawtooth\",\"level\":0.5,\"ratio\":1,\"detune\":8},{\"source\":\"triangle\",\"level\":0.3,\"ratio\":2},{\"source\":\"noise\",\"level\":0.1}],\"effects\":{\"reverb\":{\"enabled\":false}}}"]
+    assert state.patch.layers.length == 5
+    assert state.effects.reverb.enabled == true
+    invoke resetEffects
+    assert state.effects.reverb.enabled == false
+    assert state.effects.filter.enabled == false
+    invoke toggleAiIncludeEffects true
+    invoke ai.onDone ["{\"name\":\"Implicit Reverb\",\"volume\":0.24,\"envelope\":{\"attack\":0.3,\"decay\":0.4,\"sustain\":0.7,\"release\":1.0},\"layers\":[{\"source\":\"triangle\",\"level\":0.7}],\"effects\":{\"reverb\":{\"decay\":3.2,\"wet\":0.45}}}"]
+    assert state.effects.reverb.enabled == true
+    assert state.effects.reverb.decay == 3.2
+    invoke ai.onDone ["{\"name\":\"Wobble Fallback\",\"bpm\":140,\"volume\":0.24,\"envelope\":{\"attack\":0.01,\"decay\":0.2,\"sustain\":0.8,\"release\":0.15},\"filter\":{\"type\":\"lowpass\",\"cutoff\":600,\"q\":2.8,\"lfo\":{\"division\":\"1/8T\",\"depth\":2.4,\"wave\":\"saw\"}},\"layers\":[{\"source\":\"sawtooth\",\"level\":0.7,\"ratio\":0.5}],\"effects\":{}}"]
+    assert state.effects.filter.enabled == true
+    assert state.effects.filter.lfo.enabled == true
+    assert state.effects.filter.lfo.sync == true
+    assert state.effects.filter.lfo.division == "1/8T"
+    assert state.effects.filter.lfo.wave == "sawtooth"
+    assert state.ai_voice_notice contains "filter+LFO"
+
+@Test/VoiceModeler/AiDrumJsonAppliesToSelectedPad
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    invoke switchTab ["percussion", false]
+    invoke setKitSourceOpen true
+    invoke selectPad 1
+    invoke ai.onDone ["{\"name\":\"Crisp AI Snare\",\"pitch\":54,\"volume\":0.32,\"envelope\":{\"attack\":0.001,\"decay\":0.18,\"sustain\":0,\"release\":0.08},\"filter\":{\"type\":\"highpass\",\"cutoff\":950,\"q\":1.0},\"layers\":[{\"source\":\"triangle\",\"level\":0.55,\"ratio\":1,\"detune\":0},{\"source\":\"noise\",\"level\":0.85}]}"]
+    assert state.pads[1].label == "Crisp AI Snare"
+    assert state.pads[1].pitch == 54
+    assert state.pads[1].custom == true
+    assert state.pads[1].patch.layers.length == 2
+    assert state.pads[1].patch.layers[1].source == "noise"
+    assert state.ai_drum_notice contains "Crisp AI Snare"
+    assert derived.kit_source contains "@Voice/machine_kit/crisp_ai_snare"
+
+@Test/VoiceModeler/AiBeatAndFullKitGeneration
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    invoke switchTab ["percussion", false]
+    invoke setKitSourceOpen true
+    invoke setAiDrumMode "beat"
+    invoke ai.setPrompt "house"
+    invoke generateAiDrum
+    invoke ai.onDone ["{\"name\":\"House Groove\",\"bpm\":124,\"lanes\":[{\"pad\":\"kick\",\"b1\":\"x...\",\"b2\":\"x...\",\"b3\":\"x...\",\"b4\":\"x...\"},{\"pad\":\"snare\",\"b1\":\"....\",\"b2\":\"x...\",\"b3\":\"....\",\"b4\":\"x...\"}]}"]
+    assert state.kit_bpm == 124
+    assert state.pads[0].steps.length == 4
+    assert state.pads[1].steps.length == 2
+    assert state.ai_drum_notice contains "House Groove"
+    invoke setAiDrumMode "kit"
+    invoke ai.setPrompt "808 kit"
+    invoke generateAiDrum
+    invoke ai.onDone ["{\"name\":\"cyber_808\",\"bpm\":140,\"pads\":[{\"name\":\"Sub Kick\",\"kind\":\"kick\",\"pitch\":34,\"volume\":0.36,\"envelope\":{\"attack\":0.002,\"decay\":0.4,\"sustain\":0,\"release\":0.12},\"filter\":{\"type\":\"lowpass\",\"cutoff\":240,\"q\":1.2},\"layers\":[{\"source\":\"sine\",\"level\":0.95,\"ratio\":1}],\"b1\":\"x...\",\"b2\":\"..x.\",\"b3\":\"..x.\",\"b4\":\"....\"},{\"name\":\"Trap Hat\",\"kind\":\"hat\",\"pitch\":80,\"volume\":0.25,\"envelope\":{\"attack\":0.001,\"decay\":0.05,\"sustain\":0,\"release\":0.02},\"filter\":{\"type\":\"highpass\",\"cutoff\":7000,\"q\":1.0},\"layers\":[{\"source\":\"noise\",\"level\":0.85}],\"b1\":\"x.x.\",\"b2\":\"x.x.\",\"b3\":\"x.x.\",\"b4\":\"x.x.\"}]}"]
+    assert state.kit_name == "cyber_808"
+    assert state.kit_bpm == 140
+    assert state.pads.length == 2
+    assert state.pads[0].label == "Sub Kick"
+    assert state.pads[0].steps.length == 3
+    assert state.pads[1].steps.length == 8
+    assert derived.kit_source contains "@Kit/cyber_808"
+
+@Test/VoiceModeler/MidiNotesAndCcControlRack
+type = logic
+page = voice_modeler
+setup:
+    invoke init
+run:
+    invoke midi.onNoteOn [64, 0.8, 1, "MPK Mini"]
+    assert state.midi.last_label == "E4 · vel 80%"
+    assert state.midi_last_key == "E4"
+    assert state.midi_active_notes[0] == "E4"
+    assert state.held_notes["midi-64"] == 4
+    invoke midi.onNoteOff [64, 1, "MPK Mini"]
+    assert state.held_notes == {}
+    assert state.midi_active_notes.length == 0
+    invoke midi.onCc [74, 64, 1, "MPK Mini"]
+    assert state.midi.last_label == "CC 74 · 64"
+    assert state.patch.filter.cutoff > 500
+    invoke midi.onCc [1, 100, 1, "MPK Mini"]
+    assert state.patch.vibrato.enabled == true
+    assert state.patch.vibrato.depth > 20
+    invoke switchTab ["percussion", false]
+    invoke midi.onNoteOn [37, 0.9, 1, "MPK Mini"]
+    assert state.pad_index == 1
