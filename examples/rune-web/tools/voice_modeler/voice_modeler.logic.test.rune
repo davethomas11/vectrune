@@ -8,7 +8,9 @@ setup:
     invoke init
 run:
     invoke setVoiceSourceOpen true
-    assert state.patch.layers.length == 3
+    assert state.preset_id == "koto_guzheng"
+    assert state.patch.layers.length == 4
+    assert state.effects.reverb.enabled == true
     invoke renameVoice "Midnight Pulse"
     invoke editSetting ["fm.enabled", true]
     invoke editSetting ["fm.ratio", 3]
