@@ -358,6 +358,48 @@ rules:
         justify-content = space-between
         gap = 8px
 
+    .ai-options-toggles:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 14px
+
+    .layer-adv-group:
+        display = grid
+        gap = 8px
+        padding-top = 8px
+        margin-top = 8px
+        border-top = 1px solid {seam}
+
+    .layer-adv-head:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 8px
+
+    .layer-env-presets:
+        display = flex
+        flex-wrap = wrap
+        gap = 4px
+
+    .layer-env-presets button:
+        padding = 3px 8px
+        font-size = 0.72rem
+        border-radius = 999px
+        border = 1px solid {seam}
+        background = #141a1d
+        color = {muted}
+
+    .layer-env-presets button:hover:
+        border-color = {mint}
+        color = {mint}
+
+    .layer-lfo-row:
+        display = flex
+        flex-wrap = wrap
+        gap = 8px
+
     .ai-toggle:
         display = inline-flex
         align-items = center

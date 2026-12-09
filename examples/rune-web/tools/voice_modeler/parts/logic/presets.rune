@@ -1087,7 +1087,15 @@ state:
             "q": 0.7,
             "start": 800,
             "attack": 0.2,
-            "sweep": false
+            "sweep": false,
+            "lfo": {
+                "enabled": false,
+                "sync": false,
+                "division": "1/8",
+                "rate": 2,
+                "depth": 1,
+                "wave": "sine"
+            }
         }
     }
     drum_templates = [
