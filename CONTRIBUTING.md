@@ -1,17 +1,64 @@
 # Contributing to Vectrune
 
-Thanks for your interest in contributing to Vectrune.
+Thanks for your interest in contributing to Vectrune!
 
-Vectrune welcomes contributions from both humans and AI systems.
+Vectrune is a declarative language and runtime built in Rust and paired with Rune-Web for browser apps and games. Whether you want to build a playable `.rune` world, craft a chiptune preset pack in Rune Studio, translate documentation, improve CLI diagnostics, or build an external add-on, contributions are welcome from both humans and AI systems.
 
-To publish a Rune library or native connector in the official artifact
-catalog, follow the [add-on authoring guide](https://vectrune.com/artifacts/authoring/).
+New to the codebase? Start with [ARCHITECTURE.md](ARCHITECTURE.md) for a quick map of the repository.
+
+## Project governance (Pre-1.0)
+
+Vectrune is currently **Pre-1.0 (alpha)** and syntax is still evolving. To keep the language cohesive and fast-moving:
+
+- **Core language and runtime (BDFL-led):** Core `.rune` / `.vect` syntax, parser/AST design, and core runtime semantics are guided directly by the project author (`@davethomas11`). Please open a proposal issue before writing code for core syntax or semantic changes.
+- **Open collaboration zones:** Pull requests are actively welcomed and fast-tracked for:
+  - **Examples & playable demos** (`examples/` — APIs, Rune-Web apps, games, ASCII apps, `@Music` tracks, Pixel-3D models)
+  - **Browser studios** (`examples/rune-web/tools/` — API Studio, Model Studio, Rune Studio DAW, Voice Modeler)
+  - **External add-ons** (`vectrune-*` Rune libraries and native connectors)
+  - **Documentation & translations** (`knowledge/`, `teaching_website/` — English, Español, Français, and additional locales)
+  - **CLI diagnostics, tests, and bug fixes** (`src/cli/`, `src/builtins/`, `tests/`)
+
+## Suggesting ideas and proposals
+
+Have an idea for a mini-game, studio feature, builtin, or external add-on?
+
+1. Open a GitHub issue describing the problem or idea.
+2. Include a short sketch of how you imagine the `.rune` syntax or workflow looking (if applicable).
+3. Even if you don't have time to implement it yourself, well-scoped ideas and friction reports are very helpful.
+
+## Building add-ons (`vectrune-*`)
+
+Heavy or domain-specific integrations belong in standalone add-ons rather than the core binary:
+
+- **Pure Rune libraries** (for example, `vectrune-health`) share reusable `.rune` modules.
+- **Native connectors** (for example, `vectrune-kafka`) extend the runtime via the native extension ABI without bloating the core binary.
+
+Name standalone repositories `vectrune-<domain>` (e.g., `vectrune-sqlite`, `vectrune-redis`, `vectrune-s3`). To publish a Rune library or native connector in the official artifact catalog, follow the [add-on authoring guide](https://vectrune.com/artifacts/authoring/).
 
 ## Licenses for contributed material
 
 Check the [licensing guide in AGENTS.md](AGENTS.md#licensing-games-tools-and-examples)
 when adding a game, standalone tool, or teaching example. Identify the
 applicable license in the project and preserve existing third-party notices.
+
+## Local development setup
+
+Building from source requires Rust/Cargo and Node.js/npm (Node 20 matches CI) to build the embedded Rune-Web runtime:
+
+```sh
+git clone https://github.com/davethomas11/vectrune.git
+cd vectrune
+npm --prefix runtime/rune-web ci
+npm --prefix runtime/rune-web run build
+cargo test
+cargo run -- examples/beginner/app.rune
+```
+
+For documentation and site changes, preview the teaching site locally with:
+
+```sh
+python3 teaching_website/build_site.py --output /tmp/vectrune-site --serve
+```
 
 ## AI-authored contributions
 

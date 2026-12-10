@@ -413,6 +413,7 @@ Desktop builds use native window, input, and audio libraries. See [Pixel 3D runt
 | [Reference coverage](https://vectrune.com/docs/coverage/) | Understand runtime availability and incomplete integrations |
 | [Learning site](https://vectrune.com/) | Follow interactive examples and try the browser sandbox |
 | [Repository knowledge](knowledge/README.md) | Read the shared source behind documentation and AI exports |
+| [Architecture overview](ARCHITECTURE.md) | Explore the codebase layout, pipeline, studios, and add-on boundaries |
 | [Roadmap](ROADMAP.md) | Follow implementation priorities and planned work |
 
 The reference uses unversioned URLs during alpha. Native builtin coverage is checked against the Rust registry; frontend commands and CLI help are extracted during the docs build. Runtime-specific behavior, including response formats and memory persistence, is documented in the relevant entries.
