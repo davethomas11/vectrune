@@ -24,7 +24,16 @@ run:
     assert state.has_binding_book == false
     invoke interact_key
     assert state.has_binding_book == true
-    invoke advance_cinematic 84
+    invoke advance_cinematic 27
+    assert state.mode == "dialogue"
+    assert state.active_scene_partial == "TowerEscape"
+    assert state.active_scene_sprite == "scene_tower_escape"
+    assert partials.TowerEscape.status == "loaded"
+    invoke finish_dialogue
+    assert partials.TowerEscape.status == "unloaded"
+    assert state.region == "cabin"
+    assert state.mode == "cinematic"
+    invoke advance_cinematic 57
     assert state.region == "cabin"
     assert state.mode == "dialogue"
     invoke finish_dialogue
@@ -37,11 +46,13 @@ run:
     invoke advance_cinematic 108
     assert state.ferry_docked == true
     invoke finish_dialogue
-    invoke travel_ticks [64,{"right":true}]
-    assert state.nearby == "Speak to Mara"
-    invoke confirm
+    assert state.mode == "cinematic"
+    invoke advance_cinematic 50
+    assert state.mode == "dialogue"
+    assert state.active_scene_partial == "MaraFerryParting"
     invoke finish_dialogue
     assert state.talked_mara == true
+    assert state.mode == "field"
     invoke travel_ticks [215,{"right":true,"sprint":true}]
     assert state.mode == "transition"
     assert state.trans_dir == "right"
@@ -53,6 +64,9 @@ run:
     invoke confirm
     invoke finish_dialogue
     invoke travel_ticks [66,{"right":true}]
+    assert state.mode == "dialogue"
+    assert state.next_beat == "sunskip"
+    invoke finish_dialogue
     assert state.mode == "battle_entry"
     invoke settle_battle_entry
     assert state.mode == "battle"
@@ -81,7 +95,11 @@ run:
     assert state.sunskip_cleared == true
     assert state.total_xp == 25
     assert state.mode == "dialogue"
+    assert state.active_scene_partial == "SunskipPlay"
+    assert state.active_scene_sprite == "scene_sunskip_play"
+    assert partials.SunskipPlay.status == "loaded"
     invoke finish_dialogue
+    assert partials.SunskipPlay.status == "unloaded"
     invoke travel_ticks [105,{"right":true,"sprint":true}]
     assert state.mode == "battle_entry"
     invoke settle_battle_entry
@@ -222,9 +240,16 @@ run:
     assert state.region == "forest"
     invoke travel_ticks [88,{"right":true}]
     invoke confirm
-    assert state.next_beat == "elara"
+    assert state.next_beat == "elara_clearing"
+    assert state.active_scene_partial == ""
     assert state.player.x == 461
     invoke finish_dialogue
+    assert state.next_beat == "elara"
+    assert state.active_scene_partial == "ElaraForestClearing"
+    assert partials.ElaraForestClearing.status == "loaded"
+    assert state.heal_known == false
+    invoke finish_dialogue
+    assert partials.ElaraForestClearing.status == "unloaded"
     assert state.met_elara == true
     assert state.heal_known == true
     invoke travel_ticks [105,{"right":true}]
@@ -312,29 +337,243 @@ run:
     assert partitions.hive.status == "unloaded"
     invoke confirm
     assert partitions.hive.status == "loaded"
-    assert state.region == "hive_threshold"
+    assert state.region == "hive_caves"
     assert state.mode == "dialogue"
-    assert state.hive_partition_version == 1
+    assert state.hive_partition_version == 3
     invoke finish_dialogue
     assert state.mode == "field"
-    invoke inspect_actor_sprite "bee_lion_sentry"
-    assert state.actor_sprite_found == true
-    invoke travel_ticks [52,{"right":true}]
-    assert state.nearby == "Inspect the amber honeycomb cells"
+    invoke travel_ticks [86,{"right":true}]
+    assert state.nearby == "Examine the strange hexagonal door"
     invoke confirm
     invoke finish_dialogue
-    assert state.hive_cells_inspected == true
-    invoke travel_ticks [64,{"right":true}]
-    assert state.nearby == "Parley with the Bee Lion Sentry"
-    invoke confirm
-    invoke finish_dialogue
-    assert state.hive_sentry_spoken == true
-    invoke travel_ticks [120,{"left":true,"sprint":true}]
+    assert state.hive_door_inspected == true
+    assert state.hive_door_opened == false
+    invoke travel_ticks [95,{"left":true,"sprint":true}]
     assert state.nearby == "Return to the Shadowed Glen"
     invoke confirm
     assert state.region == "glen"
     assert state.mode == "field"
     assert partitions.hive.status == "unloaded"
+
+@Test/Eldoria/AmberCavesToLevel12AndUnsealHive
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke prepare_amber_caves_test
+    invoke confirm
+    assert partitions.hive.status == "loaded"
+    assert state.region == "hive_caves"
+    assert state.level == 5
+    invoke finish_dialogue
+    invoke travel_ticks [86,{"right":true}]
+    assert state.nearby == "Examine the strange hexagonal door"
+    invoke confirm
+    invoke finish_dialogue
+    assert state.hive_door_inspected == true
+    invoke hive_begin_battle "cave_crawler"
+    invoke win_cave_battle_for_test
+    assert state.cave_crawler_cleared == true
+    invoke finish_dialogue
+    invoke hive_begin_battle "cave_mites"
+    invoke win_cave_battle_for_test
+    assert state.cave_mites_cleared == true
+    invoke finish_dialogue
+    invoke hive_interact "Strike the Resonant Amber Pillar"
+    invoke finish_dialogue
+    assert state.hive_seal_1 == true
+    invoke hive_enter_area ["hive_deep_caves",122,false]
+    assert state.region == "hive_deep_caves"
+    invoke hive_begin_battle "cave_stalker"
+    invoke win_cave_battle_for_test
+    assert state.cave_stalker_cleared == true
+    invoke finish_dialogue
+    invoke hive_begin_battle "cave_carapace"
+    invoke win_cave_battle_for_test
+    assert state.cave_carapace_cleared == true
+    invoke finish_dialogue
+    invoke hive_interact "Have Pyrope ignite the Thermal Vent"
+    invoke finish_dialogue
+    assert state.hive_seal_2 == true
+    invoke hive_interact "Search the explorer's satchel"
+    invoke finish_dialogue
+    assert state.cave_satchel_found == true
+    assert state.weapon_name == "Amber-Edged Blade"
+    invoke hive_enter_area ["hive_vault",204,false]
+    assert state.region == "hive_vault"
+    invoke hive_begin_battle "cave_goliath"
+    invoke win_cave_battle_for_test
+    assert state.cave_goliath_cleared == true
+    invoke finish_dialogue
+    invoke hive_interact "Ring the Third Resonance Crystal"
+    invoke finish_dialogue
+    assert state.hive_seal_3 == true
+    assert state.level >= 12
+    invoke hive_enter_area ["hive_caves",560,false]
+    assert state.nearby == "Unseal the hexagonal amber door"
+    invoke confirm
+    assert state.hive_door_opened == true
+    invoke finish_dialogue
+    assert state.region == "hive_threshold"
+    invoke leave_hive_to_glen
+    assert partitions.hive.status == "unloaded"
+
+@Test/Eldoria/ChapterOneTheHiveArc
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke prepare_hive_chapter_test
+    assert partitions.hive.status == "unloaded"
+    invoke confirm
+    assert partitions.hive.status == "loaded"
+    invoke finish_dialogue
+    invoke hive_enter_area ["hive_threshold",165,false]
+    assert state.region == "hive_threshold"
+    assert state.current_score == "eldoria_hive"
+    invoke finish_dialogue
+    assert state.mode == "field"
+    invoke travel_ticks [115,{"right":true}]
+    assert state.nearby == "Parley with the Bee Lion Sentry"
+    invoke confirm
+    assert state.mode == "dialogue"
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/bee_lion_sentry-mouth"
+    assert state.mouth_patch_visible == true
+    invoke finish_dialogue
+    assert state.hive_sentry_spoken == true
+    invoke travel_ticks [55,{"right":true}]
+    assert state.region == "hive_nest"
+    invoke travel_ticks [65,{"right":true}]
+    assert state.mode == "dialogue"
+    assert state.next_beat == "hive_swarm"
+    invoke walk_ticks [1,{}]
+    invoke confirm
+    invoke confirm
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/goldinela-mouth"
+    assert state.mouth_patch_visible == true
+    invoke finish_dialogue
+    assert state.mode == "battle_entry"
+    invoke settle_battle_entry
+    assert state.mode == "battle"
+    assert state.encounter == "hive_swarm"
+    assert state.current_score == "eldoria_hive_battle"
+    assert state.turn == "player"
+    assert state.hive_target == 0
+    assert state.hive_swarm_max_hp == 145
+    assert state.hive_queen_max_hp == 210
+    invoke strike
+    invoke settle_hive_phase
+    assert state.turn == "pyrope"
+    assert state.hive_swarm_hp < 145
+    invoke choose 0
+    assert state.hive_lava_moat_turns == 3
+    invoke settle_hive_round
+    assert state.turn == "player"
+    assert state.round == 2
+    invoke hive_toggle_target
+    assert state.hive_target == 1
+    invoke strike
+    invoke settle_hive_phase
+    assert state.turn == "pyrope"
+    invoke choose 1
+    invoke settle_hive_round
+    invoke strike
+    invoke settle_hive_phase
+    invoke choose 1
+    invoke settle_hive_round
+    assert state.hive_queen_hp <= 125
+    invoke ice_chains
+    invoke settle_hive_round
+    assert state.hive_queen_bound == true
+    assert state.hive_parley_won == true
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    assert state.mode == "field"
+    invoke travel_ticks [120,{"right":true,"sprint":true}]
+    assert state.region == "hive_heart"
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    invoke travel_ticks [95,{"right":true}]
+    assert state.nearby == "Touch the Starheart fragment"
+    invoke confirm
+    assert state.next_beat == "starheart_shatter"
+    invoke finish_dialogue
+    assert state.mode == "hive_cutscene"
+    assert state.hive_starheart_used == true
+    invoke settle_hive_cutscene
+    assert state.hive_pyrope_away == true
+    assert state.mode == "dialogue"
+    assert state.next_beat == "starheart_alone_wait"
+    invoke finish_dialogue
+    assert state.mode == "field"
+    assert state.hive_pyrope_away == true
+    invoke walk_ticks [52,{}]
+    assert state.mode == "hive_cutscene"
+    assert state.hive_cutscene_kind == "pyrope_return"
+    invoke settle_hive_cutscene
+    assert state.hive_pyrope_freed == true
+    assert state.hive_pyrope_away == false
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    invoke travel_ticks [110,{"right":true,"sprint":true}]
+    assert state.region == "hive_village"
+    assert state.current_score == "eldoria_bivouac"
+    invoke finish_dialogue
+    invoke travel_ticks [115,{"right":true}]
+    assert state.nearby == "Speak with the Young Bee Lion"
+    invoke confirm
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/young_bee_lion-mouth"
+    assert state.mouth_patch_visible == true
+    invoke finish_dialogue
+    assert state.hive_young_bee_spoken == true
+    invoke travel_ticks [30,{"left":true}]
+    assert state.nearby == "Share Sun-Dew by the campfire"
+    invoke confirm
+    invoke finish_dialogue
+    assert state.hive_sun_dew_shared == true
+    assert state.hive_elara_arrived == true
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    assert state.hive_chapter_complete == true
+    assert state.mode == "hive_end"
+    invoke confirm
+    assert state.mode == "field"
+    invoke leave_hive_to_glen
+    assert state.region == "glen"
+    assert partitions.hive.status == "unloaded"
+
+@Test/Eldoria/PyropeLegsNeverStretchAcrossScreen
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke prepare_hive_chapter_test
+    invoke confirm
+    invoke finish_dialogue
+    invoke walk_ticks [10,{"right":true}]
+    invoke hive_enter_area ["hive_nest",118,false]
+    assert state.companion_paws.length == 0
+    invoke inspect_pyrope_leg_stretch
+    assert state.max_pyrope_leg_stretch < 2.2
+    invoke hive_begin_swarm_battle
+    invoke seed_stale_pyrope_paws
+    invoke strike
+    invoke settle_hive_phase
+    invoke choose 1
+    invoke walk_ticks [8,{}]
+    invoke inspect_pyrope_leg_stretch
+    assert state.max_pyrope_leg_stretch < 2.5
+    invoke hive_enter_area ["hive_heart",118,false]
+    invoke seed_stale_pyrope_paws
+    invoke hive_begin_cutscene "pyrope_return"
+    invoke walk_ticks [18,{}]
+    invoke inspect_pyrope_leg_stretch
+    assert state.max_pyrope_leg_stretch < 2.2
+    invoke leave_hive_to_glen
+    assert state.companion_paws.length == 0
 
 @Test/Eldoria/BloomAndRetry
 type = logic
@@ -478,6 +717,21 @@ run:
     assert state.ice_known == false
     assert state.heal_known == false
     assert state.level == 1
+    invoke toggle_dev
+    assert state.dev_chapter == -1
+    invoke onDevClick [400,260]
+    assert state.dev_chapter == 1
+    invoke dev_jump_hive 5
+    assert partitions.hive.status == "loaded"
+    assert state.level == 12
+    assert state.mode == "battle"
+    assert state.encounter == "hive_swarm"
+    invoke dev_jump_hive 8
+    assert state.region == "hive_village"
+    assert state.hive_elara_arrived == true
+    invoke dev_jump 2
+    assert state.region == "reedbank"
+    assert partitions.hive.status == "unloaded"
 
 @Test/Eldoria/NorthExplorationWatchersRidge
 type = logic
@@ -690,6 +944,98 @@ run:
     assert state.front_shoulders[0].x < state.player.x
     assert state.front_shoulders[1].x > state.player.x
 
+@Test/Eldoria/NorthFacingArms
+type = logic
+page = eldoria
+run:
+    invoke prepare_cabin
+    invoke walk_ticks [4,{"up":true}]
+    assert state.facing == "up"
+    invoke inspect_north_arms
+    assert state.front_shoulders.length == 0
+    assert state.front_forearms == 0
+    assert state.hidden_shoulders == 2
+    assert state.hidden_forearms == 2
+    assert state.hidden_shoulder_list[0].x < state.player.x
+    assert state.hidden_shoulder_list[1].x > state.player.x
+
+@Test/Eldoria/BattleShieldBehindAllSprites
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke begin_battle "sunskip"
+    assert state.actors[0].sprite == "rowan/shield"
+    assert state.actors[0].flip_x == true
+    invoke guard
+    assert state.actors[0].sprite == "rowan/shield"
+    assert state.actors[0].flip_x == true
+
+@Test/Eldoria/WideRegionEastTerrainPreloaded
+type = logic
+page = eldoria
+run:
+    invoke prepare_cabin
+    invoke enter_region ["alder", 475]
+    assert state.camera.x == 0
+    assert state.scenery[0].sprite == "alder"
+    assert state.scenery[1].sprite == "alder/e"
+    invoke travel_ticks [10,{"right":true}]
+    assert state.camera.x > 0
+    assert state.camera.x < 48
+    assert state.scenery[0].sprite == "alder"
+    assert state.scenery[1].sprite == "alder/e"
+
+@Test/Eldoria/FireGateValeDelayedSlowReveal
+type = logic
+page = eldoria
+run:
+    invoke prepare_cabin
+    invoke enter_region ["alder", 1455]
+    invoke travel_ticks [5,{"right":true}]
+    assert state.mode == "dialogue"
+    assert state.next_beat == "vale_vision"
+    assert state.line_index == 0
+    assert state.player.flip_x == false
+    invoke walk_ticks [20,{}]
+    assert state.vale_walk_ticks == 0
+    invoke inspect_vale_actor
+    assert state.vale_visible == false
+    invoke confirm
+    invoke confirm
+    assert state.line_index == 1
+    invoke walk_ticks [10,{}]
+    assert state.player.flip_x == true
+    invoke inspect_vale_actor
+    assert state.vale_visible == false
+    invoke walk_ticks [30,{}]
+    invoke inspect_vale_actor
+    assert state.vale_visible == true
+    assert state.vale_alpha < 1
+    invoke walk_ticks [50,{}]
+    invoke inspect_vale_actor
+    assert state.vale_visible == true
+    assert state.vale_alpha == 1
+
+@Test/Eldoria/CabinTableCollisionAndFloatingScroll
+type = logic
+page = eldoria
+run:
+    invoke prepare_cabin
+    invoke enter_region_at ["cabin", 300, 354]
+    invoke travel_ticks [25,{"right":true}]
+    assert state.player.x <= 336
+    invoke enter_region_at ["cabin", 435, 386]
+    invoke travel_ticks [15,{"up":true}]
+    assert state.player.y >= 372
+    invoke enter_region ["shrine", 1680]
+    invoke inspect_frost_scroll
+    assert state.scroll_found == true
+    assert state.scroll_y < 255
+    invoke walk_ticks [12,{}]
+    invoke inspect_frost_scroll
+    assert state.scroll_y != state.scroll_prev_y
+
 @Test/Eldoria/RetryBriarWisp
 type = logic
 page = eldoria
@@ -715,7 +1061,7 @@ setup:
 run:
     invoke walk_ticks [2,{"right":true}]
     assert state.mode == "battle_entry"
-    assert state.encounter == "sunskip"
+    assert state.encounter == "scout"
     assert state.entry_ticks == 0
     assert mock.audio.length == 2
     assert mock.audio[0].args[0] == "eldoria_battle_rush"
@@ -724,14 +1070,30 @@ run:
     assert state.hero_move == ""
     invoke walk_ticks [12,{"right":true}]
     assert state.mode == "battle_entry"
-    assert state.player.x == 510
-    assert state.enemy_hp == 21
+    assert state.player.x == 1240
+    assert state.enemy_hp == 22
     assert mock.audio.length == 3
     assert mock.audio[2].args[0] == "eldoria_sunskip"
     invoke walk_ticks [12,{"right":true}]
     assert state.mode == "battle"
     assert state.turn == "player"
     assert mock.audio.length == 3
+
+@Test/Eldoria/IntroSunskipContactOpensChat
+type = logic
+page = eldoria
+setup:
+    invoke prepare_sunskip_contact
+run:
+    invoke walk_ticks [2,{"right":true}]
+    assert state.mode == "dialogue"
+    assert state.next_beat == "sunskip"
+    invoke finish_dialogue
+    assert state.mode == "battle_entry"
+    assert state.encounter == "sunskip"
+    invoke settle_battle_entry
+    assert state.mode == "battle"
+    assert state.encounter == "sunskip"
 
 @Test/Eldoria/PortraitMouthFrames
 type = logic
@@ -791,7 +1153,176 @@ run:
     invoke walk_ticks [12,{}]
     assert mock.audio.length == 4
 
+@Test/Eldoria/EmotionalCutscenePartialsLifecycle
+type = logic
+page = eldoria
+run:
+    assert partials.TowerEscape.status == "unloaded"
+    assert partials.MaraFerryParting.status == "unloaded"
+    assert partials.SunskipPlay.status == "unloaded"
+    assert partials.ElaraForestClearing.status == "unloaded"
+    assert partials.PyropeRowanFire.status == "unloaded"
+    assert partials.StarheartRelease.status == "unloaded"
+    assert partials.CompanyByTheHearth.status == "unloaded"
+    assert state.active_scene_partial == ""
+    invoke test_open_scene_beat ["tower_escape"]
+    assert state.mode == "dialogue"
+    assert state.active_scene_partial == "TowerEscape"
+    assert state.active_scene_sprite == "scene_tower_escape"
+    assert partials.TowerEscape.status == "loaded"
+    assert state.scenery[0].sprite == "scene_tower_escape"
+    invoke finish_dialogue
+    assert partials.TowerEscape.status == "unloaded"
+    assert state.active_scene_partial == ""
+    assert state.region == "cabin"
+    invoke test_open_scene_beat ["mara"]
+    assert state.mode == "dialogue"
+    assert state.active_scene_partial == "MaraFerryParting"
+    assert state.active_scene_sprite == "scene_mara_ferry"
+    assert partials.MaraFerryParting.status == "loaded"
+    assert partials.PyropeRowanFire.status == "unloaded"
+    assert state.scenery[0].sprite == "scene_mara_ferry"
+    invoke finish_dialogue
+    assert partials.MaraFerryParting.status == "unloaded"
+    assert state.active_scene_partial == ""
+    invoke test_open_scene_beat ["sunskip_play"]
+    assert state.active_scene_partial == "SunskipPlay"
+    assert partials.SunskipPlay.status == "loaded"
+    assert state.scenery[0].sprite == "scene_sunskip_play"
+    invoke finish_dialogue
+    assert partials.SunskipPlay.status == "unloaded"
+    invoke test_open_scene_beat ["elara"]
+    assert state.active_scene_partial == "ElaraForestClearing"
+    assert partials.ElaraForestClearing.status == "loaded"
+    assert state.scenery[0].sprite == "scene_elara_clearing"
+    invoke finish_dialogue
+    assert partials.ElaraForestClearing.status == "unloaded"
+    invoke test_open_scene_beat ["camp"]
+    assert state.active_scene_partial == "PyropeRowanFire"
+    assert partials.PyropeRowanFire.status == "loaded"
+    assert state.scenery[0].sprite == "scene_pyrope_fire"
+    invoke finish_dialogue
+    assert partials.PyropeRowanFire.status == "unloaded"
+    assert state.shared_lantern == true
+    invoke enter_chapter_hive
+    assert partitions.hive.status == "loaded"
+    invoke test_open_scene_beat ["starheart_reunited"]
+    assert state.active_scene_partial == "StarheartRelease"
+    assert partials.StarheartRelease.status == "loaded"
+    assert state.scenery[0].sprite == "scene_starheart_release"
+    invoke finish_dialogue
+    assert partials.StarheartRelease.status == "unloaded"
+    invoke test_open_scene_beat ["hive_chapter_end"]
+    assert state.active_scene_partial == "CompanyByTheHearth"
+    assert partials.CompanyByTheHearth.status == "loaded"
+    assert state.scenery[0].sprite == "scene_company_hearth"
+    invoke finish_dialogue
+    assert partials.CompanyByTheHearth.status == "unloaded"
+    assert state.active_scene_partial == ""
+
+@Test/Eldoria/MaraAutoWalkFollowupsAndPotions
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke begin_ferry_arrival
+    assert state.mode == "cinematic"
+    assert state.ferry_docked == false
+    invoke advance_cinematic 108
+    assert state.ferry_docked == true
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    assert state.mode == "cinematic"
+    invoke advance_cinematic 50
+    assert state.player.x >= 362
+    assert state.mode == "dialogue"
+    assert state.active_scene_partial == "MaraFerryParting"
+    invoke finish_dialogue
+    assert state.talked_mara == true
+    assert state.mara_followups == 0
+    assert state.potions == 0
+    assert state.nearby == "Speak to Mara"
+    invoke confirm
+    assert state.mode == "dialogue"
+    assert state.active_scene_partial == ""
+    assert state.dialogue.length == 2
+    invoke inspect_mouth "portrait/mara"
+    assert state.mouth_patch_visible == true
+    invoke finish_dialogue
+    assert state.mara_followups == 1
+    assert state.potions == 0
+    invoke confirm
+    assert state.mode == "dialogue"
+    assert state.active_scene_partial == ""
+    invoke inspect_mouth "portrait/mara"
+    assert state.mouth_patch_visible == true
+    invoke finish_dialogue
+    assert state.mara_followups == 2
+    assert state.potions == 3
+    invoke confirm
+    assert state.mode == "dialogue"
+    assert state.dialogue.length == 1
+    invoke finish_dialogue
+    assert state.potions == 3
+    invoke begin_battle "briar"
+    assert state.battle_cmds.length == 3
+    assert state.battle_cmds[2] == "item"
+    invoke use_item
+    assert state.potions == 3
+    assert state.turn == "player"
+    invoke strike
+    invoke settle_turn
+    invoke use_item
+    assert state.potions == 2
+    assert state.focus == 3
+    invoke settle_turn
+    invoke use_item
+    assert state.potions == 1
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke use_item
+    assert state.potions == 0
+    invoke settle_turn
+    invoke use_item
+    assert state.potions == 0
+    assert state.turn == "player"
+    assert state.battle_note == "No potions left in your satchel."
+
 @Logic/eldoria
+action test_open_scene_beat(beat):
+    if beat == "tower_escape":
+        call open_dialogue tower_escape_lines, "tower_escape"
+    else if beat == "mara":
+        call open_dialogue mara_lines, "mara"
+    else if beat == "sunskip_play":
+        call open_dialogue sunskip_clear_lines, "sunskip_play"
+    else if beat == "elara":
+        call open_dialogue elara_lines, "elara"
+    else if beat == "camp":
+        call open_dialogue camp_lines, "camp"
+    else if beat == "starheart_reunited":
+        call open_dialogue starheart_return_lines, "starheart_reunited"
+    else if beat == "hive_chapter_end":
+        call open_dialogue hive_elara_arrival_lines, "hive_chapter_end"
+
+action inspect_vale_actor:
+    vale_visible = false
+    vale_alpha = 0
+    for actor in actors:
+        if actor.sprite == "tower_warlock/vale":
+            vale_visible = true
+            vale_alpha = actor.alpha
+
+action inspect_frost_scroll:
+    scroll_prev_y = scroll_y
+    scroll_found = false
+    scroll_y = 999
+    for actor in actors:
+        if actor.sprite == "frost_scroll":
+            scroll_found = true
+            scroll_y = actor.y
+
 action inspect_rowan_feet:
     test_feet = []
     test_bones = 0
@@ -821,6 +1352,28 @@ action inspect_south_arms:
                 hidden_shoulders += 1
         if torso_drawn && actor.sprite == "rowan/arm/forearm":
             front_forearms += 1
+
+action inspect_north_arms:
+    front_shoulders = []
+    front_forearms = 0
+    hidden_shoulders = 0
+    hidden_forearms = 0
+    hidden_shoulder_list = []
+    let torso_drawn = false
+    for actor in actors:
+        if actor.sprite == "rowan/up":
+            torso_drawn = true
+        if actor.sprite == "rowan/arm/upper":
+            if torso_drawn:
+                front_shoulders.push(actor)
+            else:
+                hidden_shoulders += 1
+                hidden_shoulder_list.push(actor)
+        if actor.sprite == "rowan/arm/forearm":
+            if torso_drawn:
+                front_forearms += 1
+            else:
+                hidden_forearms += 1
 
 action prepare_briar:
     status = "playing"
@@ -880,6 +1433,14 @@ action open_cabin_lines:
     call open_dialogue cabin_lines, "field"
 
 action prepare_contact:
+    status = "playing"
+    mode = "field"
+    region = "meadow"
+    sunskip_cleared = true
+    player.x = 1231
+    player.y = 346
+
+action prepare_sunskip_contact:
     status = "playing"
     mode = "field"
     region = "meadow"
@@ -990,3 +1551,94 @@ action prepare_hive_threshold_test:
     player.y = 354
     mode = "end"
     call refresh_stage
+
+action prepare_amber_caves_test:
+    status = "playing"
+    bound_pyrope = true
+    shared_lantern = true
+    ice_known = true
+    warlock_spells_unlocked = true
+    met_elara = true
+    heal_known = true
+    level = 5
+    xp = 50
+    total_xp = 460
+    xp_to_next = 190
+    max_hp = 64
+    hp = 64
+    atk = 15
+    mag = 19
+    def = 6
+    region = "glen"
+    player.x = 770
+    player.y = 354
+    mode = "end"
+    call refresh_stage
+
+action win_cave_battle_for_test:
+    for r in range(0, 8):
+        if mode == "battle":
+            if turn == "player":
+                call strike
+                call settle_hive_phase
+            if mode == "battle" && turn == "pyrope":
+                call choose 1
+                call settle_hive_round
+
+action prepare_hive_chapter_test:
+    status = "playing"
+    bound_pyrope = true
+    shared_lantern = true
+    ice_known = true
+    warlock_spells_unlocked = true
+    met_elara = true
+    heal_known = true
+    level = 12
+    xp = 0
+    total_xp = 2540
+    xp_to_next = 435
+    max_hp = 106
+    hp = 106
+    atk = 33
+    mag = 33
+    def = 13
+    weapon_name = "Amber-Edged Blade"
+    region = "glen"
+    player.x = 770
+    player.y = 354
+    mode = "end"
+    call refresh_stage
+
+action settle_hive_phase:
+    for i in range(0, 40):
+        if mode == "battle" && turn != "player" && turn != "pyrope":
+            call tick_battle {}
+    call refresh_stage
+
+action settle_hive_round:
+    for i in range(0, 80):
+        if mode == "battle" && turn != "player":
+            call tick_battle {}
+    call refresh_stage
+
+action settle_hive_cutscene:
+    for i in range(0, 150):
+        if mode == "hive_cutscene":
+            call tick_hive_cutscene
+    call refresh_stage
+
+action seed_stale_pyrope_paws:
+    companion_paws = [
+        {"x":910,"y":368,"phase":0.2,"planted":true,"push_x":0,"push_y":0,"lift":0},
+        {"x":940,"y":368,"phase":0.7,"planted":false,"push_x":0,"push_y":0,"lift":0.5},
+        {"x":912,"y":372,"phase":0.7,"planted":false,"push_x":0,"push_y":0,"lift":0.5},
+        {"x":942,"y":372,"phase":0.2,"planted":true,"push_x":0,"push_y":0,"lift":0}
+    ]
+    companion_blend = 1
+
+action inspect_pyrope_leg_stretch:
+    max_pyrope_leg_stretch = 0
+    for actor in actors:
+        if actor.sprite == "pyrope/hindleg" || actor.sprite == "pyrope/foreleg" || actor.sprite == "pyrope/shin":
+            if actor.sy > max_pyrope_leg_stretch:
+                max_pyrope_leg_stretch = actor.sy

@@ -3,10 +3,21 @@ state:
     params = {}
     dev_open = false
     dev_return_mode = "field"
+    dev_chapter = -1
+    dev_pending_hive_jump = -1
+    dev_chapters = [
+        ["Prologue · Reedbank to the Glen", "12 scenes · Tower, Reedbank, Frost Realm & Pyrope"],
+        ["Chapter 1 · The Hive", "9 scenes · Amber Caves, Goldinela (Lv.12), Starheart & Bivouac"]
+    ]
     dev_targets = [
         "Warlocks' Tower", "Rowan's Cabin", "Reedbank Village", "Watchers' Ridge",
         "Alder · Vale Event", "Sword of Light Vision", "Frost Realm · Boss", "Warlock Awakening",
         "Elara's Clearing", "Stone Door · Summon", "Elemental · Bind Ready", "Binding Scene · Pyrope"
+    ]
+    dev_hive_targets = [
+        "Sunken Amber Caves (Lv.5)", "Whispering Chasm (Lv.8)", "Resonant Grotto · Goliath",
+        "Unsealed Hive Door (Lv.12)", "Hive Threshold · Sentry", "Nest · Goldinela (Lv.12)",
+        "Heart of the Hive · Starheart", "Village of the Sun · Camp", "Golden Bivouac · Elara"
     ]
 
 action toggle_dev:
@@ -17,6 +28,7 @@ action toggle_dev:
         call refresh_stage
     else:
         dev_return_mode = mode
+        dev_chapter = -1
         dev_open = true
         moving = false
         walk_blend = 0
@@ -44,6 +56,8 @@ action dev_reset_state:
     has_binding_book = false
     ferry_docked = false
     talked_mara = false
+    mara_followups = 0
+    potions = 0
     sunskip_cleared = false
     scout_cleared = false
     ridge_guard_cleared = false
@@ -70,6 +84,8 @@ action dev_reset_state:
 
 action dev_jump(index):
     stop when !params.dev
+    if partition.loaded("hive"):
+        partition.unload "hive"
     call dev_reset_state
     if index == 0:
         region = "tower"
@@ -298,18 +314,118 @@ action dev_jump(index):
         call enter_region "glen", 760
         call open_dialogue binding_lines, "bound"
 
+action dev_jump_hive(index):
+    stop when !params.dev
+    call dev_reset_state
+    has_binding_book = true
+    ferry_docked = true
+    talked_mara = true
+    sunskip_cleared = true
+    scout_cleared = true
+    bellcap_cleared = true
+    runner_cleared = true
+    vale_confronted = true
+    frost_way_opened = true
+    ice_sprite_cleared = true
+    rime_cleared = true
+    glacier_boss_cleared = true
+    ice_known = true
+    warlock_spells_unlocked = true
+    fire_gate_cleared = true
+    met_elara = true
+    heal_known = true
+    briar_cleared = true
+    bound_pyrope = true
+    shared_lantern = true
+    if index == 0:
+        level = 5
+        xp = 50
+        total_xp = 460
+        xp_to_next = 190
+        max_hp = 64
+        hp = 64
+        atk = 15
+        mag = 19
+        def = 6
+        weapon_name = "Worn Ferry Blade"
+    else if index == 1:
+        level = 8
+        xp = 40
+        total_xp = 1140
+        xp_to_next = 295
+        max_hp = 82
+        hp = 82
+        atk = 21
+        mag = 25
+        def = 9
+        weapon_name = "Worn Ferry Blade"
+    else if index == 2:
+        level = 10
+        xp = 120
+        total_xp = 1980
+        xp_to_next = 365
+        max_hp = 94
+        hp = 94
+        atk = 29
+        mag = 29
+        def = 11
+        weapon_name = "Amber-Edged Blade"
+    else:
+        level = 12
+        xp = 0
+        total_xp = 2540
+        xp_to_next = 435
+        max_hp = 106
+        hp = 106
+        atk = 33
+        mag = 33
+        def = 13
+        weapon_name = "Amber-Edged Blade"
+    dev_pending_hive_jump = index
+    if partition.loaded("hive"):
+        call hive_apply_dev_jump index
+    else:
+        loading_partition = "hive"
+        loading_error = ""
+        mode = "loading"
+        call refresh_stage
+        partition.load("hive", "on_hive_dev_jump", "on_partition_error")
+
 action onDevClick(x, y):
     if x >= 764 && x <= 896 && y >= 50 && y <= 84:
         call toggle_dev
         stop
-    for i in range(0,dev_targets.length):
-        let col = i % 3
-        let row = floor(i / 3)
-        let bx = 76 + col * 272
-        let by = 116 + row * 86
-        if x >= bx && x <= bx + 254 && y >= by && y <= by + 68:
-            call dev_jump i
-            stop
+    if dev_chapter >= 0 && x >= 612 && x <= 748 && y >= 50 && y <= 84:
+        dev_chapter = -1
+        call refresh_stage
+        stop
+    if dev_chapter == -1:
+        for i in range(0, dev_chapters.length):
+            let by = 124 + i * 102
+            if x >= 88 && x <= 872 && y >= by && y <= by + 84:
+                dev_chapter = i
+                call refresh_stage
+                stop
+        stop
+    if dev_chapter == 0:
+        for i in range(0,dev_targets.length):
+            let col = i % 3
+            let row = floor(i / 3)
+            let bx = 76 + col * 272
+            let by = 116 + row * 86
+            if x >= bx && x <= bx + 254 && y >= by && y <= by + 68:
+                call dev_jump i
+                stop
+        stop
+    if dev_chapter == 1:
+        for i in range(0,dev_hive_targets.length):
+            let col = i % 3
+            let row = floor(i / 3)
+            let bx = 76 + col * 272
+            let by = 116 + row * 86
+            if x >= bx && x <= bx + 254 && y >= by && y <= by + 68:
+                call dev_jump_hive i
+                stop
 
 action draw_dev_badge:
     stop when !params.dev || dev_open
@@ -319,15 +435,37 @@ action draw_dev_badge:
 action draw_dev_overlay:
     hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#090d18","alpha":0.84})
     call panel 52,38,856,464
-    call text_label 76,68,"DEV MODE  ·  SCENE JUMP",18,"#ffcf9e"
+    let heading = dev_chapter == -1 ? "DEV MODE  ·  SELECT CHAPTER" : dev_chapter == 0 ? "DEV MODE  ·  PROLOGUE" : "DEV MODE  ·  CHAPTER 1: THE HIVE"
+    call text_label 76,68,heading,18,"#ffcf9e"
+    if dev_chapter >= 0:
+        hud.push({"kind":"rect","x":612,"y":50,"w":136,"h":34,"r":4,"fill":"#242a3f","stroke":"#9ec2d9","width":1.4})
+        call centered 680,68,"‹ CHAPTERS",13,"#d8f0ff"
     hud.push({"kind":"rect","x":764,"y":50,"w":132,"h":34,"r":4,"fill":"#2d253a","stroke":"#f2986b","width":1.4})
     call centered 830,68,"CLOSE [`]",13,"#ffd5a8"
-    for i in range(0,dev_targets.length):
-        let col = i % 3
-        let row = floor(i / 3)
-        let bx = 76 + col * 272
-        let by = 116 + row * 86
-        hud.push({"kind":"rect","x":bx,"y":by,"w":254,"h":68,"r":5,"fill":"#1d2438","stroke":"#7f6f8c","width":1.3})
-        call text_label bx+14,by+24,(i+1)+". "+dev_targets[i],13,"#fff0d4"
-        call text_label bx+14,by+48,"Click to jump",11,"#9fb4c7"
+    if dev_chapter == -1:
+        for i in range(0, dev_chapters.length):
+            let ch = dev_chapters[i]
+            let by = 124 + i * 102
+            hud.push({"kind":"rect","x":88,"y":by,"w":784,"h":84,"r":6,"fill":"#1d2438","stroke":"#9e8468","width":1.6})
+            call text_label 112,by+30,(i+1)+".  "+ch[0],17,"#fff0d4"
+            call text_label 112,by+58,ch[1],13,"#b8cbe0"
+            call centered 818,by+44,"OPEN  ›",14,"#f5cf8e"
+    else if dev_chapter == 0:
+        for i in range(0,dev_targets.length):
+            let col = i % 3
+            let row = floor(i / 3)
+            let bx = 76 + col * 272
+            let by = 116 + row * 86
+            hud.push({"kind":"rect","x":bx,"y":by,"w":254,"h":68,"r":5,"fill":"#1d2438","stroke":"#7f6f8c","width":1.3})
+            call text_label bx+14,by+24,(i+1)+". "+dev_targets[i],13,"#fff0d4"
+            call text_label bx+14,by+48,"Click to jump",11,"#9fb4c7"
+    else if dev_chapter == 1:
+        for i in range(0,dev_hive_targets.length):
+            let col = i % 3
+            let row = floor(i / 3)
+            let bx = 76 + col * 272
+            let by = 116 + row * 86
+            hud.push({"kind":"rect","x":bx,"y":by,"w":254,"h":68,"r":5,"fill":"#241e2e","stroke":"#b88754","width":1.3})
+            call text_label bx+14,by+24,(i+1)+". "+dev_hive_targets[i],12,"#fff0d4"
+            call text_label bx+14,by+48,"Click to jump",11,"#e0be96"
     call text_label 76,478,"Launched with --params dev=true  ·  Press ` or click DEV JUMP anytime",12,"#b6b6c9"

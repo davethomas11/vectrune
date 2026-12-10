@@ -52,6 +52,16 @@ action refresh_stage:
         else if params.dev:
             call draw_dev_badge
         stop
+    if mode == "hive_cutscene" && partition.loaded("hive"):
+        call hive_draw_cutscene
+        stop
+    if mode == "dialogue" && active_scene_partial != "":
+        call draw_scene_partial_cutscene
+        if dev_open:
+            call draw_dev_overlay
+        else if params.dev:
+            call draw_dev_badge
+        stop
     call update_nearby
     call draw_world
     call draw_motes
@@ -76,6 +86,8 @@ action refresh_stage:
         call draw_defeat
     else if mode == "end":
         call draw_ending
+    else if mode == "hive_end" && partition.loaded("hive"):
+        call hive_draw_ending
     else if mode == "field":
         call draw_location
         call draw_field_hud
@@ -102,21 +114,16 @@ action draw_world:
     drawn_frost_way = frost_way_opened
     drawn_cam_band = cam_band
     stop when region == "tower"
-    if region == "hive_threshold" && partition.loaded("hive"):
+    if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_draw_world
         stop
     if region == "cabin":
-        scenery = [{"sprite":"dock_cabin_inside","x":0,"y":0},
-            {"sprite":"cabin_detail","x":435,"y":368,"scale":1},
-            {"sprite":"lantern/lit","x":374,"y":278,"scale":0.92},
-            {"sprite":"wick_kit","x":492,"y":296,"scale":0.9}]
+        scenery = [{"sprite":"dock_cabin_inside","x":0,"y":0}]
         stop
     let view_left = camera.x-220
     let view_right = camera.x+1180
-    scenery = []
-    if camera.x < 960:
-        scenery.push({"sprite":region,"x":0,"y":0})
-    if (region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine") && camera.x > 0:
+    scenery = [{"sprite":region,"x":0,"y":0}]
+    if region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine":
         scenery.push({"sprite":region+"/e","x":960,"y":0})
     if region == "reedbank":
         for prop in reedbank_props:
@@ -166,12 +173,13 @@ action draw_world:
             scenery.push({"sprite":"save_circle","x":1280,"y":362,"scale":1})
         if 1740 >= view_left && 1740 <= view_right:
             scenery.push({"sprite":"frost_altar","x":1740,"y":344,"scale":1.06})
-            if scroll:
-                scenery.push({"sprite":"frost_scroll","x":1740,"y":286,"scale":0.94})
     else if region == "hollow":
         scenery.push({"sprite":"ferry_ribbon","x":290,"y":337,"scale":1.05})
 
 action draw_motes:
+    if region.slice(0,5) == "hive_" && partition.loaded("hive"):
+        call hive_draw_motes
+        stop
     let dark = region == "glen" || region == "hollow"
     motestage = []
     if region == "tower":
@@ -230,7 +238,7 @@ action draw_actors:
         call draw_tower_cast
         stop
     if region == "reedbank":
-        if mode == "cinematic":
+        if mode == "cinematic" && !ferry_docked:
             call draw_ferry_arrival
         else if (ferry_docked || mode == "title") && camera.x < 640:
             actors.push({"sprite":"ferry/moored","x":368,"y":323,"scale":0.99})
@@ -241,17 +249,21 @@ action draw_actors:
         stop
     let binding = mode == "dialogue" && next_beat == "bound"
     if mode == "battle" || (mode == "battle_entry" && entry_ticks >= entry_midpoint) || mode == "defeat" || binding:
+        if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive") && !binding:
+            call hive_animate_swarm_battle
+            stop
         call animate_battle binding
         stop
     if mode == "dialogue" && next_beat == "elemental" && line_index == 3:
         actors.push({"sprite":"elemental","x":698,"y":343,"scale":0.95,"flip_x":true})
     call draw_field_cast false
-    if region == "hive_threshold" && partition.loaded("hive"):
+    if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_draw_actors
-    let companion_in_front = bound_pyrope && companion.y > player.y
-    if bound_pyrope && !companion_in_front:
+    let show_pyrope = bound_pyrope && !(partition.loaded("hive") && hive_pyrope_away)
+    let companion_in_front = show_pyrope && companion.y > player.y
+    if show_pyrope && !companion_in_front:
         call animate_pyrope
-    let gait = mode == "field" ? walk_blend : 0
+    let gait = (mode == "field" || (mode == "cinematic" && moving)) ? walk_blend : 0
     let swing = cos(stride_phase)*gait
     let bob = (1+1.9*cos(stride_phase*2-220))*gait
     let lean = facing == "side" ? (player.flip_x ? -1 : 1)*(sprinting ? 0.088 : 0.047)*gait : 0
@@ -265,6 +277,10 @@ action draw_actors:
 action draw_field_cast(in_front):
     let vl = camera.x-140
     let vr = camera.x+1100
+    if region == "cabin" && in_front == (player.y < 368):
+        actors.push({"sprite":"cabin_detail","x":435,"y":368,"scale":1})
+        actors.push({"sprite":"lantern/lit","x":374,"y":278,"scale":0.92})
+        actors.push({"sprite":"wick_kit","x":492,"y":296,"scale":0.9})
     if region == "reedbank":
         if ferry_docked && 431 >= vl && 431 <= vr && in_front == (player.y < 341):
             actors.push({"sprite":"mara","x":431,"y":341,"scale":1.27,"flip_x":player.x<431})
@@ -296,11 +312,20 @@ action draw_field_cast(in_front):
             call draw_friendly "bellcap", 332, 343, 0.99, 80
         if 1080 >= vl && 1080 <= vr && in_front == (player.y < 350) && !runner_cleared:
             call draw_sunskip 1080, 350, 0.93, 36
-        if mode == "dialogue" && (next_beat == "vale_vision" || next_beat == "open_frost_way") && in_front == (player.y < 352):
-            actors.push({"sprite":"tower_warlock/vale","x":1355,"y":352,"scale":1.18,"flip_x":false})
+        if mode == "dialogue" && ((next_beat == "vale_vision" && line_index >= 1) || next_beat == "open_frost_way") && in_front == (player.y < 352):
+            let vp = next_beat == "vale_vision" ? clamp((vale_walk_ticks-12)/72,0,1) : 1
+            if vp > 0:
+                let vease = vp*vp*(3-2*vp)
+                let vx = 1040+(1355-1040)*vease
+                let vbob = vp < 1 ? abs(sin(vale_walk_ticks*14))*4 : 0
+                let vrot = vp < 1 ? sin(vale_walk_ticks*14)*0.035 : 0
+                actors.push({"sprite":"shadow","x":vx,"y":352,"sx":0.95,"sy":0.62,"alpha":0.55*clamp(vp*1.6,0,1)})
+                actors.push({"sprite":"tower_warlock/vale","x":vx,"y":352-vbob,"scale":1.18,"rot":vrot,"flip_x":false,"alpha":clamp(vp*1.4,0,1)})
         if in_front && drawn_fire_gate && 1565 >= vl-110 && 1565 <= vr+110:
             actors.push({"sprite":"fire_gate/front_quenched","x":1565,"y":382,"scale":1.08})
     if region == "shrine":
+        if !ice_known && 1740 >= vl && 1740 <= vr && in_front == (player.y < 344):
+            actors.push({"sprite":"frost_scroll","x":1740,"y":248+sin(clock*6)*5,"scale":0.94})
         if 560 >= vl && 560 <= vr && in_front == (player.y < 348) && !ice_sprite_cleared:
             actors.push({"sprite":"ice_sprite","x":560,"y":348+sin(clock*8)*4,"scale":1.04,"flip_x":player.x<560})
         if 1040 >= vl && 1040 <= vr && in_front == (player.y < 348) && !rime_cleared:
@@ -330,10 +355,10 @@ action draw_effects:
     effects = []
     spell_sprites = []
     if region == "shrine" && drawn_scroll && glacier_boss_cleared && mode == "field":
-        spell_sprites.push({"sprite":"frost_glow","x":1740,"y":278,"scale":0.34,"alpha":0.28+sin(clock*7)*0.12})
+        spell_sprites.push({"sprite":"frost_glow","x":1740,"y":242+sin(clock*6)*5,"scale":0.34,"alpha":0.28+sin(clock*7)*0.12})
     if mode == "dialogue" && next_beat == "ice_learned":
         let rise = clamp(speech_ticks/25,0,1)
-        spell_sprites.push({"sprite":"frost_glow","x":1740,"y":280-rise*22,"scale":0.49+rise*0.28,
+        spell_sprites.push({"sprite":"frost_glow","x":1740,"y":248-rise*22,"scale":0.49+rise*0.28,
             "alpha":0.52-rise*0.32})
         for i in range(0,5):
             spell_sprites.push({"sprite":"ice_link","x":1704+i*18,"y":288-rise*29+sin(i*41+clock*8)*6,
@@ -350,8 +375,10 @@ action draw_effects:
         let staff = player.x<525 ? 491 : 559
         effects.push({"kind":"ring","x":staff,"y":232,"r":5+sin(clock*4)*1.15,
             "stroke":"#e0f4bb","width":1.15,"alpha":0.22+sin(clock*4)*0.08})
-    if mode == "field" && bound_pyrope:
+    if mode == "field" && bound_pyrope && !(partition.loaded("hive") && (hive_pyrope_away || hive_pyrope_freed)):
         effects.push({"kind":"ring","x":companion.x+(companion.flip_x ? -27 : 27),"y":companion.y-25,"r":8,"stroke":"#e9b479","width":1.5,"alpha":0.82})
+    if region.slice(0,5) == "hive_" && partition.loaded("hive") && mode != "battle":
+        call hive_draw_field_effects
     if mode == "field" && moving && walk_blend == 1 && facing == "side":
         let contact = (stride_phase%180)/360
         if contact < 0.14:
@@ -377,6 +404,9 @@ action draw_effects:
         effects.push({"kind":"text","x":player.x,"y":player.y-122-age*24,"text":"SAVED!","size":18,
             "align":"center","fill":"#fff2be","alpha":min(1,fade*1.35)})
     if mode == "battle":
+        if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
+            call hive_draw_swarm_effects
+            stop
         call draw_battle_effects
 
 action panel(x,y,w,h):
@@ -469,6 +499,9 @@ action draw_field_hud:
         instruction = met_elara ? "Follow the blackthorns into Lantern Hollow" : "Find Elara in the clearing"
     else if region == "hollow":
         instruction = briar_cleared ? "Follow the fading light to the Shadowed Glen" : "Something is stirring on the path"
+    else if region.slice(0,5) == "hive_" && partition.loaded("hive"):
+        call hive_field_instruction
+        instruction = hive_instruction
     else:
         instruction = "Follow the runes to the Stone Door"
         if bound_pyrope:
@@ -498,9 +531,19 @@ action draw_dialogue:
         subject = "sunskip"
     else if line[0] == "BELLCAP":
         subject = "bellcap"
+    else if line[0] == "QUEEN GOLDINELA" && partition.loaded("hive"):
+        subject = "goldinela"
+    else if line[0] == "BEE LION SENTRY" && partition.loaded("hive"):
+        subject = "bee_lion_sentry"
+    else if line[0] == "YOUNG BEE LION" && partition.loaded("hive"):
+        subject = "young_bee_lion"
     else if next_beat == "bound" && (line_index == 1 || line_index == 3 || line_index == 5):
         subject = "pyrope"
     else if next_beat == "camp" && (line_index == 2 || line_index == 4):
+        subject = "pyrope"
+    else if next_beat == "starheart_reunited" && (line_index == 1 || line_index == 3):
+        subject = "pyrope"
+    else if next_beat == "hive_elara_arrive" && line_index == 1:
         subject = "pyrope"
     let on_right = subject != "" && subject != "rowan"
     let has_portrait = subject != ""
@@ -511,18 +554,121 @@ action draw_dialogue:
         call draw_dialogue_portrait subject, on_right
     if line[0] != "":
         call text_label x,424,line[0],13,"#efbe7f"
+    let max_len = 1
+    for i in range(1,line.length):
+        let wlen = line[i].length
+        if wlen > max_len:
+            max_len = wlen
+    let base_size = has_portrait ? 15 : 17
+    let avail_w = has_portrait ? 672 : 856
+    let text_size = clamp(floor(avail_w/(max_len*0.64)),12,base_size)
     let remaining = speech_ticks*letters_per_tick
     for i in range(1,line.length):
         let words = line[i]
         let visible = speech_ticks >= reveal_ticks ? words : words.slice(0,max(0,remaining))
-        call text_label x,445+(i-1)*21,visible,has_portrait ? 15 : 17,"#f5ead9"
+        call text_label x,445+(i-1)*21,visible,text_size,"#f5ead9"
         remaining -= words.length
     let advance = speech_ticks < reveal_ticks ? "REVEAL  ›" : "ENTER / TAP  ›"
     call centered hint_x,498,advance,12,"#d7af7f"
 
+action draw_scene_partial_cutscene:
+    actors = []
+    spell_sprites = []
+    effects = []
+    hud = []
+    motestage = []
+    let loaded = partial.loaded(active_scene_partial)
+    let fade = loaded ? min(1, (scene_fade_ticks + 2) / 14) : 0
+    if loaded:
+        scenery = [{"sprite": active_scene_sprite, "x": 0, "y": 0, "scale": 1, "alpha": fade}]
+    else:
+        scenery = []
+        hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#101522"})
+        call panel 344,242,272,56
+        call centered 480,270,"Preparing scene…",15,"#f0d4a2"
+    # Soft atmospheric motes drifting across the illustrated scene
+    let mote_color = "#f6cb82"
+    if active_scene_partial == "TowerEscape":
+        mote_color = "#b4c2dc"
+    else if active_scene_partial == "MaraFerryParting":
+        mote_color = "#b8d0e4"
+    else if active_scene_partial == "SunskipPlay":
+        mote_color = "#ffe28a"
+    else if active_scene_partial == "ElaraForestClearing":
+        mote_color = "#b8e6b4"
+    else if active_scene_partial == "StarheartRelease":
+        mote_color = "#fff2c6"
+    else if active_scene_partial == "PyropeRowanFire":
+        mote_color = "#ffad5c"
+    for i in range(0, 12):
+        let mx = (i * 89 + clock * (0.35 + (i % 3) * 0.12)) % 960
+        let my = 380 - ((i * 47 + clock * (0.45 + (i % 4) * 0.14)) % 350)
+        let mr = 1.6 + (i % 3) * 0.9
+        let ma = (0.16 + 0.16 * sin((clock + i * 19) * 3)) * (loaded ? fade : 0.4)
+        motestage.push({"kind":"circle","x":mx,"y":my,"r":mr,"fill":mote_color,"alpha":max(0.05, ma)})
+    # Top-left scene title & narrative context caption pill
+    hud.push({"kind":"rect","x":22,"y":18,"w":548,"h":52,"r":12,"fill":"#101624c8","stroke":"#d8b278","width":1.2})
+    hud.push({"kind":"line","x1":34,"y1":24,"x2":140,"y2":24,"stroke":"#e7be7c","width":1,"alpha":0.65})
+    call text_label 36,36,active_scene_title,13,"#f2ca88"
+    call text_label 36,56,active_scene_caption,12,"#e4dfd3"
+    # Top-right beat counter pill
+    let counter_text = (line_index + 1) + " / " + dialogue.length
+    hud.push({"kind":"rect","x":856,"y":18,"w":82,"h":30,"r":12,"fill":"#101624c8","stroke":"#d8b278","width":1.2})
+    call centered 897,33,counter_text,12,"#ecd09b"
+    # Soft bottom atmospheric scrim so bubbles read cleanly while letting the artwork breathe
+    hud.push({"kind":"rect","x":0,"y":382,"w":960,"h":158,"fill":"#0b0f1b88"})
+    # Floating story-context narration bubble vs. character speech bubble
+    let line = dialogue[line_index]
+    let speaker = line[0]
+    let is_narration = speaker == ""
+    let bx = is_narration ? 76 : 56
+    let bw = is_narration ? 808 : 848
+    let by = 402
+    let bh = 114
+    let accent = "#e6be7a"
+    if speaker == "ROWAN":
+        accent = "#e2a272"
+    else if speaker == "MARA":
+        accent = "#d89c78"
+    else if speaker == "ELARA":
+        accent = "#94c49c"
+    else if speaker == "QUEEN GOLDINELA":
+        accent = "#f0c264"
+    else if speaker == "YOUNG BEE LION":
+        accent = "#f6d586"
+    let bubble_fill = is_narration ? "#121826dc" : "#161d2ee4"
+    hud.push({"kind":"rect","x":bx,"y":by,"w":bw,"h":bh,"r":16,"fill":bubble_fill,"stroke":accent,"width":1.8})
+    hud.push({"kind":"line","x1":bx+18,"y1":by+7,"x2":bx+bw-18,"y2":by+7,"stroke":accent,"width":1,"alpha":0.4})
+    # Perched badge on top of the bubble
+    let badge_label = is_narration ? "STORY" : speaker
+    let badge_w = max(84, badge_label.length * 10 + 30)
+    hud.push({"kind":"rect","x":bx+20,"y":by-15,"w":badge_w,"h":26,"r":11,"fill":"#192136f2","stroke":accent,"width":1.4})
+    call centered bx+20+floor(badge_w/2), by-2, badge_label, 11, accent
+    # Reveal dialogue / narration lines cleanly inside the bubble
+    let max_len = 1
+    for i in range(1, line.length):
+        let wlen = line[i].length
+        if wlen > max_len:
+            max_len = wlen
+    let avail_w = bw - 60
+    let text_size = clamp(floor(avail_w / (max_len * 0.62)), 13, 17)
+    let text_color = is_narration ? "#f6eedd" : "#fff7ea"
+    let remaining = speech_ticks * letters_per_tick
+    for i in range(1, line.length):
+        let words = line[i]
+        let visible = speech_ticks >= reveal_ticks ? words : words.slice(0, max(0, remaining))
+        if is_narration:
+            call centered 480, by + 36 + (i - 1) * 23, visible, text_size, text_color
+        else:
+            call text_label bx + 28, by + 36 + (i - 1) * 23, visible, text_size, text_color
+        remaining -= words.length
+    let advance = speech_ticks < reveal_ticks ? "REVEAL  ›" : "ENTER / TAP  ›"
+    call centered bx + bw - 74, by + bh - 16, advance, 12, accent
+
 action draw_dialogue_portrait(subject,on_right):
     let x = on_right ? 748 : 42
-    let accent = subject == "elara" ? "#91ad97" : subject == "pyrope" ? "#d59068" : "#d0a587"
+    let hive_cast = subject == "goldinela" || subject == "bee_lion_sentry" || subject == "young_bee_lion"
+    let accent = subject == "elara" ? "#91ad97" : subject == "pyrope" ? "#d59068" : hive_cast ? "#e8b45a" : "#d0a587"
     let slide = max(0,1-speech_ticks/7)
     let talking = subject != "pyrope"
     let speaking = talking && speech_ticks < reveal_ticks
@@ -530,7 +676,7 @@ action draw_dialogue_portrait(subject,on_right):
     let mouth_frames = subject == "rowan" || subject == "elara"
     let creature = subject == "sunskip" || subject == "bellcap"
     let portrait = "portrait/"+subject+(mouth_frames && !mouth_open ? "-rest" : "")
-    let patch = subject == "seren" ? mouth_open : (subject == "mara" || subject == "vale" || creature) && !mouth_open
+    let patch = subject == "seren" ? mouth_open : (subject == "mara" || subject == "vale" || creature || hive_cast) && !mouth_open
     let drift = speaking ? sin(speech_ticks*10)*1.1 : 0
     let center = x+82
     let portrait_x = center+(on_right ? 1 : -1)*slide*8
@@ -547,6 +693,9 @@ action draw_dialogue_portrait(subject,on_right):
     hud.push({"kind":"line","x1":x+9,"y1":500,"x2":x+155,"y2":500,"stroke":accent,"width":1})
 
 action draw_battle_hud:
+    if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
+        call hive_draw_swarm_hud
+        stop
     call panel 27,26,322,78
     call text_label 45,48,"ROWAN  ·  LV "+level,15,"#f1cc94"
     call draw_meter 45,64,190,hp/max_hp,"#8bd09d"
@@ -570,11 +719,11 @@ action draw_battle_hud:
     for i in range(0,battle_cmds.length):
         let cmd = battle_cmds[i]
         let x = 40+i*span
-        let available = turn == "player" && (cmd != "ice" || focus > 0) && (cmd != "heal" || (focus > 0 && hp < max_hp)) && (cmd != "bind" || (enemy_hp <= bind_threshold && focus > 0))
+        let available = turn == "player" && (cmd != "ice" || focus > 0) && (cmd != "heal" || (focus > 0 && hp < max_hp)) && (cmd != "item" || (potions > 0 && hp < max_hp)) && (cmd != "bind" || (enemy_hp <= bind_threshold && focus > 0))
         let active = i == selected && turn == "player"
         hud.push({"kind":"rect","x":x,"y":471,"w":span-10,"h":42,"r":3,"fill":active ? "#3e3545" : "#222537","stroke":active ? "#fac887" : "#615467","width":active ? 2 : 1})
-        let label = cmd == "strike" ? "Strike" : cmd == "ice" ? "Ice Chains" : cmd == "guard" ? "Guard" : cmd == "heal" ? "Heal" : "Bind"
-        let detail = cmd == "strike" ? atk+" damage" : cmd == "ice" ? mag+" dmg · 1 focus" : cmd == "guard" ? "+1 focus · block" : cmd == "heal" ? "Heal "+heal_amt+" · 1 focus" : "≤12 HP · 1 focus"
+        let label = cmd == "strike" ? "Strike" : cmd == "ice" ? "Ice Chains" : cmd == "guard" ? "Guard" : cmd == "heal" ? "Heal" : cmd == "item" ? "Item" : "Bind"
+        let detail = cmd == "strike" ? atk+" damage" : cmd == "ice" ? mag+" dmg · 1 focus" : cmd == "guard" ? "+1 focus · block" : cmd == "heal" ? "Heal "+heal_amt+" · 1 focus" : cmd == "item" ? (potions > 0 ? "Potion ×"+potions+" · +16 HP" : "Empty · 0 left") : "≤12 HP · 1 focus"
         call text_label x+9,483,(i+1)+"  "+label,14,available ? "#fff0d3" : "#a4a1b4"
         call text_label x+9,501,detail,11,available ? "#e3ba95" : "#a4a1b4"
 
@@ -619,8 +768,9 @@ action draw_battle_transition:
     let eased = cover*cover*(3-2*cover)
     let width = eased*540
     let diagonal = eased*54
-    let ink = encounters[encounter].sparring ? "#393448" : "#1a1930"
-    let edge = encounters[encounter].sparring ? "#f0ce98" : "#b4a5d5"
+    let is_sparring = encounters[encounter] != null && encounters[encounter].sparring
+    let ink = is_sparring ? "#393448" : "#1a1930"
+    let edge = is_sparring ? "#f0ce98" : "#b4a5d5"
     hud.push({"kind":"poly","points":[[0,0],[width+diagonal,0],[width-diagonal,540],[0,540]],"fill":ink})
     hud.push({"kind":"poly","points":[[960-width+diagonal,0],[960,0],[960,540],[960-width-diagonal,540]],"fill":ink})
     hud.push({"kind":"line","x1":width+diagonal,"y1":0,"x2":width-diagonal,"y2":540,
@@ -764,7 +914,7 @@ action draw_summoning_cutscene:
 
 action draw_defeat:
     call panel 26,412,908,104
-    call text_label 47,443,encounter == "rime" ? "The frost closes in." : encounter == "briar" ? "The Hollow closes in." : "The Glen goes dark.",23,"#ffc0a2"
+    call text_label 47,443,encounter == "hive_swarm" ? "The Bee Lion swarm closes in." : encounter == "rime" ? "The frost closes in." : encounter == "briar" ? "The Hollow closes in." : "The Glen goes dark.",23,"#ffc0a2"
     call text_label 47,481,"Enter or tap to retry from the start of the duel.",17,"#f5ead9"
 
 action draw_ending:

@@ -783,13 +783,18 @@ export function compileExpression(expr: string, depth = 0): CompiledExpr {
     return (scope: Scope) => hasStorageItem(String(cKey(scope)));
   }
 
-  // 8b. Partition expressions: partition.loaded(name), partition.loading(name),
-  // partition.status(name), partition.error(name), partition.label(name),
-  // partition.list(), partition.active(), partition.data(name)
-  if (trimmed.startsWith('partition.') && trimmed.endsWith(')')) {
+  // 8b. Partition / Partial expressions: partition.loaded(name) / partial.loaded(name),
+  // .loading(name), .status(name), .error(name), .label(name),
+  // .list(), .active(), .data(name)
+  const partPrefix = trimmed.startsWith('partition.')
+    ? 'partition.'
+    : trimmed.startsWith('partial.')
+      ? 'partial.'
+      : null;
+  if (partPrefix && trimmed.endsWith(')')) {
     const parenIdx = trimmed.indexOf('(');
-    if (parenIdx > 'partition.'.length) {
-      const method = trimmed.slice('partition.'.length, parenIdx).trim();
+    if (parenIdx > partPrefix.length) {
+      const method = trimmed.slice(partPrefix.length, parenIdx).trim();
       const inner = trimmed.slice(parenIdx + 1, -1).trim();
       if (method === 'list' && !inner) {
         return () => partitionManager().list();

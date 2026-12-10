@@ -38,10 +38,52 @@ A partition is a normal `.rune` document (plus its own imports) that can declare
 - `@Style/<name>` (injected into `<head>` on load and removed on unload)
 - `@Map/<name>`, `@SideMap/<name>`, and `@Data/<name>`
 
+## In-document partials (`@Partial`)
+
+While `@Partition/<name>` loads an external `.rune` file on demand,
+`@Partial/<name>` creates a lazy boundary around **one or more sections already
+declared in the main document**. The compiler excludes controlled sections from
+the eager root bundle and serves or exports them on demand.
+
+```rune
+@Partial/PyropeRowanFire
+control = friends_fire
+type = lazy_image_loader
+label = "By the Fire"
+preload = false
+
+@Sprite/friends_fire
+type = png
+src = "scenes/pyrope_rowan_fire.png"
+origin = [0, 0]
+```
+
+You can also control multiple sections with a list:
+
+```rune
+@Partial/CampfireScene
+control = [fire_bg, fire_embers]
+type = lazy_image_loader
+```
+
+- `control` (required): a section name or list of section names in the document
+  (e.g. `friends_fire`, `[fire_bg, fire_embers]`, or explicit `Sprite/friends_fire`).
+- `type` (optional, default `section`):
+  - `lazy_image_loader` (aliases: `lazy_image`, `image`): serves and exports
+    controlled raster `@Sprite`/`@Atlas` files as **raw binary images**
+    (`/partials/<name>.png`, or `/partials/<name>/<key>.png` for lists) instead
+    of base64-in-JSON. The browser runtime decodes them via `Image` +
+    `img.decode()` before firing the ready callback, and `partial.unload(...)`
+    evicts them from `SpriteCache`.
+  - `section` (default): compiles the controlled in-document sections into a
+    `/partials/<name>.json` partial payload using the same format as `@Partition`.
+- `label`, `preload`, `path`, `url`: same options as `@Partition`.
+
 ## Runtime API in `@Logic`
 
 Applications control loading screens, transitions, error recovery, and unloading
-directly in `@Logic`:
+directly in `@Logic` using either `partition.*` or `partial.*` (both share the
+same runtime registry):
 
 ```rune
 action enter_chapter_hive:
@@ -52,21 +94,28 @@ action enter_chapter_hive:
 
 action leave_hive:
     partition.unload "hive"
+
+action start_campfire_cutscene:
+    mode = "cutscene_loading"
+    partial.load("PyropeRowanFire", "on_campfire_ready", "on_campfire_error")
+
+action end_campfire_cutscene:
+    partial.unload "PyropeRowanFire"
 ```
 
 ### Statements
-- `partition.load(name [, on_ready_action [, on_error_action]])`
-- `partition.unload(name)`
+- `partition.load(name [, on_ready_action [, on_error_action]])` / `partial.load(...)`
+- `partition.unload(name)` / `partial.unload(name)`
 
 ### Expressions
-- `partition.loaded(name)` — `true` if currently loaded
-- `partition.loading(name)` — `true` while fetch/load is in flight
-- `partition.status(name)` — `"unloaded"`, `"loading"`, `"loaded"`, or `"error"`
-- `partition.error(name)` — last error message or `null`
-- `partition.label(name)` — declared `label` (or partition name)
-- `partition.list()` — all declared partition names
-- `partition.active()` — currently loaded partition names
-- `partition.data(name)` — `@Data` payload for a loaded partition
+- `partition.loaded(name)` / `partial.loaded(name)` — `true` if currently loaded
+- `partition.loading(name)` / `partial.loading(name)` — `true` while fetch/load is in flight
+- `partition.status(name)` / `partial.status(name)` — `"unloaded"`, `"loading"`, `"loaded"`, or `"error"`
+- `partition.error(name)` / `partial.error(name)` — last error message or `null`
+- `partition.label(name)` / `partial.label(name)` — declared `label` (or name)
+- `partition.list()` / `partial.list()` — all declared partition and partial names
+- `partition.active()` / `partial.active()` — currently loaded partition and partial names
+- `partition.data(name)` / `partial.data(name)` — `@Data` payload for a loaded partition/partial
 
 When `partition.unload(name)` is called, the runtime removes partition-owned
 actions, helpers, state keys introduced by the partition, sprites (evicting baked

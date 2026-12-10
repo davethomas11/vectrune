@@ -1,0 +1,293 @@
+#!RUNE
+
+@Sprite/hive_caves
+size = [960,540]
+origin = [0,0]
+defs:
+    cave_sky = linear(0 0 -> 0 380, #110e1c 0, #23192c 0.44, #472e34 0.82, #7a4b32 1)
+    amber_seep = radial(560 240 280, #e69d4536 0, #a8642818 0.56, #1d142400 1)
+    rock_floor = linear(0 278 -> 0 540, #4d363a 0, #30212b 0.55, #18121f 1)
+    trail = linear(0 318 -> 0 412, #7c5c4a 0, #553d38 0.6, #3d2b2d 1)
+shapes:
+    rect 0 0 960 540 fill=cave_sky
+    circle 560 240 280 fill=amber_seep
+    # Subterranean cliff wall & distant mineral arches
+    path "M 0 112 L 130 90 L 280 124 L 440 82 L 620 118 L 790 86 L 960 114 V 310 H 0 Z" fill=#281c2e
+    path "M 140 160 L 185 120 L 230 165 M 520 132 L 560 96 L 605 140 M 810 150 L 855 112 L 900 154" fill=none stroke=#d4944c44/2.2
+    # Hanging stalactites along cavern vault
+    path "M 0 0 H 960 V 74 L 910 108 L 860 66 L 784 114 L 722 60 L 640 96 L 560 54 L 478 106 L 392 62 L 310 112 L 228 66 L 146 102 L 72 58 L 0 98 Z" fill=#140f1e
+    # Cavern floor & winding trail
+    path "M 0 278 Q 240 264 480 282 T 960 274 V 540 H 0 Z" fill=rock_floor
+    path "M 0 314 Q 240 304 480 318 Q 720 330 960 312 V 414 Q 720 426 480 414 Q 240 402 0 418 Z" fill=#2e1f29
+    path "M 0 322 Q 240 312 480 326 Q 720 336 960 320 V 402 Q 720 414 480 402 Q 240 392 0 406 Z" fill=trail stroke=#261922/2.2
+    # Faint amber pebbles & mineral veins
+    path "M 170 356 L 210 352 M 412 368 L 460 362 M 720 358 L 768 364" fill=none stroke=#e0a85c44/2
+    # Foreground cavern rim
+    path "M 0 462 L 118 438 L 244 462 L 382 436 L 526 464 L 674 440 L 812 462 L 960 444 V 540 H 0 Z" fill=#140e1a
+
+@Sprite/hive_caves/e
+size = [960,540]
+origin = [0,0]
+defs:
+    cave_sky_e = linear(0 0 -> 0 380, #120e1e 0, #281b2e 0.44, #523332 0.82, #8c5432 1)
+    pillar_glow = radial(660 260 280, #f0ae4a3c 0, #b86c2818 0.58, #1d142400 1)
+    rock_floor_e = linear(0 278 -> 0 540, #52383a 0, #32222b 0.55, #18121f 1)
+    trail_e = linear(0 318 -> 0 412, #84604a 0, #5b4038 0.6, #3f2c2d 1)
+shapes:
+    rect 0 0 960 540 fill=cave_sky_e
+    circle 660 260 280 fill=pillar_glow
+    path "M 0 114 L 150 86 L 310 122 L 490 84 L 670 116 L 830 88 L 960 110 V 310 H 0 Z" fill=#2b1d2e
+    path "M 88 158 L 136 118 L 182 162 M 410 142 L 462 104 L 512 146 M 740 132 L 792 94 L 844 138" fill=none stroke=#e6a34e44/2.2
+    path "M 0 0 H 960 V 78 L 892 106 L 818 62 L 736 112 L 654 58 L 570 100 L 486 54 L 402 106 L 318 64 L 236 110 L 152 62 L 74 96 L 0 74 Z" fill=#140f1e
+    path "M 0 274 Q 240 262 480 280 T 960 276 V 540 H 0 Z" fill=rock_floor_e
+    path "M 0 312 Q 240 302 480 316 Q 720 328 960 314 V 414 Q 720 426 480 414 Q 240 402 0 414 Z" fill=#2e1f29
+    path "M 0 320 Q 240 310 480 324 Q 720 334 960 322 V 402 Q 720 414 480 402 Q 240 392 0 402 Z" fill=trail_e stroke=#261922/2.2
+    path "M 140 356 L 194 360 M 460 354 L 516 348 M 760 362 L 822 356" fill=none stroke=#ebb46244/2
+    path "M 0 444 L 128 462 L 268 436 L 418 460 L 570 438 L 720 462 L 856 438 L 960 456 V 540 H 0 Z" fill=#140e1a
+
+@Sprite/hive_deep_caves
+size = [960,540]
+origin = [0,0]
+defs:
+    chasm_sky = linear(0 0 -> 0 390, #120c1a 0, #2c1724 0.42, #632f28 0.82, #a8562b 1)
+    chasm_glow = radial(500 320 360, #ff9d4238 0, #c4582418 0.56, #1a0f1800 1)
+    chasm_floor = linear(0 278 -> 0 540, #593330 0, #361d24 0.56, #190e18 1)
+    chasm_trail = linear(0 316 -> 0 412, #8e5a42 0, #633b30 0.6, #422626 1)
+shapes:
+    rect 0 0 960 540 fill=chasm_sky
+    circle 500 320 360 fill=chasm_glow
+    # Distant chasm pillars & hanging amber roots
+    path "M 110 86 V 280 H 158 V 86 Z M 450 74 V 278 H 504 V 74 Z M 780 92 V 282 H 832 V 92 Z" fill=#2c1824
+    path "M 240 60 Q 252 146 226 218 M 620 52 Q 642 138 614 210" fill=none stroke=#d98e3b55/3
+    path "M 0 0 H 960 V 74 L 874 104 L 790 60 L 700 112 L 608 56 L 512 98 L 418 52 L 322 106 L 226 60 L 130 98 L 0 72 Z" fill=#140b18
+    path "M 0 276 Q 240 262 480 278 T 960 272 V 540 H 0 Z" fill=chasm_floor
+    path "M 0 314 Q 240 302 480 316 Q 720 326 960 312 V 414 Q 720 426 480 414 Q 240 402 0 416 Z" fill=#321c22
+    path "M 0 322 Q 240 312 480 324 Q 720 334 960 320 V 402 Q 720 414 480 402 Q 240 392 0 404 Z" fill=chasm_trail stroke=#29141a/2.4
+    # Glowing subterranean lava veins below the walkway
+    path "M 80 436 Q 220 424 360 442 M 540 434 Q 690 420 840 440" fill=none stroke=#ff8c3a55/2.4
+    path "M 0 462 L 120 438 L 256 462 L 398 438 L 542 464 L 690 440 L 830 462 L 960 444 V 540 H 0 Z" fill=#160b14
+
+@Sprite/hive_deep_caves/e
+size = [960,540]
+origin = [0,0]
+defs:
+    chasm_sky_e = linear(0 0 -> 0 390, #120c1a 0, #2e1824 0.42, #693228 0.82, #b35c2c 1)
+    chasm_glow_e = radial(360 300 340, #ffaa483c 0, #c95d2418 0.56, #1a0f1800 1)
+    chasm_floor_e = linear(0 278 -> 0 540, #5e3630 0, #381e24 0.56, #190e18 1)
+    chasm_trail_e = linear(0 316 -> 0 412, #945e44 0, #663d30 0.6, #422626 1)
+shapes:
+    rect 0 0 960 540 fill=chasm_sky_e
+    circle 360 300 340 fill=chasm_glow_e
+    path "M 140 84 V 280 H 192 V 84 Z M 510 72 V 278 H 566 V 72 Z M 820 96 V 282 H 872 V 96 Z" fill=#2e1924
+    path "M 320 56 Q 340 144 312 214 M 710 58 Q 694 142 722 212" fill=none stroke=#e6994255/3
+    path "M 0 0 H 960 V 76 L 882 106 L 796 62 L 708 110 L 614 58 L 520 100 L 424 54 L 328 106 L 234 62 L 138 98 L 0 74 Z" fill=#140b18
+    path "M 0 272 Q 240 262 480 278 T 960 276 V 540 H 0 Z" fill=chasm_floor_e
+    path "M 0 312 Q 240 302 480 316 Q 720 328 960 314 V 414 Q 720 426 480 414 Q 240 402 0 414 Z" fill=#321c22
+    path "M 0 320 Q 240 310 480 324 Q 720 334 960 322 V 402 Q 720 414 480 402 Q 240 392 0 402 Z" fill=chasm_trail_e stroke=#29141a/2.4
+    path "M 110 438 Q 270 422 430 442 M 610 434 Q 750 420 890 440" fill=none stroke=#ff944255/2.4
+    path "M 0 444 L 136 462 L 280 438 L 430 462 L 580 438 L 732 464 L 866 438 L 960 456 V 540 H 0 Z" fill=#160b14
+
+@Sprite/hive_vault
+size = [960,540]
+origin = [0,0]
+defs:
+    vault_sky = linear(0 0 -> 0 410, #0f0d22 0, #221b3d 0.44, #4c3352 0.82, #96643c 1)
+    vault_glow = radial(720 240 310, #ffe38f48 0, #9ad8ff26 0.52, #18112800 1)
+    vault_floor = linear(0 282 -> 0 540, #5b434c 0, #342636 0.56, #171222 1)
+    vault_walk = linear(0 316 -> 0 414, #9c795c 0, #684d46 0.6, #433136 1)
+shapes:
+    rect 0 0 960 540 fill=vault_sky
+    circle 720 240 310 fill=vault_glow
+    # Towering crystal spires
+    path "M 140 288 L 166 130 L 194 104 L 216 140 L 204 288 Z" fill=#49385c stroke=#a8d8f044/1.8
+    path "M 420 284 L 444 148 L 468 122 L 492 152 L 480 284 Z" fill=#563f63 stroke=#ffe09444/1.8
+    path "M 694 288 L 722 108 L 756 76 L 788 118 L 774 288 Z" fill=#6e4e5c stroke=#ffe49c66/2.2
+    path "M 0 0 H 960 V 78 L 860 54 L 760 84 L 640 48 L 520 76 L 400 46 L 280 82 L 150 54 L 0 88 Z" fill=#110d1f
+    path "M 0 282 Q 240 270 480 284 T 960 278 V 540 H 0 Z" fill=vault_floor
+    path "M 0 314 Q 240 304 480 318 Q 720 326 960 312 V 414 Q 720 426 480 416 Q 240 406 0 418 Z" fill=vault_walk stroke=#2b1e2a/2.4
+    ellipse 740 358 94 24 fill=#6b4e4c stroke=#ffe09666/1.8
+    path "M 0 462 Q 240 444 480 464 T 960 450 V 540 H 0 Z" fill=#140e1d
+
+@Sprite/hive_sealed_door
+size = [196,232]
+origin = [98,208]
+defs:
+    frame = linear(24 18 -> 172 212, #5e4438 0, #3a272a 0.55, #1f151e 1)
+    amber_seal = linear(52 44 -> 144 196, #946234 0, #663d24 0.58, #3d2218 1)
+    haze = radial(98 118 76, #f5b95238 0, #c4742416 0.6, #24161a00 1)
+shapes:
+    ellipse 98 208 82 16 fill=#140c1699
+    circle 98 118 76 fill=haze
+    # Carved stone-and-amber cliff arch
+    path "M 18 208 L 28 74 L 62 24 L 98 12 L 134 24 L 168 74 L 178 208 Z" fill=frame stroke=#1a111a/3
+    # Enigmatic hexagonal amber slab
+    poly 46,84 98,52 150,84 150,168 98,200 46,168 fill=amber_seal stroke=#29160e/3
+    poly 62,94 98,72 134,94 134,158 98,180 62,158 fill=none stroke=#e6a74c66/2.2
+    path "M 98 72 V 180 M 62 126 H 134" fill=none stroke=#3b2014/2.4
+    # Three dormant resonance seal sockets
+    circle 98 52 9 fill=#22161e stroke=#cfa05a/2
+    circle 46 126 9 fill=#22161e stroke=#cfa05a/2
+    circle 150 126 9 fill=#22161e stroke=#cfa05a/2
+
+@Sprite/hive_sealed_door/open
+size = [196,232]
+origin = [98,208]
+defs:
+    frame_o = linear(24 18 -> 172 212, #6e4e3a 0, #422b2a 0.55, #22161e 1)
+    portal_o = radial(98 122 72, #fff4c2ee 0, #f5b94ca8 0.45, #a85c1e44 0.8, #24161a00 1)
+shapes:
+    ellipse 98 208 82 16 fill=#140c1699
+    path "M 18 208 L 28 74 L 62 24 L 98 12 L 134 24 L 168 74 L 178 208 Z" fill=frame_o stroke=#1a111a/3
+    poly 46,84 98,52 150,84 150,168 98,200 46,168 fill=#3a2114 stroke=#ffe08a/2.8
+    circle 98 122 72 fill=portal_o
+    # Glowing awakened resonance seals
+    circle 98 52 9 fill=#ffe896 stroke=#fff8d6/2
+    circle 46 126 9 fill=#ffe896 stroke=#fff8d6/2
+    circle 150 126 9 fill=#ffe896 stroke=#fff8d6/2
+
+@Sprite/amber_seal_pillar
+size = [96,148]
+origin = [48,132]
+shapes:
+    ellipse 48 132 34 9 fill=#160f1a88
+    path "M 22 132 L 30 42 L 48 18 L 66 42 L 74 132 Z" fill=#5c3d32 stroke=#241618/2.6
+    poly 34,62 48,48 62,62 62,88 48,102 34,88 fill=#332024 stroke=#c9904c/2
+
+@Sprite/amber_seal_pillar/lit
+size = [96,148]
+origin = [48,132]
+defs:
+    glow = radial(48 74 44, #ffe89688 0, #e69d3826 0.62, #24161800 1)
+shapes:
+    ellipse 48 132 34 9 fill=#160f1a88
+    circle 48 74 44 fill=glow
+    path "M 22 132 L 30 42 L 48 18 L 66 42 L 74 132 Z" fill=#7a4f34 stroke=#2b1714/2.6
+    poly 34,62 48,48 62,62 62,88 48,102 34,88 fill=#ffd970 stroke=#fff6cc/2.4
+
+@Sprite/thermal_vent
+size = [116,96]
+origin = [58,82]
+shapes:
+    ellipse 58 82 46 12 fill=#160e1888
+    path "M 14 82 L 28 48 L 46 42 L 58 52 L 72 40 L 90 50 L 102 82 Z" fill=#422d34 stroke=#1f141c/2.4
+    ellipse 58 58 22 8 fill=#221722 stroke=#6e525c/1.8
+
+@Sprite/thermal_vent/lit
+size = [116,96]
+origin = [58,82]
+defs:
+    vent_glow = radial(58 50 48, #ffdf8acc 0, #ff7c2b55 0.56, #24121400 1)
+shapes:
+    ellipse 58 82 46 12 fill=#160e1888
+    circle 58 50 48 fill=vent_glow
+    path "M 14 82 L 28 48 L 46 42 L 58 52 L 72 40 L 90 50 L 102 82 Z" fill=#5e362c stroke=#241214/2.4
+    ellipse 58 58 24 9 fill=#ffb84d stroke=#fff0b8/2
+
+@Sprite/grotto_crystal
+size = [104,156]
+origin = [52,138]
+shapes:
+    ellipse 52 138 36 10 fill=#150e1f88
+    path "M 30 138 L 36 52 L 52 16 L 68 52 L 74 138 Z" fill=#4f3e66 stroke=#241a33/2.4
+    path "M 16 138 L 24 84 L 34 72 L 36 138 Z M 88 138 L 80 84 L 70 72 L 68 138 Z" fill=#3d2f52 stroke=#241a33/2
+
+@Sprite/grotto_crystal/lit
+size = [104,156]
+origin = [52,138]
+defs:
+    cglow = radial(52 74 48, #fff5c2aa 0, #9be8ff48 0.56, #241a3300 1)
+shapes:
+    ellipse 52 138 36 10 fill=#150e1f88
+    circle 52 74 48 fill=cglow
+    path "M 30 138 L 36 52 L 52 16 L 68 52 L 74 138 Z" fill=#ffe082 stroke=#fff9db/2.6
+    path "M 16 138 L 24 84 L 34 72 L 36 138 Z M 88 138 L 80 84 L 70 72 L 68 138 Z" fill=#9ee8ff stroke=#e8fbff/2
+
+@Sprite/cave_satchel
+size = [74,56]
+origin = [37,44]
+shapes:
+    ellipse 37 45 26 7 fill=#150e1877
+    rect 18 18 38 26 rx=6 fill=#784d32 stroke=#2b1912/2.2
+    path "M 18 24 Q 37 34 56 24 L 56 18 H 18 Z" fill=#9c6842 stroke=#2b1912/2
+    rect 33 27 8 7 rx=2 fill=#f2c868 stroke=#4d3214/1.4
+
+@Sprite/cave_crawler
+size = [124,96]
+origin = [62,80]
+defs:
+    shell = linear(24 24 -> 98 76, #d98c38 0, #8a4a24 0.58, #42221c 1)
+shapes:
+    ellipse 62 82 44 9 fill=#140d1877
+    ellipse 42 56 24 18 fill=shell stroke=#261412/2.5
+    ellipse 68 58 22 16 fill=shell stroke=#261412/2.5
+    ellipse 90 62 16 13 fill=#6e3b22 stroke=#261412/2.4
+    circle 34 52 3.2 fill=#ffe88a
+    path "M 24 46 Q 14 34 10 36 M 32 42 Q 26 28 20 26" fill=none stroke=#ffd478/2.2
+    path "M 34 70 L 28 82 M 48 72 L 46 82 M 66 72 L 66 82 M 82 72 L 86 82" fill=none stroke=#261412/4
+
+@Sprite/cave_mites
+size = [120,104]
+origin = [60,86]
+shapes:
+    ellipse 60 88 36 8 fill=#140d1866
+    # Three darting cavern mites
+    ellipse 40 46 16 11 fill=#54384e stroke=#1e1324/2.2
+    ellipse 30 34 12 6 rot=-25 fill=#d8c6ff88
+    circle 34 45 2.4 fill=#ffbe66
+    ellipse 76 40 15 10 fill=#663f4a stroke=#1e1324/2.2
+    ellipse 86 28 12 6 rot=25 fill=#ffe2a888
+    circle 70 39 2.4 fill=#ffbe66
+    ellipse 58 64 17 11 fill=#48324a stroke=#1e1324/2.2
+    ellipse 48 52 12 6 rot=-20 fill=#d8c6ff88
+    circle 52 63 2.5 fill=#ffd978
+
+@Sprite/cave_stalker
+size = [138,118]
+origin = [69,98]
+defs:
+    hide = linear(28 28 -> 110 92, #6b4c6e 0, #3e2b4a 0.56, #20172b 1)
+shapes:
+    ellipse 69 100 44 10 fill=#140d1878
+    ellipse 76 68 34 18 fill=hide stroke=#160f1f/2.6
+    path "M 54 52 L 66 36 L 76 50 L 88 38 L 96 54 Z" fill=#e69e46 stroke=#2e1a12/2
+    circle 42 58 17 fill=#4f3759 stroke=#160f1f/2.5
+    circle 35 55 3.4 fill=#ffb84d
+    circle 45 55 3.4 fill=#ffb84d
+    path "M 36 74 L 30 96 M 52 76 L 50 96 M 84 78 L 86 96 M 100 74 L 108 94" fill=none stroke=#1c1326/4.6
+    path "M 106 66 Q 124 60 132 46" fill=none stroke=#4f3759/5
+
+@Sprite/cave_carapace
+size = [148,128]
+origin = [74,108]
+defs:
+    armor = linear(24 22 -> 124 102, #54465e 0, #2d253b 0.56, #171324 1)
+shapes:
+    ellipse 74 110 50 11 fill=#140d1888
+    path "M 24 84 Q 34 32 76 28 Q 118 32 126 84 L 112 96 H 36 Z" fill=armor stroke=#120e1c/3
+    path "M 48 38 L 62 18 L 76 34 L 92 20 L 102 42 Z" fill=#f0a846 stroke=#361d12/2.2
+    path "M 30 74 Q 76 62 120 74" fill=none stroke=#9c8ab066/2.4
+    circle 44 68 4 fill=#ff9d42
+    circle 60 66 3.5 fill=#ff9d42
+    path "M 40 94 L 32 108 M 58 96 L 56 108 M 92 96 L 94 108 M 110 94 L 118 108" fill=none stroke=#191424/5.2
+
+@Sprite/cave_goliath
+size = [178,168]
+origin = [89,146]
+defs:
+    golem = linear(30 16 -> 148 144, #66526e 0, #382c47 0.52, #1b1529 1)
+    core = radial(89 72 28, #fff8cc 0, #ffb84d 0.48, #b85c24 1)
+    aura = radial(89 74 74, #ffca6640 0, #a864ff18 0.58, #1b152900 1)
+shapes:
+    circle 89 74 74 fill=aura
+    ellipse 89 148 58 12 fill=#120c1c99
+    # Heavy stone legs
+    path "M 44 144 L 50 102 H 72 L 66 144 Z M 106 102 H 128 L 134 144 H 112 Z" fill=#2c223b stroke=#140f1f/2.8
+    # Monolithic torso with amber crystal ridges
+    path "M 34 56 L 58 26 L 89 12 L 120 26 L 144 56 L 134 108 L 89 120 L 44 108 Z" fill=golem stroke=#140f1f/3
+    path "M 54 28 L 42 4 L 66 18 Z M 124 28 L 136 4 L 112 18 Z" fill=#ffcb66 stroke=#422514/2.2
+    # Glowing amber-crystal core
+    poly 70,58 89,44 108,58 102,88 89,98 76,88 fill=core stroke=#fff0b8/2
+    circle 89 68 4.5 fill=#ffffff
+    # Massive faceted stone arms
+    path "M 12 62 L 38 48 L 44 92 L 22 114 L 6 92 Z M 166 62 L 140 48 L 134 92 L 156 114 L 172 92 Z" fill=#4c3b5c stroke=#140f1f/2.6
+    path "M 18 90 L 36 82 M 160 90 L 142 82" fill=none stroke=#ffd680/2.2

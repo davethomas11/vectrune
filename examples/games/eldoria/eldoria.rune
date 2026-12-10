@@ -14,6 +14,7 @@ import "dev_tools.rune"
 import "presentation.rune"
 import "animation.rune"
 import "spell_art.rune"
+import "cutscene_art.rune"
 import "shell.rune"
 
 @App
@@ -46,6 +47,7 @@ commands:
     Digit3 -> guard
     Digit4 -> use_bloom
     Digit5 -> bind_pyrope
+    Digit6 -> use_item
     KeyM -> host.mute
     KeyP -> toggle_pause
     KeyI -> toggle_pause

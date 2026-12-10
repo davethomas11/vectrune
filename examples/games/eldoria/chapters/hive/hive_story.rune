@@ -2,17 +2,137 @@
 @Logic/eldoria
 state:
     hive_arrival_lines = [
-        ["", "Warm air thick with honey and ozone rushes past the Stone Door.", "Mammoth hexagonal cells of hardened amber hang over a sea of golden mist."],
-        ["ROWAN", "It's an entire kingdom down here... suspended by silk cables."],
-        ["", "Pyrope's obsidian scales flare bright orange. His low rumble echoes", "off the honeycomb vault as wings beat in the shadows ahead."]
+        ["", "Warm air thick with honey and ozone rushes past the Stone Door.", "Mammoth hexagonal cells of amber hang over a sea of golden mist."],
+        ["ROWAN", "It's an entire kingdom down here...", "Suspended by silken cables over the mist."],
+        ["", "Pyrope's obsidian scales flare bright orange. His low rumble", "echoes off the vault as wings beat in the shadows ahead."]
     ]
     hive_cells_lines = [
-        ["", "Up close, the amber cells hum like struck brass. Inside the nearest", "translucent wall, a faint golden glow pulses in rhythm with the cavern."],
+        ["", "Up close, the amber cells hum like struck brass. Inside the", "translucent wall, a warm glow pulses with the cavern."],
         ["ROWAN", "The whole hive is breathing together. Stay close, Pyrope."]
     ]
     hive_sentry_lines = [
-        ["BEE LION SENTRY", "Halt, lantern-bearer! No surface flame crosses the amber bridge", "without Queen Goldinela's word."],
-        ["ROWAN", "We didn't come to burn your hive. We're looking for a way through—", "and a flame that won't go out."],
-        ["BEE LION SENTRY", "A bound fire-drake at your heel, yet you speak of peace?", "Step deeper when you are ready. The Queen's swarm is already gathering."],
-        ["", "(Chapter 1: The Hive — rough draft partition loaded on demand.", "Return through the Stone Door to unload this partition cleanly.)"]
+        ["BEE LION SENTRY", "Halt, lantern-bearer! No surface flame crosses", "the amber bridge without Queen Goldinela's word."],
+        ["ROWAN", "We didn't come to burn your hive. We only seek", "passage—and a flame that won't go out."],
+        ["BEE LION SENTRY", "A bound fire-drake at your heel, yet you speak of peace?", "Step east into the Nest if you dare. The swarm awaits."]
+    ]
+    hive_sentry_after_lines = [
+        ["BEE LION SENTRY", "The Nest lies just east across the amber span.", "Keep your fire leashed—or face Queen Goldinela's swarm."]
+    ]
+    hive_nest_intro_lines = [
+        ["", "The thrumming swells into a deep roar. From the hanging", "amber chambers, winged Bee Lions descend in a golden ring."],
+        ["QUEEN GOLDINELA", "You bring unbound ash and a leashed drake into my hall.", "Why should the Nest not cast you into the mist?"],
+        ["ROWAN", "We seek the Sword of Light to relight Reedbank.", "We don't want a war with your people, Queen Goldinela."],
+        ["QUEEN GOLDINELA", "Words are light as pollen. Show me the discipline to", "command such flame—or be swept from the amber!"],
+        ["ROWAN", "Hold the flank, Pyrope! Cast Lava Moat—", "I'll watch for an opening on the Queen!"]
+    ]
+    hive_parley_lines = [
+        ["", "Frost crackles across the amber floor as Ice Chains pin", "the Queen's wings. Overhead, the entire hive falls silent."],
+        ["QUEEN GOLDINELA", "...Enough. Hold your stingers, my guards."],
+        ["", "Goldinela lowers her head, amber eyes studying Rowan's", "blade, the cooling lava ring, and the drake beside them."],
+        ["QUEEN GOLDINELA", "You fought to hold the perimeter, not to slaughter.", "And you stayed your hand once my wings were bound."],
+        ["ROWAN", "I told you—we only want passage, and peace."],
+        ["QUEEN GOLDINELA", "Then you have earned a parley, lantern-bearer.", "Come east to the Heart of the Hive. See what waits."]
+    ]
+    hive_heart_intro_lines = [
+        ["", "Beyond the Nest lies a quiet cathedral of honey-crystal.", "At its center, a shard of pale starlight pulses softly."],
+        ["QUEEN GOLDINELA", "This is the Starheart—a shard of fallen dawn.", "Take its power, and gain the strength of ten warriors."],
+        ["ROWAN", "That kind of power...", "It would make the rest of the mountain easy."],
+        ["", "Rowan's gaze drifts to Pyrope. Even in the starlight,", "ghostly shackles from the Book still flicker at his neck."]
+    ]
+    starheart_choice_lines = [
+        ["ROWAN", "Wait... look at the tether around Pyrope's throat.", "Even after the lantern, the ritual still holds him."],
+        ["QUEEN GOLDINELA", "The Starheart can shatter any binding—or empower", "your blade. You cannot have both, seeker. Choose."],
+        ["ROWAN", "I never wanted a prisoner.", "I just wanted someone to walk beside me."],
+        ["", "Without hesitation, Rowan lifts the Starheart crystal", "and presses its warm light against Pyrope's chest."]
+    ]
+    starheart_alone_lines = [
+        ["", "The last sparks of the Starheart drift into the dark.", "Where Pyrope stood, only faint warmth lingers on amber."],
+        ["ROWAN", "...He's really gone."],
+        ["", "Rowan's hand drops to the unlit lantern at their hip.", "The cavern feels twice as vast now, and twice as quiet."],
+        ["ROWAN", "Good. He didn't owe me a single step of this road.", "Be free, Pyrope."]
+    ]
+    starheart_return_lines = [
+        ["", "From the western arch comes a low, familiar rumble—", "and the steady tap of obsidian claws on warm amber."],
+        ["", "Pyrope trots back into the starlight. He pauses a pace", "away, then presses his warm muzzle into Rowan's hand."],
+        ["ROWAN", "Pyrope...? You came back."],
+        ["", "No ghostly ring flickers at his neck. His ember eyes", "blink once, and he settles at Rowan's heel by choice."],
+        ["QUEEN GOLDINELA", "Never have I seen a mortal trade a god's power for a", "beast's freedom—nor seen a drake return for it."],
+        ["QUEEN GOLDINELA", "You are both exhausted. Follow the east arch to the", "Village of the Sun, and rest beneath our moss-lit cells."]
+    ]
+    hive_village_arrival_lines = [
+        ["", "Through the east arch opens the Village of the Sun—", "amber cells glowing softly with bioluminescent moss."],
+        ["", "A campfire crackles in the plaza beside waxy leaves of", "golden Sun-Dew. The Bee Lions watch with gentle curiosity."]
+    ]
+    hive_goldinela_camp_lines = [
+        ["QUEEN GOLDINELA", "Rest, lantern-bearer. Share the Sun-Dew by the hearth.", "The mountain will still be there when the sun rises."]
+    ]
+    hive_young_bee_lines = [
+        ["YOUNG BEE LION", "Excuse me... is your fire-drake warm like summer stone?", "I've never seen anyone from above the fog up close!"],
+        ["ROWAN", "Go ahead—he's gentler than he looks.", "His name is Pyrope."],
+        ["YOUNG BEE LION", "Pyrope! The Queen says you freed him instead of taking", "the Starheart. I want to be as brave as both of you."]
+    ]
+    hive_sun_dew_lines = [
+        ["", "Rowan lifts a waxy leaf of Sun-Dew—glowing fermented", "honey tasting of summer meadows. Strength returns at once."],
+        ["", "Pyrope curls his obsidian tail beside the fire with a", "contented hiss of steam, scales glowing soft orange."],
+        ["", "As the village settles into a peaceful hum, a cool", "silver shimmer stirs beneath the golden arches..."]
+    ]
+    hive_elara_arrival_lines = [
+        ["ELARA", "I saw the Starheart flare from the Forest of Whispers.", "To choose a beast's soul over a god's power..."],
+        ["ELARA", "It is a rare thing, Rowan. The Forest breathes easier", "knowing its seeker carries such a heart."],
+        ["ROWAN", "Elara! You followed us all the way down into the Hive?"],
+        ["ELARA", "The Bloom led me here. Deep beneath us lies the Chamber", "of Echoes, where silence can swallow a traveler whole."],
+        ["ELARA", "You cannot face it with only fire and steel.", "Tomorrow, Queen Goldinela and I will walk with you both."],
+        ["YOUNG BEE LION", "Wait—if the Queen goes into the deep stone,", "who will sing to the hive while she's away?"],
+        ["QUEEN GOLDINELA", "Little one, the hive has many voices.", "Keep the Sun-Dew warm until we return."],
+        ["", "That night, under the golden arches, the company was", "truly formed—Rowan, Pyrope, Elara, and Goldinela."]
+    ]
+    hive_elara_camp_lines = [
+        ["ELARA", "Rest while the amber warmth holds, Rowan.", "The Chamber of Echoes awaits in Chapter 2."]
+    ]
+    cave_arrival_lines = [
+        ["", "Beyond the Stone Door, the air turns cool and mineral-rich.", "A winding cavern slopes downward, laced with faint amber veins."],
+        ["ROWAN", "I hear a low hum far beneath the rock... almost like", "a thousand distant strings vibrating together."],
+        ["", "Pyrope sniffs the warm draft drifting from deeper in the", "caves. His ember eyes brighten as he pads beside Rowan."]
+    ]
+    cave_door_locked_lines = [
+        ["", "Set deep into the cliff wall stands a tall hexagonal slab", "of hardened amber—smooth, warm, and humming faintly."],
+        ["ROWAN", "What is this? It isn't carved like the Warlocks' Stone Door.", "Three dark sockets circle the rim... like tuning locks."],
+        ["", "Rowan presses a palm to the amber. It vibrates softly,", "answering something deeper in the caverns, but will not budge."],
+        ["ROWAN", "We'll have to explore deeper into the caves and wake", "whatever powers these three seals."]
+    ]
+    cave_door_progress_lines = [
+        ["", "The hexagonal amber door hums louder now, warm light", "pulsing through the sockets you have awakened so far."],
+        ["ROWAN", "Not all three seals are lit yet. Let's search the deeper", "caverns and the northern grotto for the remaining tones."]
+    ]
+    cave_door_unseal_lines = [
+        ["", "All three sockets blaze with golden resonance! With a deep", "harmonic thrum, the hexagonal amber slab splits apart."],
+        ["", "Warm air thick with honey and ozone rushes out from a", "vast subterranean abyss lit by hanging amber towers."],
+        ["ROWAN", "A whole hidden kingdom behind the rock... Stay close,", "Pyrope. Let's see what lives beyond this door."]
+    ]
+    cave_seal_1_lines = [
+        ["", "Rowan strikes the ancient amber pillar. A clear, honeyed", "note rings through the cavern—and the first seal awakens!"],
+        ["ROWAN", "Hear that echo? It carried straight back toward that", "strange hexagonal door by the entrance."]
+    ]
+    cave_seal_2_lines = [
+        ["", "Pyrope lowers his muzzle to the chilled mineral vent and", "breathes a slow ribbon of molten ember into the fissure."],
+        ["", "Golden steam rises in a steady chord—the second resonance", "seal answers from deep within the mountain!"],
+        ["ROWAN", "Good work, Pyrope! That's another seal lit."]
+    ]
+    cave_seal_3_lines = [
+        ["", "With the Cavern Goliath quieted, Rowan touches the crystal", "spire. A brilliant golden chord ripples through the grotto!"],
+        ["ROWAN", "That's the third tone! That strange hexagonal door in", "the Amber Caves should open now."]
+    ]
+    cave_satchel_lines = [
+        ["", "Tucked beside an amber outcrop lies a weathered leather", "satchel—inside gleams a balanced blade edged in amber quartz."],
+        ["ROWAN", "An Amber-Edged Blade! Whoever mapped these caverns", "left it behind. Its weight feels right in my hand."]
+    ]
+    cave_satchel_empty_lines = [
+        ["", "The explorer's satchel is empty now, save for a few", "sketches of hexagonal towers drawn in charcoal."]
+    ]
+    cave_victory_lines = [
+        ["", "The cavern creature retreats into the mineral dark.", "Rowan and Pyrope catch their breath and press onward."]
+    ]
+    cave_goliath_victory_lines = [
+        ["", "The Cavern Goliath's amber core dims and its heavy stone", "limbs settle peacefully into the grotto floor."],
+        ["ROWAN", "We did it, Pyrope! The crystal spire behind it is clear."]
     ]

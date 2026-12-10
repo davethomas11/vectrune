@@ -177,9 +177,15 @@ export class SpriteCache {
     }
   }
 
-  addAtlas(name: string, atlas: { dataUri: string }): void {
-    const img = new Image();
-    img.src = atlas.dataUri;
+  addAtlas(name: string, atlas: { dataUri?: string; url?: string; image?: HTMLImageElement }): void {
+    const img =
+      atlas.image ??
+      (() => {
+        const i = new Image();
+        if (atlas.dataUri) i.src = atlas.dataUri;
+        else if (atlas.url) i.src = atlas.url;
+        return i;
+      })();
     this.atlasImages.set(name, img);
   }
 
@@ -187,13 +193,16 @@ export class SpriteCache {
     if (asset.type === 'svg') {
       this.sprites.set(name, this.bakeSvg(asset, this.bakeScale));
     } else {
-      const img = asset.atlas
-        ? this.atlasImages.get(asset.atlas)!
-        : (() => {
-            const i = new Image();
-            if (asset.dataUri) i.src = asset.dataUri;
-            return i;
-          })();
+      const img = asset.image
+        ? asset.image
+        : asset.atlas
+          ? this.atlasImages.get(asset.atlas)!
+          : (() => {
+              const i = new Image();
+              if (asset.dataUri) i.src = asset.dataUri;
+              else if (asset.url) i.src = asset.url;
+              return i;
+            })();
       const [rx, ry, rw, rh] = asset.region;
       this.sprites.set(name, {
         source: img,

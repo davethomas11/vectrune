@@ -1,0 +1,74 @@
+#!RUNE
+# Full-screen illustrated emotional cutscene scenes loaded lazily on demand via @Partial.
+# None of these PNGs are bundled into the initial HTML or read at boot; each loads when its
+# emotional story beat starts and is evicted from SpriteCache when the scene ends.
+
+@Partial/TowerEscape
+control = scene_tower_escape
+type = lazy_image_loader
+label = "Flight from the Tower"
+
+@Partial/MaraFerryParting
+control = scene_mara_ferry
+type = lazy_image_loader
+label = "Reedbank Landing"
+
+@Partial/SunskipPlay
+control = scene_sunskip_play
+type = lazy_image_loader
+label = "Clover Run Play"
+
+@Partial/ElaraForestClearing
+control = scene_elara_clearing
+type = lazy_image_loader
+label = "The Forest Guardian"
+
+@Partial/PyropeRowanFire
+control = scene_pyrope_fire
+type = lazy_image_loader
+label = "By the Fire"
+
+@Partial/StarheartRelease
+control = scene_starheart_release
+type = lazy_image_loader
+label = "A Chosen Return"
+
+@Partial/CompanyByTheHearth
+control = scene_company_hearth
+type = lazy_image_loader
+label = "The Company Formed"
+
+@Sprite/scene_tower_escape
+type = png
+src = "scenes/tower_escape.png"
+origin = [0, 0]
+
+@Sprite/scene_mara_ferry
+type = png
+src = "scenes/mara_ferry.png"
+origin = [0, 0]
+
+@Sprite/scene_sunskip_play
+type = png
+src = "scenes/sunskip_play.png"
+origin = [0, 0]
+
+@Sprite/scene_elara_clearing
+type = png
+src = "scenes/elara_clearing.png"
+origin = [0, 0]
+
+@Sprite/scene_pyrope_fire
+type = png
+src = "scenes/pyrope_rowan_fire.png"
+origin = [0, 0]
+
+@Sprite/scene_starheart_release
+type = png
+src = "scenes/starheart_release.png"
+origin = [0, 0]
+
+@Sprite/scene_company_hearth
+type = png
+src = "scenes/company_hearth.png"
+origin = [0, 0]

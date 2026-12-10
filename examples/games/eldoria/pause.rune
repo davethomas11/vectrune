@@ -31,6 +31,7 @@ action save_to_slot(slot):
         "max_hp": max_hp, "hp": hp, "focus": focus, "atk": atk, "mag": mag, "def": def,
         "charm_name": charm_name, "found_charm": found_charm,
         "has_binding_book": has_binding_book, "ferry_docked": ferry_docked, "talked_mara": talked_mara,
+        "mara_followups": mara_followups, "potions": potions,
         "sunskip_cleared": sunskip_cleared, "scout_cleared": scout_cleared,
         "ridge_guard_cleared": ridge_guard_cleared, "bellcap_cleared": bellcap_cleared,
         "vale_confronted": vale_confronted, "frost_way_opened": frost_way_opened,
@@ -74,6 +75,8 @@ action load_from_slot(slot):
     has_binding_book = snap.has_binding_book
     ferry_docked = snap.ferry_docked
     talked_mara = snap.talked_mara
+    mara_followups = snap.mara_followups != null ? snap.mara_followups : 0
+    potions = snap.potions != null ? snap.potions : 0
     sunskip_cleared = snap.sunskip_cleared
     scout_cleared = snap.scout_cleared
     ridge_guard_cleared = snap.ridge_guard_cleared
@@ -97,11 +100,13 @@ action load_from_slot(slot):
     title_view = "main"
     status = "playing"
     mode = "field"
+    call clear_scene_partial
     drawn_region = ""
     call enter_region_at snap.region, snap.x, snap.y
     sound.play "eldoria_bloom_chime"
 
 action reset_new_game:
+    call clear_scene_partial
     level = 1
     xp = 0
     total_xp = 0
@@ -117,6 +122,8 @@ action reset_new_game:
     has_binding_book = false
     ferry_docked = false
     talked_mara = false
+    mara_followups = 0
+    potions = 0
     sunskip_cleared = false
     scout_cleared = false
     ridge_guard_cleared = false
@@ -288,7 +295,7 @@ action draw_pause_gear_tab:
     # Left column: Basic starting equipment
     hud.push({"kind":"rect","x":66,"y":146,"w":398,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
     call text_label 88,174,"EQUIPMENT",16,"#f6dfba"
-    call text_label 88,198,"Basic traveling gear only — no upgraded relics yet.",12,"#b6bac8"
+    call text_label 88,198,found_charm ? "Traveling gear with an equipped Ridge relic." : "Basic traveling gear — no relics yet.",12,"#b6bac8"
     hud.push({"kind":"rect","x":86,"y":216,"w":358,"h":64,"r":4,"fill":"#22293e","stroke":"#685c6b","width":1})
     call text_label 102,236,"WEAPON",11,"#d6af80"
     call text_label 102,258,weapon_name+"  (Basic · ATK "+atk+")",14,"#f5ead8"
@@ -296,8 +303,8 @@ action draw_pause_gear_tab:
     call text_label 102,312,"GARB",11,"#d6af80"
     call text_label 102,334,armor_name+"  (Basic · DEF "+def+")",14,"#f5ead8"
     hud.push({"kind":"rect","x":86,"y":368,"w":358,"h":64,"r":4,"fill":found_charm ? "#22293e" : "#191f30","stroke":found_charm ? "#d6af80" : "#4b495c","width":1})
-    call text_label 102,388,"CHARM",11,found_charm ? "#d6af80" : "#9395a8"
-    call text_label 102,410,found_charm ? charm_name+"  (+2 DEF · Watchers' Ridge)" : charm_name+"  (Empty slot)",14,found_charm ? "#f5ead8" : "#8f93a6"
+    call text_label 102,388,found_charm ? "CHARM  ·  WATCHERS' RIDGE" : "CHARM",11,found_charm ? "#d6af80" : "#9395a8"
+    call text_label 102,410,found_charm ? charm_name+"  (+2 DEF)" : charm_name+"  (Empty slot)",14,found_charm ? "#f5ead8" : "#8f93a6"
     # Right column: Warlock Spells
     hud.push({"kind":"rect","x":480,"y":146,"w":414,"h":320,"r":5,"fill":"#1b2235","stroke":"#6b8ea3","width":1.4})
     call text_label 502,174,"WARLOCK SPELLS",16,"#c8ebf5"
@@ -332,6 +339,9 @@ action draw_pause_items_tab:
         row += 1
     if met_elara:
         call draw_key_item_row row, "Elara's Bloom", "A forest keepsake given alongside Elara's Heal spell.", "#a4de9e"
+        row += 1
+    if potions > 0:
+        call draw_key_item_row row, "Healing Potions (×"+potions+")", "Mara's river-mint tonics. Use under Item in battle to restore 16 HP without spending focus.", "#e88b98"
         row += 1
 
 action draw_key_item_row(index, title, desc, accent):

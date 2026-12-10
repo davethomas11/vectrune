@@ -860,18 +860,25 @@ function syncMusicState(state: any): void {
     return true;
   }
 
-  // Document partition statements:
-  //   partition.load(name [, onReady [, onError]])
-  //   partition.load name [, onReady [, onError]]
-  //   partition.unload(name)
-  //   partition.unload name
-  if (
-    (trimmed.startsWith('partition.load(') && trimmed.endsWith(')')) ||
-    trimmed.startsWith('partition.load ')
-  ) {
-    const inner = trimmed.startsWith('partition.load(')
-      ? trimmed.slice('partition.load('.length, -1)
-      : trimmed.slice('partition.load '.length);
+  // Document partition & partial statements:
+  //   partition.load(name [, onReady [, onError]]) / partial.load(...)
+  //   partition.load name [, onReady [, onError]]  / partial.load ...
+  //   partition.unload(name) / partial.unload(name)
+  //   partition.unload name  / partial.unload name
+  const loadPrefix =
+    trimmed.startsWith('partition.load(') && trimmed.endsWith(')')
+      ? 'partition.load('
+      : trimmed.startsWith('partial.load(') && trimmed.endsWith(')')
+        ? 'partial.load('
+        : trimmed.startsWith('partition.load ')
+          ? 'partition.load '
+          : trimmed.startsWith('partial.load ')
+            ? 'partial.load '
+            : null;
+  if (loadPrefix) {
+    const inner = loadPrefix.endsWith('(')
+      ? trimmed.slice(loadPrefix.length, -1)
+      : trimmed.slice(loadPrefix.length);
     const parts = splitTopLevel(inner, ',').map((p) => p.trim()).filter(Boolean);
     if (parts.length >= 1) {
       const scope = buildScope(locals, trimmed);
@@ -891,13 +898,20 @@ function syncMusicState(state: any): void {
     return true;
   }
 
-  if (
-    (trimmed.startsWith('partition.unload(') && trimmed.endsWith(')')) ||
-    trimmed.startsWith('partition.unload ')
-  ) {
-    const inner = trimmed.startsWith('partition.unload(')
-      ? trimmed.slice('partition.unload('.length, -1)
-      : trimmed.slice('partition.unload '.length);
+  const unloadPrefix =
+    trimmed.startsWith('partition.unload(') && trimmed.endsWith(')')
+      ? 'partition.unload('
+      : trimmed.startsWith('partial.unload(') && trimmed.endsWith(')')
+        ? 'partial.unload('
+        : trimmed.startsWith('partition.unload ')
+          ? 'partition.unload '
+          : trimmed.startsWith('partial.unload ')
+            ? 'partial.unload '
+            : null;
+  if (unloadPrefix) {
+    const inner = unloadPrefix.endsWith('(')
+      ? trimmed.slice(unloadPrefix.length, -1)
+      : trimmed.slice(unloadPrefix.length);
     const name = String(evaluateExpression(inner.trim(), buildScope(locals, trimmed)));
     partitionManager().unload(name);
     return true;

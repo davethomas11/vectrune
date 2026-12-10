@@ -1,0 +1,230 @@
+#!RUNE
+
+@Voice/eldoria/hive_drone
+volume = 0.16
+envelope = {"attack":0.28,"decay":0.42,"sustain":0.76,"release":0.65}
+envelopes = {"wing":{"attack":0.16,"decay":0.35,"sustain":0.48,"release":0.35}}
+filter = {"type":"lowpass","start":680,"cutoff":1280,"attack":0.65,"q":1.15}
+vibrato = {"rate":5.8,"depth":9,"delay":0.14,"attack":0.32}
+layers:
+    oscillator sine ratio=1 level=0.48
+    oscillator triangle ratio=1 detune=-6 level=0.22
+    oscillator triangle ratio=1 detune=6 level=0.22
+    oscillator sawtooth ratio=1 detune=-4 level=0.09 envelope=wing filter=lowpass cutoff=980 q=1.2
+    oscillator sawtooth ratio=2 detune=5 level=0.045 envelope=wing filter=bandpass cutoff=1150 q=1.5
+    oscillator sine ratio=0.5 level=0.14
+    noise level=0.018 envelope=wing filter=bandpass cutoff=820 q=1.4
+
+@Voice/eldoria/amber_marimba
+volume = 0.22
+envelope = {"attack":0.004,"decay":0.42,"sustain":0.12,"release":0.52}
+envelopes = {"mallet":{"attack":0.002,"decay":0.08,"sustain":0.01,"release":0.06}}
+filter = {"type":"lowpass","start":3600,"cutoff":1650,"attack":0.18,"q":0.72}
+layers:
+    oscillator sine ratio=1 level=0.64
+    oscillator triangle ratio=1 detune=3 level=0.20
+    oscillator sine ratio=2 level=0.14 envelope=mallet
+    oscillator sine ratio=3.01 level=0.06 envelope=mallet
+    noise level=0.016 envelope=mallet filter=bandpass cutoff=1400 q=1.1
+
+@Voice/eldoria/goldinela_horn
+volume = 0.21
+envelope = {"attack":0.028,"decay":0.18,"sustain":0.66,"release":0.22}
+envelopes = {"flare":{"attack":0.018,"decay":0.14,"sustain":0.32,"release":0.14}}
+filter = {"type":"lowpass","start":860,"cutoff":2150,"attack":0.14,"q":0.95}
+vibrato = {"rate":5.2,"depth":7,"delay":0.12,"attack":0.22}
+layers:
+    oscillator triangle ratio=1 level=0.46
+    oscillator sawtooth ratio=1 detune=-5 level=0.17 envelope=flare filter=lowpass cutoff=1750 q=0.9
+    oscillator sawtooth ratio=1 detune=5 level=0.17 envelope=flare filter=lowpass cutoff=1750 q=0.9
+    oscillator sine ratio=2 level=0.14
+    oscillator sine ratio=1.5 level=0.06
+
+@Music/eldoria_hive
+type = synth
+tempo = 74
+time_signature = 4/4
+bars = 8
+loop = true
+volume = 0.145
+instruments = {
+    "lead":"voice:eldoria/hollow_reed",
+    "drone":"voice:eldoria/hive_drone",
+    "marimba":"voice:eldoria/amber_marimba",
+    "bass":"voice:eldoria/round_bass"
+}
+effects = {
+    "reverb":{"decay":2.2,"wet":0.24,"filter":2800},
+    "delay":{"time":0.405405,"feedback":0.22,"wet":0.15,"damping":1800},
+    "chorus":{"rate":0.38,"depth":0.0024,"wet":0.22}
+}
+track_effects = {
+    "lead":{"reverb":0.36,"delay":0.22,"chorus":0},
+    "drone":{"reverb":0.52,"delay":0,"chorus":0.55},
+    "marimba":{"reverb":0.44,"delay":0.34,"chorus":0},
+    "bass":{"reverb":0,"delay":0,"chorus":0}
+}
+lead:
+    R:4 D4:4 F4:4 A4:4 | G4:4 F4:8 E4:8 D4:2 |
+    R:4 A4:4 B4:4 C5:4 | A4:2 G4:4 F4:4 |
+    R:4 D4:4 F4:4 A4:4 | C5:4 B4:4 A4:2 |
+    G4:4 F4:4 E4:4 C4:4 | D4:2 R:2
+drone:
+    [D3,A3]:1 | [C3,G3]:1 | [F3,C4]:1 | [E3,A3]:1 |
+    [D3,A3]:1 | [G3,B3]:1 | [C3,G3]:1 | [D3,A3]:1
+marimba:
+    D5:8 R:8 A4:8 F4:8 R:4 A4:4 | C5:8 R:8 G4:8 E4:8 R:2 |
+    F5:8 R:8 C5:8 A4:8 R:4 C5:4 | E5:8 R:8 A4:8 G4:8 R:2 |
+    D5:8 R:8 A4:8 F4:8 R:4 A4:4 | D5:8 R:8 B4:8 G4:8 R:2 |
+    C5:8 R:8 G4:8 E4:8 R:4 G4:4 | A4:4 F4:4 D4:2
+bass:
+    D2:2 A2:2 | C2:2 G2:2 | F2:2 C3:2 | A1:2 E2:2 |
+    D2:2 A2:2 | G2:2 D3:2 | C2:2 G2:2 | D2:1
+
+@Music/eldoria_hive_battle
+type = synth
+tempo = 124
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.132
+instruments = {
+    "lead":"voice:eldoria/goldinela_horn",
+    "drone":"voice:eldoria/hive_drone",
+    "drum":"voice:eldoria/frame_drum",
+    "bass":"voice:eldoria/round_bass"
+}
+effects = {
+    "reverb":{"decay":1.1,"wet":0.16,"filter":3200},
+    "delay":{"time":0.241935,"feedback":0.18,"wet":0.11,"damping":2300}
+}
+track_effects = {
+    "lead":{"reverb":0.25,"delay":0.18},
+    "drone":{"reverb":0.34,"delay":0},
+    "drum":{"reverb":0.20,"delay":0},
+    "bass":{"reverb":0,"delay":0}
+}
+lead:
+    D4:8 F4:8 A4:4 G4:8 F4:8 A4:4 | C5:8 Bb4:8 A4:4 G4:4 F4:4 |
+    D4:8 F4:8 A4:4 D5:4 C5:4 | A4:8 G4:8 F4:8 E4:8 D4:4 A4:4
+drone:
+    [D3,A3]:1 | [C3,G3]:1 | [Bb2,F3]:1 | [A2,E3]:1
+drum:
+    D2:8 R:8 D3:8 D2:8 D2:4 D3:8 R:8 | C2:8 R:8 G3:4 C2:8 R:8 G3:8 R:8 |
+    Bb2:8 R:8 F3:8 Bb2:8 Bb2:4 F3:8 D3:8 | A2:4 E3:8 R:8 A2:4 E3:8 A2:8
+bass:
+    D2:8 D2:8 A2:4 D2:8 D2:8 C3:4 | C2:8 C2:8 G2:4 C2:8 C2:8 Bb2:4 |
+    Bb1:8 Bb1:8 F2:4 Bb1:8 Bb1:8 C3:4 | A1:8 A1:8 E2:4 A1:8 E2:8 A2:4
+
+@Music/eldoria_bivouac
+type = synth
+tempo = 64
+time_signature = 4/4
+bars = 8
+loop = true
+volume = 0.135
+instruments = {
+    "lead":"voice:eldoria/felt",
+    "marimba":"voice:eldoria/amber_marimba",
+    "glass":"voice:eldoria/bowed_glass",
+    "bell":"voice:eldoria/copper_bell",
+    "bass":"voice:eldoria/round_bass"
+}
+effects = {
+    "reverb":{"decay":2.5,"wet":0.28,"filter":3200},
+    "delay":{"time":0.46875,"feedback":0.22,"wet":0.16,"damping":2100},
+    "chorus":{"rate":0.28,"depth":0.0022,"wet":0.18}
+}
+track_effects = {
+    "lead":{"reverb":0.38,"delay":0.18,"chorus":0},
+    "marimba":{"reverb":0.44,"delay":0.28,"chorus":0},
+    "glass":{"reverb":0.58,"delay":0,"chorus":0.52},
+    "bell":{"reverb":0.62,"delay":0.35,"chorus":0},
+    "bass":{"reverb":0,"delay":0,"chorus":0}
+}
+lead:
+    R:4 F4:4 A4:4 C5:4 | G4:2 A4:4 F4:4 |
+    R:4 D4:4 F4:4 A4:4 | G4:2 E4:2 |
+    R:4 F4:4 A4:4 D5:4 | C5:4 A4:4 G4:2 |
+    F4:4 G4:4 A4:4 E4:4 | F4:2 R:2
+marimba:
+    F4:4 C5:4 A4:4 C5:4 | E4:4 C5:4 G4:4 C5:4 |
+    D4:4 A4:4 F4:4 A4:4 | C4:4 G4:4 E4:4 G4:4 |
+    Bb3:4 F4:4 D5:4 F4:4 | C4:4 G4:4 E5:4 G4:4 |
+    D4:4 A4:4 G4:4 C5:4 | F4:4 A4:4 C5:2
+glass:
+    [F3,A3,C4]:1 | [E3,G3,C4]:1 | [D3,F3,A3]:1 | [C3,E3,G3]:1 |
+    [Bb2,D3,F3]:1 | [C3,E3,G3]:1 | [D3,F3,A3]:2 [C3,G3]:2 | [F3,A3,C4]:1
+bell:
+    R:1 | R:2 C5:4 R:4 | R:1 | R:2 G5:4 R:4 |
+    R:1 | R:2 E5:4 R:4 | R:2 A5:4 G5:4 | F5:2 R:2
+bass:
+    F2:1 | E2:1 | D2:1 | C2:1 |
+    Bb1:1 | C2:1 | D2:2 C2:2 | F2:1
+
+@Sound/eldoria_hive_hum
+wave = triangle
+freq = 116 -> 146
+attack = 45ms
+duration = 320ms
+volume = 0.11
+
+@Sound/eldoria_goldinela_voice
+wave = triangle
+notes = 312, 348, 330, 356
+attack = 6ms
+duration = 54ms
+volume = 0.062
+
+@Sound/eldoria_sentry_voice
+wave = triangle
+notes = 196, 220, 208, 214
+attack = 5ms
+duration = 48ms
+volume = 0.056
+
+@Sound/eldoria_young_bee_voice
+wave = sine
+notes = 588, 660, 622, 698
+attack = 4ms
+duration = 46ms
+volume = 0.058
+
+@Sound/eldoria_lava_moat
+wave = noise
+filter = lowpass 520 -> 180
+attack = 28ms
+duration = 380ms
+volume = 0.17
+
+@Sound/eldoria_starheart_chime
+wave = sine
+sequence = D5:120ms, A5:130ms, D6:190ms
+volume = 0.12
+
+@Sound/eldoria_starheart_shatter
+wave = sine
+sequence = F#5:95ms, A5:95ms, D6:125ms, F#6:210ms
+volume = 0.135
+
+@Sound/eldoria_pyrope_roar
+wave = triangle
+freq = 164 -> 88
+attack = 24ms
+duration = 310ms
+volume = 0.145
+
+@Sound/eldoria_sun_dew
+wave = sine
+sequence = F4:90ms, A4:105ms, C5:150ms
+volume = 0.105
+
+@Sound/eldoria_seal_chime
+wave = sine
+sequence = D4:110ms, A4:120ms, D5:180ms
+volume = 0.125
+
+@Sound/eldoria_door_unseal
+wave = triangle
+sequence = D3:140ms, A3:140ms, F#4:160ms, A4:240ms
+volume = 0.14

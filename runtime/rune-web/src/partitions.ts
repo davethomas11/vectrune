@@ -29,11 +29,22 @@ import type {
 
 export type PartitionStatus = 'unloaded' | 'loading' | 'loaded' | 'error';
 
+export interface PartialImageAssetDescriptor {
+  section?: 'Sprite' | 'Atlas' | string;
+  key: string;
+  url: string;
+  origin?: [number, number] | null;
+  region?: [number, number, number, number] | null;
+  cell?: [number, number] | null;
+}
+
 export interface PartitionDescriptor {
   name: string;
+  kind?: 'partition' | 'partial' | 'lazy_image_loader';
   url: string;
   preload?: boolean;
   label?: string;
+  assets?: PartialImageAssetDescriptor[];
 }
 
 export interface CompiledPartial {
@@ -108,9 +119,11 @@ export class PartitionManager {
         const name = desc.name || key;
         this.descriptors.set(name, {
           name,
+          kind: desc.kind ?? 'partition',
           url: desc.url,
           preload: Boolean(desc.preload),
           label: desc.label || name,
+          assets: desc.assets,
         });
         this.statuses.set(name, 'unloaded');
         this.errors.set(name, null);
@@ -222,7 +235,98 @@ export class PartitionManager {
       return;
     }
 
-    // 2. Web fetch loader for dev server and static site partial JSON files
+    // 2. Lazy raw image loader for @Partial with type = lazy_image_loader
+    if (desc.kind === 'lazy_image_loader' && Array.isArray(desc.assets) && desc.assets.length > 0) {
+      if (typeof Image !== 'function') {
+        this.failLoad(context, name, `No image loader available for partial '${name}'`);
+        return;
+      }
+
+      const loadOne = (asset: PartialImageAssetDescriptor): Promise<{
+        asset: PartialImageAssetDescriptor;
+        img: HTMLImageElement;
+        url: string;
+      }> =>
+        new Promise((resolve, reject) => {
+          const url = hostedUrl(asset.url);
+          const img = new Image();
+          let settled = false;
+          const finishOk = () => {
+            if (settled) return;
+            settled = true;
+            resolve({ asset, img, url });
+          };
+          const finishErr = () => {
+            if (settled) return;
+            settled = true;
+            reject(new Error(`Failed to load image '${asset.key}' from ${url}`));
+          };
+          img.onload = () => {
+            if (typeof img.decode === 'function') {
+              img.decode().then(finishOk, finishOk);
+            } else {
+              finishOk();
+            }
+          };
+          img.onerror = finishErr;
+          img.src = url;
+          if (img.complete && img.naturalWidth > 0) {
+            if (typeof img.decode === 'function') {
+              img.decode().then(finishOk, finishOk);
+            } else {
+              finishOk();
+            }
+          }
+        });
+
+      Promise.all(desc.assets.map(loadOne))
+        .then((loaded) => {
+          const sprites: Record<string, unknown> = {};
+          const atlases: Record<string, unknown> = {};
+          for (const { asset, img, url } of loaded) {
+            const w = img.naturalWidth || img.width || 0;
+            const h = img.naturalHeight || img.height || 0;
+            if (asset.section === 'Atlas') {
+              atlases[asset.key] = {
+                width: w,
+                height: h,
+                cell: asset.cell ?? null,
+                url,
+                image: img,
+              };
+            } else {
+              const region: [number, number, number, number] = asset.region ?? [0, 0, w, h];
+              const origin: [number, number] = asset.origin ?? [region[2] / 2, region[3] / 2];
+              sprites[asset.key] = {
+                type: 'png',
+                url,
+                image: img,
+                region,
+                width: region[2],
+                height: region[3],
+                origin,
+              };
+            }
+          }
+          withContext(context, () => {
+            this.completeLoad(context, name, {
+              name: desc.name,
+              label: desc.label,
+              sprites,
+              atlases,
+            });
+          });
+        })
+        .catch((err: unknown) => {
+          withContext(context, () => {
+            const msg = err instanceof Error ? err.message : String(err);
+            this.failLoad(context, name, msg);
+          });
+        });
+      return;
+    }
+
+    // 3. Web fetch loader for dev server and static site partial JSON files
     if (typeof fetch !== 'function') {
       this.failLoad(context, name, `No partition loader available for '${name}'`);
       return;
@@ -346,7 +450,9 @@ export class PartitionManager {
   }
 
   preloadDeclared(): void {
-    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+    if (typeof window === 'undefined' || (typeof fetch !== 'function' && typeof Image !== 'function')) {
+      return;
+    }
     const context = ctx();
     const toPreload = Array.from(this.descriptors.values()).filter(
       (d) => d.preload && this.statuses.get(d.name) === 'unloaded',

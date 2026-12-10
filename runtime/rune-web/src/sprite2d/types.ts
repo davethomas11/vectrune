@@ -70,6 +70,8 @@ export interface PngSpriteAsset {
   origin: [number, number];
   atlas?: string;
   dataUri?: string;
+  url?: string;
+  image?: HTMLImageElement;
   region: [number, number, number, number];
 }
 
@@ -79,7 +81,9 @@ export interface AtlasAsset {
   width: number;
   height: number;
   cell?: [number, number] | null;
-  dataUri: string;
+  dataUri?: string;
+  url?: string;
+  image?: HTMLImageElement;
 }
 
 export interface AnimationAsset {

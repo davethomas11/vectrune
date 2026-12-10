@@ -10,12 +10,15 @@ state:
     bound_pyrope = false
     met_elara = false
     talked_mara = false
+    mara_followups = 0
+    potions = 0
     sunskip_cleared = false
     scout_cleared = false
     ridge_guard_cleared = false
     found_charm = false
     bellcap_cleared = false
     vale_confronted = false
+    vale_walk_ticks = 0
     frost_way_opened = false
     vision_active = false
     ice_sprite_cleared = false
@@ -64,6 +67,11 @@ state:
     trans_y = 354
     loading_partition = ""
     loading_error = ""
+    active_scene_partial = ""
+    active_scene_sprite = ""
+    active_scene_title = ""
+    active_scene_caption = ""
+    scene_fade_ticks = 0
     scenery = []
     motestage = []
     actors = []
@@ -166,6 +174,10 @@ action confirm:
         call interact
     else if mode == "battle":
         call choose selected
+    else if mode == "hive_cutscene" && partition.loaded("hive"):
+        call hive_confirm_cutscene
+    else if mode == "hive_end" && partition.loaded("hive"):
+        call hive_confirm_end
     else if mode == "defeat":
         call begin_battle encounter
     else if mode == "end":
@@ -191,7 +203,45 @@ action on_partition_error(part_name, message):
     mode = "loading_error"
     call refresh_stage
 
+action begin_scene_partial(part_name, sprite_key, title, caption):
+    if active_scene_partial != "" && active_scene_partial != part_name:
+        partial.unload active_scene_partial
+    active_scene_partial = part_name
+    active_scene_sprite = sprite_key
+    active_scene_title = title
+    active_scene_caption = caption
+    scene_fade_ticks = 0
+    camera.x = 0
+    camera.y = 0
+    partial.load(part_name, "on_scene_partial_ready", "on_scene_partial_error")
+
+action on_scene_partial_ready(part_name):
+    if active_scene_partial == part_name:
+        scene_fade_ticks = 0
+        call refresh_stage
+
+action on_scene_partial_error(part_name, message):
+    if active_scene_partial == part_name:
+        active_scene_partial = ""
+        active_scene_sprite = ""
+        active_scene_title = ""
+        active_scene_caption = ""
+        scene_fade_ticks = 0
+        drawn_region = ""
+        call refresh_stage
+
+action clear_scene_partial:
+    if active_scene_partial != "":
+        partial.unload active_scene_partial
+        active_scene_partial = ""
+        active_scene_sprite = ""
+        active_scene_title = ""
+        active_scene_caption = ""
+        scene_fade_ticks = 0
+        drawn_region = ""
+
 action open_dialogue(lines, after):
+    call clear_scene_partial
     dialogue = lines
     line_index = 0
     call prepare_dialogue_line
@@ -200,6 +250,20 @@ action open_dialogue(lines, after):
     moving = false
     walk_blend = 0
     goal_x = -1
+    if after == "tower_escape":
+        call begin_scene_partial "TowerEscape", "scene_tower_escape", "FLIGHT FROM THE TOWER", "With the Book of Binding tucked beneath their arm, Rowan flees into the night"
+    else if after == "mara":
+        call begin_scene_partial "MaraFerryParting", "scene_mara_ferry", "REEDBANK LANDING", "Before the fog closes in, a quiet promise beside the river"
+    else if after == "sunskip_play":
+        call begin_scene_partial "SunskipPlay", "scene_sunskip_play", "CLOVER RUN", "After the spar, Rowan lingers in the clover to play with the Sunskip"
+    else if after == "elara":
+        call begin_scene_partial "ElaraForestClearing", "scene_elara_clearing", "THE FOREST GUARDIAN", "Beneath the whispering boughs, a gift of light and a quiet warning"
+    else if after == "camp":
+        call begin_scene_partial "PyropeRowanFire", "scene_pyrope_fire", "BY THE FIRE", "Beside a cold lantern, Pyrope offers his first uncommanded flame"
+    else if after == "starheart_reunited":
+        call begin_scene_partial "StarheartRelease", "scene_starheart_release", "A CHOSEN RETURN", "With the binding shattered, Pyrope steps back by his own will"
+    else if after == "hive_chapter_end":
+        call begin_scene_partial "CompanyByTheHearth", "scene_company_hearth", "THE COMPANY FORMED", "Under the moss-lit arches of the Hive, four travelers share the hearth"
     call refresh_stage
 
 action prepare_dialogue_line:
@@ -224,15 +288,45 @@ action next_line:
         call prepare_dialogue_line
         call refresh_stage
         stop
+    call clear_scene_partial
     mode = "field"
     if next_beat == "tower_theft":
         call begin_theft
         stop
+    if next_beat == "tower_escape":
+        region = "cabin"
+        mode = "cinematic"
+        opening_ticks = 0
+        player.x = 270
+        player.y = 380
+        player.flip_x = false
+        facing = "side"
+        call refresh_stage
+        stop
+    if next_beat == "walk_to_mara":
+        mode = "cinematic"
+        opening_ticks = 0
+        moving = true
+        walk_blend = 0.2
+        facing = "side"
+        player.flip_x = false
+        call refresh_stage
+        stop
     if next_beat == "mara":
         talked_mara = true
+    if next_beat == "mara_followup":
+        mara_followups = 1
+    if next_beat == "mara_potions":
+        mara_followups = 2
+        potions += 3
+        sound.play "eldoria_bloom_chime"
+    if next_beat == "elara_clearing":
+        call open_dialogue elara_lines, "elara"
+        stop
     if next_beat == "elara":
         met_elara = true
         heal_known = true
+        sound.play "eldoria_bloom_chime"
     if next_beat == "vale_vision":
         vision_active = true
         sound.play "eldoria_vision"
@@ -262,10 +356,14 @@ action next_line:
         player.y = 355
         companion.x = 496
         companion.y = 364
+        companion_paws = []
+        companion_blend = 0
     if next_beat == "camp":
         shared_lantern = true
     if next_beat == "end":
         mode = "end"
+    if region.slice(0,5) == "hive_" && partition.loaded("hive"):
+        call hive_after_dialogue next_beat
     call refresh_stage
 
 action tick(input):
@@ -278,7 +376,12 @@ action tick(input):
         stop
     if mode == "field":
         call walk input
+        if region.slice(0,5) == "hive_" && partition.loaded("hive"):
+            call hive_tick_field
         call update_camera false
+    else if mode == "hive_cutscene" && partition.loaded("hive"):
+        call tick_hive_cutscene
+        call update_camera true
     else if mode == "transition":
         call tick_transition
     else if mode == "awakening":
@@ -295,17 +398,24 @@ action tick(input):
         call tick_battle input
         call update_camera true
     if mode == "dialogue":
+        if active_scene_partial != "" && partial.loaded(active_scene_partial):
+            scene_fade_ticks = min(14, scene_fade_ticks + 1)
         if region == "tower":
             tower_pan_ticks = min(23,tower_pan_ticks+1)
+        if region == "alder" && next_beat == "vale_vision" && line_index >= 1:
+            player.flip_x = true
+            vale_walk_ticks = min(84,vale_walk_ticks+1)
+        if region == "hive_village" && partition.loaded("hive"):
+            call hive_tick_dialogue
         call tick_dialogue
     call refresh_stage
 
 action update_camera(snap):
-    if region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine":
+    if region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine" || region == "hive_caves" || region == "hive_deep_caves":
         region_width = 1920
     else:
         region_width = 960
-    if mode == "title" || mode == "battle" || mode == "battle_entry" || mode == "defeat" || mode == "awakening" || vision_active || region_width <= 960 || (mode == "dialogue" && next_beat == "bound"):
+    if mode == "title" || mode == "battle" || mode == "battle_entry" || mode == "defeat" || mode == "awakening" || vision_active || region_width <= 960 || (mode == "dialogue" && (next_beat == "bound" || active_scene_partial != "")):
         camera.x = 0
         camera.y = 0
         stop
@@ -334,6 +444,8 @@ action tick_dialogue:
             sound.play "eldoria_sunskip_voice"
         if speaker == "BELLCAP":
             sound.play "eldoria_bellcap_voice"
+        if (speaker == "QUEEN GOLDINELA" || speaker == "BEE LION SENTRY" || speaker == "YOUNG BEE LION") && partition.loaded("hive"):
+            call hive_dialogue_voice speaker
     speech_ticks = min(speech_ticks+1,max(240,reveal_ticks))
 
 action walk(input):
@@ -361,12 +473,21 @@ action walk(input):
         max_x = min(max_x,1560)
     let min_y = 315
     let max_y = 398
-    if (region == "meadow" && abs(player.x-860) <= 58) || (region == "alder" && frost_way_opened && abs(player.x-640) <= 58):
+    if (region == "meadow" && abs(player.x-860) <= 58) || (region == "alder" && frost_way_opened && abs(player.x-640) <= 58) || (region == "hive_deep_caves" && abs(player.x-860) <= 58):
         min_y = 286
-    if (region == "ridge" || region == "shrine") && abs(player.x-204) <= 62:
+    if (region == "ridge" || region == "shrine" || region == "hive_vault") && abs(player.x-204) <= 62:
         max_y = 420
     dx = clamp(player.x+dx,62,max_x)-player.x
     dy = clamp(player.y+dy,min_y,max_y)-player.y
+    if region == "cabin":
+        let nx = player.x + dx
+        let ny = player.y + dy
+        if nx > 336 && nx < 534 && player.y > 328 && player.y < 372:
+            nx = player.x <= 336 ? 336 : player.x >= 534 ? 534 : player.x
+            dx = nx - player.x
+        if nx > 336 && nx < 534 && ny > 328 && ny < 372:
+            ny = player.y <= 328 ? 328 : player.y >= 372 ? 372 : player.y
+            dy = ny - player.y
     moving = abs(dx)+abs(dy) > 0.5
     if moving:
         let next_facing = abs(dx) >= abs(dy) ? "side" : dy < 0 ? "up" : "down"
@@ -386,7 +507,7 @@ action walk(input):
     player.y += dy
     call check_area_transitions
     stop when mode != "field"
-    if shared_lantern:
+    if shared_lantern && !(partition.loaded("hive") && hive_pyrope_away):
         call follow_player
     call check_enemy_contact
 
@@ -411,9 +532,13 @@ action tick_transition:
         mode = "field"
 
 action check_area_transitions:
+    if region.slice(0,5) == "hive_" && partition.loaded("hive"):
+        call hive_check_transitions
+        stop
     if region == "alder" && !vale_confronted && player.x >= 1465:
         vale_confronted = true
-        player.flip_x = true
+        vale_walk_ticks = 0
+        player.flip_x = false
         call open_dialogue vale_fire_gate_lines, "vale_vision"
         stop
     if region == "meadow" && abs(player.x-860) <= 58 && player.y <= 294:
@@ -465,7 +590,7 @@ action check_enemy_contact:
     stop when mode != "field"
     if region == "meadow":
         if !sunskip_cleared && abs(player.x-550) <= 43 && abs(player.y-342) <= 29:
-            call queue_battle "sunskip"
+            call open_dialogue sunskip_lines, "sunskip"
         else if sunskip_cleared && !scout_cleared && abs(player.x-1280) <= 43 && abs(player.y-346) <= 30:
             call queue_battle "scout"
     else if region == "ridge":
@@ -485,6 +610,8 @@ action check_enemy_contact:
             call queue_battle "glacier_boss"
     else if region == "hollow" && !briar_cleared && abs(player.x-548) <= 46 && abs(player.y-339) <= 32:
         call queue_battle "briar"
+    else if region.slice(0,5) == "hive_" && partition.loaded("hive"):
+        call hive_check_enemy_contact
 
 action follow_player:
     let dx = player.x-companion.x
@@ -630,7 +757,7 @@ action update_nearby:
             nearby = "Rest by the lantern"
         if player.x >= 765 && (!bound_pyrope || shared_lantern):
             nearby = bound_pyrope ? "Open the Stone Door" : "Examine the Stone Door"
-    else if region == "hive_threshold" && partition.loaded("hive"):
+    else if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_update_nearby
 
 action interact:
@@ -640,7 +767,14 @@ action interact:
     else if interaction == "Check the ferry lamp":
         call open_dialogue dock_lantern_lines, "field"
     else if interaction == "Speak to Mara":
-        call speak_with mara_lines, "mara", 431
+        if !talked_mara:
+            call speak_with mara_lines, "mara", 431
+        else if mara_followups == 0:
+            call speak_with mara_followup_lines, "mara_followup", 431
+        else if mara_followups == 1:
+            call speak_with mara_potion_lines, "mara_potions", 431
+        else:
+            call speak_with mara_parting_lines, "field", 431
     else if interaction == "Speak to the netmender":
         call speak_with netmender_lines, "field", 730
     else if interaction == "Read the notice board":
@@ -702,7 +836,8 @@ action interact:
     else if interaction == "Examine the Fire Gate":
         if !vale_confronted:
             vale_confronted = true
-            player.flip_x = true
+            vale_walk_ticks = 0
+            player.flip_x = false
             call open_dialogue vale_fire_gate_lines, "vale_vision"
         else:
             call open_dialogue fire_gate_blocked_lines, "field"
@@ -715,7 +850,10 @@ action interact:
     else if interaction == "Return to Clover Run":
         call enter_region "meadow", 1710
     else if interaction == "Meet Elara" || interaction == "Speak to Elara":
-        call speak_with elara_lines, "elara", 525
+        if !met_elara:
+            call speak_with elara_intro_lines, "elara_clearing", 525
+        else:
+            call speak_with elara_followup_lines, "field", 525
     else if interaction == "Enter Lantern Hollow":
         call enter_region "hollow", 145
     else if interaction == "Return to Elara's clearing":
@@ -734,7 +872,7 @@ action interact:
         call open_dialogue camp_lines, "camp"
     else if interaction == "Open the Stone Door":
         call open_dialogue threshold_lines, "end"
-    else if region == "hive_threshold" && partition.loaded("hive"):
+    else if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_interact interaction
 
 action use_save_spot:
@@ -804,6 +942,9 @@ action play_theme(track, fade):
     music.play(track,0,fade)
 
 action play_field_theme(fade):
+    if region.slice(0,5) == "hive_" && partition.loaded("hive"):
+        call hive_play_field_theme fade
+        stop
     let dark = region == "hollow" || region == "glen" || region == "shrine"
     call play_theme (dark ? "eldoria_glen" : "eldoria_road"), fade
 
@@ -815,6 +956,12 @@ action enter_region_at(name, x, y):
     call play_field_theme 0.8
     player.x = x
     player.y = y
+    if shared_lantern:
+        companion.x = clamp(x + (player.flip_x ? 62 : -62), 62, region_width - 62)
+        companion.y = y + 9
+        companion.flip_x = player.flip_x
+    companion_paws = []
+    companion_blend = 0
     goal_x = -1
     moving = false
     walk_blend = 0
@@ -847,7 +994,7 @@ action onPlayClick(x, y):
         if y >= 406:
             call confirm
         stop
-    if mode == "end" || mode == "loading_error":
+    if mode == "end" || mode == "loading_error" || mode == "hive_cutscene" || mode == "hive_end":
         call confirm
         stop
     if mode == "awakening":
@@ -855,6 +1002,9 @@ action onPlayClick(x, y):
             call finish_awakening
         stop
     if mode == "battle":
+        if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
+            call hive_battle_click x, y
+            stop
         if y >= 471 && y <= 513 && x >= 40 && x < 920:
             let span = floor(890/battle_cmds.length)
             let slot = floor((x-40)/span)

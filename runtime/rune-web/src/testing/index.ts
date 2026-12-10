@@ -44,7 +44,8 @@ export function invoke(name: string, args: unknown[]): void {
 
 export function snapshot(): string {
   flush();
-  return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partitionManager().snapshot() });
+  const partSnap = partitionManager().snapshot();
+  return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
 }
 
 export function takeAudio(): string {

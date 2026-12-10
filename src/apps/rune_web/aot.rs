@@ -796,7 +796,7 @@ impl<'a, 'b> ExprParser<'a, 'b> {
                 self.pos += 1;
                 match id.as_str() {
                     "true" | "false" | "null" => Some(id),
-                    "partition" if matches!(self.peek(), Some(Tok::Punct('.'))) => {
+                    "partition" | "partial" if matches!(self.peek(), Some(Tok::Punct('.'))) => {
                         self.pos += 1;
                         let method = match self.peek().cloned() {
                             Some(Tok::Ident(m)) => {

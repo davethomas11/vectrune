@@ -5,28 +5,49 @@ action pose_rowan(pose):
     let face = pose.flip && side ? -1 : 1
     let reach = pose.gait > 0 ? cos(pose.phase)*pose.gait : pose.stride
     let shoulder_y = pose.y-(61+pose.bob)*scale
+    let tilt = pose.lean*57.29578
+    let body = {"x":pose.x-sin(tilt)*40*scale,"y":pose.y-pose.bob*scale,
+        "tilt":tilt,"scale":scale,"face":face,"reach":reach}
+    if pose.sword || pose.shield > 0:
+        call pose_rowan_shield pose, body, side
     actors.push({"sprite":"shadow","x":pose.x,"y":pose.y,"sx":scale*(0.75+abs(reach)*0.12),"sy":scale*0.75})
     call pose_rowan_leg pose, -1, face, side
     call pose_rowan_leg pose, 1, face, side
     if side:
         actors.push({"sprite":"rowan/scarf","x":pose.x-face*8*scale,"y":shoulder_y,
             "scale":scale,"rot":face*(sin(clock*8)*0.08+reach*0.19),"flip_x":face<0})
-    let tilt = pose.lean*57.29578
-    let body = {"x":pose.x-sin(tilt)*40*scale,"y":pose.y-pose.bob*scale,
-        "tilt":tilt,"scale":scale,"face":face,"reach":reach}
-    rowan_shield_draw = null
-    if pose.look != "down":
+    if side:
         call pose_rowan_arm pose, body, false, side
+    else if pose.look == "up":
+        call pose_rowan_arm pose, body, false, side
+        call pose_rowan_arm pose, body, true, side
     actors.push({"sprite":"rowan/"+pose.look,"x":body.x,"y":body.y,"scale":scale,"rot":pose.lean,"flip_x":face<0})
     if !side:
         actors.push({"sprite":"rowan/scarf/drape","x":body.x+(pose.look == "up" ? -6 : -10)*scale,
             "y":shoulder_y-3*scale,"sx":scale,"sy":scale*(pose.look == "up" ? 1 : 0.61),
             "rot":pose.gait*sin(pose.phase)*0.12})
-    if pose.look == "down":
-        call pose_rowan_arm pose, body, false, side
-    if rowan_shield_draw != null:
-        actors.push(rowan_shield_draw)
-    call pose_rowan_arm pose, body, true, side
+        if pose.look != "up":
+            call pose_rowan_arm pose, body, false, side
+    if pose.look != "up":
+        call pose_rowan_arm pose, body, true, side
+
+action pose_rowan_shield(pose, body, side):
+    let face = body.face
+    let scale = body.scale
+    let offset = side ? 6*face : -(pose.look == "down" ? 16.5 : 15.5)
+    let stagger = side ? 0 : (pose.look == "up" ? 1 : -1)*body.reach*(-1)*3
+    let height = -57+stagger+(side ? -2 : 0)
+    let x = body.x+scale*(cos(body.tilt)*offset-sin(body.tilt)*height)
+    let y = body.y+scale*(sin(body.tilt)*offset+cos(body.tilt)*height)
+    let guarding = pose.shield > 0
+    let upper = body.tilt+face*(guarding ? -42*pose.shield : -pose.arm*(side ? 57.3 : 13))
+    let lower = upper-face*(side ? (guarding ? 17 : 11) : 1.5)
+    let elbow_x = x-sin(upper)*14*scale
+    let elbow_y = y+cos(upper)*14*scale
+    let hand_x = elbow_x-sin(lower)*15*scale
+    let hand_y = elbow_y+cos(lower)*15*scale
+    actors.push({"sprite":"rowan/shield","x":hand_x+face*(guarding ? 3 : 1)*scale,
+        "y":hand_y-7*scale,"scale":scale,"rot":upper*0.005,"flip_x":face>0,"alpha":side ? 0.82 : 1})
 
 action pose_rowan_arm(pose, body, near, side):
     let face = body.face
@@ -52,9 +73,6 @@ action pose_rowan_arm(pose, body, near, side):
     if near && pose.sword:
         actors.push({"sprite":"rowan/blade","x":hand_x,"y":hand_y,"scale":scale,
             "rot":(lower+face*70)*0.01745329252,"flip_x":face<0})
-    if !near && (pose.sword || guarding):
-        rowan_shield_draw = {"sprite":"rowan/shield","x":hand_x-face*(guarding ? 1 : 5)*scale,
-            "y":hand_y-7*scale,"scale":scale,"rot":upper*0.005,"flip_x":face<0}
 
 action pose_rowan_leg(pose, leg, face, side):
     let scale = pose.scale
@@ -170,11 +188,18 @@ action pose_pyrope_leg(pose, body, index):
     let foot_x = pose.x+face*offset*scale
     let foot_y = pose.y+(near ? 3 : -5)*scale
     let lift = 0
-    if pose.gait > 0 && companion_paws.length == 4:
-        let paw = companion_paws[index]
-        foot_x += (paw.x-foot_x)*pose.gait
-        foot_y += (paw.y-foot_y)*pose.gait
-        lift = paw.lift*pose.gait
+    if pose.gait > 0:
+        if mode == "field" && companion_paws.length == 4:
+            let paw = companion_paws[index]
+            if abs(paw.x-foot_x) <= 72*scale && abs(paw.y-foot_y) <= 48*scale:
+                foot_x += (paw.x-foot_x)*pose.gait
+                foot_y += (paw.y-foot_y)*pose.gait
+                lift = paw.lift*pose.gait
+        else:
+            let leg_phase = ((pose.phase+(hind == near ? 180 : 0))%360)/360
+            let stride_x = (leg_phase < 0.58 ? (0.29-leg_phase) : ((leg_phase-0.58)/0.42*0.58-0.29))*44*scale
+            foot_x += face*stride_x*pose.gait
+            lift = (leg_phase >= 0.58 ? sin(((leg_phase-0.58)/0.42)*180) : 0)*pose.gait
     let ankle_x = foot_x-face*2*scale
     let ankle_y = foot_y-(6+9*lift)*scale
     let knee_x = (hip_x+ankle_x)/2+face*(hind ? 4 : -3)*scale*(1+lift*0.65)

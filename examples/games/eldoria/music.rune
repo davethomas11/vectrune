@@ -290,7 +290,7 @@ tracks:
     bass = voice:eldoria/round_bass gain=0.34 notes="D2:8 ~ ~ ~ ~ ~ ~ ~ A2:8 ~ ~ ~ ~ ~ ~ ~ B2:8 ~ ~ ~ ~ ~ ~ ~ G2:8 ~ ~ ~ ~ ~ ~ ~"
 
 @Sound/eldoria_vision
-duration = 0.72
-layers:
-    sine: freq=440..880, gain=0.14, attack=0.04, decay=0.65
-    triangle: freq=659..1318, gain=0.10, attack=0.06, decay=0.62
+wave = sine
+sequence = D4:120ms, A4:120ms, E5:130ms, F#5:140ms, A5:260ms
+attack = 18ms
+volume = 0.11

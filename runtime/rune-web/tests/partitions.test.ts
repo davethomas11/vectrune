@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { initContext } from '../src/context';
 import { createLogicApp } from '../src/logic';
-import { PartitionManager, type CompiledPartial } from '../src/partitions';
+import { PartitionManager, type CompiledPartial, type PartitionDescriptor } from '../src/partitions';
 import { evaluateExpression } from '../src/expression';
 import { executeSteps } from '../src/statement';
 import { buildScope } from '../src/scope';
 
 function setupPartitionApp(
-  manifest: Record<string, { name: string; url: string; label?: string }>,
+  manifest: Record<string, PartitionDescriptor>,
   initialState: Record<string, unknown> = {},
   actions: Record<string, { params: string[]; steps: { Statement?: string }[] }> = {},
 ) {
@@ -154,5 +154,111 @@ describe('Document Partitions & Partials runtime', () => {
 
     expect(evaluateExpression('partition.status("missing")', buildScope({}))).toBe('error');
     expect(String(app.state.errMsg)).toContain('404');
+  });
+
+  it('loads and unloads @Partial lazy_image_loader assets via partial.* API', async () => {
+    class MockImage {
+      naturalWidth = 960;
+      naturalHeight = 540;
+      width = 960;
+      height = 540;
+      complete = false;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      private _src = '';
+      set src(val: string) {
+        this._src = val;
+        queueMicrotask(() => {
+          this.complete = true;
+          this.onload?.();
+        });
+      }
+      get src() {
+        return this._src;
+      }
+      decode() {
+        return Promise.resolve();
+      }
+    }
+    vi.stubGlobal('Image', MockImage);
+
+    const { app, pm } = setupPartitionApp(
+      {
+        PyropeRowanFire: {
+          name: 'PyropeRowanFire',
+          kind: 'lazy_image_loader',
+          url: '/partials/PyropeRowanFire.png',
+          label: 'By the Fire',
+          assets: [
+            {
+              section: 'Sprite',
+              key: 'friends_fire',
+              url: '/partials/PyropeRowanFire/friends_fire.png',
+              origin: [0, 0],
+            },
+            {
+              section: 'Sprite',
+              key: 'friends_fire_embers',
+              url: '/partials/PyropeRowanFire/friends_fire_embers.png',
+            },
+          ],
+        },
+      },
+      { mode: 'field' },
+      {
+        enter_cutscene: {
+          params: [],
+          steps: [
+            { Statement: 'mode = "loading"' },
+            { Statement: 'partial.load("PyropeRowanFire", "on_fire_ready", "on_fire_err")' },
+          ],
+        },
+        on_fire_ready: {
+          params: ['part'],
+          steps: [{ Statement: 'mode = "cutscene"' }],
+        },
+        on_fire_err: {
+          params: ['part', 'msg'],
+          steps: [{ Statement: 'mode = "error"' }],
+        },
+        leave_cutscene: {
+          params: [],
+          steps: [{ Statement: 'partial.unload "PyropeRowanFire"' }, { Statement: 'mode = "field"' }],
+        },
+      },
+    );
+
+    const loadedSprites: Record<string, any> = {};
+    const evictedSprites: string[] = [];
+    pm.setHooks({
+      onLoad: (_n, p) => {
+        Object.assign(loadedSprites, p.sprites || {});
+      },
+      onUnload: (_n, owned) => {
+        evictedSprites.push(...owned.sprites);
+      },
+    });
+
+    expect(evaluateExpression('partial.loaded("PyropeRowanFire")', buildScope({}))).toBe(false);
+    expect(evaluateExpression('partial.status("PyropeRowanFire")', buildScope({}))).toBe('unloaded');
+    expect(evaluateExpression('partial.label("PyropeRowanFire")', buildScope({}))).toBe('By the Fire');
+
+    app.invokeAction('enter_cutscene', []);
+    expect(evaluateExpression('partial.loading("PyropeRowanFire")', buildScope({}))).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(evaluateExpression('partial.loaded("PyropeRowanFire")', buildScope({}))).toBe(true);
+    expect(app.state.mode).toBe('cutscene');
+    expect(Object.keys(loadedSprites)).toEqual(['friends_fire', 'friends_fire_embers']);
+    expect(loadedSprites.friends_fire.width).toBe(960);
+    expect(loadedSprites.friends_fire.height).toBe(540);
+    expect(loadedSprites.friends_fire.origin).toEqual([0, 0]);
+    expect(loadedSprites.friends_fire_embers.origin).toEqual([480, 270]);
+    expect(loadedSprites.friends_fire.image).toBeInstanceOf(MockImage);
+
+    app.invokeAction('leave_cutscene', []);
+    expect(evaluateExpression('partial.loaded("PyropeRowanFire")', buildScope({}))).toBe(false);
+    expect(evictedSprites).toEqual(['friends_fire', 'friends_fire_embers']);
   });
 });

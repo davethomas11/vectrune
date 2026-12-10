@@ -7188,9 +7188,11 @@ var __RuneWeb = (() => {
           const name2 = desc.name || key2;
           this.descriptors.set(name2, {
             name: name2,
+            kind: desc.kind ?? "partition",
             url: desc.url,
             preload: Boolean(desc.preload),
-            label: desc.label || name2
+            label: desc.label || name2,
+            assets: desc.assets
           });
           this.statuses.set(name2, "unloaded");
           this.errors.set(name2, null);
@@ -7279,6 +7281,86 @@ var __RuneWeb = (() => {
         } catch (err) {
           this.failLoad(context, name2, String(err?.message ?? err));
         }
+        return;
+      }
+      if (desc.kind === "lazy_image_loader" && Array.isArray(desc.assets) && desc.assets.length > 0) {
+        if (typeof Image !== "function") {
+          this.failLoad(context, name2, `No image loader available for partial '${name2}'`);
+          return;
+        }
+        const loadOne = (asset) => new Promise((resolve2, reject) => {
+          const url2 = hostedUrl(asset.url);
+          const img = new Image();
+          let settled = false;
+          const finishOk = () => {
+            if (settled) return;
+            settled = true;
+            resolve2({ asset, img, url: url2 });
+          };
+          const finishErr = () => {
+            if (settled) return;
+            settled = true;
+            reject(new Error(`Failed to load image '${asset.key}' from ${url2}`));
+          };
+          img.onload = () => {
+            if (typeof img.decode === "function") {
+              img.decode().then(finishOk, finishOk);
+            } else {
+              finishOk();
+            }
+          };
+          img.onerror = finishErr;
+          img.src = url2;
+          if (img.complete && img.naturalWidth > 0) {
+            if (typeof img.decode === "function") {
+              img.decode().then(finishOk, finishOk);
+            } else {
+              finishOk();
+            }
+          }
+        });
+        Promise.all(desc.assets.map(loadOne)).then((loaded) => {
+          const sprites = {};
+          const atlases = {};
+          for (const { asset, img, url: url2 } of loaded) {
+            const w = img.naturalWidth || img.width || 0;
+            const h = img.naturalHeight || img.height || 0;
+            if (asset.section === "Atlas") {
+              atlases[asset.key] = {
+                width: w,
+                height: h,
+                cell: asset.cell ?? null,
+                url: url2,
+                image: img
+              };
+            } else {
+              const region = asset.region ?? [0, 0, w, h];
+              const origin = asset.origin ?? [region[2] / 2, region[3] / 2];
+              sprites[asset.key] = {
+                type: "png",
+                url: url2,
+                image: img,
+                region,
+                width: region[2],
+                height: region[3],
+                origin
+              };
+            }
+          }
+          withContext(context, () => {
+            this.completeLoad(context, name2, {
+              name: desc.name,
+              label: desc.label,
+              sprites,
+              atlases
+            });
+          });
+        }).catch((err) => {
+          withContext(context, () => {
+            const msg = err instanceof Error ? err.message : String(err);
+            this.failLoad(context, name2, msg);
+          });
+        });
         return;
       }
       if (typeof fetch !== "function") {
@@ -7379,7 +7461,9 @@ var __RuneWeb = (() => {
       return true;
     }
     preloadDeclared() {
-      if (typeof window === "undefined" || typeof fetch !== "function") return;
+      if (typeof window === "undefined" || typeof fetch !== "function" && typeof Image !== "function") {
+        return;
+      }
       const context = ctx();
       const toPreload = Array.from(this.descriptors.values()).filter(
         (d) => d.preload && this.statuses.get(d.name) === "unloaded"
@@ -12573,8 +12657,9 @@ self.onmessage = (message) => handler.onmessage(message);
       clearStorage();
       return true;
     }
-    if (trimmed.startsWith("partition.load(") && trimmed.endsWith(")") || trimmed.startsWith("partition.load ")) {
-      const inner = trimmed.startsWith("partition.load(") ? trimmed.slice("partition.load(".length, -1) : trimmed.slice("partition.load ".length);
+    const loadPrefix = trimmed.startsWith("partition.load(") && trimmed.endsWith(")") ? "partition.load(" : trimmed.startsWith("partial.load(") && trimmed.endsWith(")") ? "partial.load(" : trimmed.startsWith("partition.load ") ? "partition.load " : trimmed.startsWith("partial.load ") ? "partial.load " : null;
+    if (loadPrefix) {
+      const inner = loadPrefix.endsWith("(") ? trimmed.slice(loadPrefix.length, -1) : trimmed.slice(loadPrefix.length);
       const parts = splitTopLevel2(inner, ",").map((p) => p.trim()).filter(Boolean);
       if (parts.length >= 1) {
         const scope = buildScope(locals, trimmed);
@@ -12592,8 +12677,9 @@ self.onmessage = (message) => handler.onmessage(message);
       }
       return true;
     }
-    if (trimmed.startsWith("partition.unload(") && trimmed.endsWith(")") || trimmed.startsWith("partition.unload ")) {
-      const inner = trimmed.startsWith("partition.unload(") ? trimmed.slice("partition.unload(".length, -1) : trimmed.slice("partition.unload ".length);
+    const unloadPrefix = trimmed.startsWith("partition.unload(") && trimmed.endsWith(")") ? "partition.unload(" : trimmed.startsWith("partial.unload(") && trimmed.endsWith(")") ? "partial.unload(" : trimmed.startsWith("partition.unload ") ? "partition.unload " : trimmed.startsWith("partial.unload ") ? "partial.unload " : null;
+    if (unloadPrefix) {
+      const inner = unloadPrefix.endsWith("(") ? trimmed.slice(unloadPrefix.length, -1) : trimmed.slice(unloadPrefix.length);
       const name2 = String(evaluateExpression2(inner.trim(), buildScope(locals, trimmed)));
       partitionManager().unload(name2);
       return true;
@@ -14262,10 +14348,11 @@ self.onmessage = (message) => handler.onmessage(message);
       const cKey = compileExpression(inner, nextDepth);
       return (scope) => hasStorageItem(String(cKey(scope)));
     }
-    if (trimmed.startsWith("partition.") && trimmed.endsWith(")")) {
+    const partPrefix = trimmed.startsWith("partition.") ? "partition." : trimmed.startsWith("partial.") ? "partial." : null;
+    if (partPrefix && trimmed.endsWith(")")) {
       const parenIdx = trimmed.indexOf("(");
-      if (parenIdx > "partition.".length) {
-        const method = trimmed.slice("partition.".length, parenIdx).trim();
+      if (parenIdx > partPrefix.length) {
+        const method = trimmed.slice(partPrefix.length, parenIdx).trim();
         const inner = trimmed.slice(parenIdx + 1, -1).trim();
         if (method === "list" && !inner) {
           return () => partitionManager().list();
@@ -14790,7 +14877,8 @@ self.onmessage = (message) => handler.onmessage(message);
   }
   function snapshot() {
     flush();
-    return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partitionManager().snapshot() });
+    const partSnap = partitionManager().snapshot();
+    return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
   }
   function takeAudio() {
     flush();

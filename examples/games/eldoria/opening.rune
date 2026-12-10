@@ -56,26 +56,35 @@ action tick_prologue_scene:
             if opening_ticks >= 34:
                 mode = "book_pickup"
         else if opening_ticks >= 27:
-            region = "cabin"
-            opening_ticks = 0
-            player.x = 270
-            player.y = 354
+            call open_dialogue tower_escape_lines, "tower_escape"
     else if region == "cabin":
         if opening_ticks == 22 || opening_ticks == 38:
             sound.play "eldoria_light_out"
         if opening_ticks >= 57:
             call open_dialogue cabin_lines, "field"
     else if region == "reedbank":
-        if opening_ticks == 15 || opening_ticks == 35 || opening_ticks == 55 || opening_ticks == 75:
-            sound.play "eldoria_oar"
-        if opening_ticks == 94:
-            sound.play "eldoria_moor"
-        if opening_ticks == 101:
-            sound.play "eldoria_moor"
-        if opening_ticks >= 108:
-            ferry_docked = true
-            call play_field_theme 0.95
-            call open_dialogue ferry_arrival_lines, "field"
+        if !ferry_docked:
+            if opening_ticks == 15 || opening_ticks == 35 || opening_ticks == 55 || opening_ticks == 75:
+                sound.play "eldoria_oar"
+            if opening_ticks == 94:
+                sound.play "eldoria_moor"
+            if opening_ticks == 101:
+                sound.play "eldoria_moor"
+            if opening_ticks >= 108:
+                ferry_docked = true
+                call play_field_theme 0.95
+                call open_dialogue ferry_arrival_lines, "walk_to_mara"
+        else:
+            player.x = 142 + min(1, opening_ticks / 50) * 234
+            player.flip_x = false
+            facing = "side"
+            moving = true
+            walk_blend = min(1, walk_blend + 0.2)
+            stride_phase = (stride_phase + 15) % 360
+            if opening_ticks >= 50:
+                moving = false
+                walk_blend = 0
+                call speak_with mara_lines, "mara", 431
 
 action take_tower_book:
     stop when mode != "book_pickup" || has_binding_book

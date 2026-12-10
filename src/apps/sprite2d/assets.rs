@@ -7,7 +7,7 @@ use crate::rune_ast::{RuneDocument, Section, Value};
 use anyhow::{bail, ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde_json::{json, Map, Value as Json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 fn text<'a>(section: &'a Section, key: &str) -> Option<&'a str> {
@@ -509,6 +509,17 @@ fn compile_assets_inner(
     doc: &RuneDocument,
     allow_empty_sprites: bool,
 ) -> Result<Json> {
+    // When compiling the root document, skip sections controlled by @Partial/<name>
+    // so they are never eagerly read or inlined into the initial bundle.
+    #[cfg(not(target_arch = "wasm32"))]
+    let controlled: HashSet<(String, String)> = if base_doc.is_none() {
+        crate::partitions::controlled_section_keys(doc)?
+    } else {
+        HashSet::new()
+    };
+    #[cfg(target_arch = "wasm32")]
+    let controlled: HashSet<(String, String)> = HashSet::new();
+
     let mut shared_defs: HashMap<String, Map<String, Json>> = HashMap::new();
     for source_doc in base_doc.into_iter().chain(std::iter::once(doc)) {
         for section in &source_doc.sections {
@@ -539,6 +550,9 @@ fn compile_assets_inner(
         }
         ensure!(section.path.len() == 2, "Expected @Atlas/<name>");
         let name = section.path[1].clone();
+        if controlled.contains(&("Atlas".into(), name.clone())) {
+            continue;
+        }
         let label = section.path.join("/");
         let src = text(section, "src").with_context(|| format!("{label}: missing src"))?;
         let full_path = resolve_asset_path(section, src)?;
@@ -569,6 +583,9 @@ fn compile_assets_inner(
         }
         ensure!(section.path.len() >= 2, "Expected @Sprite/<name>[/frame]");
         let key = section.path[1..].join("/");
+        if controlled.contains(&("Sprite".into(), key.clone())) {
+            continue;
+        }
         let label = section.path.join("/");
 
         // Default sprite type is `svg` (compact Rune vector), unless `type = png` or `src`/`atlas` is provided.
@@ -754,7 +771,7 @@ fn compile_assets_inner(
 
     if !allow_empty_sprites {
         ensure!(
-            !sprites.is_empty(),
+            !sprites.is_empty() || controlled.iter().any(|(k, _)| k == "Sprite"),
             "sprite2d game needs at least one @Sprite"
         );
     }
@@ -765,6 +782,10 @@ fn compile_assets_inner(
             continue;
         }
         ensure!(section.path.len() >= 2, "Expected @Animation/<name>");
+        let anim_name = section.path[1..].join("/");
+        if controlled.contains(&("Animation".into(), anim_name.clone())) {
+            continue;
+        }
         let frames = json_value(section.kv.get("frames").context("Animation needs frames")?);
         let frames_list = frames
             .as_array()
@@ -775,7 +796,9 @@ fn compile_assets_inner(
         );
         for frame in frames_list {
             ensure!(
-                frame.as_str().is_some_and(|f| sprites.contains_key(f)),
+                frame.as_str().is_some_and(|f| {
+                    sprites.contains_key(f) || controlled.contains(&("Sprite".into(), f.to_string()))
+                }),
                 "Unknown animation frame {frame}"
             );
         }
@@ -791,7 +814,7 @@ fn compile_assets_inner(
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
         animations.insert(
-            section.path[1..].join("/"),
+            anim_name,
             json!({ "frames": frames, "fps": fps, "loop": looping }),
         );
     }
@@ -803,6 +826,9 @@ fn compile_assets_inner(
         }
         ensure!(section.path.len() >= 2, "Expected @Cutscene/<name>");
         let name = section.path[1..].join("/");
+        if controlled.contains(&("Cutscene".into(), name.clone())) {
+            continue;
+        }
         let label = section.path.join("/");
         let raw_lines = section
             .series
@@ -828,7 +854,9 @@ fn compile_assets_inner(
                     "left" => {
                         if v != "none" {
                             ensure!(
-                                sprites.contains_key(v) || animations.contains_key(v),
+                                sprites.contains_key(v)
+                                    || animations.contains_key(v)
+                                    || controlled.contains(&("Sprite".into(), v.to_string())),
                                 "{label}: unknown portrait sprite '{v}'"
                             );
                         }
@@ -838,7 +866,9 @@ fn compile_assets_inner(
                     "right" => {
                         if v != "none" {
                             ensure!(
-                                sprites.contains_key(v) || animations.contains_key(v),
+                                sprites.contains_key(v)
+                                    || animations.contains_key(v)
+                                    || controlled.contains(&("Sprite".into(), v.to_string())),
                                 "{label}: unknown portrait sprite '{v}'"
                             );
                         }

@@ -137,6 +137,8 @@ action rebuild_battle_cmds:
     battle_cmds.push("guard")
     if heal_known || met_elara:
         battle_cmds.push("heal")
+    if potions > 0 || mara_followups >= 2:
+        battle_cmds.push("item")
     if encounter == "elemental":
         battle_cmds.push("bind")
 
@@ -160,6 +162,9 @@ action tick_battle_entry:
         mode = "battle"
 
 action begin_battle(kind):
+    if (kind == "hive_swarm" || kind.slice(0,5) == "cave_") && partition.loaded("hive"):
+        call hive_begin_battle kind
+        stop
     encounter = kind
     let enemy = encounters[encounter]
     mode = "battle"
@@ -206,12 +211,21 @@ action use_bloom:
 action bind_pyrope:
     call perform_cmd "bind"
 
+action use_item:
+    call perform_cmd "item"
+
 action choose(slot):
+    if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
+        call hive_choose_cmd slot
+        stop
     stop when mode != "battle" || turn != "player" || slot < 0 || slot >= battle_cmds.length
     selected = slot
     call perform_cmd battle_cmds[slot]
 
 action perform_cmd(cmd):
+    if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
+        call hive_perform_cmd cmd
+        stop
     stop when mode != "battle" || turn != "player"
     let enemy = encounters[encounter]
     defending = false
@@ -273,6 +287,22 @@ action perform_cmd(cmd):
         effect_ticks = 16
         damage_number = "+"+healed
         battle_note = "Rowan casts Heal and restores "+healed+" HP."
+    else if cmd == "item":
+        if potions <= 0:
+            call duel_note "No potions left in your satchel."
+            stop
+        if hp == max_hp:
+            call duel_note "Save a potion for when you are hurt."
+            stop
+        let healed = min(max_hp-hp,16)
+        potions -= 1
+        hero_move = "heal"
+        sound.play "eldoria_bloom_chime"
+        hp += healed
+        effect = "heal"
+        effect_ticks = 16
+        damage_number = "+"+healed
+        battle_note = "Rowan drinks a Healing Potion and restores "+healed+" HP. ("+potions+" left)"
     else:
         stop
     turn = "hero"
@@ -292,6 +322,9 @@ action hit_enemy(damage, kind):
     effect_ticks = 16
 
 action tick_battle(input):
+    if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
+        call hive_tick_swarm_battle input
+        stop
     let backwards = input.left || input.up
     let forwards = input.right || input.down
     if turn == "player" && !direction_held:
@@ -368,7 +401,7 @@ action finish_encounter:
     call play_field_theme 0.7
     if encounter == "sunskip":
         sunskip_cleared = true
-        call open_dialogue sunskip_clear_lines, "field"
+        call open_dialogue sunskip_clear_lines, "sunskip_play"
     else if encounter == "scout":
         scout_cleared = true
         call open_dialogue scout_clear_lines, "field"

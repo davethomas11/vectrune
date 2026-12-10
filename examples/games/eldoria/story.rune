@@ -10,6 +10,11 @@ state:
         ["WARLOCK VALE", "And the Book of Binding?"],
         ["WARLOCK SEREN", "Leave it on the table. It can call a flame and hold it,", "but it was made for things that fight back."]
     ]
+    tower_escape_lines = [
+        ["", "With the Book of Binding tucked tight beneath their arm,", "Rowan slips from the tower and sprints into the night."],
+        ["", "Behind them, the spire's wards hum awake against the mist.", "Ahead, Reedbank's lanes fall dim one doorway at a time."],
+        ["ROWAN", "Just make it back to the dock cabin—before the last lamp goes."]
+    ]
     cabin_lines = [
         ["", "Rowan tucks the stolen book into their satchel. Outside", "the cabin window, the lights on the dock flicker."],
         ["ROWAN", "That's the last light on our side."],
@@ -27,6 +32,18 @@ state:
         ["MARA", "Then take your lantern. Wedge the wick under the latch,", "or you'll lose it the first time you run."],
         ["ROWAN", "One lamp on the landing. That's all I need at first."],
         ["MARA", "All right. I'll listen for you on the way back."]
+    ]
+    mara_followup_lines = [
+        ["MARA", "Still double-checking your knots, Rowan? The fog is thick", "beyond the arch, but the village road holds straight."],
+        ["MARA", "Check on the neighbors on your way east—half of Reedbank", "is watching the dark from behind latched shutters tonight."]
+    ]
+    mara_potion_lines = [
+        ["MARA", "Wait—before you head upriver, take these three river-mint", "tonics. I keep them under the thwart for cold crossings."],
+        ["MARA", "If a spar or anything sharper catches you off guard, use", "Item in battle. They'll mend you without spending focus."],
+        ["", "Received 3 Healing Potions! Use them in battle under the Item command."]
+    ]
+    mara_parting_lines = [
+        ["MARA", "I'll keep the ferry moored and listen for your lantern.", "Bring a steady flame home, Rowan."]
     ]
     dock_lantern_lines = [
         ["", "Fresh oil in the bowl. The wick hasn't caught."],
@@ -105,7 +122,8 @@ state:
     sunskip_clear_lines = [
         ["SUNSKIP", "Chrrp! Chrrp! Chree!"],
         ["", "The Sunskip rolls onto its back, chirps, and nudges the", "wick toward Rowan. The clover erupts in tiny cheers."],
-        ["ROWAN", "Good match. Next time you can borrow the whole lantern."]
+        ["", "Rowan kneels in the grass and dangles the white wick,", "laughing as the Sunskip hops after it with leafy ears flying."],
+        ["ROWAN", "Good match, little thief. Next time you can borrow the whole lantern."]
     ]
     bellcap_lines = [
         ["", "A Bellcap drums its little feet on the bridge planks."],
@@ -183,16 +201,31 @@ state:
         ["", "The Briar Wisp unravels into dry needles. Beyond it,", "the marks in the stone give off a dull red light."],
         ["ROWAN", "The Stone Door. All right, Elara. I made it."]
     ]
-    elara_lines = [
+    elara_intro_lines = [
         ["ELARA", "You have oil on your sleeves, traveler. Most people", "bring a clean cloak to the magic trials."],
         ["ROWAN", "I keep the ferry lanterns at Reedbank. Something in", "the fog put every flame out. It won't let us relight them."],
         ["ELARA", "And you think the Sword of Light can bring them back."],
-        ["ROWAN", "My sister is still rowing the ferry by ear."],
-        ["ELARA", "You broke the Fire Gate with frost, yet your sleeves", "smell of lamp oil. Your warlock craft is waking up."],
-        ["ELARA", "Let me teach you the Heal spell. Gather your focus,", "and call the forest's warmth to mend your wounds in battle."],
-        ["", "Elara teaches Rowan the Heal spell (1 focus) and gives", "them a forest Bloom keepsake."],
-        ["ELARA", "Follow the blackthorns into Lantern Hollow. The Stone", "Door beyond it stands between you and the first trial."],
-        ["ELARA", "You can bring fire to it. Think carefully about what", "you ask the fire to give up."]
+        ["ROWAN", "My sister is still rowing the ferry by ear. I couldn't", "just wait behind locked tower doors."],
+        ["ELARA", "You broke the Fire Gate with frost, yet your hands still", "smell of wick-oil. Your warlock craft is waking up."],
+        ["ELARA", "Come sit beneath the boughs a moment, Rowan. Before you", "step into the trials, there is much to speak of—and a spell I must teach you."]
+    ]
+    elara_lines = [
+        ["", "Beneath the whispering canopy, Elara gestures to a mossy", "stone. Soft golden light filters through the silver-green leaves."],
+        ["ROWAN", "You seem so calm out here, Elara. Even with the dark", "creeping up the river—how do you keep the forest at peace?"],
+        ["ELARA", "By listening instead of forcing, Rowan. Every traveler who", "comes seeking the Sword of Light arrives in a hurry."],
+        ["ELARA", "That hurry is what makes the trials dangerous. Past this", "clearing lies Lantern Hollow, where restless briars feed on panic."],
+        ["ROWAN", "I've seen what the frost spirits can do. What waits beyond", "the Hollow?"],
+        ["ELARA", "The Stone Door—and past it, three trials. First, the Hive,", "whose swarm guards an ancient heart of amber."],
+        ["ELARA", "Then the Chamber of Echoes, where strength alone will break", "against crystal, and the Mirror of the Void, which tests what you truly want."],
+        ["ELARA", "You carry the Book of Binding. Fire can open the Stone Door,", "but think carefully about what you ask a living flame to give up."],
+        ["ROWAN", "I won't forget. I just want to bring a working flame home", "to Reedbank—without losing who I am along the way."],
+        ["ELARA", "Then hold out your hands. A warlock who only knows how to", "strike will not survive the trials. Gather your focus and feel the forest's warmth."],
+        ["", "A pale green Bloom unfolds between Elara's palms, its gentle", "light sinking into Rowan's fingertips."],
+        ["ELARA", "Call on that warmth whenever you are hurt. It will mend", "your wounds in battle—and remind you what you are fighting to protect."],
+        ["", "Rowan learned the Heal spell (1 focus) and received Elara's", "forest Bloom keepsake!"]
+    ]
+    elara_followup_lines = [
+        ["ELARA", "Follow the blackthorns east into Lantern Hollow whenever", "you are ready. Keep your focus steady, Rowan."]
     ]
     crossing_lines = [
         ["STONE DOOR", "Heat the seal and the way shall open."],

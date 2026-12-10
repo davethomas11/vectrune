@@ -1,39 +1,54 @@
 #!RUNE
 import "hive_art.rune"
+import "hive_cave_art.rune"
+import "hive_music.rune"
 import "hive_story.rune"
-
-@Sound/eldoria_hive_hum
-wave = triangle
-freq_start = 110
-freq_end = 146
-duration = 0.42
-attack = 0.08
-volume = 0.22
-
-@Music/eldoria_hive
-bpm = 74
-time_signature = 4/4
-loop = true
-volume = 0.26
-instruments:
-    lead = voice:eldoria_reed
-    harmony = voice:eldoria_glass
-    bass = voice:eldoria_bass
-tracks:
-    lead = "D4:2 F4:2 A4:4 | G4:2 F4:2 E4:4 | D4:2 A3:2 F4:4 | E4:2 D4:2 D4:4"
-    harmony = "A3:4 D4:4 | C4:4 A3:4 | F3:4 A3:4 | A3:4 F3:4"
-    bass = "D2:4 A2:4 | C2:4 G2:4 | Bb1:4 F2:4 | A1:4 D2:4"
+import "hive_battle.rune"
 
 @Logic/eldoria
 state:
-    hive_partition_version = 1
+    hive_partition_version = 3
+    cave_crawler_cleared = false
+    cave_mites_cleared = false
+    cave_stalker_cleared = false
+    cave_carapace_cleared = false
+    cave_goliath_cleared = false
+    cave_satchel_found = false
+    hive_door_inspected = false
+    hive_seal_1 = false
+    hive_seal_2 = false
+    hive_seal_3 = false
+    hive_door_opened = false
+    hive_threshold_entered = false
     hive_sentry_spoken = false
     hive_cells_inspected = false
+    hive_nest_entered = false
+    hive_parley_won = false
+    hive_heart_entered = false
+    hive_starheart_used = false
+    hive_pyrope_away = false
+    hive_pyrope_freed = false
+    hive_alone_ticks = 0
+    hive_village_entered = false
+    hive_sun_dew_shared = false
+    hive_elara_arrived = false
+    hive_elara_walk_ticks = 0
+    hive_young_bee_spoken = false
+    hive_chapter_complete = false
+    hive_cutscene_kind = ""
+    hive_cutscene_ticks = 0
+    hive_instruction = ""
 
 action on_hive_loaded(part_name):
+    location_names.hive_caves = "Chapter 1 · Sunken Amber Caves"
+    location_names.hive_deep_caves = "Chapter 1 · Whispering Chasm"
+    location_names.hive_vault = "Chapter 1 · Resonant Grotto"
     location_names.hive_threshold = "Chapter 1 · Threshold of the Hive"
-    region = "hive_threshold"
-    region_width = 960
+    location_names.hive_nest = "Chapter 1 · Nest of the Bee Lions"
+    location_names.hive_heart = "Chapter 1 · Heart of the Hive"
+    location_names.hive_village = "Chapter 1 · Village of the Sun"
+    region = "hive_caves"
+    region_width = 1920
     mode = "field"
     loading_partition = ""
     player.x = 165
@@ -42,6 +57,8 @@ action on_hive_loaded(part_name):
     companion.x = 104
     companion.y = 368
     companion.flip_x = false
+    companion_paws = []
+    companion_blend = 0
     facing = "side"
     goal_x = -1
     moving = false
@@ -50,19 +67,284 @@ action on_hive_loaded(part_name):
     call play_theme "eldoria_hive", 0.9
     sound.play "eldoria_hive_hum"
     call update_camera true
-    call open_dialogue hive_arrival_lines, "field"
+    call open_dialogue cave_arrival_lines, "field"
+
+action hive_play_field_theme(fade):
+    if region == "hive_village":
+        call play_theme "eldoria_bivouac", fade
+    else:
+        call play_theme "eldoria_hive", fade
+
+action hive_dialogue_voice(speaker):
+    if speaker == "QUEEN GOLDINELA":
+        sound.play "eldoria_goldinela_voice"
+    else if speaker == "BEE LION SENTRY":
+        sound.play "eldoria_sentry_voice"
+    else if speaker == "YOUNG BEE LION":
+        sound.play "eldoria_young_bee_voice"
+
+action hive_check_transitions:
+    if region == "hive_caves":
+        if player.x >= 1840:
+            call hive_enter_area "hive_deep_caves", 122, false
+            stop
+    else if region == "hive_deep_caves":
+        if player.x <= 82:
+            call hive_enter_area "hive_caves", 1780, true
+            stop
+        if abs(player.x - 860) <= 58 && player.y <= 294:
+            call hive_enter_area "hive_vault", 204, false
+            player.y = 374
+            stop
+    else if region == "hive_vault":
+        if abs(player.x - 204) <= 62 && player.y >= 412:
+            call hive_enter_area "hive_deep_caves", 860, false
+            player.y = 336
+            stop
+    else if region == "hive_threshold":
+        if player.x >= 886 && hive_sentry_spoken:
+            call hive_enter_area "hive_nest", 118, false
+            stop
+    else if region == "hive_nest":
+        if player.x <= 82:
+            call hive_enter_area "hive_threshold", 836, true
+            stop
+        if !hive_parley_won && player.x >= 380:
+            hive_nest_entered = true
+            moving = false
+            walk_blend = 0
+            goal_x = -1
+            call open_dialogue hive_nest_intro_lines, "hive_swarm"
+            stop
+        if hive_parley_won && player.x >= 886:
+            call hive_enter_area "hive_heart", 118, false
+            stop
+    else if region == "hive_heart":
+        if player.x <= 82 && !hive_pyrope_away:
+            call hive_enter_area "hive_nest", 836, true
+            stop
+        if hive_pyrope_freed && player.x >= 886:
+            call hive_enter_area "hive_village", 118, false
+            stop
+    else if region == "hive_village":
+        if player.x <= 82:
+            call hive_enter_area "hive_heart", 836, true
+            stop
+
+action hive_check_enemy_contact:
+    stop when mode != "field"
+    if region == "hive_caves":
+        if !cave_crawler_cleared && abs(player.x - 960) <= 46 && abs(player.y - 354) <= 32:
+            call queue_battle "cave_crawler"
+        else if !cave_mites_cleared && abs(player.x - 1600) <= 48 && abs(player.y - 354) <= 32:
+            call queue_battle "cave_mites"
+    else if region == "hive_deep_caves":
+        if !cave_stalker_cleared && abs(player.x - 480) <= 48 && abs(player.y - 354) <= 32:
+            call queue_battle "cave_stalker"
+        else if !cave_carapace_cleared && abs(player.x - 1160) <= 50 && abs(player.y - 354) <= 32:
+            call queue_battle "cave_carapace"
+    else if region == "hive_vault":
+        if !cave_goliath_cleared && abs(player.x - 560) <= 56 && abs(player.y - 354) <= 34:
+            call queue_battle "cave_goliath"
+
+action hive_enter_area(target_region, px, face_left):
+    region = target_region
+    region_width = (region == "hive_caves" || region == "hive_deep_caves") ? 1920 : 960
+    mode = "field"
+    player.x = px
+    player.y = 354
+    player.flip_x = face_left
+    if !hive_pyrope_away:
+        companion.x = clamp(face_left ? px + 62 : px - 62, 62, region_width - 62)
+        companion.y = 368
+        companion.flip_x = face_left
+    companion_paws = []
+    companion_blend = 0
+    facing = "side"
+    goal_x = -1
+    moving = false
+    walk_blend = 0
+    drawn_region = ""
+    call hive_play_field_theme 0.8
+    call update_camera true
+    if region == "hive_threshold" && !hive_threshold_entered:
+        hive_threshold_entered = true
+        sound.play "eldoria_hive_hum"
+        call open_dialogue hive_arrival_lines, "field"
+        stop
+    if region == "hive_heart" && !hive_heart_entered:
+        hive_heart_entered = true
+        sound.play "eldoria_starheart_chime"
+        call open_dialogue hive_heart_intro_lines, "field"
+        stop
+    if region == "hive_village" && !hive_village_entered:
+        hive_village_entered = true
+        call open_dialogue hive_village_arrival_lines, "field"
+        stop
+    call refresh_stage
 
 action hive_update_nearby:
-    if player.x <= 140:
-        nearby = "Return to the Shadowed Glen"
-    else if abs(player.x - 455) < 72:
-        nearby = "Inspect the amber honeycomb cells"
-    else if abs(player.x - 742) < 82:
-        nearby = "Parley with the Bee Lion Sentry"
+    if region == "hive_caves":
+        if player.x <= 140:
+            nearby = "Return to the Shadowed Glen"
+        else if abs(player.x - 560) < 84:
+            if hive_door_opened:
+                nearby = "Step through the unsealed amber door"
+            else if hive_seal_1 && hive_seal_2 && hive_seal_3:
+                nearby = "Unseal the hexagonal amber door"
+            else:
+                nearby = "Examine the strange hexagonal door"
+        else if !cave_crawler_cleared && abs(player.x - 960) < 76:
+            nearby = "Face the Amber Crawler"
+        else if abs(player.x - 1360) < 56:
+            nearby = "Rest & Save at the Glowing Circle"
+        else if !cave_mites_cleared && abs(player.x - 1600) < 76:
+            nearby = "Face the Gloom Mite Swarm"
+        else if cave_mites_cleared && !hive_seal_1 && abs(player.x - 1710) < 72:
+            nearby = "Strike the Resonant Amber Pillar"
+        else if player.x >= 1800:
+            nearby = "Descend east to the Whispering Chasm"
+    else if region == "hive_deep_caves":
+        if player.x <= 136:
+            nearby = "Return west to the Sunken Amber Caves"
+        else if !cave_stalker_cleared && abs(player.x - 480) < 76:
+            nearby = "Face the Cinder Stalker"
+        else if abs(player.x - 860) < 62:
+            nearby = "Enter the Resonant Grotto north"
+        else if !cave_carapace_cleared && abs(player.x - 1160) < 76:
+            nearby = "Face the Obsidian Carapace"
+        else if cave_carapace_cleared && !hive_seal_2 && abs(player.x - 1270) < 74:
+            nearby = "Have Pyrope ignite the Thermal Vent"
+        else if abs(player.x - 1660) < 72:
+            nearby = cave_satchel_found ? "Inspect the empty satchel" : "Search the explorer's satchel"
+    else if region == "hive_vault":
+        if abs(player.x - 204) < 62 && player.y > 372:
+            nearby = "Return south to the Whispering Chasm"
+        else if abs(player.x - 240) < 54:
+            nearby = "Rest & Save at the Glowing Circle"
+        else if !cave_goliath_cleared && abs(player.x - 560) < 88:
+            nearby = "Challenge the Cavern Goliath"
+        else if cave_goliath_cleared && !hive_seal_3 && abs(player.x - 740) < 78:
+            nearby = "Ring the Third Resonance Crystal"
+    else if region == "hive_threshold":
+        if player.x <= 140:
+            nearby = "Return to the Sunken Amber Caves"
+        else if abs(player.x - 455) < 72:
+            nearby = "Inspect the amber honeycomb cells"
+        else if abs(player.x - 742) < 82:
+            nearby = "Parley with the Bee Lion Sentry"
+        else if player.x >= 840 && hive_sentry_spoken:
+            nearby = "Cross east to the Nest of the Bee Lions"
+    else if region == "hive_nest":
+        if player.x <= 132:
+            nearby = "Return west to the Hive Threshold"
+        else if !hive_parley_won && abs(player.x - 680) < 120:
+            nearby = "Face Queen Goldinela"
+        else if hive_parley_won && abs(player.x - 680) < 92:
+            nearby = "Speak with Queen Goldinela"
+        else if hive_parley_won && player.x >= 836:
+            nearby = "Enter the Heart of the Hive"
+    else if region == "hive_heart":
+        if player.x <= 132 && !hive_pyrope_away:
+            nearby = "Return west to the Nest"
+        else if !hive_starheart_used && abs(player.x - 540) < 88:
+            nearby = "Touch the Starheart fragment"
+        else if hive_pyrope_freed && player.x >= 836:
+            nearby = "Enter the Village of the Sun"
+    else if region == "hive_village":
+        if player.x <= 132:
+            nearby = "Return west to the Heart of the Hive"
+        else if abs(player.x - 246) < 54:
+            nearby = "Rest & Save at the Glowing Circle"
+        else if abs(player.x - 486) < 72:
+            nearby = hive_sun_dew_shared ? "Warm hands by the Golden Bivouac fire" : "Share Sun-Dew by the campfire"
+        else if abs(player.x - 624) < 62:
+            nearby = "Speak with the Young Bee Lion"
+        else if hive_elara_arrived && abs(player.x - 352) < 64:
+            nearby = "Speak with Elara"
+        else if abs(player.x - 760) < 74:
+            nearby = "Speak with Queen Goldinela"
 
 action hive_interact(interaction):
     if interaction == "Return to the Shadowed Glen":
         call leave_hive_to_glen
+        stop
+    if interaction == "Return to the Sunken Amber Caves":
+        call hive_enter_area "hive_caves", 560, false
+        stop
+    if interaction == "Examine the strange hexagonal door":
+        let first_look = !hive_door_inspected
+        hive_door_inspected = true
+        sound.play "eldoria_hive_hum"
+        call open_dialogue (first_look ? cave_door_locked_lines : cave_door_progress_lines), "field"
+        stop
+    if interaction == "Unseal the hexagonal amber door":
+        hive_door_opened = true
+        drawn_region = ""
+        sound.play "eldoria_door_unseal"
+        call open_dialogue cave_door_unseal_lines, "hive_enter_threshold"
+        stop
+    if interaction == "Step through the unsealed amber door":
+        call hive_enter_area "hive_threshold", 165, false
+        stop
+    if interaction == "Face the Amber Crawler":
+        call queue_battle "cave_crawler"
+        stop
+    if interaction == "Face the Gloom Mite Swarm":
+        call queue_battle "cave_mites"
+        stop
+    if interaction == "Strike the Resonant Amber Pillar":
+        hive_seal_1 = true
+        drawn_region = ""
+        sound.play "eldoria_seal_chime"
+        call open_dialogue cave_seal_1_lines, "field"
+        stop
+    if interaction == "Descend east to the Whispering Chasm":
+        call hive_enter_area "hive_deep_caves", 122, false
+        stop
+    if interaction == "Return west to the Sunken Amber Caves":
+        call hive_enter_area "hive_caves", 1780, true
+        stop
+    if interaction == "Face the Cinder Stalker":
+        call queue_battle "cave_stalker"
+        stop
+    if interaction == "Enter the Resonant Grotto north":
+        call hive_enter_area "hive_vault", 204, false
+        player.y = 374
+        stop
+    if interaction == "Return south to the Whispering Chasm":
+        call hive_enter_area "hive_deep_caves", 860, false
+        player.y = 336
+        stop
+    if interaction == "Face the Obsidian Carapace":
+        call queue_battle "cave_carapace"
+        stop
+    if interaction == "Have Pyrope ignite the Thermal Vent":
+        hive_seal_2 = true
+        drawn_region = ""
+        sound.play "eldoria_seal_chime"
+        sound.play "eldoria_lava_moat"
+        call open_dialogue cave_seal_2_lines, "field"
+        stop
+    if interaction == "Search the explorer's satchel":
+        cave_satchel_found = true
+        weapon_name = "Amber-Edged Blade"
+        atk += 4
+        call grant_xp 180
+        sound.play "eldoria_book"
+        call open_dialogue cave_satchel_lines, "field"
+        stop
+    if interaction == "Inspect the empty satchel":
+        call open_dialogue cave_satchel_empty_lines, "field"
+        stop
+    if interaction == "Challenge the Cavern Goliath":
+        call queue_battle "cave_goliath"
+        stop
+    if interaction == "Ring the Third Resonance Crystal":
+        hive_seal_3 = true
+        drawn_region = ""
+        sound.play "eldoria_seal_chime"
+        call open_dialogue cave_seal_3_lines, "field"
         stop
     if interaction == "Inspect the amber honeycomb cells":
         hive_cells_inspected = true
@@ -70,24 +352,407 @@ action hive_interact(interaction):
         call open_dialogue hive_cells_lines, "field"
         stop
     if interaction == "Parley with the Bee Lion Sentry":
+        let first = !hive_sentry_spoken
         hive_sentry_spoken = true
         sound.play "eldoria_hive_hum"
-        call speak_with hive_sentry_lines, "field", 760
+        call speak_with (first ? hive_sentry_lines : hive_sentry_after_lines), "field", 760
+        stop
+    if interaction == "Cross east to the Nest of the Bee Lions":
+        call hive_enter_area "hive_nest", 118, false
+        stop
+    if interaction == "Return west to the Hive Threshold":
+        call hive_enter_area "hive_threshold", 836, true
+        stop
+    if interaction == "Face Queen Goldinela":
+        hive_nest_entered = true
+        call open_dialogue hive_nest_intro_lines, "hive_swarm"
+        stop
+    if interaction == "Speak with Queen Goldinela":
+        let lines = region == "hive_village" ? hive_goldinela_camp_lines : hive_parley_lines
+        call speak_with lines, "field", region == "hive_village" ? 760 : 696
+        stop
+    if interaction == "Enter the Heart of the Hive":
+        call hive_enter_area "hive_heart", 118, false
+        stop
+    if interaction == "Return west to the Nest":
+        call hive_enter_area "hive_nest", 836, true
+        stop
+    if interaction == "Touch the Starheart fragment":
+        sound.play "eldoria_starheart_chime"
+        call open_dialogue starheart_choice_lines, "starheart_shatter"
+        stop
+    if interaction == "Enter the Village of the Sun":
+        call hive_enter_area "hive_village", 118, false
+        stop
+    if interaction == "Return west to the Heart of the Hive":
+        call hive_enter_area "hive_heart", 836, true
+        stop
+    if interaction == "Rest & Save at the Glowing Circle":
+        call use_save_spot
+        stop
+    if interaction == "Share Sun-Dew by the campfire" || interaction == "Warm hands by the Golden Bivouac fire":
+        hp = max_hp
+        focus = max_focus
+        sound.play "eldoria_sun_dew"
+        if !hive_sun_dew_shared:
+            hive_sun_dew_shared = true
+            call open_dialogue hive_sun_dew_lines, "hive_elara_arrive"
+        else:
+            call open_dialogue hive_elara_camp_lines, "field"
+        stop
+    if interaction == "Speak with the Young Bee Lion":
+        hive_young_bee_spoken = true
+        call speak_with hive_young_bee_lines, "field", 624
+        stop
+    if interaction == "Speak with Elara":
+        call speak_with hive_elara_camp_lines, "field", 352
         stop
 
+action hive_after_dialogue(beat):
+    if beat == "hive_enter_threshold":
+        call hive_enter_area "hive_threshold", 165, false
+        stop
+    if beat == "hive_swarm":
+        call queue_battle "hive_swarm"
+        stop
+    if beat == "hive_parley_done":
+        call refresh_stage
+        stop
+    if beat == "starheart_shatter":
+        call hive_begin_cutscene "starheart_shatter"
+        stop
+    if beat == "starheart_alone_wait":
+        hive_pyrope_away = true
+        hive_alone_ticks = 0
+        call refresh_stage
+        stop
+    if beat == "starheart_reunited":
+        hive_pyrope_freed = true
+        hive_pyrope_away = false
+        call refresh_stage
+        stop
+    if beat == "hive_elara_arrive":
+        hive_elara_arrived = true
+        hive_elara_walk_ticks = 0
+        player.flip_x = true
+        call open_dialogue hive_elara_arrival_lines, "hive_chapter_end"
+        stop
+    if beat == "hive_chapter_end":
+        hive_elara_walk_ticks = 42
+        hive_chapter_complete = true
+        mode = "hive_end"
+        call refresh_stage
+        stop
+
+action hive_tick_dialogue:
+    if hive_elara_arrived && hive_elara_walk_ticks < 42:
+        hive_elara_walk_ticks += 1
+
+action hive_begin_cutscene(kind):
+    mode = "hive_cutscene"
+    hive_cutscene_kind = kind
+    hive_cutscene_ticks = 0
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    companion_paws = []
+    companion_blend = 0
+    if kind == "starheart_shatter":
+        hive_starheart_used = true
+        player.x = 468
+        player.y = 356
+        player.flip_x = false
+        companion.x = 590
+        companion.y = 366
+        companion.flip_x = true
+        sound.play "eldoria_starheart_chime"
+    else if kind == "pyrope_return":
+        companion.x = -56
+        companion.y = 366
+        companion.flip_x = false
+        sound.play "eldoria_pyrope_roar"
+    call refresh_stage
+
+action tick_hive_cutscene:
+    hive_cutscene_ticks += 1
+    if hive_cutscene_kind == "starheart_shatter":
+        if hive_cutscene_ticks == 34:
+            sound.play "eldoria_starheart_shatter"
+        if hive_cutscene_ticks == 58:
+            sound.play "eldoria_pyrope_roar"
+        if hive_cutscene_ticks >= 72:
+            companion.flip_x = false
+            companion.x += 7.2
+            companion_phase = (companion_phase + 28) % 360
+            companion_blend = 1
+        if hive_cutscene_ticks >= 142 || companion.x > 1030:
+            hive_pyrope_away = true
+            companion_blend = 0
+            call open_dialogue starheart_alone_lines, "starheart_alone_wait"
+    else if hive_cutscene_kind == "pyrope_return":
+        let target_x = max(160, player.x - 74)
+        if companion.x < target_x:
+            companion.flip_x = false
+            companion.x = min(target_x, companion.x + 5.8)
+            companion_phase = (companion_phase + 22) % 360
+            companion_blend = 1
+        else:
+            companion_blend = 0
+        if hive_cutscene_ticks >= 66 && companion.x >= target_x:
+            hive_pyrope_away = false
+            hive_pyrope_freed = true
+            player.flip_x = true
+            call open_dialogue starheart_return_lines, "starheart_reunited"
+
+action hive_confirm_cutscene:
+    if hive_cutscene_kind == "starheart_shatter" && hive_cutscene_ticks >= 50:
+        hive_pyrope_away = true
+        companion.x = 1040
+        companion_blend = 0
+        call open_dialogue starheart_alone_lines, "starheart_alone_wait"
+    else if hive_cutscene_kind == "pyrope_return" && hive_cutscene_ticks >= 24:
+        companion.x = max(160, player.x - 74)
+        companion_blend = 0
+        hive_pyrope_away = false
+        hive_pyrope_freed = true
+        player.flip_x = true
+        call open_dialogue starheart_return_lines, "starheart_reunited"
+
+action hive_tick_field:
+    if region == "hive_heart" && hive_pyrope_away && !hive_pyrope_freed:
+        hive_alone_ticks += 1
+        if hive_alone_ticks >= 48:
+            call hive_begin_cutscene "pyrope_return"
+
+action hive_confirm_end:
+    mode = "field"
+    call refresh_stage
+
+action hive_field_instruction:
+    let lit_count = (hive_seal_1 ? 1 : 0) + (hive_seal_2 ? 1 : 0) + (hive_seal_3 ? 1 : 0)
+    if region == "hive_caves":
+        if hive_door_opened:
+            hive_instruction = "Step through the unsealed hexagonal door"
+        else if lit_count == 3:
+            hive_instruction = "All 3 seals lit! Return to the hexagonal amber door"
+        else if hive_door_inspected:
+            hive_instruction = "Awaken the 3 cave resonance seals ("+lit_count+"/3 lit)"
+        else:
+            hive_instruction = "Explore the Sunken Amber Caves east of the Stone Door"
+    else if region == "hive_deep_caves":
+        hive_instruction = lit_count == 3 ? "Return west to unseal the hexagonal door (3/3)" : "Explore the Whispering Chasm & north Grotto ("+lit_count+"/3 seals)"
+    else if region == "hive_vault":
+        hive_instruction = hive_seal_3 ? "Third seal lit! Return south toward the hexagonal door" : "Defeat the Cavern Goliath and ring the crystal spire"
+    else if region == "hive_threshold":
+        hive_instruction = hive_sentry_spoken ? "Cross east to the Nest of the Bee Lions" : "Follow the hum and parley with the Sentry"
+    else if region == "hive_nest":
+        hive_instruction = hive_parley_won ? "Follow Queen Goldinela east to the Heart of the Hive" : "Step forward into the Nest of the Bee Lions"
+    else if region == "hive_heart":
+        if hive_pyrope_away:
+            hive_instruction = "The sanctum is quiet without Pyrope..."
+        else if hive_pyrope_freed:
+            hive_instruction = "Continue east into the Village of the Sun"
+        else:
+            hive_instruction = "Approach the Starheart fragment on the pedestal"
+    else if region == "hive_village":
+        if !hive_sun_dew_shared:
+            hive_instruction = "Share Sun-Dew by the campfire in the Village of the Sun"
+        else:
+            hive_instruction = "Rest under the golden arches — Chapter 1 complete"
+
 action hive_draw_world:
-    scenery = [
-        {"sprite":"hive_threshold","x":0,"y":0},
-        {"sprite":"hive_stone_return","x":86,"y":368,"scale":1.0},
-        {"sprite":"hive_hex_cluster","x":455,"y":238,"scale":1.05},
-        {"sprite":"hive_hex_cluster","x":790,"y":204,"scale":0.86},
-        {"sprite":"hive_amber_brazier","x":312,"y":344,"scale":0.95},
-        {"sprite":"hive_amber_brazier","x":612,"y":344,"scale":0.95}
-    ]
+    let vl = camera.x - 220
+    let vr = camera.x + 1180
+    if region == "hive_caves":
+        scenery = [{"sprite":"hive_caves","x":0,"y":0}, {"sprite":"hive_caves/e","x":960,"y":0}]
+        if 86 >= vl && 86 <= vr:
+            scenery.push({"sprite":"hive_stone_return","x":86,"y":368,"scale":1.0})
+        if 560 >= vl && 560 <= vr:
+            scenery.push({"sprite":hive_door_opened ? "hive_sealed_door/open" : "hive_sealed_door","x":560,"y":346,"scale":1.04})
+        if 1360 >= vl && 1360 <= vr:
+            scenery.push({"sprite":"save_circle","x":1360,"y":362,"scale":1.0})
+        if 1710 >= vl && 1710 <= vr:
+            scenery.push({"sprite":hive_seal_1 ? "amber_seal_pillar/lit" : "amber_seal_pillar","x":1710,"y":346,"scale":1.0})
+    else if region == "hive_deep_caves":
+        scenery = [{"sprite":"hive_deep_caves","x":0,"y":0}, {"sprite":"hive_deep_caves/e","x":960,"y":0}]
+        if 860 >= vl && 860 <= vr:
+            scenery.push({"sprite":"north_trail","x":860,"y":330,"scale":1.08})
+        if 1270 >= vl && 1270 <= vr:
+            scenery.push({"sprite":hive_seal_2 ? "thermal_vent/lit" : "thermal_vent","x":1270,"y":348,"scale":1.02})
+        if 1660 >= vl && 1660 <= vr:
+            scenery.push({"sprite":"cave_satchel","x":1660,"y":366,"scale":0.98})
+    else if region == "hive_vault":
+        scenery = [
+            {"sprite":"hive_vault","x":0,"y":0},
+            {"sprite":"save_circle","x":240,"y":362,"scale":1.0},
+            {"sprite":hive_seal_3 ? "grotto_crystal/lit" : "grotto_crystal","x":740,"y":348,"scale":1.04}
+        ]
+    else if region == "hive_threshold":
+        scenery = [
+            {"sprite":"hive_threshold","x":0,"y":0},
+            {"sprite":"hive_stone_return","x":86,"y":368,"scale":1.0},
+            {"sprite":"hive_hex_cluster","x":455,"y":238,"scale":1.05},
+            {"sprite":"hive_hex_cluster","x":790,"y":204,"scale":0.86},
+            {"sprite":"hive_amber_brazier","x":312,"y":344,"scale":0.95},
+            {"sprite":"hive_amber_brazier","x":612,"y":344,"scale":0.95}
+        ]
+    else if region == "hive_nest":
+        scenery = [
+            {"sprite":"hive_nest","x":0,"y":0},
+            {"sprite":"hive_hex_cluster","x":220,"y":208,"scale":0.96},
+            {"sprite":"hive_hex_cluster","x":760,"y":196,"scale":1.04},
+            {"sprite":"hive_amber_brazier","x":268,"y":336,"scale":0.96},
+            {"sprite":"hive_amber_brazier","x":548,"y":334,"scale":0.96}
+        ]
+    else if region == "hive_heart":
+        scenery = [
+            {"sprite":"hive_heart","x":0,"y":0},
+            {"sprite":"starheart_pedestal","x":540,"y":356,"scale":1.05},
+            {"sprite":"hive_amber_brazier","x":290,"y":346,"scale":0.92},
+            {"sprite":"hive_amber_brazier","x":790,"y":346,"scale":0.92}
+        ]
+    else if region == "hive_village":
+        scenery = [
+            {"sprite":"hive_village","x":0,"y":0},
+            {"sprite":"save_circle","x":246,"y":362,"scale":1.0},
+            {"sprite":"bivouac_campfire","x":486,"y":356,"scale":1.04},
+            {"sprite":"sun_dew_leaf","x":544,"y":372,"scale":0.92}
+        ]
+
+action hive_draw_motes:
+    motestage = []
+    let is_village = region == "hive_village"
+    let is_heart = region == "hive_heart" || region == "hive_vault"
+    for i in range(0, 26):
+        let x = camera.x + (i * 131 + 1920 - camera.x + clock * (i % 3 + 1) * 0.25) % 960
+        let y = 78 + (i * 67) % 340 + sin(clock * 0.05 + i) * 11
+        let col = is_village ? (i % 2 == 0 ? "#c8f29c" : "#ffe08a") : is_heart ? (i % 2 == 0 ? "#b8ecff" : "#ffe49e") : "#ffd478"
+        motestage.push({"kind":"circle","x":x,"y":y,"r":1.1 + (i % 3) * 0.65,"fill":col,"alpha":0.28 + sin(i + clock * 0.07) * 0.18})
 
 action hive_draw_actors:
     let bob = sin(clock * 6) * 4
-    actors.push({"sprite":"bee_lion_sentry","x":760,"y":334 + bob,"scale":1.04,"flip_x":true})
+    let vl = camera.x - 140
+    let vr = camera.x + 1100
+    if region == "hive_caves":
+        if !cave_crawler_cleared && 960 >= vl && 960 <= vr:
+            actors.push({"sprite":"cave_crawler","x":960,"y":354 + bob * 0.4,"scale":1.04,"flip_x":player.x > 960})
+        if !cave_mites_cleared && 1600 >= vl && 1600 <= vr:
+            actors.push({"sprite":"cave_mites","x":1600,"y":344 + bob,"scale":1.02,"flip_x":player.x > 1600})
+    else if region == "hive_deep_caves":
+        if !cave_stalker_cleared && 480 >= vl && 480 <= vr:
+            actors.push({"sprite":"cave_stalker","x":480,"y":354 + bob * 0.4,"scale":1.04,"flip_x":player.x > 480})
+        if !cave_carapace_cleared && 1160 >= vl && 1160 <= vr:
+            actors.push({"sprite":"cave_carapace","x":1160,"y":354 + bob * 0.3,"scale":1.04,"flip_x":player.x > 1160})
+    else if region == "hive_vault":
+        if !cave_goliath_cleared:
+            actors.push({"sprite":"cave_goliath","x":560,"y":354 + bob * 0.35,"scale":1.08,"flip_x":player.x > 560})
+    else if region == "hive_threshold":
+        actors.push({"sprite":"bee_lion_sentry","x":760,"y":338 + bob,"scale":1.04,"flip_x":true})
+    else if region == "hive_nest":
+        actors.push({"sprite":"queen_goldinela","x":696,"y":350 + bob * 0.8,"scale":1.16,"flip_x":true})
+        if !hive_parley_won:
+            actors.push({"sprite":"bee_lion_guard","x":564,"y":336 - bob,"scale":0.98,"flip_x":true})
+            actors.push({"sprite":"bee_lion_sentry","x":792,"y":366 + bob * 0.6,"scale":0.92,"flip_x":true})
+    else if region == "hive_heart":
+        if !hive_starheart_used:
+            actors.push({"sprite":"starheart_crystal","x":540,"y":280 + sin(clock * 5) * 6,"scale":0.96})
+        if !hive_pyrope_away:
+            actors.push({"sprite":"queen_goldinela","x":734,"y":352 + bob * 0.7,"scale":1.12,"flip_x":true})
+    else if region == "hive_village":
+        actors.push({"sprite":"queen_goldinela","x":760,"y":354 + bob * 0.6,"scale":1.12,"flip_x":true})
+        actors.push({"sprite":"young_bee_lion","x":624,"y":364 + abs(sin(clock * 7)) * -4,"scale":0.96,"flip_x":player.x < 624})
+        if hive_elara_arrived:
+            let ep = clamp(hive_elara_walk_ticks / 42, 0, 1)
+            let eease = ep * ep * (3 - 2 * ep)
+            let ex = -28 + (352 - (-28)) * eease
+            let ebob = ep < 1 ? abs(sin(hive_elara_walk_ticks * 22)) * 4.5 : 0
+            let erot = ep < 1 ? sin(hive_elara_walk_ticks * 22) * 0.035 : 0
+            let ealpha = clamp(ep * 2.4, 0, 1)
+            actors.push({"sprite":"shadow","x":ex,"y":344,"sx":0.95,"sy":0.6,"alpha":0.52 * ealpha})
+            actors.push({"sprite":"elara","x":ex,"y":344 - ebob,"scale":1.24,"rot":erot,"flip_x":ep < 1 ? false : player.x < 352,"alpha":ealpha})
+
+action hive_draw_field_effects:
+    if region == "hive_caves" && !hive_door_opened && camera.x < 720:
+        let pulse = 0.6 + sin(clock * 6) * 0.35
+        if hive_seal_1:
+            effects.push({"kind":"circle","x":560,"y":184,"r":10,"fill":"#ffe896","alpha":pulse})
+        if hive_seal_2:
+            effects.push({"kind":"circle","x":506,"y":260,"r":10,"fill":"#ffe896","alpha":pulse})
+        if hive_seal_3:
+            effects.push({"kind":"circle","x":614,"y":260,"r":10,"fill":"#ffe896","alpha":pulse})
+    if region == "hive_heart" && !hive_starheart_used:
+        let pulse = 0.55 + sin(clock * 6) * 0.35
+        effects.push({"kind":"ring","x":540,"y":280,"r":28 + pulse * 14,"stroke":"#b8f0ff","width":2,"alpha":0.45})
+        effects.push({"kind":"ring","x":540,"y":280,"r":42 + pulse * 18,"stroke":"#ffe496","width":1.4,"alpha":0.32})
+    if region == "hive_village":
+        for i in range(0, 6):
+            let ry = (clock * 2.4 + i * 21) % 72
+            let ex = 474 + (i * 19) % 28 + sin(clock * 6 + i * 27) * 5
+            effects.push({"kind":"circle","x":ex,"y":336 - ry,"r":1.6,"fill":i % 2 == 0 ? "#ffe694" : "#ff8e3c","alpha":(1 - ry / 72) * 0.85})
+        if hive_elara_arrived && hive_elara_walk_ticks < 42:
+            let ep = clamp(hive_elara_walk_ticks / 42, 0, 1)
+            let ex = -28 + 380 * ep * ep * (3 - 2 * ep)
+            for i in range(0, 5):
+                effects.push({"kind":"circle","x":ex - 14 - i * 16,"y":318 + sin(clock * 8 + i * 45) * 14,"r":2.2,"fill":"#d8f6cc","alpha":(1 - ep * 0.6) * (0.75 - i * 0.12)})
+
+action hive_draw_cutscene:
+    camera.x = 0
+    camera.y = 0
+    call hive_draw_world
+    call hive_draw_motes
+    actors = []
+    spell_sprites = []
+    effects = []
+    hud = []
+    if hive_cutscene_kind == "starheart_shatter":
+        let t = hive_cutscene_ticks
+        let reach = min(1, t / 30)
+        call pose_rowan {"x":player.x,"y":player.y,"scale":1.36,"look":"side","flip":false,
+            "gait":0,"phase":0,"stride":0,"bob":0,"lean":reach * 0.06,"arm":-1.35 * reach,"shield":0,"sword":false}
+        if companion.x < 1030:
+            call pose_pyrope {"x":companion.x,"y":companion.y,"scale":1.08,"face":companion.flip_x ? -1 : 1,
+                "gait":t >= 72 ? 1 : 0,"phase":companion_phase,"alpha":1}
+        if t < 38:
+            let cx = 540 + (560 - 540) * reach
+            let cy = 280 + (322 - 280) * reach
+            actors.push({"sprite":"starheart_crystal","x":cx,"y":cy,"scale":0.92 - reach * 0.2})
+            effects.push({"kind":"ring","x":companion.x - 27,"y":companion.y - 25,"r":10,"stroke":"#e9b479","width":2,"alpha":0.9})
+        if t >= 34 && t < 78:
+            let age = (t - 34) / 44
+            effects.push({"kind":"ring","x":566,"y":326,"r":18 + age * 190,"stroke":"#d8f7ff","width":5 - age * 4,"alpha":1 - age})
+            effects.push({"kind":"ring","x":566,"y":326,"r":10 + age * 240,"stroke":"#ffe48c","width":3.5 - age * 2.8,"alpha":(1 - age) * 0.85})
+            for i in range(0, 16):
+                let ang = i * 22.5 + age * 90
+                let rad = 24 + age * 165
+                effects.push({"kind":"circle","x":566 + cos(ang) * rad,"y":326 + sin(ang) * rad * 0.65,"r":2.4 * (1 - age * 0.5),"fill":i % 2 == 0 ? "#ffffff" : "#ffe082","alpha":1 - age})
+        call panel 26, 422, 908, 90
+        if t < 38:
+            call text_label 48, 448, "THE STARHEART", 13, "#b8f0ff"
+            call text_label 48, 474, "Rowan presses the pulsing Starheart against Pyrope's chest.", 16, "#fff0d1"
+        else if t < 74:
+            call text_label 48, 448, "LIBERATION", 13, "#ffe494"
+            call text_label 48, 474, "The crystal shatters—the ghostly binding dissolves!", 16, "#fff0d1"
+        else:
+            call text_label 48, 448, "PYROPE", 13, "#ffb870"
+            call text_label 48, 474, "Free at last, Pyrope trots off into the golden mist...", 16, "#fff0d1"
+    else if hive_cutscene_kind == "pyrope_return":
+        call pose_rowan {"x":player.x,"y":player.y,"scale":1.36,"look":"side","flip":true,
+            "gait":0,"phase":0,"stride":0,"bob":0,"lean":0,"arm":0,"shield":0,"sword":false}
+        call pose_pyrope {"x":companion.x,"y":companion.y,"scale":1.08,"face":1,
+            "gait":companion_blend,"phase":companion_phase,"alpha":1}
+        actors.push({"sprite":"queen_goldinela","x":734,"y":352,"scale":1.12,"flip_x":true})
+        call panel 26, 422, 908, 90
+        call text_label 48, 448, "HEART OF THE HIVE", 13, "#ffe494"
+        call text_label 48, 474, "A familiar rumble echoes—Pyrope trots back by choice.", 16, "#fff0d1"
+
+action hive_draw_ending:
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#120f1c","alpha":0.56})
+    call panel 150, 136, 660, 268
+    call centered 480, 196, "The Golden Bivouac", 34, "#fff0c8"
+    call centered 480, 250, "Under the moss-lit arches of the Village of the Sun,", 15, "#e8dfd2"
+    call centered 480, 276, "the newly formed company rests before the descent.", 15, "#e8dfd2"
+    call centered 480, 322, "END OF CHAPTER 1 · THE HIVE", 13, "#f2c790"
+    call centered 480, 366, "ENTER / TAP · CONTINUE EXPLORING ›", 13, "#ffd98a"
 
 action leave_hive_to_glen:
     drawn_region = ""
@@ -100,6 +765,8 @@ action leave_hive_to_glen:
     companion.x = 682
     companion.y = 368
     companion.flip_x = true
+    companion_paws = []
+    companion_blend = 0
     goal_x = -1
     moving = false
     walk_blend = 0
@@ -107,3 +774,60 @@ action leave_hive_to_glen:
     call update_camera true
     partition.unload "hive"
     call refresh_stage
+
+action on_hive_dev_jump(part_name):
+    call hive_apply_dev_jump dev_pending_hive_jump
+
+action hive_apply_dev_jump(index):
+    location_names.hive_caves = "Chapter 1 · Sunken Amber Caves"
+    location_names.hive_deep_caves = "Chapter 1 · Whispering Chasm"
+    location_names.hive_vault = "Chapter 1 · Resonant Grotto"
+    location_names.hive_threshold = "Chapter 1 · Threshold of the Hive"
+    location_names.hive_nest = "Chapter 1 · Nest of the Bee Lions"
+    location_names.hive_heart = "Chapter 1 · Heart of the Hive"
+    location_names.hive_village = "Chapter 1 · Village of the Sun"
+    loading_partition = ""
+    cave_crawler_cleared = index >= 1
+    cave_mites_cleared = index >= 1
+    hive_seal_1 = index >= 1
+    hive_door_inspected = index >= 1
+    cave_stalker_cleared = index >= 2
+    cave_carapace_cleared = index >= 2
+    hive_seal_2 = index >= 2
+    cave_satchel_found = index >= 2
+    cave_goliath_cleared = index >= 3
+    hive_seal_3 = index >= 3
+    hive_door_opened = index >= 4
+    hive_threshold_entered = index >= 4
+    hive_sentry_spoken = index >= 5
+    hive_nest_entered = index >= 6
+    hive_parley_won = index >= 6
+    hive_heart_entered = index >= 6
+    hive_starheart_used = index >= 7
+    hive_pyrope_away = false
+    hive_pyrope_freed = index >= 7
+    hive_village_entered = index >= 7
+    hive_sun_dew_shared = index >= 8
+    hive_elara_arrived = index >= 8
+    hive_elara_walk_ticks = index >= 8 ? 0 : 0
+    hive_chapter_complete = false
+    if index == 0:
+        call hive_enter_area "hive_caves", 180, false
+    else if index == 1:
+        call hive_enter_area "hive_deep_caves", 140, false
+    else if index == 2:
+        call hive_enter_area "hive_vault", 240, false
+    else if index == 3:
+        call hive_enter_area "hive_caves", 520, false
+    else if index == 4:
+        call hive_enter_area "hive_threshold", 180, false
+    else if index == 5:
+        call hive_enter_area "hive_nest", 220, false
+        call hive_begin_battle "hive_swarm"
+    else if index == 6:
+        call hive_enter_area "hive_heart", 380, false
+    else if index == 7:
+        call hive_enter_area "hive_village", 260, false
+    else if index == 8:
+        call hive_enter_area "hive_village", 440, true
+        call open_dialogue hive_elara_arrival_lines, "hive_chapter_end"
