@@ -42,7 +42,7 @@ run:
     invoke confirm
     invoke finish_dialogue
     assert state.talked_mara == true
-    invoke travel_ticks [345,{"right":true}]
+    invoke travel_ticks [215,{"right":true,"sprint":true}]
     assert state.mode == "transition"
     assert state.trans_dir == "right"
     invoke settle_transition
@@ -82,7 +82,7 @@ run:
     assert state.total_xp == 25
     assert state.mode == "dialogue"
     invoke finish_dialogue
-    invoke travel_ticks [165,{"right":true}]
+    invoke travel_ticks [105,{"right":true,"sprint":true}]
     assert state.mode == "battle_entry"
     invoke settle_battle_entry
     assert state.encounter == "scout"
@@ -98,7 +98,7 @@ run:
     assert state.level == 2
     assert state.atk == 9
     invoke finish_dialogue
-    invoke travel_ticks [135,{"right":true}]
+    invoke travel_ticks [85,{"right":true,"sprint":true}]
     assert state.mode == "transition"
     invoke settle_transition
     assert state.region == "alder"
@@ -116,7 +116,7 @@ run:
     assert state.bellcap_cleared == true
     invoke finish_dialogue
     assert state.frost_way_opened == false
-    invoke travel_ticks [172,{"right":true}]
+    invoke travel_ticks [108,{"right":true,"sprint":true}]
     assert state.mode == "battle_entry"
     invoke settle_battle_entry
     assert state.encounter == "runner"
@@ -205,18 +205,18 @@ run:
     assert state.mode == "dialogue"
     assert state.next_beat == "ice_learned"
     invoke finish_dialogue
-    invoke travel_ticks [340,{"left":true}]
+    invoke travel_ticks [198,{"left":true,"sprint":true}]
     invoke travel_ticks [22,{"down":true}]
     assert state.mode == "transition"
     assert state.trans_dir == "down"
     invoke settle_transition
     assert state.region == "alder"
-    invoke travel_ticks [190,{"right":true}]
+    invoke travel_ticks [116,{"right":true,"sprint":true}]
     assert state.nearby == "Quench the Fire Gate"
     invoke interact_key
     invoke finish_dialogue
     assert state.fire_gate_cleared == true
-    invoke travel_ticks [90,{"right":true}]
+    invoke travel_ticks [58,{"right":true,"sprint":true}]
     assert state.mode == "transition"
     invoke settle_transition
     assert state.region == "forest"
