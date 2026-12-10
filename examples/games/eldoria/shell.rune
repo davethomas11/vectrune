@@ -1,0 +1,72 @@
+@Page/eldoria_shell
+title = The Chronicles of Eldoria
+style = eldoria_shell
+view:
+    main .cabinet:
+        div .toolbar role=group aria-label="Game settings":
+            button data-sprite2d-pause=true "Pause"
+            button data-sprite2d-mute=true "Sound"
+            button data-sprite2d-fullscreen=true "Fullscreen"
+        div .stage:
+            canvas data-rune-sprite2d=true width=960 height=540 tabindex=0 aria-label="The Chronicles of Eldoria. Press Enter to begin. Move with arrows or WASD. Use E to interact and number keys 1 through 5 in battle."
+        p .guide "Arrows or WASD move · E interacts · Enter advances · 1–5 select battle commands"
+        p .guide "You can also tap the path, the interaction prompt, or a battle command."
+
+@Style/eldoria_shell
+rules:
+    :root:
+        color-scheme = dark
+    *:
+        box-sizing = border-box
+    body:
+        margin = 0
+        min-height = 100vh
+        background = radial-gradient(ellipse at 50% 0%, #293634, #111722 64%)
+        color = #ede4d3
+        font-family = system-ui, sans-serif
+    .cabinet:
+        max-width = 1116px
+        margin = auto
+        padding = clamp(10px, 3vw, 30px)
+    .toolbar:
+        display = flex
+        justify-content = flex-end
+        gap = 8px
+        margin-bottom = 10px
+    button:
+        padding = 0 14px
+        min-height = 44px
+        border = 1px solid #716450
+        border-radius = 4px
+        background = #1c252c
+        color = #f0dfc4
+        font = inherit
+        cursor = pointer
+    button:hover:
+        background = #34343c
+    .stage:
+        border = 1px solid #92785e
+        border-radius = 5px
+        overflow = hidden
+        background = #101521
+        box-shadow = 0 16px 45px #090f1666
+    canvas:
+        display = block
+        width = 100%
+        height = auto
+        aspect-ratio = 16 / 9
+        touch-action = manipulation
+    .stage:fullscreen:
+        display = grid
+        place-content = center
+        border = none
+    .stage:fullscreen canvas:
+        width = min(100vw, 177.777vh)
+        max-height = 100vh
+    button:focus-visible, canvas:focus-visible:
+        outline = 2px solid #e9be85
+        outline-offset = -3px
+    .guide:
+        margin = 12px 0 0
+        font-size = 14px
+        color = #d0c8b7

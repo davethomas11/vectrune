@@ -1,0 +1,597 @@
+#!RUNE
+import "eldoria.rune"
+
+@Test/Eldoria/FromForestToTheHive
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    assert state.mode == "title"
+    invoke onClick [480,378]
+    assert state.status == "playing"
+    assert state.mode == "cinematic"
+    assert state.region == "overlook"
+    invoke advance_cinematic 125
+    assert state.region == "overlook"
+    invoke advance_cinematic 143
+    assert state.region == "tower"
+    assert state.mode == "dialogue"
+    assert state.has_binding_book == false
+    invoke finish_dialogue
+    invoke advance_cinematic 34
+    assert state.mode == "book_pickup"
+    invoke confirm
+    assert state.has_binding_book == false
+    invoke interact_key
+    assert state.has_binding_book == true
+    invoke advance_cinematic 84
+    assert state.region == "cabin"
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    assert state.mode == "field"
+    invoke travel_ticks [130,{"right":true}]
+    assert state.nearby == "Step out onto the dock"
+    invoke confirm
+    assert state.mode == "cinematic"
+    assert state.ferry_docked == false
+    invoke advance_cinematic 108
+    assert state.ferry_docked == true
+    invoke finish_dialogue
+    invoke travel_ticks [64,{"right":true}]
+    assert state.nearby == "Speak to Mara"
+    invoke confirm
+    invoke finish_dialogue
+    assert state.talked_mara == true
+    invoke travel_ticks [110,{"right":true}]
+    invoke confirm
+    assert state.region == "meadow"
+    invoke travel_ticks [30,{"right":true}]
+    assert state.nearby == "Read the waystone"
+    invoke confirm
+    invoke finish_dialogue
+    invoke travel_ticks [60,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke walk_ticks [24,{}]
+    assert state.mode == "battle"
+    assert state.encounter == "sunskip"
+    assert state.enemy_intent == "Skip Kick"
+    assert state.bloom_ready == false
+    assert state.ice_known == false
+    invoke ice_chains
+    assert state.turn == "player"
+    assert state.focus == 3
+    invoke bind_pyrope
+    assert state.turn == "player"
+    invoke strike
+    invoke settle_turn
+    assert state.enemy_intent == "Clover Cartwheel"
+    assert state.enemy_hp == 14
+    invoke guard
+    invoke settle_turn
+    assert state.hp == 33
+    assert state.enemy_damage == 0
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.sunskip_cleared == true
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    invoke travel_ticks [82,{"right":true}]
+    invoke confirm
+    assert state.region == "alder"
+    invoke travel_ticks [47,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke walk_ticks [24,{}]
+    assert state.encounter == "bellcap"
+    assert state.ice_known == false
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.bellcap_cleared == true
+    invoke finish_dialogue
+    invoke travel_ticks [50,{"right":true}]
+    assert state.nearby == "Read the frost scroll"
+    invoke interact_key
+    assert state.ice_known == true
+    assert state.next_beat == "ice_learned"
+    assert state.drawn_scroll == false
+    invoke finish_dialogue
+    invoke travel_ticks [49,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke walk_ticks [24,{}]
+    assert state.encounter == "runner"
+    invoke ice_chains
+    invoke walk_ticks [4,{}]
+    assert state.spell_sprites[0].sprite == "frost_glow"
+    invoke settle_turn
+    assert state.focus == 2
+    assert state.enemy_hp == 7
+    invoke strike
+    invoke settle_turn
+    assert state.runner_cleared == true
+    invoke finish_dialogue
+    invoke travel_ticks [40,{"right":true}]
+    invoke confirm
+    assert state.region == "forest"
+    invoke travel_ticks [84,{"right":true}]
+    invoke confirm
+    assert state.next_beat == "elara"
+    assert state.player.x == 461
+    invoke finish_dialogue
+    assert state.met_elara == true
+    invoke travel_ticks [87,{"right":true}]
+    invoke confirm
+    assert state.region == "hollow"
+    assert state.current_score == "eldoria_glen"
+    invoke travel_ticks [90,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke walk_ticks [24,{}]
+    assert state.mode == "battle"
+    assert state.encounter == "briar"
+    assert state.enemy_hp == 31
+    assert state.bloom_ready == true
+    invoke ice_chains
+    invoke settle_turn
+    invoke guard
+    invoke settle_turn
+    invoke ice_chains
+    invoke settle_turn
+    invoke ice_chains
+    invoke settle_turn
+    assert state.briar_cleared == true
+    invoke finish_dialogue
+    invoke travel_ticks [83,{"right":true}]
+    invoke confirm
+    assert state.region == "glen"
+    invoke travel_ticks [150,{"right":true}]
+    invoke confirm
+    invoke finish_dialogue
+    assert state.mode == "battle_entry"
+    invoke walk_ticks [24,{}]
+    assert state.mode == "battle"
+    assert state.enemy_intent == "Cinder Claw"
+    assert state.bloom_ready == true
+    invoke bind_pyrope
+    assert state.turn == "player"
+    assert state.bound_pyrope == false
+    invoke ice_chains
+    assert state.turn == "hero"
+    assert state.enemy_hp == 39
+    invoke strike
+    invoke walk_ticks [8,{}]
+    assert state.enemy_hp == 28
+    invoke settle_turn
+    assert state.hp == 33
+    assert state.enemy_intent == "Inferno Blast"
+    invoke guard
+    invoke settle_turn
+    assert state.hp == 28
+    assert state.focus == 3
+    assert state.enemy_intent == "Cooling Embers"
+    invoke ice_chains
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.enemy_hp == 10
+    invoke bind_pyrope
+    assert state.bound_pyrope == true
+    assert state.next_beat == "bound"
+    invoke finish_dialogue
+    invoke travel_ticks [22,{"right":true}]
+    invoke confirm
+    assert state.mode == "field"
+    assert state.companion.x == 496
+    invoke travel_ticks [56,{"left":true}]
+    assert state.nearby == "Rest by the lantern"
+    invoke confirm
+    invoke finish_dialogue
+    assert state.shared_lantern == true
+    invoke travel_ticks [61,{"right":true}]
+    assert state.companion.x > 700
+    invoke confirm
+    invoke finish_dialogue
+    assert state.mode == "end"
+
+@Test/Eldoria/BloomAndRetry
+type = logic
+page = eldoria
+setup:
+    invoke prepare_duel
+run:
+    invoke use_bloom
+    assert state.bloom_ready == true
+    assert state.turn == "player"
+    invoke strike
+    invoke settle_turn
+    invoke use_bloom
+    assert state.hp == 40
+    assert state.bloom_ready == false
+    invoke settle_turn
+    assert state.hp == 23
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.mode == "defeat"
+    assert state.bound_pyrope == false
+    invoke confirm
+    assert state.mode == "battle"
+    assert state.hp == 40
+    assert state.focus == 3
+    assert state.enemy_hp == 39
+    assert state.bloom_ready == true
+    assert state.round == 1
+
+@Test/Eldoria/FocusAndNonlethalBinding
+type = logic
+page = eldoria
+setup:
+    invoke prepare_duel
+run:
+    invoke ice_chains
+    invoke settle_turn
+    invoke ice_chains
+    invoke settle_turn
+    invoke ice_chains
+    invoke settle_turn
+    assert state.focus == 0
+    assert state.enemy_hp == 6
+    invoke bind_pyrope
+    assert state.bound_pyrope == false
+    assert state.turn == "player"
+    invoke strike
+    invoke settle_turn
+    assert state.enemy_hp == 1
+    invoke guard
+    invoke settle_turn
+    assert state.focus == 1
+    invoke bind_pyrope
+    assert state.bound_pyrope == true
+    assert state.focus == 0
+
+@Test/Eldoria/MovementAndDialoguePoses
+type = logic
+page = eldoria
+run:
+    invoke prepare_cabin
+    invoke open_cabin_lines
+    invoke confirm
+    invoke confirm
+    assert state.speech_ticks == 0
+    assert state.hud[9].sprite == "portrait/rowan"
+    invoke confirm
+    assert state.line_index == 1
+    assert state.speech_ticks == state.reveal_ticks
+    assert state.hud[9].sprite == "portrait/rowan-rest"
+    invoke confirm
+    assert state.line_index == 2
+    assert state.speech_ticks == 0
+    invoke finish_dialogue
+    invoke walk_ticks [3,{"up":true}]
+    assert state.facing == "up"
+    assert state.moving == true
+    assert state.stride_phase > 0
+    invoke walk_ticks [1,{"left":true}]
+    assert state.facing == "side"
+    assert state.player.flip_x == true
+    invoke walk_ticks [1,{"down":true}]
+    assert state.facing == "down"
+    invoke walk_ticks [1,{}]
+    assert state.moving == false
+
+@Test/Eldoria/PlantedWalkCycle
+type = logic
+page = eldoria
+setup:
+    invoke prepare_cabin
+run:
+    invoke walk_ticks [3,{"right":true}]
+    invoke inspect_rowan_feet
+    assert state.test_feet.length == 2
+    assert state.test_bones == 4
+    assert state.test_feet[0].scale >= 1.3
+    assert state.test_feet[1].rot == 0
+    invoke remember_near_foot
+    invoke walk_ticks [1,{"right":true}]
+    invoke inspect_rowan_feet
+    assert state.test_feet[1].rot == 0
+    assert state.test_foot_drift < 0.01
+    invoke walk_ticks [8,{"right":true}]
+    invoke inspect_rowan_feet
+    assert state.test_lift > 8
+    invoke walk_ticks [10,{"right":true}]
+    invoke inspect_rowan_feet
+    assert state.test_lift < -11
+    invoke walk_ticks [4,{}]
+    invoke inspect_rowan_feet
+    assert state.walk_blend == 0
+    assert state.test_feet[0].rot == 0
+    assert state.test_feet[1].rot == 0
+    invoke walk_ticks [4,{"left":true}]
+    invoke inspect_rowan_feet
+    assert state.test_feet[0].flip_x == true
+    assert state.test_feet[1].flip_x == true
+    invoke walk_ticks [1,{"down":true}]
+    invoke inspect_rowan_feet
+    assert state.test_feet[0].sprite == "rowan/boot/down"
+    assert state.test_feet[1].sprite == "rowan/boot/down"
+    invoke walk_ticks [1,{"up":true}]
+    invoke inspect_rowan_feet
+    assert state.test_feet[0].sprite == "rowan/boot/up"
+    assert state.test_feet[1].sprite == "rowan/boot/up"
+
+@Test/Eldoria/PyropeDiagonalTrot
+type = logic
+page = eldoria
+setup:
+    invoke prepare_trot
+run:
+    invoke walk_ticks [7,{"right":true}]
+    assert state.companion_paws.length == 4
+    assert state.companion_paws[0].phase == state.companion_paws[3].phase
+    assert state.companion_paws[1].phase == state.companion_paws[2].phase
+    assert state.companion_paws[0].phase != state.companion_paws[1].phase
+    assert state.companion_blend == 1
+    invoke remember_pyrope_paws
+    invoke walk_ticks [1,{"right":true,"down":true}]
+    invoke inspect_pyrope_paws
+    assert state.contact_count >= 2
+    assert state.contact_drift < 0.01
+    assert state.drawn_paws == 4
+    assert state.drawn_dragon_joints == 8
+    assert state.drawn_tail_tip == true
+    invoke travel_ticks [60,{"right":true}]
+    assert state.companion.x > 660
+
+@Test/Eldoria/SouthFacingArms
+type = logic
+page = eldoria
+run:
+    invoke prepare_cabin
+    invoke walk_ticks [4,{"down":true}]
+    invoke walk_ticks [4,{}]
+    assert state.facing == "down"
+    assert state.walk_blend == 0
+    invoke inspect_south_arms
+    assert state.front_shoulders.length == 2
+    assert state.front_forearms == 2
+    assert state.hidden_shoulders == 0
+    assert state.front_shoulders[0].y == state.front_shoulders[1].y
+    assert state.front_shoulders[0].x < state.player.x
+    assert state.front_shoulders[1].x > state.player.x
+
+@Test/Eldoria/RetryBriarWisp
+type = logic
+page = eldoria
+setup:
+    invoke prepare_briar
+run:
+    invoke guard
+    invoke settle_turn
+    assert state.mode == "defeat"
+    assert state.current_score == ""
+    invoke confirm
+    assert state.mode == "battle"
+    assert state.encounter == "briar"
+    assert state.enemy_hp == 31
+    assert state.briar_cleared == false
+    assert state.bloom_ready == true
+
+@Test/Eldoria/EncounterContactPlaysOneTransition
+type = logic
+page = eldoria
+setup:
+    invoke prepare_contact
+run:
+    invoke walk_ticks [2,{"right":true}]
+    assert state.mode == "battle_entry"
+    assert state.encounter == "sunskip"
+    assert state.entry_ticks == 0
+    assert mock.audio.length == 2
+    assert mock.audio[0].args[0] == "eldoria_battle_rush"
+    assert mock.audio[1].args[0] == "eldoria_battle_chime"
+    invoke strike
+    assert state.hero_move == ""
+    invoke walk_ticks [12,{"right":true}]
+    assert state.mode == "battle_entry"
+    assert state.player.x == 510
+    assert state.enemy_hp == 21
+    assert mock.audio.length == 3
+    assert mock.audio[2].args[0] == "eldoria_sunskip"
+    invoke walk_ticks [12,{"right":true}]
+    assert state.mode == "battle"
+    assert state.turn == "player"
+    assert mock.audio.length == 3
+
+@Test/Eldoria/PortraitMouthFrames
+type = logic
+page = eldoria
+run:
+    invoke open_dialogue [[["MARA","I can hear you from across the water."],["WARLOCK VALE","We cannot leave the ferry out there."],["WARLOCK SEREN","Keep the tower wards in place."],["SUNSKIP","Chrrp! Chrrp! Chree!"],["BELLCAP","Mrrp-mrrp! Tok-tok-tok!"]],"field"]
+    invoke inspect_mouth "portrait/mara-mouth"
+    assert state.mouth_patch_visible == false
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/mara-mouth"
+    assert state.mouth_patch_visible == true
+    invoke confirm
+    invoke confirm
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/vale-mouth"
+    assert state.mouth_patch_visible == true
+    invoke confirm
+    invoke confirm
+    invoke inspect_mouth "portrait/seren-mouth"
+    assert state.mouth_patch_visible == true
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/seren-mouth"
+    assert state.mouth_patch_visible == false
+    invoke confirm
+    invoke confirm
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/sunskip-mouth"
+    assert state.mouth_patch_visible == true
+    invoke confirm
+    invoke confirm
+    invoke walk_ticks [3,{}]
+    invoke inspect_mouth "portrait/bellcap-mouth"
+    assert state.mouth_patch_visible == true
+
+@Test/Eldoria/DialogueVoiceCues
+type = logic
+page = eldoria
+run:
+    invoke open_dialogue [[["ROWAN","Three nights without lanterns."],["ELARA","You must be cold."],["","Pyrope curls beside the lantern."]],"field"]
+    assert mock.audio.length == 0
+    invoke walk_ticks [1,{}]
+    assert mock.audio[0].operation == "sound.play"
+    assert mock.audio[0].args[0] == "eldoria_rowan_voice"
+    invoke walk_ticks [2,{}]
+    assert mock.audio.length == 1
+    invoke walk_ticks [1,{}]
+    assert mock.audio.length == 2
+    invoke confirm
+    invoke walk_ticks [3,{}]
+    assert mock.audio.length == 2
+    invoke confirm
+    invoke walk_ticks [12,{}]
+    assert mock.audio[2].args[0] == "eldoria_elara_voice"
+    assert mock.audio[3].args[0] == "eldoria_elara_voice"
+    assert mock.audio.length == 4
+    invoke confirm
+    invoke walk_ticks [12,{}]
+    assert mock.audio.length == 4
+
+@Logic/eldoria
+action inspect_rowan_feet:
+    test_feet = []
+    test_bones = 0
+    for actor in actors:
+        if actor.sprite == "rowan/boot" || actor.sprite == "rowan/boot/up" || actor.sprite == "rowan/boot/down":
+            test_feet.push(actor)
+        if actor.sprite == "rowan/thigh" || actor.sprite == "rowan/shin":
+            test_bones += 1
+    test_lift = test_feet[0].y-test_feet[1].y
+    test_foot_drift = abs(test_feet[1].x-test_foot_contact)
+
+action remember_near_foot:
+    test_foot_contact = test_feet[1].x
+
+action inspect_south_arms:
+    front_shoulders = []
+    front_forearms = 0
+    hidden_shoulders = 0
+    let torso_drawn = false
+    for actor in actors:
+        if actor.sprite == "rowan/down":
+            torso_drawn = true
+        if actor.sprite == "rowan/arm/upper":
+            if torso_drawn:
+                front_shoulders.push(actor)
+            else:
+                hidden_shoulders += 1
+        if torso_drawn && actor.sprite == "rowan/arm/forearm":
+            front_forearms += 1
+
+action prepare_briar:
+    status = "playing"
+    met_elara = true
+    call enter_region "hollow", 548
+    call begin_battle "briar"
+    hp = 1
+
+action prepare_trot:
+    mode = "field"
+    status = "playing"
+    region = "glen"
+    bound_pyrope = true
+    shared_lantern = true
+    player.x = 495
+    player.y = 354
+    companion.x = 401
+    companion.y = 363
+
+action remember_pyrope_paws:
+    test_paws = companion_paws
+
+action inspect_pyrope_paws:
+    contact_count = 0
+    contact_drift = 0
+    for i in range(0,4):
+        let prev = test_paws[i]
+        let next = companion_paws[i]
+        if prev.planted && next.planted && next.phase >= prev.phase:
+            contact_count += 1
+            contact_drift = max(contact_drift,abs(next.x-prev.x)+abs(next.y-prev.y))
+    drawn_paws = 0
+    drawn_dragon_joints = 0
+    drawn_tail_tip = false
+    for actor in actors:
+        if actor.sprite == "pyrope/paw":
+            drawn_paws += 1
+        if actor.sprite == "pyrope/shin" || actor.sprite == "pyrope/hindleg" || actor.sprite == "pyrope/foreleg":
+            drawn_dragon_joints += 1
+        if actor.sprite == "pyrope/tail_tip":
+            drawn_tail_tip = true
+
+action inspect_mouth(sprite_name):
+    mouth_patch_visible = false
+    for item in hud:
+        if item.sprite == sprite_name:
+            mouth_patch_visible = true
+
+action prepare_cabin:
+    status = "playing"
+    mode = "field"
+    region = "cabin"
+    player.x = 270
+    player.y = 354
+
+action open_cabin_lines:
+    call open_dialogue cabin_lines, "field"
+
+action prepare_contact:
+    status = "playing"
+    mode = "field"
+    region = "meadow"
+    player.x = 501
+    player.y = 342
+
+action advance_cinematic(ticks):
+    for i in range(0,ticks):
+        if mode == "cinematic":
+            call tick_prologue_scene
+    call refresh_stage
+
+action finish_dialogue:
+    for i in range(0,dialogue.length):
+        call confirm
+        call confirm
+
+action travel_ticks(ticks, input):
+    for i in range(1,ticks):
+        if mode == "field":
+            call walk input
+    call tick input
+
+action walk_ticks(ticks, input):
+    for i in range(0,ticks):
+        call tick input
+
+action settle_turn:
+    for i in range(0,55):
+        if mode == "battle":
+            call tick_battle {}
+    call refresh_stage
+
+action prepare_duel:
+    status = "playing"
+    ice_known = true
+    met_elara = true
+    call enter_region "glen", 800
+    call begin_battle "elemental"

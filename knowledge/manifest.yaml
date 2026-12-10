@@ -311,6 +311,7 @@ pages:
       - src/apps/rune_web/aot.rs
       - runtime/rune-web/src/sprite2d/
       - examples/games/star_viper/
+      - examples/games/eldoria/
   - id: runtime.model-shapes
     path: runtime/model-shapes.md
     kind: page

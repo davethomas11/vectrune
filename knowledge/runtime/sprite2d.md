@@ -156,12 +156,46 @@ vectrune check examples/games/star_viper/star_viper.rune
 vectrune examples/games/star_viper/star_viper.rune -o html > star_viper.html
 ```
 
+## Turn-based encounters
+
+[The Chronicles of Eldoria](../../examples/games/eldoria/README.md) is a locally
+runnable JRPG prologue. Run `vectrune examples/games/eldoria/eldoria.rune` and
+open port 3046. It uses `@Controls` for held movement and command actions,
+`onPlayClick` for walk targets and command buttons, and separate Sprite2D
+layers for scenery, actors, effects and HUD. Rune logic stages the town
+blackout, camera pan, and ferry animation. The tower book and Alder Path
+scroll use explicit interaction. The scroll unlocks Ice Chains in the battle
+menu. Enemy contact plays two `@Sound`
+cues and starts a timed screen wipe. One turn loop drives a playful
+training spar, a forest encounter, and a binding duel. The app’s Rune logic
+telegraphs the next enemy move, locks commands during animation, and applies
+damage on the impact tick. A sprite layer above the actors shows spell glows,
+shards, and chain links alongside shape effects. It composes moving sprite parts into directional,
+distance-driven walk cycles with planted foot contacts and displays embedded
+PNG portraits in the dialogue HUD. Sunskip and Bellcap use vector sprites for
+field and battle animations, with separate PNG portrait sprites in the HUD.
+The typewriter action plays distinct
+`@Sound` cues for each speaking character and skips those cues on instant
+reveal. The Shadowed Glen score uses modeled voices and individual chorus,
+delay, and reverb sends while keeping its bass dry. The same game logic drives
+the standalone HTML export and
+`vectrune test examples/games/eldoria/eldoria.test.rune --type logic`.
+
 ## Assets
 
 - `defs:` declares named gradients; shapes refer to them by bare name (`fill=hull`, `stroke=ring/10`).
 - `shapes:` lists vector primitives; `extends = <parent>` inherits a sprite.
-- `type = png` with `@Atlas` slices a PNG sheet; `@Animation` sequences frames
-  (`group flip=y` is used for the barrel roll).
+- A raster sprite declares `type = png` and `src = "path/to/image.png"`. The
+  path is relative to the Rune file that declares the sprite. The compiler reads
+  the image dimensions and embeds the data in the HTML export. Set `origin = [x,y]`
+  to anchor the sprite in source pixels, or omit it to use the image center.
+  The browser starts image loading in the Sprite2D cache during startup. Small
+  overlay sprites, such as Eldoria’s PNG mouth frames, can share the base
+  sprite’s draw transform so they do not require another full-frame bitmap.
+- An `@Atlas` sprite sheet declares `src` and an optional `cell = [w,h]`.
+  Sprites use `atlas = <name>` with `region = [x,y,w,h]` or a zero-based
+  `frame = [column,row]` for a sheet with fixed cells. `@Animation` sequences
+  named sprites (`group flip=y` is used for the barrel roll).
 - A native `starfield` layer needs no sprites.
 
 ## Cutscenes

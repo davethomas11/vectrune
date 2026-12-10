@@ -1,0 +1,366 @@
+@Logic/eldoria
+action pose_rowan(pose):
+    let side = pose.look == "side"
+    let scale = pose.scale
+    let face = pose.flip && side ? -1 : 1
+    let reach = pose.gait > 0 ? cos(pose.phase)*pose.gait : pose.stride
+    let shoulder_y = pose.y-(61+pose.bob)*scale
+    actors.push({"sprite":"shadow","x":pose.x,"y":pose.y,"sx":scale*(0.75+abs(reach)*0.12),"sy":scale*0.75})
+    call pose_rowan_leg pose, -1, face, side
+    call pose_rowan_leg pose, 1, face, side
+    if side:
+        actors.push({"sprite":"rowan/scarf","x":pose.x-face*8*scale,"y":shoulder_y,
+            "scale":scale,"rot":face*(sin(clock*8)*0.08+reach*0.19),"flip_x":face<0})
+    let tilt = pose.lean*57.29578
+    let body = {"x":pose.x-sin(tilt)*40*scale,"y":pose.y-pose.bob*scale,
+        "tilt":tilt,"scale":scale,"face":face,"reach":reach}
+    rowan_shield_draw = null
+    if pose.look != "down":
+        call pose_rowan_arm pose, body, false, side
+    actors.push({"sprite":"rowan/"+pose.look,"x":body.x,"y":body.y,"scale":scale,"rot":pose.lean,"flip_x":face<0})
+    if !side:
+        actors.push({"sprite":"rowan/scarf/drape","x":body.x+(pose.look == "up" ? -6 : -10)*scale,
+            "y":shoulder_y-3*scale,"sx":scale,"sy":scale*(pose.look == "up" ? 1 : 0.61),
+            "rot":pose.gait*sin(pose.phase)*0.12})
+    if pose.look == "down":
+        call pose_rowan_arm pose, body, false, side
+    if rowan_shield_draw != null:
+        actors.push(rowan_shield_draw)
+    call pose_rowan_arm pose, body, true, side
+
+action pose_rowan_arm(pose, body, near, side):
+    let face = body.face
+    let scale = body.scale
+    let direction = near ? 1 : -1
+    let offset = side ? (near ? 1 : 6)*face : direction*(pose.look == "down" ? 16.5 : 15.5)
+    let stagger = side ? 0 : (pose.look == "up" ? 1 : -1)*body.reach*direction*3
+    let height = -57+stagger+(!near && side ? -2 : 0)
+    let x = body.x+scale*(cos(body.tilt)*offset-sin(body.tilt)*height)
+    let y = body.y+scale*(sin(body.tilt)*offset+cos(body.tilt)*height)
+    let guarding = !near && pose.shield > 0
+    let upper = body.tilt+face*(guarding ? -42*pose.shield : direction*pose.arm*(side ? 57.3 : 13))
+    let lower = upper-face*(side ? (guarding ? 17 : 11) : 1.5)
+    let elbow_x = x-sin(upper)*14*scale
+    let elbow_y = y+cos(upper)*14*scale
+    let hand_x = elbow_x-sin(lower)*15*scale
+    let hand_y = elbow_y+cos(lower)*15*scale
+    let alpha = side && !near ? 0.79 : 1
+    actors.push({"sprite":"rowan/arm/upper","x":x,"y":y,"scale":scale,
+        "rot":upper*0.01745329252,"flip_x":face<0,"alpha":alpha})
+    actors.push({"sprite":"rowan/arm/forearm","x":elbow_x,"y":elbow_y,"scale":scale,
+        "rot":lower*0.01745329252,"flip_x":face<0,"alpha":alpha})
+    if near && pose.sword:
+        actors.push({"sprite":"rowan/blade","x":hand_x,"y":hand_y,"scale":scale,
+            "rot":(lower+face*70)*0.01745329252,"flip_x":face<0})
+    if !near && (pose.sword || guarding):
+        rowan_shield_draw = {"sprite":"rowan/shield","x":hand_x-face*(guarding ? 1 : 5)*scale,
+            "y":hand_y-7*scale,"scale":scale,"rot":upper*0.005,"flip_x":face<0}
+
+action pose_rowan_leg(pose, leg, face, side):
+    let scale = pose.scale
+    let spread = side ? 4 : 8
+    let hip_x = pose.x+face*leg*spread*scale
+    let hip_y = pose.y-(36+pose.bob)*scale
+    let foot_x = hip_x+face*pose.stride*leg*16*scale
+    let foot_y = pose.y+leg*1.35*scale
+    let roll = 0
+    let knee_flex = 2+abs(pose.stride)*2
+    if pose.gait > 0:
+        let phase = ((pose.phase+(leg > 0 ? 0 : 180))%360)/360
+        let cycle = side ? side_cycle_distance : depth_cycle_distance
+        let travel = cycle*(0.30-phase)
+        let lift = 0
+        # During stance this offset cancels the distance that Rowan travels on screen.
+        if phase < 0.60:
+            let heel = max(0,1-phase/0.12)
+            let toe = clamp((phase-0.48)/0.12,0,1)
+            roll = toe*18-heel*12
+            knee_flex += (sin(phase*300)*2+toe*2)*pose.gait
+        else:
+            let swing = (phase-0.60)/0.40
+            let reach = swing*swing*(3-2*swing)
+            travel = cycle*(reach*0.60-0.30)
+            lift = sin(swing*180)*(side ? 9.5 : 6)*scale
+            roll = 18-swing*30
+            knee_flex += sin(swing*180)*8*pose.gait
+        if side:
+            foot_x += face*travel*pose.gait
+            roll *= pose.gait
+        else:
+            foot_y += (pose.look == "up" ? -1 : 1)*travel*pose.gait
+            roll = 0
+        foot_y -= lift*pose.gait
+
+    # Rotate around the heel or toe that touches the ground, not the ankle.
+    let pivot = roll < 0 ? -8 : 10
+    foot_x += face*pivot*(1-cos(roll))*scale
+    foot_y -= pivot*sin(roll)*scale
+    let ankle_x = side ? foot_x+face*(-3*cos(roll)+9*sin(roll))*scale : foot_x
+    let ankle_y = foot_y+(-3*sin(roll)-9*cos(roll))*scale
+    let dx = ankle_x-hip_x
+    let dy = ankle_y-hip_y
+    let length = max(1,sqrt(dx*dx+dy*dy))
+    let half = length*0.5
+    let bend = side ? min(knee_flex*scale,sqrt(max(0,pow(18.5*scale,2)-half*half))) : 0
+    let knee_x = hip_x+dx*0.5+face*dy/length*bend
+    let knee_y = hip_y+dy*0.5-face*dx/length*bend
+    let alpha = side && leg < 0 ? 0.74 : 1
+    call draw_joint_sprite "rowan/thigh", hip_x, hip_y, knee_x, knee_y, scale, alpha
+    call draw_joint_sprite "rowan/shin", knee_x, knee_y, ankle_x, ankle_y, scale, alpha
+    let boot = side ? "rowan/boot" : "rowan/boot/"+pose.look
+    actors.push({"sprite":boot,"x":foot_x,"y":foot_y,"scale":scale,"rot":face*roll*0.01745329252,
+        "flip_x":face<0,"alpha":alpha})
+
+action draw_joint_sprite(bone_sprite, x, y, end_x, end_y, scale, alpha):
+    let dx = end_x-x
+    let dy = end_y-y
+    let stretch = sqrt(dx*dx+dy*dy)/19
+    let rotation = atan2(-dx,dy)*0.01745329252
+    actors.push({"sprite":bone_sprite,"x":x,"y":y,"sx":scale,"sy":stretch,"rot":rotation,"alpha":alpha})
+
+action animate_pyrope:
+    let gait = mode == "field" ? companion_blend : 0
+    call pose_pyrope {"x":companion.x,"y":companion.y,"scale":1.08,
+        "face":companion.flip_x ? -1 : 1,"gait":gait,"phase":companion_phase,"alpha":1}
+
+action pose_pyrope(pose):
+    let beat = pose.phase*2
+    let gait = pose.gait
+    let lift = 1.6+(1-gait)*sin(clock*7.5)*0.55+gait*(1.3-cos(beat-34)*1.35)
+    let pitch = sin(beat-37)*3.8*gait
+    let body = {"x":pose.x,"y":pose.y-lift*pose.scale,"scale":pose.scale,
+        "face":pose.face,"pitch":pitch,"alpha":pose.alpha}
+    actors.push({"sprite":"shadow","x":pose.x,"y":pose.y,"sx":pose.scale*1.60,"sy":pose.scale*0.74,"alpha":pose.alpha})
+    call pose_pyrope_tail body, beat, gait
+    let wing_follow = sin(beat-78)*7.8*gait+sin(clock*6)*(1-gait)*2
+    call draw_pyrope_part "pyrope/wing", body, -2, -25, 13+wing_follow, 0.86, 0.79, 0.82
+    call pose_pyrope_leg pose, body, 0
+    call pose_pyrope_leg pose, body, 1
+    call draw_pyrope_part "pyrope/gait", body, 0, 0, 0, 1, 1, 1
+    call pose_pyrope_leg pose, body, 2
+    call pose_pyrope_leg pose, body, 3
+    call draw_pyrope_part "pyrope/wing", body, -8, -18, -17+wing_follow, 0.98, 0.83, 1
+
+action pose_pyrope_tail(body, beat, gait):
+    let root = -4+sin(beat-57)*8*gait+sin(clock*5)*(1-gait)*4
+    let follow = sin(beat-118)*11*gait+sin(clock*5-42)*(1-gait)*4
+    let joint_x = -27-29*cos(root)-5*sin(root)
+    let joint_y = -16-29*sin(root)+5*cos(root)
+    call draw_pyrope_part "pyrope/tail_tip", body, joint_x, joint_y, root+follow, 1, 1, 1
+    call draw_pyrope_part "pyrope/tail", body, -27, -16, root, 1, 1, 1
+
+action draw_pyrope_part(asset, body, offset_x, offset_y, rotation, sx, sy, alpha):
+    let tilt = body.pitch
+    let scale = body.scale
+    let face = body.face
+    let x = body.x+face*scale*(cos(tilt)*offset_x-sin(tilt)*offset_y)
+    let y = body.y+scale*(sin(tilt)*offset_x+cos(tilt)*offset_y)
+    actors.push({"sprite":asset,"x":x,"y":y,"sx":sx*scale,"sy":sy*scale,
+        "rot":face*(tilt+rotation)*0.01745329252,"flip_x":face<0,"alpha":body.alpha*alpha})
+
+action pose_pyrope_leg(pose, body, index):
+    let near = index >= 2
+    let hind = index%2 == 0
+    let face = pose.face
+    let scale = pose.scale
+    let offset = (hind ? -24 : 25)+(near ? 2 : -3)
+    let hip_x = body.x+face*scale*(cos(body.pitch)*offset+sin(body.pitch)*17)
+    let hip_y = body.y+scale*(sin(body.pitch)*offset-cos(body.pitch)*17)
+    let foot_x = pose.x+face*offset*scale
+    let foot_y = pose.y+(near ? 3 : -5)*scale
+    let lift = 0
+    if pose.gait > 0 && companion_paws.length == 4:
+        let paw = companion_paws[index]
+        foot_x += (paw.x-foot_x)*pose.gait
+        foot_y += (paw.y-foot_y)*pose.gait
+        lift = paw.lift*pose.gait
+    let ankle_x = foot_x-face*2*scale
+    let ankle_y = foot_y-(6+9*lift)*scale
+    let knee_x = (hip_x+ankle_x)/2+face*(hind ? 4 : -3)*scale*(1+lift*0.65)
+    let knee_y = (hip_y+ankle_y)/2
+    let alpha = pose.alpha*(near ? 1 : 0.69)
+    call draw_joint_sprite (hind ? "pyrope/hindleg" : "pyrope/foreleg"), hip_x, hip_y, knee_x, knee_y, scale, alpha
+    call draw_joint_sprite "pyrope/shin", knee_x, knee_y, ankle_x, ankle_y, scale, alpha
+    actors.push({"sprite":"pyrope/paw","x":foot_x,"y":foot_y-9*lift*scale,
+        "scale":scale,"rot":-face*lift*0.20,"flip_x":face<0,"alpha":alpha})
+
+action animate_battle(binding):
+    let enemy = encounters[encounter]
+    let hero_progress = turn == "hero" ? (16-turn_timer)/16 : 0
+    let enemy_progress = turn == "windup" ? 1-turn_timer/windup_ticks : 0
+    let recoil = turn == "recover" ? turn_timer/18 : 0
+    let striking = !binding && turn == "hero" && hero_move == "slash"
+    let casting = !binding && turn == "hero" && hero_move == "ice"
+    let struck = !binding && turn == "recover" && enemy_damage > 0
+    let guarding = !binding && defending && turn != "player"
+    let attack = striking ? sin(hero_progress*180) : 0
+    let hit = struck ? sin(recoil*90) : 0
+    let arm = striking ? -2.35+hero_progress*4.65 : casting ? -1.62*sin(hero_progress*180) : -0.16
+    let lean = attack*0.20-hit*(guarding ? 0.10 : 0.27)
+    if hp == 0 && !binding:
+        let fall = mode == "defeat" ? 1 : 1-recoil
+        if fall < 0.52:
+            call pose_rowan {"x":233-fall*15,"y":373,"scale":1.54,"look":"side","flip":false,
+                "gait":0,"phase":0,"stride":fall*1.6,"bob":0,"lean":-fall,
+                "arm":0.52,"shield":0.2,"sword":false}
+        else:
+            actors.push({"sprite":"rowan/fallen","x":228,"y":373,"scale":1.42})
+    else:
+        call pose_rowan {"x":262+attack*255-hit*(guarding ? 9 : 29),"y":373,"scale":1.54,
+            "look":"side","flip":false,"gait":0,"phase":0,"stride":attack,"bob":attack*10,"lean":lean,"arm":arm,
+            "shield":guarding ? 1.2 : 0,"sword":!binding && hero_move != "ice" && hero_move != "heal"}
+    let claw_charge = !binding && enemy_style == "dash" && turn == "windup"
+    let claw_return = struck && enemy_style == "dash"
+    let blast_charge = !binding && enemy_style == "surge" && turn == "windup" ? sin(enemy_progress*90) : 0
+    let dash = claw_charge ? pow(max(0,enemy_progress-0.25)/0.75,2) : claw_return ? recoil*recoil : 0
+    if binding:
+        let transform = line_index > 0 ? min(1,speech_ticks/12) : 0
+        if transform < 1:
+            actors.push({"sprite":"elemental","x":624,"y":370,"scale":1.58-transform*0.23,
+                "alpha":1-transform,"flip_x":true})
+        if line_index > 0:
+            call pose_pyrope {"x":624,"y":370,"scale":1.55,"face":-1,"gait":0,"phase":0,"alpha":transform}
+    else:
+        let impact = effect == "slash" || effect == "ice" ? max(0,(effect_ticks-8)/8) : 0
+        let sparring = enemy.sparring
+        let bob = sparring ? -abs(sin(clock*9))*12 : sin(clock*8)*3
+        let fade = turn == "victory" ? turn_timer/15 : 1
+        let rise = (1-fade)*(sparring ? 14 : 37)
+        let pose = {"sprite":enemy.sprite,"x":624-287*dash+impact*17+(sparring ? 1-fade : 0)*44,
+            "y":370+bob-sin(dash*180)*(sparring ? 39 : 21)+impact*3-rise,
+            "sx":enemy.scale*(1+dash*0.11+blast_charge*0.09),
+            "sy":enemy.scale*(1-dash*0.12+blast_charge*0.09),
+            "rot":-dash*(sparring ? 0.56 : 0.29)+impact*0.16,"flip_x":true,"alpha":fade}
+        if sparring:
+            call draw_creature_pose pose, (turn == "windup" || turn == "victory") && clock%9 < 5
+        else:
+            actors.push(pose)
+
+action animate_binding:
+    let age = min(1,speech_ticks/18)
+    let radius = 135-age*66
+    spell_sprites.push({"sprite":"binding_glow","x":624,"y":296,"scale":0.85+age*0.46,
+        "alpha":0.5-age*0.28})
+    for i in range(0,13):
+        let angle = i*27.7+clock*4
+        let x = 624+cos(angle)*radius
+        let y = 296+sin(angle)*radius*0.38
+        spell_sprites.push({"sprite":"binding_link","x":x,"y":y,"sx":0.82+cos(angle)*0.16,
+            "sy":0.77,"rot":angle*0.01745329252+1.57,"alpha":0.66+sin(angle)*0.25})
+        effects.push({"kind":"circle","x":x+cos(angle)*11,"y":y+sin(angle)*11,"r":1.2,
+            "fill":"#ffeab1","alpha":0.48+sin(angle)*0.21})
+    if line_index == 1 && age < 1:
+        effects.push({"kind":"ring","x":624,"y":297,"r":25+age*106,"stroke":"#ffda95","width":5-age*4,"alpha":1-age})
+
+action draw_battle_effects:
+    if turn == "windup" && enemy_damage > 0:
+        call draw_enemy_windup
+    if turn == "hero" && hero_move == "ice" && turn_timer > 8:
+        call draw_frost_cast
+    stop when effect_ticks <= 0
+    let age = 1-effect_ticks/16
+    let target = effect == "slash" || effect == "ice" ? 624 : 262
+    let shade = encounter == "briar" && effect == "inferno" ? "#c3a4ff" : "#ffb786"
+    if effect == "ice" || effect == "guard" || effect == "block":
+        shade = "#a5e4eb"
+    if effect == "heal":
+        shade = "#c7e8a2"
+    if effect == "slash" || effect == "claw":
+        call draw_swipe target, age, shade
+    else if effect == "ice":
+        call draw_frost_impact target, age
+    else if effect == "heal":
+        call draw_bloom_effect target, age
+    else:
+        if effect == "inferno":
+            let blast = encounter == "briar" ? "briar_orb" : "fire_orb"
+            spell_sprites.push({"sprite":blast,"x":target,"y":308,"scale":0.75+age*0.96,"alpha":(1-age)*0.72})
+        for i in range(0,3):
+            effects.push({"kind":"ring","x":target,"y":312-i*10,"r":15+i*8+age*65,"stroke":shade,
+                "width":effect == "inferno" ? 6-age*5 : 2.5,"alpha":(1-age)*0.85})
+    for i in range(0,12):
+        let angle = i*137.5
+        let spread = 16+age*(38+i%5*11)
+        let y = 296+sin(angle)*spread-age*16
+        effects.push({"kind":"circle","x":target+cos(angle)*spread,"y":y,"r":1+i%3*(1-age),
+            "fill":shade,"alpha":1-age})
+    if effect != "guard":
+        effects.push({"kind":"text","x":target,"y":216-age*30,"text":damage_number,"size":26,
+            "align":"center","fill":shade,"alpha":0.45+effect_ticks/30})
+
+action draw_frost_cast:
+    let charge = (16-turn_timer)/8
+    let bolt = pow(charge,2.2)
+    let x = 304+bolt*320
+    let y = 305-sin(bolt*180)*39
+    spell_sprites.push({"sprite":"frost_glow","x":x,"y":y,"scale":0.33+charge*0.62,"alpha":0.85})
+    for i in range(0,7):
+        let angle = i*51+clock*12
+        let radius = 12+charge*11
+        let trail = x-i*(3+bolt*11)
+        spell_sprites.push({"sprite":"ice_link","x":trail+cos(angle)*radius,"y":y+sin(angle)*radius*0.45,
+            "scale":0.39+charge*0.27,"rot":angle*0.01745329252,"alpha":0.83-i*0.08})
+    effects.push({"kind":"line","x1":x-(27+56*bolt),"y1":y+4,"x2":x,"y2":y,
+        "stroke":"#d3f1ff","width":2.5+charge,"alpha":0.36+charge*0.48})
+
+action draw_frost_impact(target,age):
+    let rise = min(1,age*6)
+    let fade = 1-age
+    spell_sprites.push({"sprite":"frost_glow","x":target,"y":307,"scale":1.13+age*0.92,"alpha":fade*0.72})
+    for i in range(0,7):
+        let x = target+(i-3)*22
+        let size = 0.38+i%3*0.19
+        spell_sprites.push({"sprite":"frost_shard","x":x,"y":370+(1-rise)*31,
+            "sx":size,"sy":size*(0.2+0.8*rise),"rot":(i-3)*0.10,"alpha":fade*0.84})
+    for i in range(0,12):
+        let angle = i*30+age*58
+        let radius = 83-age*33
+        let x = target+cos(angle)*radius
+        let y = 294+sin(angle)*radius*0.40
+        spell_sprites.push({"sprite":"ice_link","x":x,"y":y,"sx":0.96,"sy":0.75,
+            "rot":angle*0.01745329252+1.57,"alpha":fade*(0.72+sin(angle)*0.25)})
+    effects.push({"kind":"ellipse","x":target,"y":365,"rx":45+age*68,"ry":12+age*12,
+        "stroke":"#c9f4ff","width":2+fade*2,"alpha":fade*0.71})
+
+action draw_bloom_effect(target,age):
+    let fade = 1-age
+    spell_sprites.push({"sprite":"bloom_glow","x":target,"y":306,"scale":0.7+age*0.95,"alpha":fade*0.76})
+    for i in range(0,11):
+        let angle = i*32.7+age*290
+        let radius = 22+age*42+i%3*8
+        spell_sprites.push({"sprite":"bloom_petal","x":target+cos(angle)*radius,
+            "y":350-age*86+sin(angle)*radius*0.39,"scale":0.42+i%3*0.11,
+            "rot":angle*0.01745329252,"alpha":fade*0.92})
+    effects.push({"kind":"ellipse","x":target,"y":371,"rx":28+age*64,"ry":8+age*10,
+        "stroke":"#e6f1b6","width":2,"alpha":fade*0.81})
+
+action draw_swipe(x,age,shade):
+    let angle = -69+age*160
+    let point = []
+    for i in range(0,7):
+        let tip = angle+i*10.3
+        point.push([x+cos(tip)*76,282+sin(tip)*65])
+    for i in range(0,7):
+        let inner = angle+(6-i)*10.3
+        point.push([x+cos(inner)*(72-i*1.8),282+sin(inner)*(63-i*1.8)])
+    effects.push({"kind":"poly","points":point,"fill":shade,"alpha":1-age})
+
+action draw_enemy_windup:
+    let progress = 1-turn_timer/windup_ticks
+    if enemy_style == "surge":
+        let bolt = pow(max(0,progress-0.66)/0.34,1.5)
+        let x = 590-bolt*323
+        let y = 289+sin(bolt*180)*13
+        let glow = encounter == "briar" ? "#b899ee" : "#ff855c"
+        let orb = encounter == "briar" ? "briar_orb" : "fire_orb"
+        spell_sprites.push({"sprite":orb,"x":x,"y":y,"scale":0.22+progress*0.78,
+            "rot":progress*0.84,"alpha":0.34+progress*0.63})
+        for i in range(0,4):
+            effects.push({"kind":"circle","x":x+i*bolt*13,"y":y+i*2,"r":6+i*5+progress*10,
+                "fill":i == 0 ? "#fff0cf" : glow,"alpha":(0.7-i*0.13)*progress})
+        effects.push({"kind":"ring","x":x,"y":y,"r":25+progress*13,"stroke":glow,"width":2,"alpha":progress})
+    else:
+        let x = 624-pow(max(0,progress-0.25)/0.75,2)*287
+        for i in range(0,7):
+            effects.push({"kind":"circle","x":x+i*12,"y":279+i*8,"r":4+i%3,
+                "fill":"#ffb97e","alpha":progress*(1-i*0.12)})

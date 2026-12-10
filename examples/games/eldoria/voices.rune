@@ -1,0 +1,76 @@
+@Voice/eldoria/felt
+volume = 0.27
+envelope = {"attack":0.008,"decay":0.29,"sustain":0.2,"release":0.24}
+envelopes = {"felt":{"attack":0.002,"decay":0.072,"sustain":0.02,"release":0.05}}
+filter = {"type":"lowpass","start":3300,"cutoff":1550,"attack":0.18,"q":0.65}
+layers:
+    oscillator triangle ratio=1 level=0.54
+    oscillator sine ratio=1 level=0.40
+    oscillator sine ratio=2.02 level=0.10 envelope=felt
+    noise level=0.018 envelope=felt filter=bandpass cutoff=1250 q=0.8
+
+@Voice/eldoria/hollow_reed
+volume = 0.32
+envelope = {"attack":0.036,"decay":0.18,"sustain":0.67,"release":0.27}
+envelopes = {"breath":{"attack":0.022,"decay":0.17,"sustain":0.14,"release":0.12}}
+filter = {"type":"lowpass","start":820,"cutoff":2400,"attack":0.22,"q":0.73}
+vibrato = {"rate":4.4,"depth":7,"delay":0.14,"attack":0.27}
+layers:
+    oscillator sine ratio=1 level=0.61
+    oscillator triangle ratio=1 detune=-2 level=0.28
+    oscillator sine ratio=2 level=0.11
+    oscillator sine ratio=3 level=0.06
+    noise level=0.035 envelope=breath filter=bandpass cutoff=1090 q=1.15
+
+@Voice/eldoria/round_bass
+volume = 0.25
+envelope = {"attack":0.025,"decay":0.38,"sustain":0.68,"release":0.24}
+filter = {"type":"lowpass","start":1500,"cutoff":510,"attack":0.24,"q":0.65}
+layers:
+    oscillator sine ratio=1 level=0.72
+    oscillator triangle ratio=1 level=0.22
+    oscillator sine ratio=2 level=0.09
+
+@Voice/eldoria/bowed_glass
+volume = 0.18
+envelope = {"attack":0.44,"decay":0.64,"sustain":0.63,"release":0.78}
+filter = {"type":"lowpass","start":660,"cutoff":2700,"attack":0.9,"q":0.72}
+vibrato = {"rate":3.1,"depth":5,"delay":0.33,"attack":0.61}
+layers:
+    oscillator triangle ratio=1 detune=-7 level=0.36
+    oscillator sine ratio=1 detune=5 level=0.32
+    oscillator sine ratio=2 detune=-4 level=0.19
+    oscillator sine ratio=3.01 level=0.085
+    oscillator sine ratio=4.03 level=0.035
+
+@Voice/eldoria/copper_bell
+volume = 0.19
+envelope = {"attack":0.004,"decay":0.59,"sustain":0.085,"release":0.66}
+envelopes = {"metal":{"attack":0.002,"decay":0.19,"sustain":0.015,"release":0.20}}
+filter = {"type":"lowpass","cutoff":5600,"q":0.67}
+layers:
+    oscillator sine ratio=1 level=0.69
+    oscillator sine ratio=2.03 level=0.16
+    oscillator sine ratio=2.79 level=0.09 envelope=metal
+    oscillator sine ratio=4.17 level=0.06 envelope=metal
+
+@Voice/eldoria/ember_bow
+volume = 0.27
+envelope = {"attack":0.022,"decay":0.14,"sustain":0.61,"release":0.16}
+filter = {"type":"lowpass","start":1040,"cutoff":3050,"attack":0.11,"q":0.75}
+vibrato = {"rate":5.4,"depth":6,"delay":0.13,"attack":0.2}
+layers:
+    oscillator triangle ratio=1 level=0.50
+    oscillator sawtooth ratio=1 detune=-5 level=0.18
+    oscillator sawtooth ratio=1 detune=6 level=0.17
+    oscillator sine ratio=2 level=0.15
+
+@Voice/eldoria/frame_drum
+volume = 0.22
+envelope = {"attack":0.003,"decay":0.17,"sustain":0.02,"release":0.08}
+envelopes = {"skin":{"attack":0.001,"decay":0.055,"sustain":0,"release":0.05}}
+filter = {"type":"lowpass","cutoff":1900,"q":0.72}
+layers:
+    oscillator sine ratio=1 level=0.72
+    oscillator sine ratio=1.48 level=0.20 envelope=skin
+    noise level=0.12 envelope=skin filter=bandpass cutoff=840 q=1.3

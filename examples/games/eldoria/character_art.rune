@@ -1,0 +1,516 @@
+@Defs/eldoria_cast
+defs:
+    hair = linear(16 4 -> 52 30, #875762 0, #4f364b 0.52, #282436 1)
+    skin = linear(22 12 -> 59 40, #ffdbac 0, #dd9e77 0.55, #a66260 1)
+    rowan_face = linear(22 12 -> 58 40, #ffdaab 0, #efb78f 0.63, #df9f81 1)
+    teal = linear(19 36 -> 58 69, #91c9b9 0, #528985 0.52, #284757 1)
+    scarf = linear(23 32 -> 44 51, #ffb078 0, #be534c 0.52, #813649 1)
+    wool = linear(12 40 -> 61 95, #faf0d8 0, #c3cdc2 0.50, #829c9f 1)
+    sage = linear(14 31 -> 51 70, #b7cf9d 0, #69877b 0.57, #344f53 1)
+
+@Sprite/shadow
+size = [68,18]
+origin = [34,9]
+shapes:
+    ellipse 34 9 31 7 fill=#10152258
+    ellipse 34 9 23 4 fill=#10152257
+
+@Sprite/rowan/side
+size = [80,110]
+origin = [40,102]
+use_defs = eldoria_cast
+shapes:
+    path "M 27 39 L 41 33 L 57 38 L 62 49 L 55 60 L 56 73 L 45 77 L 40 72 L 32 76 L 21 70 L 25 55 L 20 48 Z" fill=teal stroke=#252933/2.6
+    path "M 26 43 L 33 40 L 29 55 L 26 67 L 33 71 L 26 72 L 22 69 L 25 56 Z" fill=#a5d0b4
+    path "M 55 43 L 60 49 L 52 61 L 55 71 L 46 74 L 43 69 L 49 63 Z" fill=#284557
+    path "M 28 41 L 36 42 L 54 61 L 50 64 L 28 46 Z" fill=#68434b stroke=#40313c/1.1
+    path "M 32 44 L 50 61" stroke=#c08f69/1.3 fill=none
+    path "M 24 64 L 54 62 L 55 68 L 22 70 Z" fill=#623f42 stroke=#382b38/1.3
+    path "M 44 62 L 52 62 L 53 68 L 44 69 Z" fill=#ddae68 stroke=#634449/1.1
+    path "M 23 56 L 33 55 L 36 63 L 32 69 L 22 69 L 18 63 Z" fill=#906054 stroke=#483545/1.4
+    path "M 20 59 L 32 57 L 33 61 L 26 64 L 20 62 Z" fill=#c59061
+    circle 27 62 1.3 fill=#f2c77f
+    path "M 36 30 L 47 31 L 48 37 L 46 43 L 38 43 L 35 39 Z" fill=#b77866 stroke=#4b3441/1.5
+    path "M 29 21 Q 31 12 42 11 Q 51 10 55 17 Q 57 20 56 25 L 59 28 Q 60 29 56 30 L 55 32 L 56 34 L 54 35 Q 55 38 51 40 Q 47 41 43 39 L 37 36 Q 31 34 29 29 Z" fill=rowan_face stroke=#3c2b3a/1.9
+    path "M 50 23 Q 53 22 55 23 M 50 26 L 54 25 L 55 26" fill=none stroke=#513441/1.4
+    ellipse 53 26.3 1.7 1.3 fill=#42545a
+    circle 53.3 25.9 0.55 fill=#d6e2bf
+    path "M 52 33 L 55 33 M 53 30 L 55 30" fill=none stroke=#95535b/0.9
+    path "M 23 26 Q 20 19 24 14 L 26 11 L 26 8 Q 30 10 33 6 Q 41 2 48 5 Q 56 6 61 13 L 57 12 Q 61 15 61 19 Q 57 17 53 17 Q 49 20 44 20 Q 41 23 40 28 L 36 26 L 33 31 L 34 36 Q 28 35 26 31 L 24 33 Z" fill=hair stroke=#302537/1.9
+    path "M 26 19 Q 29 13 35 10 Q 46 6 54 12 Q 47 11 38 13 Q 32 16 28 22 Z" fill=#a36a6c
+    path "M 31 24 Q 35 16 46 15 M 38 20 Q 44 17 50 16" fill=none stroke=#bb847d/1.35
+    path "M 39 28 Q 38 24 35 25 Q 32 26 34 30 Q 36 33 39 31 Z" fill=#dc987d stroke=#9b5a60/1
+    path "M 35.5 27 Q 37 26.4 37.8 29" fill=none stroke=#985960/0.85
+    path "M 29 35 Q 41 40 49 37 L 53 37 L 57 42 L 51 47 L 37 45 L 27 47 L 23 42 Z" fill=scarf stroke=#582e3c/1.6
+    path "M 28 38 Q 40 45 52 40 M 27 43 Q 33 43 36 42" fill=none stroke=#ffbd8b/1.5
+
+@Sprite/rowan/down
+size = [80,110]
+origin = [40,102]
+use_defs = eldoria_cast
+shapes:
+    path "M 26 42 L 33 36 L 50 37 L 56 43 L 57 52 L 53 60 L 56 73 L 47 77 L 40 72 L 33 76 L 24 73 L 27 59 L 23 52 Z" fill=teal stroke=#252933/2.6
+    path "M 27 45 L 33 41 L 29 56 L 29 68 L 33 72 L 26 72 L 27 60 Z" fill=#a5d0b4
+    path "M 54 45 L 55 52 L 51 62 L 54 72 L 47 75 L 43 71 L 48 65 Z" fill=#284557
+    path "M 29 41 L 35 42 L 52 61 L 48 65 L 28 46 Z" fill=#68434b stroke=#40313c/1.1
+    path "M 33 44 L 49 61" stroke=#c08f69/1.3 fill=none
+    path "M 26 64 L 54 63 L 55 68 L 25 70 Z" fill=#623f42 stroke=#382b38/1.3
+    path "M 37 63 L 44 63 L 45 69 L 36 69 Z" fill=#ddae68 stroke=#634449/1.1
+    path "M 48 58 L 58 56 L 62 62 L 58 69 L 47 69 L 44 64 Z" fill=#906054 stroke=#483545/1.4
+    path "M 46 60 L 57 58 L 59 62 L 53 65 L 47 63 Z" fill=#c59061
+    circle 53 63 1.3 fill=#f2c77f
+    path "M 35 32 H 46 L 47 42 L 38 44 L 34 41 Z" fill=#b77866 stroke=#4b3441/1.5
+    path "M 27 18 Q 32 11 41 11 Q 50 11 54 18 L 55 28 Q 53 35 47 39 Q 44 41 39 40 L 32 37 Q 27 33 26 29 Z" fill=rowan_face stroke=#3c2b3a/1.9
+    path "M 30 24 L 36 25 L 38 25 M 43 25 L 46 24 L 51 23" fill=none stroke=#513441/1.4
+    ellipse 34.5 27.3 1.9 1.25 fill=#42545a
+    ellipse 47.4 27.3 1.9 1.25 fill=#42545a
+    circle 34.8 26.9 0.55 fill=#d6e2bf
+    circle 47.7 26.9 0.55 fill=#d6e2bf
+    path "M 41 28 L 40.5 31.5 L 43 32 M 38 35 L 43 35.3 L 45 35" fill=none stroke=#95535b/0.9
+    path "M 24 29 Q 20 22 24 15 L 26 11 L 26 8 L 31 9 Q 35 4 44 5 Q 55 6 58 14 Q 60 21 57 28 L 54 24 L 52 17 Q 46 21 42 20 L 44 16 Q 37 20 34 22 L 35 17 Q 29 21 28 29 Z" fill=hair stroke=#302537/1.9
+    path "M 27 17 Q 33 9 44 8 Q 50 9 54 13 Q 46 10 38 13 Q 31 15 28 21 Z" fill=#a36a6c
+    path "M 31 20 Q 36 14 47 14 M 44 17 Q 48 16 52 16" fill=none stroke=#bb847d/1.35
+    path "M 28 36 Q 39 41 51 36 L 56 41 L 51 47 L 43 45 L 36 48 L 26 45 L 23 41 Z" fill=scarf stroke=#582e3c/1.6
+    path "M 28 39 Q 39 45 51 39 M 31 44 L 37 45" fill=none stroke=#ffbd8b/1.5
+
+@Sprite/rowan/up
+size = [80,110]
+origin = [40,102]
+use_defs = eldoria_cast
+shapes:
+    path "M 26 42 L 33 36 L 50 37 L 56 43 L 57 52 L 53 60 L 56 73 L 47 77 L 40 72 L 33 76 L 24 73 L 27 59 L 23 52 Z" fill=teal stroke=#252933/2.6
+    path "M 28 43 L 33 40 L 31 53 L 29 59 L 29 69 L 25 71 L 27 60 L 25 51 Z" fill=#a5d0b4
+    path "M 51 43 L 56 46 L 54 57 L 51 63 L 55 72 L 48 75 L 44 71 L 48 62 Z" fill=#284557
+    path "M 48 41 L 53 45 L 33 65 L 29 62 Z" fill=#68434b stroke=#40313c/1.1
+    path "M 49 44 L 33 61" stroke=#c08f69/1.3 fill=none
+    path "M 26 64 L 54 63 L 55 68 L 25 70 Z" fill=#623f42 stroke=#382b38/1.3
+    path "M 23 57 L 33 58 L 36 63 L 33 69 H 22 L 18 64 Z" fill=#906054 stroke=#483545/1.4
+    path "M 20 60 L 31 59 L 34 62 L 28 65 L 21 63 Z" fill=#c59061
+    circle 27 63 1.2 fill=#f2c77f
+    path "M 24 28 Q 20 22 24 15 L 26 11 L 26 8 L 31 9 Q 36 3 45 5 Q 54 6 58 14 Q 61 22 57 30 L 54 34 L 50 35 L 48 39 L 32 38 L 28 35 L 25 34 Z" fill=hair stroke=#302537/1.9
+    path "M 26 20 Q 29 12 37 9 Q 46 6 53 12 Q 45 10 39 13 Q 32 16 28 23 Z" fill=#a36a6c
+    path "M 31 25 Q 34 17 45 14 M 39 29 Q 47 23 50 16 M 49 30 Q 54 25 55 20" fill=none stroke=#bb847d/1.35
+    path "M 27 32 L 29 27 L 30 32 M 54 32 L 56 28 L 56 31" fill=none stroke=#d69077/1.1
+    path "M 27 34 Q 42 39 54 34 L 59 40 L 52 46 L 41 45 L 30 47 L 23 41 Z" fill=scarf stroke=#582e3c/1.6
+    path "M 28 37 Q 43 42 53 37 M 33 42 L 39 42" fill=none stroke=#ffbd8b/1.5
+
+@Sprite/rowan/scarf
+size = [53,31]
+origin = [44,7]
+shapes:
+    path "M 47 4 Q 37 1 28 8 L 17 12 L 2 10 L 8 16 L 1 23 Q 15 26 28 18 L 44 15 L 51 9 Z" fill=#b44c49 stroke=#582e3c/1.5
+    path "M 45 6 Q 38 4 28 12 L 16 17 L 8 17 L 5 21 Q 19 21 28 16 L 46 10 Z" fill=#f28764
+    line 8 23 15 23 stroke=#efad80/1.3
+
+@Sprite/rowan/scarf/drape
+size = [22,32]
+origin = [9,5]
+shapes:
+    path "M 5 2 L 13 2 Q 11 14 17 21 L 20 28 L 12 25 L 7 29 L 5 23 Q 8 14 3 8 Z" fill=#b44c49 stroke=#582e3c/1.4
+    path "M 6 5 L 10 4 Q 8 15 13 22 L 10 24 Q 8 20 8 15 Z" fill=#f28764
+    line 7 24 10 25 stroke=#efad80/1
+
+@Sprite/rowan/thigh
+size = [18,24]
+origin = [9,2]
+shapes:
+    path "M 2 0 H 15 Q 17 6 15 14 L 13 23 L 5 23 L 3 17 L 1 9 Z" fill=#485366 stroke=#252837/1.35
+    path "M 4 3 L 9 4 L 8 13 L 6 19 L 4 14 L 3 8 Z" fill=#79858a
+    path "M 12 8 L 15 6 L 13 18 L 11 22 L 8 21 L 10 16 Z" fill=#303a50
+
+@Sprite/rowan/shin
+size = [16,24]
+origin = [8,3]
+shapes:
+    path "M 4 1 Q 8 0 13 2 L 14 7 L 11 15 L 12 23 L 4 23 L 3 15 L 2 7 Z" fill=#424d60 stroke=#252837/1.35
+    path "M 4 5 L 8 4 L 7 11 L 6 17 L 7 20 L 4 20 L 3 14 Z" fill=#747f84
+    path "M 5 20 L 12 20 L 12 23 L 4 23 Z" fill=#7b5851
+
+@Sprite/rowan/boot
+size = [23,16]
+origin = [10,14]
+shapes:
+    path "M 2 2 L 12 1 L 15 6 L 21 8 L 22 11 L 20 14 H 2 L 1 11 Z" fill=#71514d stroke=#2d2639/1.5
+    path "M 3 4 L 12 3 L 15 8 L 20 9 L 20 11 L 14 11 L 9 7 L 3 8 Z" fill=#b18366
+    line 4 12 19 12 stroke=#d4a87c/1.05
+
+@Sprite/rowan/boot/down
+size = [19,16]
+origin = [9,14]
+shapes:
+    path "M 4 2 L 14 2 L 15 7 L 17 10 L 17 13 L 14 14 H 4 L 1 12 L 2 9 Z" fill=#835a4f stroke=#2d2639/1.5
+    path "M 5 4 H 13 L 14 9 L 11 10 H 6 L 4 8 Z" fill=#c3916d
+    path "M 3 11 Q 9 9 15 11" fill=none stroke=#e2b286/1.2
+
+@Sprite/rowan/boot/up
+size = [19,16]
+origin = [9,14]
+shapes:
+    path "M 3 4 L 6 1 H 13 L 16 4 L 15 8 L 14 13 L 12 14 H 5 L 4 12 L 4 8 Z" fill=#76534e stroke=#2d2639/1.5
+    path "M 6 5 H 13 L 12 11 L 7 11 Z" fill=#a87962
+    line 5 12 13 12 stroke=#c69875/1.2
+
+@Sprite/rowan/arm/upper
+size = [16,21]
+origin = [8,4]
+shapes:
+    path "M 3 4 Q 6 0 11 1 L 14 5 L 14 13 L 12 19 L 5 19 L 2 14 L 1 8 Z" fill=#528781 stroke=#302f40/1.6
+    path "M 4 5 Q 7 2 11 4 L 10 8 L 7 12 L 3 13 L 3 8 Z" fill=#9bc5ac
+    path "M 11 9 L 13 8 L 12 16 L 9 19 L 6 17 Z" fill=#37616b
+
+@Sprite/rowan/arm/forearm
+size = [15,23]
+origin = [7,3]
+shapes:
+    path "M 3 1 L 11 1 L 13 7 L 11 14 L 12 18 L 9 22 L 4 21 L 2 16 L 1 9 Z" fill=#4d7b77 stroke=#302f40/1.5
+    path "M 3 3 L 7 3 L 7 9 L 4 13 L 2 10 Z" fill=#8ab5a0
+    path "M 3 12 L 11 11 L 12 15 L 9 17 L 3 16 Z" fill=#77504c
+    path "M 3 16 L 10 15 L 12 18 L 9 22 L 5 21 Z" fill=#eab08b stroke=#72414b/1
+
+@Sprite/rowan/shield
+size = [25,33]
+origin = [12,11]
+shapes:
+    path "M 4 4 L 12 1 L 21 4 L 24 11 L 22 23 L 12 32 L 4 25 L 1 13 Z" fill=#74484a stroke=#332738/2
+    path "M 5 6 L 12 4 L 20 6 L 22 11 L 20 22 L 12 28 L 5 22 L 3 13 Z" fill=#ce9c68 stroke=#9a624d/1.6
+    path "M 5 7 L 11 5 L 10 12 L 13 20 L 12 28 L 5 22 L 3 13 Z" fill=#f2be78
+    path "M 12 9 L 16 13 L 16 20 L 12 23 L 8 20 L 8 14 Z" fill=#4c6465 stroke=#6f544e/1
+    path "M 12 11 L 14 15 L 12 19 L 10 15 Z" fill=#fff2b2
+
+@Sprite/rowan/blade
+size = [21,64]
+origin = [11,52]
+shapes:
+    path "M 11 1 L 16 9 L 15 41 L 11 49 L 6 41 L 6 10 Z" fill=#91b0bd stroke=#25334c/1.7
+    path "M 11 3 V 45 L 7 40 L 7 10 Z" fill=#eef0d5
+    path "M 2 44 L 7 43 H 14 L 19 44 L 20 48 L 12 48 L 11 50 L 8 48 L 2 49 Z" fill=#e1ad72 stroke=#543943/1.4
+    path "M 8 48 H 13 L 14 59 L 11 63 L 7 59 Z" fill=#764451
+
+@Sprite/rowan/fallen
+size = [127,53]
+origin = [64,42]
+use_defs = eldoria_cast
+shapes:
+    ellipse 63 41 58 7 fill=#17162699
+    path "M 69 26 L 91 17 L 108 30 L 120 32 L 124 39 L 115 43 L 97 39 L 88 33 L 68 41 Z" fill=#49505e stroke=#262837/2
+    path "M 100 27 L 109 31 L 120 32 L 125 38 L 118 42 L 104 40 L 97 34 Z" fill=#a97e61 stroke=#35283a/2
+    path "M 42 21 L 57 17 L 75 24 L 82 30 L 73 41 L 53 43 L 37 33 Z" fill=teal stroke=#252933/2
+    path "M 46 31 L 62 35 L 77 34 L 74 40 L 53 42 Z" fill=#32606a
+    path "M 41 18 L 50 20 L 55 29 L 49 34 L 42 29 L 41 41 L 30 42 L 36 30 Z" fill=#c66052 stroke=#763c46/1.6
+    path "M 14 25 L 22 17 L 34 18 L 43 25 L 42 35 L 32 41 L 20 39 L 11 34 Z" fill=rowan_face stroke=#433141/2
+    path "M 10 33 L 8 25 L 15 18 L 18 13 L 30 12 L 39 17 L 42 26 L 34 23 L 30 28 L 26 22 L 20 30 L 14 34 Z" fill=hair stroke=#302538/2
+    path "M 26 32 L 33 34 L 37 32" fill=none stroke=#834f53/1.5
+
+@Sprite/elara
+size = [94,123]
+origin = [45,110]
+use_defs = eldoria_cast
+shapes:
+    ellipse 45 110 36 7 fill=#13262186
+    path "M 28 47 L 48 39 L 64 49 L 65 65 L 61 76 L 68 93 L 78 105 L 68 111 L 45 112 L 17 108 L 12 104 L 24 86 L 28 68 L 22 58 Z" fill=wool stroke=#35494d/2.3
+    path "M 26 62 L 38 56 L 36 78 L 28 97 L 28 107 L 17 104 L 26 89 Z" fill=#fff1d9
+    path "M 42 60 L 48 61 L 47 80 L 45 97 L 39 110 L 33 109 L 42 92 Z M 54 61 L 58 64 L 56 77 L 63 95 L 70 105 L 65 109 L 57 104 L 52 91 Z" fill=#96aca7
+    path "M 47 65 L 45 89 L 39 108 M 55 77 L 60 95 L 68 106" fill=none stroke=#f0e8d0/1.8
+    path "M 19 100 L 23 104 L 31 98 L 39 106 L 47 99 L 55 108 L 63 103 L 70 106" fill=none stroke=#739284/1.5
+
+    path "M 18 106 Q 33 110 44 110 Q 58 111 70 107" fill=none stroke=#596f6b/1.4
+    path "M 29 102 L 31 104 M 37 105 L 38 107 M 48 103 L 50 105 M 61 105 L 63 107" fill=none stroke=#f5e6bd/1.25
+    path "M 28 62 L 53 61 L 60 67 L 51 72 L 29 70 Z" fill=#486c69 stroke=#3d5354/1.4
+    path "M 34 65 L 48 64 L 53 67 L 46 70 L 35 69 Z" fill=#b7bd8a
+    path "M 33 67 L 35 70 L 32 88 L 29 96 L 26 90 L 31 72 Z" fill=#6b9184 stroke=#496b64/1.25
+    path "M 22 47 L 32 40 L 48 36 L 63 45 L 70 54 L 65 61 L 55 56 L 46 65 L 32 57 L 24 62 L 18 55 Z" fill=sage stroke=#435859/1.7
+    path "M 21 50 L 29 47 L 37 52 L 46 57 L 56 51 L 62 45 L 67 52 L 57 56 L 46 61 L 36 57 L 23 56 Z" fill=#c9d499
+    path "M 34 47 L 31 51 L 25 53 M 38 49 L 37 54 L 33 56 M 56 48 L 61 50 L 59 54" fill=none stroke=#789878/1.15
+
+    path "M 21 56 L 32 52 L 45 60 L 56 54 L 64 51" fill=none stroke=#e2d7a0/1.1
+    path "M 46 52 L 52 57 L 46 65 L 40 58 Z" fill=#e4cc91 stroke=#63766c/1.3
+    path "M 46 54 L 49 57 L 46 62 L 43 58 Z" fill=#ccf5a8
+    path "M 21 30 Q 20 23 26 15 Q 35 3 49 5 L 58 10 L 65 20 L 65 33 L 61 44 L 53 48 L 41 46 L 29 50 L 20 45 L 17 38 Z" fill=wool stroke=#536b69/2
+    path "M 25 24 Q 29 16 39 12 L 48 10 L 58 16 L 62 26 L 59 40 L 52 45 L 43 41 L 31 40 Z" fill=#81968f
+    path "M 35 22 L 44 16 Q 52 16 56 23 L 56 27 L 60 30 L 56 32 L 55 36 L 50 40 L 44 40 L 36 35 Z" fill=#c88f73 stroke=#704f55/1.45
+    path "M 31 36 Q 34 29 34 24 Q 37 15 47 14 Q 53 15 56 21 L 50 20 L 45 24 L 41 30 L 39 38 L 34 43 L 31 42 Z" fill=#f7efd9 stroke=#b0b8a8/1
+    path "M 37 26 Q 40 20 47 17 M 33 39 Q 36 36 37 30" fill=none stroke=#fff6e0/1.4
+    path "M 49 26 L 55 25 L 55 27 L 51 28 Z" fill=#354941
+
+    path "M 47 23 Q 50 21 54 22" fill=none stroke=#7b605d/1.25
+    ellipse 49 30.8 2.9 1.3 fill=#dfab89
+    circle 53 26.3 1.05 fill=#c9ec9e
+    line 52 34 55 34 stroke=#96595a/1
+    path "M 25 28 Q 26 18 35 12 Q 47 4 55 12 M 23 31 L 22 40 L 26 47" fill=none stroke=#fff3d5/1.5
+    path "M 23 35 L 26 37 L 22 39 M 26 41 L 30 43 L 27 45" fill=none stroke=#91a789/1.1
+    path "M 70 37 L 74 107 L 70 112 L 67 107 L 67 40 Z" fill=#57454c stroke=#403846/1.5
+    path "M 69 46 L 71 104 M 70 71 L 73 77" fill=none stroke=#be9a69/1.7
+    path "M 71 26 L 81 35 L 77 46 L 70 50 L 63 44 L 60 35 Z" fill=#dfc18a stroke=#666b57/1.7
+    path "M 70 28 L 77 35 L 70 45 L 64 36 Z" fill=#9ed7a9 stroke=#4f827d/1.05
+    path "M 70 30 L 73 35 L 69 41 L 66 35 Z" fill=#e0f4bb
+    path "M 59 56 L 65 55 L 69 58 L 72 56 L 75 59 L 74 64 L 68 65 L 60 63 Z" fill=#d7cbb3 stroke=#776e64/1.4
+    path "M 68 58 L 72 56 L 75 59 L 74 62 L 70 63 Z" fill=#c88f73 stroke=#835c57/1
+
+    path "M 61 56 L 64 63 M 66 57 L 68 63 M 71 59 L 74 59" fill=none stroke=#f6dfb4/1.15
+
+@Sprite/mara
+size = [83,111]
+origin = [41,103]
+use_defs = eldoria_cast
+shapes:
+    ellipse 41 103 30 6 fill=#23314391
+    path "M 29 36 L 49 36 L 59 46 L 56 63 L 50 73 L 52 97 L 59 102 L 45 104 L 39 78 L 35 78 L 29 103 L 16 102 L 22 94 L 24 74 L 22 55 Z" fill=#46556a stroke=#293145/2.2
+    path "M 25 43 L 37 36 L 51 39 L 55 51 L 50 66 L 52 72 L 26 75 L 23 62 Z" fill=#a7655f stroke=#4c394e/1.7
+    path "M 31 44 L 36 43 L 34 55 L 32 67 L 27 68 L 28 53 Z" fill=#d49176
+    path "M 25 68 L 52 65 L 53 71 L 26 75 Z" fill=#624451 stroke=#433047/1.1
+    path "M 30 34 L 44 31 L 52 37 L 53 42 L 46 48 L 31 46 L 26 41 Z" fill=#d48e65 stroke=#704b54/1.6
+    path "M 28 18 Q 32 10 44 10 Q 54 11 56 22 L 55 27 L 58 30 L 53 34 L 49 39 L 41 40 L 32 35 L 27 29 Z" fill=skin stroke=#462e41/1.7
+    path "M 22 27 L 23 16 L 29 10 L 37 6 Q 50 4 57 13 L 60 18 L 53 16 L 48 19 L 43 16 L 39 23 L 33 24 L 29 33 L 22 32 Z" fill=hair stroke=#332639/1.8
+    path "M 24 18 Q 32 9 42 9 Q 50 9 55 13 M 33 17 L 39 13" fill=none stroke=#ae706e/1.55
+    path "M 25 28 L 31 30 L 28 42 L 21 49 L 18 44 L 22 36 Z" fill=#50354c stroke=#34283a/1.5
+    path "M 23 37 L 27 39 M 21 42 L 25 44" fill=none stroke=#c28573/1.2
+    path "M 49 24 L 54 23 L 53 26 L 50 27 Z" fill=#4b3942
+    path "M 48 21 L 54 22 M 50 31 L 54 30 M 48 35 L 52 35" fill=none stroke=#83545b/1.1
+    circle 51.5 24.5 0.85 fill=#d6d0a0
+    path "M 26 48 L 30 46 L 34 47 L 31 50 L 27 51 Z M 27 54 L 30 52 L 33 53 L 30 55 Z" fill=#efb39a
+    path "M 38 44 L 40 45 L 37 67 L 34 70 M 49 45 L 46 62" fill=none stroke=#d6a296/1.4
+    path "M 27 70 L 32 69 L 36 74 L 33 80 L 25 80 L 23 76 Z" fill=#b27f6a stroke=#5b4656/1.4
+    path "M 25 72 L 33 72 L 31 75 L 26 75 Z" fill=#d9a47d
+    path "M 25 82 L 30 82 L 27 96 L 23 100 L 22 96 Z M 43 81 L 47 79 L 49 95 L 53 100 L 48 101 Z" fill=#73808c
+    path "M 17 99 L 28 97 L 30 102 L 26 104 L 15 103 Z M 45 97 L 51 97 L 60 102 L 57 104 L 46 103 Z" fill=#926c58 stroke=#514050/1.4
+    path "M 25 39 L 22 44 L 24 45 L 29 39 M 34 34 Q 36 32 37 35" fill=none stroke=#cf977d/1.4
+    circle 35 34 1.35 fill=#ffe2a6
+    path "M 57 44 L 63 48 L 59 59 L 53 61 L 51 56 Z" fill=#c6806b stroke=#4c3b51/1.4
+    path "M 55 56 L 62 53 L 65 57 L 62 62 L 57 63 Z" fill=#e1a681 stroke=#805555/1.2
+
+    path "M 28 40 Q 38 45 49 42 M 34 45 L 44 45 L 48 43" fill=none stroke=#f6c08b/1.35
+    path "M 53 52 L 59 55 M 54 55 L 58 57" fill=none stroke=#f1b095/1.35
+    path "M 32 80 L 29 93 M 43 82 L 45 94" fill=none stroke=#33435a/1.45
+    path "M 19 100 L 26 99 M 49 99 L 54 100" fill=none stroke=#dcad7d/1.2
+    path "M 59 61 L 72 100 M 71 94 L 77 107 L 72 109 L 66 97 Z" fill=#957453 stroke=#463449/1.7
+
+@Sprite/mara/rowing
+size = [94,90]
+origin = [48,79]
+use_defs = eldoria_cast
+shapes:
+    path "M 34 51 L 49 48 L 68 55 L 72 66 L 82 68 L 84 75 L 70 79 L 60 69 L 40 74 L 25 67 Z" fill=#45566c stroke=#323348/1.8
+    path "M 44 49 L 53 44 L 62 49 L 64 61 L 51 67 L 36 65 L 29 57 Z" fill=#a96a62 stroke=#51394d/1.7
+    path "M 31 45 L 39 41 L 52 46 L 60 43 L 65 50 L 58 56 L 44 53 L 34 55 L 26 51 Z" fill=#d58d64 stroke=#774d54/1.35
+    path "M 34 26 Q 40 18 49 19 Q 58 21 61 28 L 61 34 L 64 37 L 60 41 L 54 46 L 43 43 L 36 39 Z" fill=skin stroke=#493147/1.7
+    path "M 29 35 L 28 25 L 33 20 L 35 15 L 45 13 Q 57 14 64 23 L 59 22 L 55 28 L 49 24 L 42 29 L 39 36 L 34 33 L 33 40 Z" fill=hair stroke=#3b2a41/1.7
+    path "M 33 25 Q 39 16 48 17 Q 54 17 59 22 M 41 24 L 46 21" fill=none stroke=#ad746f/1.6
+    path "M 32 34 L 39 35 L 34 53 L 27 57 L 23 54 L 28 46 Z" fill=#573a50 stroke=#3c2d43/1.45
+    path "M 30 40 L 34 42 M 27 48 L 31 49" fill=none stroke=#c48777/1.2
+
+    path "M 26 51 L 32 52 L 29 55 L 25 54 Z" fill=#d39871
+    circle 41 39 1.4 fill=#ffe2a6
+    path "M 54 31 L 60 30 L 59 33 L 56 34 Z" fill=#4c3946
+    path "M 57 39 L 60 38" fill=none stroke=#a65e60/1
+
+    path "M 54 28 L 59 28" fill=none stroke=#8b5a5f/1.15
+    circle 57.5 31.5 0.8 fill=#d6d0a0
+    path "M 31 49 Q 39 47 45 50 Q 55 53 61 47 M 39 56 L 45 56 L 50 58" fill=none stroke=#f2b58a/1.35
+    path "M 57 52 L 64 47 L 72 51 L 81 56 L 76 61 L 65 58 L 60 60 Z" fill=#bc7d6d stroke=#624653/1.55
+    path "M 77 54 L 83 55 L 87 60 L 81 64 L 75 60 Z" fill=#de9d83 stroke=#74505b/1.15
+
+    path "M 70 51 L 68 57 M 73 53 L 72 58 M 80 57 L 84 59 M 79 59 L 82 61" fill=none stroke=#edb093/1.15
+    path "M 38 67 L 53 63 L 62 65 M 65 69 L 69 73" fill=none stroke=#89949a/1.25
+    path "M 68 72 L 79 71 L 84 75 L 75 79 L 69 78 Z" fill=#a17964 stroke=#514052/1.3
+
+@Sprite/pyrope/gait
+size = [130,93]
+origin = [65,77]
+defs:
+    scales = linear(35 36 -> 108 73, #7a5360 0, #513649 0.44, #2c283b 1)
+    magma = linear(88 25 -> 118 65, #ffe2a2 0, #f68b5c 0.55, #c95452 1)
+shapes:
+    path "M 26 57 L 40 48 L 55 44 L 73 49 L 81 45 L 83 34 L 88 28 L 84 17 L 94 21 L 99 28 L 110 19 L 116 14 L 116 27 L 111 33 L 117 40 L 126 43 L 128 50 L 122 57 L 111 60 L 105 67 L 94 72 L 80 68 L 63 71 L 44 69 L 28 64 Z" fill=scales stroke=#261f31/2.5
+    path "M 31 56 L 44 48 L 54 48 L 60 53 L 45 58 L 35 59 Z M 53 51 L 64 50 L 71 53 L 62 58 L 52 59 L 45 57 Z M 67 53 L 78 52 L 83 55 L 77 61 L 65 62 L 61 58 Z" fill=#8c5e67 stroke=#4a364d/1
+    path "M 83 50 L 93 52 L 103 48 L 110 54 L 124 50 L 120 55 L 108 59 L 103 65 L 93 69 L 84 65 Z" fill=#9b594f stroke=#59354a/1.1
+    path "M 87 59 L 97 62 L 101 60 L 103 63 L 94 67 L 87 64 Z" fill=#d5805e
+
+    path "M 81 62 Q 86 68 94 70 M 88 58 L 92 59 L 97 57 M 99 54 L 103 53 L 108 54" fill=none stroke=#eb9a73/1.4
+    path "M 39 63 L 43 61 L 48 63 L 47 66 L 42 67 Z M 54 65 L 59 63 L 63 65 L 61 68 L 56 68 Z M 67 64 L 73 62 L 77 65 L 74 68 L 69 68 Z" fill=#936166 stroke=#4d354a/0.9
+    path "M 85 18 L 94 22 L 98 30 L 91 31 Z M 101 28 L 111 20 L 116 15 L 115 26 L 109 33 Z" fill=#925c58 stroke=#492e45/1
+    path "M 86 19 L 93 23 L 96 29 M 108 26 L 116 16" fill=none stroke=#ffc88b/1.6
+    path "M 93 36 L 97 31 L 105 32 L 113 37 L 109 41 L 101 40 L 93 41 Z" fill=#9a6b73 stroke=#513343/1.2
+    path "M 95 43 Q 100 37 107 42 L 109 45 Q 103 52 96 48 Z" fill=#291e30 stroke=#ea805d/1.7
+    path "M 97 44 Q 102 39 107 43 Q 107 48 102 49 Q 98 48 97 44 Z" fill=magma
+    ellipse 103 44.5 1.7 3 fill=#382331
+    circle 100.5 43.5 1.2 fill=#fff4bf
+    path "M 78 57 L 83 54 L 88 56 L 92 52 L 96 54 M 111 48 L 115 47 L 119 44 M 54 61 L 62 64 L 68 61" fill=none stroke=#ed865f/1.7
+    path "M 110 55 Q 116 56 123 53" fill=none stroke=#4c3347/1.6
+    circle 123 46 1.2 fill=#492a3c
+
+@Sprite/pyrope/hindleg
+size = [24,24]
+origin = [12,2]
+shapes:
+    path "M 2 6 L 7 0 L 18 2 L 22 8 L 18 16 L 15 22 L 7 23 L 3 17 Z" fill=#684455 stroke=#2d2337/1.6
+    path "M 4 8 L 9 3 L 17 4 L 17 8 L 12 11 L 7 14 L 5 12 Z" fill=#9a6269
+    path "M 8 14 L 13 11 L 15 13 L 11 17 L 9 20" fill=none stroke=#bf6e61/1
+
+@Sprite/pyrope/foreleg
+size = [19,24]
+origin = [9,2]
+shapes:
+    path "M 2 5 L 8 0 L 16 3 L 18 8 L 15 15 L 13 22 L 7 23 L 4 17 L 1 13 Z" fill=#553c50 stroke=#2d2337/1.6
+    path "M 4 6 L 8 3 L 14 5 L 14 8 L 9 11 L 5 14 L 3 11 Z" fill=#94616b
+    line 7 16 12 12 stroke=#b77469/1.1
+
+@Sprite/pyrope/shin
+size = [14,24]
+origin = [7,2]
+shapes:
+    path "M 2 2 L 7 0 L 13 3 L 12 11 L 10 17 L 11 22 L 6 24 L 3 21 L 2 14 L 0 8 Z" fill=#614355 stroke=#2d2337/1.4
+    path "M 3 5 L 7 3 L 9 6 L 6 10 L 6 16 L 3 14 Z" fill=#9a646b
+
+@Sprite/pyrope/paw
+size = [21,14]
+origin = [8,12]
+shapes:
+    path "M 3 5 L 8 1 L 12 3 L 14 7 L 19 8 L 20 10 L 17 12 H 4 L 1 10 Z" fill=#674454 stroke=#2a2336/1.45
+    path "M 4 6 L 8 3 L 11 5 L 11 8 L 6 9 L 3 8 Z" fill=#9a6168
+    path "M 12 9 L 16 10 L 18 9 M 10 10 L 12 11" fill=none stroke=#fbb983/1.1
+
+@Sprite/pyrope/wing
+size = [65,66]
+origin = [33,53]
+defs:
+    leather = linear(11 7 -> 49 57, #ee9d71 0, #aa4e57 0.52, #572f48 1)
+shapes:
+    path "M 26 58 L 15 38 L 4 28 L 1 8 L 18 11 L 28 21 L 40 9 L 61 2 L 57 15 L 49 28 L 43 37 L 41 50 L 31 59 Z" fill=leather stroke=#422b44/2.2
+    path "M 29 51 L 22 32 L 12 18 L 3 10 M 32 54 L 31 31 L 25 21 M 36 53 L 42 32 L 48 20 L 60 4" fill=none stroke=#ffd49c/1.8
+    path "M 8 23 Q 20 23 23 35 Q 30 26 37 32 Q 43 20 52 18" fill=none stroke=#ed856b/1.4
+
+    path "M 16 32 L 25 39 L 29 51 L 26 53 Z M 32 36 L 37 36 L 37 44 L 33 52 Z M 43 33 L 53 18 L 48 31 L 40 47 Z" fill=#ea916b88
+
+@Sprite/pyrope/tail
+size = [42,31]
+origin = [37,13]
+shapes:
+    path "M 40 6 L 41 14 Q 30 25 13 26 L 5 22 L 5 15 Q 20 16 29 7 L 37 4 Z" fill=#6b485a stroke=#382940/1.75
+    path "M 8 17 Q 21 20 32 10 L 37 8 M 20 17 L 22 21 M 28 13 L 31 16" fill=none stroke=#d2816b/1.45
+
+    path "M 12 23 Q 23 25 34 17" fill=none stroke=#9e6468/1.4
+
+@Sprite/pyrope/tail_tip
+size = [43,32]
+origin = [36,15]
+shapes:
+    path "M 39 11 L 41 19 L 33 23 Q 16 24 10 15 L 2 12 L 6 9 L 2 2 L 16 5 L 22 12 L 31 14 Z" fill=#744b57 stroke=#382940/1.75
+    path "M 4 4 L 15 6 L 21 12 L 13 15 L 6 10 Z" fill=#e98060 stroke=#6c394a/1.2
+    path "M 5 6 L 13 9 L 17 12 M 16 15 Q 24 20 34 17" fill=none stroke=#f5b27e/1.35
+
+@Sprite/elemental
+size = [174,181]
+origin = [87,164]
+defs:
+    flame = linear(0 19 -> 0 162, #ffe6a1 0, #ff9c65 0.39, #cf5363 0.72, #8a375a 1)
+    ember = linear(30 32 -> 120 169, #80525d 0, #4a344c 0.55, #292338 1)
+    core = radial(86 107 38, #ffefb6 0, #ffac69 0.26, #eb6762 0.60, #7e324c 1)
+shapes:
+    ellipse 87 168 74 10 fill=#1a132793
+    path "M 37 150 Q 19 134 30 110 L 14 117 L 2 99 L 9 78 L 19 93 L 28 94 L 38 72 Q 18 62 22 42 L 29 27 L 34 50 L 48 58 L 60 51 L 52 32 L 58 8 L 65 29 L 81 45 L 96 39 L 109 22 L 118 2 L 123 24 L 118 48 L 134 57 L 144 47 L 154 26 L 158 49 Q 158 62 141 72 L 148 94 L 161 88 L 166 74 L 172 92 L 170 108 L 155 119 L 143 117 L 139 130 Q 149 141 153 155 L 123 169 L 103 158 L 85 172 L 67 157 L 48 163 Z" fill=flame stroke=#803e56/2
+    path "M 47 147 L 41 130 L 49 114 L 41 108 L 33 112 L 20 110 L 12 101 L 15 93 L 28 100 L 42 89 L 47 73 L 66 55 L 74 63 L 84 55 L 101 58 L 113 52 L 129 68 L 135 89 L 147 99 L 162 92 L 162 106 L 151 111 L 136 108 L 128 115 L 133 131 L 128 150 L 111 156 L 96 149 L 86 159 L 73 149 L 58 156 Z" fill=ember stroke=#65354d/2.2
+
+    path "M 45 79 L 54 69 L 63 72 L 58 81 L 53 89 Z M 117 67 L 127 69 L 133 84 L 128 91 L 123 83 Z M 51 120 L 58 121 L 65 137 L 62 145 L 51 138 Z M 118 124 L 125 120 L 129 130 L 123 141 L 113 146 Z" fill=#87616c stroke=#3f2e45/1.3
+    path "M 43 94 L 36 101 L 21 105 L 15 101 M 128 95 L 137 103 L 149 105 L 158 99 M 62 150 L 72 154 L 79 151" fill=none stroke=#f4a180/1.4
+    path "M 74 83 L 84 77 L 103 81 L 116 96 L 113 116 L 104 134 L 86 144 L 70 136 L 60 118 L 58 104 L 62 92 Z" fill=#703e51 stroke=#34273b/2.2
+    path "M 84 83 L 104 90 L 111 104 L 106 121 L 89 134 L 75 129 L 66 112 L 70 96 Z" fill=core stroke=#ff8f63/1.6
+    path "M 79 111 L 90 95 L 97 105 L 95 113 L 87 124 Z" fill=#ffedaf
+
+    path "M 88 90 L 97 94 L 104 104 L 101 114 M 74 103 L 71 112 L 77 123 L 84 129" fill=none stroke=#ffce87/1.45
+    path "M 60 77 L 62 67 L 75 65 L 87 53 L 101 64 L 116 60 L 122 74 L 113 86 L 99 89 L 88 84 L 76 88 L 64 85 Z" fill=#413047 stroke=#a75860/1.5
+    path "M 61 70 L 75 68 L 86 58 L 91 62 L 78 72 L 71 78 L 63 78 Z M 94 65 L 102 68 L 113 65 L 119 70 L 113 77 L 103 75 Z" fill=#a56a68
+    path "M 65 75 L 80 74 L 84 81 L 73 83 Z M 97 79 L 105 74 L 116 71 L 112 80 L 102 84 Z" fill=#ffecae
+    path "M 49 81 L 56 92 L 49 104 L 42 106 L 30 113 M 124 78 L 120 92 L 129 101 L 147 106 M 49 126 L 58 126 L 68 138 L 79 141 M 115 132 L 124 125 L 133 130" fill=none stroke=#ec8368/2.2
+    path "M 22 54 L 35 67 L 47 68 M 61 24 L 66 39 L 76 47 M 111 45 L 120 28 L 119 17 M 135 68 L 149 54 M 24 97 L 17 90 M 150 99 L 164 87" fill=none stroke=#fff0ac/2.3
+    path "M 39 149 L 51 139 L 62 142 L 66 153 L 53 162 L 42 159 Z M 99 153 L 111 145 L 123 149 L 130 159 L 120 167 L 106 166 Z" fill=#443147 stroke=#c56c63/1.5
+
+@Sprite/briar_wisp
+size = [148,137]
+origin = [74,115]
+defs:
+    bark = linear(45 4 -> 98 116, #94778f 0, #534258 0.57, #30283f 1)
+    mist = radial(78 72 61, #ac8bc689 0, #9f7cbc22 0.55, #a378bc00 1)
+shapes:
+    ellipse 75 117 57 10 fill=#221a3391
+    circle 78 72 61 fill=mist
+    path "M 53 111 L 45 99 L 27 89 L 15 87 L 8 74 L 25 80 L 39 70 L 27 64 L 21 48 L 34 52 L 30 32 L 41 37 L 46 16 L 55 27 L 62 17 L 65 2 L 76 15 L 83 27 L 93 20 L 106 12 L 102 31 L 115 27 L 113 43 L 132 38 L 119 60 L 139 61 L 129 79 L 141 82 L 124 92 L 111 89 L 98 111 L 83 103 L 72 123 L 65 106 Z" fill=bark stroke=#40314b/2
+
+    path "M 21 81 L 35 77 L 45 73 L 41 84 L 33 88 Z M 35 38 L 43 44 L 46 54 L 40 57 Z M 51 24 L 60 31 L 68 22 L 65 41 L 60 42 Z M 74 17 L 81 31 L 86 34 L 80 40 L 74 34 Z M 105 43 L 112 34 L 110 49 L 117 46 L 110 56 Z M 104 94 L 111 85 L 120 83 L 118 89 L 109 93 L 100 105 Z" fill=#a2859b
+    path "M 42 91 L 54 100 L 56 105 M 62 103 L 70 113 L 72 106 M 115 66 L 126 64 L 132 66" fill=none stroke=#9f799b/1.35
+    path "M 43 77 L 46 63 L 58 58 L 51 44 L 70 49 L 80 37 L 91 52 L 108 48 L 102 63 L 114 74 L 104 91 L 93 94 L 85 106 L 76 94 L 65 100 L 60 89 L 46 86 Z" fill=#302335 stroke=#855e83/1.8
+    path "M 55 73 Q 69 57 89 64 L 102 72 Q 90 86 76 86 Q 62 84 55 73 Z" fill=#e4b9dd stroke=#9c6eab/2
+    path "M 73 71 L 82 66 L 89 72 L 83 82 L 76 80 Z" fill=#6c487e
+    ellipse 81 74 2 6.1 fill=#2f253d
+    circle 78 70.5 1.9 fill=#fff0dc
+
+    path "M 60 73 Q 67 68 73 68 M 91 74 L 96 72" fill=none stroke=#fff0e2/1.3
+    path "M 63 62 Q 73 57 82 60 L 90 62 M 73 89 Q 79 92 84 88" fill=none stroke=#8f638a/1.6
+    path "M 49 81 L 62 90 L 70 88 L 77 95 L 87 91 L 96 95 L 105 85 M 43 45 L 43 58 L 55 66 M 89 52 L 97 39 L 101 27 M 110 79 L 119 71 L 127 68" fill=none stroke=#be87a8/1.7
+    path "M 17 94 L 24 90 M 119 102 L 130 97 M 45 104 L 38 111" fill=none stroke=#bd95ce/2
+
+@Sprite/sunskip
+size = [110,105]
+origin = [57,99]
+defs:
+    fur = linear(35 34 -> 85 92, #f5d68c 0, #d99e58 0.53, #a46853 1)
+    leaf = linear(23 8 -> 68 47, #d0de98 0, #849c71 0.48, #426a65 1)
+    cream = linear(65 56 -> 69 96, #fff1cc 0, #e6b98b 1)
+shapes:
+    path "M 38 71 Q 20 65 9 75 L 4 69 Q 6 58 19 56 L 12 51 Q 32 46 44 63 L 50 73 Z" fill=leaf stroke=#3e424c/2
+    path "M 10 70 Q 21 60 36 65 M 17 57 Q 26 58 30 63" fill=none stroke=#c0d19a/1.5
+    path "M 44 82 Q 41 82 34 86 L 27 93 Q 28 97 34 97 H 43 L 53 90 Z M 76 84 Q 81 86 87 92 Q 89 97 82 97 H 71 L 66 90 Z" fill=#a97664 stroke=#563b45/1.8
+    path "M 53 44 Q 43 35 35 31 Q 26 25 23 8 Q 39 10 51 22 Q 57 31 59 40 Z" fill=leaf stroke=#3e424c/2.1
+    path "M 60 40 Q 55 27 60 17 Q 66 7 77 3 Q 79 14 76 25 Q 72 33 70 42 Z" fill=leaf stroke=#3e424c/2.1
+    path "M 51 34 Q 43 20 30 14 M 64 33 Q 67 17 74 9" fill=none stroke=#d6e6a2/1.6
+    path "M 35 61 Q 41 51 53 48 Q 58 37 67 34 Q 80 31 87 41 L 91 51 L 102 57 Q 107 60 104 65 L 97 70 Q 94 80 84 85 L 73 92 Q 58 98 43 92 Q 29 87 31 75 Z" fill=fur stroke=#553845/2.3
+    path "M 35 64 Q 41 54 53 53 Q 44 59 41 69 L 36 73 Z M 58 48 Q 61 39 68 38 Q 78 35 83 41 L 74 40 L 70 43 Z" fill=#ffe1a0
+    path "M 82 58 Q 89 53 95 55 L 103 59 Q 103 66 95 68 Q 94 76 83 81 L 72 88 Q 65 94 54 90 Q 50 87 52 81 Q 56 74 64 73 L 72 70 Q 75 63 82 58 Z" fill=cream
+    path "M 38 72 Q 44 67 49 70 M 40 76 Q 45 73 47 74 M 57 59 Q 60 56 64 57" fill=none stroke=#af7358/1.5
+    path "M 71 53 Q 76 47 82 52" fill=none stroke=#503440/2.4
+    path "M 73 46 Q 77 44 81 46" fill=none stroke=#995d54/1.3
+    ellipse 76 59 4.7 2.2 fill=#e6a18a
+    path "M 97 58 Q 101 56 104 59 L 103 63 Q 100 64 98 62 Z" fill=#5a3946
+    path "M 84 66 Q 89 69 94 64" fill=none stroke=#734653/1.75
+    path "M 45 79 Q 51 80 53 86 L 51 94 Q 48 99 39 99 Q 34 98 35 94 L 39 89 L 40 83 Z" fill=fur stroke=#553845/1.8
+    path "M 71 79 Q 77 80 79 86 L 86 91 Q 88 96 81 99 H 68 Q 63 97 64 93 L 68 88 Z" fill=cream stroke=#553845/1.8
+    path "M 40 95 L 42 92 M 71 96 L 73 93 M 77 96 L 79 94" fill=none stroke=#a67b6c/1.2
+
+@Sprite/sunskip/chirp
+size = [110,105]
+origin = [57,99]
+shapes:
+    path "M 83 65 Q 89 67 95 63 Q 94 72 89 73 Q 85 72 83 65 Z" fill=#653c4c stroke=#613b49/0.9
+    path "M 86 70 Q 90 68 92 70 Q 89 73 86 70 Z" fill=#e49886
+
+@Sprite/bellcap
+size = [112,108]
+origin = [56,101]
+defs:
+    cap = linear(22 15 -> 90 67, #efa577 0, #c6745e 0.48, #823f51 1)
+    stem = linear(34 47 -> 74 96, #f8dfb4 0, #dcc198 0.52, #a98273 1)
+    frill = linear(38 67 -> 77 91, #cbda9e 0, #8da875 0.46, #456c65 1)
+shapes:
+    path "M 36 83 Q 44 81 51 89 L 52 98 Q 48 103 32 101 Q 26 100 26 96 Q 27 90 36 83 Z M 65 86 Q 75 85 83 93 Q 86 98 81 101 Q 68 104 61 100 L 60 93 Z" fill=stem stroke=#513948/2
+    path "M 32 97 Q 34 94 37 94 M 69 99 Q 70 96 77 96" fill=none stroke=#a77e6b/1.4
+    path "M 39 42 Q 52 37 70 45 Q 83 51 83 64 L 87 68 L 82 73 Q 83 84 73 91 Q 58 98 42 89 Q 27 82 28 69 Q 28 54 39 42 Z" fill=stem stroke=#553c48/2.1
+    path "M 31 68 Q 35 75 47 77 Q 59 80 70 76 Q 78 73 85 75 L 91 81 L 82 82 L 83 89 L 72 87 L 67 93 L 60 87 L 50 95 L 44 88 L 34 90 L 34 84 L 25 85 L 29 78 L 22 74 Z" fill=frill stroke=#465155/1.9
+    path "M 31 77 Q 42 83 53 82 Q 65 83 78 77 M 49 89 L 55 84 M 73 85 L 77 81" fill=none stroke=#d0dda1/1.4
+    path "M 10 50 Q 19 40 29 25 Q 39 9 58 8 Q 78 7 90 22 Q 98 31 99 41 L 108 48 Q 109 55 102 60 Q 89 67 75 64 Q 58 59 42 63 Q 26 67 11 62 Q 3 60 10 50 Z" fill=cap stroke=#533646/2.4
+    path "M 10 55 Q 29 47 45 48 Q 71 44 88 51 Q 100 54 106 49 L 105 55 Q 94 65 76 61 Q 58 57 43 61 Q 25 65 12 60 Z" fill=#99535a stroke=#663b4a/1.3
+    path "M 17 57 Q 30 53 38 54 L 34 59 M 43 59 L 48 52 M 58 56 L 60 51 M 77 58 L 74 52 M 89 59 L 85 55" fill=none stroke=#d7937c/1.25
+    path "M 31 26 Q 42 13 56 12 Q 69 11 76 16 Q 56 13 41 25 L 35 31 Z" fill=#ffc399
+    path "M 39 31 Q 43 23 51 25 Q 55 30 50 34 Q 42 40 38 36 Z M 60 18 Q 67 15 71 19 Q 74 24 68 26 Q 61 26 60 22 Z M 81 32 Q 84 29 89 32 Q 93 37 89 40 Q 83 40 81 37 Z M 59 41 Q 59 37 65 37 Q 69 39 67 43 Q 62 45 59 41 Z" fill=#f4d2a8 stroke=#b87665/1.15
+    path "M 55 67 Q 58 63 63 65 M 72 64 Q 76 61 79 64" fill=none stroke=#714651/1.65
+    ellipse 60 68 1.9 2.8 fill=#553746
+    ellipse 76 67.1 1.7 2.6 fill=#553746
+    circle 60.7 67.2 0.85 fill=#fbe4a1
+    circle 76.6 66.4 0.75 fill=#fbe4a1
+    ellipse 53 72 4 1.8 fill=#e5a08a
+    path "M 65 72 Q 70 76 75 71" fill=none stroke=#754751/1.7
+
+@Sprite/bellcap/chirp
+size = [112,108]
+origin = [56,101]
+shapes:
+    path "M 64 71 Q 70 74 76 70 Q 75 78 70 79 Q 66 78 64 71 Z" fill=#653c4c stroke=#613b49/0.9
+    path "M 68 76 Q 71 74 74 75 Q 72 79 68 76 Z" fill=#e49886

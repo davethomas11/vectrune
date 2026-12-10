@@ -1,0 +1,303 @@
+@Logic/eldoria
+state:
+    max_hp = 40
+    max_focus = 3
+    bind_threshold = 12
+    encounter = "elemental"
+    entry_ticks = 0
+    entry_midpoint = 12
+    encounters = {
+        "sunskip": {
+            "name":"SUNSKIP", "sprite":"sunskip", "scale":1.62, "hp":21,
+            "music":"eldoria_sunskip", "slots":3, "floor_hp":0, "sparring":true,
+            "intro":"The Sunskip has your wick. Try Strike, then Guard.",
+            "moves":[
+                ["Skip Kick",4,"dash",14,"The Sunskip plants both paws for a kick."],
+                ["Clover Cartwheel",10,"dash",19,"The Sunskip takes a running start."],
+                ["Happy Hop",0,"rest",14,"The Sunskip bounces in place. Rowan has an opening."]
+            ]
+        },
+        "bellcap": {
+            "name":"BELLCAP", "sprite":"bellcap", "scale":1.56, "hp":19,
+            "music":"eldoria_sunskip", "slots":3, "floor_hp":0, "sparring":true,
+            "intro":"This sparring partner guards the little bridge.",
+            "moves":[
+                ["Cap Tap",4,"dash",14,"The Bellcap lowers its cap for a tap."],
+                ["Double Stomp",9,"dash",19,"The Bellcap raises both feet."],
+                ["Little Bow",0,"rest",14,"The Bellcap bows. Rowan has an opening."]
+            ]
+        },
+        "runner": {
+            "name":"SUNSKIP RUNNER", "sprite":"sunskip", "scale":1.48, "hp":18,
+            "music":"eldoria_sunskip", "slots":3, "floor_hp":0, "sparring":true,
+            "intro":"Use Ice Chains from the frost scroll. It costs 1 focus.",
+            "moves":[
+                ["Quick Hop",5,"dash",14,"The Sunskip runner springs forward."],
+                ["Leaf Roll",8,"dash",19,"Its tail flicks before a roll."],
+                ["Watch and Wait",0,"rest",14,"The runner hesitates. Rowan has an opening."]
+            ]
+        },
+        "briar": {
+            "name":"BRIAR WISP", "sprite":"briar_wisp", "scale":1.56, "hp":31,
+            "music":"eldoria_duel", "slots":4, "floor_hp":0, "sparring":false,
+            "intro":"Read the wisp's next attack. The Bloom can heal Rowan once.",
+            "moves":[
+                ["Needle Lunge",7,"dash",14,"The wisp draws its thorns into a point."],
+                ["Briar Pulse",14,"surge",21,"Violet light builds inside the wisp."],
+                ["Drawing Sap",0,"rest",14,"The wisp draws sap. Rowan has an opening."]
+            ]
+        },
+        "elemental": {
+            "name":"FIRE ELEMENTAL", "sprite":"elemental", "scale":1.58, "hp":39,
+            "music":"eldoria_duel", "slots":5, "floor_hp":1, "sparring":false,
+            "intro":"Weaken the elemental, then use the Book to bind him.",
+            "moves":[
+                ["Cinder Claw",7,"dash",14,"The elemental coils for a lunge."],
+                ["Inferno Blast",17,"surge",21,"The elemental draws flame into its core."],
+                ["Cooling Embers",0,"rest",14,"The elemental's embers cool. Rowan has an opening."]
+            ]
+        }
+    }
+    hp = 40
+    focus = 3
+    enemy_hp = 39
+    bloom_ready = false
+    round = 1
+    selected = 0
+    direction_held = false
+    turn = "player"
+    turn_timer = 0
+    hero_move = ""
+    defending = false
+    battle_note = ""
+    enemy_intent = ""
+    enemy_damage = 0
+    enemy_style = "dash"
+    enemy_cue = ""
+    windup_ticks = 14
+    effect = ""
+    effect_ticks = 0
+    damage_number = ""
+
+action queue_battle(kind):
+    encounter = kind
+    mode = "battle_entry"
+    entry_ticks = 0
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    sound.play "eldoria_battle_rush"
+    sound.play "eldoria_battle_chime"
+    call refresh_stage
+
+action tick_battle_entry:
+    entry_ticks += 1
+    if entry_ticks == entry_midpoint:
+        call begin_battle encounter
+        mode = "battle_entry"
+    else if entry_ticks >= entry_midpoint*2:
+        mode = "battle"
+
+action begin_battle(kind):
+    encounter = kind
+    let enemy = encounters[encounter]
+    mode = "battle"
+    call play_theme enemy.music, 0.35
+    hp = max_hp
+    focus = max_focus
+    enemy_hp = enemy.hp
+    bloom_ready = met_elara
+    round = 1
+    selected = 0
+    direction_held = false
+    turn = "player"
+    turn_timer = 0
+    hero_move = ""
+    defending = false
+    effect = ""
+    effect_ticks = 0
+    battle_note = enemy.intro
+    call read_intent
+    call refresh_stage
+
+action read_intent:
+    let enemy = encounters[encounter]
+    let move = enemy.moves[(round-1)%enemy.moves.length]
+    enemy_intent = move[0]
+    enemy_damage = move[1]
+    enemy_style = move[2]
+    windup_ticks = move[3]
+    enemy_cue = move[4]
+
+action strike:
+    call choose 0
+
+action ice_chains:
+    call choose 1
+
+action guard:
+    call choose 2
+
+action use_bloom:
+    call choose 3
+
+action bind_pyrope:
+    call choose 4
+
+action choose(slot):
+    let enemy = encounters[encounter]
+    stop when mode != "battle" || turn != "player" || slot < 0 || slot >= enemy.slots
+    selected = slot
+    defending = false
+    if slot == 0:
+        hero_move = "slash"
+        battle_note = "Rowan draws their blade."
+    else if slot == 1:
+        if !ice_known:
+            call duel_note "Find a frost scroll to learn Ice Chains."
+            stop
+        if focus < 1:
+            call duel_note "Ice Chains need 1 focus. Guard restores focus."
+            stop
+        focus -= 1
+        hero_move = "ice"
+        sound.play "eldoria_frost_cast"
+        battle_note = "Rowan gathers frost between their fingers."
+    else if slot == 2:
+        hero_move = "guard"
+        defending = true
+        focus = min(max_focus,focus+1)
+        effect = "guard"
+        effect_ticks = 14
+        battle_note = "Rowan raises their shield and restores 1 focus, up to 3."
+    else if slot == 4:
+        if enemy_hp > bind_threshold:
+            call duel_note "The Book of Binding needs the elemental at 12 HP or less."
+            stop
+        if focus < 1:
+            call duel_note "Binding needs 1 focus. Guard restores focus."
+            stop
+        focus -= 1
+        bound_pyrope = true
+        sound.play "eldoria_binding"
+        call play_field_theme 1
+        effect = ""
+        effect_ticks = 0
+        call open_dialogue binding_lines, "bound"
+        stop
+    else:
+        if !bloom_ready:
+            call duel_note "The Bloom is spent for this duel."
+            stop
+        if hp == max_hp:
+            call duel_note "Save the Bloom for when you are hurt."
+            stop
+        let healed = min(max_hp-hp,16)
+        hero_move = "heal"
+        sound.play "eldoria_bloom_chime"
+        hp += healed
+        bloom_ready = false
+        effect = "heal"
+        effect_ticks = 16
+        damage_number = "+"+healed
+        battle_note = "The Bloom of Eldoria restores "+healed+" HP."
+    turn = "hero"
+    turn_timer = 16
+    call refresh_stage
+
+action duel_note(note):
+    battle_note = note
+    call refresh_stage
+
+action hit_enemy(damage, kind):
+    let enemy = encounters[encounter]
+    let dealt = min(damage,enemy_hp-enemy.floor_hp)
+    enemy_hp -= dealt
+    damage_number = "-"+dealt
+    effect = kind
+    effect_ticks = 16
+
+action tick_battle(input):
+    let backwards = input.left || input.up
+    let forwards = input.right || input.down
+    if turn == "player" && !direction_held:
+        let enemy = encounters[encounter]
+        selected = clamp(selected + (forwards ? 1 : 0) - (backwards ? 1 : 0),0,enemy.slots-1)
+    direction_held = backwards || forwards
+    if effect_ticks > 0:
+        effect_ticks -= 1
+    stop when turn == "player"
+    turn_timer -= 1
+    if turn == "hero" && turn_timer == 8:
+        if hero_move == "slash":
+            call hit_enemy 7, "slash"
+            sound.play "eldoria_blade_hit"
+            battle_note = "Rowan lands a sword strike."
+        if hero_move == "ice":
+            call hit_enemy 11, "ice"
+            sound.play "eldoria_frost_impact"
+            battle_note = "Ice Chains strike through the target."
+    stop when turn_timer > 0
+    if turn == "hero":
+        if enemy_hp == 0:
+            turn = "victory"
+            turn_timer = 15
+            let enemy = encounters[encounter]
+            battle_note = enemy.sparring ? "The sparring partner yields." : "The wisp's light goes out."
+        else:
+            turn = "windup"
+            turn_timer = windup_ticks
+            if enemy_damage > 0:
+                battle_note = enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+        stop
+    if turn == "windup":
+        call enemy_turn
+        stop
+    if turn == "victory":
+        call finish_encounter
+        stop
+    if hp == 0:
+        mode = "defeat"
+        current_score = ""
+        music.stop()
+        stop
+    round += 1
+    turn = "player"
+    hero_move = ""
+    call read_intent
+    if encounter == "sunskip" && round == 2:
+        battle_note = "Read NEXT. Guard softens Clover Cartwheel and restores focus."
+    if encounter == "sunskip" && round == 3:
+        battle_note = "Happy Hop does no damage. Use the opening to attack."
+
+action enemy_turn:
+    let enemy = encounters[encounter]
+    turn = "recover"
+    turn_timer = 18
+    if enemy_damage == 0:
+        battle_note = enemy_cue
+        stop
+    let damage = defending ? floor(enemy_damage*0.3) : enemy_damage
+    let dealt = min(damage,max(0,hp-(enemy.sparring ? 1 : 0)))
+    hp -= dealt
+    damage_number = "-"+dealt
+    effect = defending ? "block" : enemy_style == "surge" ? "inferno" : "claw"
+    effect_ticks = 16
+    battle_note = enemy_intent+" deals "+dealt+" damage."
+
+action finish_encounter:
+    call play_field_theme 0.7
+    if encounter == "sunskip":
+        sunskip_cleared = true
+        call open_dialogue sunskip_clear_lines, "field"
+    else if encounter == "bellcap":
+        bellcap_cleared = true
+        call open_dialogue bellcap_clear_lines, "field"
+    else if encounter == "runner":
+        runner_cleared = true
+        call open_dialogue runner_clear_lines, "field"
+    else:
+        briar_cleared = true
+        call open_dialogue briar_clear_lines, "field"

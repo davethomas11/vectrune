@@ -1,0 +1,117 @@
+@Logic/eldoria
+state:
+    tower_lines = [
+        ["", "Rowan trims the stair lamp. Two voices carry down from", "the tower chamber above."],
+        ["WARLOCK VALE", "Reedbank has lost the west bank. I watched the lamps", "go dark one at a time, all the way down to the river."],
+        ["WARLOCK SEREN", "Yesterday it took the flames. Tonight it took the fresh", "ones we lit. Something is feeding."],
+        ["WARLOCK VALE", "The ferry's still out. Do we send someone?"],
+        ["WARLOCK SEREN", "Close the tower until dawn. If evil has found the river,", "we need our wards in place before it finds us."],
+        ["ROWAN", "I tend the lamps on that landing. Mara's out there now."],
+        ["WARLOCK VALE", "And the Book of Binding?"],
+        ["WARLOCK SEREN", "Leave it on the table. It can call a flame and hold it,", "but it was made for things that fight back."]
+    ]
+    cabin_lines = [
+        ["", "Rowan sets the stolen book down beside the oil flask.", "Outside the cabin window, the lights on the dock flicker."],
+        ["ROWAN", "That's the last light on our side."],
+        ["ROWAN", "Mara’s still on the river. Take the book.", "I must check on her."]
+    ]
+    ferry_arrival_lines = [
+        ["", "An oar knocks against the landing twice."],
+        ["ROWAN", "Mara. Thank the stars."]
+    ]
+    mara_lines = [
+        ["MARA", "Two knocks. That means I've still got both oars."],
+        ["ROWAN", "I saw the last lamp go out from the cabin. How did", "you find the landing in that fog?"],
+        ["MARA", "I slow down. I count the strokes. The river's still here", "in the dark, Rowan. So am I."],
+        ["ROWAN", "They say the Sword of Light can burn through anything.", "The trials start in the Forest of Whispers."],
+        ["MARA", "Then take your lantern. Wedge the wick under the latch,", "or you'll lose it the first time you run."],
+        ["ROWAN", "One lamp on the landing. That's all I need at first."],
+        ["MARA", "All right. I'll listen for you on the way back."]
+    ]
+    dock_lantern_lines = [
+        ["", "Fresh oil in the bowl. The wick hasn't caught."],
+        ["ROWAN", "I used to see this one from halfway across."]
+    ]
+    cairn_lines = [
+        ["WAYSTONE", "For the lampkeepers who carried a light between towns.", "Leave a wick if you have one to spare."],
+        ["ROWAN", "Mara always left two. One for whoever came next,", "and one for whoever thought nobody was coming."]
+    ]
+    sunskip_lines = [
+        ["", "A round little creature bounces across the path with a", "strip of white wick sticking out of its mouth."],
+        ["ROWAN", "Well. That lasted all the way to the first bend."],
+        ["", "The Sunskip sets the wick down and stamps twice.", "Its friends shuffle back into the clover to watch."],
+        ["ROWAN", "A round of sparring, then. Easy does it."]
+    ]
+    sunskip_clear_lines = [
+        ["SUNSKIP", "Chrrp! Chrrp! Chree!"],
+        ["", "The Sunskip rolls onto its back, chirps, and nudges the", "wick toward Rowan. The clover erupts in tiny cheers."],
+        ["ROWAN", "Good match. Next time you can borrow the whole lantern."]
+    ]
+    bellcap_lines = [
+        ["", "A Bellcap drums its little feet on the bridge planks."],
+        ["ROWAN", "All right, another bout. Then I need the path."]
+    ]
+    bellcap_clear_lines = [
+        ["BELLCAP", "Mrrp-mrrp! Tok-tok-tok!"],
+        ["", "The Bellcap scoots off the bridge. Beyond it, something", "pale is caught beneath the old lamp-tender's marker."]
+    ]
+    frost_scroll_lines = [
+        ["", "Frost clings to the scroll even in the afternoon sun."],
+        ["ROWAN", "Ice Chains. Draw the links, then pull the spell tight."],
+        ["", "Rowan learns Ice Chains. In battle, it costs 1 focus."]
+    ]
+    runner_lines = [
+        ["", "The meadow Sunskip's friend darts out, tail whistling."],
+        ["ROWAN", "One last bout. Let's see if I can shape those chains."]
+    ]
+    runner_clear_lines = [
+        ["SUNSKIP", "Chrrp! Fffft!"],
+        ["", "The Sunskip sneezes a speck of frost and scampers home.", "A pale figure waits where the alder path opens up."]
+    ]
+    hollow_marker_lines = [
+        ["", "A faded ferry ribbon is tied to a blackthorn branch.", "In the quiet, even the sound of cloth seems too loud."],
+        ["ROWAN", "Mara ties one of these whenever she's found a safe bank.", "I wonder how long this one's been here."]
+    ]
+    briar_lines = [
+        ["", "The little chirps from the clearing have fallen away."],
+        ["", "A thorny shape detaches from the roots. Its pale eye", "follows the lantern as Rowan lifts it."],
+        ["ROWAN", "That one's watching my hands."]
+    ]
+    briar_clear_lines = [
+        ["", "The Briar Wisp unravels into dry needles. Beyond it,", "the marks in the stone give off a dull red light."],
+        ["ROWAN", "The Stone Door. All right, Elara. I made it."]
+    ]
+    elara_lines = [
+        ["ELARA", "You have oil on your sleeves, traveler. Most people", "bring a clean cloak to the magic trials."],
+        ["ROWAN", "I keep the ferry lanterns at Reedbank. Something in", "the fog put every flame out. It won't let us relight them."],
+        ["ELARA", "And you think the Sword of Light can bring them back."],
+        ["ROWAN", "My sister is still rowing the ferry by ear."],
+        ["ELARA", "Take this Bloom. It will mend you once in a fight.", "It opens again when the danger has passed."],
+        ["ELARA", "Follow the blackthorns into Lantern Hollow. The Stone", "Door beyond it stands between you and the first trial."],
+        ["ELARA", "You can bring fire to it. Think carefully about what", "you ask the fire to give up."]
+    ]
+    crossing_lines = [
+        ["STONE DOOR", "Heat the seal and the way shall open."],
+        ["ROWAN", "The Book of Binding has a calling spell.", "There has to be something on the other end that answers."],
+        ["ROWAN", "A little fire. That's all I need."],
+        ["FIRE ELEMENTAL", "A low growl. The frost melts in a ring around its feet."]
+    ]
+    binding_lines = [
+        ["ROWAN", "Hold."],
+        ["", "The chain tightens. Flames settle into black scales, and", "a ruby-colored eye opens in the dark."],
+        ["ROWAN", "Pyrope. Like the red stone in Mara's ring."],
+        ["", "Rowan recoils from the heat. Pyrope recoils from the raised hand."],
+        ["ROWAN", "I only needed enough fire to open the door."],
+        ["", "Rowan lowers the book. The chain stays."]
+    ]
+    camp_lines = [
+        ["", "Rowan sets the cold lantern down between them."],
+        ["ROWAN", "My sister used to leave hers in the window when I was late."],
+        ["", "Pyrope looks at the lantern, then at Rowan. He breathes", "a flame so small it scarcely bends the wick."],
+        ["ROWAN", "I didn't ask you to do that."],
+        ["", "Pyrope settles near the lantern. Rowan leaves a space beside him."]
+    ]
+    threshold_lines = [
+        ["", "Pyrope presses one claw to the seal. The Stone Door exhales warm air", "that smells of honey. Wings stir on the far side."],
+        ["ROWAN", "All right. Let's see what's down there."]
+    ]

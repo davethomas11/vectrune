@@ -1,0 +1,254 @@
+@Sprite/reedbank_overlook
+size = [1100,540]
+origin = [0,0]
+defs:
+    sky = linear(0 0 -> 0 211, #1b213b 0, #53566c 0.58, #ad8790 1)
+    water = linear(0 270 -> 0 540, #46566d 0, #283850 0.63, #19263d 1)
+    bank = linear(0 104 -> 0 408, #3a4b57 0, #56635e 0.65, #4a525c 1)
+shapes:
+    rect 0 0 1100 540 fill=sky
+    circle 181 79 37 fill=#f6c8a5 opacity=0.45
+    path "M 0 139 L 107 97 L 163 116 L 234 77 L 303 101 L 363 82 L 458 108 L 535 63 L 602 103 L 671 84 L 744 91 L 797 47 L 873 84 L 947 70 L 1010 102 L 1100 88 V 214 H 0 Z" fill=#3b435d
+    path "M 0 175 Q 117 124 264 172 T 521 161 Q 688 91 848 141 T 1100 114 V 341 H 0 Z" fill=#303d54
+    path "M 0 171 Q 167 146 322 166 T 610 152 Q 803 100 1100 122 L 1100 326 Q 971 287 836 314 Q 671 360 542 340 Q 355 319 257 359 Q 132 393 0 311 Z" fill=bank
+    path "M 0 309 Q 137 389 257 355 Q 365 317 542 337 Q 666 358 836 309 Q 986 282 1100 325 V 540 H 0 Z" fill=water
+    path "M 0 322 Q 133 390 257 363 Q 359 326 548 347 Q 674 369 840 320 Q 974 293 1100 335 M 32 411 Q 114 442 203 424 L 276 405 M 359 373 Q 483 358 591 381 M 683 421 Q 784 406 859 383 T 1050 377 M 431 494 Q 553 465 653 481" fill=none stroke=#a0a7b533/3
+    path "M 0 238 Q 105 252 206 259 Q 356 292 471 233 Q 591 201 668 251 Q 762 286 849 240 L 1030 211 M 131 251 L 158 325 M 330 262 L 330 345 M 589 218 L 604 322 M 779 255 L 824 310" fill=none stroke=#91816c/12
+    path "M 0 238 Q 105 252 206 259 Q 356 292 471 233 Q 591 201 668 251 Q 762 286 849 240 L 1030 211 M 131 251 L 158 325 M 330 262 L 330 345 M 589 218 L 604 322 M 779 255 L 824 310" fill=none stroke=#c59f7d6a/3
+    path "M 158 323 L 200 391 L 199 435 L 223 431 L 229 389 L 187 314 Z M 329 344 L 347 399 L 371 397 L 353 338 Z M 605 321 L 606 383 L 628 387 L 629 323 Z M 827 307 L 861 357 L 884 349 L 850 302 Z" fill=#796266 stroke=#504555/2.4
+    path "M 172 325 L 212 395 L 210 424 M 341 344 L 357 395 M 618 326 L 618 378 M 840 311 L 869 349" fill=none stroke=#b09080/2
+    path "M 54 381 L 79 367 L 116 377 L 130 391 L 91 394 Z M 646 406 L 677 387 L 727 386 L 713 404 L 678 415 Z" fill=#4d5369 stroke=#2d3950/2
+    path "M 0 192 L 49 164 L 75 170 L 115 155 L 153 160 L 201 138 L 232 152 L 262 144 L 305 158 L 347 129 L 391 150 L 416 132 L 444 149 L 497 130 L 531 142 L 566 118 L 622 124 L 659 105 L 713 126 L 737 111 L 766 125 L 821 97 L 861 116 L 891 106 L 940 123 L 994 107 L 1031 119 L 1100 101 L 1100 132 L 1030 154 L 958 149 L 867 155 L 785 164 L 697 157 L 604 170 L 510 166 L 434 179 L 375 171 L 315 181 L 241 178 L 187 197 L 103 191 L 63 202 Z" fill=#26384c
+
+@Sprite/reedbank_roof
+size = [104,76]
+origin = [52,57]
+shapes:
+    ellipse 52 59 44 11 fill=#20283e84
+    path "M 18 41 L 21 62 L 43 69 L 83 62 L 87 39 L 53 31 Z" fill=#626172 stroke=#414057/2
+    path "M 18 47 L 43 54 L 43 69 L 21 62 Z" fill=#464b61
+    path "M 9 40 L 30 16 L 58 7 L 95 28 L 91 45 L 49 54 Z" fill=#795a68 stroke=#4a4056/2
+    path "M 9 40 L 30 16 L 57 26 L 49 54 Z" fill=#a27b79
+    path "M 30 16 L 58 7 L 95 28 L 57 26 Z" fill=#8b646f
+    path "M 16 37 L 50 49 M 22 31 L 53 42 M 27 25 L 55 35 M 59 29 L 90 34 M 55 36 L 89 41" fill=none stroke=#cf9f8959/1.6
+    path "M 64 19 L 72 16 L 77 19 L 76 29 L 67 29 Z" fill=#594659 stroke=#473b53/1.5
+    path "M 47 55 H 54 V 61 H 47 Z M 65 54 L 74 52 L 74 60 L 65 62 Z" fill=#48475b
+
+@Sprite/warlock_tower_outer
+size = [149,218]
+origin = [75,203]
+shapes:
+    ellipse 76 199 67 14 fill=#20263e9c
+    path "M 48 81 L 103 80 L 110 181 L 125 193 L 74 208 L 25 193 L 40 178 Z" fill=#5b566b stroke=#343950/2.7
+    path "M 47 92 L 63 91 L 61 176 L 51 189 L 38 191 L 43 176 Z" fill=#8d7b80
+    path "M 72 84 L 75 153 L 87 166 L 89 190 L 79 198 L 61 194 L 64 174 Z" fill=#494759
+    path "M 24 86 L 62 25 L 76 7 L 92 29 L 126 85 L 108 95 L 74 97 L 44 94 Z" fill=#54425d stroke=#303149/2.5
+    path "M 29 84 L 75 11 L 64 81 L 49 89 Z" fill=#986c82
+    path "M 62 48 L 88 47 M 48 68 L 101 68 M 40 82 L 113 83" fill=none stroke=#c0929b6b/1.7
+    path "M 68 89 H 82 L 83 111 L 68 113 Z M 57 134 L 67 132 L 65 151 L 55 153 Z M 87 135 L 96 136 L 98 153 H 88 Z" fill=#2f3046
+    path "M 70 92 H 79 L 80 107 H 71 Z" fill=#e5b279
+    path "M 68 172 L 76 166 L 82 172 L 83 193 L 67 195 Z" fill=#282f45
+
+@Sprite/opening_bloom
+size = [72,72]
+origin = [36,36]
+defs:
+    glow = radial(36 36 35, #fff2a6ac 0, #f2a86855 0.27, #e0955e00 1)
+shapes:
+    circle 36 36 35 fill=glow
+
+@Sprite/warlock_tower_inside
+size = [1080,540]
+origin = [0,0]
+defs:
+    stone = linear(0 0 -> 0 410, #24233a 0, #50485e 0.62, #615260 1)
+    floor = linear(0 301 -> 0 467, #826e6f 0, #3c3b52 1)
+    glass = linear(0 90 -> 0 294, #7394ae 0, #4d6686 0.6, #292c4d 1)
+shapes:
+    rect 0 0 1080 540 fill=stone
+    path "M 0 302 L 183 298 L 357 307 L 558 297 L 742 304 L 930 290 L 1080 304 V 540 H 0 Z" fill=floor
+    path "M 0 318 L 224 317 L 433 323 L 680 314 L 894 316 L 1080 306 M 0 365 L 236 361 L 467 374 L 690 355 L 940 360 L 1080 351 M 0 440 L 213 423 L 449 442 L 691 414 L 924 425 L 1080 412 M 103 319 L 33 482 M 270 320 L 226 521 M 504 320 L 514 521 M 734 315 L 793 525 M 927 316 L 1014 481" fill=none stroke=#2b2d4577/3
+    path "M 0 26 L 130 26 L 182 54 L 182 313 L 140 325 L 140 83 L 110 62 H 0 Z M 539 306 V 89 L 585 45 L 683 20 L 783 46 L 833 89 V 306 L 799 316 V 111 L 762 76 L 684 57 L 607 76 L 572 111 V 314 Z M 911 0 H 950 V 315 L 915 325 Z" fill=#312e47 stroke=#69566a/2
+    path "M 581 276 V 111 L 616 87 L 684 67 L 751 86 L 791 114 V 273 Z" fill=glass stroke=#322e49/3
+    path "M 679 70 L 679 276 M 614 90 L 617 276 M 750 89 L 749 274 M 581 153 L 791 152 M 581 206 L 791 205" fill=none stroke=#38334e/4
+    path "M 617 210 Q 654 185 679 206 T 749 197 L 791 189 V 273 H 582 V 226 Z" fill=#3c4769
+    path "M 679 147 L 696 169 L 680 189 L 663 169 Z" fill=none stroke=#c3bcca9c/1.4
+    path "M 536 274 L 803 271 L 819 279 L 815 294 L 541 295 Z" fill=#70606e stroke=#392f48/2
+    path "M 273 298 V 165 Q 316 114 349 119 Q 397 124 423 162 V 309 Z" fill=#333047 stroke=#87707e/3
+    path "M 285 295 V 169 Q 320 132 350 135 Q 386 138 409 166 V 296 Z" fill=#473d53
+    path "M 278 287 H 419 L 426 306 L 405 319 L 287 318 L 271 308 Z" fill=#795e64 stroke=#4c3a4b/2
+    path "M 286 294 H 411 M 291 303 H 404" fill=none stroke=#b18572/2
+    path "M 609 290 L 763 291 L 795 322 L 769 337 L 546 333 L 553 311 Z" fill=#815f60 stroke=#4b394e/2
+    path "M 551 331 L 568 336 L 563 382 L 545 383 Z M 761 336 L 779 331 L 786 384 L 766 384 Z" fill=#4d3c52
+    path "M 570 315 L 590 305 L 636 302 L 653 309 L 649 321 L 609 323 L 578 326 Z" fill=#c7a993 stroke=#6a5260/1.5
+    path "M 587 316 L 609 308 L 635 311 M 596 320 L 624 314" fill=none stroke=#8a6a66/1.2
+    path "M 155 270 L 172 269 L 177 284 L 146 285 L 146 277 Z M 842 245 L 862 245 L 870 259 L 832 260 Z" fill=#8c706d stroke=#43364b/1.8
+    path "M 848 245 L 851 224 H 859 L 860 245 Z" fill=#d2a58b
+    path "M 855 224 Q 849 220 855 211 Q 861 219 855 224 Z" fill=#f8ce8d
+    path "M 0 31 L 211 22 L 304 40 L 488 30 L 607 25 L 773 37 L 920 21 L 1080 32" fill=none stroke=#76617153/3
+
+@Sprite/binding_book
+size = [54,39]
+origin = [26,28]
+shapes:
+    ellipse 27 30 23 5 fill=#251e3873
+    path "M 5 11 L 34 5 L 47 11 L 50 24 L 22 32 L 7 26 Z" fill=#ad715c stroke=#36283d/2
+    path "M 7 19 L 23 25 L 49 18 V 25 L 22 32 L 7 26 Z" fill=#b59a83
+    path "M 5 11 L 33 5 L 47 11 L 45 17 L 21 24 L 7 20 Z" fill=#754954 stroke=#433046/1.45
+    path "M 16 13 L 24 11 L 28 15 L 21 18 Z M 29 13 L 37 10 L 40 14 L 33 17 Z" fill=none stroke=#e7ad77/1.3
+    path "M 38 20 L 37 28 L 41 34 L 42 27 L 45 26 L 44 18 Z" fill=#c36160
+
+@Sprite/tower_warlock
+size = [73,117]
+origin = [35,107]
+defs:
+    robe = linear(14 40 -> 64 107, #94778d 0, #65516f 0.49, #3a2e50 1)
+    hood = linear(20 10 -> 55 43, #aa8c9c 0, #78627d 0.52, #4d3a57 1)
+    face = linear(29 17 -> 51 39, #e7b89b 0, #d2a087 0.58, #9f6d70 1)
+shapes:
+    ellipse 35 107 28 5 fill=#282437aa
+    path "M 20 36 L 47 34 L 57 48 L 55 67 L 60 91 L 68 104 L 52 108 L 23 109 L 6 104 L 15 87 L 17 61 L 13 47 Z" fill=robe stroke=#382b4b/2.1
+    path "M 19 48 L 28 44 L 28 64 L 22 87 L 20 103 L 11 103 L 18 87 Z M 35 56 L 42 55 L 43 89 L 50 105 H 39 L 36 87 Z" fill=#97768a
+    path "M 20 62 L 17 86 L 12 100 M 29 57 L 26 77 L 25 95 M 45 62 L 48 82 L 54 101 M 14 102 Q 40 110 63 102" fill=none stroke=#bc9a9e/1.45
+    path "M 22 100 L 25 97 L 28 101 L 25 104 Z M 34 102 L 37 99 L 40 103 L 37 106 Z M 47 103 L 50 99 L 53 102 L 50 105 Z" fill=#d3ac92
+    path "M 20 33 L 22 18 L 29 10 L 43 8 L 53 18 L 54 32 L 46 42 L 31 44 L 19 41 Z" fill=hood stroke=#392c47/2
+    path "M 22 23 Q 25 12 39 11 L 47 14 M 22 29 L 22 38 L 29 42" fill=none stroke=#d2a9a6/1.4
+    path "M 29 20 L 39 15 L 47 20 L 49 26 L 54 29 L 48 32 L 45 39 L 38 40 L 30 34 L 28 28 Z" fill=face stroke=#634759/1.4
+    path "M 24 22 L 33 14 L 44 15 L 47 21 L 41 20 L 36 25 L 32 35 L 27 37 Z" fill=#d6c3b5 stroke=#947780/1.1
+    path "M 27 23 Q 35 15 42 17 M 28 31 L 34 23" fill=none stroke=#eee0ca/1.2
+    path "M 39 29 L 47 30 L 47 36 L 42 42 L 36 40 L 34 35 Z" fill=#cbb8ac stroke=#8a717a/1.1
+    path "M 38 34 L 40 39 M 43 34 L 44 37" fill=none stroke=#ede0ce/1.15
+    path "M 41 24 L 47 23 M 43 26 L 47 26 M 43 33 L 47 32" fill=none stroke=#593d4d/1.35
+    circle 45.7 25.8 0.75 fill=#f5d08d
+    path "M 21 42 L 27 39 L 43 42 L 52 39 L 56 47 L 45 55 L 29 52 L 17 47 Z" fill=hood stroke=#49354d/1.6
+    path "M 20 45 L 27 42 L 40 46 L 51 42 L 54 46 L 45 51 L 29 48 Z" fill=#ac8a94
+    path "M 34 46 L 40 40 L 46 45 L 41 51 Z" fill=#d5ad86 stroke=#705163/1.35
+    path "M 38 45 L 41 43 L 43 46 L 41 48 Z" fill=#f5db9d
+    path "M 47 55 L 54 51 L 57 63 L 62 70 L 59 76 L 51 70 L 46 63 Z" fill=robe stroke=#49354d/1.55
+    path "M 55 64 L 59 69 L 55 73 M 53 62 L 57 67" fill=none stroke=#d2a798/1.35
+    path "M 60 69 L 65 71 L 66 75 L 62 77 L 57 74 Z" fill=face stroke=#624653/1.15
+
+@Sprite/tower_warlock/vale
+size = [73,117]
+origin = [35,107]
+defs:
+    robe = linear(15 37 -> 59 107, #a0b2a3 0, #5b7d7e 0.43, #344557 1)
+    hood = linear(22 9 -> 50 46, #729392 0, #476871 0.49, #303f54 1)
+    face = linear(29 18 -> 53 42, #d4a784 0, #b78670 0.55, #865968 1)
+shapes:
+    ellipse 35 107 28 5 fill=#252c3caa
+    path "M 21 39 L 47 34 L 60 46 L 55 64 L 57 80 L 66 104 Q 42 114 11 105 L 16 85 L 17 62 L 12 49 Z" fill=robe stroke=#31364a/2.1
+    path "M 23 58 L 28 55 L 26 79 L 20 103 L 15 103 L 19 85 Z M 43 59 L 49 60 L 49 81 L 58 104 L 51 105 L 44 88 Z" fill=#9ba894
+    path "M 31 60 L 30 80 L 27 101 M 44 66 L 44 83 L 50 104" fill=none stroke=#425964/1.65
+    path "M 14 102 Q 38 110 62 102 M 18 98 Q 37 104 56 99" fill=none stroke=#bec0a0/1.35
+    path "M 19 39 L 18 28 L 22 17 L 32 9 L 44 7 L 53 14 L 57 24 L 54 35 L 47 42 L 29 46 Z" fill=hood stroke=#32374d/2
+    path "M 22 32 L 23 23 Q 28 13 40 11 L 47 13 M 22 36 L 28 42" fill=none stroke=#afbeaa/1.55
+    path "M 31 24 Q 36 17 44 17 L 51 22 L 51 26 L 55 29 L 51 31 L 51 35 L 47 40 L 40 40 L 33 36 L 30 31 Z" fill=face stroke=#5a4352/1.5
+    path "M 27 23 Q 34 13 44 15 L 49 19 L 42 19 L 37 23 L 35 27 L 31 29 L 31 36 L 27 35 Z" fill=#343047 stroke=#303045/1.25
+    path "M 30 23 Q 34 18 40 17" fill=none stroke=#777184/1.2
+    path "M 43 23 L 49 23 M 45 26 L 50 25 M 46 34 Q 48 35 51 33" fill=none stroke=#4f3849/1.35
+    circle 48.4 25.5 0.75 fill=#ced998
+    ellipse 43 30 2.4 1.35 fill=#d59a80
+    path "M 16 46 L 26 38 L 42 41 L 51 37 L 58 46 L 53 56 L 43 51 L 30 59 L 21 54 L 12 55 Z" fill=hood stroke=#394853/1.7
+    path "M 19 48 L 26 43 L 40 46 L 51 41 L 54 46 L 43 50 L 31 55 Z" fill=#a3b69e
+    path "M 37 48 L 41 43 L 46 46 L 43 51 Z" fill=#d2b686 stroke=#4e6567/1.25
+    path "M 40 47 L 42 45 L 44 47 L 42 49 Z" fill=#d9e9a6
+    path "M 47 59 L 54 55 L 57 60 L 54 68 L 47 74 L 39 71 L 43 65 Z" fill=robe stroke=#3a4c58/1.45
+    path "M 43 66 L 50 70 M 44 63 L 52 68" fill=none stroke=#bfbea0/1.3
+    path "M 42 68 L 46 71 L 41 76 L 37 76 L 35 73 Z" fill=face stroke=#654858/1.2
+
+@Sprite/dock_cabin_inside
+size = [960,540]
+origin = [0,0]
+defs:
+    wall = linear(0 0 -> 0 330, #302c44 0, #695163 0.62, #856568 1)
+    planks = linear(0 288 -> 0 531, #927368 0, #574958 0.64, #4a4153 1)
+    outside = linear(0 95 -> 0 267, #536d87 0, #576d85 0.52, #283d5a 1)
+    hearth = radial(245 248 198, #eebe8053 0, #eab27900 1)
+shapes:
+    rect 0 0 960 540 fill=wall
+    path "M 0 53 H 960 M 0 92 H 960 M 0 135 H 960 M 0 184 H 960 M 0 233 H 960 M 0 282 H 960" fill=none stroke=#40384e/3
+    path "M 0 303 L 183 306 L 345 299 L 608 304 L 798 292 L 960 302 V 540 H 0 Z" fill=planks
+    path "M 0 326 L 205 330 L 476 322 L 686 331 L 960 326 M 0 377 L 246 372 L 489 379 L 710 365 L 960 376 M 0 436 L 211 432 L 505 436 L 701 425 L 960 435 M 0 510 L 242 500 L 507 505 L 727 497 L 960 506 M 112 324 L 41 516 M 351 327 L 314 540 M 559 326 L 585 540 M 765 327 L 860 540" fill=none stroke=#473c50/2.4
+    circle 245 248 198 fill=hearth
+    path "M 24 83 L 33 68 H 306 L 331 86 V 234 L 310 259 H 24 Z" fill=#493b50 stroke=#a77b77/4
+    path "M 42 89 H 309 V 230 H 42 Z" fill=outside stroke=#372f49/3
+    path "M 43 153 Q 79 134 138 149 T 240 147 L 307 136 V 228 H 43 Z" fill=#465975
+    path "M 44 187 L 76 165 L 130 173 L 181 159 L 223 177 L 305 161 V 229 H 44 Z" fill=#394d6c
+    path "M 48 212 L 152 205 L 223 210 L 307 195 M 62 222 L 115 216 L 192 219 M 218 199 L 292 187" fill=none stroke=#9aa4af6f/2
+    path "M 92 175 V 212 M 156 180 V 216 M 252 166 V 204" fill=none stroke=#3d3b54/4
+    path "M 42 231 H 314 L 327 244 L 315 254 H 34 L 26 245 Z" fill=#8a6667 stroke=#48364c/2
+    path "M 176 88 V 230 M 42 147 H 309" fill=none stroke=#574854/4
+    path "M 21 65 H 321 L 333 76 L 328 84 H 17 L 11 76 Z" fill=#a58581 stroke=#4c3d51/2
+    path "M 25 86 L 71 90 L 61 121 L 65 140 L 52 157 L 55 204 L 44 235 L 20 239 L 28 200 L 30 154 L 26 119 Z M 282 86 L 319 85 L 324 119 L 315 153 L 317 199 L 328 236 L 299 235 L 293 206 L 296 165 L 285 136 Z" fill=#6a536e stroke=#40344e/1.7
+    path "M 33 100 L 37 134 L 35 170 L 31 214 M 311 100 L 307 127 L 309 151 L 307 199 L 317 224" fill=none stroke=#a5828e/2
+    path "M 631 76 L 715 78 L 721 226 L 628 227 Z" fill=#483b50 stroke=#8d6e76/2
+    path "M 649 97 L 698 95 L 705 203 L 646 206 Z" fill=#675469
+    path "M 645 152 L 668 134 L 700 158 L 684 177 L 650 168 Z" fill=#c2a88c
+    path "M 785 303 L 787 118 L 827 88 L 884 88 L 920 119 V 300 L 901 322 L 811 318 Z" fill=#463b52 stroke=#9f7971/3
+    path "M 803 296 V 127 L 833 103 H 878 L 902 128 L 902 296 Z" fill=#745860 stroke=#3b3148/2
+    path "M 811 130 L 817 289 M 836 108 V 297 M 861 107 V 298 M 886 118 L 886 293" fill=none stroke=#ac806e/2
+    path "M 802 228 H 904 L 900 235 L 807 237 Z" fill=#503f51
+    circle 886 211 6 fill=#deab70 stroke=#685451/1.7
+    path "M 799 299 L 906 298 L 918 315 L 895 326 L 808 323 L 789 311 Z" fill=#98766c stroke=#493a4e/2
+
+@Sprite/dock_cabin_outer
+size = [180,171]
+origin = [92,155]
+shapes:
+    ellipse 93 152 74 12 fill=#24304668
+    path "M 33 112 L 30 159 L 43 162 L 49 112 M 122 113 L 126 161 L 140 163 L 142 111" fill=#5d5061 stroke=#3c3d54/2
+    path "M 31 52 L 132 51 L 148 72 L 144 122 L 36 129 L 25 114 Z" fill=#8a6a6a stroke=#4d465a/2.2
+    path "M 31 68 L 143 63 M 30 84 L 144 79 M 31 100 L 145 94 M 36 115 L 144 109" fill=none stroke=#b59482/2.2
+    path "M 13 59 L 58 19 L 109 11 L 162 55 L 146 70 L 57 70 Z" fill=#675465 stroke=#463e55/3
+    path "M 13 59 L 58 19 L 74 23 L 57 70 Z" fill=#a17d79
+    path "M 29 52 L 55 31 L 71 28 L 107 20 M 37 60 L 81 59 L 142 51" fill=none stroke=#bd8e8674/2
+    path "M 50 80 L 78 78 L 78 104 L 50 107 Z" fill=#48536c stroke=#c09a84/2
+    path "M 64 80 V 104 M 51 92 L 77 91" fill=none stroke=#2f3b57/1.8
+    path "M 94 78 L 121 77 L 123 120 L 94 123 Z" fill=#635461 stroke=#453b54/1.7
+    circle 116 102 2.2 fill=#c9a383
+
+@Sprite/ferry_oar
+size = [124,26]
+origin = [54,13]
+shapes:
+    path "M 4 13 L 97 8 L 107 12 L 7 17 Z" fill=#855f5d stroke=#4b3c51/1.5
+    line 9 14 96 10 stroke=#c49d7c/1.4
+    path "M 92 7 L 113 1 L 120 3 L 123 8 L 120 17 L 96 19 L 91 15 Z" fill=#ab806d stroke=#5a4757/1.5
+    path "M 100 9 L 120 5 M 97 14 L 118 12" fill=none stroke=#d2aa88/1.35
+
+@Sprite/binding_desk
+size = [147,88]
+origin = [73,80]
+defs:
+    wood = linear(14 17 -> 116 78, #bb8d72 0, #846064 0.56, #4e3d53 1)
+shapes:
+    ellipse 74 79 69 7 fill=#2d263984
+    path "M 17 37 L 31 40 L 30 73 L 25 79 L 15 78 Z M 112 39 L 127 36 L 130 76 L 121 80 L 113 72 Z" fill=#60485a stroke=#423448/2
+    path "M 15 32 L 40 37 L 124 35 L 120 57 L 75 62 L 25 56 L 14 49 Z" fill=wood stroke=#4b394d/2
+    path "M 21 38 L 64 41 L 65 53 L 22 49 Z M 70 41 L 117 39 L 114 53 L 72 55 Z" fill=#8c6563 stroke=#674f5b/1.5
+    path "M 35 46 L 52 48 M 86 48 L 101 46" fill=none stroke=#dab188/2.7 cap=round
+    path "M 16 18 L 37 9 L 112 8 L 136 20 L 129 33 L 109 41 L 40 42 L 13 34 L 7 27 Z" fill=wood stroke=#523e51/2.1
+    path "M 13 26 L 41 34 L 111 33 L 132 24 M 27 21 Q 62 15 99 16 L 118 20 M 22 30 Q 75 36 110 28" fill=none stroke=#d7aa846e/1.6
+    path "M 89 15 L 111 13 L 120 20 L 107 26 L 90 25 L 85 20 Z" fill=#c9b099 stroke=#6d5862/1.3
+    path "M 97 19 L 111 17 M 98 22 L 113 20" fill=none stroke=#926d67/1.05
+    path "M 123 24 L 129 13 L 136 9 L 134 15 L 129 20 Z" fill=#cbb8a4 stroke=#714e60/1.05
+    path "M 120 27 L 124 22 L 129 24 L 127 30 L 121 30 Z" fill=#4b475b stroke=#9b7880/1.1
+
+@Sprite/cabin_detail
+size = [206,117]
+origin = [101,109]
+defs:
+    oak = linear(20 21 -> 192 111, #bb9079 0, #936d68 0.45, #684d5e 1)
+shapes:
+    ellipse 101 108 99 8 fill=#302b4874
+    path "M 18 37 L 30 40 L 27 107 L 15 111 L 16 96 Z M 167 39 L 183 35 L 186 110 L 174 112 L 171 98 Z" fill=#6c4f5c stroke=#49394d/2.6
+    path "M 22 83 L 31 77 L 172 76 L 181 84 L 174 92 L 28 93 Z" fill=#8e685f stroke=#624857/2
+    path "M 18 30 L 43 39 L 181 36 L 179 56 L 145 67 L 56 67 L 25 61 L 17 53 Z" fill=oak stroke=#624858/2
+    path "M 48 46 L 142 46 L 141 58 L 49 58 Z" fill=#a0756a stroke=#6d4d59/1.4
+    path "M 88 51 H 109" stroke=#d6b088/2.4
+    path "M 21 14 L 46 4 L 163 3 L 194 15 L 200 27 L 190 39 L 49 44 L 14 37 L 7 26 Z" fill=oak stroke=#624859/2.4
+    path "M 14 27 Q 47 35 79 33 L 158 28 L 194 24 M 30 17 L 68 11 L 143 11 L 169 16 M 57 29 L 152 22 L 166 23" fill=none stroke=#dcae887d/2
+    path "M 69 21 L 119 12 L 147 17 L 141 27 L 89 33 L 72 28 Z" fill=#d0b59a stroke=#775762/1.3
+    path "M 81 23 Q 113 16 134 19 M 87 27 L 131 22" stroke=#a17972/1.1 fill=none
+    path "M 157 18 L 162 7 L 172 5 L 178 14 L 175 21 L 160 23 Z M 158 87 L 163 80 L 174 79 L 179 87 L 174 91 H 163 Z" fill=#77777d stroke=#524657/1.45

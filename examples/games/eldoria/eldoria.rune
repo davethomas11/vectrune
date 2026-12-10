@@ -1,0 +1,64 @@
+#!RUNE
+import "art.rune"
+import "opening_art.rune"
+import "character_art.rune"
+import "voices.rune"
+import "music.rune"
+import "story.rune"
+import "opening.rune"
+import "journey.rune"
+import "duel.rune"
+import "presentation.rune"
+import "animation.rune"
+import "spell_art.rune"
+import "shell.rune"
+
+@App
+name = The Chronicles of Eldoria
+type = sprite2d
+scene = eldoria
+resolution = [960, 540]
+tick_rate = 30
+port = 3046
+shell = eldoria_shell
+
+@Controls/eldoria
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right
+    ArrowUp -> up
+    ArrowDown -> down
+    KeyA -> left
+    KeyD -> right
+    KeyW -> up
+    KeyS -> down
+commands:
+    Enter -> confirm
+    KeyE -> interact_key
+    Space -> confirm
+    Digit1 -> strike
+    Digit2 -> ice_chains
+    Digit3 -> guard
+    Digit4 -> use_bloom
+    Digit5 -> bind_pyrope
+    KeyM -> host.mute
+    KeyP -> host.pause
+    KeyF -> host.fullscreen
+
+@Scene/eldoria
+logic = eldoria
+controls = eldoria
+background = "#111624"
+layers = [
+    {"type":"sprites","state":"scenery"},
+    {"type":"shapes","state":"motestage"},
+    {"type":"sprites","state":"actors"},
+    {"type":"sprites","state":"spell_sprites"},
+    {"type":"shapes","state":"effects"},
+    {"type":"ui","state":"hud"}
+]
+
+@Page/eldoria
+logic = eldoria
+view:
+    canvas data-rune-sprite2d=true

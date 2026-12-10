@@ -1,0 +1,75 @@
+@Sprite/frost_glow
+size = [150,150]
+origin = [75,75]
+defs:
+    light = radial(75 75 73, #f4ffffd8 0, #9fe8ff74 0.27, #6ca6f000 1)
+shapes:
+    circle 75 75 73 fill=light
+
+@Sprite/frost_shard
+size = [38,79]
+origin = [19,73]
+defs:
+    ice = linear(6 11 -> 33 69, #effeff 0, #b5e8fb 0.44, #5f96c9 1)
+shapes:
+    path "M 4 67 L 10 38 L 21 8 L 31 2 L 33 28 L 31 55 L 35 69 L 20 76 Z" fill=ice stroke=#b4e5fc/1.3
+    path "M 10 61 L 18 36 L 31 2 L 25 36 L 25 59 L 20 72 Z" fill=#eefaff
+    path "M 21 72 L 25 50 L 31 29 L 31 56 L 35 69 Z" fill=#6397cb
+    path "M 13 59 L 20 36 L 23 27" fill=none stroke=#fffdf2/1.6
+
+@Sprite/ice_link
+size = [25,15]
+origin = [12,7]
+shapes:
+    path "M 2 7 L 6 2 L 19 2 L 23 6 L 21 12 L 7 13 Z" fill=none stroke=#a6e3fa/2.6
+    path "M 4 6 L 7 3 L 17 3" fill=none stroke=#f3fdff/1.2
+
+@Sprite/binding_link
+size = [25,15]
+origin = [12,7]
+shapes:
+    path "M 2 7 L 6 2 L 19 2 L 23 7 L 20 12 L 6 12 Z" fill=none stroke=#ffcf87/2.6
+    path "M 5 6 L 8 3 H 17" fill=none stroke=#fff1c5/1.2
+
+@Sprite/bloom_petal
+size = [28,18]
+origin = [14,9]
+shapes:
+    path "M 2 12 Q 7 1 22 1 L 26 4 Q 26 12 15 16 Q 7 17 2 12 Z" fill=#d7ed9d stroke=#739782/1.3
+    path "M 5 12 Q 16 7 25 3" fill=none stroke=#f6f8c6/1.1
+
+@Sprite/fire_orb
+size = [150,150]
+origin = [75,75]
+defs:
+    glow = radial(75 75 74, #fff7d6 0, #fbc476ba 0.24, #e9826755 0.53, #be516100 1)
+shapes:
+    circle 75 75 74 fill=glow
+    path "M 43 82 Q 46 52 69 45 L 82 32 L 87 53 Q 103 62 104 82 Q 95 107 70 108 Q 51 105 43 82 Z" fill=#ffc084 opacity=0.78
+    path "M 59 82 Q 58 70 74 61 L 79 55 L 87 71 Q 96 86 80 96 Q 65 99 59 82 Z" fill=#fff6cf
+
+@Sprite/briar_orb
+size = [150,150]
+origin = [75,75]
+defs:
+    glow = radial(75 75 74, #fff0f4 0, #d1aff4bc 0.24, #8e67c555 0.55, #6f4d9d00 1)
+shapes:
+    circle 75 75 74 fill=glow
+    path "M 46 79 L 64 58 L 76 42 L 94 60 L 105 81 L 87 101 L 71 105 Z" fill=#d1a6ee opacity=0.79
+    path "M 63 80 L 77 61 L 89 81 L 79 95 Z" fill=#ffedff
+
+@Sprite/bloom_glow
+size = [150,150]
+origin = [75,75]
+defs:
+    light = radial(75 75 74, #feffdabc 0, #c8ea9671 0.32, #89c3a200 1)
+shapes:
+    circle 75 75 74 fill=light
+
+@Sprite/binding_glow
+size = [150,150]
+origin = [75,75]
+defs:
+    light = radial(75 75 74, #ffe6bdd0 0, #eaa66a74 0.31, #b5777300 1)
+shapes:
+    circle 75 75 74 fill=light

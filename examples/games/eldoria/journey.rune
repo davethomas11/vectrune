@@ -1,0 +1,443 @@
+@Logic/eldoria
+state:
+    status = "map"
+    mode = "title"
+    region = "reedbank"
+    player = {"x":142, "y":354, "flip_x":false}
+    companion = {"x":80, "y":369, "flip_x":false}
+    bound_pyrope = false
+    met_elara = false
+    talked_mara = false
+    sunskip_cleared = false
+    bellcap_cleared = false
+    runner_cleared = false
+    ice_known = false
+    briar_cleared = false
+    current_score = ""
+    shared_lantern = false
+    goal_x = -1
+    goal_y = 354
+    clock = 0
+    moving = false
+    facing = "side"
+    stride_phase = 90
+    walk_blend = 0
+    side_cycle_distance = 96
+    depth_cycle_distance = 64
+    companion_phase = 55
+    companion_blend = 0
+    companion_cycle_distance = 66
+    companion_paws = []
+    speech_ticks = 0
+    reveal_ticks = 0
+    letters_per_tick = 4
+    dialogue = []
+    line_index = 0
+    next_beat = ""
+    nearby = ""
+    scenery = []
+    motestage = []
+    actors = []
+    effects = []
+    spell_sprites = []
+    hud = []
+
+action initialize:
+    call refresh_stage
+
+action start:
+    stop when mode != "title"
+    status = "playing"
+    call begin_prologue
+
+action onKey(code):
+    if code == "Enter" || code == "Space" || code == "KeyE":
+        call start
+
+action onClick(x, y):
+    if x >= 346 && x <= 614 && y >= 352 && y <= 404:
+        call start
+
+action interact_key:
+    if mode == "book_pickup":
+        call take_tower_book
+    else:
+        call confirm
+
+action confirm:
+    if mode == "title":
+        call start
+    else if mode == "dialogue":
+        call advance_dialogue
+    else if mode == "field":
+        call interact
+    else if mode == "battle":
+        call choose selected
+    else if mode == "defeat":
+        call begin_battle encounter
+
+action open_dialogue(lines, after):
+    dialogue = lines
+    line_index = 0
+    call prepare_dialogue_line
+    next_beat = after
+    mode = "dialogue"
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    call refresh_stage
+
+action prepare_dialogue_line:
+    let line = dialogue[line_index]
+    let letters = 0
+    for i in range(1,line.length):
+        let words = line[i]
+        letters += words.length
+    reveal_ticks = ceil(letters/letters_per_tick)
+    speech_ticks = 0
+
+action advance_dialogue:
+    if speech_ticks < reveal_ticks:
+        speech_ticks = reveal_ticks
+        call refresh_stage
+        stop
+    call next_line
+
+action next_line:
+    if line_index + 1 < dialogue.length:
+        line_index += 1
+        call prepare_dialogue_line
+        call refresh_stage
+        stop
+    mode = "field"
+    if next_beat == "tower_theft":
+        call begin_theft
+        stop
+    if next_beat == "mara":
+        talked_mara = true
+    if next_beat == "elara":
+        met_elara = true
+    if next_beat == "sunskip" || next_beat == "bellcap" || next_beat == "runner" || next_beat == "briar" || next_beat == "elemental":
+        call queue_battle next_beat
+        stop
+    if next_beat == "bound":
+        player.x = 680
+        player.y = 355
+        companion.x = 496
+        companion.y = 364
+    if next_beat == "camp":
+        shared_lantern = true
+    if next_beat == "end":
+        mode = "end"
+    call refresh_stage
+
+action tick(input):
+    clock = (clock + 1) % 3600
+    if mode == "field":
+        call walk input
+    else if mode == "cinematic":
+        call tick_prologue_scene
+    else if mode == "battle_entry":
+        call tick_battle_entry
+    else if mode == "battle":
+        call tick_battle input
+    if mode == "dialogue":
+        if region == "tower":
+            tower_pan_ticks = min(23,tower_pan_ticks+1)
+        call tick_dialogue
+    call refresh_stage
+
+action tick_dialogue:
+    if speech_ticks < reveal_ticks && speech_ticks % 3 == 0:
+        let speaker = dialogue[line_index][0]
+        if speaker == "ROWAN":
+            sound.play "eldoria_rowan_voice"
+        if speaker == "ELARA":
+            sound.play "eldoria_elara_voice"
+        if speaker == "MARA":
+            sound.play "eldoria_mara_voice"
+        if speaker == "WARLOCK SEREN":
+            sound.play "eldoria_seren_voice"
+        if speaker == "WARLOCK VALE":
+            sound.play "eldoria_vale_voice"
+        if speaker == "SUNSKIP":
+            sound.play "eldoria_sunskip_voice"
+        if speaker == "BELLCAP":
+            sound.play "eldoria_bellcap_voice"
+    speech_ticks = min(speech_ticks+1,max(240,reveal_ticks))
+
+action walk(input):
+    let dx = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+    let dy = (input.down ? 1 : 0) - (input.up ? 1 : 0)
+    if dx != 0 || dy != 0:
+        goal_x = -1
+        if dx != 0 && dy != 0:
+            dx *= 0.707
+            dy *= 0.707
+        dx *= 4.5
+        dy *= 4.5
+    else if goal_x >= 0:
+        dx = clamp(goal_x-player.x,-3.6,3.6)
+        dy = clamp(goal_y-player.y,-3.6,3.6)
+        if abs(dx)+abs(dy) < 1:
+            goal_x = -1
+    dx = clamp(player.x+dx,62,898)-player.x
+    dy = clamp(player.y+dy,315,398)-player.y
+    moving = abs(dx)+abs(dy) > 0.5
+    if moving:
+        let next_facing = abs(dx) >= abs(dy) ? "side" : dy < 0 ? "up" : "down"
+        let mirror = next_facing == "side" ? dx < 0 : player.flip_x
+        if walk_blend == 0 || next_facing != facing || mirror != player.flip_x:
+            stride_phase = 90
+            walk_blend = 0
+        facing = next_facing
+        player.flip_x = mirror
+        let traveled = facing == "side" ? abs(dx) : abs(dy)
+        let cycle = facing == "side" ? side_cycle_distance : depth_cycle_distance
+        stride_phase = (stride_phase+360*traveled/cycle)%360
+        walk_blend = min(1,walk_blend+0.34)
+    else:
+        walk_blend = max(0,walk_blend-0.28)
+    player.x += dx
+    player.y += dy
+    if shared_lantern:
+        call follow_player
+    call check_enemy_contact
+
+action check_enemy_contact:
+    stop when mode != "field"
+    if region == "meadow" && !sunskip_cleared && abs(player.x-550) <= 43 && abs(player.y-342) <= 29:
+        call queue_battle "sunskip"
+    else if region == "alder":
+        if !bellcap_cleared && abs(player.x-332) <= 43 && abs(player.y-343) <= 30:
+            call queue_battle "bellcap"
+        else if ice_known && !runner_cleared && abs(player.x-727) <= 43 && abs(player.y-350) <= 30:
+            call queue_battle "runner"
+    else if region == "hollow" && !briar_cleared && abs(player.x-548) <= 46 && abs(player.y-339) <= 32:
+        call queue_battle "briar"
+
+action follow_player:
+    let dx = player.x-companion.x
+    let dy = player.y+9-companion.y
+    let excess = max(0,abs(dx)-68)
+    let step_x = clamp(excess*0.18,0,5.25)*(dx < 0 ? -1 : 1)
+    let step_y = clamp(dy*0.24,-3.35,3.35)
+    if abs(step_x) < 0.13:
+        step_x = 0
+    if abs(step_y) < 0.13:
+        step_y = 0
+    let distance = sqrt(step_x*step_x+step_y*step_y)
+    if distance == 0:
+        companion_blend = max(0,companion_blend-0.19)
+        stop
+    let flip = abs(step_x) > max(0.2,abs(step_y)*0.22) ? step_x < 0 : companion.flip_x
+    if companion_blend == 0 || flip != companion.flip_x:
+        companion_phase = 55
+        companion_paws = []
+        companion_blend = 0
+    companion.flip_x = flip
+    companion.x += step_x
+    companion.y += step_y
+    companion_blend = min(1,companion_blend+0.22)
+    companion_phase = (companion_phase+360*distance/companion_cycle_distance)%360
+    call advance_pyrope_paws step_x/distance, step_y/distance
+
+action advance_pyrope_paws(heading_x, heading_y):
+    let previous = companion_paws
+    let face = companion.flip_x ? -1 : 1
+    companion_paws = []
+    for i in range(0,4):
+        let near = i >= 2
+        let hind = i%2 == 0
+        let phase = ((companion_phase+(hind == near ? 180 : 0))%360)/360
+        let planted = phase < 0.58
+        let rest_x = companion.x+face*((hind ? -24 : 25)+(near ? 2 : -3))*1.08
+        let rest_y = companion.y+(near ? 3 : -5)*1.08
+        let travel = companion_cycle_distance*(0.29-phase)
+        let foot_x = rest_x+heading_x*travel
+        let foot_y = rest_y+heading_y*travel
+        let lift = 0
+        let push_x = -heading_x*companion_cycle_distance*0.29
+        let push_y = -heading_y*companion_cycle_distance*0.29
+        if planted:
+            # Keep this diagonal pair on the same world points until it pushes off.
+            if previous.length == 4 && previous[i].planted && phase >= previous[i].phase:
+                foot_x = previous[i].x
+                foot_y = previous[i].y
+        else:
+            let swing = (phase-0.58)/0.42
+            let reach = swing*swing*(3-2*swing)
+            if previous.length == 4:
+                push_x = previous[i].planted ? previous[i].x-rest_x : previous[i].push_x
+                push_y = previous[i].planted ? previous[i].y-rest_y : previous[i].push_y
+            foot_x = rest_x+push_x*(1-reach)+heading_x*companion_cycle_distance*0.29*reach
+            foot_y = rest_y+push_y*(1-reach)+heading_y*companion_cycle_distance*0.29*reach
+            lift = sin(swing*180)
+        companion_paws.push({"x":foot_x,"y":foot_y,"phase":phase,"planted":planted,
+            "push_x":push_x,"push_y":push_y,"lift":lift})
+
+action update_nearby:
+    nearby = ""
+    stop when mode != "field"
+    if region == "cabin":
+        if player.x >= 780:
+            nearby = "Step out onto the dock"
+    else if region == "reedbank":
+        if abs(player.x-241) < 52:
+            nearby = "Check the ferry lamp"
+        if abs(player.x-431) < 65:
+            nearby = "Speak to Mara"
+        if player.x >= 825 && talked_mara:
+            nearby = "Take the woodland path"
+    else if region == "meadow":
+        if player.x < 126:
+            nearby = "Return to Reedbank"
+        if abs(player.x-282) < 55:
+            nearby = "Read the waystone"
+        if abs(player.x-550) < 72 && !sunskip_cleared:
+            nearby = "Approach the Sunskips"
+        if player.x >= 825 && sunskip_cleared:
+            nearby = "Enter Alder Path"
+    else if region == "alder":
+        if player.x < 126:
+            nearby = "Return to Clover Run"
+        if abs(player.x-332) < 69 && !bellcap_cleared:
+            nearby = "Approach the Bellcap"
+        if abs(player.x-520) < 57 && bellcap_cleared && !ice_known:
+            nearby = "Read the frost scroll"
+        if abs(player.x-727) < 59 && ice_known && !runner_cleared:
+            nearby = "Approach the Sunskip runner"
+        if player.x >= 825 && runner_cleared:
+            nearby = "Enter Elara's clearing"
+    else if region == "forest":
+        if player.x < 126:
+            nearby = "Return to Alder Path"
+        if abs(player.x-525) < 68:
+            nearby = met_elara ? "Speak to Elara" : "Meet Elara"
+        if player.x >= 825 && met_elara:
+            nearby = "Enter Lantern Hollow"
+    else if region == "hollow":
+        if player.x < 126:
+            nearby = "Return to Elara's clearing"
+        if abs(player.x-290) < 55:
+            nearby = "Inspect the ferry ribbon"
+        if abs(player.x-548) < 73 && !briar_cleared:
+            nearby = "Approach the Briar Wisp"
+        if player.x >= 825 && briar_cleared:
+            nearby = "Enter the Shadowed Glen"
+    else if region == "glen":
+        if player.x < 126 && !bound_pyrope:
+            nearby = "Return to Lantern Hollow"
+        if abs(player.x-526) < 69 && bound_pyrope && !shared_lantern:
+            nearby = "Rest by the lantern"
+        if player.x >= 765 && (!bound_pyrope || shared_lantern):
+            nearby = bound_pyrope ? "Open the Stone Door" : "Examine the Stone Door"
+
+action interact:
+    let interaction = nearby
+    if interaction == "Step out onto the dock":
+        call begin_ferry_arrival
+    else if interaction == "Check the ferry lamp":
+        call open_dialogue dock_lantern_lines, "field"
+    else if interaction == "Speak to Mara":
+        call speak_with mara_lines, "mara", 431
+    else if interaction == "Take the woodland path":
+        call enter_region "meadow", 145
+    else if interaction == "Return to Reedbank":
+        call enter_region "reedbank", 792
+    else if interaction == "Read the waystone":
+        call open_dialogue cairn_lines, "field"
+    else if interaction == "Approach the Sunskips":
+        call open_dialogue sunskip_lines, "sunskip"
+    else if interaction == "Enter Alder Path":
+        call enter_region "alder", 145
+    else if interaction == "Return to Alder Path":
+        call enter_region "alder", 792
+    else if interaction == "Approach the Bellcap":
+        call open_dialogue bellcap_lines, "bellcap"
+    else if interaction == "Read the frost scroll":
+        ice_known = true
+        sound.play "eldoria_spell_learn"
+        call open_dialogue frost_scroll_lines, "ice_learned"
+    else if interaction == "Approach the Sunskip runner":
+        call open_dialogue runner_lines, "runner"
+    else if interaction == "Enter Elara's clearing":
+        call enter_region "forest", 145
+    else if interaction == "Return to Clover Run":
+        call enter_region "meadow", 792
+    else if interaction == "Meet Elara" || interaction == "Speak to Elara":
+        call speak_with elara_lines, "elara", 525
+    else if interaction == "Enter Lantern Hollow":
+        call enter_region "hollow", 145
+    else if interaction == "Return to Elara's clearing":
+        call enter_region "forest", 792
+    else if interaction == "Inspect the ferry ribbon":
+        call open_dialogue hollow_marker_lines, "field"
+    else if interaction == "Approach the Briar Wisp":
+        call open_dialogue briar_lines, "briar"
+    else if interaction == "Enter the Shadowed Glen":
+        call enter_region "glen", 145
+    else if interaction == "Return to Lantern Hollow":
+        call enter_region "hollow", 792
+    else if interaction == "Examine the Stone Door":
+        call open_dialogue crossing_lines, "elemental"
+    else if interaction == "Rest by the lantern":
+        call open_dialogue camp_lines, "camp"
+    else if interaction == "Open the Stone Door":
+        call open_dialogue threshold_lines, "end"
+
+action speak_with(lines, after, npc_x):
+    let right_side = player.x > npc_x
+    let distance = max(64,abs(player.x-npc_x))
+    player.x = npc_x+(right_side ? distance : -distance)
+    facing = "side"
+    player.flip_x = right_side
+    call open_dialogue lines, after
+
+action play_theme(track, fade):
+    stop when current_score == track
+    current_score = track
+    music.play(track,0,fade)
+
+action play_field_theme(fade):
+    let dark = region == "hollow" || region == "glen"
+    call play_theme (dark ? "eldoria_glen" : "eldoria_road"), fade
+
+action enter_region(name, x):
+    region = name
+    call play_field_theme 0.8
+    player.x = x
+    player.y = 354
+    goal_x = -1
+    moving = false
+    walk_blend = 0
+    call refresh_stage
+
+action onPlayClick(x, y):
+    if mode == "book_pickup":
+        if y >= 435 || (abs(x-366) < 48 && abs(y-309) < 44):
+            call take_tower_book
+        stop
+    if mode == "dialogue":
+        if y >= 336:
+            call confirm
+        stop
+    if mode == "defeat":
+        if y >= 406:
+            call confirm
+        stop
+    if mode == "battle":
+        if y >= 471 && y <= 513 && x >= 40 && x < 920:
+            let enemy = encounters[encounter]
+            let span = floor(890/enemy.slots)
+            let slot = floor((x-40)/span)
+            if x < 40+span*(slot+1)-10:
+                call choose slot
+        stop
+    stop when mode != "field"
+    if y >= 421:
+        call interact
+        stop
+    if y >= 215:
+        goal_x = clamp(x,62,898)
+        goal_y = clamp(y,315,398)
