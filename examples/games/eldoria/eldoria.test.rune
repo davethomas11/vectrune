@@ -300,6 +300,42 @@ run:
     invoke finish_dialogue
     assert state.mode == "end"
 
+@Test/Eldoria/HivePartitionLifecycle
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    assert partitions.hive.status == "unloaded"
+    assert partitions.hive.label == "Chapter 1: The Hive"
+    invoke prepare_hive_threshold_test
+    assert state.mode == "end"
+    assert partitions.hive.status == "unloaded"
+    invoke confirm
+    assert partitions.hive.status == "loaded"
+    assert state.region == "hive_threshold"
+    assert state.mode == "dialogue"
+    assert state.hive_partition_version == 1
+    invoke finish_dialogue
+    assert state.mode == "field"
+    invoke inspect_actor_sprite "bee_lion_sentry"
+    assert state.actor_sprite_found == true
+    invoke travel_ticks [52,{"right":true}]
+    assert state.nearby == "Inspect the amber honeycomb cells"
+    invoke confirm
+    invoke finish_dialogue
+    assert state.hive_cells_inspected == true
+    invoke travel_ticks [64,{"right":true}]
+    assert state.nearby == "Parley with the Bee Lion Sentry"
+    invoke confirm
+    invoke finish_dialogue
+    assert state.hive_sentry_spoken == true
+    invoke travel_ticks [120,{"left":true,"sprint":true}]
+    assert state.nearby == "Return to the Shadowed Glen"
+    invoke confirm
+    assert state.region == "glen"
+    assert state.mode == "field"
+    assert partitions.hive.status == "unloaded"
+
 @Test/Eldoria/BloomAndRetry
 type = logic
 page = eldoria
@@ -944,3 +980,13 @@ action prepare_meadow_fork:
     mode = "field"
     sunskip_cleared = true
     call enter_region "meadow", 860
+
+action prepare_hive_threshold_test:
+    status = "playing"
+    bound_pyrope = true
+    shared_lantern = true
+    region = "glen"
+    player.x = 770
+    player.y = 354
+    mode = "end"
+    call refresh_stage

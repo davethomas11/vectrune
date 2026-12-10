@@ -15,6 +15,7 @@ import {
   valueToString,
 } from './utils';
 import { getStorageItem, hasStorageItem } from './storage';
+import { partitionManager } from './partitions';
 import { slide as spatialSlide, sees as spatialSees, mapSpawn } from './pixel3d/spatial';
 import { voxelGenerate, voxelMove, voxelTarget, voxelMine, voxelRead, voxelFill, voxelWorld } from './pixel3d/voxel';
 import type { Scope } from './types';
@@ -780,6 +781,44 @@ export function compileExpression(expr: string, depth = 0): CompiledExpr {
     const inner = trimmed.slice(trimmed.indexOf('(') + 1, -1);
     const cKey = compileExpression(inner, nextDepth);
     return (scope: Scope) => hasStorageItem(String(cKey(scope)));
+  }
+
+  // 8b. Partition expressions: partition.loaded(name), partition.loading(name),
+  // partition.status(name), partition.error(name), partition.label(name),
+  // partition.list(), partition.active(), partition.data(name)
+  if (trimmed.startsWith('partition.') && trimmed.endsWith(')')) {
+    const parenIdx = trimmed.indexOf('(');
+    if (parenIdx > 'partition.'.length) {
+      const method = trimmed.slice('partition.'.length, parenIdx).trim();
+      const inner = trimmed.slice(parenIdx + 1, -1).trim();
+      if (method === 'list' && !inner) {
+        return () => partitionManager().list();
+      }
+      if (method === 'active' && !inner) {
+        return () => partitionManager().active();
+      }
+      if (inner) {
+        const cName = compileExpression(inner, nextDepth);
+        if (method === 'loaded') {
+          return (scope: Scope) => partitionManager().isLoaded(String(cName(scope)));
+        }
+        if (method === 'loading') {
+          return (scope: Scope) => partitionManager().isLoading(String(cName(scope)));
+        }
+        if (method === 'status') {
+          return (scope: Scope) => partitionManager().status(String(cName(scope)));
+        }
+        if (method === 'error') {
+          return (scope: Scope) => partitionManager().error(String(cName(scope)));
+        }
+        if (method === 'label') {
+          return (scope: Scope) => partitionManager().label(String(cName(scope)));
+        }
+        if (method === 'data') {
+          return (scope: Scope) => partitionManager().data(String(cName(scope)));
+        }
+      }
+    }
   }
 
   // 9. Helper calls

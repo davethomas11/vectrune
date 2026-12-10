@@ -163,41 +163,59 @@ export interface BakedSprite {
 
 export class SpriteCache {
   private readonly sprites = new Map<string, BakedSprite>();
+  private readonly atlasImages = new Map<string, HTMLImageElement>();
+  private readonly bakeScale: number;
 
   constructor(config: Sprite2DConfig, bakeScale = 2) {
-    const atlasImages = new Map<string, HTMLImageElement>();
+    this.bakeScale = bakeScale;
     for (const [name, atlas] of Object.entries(config.atlases || {})) {
-      const img = new Image();
-      img.src = atlas.dataUri;
-      atlasImages.set(name, img);
+      this.addAtlas(name, atlas);
     }
 
     for (const [name, asset] of Object.entries(config.sprites)) {
-      if (asset.type === 'svg') {
-        this.sprites.set(name, this.bakeSvg(asset, bakeScale));
-      } else {
-        const img = asset.atlas
-          ? atlasImages.get(asset.atlas)!
-          : (() => {
-              const i = new Image();
-              if (asset.dataUri) i.src = asset.dataUri;
-              return i;
-            })();
-        const [rx, ry, rw, rh] = asset.region;
-        this.sprites.set(name, {
-          source: img,
-          sx: rx,
-          sy: ry,
-          sw: rw,
-          sh: rh,
-          width: asset.width,
-          height: asset.height,
-          originX: asset.origin[0],
-          originY: asset.origin[1],
-          ready: () => img.complete && img.naturalWidth > 0,
-        });
-      }
+      this.addSprite(name, asset);
     }
+  }
+
+  addAtlas(name: string, atlas: { dataUri: string }): void {
+    const img = new Image();
+    img.src = atlas.dataUri;
+    this.atlasImages.set(name, img);
+  }
+
+  addSprite(name: string, asset: Sprite2DConfig['sprites'][string]): void {
+    if (asset.type === 'svg') {
+      this.sprites.set(name, this.bakeSvg(asset, this.bakeScale));
+    } else {
+      const img = asset.atlas
+        ? this.atlasImages.get(asset.atlas)!
+        : (() => {
+            const i = new Image();
+            if (asset.dataUri) i.src = asset.dataUri;
+            return i;
+          })();
+      const [rx, ry, rw, rh] = asset.region;
+      this.sprites.set(name, {
+        source: img,
+        sx: rx,
+        sy: ry,
+        sw: rw,
+        sh: rh,
+        width: asset.width,
+        height: asset.height,
+        originX: asset.origin[0],
+        originY: asset.origin[1],
+        ready: () => img.complete && img.naturalWidth > 0,
+      });
+    }
+  }
+
+  evictSprite(name: string): void {
+    this.sprites.delete(name);
+  }
+
+  evictAtlas(name: string): void {
+    this.atlasImages.delete(name);
   }
 
   private bakeSvg(asset: SvgSpriteAsset, bakeScale: number): BakedSprite {

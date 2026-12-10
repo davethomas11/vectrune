@@ -18,6 +18,8 @@ pub mod core;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod crud_web_fe;
 pub mod memory;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod partitions;
 pub mod rune_ast;
 pub mod rune_parser;
 #[cfg(not(target_arch = "wasm32"))]

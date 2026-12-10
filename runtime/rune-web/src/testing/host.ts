@@ -24,6 +24,8 @@ export const setMusicTempo = (...args: unknown[]) => record('music.tempo', args)
 export const setMusicVolume = (...args: unknown[]) => record('music.volume', args);
 export const registerSounds = (..._args: unknown[]) => {};
 export const registerMusic = (...args: unknown[]) => record('music.register', args);
+export const unregisterSounds = (..._args: unknown[]) => {};
+export const unregisterMusic = (...args: unknown[]) => record('music.unregister', args);
 
 export function installHost(): () => void {
   const storage = new Map<string, string>();

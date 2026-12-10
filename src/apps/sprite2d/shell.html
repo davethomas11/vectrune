@@ -20,6 +20,11 @@ button:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outlin
 button.primary{background:var(--accent);color:#06121f;border-color:var(--accent)}
 .stage{display:flex;justify-content:center;align-items:center;background:#050811;border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 20px 60px #0008;position:relative;overflow:hidden}
 .stage:fullscreen{border:0;border-radius:0;padding:0;background:#000}
+.boot-loading{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at 50% 42%,#152138 0%,#080d18 70%);color:var(--ink);text-align:center;transition:opacity .35s ease,visibility .35s ease}
+html[data-rune-game-state="ready"] .boot-loading{opacity:0;visibility:hidden;pointer-events:none}
+.boot-spinner{width:40px;height:40px;border-radius:50%;border:2px solid #2a364d;border-top-color:var(--accent);animation:rune-spin .9s linear infinite}
+.boot-label{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+@keyframes rune-spin{to{transform:rotate(360deg)}}
 canvas{display:block;max-width:100%;height:auto;touch-action:none;background:#050811;cursor:pointer}
 .touch-pad{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .dpad{display:flex;gap:6px;flex-wrap:wrap}
@@ -49,6 +54,10 @@ canvas{display:block;max-width:100%;height:auto;touch-action:none;background:#05
   </header>
   <div class="stage">
     <canvas data-rune-sprite2d width="__WIDTH__" height="__HEIGHT__" tabindex="0" aria-label="__TITLE__ 2D game canvas">Your browser needs Canvas 2D to play __TITLE__.</canvas>
+    <div class="boot-loading" role="status" aria-live="polite">
+      <div class="boot-spinner" aria-hidden="true"></div>
+      <div class="boot-label">Loading __TITLE__...</div>
+    </div>
   </div>
   <div class="touch-pad" aria-label="Tap controls">
     <div class="dpad">

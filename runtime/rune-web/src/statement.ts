@@ -19,6 +19,7 @@ import { parseFetchAssignment, runFetchAssignment, reportFetchFailure } from "./
 import { splitTopLevel, valueToString, normalizeLiteral } from './utils';
 import { auditionMusicNote, playSound, playMusic, setTrackInstrument, stopMusic, pauseMusic, resumeMusic, setMusicTempo, setMusicVolume, setMusicEffects, setTrackMute, registerMusic, registerSounds } from './audio';
 import { setStorageItem, removeStorageItem, clearStorage } from './storage';
+import { partitionManager } from './partitions';
 import type { ActionStep, MusicEffectsConfig, RuneApp, Scope, TrackEffects, VoiceDefinition } from './types';
 import { NO_ACTION, STOP } from './builtins/command';
 import { drawPixel3DView, type Pixel3DScene } from './pixel3d_view';
@@ -856,6 +857,49 @@ function syncMusicState(state: any): void {
     trimmed === 'local_storage.clear()'
   ) {
     clearStorage();
+    return true;
+  }
+
+  // Document partition statements:
+  //   partition.load(name [, onReady [, onError]])
+  //   partition.load name [, onReady [, onError]]
+  //   partition.unload(name)
+  //   partition.unload name
+  if (
+    (trimmed.startsWith('partition.load(') && trimmed.endsWith(')')) ||
+    trimmed.startsWith('partition.load ')
+  ) {
+    const inner = trimmed.startsWith('partition.load(')
+      ? trimmed.slice('partition.load('.length, -1)
+      : trimmed.slice('partition.load '.length);
+    const parts = splitTopLevel(inner, ',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 1) {
+      const scope = buildScope(locals, trimmed);
+      const name = String(evaluateExpression(parts[0], scope));
+      const resolveCallbackName = (expr?: string): string | undefined => {
+        if (!expr) return undefined;
+        const val = evaluateExpression(expr, scope);
+        if (typeof val === 'string' && val.trim()) return val.trim();
+        // Allow bare action identifier: partition.load("hive", on_hive_loaded)
+        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(expr)) return expr;
+        return undefined;
+      };
+      const onReady = resolveCallbackName(parts[1]);
+      const onError = resolveCallbackName(parts[2]);
+      partitionManager().load(name, onReady, onError);
+    }
+    return true;
+  }
+
+  if (
+    (trimmed.startsWith('partition.unload(') && trimmed.endsWith(')')) ||
+    trimmed.startsWith('partition.unload ')
+  ) {
+    const inner = trimmed.startsWith('partition.unload(')
+      ? trimmed.slice('partition.unload('.length, -1)
+      : trimmed.slice('partition.unload '.length);
+    const name = String(evaluateExpression(inner.trim(), buildScope(locals, trimmed)));
+    partitionManager().unload(name);
     return true;
   }
 

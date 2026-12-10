@@ -9,6 +9,7 @@ import { createLogicApp } from './logic';
 import { configureDataSources } from './datasource';
 import { configureWebLlm, setWebLlmRootContext } from './webllm_host';
 import { configureMidiController, setMidiRootContext } from './midi_host';
+import { PartitionManager } from './partitions';
 export { requestDataSource, setDataSourceToken } from './datasource';
 import { beginGameLoading, markGameReady } from './game_ready';
 import { initContext, ctx, withContext } from './context';
@@ -224,6 +225,7 @@ export function boot(
     optimizer: config.optimizer || null,
     loadedChunks,
     loadingChunks,
+    partitionManager: new PartitionManager(config.partitions),
   });
 
   // Create reactive state (must happen after context init since makeReactive uses ctx())
@@ -260,6 +262,7 @@ export function boot(
   if (config.optimizer?.pre_load && app.preloadChunks) {
     app.preloadChunks();
   }
+  ctx().partitionManager?.preloadDeclared();
 
   // Wrap render to track rendering component
   const originalRender = app.render;

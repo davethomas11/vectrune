@@ -61,6 +61,7 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
   if (!ctx) throw new Error('This game needs Canvas 2D support');
 
   const cache = new SpriteCache(game.config, dpr);
+  const detachCache = game.attachSpriteCache(cache);
   let input: Input = {};
   let previous = 0;
   let accumulator = 0;
@@ -354,6 +355,7 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
     game.flushSave();
     stopped = true;
     game.paused = true;
+    detachCache();
     cancelAnimationFrame(frameId);
     mapped?.dispose();
     abort.abort();

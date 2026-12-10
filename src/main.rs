@@ -15,6 +15,7 @@ mod memory;
 mod native;
 mod object_syntax;
 mod packages;
+mod partitions;
 mod background_jobs;
 mod service_supervisor;
 mod lan_invites;
@@ -150,6 +151,13 @@ async fn run_cli() -> anyhow::Result<()> {
                 .long("chunks-dir")
                 .help("Directory to export dynamic XHR chunks for @Optimizer (e.g. _site/assets/routes)")
                 .value_name("CHUNKS_DIR")
+                .num_args(1),
+        )
+        .arg(
+            Arg::new("partials-dir")
+                .long("partials-dir")
+                .help("Directory to export compiled @Partition partial JSON files (e.g. _site/partials)")
+                .value_name("PARTIALS_DIR")
                 .num_args(1),
         )
         .arg(
@@ -825,6 +833,12 @@ async fn run_cli() -> anyhow::Result<()> {
         if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("sprite2d")) {
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
+                if let Some(dir) = matches
+                    .get_one::<String>("partials-dir")
+                    .or_else(|| matches.get_one::<String>("chunks-dir"))
+                {
+                    crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
+                }
                 println!("{}", apps::sprite2d::html(&doc).await?);
                 break;
             }
@@ -835,6 +849,7 @@ async fn run_cli() -> anyhow::Result<()> {
 
         if output_format == Some("html") {
             let chunks_dir = matches.get_one::<String>("chunks-dir").map(|s| s.as_str());
+            let partials_dir = matches.get_one::<String>("partials-dir").map(|s| s.as_str());
             match get_frontend_type(&doc) {
                 Some("rune-web" | "rune-mobile-web") => {
                     if let Some(dir) = chunks_dir {
@@ -846,6 +861,9 @@ async fn run_cli() -> anyhow::Result<()> {
                             .and_then(|v| v.as_str())
                             .unwrap_or("index");
                         crate::apps::rune_web::export_optimizer_chunks(&doc, page_name, std::path::Path::new(dir))?;
+                    }
+                    if let Some(dir) = partials_dir {
+                        crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
                     }
                     let html = crate::apps::rune_web::render_html_for_path(&doc, render_path).await?;
                     println!("{}", html);

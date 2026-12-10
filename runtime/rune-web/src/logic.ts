@@ -7,6 +7,7 @@ import { executeSteps } from './statement';
 import { playSound, playMusic, stopMusic, pauseMusic, resumeMusic } from './audio';
 import { coreFunctions } from './core_expression';
 import { strictEqual } from './equality';
+import { partitionManager } from './partitions';
 import type { RuneApp } from './types';
 import { callableName, inLogicScope } from './modular';
 
@@ -183,6 +184,16 @@ export function createLogicApp(render: RuneApp['render']): RuneApp {
               sPlay: (s: unknown) => playSound(String(s)),
               mPlay: (m: unknown) => playMusic(String(m)),
               mStop: () => stopMusic(),
+              p: {
+                loaded: (n: unknown) => partitionManager().isLoaded(String(n)),
+                loading: (n: unknown) => partitionManager().isLoading(String(n)),
+                status: (n: unknown) => partitionManager().status(String(n)),
+                error: (n: unknown) => partitionManager().error(String(n)),
+                label: (n: unknown) => partitionManager().label(String(n)),
+                list: () => partitionManager().list(),
+                active: () => partitionManager().active(),
+                data: (n: unknown) => partitionManager().data(String(n)),
+              },
               v: () => {
                 context.stateVersion = (context.stateVersion || 0) + 1;
               },

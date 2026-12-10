@@ -73,6 +73,22 @@ export function registerSounds(definitions?: Record<string, SoundDefinition>): v
   }
 }
 
+export function unregisterSounds(names?: string[]): void {
+  if (!names) return;
+  for (const key of names) {
+    delete registeredSounds[key.toLowerCase()];
+  }
+}
+
+export function unregisterMusic(names?: string[]): void {
+  if (!names) return;
+  for (const key of names) {
+    const name = key.toLowerCase();
+    delete registeredMusic[name];
+    arrangements.delete(name);
+  }
+}
+
 export function registerMusic(definitions?: Record<string, MusicDefinition>): void {
   if (!definitions) return;
   for (const [key, val] of Object.entries(definitions)) {

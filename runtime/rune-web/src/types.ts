@@ -353,6 +353,7 @@ export interface RuneWebConfig {
   optimizer?: OptimizerConfig | null;
   sounds?: Record<string, SoundDefinition>;
   music?: Record<string, MusicDefinition>;
+  partitions?: Record<string, import('./partitions').PartitionDescriptor>;
 }
 
 /** The application object exposed as window.runeWebApp. */

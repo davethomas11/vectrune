@@ -64,6 +64,7 @@ fn source(doc: &RuneDocument, test: &Section) -> Result<String> {
         frontend.sounds,
         frontend.music,
     )
+    .with_partitions(frontend.partitions)
     .generate_logic_test();
 
     // If testing a pixel-3d scene or document with @Map, inject spatial map for slide() collision
@@ -183,7 +184,26 @@ pub(super) fn run(doc: &RuneDocument, test: &Section, timeout: Duration) -> Test
             Instant::now() >= *interrupt_deadline.lock().unwrap()
         })));
         let context = rquickjs::Context::full(&runtime).map_err(|e| anyhow!(e.to_string()))?;
+        let doc_for_partitions = doc.clone();
+        let target_logic = crate::partitions::infer_target_logic_name(doc);
         context.with(|ctx| -> Result<()> {
+            let loader = rquickjs::Function::new(
+                ctx.clone(),
+                move |name: String| -> String {
+                    match crate::partitions::compile_partial(
+                        &doc_for_partitions,
+                        &name,
+                        target_logic.as_deref(),
+                    ) {
+                        Ok(partial) => serde_json::json!({ "ok": true, "partial": partial }).to_string(),
+                        Err(err) => serde_json::json!({ "ok": false, "error": err.to_string() }).to_string(),
+                    }
+                },
+            )
+            .map_err(|e| anyhow!(e.to_string()))?;
+            ctx.globals()
+                .set("__RuneLoadPartition", loader)
+                .map_err(|e| anyhow!(e.to_string()))?;
             eval::<()>(&ctx, source)?;
             let mut errors = Vec::new();
             let main = phase(&ctx, test, "setup", &mut result)

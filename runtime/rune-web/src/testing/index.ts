@@ -1,6 +1,7 @@
 import { initContext } from '../context';
 import { StateHistory } from '../history';
 import { createLogicApp } from '../logic';
+import { PartitionManager, partitionManager } from '../partitions';
 import { makeReactive } from '../scope';
 import { installHost, mock } from './host';
 import type { RuneApp, RuneWebConfig } from '../types';
@@ -25,6 +26,7 @@ export function boot(options: RuneWebConfig): void {
     app, history: new StateHistory(), isRendering: false, compactScopes: true, memorySubscriptions: {},
     initialState: JSON.parse(JSON.stringify(config.stateJson)),
     emitters: config.emitters || {}, loadedChunks: {}, loadingChunks: {},
+    partitionManager: new PartitionManager(config.partitions),
   });
   app.state = makeReactive({ ...config.stateJson, i18n: config.i18nData });
   app.computeDerived();
@@ -42,7 +44,7 @@ export function invoke(name: string, args: unknown[]): void {
 
 export function snapshot(): string {
   flush();
-  return JSON.stringify({ state: app.state, derived: app.derived, mock });
+  return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partitionManager().snapshot() });
 }
 
 export function takeAudio(): string {

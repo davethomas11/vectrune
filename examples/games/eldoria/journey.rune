@@ -62,6 +62,8 @@ state:
     trans_region = ""
     trans_x = 145
     trans_y = 354
+    loading_partition = ""
+    loading_error = ""
     scenery = []
     motestage = []
     actors = []
@@ -166,6 +168,28 @@ action confirm:
         call choose selected
     else if mode == "defeat":
         call begin_battle encounter
+    else if mode == "end":
+        call enter_chapter_hive
+    else if mode == "loading_error":
+        mode = "field"
+        loading_error = ""
+        call refresh_stage
+
+action enter_chapter_hive:
+    loading_partition = "hive"
+    loading_error = ""
+    mode = "loading"
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    call refresh_stage
+    partition.load("hive", "on_hive_loaded", "on_partition_error")
+
+action on_partition_error(part_name, message):
+    loading_partition = ""
+    loading_error = message
+    mode = "loading_error"
+    call refresh_stage
 
 action open_dialogue(lines, after):
     dialogue = lines
@@ -606,6 +630,8 @@ action update_nearby:
             nearby = "Rest by the lantern"
         if player.x >= 765 && (!bound_pyrope || shared_lantern):
             nearby = bound_pyrope ? "Open the Stone Door" : "Examine the Stone Door"
+    else if region == "hive_threshold" && partition.loaded("hive"):
+        call hive_update_nearby
 
 action interact:
     let interaction = nearby
@@ -708,6 +734,8 @@ action interact:
         call open_dialogue camp_lines, "camp"
     else if interaction == "Open the Stone Door":
         call open_dialogue threshold_lines, "end"
+    else if region == "hive_threshold" && partition.loaded("hive"):
+        call hive_interact interaction
 
 action use_save_spot:
     hp = max_hp
@@ -818,6 +846,9 @@ action onPlayClick(x, y):
     if mode == "defeat":
         if y >= 406:
             call confirm
+        stop
+    if mode == "end" || mode == "loading_error":
+        call confirm
         stop
     if mode == "awakening":
         if awakening_ticks >= 25:

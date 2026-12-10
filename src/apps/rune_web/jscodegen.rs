@@ -29,6 +29,7 @@ pub struct JsCodegen {
     optimizer: Option<super::ast::OptimizerDefinition>,
     sounds: HashMap<String, super::ast::SoundDefinition>,
     music: HashMap<String, super::ast::MusicDefinition>,
+    partitions: serde_json::Value,
 }
 
 impl JsCodegen {
@@ -45,13 +46,14 @@ impl JsCodegen {
         sounds: HashMap<String, super::ast::SoundDefinition>,
         music: HashMap<String, super::ast::MusicDefinition>,
     ) -> Self {
-        JsCodegen { data_sources: serde_json::json!({}), web_llm: serde_json::Value::Null, midi_controller: serde_json::Value::Null, on_mount: None, static_mesh: None, page, logic, i18n_json, ws_endpoint, memory_seed, navigator, seo, optimizer, sounds, music }
+        JsCodegen { data_sources: serde_json::json!({}), web_llm: serde_json::Value::Null, midi_controller: serde_json::Value::Null, on_mount: None, static_mesh: None, page, logic, i18n_json, ws_endpoint, memory_seed, navigator, seo, optimizer, sounds, music, partitions: serde_json::json!({}) }
     }
 
     pub fn with_web_llm(mut self, config: serde_json::Value) -> Self { self.web_llm = config; self }
     pub fn with_midi_controller(mut self, config: serde_json::Value) -> Self { self.midi_controller = config; self }
     pub fn with_data_sources(mut self, sources: serde_json::Value) -> Self { self.data_sources = sources; self }
     pub fn with_on_mount(mut self, action: Option<String>) -> Self { self.on_mount = action; self }
+    pub fn with_partitions(mut self, partitions: serde_json::Value) -> Self { self.partitions = partitions; self }
     pub fn with_static_mesh(mut self, mesh: Option<super::ast::StaticMeshDefinition>) -> Self {
         self.static_mesh = mesh;
         self
@@ -126,6 +128,7 @@ impl JsCodegen {
             .unwrap_or_else(|_| "{}".to_string());
         let music_json = serde_json::to_string(&self.music)
             .unwrap_or_else(|_| "{}".to_string());
+        let partitions_json = self.partitions.to_string().replace('<', "\\u003c");
         let (mesh_bundle, mesh_boot_argument) = match &self.static_mesh {
             Some(mesh) => {
                 let config = serde_json::to_string(mesh).expect("StaticMesh configuration serializes").replace('<', "\\u003c");
@@ -163,7 +166,8 @@ __RuneWeb.boot({{
   seo: {seo_json},
   optimizer: {optimizer_json},
   sounds: {sounds_json},
-  music: {music_json}
+  music: {music_json},
+  partitions: {partitions_json}
 }}{mesh_boot_argument});
 "#,
         )

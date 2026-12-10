@@ -275,7 +275,7 @@ impl<'a> ActionCompiler<'a> {
                 Some((n, a)) => (n.trim(), a.trim()),
                 None => (rest, ""),
             };
-            if !self.action_names.contains(name) {
+            if !self.action_names.contains(name) && !is_valid_ident(name) {
                 return None;
             }
             let args_js = if args_str.is_empty() {
@@ -796,6 +796,25 @@ impl<'a, 'b> ExprParser<'a, 'b> {
                 self.pos += 1;
                 match id.as_str() {
                     "true" | "false" | "null" => Some(id),
+                    "partition" if matches!(self.peek(), Some(Tok::Punct('.'))) => {
+                        self.pos += 1;
+                        let method = match self.peek().cloned() {
+                            Some(Tok::Ident(m)) => {
+                                self.pos += 1;
+                                m
+                            }
+                            _ => return None,
+                        };
+                        if !matches!(
+                            method.as_str(),
+                            "loaded" | "loading" | "status" | "error" | "label" | "list" | "active" | "data"
+                        ) || !self.eat_punct('(')
+                        {
+                            return None;
+                        }
+                        let args = self.parse_arg_list()?;
+                        Some(format!("R.p.{method}({args})"))
+                    }
                     _ => {
                         if self.eat_punct('(') {
                             let args = self.parse_arg_list()?;

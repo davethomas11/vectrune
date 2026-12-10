@@ -18,6 +18,9 @@ pub struct RuneWebFrontend {
     /// Browser-safe `@MidiController` settings (`null` when the page does not use Web MIDI).
     #[serde(default)]
     pub midi_controller: serde_json::Value,
+    /// Declared `@Partition/<name>` metadata manifest (lazy on-demand partial descriptors).
+    #[serde(default)]
+    pub partitions: serde_json::Value,
     /// All page views, keyed by name (e.g., "tic-tac-toe")
     pub page_views: HashMap<String, PageDefinition>,
 

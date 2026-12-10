@@ -71,3 +71,7 @@ layers = [
 logic = eldoria
 view:
     canvas data-rune-sprite2d=true
+
+@Partition/hive
+source = "chapters/hive/hive.rune"
+label = "Chapter 1: The Hive"

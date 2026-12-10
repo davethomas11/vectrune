@@ -9,6 +9,15 @@ view:
             button data-sprite2d-fullscreen=true "Fullscreen"
         div .stage:
             canvas data-rune-sprite2d=true width=960 height=540 tabindex=0 aria-label="The Chronicles of Eldoria. Press Enter to begin. Move with arrows or WASD. Use E to interact, P or I for Party Pause, and number keys 1 through 5 in battle."
+            div .boot-screen role=status aria-live="polite":
+                div .boot-crest:
+                    div .boot-ember ""
+                p .boot-kicker "VECTRUNE CHRONICLE"
+                h1 .boot-title "The Chronicles of Eldoria"
+                p .boot-subtitle "The Sword and the Soul"
+                div .boot-bar:
+                    div .boot-bar-fill ""
+                p .boot-caption "Lighting the lanterns of Reedbank..."
         p .guide "Arrows or WASD move · Shift sprints · E interacts · Enter advances · P / I opens Party Pause · 1–5 battle"
         p .guide "You can also tap the path, the interaction prompt, or a battle command."
 
@@ -45,11 +54,81 @@ rules:
     button:hover:
         background = #34343c
     .stage:
+        position = relative
         border = 1px solid #92785e
         border-radius = 5px
         overflow = hidden
         background = #101521
         box-shadow = 0 16px 45px #090f1666
+    .boot-screen:
+        position = absolute
+        inset = 0
+        z-index = 4
+        display = flex
+        flex-direction = column
+        align-items = center
+        justify-content = center
+        gap = 10px
+        padding = 24px
+        text-align = center
+        background = radial-gradient(ellipse at 50% 42%, #242238, #121626 65%, #0b0e19 100%)
+        transition = opacity 0.42s ease, visibility 0.42s ease
+    html[data-rune-game-state="ready"] .boot-screen:
+        opacity = 0
+        visibility = hidden
+        pointer-events = none
+    .boot-crest:
+        width = 64px
+        height = 64px
+        border-radius = 50%
+        border = 2px solid #e9be8588
+        display = flex
+        align-items = center
+        justify-content = center
+        margin-bottom = 6px
+        box-shadow = 0 0 28px #f2b85744, inset 0 0 16px #f2b85733
+    .boot-ember:
+        width = 22px
+        height = 22px
+        border-radius = 50%
+        background = radial-gradient(circle, #fff3c4 0%, #f5b953 55%, #d96b27 100%)
+        box-shadow = 0 0 18px #ffbe5c99
+    .boot-kicker:
+        margin = 0
+        font-size = 11px
+        letter-spacing = 0.24em
+        color = #d9b57e
+    .boot-title:
+        margin = 0
+        font-family = Georgia, "Times New Roman", serif
+        font-size = clamp(24px, 3.4vw, 38px)
+        font-weight = 600
+        letter-spacing = 0.04em
+        color = #fff1cf
+        text-shadow = 0 2px 14px #090c18aa
+    .boot-subtitle:
+        margin = 0
+        font-family = Georgia, "Times New Roman", serif
+        font-style = italic
+        font-size = 15px
+        color = #d8ccb8
+    .boot-bar:
+        width = min(260px, 68%)
+        height = 4px
+        margin-top = 10px
+        border-radius = 999px
+        background = #2a2d44
+        overflow = hidden
+    .boot-bar-fill:
+        width = 48%
+        height = 100%
+        border-radius = 999px
+        background = linear-gradient(90deg, #b8742e, #ffd882, #b8742e)
+    .boot-caption:
+        margin = 4px 0 0
+        font-size = 13px
+        letter-spacing = 0.04em
+        color = #c9bba6
     canvas:
         display = block
         width = 100%

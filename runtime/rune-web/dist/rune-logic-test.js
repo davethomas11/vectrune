@@ -7089,6 +7089,460 @@ var __RuneWeb = (() => {
     return getStorageItem(key2) !== null;
   }
 
+  // src/testing/host.ts
+  var mock = {
+    storage: {},
+    downloads: [],
+    clipboard: [],
+    audio: []
+  };
+  function downloadText(filename, content) {
+    mock.downloads.push({ filename, content });
+  }
+  function copyText(text) {
+    mock.clipboard.push(text);
+  }
+  var record = (operation, args) => {
+    mock.audio.push({ operation, args });
+  };
+  var playSound = (...args) => record("sound.play", args);
+  var auditionMusicNote = (...args) => record("music.audition", args);
+  var setMusicEffects = (...args) => record("music.effects", args);
+  var setTrackMute = (...args) => record("music.mute", args);
+  var setTrackInstrument = (...args) => record("music.instrument", args);
+  var playMusic = (...args) => record("music.play", args);
+  var stopMusic = () => record("music.stop", []);
+  var pauseMusic = () => record("music.pause", []);
+  var resumeMusic = () => record("music.resume", []);
+  var setMusicTempo = (...args) => record("music.tempo", args);
+  var setMusicVolume = (...args) => record("music.volume", args);
+  var registerSounds = (..._args) => {
+  };
+  var registerMusic = (...args) => record("music.register", args);
+  var unregisterSounds = (..._args) => {
+  };
+  var unregisterMusic = (...args) => record("music.unregister", args);
+  function installHost() {
+    const storage = /* @__PURE__ */ new Map();
+    let frames = [];
+    const unsupported = () => {
+      throw new Error("This browser API is not supported by logic tests");
+    };
+    Object.assign(globalThis, {
+      window: globalThis,
+      // DOM, fetch, timers, and WebAudio are deliberately unavailable in this prototype.
+      fetch: unsupported,
+      setTimeout: unsupported,
+      setInterval: unsupported,
+      requestAnimationFrame: (callback) => {
+        frames.push(callback);
+        return frames.length;
+      },
+      localStorage: {
+        getItem: (key2) => storage.get(key2) ?? null,
+        setItem: (key2, value) => {
+          storage.set(key2, value);
+        },
+        removeItem: (key2) => {
+          storage.delete(key2);
+        },
+        clear: () => storage.clear()
+      },
+      console: { log() {
+      }, warn() {
+      }, error() {
+      } }
+    });
+    return () => {
+      let budget = 100;
+      while (frames.length) {
+        if (--budget === 0) throw new Error("Too many queued logic renders");
+        const current = frames;
+        frames = [];
+        current.forEach((callback) => callback(0));
+      }
+      mock.storage = Object.fromEntries([...storage].map(([key2, value]) => {
+        try {
+          return [key2, JSON.parse(value)];
+        } catch {
+          return [key2, value];
+        }
+      }));
+    };
+  }
+  var getAudioContext = () => null;
+  var buildMusicEffectsBus = () => null;
+  var parseNoteToFreq = () => 440;
+
+  // src/partitions.ts
+  var PartitionManager = class {
+    constructor(manifest) {
+      this.descriptors = /* @__PURE__ */ new Map();
+      this.statuses = /* @__PURE__ */ new Map();
+      this.errors = /* @__PURE__ */ new Map();
+      this.ownership = /* @__PURE__ */ new Map();
+      this.pending = /* @__PURE__ */ new Map();
+      this.loadedData = /* @__PURE__ */ new Map();
+      if (manifest) {
+        for (const [key2, desc] of Object.entries(manifest)) {
+          const name2 = desc.name || key2;
+          this.descriptors.set(name2, {
+            name: name2,
+            url: desc.url,
+            preload: Boolean(desc.preload),
+            label: desc.label || name2
+          });
+          this.statuses.set(name2, "unloaded");
+          this.errors.set(name2, null);
+        }
+      }
+    }
+    setHooks(hooks) {
+      this.hooks = hooks;
+    }
+    list() {
+      return Array.from(this.descriptors.keys());
+    }
+    active() {
+      const out = [];
+      for (const [name2, st] of this.statuses) {
+        if (st === "loaded") out.push(name2);
+      }
+      return out;
+    }
+    status(name2) {
+      return this.statuses.get(name2) ?? "unloaded";
+    }
+    isLoaded(name2) {
+      return this.statuses.get(name2) === "loaded";
+    }
+    isLoading(name2) {
+      return this.statuses.get(name2) === "loading";
+    }
+    error(name2) {
+      return this.errors.get(name2) ?? null;
+    }
+    label(name2) {
+      return this.descriptors.get(name2)?.label ?? name2;
+    }
+    data(name2) {
+      return this.loadedData.get(name2) ?? null;
+    }
+    snapshot() {
+      const out = {};
+      for (const [name2, desc] of this.descriptors) {
+        out[name2] = {
+          status: this.statuses.get(name2) ?? "unloaded",
+          label: desc.label ?? name2,
+          error: this.errors.get(name2) ?? null
+        };
+      }
+      return out;
+    }
+    load(name2, onReady, onError) {
+      const context = ctx();
+      const desc = this.descriptors.get(name2);
+      if (!desc) {
+        const msg = `Unknown partition '${name2}'`;
+        this.statuses.set(name2, "error");
+        this.errors.set(name2, msg);
+        if (onError) context.app.invokeAction(onError, [name2, msg]);
+        return;
+      }
+      const current = this.statuses.get(name2);
+      if (current === "loaded") {
+        if (onReady) context.app.invokeAction(onReady, [name2]);
+        return;
+      }
+      const callbacks = this.pending.get(name2) ?? [];
+      if (onReady || onError) {
+        callbacks.push({ onReady, onError });
+        this.pending.set(name2, callbacks);
+      }
+      if (current === "loading") {
+        return;
+      }
+      this.statuses.set(name2, "loading");
+      this.errors.set(name2, null);
+      this.bumpVersion(context);
+      context.app.render();
+      const hostLoader = globalThis.__RuneLoadPartition;
+      if (typeof hostLoader === "function") {
+        try {
+          const raw = hostLoader(name2);
+          const res = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (res && res.ok && res.partial) {
+            this.completeLoad(context, name2, res.partial);
+          } else {
+            this.failLoad(context, name2, String(res?.error || `Failed to load partition '${name2}'`));
+          }
+        } catch (err) {
+          this.failLoad(context, name2, String(err?.message ?? err));
+        }
+        return;
+      }
+      if (typeof fetch !== "function") {
+        this.failLoad(context, name2, `No partition loader available for '${name2}'`);
+        return;
+      }
+      const url = hostedUrl(desc.url);
+      fetch(url).then((res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} loading partition '${name2}' from ${url}`);
+        }
+        return res.json();
+      }).then((partial) => {
+        withContext(context, () => {
+          this.completeLoad(context, name2, partial);
+        });
+      }).catch((err) => {
+        withContext(context, () => {
+          const msg = err instanceof Error ? err.message : String(err);
+          this.failLoad(context, name2, msg);
+        });
+      });
+    }
+    unload(name2) {
+      const context = ctx();
+      const ledger = this.ownership.get(name2);
+      if (!ledger || this.statuses.get(name2) !== "loaded") {
+        return false;
+      }
+      for (const [actionName, prev] of ledger.previousActions) {
+        if (prev === void 0) {
+          delete context.actionDefinitions[actionName];
+        } else {
+          context.actionDefinitions[actionName] = prev;
+        }
+      }
+      if (context.compiledActions) {
+        for (const [actionName, prev] of ledger.previousCompiledActions) {
+          if (prev === void 0) {
+            delete context.compiledActions[actionName];
+          } else {
+            context.compiledActions[actionName] = prev;
+          }
+        }
+      }
+      for (const [helperName, prev] of ledger.previousHelpers) {
+        if (prev === void 0) {
+          delete context.helperDefinitions[helperName];
+        } else {
+          context.helperDefinitions[helperName] = prev;
+        }
+      }
+      for (const [derivedName, prev] of ledger.previousDerived) {
+        if (prev === void 0) {
+          delete context.derivedDefinitions[derivedName];
+        } else {
+          context.derivedDefinitions[derivedName] = prev;
+        }
+      }
+      if (context.computedDefinitions && ledger.addedComputed.length > 0) {
+        const toRemove = new Set(ledger.addedComputed);
+        context.computedDefinitions = context.computedDefinitions.filter((c) => !toRemove.has(c));
+      }
+      if (context.watcherDefinitions && ledger.addedWatchers.length > 0) {
+        const toRemove = new Set(ledger.addedWatchers);
+        context.watcherDefinitions = context.watcherDefinitions.filter((w) => !toRemove.has(w));
+      }
+      for (const key2 of ledger.addedStateKeys) {
+        delete context.app.state[key2];
+      }
+      if (ledger.addedSounds.length > 0) {
+        unregisterSounds(ledger.addedSounds);
+      }
+      if (ledger.addedMusic.length > 0) {
+        unregisterMusic(ledger.addedMusic);
+      }
+      if (ledger.addedMaps.length > 0 && globalThis.__RuneSpatialMaps) {
+        for (const mapName of ledger.addedMaps) {
+          delete globalThis.__RuneSpatialMaps[mapName];
+        }
+      }
+      if (ledger.addedSideMaps.length > 0 && globalThis.__RuneSideMaps) {
+        for (const mapName of ledger.addedSideMaps) {
+          delete globalThis.__RuneSideMaps[mapName];
+        }
+      }
+      if (ledger.styleElementId && typeof document !== "undefined") {
+        const el = document.getElementById(ledger.styleElementId);
+        el?.remove();
+      }
+      this.hooks?.onUnload?.(name2, ledger.assets);
+      this.ownership.delete(name2);
+      this.loadedData.delete(name2);
+      this.statuses.set(name2, "unloaded");
+      this.errors.set(name2, null);
+      this.bumpVersion(context);
+      context.app.render();
+      return true;
+    }
+    preloadDeclared() {
+      if (typeof window === "undefined" || typeof fetch !== "function") return;
+      const context = ctx();
+      const toPreload = Array.from(this.descriptors.values()).filter(
+        (d) => d.preload && this.statuses.get(d.name) === "unloaded"
+      );
+      if (toPreload.length === 0) return;
+      const run = () => {
+        withContext(context, () => {
+          for (const desc of toPreload) {
+            if (this.statuses.get(desc.name) === "unloaded") {
+              this.load(desc.name);
+            }
+          }
+        });
+      };
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(run, { timeout: 2e3 });
+      } else {
+        setTimeout(run, 300);
+      }
+    }
+    completeLoad(context, name2, partial) {
+      if (this.statuses.get(name2) !== "loading") return;
+      const ledger = {
+        addedStateKeys: [],
+        previousActions: /* @__PURE__ */ new Map(),
+        previousCompiledActions: /* @__PURE__ */ new Map(),
+        previousHelpers: /* @__PURE__ */ new Map(),
+        previousDerived: /* @__PURE__ */ new Map(),
+        addedComputed: [],
+        addedWatchers: [],
+        addedSounds: [],
+        addedMusic: [],
+        addedMaps: [],
+        addedSideMaps: [],
+        assets: {
+          sprites: Object.keys(partial.sprites || {}),
+          atlases: Object.keys(partial.atlases || {}),
+          animations: Object.keys(partial.animations || {}),
+          cutscenes: Object.keys(partial.cutscenes || {})
+        },
+        styleElementId: null
+      };
+      if (partial.state) {
+        const stateObj = context.app.state;
+        for (const [k, v] of Object.entries(partial.state)) {
+          if (!Object.prototype.hasOwnProperty.call(stateObj, k)) {
+            stateObj[k] = JSON.parse(JSON.stringify(v));
+            ledger.addedStateKeys.push(k);
+          }
+        }
+      }
+      if (partial.actions) {
+        for (const [actionName, def] of Object.entries(partial.actions)) {
+          ledger.previousActions.set(actionName, context.actionDefinitions[actionName]);
+          context.actionDefinitions[actionName] = def;
+          if (context.compiledActions && Object.prototype.hasOwnProperty.call(context.compiledActions, actionName)) {
+            ledger.previousCompiledActions.set(actionName, context.compiledActions[actionName]);
+            delete context.compiledActions[actionName];
+          }
+        }
+      }
+      if (partial.helpers) {
+        for (const [helperName, def] of Object.entries(partial.helpers)) {
+          ledger.previousHelpers.set(helperName, context.helperDefinitions[helperName]);
+          context.helperDefinitions[helperName] = def;
+        }
+      }
+      if (partial.derived) {
+        for (const [derivedName, def] of Object.entries(partial.derived)) {
+          ledger.previousDerived.set(derivedName, context.derivedDefinitions[derivedName]);
+          context.derivedDefinitions[derivedName] = def;
+        }
+      }
+      if (partial.computed && partial.computed.length > 0) {
+        if (!context.computedDefinitions) context.computedDefinitions = [];
+        for (const comp of partial.computed) {
+          context.computedDefinitions.push(comp);
+          ledger.addedComputed.push(comp);
+        }
+      }
+      if (partial.watchers && partial.watchers.length > 0) {
+        if (!context.watcherDefinitions) context.watcherDefinitions = [];
+        for (const w of partial.watchers) {
+          context.watcherDefinitions.push(w);
+          ledger.addedWatchers.push(w);
+        }
+      }
+      if (partial.sounds && Object.keys(partial.sounds).length > 0) {
+        registerSounds(partial.sounds);
+        ledger.addedSounds.push(...Object.keys(partial.sounds));
+      }
+      if (partial.music && Object.keys(partial.music).length > 0) {
+        registerMusic(partial.music);
+        ledger.addedMusic.push(...Object.keys(partial.music));
+      }
+      if (partial.maps && Object.keys(partial.maps).length > 0) {
+        const store = globalThis.__RuneSpatialMaps || (globalThis.__RuneSpatialMaps = {});
+        for (const [mapName, mapVal] of Object.entries(partial.maps)) {
+          store[mapName] = mapVal;
+          ledger.addedMaps.push(mapName);
+        }
+      }
+      if (partial.sideMaps && Object.keys(partial.sideMaps).length > 0) {
+        const store = globalThis.__RuneSideMaps || (globalThis.__RuneSideMaps = {});
+        for (const [mapName, mapVal] of Object.entries(partial.sideMaps)) {
+          store[mapName] = mapVal;
+          ledger.addedSideMaps.push(mapName);
+        }
+      }
+      if (partial.styles && partial.styles.trim() && typeof document !== "undefined" && document.head) {
+        const styleId = `rune-partition-style-${name2.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+        let el = document.getElementById(styleId);
+        if (!el) {
+          el = document.createElement("style");
+          el.id = styleId;
+          el.setAttribute("data-rune-partition", name2);
+          document.head.appendChild(el);
+        }
+        el.textContent = partial.styles;
+        ledger.styleElementId = styleId;
+      }
+      if (partial.data) {
+        this.loadedData.set(name2, partial.data);
+      }
+      this.hooks?.onLoad?.(name2, partial);
+      this.ownership.set(name2, ledger);
+      this.statuses.set(name2, "loaded");
+      this.errors.set(name2, null);
+      this.bumpVersion(context);
+      const callbacks = this.pending.get(name2) ?? [];
+      this.pending.delete(name2);
+      for (const cb of callbacks) {
+        if (cb.onReady) {
+          context.app.invokeAction(cb.onReady, [name2]);
+        }
+      }
+      context.app.render();
+    }
+    failLoad(context, name2, message) {
+      this.statuses.set(name2, "error");
+      this.errors.set(name2, message);
+      this.bumpVersion(context);
+      const callbacks = this.pending.get(name2) ?? [];
+      this.pending.delete(name2);
+      for (const cb of callbacks) {
+        if (cb.onError) {
+          context.app.invokeAction(cb.onError, [name2, message]);
+        }
+      }
+      context.app.render();
+    }
+    bumpVersion(context) {
+      context.stateVersion = (context.stateVersion || 0) + 1;
+    }
+  };
+  function partitionManager() {
+    const context = ctx();
+    if (!context.partitionManager) {
+      context.partitionManager = new PartitionManager();
+    }
+    return context.partitionManager;
+  }
+
   // src/pixel3d/math.ts
   var ANGLE_UNITS = 4096;
   var DEG_TO_INDEX = ANGLE_UNITS / 360;
@@ -8084,86 +8538,6 @@ var __RuneWeb = (() => {
       boss
     };
   }
-
-  // src/testing/host.ts
-  var mock = {
-    storage: {},
-    downloads: [],
-    clipboard: [],
-    audio: []
-  };
-  function downloadText(filename, content) {
-    mock.downloads.push({ filename, content });
-  }
-  function copyText(text) {
-    mock.clipboard.push(text);
-  }
-  var record = (operation, args) => {
-    mock.audio.push({ operation, args });
-  };
-  var playSound = (...args) => record("sound.play", args);
-  var auditionMusicNote = (...args) => record("music.audition", args);
-  var setMusicEffects = (...args) => record("music.effects", args);
-  var setTrackMute = (...args) => record("music.mute", args);
-  var setTrackInstrument = (...args) => record("music.instrument", args);
-  var playMusic = (...args) => record("music.play", args);
-  var stopMusic = () => record("music.stop", []);
-  var pauseMusic = () => record("music.pause", []);
-  var resumeMusic = () => record("music.resume", []);
-  var setMusicTempo = (...args) => record("music.tempo", args);
-  var setMusicVolume = (...args) => record("music.volume", args);
-  var registerMusic = (...args) => record("music.register", args);
-  function installHost() {
-    const storage = /* @__PURE__ */ new Map();
-    let frames = [];
-    const unsupported = () => {
-      throw new Error("This browser API is not supported by logic tests");
-    };
-    Object.assign(globalThis, {
-      window: globalThis,
-      // DOM, fetch, timers, and WebAudio are deliberately unavailable in this prototype.
-      fetch: unsupported,
-      setTimeout: unsupported,
-      setInterval: unsupported,
-      requestAnimationFrame: (callback) => {
-        frames.push(callback);
-        return frames.length;
-      },
-      localStorage: {
-        getItem: (key2) => storage.get(key2) ?? null,
-        setItem: (key2, value) => {
-          storage.set(key2, value);
-        },
-        removeItem: (key2) => {
-          storage.delete(key2);
-        },
-        clear: () => storage.clear()
-      },
-      console: { log() {
-      }, warn() {
-      }, error() {
-      } }
-    });
-    return () => {
-      let budget = 100;
-      while (frames.length) {
-        if (--budget === 0) throw new Error("Too many queued logic renders");
-        const current = frames;
-        frames = [];
-        current.forEach((callback) => callback(0));
-      }
-      mock.storage = Object.fromEntries([...storage].map(([key2, value]) => {
-        try {
-          return [key2, JSON.parse(value)];
-        } catch {
-          return [key2, value];
-        }
-      }));
-    };
-  }
-  var getAudioContext = () => null;
-  var buildMusicEffectsBus = () => null;
-  var parseNoteToFreq = () => 440;
 
   // src/datasource.ts
   var encode2;
@@ -12199,6 +12573,31 @@ self.onmessage = (message) => handler.onmessage(message);
       clearStorage();
       return true;
     }
+    if (trimmed.startsWith("partition.load(") && trimmed.endsWith(")") || trimmed.startsWith("partition.load ")) {
+      const inner = trimmed.startsWith("partition.load(") ? trimmed.slice("partition.load(".length, -1) : trimmed.slice("partition.load ".length);
+      const parts = splitTopLevel2(inner, ",").map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 1) {
+        const scope = buildScope(locals, trimmed);
+        const name2 = String(evaluateExpression2(parts[0], scope));
+        const resolveCallbackName = (expr) => {
+          if (!expr) return void 0;
+          const val = evaluateExpression2(expr, scope);
+          if (typeof val === "string" && val.trim()) return val.trim();
+          if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(expr)) return expr;
+          return void 0;
+        };
+        const onReady = resolveCallbackName(parts[1]);
+        const onError = resolveCallbackName(parts[2]);
+        partitionManager().load(name2, onReady, onError);
+      }
+      return true;
+    }
+    if (trimmed.startsWith("partition.unload(") && trimmed.endsWith(")") || trimmed.startsWith("partition.unload ")) {
+      const inner = trimmed.startsWith("partition.unload(") ? trimmed.slice("partition.unload(".length, -1) : trimmed.slice("partition.unload ".length);
+      const name2 = String(evaluateExpression2(inner.trim(), buildScope(locals, trimmed)));
+      partitionManager().unload(name2);
+      return true;
+    }
     if (trimmed.startsWith("download(") && trimmed.endsWith(")")) {
       const inner = trimmed.slice(9, -1);
       const parts = splitTopLevel2(inner, ",");
@@ -13863,6 +14262,40 @@ self.onmessage = (message) => handler.onmessage(message);
       const cKey = compileExpression(inner, nextDepth);
       return (scope) => hasStorageItem(String(cKey(scope)));
     }
+    if (trimmed.startsWith("partition.") && trimmed.endsWith(")")) {
+      const parenIdx = trimmed.indexOf("(");
+      if (parenIdx > "partition.".length) {
+        const method = trimmed.slice("partition.".length, parenIdx).trim();
+        const inner = trimmed.slice(parenIdx + 1, -1).trim();
+        if (method === "list" && !inner) {
+          return () => partitionManager().list();
+        }
+        if (method === "active" && !inner) {
+          return () => partitionManager().active();
+        }
+        if (inner) {
+          const cName = compileExpression(inner, nextDepth);
+          if (method === "loaded") {
+            return (scope) => partitionManager().isLoaded(String(cName(scope)));
+          }
+          if (method === "loading") {
+            return (scope) => partitionManager().isLoading(String(cName(scope)));
+          }
+          if (method === "status") {
+            return (scope) => partitionManager().status(String(cName(scope)));
+          }
+          if (method === "error") {
+            return (scope) => partitionManager().error(String(cName(scope)));
+          }
+          if (method === "label") {
+            return (scope) => partitionManager().label(String(cName(scope)));
+          }
+          if (method === "data") {
+            return (scope) => partitionManager().data(String(cName(scope)));
+          }
+        }
+      }
+    }
     const helperCall = parseHelperCall(trimmed);
     if (helperCall) {
       const cArgs = helperCall.args.map((arg) => compileExpression(arg, nextDepth));
@@ -14283,6 +14716,16 @@ self.onmessage = (message) => handler.onmessage(message);
                 sPlay: (s) => playSound(String(s)),
                 mPlay: (m) => playMusic(String(m)),
                 mStop: () => stopMusic(),
+                p: {
+                  loaded: (n) => partitionManager().isLoaded(String(n)),
+                  loading: (n) => partitionManager().isLoading(String(n)),
+                  status: (n) => partitionManager().status(String(n)),
+                  error: (n) => partitionManager().error(String(n)),
+                  label: (n) => partitionManager().label(String(n)),
+                  list: () => partitionManager().list(),
+                  active: () => partitionManager().active(),
+                  data: (n) => partitionManager().data(String(n))
+                },
                 v: () => {
                   context.stateVersion = (context.stateVersion || 0) + 1;
                 }
@@ -14330,7 +14773,8 @@ self.onmessage = (message) => handler.onmessage(message);
       initialState: JSON.parse(JSON.stringify(config.stateJson)),
       emitters: config.emitters || {},
       loadedChunks: {},
-      loadingChunks: {}
+      loadingChunks: {},
+      partitionManager: new PartitionManager(config.partitions)
     });
     app.state = makeReactive({ ...config.stateJson, i18n: config.i18nData });
     app.computeDerived();
@@ -14346,7 +14790,7 @@ self.onmessage = (message) => handler.onmessage(message);
   }
   function snapshot() {
     flush();
-    return JSON.stringify({ state: app.state, derived: app.derived, mock });
+    return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partitionManager().snapshot() });
   }
   function takeAudio() {
     flush();

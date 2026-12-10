@@ -495,24 +495,40 @@ fn load_raster_data_uri(path: &Path, label: &str) -> Result<(u32, u32, String)> 
 /// Validate and compile `@Defs`, `@Atlas`, `@Sprite` (default `type = svg`, or `type = png`),
 /// and `@Animation` sections into a compact JSON asset bundle.
 pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
+    compile_assets_inner(None, doc, false)
+}
+
+/// Compile assets declared in a document partition, allowing empty sprite lists and
+/// inheriting `@Defs` from the base document when referenced via `use_defs`.
+pub fn compile_partial_assets(base_doc: &RuneDocument, partial_doc: &RuneDocument) -> Result<Json> {
+    compile_assets_inner(Some(base_doc), partial_doc, true)
+}
+
+fn compile_assets_inner(
+    base_doc: Option<&RuneDocument>,
+    doc: &RuneDocument,
+    allow_empty_sprites: bool,
+) -> Result<Json> {
     let mut shared_defs: HashMap<String, Map<String, Json>> = HashMap::new();
-    for section in &doc.sections {
-        if section.path.first().map(String::as_str) != Some("Defs") {
-            continue;
-        }
-        ensure!(section.path.len() == 2, "Expected @Defs/<name>");
-        let label = section.path.join("/");
-        let mut map = Map::new();
-        if let Some(items) = section.series.get("defs").or_else(|| section.series.get("gradients")) {
-            for item in items {
-                if let Value::String(line) = item {
-                    if let Some((k, v)) = parse_def_line(line, &label)? {
-                        map.insert(k, v);
+    for source_doc in base_doc.into_iter().chain(std::iter::once(doc)) {
+        for section in &source_doc.sections {
+            if section.path.first().map(String::as_str) != Some("Defs") {
+                continue;
+            }
+            ensure!(section.path.len() == 2, "Expected @Defs/<name>");
+            let label = section.path.join("/");
+            let mut map = Map::new();
+            if let Some(items) = section.series.get("defs").or_else(|| section.series.get("gradients")) {
+                for item in items {
+                    if let Value::String(line) = item {
+                        if let Some((k, v)) = parse_def_line(line, &label)? {
+                            map.insert(k, v);
+                        }
                     }
                 }
             }
+            shared_defs.insert(section.path[1].clone(), map);
         }
-        shared_defs.insert(section.path[1].clone(), map);
     }
 
     let mut atlases = Map::new();
@@ -736,10 +752,12 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
         }
     }
 
-    ensure!(
-        !sprites.is_empty(),
-        "sprite2d game needs at least one @Sprite"
-    );
+    if !allow_empty_sprites {
+        ensure!(
+            !sprites.is_empty(),
+            "sprite2d game needs at least one @Sprite"
+        );
+    }
 
     let mut animations = Map::new();
     for section in &doc.sections {

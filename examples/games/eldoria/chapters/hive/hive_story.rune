@@ -1,0 +1,18 @@
+#!RUNE
+@Logic/eldoria
+state:
+    hive_arrival_lines = [
+        ["", "Warm air thick with honey and ozone rushes past the Stone Door.", "Mammoth hexagonal cells of hardened amber hang over a sea of golden mist."],
+        ["ROWAN", "It's an entire kingdom down here... suspended by silk cables."],
+        ["", "Pyrope's obsidian scales flare bright orange. His low rumble echoes", "off the honeycomb vault as wings beat in the shadows ahead."]
+    ]
+    hive_cells_lines = [
+        ["", "Up close, the amber cells hum like struck brass. Inside the nearest", "translucent wall, a faint golden glow pulses in rhythm with the cavern."],
+        ["ROWAN", "The whole hive is breathing together. Stay close, Pyrope."]
+    ]
+    hive_sentry_lines = [
+        ["BEE LION SENTRY", "Halt, lantern-bearer! No surface flame crosses the amber bridge", "without Queen Goldinela's word."],
+        ["ROWAN", "We didn't come to burn your hive. We're looking for a way through—", "and a flame that won't go out."],
+        ["BEE LION SENTRY", "A bound fire-drake at your heel, yet you speak of peace?", "Step deeper when you are ready. The Queen's swarm is already gathering."],
+        ["", "(Chapter 1: The Hive — rough draft partition loaded on demand.", "Return through the Stone Door to unload this partition cleanly.)"]
+    ]

@@ -1,0 +1,97 @@
+#!RUNE
+
+@Sprite/hive_threshold
+size = [960,540]
+origin = [0,0]
+defs:
+    cavern_sky = linear(0 0 -> 0 360, #1b1322 0, #3a2326 0.45, #7d4c24 0.85, #c98636 1)
+    golden_mist = radial(540 315 390, #f5b94c55 0, #c4762626 0.55, #3a1f1b00 1)
+    amber_floor = linear(0 285 -> 0 540, #9b642c 0, #6d411f 0.48, #362019 1)
+    walkway = linear(0 315 -> 0 412, #d49a4c 0, #9d682d 1)
+shapes:
+    rect 0 0 960 540 fill=cavern_sky
+    circle 540 315 390 fill=golden_mist
+    # Distant cavern vault and suspended amber silhouettes
+    path "M 0 0 H 960 V 96 Q 820 62 680 94 Q 520 56 360 92 Q 180 64 0 104 Z" fill=#17101d
+    path "M 180 62 L 210 218 M 445 48 L 462 246 M 730 52 L 758 232 M 850 64 L 835 215" fill=none stroke=#e6b56655/2.2
+    # Distant suspended hexagonal silhouettes
+    poly 185,148 214,132 243,148 243,180 214,196 185,180 fill=#54331f stroke=#d6934244/2
+    poly 214,196 243,180 272,196 272,228 243,244 214,228 fill=#663d22 stroke=#e6a84c55/2
+    poly 672,126 704,108 736,126 736,162 704,180 672,162 fill=#5c3721 stroke=#e2a14855/2
+    poly 704,180 736,162 768,180 768,216 736,234 704,216 fill=#754624 stroke=#f2b85766/2
+    # Golden mist abyss below precipice
+    path "M 0 264 Q 200 242 420 268 T 840 256 L 960 264 V 540 H 0 Z" fill=amber_floor
+    path "M 0 308 Q 220 296 460 314 Q 700 326 960 304 V 408 Q 720 426 480 412 Q 230 398 0 414 Z" fill=#56321b
+    path "M 0 318 Q 220 308 460 324 Q 700 336 960 316 V 396 Q 720 412 480 398 Q 230 386 0 400 Z" fill=walkway stroke=#452817/2.5
+    # Subtle honeycomb tile lines on the amber bridge
+    path "M 140 340 L 170 332 L 200 340 L 200 364 L 170 372 L 140 364 Z M 380 348 L 410 340 L 440 348 L 440 372 L 410 380 L 380 372 Z M 640 344 L 670 336 L 700 344 L 700 368 L 670 376 L 640 368 Z" fill=none stroke=#ffe19644/1.8
+    # Foreground cavern rim
+    path "M 0 456 Q 240 434 480 458 T 960 444 V 540 H 0 Z" fill=#23141a
+
+@Sprite/hive_stone_return
+size = [150,210]
+origin = [75,186]
+defs:
+    obsidian = linear(20 12 -> 130 190, #4a4559 0, #2c2738 0.55, #181421 1)
+    portal = radial(75 112 58, #7088b866 0, #34436a28 0.65, #18142100 1)
+shapes:
+    ellipse 75 186 64 14 fill=#160f1988
+    path "M 16 186 L 24 62 L 48 24 L 75 14 L 102 24 L 126 62 L 134 186 L 104 186 L 100 78 L 75 62 L 50 78 L 46 186 Z" fill=obsidian stroke=#14101c/2.8
+    path "M 46 184 L 50 78 L 75 62 L 100 78 L 104 184 Z" fill=#1c2336
+    circle 75 112 58 fill=portal
+    path "M 32 82 L 42 74 L 36 96 M 118 82 L 108 74 L 114 96" fill=none stroke=#e67252/2
+
+@Sprite/hive_hex_cluster
+size = [220,210]
+origin = [110,105]
+defs:
+    amber_cell = linear(60 30 -> 160 170, #f5bd54 0, #c97d28 0.55, #7d4518 1)
+    honey_glow = radial(110 105 92, #ffd97a55 0, #d9882918 0.62, #7d451800 1)
+shapes:
+    circle 110 105 92 fill=honey_glow
+    path "M 86 0 L 92 48 M 134 0 L 128 48" fill=none stroke=#f0cf8b88/2.5
+    poly 74,62 110,42 146,62 146,104 110,124 74,104 fill=amber_cell stroke=#4f2a12/3
+    poly 38,104 74,84 110,104 110,146 74,166 38,146 fill=amber_cell stroke=#4f2a12/3
+    poly 110,104 146,84 182,104 182,146 146,166 110,146 fill=amber_cell stroke=#4f2a12/3
+    poly 86,68 110,55 134,68 134,96 110,109 86,96 fill=#ffe291 opacity=0.42
+    poly 50,110 74,97 98,110 98,138 74,151 50,138 fill=#ffe291 opacity=0.35
+    poly 122,110 146,97 170,110 170,138 146,151 122,138 fill=#ffe291 opacity=0.35
+
+@Sprite/hive_amber_brazier
+size = [80,120]
+origin = [40,104]
+defs:
+    flame = radial(40 36 28, #fff2b2cc 0, #ffaa3b66 0.55, #ff7b1c00 1)
+shapes:
+    ellipse 40 104 26 8 fill=#1e111277
+    circle 40 36 28 fill=flame
+    path "M 28 104 L 32 58 H 48 L 52 104 Z" fill=#4d3221 stroke=#261610/2.2
+    path "M 20 56 Q 40 68 60 56 L 54 44 H 26 Z" fill=#8c5627 stroke=#2b170e/2.2
+    path "M 30 44 Q 34 24 40 16 Q 48 26 50 44 Z" fill=#ffcb57
+
+@Sprite/bee_lion_sentry
+size = [136,128]
+origin = [68,104]
+defs:
+    fur = linear(40 34 -> 96 96, #f4c14e 0, #cc8624 0.58, #784716 1)
+    wing = linear(38 14 -> 92 54, #fff6d6cc 0, #d8c69855 1)
+shapes:
+    ellipse 68 106 38 10 fill=#1d111266
+    # Translucent hornet wings
+    ellipse 52 40 24 12 rot=-28 fill=wing stroke=#f5dfa8/1.6
+    ellipse 84 40 24 12 rot=28 fill=wing stroke=#f5dfa8/1.6
+    # Striped feline-hornet body
+    ellipse 74 74 30 20 fill=fur stroke=#331d0d/2.6
+    path "M 64 56 Q 68 74 64 92 M 76 55 Q 80 74 76 93 M 88 58 Q 91 74 88 89" fill=none stroke=#2b190d/4.2
+    # Golden lion mane & head
+    circle 44 64 21 fill=#c97a20 stroke=#331d0d/2.5
+    circle 42 64 15 fill=#f2be4e stroke=#331d0d/2.2
+    # Expressive amber eyes & antennae
+    circle 36 62 3.2 fill=#261409
+    circle 46 62 3.2 fill=#261409
+    circle 35 61 1.1 fill=#fff4cc
+    circle 45 61 1.1 fill=#fff4cc
+    path "M 36 47 Q 28 32 22 30 M 46 47 Q 50 32 58 28" fill=none stroke=#2b190d/2.4
+    # Forepaws & stinger tail
+    path "M 38 84 L 34 102 M 52 86 L 50 102 M 84 86 L 86 102 M 96 82 L 102 100" fill=none stroke=#331d0d/4.5
+    path "M 102 74 Q 116 70 124 62 L 116 80 Z" fill=#2b190d

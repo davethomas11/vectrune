@@ -196,6 +196,7 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
             {
                 router = router.nest(staticmesh::BASE_PATH, staticmesh::router());
             }
+            router = crate::partitions::mount_partial_routes(router, state.doc.clone(), None);
             router
         }
         Err(e) => {
@@ -532,6 +533,7 @@ fn render_frontend_shell(
             mesh.invite_origin = invite_origin.map(str::to_owned);
             mesh
         }),
+        frontend.partitions.clone(),
     );
 
     format!(
@@ -1341,6 +1343,7 @@ fn render_logic(
     midi_controller: serde_json::Value,
     on_mount: Option<String>,
     static_mesh: Option<ast::StaticMeshDefinition>,
+    partitions: serde_json::Value,
 ) -> String {
     match (view_tree, logic) {
         (Some(tree), Some(logic)) => {
@@ -1359,7 +1362,7 @@ fn render_logic(
                 music,
             );
             let js_code = codegen.with_data_sources(data_sources).with_web_llm(web_llm).with_midi_controller(midi_controller).with_on_mount(on_mount)
-                .with_static_mesh(static_mesh).generate();
+                .with_static_mesh(static_mesh).with_partitions(partitions).generate();
             format!("<script>\n{}</script>", js_code)
         }
         _ => String::new(),

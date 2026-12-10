@@ -512,10 +512,16 @@ pub fn parse_rune_web_frontend(
         }).collect::<serde_json::Map<_, _>>();
     let web_llm = parse_web_llm(doc)?;
     let midi_controller = parse_midi_controller(doc)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let partitions = crate::partitions::partitions_manifest_json(doc)
+        .map_err(|e| ParseError(e.to_string()))?;
+    #[cfg(target_arch = "wasm32")]
+    let partitions = serde_json::json!({});
     Ok(RuneWebFrontend {
         data_sources: serde_json::Value::Object(data_sources),
         web_llm,
         midi_controller,
+        partitions,
         page_views,
         component_definitions: resolved_components,
         style_definitions,

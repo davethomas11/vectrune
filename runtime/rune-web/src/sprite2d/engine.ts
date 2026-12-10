@@ -3,6 +3,8 @@ import { GameControls } from '../input/game';
 import { GameSave } from '../pixel/persistence';
 import { withContext, type RuneContext } from '../context';
 import { createLogicApp } from '../logic';
+import { PartitionManager, type CompiledPartial, type PartitionAssetKeys } from '../partitions';
+import type { SpriteCache } from './canvas';
 import {
   registerSounds,
   registerMusic,
@@ -78,6 +80,7 @@ export class Sprite2DEngine {
   readonly app: RuneApp;
   private readonly context: RuneContext;
   private readonly normalizedLayers: LayerDescriptor[];
+  private readonly spriteCaches = new Set<SpriteCache>();
   private save?: GameSave;
   private _paused = false;
   private _muted = false;
@@ -122,6 +125,52 @@ export class Sprite2DEngine {
     this.app = createLogicApp(function (this: RuneApp) {
       this.computeDerived();
     });
+    const partitions = new PartitionManager(options.partitions);
+    partitions.setHooks({
+      onLoad: (_name: string, partial: CompiledPartial) => {
+        if (partial.atlases) {
+          this.config.atlases = this.config.atlases || {};
+          for (const [k, atlas] of Object.entries(partial.atlases)) {
+            this.config.atlases[k] = atlas as any;
+            for (const cache of this.spriteCaches) cache.addAtlas(k, atlas as any);
+          }
+        }
+        if (partial.sprites) {
+          for (const [k, sprite] of Object.entries(partial.sprites)) {
+            this.config.sprites[k] = sprite as any;
+            for (const cache of this.spriteCaches) cache.addSprite(k, sprite as any);
+          }
+        }
+        if (partial.animations) {
+          this.config.animations = this.config.animations || {};
+          for (const [k, anim] of Object.entries(partial.animations)) {
+            this.config.animations[k] = anim as any;
+          }
+        }
+        if (partial.cutscenes) {
+          this.config.cutscenes = this.config.cutscenes || {};
+          for (const [k, cs] of Object.entries(partial.cutscenes)) {
+            this.config.cutscenes[k] = cs as any;
+          }
+        }
+      },
+      onUnload: (_name: string, owned: PartitionAssetKeys) => {
+        for (const k of owned.sprites) {
+          delete this.config.sprites[k];
+          for (const cache of this.spriteCaches) cache.evictSprite(k);
+        }
+        for (const k of owned.atlases) {
+          if (this.config.atlases) delete this.config.atlases[k];
+          for (const cache of this.spriteCaches) cache.evictAtlas(k);
+        }
+        for (const k of owned.animations) {
+          if (this.config.animations) delete this.config.animations[k];
+        }
+        for (const k of owned.cutscenes) {
+          if (this.config.cutscenes) delete this.config.cutscenes[k];
+        }
+      },
+    });
     this.context = {
       ...options,
       app: this.app,
@@ -132,6 +181,7 @@ export class Sprite2DEngine {
       loadedChunks: {},
       loadingChunks: {},
       navigator: null,
+      partitionManager: partitions,
     };
     this.app.state = JSON.parse(JSON.stringify(options.stateJson));
     if (config.controls) this.controls = new GameControls(config.controls, this);
@@ -147,9 +197,17 @@ export class Sprite2DEngine {
     withContext(this.context, () => {
       if (options.actionDefinitions.initialize) this.app.invokeAction('initialize', []);
       this.app.computeDerived();
+      partitions.preloadDeclared();
     });
     this.syncCutsceneFromState();
     this.persist();
+  }
+
+  attachSpriteCache(cache: SpriteCache): () => void {
+    this.spriteCaches.add(cache);
+    return () => {
+      this.spriteCaches.delete(cache);
+    };
   }
 
   private syncCutsceneFromState(): void {

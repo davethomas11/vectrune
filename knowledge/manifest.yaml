@@ -180,6 +180,18 @@ pages:
       - runtime/rune-mobile-web/README.md
       - tests/mobile_web_cli.rs
       - tests/browser/rune_mobile_web.py
+  - id: language.partitions
+    path: language/partitions.md
+    kind: page
+    title: Document Partitions and Partials
+    audience: [ai, human]
+    sources:
+      - src/partitions.rs
+      - runtime/rune-web/src/partitions.ts
+      - runtime/rune-web/tests/partitions.test.ts
+      - tests/partitions.rs
+      - examples/games/eldoria/eldoria.rune
+      - examples/games/eldoria/chapters/hive/hive.rune
   - id: language.logic-modules
     path: language/logic-modules.md
     kind: page

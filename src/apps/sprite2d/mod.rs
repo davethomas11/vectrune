@@ -290,6 +290,7 @@ pub fn compile(doc: &RuneDocument) -> Result<Game> {
         frontend.sounds,
         frontend.music,
     )
+    .with_partitions(frontend.partitions)
     .generate_with_runtime(&runtime)
     .replacen("__RuneWeb.boot({", "__RuneSprite2DRuntime.boot({", 1);
 
@@ -363,7 +364,11 @@ pub async fn html(doc: &RuneDocument) -> Result<String> {
 pub async fn router(doc: &RuneDocument) -> axum::Router {
     use axum::{response::Html, routing::get};
     match html(doc).await {
-        Ok(html) => axum::Router::new().route("/", get(move || async move { Html(html.clone()) })),
+        Ok(html) => {
+            let router =
+                axum::Router::new().route("/", get(move || async move { Html(html.clone()) }));
+            crate::partitions::mount_partial_routes(router, std::sync::Arc::new(doc.clone()), None)
+        }
         Err(error) => {
             let error = error.to_string();
             axum::Router::new().fallback(move || {

@@ -17,6 +17,7 @@ import type {
 } from './types';
 import type { StateHistory } from './history';
 import type { MeshCommand } from './staticmesh';
+import type { PartitionManager } from './partitions';
 
 /** Holds all shared state for the runtime. */
 export interface RuneContext {
@@ -50,6 +51,7 @@ export interface RuneContext {
   optimizer?: OptimizerConfig | null;
   loadedChunks: Record<string, ViewNode[] | ViewNode>;
   loadingChunks: Record<string, Promise<unknown>>;
+  partitionManager?: PartitionManager;
 }
 
 let _ctx: RuneContext | null = null;
