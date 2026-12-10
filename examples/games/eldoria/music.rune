@@ -276,3 +276,21 @@ notes = 410, 492, 447, 506
 attack = 4ms
 duration = 46ms
 volume = 0.06
+
+@Music/eldoria_awakening
+tempo = 86
+steps = 32
+loop = true
+reverb = {mix: 0.34, time: 2.6, damp: 0.35}
+delay = {time: 0.348, feedback: 0.24, mix: 0.18, damp: 2400}
+tracks:
+    harp = voice:eldoria/frost_harp gain=0.46 delay=0.28 notes="D5:2 F#5:2 A5:2 D6:2 C#6:2 A5:2 F#5:2 A5:2 B4:2 D5:2 F#5:2 B5:2 A5:2 F#5:2 E5:2 F#5:2"
+    pad = voice:eldoria/aurora_pad gain=0.42 notes="D4:8 ~ ~ ~ ~ ~ ~ ~ A4:8 ~ ~ ~ ~ ~ ~ ~ B3:8 ~ ~ ~ ~ ~ ~ ~ G4:8 ~ ~ ~ ~ ~ ~ ~"
+    bell = voice:eldoria/copper_bell gain=0.24 delay=0.22 notes="~ ~ ~ ~ A5:4 ~ ~ ~ ~ ~ ~ ~ D6:4 ~ ~ ~ ~ ~ ~ ~ F#5:4 ~ ~ ~ ~ ~ ~ ~ A5:4 ~ ~ ~"
+    bass = voice:eldoria/round_bass gain=0.34 notes="D2:8 ~ ~ ~ ~ ~ ~ ~ A2:8 ~ ~ ~ ~ ~ ~ ~ B2:8 ~ ~ ~ ~ ~ ~ ~ G2:8 ~ ~ ~ ~ ~ ~ ~"
+
+@Sound/eldoria_vision
+duration = 0.72
+layers:
+    sine: freq=440..880, gain=0.14, attack=0.04, decay=0.65
+    triangle: freq=659..1318, gain=0.10, attack=0.06, decay=0.62

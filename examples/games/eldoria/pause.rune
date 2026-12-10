@@ -1,0 +1,362 @@
+@Logic/eldoria
+state:
+    pause_tab = 0
+    pause_dir_held = false
+    level = 1
+    xp = 0
+    total_xp = 0
+    xp_to_next = 50
+    atk = 7
+    mag = 11
+    def = 2
+    weapon_name = "Worn Ferry Blade"
+    armor_name = "Teal Travel Tunic"
+    charm_name = "None"
+    last_xp_note = ""
+    xp_banner_ticks = 0
+    save_data = {"last_slot": 0, "slots": [null, null, null]}
+    active_slot = 0
+    save_effect_ticks = 0
+    save_toast = ""
+    title_view = "main"
+    title_choice = 0
+    title_slot = 0
+
+action save_to_slot(slot):
+    let idx = clamp(slot,0,2)
+    let snap = {
+        "region": region, "label": location_names[region],
+        "x": round(player.x), "y": round(player.y),
+        "level": level, "xp": xp, "total_xp": total_xp, "xp_to_next": xp_to_next,
+        "max_hp": max_hp, "hp": hp, "focus": focus, "atk": atk, "mag": mag, "def": def,
+        "charm_name": charm_name, "found_charm": found_charm,
+        "has_binding_book": has_binding_book, "ferry_docked": ferry_docked, "talked_mara": talked_mara,
+        "sunskip_cleared": sunskip_cleared, "scout_cleared": scout_cleared,
+        "ridge_guard_cleared": ridge_guard_cleared, "bellcap_cleared": bellcap_cleared,
+        "vale_confronted": vale_confronted, "frost_way_opened": frost_way_opened,
+        "ice_sprite_cleared": ice_sprite_cleared, "rime_cleared": rime_cleared,
+        "glacier_boss_cleared": glacier_boss_cleared, "ice_known": ice_known,
+        "warlock_spells_unlocked": warlock_spells_unlocked, "runner_cleared": runner_cleared,
+        "fire_gate_cleared": fire_gate_cleared, "met_elara": met_elara, "heal_known": heal_known,
+        "briar_cleared": briar_cleared, "bound_pyrope": bound_pyrope, "shared_lantern": shared_lantern
+    }
+    let next_slots = [save_data.slots[0], save_data.slots[1], save_data.slots[2]]
+    next_slots[idx] = snap
+    save_data = {"last_slot": idx, "slots": next_slots}
+    active_slot = idx
+    has_save = true
+    saved_region = region
+    saved_x = snap.x
+    saved_y = snap.y
+    save_effect_ticks = 40
+    save_toast = "Saved to Slot "+(idx+1)+"!"
+    sound.play "eldoria_bloom_chime"
+    call refresh_stage
+
+action load_from_slot(slot):
+    let idx = clamp(slot,0,2)
+    let snap = save_data.slots[idx]
+    stop when snap == null
+    active_slot = idx
+    save_data = {"last_slot": idx, "slots": save_data.slots}
+    level = snap.level
+    xp = snap.xp
+    total_xp = snap.total_xp
+    xp_to_next = snap.xp_to_next
+    max_hp = snap.max_hp
+    hp = snap.hp
+    focus = snap.focus
+    atk = snap.atk
+    mag = snap.mag
+    def = snap.def
+    charm_name = snap.charm_name
+    found_charm = snap.found_charm
+    has_binding_book = snap.has_binding_book
+    ferry_docked = snap.ferry_docked
+    talked_mara = snap.talked_mara
+    sunskip_cleared = snap.sunskip_cleared
+    scout_cleared = snap.scout_cleared
+    ridge_guard_cleared = snap.ridge_guard_cleared
+    bellcap_cleared = snap.bellcap_cleared
+    vale_confronted = snap.vale_confronted
+    frost_way_opened = snap.frost_way_opened
+    ice_sprite_cleared = snap.ice_sprite_cleared
+    rime_cleared = snap.rime_cleared
+    glacier_boss_cleared = snap.glacier_boss_cleared
+    ice_known = snap.ice_known
+    warlock_spells_unlocked = snap.warlock_spells_unlocked
+    runner_cleared = snap.runner_cleared
+    fire_gate_cleared = snap.fire_gate_cleared
+    met_elara = snap.met_elara
+    heal_known = snap.heal_known
+    briar_cleared = snap.briar_cleared
+    bound_pyrope = snap.bound_pyrope
+    shared_lantern = snap.shared_lantern
+    has_save = true
+    vision_active = false
+    title_view = "main"
+    status = "playing"
+    mode = "field"
+    drawn_region = ""
+    call enter_region_at snap.region, snap.x, snap.y
+    sound.play "eldoria_bloom_chime"
+
+action reset_new_game:
+    level = 1
+    xp = 0
+    total_xp = 0
+    xp_to_next = 50
+    max_hp = 40
+    hp = 40
+    focus = 3
+    atk = 7
+    mag = 11
+    def = 2
+    charm_name = "None"
+    found_charm = false
+    has_binding_book = false
+    ferry_docked = false
+    talked_mara = false
+    sunskip_cleared = false
+    scout_cleared = false
+    ridge_guard_cleared = false
+    bellcap_cleared = false
+    vale_confronted = false
+    frost_way_opened = false
+    vision_active = false
+    ice_sprite_cleared = false
+    rime_cleared = false
+    glacier_boss_cleared = false
+    ice_known = false
+    warlock_spells_unlocked = false
+    runner_cleared = false
+    fire_gate_cleared = false
+    met_elara = false
+    heal_known = false
+    briar_cleared = false
+    bound_pyrope = false
+    shared_lantern = false
+    save_toast = ""
+    title_view = "main"
+    drawn_region = ""
+    status = "playing"
+    call begin_prologue
+
+action toggle_pause:
+    if mode == "field":
+        mode = "pause"
+        moving = false
+        walk_blend = 0
+        goal_x = -1
+        pause_dir_held = false
+        call refresh_stage
+    else if mode == "pause":
+        mode = "field"
+        call refresh_stage
+
+action set_pause_tab(tab):
+    pause_tab = clamp(tab,0,3)
+    save_toast = ""
+    call refresh_stage
+
+action grant_xp(amount):
+    xp += amount
+    total_xp += amount
+    let leveled = false
+    for i in range(0,6):
+        if xp >= xp_to_next:
+            xp -= xp_to_next
+            level += 1
+            xp_to_next += 35
+            max_hp += 6
+            hp = max_hp
+            atk += 2
+            mag += 2
+            def += 1
+            leveled = true
+    if leveled:
+        sound.play "eldoria_spell_learn"
+        last_xp_note = "+"+amount+" XP · LEVEL UP! Rowan reached Lv. "+level
+    else:
+        last_xp_note = "+"+amount+" XP  ("+xp+"/"+xp_to_next+" to Lv. "+(level+1)+")"
+    xp_banner_ticks = 150
+
+action tick_pause(input):
+    let back = input.left || input.up
+    let fwd = input.right || input.down
+    if !pause_dir_held:
+        if fwd:
+            pause_tab = (pause_tab + 1) % 4
+        else if back:
+            pause_tab = (pause_tab + 3) % 4
+    pause_dir_held = back || fwd
+
+action onPauseClick(x, y):
+    if x >= 764 && x <= 902 && y >= 48 && y <= 84:
+        call toggle_pause
+        stop
+    if y >= 96 && y <= 132:
+        if x >= 66 && x < 262:
+            call set_pause_tab 0
+            stop
+        if x >= 272 && x < 472:
+            call set_pause_tab 1
+            stop
+        if x >= 482 && x < 678:
+            call set_pause_tab 2
+            stop
+        if x >= 688 && x < 894:
+            call set_pause_tab 3
+            stop
+    if pause_tab == 3:
+        for i in range(0,3):
+            let ry = 208+i*82
+            if y >= ry+16 && y <= ry+54:
+                if x >= 624 && x <= 740:
+                    call save_to_slot i
+                    stop
+                if x >= 752 && x <= 864 && save_data.slots[i] != null:
+                    call load_from_slot i
+                    stop
+
+action draw_pause_screen:
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0a0e1b","alpha":0.78})
+    call panel 46,34,868,472
+    call text_label 70,66,"PAUSED  ·  PARTY & JOURNAL",18,"#f7e2bc"
+    call text_label 418,66,location_names[region],14,"#c6b9a8"
+    hud.push({"kind":"rect","x":764,"y":48,"w":138,"h":34,"r":4,"fill":"#283044","stroke":"#c9a271","width":1.4})
+    call centered 833,66,"RESUME [P]",13,"#fae2b4"
+    let tab_x = [66,272,482,688]
+    let tab_w = [196,200,196,206]
+    let tab_names = ["PARTY & LEVEL","SPELLS & GEAR","KEY ITEMS","SAVES"]
+    for i in range(0,4):
+        let active = pause_tab == i
+        hud.push({"kind":"rect","x":tab_x[i],"y":96,"w":tab_w[i],"h":34,"r":4,
+            "fill":active ? "#373046" : "#1c2133","stroke":active ? "#f2c683" : "#5a5368","width":active ? 1.8 : 1})
+        call centered tab_x[i]+tab_w[i]/2,114,tab_names[i],13,active ? "#fff0cf" : "#b8b4c4"
+    if pause_tab == 0:
+        call draw_pause_party_tab
+    else if pause_tab == 1:
+        call draw_pause_gear_tab
+    else if pause_tab == 2:
+        call draw_pause_items_tab
+    else:
+        call draw_pause_saves_tab
+    call text_label 70,486,"← / → switch tabs  ·  P / I resumes",12,"#b6b6c9"
+
+action draw_pause_party_tab:
+    # Rowan party card with reused PNG portrait
+    hud.push({"kind":"rect","x":66,"y":146,"w":828,"h":162,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
+    hud.push({"kind":"rect","x":84,"y":160,"w":132,"h":134,"r":4,"fill":"#232b40","stroke":"#d0a587","width":1.4})
+    hud.push({"kind":"ring","x":150,"y":216,"r":42,"stroke":"#d0a587","width":1,"alpha":0.28})
+    hud.push({"sprite":"portrait/rowan","x":150,"y":292,"scale":0.252,"alpha":1})
+    let role_title = warlock_spells_unlocked ? "Ferry Lampkeeper  ·  Warlock" : "Ferry Lampkeeper"
+    call text_label 234,174,"ROWAN",20,"#fff0cf"
+    call text_label 336,174,role_title,13,"#d8b892"
+    hud.push({"kind":"rect","x":786,"y":158,"w":88,"h":28,"r":4,"fill":"#322c44","stroke":"#f2c683","width":1.2})
+    call centered 830,173,"LV  "+level,14,"#ffebc0"
+    call text_label 234,204,"HP",12,"#9edbb0"
+    call draw_meter 272,199,220,hp/max_hp,"#8bd09d"
+    call text_label 506,204,hp+" / "+max_hp,13,"#eae6db"
+    call text_label 620,204,"FOCUS  "+focus+" / "+max_focus,13,"#a8dce8"
+    call text_label 234,230,"XP",12,"#f2ca82"
+    call draw_meter 272,225,220,xp/xp_to_next,"#e8bd72"
+    call text_label 506,230,xp+" / "+xp_to_next+" XP  (Next Lv. "+(level+1)+")",12,"#e4d5ba"
+    call text_label 234,260,"ATK  "+atk+"    ·    MAG  "+mag+"    ·    DEF  "+def,14,"#f0e4d2"
+    let spell_count = (ice_known ? 1 : 0) + (heal_known ? 1 : 0)
+    call text_label 234,284,"Basic Gear: "+weapon_name+" · "+armor_name+"    |    Warlock Spells: "+spell_count,12,"#b9c1cf"
+    # Companion card (Pyrope PNG portrait once bound)
+    hud.push({"kind":"rect","x":66,"y":322,"w":828,"h":144,"r":5,"fill":"#192030","stroke":bound_pyrope ? "#b87f60" : "#4b4a5e","width":1.4})
+    if bound_pyrope:
+        hud.push({"kind":"rect","x":84,"y":334,"w":132,"h":120,"r":4,"fill":"#24263a","stroke":"#d59068","width":1.4})
+        hud.push({"kind":"ring","x":150,"y":388,"r":38,"stroke":"#d59068","width":1,"alpha":0.3})
+        hud.push({"sprite":"portrait/pyrope","x":150,"y":452,"scale":0.228,"alpha":1})
+        call text_label 234,352,"PYROPE",19,"#ffd9b3"
+        call text_label 336,352,"Fire Elemental Drake",13,"#e2a984"
+        let bond = shared_lantern ? "Status: Traveling Together" : "Status: Bound by the Book"
+        call text_label 234,384,bond,14,"#f0e2d0"
+        call text_label 234,412,"Flame wakes small lanterns and opens the ancient Stone Door.",13,"#c5becb"
+        call text_label 234,438,"Total Party XP Earned: "+total_xp,12,"#dfc394"
+    else:
+        hud.push({"kind":"rect","x":84,"y":334,"w":132,"h":120,"r":4,"fill":"#151a29","stroke":"#45485c","width":1.2})
+        call centered 150,394,"—",26,"#5c6075"
+        call text_label 234,362,"COMPANION SLOT",16,"#9fa3b8"
+        call text_label 234,392,"Rowan travels alone for now. Total XP earned: "+total_xp,13,"#b8bac8"
+        call text_label 234,420,"Reach the Stone Door beyond Lantern Hollow to call a flame.",12,"#8f94a8"
+
+action draw_pause_gear_tab:
+    # Left column: Basic starting equipment
+    hud.push({"kind":"rect","x":66,"y":146,"w":398,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
+    call text_label 88,174,"EQUIPMENT",16,"#f6dfba"
+    call text_label 88,198,"Basic traveling gear only — no upgraded relics yet.",12,"#b6bac8"
+    hud.push({"kind":"rect","x":86,"y":216,"w":358,"h":64,"r":4,"fill":"#22293e","stroke":"#685c6b","width":1})
+    call text_label 102,236,"WEAPON",11,"#d6af80"
+    call text_label 102,258,weapon_name+"  (Basic · ATK "+atk+")",14,"#f5ead8"
+    hud.push({"kind":"rect","x":86,"y":292,"w":358,"h":64,"r":4,"fill":"#22293e","stroke":"#685c6b","width":1})
+    call text_label 102,312,"GARB",11,"#d6af80"
+    call text_label 102,334,armor_name+"  (Basic · DEF "+def+")",14,"#f5ead8"
+    hud.push({"kind":"rect","x":86,"y":368,"w":358,"h":64,"r":4,"fill":found_charm ? "#22293e" : "#191f30","stroke":found_charm ? "#d6af80" : "#4b495c","width":1})
+    call text_label 102,388,"CHARM",11,found_charm ? "#d6af80" : "#9395a8"
+    call text_label 102,410,found_charm ? charm_name+"  (+2 DEF · Watchers' Ridge)" : charm_name+"  (Empty slot)",14,found_charm ? "#f5ead8" : "#8f93a6"
+    # Right column: Warlock Spells
+    hud.push({"kind":"rect","x":480,"y":146,"w":414,"h":320,"r":5,"fill":"#1b2235","stroke":"#6b8ea3","width":1.4})
+    call text_label 502,174,"WARLOCK SPELLS",16,"#c8ebf5"
+    let spell_status = warlock_spells_unlocked ? "Warlock craft awakened in Frost Hollow." : "Locked — Trace the cold trail north of Alder Path."
+    call text_label 502,198,spell_status,12,warlock_spells_unlocked ? "#9ed8c2" : "#d8a88a"
+    # Ice Chains
+    hud.push({"kind":"rect","x":500,"y":216,"w":374,"h":72,"r":4,"fill":ice_known ? "#212e42" : "#181d2c","stroke":ice_known ? "#84cde0" : "#4b4c60","width":1.2})
+    call text_label 516,238,ice_known ? "ICE CHAINS  ·  1 FOCUS" : "???  (Locked)",14,ice_known ? "#dff6ff" : "#8b8fa3"
+    call text_label 516,262,ice_known ? "Deals "+mag+" frost damage. Quenches Fire Gates." : "Find the Frost Scroll on Alder Path.",12,ice_known ? "#b8dce8" : "#7e8296"
+    # Heal
+    hud.push({"kind":"rect","x":500,"y":300,"w":374,"h":72,"r":4,"fill":heal_known ? "#213335" : "#181d2c","stroke":heal_known ? "#93d4a3" : "#4b4c60","width":1.2})
+    let heal_amt = 16+(level-1)*3
+    call text_label 516,322,heal_known ? "HEAL  ·  1 FOCUS" : "???  (Locked)",14,heal_known ? "#e2f7d8" : "#8b8fa3"
+    call text_label 516,346,heal_known ? "Restores "+heal_amt+" HP in battle. Taught by Elara." : "Seek Elara in the Forest of Whispers.",12,heal_known ? "#bce0c4" : "#7e8296"
+    # Binding Rite
+    hud.push({"kind":"rect","x":500,"y":384,"w":374,"h":68,"r":4,"fill":has_binding_book ? "#2e2438" : "#181d2c","stroke":has_binding_book ? "#d99d73" : "#4b4c60","width":1.2})
+    call text_label 516,406,has_binding_book ? "BINDING RITE  ·  1 FOCUS" : "???  (Locked)",14,has_binding_book ? "#ffe2c2" : "#8b8fa3"
+    call text_label 516,430,has_binding_book ? "From the Book of Binding. Binds fire at ≤12 HP." : "Requires the Book of Binding.",12,has_binding_book ? "#dfb89a" : "#7e8296"
+
+action draw_pause_items_tab:
+    hud.push({"kind":"rect","x":66,"y":146,"w":828,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
+    call text_label 88,174,"KEY ITEMS SATCHEL",16,"#f6dfba"
+    call text_label 88,198,"Important story items carried on Rowan's journey.",12,"#b6bac8"
+    let row = 0
+    call draw_key_item_row row, "Ferry Lantern", "Rowan's brass lantern from Reedbank landing. Cold until a true flame returns.", "#e8c488"
+    row += 1
+    if has_binding_book:
+        call draw_key_item_row row, "Book of Binding", "Taken from the Warlocks' Tower. Holds the rite to call and bind a flame.", "#e39c7a"
+        row += 1
+    if ice_known:
+        call draw_key_item_row row, "Frost Scroll", "Claimed from the Frost Hollow altar north of Alder Path. Taught Ice Chains.", "#96dced"
+        row += 1
+    if met_elara:
+        call draw_key_item_row row, "Elara's Bloom", "A forest keepsake given alongside Elara's Heal spell.", "#a4de9e"
+        row += 1
+
+action draw_key_item_row(index, title, desc, accent):
+    let y = 216+index*60
+    hud.push({"kind":"rect","x":86,"y":y,"w":788,"h":52,"r":4,"fill":"#22293e","stroke":accent,"width":1.2})
+    hud.push({"kind":"circle","x":108,"y":y+26,"r":6,"fill":accent})
+    call text_label 126,y+20,title,14,"#fff1d4"
+    call text_label 126,y+40,desc,12,"#c8ccd9"
+
+action draw_pause_saves_tab:
+    hud.push({"kind":"rect","x":66,"y":146,"w":828,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
+    call text_label 88,174,"SAVE SLOTS",16,"#f6dfba"
+    call text_label 88,196,save_toast != "" ? save_toast : "Save or load your journey across three browser save slots.",12,save_toast != "" ? "#a6f0c4" : "#b6bac8"
+    for i in range(0,3):
+        let ry = 208+i*82
+        let snap = save_data.slots[i]
+        let is_active = active_slot == i
+        hud.push({"kind":"rect","x":86,"y":ry,"w":788,"h":70,"r":5,"fill":"#22293e","stroke":is_active ? "#f2c683" : "#5a556a","width":is_active ? 1.6 : 1})
+        call text_label 106,ry+24,"SLOT "+(i+1)+(is_active ? "  ·  ACTIVE" : ""),14,is_active ? "#ffe6b3" : "#d9d4e0"
+        if snap != null:
+            let sp = (snap.ice_known ? 1 : 0) + (snap.heal_known ? 1 : 0)
+            call text_label 106,ry+48,snap.label+"  ·  LV "+snap.level+"  ·  "+snap.total_xp+" XP  ·  Spells: "+sp,12,"#c6dce3"
+        else:
+            call text_label 106,ry+48,"— Empty Slot —",12,"#8d92a6"
+        hud.push({"kind":"rect","x":624,"y":ry+16,"w":116,"h":38,"r":4,"fill":"#2a394a","stroke":"#8ad6e6","width":1.3})
+        call centered 682,ry+36,"SAVE",13,"#e4f8ff"
+        hud.push({"kind":"rect","x":752,"y":ry+16,"w":112,"h":38,"r":4,"fill":snap != null ? "#363047" : "#1c2030","stroke":snap != null ? "#f0c888" : "#45485c","width":1.3})
+        call centered 808,ry+36,"LOAD",13,snap != null ? "#fff0cf" : "#6f7488"

@@ -253,6 +253,13 @@ async fn run_cli() -> anyhow::Result<()> {
                 .help("Watch for file changes and automatically restart the server")
                 .action(clap::ArgAction::SetTrue),
         )
+        .arg(
+            Arg::new("params")
+                .long("params")
+                .value_name("PARAMS")
+                .num_args(1)
+                .help("Pass initial parameters into @Logic state.params (JSON object or comma-separated key=value pairs, e.g. --params dev=true)"),
+        )
         .subcommand(
             Command::new("lambda")
                 .about("AWS Lambda tooling for VectRune")
@@ -722,6 +729,11 @@ async fn run_cli() -> anyhow::Result<()> {
                     process::exit(1);
                 }
             }
+        }
+
+        if let Some(raw_params) = matches.get_one::<String>("params") {
+            let parsed = parse_cli_params(raw_params)?;
+            apply_cli_params(&mut doc, &parsed);
         }
 
         let app_type = get_app_type(&doc);
@@ -1369,4 +1381,103 @@ fn is_lambda_env() -> bool {
     let has_api = env::var("AWS_LAMBDA_RUNTIME_API").is_ok();
 
     has_name && has_api
+}
+
+fn parse_cli_params(raw: &str) -> anyhow::Result<serde_json::Map<String, serde_json::Value>> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(serde_json::Map::new());
+    }
+    if trimmed.starts_with('{') {
+        let parsed: serde_json::Value = serde_json::from_str(trimmed)
+            .map_err(|e| anyhow::anyhow!("Invalid JSON for --params: {e}"))?;
+        let obj = parsed
+            .as_object()
+            .ok_or_else(|| anyhow::anyhow!("--params JSON must be an object"))?;
+        return Ok(obj.clone());
+    }
+    let mut map = serde_json::Map::new();
+    for pair in trimmed.split(',') {
+        let entry = pair.trim();
+        if entry.is_empty() {
+            continue;
+        }
+        let (key, val_str) = match entry.split_once('=') {
+            Some((k, v)) => (k.trim(), Some(v.trim())),
+            None => (entry, None),
+        };
+        if key.is_empty() {
+            anyhow::bail!("Empty parameter key in --params: {entry}");
+        }
+        let val = match val_str {
+            None => serde_json::Value::Bool(true),
+            Some("true") => serde_json::Value::Bool(true),
+            Some("false") => serde_json::Value::Bool(false),
+            Some("null") => serde_json::Value::Null,
+            Some(v) => {
+                if let Ok(n) = v.parse::<i64>() {
+                    serde_json::Value::Number(n.into())
+                } else if let Ok(f) = v.parse::<f64>() {
+                    serde_json::Number::from_f64(f)
+                        .map(serde_json::Value::Number)
+                        .unwrap_or_else(|| serde_json::Value::String(v.to_string()))
+                } else {
+                    serde_json::Value::String(v.to_string())
+                }
+            }
+        };
+        map.insert(key.to_string(), val);
+    }
+    Ok(map)
+}
+
+fn apply_cli_params(doc: &mut RuneDocument, params: &serde_json::Map<String, serde_json::Value>) {
+    if params.is_empty() {
+        return;
+    }
+    let json = serde_json::Value::Object(params.clone()).to_string();
+    for section in &mut doc.sections {
+        if section.path.first().is_some_and(|p| p == "Logic") {
+            section
+                .series
+                .entry("state".to_string())
+                .or_default()
+                .push(Value::String(format!("params = {json}")));
+        }
+    }
+}
+
+#[cfg(test)]
+mod cli_params_tests {
+    use super::*;
+    use crate::rune_ast::Section;
+    use std::collections::HashMap;
+
+    #[test]
+    fn parses_kv_and_json_params() {
+        let kv = parse_cli_params("dev=true,level=3,mode=glen,fast").unwrap();
+        assert_eq!(kv.get("dev"), Some(&serde_json::json!(true)));
+        assert_eq!(kv.get("level"), Some(&serde_json::json!(3)));
+        assert_eq!(kv.get("mode"), Some(&serde_json::json!("glen")));
+        assert_eq!(kv.get("fast"), Some(&serde_json::json!(true)));
+
+        let js = parse_cli_params(r#"{"dev":true,"slot":2}"#).unwrap();
+        assert_eq!(js.get("dev"), Some(&serde_json::json!(true)));
+        assert_eq!(js.get("slot"), Some(&serde_json::json!(2)));
+    }
+
+    #[test]
+    fn injects_params_into_logic_state() {
+        let mut doc = RuneDocument::new(vec![Section {
+            path: vec!["Logic".to_string(), "demo".to_string()],
+            kv: HashMap::new(),
+            series: HashMap::new(),
+            records: Vec::new(),
+            source_file: None,
+        }]);
+        let params = parse_cli_params("dev=true").unwrap();
+        apply_cli_params(&mut doc, &params);
+        let state = doc.sections[0].series.get("state").unwrap();
+        assert!(matches!(state.last(), Some(Value::String(s)) if s == r#"params = {"dev":true}"#));
+    }
 }

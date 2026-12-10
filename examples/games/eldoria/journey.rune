@@ -3,15 +3,35 @@ state:
     status = "map"
     mode = "title"
     region = "reedbank"
+    region_width = 1920
+    camera = {"x":0, "y":0, "zoom":1, "shake_x":0, "shake_y":0}
     player = {"x":142, "y":354, "flip_x":false}
     companion = {"x":80, "y":369, "flip_x":false}
     bound_pyrope = false
     met_elara = false
     talked_mara = false
     sunskip_cleared = false
+    scout_cleared = false
+    ridge_guard_cleared = false
+    found_charm = false
     bellcap_cleared = false
+    vale_confronted = false
+    frost_way_opened = false
+    vision_active = false
+    ice_sprite_cleared = false
+    rime_cleared = false
+    glacier_boss_cleared = false
+    awakening_ticks = 0
+    summon_ticks = 0
+    has_save = false
+    saved_region = ""
+    saved_x = 142
+    saved_y = 354
     runner_cleared = false
     ice_known = false
+    warlock_spells_unlocked = false
+    fire_gate_cleared = false
+    heal_known = false
     briar_cleared = false
     current_score = ""
     shared_lantern = false
@@ -19,6 +39,7 @@ state:
     goal_y = 354
     clock = 0
     moving = false
+    sprinting = false
     facing = "side"
     stride_phase = 90
     walk_blend = 0
@@ -35,6 +56,12 @@ state:
     line_index = 0
     next_beat = ""
     nearby = ""
+    trans_ticks = 0
+    trans_mid = 8
+    trans_dir = "right"
+    trans_region = ""
+    trans_x = 145
+    trans_y = 354
     scenery = []
     motestage = []
     actors = []
@@ -47,16 +74,72 @@ action initialize:
 
 action start:
     stop when mode != "title"
-    status = "playing"
-    call begin_prologue
+    call reset_new_game
 
 action onKey(code):
+    stop when mode != "title"
+    let any_save = save_data.slots[0] != null || save_data.slots[1] != null || save_data.slots[2] != null
+    if title_view == "load":
+        if code == "ArrowUp" || code == "KeyW":
+            title_slot = (title_slot + 3) % 4
+            call refresh_stage
+            stop
+        if code == "ArrowDown" || code == "KeyS":
+            title_slot = (title_slot + 1) % 4
+            call refresh_stage
+            stop
+        if code == "Enter" || code == "Space" || code == "KeyE":
+            if title_slot == 3:
+                title_view = "main"
+                call refresh_stage
+            else if save_data.slots[title_slot] != null:
+                call load_from_slot title_slot
+            stop
+        stop
+    if any_save && (code == "ArrowUp" || code == "KeyW" || code == "ArrowDown" || code == "KeyS"):
+        title_choice = 1 - title_choice
+        call refresh_stage
+        stop
     if code == "Enter" || code == "Space" || code == "KeyE":
-        call start
+        if any_save && title_choice == 0:
+            title_view = "load"
+            title_slot = save_data.last_slot
+            call refresh_stage
+        else:
+            call start
 
 action onClick(x, y):
-    if x >= 346 && x <= 614 && y >= 352 && y <= 404:
-        call start
+    if dev_open:
+        call onDevClick x, y
+        stop
+    if params.dev && x >= 342 && x <= 460 && y >= 24 && y <= 60:
+        call toggle_dev
+        stop
+    stop when mode != "title"
+    let any_save = save_data.slots[0] != null || save_data.slots[1] != null || save_data.slots[2] != null
+    if title_view == "load":
+        for i in range(0,3):
+            let ry = 176+i*76
+            if x >= 220 && x <= 740 && y >= ry && y <= ry+64:
+                if save_data.slots[i] != null:
+                    call load_from_slot i
+                stop
+        if x >= 390 && x <= 570 && y >= 418 && y <= 462:
+            title_view = "main"
+            call refresh_stage
+        stop
+    if any_save:
+        if x >= 346 && x <= 614 && y >= 324 && y <= 372:
+            title_view = "load"
+            title_slot = save_data.last_slot
+            call refresh_stage
+            stop
+        if x >= 346 && x <= 614 && y >= 382 && y <= 430:
+            call start
+            stop
+    else:
+        if x >= 346 && x <= 614 && y >= 352 && y <= 404:
+            call start
 
 action interact_key:
     if mode == "book_pickup":
@@ -67,6 +150,14 @@ action interact_key:
 action confirm:
     if mode == "title":
         call start
+    else if mode == "pause":
+        call toggle_pause
+    else if mode == "awakening":
+        if awakening_ticks >= 25:
+            call finish_awakening
+    else if mode == "summoning":
+        if summon_ticks >= 30:
+            call finish_summoning
     else if mode == "dialogue":
         call advance_dialogue
     else if mode == "field":
@@ -117,9 +208,31 @@ action next_line:
         talked_mara = true
     if next_beat == "elara":
         met_elara = true
-    if next_beat == "sunskip" || next_beat == "bellcap" || next_beat == "runner" || next_beat == "briar" || next_beat == "elemental":
+        heal_known = true
+    if next_beat == "vale_vision":
+        vision_active = true
+        sound.play "eldoria_vision"
+        call open_dialogue vale_vision_lines, "vale_after_vision"
+        stop
+    if next_beat == "vale_after_vision":
+        vision_active = false
+        call open_dialogue vale_test_lines, "open_frost_way"
+        stop
+    if next_beat == "open_frost_way":
+        frost_way_opened = true
+        drawn_region = ""
+        sound.play "eldoria_spell_learn"
+    if next_beat == "ice_learned":
+        call play_field_theme 0.8
+    if next_beat == "summon_pyrope":
+        call begin_summoning
+        stop
+    if next_beat == "sunskip" || next_beat == "scout" || next_beat == "ridge_guard" || next_beat == "bellcap" || next_beat == "ice_sprite" || next_beat == "rime" || next_beat == "glacier_boss" || next_beat == "runner" || next_beat == "briar" || next_beat == "elemental":
         call queue_battle next_beat
         stop
+    if next_beat == "fire_quenched":
+        fire_gate_cleared = true
+        drawn_region = ""
     if next_beat == "bound":
         player.x = 680
         player.y = 355
@@ -133,19 +246,52 @@ action next_line:
 
 action tick(input):
     clock = (clock + 1) % 3600
+    if save_effect_ticks > 0:
+        save_effect_ticks -= 1
+    if mode == "pause":
+        call tick_pause input
+        call refresh_stage
+        stop
     if mode == "field":
         call walk input
+        call update_camera false
+    else if mode == "transition":
+        call tick_transition
+    else if mode == "awakening":
+        call tick_awakening
+    else if mode == "summoning":
+        call tick_summoning
     else if mode == "cinematic":
         call tick_prologue_scene
+        call update_camera true
     else if mode == "battle_entry":
         call tick_battle_entry
+        call update_camera true
     else if mode == "battle":
         call tick_battle input
+        call update_camera true
     if mode == "dialogue":
         if region == "tower":
             tower_pan_ticks = min(23,tower_pan_ticks+1)
         call tick_dialogue
     call refresh_stage
+
+action update_camera(snap):
+    if region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine":
+        region_width = 1920
+    else:
+        region_width = 960
+    if mode == "title" || mode == "battle" || mode == "battle_entry" || mode == "defeat" || mode == "awakening" || vision_active || region_width <= 960 || (mode == "dialogue" && next_beat == "bound"):
+        camera.x = 0
+        camera.y = 0
+        stop
+    let limit = max(0,region_width-960)
+    let target = clamp(player.x-480,0,limit)
+    let next_cam = snap ? target : clamp(camera.x+(target-camera.x)*0.24,0,limit)
+    if abs(target-next_cam) < 0.8:
+        next_cam = target
+    camera.x = round(next_cam)
+    camera.y = 0
 
 action tick_dialogue:
     if speech_ticks < reveal_ticks && speech_ticks % 3 == 0:
@@ -169,20 +315,34 @@ action tick_dialogue:
 action walk(input):
     let dx = (input.right ? 1 : 0) - (input.left ? 1 : 0)
     let dy = (input.down ? 1 : 0) - (input.up ? 1 : 0)
+    sprinting = false
     if dx != 0 || dy != 0:
         goal_x = -1
         if dx != 0 && dy != 0:
             dx *= 0.707
             dy *= 0.707
-        dx *= 4.5
-        dy *= 4.5
+        sprinting = input.sprint ? true : false
+        let speed = sprinting ? 7.4 : 4.5
+        dx *= speed
+        dy *= speed
     else if goal_x >= 0:
         dx = clamp(goal_x-player.x,-3.6,3.6)
         dy = clamp(goal_y-player.y,-3.6,3.6)
         if abs(dx)+abs(dy) < 1:
             goal_x = -1
-    dx = clamp(player.x+dx,62,898)-player.x
-    dy = clamp(player.y+dy,315,398)-player.y
+    let max_x = region_width-62
+    if region == "alder" && !fire_gate_cleared:
+        max_x = min(max_x,1495)
+    if region == "shrine" && !glacier_boss_cleared:
+        max_x = min(max_x,1560)
+    let min_y = 315
+    let max_y = 398
+    if (region == "meadow" && abs(player.x-860) <= 58) || (region == "alder" && frost_way_opened && abs(player.x-640) <= 58):
+        min_y = 286
+    if (region == "ridge" || region == "shrine") && abs(player.x-204) <= 62:
+        max_y = 420
+    dx = clamp(player.x+dx,62,max_x)-player.x
+    dy = clamp(player.y+dy,min_y,max_y)-player.y
     moving = abs(dx)+abs(dy) > 0.5
     if moving:
         let next_facing = abs(dx) >= abs(dy) ? "side" : dy < 0 ? "up" : "down"
@@ -200,19 +360,105 @@ action walk(input):
         walk_blend = max(0,walk_blend-0.28)
     player.x += dx
     player.y += dy
+    call check_area_transitions
+    stop when mode != "field"
     if shared_lantern:
         call follow_player
     call check_enemy_contact
 
+action queue_transition(name, x, y, dir):
+    mode = "transition"
+    trans_ticks = 0
+    trans_region = name
+    trans_x = x
+    trans_y = y
+    trans_dir = dir
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    call refresh_stage
+
+action tick_transition:
+    trans_ticks += 1
+    if trans_ticks == trans_mid:
+        call enter_region_at trans_region, trans_x, trans_y
+        mode = "transition"
+    else if trans_ticks >= trans_mid*2:
+        mode = "field"
+
+action check_area_transitions:
+    if region == "alder" && !vale_confronted && player.x >= 1465:
+        vale_confronted = true
+        player.flip_x = true
+        call open_dialogue vale_fire_gate_lines, "vale_vision"
+        stop
+    if region == "meadow" && abs(player.x-860) <= 58 && player.y <= 294:
+        call queue_transition "ridge", 204, 374, "up"
+        stop
+    if region == "alder" && frost_way_opened && abs(player.x-640) <= 58 && player.y <= 294:
+        call queue_transition "shrine", 204, 374, "up"
+        stop
+    if region == "ridge" && abs(player.x-204) <= 62 && player.y >= 412:
+        call queue_transition "meadow", 860, 336, "down"
+        stop
+    if region == "shrine" && abs(player.x-204) <= 62 && player.y >= 412:
+        call queue_transition "alder", 640, 336, "down"
+        stop
+    if player.x >= region_width-80:
+        if region == "reedbank" && talked_mara:
+            call queue_transition "meadow", 128, 354, "right"
+            stop
+        if region == "meadow" && sunskip_cleared:
+            call queue_transition "alder", 128, 354, "right"
+            stop
+        if region == "alder" && fire_gate_cleared:
+            call queue_transition "forest", 128, 354, "right"
+            stop
+        if region == "forest" && met_elara:
+            call queue_transition "hollow", 128, 354, "right"
+            stop
+        if region == "hollow" && briar_cleared:
+            call queue_transition "glen", 128, 354, "right"
+            stop
+    if player.x <= 82:
+        if region == "meadow":
+            call queue_transition "reedbank", 1720, 354, "left"
+            stop
+        if region == "alder":
+            call queue_transition "meadow", 1780, 354, "left"
+            stop
+        if region == "forest":
+            call queue_transition "alder", 1780, 354, "left"
+            stop
+        if region == "hollow":
+            call queue_transition "forest", 820, 354, "left"
+            stop
+        if region == "glen" && !bound_pyrope:
+            call queue_transition "hollow", 820, 354, "left"
+            stop
+
 action check_enemy_contact:
     stop when mode != "field"
-    if region == "meadow" && !sunskip_cleared && abs(player.x-550) <= 43 && abs(player.y-342) <= 29:
-        call queue_battle "sunskip"
+    if region == "meadow":
+        if !sunskip_cleared && abs(player.x-550) <= 43 && abs(player.y-342) <= 29:
+            call queue_battle "sunskip"
+        else if sunskip_cleared && !scout_cleared && abs(player.x-1280) <= 43 && abs(player.y-346) <= 30:
+            call queue_battle "scout"
+    else if region == "ridge":
+        if !ridge_guard_cleared && abs(player.x-540) <= 44 && abs(player.y-348) <= 30:
+            call queue_battle "ridge_guard"
     else if region == "alder":
         if !bellcap_cleared && abs(player.x-332) <= 43 && abs(player.y-343) <= 30:
             call queue_battle "bellcap"
-        else if ice_known && !runner_cleared && abs(player.x-727) <= 43 && abs(player.y-350) <= 30:
+        else if !runner_cleared && abs(player.x-1080) <= 43 && abs(player.y-350) <= 30:
             call queue_battle "runner"
+    else if region == "shrine":
+        if !ice_sprite_cleared && abs(player.x-560) <= 44 && abs(player.y-348) <= 30:
+            call queue_battle "ice_sprite"
+        else if !rime_cleared && abs(player.x-1040) <= 46 && abs(player.y-348) <= 32:
+            call queue_battle "rime"
+        else if !glacier_boss_cleared && abs(player.x-1520) <= 52 && abs(player.y-348) <= 34:
+            call queue_battle "glacier_boss"
     else if region == "hollow" && !briar_cleared && abs(player.x-548) <= 46 && abs(player.y-339) <= 32:
         call queue_battle "briar"
 
@@ -220,7 +466,7 @@ action follow_player:
     let dx = player.x-companion.x
     let dy = player.y+9-companion.y
     let excess = max(0,abs(dx)-68)
-    let step_x = clamp(excess*0.18,0,5.25)*(dx < 0 ? -1 : 1)
+    let step_x = clamp(excess*0.22,0,sprinting ? 7.6 : 5.25)*(dx < 0 ? -1 : 1)
     let step_y = clamp(dy*0.24,-3.35,3.35)
     if abs(step_x) < 0.13:
         step_x = 0
@@ -287,7 +533,17 @@ action update_nearby:
             nearby = "Check the ferry lamp"
         if abs(player.x-431) < 65:
             nearby = "Speak to Mara"
-        if player.x >= 825 && talked_mara:
+        if abs(player.x-730) < 58:
+            nearby = "Speak to the netmender"
+        if abs(player.x-1240) < 56:
+            nearby = "Read the notice board"
+        if abs(player.x-1332) < 48:
+            nearby = "Rest & Save at the Glowing Circle"
+        if abs(player.x-1390) < 58 && abs(player.x-1332) >= 48:
+            nearby = "Speak to the baker"
+        if abs(player.x-1590) < 56:
+            nearby = "Speak to the lantern child"
+        if player.x >= 1755 && talked_mara:
             nearby = "Take the woodland path"
     else if region == "meadow":
         if player.x < 126:
@@ -296,38 +552,56 @@ action update_nearby:
             nearby = "Read the waystone"
         if abs(player.x-550) < 72 && !sunskip_cleared:
             nearby = "Approach the Sunskips"
-        if player.x >= 825 && sunskip_cleared:
+        if abs(player.x-860) < 58:
+            nearby = player.y < 334 ? "Head north to Watchers' Ridge" : "Read the signpost"
+        if abs(player.x-1280) < 69 && !scout_cleared:
+            nearby = "Approach the Meadow Bellcap"
+        if player.x >= 1755 && sunskip_cleared:
             nearby = "Enter Alder Path"
+    else if region == "ridge":
+        if abs(player.x-204) < 62 && player.y > 372:
+            nearby = "Return south to Clover Run"
+        if abs(player.x-360) < 58:
+            nearby = "Inspect the signal brazier"
+        if abs(player.x-540) < 68 && !ridge_guard_cleared:
+            nearby = "Approach the Ridge Bellcap"
+        if abs(player.x-740) < 62 && ridge_guard_cleared:
+            nearby = found_charm ? "Inspect the empty lockbox" : "Open the lamp-tender's lockbox"
     else if region == "alder":
-        if player.x < 126:
-            nearby = "Return to Clover Run"
         if abs(player.x-332) < 69 && !bellcap_cleared:
             nearby = "Approach the Bellcap"
-        if abs(player.x-520) < 57 && bellcap_cleared && !ice_known:
-            nearby = "Read the frost scroll"
-        if abs(player.x-727) < 59 && ice_known && !runner_cleared:
+        if frost_way_opened && abs(player.x-640) < 58 && player.y < 342:
+            nearby = "Enter the Frost Realm north"
+        if abs(player.x-1080) < 59 && !runner_cleared:
             nearby = "Approach the Sunskip runner"
-        if player.x >= 825 && runner_cleared:
-            nearby = "Enter Elara's clearing"
+        if abs(player.x-1495) < 88 && !fire_gate_cleared:
+            nearby = ice_known ? "Quench the Fire Gate" : "Examine the Fire Gate"
+    else if region == "shrine":
+        if abs(player.x-204) < 62 && player.y > 372:
+            nearby = "Return south to Alder Path"
+        if abs(player.x-560) < 64 && !ice_sprite_cleared:
+            nearby = "Approach the Ice Sprite"
+        if abs(player.x-1040) < 70 && !rime_cleared:
+            nearby = "Approach the Rime Wisp"
+        if abs(player.x-1280) < 56:
+            nearby = "Rest & Save at the Glowing Circle"
+        if abs(player.x-1520) < 76 && !glacier_boss_cleared:
+            nearby = "Challenge the Glacier Warden"
+        if abs(player.x-1740) < 68 && glacier_boss_cleared && !ice_known:
+            nearby = "Read the frost scroll"
     else if region == "forest":
-        if player.x < 126:
-            nearby = "Return to Alder Path"
         if abs(player.x-525) < 68:
             nearby = met_elara ? "Speak to Elara" : "Meet Elara"
-        if player.x >= 825 && met_elara:
-            nearby = "Enter Lantern Hollow"
+        if abs(player.x-680) < 54:
+            nearby = "Rest & Save at the Glowing Circle"
     else if region == "hollow":
-        if player.x < 126:
-            nearby = "Return to Elara's clearing"
         if abs(player.x-290) < 55:
             nearby = "Inspect the ferry ribbon"
         if abs(player.x-548) < 73 && !briar_cleared:
             nearby = "Approach the Briar Wisp"
-        if player.x >= 825 && briar_cleared:
-            nearby = "Enter the Shadowed Glen"
     else if region == "glen":
-        if player.x < 126 && !bound_pyrope:
-            nearby = "Return to Lantern Hollow"
+        if abs(player.x-240) < 54:
+            nearby = "Rest & Save at the Glowing Circle"
         if abs(player.x-526) < 69 && bound_pyrope && !shared_lantern:
             nearby = "Rest by the lantern"
         if player.x >= 765 && (!bound_pyrope || shared_lantern):
@@ -341,30 +615,79 @@ action interact:
         call open_dialogue dock_lantern_lines, "field"
     else if interaction == "Speak to Mara":
         call speak_with mara_lines, "mara", 431
+    else if interaction == "Speak to the netmender":
+        call speak_with netmender_lines, "field", 730
+    else if interaction == "Read the notice board":
+        call open_dialogue notice_board_lines, "field"
+    else if interaction == "Speak to the baker":
+        call speak_with baker_lines, "field", 1390
+    else if interaction == "Speak to the lantern child":
+        call speak_with child_lines, "field", 1590
     else if interaction == "Take the woodland path":
         call enter_region "meadow", 145
     else if interaction == "Return to Reedbank":
-        call enter_region "reedbank", 792
+        call enter_region "reedbank", 1710
     else if interaction == "Read the waystone":
         call open_dialogue cairn_lines, "field"
     else if interaction == "Approach the Sunskips":
         call open_dialogue sunskip_lines, "sunskip"
+    else if interaction == "Read the signpost":
+        call open_dialogue signpost_lines, "field"
+    else if interaction == "Head north to Watchers' Ridge":
+        call queue_transition "ridge", 204, 374, "up"
+    else if interaction == "Return south to Clover Run":
+        call queue_transition "meadow", 860, 336, "down"
+    else if interaction == "Inspect the signal brazier":
+        call open_dialogue ridge_brazier_lines, "field"
+    else if interaction == "Approach the Ridge Bellcap":
+        call open_dialogue ridge_guard_lines, "ridge_guard"
+    else if interaction == "Open the lamp-tender's lockbox":
+        found_charm = true
+        charm_name = "Brass Wick Charm"
+        def += 2
+        sound.play "eldoria_book"
+        call open_dialogue charm_found_lines, "field"
+    else if interaction == "Inspect the empty lockbox":
+        call open_dialogue charm_empty_lines, "field"
+    else if interaction == "Approach the Meadow Bellcap":
+        call open_dialogue scout_lines, "scout"
     else if interaction == "Enter Alder Path":
         call enter_region "alder", 145
     else if interaction == "Return to Alder Path":
-        call enter_region "alder", 792
+        call enter_region "alder", 1710
+    else if interaction == "Rest & Save at the Glowing Circle":
+        call use_save_spot
     else if interaction == "Approach the Bellcap":
         call open_dialogue bellcap_lines, "bellcap"
+    else if interaction == "Enter the Frost Realm north":
+        call queue_transition "shrine", 204, 374, "up"
+    else if interaction == "Return south to Alder Path":
+        call queue_transition "alder", 640, 336, "down"
+    else if interaction == "Approach the Ice Sprite":
+        call open_dialogue ice_sprite_lines, "ice_sprite"
+    else if interaction == "Approach the Rime Wisp":
+        call open_dialogue rime_lines, "rime"
+    else if interaction == "Challenge the Glacier Warden":
+        call open_dialogue glacier_boss_lines, "glacier_boss"
     else if interaction == "Read the frost scroll":
-        ice_known = true
-        sound.play "eldoria_spell_learn"
-        call open_dialogue frost_scroll_lines, "ice_learned"
+        call begin_awakening
     else if interaction == "Approach the Sunskip runner":
         call open_dialogue runner_lines, "runner"
+    else if interaction == "Examine the Fire Gate":
+        if !vale_confronted:
+            vale_confronted = true
+            player.flip_x = true
+            call open_dialogue vale_fire_gate_lines, "vale_vision"
+        else:
+            call open_dialogue fire_gate_blocked_lines, "field"
+    else if interaction == "Quench the Fire Gate":
+        sound.play "eldoria_frost_cast"
+        sound.play "eldoria_frost_impact"
+        call open_dialogue fire_gate_quench_lines, "fire_quenched"
     else if interaction == "Enter Elara's clearing":
         call enter_region "forest", 145
     else if interaction == "Return to Clover Run":
-        call enter_region "meadow", 792
+        call enter_region "meadow", 1710
     else if interaction == "Meet Elara" || interaction == "Speak to Elara":
         call speak_with elara_lines, "elara", 525
     else if interaction == "Enter Lantern Hollow":
@@ -380,11 +703,64 @@ action interact:
     else if interaction == "Return to Lantern Hollow":
         call enter_region "hollow", 792
     else if interaction == "Examine the Stone Door":
-        call open_dialogue crossing_lines, "elemental"
+        call open_dialogue crossing_lines, "summon_pyrope"
     else if interaction == "Rest by the lantern":
         call open_dialogue camp_lines, "camp"
     else if interaction == "Open the Stone Door":
         call open_dialogue threshold_lines, "end"
+
+action use_save_spot:
+    hp = max_hp
+    focus = max_focus
+    call save_to_slot active_slot
+    call open_dialogue save_spot_lines, "field"
+
+action begin_awakening:
+    ice_known = true
+    warlock_spells_unlocked = true
+    mode = "awakening"
+    awakening_ticks = 0
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    call play_theme "eldoria_awakening", 0.3
+    sound.play "eldoria_spell_learn"
+    call update_camera true
+    call refresh_stage
+
+action tick_awakening:
+    awakening_ticks += 1
+    if awakening_ticks == 35 || awakening_ticks == 72:
+        sound.play "eldoria_frost_cast"
+    if awakening_ticks >= 120:
+        call finish_awakening
+
+action finish_awakening:
+    call open_dialogue frost_scroll_lines, "ice_learned"
+
+action begin_summoning:
+    mode = "summoning"
+    summon_ticks = 0
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    sound.play "eldoria_book"
+    call update_camera true
+    call refresh_stage
+
+action tick_summoning:
+    summon_ticks += 1
+    if summon_ticks == 22:
+        sound.play "eldoria_rowan_voice"
+    if summon_ticks == 54:
+        sound.play "eldoria_spell_surge"
+    if summon_ticks == 78:
+        sound.play "eldoria_binding"
+    if summon_ticks >= 132:
+        call finish_summoning
+
+action finish_summoning:
+    call queue_battle "elemental"
 
 action speak_with(lines, after, npc_x):
     let right_side = player.x > npc_x
@@ -400,20 +776,37 @@ action play_theme(track, fade):
     music.play(track,0,fade)
 
 action play_field_theme(fade):
-    let dark = region == "hollow" || region == "glen"
+    let dark = region == "hollow" || region == "glen" || region == "shrine"
     call play_theme (dark ? "eldoria_glen" : "eldoria_road"), fade
 
 action enter_region(name, x):
+    call enter_region_at name, x, 354
+
+action enter_region_at(name, x, y):
     region = name
     call play_field_theme 0.8
     player.x = x
-    player.y = 354
+    player.y = y
     goal_x = -1
     moving = false
     walk_blend = 0
+    call update_camera true
     call refresh_stage
 
 action onPlayClick(x, y):
+    if dev_open:
+        call onDevClick x, y
+        stop
+    if params.dev && x >= 342 && x <= 460 && y >= 24 && y <= 60:
+        call toggle_dev
+        stop
+    if mode == "pause":
+        call onPauseClick x, y
+        stop
+    if mode == "summoning":
+        if summon_ticks >= 30:
+            call finish_summoning
+        stop
     if mode == "book_pickup":
         if y >= 435 || (abs(x-366) < 48 && abs(y-309) < 44):
             call take_tower_book
@@ -426,18 +819,28 @@ action onPlayClick(x, y):
         if y >= 406:
             call confirm
         stop
+    if mode == "awakening":
+        if awakening_ticks >= 25:
+            call finish_awakening
+        stop
     if mode == "battle":
         if y >= 471 && y <= 513 && x >= 40 && x < 920:
-            let enemy = encounters[encounter]
-            let span = floor(890/enemy.slots)
+            let span = floor(890/battle_cmds.length)
             let slot = floor((x-40)/span)
             if x < 40+span*(slot+1)-10:
                 call choose slot
         stop
     stop when mode != "field"
+    if x >= 790 && x <= 934 && y >= 24 && y <= 76:
+        call toggle_pause
+        stop
     if y >= 421:
         call interact
         stop
     if y >= 215:
-        goal_x = clamp(x,62,898)
-        goal_y = clamp(y,315,398)
+        let max_x = region == "alder" && !fire_gate_cleared ? min(region_width-62,1495) : region == "shrine" && !glacier_boss_cleared ? min(region_width-62,1560) : region_width-62
+        let tx = clamp(x+camera.x,62,max_x)
+        let min_y = (region == "meadow" && abs(tx-860) <= 58) || (region == "alder" && frost_way_opened && abs(tx-640) <= 58) ? 286 : 315
+        let max_y = (region == "ridge" || region == "shrine") && abs(tx-204) <= 62 ? 420 : 398
+        goal_x = tx
+        goal_y = clamp(y,min_y,max_y)

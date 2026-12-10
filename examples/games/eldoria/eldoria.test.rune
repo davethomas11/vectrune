@@ -42,21 +42,25 @@ run:
     invoke confirm
     invoke finish_dialogue
     assert state.talked_mara == true
-    invoke travel_ticks [110,{"right":true}]
-    invoke confirm
+    invoke travel_ticks [345,{"right":true}]
+    assert state.mode == "transition"
+    assert state.trans_dir == "right"
+    invoke settle_transition
+    assert state.mode == "field"
     assert state.region == "meadow"
-    invoke travel_ticks [30,{"right":true}]
+    invoke travel_ticks [35,{"right":true}]
     assert state.nearby == "Read the waystone"
     invoke confirm
     invoke finish_dialogue
-    invoke travel_ticks [60,{"right":true}]
+    invoke travel_ticks [66,{"right":true}]
     assert state.mode == "battle_entry"
-    invoke walk_ticks [24,{}]
+    invoke settle_battle_entry
     assert state.mode == "battle"
     assert state.encounter == "sunskip"
     assert state.enemy_intent == "Skip Kick"
-    assert state.bloom_ready == false
+    assert state.heal_known == false
     assert state.ice_known == false
+    assert state.battle_cmds.length == 2
     invoke ice_chains
     assert state.turn == "player"
     assert state.focus == 3
@@ -75,14 +79,32 @@ run:
     invoke strike
     invoke settle_turn
     assert state.sunskip_cleared == true
+    assert state.total_xp == 25
     assert state.mode == "dialogue"
     invoke finish_dialogue
-    invoke travel_ticks [82,{"right":true}]
-    invoke confirm
-    assert state.region == "alder"
-    invoke travel_ticks [47,{"right":true}]
+    invoke travel_ticks [165,{"right":true}]
     assert state.mode == "battle_entry"
-    invoke walk_ticks [24,{}]
+    invoke settle_battle_entry
+    assert state.encounter == "scout"
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.scout_cleared == true
+    assert state.level == 2
+    assert state.atk == 9
+    invoke finish_dialogue
+    invoke travel_ticks [135,{"right":true}]
+    assert state.mode == "transition"
+    invoke settle_transition
+    assert state.region == "alder"
+    invoke travel_ticks [52,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke settle_battle_entry
     assert state.encounter == "bellcap"
     assert state.ice_known == false
     invoke strike
@@ -93,47 +115,130 @@ run:
     invoke settle_turn
     assert state.bellcap_cleared == true
     invoke finish_dialogue
-    invoke travel_ticks [50,{"right":true}]
-    assert state.nearby == "Read the frost scroll"
-    invoke interact_key
-    assert state.ice_known == true
-    assert state.next_beat == "ice_learned"
-    assert state.drawn_scroll == false
-    invoke finish_dialogue
-    invoke travel_ticks [49,{"right":true}]
+    assert state.frost_way_opened == false
+    invoke travel_ticks [172,{"right":true}]
     assert state.mode == "battle_entry"
-    invoke walk_ticks [24,{}]
+    invoke settle_battle_entry
     assert state.encounter == "runner"
-    invoke ice_chains
-    invoke walk_ticks [4,{}]
-    assert state.spell_sprites[0].sprite == "frost_glow"
+    invoke strike
     invoke settle_turn
-    assert state.focus == 2
-    assert state.enemy_hp == 7
     invoke strike
     invoke settle_turn
     assert state.runner_cleared == true
     invoke finish_dialogue
-    invoke travel_ticks [40,{"right":true}]
-    invoke confirm
+    invoke travel_ticks [105,{"right":true}]
+    assert state.vale_confronted == true
+    assert state.next_beat == "vale_vision"
+    invoke finish_dialogue
+    assert state.vision_active == true
+    invoke finish_dialogue
+    assert state.vision_active == false
+    assert state.next_beat == "open_frost_way"
+    invoke finish_dialogue
+    assert state.frost_way_opened == true
+    invoke travel_ticks [185,{"left":true}]
+    invoke travel_ticks [22,{"up":true}]
+    assert state.mode == "transition"
+    assert state.trans_dir == "up"
+    invoke settle_transition
+    assert state.region == "shrine"
+    invoke travel_ticks [75,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke settle_battle_entry
+    assert state.encounter == "ice_sprite"
+    invoke strike
+    invoke settle_turn
+    invoke guard
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.ice_sprite_cleared == true
+    invoke finish_dialogue
+    invoke travel_ticks [112,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke settle_battle_entry
+    assert state.encounter == "rime"
+    invoke strike
+    invoke settle_turn
+    invoke guard
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.rime_cleared == true
+    invoke finish_dialogue
+    invoke travel_ticks [55,{"right":true}]
+    assert state.nearby == "Rest & Save at the Glowing Circle"
+    invoke interact_key
+    assert state.has_save == true
+    assert state.hp == state.max_hp
+    invoke finish_dialogue
+    invoke travel_ticks [55,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke settle_battle_entry
+    assert state.encounter == "glacier_boss"
+    invoke strike
+    invoke settle_turn
+    invoke guard
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke guard
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.glacier_boss_cleared == true
+    invoke finish_dialogue
+    invoke travel_ticks [55,{"right":true}]
+    assert state.nearby == "Read the frost scroll"
+    invoke interact_key
+    assert state.mode == "awakening"
+    assert state.current_score == "eldoria_awakening"
+    assert state.ice_known == true
+    assert state.warlock_spells_unlocked == true
+    invoke settle_awakening
+    assert state.mode == "dialogue"
+    assert state.next_beat == "ice_learned"
+    invoke finish_dialogue
+    invoke travel_ticks [340,{"left":true}]
+    invoke travel_ticks [22,{"down":true}]
+    assert state.mode == "transition"
+    assert state.trans_dir == "down"
+    invoke settle_transition
+    assert state.region == "alder"
+    invoke travel_ticks [190,{"right":true}]
+    assert state.nearby == "Quench the Fire Gate"
+    invoke interact_key
+    invoke finish_dialogue
+    assert state.fire_gate_cleared == true
+    invoke travel_ticks [90,{"right":true}]
+    assert state.mode == "transition"
+    invoke settle_transition
     assert state.region == "forest"
-    invoke travel_ticks [84,{"right":true}]
+    invoke travel_ticks [88,{"right":true}]
     invoke confirm
     assert state.next_beat == "elara"
     assert state.player.x == 461
     invoke finish_dialogue
     assert state.met_elara == true
-    invoke travel_ticks [87,{"right":true}]
-    invoke confirm
+    assert state.heal_known == true
+    invoke travel_ticks [105,{"right":true}]
+    assert state.mode == "transition"
+    invoke settle_transition
     assert state.region == "hollow"
     assert state.current_score == "eldoria_glen"
-    invoke travel_ticks [90,{"right":true}]
+    invoke travel_ticks [96,{"right":true}]
     assert state.mode == "battle_entry"
-    invoke walk_ticks [24,{}]
+    invoke settle_battle_entry
     assert state.mode == "battle"
     assert state.encounter == "briar"
     assert state.enemy_hp == 31
-    assert state.bloom_ready == true
+    assert state.heal_known == true
     invoke ice_chains
     invoke settle_turn
     invoke guard
@@ -144,17 +249,20 @@ run:
     invoke settle_turn
     assert state.briar_cleared == true
     invoke finish_dialogue
-    invoke travel_ticks [83,{"right":true}]
-    invoke confirm
+    invoke travel_ticks [95,{"right":true}]
+    assert state.mode == "transition"
+    invoke settle_transition
     assert state.region == "glen"
     invoke travel_ticks [150,{"right":true}]
     invoke confirm
     invoke finish_dialogue
+    assert state.mode == "summoning"
+    invoke settle_summoning
     assert state.mode == "battle_entry"
-    invoke walk_ticks [24,{}]
+    invoke settle_battle_entry
     assert state.mode == "battle"
     assert state.enemy_intent == "Cinder Claw"
-    assert state.bloom_ready == true
+    assert state.heal_known == true
     invoke bind_pyrope
     assert state.turn == "player"
     assert state.bound_pyrope == false
@@ -163,20 +271,16 @@ run:
     assert state.enemy_hp == 39
     invoke strike
     invoke walk_ticks [8,{}]
-    assert state.enemy_hp == 28
+    assert state.enemy_hp == 22
     invoke settle_turn
-    assert state.hp == 33
     assert state.enemy_intent == "Inferno Blast"
     invoke guard
     invoke settle_turn
-    assert state.hp == 28
     assert state.focus == 3
     assert state.enemy_intent == "Cooling Embers"
     invoke ice_chains
     invoke settle_turn
-    invoke strike
-    invoke settle_turn
-    assert state.enemy_hp == 10
+    assert state.enemy_hp == 5
     invoke bind_pyrope
     assert state.bound_pyrope == true
     assert state.next_beat == "bound"
@@ -203,13 +307,13 @@ setup:
     invoke prepare_duel
 run:
     invoke use_bloom
-    assert state.bloom_ready == true
+    assert state.focus == 3
     assert state.turn == "player"
     invoke strike
     invoke settle_turn
     invoke use_bloom
     assert state.hp == 40
-    assert state.bloom_ready == false
+    assert state.focus == 2
     invoke settle_turn
     assert state.hp == 23
     invoke strike
@@ -225,8 +329,189 @@ run:
     assert state.hp == 40
     assert state.focus == 3
     assert state.enemy_hp == 39
-    assert state.bloom_ready == true
     assert state.round == 1
+
+@Test/Eldoria/FireGateAndWarlockSpells
+type = logic
+page = eldoria
+run:
+    invoke prepare_alder_gate
+    assert state.frost_way_opened == false
+    invoke travel_ticks [40,{"right":true}]
+    assert state.vale_confronted == true
+    assert state.mode == "dialogue"
+    invoke finish_dialogue
+    assert state.vision_active == true
+    invoke finish_dialogue
+    assert state.vision_active == false
+    invoke finish_dialogue
+    assert state.frost_way_opened == true
+    assert state.fire_gate_cleared == false
+    invoke unlock_frost_scroll_for_test
+    assert state.warlock_spells_unlocked == true
+    assert state.ice_known == true
+    assert state.nearby == "Quench the Fire Gate"
+    invoke interact_key
+    invoke finish_dialogue
+    assert state.fire_gate_cleared == true
+    invoke travel_ticks [90,{"right":true}]
+    assert state.mode == "transition"
+    invoke settle_transition
+    assert state.region == "forest"
+
+@Test/Eldoria/SaveSpotsAndHiddenIceSpell
+type = logic
+page = eldoria
+run:
+    invoke prepare_save_test
+    assert state.nearby == "Rest & Save at the Glowing Circle"
+    invoke interact_key
+    assert state.has_save == true
+    assert state.hp == state.max_hp
+    assert state.focus == state.max_focus
+    invoke finish_dialogue
+    invoke begin_battle "sunskip"
+    assert state.battle_cmds.length == 2
+    assert state.battle_cmds[0] == "strike"
+    assert state.battle_cmds[1] == "guard"
+    invoke unlock_frost_scroll_for_test
+    invoke begin_battle "sunskip"
+    assert state.battle_cmds.length == 3
+    assert state.battle_cmds[1] == "ice"
+
+@Test/Eldoria/SaveSlotsTitleContinueAndEffect
+type = logic
+page = eldoria
+run:
+    invoke prepare_save_test
+    invoke grant_xp 60
+    invoke interact_key
+    assert state.save_effect_ticks == 40
+    assert state.save_data.slots[0].level == 2
+    assert state.save_data.slots[0].region == "reedbank"
+    invoke finish_dialogue
+    invoke toggle_pause
+    invoke set_pause_tab 3
+    assert state.pause_tab == 3
+    invoke save_to_slot 1
+    assert state.save_data.slots[1].level == 2
+    invoke toggle_pause
+    invoke reset_new_game
+    assert state.level == 1
+    assert state.region == "overlook"
+    assert state.save_data.slots[1].level == 2
+    invoke load_from_slot 1
+    assert state.mode == "field"
+    assert state.region == "reedbank"
+    assert state.level == 2
+
+@Test/Eldoria/SummoningBindingAndDevJump
+type = logic
+page = eldoria
+run:
+    invoke prepare_dev_test
+    invoke toggle_dev
+    assert state.dev_open == true
+    invoke dev_jump 9
+    assert state.dev_open == false
+    assert state.region == "glen"
+    invoke begin_summoning
+    assert state.mode == "summoning"
+    invoke walk_ticks [20,{}]
+    invoke inspect_actor_sprite "binding_book/open"
+    assert state.actor_sprite_found == true
+    invoke inspect_actor_sprite "rowan/chant_mouth"
+    assert state.actor_sprite_found == true
+    invoke settle_summoning
+    assert state.mode == "battle_entry"
+    invoke dev_jump 11
+    assert state.next_beat == "bound"
+    invoke confirm
+    invoke confirm
+    invoke confirm
+    invoke confirm
+    assert state.line_index == 2
+    assert state.speech_ticks == 0
+    invoke inspect_actor_sprite "elemental"
+    assert state.actor_sprite_found == false
+    invoke inspect_actor_sprite "binding_book/open"
+    assert state.actor_sprite_found == true
+    invoke dev_jump 2
+    assert state.region == "reedbank"
+    assert state.bound_pyrope == false
+    assert state.ice_known == false
+    assert state.heal_known == false
+    assert state.level == 1
+
+@Test/Eldoria/NorthExplorationWatchersRidge
+type = logic
+page = eldoria
+run:
+    invoke prepare_meadow_fork
+    invoke travel_ticks [20,{"up":true}]
+    assert state.mode == "transition"
+    assert state.trans_dir == "up"
+    invoke walk_ticks [16,{}]
+    assert state.region == "ridge"
+    invoke travel_ticks [35,{"right":true}]
+    assert state.nearby == "Inspect the signal brazier"
+    invoke confirm
+    invoke finish_dialogue
+    invoke travel_ticks [42,{"right":true}]
+    assert state.mode == "battle_entry"
+    invoke walk_ticks [24,{}]
+    assert state.encounter == "ridge_guard"
+    invoke strike
+    invoke settle_turn
+    invoke guard
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    invoke strike
+    invoke settle_turn
+    assert state.ridge_guard_cleared == true
+    invoke finish_dialogue
+    invoke travel_ticks [52,{"right":true}]
+    assert state.nearby == "Open the lamp-tender's lockbox"
+    invoke interact_key
+    invoke finish_dialogue
+    assert state.found_charm == true
+    assert state.charm_name == "Brass Wick Charm"
+    assert state.def == 4
+    invoke travel_ticks [120,{"left":true}]
+    invoke travel_ticks [20,{"down":true}]
+    assert state.mode == "transition"
+    assert state.trans_dir == "down"
+    invoke walk_ticks [16,{}]
+    assert state.region == "meadow"
+
+@Test/Eldoria/PauseMenuXpAndKeyItems
+type = logic
+page = eldoria
+run:
+    invoke prepare_cabin
+    assert state.weapon_name == "Worn Ferry Blade"
+    assert state.armor_name == "Teal Travel Tunic"
+    assert state.charm_name == "None"
+    assert state.level == 1
+    invoke grant_xp 60
+    assert state.level == 2
+    assert state.xp == 10
+    assert state.max_hp == 46
+    assert state.atk == 9
+    invoke toggle_pause
+    assert state.mode == "pause"
+    assert state.pause_tab == 0
+    invoke inspect_mouth "portrait/rowan"
+    assert state.mouth_patch_visible == true
+    invoke set_pause_tab 1
+    assert state.pause_tab == 1
+    invoke set_pause_tab 2
+    assert state.pause_tab == 2
+    invoke toggle_pause
+    assert state.mode == "field"
 
 @Test/Eldoria/FocusAndNonlethalBinding
 type = logic
@@ -284,6 +569,9 @@ run:
     assert state.facing == "down"
     invoke walk_ticks [1,{}]
     assert state.moving == false
+    invoke walk_ticks [5,{"right":true,"sprint":true}]
+    assert state.sprinting == true
+    assert state.player.x > 300
 
 @Test/Eldoria/PlantedWalkCycle
 type = logic
@@ -584,14 +872,75 @@ action walk_ticks(ticks, input):
         call tick input
 
 action settle_turn:
-    for i in range(0,55):
+    for i in range(0,62):
         if mode == "battle":
             call tick_battle {}
     call refresh_stage
 
+action settle_transition:
+    for i in range(0,20):
+        if mode == "transition":
+            call tick_transition
+    call refresh_stage
+
+action settle_battle_entry:
+    for i in range(0,26):
+        if mode == "battle_entry":
+            call tick_battle_entry
+    call refresh_stage
+
+action settle_awakening:
+    for i in range(0,122):
+        if mode == "awakening":
+            call tick_awakening
+    call refresh_stage
+
+action settle_summoning:
+    for i in range(0,134):
+        if mode == "summoning":
+            call tick_summoning
+    call refresh_stage
+
+action prepare_dev_test:
+    params = {"dev": true}
+    status = "playing"
+    mode = "field"
+
+action inspect_actor_sprite(name):
+    actor_sprite_found = false
+    for item in actors:
+        if item.sprite == name:
+            actor_sprite_found = true
+
+action prepare_save_test:
+    status = "playing"
+    mode = "field"
+    hp = 12
+    focus = 0
+    call enter_region "reedbank", 1332
+
 action prepare_duel:
     status = "playing"
     ice_known = true
+    warlock_spells_unlocked = true
     met_elara = true
+    heal_known = true
     call enter_region "glen", 800
     call begin_battle "elemental"
+
+action prepare_alder_gate:
+    status = "playing"
+    mode = "field"
+    bellcap_cleared = true
+    call enter_region "alder", 1360
+
+action unlock_frost_scroll_for_test:
+    ice_known = true
+    warlock_spells_unlocked = true
+    call refresh_stage
+
+action prepare_meadow_fork:
+    status = "playing"
+    mode = "field"
+    sunskip_cleared = true
+    call enter_region "meadow", 860

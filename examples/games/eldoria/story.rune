@@ -11,7 +11,7 @@ state:
         ["WARLOCK SEREN", "Leave it on the table. It can call a flame and hold it,", "but it was made for things that fight back."]
     ]
     cabin_lines = [
-        ["", "Rowan sets the stolen book down beside the oil flask.", "Outside the cabin window, the lights on the dock flicker."],
+        ["", "Rowan tucks the stolen book into their satchel. Outside", "the cabin window, the lights on the dock flicker."],
         ["ROWAN", "That's the last light on our side."],
         ["ROWAN", "Mara’s still on the river. Take the book.", "I must check on her."]
     ]
@@ -31,6 +31,66 @@ state:
     dock_lantern_lines = [
         ["", "Fresh oil in the bowl. The wick hasn't caught."],
         ["ROWAN", "I used to see this one from halfway across."]
+    ]
+    netmender_lines = [
+        ["NETMENDER", "Every lamp on the landing went dark in one breath.", "Even my dry tinder won't take a spark tonight."],
+        ["ROWAN", "I'm heading east past the arch. If the Forest of Whispers", "holds a flame that lasts, I'll bring it back."]
+    ]
+    notice_board_lines = [
+        ["NOTICE BOARD", "Travelers to the Forest of Whispers: a blazing Fire Gate", "has sealed the far east of Alder Path. Do not approach lightly."],
+        ["ROWAN", "A fire gate blocking the forest road... I'll have to see it", "for myself if I'm going to reach Elara."]
+    ]
+    baker_lines = [
+        ["BAKER", "My hearth died before the last loaves browned.", "Take care on the clover road, Rowan—the wild sprites are restless."],
+        ["ROWAN", "I'll keep my eyes open. Stay near the square until light returns."]
+    ]
+    child_lines = [
+        ["CHILD", "My paper lantern went out before I reached the dock!", "Will Mara still be able to see the shore?"],
+        ["ROWAN", "Mara knows every bend of this river by heart.", "I'll find a flame that won't blow out."]
+    ]
+    signpost_lines = [
+        ["SIGNPOST", "North: Watchers' Ridge (Old Signal Post).", "East: Alder Path and the Forest of Whispers."],
+        ["ROWAN", "Mara and I used to climb up to the ridge brazier.", "We can see half the valley from up there."]
+    ]
+    ridge_brazier_lines = [
+        ["SIGNAL BRAZIER", "Cold ash fills the iron basket. Carved into the base:", "\"For the keepers who watched the river bends before the tower was built.\""],
+        ["ROWAN", "Mara and I used to light this one during autumn fog.", "It feels strange seeing it cold."]
+    ]
+    ridge_guard_lines = [
+        ["", "A stout Ridge Bellcap hops down from the overlook stones,", "defending the old lamp-tender's lockbox."],
+        ["ROWAN", "All right—let's see what you're guarding up here."]
+    ]
+    ridge_guard_clear_lines = [
+        ["BELLCAP", "Mrrp! Tok-tok-tok!"],
+        ["", "The Ridge Bellcap bows and hops back onto the mossy wall,", "leaving the lockbox unguarded."]
+    ]
+    charm_found_lines = [
+        ["", "Inside the weathered lockbox lies a brass Lantern Charm", "wrapped in oiled linen."],
+        ["ROWAN", "One of the old keepers' wards. It's still warm to the touch."],
+        ["", "Equipped Brass Wick Charm (+2 DEF)! Check the Party menu."]
+    ]
+    charm_empty_lines = [
+        ["", "The lamp-tender's lockbox is empty now."]
+    ]
+    empty_plinth_lines = [
+        ["", "The roadside marker is cracked and empty—only a pale ring", "of hoarfrost clings to the stone."],
+        ["ROWAN", "The frost scroll isn't here anymore. There's a cold breeze", "drifting down from the north trail just ahead."]
+    ]
+    rime_lines = [
+        ["", "Crystalline mist gathers above the frozen spring. A Rime Wisp", "drifts between Rowan and the ancient Warlock altar."],
+        ["ROWAN", "That's no friendly spar. Keep your guard ready for its surge!"]
+    ]
+    rime_clear_lines = [
+        ["", "The Rime Wisp shatters into harmless snow. Beyond the pool,", "a pale frost scroll glows atop the Warlock altar."],
+        ["ROWAN", "There it is. Let's see if my warlock craft still answers."]
+    ]
+    scout_lines = [
+        ["", "A jaunty Bellcap hops out from the clover ridge,", "tapping its cap in a playful challenge."],
+        ["ROWAN", "Another spar on the ridge? Good practice for what's ahead."]
+    ]
+    scout_clear_lines = [
+        ["BELLCAP", "Mrrp! Tok-tok!"],
+        ["", "The Bellcap tips its cap and tumbles cheerfully into the grass."]
     ]
     cairn_lines = [
         ["WAYSTONE", "For the lampkeepers who carried a light between towns.", "Leave a wick if you have one to spare."],
@@ -53,12 +113,54 @@ state:
     ]
     bellcap_clear_lines = [
         ["BELLCAP", "Mrrp-mrrp! Tok-tok-tok!"],
-        ["", "The Bellcap scoots off the bridge. Beyond it, something", "pale is caught beneath the old lamp-tender's marker."]
+        ["", "The Bellcap scoots off the bridge, leaving the east road clear."]
+    ]
+    vale_fire_gate_lines = [
+        ["", "A wall of roaring flame seals the ancient stone arch.", "Heat drives Rowan back—and a familiar voice calls from the trees."],
+        ["WARLOCK VALE", "Far enough, lampkeeper. Did you really think we wouldn't", "notice the Book of Binding missing from the tower?"],
+        ["ROWAN", "You closed the tower while Mara was still on the river!", "Someone had to bring the light back."],
+        ["WARLOCK VALE", "With stolen magic you can't even channel? Hand me the book,", "Rowan—before you burn yourself to ash—"]
+    ]
+    vale_vision_lines = [
+        ["", "As Vale reaches out, the air fractures in blinding gold.", "A sudden vision washes over both of them..."],
+        ["", "High above a storm-dark ridge, a lone figure raises the", "Sword of Light—and the darkness breaks."]
+    ]
+    vale_test_lines = [
+        ["WARLOCK VALE", "...Wait. That light... why did the Book show me that?"],
+        ["WARLOCK VALE", "Rowan, I don't fully believe you are the one. Not yet.", "But if you can brave the ice and return with the Frost Scroll..."],
+        ["WARLOCK VALE", "I'll let you keep the book. I've unsealed the hidden trail", "north of the Alder bridge. Survive the Frost Realm and prove it."],
+        ["ROWAN", "Then I'll go north. And I'll be back with the scroll."]
+    ]
+    ice_sprite_lines = [
+        ["", "A jagged Ice Sprite darts out from the frozen pines,", "hissing cold mist across the path."],
+        ["ROWAN", "The Frost Realm isn't welcoming visitors. Stay sharp!"]
+    ]
+    ice_sprite_clear_lines = [
+        ["", "The Ice Sprite dissolves into drifting snow.", "Deeper east, the glacial cavern grows colder."]
+    ]
+    glacier_boss_lines = [
+        ["", "The ground trembles. A towering Glacier Warden rises", "between Rowan and the ancient Frost Altar!"],
+        ["ROWAN", "So this is Vale's test. Guard its surges and don't back down!"]
+    ]
+    glacier_boss_clear_lines = [
+        ["", "With a ringing crack, the Glacier Warden shatters into harmless", "crystals. Ahead, the Frost Scroll glows atop the Warlock altar!"],
+        ["ROWAN", "I made it through. Now let's read that scroll."]
+    ]
+    save_spot_lines = [
+        ["GLOWING CIRCLE", "Warmth flows through Rowan. HP and Focus fully restored!", "Progress saved at this sanctuary circle."]
     ]
     frost_scroll_lines = [
-        ["", "Frost clings to the scroll even in the afternoon sun."],
-        ["ROWAN", "Ice Chains. Draw the links, then pull the spell tight."],
-        ["", "Rowan learns Ice Chains. In battle, it costs 1 focus."]
+        ["ROWAN", "Ice Chains... I can feel every link answering my focus!"],
+        ["", "Rowan's Warlock spells have awakened! Ice Chains is now", "available in battle (1 focus) and can quench the Fire Gate."]
+    ]
+    fire_gate_blocked_lines = [
+        ["", "The blazing Fire Gate still seals the stone arch."],
+        ["ROWAN", "Vale opened the hidden trail north of the bridge.", "I need to brave the Frost Realm and bring back the Frost Scroll."]
+    ]
+    fire_gate_quench_lines = [
+        ["ROWAN", "Ice Chains—hold and quench!"],
+        ["", "Frost links snap across the archway. Steam hisses into the", "canopy as the blazing ward freezes into harmless rime."],
+        ["ROWAN", "The way to Elara's clearing is open."]
     ]
     runner_lines = [
         ["", "The meadow Sunskip's friend darts out, tail whistling."],
@@ -66,7 +168,7 @@ state:
     ]
     runner_clear_lines = [
         ["SUNSKIP", "Chrrp! Fffft!"],
-        ["", "The Sunskip sneezes a speck of frost and scampers home.", "A pale figure waits where the alder path opens up."]
+        ["", "The Sunskip sneezes a speck of frost and scampers home.", "Ahead, heat shimmers around an ancient archway."]
     ]
     hollow_marker_lines = [
         ["", "A faded ferry ribbon is tied to a blackthorn branch.", "In the quiet, even the sound of cloth seems too loud."],
@@ -86,15 +188,16 @@ state:
         ["ROWAN", "I keep the ferry lanterns at Reedbank. Something in", "the fog put every flame out. It won't let us relight them."],
         ["ELARA", "And you think the Sword of Light can bring them back."],
         ["ROWAN", "My sister is still rowing the ferry by ear."],
-        ["ELARA", "Take this Bloom. It will mend you once in a fight.", "It opens again when the danger has passed."],
+        ["ELARA", "You broke the Fire Gate with frost, yet your sleeves", "smell of lamp oil. Your warlock craft is waking up."],
+        ["ELARA", "Let me teach you the Heal spell. Gather your focus,", "and call the forest's warmth to mend your wounds in battle."],
+        ["", "Elara teaches Rowan the Heal spell (1 focus) and gives", "them a forest Bloom keepsake."],
         ["ELARA", "Follow the blackthorns into Lantern Hollow. The Stone", "Door beyond it stands between you and the first trial."],
         ["ELARA", "You can bring fire to it. Think carefully about what", "you ask the fire to give up."]
     ]
     crossing_lines = [
         ["STONE DOOR", "Heat the seal and the way shall open."],
         ["ROWAN", "The Book of Binding has a calling spell.", "There has to be something on the other end that answers."],
-        ["ROWAN", "A little fire. That's all I need."],
-        ["FIRE ELEMENTAL", "A low growl. The frost melts in a ring around its feet."]
+        ["ROWAN", "A little fire. That's all I need."]
     ]
     binding_lines = [
         ["ROWAN", "Hold."],

@@ -115,7 +115,8 @@ action draw_joint_sprite(bone_sprite, x, y, end_x, end_y, scale, alpha):
     let dx = end_x-x
     let dy = end_y-y
     let stretch = sqrt(dx*dx+dy*dy)/19
-    let rotation = atan2(-dx,dy)*0.01745329252
+    let deg = atan2(-dx,dy)
+    let rotation = deg*0.01745329252
     actors.push({"sprite":bone_sprite,"x":x,"y":y,"sx":scale,"sy":stretch,"rot":rotation,"alpha":alpha})
 
 action animate_pyrope:
@@ -195,7 +196,7 @@ action animate_battle(binding):
     let guarding = !binding && defending && turn != "player"
     let attack = striking ? sin(hero_progress*180) : 0
     let hit = struck ? sin(recoil*90) : 0
-    let arm = striking ? -2.35+hero_progress*4.65 : casting ? -1.62*sin(hero_progress*180) : -0.16
+    let arm = binding ? (line_index < 5 ? -1.64 : -0.35) : striking ? -2.35+hero_progress*4.65 : casting ? -1.62*sin(hero_progress*180) : -0.16
     let lean = attack*0.20-hit*(guarding ? 0.10 : 0.27)
     if hp == 0 && !binding:
         let fall = mode == "defeat" ? 1 : 1-recoil
@@ -209,14 +210,16 @@ action animate_battle(binding):
         call pose_rowan {"x":262+attack*255-hit*(guarding ? 9 : 29),"y":373,"scale":1.54,
             "look":"side","flip":false,"gait":0,"phase":0,"stride":attack,"bob":attack*10,"lean":lean,"arm":arm,
             "shield":guarding ? 1.2 : 0,"sword":!binding && hero_move != "ice" && hero_move != "heal"}
+        if binding && line_index < 5:
+            actors.push({"sprite":"binding_book/open","x":314,"y":268+sin(clock*8)*2.5,"scale":0.98,"rot":-0.12})
     let claw_charge = !binding && enemy_style == "dash" && turn == "windup"
     let claw_return = struck && enemy_style == "dash"
     let blast_charge = !binding && enemy_style == "surge" && turn == "windup" ? sin(enemy_progress*90) : 0
     let dash = claw_charge ? pow(max(0,enemy_progress-0.25)/0.75,2) : claw_return ? recoil*recoil : 0
     if binding:
-        let transform = line_index > 0 ? min(1,speech_ticks/12) : 0
+        let transform = line_index == 0 ? 0 : line_index == 1 ? min(1,speech_ticks/18) : 1
         if transform < 1:
-            actors.push({"sprite":"elemental","x":624,"y":370,"scale":1.58-transform*0.23,
+            actors.push({"sprite":"elemental","x":624,"y":370,"scale":1.58-transform*0.28,
                 "alpha":1-transform,"flip_x":true})
         if line_index > 0:
             call pose_pyrope {"x":624,"y":370,"scale":1.55,"face":-1,"gait":0,"phase":0,"alpha":transform}
@@ -238,19 +241,41 @@ action animate_battle(binding):
 
 action animate_binding:
     let age = min(1,speech_ticks/18)
-    let radius = 135-age*66
-    spell_sprites.push({"sprite":"binding_glow","x":624,"y":296,"scale":0.85+age*0.46,
-        "alpha":0.5-age*0.28})
+    let tighten = line_index == 0 ? 0.25 : line_index == 1 ? age : 1
+    let radius = 135-tighten*68
+    let pulse = 0.72+sin(clock*9)*0.28
+    # Ground rune circles under Rowan and Pyrope
+    effects.push({"kind":"ellipse","x":262,"y":374,"rx":46,"ry":14,"stroke":"#ffd88a","width":1.8,"alpha":line_index < 5 ? 0.65*pulse : 0.22})
+    effects.push({"kind":"ellipse","x":624,"y":372,"rx":54+radius*0.4,"ry":16+radius*0.12,"stroke":"#ffab66","width":2.2,"alpha":0.72*pulse})
+    # Golden tether beam & chain links from Rowan's raised hand/book to Pyrope
+    if line_index < 5:
+        spell_sprites.push({"sprite":"binding_glow","x":314,"y":268,"scale":0.48+pulse*0.22,"alpha":0.62})
+        effects.push({"kind":"line","x1":320,"y1":270,"x2":624,"y2":296,"stroke":"#ffe49c","width":3.2,"alpha":0.45*pulse})
+        effects.push({"kind":"line","x1":320,"y1":270,"x2":624,"y2":296,"stroke":"#ff9452","width":7,"alpha":0.18*pulse})
+        for i in range(0,8):
+            let f = (i+1)/9
+            let tx = 320+(624-320)*f
+            let ty = 270+(296-270)*f-sin(f*180)*18+sin(clock*10+i*45)*4
+            spell_sprites.push({"sprite":"binding_link","x":tx,"y":ty,"scale":0.54,"rot":0.12+sin(i+clock*4)*0.12,"alpha":0.78})
+    spell_sprites.push({"sprite":"binding_glow","x":624,"y":296,"scale":0.85+tighten*0.52,"alpha":0.55*pulse})
     for i in range(0,13):
         let angle = i*27.7+clock*4
         let x = 624+cos(angle)*radius
         let y = 296+sin(angle)*radius*0.38
         spell_sprites.push({"sprite":"binding_link","x":x,"y":y,"sx":0.82+cos(angle)*0.16,
-            "sy":0.77,"rot":angle*0.01745329252+1.57,"alpha":0.66+sin(angle)*0.25})
-        effects.push({"kind":"circle","x":x+cos(angle)*11,"y":y+sin(angle)*11,"r":1.2,
-            "fill":"#ffeab1","alpha":0.48+sin(angle)*0.21})
+            "sy":0.77,"rot":angle*0.01745329252+1.57,"alpha":0.68+sin(angle)*0.25})
+        effects.push({"kind":"circle","x":x+cos(angle)*11,"y":y+sin(angle)*11,"r":1.5,
+            "fill":"#ffeab1","alpha":0.55+sin(angle)*0.25})
+    # Rising ember & gold sparks
+    for i in range(0,14):
+        let ry = (clock*3+i*23)%150
+        let sx = 564+(i*29)%120+sin(clock*5+i*33)*10
+        effects.push({"kind":"circle","x":sx,"y":366-ry,"r":1.6+i%3*0.7,
+            "fill":i%2 == 0 ? "#ffe596" : "#ff864c","alpha":(1-ry/150)*0.82})
     if line_index == 1 && age < 1:
-        effects.push({"kind":"ring","x":624,"y":297,"r":25+age*106,"stroke":"#ffda95","width":5-age*4,"alpha":1-age})
+        spell_sprites.push({"sprite":"fire_orb","x":624,"y":302,"scale":1.25-age*0.65,"alpha":(1-age)*0.82})
+        effects.push({"kind":"ring","x":624,"y":297,"r":25+age*125,"stroke":"#ffda95","width":5.5-age*4.5,"alpha":1-age})
+        effects.push({"kind":"ring","x":624,"y":297,"r":16+age*168,"stroke":"#ff7c47","width":4-age*3,"alpha":(1-age)*0.85})
 
 action draw_battle_effects:
     if turn == "windup" && enemy_damage > 0:
@@ -260,7 +285,8 @@ action draw_battle_effects:
     stop when effect_ticks <= 0
     let age = 1-effect_ticks/16
     let target = effect == "slash" || effect == "ice" ? 624 : 262
-    let shade = encounter == "briar" && effect == "inferno" ? "#c3a4ff" : "#ffb786"
+    let frost_foe = encounter == "rime" || encounter == "ice_sprite" || encounter == "glacier_boss"
+    let shade = frost_foe && effect == "inferno" ? "#9ceeff" : encounter == "briar" && effect == "inferno" ? "#c3a4ff" : "#ffb786"
     if effect == "ice" || effect == "guard" || effect == "block":
         shade = "#a5e4eb"
     if effect == "heal":
@@ -273,7 +299,7 @@ action draw_battle_effects:
         call draw_bloom_effect target, age
     else:
         if effect == "inferno":
-            let blast = encounter == "briar" ? "briar_orb" : "fire_orb"
+            let blast = frost_foe ? "frost_glow" : encounter == "briar" ? "briar_orb" : "fire_orb"
             spell_sprites.push({"sprite":blast,"x":target,"y":308,"scale":0.75+age*0.96,"alpha":(1-age)*0.72})
         for i in range(0,3):
             effects.push({"kind":"ring","x":target,"y":312-i*10,"r":15+i*8+age*65,"stroke":shade,
@@ -351,8 +377,9 @@ action draw_enemy_windup:
         let bolt = pow(max(0,progress-0.66)/0.34,1.5)
         let x = 590-bolt*323
         let y = 289+sin(bolt*180)*13
-        let glow = encounter == "briar" ? "#b899ee" : "#ff855c"
-        let orb = encounter == "briar" ? "briar_orb" : "fire_orb"
+        let frost_foe = encounter == "rime" || encounter == "ice_sprite" || encounter == "glacier_boss"
+        let glow = frost_foe ? "#9ceeff" : encounter == "briar" ? "#b899ee" : "#ff855c"
+        let orb = frost_foe ? "frost_glow" : encounter == "briar" ? "briar_orb" : "fire_orb"
         spell_sprites.push({"sprite":orb,"x":x,"y":y,"scale":0.22+progress*0.78,
             "rot":progress*0.84,"alpha":0.34+progress*0.63})
         for i in range(0,4):

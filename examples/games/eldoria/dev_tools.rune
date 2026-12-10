@@ -1,0 +1,333 @@
+@Logic/eldoria
+state:
+    params = {}
+    dev_open = false
+    dev_return_mode = "field"
+    dev_targets = [
+        "Warlocks' Tower", "Rowan's Cabin", "Reedbank Village", "Watchers' Ridge",
+        "Alder · Vale Event", "Sword of Light Vision", "Frost Realm · Boss", "Warlock Awakening",
+        "Elara's Clearing", "Stone Door · Summon", "Elemental · Bind Ready", "Binding Scene · Pyrope"
+    ]
+
+action toggle_dev:
+    stop when !params.dev
+    if dev_open:
+        dev_open = false
+        mode = dev_return_mode
+        call refresh_stage
+    else:
+        dev_return_mode = mode
+        dev_open = true
+        moving = false
+        walk_blend = 0
+        goal_x = -1
+        call refresh_stage
+
+action dev_reset_state:
+    vision_active = false
+    dev_open = false
+    status = "playing"
+    mode = "field"
+    drawn_region = ""
+    level = 1
+    xp = 0
+    total_xp = 0
+    xp_to_next = 50
+    max_hp = 40
+    hp = 40
+    focus = 3
+    atk = 7
+    mag = 11
+    def = 2
+    charm_name = "None"
+    found_charm = false
+    has_binding_book = false
+    ferry_docked = false
+    talked_mara = false
+    sunskip_cleared = false
+    scout_cleared = false
+    ridge_guard_cleared = false
+    bellcap_cleared = false
+    vale_confronted = false
+    frost_way_opened = false
+    ice_sprite_cleared = false
+    rime_cleared = false
+    glacier_boss_cleared = false
+    ice_known = false
+    warlock_spells_unlocked = false
+    runner_cleared = false
+    fire_gate_cleared = false
+    met_elara = false
+    heal_known = false
+    briar_cleared = false
+    bound_pyrope = false
+    shared_lantern = false
+    companion.x = 80
+    companion.y = 369
+    companion_paws = []
+    save_effect_ticks = 0
+    xp_banner_ticks = 0
+
+action dev_jump(index):
+    stop when !params.dev
+    call dev_reset_state
+    if index == 0:
+        region = "tower"
+        tower_pan_ticks = 23
+        player.x = 163
+        player.y = 354
+        call open_dialogue tower_lines, "tower_theft"
+    else if index == 1:
+        has_binding_book = true
+        call enter_region "cabin", 270
+    else if index == 2:
+        has_binding_book = true
+        ferry_docked = true
+        call enter_region "reedbank", 1300
+    else if index == 3:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        xp = 25
+        total_xp = 25
+        call enter_region_at "ridge", 360, 354
+    else if index == 4:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        level = 2
+        xp = 80
+        total_xp = 130
+        xp_to_next = 85
+        max_hp = 46
+        hp = 46
+        atk = 9
+        mag = 13
+        def = 3
+        call enter_region "alder", 1410
+    else if index == 5:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        vale_confronted = true
+        level = 2
+        xp = 80
+        total_xp = 130
+        xp_to_next = 85
+        max_hp = 46
+        hp = 46
+        atk = 9
+        mag = 13
+        def = 3
+        region = "alder"
+        vision_active = true
+        sound.play "eldoria_vision"
+        call open_dialogue vale_vision_lines, "vale_after_vision"
+    else if index == 6:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        vale_confronted = true
+        frost_way_opened = true
+        ice_sprite_cleared = true
+        rime_cleared = true
+        level = 3
+        xp = 80
+        total_xp = 215
+        xp_to_next = 120
+        max_hp = 52
+        hp = 52
+        atk = 11
+        mag = 15
+        def = 4
+        call enter_region "shrine", 1280
+    else if index == 7:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        vale_confronted = true
+        frost_way_opened = true
+        ice_sprite_cleared = true
+        rime_cleared = true
+        glacier_boss_cleared = true
+        level = 4
+        xp = 40
+        total_xp = 295
+        xp_to_next = 155
+        max_hp = 58
+        hp = 58
+        atk = 13
+        mag = 17
+        def = 5
+        region = "shrine"
+        call begin_awakening
+    else if index == 8:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        vale_confronted = true
+        frost_way_opened = true
+        ice_sprite_cleared = true
+        rime_cleared = true
+        glacier_boss_cleared = true
+        ice_known = true
+        warlock_spells_unlocked = true
+        fire_gate_cleared = true
+        level = 4
+        xp = 40
+        total_xp = 295
+        xp_to_next = 155
+        max_hp = 58
+        hp = 58
+        atk = 13
+        mag = 17
+        def = 5
+        call enter_region "forest", 360
+    else if index == 9:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        vale_confronted = true
+        frost_way_opened = true
+        ice_sprite_cleared = true
+        rime_cleared = true
+        glacier_boss_cleared = true
+        ice_known = true
+        warlock_spells_unlocked = true
+        fire_gate_cleared = true
+        met_elara = true
+        heal_known = true
+        briar_cleared = true
+        level = 4
+        xp = 105
+        total_xp = 360
+        xp_to_next = 155
+        max_hp = 58
+        hp = 58
+        atk = 13
+        mag = 17
+        def = 5
+        call enter_region "glen", 720
+    else if index == 10:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        vale_confronted = true
+        frost_way_opened = true
+        ice_sprite_cleared = true
+        rime_cleared = true
+        glacier_boss_cleared = true
+        ice_known = true
+        warlock_spells_unlocked = true
+        fire_gate_cleared = true
+        met_elara = true
+        heal_known = true
+        briar_cleared = true
+        level = 4
+        xp = 105
+        total_xp = 360
+        xp_to_next = 155
+        max_hp = 58
+        hp = 58
+        atk = 13
+        mag = 17
+        def = 5
+        call enter_region "glen", 760
+        call begin_battle "elemental"
+        enemy_hp = 10
+        call refresh_stage
+    else if index == 11:
+        has_binding_book = true
+        ferry_docked = true
+        talked_mara = true
+        sunskip_cleared = true
+        scout_cleared = true
+        bellcap_cleared = true
+        runner_cleared = true
+        vale_confronted = true
+        frost_way_opened = true
+        ice_sprite_cleared = true
+        rime_cleared = true
+        glacier_boss_cleared = true
+        ice_known = true
+        warlock_spells_unlocked = true
+        fire_gate_cleared = true
+        met_elara = true
+        heal_known = true
+        briar_cleared = true
+        bound_pyrope = true
+        level = 5
+        xp = 50
+        total_xp = 460
+        xp_to_next = 190
+        max_hp = 64
+        hp = 64
+        atk = 15
+        mag = 19
+        def = 6
+        encounter = "elemental"
+        call enter_region "glen", 760
+        call open_dialogue binding_lines, "bound"
+
+action onDevClick(x, y):
+    if x >= 764 && x <= 896 && y >= 50 && y <= 84:
+        call toggle_dev
+        stop
+    for i in range(0,dev_targets.length):
+        let col = i % 3
+        let row = floor(i / 3)
+        let bx = 76 + col * 272
+        let by = 116 + row * 86
+        if x >= bx && x <= bx + 254 && y >= by && y <= by + 68:
+            call dev_jump i
+            stop
+
+action draw_dev_badge:
+    stop when !params.dev || dev_open
+    hud.push({"kind":"rect","x":342,"y":24,"w":118,"h":36,"r":4,"fill":"#2c1f38f2","stroke":"#f2986b","width":1.6})
+    call centered 401,42,"DEV JUMP [`]",12,"#ffd5a8"
+
+action draw_dev_overlay:
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#090d18","alpha":0.84})
+    call panel 52,38,856,464
+    call text_label 76,68,"DEV MODE  ·  SCENE JUMP",18,"#ffcf9e"
+    hud.push({"kind":"rect","x":764,"y":50,"w":132,"h":34,"r":4,"fill":"#2d253a","stroke":"#f2986b","width":1.4})
+    call centered 830,68,"CLOSE [`]",13,"#ffd5a8"
+    for i in range(0,dev_targets.length):
+        let col = i % 3
+        let row = floor(i / 3)
+        let bx = 76 + col * 272
+        let by = 116 + row * 86
+        hud.push({"kind":"rect","x":bx,"y":by,"w":254,"h":68,"r":5,"fill":"#1d2438","stroke":"#7f6f8c","width":1.3})
+        call text_label bx+14,by+24,(i+1)+". "+dev_targets[i],13,"#fff0d4"
+        call text_label bx+14,by+48,"Click to jump",11,"#9fb4c7"
+    call text_label 76,478,"Launched with --params dev=true  ·  Press ` or click DEV JUMP anytime",12,"#b6b6c9"

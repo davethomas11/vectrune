@@ -1,6 +1,7 @@
 #!RUNE
 import "art.rune"
 import "opening_art.rune"
+import "world_art.rune"
 import "character_art.rune"
 import "voices.rune"
 import "music.rune"
@@ -8,6 +9,8 @@ import "story.rune"
 import "opening.rune"
 import "journey.rune"
 import "duel.rune"
+import "pause.rune"
+import "dev_tools.rune"
 import "presentation.rune"
 import "animation.rune"
 import "spell_art.rune"
@@ -32,6 +35,8 @@ keys:
     KeyD -> right
     KeyW -> up
     KeyS -> down
+    ShiftLeft -> sprint
+    ShiftRight -> sprint
 commands:
     Enter -> confirm
     KeyE -> interact_key
@@ -42,12 +47,16 @@ commands:
     Digit4 -> use_bloom
     Digit5 -> bind_pyrope
     KeyM -> host.mute
-    KeyP -> host.pause
+    KeyP -> toggle_pause
+    KeyI -> toggle_pause
+    Backquote -> toggle_dev
     KeyF -> host.fullscreen
 
 @Scene/eldoria
 logic = eldoria
 controls = eldoria
+camera = camera
+persistence = {"key": "eldoria-chronicles-v1", "state": "save_data", "interval_ticks": 30}
 background = "#111624"
 layers = [
     {"type":"sprites","state":"scenery"},

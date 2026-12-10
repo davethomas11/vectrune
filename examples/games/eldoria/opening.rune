@@ -132,8 +132,11 @@ action draw_tower_cast:
     scenery.push({"sprite":"binding_desk","x":367-slide,"y":359,"scale":1})
     if !has_binding_book:
         scenery.push({"sprite":"binding_book","x":366-slide,"y":309,"scale":0.94})
-    actors.push({"sprite":"tower_warlock","x":645-slide,"y":339,"scale":1.25})
-    actors.push({"sprite":"tower_warlock/vale","x":747-slide,"y":349,"scale":1.22,"flip_x":true})
+    # The warlocks stand on the floor behind their map table, so the table is
+    # drawn after them and hides their lower robes.
+    actors.push({"sprite":"tower_warlock","x":645-slide,"y":318,"scale":1.17})
+    actors.push({"sprite":"tower_warlock/vale","x":740-slide,"y":322,"scale":1.15,"flip_x":true})
+    actors.push({"sprite":"tower_table","x":540-slide,"y":285})
     let stealing = mode == "cinematic" && !has_binding_book && opening_ticks < 34
     let gait = stealing ? 1 : 0
     let phase = (opening_ticks*18)%360

@@ -3,19 +3,51 @@ state:
     drawn_region = ""
     drawn_lantern = ""
     drawn_scroll = false
+    drawn_fire_gate = false
+    drawn_frost_way = false
+    drawn_cam_band = -99
+    reedbank_props = [
+        ["dock_cabin_outer",93,321,1.21],["dock/barrel",195,334,0.95],["dock/crate",218,338,0.85],
+        ["dock_lamp",241,334,1],["dock/post",278,336,0.96],["dock/post",496,336,0.96],
+        ["dock/net_rack",612,328,1.02],["dock_lamp",687,322,0.91],["dock/crate",808,318,0.9],
+        ["dock/barrel",846,314,0.92],["reeds",916,310,1.05],["linden",972,276,1.25],
+        ["reedbank_house/a",1136,304,1.04],["notice_board",1242,316,0.95],["village_well",1332,318,0.98],
+        ["dock_lamp",1435,318,0.92],["reedbank_house/b",1556,306,1.02],["reeds",1684,312,1.0],
+        ["linden",1896,282,1.35],["town_arch",1790,392,1.05]
+    ]
     forest_trees = [[16,280,1.36],[116,258,1.12],[225,284,1.22],[346,259,1.04],[435,254,0.88],[632,265,0.97],[730,280,1.28],[840,255,1.04],[955,285,1.41]]
     glen_trees = [[19,295,1.52],[126,261,1.12],[227,294,1.31],[350,261,0.94],[461,283,1.20],[571,252,0.95],[664,269,1.15],[944,276,1.28]]
-    meadow_trees = [[27,293,1.31],[169,244,0.84],[368,248,0.79],[763,243,0.86],[940,282,1.31]]
-    alder_trees = [[23,293,1.21],[131,255,0.92],[263,278,1.05],[483,249,1.02],[620,279,1.21],[760,254,0.89],[932,290,1.37]]
+    meadow_trees = [[27,293,1.31],[169,244,0.84],[368,248,0.79],[763,243,0.86],[952,272,1.22],[1120,250,0.92],[1420,248,0.86],[1680,262,1.08],[1880,286,1.34]]
+    ridge_trees = [[36,278,1.26],[134,254,0.88],[862,258,1.06],[942,282,1.28]]
+    alder_trees = [[23,293,1.21],[131,255,0.92],[263,278,1.05],[483,249,1.02],[742,272,1.14],[932,290,1.37],[1080,264,1.10],[1260,252,0.98],[1410,276,1.22],[1730,260,1.08],[1885,288,1.35]]
+    shrine_trees = [[24,284,1.32],[122,256,1.04],[282,250,0.94],[618,256,1.02],[856,262,1.16],[1080,256,1.06],[1340,260,1.10],[1620,254,1.08],[1865,286,1.36]]
     hollow_trees = [[4,270,1.38],[134,285,1.30],[235,269,1.12],[375,284,1.27],[508,261,1.08],[619,280,1.22],[763,274,1.38],[912,289,1.55]]
-    location_names = {"tower":"Warlocks’ Tower","cabin":"Rowan’s Dock Cabin","reedbank":"Reedbank Ferry",
-        "meadow":"Clover Run","alder":"Alder Path","forest":"Forest of Whispers","hollow":"Lantern Hollow","glen":"Shadowed Glen"}
-    battle_labels = ["Strike","Ice Chains","Guard","Bloom","Bind"]
-    battle_details = ["7 damage","11 dmg · 1 focus","+1 focus · block","Heal 16 HP","≤12 HP · 1 focus"]
+    location_names = {"tower":"Warlocks’ Tower","cabin":"Rowan’s Dock Cabin","reedbank":"Reedbank Ferry & Village",
+        "meadow":"Clover Run","ridge":"Watchers’ Ridge","alder":"Alder Path","shrine":"Frost Realm",
+        "forest":"Forest of Whispers","hollow":"Lantern Hollow","glen":"Shadowed Glen"}
+    battle_labels = ["Strike","Ice Chains","Guard","Heal","Bind"]
+    battle_details = ["7 damage","11 dmg · 1 focus","+1 focus · block","Heal · 1 focus","≤12 HP · 1 focus"]
 
 action refresh_stage:
     if region == "overlook":
         call draw_town_opening
+        stop
+    if vision_active:
+        call draw_vision_screen
+        stop
+    if mode == "awakening":
+        call draw_awakening_cutscene
+        if dev_open:
+            call draw_dev_overlay
+        else if params.dev:
+            call draw_dev_badge
+        stop
+    if mode == "summoning":
+        call draw_summoning_cutscene
+        if dev_open:
+            call draw_dev_overlay
+        else if params.dev:
+            call draw_dev_badge
         stop
     call update_nearby
     call draw_world
@@ -25,6 +57,8 @@ action refresh_stage:
     hud = []
     if mode == "title":
         call draw_title
+    else if mode == "pause":
+        call draw_pause_screen
     else if mode == "battle" || (mode == "battle_entry" && entry_ticks >= entry_midpoint):
         call draw_battle_hud
     else if mode == "dialogue":
@@ -44,50 +78,90 @@ action refresh_stage:
         call draw_field_hud
     if mode == "battle_entry":
         call draw_battle_transition
+    if mode == "transition":
+        call draw_transition
+    if dev_open:
+        call draw_dev_overlay
+    else if params.dev:
+        call draw_dev_badge
 
 action draw_world:
     let lit = shared_lantern || (mode == "dialogue" && next_beat == "camp" && line_index >= 3)
     let lantern = !bound_pyrope ? "" : (lit ? "lantern/lit" : "lantern")
-    let scroll = region == "alder" && !ice_known
-    stop when drawn_region == region && drawn_lantern == lantern && drawn_scroll == scroll
+    let scroll = region == "shrine" && !ice_known
+    let gate_done = fire_gate_cleared || (mode == "dialogue" && next_beat == "fire_quenched" && line_index >= 1)
+    let cam_band = region_width > 960 ? floor(camera.x/48) : 0
+    stop when drawn_region == region && drawn_lantern == lantern && drawn_scroll == scroll && drawn_fire_gate == gate_done && drawn_frost_way == frost_way_opened && drawn_cam_band == cam_band
     drawn_region = region
     drawn_lantern = lantern
     drawn_scroll = scroll
+    drawn_fire_gate = gate_done
+    drawn_frost_way = frost_way_opened
+    drawn_cam_band = cam_band
     stop when region == "tower"
     if region == "cabin":
         scenery = [{"sprite":"dock_cabin_inside","x":0,"y":0},
             {"sprite":"cabin_detail","x":435,"y":368,"scale":1},
-            {"sprite":"lantern/lit","x":374,"y":278,"scale":0.92}]
-        if has_binding_book:
-            scenery.push({"sprite":"binding_book","x":510,"y":289,"scale":0.72})
+            {"sprite":"lantern/lit","x":374,"y":278,"scale":0.92},
+            {"sprite":"wick_kit","x":492,"y":296,"scale":0.9}]
         stop
-    scenery = [{"sprite":region,"x":0,"y":0}]
+    let view_left = camera.x-220
+    let view_right = camera.x+1180
+    scenery = []
+    if camera.x < 960:
+        scenery.push({"sprite":region,"x":0,"y":0})
+    if (region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine") && camera.x > 0:
+        scenery.push({"sprite":region+"/e","x":960,"y":0})
     if region == "reedbank":
-        scenery.push({"sprite":"dock_cabin_outer","x":93,"y":321,"scale":1.21})
-        scenery.push({"sprite":"dock_lamp","x":241,"y":334,"scale":1})
-        scenery.push({"sprite":"dock_lamp","x":687,"y":322,"scale":0.91})
-        scenery.push({"sprite":"linden","x":941,"y":277,"scale":1.38})
+        for prop in reedbank_props:
+            if prop[1] >= view_left && prop[1] <= view_right:
+                scenery.push({"sprite":prop[0],"x":prop[1],"y":prop[2],"scale":prop[3]})
+        if 1332 >= view_left && 1332 <= view_right:
+            scenery.push({"sprite":"save_circle","x":1332,"y":362,"scale":1})
         stop
+    if region == "meadow" && 860 >= view_left && 860 <= view_right:
+        scenery.push({"sprite":"north_trail","x":860,"y":330,"scale":1.08})
+    if region == "alder" && frost_way_opened && 640 >= view_left && 640 <= view_right:
+        scenery.push({"sprite":"north_trail/frost","x":640,"y":330,"scale":1.08})
     let dark = region == "hollow" || region == "glen"
-    let trees = region == "glen" ? glen_trees : region == "hollow" ? hollow_trees : region == "meadow" ? meadow_trees : region == "alder" ? alder_trees : forest_trees
+    let trees = region == "glen" ? glen_trees : region == "hollow" ? hollow_trees : region == "meadow" ? meadow_trees : region == "ridge" ? ridge_trees : region == "alder" ? alder_trees : region == "shrine" ? shrine_trees : forest_trees
     for tree in trees:
-        let bare = dark && (region != "hollow" || tree[0] > 220)
-        scenery.push({"sprite":bare ? "thorn" : "linden","x":tree[0],"y":tree[1],"scale":tree[2]})
-    let plant = dark ? "shale" : region == "meadow" ? "clover" : "fern"
-    for i in range(0,25):
-        let x = 19 + (i*137)%932
-        let y = i%2 == 0 ? 276+(i*23)%35 : 416+(i*19)%48
-        scenery.push({"sprite":plant,"x":x,"y":y,"scale":0.43+(i%5)*0.16,"flip_x":i%3==0})
+        if tree[0] >= view_left && tree[0] <= view_right:
+            let bare = (dark && (region != "hollow" || tree[0] > 220)) || (region == "shrine" && tree[0] > 400)
+            scenery.push({"sprite":bare ? "thorn" : "linden","x":tree[0],"y":tree[1],"scale":tree[2]})
+    let plant = dark || region == "shrine" ? "shale" : region == "meadow" || region == "ridge" ? "clover" : "fern"
+    let span_w = region == "meadow" || region == "alder" || region == "shrine" ? 1890 : 932
+    let plant_count = region == "meadow" || region == "alder" || region == "shrine" ? 40 : 25
+    for i in range(0,plant_count):
+        let x = 19 + (i*137)%span_w
+        if x >= view_left && x <= view_right:
+            let y = i%2 == 0 ? 276+(i*23)%35 : 416+(i*19)%48
+            scenery.push({"sprite":plant,"x":x,"y":y,"scale":0.43+(i%5)*0.16,"flip_x":i%3==0})
     if region == "glen":
+        scenery.push({"sprite":"save_circle","x":240,"y":362,"scale":1})
         scenery.push({"sprite":"stone_door","x":823,"y":323,"scale":1.08})
         if lantern != "":
             scenery.push({"sprite":lantern,"x":526,"y":344,"scale":1.18})
+    else if region == "forest":
+        scenery.push({"sprite":"save_circle","x":680,"y":362,"scale":1})
     else if region == "meadow":
-        scenery.push({"sprite":"waystone","x":282,"y":333,"scale":0.88})
+        if 282 >= view_left && 282 <= view_right:
+            scenery.push({"sprite":"waystone","x":282,"y":333,"scale":0.88})
+        if 860 >= view_left && 860 <= view_right:
+            scenery.push({"sprite":"signpost","x":808,"y":324,"scale":0.92})
+    else if region == "ridge":
+        scenery.push({"sprite":"signal_brazier","x":360,"y":326,"scale":1.04})
+        scenery.push({"sprite":"charm_cairn","x":740,"y":336,"scale":1.04})
     else if region == "alder":
-        scenery.push({"sprite":"scroll_plinth","x":520,"y":333,"scale":0.96})
-        if scroll:
-            scenery.push({"sprite":"frost_scroll","x":520,"y":303,"scale":0.9})
+        if 1565 >= view_left && 1565 <= view_right:
+            scenery.push({"sprite":gate_done ? "fire_gate/quenched" : "fire_gate/lit","x":1565,"y":gate_done ? 382 : 356,"scale":1.08})
+    else if region == "shrine":
+        if 1280 >= view_left && 1280 <= view_right:
+            scenery.push({"sprite":"save_circle","x":1280,"y":362,"scale":1})
+        if 1740 >= view_left && 1740 <= view_right:
+            scenery.push({"sprite":"frost_altar","x":1740,"y":344,"scale":1.06})
+            if scroll:
+                scenery.push({"sprite":"frost_scroll","x":1740,"y":286,"scale":0.94})
     else if region == "hollow":
         scenery.push({"sprite":"ferry_ribbon","x":290,"y":337,"scale":1.05})
 
@@ -109,7 +183,7 @@ action draw_motes:
         stop
     if region == "reedbank":
         for i in range(0,12):
-            let x = (i*141+clock*0.68)%1010-50
+            let x = camera.x+(i*141+1920-camera.x+clock*0.68)%1010-50
             let y = 442+i%5*18+(i*19)%13
             motestage.push({"kind":"line","x1":x,"y1":y,"x2":x+30+i%4*21,"y2":y-1,
                 "stroke":"#c9c5b5","width":1.35,"alpha":0.16+sin(clock*5+i*39)*0.09})
@@ -120,22 +194,29 @@ action draw_motes:
             motestage.push({"kind":"ellipse","x":x,"y":260+i*24,"rx":113-i*13,"ry":7+i%2*5,
                 "fill":"#c2b0d8","alpha":0.064})
     if region == "alder":
-        for i in range(0,9):
-            let x = 316+(i*79+clock*0.4)%110
-            let y = 434+(i*29)%90
-            motestage.push({"kind":"line","x1":x,"y1":y,"x2":x+16+i%3*7,"y2":y-1,
-                "stroke":"#c1e0cb","width":1.5,"alpha":0.17+sin(clock*5+i*37)*0.08})
+        if camera.x < 520:
+            for i in range(0,8):
+                let x = 316+(i*79+clock*0.4)%110
+                let y = 434+(i*29)%90
+                motestage.push({"kind":"line","x1":x,"y1":y,"x2":x+16+i%3*7,"y2":y-1,
+                    "stroke":"#c1e0cb","width":1.5,"alpha":0.17+sin(clock*5+i*37)*0.08})
+        if !drawn_fire_gate && camera.x > 460:
+            for i in range(0,8):
+                let rise = (clock*2+i*23)%92
+                let ex = 1525+(i*23)%84+sin(clock*5+i*29)*7
+                motestage.push({"kind":"circle","x":ex,"y":346-rise,"r":2.2-rise*0.015,
+                    "fill":i%2 == 0 ? "#ffd980" : "#ff7e47","alpha":(1-rise/92)*0.82})
     if drawn_lantern == "lantern/lit":
         for i in range(0,4):
             motestage.push({"kind":"circle","x":526,"y":329,"r":9+i*8+sin(clock*0.18)*1.7,"fill":"#e9a95f","alpha":0.08})
-    for i in range(0,29):
-        let x = (i*137+clock*(i%3+1)*0.22)%970
+    for i in range(0,24):
+        let x = camera.x+(i*137+1920-camera.x+clock*(i%3+1)*0.22)%970
         let y = 72+(i*71)%330+sin(clock*0.047+i)*10
         let opacity = 0.30+sin(i+clock*0.064)*0.19
         motestage.push({"kind":"circle","x":x,"y":y,"r":1+i%3*0.63,"fill":dark ? "#d3a9dc" : "#f8d787","alpha":opacity})
     let fleck = dark ? "#d7bac7" : "#f4d58f"
-    for i in range(0,36):
-        motestage.push({"kind":"rect","x":(i*137)%947+4,"y":344+(i*71)%51,"w":2+i%5,"h":1,"fill":fleck,"alpha":0.28})
+    for i in range(0,26):
+        motestage.push({"kind":"rect","x":camera.x+(i*137+1920-camera.x)%947+4,"y":344+(i*71)%51,"w":2+i%5,"h":1,"fill":fleck,"alpha":0.28})
 
 action draw_actors:
     actors = []
@@ -145,8 +226,8 @@ action draw_actors:
     if region == "reedbank":
         if mode == "cinematic":
             call draw_ferry_arrival
-        else if ferry_docked || mode == "title":
-            actors.push({"sprite":"ferry","x":368,"y":323,"scale":0.99})
+        else if (ferry_docked || mode == "title") && camera.x < 640:
+            actors.push({"sprite":"ferry/moored","x":368,"y":323,"scale":0.99})
     if mode == "title":
         call pose_rowan {"x":205,"y":389,"scale":1.30,"look":"side","flip":false,"gait":0,
             "phase":0,"stride":0,"bob":0,"lean":0,"arm":-0.16,"shield":0,"sword":false}
@@ -165,7 +246,7 @@ action draw_actors:
     let gait = mode == "field" ? walk_blend : 0
     let swing = cos(stride_phase)*gait
     let bob = (1+1.9*cos(stride_phase*2-220))*gait
-    let lean = facing == "side" ? (player.flip_x ? -1 : 1)*0.047*gait : 0
+    let lean = facing == "side" ? (player.flip_x ? -1 : 1)*(sprinting ? 0.088 : 0.047)*gait : 0
     call pose_rowan {"x":player.x,"y":player.y,"scale":1.36,"look":facing,"flip":player.flip_x,
         "gait":gait,"phase":stride_phase,"stride":0,"bob":bob,"lean":lean,
         "arm":swing*0.48,"shield":0,"sword":false}
@@ -174,23 +255,50 @@ action draw_actors:
     call draw_field_cast true
 
 action draw_field_cast(in_front):
-    if region == "reedbank" && ferry_docked && in_front == (player.y < 341):
-        actors.push({"sprite":"mara","x":431,"y":341,"scale":1.27,"flip_x":player.x<431})
+    let vl = camera.x-140
+    let vr = camera.x+1100
+    if region == "reedbank":
+        if ferry_docked && 431 >= vl && 431 <= vr && in_front == (player.y < 341):
+            actors.push({"sprite":"mara","x":431,"y":341,"scale":1.27,"flip_x":player.x<431})
+        if 730 >= vl && 730 <= vr && in_front == (player.y < 336):
+            actors.push({"sprite":"villager/netmender","x":730,"y":336,"scale":1.20,"flip_x":player.x<730})
+        if 1390 >= vl && 1390 <= vr && in_front == (player.y < 338):
+            actors.push({"sprite":"villager/baker","x":1390,"y":338,"scale":1.20,"flip_x":player.x<1390})
+        if 1590 >= vl && 1590 <= vr && in_front == (player.y < 342):
+            actors.push({"sprite":"villager/child","x":1590,"y":342,"scale":1.14,"flip_x":player.x<1590})
+        if in_front && 1790 >= vl-80 && 1790 <= vr+80:
+            actors.push({"sprite":"town_arch/front","x":1790,"y":392,"scale":1.05})
     if region == "forest" && in_front == (player.y < 325):
         actors.push({"sprite":"elara","x":525,"y":325,"scale":1.24,"flip_x":player.x<525})
     if region == "meadow":
-        if in_front == (player.y < 342) && !sunskip_cleared:
+        if 550 >= vl && 550 <= vr && in_front == (player.y < 342) && !sunskip_cleared:
             call draw_sunskip 550, 342, 1.07, 0
-        if !in_front:
+        if !in_front && 684 >= vl && 630 <= vr:
             call draw_sunskip 630, 301, 0.66, 72
             call draw_sunskip 684, 313, 0.78, 130
-        if in_front == (player.y < 402) && sunskip_cleared:
+        if 580 >= vl && 580 <= vr && in_front == (player.y < 402) && sunskip_cleared:
             call draw_sunskip 580, 402, 0.83, 34
+        if 1280 >= vl && 1280 <= vr && in_front == (player.y < 346) && !scout_cleared:
+            call draw_friendly "bellcap", 1280, 346, 0.96, 44
+    if region == "ridge":
+        if in_front == (player.y < 348) && !ridge_guard_cleared:
+            call draw_friendly "bellcap", 540, 348, 1.04, 60
     if region == "alder":
-        if in_front == (player.y < 343) && !bellcap_cleared:
+        if 332 >= vl && 332 <= vr && in_front == (player.y < 343) && !bellcap_cleared:
             call draw_friendly "bellcap", 332, 343, 0.99, 80
-        if in_front == (player.y < 350) && !runner_cleared:
-            call draw_sunskip 727, 350, 0.93, 36
+        if 1080 >= vl && 1080 <= vr && in_front == (player.y < 350) && !runner_cleared:
+            call draw_sunskip 1080, 350, 0.93, 36
+        if mode == "dialogue" && (next_beat == "vale_vision" || next_beat == "open_frost_way") && in_front == (player.y < 352):
+            actors.push({"sprite":"tower_warlock/vale","x":1355,"y":352,"scale":1.18,"flip_x":false})
+        if in_front && drawn_fire_gate && 1565 >= vl-110 && 1565 <= vr+110:
+            actors.push({"sprite":"fire_gate/front_quenched","x":1565,"y":382,"scale":1.08})
+    if region == "shrine":
+        if 560 >= vl && 560 <= vr && in_front == (player.y < 348) && !ice_sprite_cleared:
+            actors.push({"sprite":"ice_sprite","x":560,"y":348+sin(clock*8)*4,"scale":1.04,"flip_x":player.x<560})
+        if 1040 >= vl && 1040 <= vr && in_front == (player.y < 348) && !rime_cleared:
+            actors.push({"sprite":"rime_wisp","x":1040,"y":348+sin(clock*6)*4,"scale":1.04,"flip_x":player.x<1040})
+        if 1520 >= vl && 1520 <= vr && in_front == (player.y < 352) && !glacier_boss_cleared:
+            actors.push({"sprite":"glacier_boss","x":1520,"y":352+sin(clock*4)*2,"scale":1.04,"flip_x":player.x<1520})
     if region == "hollow" && in_front == (player.y < 339) && !briar_cleared:
         actors.push({"sprite":"briar_wisp","x":548,"y":339+sin(clock*6)*3,"scale":1.03,
             "flip_x":player.x<548})
@@ -213,15 +321,21 @@ action draw_creature_pose(pose, mouth_open):
 action draw_effects:
     effects = []
     spell_sprites = []
-    if region == "alder" && drawn_scroll && bellcap_cleared && mode == "field":
-        spell_sprites.push({"sprite":"frost_glow","x":520,"y":296,"scale":0.26,"alpha":0.21+sin(clock*7)*0.11})
-    if mode == "dialogue" && next_beat == "ice_learned" && line_index >= 1:
+    if region == "shrine" && drawn_scroll && glacier_boss_cleared && mode == "field":
+        spell_sprites.push({"sprite":"frost_glow","x":1740,"y":278,"scale":0.34,"alpha":0.28+sin(clock*7)*0.12})
+    if mode == "dialogue" && next_beat == "ice_learned":
         let rise = clamp(speech_ticks/25,0,1)
-        spell_sprites.push({"sprite":"frost_glow","x":520,"y":295-rise*22,"scale":0.49+rise*0.28,
+        spell_sprites.push({"sprite":"frost_glow","x":1740,"y":280-rise*22,"scale":0.49+rise*0.28,
             "alpha":0.52-rise*0.32})
         for i in range(0,5):
-            spell_sprites.push({"sprite":"ice_link","x":484+i*18,"y":302-rise*29+sin(i*41+clock*8)*6,
+            spell_sprites.push({"sprite":"ice_link","x":1704+i*18,"y":288-rise*29+sin(i*41+clock*8)*6,
                 "scale":0.49,"rot":i*0.14-0.28,"alpha":0.70-rise*0.49})
+    if mode == "dialogue" && next_beat == "fire_quenched" && line_index >= 1:
+        let burst = clamp(speech_ticks/26,0,1)
+        spell_sprites.push({"sprite":"frost_glow","x":1565,"y":286,"scale":0.9+burst*0.75,"alpha":0.75-burst*0.55})
+        for i in range(0,7):
+            spell_sprites.push({"sprite":"ice_link","x":1508+i*19,"y":282+sin(i*37+clock*8)*10,
+                "scale":0.66,"rot":i*0.18-0.5,"alpha":0.85-burst*0.55})
     if mode == "dialogue" && next_beat == "bound":
         call animate_binding
     if region == "forest" && (mode == "field" || mode == "dialogue"):
@@ -238,6 +352,22 @@ action draw_effects:
             let x = player.x+face*(side_cycle_distance*(0.30-contact)-11-age*7)
             effects.push({"kind":"ellipse","x":x,"y":player.y+2-age*6,"rx":2+age*4,"ry":1+age*2,
                 "fill":"#d0b18a","alpha":(1-age)*0.32})
+    if save_effect_ticks > 0 && (mode == "field" || mode == "dialogue"):
+        let age = 1-save_effect_ticks/40
+        let fade = 1-age
+        effects.push({"kind":"rect","x":player.x-28,"y":player.y-190*fade-10,"w":56,"h":190*fade,"fill":"#b8f6ff","alpha":fade*0.20})
+        for i in range(0,3):
+            let rad = 18+i*14+age*58
+            effects.push({"kind":"ellipse","x":player.x,"y":player.y+2,"rx":rad,"ry":rad*0.34,
+                "stroke":i%2 == 0 ? "#e6fbff" : "#ffe39c","width":2.2*fade,"alpha":fade*0.85})
+        for i in range(0,12):
+            let ang = i*30+age*160
+            let spread = 16+age*46
+            let sy = player.y-12-age*(68+i%4*18)
+            effects.push({"kind":"circle","x":player.x+cos(ang)*spread,"y":sy,"r":1.5+i%3*0.7,
+                "fill":i%2 == 0 ? "#fff3ba" : "#a8f2ff","alpha":fade*0.9})
+        effects.push({"kind":"text","x":player.x,"y":player.y-122-age*24,"text":"SAVED!","size":18,
+            "align":"center","fill":"#fff2be","alpha":min(1,fade*1.35)})
     if mode == "battle":
         call draw_battle_effects
 
@@ -252,35 +382,81 @@ action centered(x,y,value,size,color):
     hud.push({"kind":"text","x":x,"y":y,"text":value,"size":size,"fill":color,"align":"center"})
 
 action draw_title:
-    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0c1221","alpha":0.61})
-    hud.push({"kind":"ring","x":480,"y":208,"r":145,"stroke":"#dfc18055","width":1})
-    hud.push({"kind":"ring","x":480,"y":208,"r":151,"stroke":"#dfc18030","width":1})
-    hud.push({"kind":"poly","points":[[480,56],[486,63],[480,70],[474,63]],"fill":"#e4bc79"})
-    call centered 480,142,"T H E   C H R O N I C L E S   O F",16,"#eac48d"
-    call centered 480,211,"ELDORIA",80,"#fff0ce"
-    call centered 480,273,"The Sword and the Soul",22,"#f0ca9d"
-    call panel 346,352,268,52
-    call centered 480,378,"BEGIN JOURNEY  ›",18,"#fae2b0"
-    call centered 480,469,"Enter or tap to begin",14,"#dde7db"
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0c1221","alpha":0.64})
+    if title_view == "load":
+        call panel 190,94,580,384
+        call centered 480,136,"CONTINUE FROM SAVE SLOT",20,"#fff0ce"
+        for i in range(0,3):
+            let ry = 176+i*76
+            let snap = save_data.slots[i]
+            let sel = title_slot == i
+            hud.push({"kind":"rect","x":220,"y":ry,"w":520,"h":64,"r":5,
+                "fill":sel ? "#312d44" : "#1c2234","stroke":sel ? "#fac887" : "#645a6e","width":sel ? 2 : 1.2})
+            call text_label 240,ry+22,"SLOT "+(i+1),14,sel ? "#ffebc0" : "#d8cfdc"
+            if snap != null:
+                call text_label 240,ry+46,snap.label+"  ·  LV "+snap.level+"  ·  "+snap.total_xp+" XP",13,"#c6e2eb"
+                call centered 690,ry+34,"LOAD  ›",13,"#f5cf8e"
+            else:
+                call text_label 240,ry+46,"— Empty Slot —",13,"#868ca0"
+        let back_sel = title_slot == 3
+        hud.push({"kind":"rect","x":390,"y":418,"w":180,"h":42,"r":4,
+            "fill":back_sel ? "#363047" : "#1d2336","stroke":back_sel ? "#fac887" : "#706278","width":back_sel ? 2 : 1.2})
+        call centered 480,440,"‹  BACK",14,"#f5e4c8"
+        stop
+    hud.push({"kind":"ring","x":480,"y":196,"r":142,"stroke":"#dfc18055","width":1})
+    hud.push({"kind":"ring","x":480,"y":196,"r":148,"stroke":"#dfc18030","width":1})
+    hud.push({"kind":"poly","points":[[480,44],[486,51],[480,58],[474,51]],"fill":"#e4bc79"})
+    call centered 480,130,"T H E   C H R O N I C L E S   O F",16,"#eac48d"
+    call centered 480,199,"ELDORIA",80,"#fff0ce"
+    call centered 480,261,"The Sword and the Soul",22,"#f0ca9d"
+    let any_save = save_data.slots[0] != null || save_data.slots[1] != null || save_data.slots[2] != null
+    if any_save:
+        let c_sel = title_choice == 0
+        hud.push({"kind":"rect","x":346,"y":324,"w":268,"h":48,"r":5,
+            "fill":c_sel ? "#2c2840f8" : "#151a2af8","stroke":c_sel ? "#fac887" : "#9e8064","width":c_sel ? 2 : 1.5})
+        call centered 480,349,"CONTINUE  ›",18,c_sel ? "#fff0ce" : "#d9cbb8"
+        let n_sel = title_choice == 1
+        hud.push({"kind":"rect","x":346,"y":382,"w":268,"h":48,"r":5,
+            "fill":n_sel ? "#2c2840f8" : "#151a2af8","stroke":n_sel ? "#fac887" : "#9e8064","width":n_sel ? 2 : 1.5})
+        call centered 480,407,"NEW GAME  ›",18,n_sel ? "#fff0ce" : "#d9cbb8"
+        call centered 480,469,"↑ / ↓ select  ·  Enter or tap",14,"#dde7db"
+    else:
+        call panel 346,352,268,52
+        call centered 480,378,"NEW GAME  ›",18,"#fae2b0"
+        call centered 480,469,"Enter or tap to begin",14,"#dde7db"
 
 action draw_location:
     call panel 26,24,302,52
     call text_label 42,50,location_names[region],19,"#f8e6c9"
 
 action draw_field_hud:
+    if xp_banner_ticks > 0:
+        xp_banner_ticks -= 1
+    call panel 790,24,144,52
+    call centered 862,43,"PARTY · LV "+level,13,"#fae2b0"
+    call centered 862,62,"P / I",11,"#b9c0d1"
+    if xp_banner_ticks > 0 && last_xp_note != "":
+        call panel 344,24,430,44
+        call centered 559,46,last_xp_note,13,"#ffe8b0"
     let instruction = ""
     if region == "cabin":
         instruction = "Check on Mara at the landing"
     else if region == "reedbank":
-        instruction = talked_mara ? "Take the woodland path east" : "Find Mara at the landing"
+        instruction = talked_mara ? "Explore Reedbank village and take the east arch" : "Find Mara at the landing"
     else if region == "meadow":
-        instruction = sunskip_cleared ? "Follow the clover trail to Alder Path" : "Find the Sunskips in the clover"
+        instruction = sunskip_cleared ? "Explore Watchers' Ridge north, or follow Clover Run east" : "Find the Sunskips in the clover"
+    else if region == "ridge":
+        instruction = found_charm ? "Return south to Clover Run" : (ridge_guard_cleared ? "Check the lamp-tender's lockbox" : "Explore the old signal watchpost")
     else if region == "alder":
-        instruction = "Cross the bridge past the Bellcap"
-        if bellcap_cleared:
-            instruction = ice_known ? "Try Ice Chains on the Sunskip runner" : "Look for the frost scroll at the trail marker"
-        if runner_cleared:
-            instruction = "Find Elara beyond Alder Path"
+        instruction = "Cross the bridge and follow Alder Path east"
+        if frost_way_opened && !ice_known:
+            instruction = "Follow Vale's unsealed trail north into the Frost Realm"
+        if ice_known && !fire_gate_cleared:
+            instruction = "Return to the Fire Gate and quench it with Ice Chains"
+        if fire_gate_cleared:
+            instruction = "Pass through the quenched arch to Elara's clearing"
+    else if region == "shrine":
+        instruction = ice_known ? "Return south to Alder Path and quench the Fire Gate" : (glacier_boss_cleared ? "Read the Frost Scroll atop the Warlock altar" : "Brave the Frost Realm — rest at the glowing circle before the boss")
     else if region == "forest":
         instruction = met_elara ? "Follow the blackthorns into Lantern Hollow" : "Find Elara in the clearing"
     else if region == "hollow":
@@ -293,7 +469,7 @@ action draw_field_hud:
         instruction = nearby
     call panel 26,435,908,77
     call text_label 47,462,instruction,19,"#fff0d1"
-    call text_label 47,489,"Arrows / WASD to walk  ·  Tap the path to move",13,"#c3c3d3"
+    call text_label 47,489,"Arrows / WASD walk  ·  Shift sprints  ·  P / I Party & Saves  ·  Tap path to move",13,"#c3c3d3"
     if nearby != "":
         call centered 836,462,"E / TAP  ›",16,"#f4c784"
 
@@ -364,7 +540,7 @@ action draw_dialogue_portrait(subject,on_right):
 
 action draw_battle_hud:
     call panel 27,26,322,78
-    call text_label 45,48,"ROWAN",15,"#f1cc94"
+    call text_label 45,48,"ROWAN  ·  LV "+level,15,"#f1cc94"
     call draw_meter 45,64,190,hp/max_hp,"#8bd09d"
     call text_label 251,68,hp+"/"+max_hp+" HP",13,"#eae6db"
     call text_label 45,88,"FOCUS  "+focus+" / "+max_focus,13,"#b0dce5"
@@ -381,20 +557,54 @@ action draw_battle_hud:
     let phase = round+" · "+(turn == "player" ? "YOUR TURN" : turn == "hero" ? "ROWAN" : turn == "victory" ? "ENCOUNTER WON" : enemy.name)
     call text_label 42,425,phase,12,turn == "player" ? "#a8dcae" : "#efac89"
     call text_label 42,449,battle_note,15,"#f2e6d7"
-    let span = floor(890/enemy.slots)
-    for i in range(0,enemy.slots):
+    let span = floor(890/battle_cmds.length)
+    let heal_amt = 16+(level-1)*3
+    for i in range(0,battle_cmds.length):
+        let cmd = battle_cmds[i]
         let x = 40+i*span
-        let available = turn == "player" && (i != 1 || (ice_known && focus > 0)) && (i != 3 || (bloom_ready && hp < max_hp)) && (i != 4 || (enemy_hp <= bind_threshold && focus > 0))
+        let available = turn == "player" && (cmd != "ice" || focus > 0) && (cmd != "heal" || (focus > 0 && hp < max_hp)) && (cmd != "bind" || (enemy_hp <= bind_threshold && focus > 0))
         let active = i == selected && turn == "player"
         hud.push({"kind":"rect","x":x,"y":471,"w":span-10,"h":42,"r":3,"fill":active ? "#3e3545" : "#222537","stroke":active ? "#fac887" : "#615467","width":active ? 2 : 1})
-        call text_label x+9,483,(i+1)+"  "+battle_labels[i],14,available ? "#fff0d3" : "#a4a1b4"
-        let detail = i == 1 && !ice_known ? "Find the frost scroll" : battle_details[i]
+        let label = cmd == "strike" ? "Strike" : cmd == "ice" ? "Ice Chains" : cmd == "guard" ? "Guard" : cmd == "heal" ? "Heal" : "Bind"
+        let detail = cmd == "strike" ? atk+" damage" : cmd == "ice" ? mag+" dmg · 1 focus" : cmd == "guard" ? "+1 focus · block" : cmd == "heal" ? "Heal "+heal_amt+" · 1 focus" : "≤12 HP · 1 focus"
+        call text_label x+9,483,(i+1)+"  "+label,14,available ? "#fff0d3" : "#a4a1b4"
         call text_label x+9,501,detail,11,available ? "#e3ba95" : "#a4a1b4"
 
 action draw_meter(x,y,w,fraction,color):
     hud.push({"kind":"rect","x":x,"y":y,"w":w,"h":8,"fill":"#393042"})
     if fraction > 0:
         hud.push({"kind":"rect","x":x,"y":y,"w":w*fraction,"h":8,"fill":color})
+
+action draw_transition:
+    let closing = trans_ticks <= trans_mid
+    let p = closing ? trans_ticks/trans_mid : (trans_ticks-trans_mid)/trans_mid
+    let e = p*p*(3-2*p)
+    let ink = "#131626"
+    let edge = "#f0ce98"
+    if trans_dir == "right":
+        let x1 = closing ? 960*(1-e) : 0
+        let x2 = closing ? 960 : 960*(1-e)
+        hud.push({"kind":"rect","x":x1,"y":0,"w":max(0,x2-x1),"h":540,"fill":ink})
+        let lx = closing ? x1 : x2
+        hud.push({"kind":"line","x1":lx,"y1":0,"x2":lx,"y2":540,"stroke":edge,"width":3,"alpha":0.65})
+    else if trans_dir == "left":
+        let x1 = closing ? 0 : 960*e
+        let x2 = closing ? 960*e : 960
+        hud.push({"kind":"rect","x":x1,"y":0,"w":max(0,x2-x1),"h":540,"fill":ink})
+        let lx = closing ? x2 : x1
+        hud.push({"kind":"line","x1":lx,"y1":0,"x2":lx,"y2":540,"stroke":edge,"width":3,"alpha":0.65})
+    else if trans_dir == "up":
+        let y1 = closing ? 0 : 540*e
+        let y2 = closing ? 540*e : 540
+        hud.push({"kind":"rect","x":0,"y":y1,"w":960,"h":max(0,y2-y1),"fill":ink})
+        let ly = closing ? y2 : y1
+        hud.push({"kind":"line","x1":0,"y1":ly,"x2":960,"y2":ly,"stroke":edge,"width":3,"alpha":0.65})
+    else:
+        let y1 = closing ? 540*(1-e) : 0
+        let y2 = closing ? 540 : 540*(1-e)
+        hud.push({"kind":"rect","x":0,"y":y1,"w":960,"h":max(0,y2-y1),"fill":ink})
+        let ly = closing ? y1 : y2
+        hud.push({"kind":"line","x1":0,"y1":ly,"x2":960,"y2":ly,"stroke":edge,"width":3,"alpha":0.65})
 
 action draw_battle_transition:
     let cover = 1-abs(entry_midpoint-entry_ticks)/entry_midpoint
@@ -420,9 +630,133 @@ action draw_battle_transition:
         hud.push({"kind":"ring","x":player.x,"y":player.y-31,"r":16+cover*96,
             "stroke":edge,"width":3,"alpha":0.52*(1-cover)})
 
+action draw_vision_screen:
+    camera.x = 0
+    camera.y = 0
+    drawn_region = ""
+    scenery = [{"sprite":"vision_sword","x":0,"y":0}]
+    motestage = []
+    for i in range(0,18):
+        let mx = 220+(i*139+clock*0.6)%520
+        let my = 40+(i*73+clock*0.8)%340
+        motestage.push({"kind":"circle","x":mx,"y":my,"r":1.5+i%3*0.8,"fill":"#fff2ba","alpha":0.45+sin(clock*5+i*29)*0.3})
+    actors = []
+    spell_sprites = []
+    effects = []
+    hud = []
+    call centered 480,38,"A  V I S I O N  O F  T H E  S W O R D  O F  L I G H T",13,"#ffe6a6"
+    call draw_dialogue
+
+action draw_awakening_cutscene:
+    camera.x = 0
+    camera.y = 0
+    drawn_region = ""
+    let p = clamp(awakening_ticks/110,0,1)
+    let pulse = 0.65+sin(awakening_ticks*10)*0.35
+    scenery = []
+    motestage = []
+    motestage.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0c1426"})
+    motestage.push({"kind":"circle","x":480,"y":286,"r":110+p*140,"fill":"#4ea8c9","alpha":0.14+pulse*0.08})
+    motestage.push({"kind":"ring","x":480,"y":310,"r":46+p*135,"stroke":"#a8f0ff","width":2.4,"alpha":0.75-p*0.25})
+    motestage.push({"kind":"ring","x":480,"y":310,"r":28+p*190,"stroke":"#f2cf8a","width":1.6,"alpha":0.6-p*0.2})
+    for i in range(0,22):
+        let a = i*16.4+awakening_ticks*2.6
+        let rad = 54+p*170+(i%4)*26
+        motestage.push({"kind":"circle","x":480+cos(a)*rad,"y":296+sin(a)*rad*0.46,"r":1.8+i%3*0.7,
+            "fill":i%2 == 0 ? "#c8f6ff" : "#ffe6a8","alpha":0.72})
+    actors = []
+    let lift = sin(p*90)*16
+    call pose_rowan {"x":480,"y":372-lift,"scale":1.65,"look":"side","flip":false,
+        "gait":0,"phase":0,"stride":0,"bob":0,"lean":-0.06*p,"arm":-1.55*sin(min(1,p*1.4)*90),"shield":0,"sword":false}
+    spell_sprites = []
+    spell_sprites.push({"sprite":"frost_glow","x":480,"y":296-lift,"scale":0.7+p*1.15,"alpha":0.55+pulse*0.2})
+    for i in range(0,10):
+        let a = i*36+awakening_ticks*5
+        let rx = 480+cos(a)*(84+p*48)
+        let ry = 296-lift+sin(a)*(38+p*16)
+        spell_sprites.push({"sprite":"ice_link","x":rx,"y":ry,"scale":0.68,"rot":a*0.01745329252+1.57,"alpha":0.85})
+    if awakening_ticks > 28:
+        let srise = clamp((awakening_ticks-28)/24,0,1)
+        for i in range(0,6):
+            let sx = 310+i*68
+            spell_sprites.push({"sprite":"frost_shard","x":sx,"y":404+(1-srise)*36,"sx":0.55,"sy":0.55*srise,"rot":(i-2.5)*0.08,"alpha":0.78})
+    effects = []
+    hud = []
+    if awakening_ticks < 42:
+        call centered 480,108,"The ancient frost answers Rowan's focus...",18,"#d8f3ff"
+    else if awakening_ticks < 86:
+        call centered 480,96,"W A R L O C K   C R A F T   A W A K E N E D",22,"#fff0c2"
+        call centered 480,130,"Ice Chains flows through Rowan's hands",15,"#b8ecfa"
+    else:
+        call centered 480,96,"I C E   C H A I N S   L E A R N E D",22,"#dff7ff"
+        call centered 480,130,"Press Enter or tap to continue",14,"#ebd0a0"
+
+action draw_summoning_cutscene:
+    camera.x = 0
+    camera.y = 0
+    call draw_world
+    let p1 = clamp(summon_ticks/56,0,1)
+    let p2 = clamp((summon_ticks-56)/76,0,1)
+    let pulse = 0.65+sin(summon_ticks*12)*0.35
+    motestage = []
+    motestage.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#100c1e","alpha":0.38+p1*0.18})
+    # Glowing summoning sigils on the ground under Rowan and the summoning point
+    motestage.push({"kind":"ellipse","x":318,"y":372,"rx":36+p1*24,"ry":12+p1*8,"stroke":"#ffcf80","width":2,"alpha":0.75})
+    motestage.push({"kind":"ellipse","x":636,"y":368,"rx":28+p1*68+p2*36,"ry":10+p1*24+p2*10,"stroke":"#ff8e52","width":2.4,"alpha":0.35+p1*0.55})
+    motestage.push({"kind":"ellipse","x":636,"y":368,"rx":18+p1*44,"ry":6+p1*15,"stroke":"#ffe49c","width":1.6,"alpha":0.4+p1*0.45})
+    # Rowan chanting with arm raised and open Book of Binding
+    actors = []
+    let arm_raise = -1.68*sin(min(1,summon_ticks/18)*90)
+    call pose_rowan {"x":318,"y":368,"scale":1.54,"look":"side","flip":false,
+        "gait":0,"phase":0,"stride":0.15,"bob":0,"lean":-0.04,"arm":arm_raise,"shield":0,"sword":false}
+    if summon_ticks < 68 || summon_ticks % 12 < 7:
+        actors.push({"sprite":"rowan/chant_mouth","x":318,"y":368,"scale":1.54,"rot":-0.04,"flip_x":false})
+    let book_bob = sin(summon_ticks*8)*3
+    actors.push({"sprite":"binding_book/open","x":372,"y":264+book_bob,"scale":1.08,"rot":-0.12})
+    # Fire elemental materializing inside the pillar of flame
+    if summon_ticks >= 56:
+        let rise = min(1,p2*1.4)
+        actors.push({"sprite":"elemental","x":636,"y":374+(1-rise)*44-sin(summon_ticks*8)*4,
+            "scale":1.28+rise*0.32,"flip_x":true,"alpha":rise})
+    spell_sprites = []
+    spell_sprites.push({"sprite":"binding_glow","x":372,"y":262+book_bob,"scale":0.55+pulse*0.28,"alpha":0.68})
+    if summon_ticks >= 16:
+        for i in range(0,7):
+            let frac = (i+1)/8
+            let bx = 382+(636-382)*frac
+            let by = 266+(300-266)*frac-sin(frac*180)*34+sin(summon_ticks*10+i*42)*5
+            spell_sprites.push({"sprite":"binding_link","x":bx,"y":by,"scale":0.52,"rot":i*0.25,"alpha":0.45+p1*0.42})
+    if summon_ticks >= 52:
+        let erupt = min(1,(summon_ticks-52)/22)
+        spell_sprites.push({"sprite":"fire_orb","x":636,"y":304,"scale":0.6+erupt*1.35,"alpha":0.85*(1-p2*0.45)})
+        spell_sprites.push({"sprite":"binding_glow","x":636,"y":310,"scale":0.9+erupt*0.9,"alpha":0.65*(1-p2*0.35)})
+    effects = []
+    if summon_ticks >= 54:
+        let e2 = clamp((summon_ticks-54)/28,0,1)
+        let top_y = 66+(1-e2)*240
+        let sway = sin(summon_ticks*14)*12
+        effects.push({"kind":"poly","points":[[584,368],[604,210],[636+sway,top_y],[668,210],[688,368]],"fill":"#ff7e3a","alpha":(1-p2*0.64)*0.58})
+        effects.push({"kind":"poly","points":[[606,368],[620,234],[636-sway*0.6,top_y+36],[652,234],[666,368]],"fill":"#fff0b0","alpha":(1-p2*0.70)*0.68})
+        effects.push({"kind":"ring","x":636,"y":310,"r":28+e2*145,"stroke":"#ffbb6e","width":5-e2*3.5,"alpha":1-e2})
+        effects.push({"kind":"ring","x":636,"y":310,"r":18+e2*190,"stroke":"#ff6a3d","width":3.5-e2*2.5,"alpha":(1-e2)*0.85})
+    for i in range(0,18):
+        let rise_y = (summon_ticks*4+i*29)%220
+        let sx = 560+(i*37)%152+sin(summon_ticks*6+i*31)*12
+        effects.push({"kind":"circle","x":sx,"y":372-rise_y,"r":1.8+i%3*0.9,
+            "fill":i%2 == 0 ? "#ffe494" : "#ff6f3c","alpha":(1-rise_y/220)*(summon_ticks >= 50 ? 0.9 : 0.45)})
+    hud = []
+    call panel 26,422,908,90
+    if summon_ticks < 56:
+        call text_label 48,448,"ROWAN",13,"#efbe7f"
+        call text_label 48,474,"\"By ember and tether—answer the Book of Binding!\"",17,"#fff0d1"
+    else:
+        call text_label 48,448,"FIRE ELEMENTAL",13,"#ff9966"
+        call text_label 48,474,"A pillar of flame erupts! The frost melts in a ring around its feet.",17,"#fff0d1"
+        call centered 846,492,"ENTER / TAP  ›",12,"#d7af7f"
+
 action draw_defeat:
     call panel 26,412,908,104
-    call text_label 47,443,encounter == "briar" ? "The Hollow closes in." : "The Glen goes dark.",23,"#ffc0a2"
+    call text_label 47,443,encounter == "rime" ? "The frost closes in." : encounter == "briar" ? "The Hollow closes in." : "The Glen goes dark.",23,"#ffc0a2"
     call text_label 47,481,"Enter or tap to retry from the start of the duel.",17,"#f5ead9"
 
 action draw_ending:

@@ -4,12 +4,12 @@ style = eldoria_shell
 view:
     main .cabinet:
         div .toolbar role=group aria-label="Game settings":
-            button data-sprite2d-pause=true "Pause"
+            button data-sprite2d-action=toggle_pause "Pause / Party"
             button data-sprite2d-mute=true "Sound"
             button data-sprite2d-fullscreen=true "Fullscreen"
         div .stage:
-            canvas data-rune-sprite2d=true width=960 height=540 tabindex=0 aria-label="The Chronicles of Eldoria. Press Enter to begin. Move with arrows or WASD. Use E to interact and number keys 1 through 5 in battle."
-        p .guide "Arrows or WASD move · E interacts · Enter advances · 1–5 select battle commands"
+            canvas data-rune-sprite2d=true width=960 height=540 tabindex=0 aria-label="The Chronicles of Eldoria. Press Enter to begin. Move with arrows or WASD. Use E to interact, P or I for Party Pause, and number keys 1 through 5 in battle."
+        p .guide "Arrows or WASD move · Shift sprints · E interacts · Enter advances · P / I opens Party Pause · 1–5 battle"
         p .guide "You can also tap the path, the interaction prompt, or a battle command."
 
 @Style/eldoria_shell
