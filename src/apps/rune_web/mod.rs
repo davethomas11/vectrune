@@ -25,6 +25,7 @@ pub mod jscodegen;
 pub mod optimizer;
 mod modular;
 mod percussion;
+pub(crate) mod shared_runtime;
 mod staticmesh;
 
 use crate::core::AppState;
@@ -33,7 +34,36 @@ use crate::builtins::builtin::memory::get_memory_value;
 use axum::{extract::Query, response::Html, routing::get, Extension, Router};
 use serde_json::{Map as JsonMap, Number as JsonNumber, Value as JsonValue};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+pub type PreviewUrls = HashMap<PathBuf, String>;
+
+/// Load prebuilt browser URLs keyed by the canonical source path of each preview.
+pub fn load_preview_urls(manifest: &Path) -> anyhow::Result<PreviewUrls> {
+    use anyhow::Context;
+
+    let bytes = std::fs::read(manifest)
+        .with_context(|| format!("Cannot read preview map {}", manifest.display()))?;
+    let entries: PreviewUrls = serde_json::from_slice(&bytes)
+        .with_context(|| format!("Invalid preview map {}", manifest.display()))?;
+    let base = manifest.parent().unwrap_or_else(|| Path::new("."));
+    let mut urls = PreviewUrls::new();
+    for (path, url) in entries {
+        anyhow::ensure!(
+            url.starts_with('/') && !url.starts_with("//") && !url.contains('\\')
+                && !url.chars().any(|c| c.is_control() || c.is_whitespace()),
+            "Preview URLs must be root-relative: {url}"
+        );
+        let source = base.join(&path).canonicalize()
+            .with_context(|| format!("Cannot resolve preview source {}", path.display()))?;
+        anyhow::ensure!(
+            urls.insert(source, url).is_none(),
+            "Multiple preview URLs map to the same source: {}", path.display()
+        );
+    }
+    Ok(urls)
+}
 
 #[derive(Clone)]
 pub(crate) struct StaticMeshInviteOrigin(pub String);
@@ -169,6 +199,7 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
                                     ws_endpoint,
                                     target_route,
                                     invite_origin.as_ref().map(|Extension(StaticMeshInviteOrigin(origin))| origin.as_str()),
+                                    None,
                                 ).await;
                                 Html(html)
                             }
@@ -212,6 +243,39 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
 pub async fn render_html_for_path(
     doc: &crate::rune_ast::RuneDocument,
     request_path: &str,
+) -> anyhow::Result<String> {
+    export_static_html(doc, request_path, None, None).await
+}
+
+/// Render a standalone page or publish assets for an opted-in static export.
+pub async fn export_static_html(
+    doc: &crate::rune_ast::RuneDocument,
+    request_path: &str,
+    runtime: Option<(&Path, &str)>,
+    preview_urls: Option<&PreviewUrls>,
+) -> anyhow::Result<String> {
+    let bundle = shared_runtime::RuntimeBundle::new("rune-web", jscodegen::BROWSER_RUNTIME);
+    let runtime = runtime
+        .map(|(directory, url)| shared_runtime::SharedRuntime::new(&bundle, directory, url))
+        .transpose()?;
+    let html = render_html_for_path_with_runtime(
+        doc,
+        request_path,
+        runtime.as_ref().map(|asset| asset.url.as_str()),
+        preview_urls,
+    )
+    .await?;
+    if let Some(runtime) = runtime {
+        runtime.export()?;
+    }
+    Ok(html)
+}
+
+async fn render_html_for_path_with_runtime(
+    doc: &crate::rune_ast::RuneDocument,
+    request_path: &str,
+    runtime_url: Option<&str>,
+    preview_urls: Option<&PreviewUrls>,
 ) -> anyhow::Result<String> {
     let frontend_section = doc
         .sections
@@ -275,7 +339,7 @@ pub async fn render_html_for_path(
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
-    let mut frontend = parser::parse_rune_web_frontend(doc, page_name)
+    let mut frontend = parser::parse_with_preview_urls(doc, page_name, preview_urls)
         .map_err(|e| anyhow::anyhow!("Rune-Web parse error: {}", e))?;
 
     let trimmed_route = request_path.trim_matches('/').to_lowercase();
@@ -322,6 +386,7 @@ pub async fn render_html_for_path(
             ws_endpoint,
             target_route,
             None,
+            runtime_url,
         )
         .await,
     )
@@ -335,6 +400,7 @@ async fn render_page_html(
     ws_endpoint: Option<String>,
     target_route: Option<&str>,
     invite_origin: Option<&str>,
+    runtime_url: Option<&str>,
 ) -> String {
     let memory_keys = frontend
         .page_views
@@ -356,6 +422,7 @@ async fn render_page_html(
         &pre_fetched_memory,
         target_route,
         invite_origin,
+        runtime_url,
     )
 }
 
@@ -395,6 +462,7 @@ fn render_frontend_shell(
     pre_fetched_memory: &JsonMap<String, JsonValue>,
     target_route: Option<&str>,
     invite_origin: Option<&str>,
+    runtime_url: Option<&str>,
 ) -> String {
     let page = frontend.page_views.get(page_name);
 
@@ -534,6 +602,7 @@ fn render_frontend_shell(
             mesh
         }),
         frontend.partitions.clone(),
+        runtime_url,
     );
 
     format!(
@@ -775,7 +844,7 @@ fn render_element_node(
         ));
     }
 
-    if !locals.is_empty() {
+    if !events.is_empty() && !locals.is_empty() {
         if let Ok(scope_json) = serde_json::to_string(locals) {
             elem.push_str(&format!(r#" data-rune-scope="{}""#, html_escape(&scope_json)));
         }
@@ -1344,6 +1413,7 @@ fn render_logic(
     on_mount: Option<String>,
     static_mesh: Option<ast::StaticMeshDefinition>,
     partitions: serde_json::Value,
+    runtime_url: Option<&str>,
 ) -> String {
     match (view_tree, logic) {
         (Some(tree), Some(logic)) => {
@@ -1361,9 +1431,20 @@ fn render_logic(
                 sounds,
                 music,
             );
-            let js_code = codegen.with_data_sources(data_sources).with_web_llm(web_llm).with_midi_controller(midi_controller).with_on_mount(on_mount)
-                .with_static_mesh(static_mesh).with_partitions(partitions).generate();
-            format!("<script>\n{}</script>", js_code)
+            let codegen = codegen
+                .with_data_sources(data_sources)
+                .with_web_llm(web_llm)
+                .with_midi_controller(midi_controller)
+                .with_on_mount(on_mount)
+                .with_static_mesh(static_mesh)
+                .with_partitions(partitions);
+            if let Some(url) = runtime_url {
+                let url = html_escape(url);
+                let boot = codegen.generate_with_runtime("");
+                format!("<script src=\"{url}\"></script>\n<script>\n{boot}</script>")
+            } else {
+                format!("<script>\n{}</script>", codegen.generate())
+            }
         }
         _ => String::new(),
     }
@@ -1374,8 +1455,9 @@ pub fn export_optimizer_chunks(
     doc: &crate::rune_ast::RuneDocument,
     page_name: &str,
     out_dir: &std::path::Path,
+    preview_urls: Option<&PreviewUrls>,
 ) -> anyhow::Result<usize> {
-    let frontend = parser::parse_rune_web_frontend(doc, page_name)
+    let frontend = parser::parse_with_preview_urls(doc, page_name, preview_urls)
         .map_err(|e| anyhow::anyhow!("Rune-Web parse error: {}", e))?;
     let optimizer = match &frontend.optimizer {
         Some(opt) if opt.is_active() => opt,

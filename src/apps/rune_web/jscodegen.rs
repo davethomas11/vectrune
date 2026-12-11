@@ -11,6 +11,9 @@ use super::ast::{LogicDefinition, ViewNode};
 use std::cell::Cell;
 use std::collections::HashMap;
 
+pub(super) const BROWSER_RUNTIME: &str =
+    include_str!("../../../runtime/rune-web/dist/rune-runtime.js");
+
 /// JavaScript code generator from a page + logic definition.
 pub struct JsCodegen {
     data_sources: serde_json::Value,
@@ -61,7 +64,7 @@ impl JsCodegen {
 
     /// Generate complete JavaScript application code.
     pub fn generate(&self) -> String {
-        self.generate_with_runtime(include_str!("../../../runtime/rune-web/dist/rune-runtime.js"))
+        self.generate_with_runtime(BROWSER_RUNTIME)
     }
 
     pub fn generate_logic_test(&self) -> String {

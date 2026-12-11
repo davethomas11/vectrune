@@ -4,6 +4,7 @@
 """
 import argparse
 from functools import partial
+from hashlib import sha256
 from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -87,6 +88,12 @@ def check_compiler(binary):
             "Omit --binary to build the compiler from this checkout; "
             "do not use an older Homebrew binary to render the updated teaching templates."
         )
+    help_text = subprocess.run([str(binary), "--help"], capture_output=True, text=True, check=True).stdout
+    if any(flag not in help_text for flag in ("--runtime-dir", "--runtime-url", "--preview-map")):
+        raise RuntimeError(
+            f"{binary} does not support shared Rune-Web runtime and preview exports. "
+            "Omit --binary to build the compiler from this checkout."
+        )
 
 
 def workspace_compiler():
@@ -100,6 +107,63 @@ def routes():
     """Use the actual navigation cases as the inventory, including aliases."""
     layout = (SITE / "parts/components/layout.rune").read_text(encoding="utf-8")
     return sorted(set(re.findall(r'^\s*"([\w/-]+)"\s*->', layout, re.MULTILINE)))
+
+
+def write_hashed_asset(directory, stem, suffix, body):
+    filename = f"{stem}.{sha256(body).hexdigest()}{suffix}"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / filename
+    if not path.is_file() or path.read_bytes() != body:
+        with tempfile.TemporaryDirectory(dir=directory) as staging:
+            pending = Path(staging) / filename
+            pending.write_bytes(body)
+            pending.replace(path)
+    return filename
+
+
+def build_previews(binary, assets, base):
+    sources = {
+        (file.parent / relative.strip()).resolve(strict=True)
+        for file in (SITE / "parts").rglob("*.rune")
+        for relative in re.findall(r'\{preview ([^{}\n]+)\}', file.read_text(encoding="utf-8"))
+    }
+    previews = {}
+    for source in sorted(sources):
+        html = subprocess.check_output([
+            binary, str(source), "-o", "html", "--runtime-dir", str(assets / "runtime"),
+            "--runtime-url", f"{base}assets/runtime/",
+        ])
+        filename = write_hashed_asset(assets / "previews", source.stem, ".html", html)
+        previews[str(source)] = f"/assets/previews/{filename}"
+    return previews
+
+
+def share_shell_assets(html, assets, style_url):
+    """Share the stylesheet of the site's fixed Rune-Web page and its locale data."""
+    head, separator, body = html.partition("</head>")
+    style = re.search(r'<style>(.*?)</style>', head, re.S)
+    if style is None:
+        raise RuntimeError("Teaching shell is missing its compiled stylesheet")
+    if style_url is None:
+        # Every route and locale is rendered through the same @Page and @Style.
+        # Keep the compiler's cascade order from the first page for the whole build.
+        filename = write_hashed_asset(assets / "shell", "teaching", ".css", style[1].encode())
+        style_url = f"/assets/shell/{filename}"
+    head = head[:style.start()] + f'<link rel="stylesheet" href="{style_url}">' + head[style.end():]
+
+    boot = body.index("\n__RuneWeb.boot({")
+    inline_script = body.rindex("<script>", 0, boot)
+    inline_end = body.index("</script>", boot)
+    match = re.search(r'^  i18nData: (.+),$', body[boot:inline_end], re.M)
+    if match is None:
+        raise RuntimeError("Teaching shell is missing its compiled locale data")
+    identifier = "__runeWebExportLocale"
+    filename = write_hashed_asset(
+        assets / "shell", "locale", ".js", f"const {identifier} = {match[1]};\n".encode(),
+    )
+    body = body[:boot + match.start(1)] + identifier + body[boot + match.end(1):]
+    body = body[:inline_script] + f'<script src="/assets/shell/{filename}"></script>\n' + body[inline_script:]
+    return head + separator + body, style_url
 
 
 def starfall_web_app(html, directory):
@@ -138,6 +202,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     inventory = [route for route in requested if route != 'docs' and not route.startswith('docs/')]
     artifact_routes = [route for route in inventory if route == "artifacts" or route.startswith("artifacts/")]
     assets = destination / "assets"
+    runtime_flags = ["--runtime-dir", str(assets / "runtime"), "--runtime-url", "/assets/runtime/"]
     chunks = assets / "routes"
     chunks.mkdir(parents=True, exist_ok=True)
     # Chunk export writes <route>.json; nested docs routes need parent folders.
@@ -148,13 +213,17 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     source = source.replace(GENERATED_IMPORT + "\n", "", 1) + "\n" + catalog_view
     with tempfile.NamedTemporaryFile(dir=SITE, suffix=".rune", delete=False) as file:
         temporary = Path(file.name)
+    preview_map = temporary.with_suffix(".previews.json")
+    style_url = None
     try:
+        preview_map.write_text(json.dumps(build_previews(binary, assets, base)), encoding="utf-8")
         for locale, folder in LOCALES:
             temporary.write_text(source.replace("locale = en_us", f"locale = {locale}"), encoding="utf-8")
             for route in dict.fromkeys(["home", *inventory]):
                 prefix = f"/{folder}" if folder else ""
                 request = prefix + (f"/{route}" if route != "home" else "/")
-                command = [binary, str(temporary), "-o", "html", "--path", request]
+                command = [binary, str(temporary), "-o", "html", "--path", request, *runtime_flags,
+                           "--preview-map", str(preview_map)]
                 if route == "home":
                     command += ["--chunks-dir", str(chunks)]
                 result = subprocess.run(
@@ -163,7 +232,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                 )
                 output = destination / folder / (route if route != "home" else "")
                 output.mkdir(parents=True, exist_ok=True)
-                html = result.stdout
+                html, style_url = share_shell_assets(result.stdout, assets, style_url)
                 if base != "/":
                     html = re.sub(r'(src|content)="(/assets/[^\"]*)"', lambda match: match[1] + '="' + base.rstrip('/') + match[2] + '"', html)
                     html = re.sub(r'href="(/(?!/)[^"]*)"', lambda match: 'href="' + (match[1] if match[1].startswith(base) else base.rstrip('/') + match[1]) + '"', html)
@@ -173,6 +242,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                 (output / "index.html").write_text(html, encoding="utf-8")
     finally:
         temporary.unlink(missing_ok=True)
+        preview_map.unlink(missing_ok=True)
     for pattern in ["*.js", "*.css", "*.png", "*.ico"]:
         for asset in SITE.glob(pattern):
             shutil.copyfile(asset, assets / asset.name)
@@ -183,6 +253,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     # and reloads; data-URI previews have opaque origins and cannot do that.
     games = assets / "games"
     games.mkdir(parents=True, exist_ok=True)
+    game_runtime_flags = ["--runtime-dir", str(assets / "runtime"), "--runtime-url", f"{base}assets/runtime/"]
     shutil.copyfile(SITE.parent / "examples/games/LICENSE.txt", games / "license.txt")
     for slug, entry in [("vectraiders", "space_invaders/space_invaders.rune"),
                         ("vectworms", "vectworms/vectworms.rune"),
@@ -200,7 +271,10 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                         ("evergreen", "evergreen/evergreen.rune")]:
         game = games / slug
         game.mkdir(parents=True, exist_ok=True)
-        result = subprocess.run([binary, str(SITE.parent / "examples/games" / entry), "-o", "html"], capture_output=True, text=True, encoding="utf-8", check=True)
+        result = subprocess.run(
+            [binary, str(SITE.parent / "examples/games" / entry), "-o", "html", *game_runtime_flags],
+            capture_output=True, text=True, encoding="utf-8", check=True,
+        )
         if slug not in {"vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
             raise RuntimeError(f"{binary} did not compile {slug}'s @Controls profile. "
                                "Build the compiler from this checkout (omit --binary).")

@@ -14,6 +14,7 @@ use std::cell::RefCell;
 thread_local! {
     static CURRENT_SOURCE_FILE: RefCell<Option<String>> = RefCell::new(None);
     static PREVIEW_STACK: RefCell<Vec<std::path::PathBuf>> = RefCell::new(Vec::new());
+    static PREVIEW_URLS: RefCell<Option<super::PreviewUrls>> = const { RefCell::new(None) };
 }
 
 /// Compile a local Rune-Web example into an isolated iframe URL at render time.
@@ -27,6 +28,9 @@ fn resolve_preview_attribute(value: &str) -> Result<String, ParseError> {
         .unwrap_or_else(|| std::path::Path::new("."));
     let path = base.join(relative_path.trim()).canonicalize()
         .map_err(|error| ParseError(format!("Cannot load Rune preview '{}': {}", relative_path, error)))?;
+    if let Some(url) = PREVIEW_URLS.with(|urls| urls.borrow().as_ref()?.get(&path).cloned()) {
+        return Ok(url);
+    }
     if PREVIEW_STACK.with(|stack| stack.borrow().contains(&path)) {
         return Err(ParseError(format!("Circular Rune preview: {}", path.display())));
     }
@@ -45,7 +49,7 @@ fn resolve_preview_attribute(value: &str) -> Result<String, ParseError> {
         if !frontend.page_views.contains_key(page) {
             return Err(ParseError(format!("Rune preview page '{}' does not exist", page)));
         }
-        let html = super::render_frontend_shell(&frontend, page, locale, None, &serde_json::Map::new(), None, None);
+        let html = super::render_frontend_shell(&frontend, page, locale, None, &serde_json::Map::new(), None, None, None);
         use base64::Engine;
         Ok(format!("data:text/html;base64,{}", base64::engine::general_purpose::STANDARD.encode(html)))
     })();
@@ -93,13 +97,21 @@ impl std::fmt::Display for ParseError {
     }
 }
 
-/// Parse a Rune-Web frontend from a RuneDocument.
-///
-/// Prerequisites:
-/// - The document must have `@Frontend type = rune-web` defined
-/// - A default page must be specified in `@Frontend page = <name>`
-///
-/// Returns a normalized `RuneWebFrontend` AST.
+/// Scope prebuilt preview URLs to a single synchronous parse.
+pub(super) fn parse_with_preview_urls(
+    doc: &RuneDocument,
+    page_name: &str,
+    urls: Option<&super::PreviewUrls>,
+) -> Result<RuneWebFrontend, ParseError> {
+    PREVIEW_URLS.with(|current| {
+        let previous = current.replace(urls.cloned());
+        let result = parse_rune_web_frontend(doc, page_name);
+        current.replace(previous);
+        result
+    })
+}
+
+/// Parse a Rune-Web frontend from a document and its default page name.
 pub fn parse_rune_web_frontend(
     doc: &RuneDocument,
     default_page_name: &str,
@@ -2776,6 +2788,27 @@ mod tests {
     use crate::rune_parser::parse_rune;
 
     #[test]
+    fn server_only_serializes_loop_scope_for_event_handlers() {
+        let document = parse_rune(r#"
+@Page/demo
+state:
+    items = ["Example"]
+view:
+    for item in items:
+        p "{item}"
+        button click="select(item)" "Select"
+"#).unwrap();
+        let frontend = parse_rune_web_frontend(&document, "demo").unwrap();
+        let html = super::super::render_frontend_shell(
+            &frontend, "demo", None, None, &serde_json::Map::new(), None, None, None,
+        );
+        let markup = html.split("<script>").next().unwrap();
+        assert!(markup.contains("<p>Example</p>"));
+        assert!(markup.contains(r#"<button data-rune-scope="{&quot;item&quot;:&quot;Example&quot;}" data-on-click="select(item)">Select</button>"#));
+        assert_eq!(markup.matches("data-rune-scope=").count(), 1);
+    }
+
+    #[test]
     fn compiles_real_web_previews_and_rejects_preview_cycles() {
         use base64::Engine;
         let example = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -2818,7 +2851,7 @@ mod tests {
             assert_eq!(files[0]["path"], "entry.rune");
             assert_eq!(files[2]["path"], "parts/nested/component.rune");
             assert_eq!(files[2]["code"], code.replace('{', "\u{E000}").replace('}', "\u{E001}"));
-            let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+            let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
             assert!(html.contains(&super::super::html_escape(code)));
         }
         assert!(resolve_sources_attribute("{sources missing.rune}").is_err());
@@ -2833,7 +2866,7 @@ mod tests {
         std::fs::write(&host, "@Page/demo\nview:\n    Source code=\"{raw source.rune}\"\n\n@Component/Source\nprops: [code]\nview:\n    pre \"{code}\"\n").unwrap();
         let doc = crate::rune_parser::load_rune_document_from_path(&host).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
         assert!(html.contains(&super::super::html_escape(source)));
     }
 
@@ -2842,14 +2875,14 @@ mod tests {
         let page = "@Page/demo\nview:\n    p \"Hi\"\n";
         let none = parse_rune_web_frontend(&parse_rune(page).unwrap(), "demo").unwrap();
         assert!(none.web_llm.is_null());
-        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None);
+        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None, None);
         assert!(html.contains("webLlm: null"));
 
         let source = format!("@WebLLM\nmodel = Qwen2.5-1.5B-Instruct-q4f16_1-MLC\nsize_mb = 1000\n\n{page}");
         let frontend = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "demo").unwrap();
         assert_eq!(frontend.web_llm["model"], "Qwen2.5-1.5B-Instruct-q4f16_1-MLC");
         assert_eq!(frontend.web_llm["size_mb"], 1000.0);
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
         assert!(html.contains("webLlm: {\"model\":\"Qwen2.5-1.5B-Instruct-q4f16_1-MLC\",\"size_mb\":1000.0}"));
 
         for (bad, message) in [
@@ -2908,7 +2941,7 @@ view:
 "#;
         let frontend = parse_rune_web_frontend(&parse_rune(source).unwrap(), "demo").unwrap();
         assert_eq!(frontend.page_views["demo"].style_refs, vec!["base", "theme"]);
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
         assert!(html.contains("--accent: blue;"), "{html}");
         assert!(html.contains("--gap: 4px;"), "{html}");
         assert!(html.contains("padding: 12px;"), "{html}");
@@ -2924,14 +2957,14 @@ view:
         let page = "@Page/demo\nview:\n    p \"Hi\"\n";
         let none = parse_rune_web_frontend(&parse_rune(page).unwrap(), "demo").unwrap();
         assert!(none.midi_controller.is_null());
-        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None);
+        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None, None);
         assert!(html.contains("midiController: null"));
 
         let source = format!("@MidiController\nchannel = 2\nsysex = false\n\n{page}");
         let frontend = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "demo").unwrap();
         assert_eq!(frontend.midi_controller["channel"], 2);
         assert_eq!(frontend.midi_controller["sysex"], false);
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None);
+        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
         assert!(html.contains("midiController: {\"channel\":2,\"sysex\":false}"));
 
         for (bad, message) in [
@@ -3636,7 +3669,7 @@ view:
         assert_eq!(games_route.image.as_deref(), Some("/assets/games.png"));
 
         // Render shell with default SEO
-        let default_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None);
+        let default_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None, None);
         assert!(default_html.contains("<title>Vectrune Framework</title>"));
         assert!(default_html.contains(r#"<meta name="description" content="Declarative full-stack language">"#));
         assert!(default_html.contains(r#"<meta property="og:title" content="Vectrune Framework">"#));
@@ -3644,7 +3677,7 @@ view:
         assert!(!default_html.contains("/assets/favicon.png"));
 
         // Render shell with route-specific SEO (games)
-        let games_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), Some("games"), None);
+        let games_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), Some("games"), None, None);
         assert!(games_html.contains("<title>VectRaiders Arcade</title>"));
         assert!(games_html.contains(r#"<meta name="description" content="Defend the vector grid in retro arcade style">"#));
         assert!(games_html.contains(r#"<meta property="og:title" content="VectRaiders Arcade">"#));
@@ -3702,7 +3735,7 @@ view:
         assert!(opt_res.chunks.contains_key("games"));
 
         // Rendered shell with dynamic_xhr enabled should produce lazy route nodes for non-home
-        let shell_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None);
+        let shell_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None, None);
         assert!(shell_html.contains("Welcome Home"));
         assert!(shell_html.contains(r#"/assets/routes/docs.json"#));
         assert!(shell_html.contains(r#"LazyRoute"#));

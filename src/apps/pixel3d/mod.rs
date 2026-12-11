@@ -877,7 +877,17 @@ pub struct Game3D {
     pub config: Json,
 }
 
+const BROWSER_RUNTIME: crate::apps::rune_web::shared_runtime::RuntimeBundle =
+    crate::apps::rune_web::shared_runtime::RuntimeBundle::new(
+        "rune-pixel-3d",
+        include_str!("../../../runtime/rune-web/dist/rune-pixel-3d.js"),
+    );
+
 pub fn compile(doc: &RuneDocument) -> Result<Game3D> {
+    compile_with_runtime(doc, BROWSER_RUNTIME.source)
+}
+
+fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game3D> {
     use crate::apps::rune_web::{jscodegen::JsCodegen, parser::parse_rune_web_frontend};
 
     let app = doc.get_section("App").context("Pixel-3D game needs @App")?;
@@ -1062,7 +1072,7 @@ pub fn compile(doc: &RuneDocument) -> Result<Game3D> {
 
     let runtime = format!(
         "{}\n__RunePixel3DRuntime.configure({});",
-        include_str!("../../../runtime/rune-web/dist/rune-pixel-3d.js"),
+        runtime_source,
         config.to_string().replace('<', "\\u003c")
     );
 
@@ -1091,7 +1101,19 @@ pub fn compile(doc: &RuneDocument) -> Result<Game3D> {
 }
 
 pub async fn html(doc: &RuneDocument) -> Result<String> {
-    let game = compile(doc)?;
+    export_html(doc, None).await
+}
+
+pub async fn export_html(
+    doc: &RuneDocument,
+    runtime: Option<(&std::path::Path, &str)>,
+) -> Result<String> {
+    let game = if runtime.is_some() {
+        compile_with_runtime(doc, "")?
+    } else {
+        compile(doc)?
+    };
+    let script = BROWSER_RUNTIME.game_script_tag(runtime, &game.script)?;
     if let Some(shell) = doc.get_section("App").and_then(|s| text(s, "shell")) {
         let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(doc, shell)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
@@ -1130,11 +1152,8 @@ pub async fn html(doc: &RuneDocument) -> Result<String> {
             records: vec![],
             source_file: None,
         });
-        let html = crate::apps::rune_web::render_html_for_path(&shell_doc, "/").await?;
-        return Ok(html.replace(
-            "</body>",
-            &format!("<script>{}</script></body>", game.script),
-        ));
+        let html = crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
+        return Ok(html.replace("</body>", &format!("{script}</body>")));
     }
 
     let title = game
@@ -1144,7 +1163,7 @@ pub async fn html(doc: &RuneDocument) -> Result<String> {
         .replace('>', "&gt;")
         .replace('"', "&quot;");
     let shell = include_str!("shell.html").replace("__TITLE__", &title);
-    Ok(shell.replace("/*__GAME__*/", &game.script))
+    Ok(shell.replace("<script>/*__GAME__*/</script>", &script))
 }
 
 pub async fn router(doc: &RuneDocument) -> axum::Router {

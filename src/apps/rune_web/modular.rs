@@ -408,6 +408,7 @@ view:
             &serde_json::Map::new(),
             None,
             None,
+            None,
         );
         assert!(html.contains("--accent: green;"), "{html}");
         assert!(html.contains("--pad: 6px;"), "{html}");

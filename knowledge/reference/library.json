@@ -289,6 +289,25 @@
       "fields": []
     },
     {
+      "id": "rune-web-shared-runtime",
+      "category": "cli",
+      "name": "Shared browser runtimes for HTML exports",
+      "signature": "vectrune SOURCE -o html --runtime-dir DIRECTORY --runtime-url URL_PATH",
+      "summary": "Reuse content-hashed browser runtimes across Rune-Web and game HTML exports.",
+      "runtime": "CLI / Rune-Web, Rune Mobile Web, Sprite2D, Pixel, and Pixel 3D HTML export",
+      "sources": ["src/main.rs", "src/apps/rune_web/shared_runtime.rs"],
+      "returns": "Writes HTML to stdout and makes the referenced runtime bundles available in DIRECTORY.",
+      "errors": "Supply both options with a supported HTML export. Asset write failures stop the export.",
+      "example": "vectrune examples/beginner/counter.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/",
+      "parameters": [
+        {"name": "runtime-dir", "description": "Filesystem directory for the shared JavaScript."},
+        {"name": "runtime-url", "description": "Root-relative or page-relative browser URL directory for the JavaScript."}
+      ],
+      "aliases": [],
+      "notes": ["Ordinary -o html embeds the runtime. Deploy the generated JavaScript with shared-runtime HTML.", "--preview-map JSON_FILE supplies optional source-to-URL mappings for compiled iframe previews in HTML and route chunks."],
+      "fields": []
+    },
+    {
       "id": "tiny-check",
       "category": "cli",
       "name": "vectrune tiny check",

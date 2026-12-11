@@ -613,6 +613,16 @@
           ]
         },
         {
+          "title": "Share the browser runtime across HTML exports",
+          "paragraphs": [
+            "A plain -o html export embeds the Rune-Web runtime. Pair --runtime-dir with --runtime-url to deploy a common JavaScript file across pages. Pass the filesystem directory to the first option and the browser URL directory to the second. The content hash in the generated filename lets browsers reuse the runtime across pages and locales.",
+            "Sprite2D, Pixel, and Pixel 3D game exports also accept the paired flags. Each engine has its own shared bundle. A game with a Rune-Web shell can reuse the same Rune-Web bundle as other pages.",
+            "Use --preview-map to link to prebuilt preview pages. The JSON file maps source paths to root-relative URLs, and the compiler applies it to both HTML and route chunk exports. Preview sources without mappings are embedded as usual."
+          ],
+          "source": "examples/beginner/counter.rune",
+          "command": "mkdir -p _site\nvectrune examples/beginner/counter.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/index.html\npython3 -m http.server 8000 --bind 127.0.0.1 --directory _site"
+        },
+        {
           "title": "Edit and play fixed-measure scores",
           "paragraphs": [
             "score.measures returns unpadded measures grouped into lanes. Rune Studio uses that layout to add, duplicate, and delete bars across voices. score.patterns pads and clips those lanes to a fixed meter for music.compose_song and export.",

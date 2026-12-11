@@ -162,6 +162,31 @@ async fn run_cli() -> anyhow::Result<()> {
                 .num_args(1),
         )
         .arg(
+            Arg::new("runtime-dir")
+                .long("runtime-dir")
+                .value_name("DIRECTORY")
+                .value_parser(clap::value_parser!(std::path::PathBuf))
+                .requires_all(["SCRIPT", "output", "runtime-url"])
+                .conflicts_with("calculate")
+                .help("Write shared browser runtimes for Rune-Web and game HTML exports"),
+        )
+        .arg(
+            Arg::new("runtime-url")
+                .long("runtime-url")
+                .value_name("URL_PATH")
+                .requires("runtime-dir")
+                .help("Browser URL directory for the shared runtimes"),
+        )
+        .arg(
+            Arg::new("preview-map")
+                .long("preview-map")
+                .value_name("JSON_FILE")
+                .value_parser(clap::value_parser!(std::path::PathBuf))
+                .requires_all(["SCRIPT", "output"])
+                .conflicts_with("calculate")
+                .help("Use prebuilt Rune-Web previews from a JSON source-to-URL map"),
+        )
+        .arg(
             Arg::new("filter")
                 .long("filter")
                 .help("Filter output to only include sections matching a path, e.g. '@Memory' or '@Page'")
@@ -550,6 +575,15 @@ async fn run_cli() -> anyhow::Result<()> {
     // Requires Google AI key set as environment variable GEMINI_API_KEY
     let model = matches.get_one::<String>("ml").map(|s| s.as_str());
     let output_format = matches.get_one::<String>("output").map(|s| s.as_str());
+    let shared_runtime = matches
+        .get_one::<std::path::PathBuf>("runtime-dir")
+        .zip(matches.get_one::<String>("runtime-url"))
+        .map(|(directory, url)| (directory.as_path(), url.as_str()));
+    let preview_map = matches.get_one::<std::path::PathBuf>("preview-map");
+    anyhow::ensure!(
+        (shared_runtime.is_none() && preview_map.is_none()) || output_format == Some("html"),
+        "--runtime-dir, --runtime-url, and --preview-map require -o html"
+    );
     let input_format = matches.get_one::<String>("input").map(|s| s.as_str());
     let calc_expr = matches.get_one::<String>("calculate").map(|s| s.as_str());
     let transform_spec = matches.get_one::<String>("transform").map(|s| s.as_str());
@@ -750,6 +784,20 @@ async fn run_cli() -> anyhow::Result<()> {
         }
 
         let app_type = get_app_type(&doc);
+        if shared_runtime.is_some() || preview_map.is_some() {
+            let web_frontend = matches!(get_frontend_type(&doc), Some("rune-web" | "rune-mobile-web"));
+            let game = app_type.as_deref().is_some_and(|kind| {
+                ["pixel", "pixel-3d", "sprite2d"].iter().any(|game| kind.eq_ignore_ascii_case(game))
+            });
+            anyhow::ensure!(
+                shared_runtime.is_none() || web_frontend || game,
+                "--runtime-dir and --runtime-url require a Rune-Web, Sprite2D, Pixel, or Pixel 3D HTML export"
+            );
+            anyhow::ensure!(
+                preview_map.is_none() || (web_frontend && !game),
+                "--preview-map requires a Rune-Web HTML export"
+            );
+        }
         if output_format.is_none()
             && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("vectormetal"))
         {
@@ -810,7 +858,7 @@ async fn run_cli() -> anyhow::Result<()> {
         if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("pixel")) {
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
-                println!("{}", apps::pixel::html(&doc).await?);
+                println!("{}", apps::pixel::export_html(&doc, shared_runtime).await?);
                 break;
             }
             if matches.get_one::<String>("target").is_some_and(|s| s == "desktop") {
@@ -823,7 +871,7 @@ async fn run_cli() -> anyhow::Result<()> {
         if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("pixel-3d")) {
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
-                println!("{}", apps::pixel3d::html(&doc).await?);
+                println!("{}", apps::pixel3d::export_html(&doc, shared_runtime).await?);
                 break;
             }
             if matches.get_one::<String>("target").is_some_and(|s| s == "desktop") {
@@ -849,7 +897,7 @@ async fn run_cli() -> anyhow::Result<()> {
                 {
                     crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
                 }
-                println!("{}", apps::sprite2d::html(&doc).await?);
+                println!("{}", apps::sprite2d::export_html(&doc, shared_runtime).await?);
                 break;
             }
             if matches.get_one::<String>("target").is_some_and(|s| s == "desktop") {
@@ -862,6 +910,7 @@ async fn run_cli() -> anyhow::Result<()> {
             let partials_dir = matches.get_one::<String>("partials-dir").map(|s| s.as_str());
             match get_frontend_type(&doc) {
                 Some("rune-web" | "rune-mobile-web") => {
+                    let preview_urls = preview_map.map(|path| apps::rune_web::load_preview_urls(path)).transpose()?;
                     if let Some(dir) = chunks_dir {
                         let page_name = doc
                             .sections
@@ -870,12 +919,14 @@ async fn run_cli() -> anyhow::Result<()> {
                             .and_then(|s| s.kv.get("page"))
                             .and_then(|v| v.as_str())
                             .unwrap_or("index");
-                        crate::apps::rune_web::export_optimizer_chunks(&doc, page_name, std::path::Path::new(dir))?;
+                        apps::rune_web::export_optimizer_chunks(&doc, page_name, std::path::Path::new(dir), preview_urls.as_ref())?;
                     }
                     if let Some(dir) = partials_dir {
                         crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
                     }
-                    let html = crate::apps::rune_web::render_html_for_path(&doc, render_path).await?;
+                    let html = apps::rune_web::export_static_html(
+                        &doc, render_path, shared_runtime, preview_urls.as_ref(),
+                    ).await?;
                     println!("{}", html);
                     break;
                 }

@@ -12,8 +12,9 @@ with (preview(Path(args.site_dir)) if args.site_dir else nullcontext(args.url.rs
     browser=pw.chromium.launch();context=browser.new_context(viewport={'width':1440,'height':1000})
     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(base+'/')
-    expect(page.get_by_role('link',name='Play Monster City',exact=True)).to_be_visible()
-    menu_link(page, 'a[href$="monster-city"]').click()
+    game_link = menu_link(page, 'a.nav-link[href$="monster-city"]')
+    expect(game_link).to_have_text('Monster City')
+    game_link.click()
     expect(page.locator('main')).to_have_attribute('data-route','monster-city')
     expect(page.locator('main h1')).to_contain_text('Monster City')
     page.wait_for_load_state('networkidle')
@@ -66,4 +67,4 @@ with (preview(Path(args.site_dir)) if args.site_dir else nullcontext(args.url.rs
     assert standalone.evaluate('__RunePixel.app.state.profile.skin')=='ember'
     assert not errors,errors
     browser.close()
-print('Monster City site: nav/card, embedded controls, recursive source, locale switching, standalone play and persistent shared profile pass')
+print('Monster City site: navigation, embedded controls, recursive source, locale switching, standalone play and persistent shared profile pass')

@@ -97,7 +97,10 @@ view:
                         button .game-load-retry type=button hidden=true "%i18n.Examples.retry_game%"
                 iframe .example-preview inert=true aria-hidden=true tabindex=-1 src="{preview}" title="{title}" allow="fullscreen; autoplay" allowfullscreen=true sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock"
             if !(game ?? false):
-                iframe .example-preview src="{preview}" title="{title}" allow="{tool ?? false ? 'fullscreen; autoplay; clipboard-write' : 'fullscreen; autoplay'}" allowfullscreen=true sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock"
+                if tool ?? false:
+                    iframe .example-preview src="{preview}" title="{title}" allow="fullscreen; autoplay; clipboard-write" allowfullscreen=true sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock"
+                else:
+                    iframe .example-preview src="{preview}" title="{title}" allow="fullscreen; autoplay" allowfullscreen=true sandbox="allow-scripts allow-downloads allow-modals allow-pointer-lock allow-orientation-lock"
         div .example-source-panel:
             if game ?? false:
                 p:

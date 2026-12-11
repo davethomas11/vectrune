@@ -14,6 +14,23 @@ Common entrypoints include:
 - `vectrune <script.rune> --merge-with <spec>`
 - `vectrune --ai <prompt>`
 
+## Rune-Web and game HTML exports
+
+`-o html` embeds the browser runtime in the HTML by default. Pair
+`--runtime-dir DIRECTORY` with `--runtime-url URL_PATH` to write a separate,
+content-hashed runtime file and reference it from each exported page. See the
+[Rune-Web guide](../language/rune-web-guide.md#share-the-runtime-across-html-exports)
+for a runnable example and subpath hosting instructions.
+
+Sprite2D, Pixel, and Pixel 3D exports use the same flags. For example,
+`vectrune examples/games/evergreen/evergreen.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/evergreen.html`
+writes Evergreen's HTML and the shared Sprite2D and Rune-Web bundles. Create
+`_site` before redirecting the HTML into it.
+
+`--preview-map JSON_FILE` maps preview source paths to prebuilt, root-relative
+URLs in Rune-Web HTML and exported route chunks. Omit the flag to embed the
+preview HTML. Paths in the map are relative to the JSON file unless absolute.
+
 ## Tiny Rune
 
 `vectrune tiny check app.rune` checks the Tiny Rune compiler profile. `vectrune tiny build app.rune` writes a Docker context with a Linux executable, a macOS executable with `--target macos`, a Windows x64 executable with `--target windows`, or an ARM64 QEMU kernel with `--target kernel`. Both commands default to Linux ARM64. Use `--arch native` to select the CPU architecture of the running Vectrune binary and `-o DIR` to set the build output directory. See [Tiny Rune](tiny-rest.md) for build commands and the supported profile.

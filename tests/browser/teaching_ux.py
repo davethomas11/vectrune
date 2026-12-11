@@ -116,7 +116,11 @@ def check(base, directory, screenshots):
             assert homebrew.evaluate('(e) => getComputedStyle(e).textDecorationLine.includes("underline")')
             footer = page.locator('.site-footer')
             expect(footer.locator('.footer-brand')).to_be_visible()
-            expect(footer.locator('.language-help a')).to_have_count(2)
+            translations_label = {'': 'Translations', 'es/': 'Traducciones', 'fr/': 'Traductions'}[locale]
+            translations = footer.get_by_role('navigation', name=translations_label, exact=True)
+            expect(translations.get_by_role('link')).to_have_count(2)
+            expect(translations.locator(f'a[href="{GITHUB}/tree/main/teaching_website/parts/i18n"]')).to_be_visible()
+            expect(translations.locator(f'a[href="/{locale}localization"]')).to_be_visible()
             assert '%i18n.' not in footer.inner_text()
             expect(page.locator('main h1')).to_have_count(1)
             headline = page.locator('main h1').inner_text()
@@ -126,13 +130,13 @@ def check(base, directory, screenshots):
             page.keyboard.press('Enter')
             page.wait_for_function('document.querySelector("main").dataset.section === "content"')
             expect(page.locator('#content')).to_be_focused()
-            expect(page.locator('#site-navigation a.nav-link')).to_have_count(44)
+            expect(page.locator('#site-navigation a.nav-link')).to_have_count(56)
             expect(page.locator('#site-navigation [aria-current="page"]')).to_have_count(1)
             categories = page.locator('#site-navigation .menu-category')
-            expect(categories).to_have_count(4)
+            expect(categories).to_have_count(5)
             learn = page.locator('[data-menu-category="learn"] > summary')
             games = page.locator('[data-menu-category="games"] > summary')
-            expect(page.locator('.menu-panel')).to_have_count(4)
+            expect(categories.locator('.menu-panel')).to_have_count(5)
             for width in [320, 390, 768, 1440]:
                 page.set_viewport_size({'width': width, 'height': 844})
                 page.evaluate('scrollTo(0, 0)')
@@ -158,8 +162,9 @@ def check(base, directory, screenshots):
                     expect(page.locator('.navigation-toggle')).to_be_focused()
             page.set_viewport_size({'width': 1440, 'height': 1000})
             expect(page.locator('.navigation-toggle')).to_be_hidden()
-            learn.focus()
-            page.keyboard.press('Enter')
+            # Let the breakpoint's change listener close the mobile menu first.
+            page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            learn.press('Enter')
             expect(page.locator('.menu-panel-learn')).to_be_visible()
             games.click()
             expect(page.locator('.menu-panel-games')).to_be_visible()
@@ -261,7 +266,8 @@ def check(base, directory, screenshots):
                 box = page.locator('.example-preview').bounding_box()
                 assert 0 < box['y'] < 800, (locale, route, box)
                 expect(page.locator('.features-grid')).to_be_hidden()
-                assert page.locator('.showcase-intro').evaluate('(e) => e.nextElementSibling.classList.contains("web-example")')
+                intro = '.tool-header-bar' if route == 'studio' else '.showcase-intro'
+                expect(page.locator(f'{intro} + .web-example')).to_be_visible()
                 if screenshots and not locale and route == 'studio':
                     page.screenshot(path=str(screenshots / 'studio-demo-first.png'))
                 page.set_viewport_size({'width': 390, 'height': 844})
@@ -276,8 +282,11 @@ def check(base, directory, screenshots):
         expect(page.locator('main')).to_have_attribute('data-route', 'studio')
         app_parts = ROOT / 'examples/rune-web/tools/studio/parts'
         expect(page.locator('.source-file')).to_have_count(len(list(app_parts.rglob('*.rune'))) + 1)
-        studio = page.frame_locator('.example-preview')
+        preview = page.locator('.example-preview')
+        assert {'allow-scripts', 'allow-same-origin'} <= set(preview.get_attribute('sandbox').split())
+        studio = preview.element_handle().content_frame()
         expect(studio.get_by_label('Song title')).to_have_value('Glass Circuit')
+        studio.wait_for_function('window.runeWebApp != null')
         tempo = studio.locator('body').evaluate('() => runeWebApp.state.tempo')
         assert tempo == 114
         studio.get_by_role('button', name='Mixer', exact=True).click()
@@ -344,17 +353,19 @@ def check_release_archive(base):
         for prefix, title in (('', 'Release history'), ('/es', 'Historial de versiones'),
                               ('/fr', 'Historique des versions')):
             page.goto(f'{base}{prefix}/')
-            page.locator('.dev-banner-link').click()
+            page.locator(f'.dev-banner-link[href="{prefix}/releases"]').click()
             expect(page.locator('main h1')).to_have_text(title)
             expect(page.locator('main h1')).to_be_focused()
             expect(page.locator('.release-entry h2')).to_have_text([item['tag'] for item in archive])
             expect(page.locator('.release-archive-header a')).to_have_attribute('href', f'{GITHUB}/releases')
             for item in archive:
                 row = page.locator(f'.release-entry[id="{item["tag"]}"]')
-                if item['url']:
-                    expect(row.locator('a')).to_have_attribute('href', item['url'])
-                else:
-                    expect(row.locator('a')).to_have_count(0)
+                expected_links = [f'{prefix}/artifacts/', f'{prefix}/artifacts/authoring/'] if item['catalog_links'] else []
+                expected_links.extend(url for url in (item['notes_url'], item['url']) if url)
+                links = row.get_by_role('link')
+                expect(links).to_have_count(len(expected_links))
+                for link, url in zip(links.all(), expected_links):
+                    expect(link).to_have_attribute('href', url)
                 if item['date']:
                     expect(row.locator('time')).to_have_attribute('datetime', item['date'])
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
@@ -394,7 +405,12 @@ def check_game_previews(base):
             expect(visible).to_have_attribute('href', f'/es/{game}')
             image = visible.locator('img')
             expect(image).to_be_visible()
-            image.evaluate('(img) => img.decode()')
+            phone.wait_for_function('''async href => {
+                const slide = document.querySelector('main .game-preview-slide:not([hidden])');
+                const image = slide?.querySelector('img');
+                if (slide?.getAttribute('href') !== href || !image?.complete || !image.naturalWidth) return false;
+                return image.decode().then(() => true, () => false);
+            }''', arg=f'/es/{game}')
             if index < len(games) - 1:
                 preview.get_by_role('button', name='Juego siguiente').tap()
         visible.tap()
@@ -412,6 +428,9 @@ def check_hosting_prefix():
                 browser = playwright.chromium.launch()
                 page = browser.new_page()
                 page.goto(base + '/fr/')
+                runtime = page.locator('script[src^="/guide/assets/runtime/rune-web."]')
+                expect(runtime).to_have_count(1)
+                shared_url = runtime.get_attribute('src')
                 expect(page.locator('main')).to_have_attribute('data-route', 'home')
                 link = menu_link(page, '[data-on-click="navigate(\'web_forms\')"]')
                 expect(link).to_have_attribute('href', '/guide/fr/web_forms')
@@ -425,6 +444,15 @@ def check_hosting_prefix():
                 page.locator('.language-link', has_text='English').click()
                 expect(page).to_have_url(base + '/web_forms/')
                 expect(page.locator('html')).to_have_attribute('lang', 'en-us')
+                expect(runtime).to_have_attribute('src', shared_url)
+                page.wait_for_function('window.runeWebApp != null')
+                expect(page.locator('link[href^="/guide/assets/shell/teaching."]')).to_have_count(1)
+                expect(page.locator('script[src^="/guide/assets/shell/locale."]')).to_have_count(1)
+                expect(page.locator('.example-preview[src^="/guide/assets/previews/"]')).to_have_count(1)
+                expect(page.frame_locator('.example-preview').get_by_label('Your name')).to_be_visible()
+                page.goto(base + '/assets/games/star-viper/index.html')
+                expect(page.locator('script[src^="/guide/assets/runtime/rune-sprite2d."]')).to_have_count(1)
+                expect(page.locator('html')).to_have_attribute('data-rune-game-state', 'ready')
                 browser.close()
             print('Static hosting prefix preserves routes, refresh, assets and language switching', flush=True)
 

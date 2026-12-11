@@ -1755,6 +1755,7 @@ rules:
         max-width = 1200px
         margin = 0 auto
         display = grid
+        grid-template-columns = minmax(0, 1fr)
         gap = 1rem
 
     .tool-below-fold .showcase-try:

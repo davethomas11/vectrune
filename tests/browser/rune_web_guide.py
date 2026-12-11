@@ -40,11 +40,25 @@ def build_site(destination, binary):
 def check(base):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
+        runtime_urls = set()
+        style_urls = set()
+        locale_urls = set()
+        lesson_urls = {}
         for locale in ["", "es/", "fr/"]:
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(base + "/" + locale)
+            runtime = page.locator('script[src^="/assets/runtime/rune-web."]')
+            expect(runtime).to_have_count(1)
+            runtime_urls.add(runtime.get_attribute('src'))
+            style = page.locator('link[rel="stylesheet"][href^="/assets/shell/teaching."]')
+            expect(style).to_have_count(1)
+            style_urls.add(style.get_attribute('href'))
+            dictionary = page.locator('script[src^="/assets/shell/locale."]')
+            expect(dictionary).to_have_count(1)
+            locale_urls.add(dictionary.get_attribute('src'))
+            page.wait_for_function('window.runeWebApp != null')
             for lesson, filename in LESSONS:
                 # Exercise the actual mobile menu, not just hidden navigation buttons.
                 page.set_viewport_size({"width": 320, "height": 1000})
@@ -55,6 +69,12 @@ def check(base):
                     "(key) => runeWebApp.state.i18n.RuneWebGuide[key]", lesson + "_title",
                 )
                 expect(page.locator("main.content-area h1").first).to_have_text(title)
+                preview = page.locator('.example-preview')
+                preview_url = preview.get_attribute('src')
+                assert preview_url.startswith('/assets/previews/'), preview_url
+                assert preview_url == lesson_urls.setdefault(lesson, preview_url)
+                sandbox = preview.get_attribute('sandbox').split()
+                assert 'allow-scripts' in sandbox and 'allow-same-origin' not in sandbox, sandbox
                 frame = page.frame_locator(".example-preview")
                 expect(frame.locator("h1")).to_be_visible()
                 if lesson == "components":
@@ -80,7 +100,9 @@ def check(base):
                     frame.locator("article").last.get_by_role("button", name="Unpack", exact=True).click()
                     expect(frame.locator("article").last).to_contain_text("Still to pack")
                     for name in ["Water bottle", "Rain jacket", "Snacks"]:
-                        frame.get_by_role("button", name="Remove " + name, exact=True).click()
+                        remove = frame.get_by_role("button", name="Remove " + name, exact=True)
+                        remove.click()
+                        expect(remove).to_have_count(0)
                     expect(frame.locator("main")).to_contain_text("Your list is empty")
                 if lesson == "views":
                     frame.get_by_role("button", name="Schedule").click()
@@ -108,6 +130,9 @@ def check(base):
             assert not errors, errors
             print(locale or "en/", "five lessons, source, interactions, mobile menu, four widths and existing pages passed", flush=True)
             page.close()
+        assert len(runtime_urls) == 1, runtime_urls
+        assert len(style_urls) == 1, style_urls
+        assert len(locale_urls) == 3, locale_urls
         browser.close()
 
 

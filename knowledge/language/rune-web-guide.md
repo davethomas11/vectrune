@@ -9,6 +9,41 @@ Pixel 3D, and a dungeon RPG. The shared
 [`SidebarLayout`](../../teaching_website/parts/components/layout.rune) preserves
 this order across locales and mobile navigation; routes remain unchanged.
 
+## Share the runtime across HTML exports
+
+`-o html` creates a single HTML file with the Rune-Web runtime embedded by
+default. For a static site with multiple pages, opt in to a shared runtime:
+
+```sh
+mkdir -p _site
+vectrune examples/beginner/counter.rune -o html \
+  --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ \
+  > _site/index.html
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
+```
+
+`--runtime-dir` is the filesystem directory for the generated JavaScript.
+`--runtime-url` is the root-relative or page-relative URL directory the
+browser uses to load it. For a site hosted under `/guide/`, use
+`/guide/assets/runtime/` as the URL. Supply both flags on each export that
+should share the runtime, and deploy the generated `.js` file alongside the
+HTML. Vectrune reuses an existing bundle with the same SHA-256 filename, so
+pages and locales can share it and hosts can cache that URL across releases.
+Page state, compiled actions, and HTML still come from each page's export.
+
+The flags apply to `rune-web`, `rune-mobile-web`, Sprite2D, Pixel, and Pixel 3D
+HTML exports. Games share one bundle per engine. A game with a Rune-Web shell
+uses the same Rune-Web bundle as a regular page. The compiled game configuration
+and actions remain in the game HTML. Running a server or exporting a standalone
+HTML file uses the embedded runtime by default.
+
+Pass `--preview-map previews.json` when exporting HTML to link selected
+`{preview ...}` references to prebuilt pages. The JSON object maps source file
+paths, relative to the map or absolute, to root-relative browser URLs. Export
+the preview HTML separately and deploy it at the mapped URL. The same map
+applies to route chunks from `--chunks-dir`; preview references missing from
+the map still embed their HTML.
+
 ## Pages and components
 
 `@Frontend type = rune-web` selects a named `@Page` with `page = workshops`. The page's `view:` composes elements and `@Component` views. A component declares inputs with `props: [title, level, note?]`; a trailing `?` marks an optional prop. Named values at the call site supply each instance's content. `note ?? 'Bring your curiosity.'` provides a fallback.
@@ -347,6 +382,11 @@ cargo run -- examples/rune-web/guide/packing.rune -o html > index.html
 
 Keep the imported `parts/style.rune` next to the example when copying it. Each app uses a native compiled Rune-Web preview inside the teaching site's iframe sandbox, rather than a simulated counter or JavaScript implementation of the example.
 
+The static teaching build exports each lesson preview once and points every
+locale and lazy route at those same preview files. The previews load the same
+browser runtime as the site. Teaching pages share one compiled stylesheet per
+build and load a separate browser dictionary for each locale.
+
 The guide and instructions are localized in English, Spanish and French. Canonical example code and its small demo UI remain in English so the displayed source matches the runnable files exactly.
 
 The teaching site's shared `WebExample` takes a single source bundle prop, for example `files="{sources ../../../examples/rune-web/tools/studio/rune_studio.rune}"`. The build-time `sources` directive follows the compiler's imports, including recursive directory imports, and embeds an array of `{path, code}` records. The entry file appears first, followed by imported files in path order. Paths resolve relative to the declaring Rune file. Missing files and import cycles fail the build with loader diagnostics. Only loaded Rune files are included; unrelated sibling files are excluded.
@@ -394,6 +434,8 @@ Run `python3 tests/browser/teaching_ux.py` after building the CLI. It checks the
 The first implementation pass addresses UX01–UX06 in [the UX review](../../docs/UX_REVIEW.md). Fresh platform installation walkthroughs, screen-reader coverage and the later project-explorer/search work remain tracked in [the roadmap](../../ROADMAP.md).
 
 The following pass addresses UX07, UX08 and UX11. Standalone games and Studio now show a compact introduction and live preview before optional implementation notes; their run-local section explains repository setup and imported folders. The sandbox uses Apply code followed by Send Request, groups document/AST inspection under a disclosure, and provides Reset example. Reset invalidates an in-flight Apply so its later result cannot overwrite the reset state. Studio's SAVE/LOAD use session fallback when iframe storage access is denied, including when reading the `localStorage` property itself throws. EXPORT .RUNE is explicitly a song export, separate from downloading the complete application source.
+
+On narrow screens, the tool pages keep their run-local instructions within the viewport. Long commands scroll horizontally inside their code blocks.
 
 
 

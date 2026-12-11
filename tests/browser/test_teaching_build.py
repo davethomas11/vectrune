@@ -1,4 +1,5 @@
 """Build safety checks: new templates must not ship with the old locale router."""
+from hashlib import sha256
 from html import unescape
 from pathlib import Path
 import os
@@ -19,6 +20,77 @@ from release_metadata import GITHUB, release_archive, sync_release
 
 
 class TeachingBuildTests(unittest.TestCase):
+    def test_rune_web_html_can_share_runtime_without_changing_the_default(self):
+        root = Path(__file__).resolve().parents[2]
+        binary = Path(os.environ.get(
+            'VECTRUNE_BINARY',
+            str(root / 'target/debug' / ('vectrune.exe' if os.name == 'nt' else 'vectrune')),
+        )).resolve()
+        if not binary.is_file():
+            self.skipTest('Build Vectrune to check Rune-Web HTML exports')
+
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / 'assets/runtime'
+            prefix = '/guide/assets/runtime/'
+            counter = [str(binary), str(root / 'examples/beginner/counter.rune'), '-o', 'html']
+            forms = [str(binary), str(root / 'examples/rune-web/guide/forms.rune'), '-o', 'html']
+            flags = ['--runtime-dir', str(directory), '--runtime-url', prefix]
+            standalone = subprocess.check_output(counter, text=True, encoding='utf-8')
+            self.assertFalse(directory.exists())
+
+            first = subprocess.check_output([*counter, *flags], text=True, encoding='utf-8')
+            second = subprocess.check_output([*forms, *flags], text=True, encoding='utf-8')
+            asset, = directory.iterdir()
+            self.assertEqual(asset.name, f'rune-web.{sha256(asset.read_bytes()).hexdigest()}.js')
+            script_tag = f'<script src="{prefix}{asset.name}"></script>'
+            for html in (first, second):
+                self.assertEqual(html.count(script_tag), 1)
+                self.assertLess(html.index(script_tag), html.index('__RuneWeb.boot('))
+            self.assertNotIn(script_tag, standalone)
+            self.assertIn(asset.read_text(encoding='utf-8'), standalone)
+            self.assertNotIn(asset.read_text(encoding='utf-8'), first)
+
+            missing_url = subprocess.run([*counter, *flags[:2]], capture_output=True, text=True)
+            self.assertNotEqual(missing_url.returncode, 0)
+            self.assertIn('--runtime-url', missing_url.stderr)
+
+    def test_game_html_shares_engine_and_shell_bundles_only_when_requested(self):
+        root = Path(__file__).resolve().parents[2]
+        binary = Path(os.environ.get(
+            'VECTRUNE_BINARY',
+            str(root / 'target/debug' / ('vectrune.exe' if os.name == 'nt' else 'vectrune')),
+        )).resolve()
+        if not binary.is_file():
+            self.skipTest('Build Vectrune to check game HTML exports')
+
+        cases = (
+            ('star_viper/star_viper.rune', 'sprite2d', 'Sprite2D', False),
+            ('evergreen/evergreen.rune', 'sprite2d', 'Sprite2D', True),
+            ('monster_city/site_shell.rune', 'pixel', 'Pixel', True),
+            ('vect_breach/site_shell.rune', 'pixel-3d', 'Pixel3D', True),
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / 'runtime'
+            prefix = '/guide/assets/runtime/'
+            flags = ['--runtime-dir', str(directory), '--runtime-url', prefix]
+            for entry, engine, runtime, shell in cases:
+                with self.subTest(entry=entry):
+                    command = [str(binary), str(root / 'examples/games' / entry), '-o', 'html']
+                    standalone = subprocess.check_output(command)
+                    shared = subprocess.check_output([*command, *flags])
+                    asset, = directory.glob(f'rune-{engine}.*.js')
+                    code = asset.read_bytes()
+                    self.assertEqual(asset.name, f'rune-{engine}.{sha256(code).hexdigest()}.js')
+                    self.assertIn(code, standalone)
+                    self.assertNotIn(code, shared)
+                    script_tag = f'<script src="{prefix}{asset.name}"></script>'.encode()
+                    configure = f'__Rune{runtime}Runtime.configure('.encode()
+                    boot = f'__Rune{runtime}Runtime.boot('.encode()
+                    self.assertLess(shared.index(script_tag), shared.index(configure))
+                    self.assertLess(shared.index(configure), shared.index(boot))
+                    self.assertEqual(b'<script src="/guide/assets/runtime/rune-web.' in shared, shell)
+            self.assertEqual(len(list(directory.glob('*.js'))), 4)
+
     def test_addon_seo_uses_the_public_origin_and_hosting_prefix(self):
         route = "artifacts/authoring/native"
         origin = "https://docs.example.org"
@@ -216,6 +288,19 @@ class TeachingBuildTests(unittest.TestCase):
             with patch('build_site.subprocess.run', return_value=subprocess.CompletedProcess([], 0, f'vectrune {older_version}\n')):
                 with self.assertRaisesRegex(RuntimeError, f'requires Vectrune {re.escape(version)}'):
                     build_site(Path(folder) / 'site', Path(folder) / 'old-compiler')
+
+    def test_compiler_without_runtime_export_is_rejected_before_rendering(self):
+        version, _ = sync_release()
+        responses = [
+            subprocess.CompletedProcess([], 0, f'vectrune {version}\n'),
+            subprocess.CompletedProcess([], 0, 'Usage: vectrune [OPTIONS]'),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'site'
+            with patch('build_site.subprocess.run', side_effect=responses):
+                with self.assertRaisesRegex(RuntimeError, 'does not support shared Rune-Web runtime'):
+                    build_site(destination, Path(folder) / 'old-compiler')
+            self.assertFalse(destination.exists())
 
     def test_release_guard_rejects_a_stale_generated_site_module_and_wrong_tag(self):
         with tempfile.TemporaryDirectory() as folder:
