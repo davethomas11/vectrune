@@ -279,8 +279,11 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
             raise RuntimeError(f"{binary} did not compile {slug}'s @Controls profile. "
                                "Build the compiler from this checkout (omit --binary).")
         html = starfall_web_app(result.stdout, game) if slug == 'starfall' else result.stdout
-        html = html.replace('</head>', '<link rel="license" href="../license.txt">\n'
-                            '<link rel="stylesheet" href="../../game-controls.css?v=1"></head>', 1)
+        head, head_end, body = html.partition('</head>')
+        head = re.sub(r'''<link\b[^>]*\srel=["'](?:shortcut )?icon["'][^>]*>\s*''', '', head, flags=re.IGNORECASE)
+        html = (head + '<link rel="icon" type="image/png" href="../../rune-logo-small.png">\n'
+                '<link rel="license" href="../license.txt">\n'
+                '<link rel="stylesheet" href="../../game-controls.css?v=1">' + head_end + body)
         if slug in {'neon-circuit', 'marble-run', 'dog-walker'}:
             html = html.replace('</body>', '<script src="../../mobile-game-rotation.js?v=1"></script></body>', 1)
         (game / "index.html").write_text(html, encoding="utf-8")

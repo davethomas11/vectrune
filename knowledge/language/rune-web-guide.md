@@ -387,6 +387,9 @@ locale and lazy route at those same preview files. The previews load the same
 browser runtime as the site. Teaching pages share one compiled stylesheet per
 build and load a separate browser dictionary for each locale.
 
+Hosted games use the same small Vectrune browser-tab icon as the site header.
+Starfall keeps its larger Home Screen icon in its web app manifest.
+
 The guide and instructions are localized in English, Spanish and French. Canonical example code and its small demo UI remain in English so the displayed source matches the runnable files exactly.
 
 The teaching site's shared `WebExample` takes a single source bundle prop, for example `files="{sources ../../../examples/rune-web/tools/studio/rune_studio.rune}"`. The build-time `sources` directive follows the compiler's imports, including recursive directory imports, and embeds an array of `{path, code}` records. The entry file appears first, followed by imported files in path order. Paths resolve relative to the declaring Rune file. Missing files and import cycles fail the build with loader diagnostics. Only loaded Rune files are included; unrelated sibling files are excluded.

@@ -451,6 +451,10 @@ def check_hosting_prefix():
                 expect(page.locator('.example-preview[src^="/guide/assets/previews/"]')).to_have_count(1)
                 expect(page.frame_locator('.example-preview').get_by_label('Your name')).to_be_visible()
                 page.goto(base + '/assets/games/star-viper/index.html')
+                icon = page.locator('head link[rel="icon"]')
+                expect(icon).to_have_count(1)
+                assert icon.evaluate('(link) => link.href') == base + '/assets/rune-logo-small.png'
+                assert page.request.get(base + '/assets/rune-logo-small.png').ok
                 expect(page.locator('script[src^="/guide/assets/runtime/rune-sprite2d."]')).to_have_count(1)
                 expect(page.locator('html')).to_have_attribute('data-rune-game-state', 'ready')
                 browser.close()
