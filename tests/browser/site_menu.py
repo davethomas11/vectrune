@@ -6,7 +6,7 @@ def menu_link(page, selector, **filters):
     toggle = page.locator('.navigation-toggle')
     if toggle.is_visible() and toggle.get_attribute('aria-expanded') != 'true':
         toggle.click()
-    category = link.locator('xpath=ancestor::details[1]')
-    if category.get_attribute('open') is None:
-        category.locator('summary').click()
+    for section in link.locator('xpath=ancestor::details').all():
+        if section.get_attribute('open') is None:
+            section.locator(':scope > summary').click()
     return link

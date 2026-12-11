@@ -56,3 +56,4 @@ view:
         WalkthroughSection
         ExamplesSection
         WhatsNextSection
+        LearnNext route=learn label="{i18n.LearnPaths.title}"

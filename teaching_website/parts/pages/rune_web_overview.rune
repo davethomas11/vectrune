@@ -17,3 +17,4 @@ view:
                 code .code-block .language-bash "vectrune rune-web.rune\nvectrune rune-web.rune -o html > index.html"
             p .document-note "%i18n.WebGuide.note%"
         CounterExample
+        LearnNext route=web_components label="{i18n.RuneWebGuide.components_title}"

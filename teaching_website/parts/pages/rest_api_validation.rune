@@ -5,5 +5,7 @@ view:
             p .eyebrow "%i18n.Nav.rest%"
             h1 "%i18n.Tutorial.validation_title%"
             p "%i18n.Tutorial.validation_intro%"
-            
+            p .document-note "%i18n.Tutorial.validation_try%"
+
         SandboxSection code="{raw examples/rest_api_validation_example.rune}" show_output=true
+        LearnNext route=developer_testing label="{i18n.Developer.testing}"

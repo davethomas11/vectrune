@@ -608,6 +608,37 @@ Reference {
     load = "Cargar en el entorno"
 }
 
+LearnPaths {
+    title = "Aprende Vectrune"
+    intro = "Aprende la sintaxis, crea una aplicación web o una API pequeña, o elige un motor de juegos y abre un ejemplo funcional."
+    foundations = "Fundamentos"
+    foundations_intro = "Empieza con secciones, valores y registros. Luego descubre cómo Rune-Web organiza el texto de la interfaz en archivos por idioma."
+    web_and_api = "Aplicaciones web y API"
+    web_intro = "Ejecuta un endpoint REST y añade validación de datos o crea una interfaz reactiva con Rune. Las lecciones incluyen ejemplos que puedes ejecutar."
+    rest_lessons = "Lecciones de REST"
+    continue_title = "Sigue aprendiendo"
+    engines_title = "Motores de juegos"
+    engines_intro = "Elige un motor según lo que quieras dibujar y cómo deba ejecutarse el juego. Abre un juego para probarlo y consultar su código Rune."
+    engines_link = "Compara los motores"
+    engine_web = "Empieza aquí si quieres crear un juego pequeño para el navegador con vistas, estado y acciones. VectRaiders usa Rune-Web para la interfaz y el bucle del juego."
+    engine_pixel = "Usa un lienzo 2D de baja resolución para juegos arcade con mosaicos, colisiones y un bucle de juego de frecuencia fija. Monster City incluye controles y guardado de progreso."
+    engine_sprite = "Usa Sprite2D para animar sprites y crear salas con desplazamiento y mundos 2D. Empieza con el juego de disparos Star Viper y luego explora el mundo y la interfaz de Evergreen."
+    engine_3d = "Usa Pixel 3D para crear escenas iluminadas, vistas en primera persona o cámaras en movimiento. Marble Run muestra circuitos y física 3D, y Rune Crypt añade exploración y combate."
+    engine_ascii = "Crea juegos o animaciones para la terminal con caracteres, colores y controles de teclado. Ascii3D añade escenas en primera persona mediante trazado de rayos."
+    ascii_link = "Aprende ASCII Animator y Ascii3D"
+    engine_export_title = "Exporta un juego para el navegador"
+    engine_export = "Ejecuta este comando desde una copia del repositorio de Vectrune y abre el archivo resultante en el navegador. Para alojar varios juegos, consulta las opciones de entorno compartido en la referencia de la CLI."
+    engine_reference = "Referencia de motores de juegos"
+    experimental_title = "Tipos de aplicación experimentales"
+    experimental_intro = "Prueba estos compiladores en desarrollo desde una copia del repositorio. Las funciones y plataformas compatibles aún están evolucionando."
+    experimental_link = "Explora los proyectos experimentales"
+    vectormetal = "VectorMetal compila un subconjunto de Rune a código nativo. El perfil de consola se centra en operaciones con enteros. El perfil gráfico usa WGSL y una ventana nativa, y permite validar un ejemplo de shader antes de compilarlo."
+    vectormetal_link = "Lee la guía de VectorMetal"
+    tiny_rune = "Tiny Rune compila de antemano un subconjunto de aplicaciones REST en Rune. Comprueba primero que tu plataforma sea compatible con un servicio HTTP pequeño antes de crear un ejecutable autónomo o un contenedor."
+    tiny_link = "Lee la guía de Tiny Rune"
+    experiments_setup = "Lanza las comprobaciones desde la raíz del repositorio con una versión reciente de Vectrune. Tiny Rune también requiere Python 3.10 o posterior. Así puedes validar el código y la plataforma antes de compilar."
+}
+
 Guide {
     syntax = "Cómo leer la sintaxis"
     run_locally = "Ejecutar localmente"
@@ -624,7 +655,7 @@ RestGuide {
     syntax_2 = "@Route/GET /hello indica el método y la ruta. Usa POST, PUT, PATCH o DELETE para otros endpoints."
     syntax_3 = "run: contiene pasos ordenados. respond 200 envía un estado HTTP y datos; @Schema y validate permiten comprobar los datos recibidos."
     run = "Guarda este código como rest.rune, inicia el servidor y solicita /hello."
-    note = "Prueba el ejemplo de abajo en el navegador o usa los tutoriales GET, POST y validación del menú."
+    note = "Envía GET /hello y revisa la respuesta 200 y el mensaje JSON. En las siguientes lecciones de REST añadirás un cuerpo POST y validación."
 }
 
 GraphqlGuide {
@@ -636,6 +667,7 @@ GraphqlGuide {
     run = "Guarda el código como graphql.rune. Abre http://127.0.0.1:3000/ para el explorador GraphQL o envía operaciones POST a /graphql."
     note = "El código usa las formas nativas @Schema y @GraphQL. El entorno del navegador también entiende @Type, @Query y @Mutation; usa las formas anteriores para servidores nativos."
     operation = "Sintaxis de consultas y mutaciones"
+    try_operations = "Ejecuta la consulta para leer el saludo y luego la mutación con otro mensaje. Compara los campos seleccionados en las dos respuestas."
 }
 
 StaticGuide {
@@ -645,7 +677,7 @@ StaticGuide {
     syntax_2 = "root = public sirve el directorio public relativo al directorio de trabajo. Ejecuta el comando desde el directorio del proyecto."
     syntax_3 = "Una solicitud de directorio sirve su index.html. Crea public/index.html antes de iniciar el servidor."
     run = "Guarda la configuración como static.rune junto a una carpeta public con index.html y abre http://127.0.0.1:3000/."
-    note = "Para publicar Rune-Web como archivos estáticos, exporta primero la página con -o html y copia los archivos referenciados al directorio de salida."
+    note = "Usa este servidor de archivos para probar un HTML exportado desde Rune-Web. Si exportas con un entorno compartido, coloca el JavaScript en la misma carpeta public, en las URL que usa el HTML."
 }
 
 SocketGuide {
@@ -655,7 +687,7 @@ SocketGuide {
     syntax_2 = "on_connect:, on_message: y on_disconnect: contienen los pasos de cada evento. El mensaje recibido está disponible en body."
     syntax_3 = "ws.broadcast /chat body envía el mensaje a todos los clientes conectados a /chat. Usa ws.send para una sola conexión."
     run = "Guarda el código como websocket.rune y conecta un cliente a ws://127.0.0.1:3000/chat. Abre dos clientes para probar la difusión."
-    note = "Este ejemplo necesita el servidor nativo. WebSocket no es un tipo @App independiente y el entorno del navegador no ejecuta hooks de sockets nativos."
+    note = "Abre la conexión en dos pestañas del navegador. Envía un mensaje desde una y comprueba que llega a ambas. Usa un cliente local para probar los eventos del servidor."
 }
 
 WebGuide {
@@ -665,7 +697,7 @@ WebGuide {
     syntax_2 = "@Logic/counter define estado y acciones. La página lo selecciona con logic = counter; click=increment() llama a la acción."
     syntax_3 = "@Page/home contiene un árbol view: donde la indentación anida elementos. @Style/site aporta reglas; las vistas reutilizables usan @Component/Name."
     run = "Guarda el archivo como rune-web.rune. Ejecuta el servidor o exporta la página con -o html."
-    note = "El contador de abajo se compila desde el ejemplo del repositorio. Abre su código para ver una interfaz completa con estilos y acciones."
+    note = "Pulsa Increase en el contador y observa cómo cambia el título. Abre el código para seguir el evento desde el botón hasta la acción y el estado que se muestra."
 }
 
 Localization {
@@ -684,10 +716,13 @@ Localization {
 Tutorial {
     get_title = "Gestionar solicitudes GET"
     get_intro = "Declara una ruta GET y devuelve datos con respond. Elige un endpoint de abajo y envía una solicitud para probarlo."
+    get_try = "Envía GET /users y comprueba que recibes HTTP 200 y dos registros. Cambia un nombre en el código, aplica los cambios y repite la solicitud."
     post_title = "Gestionar solicitudes POST"
     post_intro = "Usa @Schema y expect para describir los campos recibidos. Analiza el cuerpo JSON, valídalo y responde con el estado 201."
+    post_try = "Envía POST /users con un nombre y un rol. Comprueba que recibes HTTP 201 y el nuevo registro. Luego quita role del cuerpo JSON y repite la solicitud para ver la respuesta de validación."
     validation_title = "Validación y esquemas"
     validation_intro = "Valida el cuerpo JSON con @Schema y comprueba las reglas con expresiones validate. Prueba un precio negativo para ver un error."
+    validation_try = "Envía POST /products con un título y un precio positivo. Repite con un precio negativo para poner a prueba la regla de negocio y con un texto para poner a prueba el esquema."
 }
 
 BuiltinSummary {

@@ -18,6 +18,8 @@ view:
             p .document-note "%i18n.GraphqlGuide.note%"
         section .card:
             h3 "%i18n.GraphqlGuide.operation%"
+            p "%i18n.GraphqlGuide.try_operations%"
             pre:
                 code .code-block .language-graphql "{raw ../../content/applications/operations.graphql}"
         SandboxSection code="{raw ../../content/applications/graphql.rune}" show_output=true mode=graphql
+        LearnNext route=api-studio label="{i18n.ApiStudio.title}"

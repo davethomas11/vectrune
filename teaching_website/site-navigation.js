@@ -186,6 +186,12 @@
         language.querySelector('summary').focus();
         return;
       }
+      const disclosure = document.activeElement?.closest('.menu-category[open] .nav-disclosure[open]');
+      if (disclosure) {
+        disclosure.open = false;
+        disclosure.querySelector('summary').focus({ preventScroll: true });
+        return;
+      }
       const category = closeCategory();
       if (category) {
         category.querySelector('summary').focus({ preventScroll: true });

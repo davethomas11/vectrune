@@ -8,6 +8,21 @@ title = Learn Vectrune — Declarative Full-Stack Language & Reactive Web
 description = Master Vectrune: A single unified language for type-safe microservices, reactive Rune-Web frontends, retro arcade games, and dynamic AI workflows.
 image = /assets/rune-logo.png
 
+@SEO/learn
+title = %i18n.LearnPaths.title% — Vectrune
+description = %i18n.LearnPaths.intro%
+image = /assets/rune-logo.png
+
+@SEO/game-engines
+title = %i18n.LearnPaths.engines_title% — Vectrune
+description = %i18n.LearnPaths.engines_intro%
+image = /assets/rune-logo.png
+
+@SEO/experimental
+title = %i18n.LearnPaths.experimental_title% — Vectrune
+description = %i18n.LearnPaths.experimental_intro%
+image = /assets/rune-logo.png
+
 @SEO/rune-crypt
 title = %i18n.RuneCrypt.title% — Vectrune
 description = %i18n.RuneCrypt.description%

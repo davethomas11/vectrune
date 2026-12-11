@@ -1,0 +1,97 @@
+@Component/LearnLink
+props: [route, label]
+view:
+    a .content-link href="{i18n.Common.base_path}{route}/" data-route-link=true click="navigate('{route}')" "{label}"
+
+@Component/LearnNext
+props: [route, label]
+view:
+    nav .learn-next aria-label="%i18n.LearnPaths.continue_title%":
+        span "%i18n.LearnPaths.continue_title%"
+        LearnLink route="{route}" label="{label}"
+
+@Component/LearnHomePage
+view:
+    div .page .application-guide:
+        div .section-heading:
+            h1 "%i18n.LearnPaths.title%"
+            p .lead "%i18n.LearnPaths.intro%"
+        div .learn-path-grid:
+            article .card:
+                h2 "%i18n.LearnPaths.foundations%"
+                p "%i18n.LearnPaths.foundations_intro%"
+                div .learn-path-links:
+                    LearnLink route=documents label="{i18n.DocumentSyntax.nav}"
+                    LearnLink route=localization label="{i18n.Localization.title}"
+            article .card:
+                h2 "%i18n.LearnPaths.web_and_api%"
+                p "%i18n.LearnPaths.web_intro%"
+                div .learn-path-links:
+                    LearnLink route=rest label="{i18n.RestGuide.title}"
+                    LearnLink route=rune_web label="{i18n.WebGuide.title}"
+            article .card:
+                h2 "%i18n.LearnPaths.engines_title%"
+                p "%i18n.LearnPaths.engines_intro%"
+                LearnLink route=game-engines label="{i18n.LearnPaths.engines_link}"
+            article .card:
+                h2 "%i18n.LearnPaths.experimental_title%"
+                p "%i18n.LearnPaths.experimental_intro%"
+                LearnLink route=experimental label="{i18n.LearnPaths.experimental_link}"
+
+@Component/GameEnginesGuide
+view:
+    div .page .application-guide:
+        div .section-heading:
+            h1 "%i18n.LearnPaths.engines_title%"
+            p .lead "%i18n.LearnPaths.engines_intro%"
+        div .learn-path-grid:
+            article .card:
+                h2 "Rune-Web"
+                p "%i18n.LearnPaths.engine_web%"
+                div .learn-path-links:
+                    LearnLink route=games label="{i18n.Nav.vectraiders}"
+                    LearnLink route=web_actions label="{i18n.RuneWebGuide.actions_title}"
+            article .card:
+                h2 "Pixel 2D"
+                p "%i18n.LearnPaths.engine_pixel%"
+                LearnLink route=monster-city label="{i18n.Nav.monster_city}"
+            article .card:
+                h2 "Sprite2D"
+                p "%i18n.LearnPaths.engine_sprite%"
+                div .learn-path-links:
+                    LearnLink route=star-viper label="{i18n.StarViper.title}"
+                    LearnLink route=evergreen label="{i18n.Evergreen.title}"
+            article .card:
+                h2 "Pixel 3D"
+                p "%i18n.LearnPaths.engine_3d%"
+                div .learn-path-links:
+                    LearnLink route=marble-run label="{i18n.MarbleRun.title}"
+                    LearnLink route=rune-crypt label="{i18n.RuneCrypt.title}"
+            article .card:
+                h2 "ASCII Animator"
+                p "%i18n.LearnPaths.engine_ascii%"
+                a .content-link href="{i18n.Common.base_path}docs/ascii-animator/" "%i18n.LearnPaths.ascii_link%"
+        section .card:
+            h2 "%i18n.LearnPaths.engine_export_title%"
+            p "%i18n.LearnPaths.engine_export%"
+            CommandBlock code="vectrune examples/games/star_viper/star_viper.rune -o html > star-viper.html"
+            a .content-link href="{i18n.Common.base_path}docs/library/games/" "%i18n.LearnPaths.engine_reference%"
+
+@Component/ExperimentalGuide
+view:
+    div .page .application-guide:
+        div .section-heading:
+            h1 "%i18n.LearnPaths.experimental_title%"
+            p .lead "%i18n.LearnPaths.experimental_intro%"
+        div .learn-path-grid:
+            article .card:
+                h2 "VectorMetal"
+                p "%i18n.LearnPaths.vectormetal%"
+                CommandBlock code="vectrune vectormetal check examples/vectormetal/graphics/triangle.rune"
+                a .content-link href=https://github.com/davethomas11/vectrune/blob/main/knowledge/runtime/vectormetal.md "%i18n.LearnPaths.vectormetal_link%"
+            article .card:
+                h2 "Tiny Rune"
+                p "%i18n.LearnPaths.tiny_rune%"
+                CommandBlock code="vectrune tiny check runtime/tiny-rune/examples/greeting.rune"
+                a .content-link href=https://github.com/davethomas11/vectrune/blob/main/knowledge/runtime/tiny-rest.md "%i18n.LearnPaths.tiny_link%"
+        p .document-note "%i18n.LearnPaths.experiments_setup%"

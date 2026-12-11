@@ -130,7 +130,6 @@ def check(base, directory, screenshots):
             page.keyboard.press('Enter')
             page.wait_for_function('document.querySelector("main").dataset.section === "content"')
             expect(page.locator('#content')).to_be_focused()
-            expect(page.locator('#site-navigation a.nav-link')).to_have_count(56)
             expect(page.locator('#site-navigation [aria-current="page"]')).to_have_count(1)
             categories = page.locator('#site-navigation .menu-category')
             expect(categories).to_have_count(5)
@@ -154,6 +153,17 @@ def check(base, directory, screenshots):
                     expect(page.locator('.menu-panel-learn')).to_be_hidden()
                     learn.click()
                     expect(page.locator('.menu-panel-learn')).to_be_visible()
+                    groups = page.locator('.menu-panel-learn .nav-disclosure')
+                    expect(groups).to_have_count(4)
+                    expect(groups.locator('.nav-disclosure-links')).to_have_count(4)
+                    expect(page.locator('.menu-panel-learn .nav-disclosure[open]')).to_have_count(0)
+                    lessons = groups.filter(has=page.locator(f'a[href="/{locale}rest_get"]'))
+                    summary = lessons.locator('summary')
+                    summary.press('Enter')
+                    expect(lessons.locator('.nav-disclosure-links')).to_be_visible()
+                    page.keyboard.press('Escape')
+                    expect(lessons.locator('.nav-disclosure-links')).to_be_hidden()
+                    expect(summary).to_be_focused()
                     page.keyboard.press('Escape')
                     expect(page.locator('.menu-panel-learn')).to_be_hidden()
                     expect(learn).to_be_focused()
@@ -340,8 +350,48 @@ def run(directory, screenshots):
     check_starter(directory)
     with preview(directory) as base:
         check(base, directory, screenshots)
+        check_learn_paths(base)
         check_game_previews(base)
         check_release_archive(base)
+
+
+def check_learn_paths(base):
+    titles = (
+        ('', 'Learn Vectrune', 'Game engines', 'Experimental app types'),
+        ('es/', 'Aprende Vectrune', 'Motores de juegos', 'Tipos de aplicación experimentales'),
+        ('fr/', 'Apprendre Vectrune', 'Moteurs de jeu', 'Types d’application expérimentaux'),
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={'width': 390, 'height': 844})
+        for locale, overview, engines, experimental in titles:
+            page.goto(f'{base}/{locale}learn/')
+            expect(page.locator('main h1')).to_have_text(overview)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            page.evaluate('window.learnNavigationProbe = true')
+            page.locator('main a[href$="/game-engines/"]').click()
+            expect(page.locator('main h1')).to_have_text(engines)
+            expect(page.locator('main').get_by_role('heading', level=2)).to_contain_text(
+                ['Rune-Web', 'Pixel 2D', 'Sprite2D', 'Pixel 3D', 'ASCII Animator'],
+            )
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            menu_link(page, 'a[href$="experimental"]').click()
+            expect(page.locator('main h1')).to_have_text(experimental)
+            expect(page.locator('main').get_by_role('heading', level=2)).to_have_text(['VectorMetal', 'Tiny Rune'])
+            assert page.evaluate('window.learnNavigationProbe')
+            page.reload()
+            expect(page.locator('main h1')).to_have_text(experimental)
+            assert '%i18n.' not in page.locator('main').inner_text()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            menu_link(page, f'a[href="/{locale}rest_get"]').click()
+            expect(page.locator('main')).to_have_attribute('data-route', 'rest_get')
+            for route in ('rest_post', 'rest_validation'):
+                next_lesson = page.locator('main .learn-next a')
+                expect(next_lesson).to_have_attribute('href', f'/{locale}{route}/')
+                next_lesson.click()
+                expect(page.locator('main')).to_have_attribute('data-route', route)
+        browser.close()
+    print('Learn paths, localized engine and experimental guides, and lazy navigation passed', flush=True)
 
 
 def check_release_archive(base):

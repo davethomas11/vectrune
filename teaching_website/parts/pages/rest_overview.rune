@@ -17,3 +17,4 @@ view:
                 code .code-block .language-bash "vectrune rest.rune\ncurl http://127.0.0.1:3000/hello"
             p .document-note "%i18n.RestGuide.note%"
         SandboxSection code="{raw ../../content/applications/rest.rune}" show_output=true
+        LearnNext route=rest_get label="{i18n.Tutorial.get_title}"

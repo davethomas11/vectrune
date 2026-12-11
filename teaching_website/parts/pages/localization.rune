@@ -19,3 +19,4 @@ view:
             h3 "%i18n.Localization.contribute_title%"
             p "%i18n.Localization.contribute%"
             a .secondary-cta href=https://github.com/davethomas11/vectrune/tree/main/teaching_website/parts/i18n target=_blank rel="noopener noreferrer" "%i18n.Common.translation_source%"
+        LearnNext route=web_components label="{i18n.RuneWebGuide.components_title}"

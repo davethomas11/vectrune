@@ -13,6 +13,6 @@ view:
                 li "%i18n.StaticGuide.syntax_3%"
             h3 "%i18n.Guide.run_locally%"
             p "%i18n.StaticGuide.run%"
-            pre:
-                code .code-block .language-bash "vectrune static.rune"
+            CommandBlock code="mkdir -p public\nprintf '%s' '<h1>Hello from Vectrune</h1>' > public/index.html\nvectrune static.rune"
             p .document-note "%i18n.StaticGuide.note%"
+        LearnNext route=rune_web label="{i18n.WebGuide.title}"

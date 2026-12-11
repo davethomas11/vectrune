@@ -599,6 +599,14 @@
               "label": "Rune-Web frontend guide"
             },
             {
+              "route": "game-engines",
+              "label": "Choose a game engine"
+            },
+            {
+              "route": "experimental",
+              "label": "Experimental app types"
+            },
+            {
               "route": "static",
               "label": "Static hosting"
             },

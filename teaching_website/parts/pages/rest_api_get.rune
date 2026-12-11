@@ -5,5 +5,7 @@ view:
             p .eyebrow "%i18n.Nav.rest%"
             h1 "%i18n.Tutorial.get_title%"
             p "%i18n.Tutorial.get_intro%"
-            
+            p .document-note "%i18n.Tutorial.get_try%"
+
         SandboxSection code="{raw examples/rest_api_get_example.rune}" show_output=true
+        LearnNext route=rest_post label="{i18n.Tutorial.post_title}"

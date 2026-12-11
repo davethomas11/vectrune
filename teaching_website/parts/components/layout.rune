@@ -19,6 +19,9 @@ view:
             main #content .content-area tabindex=-1 data-route="{activePage}" data-section="{activeSection}":
                 match activePage:
                     "home"            -> HomeContent
+                    "learn"           -> LearnHomePage
+                    "game-engines"    -> GameEnginesGuide
+                    "experimental"    -> ExperimentalGuide
                     "documents"       -> DocumentSyntaxPage
                     "localization"    -> LocalizationPage
                     "rest"            -> RestOverviewPage

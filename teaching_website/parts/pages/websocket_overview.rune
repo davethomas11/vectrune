@@ -16,3 +16,4 @@ view:
             pre:
                 code .code-block .language-bash "vectrune websocket.rune"
             p .document-note "%i18n.SocketGuide.note%"
+        LearnNext route=rune_web label="{i18n.WebGuide.title}"

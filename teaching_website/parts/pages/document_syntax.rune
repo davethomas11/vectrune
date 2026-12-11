@@ -59,6 +59,7 @@ view:
             pre:
                 code .code-block .language-bash "vectrune notes.rune -o json\nvectrune notes.rune -o yaml\nvectrune notes.rune -o xml"
             a .content-link href=#app click="openExample('skaters')" "%i18n.DocumentSyntax.next_link%"
+        LearnNext route=rest label="{i18n.RestGuide.title}"
 
 @Component/DocumentSyntaxSample
 props: [source, output]

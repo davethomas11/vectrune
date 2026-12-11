@@ -366,6 +366,39 @@ rules:
 
     .menu-panel-inner.menu-panel-learn:
         grid-template-columns = repeat(4, minmax(0, 1fr))
+        gap = 0.75rem
+
+    .learn-menu-links:
+        grid-column = 1 / -1
+        display = flex
+        flex-wrap = wrap
+        gap = 0.35rem
+
+    .learn-menu-links .nav-link:
+        width = auto
+        font-weight = 700
+
+    .nav-disclosure:
+        min-width = 0
+        border = 1px solid {border}
+        border-radius = 10px
+
+    .nav-disclosure > summary:
+        min-height = 44px
+        padding = 0.65rem 0.8rem
+        color = {brand-dark}
+        font-weight = 700
+        cursor = pointer
+
+    .nav-disclosure > summary:hover, .nav-disclosure[open] > summary:
+        background = {panel}
+
+    .nav-disclosure > summary:focus-visible:
+        outline = 2px solid {brand}
+        outline-offset = 2px
+
+    .nav-disclosure-links:
+        padding = 0 0.25rem 0.25rem
 
     .menu-panel-inner.menu-panel-tools:
         grid-template-columns = repeat(4, minmax(0, 1fr))
@@ -989,6 +1022,27 @@ rules:
 
     .page > section:
         margin-bottom = 2.5rem
+
+    .learn-path-grid:
+        display = grid
+        grid-template-columns = repeat(auto-fit, minmax(min(260px, 100%), 1fr))
+        gap = 1rem
+        margin-bottom = 1.5rem
+
+    .learn-path-grid > .card:
+        min-width = 0
+        margin = 0
+
+    .learn-path-links, .learn-next:
+        display = flex
+        align-items = baseline
+        flex-wrap = wrap
+        gap = 0.5rem 1rem
+
+    .learn-next:
+        margin = 1.25rem 0
+        padding = 0.8rem 0
+        border-top = 1px solid {border}
 
     .document-toc:
         display = flex

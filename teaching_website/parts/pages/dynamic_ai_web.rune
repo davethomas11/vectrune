@@ -28,3 +28,4 @@ view:
             p "%i18n.DynamicAi.demos_body%"
             pre:
                 code .code-block .language-bash "cargo run -- examples/rune-web/dynamic_ai_web_codex.rune --watch\n# or\ncargo run -- examples/rune-web/dynamic_ai_web_copilot.rune --watch"
+        LearnNext route=rest label="{i18n.RestGuide.title}"

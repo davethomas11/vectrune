@@ -608,6 +608,37 @@ Reference {
     load = "Load into sandbox"
 }
 
+LearnPaths {
+    title = "Learn Vectrune"
+    intro = "Read the syntax, build a small web app or API, or pick a game engine and open a working example."
+    foundations = "Foundations"
+    foundations_intro = "Start with sections, values, and records. Then see how Rune-Web keeps interface text in separate locale bundles."
+    web_and_api = "Web and API applications"
+    web_intro = "Run a REST endpoint, then add input validation or build a reactive interface from Rune. The lessons include runnable examples."
+    rest_lessons = "REST lessons"
+    continue_title = "Continue learning"
+    engines_title = "Game engines"
+    engines_intro = "Choose an engine by what you want to draw and how the game should run. Open a game to play it and inspect its Rune source."
+    engines_link = "Compare the engines"
+    engine_web = "Start here for a small browser game built from views, state, and actions. VectRaiders uses Rune-Web for its interface and game loop."
+    engine_pixel = "Use a 2D pixel canvas for low-resolution arcade games with tiles, collisions, and a fixed game loop. Monster City is a complete example with controls and save progress."
+    engine_sprite = "Use Sprite2D for sprite animation, scrolling rooms, and 2D worlds. Start with Star Viper’s arcade shooter, then explore Evergreen’s larger world and game UI."
+    engine_3d = "Use Pixel 3D for lit scenes, first-person views, or a moving camera. Marble Run shows 3D courses and physics, while Rune Crypt adds exploration and combat."
+    engine_ascii = "Build terminal games or animations with characters, colors, and keyboard input. Ascii3D adds first-person raycasting for terminal scenes."
+    ascii_link = "Learn ASCII Animator and Ascii3D"
+    engine_export_title = "Export a browser game"
+    engine_export = "Run this command from a Vectrune checkout and open the resulting file in your browser. For a hosted collection, use the shared runtime options in the CLI reference."
+    engine_reference = "Game engine reference"
+    experimental_title = "Experimental app types"
+    experimental_intro = "Try these early compiler projects from a source checkout. Their supported features and build targets are still evolving."
+    experimental_link = "Explore the experiments"
+    vectormetal = "VectorMetal compiles a restricted Rune program into native code. The console profile targets integer workloads. A separate graphics profile uses WGSL and a native window, so you can validate a shader example before building it."
+    vectormetal_link = "Read the VectorMetal guide"
+    tiny_rune = "Tiny Rune compiles a supported subset of Rune REST apps ahead of time. Start by checking a small HTTP service against your target before building a standalone executable or a container."
+    tiny_link = "Read the Tiny Rune guide"
+    experiments_setup = "Run the checks from the repository root with a current Vectrune build. Tiny Rune also needs Python 3.10 or newer. The checks validate source and target compatibility before a build."
+}
+
 Guide {
     syntax = "Reading the syntax"
     run_locally = "Run locally"
@@ -624,7 +655,7 @@ RestGuide {
     syntax_2 = "@Route/GET /hello names a method and path. Use POST, PUT, PATCH, or DELETE for other endpoints."
     syntax_3 = "run: contains ordered steps. respond 200 sends an HTTP status and payload; @Schema and validate can check incoming data."
     run = "Save this source as rest.rune, start the server, then request /hello."
-    note = "Try the example below in the browser, or use the GET, POST, and validation tutorials in the sidebar."
+    note = "Send GET /hello and inspect the 200 response and its JSON message. The REST lessons then add a POST body and validation."
 }
 
 GraphqlGuide {
@@ -636,6 +667,7 @@ GraphqlGuide {
     run = "Save this source as graphql.rune. Open http://127.0.0.1:3000/ for the native GraphQL playground, or POST operations to /graphql."
     note = "The source uses the native @Schema and @GraphQL forms. The browser sandbox also understands @Type, @Query, and @Mutation shorthand; use the forms above for native servers."
     operation = "Query and mutation syntax"
+    try_operations = "Run the query to read the greeting, then run the mutation with a different message. Compare the selected fields in the two responses."
 }
 
 StaticGuide {
@@ -645,7 +677,7 @@ StaticGuide {
     syntax_2 = "root = public serves the public directory relative to the working directory. Run the command from the project directory."
     syntax_3 = "A directory request serves its index.html. Put public/index.html in place before starting the server."
     run = "Save the config as static.rune beside a public folder containing index.html, then open http://127.0.0.1:3000/."
-    note = "To publish Rune-Web as static files, first export the page with -o html and copy its referenced assets into your output directory."
+    note = "Use this file server to preview a Rune-Web HTML export. If you export with shared runtimes, place the JavaScript under the same public folder at the URLs referenced by the HTML."
 }
 
 SocketGuide {
@@ -655,7 +687,7 @@ SocketGuide {
     syntax_2 = "on_connect:, on_message:, and on_disconnect: contain the steps for each event. The received message is available as body."
     syntax_3 = "ws.broadcast /chat body sends the message to every connected client on /chat. Use ws.send when targeting a single connection."
     run = "Save this source as websocket.rune and connect a WebSocket client to ws://127.0.0.1:3000/chat. Open two clients to try broadcasting."
-    note = "This example needs the native server. WebSocket is not a standalone @App type, and the browser sandbox does not run native socket hooks."
+    note = "Open the connection in two browser tabs. Send a message from one tab and look for the broadcast in both. Use a local client to exercise the server hooks."
 }
 
 WebGuide {
@@ -665,7 +697,7 @@ WebGuide {
     syntax_2 = "@Logic/counter defines state and actions. The page selects it with logic = counter; click=increment() calls the action."
     syntax_3 = "@Page/home contains a view: tree, where indentation nests elements. @Style/site supplies rules; reusable views use @Component/Name."
     run = "Save as rune-web.rune. Run the server, or export a self-contained page with -o html."
-    note = "The counter below is compiled from the repository example. Expand its source to see a complete UI with styles and actions."
+    note = "Click Increase in the counter and see the heading update. Open the source to follow the event from the button to the action and the rendered state."
 }
 
 Localization {
@@ -684,10 +716,13 @@ Localization {
 Tutorial {
     get_title = "Handling GET requests"
     get_intro = "Declare a GET route and return structured data with respond. Choose an endpoint below and send a request to test it."
+    get_try = "Send GET /users and look for HTTP 200 and two user records. Change one name in the source, apply the code, and send the same request again."
     post_title = "Handling POST requests"
     post_intro = "Use @Schema and expect to describe incoming fields. Parse the JSON body, validate it, and respond with a 201 status."
+    post_try = "Send POST /users with a name and a role. Check for HTTP 201 and the new record, then remove role from the JSON body and send it again to see the validation response."
     validation_title = "Validation and schemas"
     validation_intro = "Validate the shape of a JSON body against @Schema, then check business rules with validate expressions. Try a negative price to see an error."
+    validation_try = "Send POST /products with a title and a positive price. Repeat with a negative price to exercise the business rule, then try a text value to exercise the schema."
 }
 
 BuiltinSummary {
