@@ -18,6 +18,27 @@ Common entrypoints include:
 
 `vectrune tiny check app.rune` checks the Tiny Rune compiler profile. `vectrune tiny build app.rune` writes a Docker context with a Linux executable, a macOS executable with `--target macos`, a Windows x64 executable with `--target windows`, or an ARM64 QEMU kernel with `--target kernel`. Both commands default to Linux ARM64. Use `--arch native` to select the CPU architecture of the running Vectrune binary and `-o DIR` to set the build output directory. See [Tiny Rune](tiny-rest.md) for build commands and the supported profile.
 
+## VectorMetal
+
+`vectrune vectormetal check app.rune` validates the experimental portable
+integer instruction profile. `vectrune vectormetal build app.rune --arch
+x86_64 -o app` compiles a Linux executable using an external cross C compiler.
+Use `--target macos` to build a macOS executable with Clang and the macOS SDK.
+For either target, `--arch arm64` selects ARM64; `--arch x86_64` selects Intel.
+Linux remains the default target. See [VectorMetal](vectormetal.md) for
+semantics, toolchain requirements, and a runnable example.
+
+Documents with `@Window` select the experimental GPU graphics profile:
+`vectrune vectormetal build examples/vectormetal/graphics/starfield.rune
+--target macos --arch arm64 -o starfield`. Graphics builds require Cargo and the
+selected Rust target/platform SDK, not `--cc`; `check` validates their
+declarations and WGSL without a GPU. See [GPU graphics](vectormetal-graphics.md).
+
+Both build profiles report stages on stderr using the AI thinking spinner,
+including compilation/linking and (for graphics) waiting for the cache lock.
+When animation is unavailable, plain messages replace the spinner. Compiler
+diagnostics are preserved; stdout still ends with `Built OUTPUT` on success.
+
 ## Editor workflow
 
 Install syntax highlighting for `.rune` documents and

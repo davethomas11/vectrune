@@ -1,0 +1,13 @@
+@App
+type = vectormetal
+
+@Program
+run:
+    let count = 1
+    let total = 0
+    label loop
+    add total count
+    add count 1
+    when count <= 10 jump loop
+    print total
+    exit 0

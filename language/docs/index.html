@@ -221,6 +221,7 @@
                             <li><a href="#sam">sam</a></li>
                             <li><a href="#repl">repl</a></li>
                             <li><a href="#ascii-animator">ASCII Animator</a></li>
+                            <li><a href="#vectormetal">VectorMetal</a></li>
                         </ul>
                     </li>
                 </ul>
@@ -593,6 +594,15 @@ vectrune ascii run examples/ascii/observatory.rune --plain --frames 30</code></p
         <ul>
             <li><strong><code>--log-level &lt;LEVEL&gt;</code></strong>: Sets the log level for the REPL session (debug, info, warn, error).</li>
         </ul>
+
+        <h4 id="vectormetal">VectorMetal (experimental)</h4>
+        <p>Builds show stage progress on stderr with the same animated spinner as the CLI's AI thinking indicator, including native compilation and linking. Redirected output uses plain progress messages instead.</p>
+        <p>VectorMetal compiles portable unsigned integer instructions to Linux or macOS x86-64 or ARM64 executables via an external optimizing C compiler and target SDK or sysroot. Declare initial values in <code>@Variables</code> and use <code>if</code>/<code>else</code>, <code>while</code>, arithmetic and bitwise instructions. Linux is the default; macOS builds use Clang and the macOS SDK. It is not direct assembly. See <code>knowledge/runtime/vectormetal.md</code> for the instruction set, precise semantics and toolchain requirements.</p>
+        <pre><code>vectrune vectormetal check examples/vectormetal/sum.rune
+vectrune vectormetal build examples/vectormetal/sum.rune --target macos --arch arm64 -o sum</code></pre>
+        <p>The experimental GPU graphics profile uses <code>@Window</code>, <code>@Buffer</code>, <code>@Shader</code>, <code>@Pipeline</code> and <code>@Pass/frame</code>. It builds a standalone wgpu/winit host through Cargo; shader bodies currently use WGSL. The starfield example has GPU particle simulation, a procedural nebula and glowing stars. See <code>knowledge/runtime/vectormetal-graphics.md</code> for platform requirements and limits.</p>
+        <pre><code>vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield
+./starfield</code></pre>
 
         <h2 id="examples">4. Examples</h2>
         <p>Vectrune's power is best understood through practical examples. These demonstrate how to leverage its language features, built-in modules, and application development capabilities.</p>

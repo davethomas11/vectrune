@@ -1,0 +1,142 @@
+@App
+type = vectormetal
+
+@Window
+title = VectorMetal - Through the Veil
+width = 1280
+height = 720
+
+@Buffer/stars
+count = 24000
+fields:
+    position = vec4f
+
+@Shader/Simulation
+code:
+    fn hash(value: u32) -> f32 {
+        var x = value;
+        x = (x ^ (x >> 16u)) * 2246822519u;
+        x = (x ^ (x >> 13u)) * 3266489917u;
+        return f32(x ^ (x >> 16u)) / 4294967295.0;
+    }
+    @compute @workgroup_size(64)
+    fn update(@builtin(global_invocation_id) id: vec3u) {
+        if id.x >= stars_count { return; }
+        let seed = id.x * 17u + 1u;
+        var p = stars[id.x].position;
+        if frame.index == 0u {
+            p = vec4f((hash(seed) - 0.5) * 90.0, (hash(seed + 1u) - 0.5) * 60.0, hash(seed + 2u) * 100.0 + 1.0, hash(seed + 3u));
+        }
+        let speed = mix(5.0, 38.0, f32(frame.pressed)) + 2.0 * sin(frame.time * 0.23);
+        p.z -= frame.delta * speed;
+        if p.z < 0.7 { p.z += 100.0; }
+        stars[id.x].position = p;
+    }
+
+@Shader/Nebula
+code:
+    struct Vertex {
+        @builtin(position) position: vec4f,
+        @location(0) uv: vec2f,
+    }
+    fn hash2(p: vec2f) -> f32 {
+        return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+    }
+    fn noise(p: vec2f) -> f32 {
+        let i = floor(p);
+        let f = fract(p);
+        let u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash2(i), hash2(i + vec2f(1.0, 0.0)), u.x), mix(hash2(i + vec2f(0.0, 1.0)), hash2(i + vec2f(1.0, 1.0)), u.x), u.y);
+    }
+    fn cloud(p: vec2f) -> f32 {
+        var q = p;
+        var amplitude = 0.5;
+        var value = 0.0;
+        for (var i = 0; i < 5; i += 1) {
+            value += noise(q) * amplitude;
+            q = vec2f(q.x * 1.6 - q.y * 1.2, q.x * 1.2 + q.y * 1.6) + 7.3;
+            amplitude *= 0.5;
+        }
+        return value;
+    }
+    @vertex fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
+        let positions = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+        var result: Vertex;
+        result.position = vec4f(positions[index], 0.0, 1.0);
+        result.uv = positions[index];
+        return result;
+    }
+    @fragment fn fs_main(vertex: Vertex) -> @location(0) vec4f {
+        let uv = vertex.uv * vec2f(frame.resolution.x / frame.resolution.y, 1.0);
+        let drift = vec2f(frame.time * 0.006, -frame.time * 0.003);
+        let warp = cloud(uv * 1.5 + drift);
+        let density = cloud(uv * 2.1 + vec2f(warp * 2.4) + drift);
+        let band = exp(-pow((uv.y + sin(uv.x * 0.9) * 0.45) * 1.8, 2.0));
+        let filaments = pow(max(density - 0.27, 0.0), 2.4) * band;
+        let palette = mix(vec3f(0.06, 0.15, 0.65), vec3f(0.65, 0.08, 0.32), smoothstep(-1.4, 1.5, uv.x + warp));
+        var color = vec3f(0.0008, 0.0015, 0.006) + palette * filaments * 1.6;
+        let dust = smoothstep(0.48, 0.74, cloud(uv * 3.4 + vec2f(9.0, 4.0)));
+        color *= 1.0 - dust * 0.7;
+        let halo = exp(-length(uv - vec2f(-0.65, 0.12)) * 2.8);
+        color += vec3f(0.015, 0.035, 0.07) * halo;
+        let vignette = clamp(1.0 - dot(vertex.uv, vertex.uv) * 0.23, 0.15, 1.0);
+        return vec4f(color * vignette, 1.0);
+    }
+
+@Shader/Starlight
+code:
+    struct Vertex {
+        @builtin(position) position: vec4f,
+        @location(0) uv: vec2f,
+        @location(1) color: vec3f,
+        @location(2) brightness: f32,
+    }
+    @vertex fn vs_main(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> Vertex {
+        let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
+        let p = stars[index].position;
+        let depth = max(p.z, 0.7);
+        let camera = (frame.pointer - vec2f(0.5)) * vec2f(5.0, -3.0);
+        let projected = (p.xy - camera) / depth;
+        let aspect = frame.resolution.y / frame.resolution.x;
+        let center = projected * vec2f(aspect, 1.0);
+        let radius = clamp(35.0 / depth, 0.5, 4.0) * (0.7 + p.w);
+        let stretch = 1.0 + f32(frame.pressed) * min(length(projected) * 6.0, 18.0);
+        let direction = normalize(projected + vec2f(0.0001));
+        let perpendicular = vec2f(-direction.y, direction.x);
+        let corner = corners[vertex];
+        let offset = (perpendicular * corner.x + direction * corner.y * stretch) * radius * 5.0;
+        var result: Vertex;
+        result.position = vec4f(center + offset * 2.0 / frame.resolution, 0.0, 1.0);
+        result.uv = corner;
+        result.color = mix(vec3f(0.35, 0.6, 1.0), vec3f(1.0, 0.78, 0.5), pow(p.w, 3.0));
+        result.brightness = select(0.0, 1.0, p.z >= 0.7) * (0.12 + p.w * 0.65) * (1.0 - smoothstep(65.0, 101.0, p.z)) * (0.9 + 0.1 * sin(frame.time * 2.0 + p.w * 90.0));
+        return result;
+    }
+    @fragment fn fs_main(vertex: Vertex) -> @location(0) vec4f {
+        let r = length(vertex.uv);
+        let core = exp(-r * r * 95.0);
+        let halo = exp(-r * 7.0) * 0.2;
+        let spikes = (exp(-abs(vertex.uv.x) * 95.0) + exp(-abs(vertex.uv.y) * 95.0)) * exp(-r * 6.0) * 0.08;
+        let light = (core + halo + spikes) * vertex.brightness;
+        return vec4f(vertex.color * light, 1.0);
+    }
+
+@Pipeline/Update
+shader = Simulation
+compute = update
+
+@Pipeline/Background
+shader = Nebula
+vertices = 3
+
+@Pipeline/Stars
+shader = Starlight
+vertices = 6
+instances = 24000
+blend = additive
+
+@Pass/frame
+run:
+    dispatch Update 375
+    draw Background
+    draw Stars

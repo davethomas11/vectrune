@@ -69,6 +69,7 @@ async fn run_cli() -> anyhow::Result<()> {
         .subcommand(cli::package_command::command())
         .subcommand(cli::tvos::command())
         .subcommand(cli::tiny_rune::command())
+        .subcommand(cli::vectormetal::command())
         .subcommand(Command::new("tiny-rune-plan").hide(true))
         .arg(
             Arg::new("SCRIPT")
@@ -419,6 +420,10 @@ async fn run_cli() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    if let Some(("vectormetal", args)) = matches.subcommand() {
+        return cli::vectormetal::run(args);
+    }
+
     if let Some(("ascii", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);
         crate::util::set_log_stderr();
@@ -745,6 +750,11 @@ async fn run_cli() -> anyhow::Result<()> {
         }
 
         let app_type = get_app_type(&doc);
+        if output_format.is_none()
+            && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("vectormetal"))
+        {
+            anyhow::bail!("VectorMetal programs must be compiled with `vectrune vectormetal build`");
+        }
         if output_format.is_none() && !doc.native_imports.is_empty() {
             anyhow::ensure!(
                 app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("REST"))

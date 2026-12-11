@@ -74,6 +74,38 @@
   ],
   "entries": [
     {
+      "id": "vectormetal-graphics",
+      "category": "declarations",
+      "name": "VectorMetal GPU graphics",
+      "signature": "@App type = vectormetal; @Window; @Buffer/name; @Shader/name code:; @Pipeline/name; @Pass/frame run:",
+      "summary": "Build a standalone native GPU executable with declarative resources, compute/render pipelines and embedded WGSL shaders.",
+      "runtime": "Experimental native graphics host using wgpu and winit. Cargo, selected Rust target and platform SDK/linker required at build time; GPU driver required at runtime.",
+      "sources": ["src/cli/vectormetal_graphics.rs", "runtime/vectormetal-graphics/main.rs", "runtime/vectormetal-graphics/config.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/vectormetal/graphics/starfield.rune"],
+      "returns": "check validates declarations and WGSL without a GPU; build embeds the host, configuration and shaders into a native executable.",
+      "errors": "Unsupported declarations, shader errors, missing toolchains, invalid GPU pipelines and unavailable adapters are explicit errors.",
+      "example": "vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer and mouse state.", "The Metal host has native integration coverage. Vulkan/Linux and Intel GPU hardware still require platform validation; full HDR bloom is not implemented."],
+      "fields": []
+    },
+    {
+      "id": "vectormetal",
+      "category": "declarations",
+      "name": "VectorMetal",
+      "signature": "@App type = vectormetal; optional @Variables; @Program run:",
+      "summary": "Experimental portable unsigned integer instructions compiled to Linux or macOS executables.",
+      "runtime": "Vectrune CLI; external C compiler and target SDK/sysroot for x86-64 or ARM64.",
+      "sources": ["src/cli/vectormetal.rs", "knowledge/runtime/vectormetal.md", "examples/vectormetal/sum.rune"],
+      "returns": "check validates the program; build creates a Linux ELF or macOS Mach-O executable without overwriting an existing file.",
+      "errors": "Invalid instructions, missing tools, failed builds and wrong-architecture compiler output are errors.",
+      "example": "vectrune vectormetal build examples/vectormetal/sum.rune --arch x86_64 -o sum",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["Lowers to optimized C, not direct assembly; no register or general Rune runtime access.", "Variables are unsigned 64-bit; structured if/else and while, labels, arithmetic and bitwise instructions are supported.", "Linux is the default; pass --target macos for a macOS build with Clang and the macOS SDK."],
+      "fields": []
+    },
+    {
       "id": "background-job",
       "category": "declarations",
       "name": "@BackgroundJob",

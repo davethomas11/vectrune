@@ -1,0 +1,23 @@
+@App
+type = vectormetal
+
+@Variables
+flags = 0
+selected = 0
+mask = 4
+
+@Program
+run:
+    bit-or flags mask
+    shift-left flags 1
+    set selected = flags
+    bit-and selected 8
+    if selected != 0:
+        print flags
+    else:
+        print 0
+    bit-xor flags 3
+    shift-right flags 1
+    bit-not flags
+    print flags
+    exit 0

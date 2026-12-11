@@ -8,6 +8,17 @@ use std::time::Duration;
 const DEFAULT_MODEL: &str = "phi4";
 const DEFAULT_ENDPOINT: &str = "http://127.0.0.1:11434/api/generate";
 
+pub(super) fn progress_spinner(message: String) -> Result<ProgressBar> {
+    let pb = ProgressBar::new_spinner();
+    pb.set_style(
+        ProgressStyle::with_template("{spinner:.cyan} {msg}")?
+            .tick_strings(&["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]),
+    );
+    pb.set_message(message);
+    pb.enable_steady_tick(Duration::from_millis(120));
+    Ok(pb)
+}
+
 #[derive(Serialize)]
 struct OllamaRequest {
     model: String,
@@ -29,13 +40,7 @@ pub async fn handle_ai(prompt: &str, model: Option<&str>) -> Result<()> {
 
     let system_instruction = "You are a CLI command shortcut assistant. Respond ONLY with JSON. Format: {\"command\":\"<cli>\"}.";
 
-    let pb = ProgressBar::new_spinner();
-    pb.enable_steady_tick(Duration::from_millis(120));
-    pb.set_style(
-        ProgressStyle::with_template("{spinner:.cyan} {msg}")?
-            .tick_strings(&["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]),
-    );
-    pb.set_message("Vectrune is thinking...");
+    let pb = progress_spinner("Vectrune is thinking...".to_string())?;
 
     if model.to_lowercase().contains("gemini") {
         let api_key = std::env::var("GEMINI_API_KEY")

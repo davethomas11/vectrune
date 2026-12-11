@@ -1,0 +1,17 @@
+@App
+type = vectormetal
+
+@Variables
+first = 1071
+second = 462
+remainder = 0
+
+@Program
+run:
+    while second != 0:
+        set remainder = first
+        modulo remainder second
+        set first = second
+        set second = remainder
+    print first
+    exit 0

@@ -26,6 +26,8 @@ Common use cases in this repository include:
 - working with CSV and JSON-backed data flows
 - using schema validation in request handlers
 - packaging Vectrune apps for AWS Lambda
+- compiling experimental VectorMetal integer instruction programs to Linux and macOS executables
+- building experimental standalone VectorMetal GPU apps from declarative resources and embedded WGSL shaders
 - building reactive Rune-Web interfaces with components, state, actions, forms, and localization
 - building browser pixel games and Pixel 3D environments with shared game logic, input, and synthesized audio; native desktop hosting is opt-in
 - exploring complete applications such as Rune Studio, Vect Breach, Rune Crypt, and Monster City

@@ -1,0 +1,15 @@
+@App
+type = vectormetal
+
+@Variables
+count = 1
+total = 0
+limit = 10
+
+@Program
+run:
+    while count <= limit:
+        add total count
+        increment count
+    print total
+    exit 0

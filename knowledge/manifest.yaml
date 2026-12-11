@@ -4,6 +4,30 @@ purpose:
   - shared knowledge source for AI and docs
   - stable reference layer between runtime behavior and rendered docs
 pages:
+  - id: runtime.vectormetal-graphics
+    path: runtime/vectormetal-graphics.md
+    kind: page
+    title: VectorMetal GPU Graphics
+    audience: [ai, human]
+    sources:
+      - src/cli/vectormetal_graphics.rs
+      - runtime/vectormetal-graphics/main.rs
+      - runtime/vectormetal-graphics/config.rs
+      - examples/vectormetal/graphics/triangle.rune
+      - examples/vectormetal/graphics/starfield.rune
+      - tests/vectormetal_graphics.rs
+  - id: runtime.vectormetal
+    path: runtime/vectormetal.md
+    kind: page
+    title: VectorMetal
+    audience: [ai, human]
+    sources:
+      - src/cli/vectormetal.rs
+      - examples/beginner/vectormetal.rune
+      - examples/vectormetal/sum.rune
+      - examples/vectormetal/gcd.rune
+      - examples/vectormetal/flags.rune
+      - tests/vectormetal_cli.rs
   - id: examples.evergreen
     path: examples/evergreen.md
     kind: page

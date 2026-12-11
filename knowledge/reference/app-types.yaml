@@ -1,6 +1,22 @@
 version: 1
 status: starter
 app_types:
+  - name: vectormetal
+    summary: Experimental portable integer instruction programs compiled to Linux and macOS executables.
+    behavior:
+      - "vectrune vectormetal check validates a small instruction profile; build lowers to C and invokes an optimizing cross C compiler."
+      - "Optional @Variables initializers, structured if/else and while, and bitwise operations extend the portable unsigned 64-bit instruction set; label-and-jump programs remain supported."
+      - "Linux and macOS x86-64 and ARM64; external C compiler and target SDK/sysroot required. Linux is the default target."
+      - "Not an HTTP host or direct assembly; explicit memory access and normal Rune runtime commands are not supported."
+      - "@Window selects a separate experimental GPU graphics profile with buffers, embedded WGSL shaders, pipelines and ordered compute/draw frame commands. Graphics builds use Cargo and a reusable wgpu/winit native host; the console instruction set is unchanged."
+    sources:
+      - src/cli/vectormetal.rs
+      - examples/beginner/vectormetal.rune
+      - examples/vectormetal/
+      - knowledge/runtime/vectormetal.md
+      - knowledge/runtime/vectormetal-graphics.md
+      - src/cli/vectormetal_graphics.rs
+      - runtime/vectormetal-graphics/
   - name: rune-mobile-web
     summary: Source-build frontend target packaged into Android/iOS WebViews with Capacitor.
     behavior:

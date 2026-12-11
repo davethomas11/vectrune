@@ -4442,6 +4442,7 @@ dependencies = [
  "lambda_runtime",
  "lazy_static",
  "libloading",
+ "naga",
  "nix",
  "notify",
  "once_cell",

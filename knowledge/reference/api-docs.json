@@ -496,6 +496,25 @@
       "description": "Find Vectrune documentation for language syntax, builtins, shared memory, frontend apps, CLI tools, and Pixel game runtimes.",
       "sections": [
         {
+          "title": "Build a native GPU starfield",
+          "paragraphs": [
+            "An experimental VectorMetal document with @Window selects a standalone GPU host. Declare typed storage buffers, shader sections, compute/render pipelines and ordered @Pass/frame commands in Rune. Shader bodies currently use WGSL; they are not yet Rune-native shader instructions. The starfield example simulates 24,000 stars on the GPU and renders a procedural nebula, halos and warp trails.",
+            "Graphics builds require Cargo, the selected Rust target and platform SDK/linker; generated executables embed their shaders and do not need Vectrune installed. On macOS use Clang/Xcode and Metal. Linux/Vulkan and Intel GPU hardware still need platform integration validation. Run with --capture stars.ppm --frames 60 for an offscreen GPU image; F toggles fullscreen and the left mouse button enables warp speed."
+          ],
+          "source": "examples/vectormetal/graphics/starfield.rune",
+          "command": "vectrune vectormetal check examples/vectormetal/graphics/starfield.rune\nvectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield\n./starfield",
+          "links": [{"route": "docs/library/declarations", "label": "VectorMetal GPU graphics reference"}]
+        },
+        {
+          "title": "Compile a VectorMetal program",
+          "paragraphs": [
+            "Experimental VectorMetal programs use the same portable unsigned integer instructions for Linux and macOS x86-64 or ARM64 executables. Declare variables in @Variables and use structured if/else and while, arithmetic, bitwise operations or explicit jumps. Programs compile through an external optimizing C compiler, are not direct assembly, and do not have access to the regular Rune runtime. Install the matching compiler and target SDK or sysroot separately. Linux is the default; use --target macos with Clang and the macOS SDK for macOS."
+          ],
+          "source": "examples/vectormetal/sum.rune",
+          "command": "vectrune vectormetal check examples/vectormetal/sum.rune\nvectrune vectormetal build examples/vectormetal/sum.rune --target macos --arch arm64 -o sum",
+          "links": [{"route": "docs/library/declarations", "label": "VectorMetal reference"}]
+        },
+        {
           "title": "Core language and builtins",
           "paragraphs": [
             "Rune documents combine @Section paths, key/value data, records, and ordered run steps. The CLI also supports .vect and .vectrune script workflows. Flow control includes conditional if/else blocks and structured match or switch statements that evaluate single branches.",
