@@ -434,6 +434,9 @@ Nav {
     close = "Cerrar documentación"
     not_found = "Página no encontrada"
     not_found_hint = "Esta página no existe. Consulta la documentación o vuelve al inicio."
+    loading_page = "Cargando página…"
+    loading_page_failed = "No se pudo cargar esta página. Inténtalo de nuevo."
+    retry_page = "Reintentar"
 
     browse = "Explorar documentación"
     aria = "Documentación"

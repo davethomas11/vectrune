@@ -434,6 +434,9 @@ Nav {
     close = "Close documentation"
     not_found = "Page not found"
     not_found_hint = "This page does not exist. Browse the documentation or return to the overview."
+    loading_page = "Loading page…"
+    loading_page_failed = "This page could not be loaded. Please try again."
+    retry_page = "Retry"
 
     browse = "Browse documentation"
     aria = "Documentation"

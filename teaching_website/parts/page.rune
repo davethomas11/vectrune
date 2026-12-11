@@ -5,7 +5,7 @@ import "seo"
 
 @Optimizer
 dynamic_xhr = on
-pre_load = true
+pre_load = false
 chunk_path = /assets/routes
 
 @Page/learn-vectrune
@@ -14,10 +14,11 @@ style = teaching-site
 logic = teaching
 view:
     div .site-shell:
+        link rel=stylesheet href="/assets/route-transitions.css?v=1"
         SiteLayout
         TeachingFooter
         BuiltWithTag
-        script src="/assets/site-navigation.js?v=4"
+        script src="/assets/site-navigation.js?v=5"
         script src="/assets/command-copy.js?v=1"
         script src="/assets/source-explorer.js?v=1"
         script src="/assets/game-embeds.js?v=5"

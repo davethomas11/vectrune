@@ -1,0 +1,56 @@
+.route-load-status:not([hidden]) {
+  position: fixed;
+  z-index: 100;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: .75rem 1rem;
+  border: 1px solid #c6dcd4;
+  border-radius: .75rem;
+  background: #fff;
+  color: #193a3f;
+  box-shadow: 0 6px 24px rgba(26, 67, 66, .16);
+}
+
+.route-load-retry {
+  margin-left: .75rem;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .content-area.route-enter {
+    animation: route-enter 300ms ease-out both;
+  }
+
+  .content-area.route-enter:has(iframe, canvas) {
+    animation-name: route-fade;
+  }
+
+  .content-area.route-enter > .page > .hero > .hero-copy,
+  .content-area.route-enter > .page > section:nth-child(-n+3) > .section-heading {
+    animation: route-section-enter 300ms ease-out 40ms both;
+  }
+
+  .content-area.route-enter > .page > section:nth-child(2) > .section-heading {
+    animation-delay: 80ms;
+  }
+
+  .content-area.route-enter > .page > section:nth-child(3) > .section-heading {
+    animation-delay: 120ms;
+  }
+
+  @keyframes route-enter {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes route-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes route-section-enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

@@ -371,6 +371,14 @@ Build the static site with `python3 teaching_website/build_site.py --binary targ
 
 For local previews, run `python3 teaching_website/build_site.py --output /tmp/vectrune-preview --serve`. For a fresh checkout, install runtime dependencies with `npm ci --prefix runtime/rune-web` first. Omitting `--binary` builds the browser runtime and workspace compiler before rendering, then serves the generated routes at `http://127.0.0.1:8000/`. Use `--port` for another port. The preview server supports the same not-found recovery and repository-prefix mounting as the static build.
 
+The teaching site exports route chunks with `@Optimizer dynamic_xhr = on` and
+`pre_load = false`: the initial route is embedded in its HTML, and other routes
+are fetched on navigation and reused for the lifetime of the page. While a
+chunk loads, the current page remains visible; a delayed status and retry
+control handle slow or failed requests. Page entrances respect reduced-motion
+preferences. This coordination is specific to the teaching site; see
+`teaching_website/parts/page.rune` and `teaching_website/site-navigation.js`.
+
 The updated teaching templates require compiler version 0.2.20 or later. Rendering them with Homebrew 0.2.18 reproduces the mixed-version failure: the new language disclosure is visible, but the embedded old router mistakes `/es/` for a page called `es`, redirects to `/es/es`, and builds subsequent links from that mistaken page state. The builder rejects an older `--binary` before touching an existing output. Use the workspace preview command until the installed CLI has been upgraded. Regression coverage now repeatedly cycles English, Spanish and French from home, Studio and a lesson, with refresh after every switch, on the actual preview server.
 
 For the native preview, run `python3 teaching_website/artifacts_metadata.py --write` before starting `vectrune teaching_website/teaching.rune` to populate the catalog cards. The native server also registers named navigator destinations for each locale and serves the optimizer's JSON route chunks. This keeps a language switch or refresh on `/es/studio` from returning a server 404. Native mounts accept the slash and non-slash forms. `python3 tests/browser/native_teaching.py` covers the native route, asset, locale-switch and lazy-navigation path separately from static preview hosting. The starter file uses the same content asset path on both hosts. In the static-host 404 shell, language links on old malformed locale-only URLs such as `/es/es` recover to a language homepage instead of reusing `es` as a lesson name.

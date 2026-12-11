@@ -12,6 +12,9 @@ view:
         a .skip-link href=#content "%i18n.Nav.skip%"
         DevBanner
         TeachingHeader
+        div .route-load-status role=status aria-live=polite hidden=true:
+            span .route-load-message
+            button .route-load-retry type=button hidden=true "%i18n.Nav.retry_page%"
         div .app-body:
             main #content .content-area tabindex=-1 data-route="{activePage}" data-section="{activeSection}":
                 match activePage:

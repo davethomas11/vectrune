@@ -9,6 +9,92 @@
     const base = (document.querySelector('meta[name="rune-base-path"]')?.content || '').replace(/\/$/, '');
     history.scrollRestoration = 'manual';
 
+    // The compiler leaves the initial route inline and describes the other
+    // routes as LazyRoute nodes. Let Rune own state/history and chunk caching,
+    // but defer the site's render until the selected route is available.
+    const app = window.runeWebApp;
+    const tree = window.__RuneWeb?.ctx().pageTree;
+    const chunks = new Map();
+    function collectChunks(node) {
+      if (!node || typeof node !== 'object') return;
+      if (node.LazyRoute) chunks.set(node.LazyRoute.route.toLowerCase(), node.LazyRoute.chunk_url);
+      for (const value of Object.values(node)) {
+        if (Array.isArray(value)) value.forEach(collectChunks);
+        else if (value && typeof value === 'object') collectChunks(value);
+      }
+    }
+    collectChunks(tree);
+    let waitingRoute = null;
+    let failedRoute = null;
+    let attempt = 0;
+    let transition = 0;
+    let loadingTimer = 0;
+    function status(kind) {
+      const box = root.querySelector('.route-load-status');
+      if (!box) return;
+      box.hidden = !kind;
+      if (!kind) return;
+      box.querySelector('.route-load-message').textContent =
+        app.state.i18n.Nav[kind === 'error' ? 'loading_page_failed' : 'loading_page'];
+      box.querySelector('.route-load-retry').hidden = kind !== 'error';
+    }
+    function clearLoading() {
+      ++attempt;
+      waitingRoute = null;
+      clearTimeout(loadingTimer);
+      status(null);
+    }
+    if (app && tree && app.loadChunk) {
+      const render = app.render;
+      app.render = function (...args) {
+        const route = String(app.state.activePage || 'home').toLowerCase();
+        const url = chunks.get(route);
+        if (url && !app.loadedChunks[route]) {
+          if (failedRoute === route || waitingRoute === route) return;
+          clearLoading();
+          failedRoute = null;
+          waitingRoute = route;
+          const currentAttempt = attempt;
+          loadingTimer = setTimeout(() => {
+            if (attempt === currentAttempt) status('loading');
+          }, 300);
+          app.loadChunk(route, url).then(data => {
+            if (attempt !== currentAttempt || app.state.activePage.toLowerCase() !== route) return;
+            if (!data) {
+              waitingRoute = null;
+              failedRoute = route;
+              clearTimeout(loadingTimer);
+              status('error');
+            }
+          });
+          return;
+        }
+        clearLoading();
+        failedRoute = null;
+        const previousMain = root.querySelector('main[data-route]');
+        const previousRoute = previousMain?.dataset.route;
+        const entering = previousMain?.classList.contains('route-enter');
+        const result = render.apply(this, args);
+        const main = root.querySelector('main[data-route]');
+        if (main && previousRoute && main.dataset.route !== previousRoute &&
+            !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const currentTransition = ++transition;
+          main.classList.add('route-enter');
+          setTimeout(() => {
+            if (transition === currentTransition) main.classList.remove('route-enter');
+          }, 450);
+        } else if (main && entering && main.dataset.route === previousRoute) {
+          main.classList.add('route-enter');
+        }
+        return result;
+      };
+      root.addEventListener('click', event => {
+        if (!event.target.closest('.route-load-retry')) return;
+        failedRoute = null;
+        app.render();
+      });
+    }
+
     function setMobileMenu(open) {
       const header = root.querySelector('.site-header');
       const toggle = header?.querySelector('.navigation-toggle');
@@ -82,7 +168,8 @@
       if (!action) return;
       const route = action.match(/^navigate\('([^']+)'\)/)?.[1]
         || (action.startsWith('navigateSection(') ? 'home' : null)
-        || (action.startsWith('openExample(') ? 'examples' : null);
+        || (action.startsWith('openExample(') ? 'examples' : null)
+        || (action.startsWith('openApiStudio(') ? 'api-studio' : null);
       if (!route) return;
       savePosition();
       const anchor = new URL(link.href).hash;

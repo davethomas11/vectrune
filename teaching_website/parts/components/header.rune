@@ -2,7 +2,7 @@
 view:
     header .site-header data-mobile-menu=false:
         a .brand href="{i18n.Common.base_path}" data-route-link=true click="navigate('home')" aria-label="%i18n.Header.home_label%":
-            img .brand-logo src=/assets/rune-logo.png width=44 height=44 alt="" decoding=async
+            img .brand-logo src=/assets/rune-logo-small.png width=44 height=44 alt="" decoding=async
             strong .brand-name "%i18n.Common.app_name%"
         button .navigation-toggle type=button aria-expanded=false aria-controls=site-navigation:
             span .menu-icon aria-hidden=true
