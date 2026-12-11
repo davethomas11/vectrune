@@ -345,6 +345,7 @@
         </ul>
 
         <h3 id="database-data-source-integration">2.2. Database & Data Source Integration</h3>
+        <p>For MySQL and PostgreSQL, table and column names must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores. Table names may be dot-qualified. Record IDs in <code>path.params.id</code> or <code>body.id</code> must be strings containing signed 32-bit integers. Integer values outside the signed 64-bit range are rejected; values are passed as SQL parameters.</p>
         <ul>
             <li><strong><code>datasource create_table &lt;schema_name&gt; in &lt;data_source_name&gt;</code></strong>: Creates a table in the specified data source based on a schema definition.
                 <ul>

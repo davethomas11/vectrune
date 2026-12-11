@@ -14,6 +14,10 @@ Vectrune's native REST runtime (`src/apps/rest/auth.rs`, `src/apps/rest/mod.rs`,
 | `hmac` | RFC 2104 HMAC-SHA256 request body signature verification (webhooks) | `header`, `secret`, `prefix` (e.g. `sha256=`), `encoding` (`hex` \| `base64`), `sub`, `roles`, `scopes` |
 | `cookie` | Signed HMAC-SHA256 session cookie or static session token lookup | `cookie_name`, `secret`, `tokens:` |
 
+Native JWT `HS256`, `HS384`, and `HS512` require a non-empty `secret`.
+An empty secret rejects verification; token issuance returns a configuration error.
+This applies to both REST and GraphQL authentication.
+
 ## `@App` Security Settings
 
 ```rune

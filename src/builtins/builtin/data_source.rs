@@ -1,19 +1,19 @@
 use crate::builtins::builtin::mysql::{
-    builtin_mysql_query, create_or_reuse_mysql_pool, create_table_mysql,
+    create_or_reuse_mysql_pool, create_table_mysql, execute_datasource_query as execute_mysql_query,
 };
 use crate::builtins::builtin::postgres::{
-    builtin_postgres_query, create_or_reuse_postgres_pool, create_table_columns_string,
-    create_table_postgres,
+    create_or_reuse_postgres_pool, create_table_columns_string, create_table_postgres,
+    execute_datasource_query as execute_postgres_query,
 };
 use crate::builtins::{BuiltinResult, Context};
 use crate::core::AppState;
 use crate::rune_ast::{Section, Value};
+use crate::util::log;
+use crate::util::LogLevel;
 use sqlx::types::JsonValue;
 use sqlx::{MySql, Pool, Postgres};
 use std::collections::HashMap;
 use std::sync::Arc;
-use crate::util::log;
-use crate::util::LogLevel;
 // --- Shared Helpers ---
 
 async fn get_pool_details(
@@ -93,13 +93,149 @@ fn get_id_from_ctx(ctx: &Context) -> String {
         .unwrap_or_default()
 }
 
-fn format_sql_value(v: &serde_json::Value) -> String {
-    match v {
-        serde_json::Value::String(s) => format!("'{}'", s.replace("'", "''")),
-        serde_json::Value::Number(n) => n.to_string(),
-        serde_json::Value::Bool(b) => b.to_string(),
-        _ => "NULL".to_string(),
+#[derive(Debug, PartialEq)]
+pub(crate) enum SqlParam {
+    String(String),
+    Integer(i64),
+    Number(f64),
+    Bool(bool),
+    Id(i32),
+}
+
+#[derive(Debug, PartialEq)]
+struct DatasourceQuery {
+    sql: String,
+    params: Vec<SqlParam>,
+}
+
+fn validate_identifier(identifier: &str, qualified: bool) -> Result<(), String> {
+    let valid_part = |part: &str| {
+        let mut chars = part.chars();
+        matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    if identifier.split('.').all(valid_part) && (qualified || !identifier.contains('.')) {
+        Ok(())
+    } else {
+        Err(format!("invalid SQL identifier '{}'", identifier))
     }
+}
+
+fn sql_placeholder(conn_type: &str, index: usize) -> Result<String, String> {
+    match conn_type {
+        "mysql" => Ok("?".to_string()),
+        "postgres" => Ok(format!("${index}")),
+        _ => Err(format!("unsupported connection type '{}'", conn_type)),
+    }
+}
+
+fn sql_value(
+    conn_type: &str,
+    value: &JsonValue,
+    params: &mut Vec<SqlParam>,
+) -> Result<String, String> {
+    let param = match value {
+        JsonValue::String(s) => SqlParam::String(s.clone()),
+        JsonValue::Number(n) if n.is_i64() || n.is_u64() => {
+            SqlParam::Integer(n.as_i64().ok_or("integer value exceeds signed 64-bit range")?)
+        }
+        JsonValue::Number(n) => SqlParam::Number(n.as_f64().ok_or("invalid numeric value")?),
+        JsonValue::Bool(b) => SqlParam::Bool(*b),
+        _ => return Ok("NULL".to_string()),
+    };
+    params.push(param);
+    sql_placeholder(conn_type, params.len())
+}
+
+fn sql_id(conn_type: &str, id: &str, params: &mut Vec<SqlParam>) -> Result<String, String> {
+    let id = id
+        .parse::<i32>()
+        .map_err(|_| "invalid or missing id".to_string())?;
+    params.push(SqlParam::Id(id));
+    sql_placeholder(conn_type, params.len())
+}
+
+fn select_query(
+    conn_type: &str,
+    name: &str,
+    id: Option<&str>,
+    delete: bool,
+) -> Result<DatasourceQuery, String> {
+    validate_identifier(name, true)?;
+    let mut params = Vec::new();
+    let mut sql = if delete {
+        format!("DELETE FROM {name}")
+    } else {
+        format!("SELECT * FROM {name}")
+    };
+    if let Some(id) = id {
+        let placeholder = sql_id(conn_type, id, &mut params)?;
+        sql.push_str(&format!(" WHERE id = {placeholder}"));
+        if !delete {
+            sql.push_str(" LIMIT 1");
+        }
+    }
+    Ok(DatasourceQuery { sql, params })
+}
+
+fn insert_query(
+    conn_type: &str,
+    name: &str,
+    obj: &serde_json::Map<String, JsonValue>,
+) -> Result<DatasourceQuery, String> {
+    validate_identifier(name, true)?;
+    let mut params = Vec::new();
+    let mut fields = Vec::new();
+    let mut values = Vec::new();
+    for (field, value) in obj {
+        validate_identifier(field, false)?;
+        fields.push(field.as_str());
+        values.push(sql_value(conn_type, value, &mut params)?);
+    }
+    if fields.is_empty() {
+        return Err("body has no fields".to_string());
+    }
+    Ok(DatasourceQuery {
+        sql: format!(
+            "INSERT INTO {} ({}) VALUES ({})",
+            name,
+            fields.join(", "),
+            values.join(", ")
+        ),
+        params,
+    })
+}
+
+fn update_query(
+    conn_type: &str,
+    name: &str,
+    id: &str,
+    fields: impl Iterator<Item = (String, JsonValue)>,
+) -> Result<DatasourceQuery, String> {
+    validate_identifier(name, true)?;
+    let mut params = Vec::new();
+    let mut assignments = Vec::new();
+    for (field, value) in fields {
+        validate_identifier(&field, false)?;
+        assignments.push(format!(
+            "{} = {}",
+            field,
+            sql_value(conn_type, &value, &mut params)?
+        ));
+    }
+    if assignments.is_empty() {
+        return Err("body has no matching schema fields".to_string());
+    }
+    let id = sql_id(conn_type, id, &mut params)?;
+    Ok(DatasourceQuery {
+        sql: format!(
+            "UPDATE {} SET {} WHERE id = {}",
+            name,
+            assignments.join(", "),
+            id
+        ),
+        params,
+    })
 }
 
 async fn execute_query(
@@ -107,7 +243,7 @@ async fn execute_query(
     datasource_name: &str,
     state: &AppState,
     ctx: &mut Context,
-    query: String,
+    query: DatasourceQuery,
     assign_to: Option<&str>,
 ) -> BuiltinResult {
     match conn_type {
@@ -116,14 +252,14 @@ async fn execute_query(
                 Ok(p) => p,
                 Err(e) => return e,
             };
-            builtin_mysql_query(&[query], ctx, &pool, assign_to).await
+            execute_mysql_query(&query.sql, &query.params, ctx, &pool, assign_to).await
         }
         "postgres" => {
             let pool = match get_postgres_pool(datasource_name, state).await {
                 Ok(p) => p,
                 Err(e) => return e,
             };
-            builtin_postgres_query(&[query], ctx, &pool, assign_to).await
+            execute_postgres_query(&query.sql, &query.params, ctx, &pool, assign_to).await
         }
         _ => BuiltinResult::Error(format!("unsupported connection type '{}'", conn_type)),
     }
@@ -264,8 +400,14 @@ pub async fn builtin_data_source(
 }
 
 pub async fn create_table(name: &str, args: &[String], state: &AppState) -> BuiltinResult {
+    if let Err(error) = validate_identifier(name, true) {
+        return BuiltinResult::Error(error);
+    }
     let schema_section = state.schemas.get(name).unwrap_or_else(|| {
-        log(LogLevel::Error, &format!("datasource.create_table: schema '{}' not found", name));
+        log(
+            LogLevel::Error,
+            &format!("datasource.create_table: schema '{}' not found", name),
+        );
         panic!("schema not found");
     });
     let datasource_name = if args.len() > 1 && args[0] == "in" {
@@ -281,6 +423,9 @@ pub async fn create_table(name: &str, args: &[String], state: &AppState) -> Buil
     let mut columns: Vec<(String, String)> = Vec::new();
     for (field, typ_value) in &schema_section.kv {
         if let Value::String(typ) = typ_value {
+            if let Err(error) = validate_identifier(field, false) {
+                return BuiltinResult::Error(error);
+            }
             let sql_type = match typ.as_str() {
                 "string" => "TEXT",
                 "number" => "FLOAT",
@@ -336,15 +481,11 @@ pub async fn fetch_all_from_datasource(
         assign_to
     };
 
-    execute_query(
-        &conn_type,
-        ds_name,
-        state,
-        ctx,
-        format!("SELECT * FROM {}", name),
-        target,
-    )
-    .await
+    let query = match select_query(&conn_type, name, None, false) {
+        Ok(query) => query,
+        Err(error) => return BuiltinResult::Error(error),
+    };
+    execute_query(&conn_type, ds_name, state, ctx, query, target).await
 }
 
 pub async fn fetch_from_datasource(
@@ -369,16 +510,11 @@ pub async fn fetch_from_datasource(
     if id.is_empty() {
         return BuiltinResult::Error("missing id".into());
     }
-    match execute_query(
-        &conn_type,
-        ds_name,
-        state,
-        ctx,
-        format!("SELECT * FROM {} WHERE id = {} LIMIT 1", name, id),
-        target,
-    )
-    .await
-    {
+    let query = match select_query(&conn_type, name, Some(&id), false) {
+        Ok(query) => query,
+        Err(error) => return BuiltinResult::Error(error),
+    };
+    match execute_query(&conn_type, ds_name, state, ctx, query, target).await {
         BuiltinResult::Ok => {
             // After fetching, move the first result into target variable
             if let Some(var_name) = target {
@@ -409,16 +545,12 @@ pub async fn delete_from_datasource(
         Err(e) => return e,
     };
     let id = get_id_from_ctx(ctx);
+    let query = match select_query(&conn_type, name, Some(&id), true) {
+        Ok(query) => query,
+        Err(error) => return BuiltinResult::Error(error),
+    };
 
-    execute_query(
-        &conn_type,
-        ds_name,
-        state,
-        ctx,
-        format!("DELETE FROM {} WHERE id = {}", name, id),
-        assign_to,
-    )
-    .await
+    execute_query(&conn_type, ds_name, state, ctx, query, assign_to).await
 }
 
 pub async fn upsert_into_datasource(
@@ -452,14 +584,10 @@ pub async fn insert_into_datasource(
         },
         None => return BuiltinResult::Error("body missing".into()),
     };
-    let fields: Vec<String> = obj.keys().cloned().collect();
-    let values: Vec<String> = obj.values().map(format_sql_value).collect();
-    let query = format!(
-        "INSERT INTO {} ({}) VALUES ({})",
-        name,
-        fields.join(", "),
-        values.join(", ")
-    );
+    let query = match insert_query(&conn_type, name, obj) {
+        Ok(query) => query,
+        Err(error) => return BuiltinResult::Error(error),
+    };
 
     execute_query(&conn_type, ds_name, state, ctx, query, None).await
 }
@@ -488,20 +616,167 @@ pub async fn update_datasource(
         None => return BuiltinResult::Error("body missing".into()),
     };
 
-    let assignments: Vec<String> = schema_section
+    let fields = schema_section
         .kv
         .keys()
-        .filter_map(|f| {
-            obj.get(f)
-                .map(|v| format!("{} = {}", f, format_sql_value(v)))
-        })
-        .collect();
-    let query = format!(
-        "UPDATE {} SET {} WHERE id = {}",
-        name,
-        assignments.join(", "),
-        id
-    );
+        .filter_map(|f| obj.get(f).map(|v| (f.clone(), v.clone())));
+    let query = match update_query(&conn_type, name, &id, fields) {
+        Ok(query) => query,
+        Err(error) => return BuiltinResult::Error(error),
+    };
 
     execute_query(&conn_type, ds_name, state, ctx, query, None).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn datasource_queries_bind_values_and_reject_injected_identifiers_and_ids() {
+        let body = json!({
+            "active": true,
+            "name": "O'Reilly\\'; DROP TABLE users; --",
+            "score": 42,
+            "unused": null
+        });
+        for (engine, placeholders) in [
+            ("mysql", vec!["?", "?", "?", "NULL"]),
+            ("postgres", vec!["$1", "$2", "$3", "NULL"]),
+        ] {
+            let query = insert_query(engine, "public.users", body.as_object().unwrap()).unwrap();
+            assert_eq!(
+                query.sql,
+                format!(
+                    "INSERT INTO public.users (active, name, score, unused) VALUES ({})",
+                    placeholders.join(", ")
+                )
+            );
+            assert_eq!(
+                query.params,
+                vec![
+                    SqlParam::Bool(true),
+                    SqlParam::String("O'Reilly\\'; DROP TABLE users; --".into()),
+                    SqlParam::Integer(42),
+                ]
+            );
+            let update = update_query(
+                engine,
+                "users",
+                "7",
+                vec![
+                    ("name".to_string(), json!("updated")),
+                    ("unused".to_string(), JsonValue::Null),
+                ]
+                .into_iter(),
+            )
+            .unwrap();
+            let (value, id) = if engine == "mysql" {
+                ("?", "?")
+            } else {
+                ("$1", "$2")
+            };
+            assert_eq!(
+                update.sql,
+                format!("UPDATE users SET name = {value}, unused = NULL WHERE id = {id}")
+            );
+            assert_eq!(
+                update.params,
+                vec![SqlParam::String("updated".into()), SqlParam::Id(7)]
+            );
+            assert!(select_query(engine, "users", Some("1 OR 1=1"), false).is_err());
+            assert!(select_query(engine, "users", Some("1; DROP TABLE users"), true).is_err());
+            assert!(select_query(engine, "users; DROP TABLE users", None, false).is_err());
+            let invalid = json!({"name) VALUES (1); DROP TABLE users; --": "x"});
+            assert!(insert_query(engine, "users", invalid.as_object().unwrap()).is_err());
+            let oversized = json!({"score": u64::MAX});
+            assert!(insert_query(engine, "users", oversized.as_object().unwrap()).is_err());
+            assert!(update_query(
+                engine,
+                "users",
+                "1",
+                vec![("name = 1 --".into(), json!("x"))].into_iter()
+            )
+            .is_err());
+        }
+        assert!(validate_identifier("public.users", true).is_ok());
+        for bad in ["", ".users", "users.", "0users", "users name", "users.name"] {
+            assert!(validate_identifier(bad, false).is_err(), "{bad}");
+        }
+    }
+
+    macro_rules! database_test {
+        ($name:ident, $url:literal, $kind:literal, $options:ty, $execute:path) => {
+            #[tokio::test]
+            #[ignore = "requires an isolated database specified by the test URL environment variable"]
+            async fn $name() {
+                let url = std::env::var($url).expect(concat!("set ", $url));
+                let pool = <$options>::new().max_connections(1).connect(&url).await.unwrap();
+                sqlx::query("CREATE TEMPORARY TABLE datasource_security_test (id INT PRIMARY KEY, name TEXT, score FLOAT, active BOOLEAN)")
+                    .execute(&pool).await.unwrap();
+                let mut ctx = Context::new();
+                let body = json!({"id": 7, "name": "O'Reilly\\'; DROP TABLE datasource_security_test; --", "score": 42, "active": true});
+                let query = insert_query($kind, "datasource_security_test", body.as_object().unwrap()).unwrap();
+                assert!(matches!($execute(&query.sql, &query.params, &mut ctx, &pool, None).await, BuiltinResult::Ok));
+                let query = select_query($kind, "datasource_security_test", Some("7"), false).unwrap();
+                assert!(matches!($execute(&query.sql, &query.params, &mut ctx, &pool, Some("rows")).await, BuiltinResult::Ok));
+                assert_eq!(ctx["rows"][0]["name"], body["name"]);
+                let query = update_query($kind, "datasource_security_test", "7", vec![("name".into(), json!("updated"))].into_iter()).unwrap();
+                assert!(matches!($execute(&query.sql, &query.params, &mut ctx, &pool, None).await, BuiltinResult::Ok));
+                let query = select_query($kind, "datasource_security_test", Some("7"), false).unwrap();
+                assert!(matches!($execute(&query.sql, &query.params, &mut ctx, &pool, Some("rows")).await, BuiltinResult::Ok));
+                assert_eq!(ctx["rows"][0]["name"], "updated");
+                let query = select_query($kind, "datasource_security_test", Some("7"), true).unwrap();
+                assert!(matches!($execute(&query.sql, &query.params, &mut ctx, &pool, None).await, BuiltinResult::Ok));
+                let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM datasource_security_test")
+                    .fetch_one(&pool).await.unwrap();
+                assert_eq!(count.0, 0);
+
+                let source = format!(
+                    "@Schema/sql_source_test\nname = string\nscore = number\nactive = bool\n\n@DataSource/main\ntype = {}\nconnection = \"{}\"\n",
+                    $kind, url,
+                );
+                let doc = crate::rune_parser::parse_rune(&source).unwrap();
+                let state = AppState {
+                    schemas: Arc::new(crate::core::extract_schemas(&doc)),
+                    data_sources: Arc::new(crate::core::extract_data_sources(&doc)),
+                    doc: Arc::new(doc),
+                    path: std::path::PathBuf::from("."),
+                };
+                let create_args = vec!["in".to_string(), "main".to_string()];
+                assert!(matches!(create_table("sql_source_test", &create_args, &state).await, BuiltinResult::Ok));
+                ctx.insert("body".into(), json!({"name": "O'Reilly\\'; --", "score": 42, "active": true}));
+                assert!(matches!(insert_into_datasource("sql_source_test", &create_args, &state, &mut ctx).await, BuiltinResult::Ok));
+                ctx.insert("path.params".into(), json!({"id": "1"}));
+                let fetch_args = vec!["from".to_string(), "main".to_string()];
+                assert!(matches!(fetch_from_datasource("sql_source_test", &fetch_args, &state, &mut ctx, Some("record")).await, BuiltinResult::Ok));
+                assert_eq!(ctx["record"]["name"], "O'Reilly\\'; --");
+                ctx.insert("body".into(), json!({"name": "changed"}));
+                assert!(matches!(update_datasource("sql_source_test", &create_args, &state, &mut ctx).await, BuiltinResult::Ok));
+                assert!(matches!(fetch_from_datasource("sql_source_test", &fetch_args, &state, &mut ctx, Some("record")).await, BuiltinResult::Ok));
+                assert_eq!(ctx["record"]["name"], "changed");
+                ctx.insert("path.params".into(), json!({"id": "1 OR 1=1"}));
+                assert!(matches!(delete_from_datasource("sql_source_test", &fetch_args, &state, &mut ctx, None).await, BuiltinResult::Error(_)));
+                ctx.insert("path.params".into(), json!({"id": "1"}));
+                assert!(matches!(delete_from_datasource("sql_source_test", &fetch_args, &state, &mut ctx, None).await, BuiltinResult::Ok));
+                sqlx::query("DROP TABLE sql_source_test").execute(&pool).await.unwrap();
+            }
+        };
+    }
+
+    database_test!(
+        postgres_datasource_roundtrip,
+        "VECTRUNE_TEST_POSTGRES_URL",
+        "postgres",
+        sqlx::postgres::PgPoolOptions,
+        execute_postgres_query
+    );
+    database_test!(
+        mysql_datasource_roundtrip,
+        "VECTRUNE_TEST_MYSQL_URL",
+        "mysql",
+        sqlx::mysql::MySqlPoolOptions,
+        execute_mysql_query
+    );
 }

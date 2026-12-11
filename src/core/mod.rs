@@ -1384,9 +1384,11 @@ pub async fn jwt_auth(
         if let Ok(auth_str) = auth_header.to_str() {
             if let Some(token) = auth_str.strip_prefix("Bearer ") {
                 let validation = Validation::new(Algorithm::HS256);
+                let key = DecodingKey::from_secret(secret.as_bytes())
+                    .map_err(|_| StatusCode::UNAUTHORIZED)?;
                 if decode::<serde_json::Value>(
                     token,
-                    &DecodingKey::from_secret(secret.as_bytes()),
+                    &key,
                     &validation,
                 )
                     .is_ok()

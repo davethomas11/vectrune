@@ -851,7 +851,7 @@ async fn verify_jwt_token(
         let pem = public_key?;
         DecodingKey::from_ec_pem(pem.as_bytes()).ok()?
     } else {
-        DecodingKey::from_secret(secret.as_bytes())
+        DecodingKey::from_secret(secret.as_bytes()).ok()?
     };
 
     jsonwebtoken::decode::<JsonValue>(token, &key, &validation)
@@ -1413,7 +1413,16 @@ pub async fn jwt_token_handler(req: Request<Body>, scheme: AuthScheme) -> Respon
             }
         }
     } else {
-        EncodingKey::from_secret(secret.as_bytes())
+        match EncodingKey::from_secret(secret.as_bytes()) {
+            Ok(key) => key,
+            Err(_) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    json!({"error": "config_error", "message": "HMAC token issuance requires a non-empty secret"}).to_string(),
+                )
+                    .into_response();
+            }
+        }
     };
 
     let Ok(token) = jsonwebtoken::encode(&Header::new(algorithm), &JsonValue::Object(claims), &encoding_key) else {
@@ -1444,4 +1453,78 @@ pub async fn jwt_token_handler(req: Request<Body>, scheme: AuthScheme) -> Respon
         .to_string(),
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn jwt_scheme(algorithm: Algorithm, secret: &str, private_key: Option<&str>) -> AuthScheme {
+        AuthScheme {
+            name: "test".into(),
+            type_name: "jwt".into(),
+            kind: AuthSchemeKind::Jwt {
+                algorithm,
+                secret: secret.into(),
+                private_key: private_key.map(str::to_string),
+                public_key: None,
+                jwks_url: None,
+                jwks_cache: Arc::new(RwLock::new(None)),
+                issuer: None,
+                audience: None,
+                subject: Some("test-user".into()),
+                leeway: 0,
+                token_endpoint: None,
+                token_expiry: 3600,
+                users: vec![],
+                legacy_raw_token: false,
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn rsa_jwt_issuance_and_verification() {
+        use rsa::{pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding}, Generate, PrivateKey};
+        let key = PrivateKey::generate();
+        let private_key = key.to_pkcs8_pem(LineEnding::LF).unwrap();
+        let public_key = key.to_public_key().to_public_key_pem(LineEnding::LF).unwrap();
+        let response = jwt_token_handler(
+            Request::new(Body::empty()),
+            jwt_scheme(Algorithm::RS256, "", Some(&private_key)),
+        ).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), 65536).await.unwrap();
+        let body: JsonValue = serde_json::from_slice(&body).unwrap();
+        let token = body["access_token"].as_str().unwrap();
+        let claims = verify_jwt_token(
+            token, Algorithm::RS256, "", Some(&public_key), None,
+            &Arc::new(RwLock::new(None)), None, None, 0,
+        ).await.unwrap();
+        assert_eq!(claims["sub"], "test-user");
+    }
+
+    #[tokio::test]
+    async fn jwt_empty_hmac_secret_is_rejected() {
+        let response = jwt_token_handler(
+            Request::new(Body::empty()),
+            jwt_scheme(Algorithm::HS256, "", None),
+        ).await;
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = axum::body::to_bytes(response.into_body(), 65536).await.unwrap();
+        let body: JsonValue = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"], "config_error");
+        assert_eq!(body["message"], "HMAC token issuance requires a non-empty secret");
+        let header = BASE64URL.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
+        let payload = BASE64URL.encode(r#"{"sub":"test-user","exp":4102444800}"#);
+        let message = format!("{header}.{payload}");
+        let hex = hmac_sha256_hex(b"", message.as_bytes());
+        let signature: Vec<u8> = hex.as_bytes().chunks_exact(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+        let token = format!("{message}.{}", BASE64URL.encode(signature));
+        assert!(verify_jwt_token(
+            &token, Algorithm::HS256, "", None, None,
+            &Arc::new(RwLock::new(None)), None, None, 0,
+        ).await.is_none());
+    }
 }

@@ -1658,12 +1658,13 @@
         "src/builtins/builtin/data_source.rs"
       ],
       "returns": "Operation-dependent result or side effect. Supported actions: create_table, fetch_all, fetch, insert, update, delete.",
-      "errors": "Unknown source, missing connection/type, unsupported connection type, and database/query failures.",
+      "errors": "Unknown source, missing connection/type, invalid SQL identifier or record ID, unsupported connection type, and database/query failures.",
       "example": "datasource create_table User in Users\ndatasource fetch_all User from Users into data",
       "parameters": [],
       "aliases": [],
       "notes": [
-        "Requires a native build and a reachable configured database. This entrypoint is a schema-operation dispatcher, not an arbitrary SQL query builtin."
+        "Requires a native build and a reachable configured database. This entrypoint is a schema-operation dispatcher, not an arbitrary SQL query builtin.",
+        "Table and column identifiers must use ASCII letters, digits, or underscores and start with a letter or underscore; table names may be dot-qualified. Record IDs in path.params.id or body.id must be strings containing signed 32-bit integers. Integer values outside the signed 64-bit range are rejected. Values are bound as SQL parameters."
       ],
       "fields": []
     },

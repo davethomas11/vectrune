@@ -1,7 +1,8 @@
 // src/builtins/datasource_postgres.rs
+use crate::builtins::builtin::data_source::SqlParam;
 use crate::builtins::{BuiltinResult, Context};
 use serde_json::{Map, Value as JsonValue};
-use sqlx::{postgres::PgRow, Column, Pool, Postgres, Row};
+use sqlx::{postgres::PgRow, AssertSqlSafe, Column, Pool, Postgres, Row};
 
 use tokio::sync::OnceCell;
 
@@ -46,7 +47,11 @@ pub async fn create_table_postgres(
     }
     let schema = &args[0];
     let create_table_query = format!("CREATE TABLE IF NOT EXISTS {} ({})", name, schema);
-    match sqlx::query(&create_table_query).execute(pool).await {
+    // This low-level API executes caller-supplied SQL schema; callers must trust it.
+    match sqlx::query(AssertSqlSafe(create_table_query.as_str()))
+        .execute(pool)
+        .await
+    {
         Ok(_) => BuiltinResult::Ok,
         Err(e) => BuiltinResult::Error(format!("postgres.create_table error: {}", e)),
     }
@@ -54,6 +59,7 @@ pub async fn create_table_postgres(
 
 /// Built-in to execute a PostgreSQL query and store results in context.
 /// Expected args: ["query_string", "param1", "param2", ...]
+#[allow(dead_code)]
 pub async fn builtin_postgres_query(
     args: &[String],
     ctx: &mut Context,
@@ -65,7 +71,8 @@ pub async fn builtin_postgres_query(
     }
 
     let query_str = &args[0];
-    let mut query = sqlx::query(query_str);
+    // This low-level API executes caller-supplied SQL; callers must trust the query text.
+    let mut query = sqlx::query(AssertSqlSafe(query_str.as_str()));
 
     // Bind parameters from the remaining args
     for arg_name in &args[1..] {
@@ -90,6 +97,38 @@ pub async fn builtin_postgres_query(
             let json_rows: Vec<JsonValue> = rows.iter().map(row_to_json).collect();
             if let Some(target) = assign_to {
                 ctx.insert(target.to_string(), JsonValue::Array(json_rows));
+            }
+            BuiltinResult::Ok
+        }
+        Err(e) => BuiltinResult::Error(format!("Postgres error: {}", e)),
+    }
+}
+
+pub(crate) async fn execute_datasource_query(
+    sql: &str,
+    params: &[SqlParam],
+    ctx: &mut Context,
+    pool: &Pool<Postgres>,
+    assign_to: Option<&str>,
+) -> BuiltinResult {
+    // Datasource queries validate identifiers and bind all request values.
+    let mut query = sqlx::query(AssertSqlSafe(sql));
+    for param in params {
+        query = match param {
+            SqlParam::String(value) => query.bind(value),
+            SqlParam::Integer(value) => query.bind(*value),
+            SqlParam::Number(value) => query.bind(*value),
+            SqlParam::Bool(value) => query.bind(*value),
+            SqlParam::Id(value) => query.bind(*value),
+        };
+    }
+    match query.fetch_all(pool).await {
+        Ok(rows) => {
+            if let Some(target) = assign_to {
+                ctx.insert(
+                    target.to_string(),
+                    JsonValue::Array(rows.iter().map(row_to_json).collect()),
+                );
             }
             BuiltinResult::Ok
         }
