@@ -2,7 +2,7 @@ name: Developer CLI checks
 
 on:
   push:
-    branches: [main, 'feature/pixel-*']
+    branches: [main, 'feature/pixel-*', 'release/**']
     paths:
       - 'runtime/rune-web/**'
       - 'src/**'
