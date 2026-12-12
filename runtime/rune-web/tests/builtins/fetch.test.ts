@@ -235,4 +235,45 @@ describe('fetch assignment form', () => {
   it('parse-json throws on invalid input', () => {
     expect(() => runBuiltin('parse-json bad', Object.assign(createLocals(), { bad: '{' }))).toThrow('invalid JSON');
   });
+
+  it('supports POST with JSON object body and defaults Content-Type to application/json', async () => {
+    const mock = stubFetch(async () => json({ received: true }));
+    const app = mockApp();
+    const locals: Record<string, unknown> = {
+      opts: {
+        method: 'post',
+        headers: { Accept: 'application/json' },
+        body: { message: 'hello', count: 2 },
+      },
+    };
+    executeSteps(steps('res = fetch-json "https://example.com/submit" options opts'), locals);
+    await settle();
+    expect(app.state.res).toEqual({ received: true });
+    const init = mock.mock.calls[0][1];
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe('{"message":"hello","count":2}');
+    expect(init.headers.get('content-type')).toBe('application/json');
+    expect(init.headers.get('accept')).toBe('application/json');
+  });
+
+  it('rejects body on GET requests and unsupported HTTP methods', async () => {
+    const app = mockApp();
+    const locals1: Record<string, unknown> = { opts: { method: 'GET', body: 'hi' } };
+    executeSteps(steps('res = fetch "https://example.com/a" options opts catch onErr'), locals1);
+    await settle();
+    expect(app.invokeAction).toHaveBeenCalledWith(
+      'onErr',
+      [expect.objectContaining({ message: expect.stringContaining('cannot include a body') })],
+      locals1,
+    );
+
+    const locals2: Record<string, unknown> = { opts: { method: 'TRACE' } };
+    executeSteps(steps('res = fetch "https://example.com/a" options opts catch onErr'), locals2);
+    await settle();
+    expect(app.invokeAction).toHaveBeenCalledWith(
+      'onErr',
+      [expect.objectContaining({ message: expect.stringContaining('unsupported HTTP method') })],
+      locals2,
+    );
+  });
 });

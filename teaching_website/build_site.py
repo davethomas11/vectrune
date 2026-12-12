@@ -221,6 +221,8 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     destination = Path(destination).resolve()
     binary = str(Path(binary).resolve())
     check_compiler(binary)
+    if (SITE / "vectrune.lock").exists() and not (SITE / ".vectrune/packages").exists():
+        subprocess.run([binary, "deps", "install", "--locked", "--project", str(SITE)], check=True)
     try:
         catalog_json, catalog_view = render_catalog(read_catalog())
     except (KeyError, OSError, ValueError) as error:

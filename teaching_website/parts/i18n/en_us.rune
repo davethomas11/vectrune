@@ -416,6 +416,24 @@ Footer {
     copyright = "© 2026 Vectrune Project"
     translations = "Translations"
 }
+Feedback {
+    trigger = "Feedback"
+    send_link = "Send feedback"
+    github_link = "Feedback on GitHub"
+    title = "Send feedback"
+    intro = "Spotted a bug, confusing doc, or idea for Vectrune? Drop a quick note—no login needed."
+    message_label = "Message"
+    message_placeholder = "What could be better on this page or in Vectrune?"
+    email_label = "Email (optional)"
+    email_placeholder = "you@example.com"
+    submit = "Send feedback"
+    sending = "Sending…"
+    success = "Thanks! Your feedback was sent."
+    error = "Please enter a message or try again in a moment."
+    unconfigured = "Direct form delivery is not enabled yet. Use the GitHub Issue link below to share your note."
+    close = "Close feedback dialog"
+    github_cta = "Prefer GitHub? Open a pre-filled issue ↗"
+}
 
 
 DocumentSyntax {

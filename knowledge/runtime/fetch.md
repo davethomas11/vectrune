@@ -23,6 +23,8 @@ weather = fetch-json weather_url options request_options
 
 | Field | Behavior |
 | --- | --- |
+| `method` | *(Rune-Web)* HTTP method: `"GET"` (default), `"POST"`, `"PUT"`, `"PATCH"`, `"DELETE"`, or `"HEAD"`. |
+| `body` | *(Rune-Web)* Request body string or JSON object/array (for methods other than `GET`/`HEAD`). Objects/arrays are JSON-serialized and default `Content-Type: application/json` when not already set. |
 | `headers` | A map of HTTP header names to ASCII strings. Transport and browser-controlled headers such as `Host`, `Cookie`, and `Content-Length` are rejected. |
 | `timeout_ms` | Total request and response-read timeout in milliseconds, 1–60000. Defaults to 10000. |
 | `max_body_bytes` | Response cap in bytes, 1–8388608. Defaults to 1048576. |

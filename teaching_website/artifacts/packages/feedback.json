@@ -1,0 +1,55 @@
+{
+  "id": "feedback",
+  "name": "Vectrune Feedback",
+  "summary": "Pure-Rune feedback widget and multi-provider form client for Rune-Web sites. Supports Formspree, Web3Forms, Basin, custom webhooks, GitHub Issues, and parallel fan-out with customizable @Style tokens.",
+  "translations": {
+    "es": "Widget de comentarios en Rune puro y cliente de formularios multiproveedor para sitios Rune-Web. Compatible con Formspree, Web3Forms, Basin, webhooks personalizados, GitHub Issues y envío paralelo con tokens @Style personalizables.",
+    "fr": "Widget de commentaires en Rune pur et client de formulaires multi-fournisseurs pour les sites Rune-Web. Compatible avec Formspree, Web3Forms, Basin, webhooks personnalisés, GitHub Issues et envoi parallèle avec jetons @Style personnalisables."
+  },
+  "kind": "rune",
+  "git": "https://github.com/davethomas11/vectrune-feedback.git",
+  "homepage": "https://github.com/davethomas11/vectrune-feedback",
+  "documentation": {
+    "url": "https://davethomas11.github.io/vectrune-feedback/",
+    "source": "https://github.com/davethomas11/vectrune-feedback/blob/main/docs/usage.rune"
+  },
+  "default_version": "0.1.5",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "tag": "v0.1.0",
+      "commit": "0ac4a6a59d364132ca98f22531287891ec1c99cc",
+      "url": "https://github.com/davethomas11/vectrune-feedback/releases/tag/v0.1.0"
+    },
+    {
+      "version": "0.1.1",
+      "tag": "v0.1.1",
+      "commit": "0e8c2104c9cb7eba465bfc862c1e6a87217797c3",
+      "url": "https://github.com/davethomas11/vectrune-feedback/releases/tag/v0.1.1"
+    },
+    {
+      "version": "0.1.2",
+      "tag": "v0.1.2",
+      "commit": "9e311bfc452ff618ec98effdcf35eff0e930a546",
+      "url": "https://github.com/davethomas11/vectrune-feedback/releases/tag/v0.1.2"
+    },
+    {
+      "version": "0.1.3",
+      "tag": "v0.1.3",
+      "commit": "b2b17066e75e73612404c9cfb5ce991bd9080111",
+      "url": "https://github.com/davethomas11/vectrune-feedback/releases/tag/v0.1.3"
+    },
+    {
+      "version": "0.1.4",
+      "tag": "v0.1.4",
+      "commit": "d1437466bf64c3eb13f81c67fc7f2c9f66946b41",
+      "url": "https://github.com/davethomas11/vectrune-feedback/releases/tag/v0.1.4"
+    },
+    {
+      "version": "0.1.5",
+      "tag": "v0.1.5",
+      "commit": "0cdb55bd240d27dbf989338f0789d77b065957b9",
+      "url": "https://github.com/davethomas11/vectrune-feedback/releases/tag/v0.1.5"
+    }
+  ]
+}

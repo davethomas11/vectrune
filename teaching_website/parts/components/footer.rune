@@ -15,6 +15,8 @@ view:
 
         nav .footer-links aria-label="%i18n.Footer.contact%":
             strong "%i18n.Footer.contact%"
+            FeedbackTrigger label="{i18n.Feedback.send_link}"
+            FeedbackGitHubLink repo="davethomas11/vectrune" label="{i18n.Feedback.github_link}" template="feedback.yml" labels="feedback"
             a href=https://www.linkedin.com/in/dave-t-82718646/ "LinkedIn · davethomas11"
             a href=https://github.com/davethomas11 "GitHub · davethomas11"
 

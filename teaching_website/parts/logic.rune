@@ -1,4 +1,5 @@
 @Logic/teaching
+modules = {"feedback": "Feedback"}
 derive:
     homeSectionSelected from activeSection:
         quickstart then true

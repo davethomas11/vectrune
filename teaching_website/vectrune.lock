@@ -1,0 +1,7 @@
+version = 2
+
+[packages.feedback]
+git = "https://github.com/davethomas11/vectrune-feedback.git"
+rev = "0cdb55bd240d27dbf989338f0789d77b065957b9"
+commit = "0cdb55bd240d27dbf989338f0789d77b065957b9"
+sha256 = "9e536d55ec0c3236536dff0439a4b6c28c1faf08a8e2e1a307ceb59d89e4876c"

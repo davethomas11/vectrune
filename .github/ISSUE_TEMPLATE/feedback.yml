@@ -1,0 +1,25 @@
+name: Site & Docs Feedback
+description: Share feedback, suggest an improvement, or report a problem on vectrune.com
+title: "[Feedback] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking a moment to share feedback on Vectrune or vectrune.com!
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What would you like to share?
+      description: Tell us what worked well, what was confusing, or what you'd like to see improved.
+      placeholder: Share your thoughts...
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page URL (optional)
+      description: If this is about a specific page or game on vectrune.com, paste the link here.
+      placeholder: https://vectrune.com/
+    validations:
+      required: false

@@ -18,6 +18,7 @@ view:
         SiteLayout
         TeachingFooter
         BuiltWithTag
+        SiteFeedback
         script src="/assets/site-navigation.js?v=12"
         script src="/assets/command-copy.js?v=1"
         script src="/assets/source-explorer.js?v=1"

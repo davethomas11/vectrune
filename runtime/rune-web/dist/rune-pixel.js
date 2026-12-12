@@ -12592,6 +12592,7 @@ self.onmessage = (message) => handler.onmessage(message);
   };
 
   // src/builtins/fetch.ts
+  var allowedMethods = /* @__PURE__ */ new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]);
   var DEFAULT_FETCH_LIMITS = { timeoutMs: 1e4, maxBodyBytes: 1024 * 1024 };
   var forbiddenHeaders = /* @__PURE__ */ new Set([
     "accept-charset",
@@ -12631,8 +12632,29 @@ self.onmessage = (message) => handler.onmessage(message);
       if (typeof item === "number" && Number.isInteger(item) && item >= 1 && item <= max) return item;
       throw new FetchError(`fetch: ${field2} must be an integer from 1 to ${max}`);
     };
+    let autoJsonContentType = false;
     for (const [field2, item] of Object.entries(value)) {
       switch (field2) {
+        case "method": {
+          if (typeof item !== "string") throw new FetchError("fetch: method must be a string");
+          const upper = item.trim().toUpperCase();
+          if (!allowedMethods.has(upper)) {
+            throw new FetchError(`fetch: unsupported HTTP method '${item}'`);
+          }
+          options.method = upper;
+          break;
+        }
+        case "body": {
+          if (typeof item === "string") {
+            options.body = item;
+          } else if (item !== null && typeof item === "object") {
+            options.body = JSON.stringify(item);
+            autoJsonContentType = true;
+          } else {
+            throw new FetchError("fetch: body must be a string or JSON object/array");
+          }
+          break;
+        }
         case "timeout_ms":
           options.timeoutMs = boundedInteger(item, field2, 6e4);
           break;
@@ -12662,6 +12684,16 @@ self.onmessage = (message) => handler.onmessage(message);
         }
         default:
           throw new FetchError(`fetch: unknown option ${field2}`);
+      }
+    }
+    const method = options.method ?? "GET";
+    if (options.body !== void 0 && (method === "GET" || method === "HEAD")) {
+      throw new FetchError(`fetch: ${method} requests cannot include a body`);
+    }
+    if (autoJsonContentType) {
+      if (!options.headers) options.headers = new Headers();
+      if (!options.headers.has("content-type")) {
+        options.headers.set("content-type", "application/json");
       }
     }
     if (options.headers) {
@@ -12710,7 +12742,8 @@ self.onmessage = (message) => handler.onmessage(message);
     }, limits.timeoutMs);
     try {
       const response = await fetch(url.href, {
-        method: "GET",
+        method: limits.method ?? "GET",
+        body: limits.body,
         redirect: limits.redirect ?? "follow",
         headers: limits.headers,
         credentials: "omit",
@@ -12812,13 +12845,13 @@ self.onmessage = (message) => handler.onmessage(message);
   var fetchCommand = {
     prefix: ["fetch"],
     signature: "fetch <url> [options <binding>] then <action> [catch <action>]",
-    description: "HTTP GET; calls the action with { status, ok, url, content_type, body }",
+    description: "HTTP request (defaults to GET; supports method and body via options); calls the action with { status, ok, url, content_type, body }",
     handler: makeHandler("fetch")
   };
   var fetchJsonCommand = {
     prefix: ["fetch-json"],
     signature: "fetch-json <url> [options <binding>] then <action> [catch <action>]",
-    description: "HTTP GET; calls the action with the parsed JSON, or the catch action on failure",
+    description: "HTTP request returning parsed JSON (defaults to GET; supports method and body via options), or calls the catch action on failure",
     handler: makeHandler("fetch-json")
   };
 

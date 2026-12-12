@@ -151,5 +151,9 @@ view:
                         div .nav-group:
                             h3 "%i18n.Examples.lab_eyebrow%"
                             a .nav-link href="{i18n.Common.base_path}examples" data-route-link=true aria-current="{activePage == 'examples' ? 'page' : 'false'}" click="openExample('app')" "%i18n.Examples.lab_title%"
+            div .mobile-feedback-nav:
+                FeedbackTrigger label="{i18n.Feedback.send_link}"
         div .header-actions:
+            div .mobile-header-feedback:
+                FeedbackIconTrigger label="{i18n.Feedback.send_link}"
             LanguageSelector

@@ -1,0 +1,5 @@
+version = 1
+
+[dependencies.feedback]
+git = "https://github.com/davethomas11/vectrune-feedback.git"
+rev = "0cdb55bd240d27dbf989338f0789d77b065957b9"

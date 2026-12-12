@@ -416,6 +416,24 @@ Footer {
     translations = "Traducciones"
     copyright = "© 2026 Proyecto Vectrune"
 }
+Feedback {
+    trigger = "Comentarios"
+    send_link = "Enviar comentarios"
+    github_link = "Comentarios en GitHub"
+    title = "Enviar comentarios"
+    intro = "¿Encontraste un error, documentación confusa o una idea para Vectrune? Escribe una nota rápida sin iniciar sesión."
+    message_label = "Mensaje"
+    message_placeholder = "¿Qué se puede mejorar en esta página o en Vectrune?"
+    email_label = "Correo electrónico (opcional)"
+    email_placeholder = "tu@ejemplo.com"
+    submit = "Enviar comentarios"
+    sending = "Enviando…"
+    success = "¡Gracias! Tus comentarios se han enviado."
+    error = "Escribe un mensaje o vuelve a intentarlo en un momento."
+    unconfigured = "El envío directo aún no está configurado. Usa el enlace de GitHub abajo para compartir tu nota."
+    close = "Cerrar diálogo de comentarios"
+    github_cta = "¿Prefieres GitHub? Abre un issue prellenado ↗"
+}
 
 
 DocumentSyntax {

@@ -1,0 +1,10 @@
+import "pkg:feedback/feedback.rune"
+
+# Site configuration for vectrune.com:
+# Supported providers: "formspree" (set form_id), "web3forms" (set access_key),
+# "basin" (set form_id), "custom" (set endpoint), or "github" (uses github_repo).
+# Fan out to multiple providers at once with a comma-separated list, e.g.:
+# provider="formspree:YOUR_ID,web3forms:YOUR_KEY,custom:https://..."
+@Component/SiteFeedback
+view:
+    FeedbackWidget feedback="{feedback}" provider="formspree" endpoint="" access_key="" form_id="mvkrapnd" github_repo="davethomas11/vectrune" github_template="feedback.yml" github_labels="feedback" subject="vectrune.com feedback" source="vectrune.com" page_ref="{activePage}" locale_ref="{i18n.Common.base_path}" trigger_label="{i18n.Feedback.trigger}" title="{i18n.Feedback.title}" intro="{i18n.Feedback.intro}" message_label="{i18n.Feedback.message_label}" message_placeholder="{i18n.Feedback.message_placeholder}" email_label="{i18n.Feedback.email_label}" email_placeholder="{i18n.Feedback.email_placeholder}" submit_label="{i18n.Feedback.submit}" sending_label="{i18n.Feedback.sending}" success_message="{i18n.Feedback.success}" error_message="{i18n.Feedback.error}" unconfigured_message="{i18n.Feedback.unconfigured}" close_label="{i18n.Feedback.close}" github_cta="{i18n.Feedback.github_cta}"
