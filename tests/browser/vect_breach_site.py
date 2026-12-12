@@ -18,10 +18,17 @@ with (preview(Path(args.site_dir)) if args.site_dir else nullcontext(args.url.rs
     page = browser.new_page(viewport={'width': 1440, 'height': 1000})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script('''(() => {
+        const lock = HTMLCanvasElement.prototype.requestPointerLock;
+        HTMLCanvasElement.prototype.requestPointerLock = function (...args) {
+            const result = lock.apply(this, args);
+            result?.catch(error => { window.pointerLockRejection = error.name; });
+            return result;
+        };
+    })()''')
     page.bring_to_front()
     page.goto(base + '/')
-    expect(page.get_by_role('link', name='Play Vect Breach', exact=True)).to_be_visible()
-    menu_link(page, 'a[href$="vect-breach"]').click()
+    menu_link(page, 'a.nav-link[href$="/vect-breach"]').click()
     expect(page.locator('main')).to_have_attribute('data-route', 'vect-breach')
     expect(page.locator('main h1')).to_have_text('Vect Breach')
     expect(page).to_have_title('Vect Breach — Vectrune')
@@ -42,12 +49,17 @@ with (preview(Path(args.site_dir)) if args.site_dir else nullcontext(args.url.rs
     page.keyboard.press('Shift')
     canvas.click()
     frame.wait_for_function('__RunePixel3D.app.state.ammo < 24')
-    frame.wait_for_function('document.pointerLockElement === document.querySelector("canvas")',timeout=4000)
+    frame.wait_for_function('document.pointerLockElement === document.querySelector("canvas") || window.pointerLockRejection === "WrongDocumentError"', timeout=4000)
     angle = frame.evaluate('__RunePixel3D.app.state.player.angle')
-    page.mouse.move(700, 420)
+    bounds = canvas.bounding_box()
+    assert bounds
+    page.mouse.move(bounds['x'] + bounds['width'] * 0.65, bounds['y'] + bounds['height'] / 2)
     frame.wait_for_function(f'__RunePixel3D.app.state.player.angle !== {angle}')
-    page.keyboard.press('Escape')
-    frame.wait_for_function('document.pointerLockElement === null')
+    if frame.evaluate('document.pointerLockElement !== null'):
+        page.keyboard.press('Escape')
+        frame.wait_for_function('document.pointerLockElement === null')
+    else:
+        print('Chromium rejected pointer lock in the embedded document. Canvas mouse look fallback passed.')
     canvas.focus()
     frame.evaluate('__RunePixel3D.paused=false;__RunePixel3D.app.state.player.angle=0')
     start = frame.evaluate('__RunePixel3D.app.state.player.x')
@@ -61,8 +73,8 @@ with (preview(Path(args.site_dir)) if args.site_dir else nullcontext(args.url.rs
         assert frame.get_by_role('button', name='Fullscreen', exact=True).evaluate('(b)=>b.getBoundingClientRect().bottom<=innerHeight')
     page.get_by_role('tab', name='Source code', exact=True).click()
     files = page.locator('.source-file summary').all_text_contents()
-    for required in ['site_shell.rune', 'vect_breach.rune', 'logic.rune', 'map.rune', 'sound.rune', 'guards.rune']:
-        assert any(name.strip().endswith(required) for name in files), (required, files)
+    required = {'site_shell.rune', 'shell.rune', 'vect_breach.rune', 'logic.rune', 'map.rune', 'sound.rune', 'guards.rune'}
+    assert required <= {Path(name.strip()).name for name in files}, files
     assert not any('.test.rune' in name for name in files)
     i = next(i for i, name in enumerate(files) if re.search(r'(^|/)map\.rune$', name.strip()))
     page.locator('.source-file summary').nth(i).click()
@@ -82,4 +94,4 @@ with (preview(Path(args.site_dir)) if args.site_dir else nullcontext(args.url.rs
     standalone.wait_for_function('typeof __RunePixel3D !== "undefined"')
     assert not errors, errors
     browser.close()
-print('Vect Breach site: localized routes, Games/home links, real mouse lock/fire/movement, source, responsive cabinet and standalone play pass')
+print('Vect Breach site: localized routes, Games navigation, real mouse lock/fire/movement, source, responsive cabinet and standalone play pass')

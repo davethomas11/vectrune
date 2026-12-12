@@ -5,23 +5,37 @@ pub mod ascii_animator;
 pub mod pixel;
 pub mod pixel3d;
 pub mod sprite2d;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod dynamic_ai_web;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod graphql;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod mcp;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod rest;
 pub mod rune_web;
 
+#[cfg(not(target_arch = "wasm32"))]
 use self::graphql::build_graphql_router;
+#[cfg(not(target_arch = "wasm32"))]
 use self::rest::build_rest_router;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::core::{get_app_type, AppState};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::rune_ast::RuneDocument;
+#[cfg(not(target_arch = "wasm32"))]
 use axum::Router;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+#[cfg(not(target_arch = "wasm32"))]
 use axum::routing::get_service;
+#[cfg(not(target_arch = "wasm32"))]
 use tower_http::services::ServeDir;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn build_app_router(state: AppState) -> Router {
     let app_type = get_app_type(&state.doc).unwrap_or_else(|| "REST".to_string());
 
@@ -66,6 +80,7 @@ pub async fn build_app_router(state: AppState) -> Router {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn build_static_router(state: AppState) -> Router {
     // Determine static root from App section or default to current dir
     let root = state
@@ -80,6 +95,7 @@ pub async fn build_static_router(state: AppState) -> Router {
     )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn build_vectrune_router(
     doc: Arc<RuneDocument>,
     schemas: Arc<std::collections::HashMap<String, crate::rune_ast::Section>>,
@@ -96,6 +112,7 @@ pub async fn build_vectrune_router(
 }
 
 /// Returns true if the app type is supported for server launch
+#[cfg(not(target_arch = "wasm32"))]
 pub fn app_type_supported(app_type: &str) -> bool {
     matches!(app_type.to_uppercase().as_str(), "REST" | "GRAPHQL" | "MCP" | "STATIC" | "DYNAMIC-AI-WEB" | "PIXEL" | "PIXEL-3D" | "SPRITE2D" | "RUNE-DB" | "VECT-EVENT")
 }

@@ -185,7 +185,8 @@ class ReferenceInventoryTests(unittest.TestCase):
             self.assertEqual(payload['schema_version'], 1)
             self.assertEqual(payload['site_url'], 'https://vectrune.com')
             self.assertEqual(payload['counts']['chapters'], 11)
-            self.assertEqual(payload['counts']['guides'], 9)
+            self.assertEqual(payload['counts']['guides'], 10)
+            self.assertIn('https://vectrune.com/docs/rune-web/', {guide['url'] for guide in payload['guides']})
             self.assertEqual(
                 payload['counts']['total_entries'],
                 payload['counts']['primary_entries'] + payload['counts']['field_entries'],

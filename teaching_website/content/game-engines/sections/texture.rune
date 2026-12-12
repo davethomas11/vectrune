@@ -1,0 +1,14 @@
+@Texture/wall/panel
+palette = base
+size = [16, 16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kSSSSSSSSSSSSSSk"
+    "kSssssssssssssSk"
+    "kSsbssssssssbsSk"
+    "kSsbssssssssbsSk"
+    "kSssssssssssssSk"
+    "kSsbssssssssbsSk"
+    "kSssssssssssssSk"
+    "kSSSSSSSSSSSSSSk"
+# …

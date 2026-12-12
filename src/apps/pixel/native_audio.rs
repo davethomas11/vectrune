@@ -2,7 +2,7 @@
 //! QuickJS runs on the window thread. The audio callback only consumes voice data.
 #![cfg_attr(not(feature = "native-audio"), allow(dead_code))]
 use anyhow::Context as _;
-use anyhow::{ensure, Result};
+use anyhow::Result;
 use crossbeam_queue::ArrayQueue;
 use serde::Deserialize;
 use std::{
@@ -13,6 +13,8 @@ use std::{
     },
     time::Instant,
 };
+
+use super::tone::{Tone, Wave};
 
 mod output;
 pub use output::Output;
@@ -71,15 +73,6 @@ struct Gain {
     id: u64,
     connected: bool,
     envelope: Envelope,
-}
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Wave {
-    Sine,
-    Square,
-    Triangle,
-    Sawtooth,
-    Noise,
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -223,48 +216,6 @@ pub struct Bridge {
     pub rate: u32,
     pub stats: Arc<Stats>,
     silent_since: Option<Instant>,
-}
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Tone {
-    frequency: f64,
-    #[serde(default)]
-    end_frequency: Option<f64>,
-    #[serde(default = "tone_duration")]
-    duration: f64,
-    #[serde(default = "tone_volume")]
-    volume: f64,
-    #[serde(default = "tone_wave")]
-    wave: Wave,
-}
-fn tone_duration() -> f64 {
-    0.1
-}
-fn tone_volume() -> f64 {
-    0.15
-}
-fn tone_wave() -> Wave {
-    Wave::Sine
-}
-impl Tone {
-    pub fn validate(&self) -> Result<()> {
-        ensure!(
-            (20.0..=8000.0).contains(&self.frequency)
-                && self
-                    .end_frequency
-                    .is_none_or(|f| (20.0..=8000.0).contains(&f)),
-            "Tone frequency and end_frequency must be 20-8000 Hz"
-        );
-        ensure!(
-            (0.01..=1.0).contains(&self.duration),
-            "Tone duration must be 0.01-1 seconds"
-        );
-        ensure!(
-            (0.0..=0.5).contains(&self.volume),
-            "Tone volume must be 0-0.5"
-        );
-        Ok(())
-    }
 }
 impl Bridge {
     pub fn silent() -> Self {

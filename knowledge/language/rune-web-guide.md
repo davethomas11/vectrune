@@ -56,10 +56,12 @@ the map still embed their HTML.
 
 State values are declared under `state:` on a page or referenced `@Logic`. Interpolation reads state in text and attributes. A named action updates state and the reactive runtime renders the resulting view.
 
-Translation keys can contain hyphens: `%i18n.Common.app-title%` and
+Translation keys can contain hyphens. `%i18n.Common.app-title%` and
 `{i18n.Common.app-title}` resolve the same key during server and browser
-rendering. Use spaces around subtraction operators in expressions to make the
-intent clear. Run `vectrune examples/rune-web/i18n_demo.rune` and use the
+rendering. A dotted key refers to that property even when a component prop uses
+the same name. Use brackets for a key from state, as in `{i18n.Common[label_key]}`.
+Use spaces around subtraction operators in expressions to make the intent clear.
+Run `vectrune examples/rune-web/i18n_demo.rune` and use the
 language links for `/`, `/es/`, and `/fr/`. The demo uses `locale_paths` to
 serve three translated bundles with ordinary links, including without JavaScript.
 Static hosts need an exported HTML file for each locale path.
@@ -430,7 +432,19 @@ The [release archive](https://vectrune.com/releases/) is a Rune-Web view over `t
 
 Locale roots resolve to home. Localized direct routes choose their locale and route before server rendering, and the browser starts with matching state. Static chunk export includes home so a reader can navigate back from a deep link. Lesson metadata uses localized labels. Unknown destinations have a recovery page; the recovery link uses the URL's locale even when static hosting served the English 404 shell.
 
-The teaching shell groups Learn, Developer, Add-ons, Games, and Tools in an expandable header. Learn links directly to the learning overview, game engine comparison, and experimental app guides. Its longer groups use nested disclosures for foundations, web and API applications, REST lessons, and Rune-Web lessons. Escape closes a focused disclosure before closing the Learn panel, and each closure returns focus to its summary. The Learn routes and next-lesson links are available in English, Spanish, and French.
+The teaching shell groups Learn, Developer, Add-ons, Games, and Tools in an expandable header. Learn shows foundations, web and API applications, and games and experiments as visible groups. Additional foundations and web topics, plus the REST and Rune-Web lesson lists, use nested disclosures. Escape closes a focused disclosure before closing the Learn panel, and each closure returns focus to its summary. The game engine guide has linkable lessons for Rune-Web, Pixel 2D, Sprite2D, Pixel 3D, ASCII Animator, and Ascii3D. Each lesson connects configuration sections to a running example and gives the reader a code change to try. The Learn routes, lessons, and next-lesson links are available in English, Spanish, and French.
+
+Learn groups the expandable engine submenus under Game engines. The group links to the engine overview, and each submenu links to systems, practice, its section index, and documentation. Systems lessons trace how each engine draws, maps input, plays cues, and updates state. Practice pages provide a Rune source editor and downloadable drafts. On builds that bundle the WebAssembly compiler, Run edits compiles a single Rune file and restarts its sandboxed preview with the matching shared runtime. The compiler loads on demand. The editor saves the draft and last compiled source for the current starter version when browser storage is available. Use the Vectrune CLI for imports, external files, and the native Ascii3D exercise. Section lessons share one page per declaration across engines and link to an exact field reference with a short excerpt and exercise. The ASCII Animator practice page embeds 2D HTML exports with the host and worker assets shared across demos. Each demo has a stable fragment link and grows its frame to fit the canvas and controls. The music and sound lessons cover scores, modeled instruments, percussion kits and patterns, effects racks, action cues, and the terminal-specific audio declarations. The score and cue share one runnable Rune-Web audio preview.
+
+To build the local teaching site with browser compilation, install the Rust
+WebAssembly target and provide the resulting module to the site builder.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo rustc --locked --release --lib --target wasm32-unknown-unknown --no-default-features --features browser-compiler -- -C opt-level=z -C strip=symbols
+python3 teaching_website/build_site.py --binary target/release/vectrune --browser-compiler target/wasm32-unknown-unknown/release/rune_runtime.wasm --output _site
+```
+
 
 On desktop, each top-level category opens a panel with grouped links. On narrow screens, the Menu button opens the same categories as an accordion. The desktop Games menu and arcade page share a preview slideshow whose controls support pausing, stepping, and reduced motion. The shell provides native destination links, a skip link, current-page semantics, and a language disclosure. Rune binds the route and section to the URL and drives the current menu link. `site-navigation.js` waits for lazy content before moving focus and restores saved scroll positions on Back and Forward. Attribution stays in document flow. The first browser example precedes installation; the local quickstart supplies a complete downloadable `app.rune`, working-directory instructions, command copying, expected responses and port/terminal guidance.
 

@@ -1,0 +1,22 @@
+@Event /ws /join
+run:
+    id = ws.id
+    state = get-memory game_state
+    worm_colors = json.read worm_colors.json
+
+    # Initialize new player at a random-ish position
+    state.players.[id] = {
+        "x": 10,
+        "y": 10,
+        "color": worm_colors.[state.next_color_index],
+        "score": 0,
+        "size": 1
+    }
+    state.next_color_index = state.next_color_index + 1
+    if state.next_color_index > 9:
+        state.next_color_index = 0
+
+    set-memory game_state state
+    session = { "type": "self", "id": id }
+    ws.send /ws id session
+    ws.broadcast /ws state

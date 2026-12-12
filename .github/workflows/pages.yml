@@ -15,6 +15,7 @@ on:
       - "src/**"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "build.rs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -34,6 +35,8 @@ jobs:
       - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
 
@@ -52,6 +55,9 @@ jobs:
 
       - name: Build vectrune CLI
         run: cargo build --release
+
+      - name: Build browser game compiler
+        run: cargo rustc --locked --release --lib --target wasm32-unknown-unknown --no-default-features --features browser-compiler -- -C opt-level=z -C strip=symbols
 
       - name: Build browser emulator
         working-directory: runtime/rune-emulator
@@ -81,7 +87,7 @@ jobs:
             BASE="/${GITHUB_REPOSITORY#*/}/"
             SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io"
           fi
-          python3 teaching_website/build_site.py --binary "$BIN" --output "$OUT" --base "$BASE" --site-url "$SITE_URL"
+          python3 teaching_website/build_site.py --binary "$BIN" --output "$OUT" --base "$BASE" --site-url "$SITE_URL" --browser-compiler "$GITHUB_WORKSPACE/target/wasm32-unknown-unknown/release/rune_runtime.wasm"
           if [ -n "${PAGES_CNAME:-}" ]; then echo "$PAGES_CNAME" > "$OUT/CNAME"; fi
 
       - uses: actions/upload-pages-artifact@v5

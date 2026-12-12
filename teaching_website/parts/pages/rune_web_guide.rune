@@ -1,7 +1,7 @@
 @Component/RuneWebLesson
-props: [title, intro, syntax, behavior, try_it, filename, preview, files, next_route, next_label]
+props: [title, intro, syntax, behavior, trace, try_it, edit, filename, preview, files, next_route, next_label]
 view:
-    div .page .application-guide:
+    div .page .lesson-prose .application-guide:
         section .card:
             p .eyebrow "%i18n.RuneWebGuide.group%"
             h1 "{title}"
@@ -9,31 +9,36 @@ view:
             h3 "%i18n.Guide.syntax%"
             p "{syntax}"
             p "{behavior}"
+            h2 "%i18n.Guide.how_it_works%"
+            p "{trace}"
             div .callout .callout-info:
                 p "{try_it}"
-            h3 "%i18n.RuneWebGuide.local%"
-            pre:
-                code .code-block .language-bash "cargo run -- examples/rune-web/guide/{filename}.rune\ncargo run -- examples/rune-web/guide/{filename}.rune -o html > index.html"
+            h2 "%i18n.RestGuide.change_title%"
+            p "{edit}"
+            h2 "%i18n.RuneWebGuide.local%"
+            CommandBlock code="vectrune examples/rune-web/guide/{filename}.rune"
+            CommandBlock code="vectrune examples/rune-web/guide/{filename}.rune -o html > index.html"
             p .document-note "%i18n.RuneWebGuide.shared%"
+            a .content-link href="{i18n.Common.base_path}docs/rune-web/" "%i18n.WebGuide.reference%"
         WebExample title="{title}" preview="{preview}" files="{files}"
         LearnNext route="{next_route}" label="{next_label}"
 
 @Component/RuneWebComponentsGuide
 view:
-    RuneWebLesson title="{i18n.RuneWebGuide.components_title}" intro="{i18n.RuneWebGuide.components_intro}" syntax="{i18n.RuneWebGuide.components_syntax}" behavior="{i18n.RuneWebGuide.components_behavior}" try_it="{i18n.RuneWebGuide.components_try}" filename="components" preview="{preview ../../../examples/rune-web/guide/components.rune}" files="{sources ../../../examples/rune-web/guide/components.rune}" next_route=web_forms next_label="{i18n.RuneWebGuide.forms_title}"
+    RuneWebLesson title="{i18n.RuneWebGuide.components_title}" intro="{i18n.RuneWebGuide.components_intro}" syntax="{i18n.RuneWebGuide.components_syntax}" behavior="{i18n.RuneWebGuide.components_behavior}" trace="{i18n.RuneWebGuide.components_trace}" try_it="{i18n.RuneWebGuide.components_try}" edit="{i18n.RuneWebGuide.components_edit}" filename="components" preview="{preview ../../../examples/rune-web/guide/components.rune}" files="{sources ../../../examples/rune-web/guide/components.rune}" next_route=web_forms next_label="{i18n.RuneWebGuide.forms_title}"
 
 @Component/RuneWebFormsGuide
 view:
-    RuneWebLesson title="{i18n.RuneWebGuide.forms_title}" intro="{i18n.RuneWebGuide.forms_intro}" syntax="{i18n.RuneWebGuide.forms_syntax}" behavior="{i18n.RuneWebGuide.forms_behavior}" try_it="{i18n.RuneWebGuide.forms_try}" filename="forms" preview="{preview ../../../examples/rune-web/guide/forms.rune}" files="{sources ../../../examples/rune-web/guide/forms.rune}" next_route=web_actions next_label="{i18n.RuneWebGuide.actions_title}"
+    RuneWebLesson title="{i18n.RuneWebGuide.forms_title}" intro="{i18n.RuneWebGuide.forms_intro}" syntax="{i18n.RuneWebGuide.forms_syntax}" behavior="{i18n.RuneWebGuide.forms_behavior}" trace="{i18n.RuneWebGuide.forms_trace}" try_it="{i18n.RuneWebGuide.forms_try}" edit="{i18n.RuneWebGuide.forms_edit}" filename="forms" preview="{preview ../../../examples/rune-web/guide/forms.rune}" files="{sources ../../../examples/rune-web/guide/forms.rune}" next_route=web_actions next_label="{i18n.RuneWebGuide.actions_title}"
 
 @Component/RuneWebActionsGuide
 view:
-    RuneWebLesson title="{i18n.RuneWebGuide.actions_title}" intro="{i18n.RuneWebGuide.actions_intro}" syntax="{i18n.RuneWebGuide.actions_syntax}" behavior="{i18n.RuneWebGuide.actions_behavior}" try_it="{i18n.RuneWebGuide.actions_try}" filename="packing" preview="{preview ../../../examples/rune-web/guide/packing.rune}" files="{sources ../../../examples/rune-web/guide/packing.rune}" next_route=web_views next_label="{i18n.RuneWebGuide.views_title}"
+    RuneWebLesson title="{i18n.RuneWebGuide.actions_title}" intro="{i18n.RuneWebGuide.actions_intro}" syntax="{i18n.RuneWebGuide.actions_syntax}" behavior="{i18n.RuneWebGuide.actions_behavior}" trace="{i18n.RuneWebGuide.actions_trace}" try_it="{i18n.RuneWebGuide.actions_try}" edit="{i18n.RuneWebGuide.actions_edit}" filename="packing" preview="{preview ../../../examples/rune-web/guide/packing.rune}" files="{sources ../../../examples/rune-web/guide/packing.rune}" next_route=web_views next_label="{i18n.RuneWebGuide.views_title}"
 
 @Component/RuneWebViewsGuide
 view:
-    RuneWebLesson title="{i18n.RuneWebGuide.views_title}" intro="{i18n.RuneWebGuide.views_intro}" syntax="{i18n.RuneWebGuide.views_syntax}" behavior="{i18n.RuneWebGuide.views_behavior}" try_it="{i18n.RuneWebGuide.views_try}" filename="navigation" preview="{preview ../../../examples/rune-web/guide/navigation.rune}" files="{sources ../../../examples/rune-web/guide/navigation.rune}" next_route=web_styles next_label="{i18n.RuneWebGuide.styles_title}"
+    RuneWebLesson title="{i18n.RuneWebGuide.views_title}" intro="{i18n.RuneWebGuide.views_intro}" syntax="{i18n.RuneWebGuide.views_syntax}" behavior="{i18n.RuneWebGuide.views_behavior}" trace="{i18n.RuneWebGuide.views_trace}" try_it="{i18n.RuneWebGuide.views_try}" edit="{i18n.RuneWebGuide.views_edit}" filename="navigation" preview="{preview ../../../examples/rune-web/guide/navigation.rune}" files="{sources ../../../examples/rune-web/guide/navigation.rune}" next_route=web_styles next_label="{i18n.RuneWebGuide.styles_title}"
 
 @Component/RuneWebStylesGuide
 view:
-    RuneWebLesson title="{i18n.RuneWebGuide.styles_title}" intro="{i18n.RuneWebGuide.styles_intro}" syntax="{i18n.RuneWebGuide.styles_syntax}" behavior="{i18n.RuneWebGuide.styles_behavior}" try_it="{i18n.RuneWebGuide.styles_try}" filename="styling" preview="{preview ../../../examples/rune-web/guide/styling.rune}" files="{sources ../../../examples/rune-web/guide/styling.rune}" next_route=localization next_label="{i18n.Localization.title}"
+    RuneWebLesson title="{i18n.RuneWebGuide.styles_title}" intro="{i18n.RuneWebGuide.styles_intro}" syntax="{i18n.RuneWebGuide.styles_syntax}" behavior="{i18n.RuneWebGuide.styles_behavior}" trace="{i18n.RuneWebGuide.styles_trace}" try_it="{i18n.RuneWebGuide.styles_try}" edit="{i18n.RuneWebGuide.styles_edit}" filename="styling" preview="{preview ../../../examples/rune-web/guide/styling.rune}" files="{sources ../../../examples/rune-web/guide/styling.rune}" next_route=localization next_label="{i18n.Localization.title}"

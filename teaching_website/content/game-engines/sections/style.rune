@@ -1,0 +1,21 @@
+@Style/guide
+tokens:
+    brand = #166b73
+    ink = #143841
+    surface = #ffffff
+    space = 1rem
+presets:
+    panel:
+        background = {surface}
+        border = 1px solid #c7e2e4
+        border-radius = 16px
+        padding = {space}
+rules:
+    body:
+        margin = 0
+        font-family = system-ui, sans-serif
+        color = {ink}
+        background = #edf7f7
+    main:
+        max-width = 900px
+# …

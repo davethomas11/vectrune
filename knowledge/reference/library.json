@@ -294,7 +294,7 @@
       "name": "Shared browser runtimes for HTML exports",
       "signature": "vectrune SOURCE -o html --runtime-dir DIRECTORY --runtime-url URL_PATH",
       "summary": "Reuse content-hashed browser runtimes across Rune-Web and game HTML exports.",
-      "runtime": "CLI / Rune-Web, Rune Mobile Web, Sprite2D, Pixel, and Pixel 3D HTML export",
+      "runtime": "CLI / Rune-Web, Rune Mobile Web, Sprite2D, Pixel, Pixel 3D, and ASCII Animator HTML export",
       "sources": ["src/main.rs", "src/apps/rune_web/shared_runtime.rs"],
       "returns": "Writes HTML to stdout and makes the referenced runtime bundles available in DIRECTORY.",
       "errors": "Supply both options with a supported HTML export. Asset write failures stop the export.",
@@ -474,6 +474,98 @@
         "A bare pkg:alias import selects the dependency's native manifest. Build or download the library separately and use native approve ALIAS LIBRARY, or supply --sha256 DIGEST for scripts. Use --global for global tools."
       ],
       "fields": []
+    },
+    {
+      "id": "sprite2d-atlas",
+      "category": "games",
+      "name": "@Atlas",
+      "signature": "@Atlas/<name>",
+      "summary": "Load an image sheet and share its rectangular regions across Sprite2D sprites.",
+      "runtime": "Sprite2D",
+      "sources": [
+        "src/apps/sprite2d/assets.rs",
+        "knowledge/runtime/sprite2d.md"
+      ],
+      "returns": "A named source image available to @Sprite declarations.",
+      "errors": "Missing images and invalid region or frame references fail during asset compilation.",
+      "example": "@Atlas/actors\nsrc = \"actors.png\"\ncell = [32, 32]",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Use region = [x,y,w,h] for a pixel rectangle, or frame = [column,row] for an atlas with a fixed cell size. Frame indices start at zero."
+      ],
+      "fields": [
+        {
+          "name": "src",
+          "type": "path",
+          "default": "required",
+          "description": "Source image path relative to the declaring Rune file."
+        },
+        {
+          "name": "cell",
+          "type": "[integer, integer]",
+          "default": "\u2014",
+          "description": "Width and height of a cell for frame indexing."
+        }
+      ]
+    },
+    {
+      "id": "sprite2d-defs",
+      "category": "games",
+      "name": "@Defs",
+      "signature": "@Defs/<name>",
+      "summary": "Declare reusable paint definitions for Sprite2D sprites.",
+      "runtime": "Sprite2D",
+      "sources": [
+        "src/apps/sprite2d/assets.rs",
+        "knowledge/runtime/sprite2d.md"
+      ],
+      "returns": "",
+      "errors": "",
+      "example": "@Defs/armor\ndefs:\n    cloak = linear(10 20 -> 37 46, #a8d5ef 0, #365873 1)",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": [
+        {
+          "name": "defs",
+          "type": "series",
+          "default": "—",
+          "description": "Named paint declarations shared through a sprite’s use_defs field."
+        }
+      ]
+    },
+    {
+      "id": "sprite2d-cutscene",
+      "category": "games",
+      "name": "@Cutscene",
+      "signature": "@Cutscene/<name>",
+      "summary": "Sequence scripted dialogue, portraits and optional sound cues in Sprite2D.",
+      "runtime": "Sprite2D",
+      "sources": [
+        "src/apps/sprite2d/assets.rs",
+        "knowledge/runtime/sprite2d.md"
+      ],
+      "returns": "",
+      "errors": "",
+      "example": "@Cutscene/arrival\nnext = beginMission\nlines:\n    left=\"pilot/calm\" name=\"PILOT\" text=\"Ready.\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": [
+        {
+          "name": "lines",
+          "type": "series",
+          "default": "—",
+          "description": "Dialogue beats with a left or right portrait, speaker name, text, and optional color and sound."
+        },
+        {
+          "name": "next",
+          "type": "action name",
+          "default": "—",
+          "description": "Optional Rune action invoked when the sequence completes."
+        }
+      ]
     },
     {
       "id": "pixel3d-tick-audio",
@@ -971,19 +1063,94 @@
       ]
     },
     {
+      "id": "partition",
+      "category": "declarations",
+      "name": "@Partition",
+      "signature": "@Partition/<name>",
+      "summary": "Define a lazy boundary for an external Rune source.",
+      "runtime": "Rune-Web and supported browser game hosts",
+      "sources": [
+        "knowledge/language/partitions.md"
+      ],
+      "returns": "",
+      "errors": "",
+      "example": "",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": [
+        {
+          "name": "source",
+          "type": "path",
+          "default": "—",
+          "description": "Rune file or directory to load relative to the declaring file."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "—",
+          "description": "Optional display label."
+        },
+        {
+          "name": "preload",
+          "type": "boolean",
+          "default": "—",
+          "description": "Controls eager preloading when supported by the host."
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "category": "declarations",
+      "name": "@Partial",
+      "signature": "@Partial/<name>",
+      "summary": "Package sections from the current document into a lazy boundary.",
+      "runtime": "Rune-Web and supported browser game hosts",
+      "sources": [
+        "knowledge/language/partitions.md"
+      ],
+      "returns": "",
+      "errors": "",
+      "example": "",
+      "parameters": [],
+      "aliases": [],
+      "notes": [],
+      "fields": [
+        {
+          "name": "control",
+          "type": "string or list",
+          "default": "—",
+          "description": "Identifiers of already declared sections placed in the lazy bundle."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "—",
+          "description": "Optional display label."
+        },
+        {
+          "name": "preload",
+          "type": "boolean",
+          "default": "—",
+          "description": "Controls eager preloading when supported by the host."
+        }
+      ]
+    },
+    {
       "id": "ascii-animator",
       "category": "declarations",
       "name": "@AsciiAnimator",
       "signature": "@AsciiAnimator/<name>",
-      "summary": "Terminal-only ASCII canvas (v0.3.12) driven by shared @Logic initialize and tick actions.",
-      "runtime": "Native CLI only",
+      "summary": "ASCII character canvas driven by shared @Logic initialize and tick actions.",
+      "runtime": "Native CLI and 2D HTML export in source builds",
       "sources": [
         "src/apps/ascii_animator.rs",
+        "src/apps/ascii_animator/web.rs",
         "src/cli/ascii.rs",
         "examples/ascii/README.md",
         "knowledge/runtime/ascii-animator.md"
       ],
-      "returns": "Ordered drawing commands from a declared state field render to terminal cells; no HTTP or browser host.",
+      "returns": "Ordered drawing commands from a declared state field render to terminal or browser character cells.",
       "errors": "Invalid sizes, frame rates, references, timers and reserved/unsupported key bindings fail explicitly.",
       "example": "@App\ntype = ascii-animator\nscene = demo\n@AsciiAnimator/demo\nsize = [72, 22]\nfps = 20\nlogic = demo\ncanvas = canvas",
       "parameters": [],
@@ -992,6 +1159,7 @@
         "Requires @Logic/demo with state canvas = [] and initialize/tick actions. fps owns the clock; @Logic timers are rejected.",
         "vectrune ascii generate -o animation.rune creates a starter; ascii run <file> plays local apps. --plain prints only the final frame (default 1 tick), --frames N bounds playback, --keys supplies one key per tick in plain mode. No embedded demos.",
         "Q, Esc and Ctrl-C exit and restore the terminal. Declared AsciiTone cues use native audio; --mute skips the device, and --plain is always silent. Browser/network/storage effects are unavailable.",
+        "Use vectrune SOURCE -o html for 2D browser playback. Single-file HTML is the default. Shared runtime flags export the browser host and worker. The browser host rejects @Ascii3D, typed commands, @AsciiTone, and @AsciiMusic.",
         "Unreleased --desktop renders original GIF sprites in a resizable window; other objects use bitmap ASCII. Requires pixel-desktop build, conflicts with --plain and rejects typed-command/Ascii3D apps. Supports --mute, --frames and direct file launch."
       ],
       "fields": [
@@ -5463,12 +5631,6 @@
           "type": "string",
           "default": "null",
           "description": "Weapon state binding."
-        },
-        {
-          "name": "hud",
-          "type": "object",
-          "default": "null",
-          "description": "State-field bindings for legacy HUD values."
         },
         {
           "name": "controls",

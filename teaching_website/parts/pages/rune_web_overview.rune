@@ -1,20 +1,27 @@
 @Component/RuneWebOverviewPage
 view:
-    div .page .application-guide:
-        section .card:
-            p .eyebrow "%i18n.Nav.applications%"
+    div .page .application-guide .engine-lessons:
+        div .section-heading:
             h1 "%i18n.WebGuide.title%"
             p .lead "%i18n.WebGuide.intro%"
-            ExampleSource code="{raw ../../content/applications/rune-web.rune}"
-            h3 "%i18n.Guide.syntax%"
-            ul:
+        section .card .engine-lesson:
+            h2 "%i18n.WebGuide.flow_title%"
+            p "%i18n.WebGuide.flow%"
+            ol:
                 li "%i18n.WebGuide.syntax_1%"
                 li "%i18n.WebGuide.syntax_2%"
                 li "%i18n.WebGuide.syntax_3%"
-            h3 "%i18n.Guide.run_locally%"
-            p "%i18n.WebGuide.run%"
-            pre:
-                code .code-block .language-bash "vectrune rune-web.rune\nvectrune rune-web.rune -o html > index.html"
-            p .document-note "%i18n.WebGuide.note%"
+            ExampleSource code="{raw ../../content/applications/rune-web.rune}"
         CounterExample
+        section .card .engine-lesson:
+            h2 "%i18n.WebGuide.host_title%"
+            p "%i18n.WebGuide.run%"
+            CommandBlock code="vectrune rune-web.rune"
+            p "%i18n.WebGuide.export%"
+            CommandBlock code="vectrune rune-web.rune -o html > index.html"
+            p "%i18n.WebGuide.server%"
+            p "%i18n.WebGuide.note%"
+            div .learn-path-links:
+                a .content-link href="{i18n.Common.base_path}docs/rune-web/" "%i18n.WebGuide.reference%"
+                LearnLink route=rest label="{i18n.RestGuide.title}"
         LearnNext route=web_components label="{i18n.RuneWebGuide.components_title}"

@@ -22,7 +22,7 @@ content-hashed runtime file and reference it from each exported page. See the
 [Rune-Web guide](../language/rune-web-guide.md#share-the-runtime-across-html-exports)
 for a runnable example and subpath hosting instructions.
 
-Sprite2D, Pixel, and Pixel 3D exports use the same flags. For example,
+Sprite2D, Pixel, Pixel 3D, and ASCII Animator exports use the same flags. For example,
 `vectrune examples/games/evergreen/evergreen.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/evergreen.html`
 writes Evergreen's HTML and the shared Sprite2D and Rune-Web bundles. Create
 `_site` before redirecting the HTML into it.

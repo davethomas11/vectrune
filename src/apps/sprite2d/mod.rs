@@ -380,6 +380,7 @@ pub async fn export_html(
     Ok(shell.replace("<script>/*__GAME__*/</script>", &script))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn router(doc: &RuneDocument) -> axum::Router {
     use axum::{response::Html, routing::get};
     match html(doc).await {

@@ -82,6 +82,12 @@ await build({
 console.log('Built dist/rune-ascii-audio.js');
 
 await build({
+  entryPoints: ['src/ascii_browser.ts'], bundle: true, minify: true,
+  format: 'iife', globalName: '__RuneAsciiBrowser', outfile: 'dist/rune-ascii-browser.js', target: ['es2020'],
+});
+console.log('Built dist/rune-ascii-browser.js');
+
+await build({
   entryPoints: ['src/vect.ts'], bundle: true, minify: false,
   format: 'iife', globalName: '__RuneVect', outfile: 'dist/rune-vect.js', target: ['es2020'],
 });

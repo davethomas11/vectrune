@@ -1,0 +1,155 @@
+@Component/EngineSystemsGuide
+props: [engine, title, overview, visuals, controls, sound, loop, practice_title]
+view:
+    article .page .application-guide .engine-lessons:
+        div .section-heading:
+            LearnLink route=game-engines label="{i18n.LearnPaths.engines_title}"
+            h1 "{title}"
+            p .lead "{overview}"
+        div .card .engine-lesson .engine-system-steps:
+            section:
+                h2 "%i18n.EngineTutorials.visuals%"
+                p "{visuals}"
+            section:
+                h2 "%i18n.EngineTutorials.controls%"
+                p "{controls}"
+            section:
+                h2 "%i18n.EngineTutorials.sound%"
+                p "{sound}"
+            section:
+                h2 "%i18n.EngineTutorials.loop%"
+                p "{loop}"
+        LearnNext route="game-engines/{engine}/practice" label="{practice_title}"
+        EngineSectionIndex engine="{engine}"
+
+@Component/EnginePractice
+props: [engine, slug, title, systems_title, mode, play, edit_first, edit_second]
+view:
+    article .page .application-guide .engine-lessons:
+        div .section-heading:
+            LearnLink route="game-engines/{engine}/systems" label="{systems_title}"
+            h1 "{title}"
+            p .lead "{play}"
+        section .card .engine-lesson:
+            if mode == 'browser':
+                iframe .practice-frame id="practice-preview-{slug}" data-rune-memo="{slug}" data-practice-frame=true src="/assets/practice/{slug}.html" title="{title}" loading=lazy sandbox="allow-scripts allow-same-origin"
+                dialog .practice-build-overlay data-practice-build-overlay=true aria-label="%i18n.PracticeEditor.progress%":
+                    p .practice-build-message role=status data-practice-build-message=true
+                    progress aria-hidden=true
+            div .learn-path-links:
+                a .content-link data-practice-starter=true href="/assets/practice/{slug}.rune" download="{slug}.rune" "%i18n.PracticeEditor.starter%"
+                if mode == 'browser':
+                    a .content-link href="/assets/practice/{slug}.html" target=_blank rel=noopener "%i18n.EngineSystems.open_demo%"
+                a .content-link href="/assets/games/license.txt" "%i18n.Examples.game_license%"
+            h2 "%i18n.EngineTutorials.edit%"
+            ul:
+                li "{edit_first}"
+                li "{edit_second}"
+            details .practice-source id="practice-editor-{slug}" data-rune-memo="{i18n.Common.base_path}{slug}" data-practice-editor="{slug}":
+                summary "%i18n.PracticeEditor.title%"
+                if mode == 'browser':
+                    p data-practice-literal-help=true "%i18n.PracticeEditor.browser_help%"
+                    p data-practice-compiled-help=true hidden=true "%i18n.PracticeEditor.compiled_help%"
+                    blockquote .practice-compiler-note data-practice-compiler-note=true hidden=true "%i18n.PracticeEditor.compiler_note%"
+                    p .practice-values-label hidden=true:
+                        span "%i18n.PracticeEditor.values%"
+                        code data-practice-fields=true
+                if mode == 'terminal':
+                    p "%i18n.PracticeEditor.terminal_help%"
+                div .code-editor .practice-code-editor:
+                    pre .editor-highlight aria-hidden=true:
+                        code .code-block .language-rune
+                    textarea .syntax-editor data-practice-source=true data-preserve-draft=true readonly=true spellcheck=false wrap=off aria-label="%i18n.PracticeEditor.title%"
+                div .learn-path-links:
+                    if mode == 'browser':
+                        button .secondary-cta type=button data-practice-action=run disabled=true "%i18n.PracticeEditor.run%"
+                    button .secondary-cta type=button data-practice-action=download disabled=true "%i18n.PracticeEditor.download%"
+                    button .secondary-cta type=button data-practice-action=reset disabled=true "%i18n.PracticeEditor.reset%"
+                p .document-note role=status data-practice-status=true data-loading="%i18n.PracticeEditor.loading%" data-compiler-loading="%i18n.PracticeEditor.compiler_loading%" data-compiling="%i18n.PracticeEditor.compiling%" data-starting="%i18n.PracticeEditor.starting%" data-preview-timeout="%i18n.PracticeEditor.preview_timeout%" data-compile-error="%i18n.PracticeEditor.compile_error%" data-ready="%i18n.PracticeEditor.ready%" data-updated="%i18n.PracticeEditor.updated%" data-dirty="%i18n.PracticeEditor.dirty%" data-invalid="%i18n.PracticeEditor.invalid%" data-limited="%i18n.PracticeEditor.limited%" data-unavailable="%i18n.PracticeEditor.unavailable%" data-reset="%i18n.PracticeEditor.reset_done%"
+            h2 "%i18n.EngineTutorials.run%"
+            if mode == 'browser':
+                p "%i18n.EngineTutorials.browser_run%"
+                CommandBlock code="vectrune {slug}.rune -o html > {slug}.html"
+            if mode == 'terminal':
+                p "%i18n.EngineTutorials.terminal_run%"
+                CommandBlock code="vectrune ascii run {slug}.rune"
+        EngineSectionIndex engine="{engine}"
+
+@Component/AsciiDemo
+props: [slug, name, description]
+view:
+    section .card .ascii-demo id="{slug}":
+        h2 "{name}"
+        p "{description}"
+        iframe src="/assets/ascii/{slug}/index.html" title="{name}" loading=lazy sandbox="allow-scripts allow-same-origin"
+        div .learn-path-links:
+            a .content-link href="/assets/ascii/{slug}/index.html" target=_blank rel=noopener "%i18n.EngineSystems.open_demo%"
+            a .content-link href="https://github.com/davethomas11/vectrune/blob/main/examples/ascii/{slug}.rune" "%i18n.EngineSystems.demo_source%"
+            if slug == 'meteors':
+                a .content-link href="/assets/games/license.txt" "%i18n.Examples.game_license%"
+
+@Component/AsciiDemos
+view:
+    div .page .application-guide .engine-lessons:
+        div .section-heading:
+            h2 "%i18n.EngineTutorials.more_demos%"
+            p .lead "%i18n.EngineSystems.ascii_practice_intro%"
+            p "%i18n.EngineSystems.ascii_practice_trace%"
+            nav .document-toc aria-label="%i18n.EngineSectionGuide.demos%":
+                a .secondary-cta href=#starfield "Starfield"
+                a .secondary-cta href=#aquarium "Aquarium"
+                a .secondary-cta href=#observatory "Observatory"
+                a .secondary-cta href=#meteors "Meteors"
+        AsciiDemo slug=starfield name="Starfield" description="{i18n.EngineSystems.starfield_demo}"
+        AsciiDemo slug=aquarium name="Aquarium" description="{i18n.EngineSystems.aquarium_demo}"
+        AsciiDemo slug=observatory name="Observatory" description="{i18n.EngineSystems.observatory_demo}"
+        AsciiDemo slug=meteors name="Meteors" description="{i18n.EngineSystems.meteors_demo}"
+
+@Component/WebSystems
+view:
+    EngineSystemsGuide engine=rune-web title="{i18n.EngineSystems.web_systems_title}" overview="{i18n.EngineTutorials.web_overview}" visuals="{i18n.EngineTutorials.web_visuals}" controls="{i18n.EngineTutorials.web_controls}" sound="{i18n.EngineTutorials.web_sound}" loop="{i18n.EngineTutorials.web_loop}" practice_title="{i18n.EngineSystems.web_practice_title}"
+
+@Component/WebPractice
+view:
+    EnginePractice engine=rune-web slug=firefly-tap mode=browser title="{i18n.EngineSystems.web_practice_title}" systems_title="{i18n.EngineSystems.web_systems_title}" play="{i18n.EngineTutorials.web_play}" edit_first="{i18n.EngineTutorials.web_edit_first}" edit_second="{i18n.EngineTutorials.web_edit_second}"
+
+@Component/PixelSystems
+view:
+    EngineSystemsGuide engine=pixel-2d title="{i18n.EngineSystems.pixel_systems_title}" overview="{i18n.EngineTutorials.pixel_overview}" visuals="{i18n.EngineTutorials.pixel_visuals}" controls="{i18n.EngineTutorials.pixel_controls}" sound="{i18n.EngineTutorials.pixel_sound}" loop="{i18n.EngineTutorials.pixel_loop}" practice_title="{i18n.EngineSystems.pixel_practice_title}"
+
+@Component/PixelPractice
+view:
+    EnginePractice engine=pixel-2d slug=moon-basket mode=browser title="{i18n.EngineSystems.pixel_practice_title}" systems_title="{i18n.EngineSystems.pixel_systems_title}" play="{i18n.EngineTutorials.pixel_play}" edit_first="{i18n.EngineTutorials.pixel_edit_first}" edit_second="{i18n.EngineTutorials.pixel_edit_second}"
+
+@Component/SpriteSystems
+view:
+    EngineSystemsGuide engine=sprite2d title="{i18n.EngineSystems.sprite_systems_title}" overview="{i18n.EngineTutorials.sprite_overview}" visuals="{i18n.EngineTutorials.sprite_visuals}" controls="{i18n.EngineTutorials.sprite_controls}" sound="{i18n.EngineTutorials.sprite_sound}" loop="{i18n.EngineTutorials.sprite_loop}" practice_title="{i18n.EngineSystems.sprite_practice_title}"
+
+@Component/SpritePractice
+view:
+    EnginePractice engine=sprite2d slug=kite-courier mode=browser title="{i18n.EngineSystems.sprite_practice_title}" systems_title="{i18n.EngineSystems.sprite_systems_title}" play="{i18n.EngineTutorials.sprite_play}" edit_first="{i18n.EngineTutorials.sprite_edit_first}" edit_second="{i18n.EngineTutorials.sprite_edit_second}"
+
+@Component/ThreeSystems
+view:
+    EngineSystemsGuide engine=pixel-3d title="{i18n.EngineSystems.three_systems_title}" overview="{i18n.EngineTutorials.three_overview}" visuals="{i18n.EngineTutorials.three_visuals}" controls="{i18n.EngineTutorials.three_controls}" sound="{i18n.EngineTutorials.three_sound}" loop="{i18n.EngineTutorials.three_loop}" practice_title="{i18n.EngineSystems.three_practice_title}"
+
+@Component/ThreePractice
+view:
+    EnginePractice engine=pixel-3d slug=beacon-garden mode=browser title="{i18n.EngineSystems.three_practice_title}" systems_title="{i18n.EngineSystems.three_systems_title}" play="{i18n.EngineTutorials.three_play}" edit_first="{i18n.EngineTutorials.three_edit_first}" edit_second="{i18n.EngineTutorials.three_edit_second}"
+
+@Component/AsciiSystems
+view:
+    EngineSystemsGuide engine=ascii-animator title="{i18n.EngineSystems.ascii_systems_title}" overview="{i18n.EngineTutorials.ascii_overview}" visuals="{i18n.EngineTutorials.ascii_visuals}" controls="{i18n.EngineTutorials.ascii_controls}" sound="{i18n.EngineTutorials.ascii_sound}" loop="{i18n.EngineTutorials.ascii_loop}" practice_title="{i18n.EngineSystems.ascii_practice_title}"
+
+@Component/AsciiPractice
+view:
+    EnginePractice engine=ascii-animator slug=comet-sweep mode=browser title="{i18n.EngineSystems.ascii_practice_title}" systems_title="{i18n.EngineSystems.ascii_systems_title}" play="{i18n.EngineTutorials.ascii_play}" edit_first="{i18n.EngineTutorials.ascii_edit_first}" edit_second="{i18n.EngineTutorials.ascii_edit_second}"
+    AsciiDemos
+
+@Component/RaySystems
+view:
+    EngineSystemsGuide engine=ascii3d title="{i18n.EngineSystems.ray_systems_title}" overview="{i18n.EngineTutorials.ray_overview}" visuals="{i18n.EngineTutorials.ray_visuals}" controls="{i18n.EngineTutorials.ray_controls}" sound="{i18n.EngineTutorials.ray_sound}" loop="{i18n.EngineTutorials.ray_loop}" practice_title="{i18n.EngineSystems.ray_practice_title}"
+
+@Component/RayPractice
+view:
+    EnginePractice engine=ascii3d slug=lantern-maze mode=terminal title="{i18n.EngineSystems.ray_practice_title}" systems_title="{i18n.EngineSystems.ray_systems_title}" play="{i18n.EngineTutorials.ray_play}" edit_first="{i18n.EngineTutorials.ray_edit_first}" edit_second="{i18n.EngineTutorials.ray_edit_second}"

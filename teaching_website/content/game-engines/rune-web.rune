@@ -1,0 +1,7 @@
+@Logic/invaders
+timer = tick 40ms
+
+keys:
+    ArrowLeft -> moveLeft
+    ArrowRight -> moveRight
+    Space -> fire

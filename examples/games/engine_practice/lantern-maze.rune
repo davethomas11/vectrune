@@ -1,0 +1,77 @@
+@App
+name = Lantern Maze
+type = ascii-animator
+scene = maze
+
+@AsciiAnimator/maze
+size = [58, 19]
+fps = 12
+logic = maze
+spatial = maze
+
+@Ascii3D/maze
+map = [
+    "#########",
+    "#..#....#",
+    "#..#.#..#",
+    "#....#..#",
+    "###.....#",
+    "#########"
+]
+walls = {"#":{"texture":"brick","color":"cyan"}}
+camera = camera
+entities = lanterns
+
+@AsciiSprite/brick
+frames = [["+---+---", "    |   ", "+-------", "|       "]]
+
+@AsciiSprite/lantern
+frames = [["  ^  ", " |#| ", " |*| ", " '-' "]]
+
+@AsciiTone/claim
+frequency = 420
+end_frequency = 720
+duration = 0.14
+wave = triangle
+volume = 0.15
+
+@Logic/maze
+state:
+    stride = 0.25
+    camera = {"x":1.5,"y":1.5,"angle":90}
+    lanterns = [{"x":7.5,"y":3.5,"sprite":"lantern","color":"yellow","size":0.8}]
+    found = false
+    canvas = []
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right
+    ArrowUp -> walk
+    KeyR -> initialize
+action initialize:
+    camera = {"x":1.5,"y":1.5,"angle":90}
+    lanterns[0].visible = true
+    found = false
+    call paint
+action left:
+    camera.angle = (camera.angle + 330) % 360
+    call paint
+action right:
+    camera.angle = (camera.angle + 30) % 360
+    call paint
+action walk:
+    next = slide(camera.x, camera.y, cos(camera.angle) * stride, sin(camera.angle) * stride, 0.2)
+    camera.x = next.x
+    camera.y = next.y
+    if found == false and abs(camera.x - lanterns[0].x) < 0.4 and abs(camera.y - lanterns[0].y) < 0.4:
+        found = true
+        lanterns[0].visible = false
+        sound "claim"
+    call paint
+action tick:
+    call paint
+action paint:
+    canvas = [
+        {"type":"ascii3d","scene":"maze","x":0,"y":1,"width":58,"height":16},
+        {"type":"text","x":2,"y":0,"text":found ? "LANTERN FOUND! Press R to play again." : "LANTERN MAZE  /  Find the golden light","color":"yellow"},
+        {"type":"text","x":2,"y":18,"text":"Left/Right: turn  Up: walk  R: reset  Q: quit","color":"cyan"}
+    ]

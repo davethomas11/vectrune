@@ -6,12 +6,14 @@ import "guards.rune"
 import "map.rune"
 import "sound.rune"
 import "logic.rune"
+import "shell.rune"
 
 @App
 name = Vect Breach
 type = pixel-3d
 runtime = hybrid
 scene = breach_level
+shell = site_breach
 resolution = [320, 200]
 tick_rate = 30
 port = 3020
@@ -23,7 +25,7 @@ map = e1m1
 camera = player
 things = ["enemies", "pickups", "projectiles"]
 weapon = weapon
-hud = {"health":"health","ammo":"ammo","score":"score"}
+ui = ui
 controls = breach
 mouse_look = true
 

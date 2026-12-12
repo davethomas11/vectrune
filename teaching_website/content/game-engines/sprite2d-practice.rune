@@ -1,0 +1,6 @@
+layers = [
+    {"type": "starfield", "state": "star_palette", "count": 64, "speed": 1.4},
+    {"type": "parallax",  "state": "backdrop",     "speed": 0.25},
+    {"type": "sprites",   "state": "terrain"},
+    {"type": "sprites",  "state": "capsules"}
+]

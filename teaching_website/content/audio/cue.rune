@@ -1,0 +1,6 @@
+@Sound/confirm
+wave = triangle
+freq = 420 -> 760
+duration = 140ms
+attack = 12ms
+volume = 0.18

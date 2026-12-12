@@ -1,0 +1,13 @@
+@Controls/viper
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right
+    ArrowUp -> up
+    ArrowDown -> down
+    KeyA -> left
+    KeyD -> right
+    KeyW -> up
+    KeyS -> down
+    Space -> fire
+    KeyZ -> fire
+# …

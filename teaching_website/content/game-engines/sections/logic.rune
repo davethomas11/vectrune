@@ -1,0 +1,25 @@
+@Logic/invaders
+timer = tick 40ms
+
+keys:
+    ArrowLeft -> moveLeft
+    ArrowRight -> moveRight
+    Space -> fire
+    KeyA -> moveLeft
+    KeyD -> moveRight
+
+state:
+    player = { "x": 220, "y": 420 }
+    bullets = []
+    alien_bullets = []
+    particles = emitter { "life": 14, "friction": 0.92, "size": [3, 5] }
+    alien_dir = 1
+    alien_speed = 3
+    alien_count = 18
+    move_dir = 0
+    score = 0
+    lives = 3
+    status = "ready"
+    game_message = "VECTRAIDERS"
+
+# …

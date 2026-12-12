@@ -22,13 +22,19 @@
       "route": "docs/ascii-animator",
       "label": "ASCII Animator and Ascii3D",
       "title": "Terminal animation and first-person Ascii3D",
-      "description": "Build terminal screensavers, graphs and games with ASCII Animator; add textured raycast worlds and depth-tested sprites with Ascii3D. Available in v0.3.12, native terminal only.",
+      "description": "Build terminal screensavers, graphs and games with ASCII Animator; add textured raycast worlds and depth-tested sprites with Ascii3D. Run in the terminal or export a 2D program to the browser from a source build.",
       "sections": [
         {
           "title": "Generate your own art and animation",
           "paragraphs": ["Generate a runnable starter Rune animation, convert an image to ASCII, or render a text banner. These commands need no checkout or example directory. Results go to stdout unless -o selects a new file; existing files are never overwritten. Linux source builds require ALSA development headers (libasound2-dev on Debian/Ubuntu).", "generate accepts --text (default Hello, ASCII!), --width (3-240, default 60), and --height (3-80, default 12). Text must fit within width minus two. image accepts PNG, JPEG, GIF (first frame), WebP and BMP, --width (1-240, default 80), and --invert. Height preserves aspect with a 0.5 terminal-cell correction; transparent pixels composite onto black. Inputs are limited to 8192x8192 and 64 MiB decoded, outputs to 1000 rows. text renders 1-120 printable ASCII characters into an 8-row banner. image/text produce plain art, not Rune apps.", "The nine example apps are ordinary downloadable Rune files, not embedded demos. Run them using ascii run <local-path>. Q, Esc and Ctrl-C exit playback and restore the terminal."],
           "command": "vectrune ascii generate --text \"Hello!\" -o animation.rune\nvectrune ascii run animation.rune\nvectrune ascii image photo.png --width 80 -o photo.txt\nvectrune ascii text \"VECTRUNE\"\n# With a checkout:\nvectrune ascii run examples/ascii/sentinel.rune",
           "links": [{"href": "/assets/content/docs/ascii-animator.zip", "label": "Download Rune examples and GIF assets"}]
+        },
+        {
+          "title": "Play 2D demos in the browser",
+          "paragraphs": ["Export a 2D ASCII Animator file with -o html. The same Rune source drives the character grid in a browser worker. Select Play and use the canvas keyboard focus or the on-screen key buttons. ASCII audio, typed commands, and Ascii3D use the terminal host."],
+          "command": "vectrune examples/ascii/starfield.rune -o html > starfield.html",
+          "links": [{"route": "game-engines/ascii-animator/practice", "label": "Run the browser demos"}]
         },
         {
           "title": "Banner fonts and drawing characters",
@@ -265,6 +271,7 @@
         {
           "title": "Check whether a request field exists",
           "paragraphs": [
+            "For a numeric business rule such as a positive price, validate the input shape first. Then use an if branch to return 400 with a specific message when the value is out of range, and keep the success response after that branch.",
             "After parse-json, use is-set body.response to check whether the request included response. Negative numbers and explicit null values count as present. A missing field returns false."
           ],
           "source": "examples/language/presence_check.rune"
@@ -279,6 +286,28 @@
             "Append ?pretty=1 to indent valid JSON from REST routes, CRUD handlers, /openapi.json, or @NotFound responses with text/plain, application/json or +json content types. The parameter is enabled by its presence, including ?pretty=0 or an empty value. Non-JSON bodies, static files, frontends, status codes, and response headers are unchanged."
           ],
           "command": "curl 'http://127.0.0.1:3000/greetings/Ada?pretty=1'"
+        },
+        {
+          "title": "Develop a route from a client request",
+          "paragraphs": [
+            "Start by writing down the method, path, expected input, success status, and response fields. For a create route, send a JSON object and return the new record with 201 after the create succeeds. A read route can return 200 with the selected record or an explicit 404 when it is absent.",
+            "Validate before using fields or changing data. Test each route with a valid request, a malformed body where applicable, and a missing or invalid field. Use curl -i to inspect the status and response headers, then check the body rather than relying only on the browser preview.",
+            "Route-local values belong to one request. When results must survive later requests or process restarts, decide whether you need shared memory or durable storage. Keep the storage choice and authorization rules explicit in the application."
+          ],
+          "links": [
+            {
+              "route": "rest",
+              "label": "Work through the REST lessons"
+            },
+            {
+              "route": "docs/validation",
+              "label": "Schema validation"
+            },
+            {
+              "route": "docs/storage",
+              "label": "Shared state and durable storage"
+            }
+          ]
         },
         {
           "title": "Unmatched routes",
@@ -300,6 +329,88 @@
           "paragraphs": [
             "Use match <expression>: or switch <expression>: to branch on an evaluated variable or string expression across multiple cases without evaluating every branch.",
             "Cases match literal values, identifiers, comma-separated lists (\"guest\", \"anonymous\":), or default fallbacks (else, default, _, *). Only the first matching branch executes its nested run steps."
+          ]
+        }
+      ]
+    },
+    {
+      "route": "docs/rune-web",
+      "label": "Rune-Web frontend",
+      "title": "Rune-Web reference and deployment guide",
+      "description": "Build a Rune-Web view from state and actions, connect a REST service, and choose a browser HTML export or a Vectrune server.",
+      "sections": [
+        {
+          "title": "The page, its state, and its actions",
+          "paragraphs": [
+            "A native REST application can select Rune-Web in @Frontend. The page field chooses a @Page declaration. The page attaches its logic and style by name. Its indented view block describes the browser elements and the values they read.",
+            "In the counter, click=increment() calls the action in @Logic/counter. That action writes clicks. The heading contains {clicks}, so the runtime updates it after the state change. Use named actions for changes and keep view expressions focused on reading and formatting current state."
+          ],
+          "source": "teaching_website/content/applications/rune-web.rune",
+          "links": [
+            {
+              "route": "rune_web",
+              "label": "Run the counter and follow the Rune-Web lessons"
+            }
+          ]
+        },
+        {
+          "title": "Compose the view and handle browser input",
+          "paragraphs": [
+            "@Component declares a reusable view with named props. Supply props at each call site. A form can pass this.value from a change handler to a named action, and the action can update a draft in state. Give list records stable IDs and use those IDs when a row action changes or removes a record.",
+            "Choose semantic browser elements and keep labels and visible keyboard focus in the view and its @Style rules. @Navigator binds URL paths or fragments when a view has a destination that should support direct links and browser history. State-only switches such as the trip example do not change the URL."
+          ],
+          "links": [
+            {
+              "route": "web_components",
+              "label": "Components and props"
+            },
+            {
+              "route": "web_forms",
+              "label": "State and forms"
+            },
+            {
+              "route": "web_actions",
+              "label": "Actions and list updates"
+            },
+            {
+              "route": "web_styles",
+              "label": "Responsive styling"
+            }
+          ]
+        },
+        {
+          "title": "Choose a deployment mode",
+          "paragraphs": [
+            "Run the Rune file to serve the frontend with Vectrune. Use -o html when the interface can be hosted as static HTML or needs to call a separate available service. The default export embeds the browser runtime and can be opened as a local document when it uses only embedded data and assets.",
+            "For several exports, use --runtime-dir to write the shared JavaScript and --runtime-url to tell pages where to request it. Publish the referenced JavaScript and all required assets alongside the HTML. Export each public route or locale that needs its own direct static URL."
+          ],
+          "command": "vectrune rune-web.rune\nvectrune rune-web.rune -o html > index.html",
+          "links": [
+            {
+              "route": "developer_cli",
+              "label": "CLI build and export options"
+            }
+          ]
+        },
+        {
+          "title": "Connect the browser to server data",
+          "paragraphs": [
+            "Keep interaction state such as a draft or selection in the browser. If a change must survive a refresh or be visible to another user, send it to a backend that validates it and writes to shared storage. The frontend can present the response or a request failure. The server decides whether the operation is valid and authorized.",
+            "An HTML export does not contain a running HTTP server. Requests to an external service still need a reachable URL and may be subject to the browser's cross-origin policy. When learning the complete flow, serve the Rune-Web frontend and a REST route from the same local application, then check the request and response in the browser's network tools."
+          ],
+          "links": [
+            {
+              "route": "docs/rest",
+              "label": "HTTP routing and explicit responses"
+            },
+            {
+              "route": "docs/storage",
+              "label": "Server-backed Rune-Web and storage"
+            },
+            {
+              "route": "localization",
+              "label": "Localized interfaces and route exports"
+            }
           ]
         }
       ]

@@ -1,0 +1,11 @@
+@Test/Marble/FreshRun
+type = logic
+page = marble_run
+run:
+    invoke initialize
+    assert state.status == "title"
+    invoke start
+    assert state.lives == 3
+    assert state.player.z == 10
+    assert state.enemies.length == 3
+    assert state.charge_orbs.length == 12

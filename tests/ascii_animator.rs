@@ -462,3 +462,34 @@ fn cli_validates_arguments_and_does_not_hang_without_a_terminal() {
     assert!(first.status.success());
     assert_eq!(first.stdout, second.stdout);
 }
+
+#[test]
+fn html_exports_can_share_the_browser_host_and_worker() {
+    let source = "examples/ascii/starfield.rune";
+    let standalone = cli().args([source, "-o", "html"]).output().unwrap();
+    assert!(standalone.status.success());
+    let html = String::from_utf8(standalone.stdout).unwrap();
+    assert!(html.contains("__RuneAsciiBrowser.mount"));
+    assert!(html.contains("\"logicUrl\":null"));
+    assert!(html.contains("installHost"));
+
+    let runtime = tempfile::tempdir().unwrap();
+    for source in [source, "examples/ascii/aquarium.rune"] {
+        let shared = cli()
+            .args([source, "-o", "html", "--runtime-dir"])
+            .arg(runtime.path())
+            .args(["--runtime-url", "/assets/runtime/"])
+            .output()
+            .unwrap();
+        assert!(shared.status.success());
+        let html = String::from_utf8(shared.stdout).unwrap();
+        assert!(html.contains("\"logicUrl\":\"/assets/runtime/rune-ascii-logic."));
+        assert!(html.contains("<script src=\"/assets/runtime/rune-ascii-browser."));
+        assert!(!html.contains("installHost"));
+    }
+    assert_eq!(std::fs::read_dir(runtime.path()).unwrap().count(), 2);
+
+    let unsupported = cli().args(["examples/ascii/halls.rune", "-o", "html"]).output().unwrap();
+    assert!(!unsupported.status.success());
+    assert!(String::from_utf8_lossy(&unsupported.stderr).contains("does not yet support @Ascii3D"));
+}

@@ -1,0 +1,5 @@
+@Voice/soft_bell
+envelope = {"attack":0.01,"release":0.14}
+layers:
+    oscillator sine ratio=1 level=0.8
+    oscillator sine ratio=2 level=0.16

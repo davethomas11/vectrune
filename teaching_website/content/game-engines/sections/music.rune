@@ -1,0 +1,11 @@
+@Music/study
+tempo = 112
+loop = true
+volume = 0.14
+instruments = {"lead":"voice:soft_bell"}
+effects = room
+sections = {
+    "question":{"bars":1,"lead":"C4:4 E4:4 G4:4 -:4","percussion":"pattern:step"},
+    "answer":{"bars":1,"lead":"G4:4 E4:4 D4:4 C4:4","percussion":"pattern:step"}
+}
+arrangement = ["question","answer"]

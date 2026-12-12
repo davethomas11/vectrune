@@ -1,0 +1,14 @@
+@Map/valley
+sky = {
+    "below": "#4d405a",
+    "cloud": "#ddb5aa",
+    "horizon": "#edac83",
+    "seed": 87,
+    "speed": 0.16,
+    "zenith": "#423958"
+}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."

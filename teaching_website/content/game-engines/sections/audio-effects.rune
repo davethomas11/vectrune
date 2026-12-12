@@ -1,0 +1,2 @@
+@AudioEffects/room
+reverb = {"decay":0.8,"wet":0.12}

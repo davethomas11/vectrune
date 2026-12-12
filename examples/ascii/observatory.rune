@@ -1,4 +1,5 @@
 @App
+name = Observatory
 type = ascii-animator
 scene = mission
 

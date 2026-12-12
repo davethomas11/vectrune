@@ -121,6 +121,46 @@ async fn strict_operators_inside_text_are_text() {
     }
 }
 
+#[tokio::test]
+async fn server_rendered_dotted_keys_are_literal_in_component_scope() {
+    let document = parse_rune(r#"
+@App
+name = SSR
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+locale = en
+
+@I18N/en
+Editor {
+    title = "Edit Rune source"
+    other = "Other label"
+}
+
+@Component/Editor
+props: [title]
+view:
+    h1 "{title}"
+    summary "%i18n.Editor.title%"
+    textarea aria-label="%i18n.Editor.title%"
+    p "{i18n.Editor[title]}"
+    p "{i18n.Editor['title']}"
+
+@Page/home
+title = SSR
+view:
+    Editor title=other
+"#).unwrap();
+    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/").await.unwrap();
+    let body = html.split("<script").next().unwrap();
+    assert!(body.contains("<summary>Edit Rune source</summary>"), "{body}");
+    assert!(body.contains("aria-label=\"Edit Rune source\""), "{body}");
+    assert!(body.contains("<p>Other label</p><p>Edit Rune source</p>"), "{body}");
+}
+
 /// Server-rendered pages have their own condition evaluator.
 #[tokio::test]
 async fn strict_equality_works_in_server_rendered_views() {

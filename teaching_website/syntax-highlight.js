@@ -262,6 +262,27 @@
 
   const highlighted = new WeakMap();
 
+  function highlightSectionMentions(element) {
+    for (const node of [...element.childNodes]) {
+      if (node.nodeType !== Node.TEXT_NODE || !node.data.includes('@')) continue;
+      const mentions = node.data.matchAll(/(?<![\w@.])@[A-Z][A-Za-z0-9]*(?:\/[A-Za-z0-9_-]+)*\b/g);
+      const fragment = document.createDocumentFragment();
+      let offset = 0;
+      for (const { 0: mention, index } of mentions) {
+        fragment.append(node.data.slice(offset, index));
+        const code = document.createElement('code');
+        code.className = 'section-mention';
+        code.textContent = mention;
+        fragment.append(code);
+        offset = index + mention.length;
+      }
+      if (offset) {
+        fragment.append(node.data.slice(offset));
+        node.replaceWith(fragment);
+      }
+    }
+  }
+
   function highlightElement(element) {
     if (element.closest('.editor-highlight')) return;
     if (element.closest('.source-file') && element.closest('details:not([open]), .source-file[hidden], .example-source-panel[hidden]')) return;
@@ -274,6 +295,24 @@
     highlighted.set(element, { key, html: element.innerHTML });
   }
 
+  function alignEditor(editor) {
+    const backdrop = editor.closest('.code-editor')?.querySelector('.editor-highlight');
+    const code = backdrop?.querySelector('code');
+    if (!code || !editor.clientWidth || !editor.clientHeight) return;
+    // Native scrollbars can consume space inside the textarea but not the overlay.
+    backdrop.style.width = `${editor.clientWidth}px`;
+    backdrop.style.height = `${editor.clientHeight}px`;
+    // The textarea owns the exact scroll position, including fractional offsets at zoom.
+    code.style.transform = `translate(${-editor.scrollLeft}px, ${-editor.scrollTop}px)`;
+  }
+
+  const editorResize = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      if (target.isConnected) alignEditor(target);
+      else editorResize.unobserve(target);
+    }
+  });
+
   function syncEditor(editor) {
     const wrapper = editor.closest('.code-editor');
     const backdrop = wrapper?.querySelector('.editor-highlight');
@@ -284,27 +323,30 @@
       code.innerHTML = highlight(editor.value, languageFromClassName(code.className) || 'rune') + '\n';
     }
     wrapper.classList.add('highlight-ready');
-    backdrop.scrollTop = editor.scrollTop;
-    backdrop.scrollLeft = editor.scrollLeft;
+    editorResize.observe(editor);
+    alignEditor(editor);
   }
 
-  document.addEventListener('input', (event) => {
-    if (event.target.matches('.code-editor textarea')) syncEditor(event.target);
-  });
-  document.addEventListener('scroll', (event) => {
+  function syncEditorEvent(event) {
     if (event.target.matches?.('.code-editor textarea')) syncEditor(event.target);
+  }
+
+  document.addEventListener('input', syncEditorEvent);
+  document.addEventListener('editor-source-change', syncEditorEvent);
+  document.addEventListener('scroll', (event) => {
+    if (event.target.matches?.('.code-editor textarea')) alignEditor(event.target);
   }, true);
 
   function start() {
     const selector = 'code[class*="language-"]';
+    const lessonProse = ':is(.engine-lessons, .lesson-prose) :is(p, li, h2, h3)';
+    const targets = `${selector}, .code-editor textarea, ${lessonProse}`;
     const pending = new Set();
     let frame = null;
     function queue(root) {
       if (root.nodeType !== Node.ELEMENT_NODE) return;
-      if (root.matches(selector)) pending.add(root);
-      root.querySelectorAll(selector).forEach((node) => pending.add(node));
-      if (root.matches('.code-editor textarea')) pending.add(root);
-      root.querySelectorAll('.code-editor textarea').forEach((node) => pending.add(node));
+      if (root.matches(targets)) pending.add(root);
+      root.querySelectorAll(targets).forEach((node) => pending.add(node));
     }
     function schedule() {
       if (frame !== null || !pending.size) return;
@@ -315,6 +357,7 @@
         nodes.forEach((node) => {
           if (!node.isConnected) return;
           if (node.matches('textarea')) syncEditor(node);
+          else if (node.matches(lessonProse)) highlightSectionMentions(node);
           else highlightElement(node);
         });
       });
@@ -338,7 +381,10 @@
         const code = parent.closest?.(selector);
         // Highlighting inserts many token spans. Recheck the enclosing block once.
         if (code) pending.add(code);
-        else record.addedNodes.forEach(queue);
+        else {
+          if (parent.matches?.(lessonProse)) pending.add(parent);
+          record.addedNodes.forEach(queue);
+        }
       }
       schedule();
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });

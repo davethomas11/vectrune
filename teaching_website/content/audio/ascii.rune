@@ -1,0 +1,12 @@
+@AsciiTone/confirm
+frequency = 420
+end_frequency = 760
+duration = 0.14
+wave = triangle
+volume = 0.18
+
+@AsciiMusic/theme
+tempo = 112
+volume = 0.10
+lead:
+    C4:4 E4:4 G4:4 -:4

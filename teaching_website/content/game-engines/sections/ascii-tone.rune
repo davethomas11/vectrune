@@ -1,0 +1,6 @@
+@AsciiTone/confirm
+frequency = 420
+end_frequency = 760
+duration = 0.14
+wave = triangle
+volume = 0.18

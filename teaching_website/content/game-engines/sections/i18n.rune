@@ -1,0 +1,12 @@
+@I18N/es
+Common {
+    app-title = "Inicio Rápido Vectrune"
+    language-label = "Elige un idioma"
+    en-current = "false"
+    es-current = "page"
+    fr-current = "false"
+}
+Hero {
+    eyebrow = "UNA PÁGINA, TRES IDIOMAS"
+    headline = "Un poco más cerca, estés donde estés."
+# …

@@ -1,0 +1,4 @@
+@Frontend
+type = rune-web
+path = %ROOT%
+page = space-invaders

@@ -28,6 +28,11 @@ Debian/Ubuntu or `alsa-lib-devel` on Fedora).
 These examples are ordinary files, not bundled into the binary. Use a checkout
 or the documentation's example download, then pass a local path to `ascii run`.
 No `ascii demo` or `ascii list` command is provided.
+Export the 2D demos to the browser with a source build, for example
+`vectrune examples/ascii/starfield.rune -o html > starfield.html`. The teaching
+site runs Starfield, Aquarium, Observatory, and Meteors with that exporter.
+Meteors uses the game license above. The other three are teaching examples
+covered by the [root MIT license](../../LICENSE).
 Use `vectrune.exe` on Windows. All demos reserve Q, Esc and Ctrl-C for exit.
 The typed adventure instead reserves only Esc/Ctrl-C; Q is normal text input.
 

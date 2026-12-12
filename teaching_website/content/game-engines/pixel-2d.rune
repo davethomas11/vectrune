@@ -1,0 +1,9 @@
+@App
+type = pixel
+scene = city
+resolution = [384, 216]
+tick_rate = 30
+
+@Scene/city
+logic = monster
+controls = monster

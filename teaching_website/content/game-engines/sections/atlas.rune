@@ -1,0 +1,11 @@
+@Atlas/actors
+src = "actors.png"
+cell = [32, 32]
+
+@Sprite/hero/idle
+atlas = actors
+frame = [0, 0]
+
+@Sprite/hero/walk
+atlas = actors
+frame = [1, 0]

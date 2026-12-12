@@ -16,7 +16,6 @@ use std::{
 };
 use tokio::sync::Mutex;
 
-pub(super) const BASE_PATH: &str = "/_staticmesh";
 const SESSION_TTL: Duration = Duration::from_secs(300);
 const MAX_SESSIONS: usize = 1_000;
 const MAX_BODY: usize = 128 * 1024;

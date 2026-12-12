@@ -1,0 +1,10 @@
+@Websocket /ws
+on_connect:
+    log "New player connected"
+on_disconnect:
+    log "Player disconnected"
+    state = get-memory game_state
+    id = ws.id
+    delete state.players.[id]
+    set-memory game_state state
+    ws.broadcast /ws state

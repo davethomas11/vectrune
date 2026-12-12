@@ -64,6 +64,7 @@ impl MemoryObserver for WebSocketObserver {
         });
 
         // Use the existing ws::broadcast function
+        #[cfg(not(target_arch = "wasm32"))]
         crate::apps::rest::ws::broadcast(&self.ws_path, msg.to_string());
         Ok(())
     }

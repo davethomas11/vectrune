@@ -1,0 +1,4 @@
+@Memory/game_state
+players = {}
+food = {"x": 5, "y": 5}
+next_color_index = 0

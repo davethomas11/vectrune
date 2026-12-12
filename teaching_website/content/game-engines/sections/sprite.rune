@@ -1,0 +1,15 @@
+@Sprite/viper/idle
+size = [96, 64]
+origin = [48, 32]
+defs:
+    hull     = linear(0 12 -> 0 52, #f5faff 0, #9bc6ec 0.55, #3a618c 1)
+    wing     = linear(18 8 -> 18 56, #4b78a8 0, #233f63 1)
+    canopy   = radial(58 29 14, #e3ffff 0, #46dceb 0.5, #104e6e 1)
+    thruster = radial(16 32 18, #ffffff 0, #5ce1ff 0.42, #2b7cff00 1)
+shapes:
+    circle 16 32 16 fill=thruster blend=add
+    poly 18,7 66,26 18,57 30,32 fill=wing stroke=#0b1624/2 join=round
+    poly 88,32 22,14 34,32 22,50 fill=hull stroke=#0b1624/2.5 join=round
+    poly 94,25 58,23 64,28 94,28 fill=#eef6ff
+    poly 94,39 58,41 64,36 94,36 fill=#eef6ff
+# …

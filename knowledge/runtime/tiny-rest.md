@@ -2,6 +2,16 @@
 
 Tiny Rune is an experimental ahead-of-time compiler for small Rune microservices. The Linux executable runs directly on Linux or in a `scratch` Docker image. The macOS executable runs directly on Apple Silicon and Intel Macs. The Windows executable runs directly on Windows x64. The ARM64 kernel build boots on QEMU's `virt` machine and handles HTTP bytes on its serial port. The [examples](../../runtime/tiny-rune/examples/) and compiler use the repository's MIT license. Builds ship a copy with the executable.
 
+## Why Tiny Rune
+
+Tiny Rune is designed for custom container images that serve a small, well-defined
+HTTP contract, such as a health endpoint or an internal request validator. The
+compiler selects the request-handling features the application uses at build
+time. The goal is a small executable and modest resource use, with fewer
+deployed components to inspect and maintain. The generated Dockerfile uses
+`scratch` and runs the service as a non-root user. Ingress, authentication, and
+access to files or secrets remain deployment decisions.
+
 ## Check compatibility
 
 Run `vectrune tiny check` with a Rune file and the intended target. The command uses the same source and target checks as a build. It reports unsupported sections, settings, routes, and steps with the section or route where it found them. It exits `0` for supported files and `1` for compatibility failures.

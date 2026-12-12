@@ -1,0 +1,20 @@
+@Scene/mission
+logic = viper
+controls = viper
+background = "#050814"
+camera = camera
+cutscene = active_cutscene
+persistence = {"key": "star-viper-v1", "state": "profile", "interval_ticks": 120}
+layers = [
+    {"type": "starfield", "state": "star_palette", "count": 64, "speed": 1.4},
+    {"type": "parallax",  "state": "backdrop",     "speed": 0.25},
+    {"type": "sprites",   "state": "terrain"},
+    {"type": "sprites",  "state": "capsules"},
+    {"type": "sprites",  "state": "enemies"},
+    {"type": "sprites",  "state": "boss_segs"},
+    {"type": "sprites",  "state": "boss"},
+    {"type": "sprites",  "state": "options"},
+    {"type": "sprites",  "state": "player"},
+    {"type": "sprites",  "state": "explosions", "blend": "add"},
+    {"type": "shapes",   "state": "beams",      "blend": "add"},
+# …

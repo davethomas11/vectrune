@@ -1545,11 +1545,13 @@ depth testing, and visual-only collision boundary.
 
 ## Reusable presentation and saves
 
-An optional `@Scene presentation` object replaces the legacy shooter HUD and
-status wording. It needs string fields `title`, `subtitle`, `objective`,
+An optional `@Scene presentation` object adds a title bar and status screens.
+It needs string fields `title`, `subtitle`, `objective`,
 `victory`, `defeat`, and an `instructions` array with at most five strings.
 State or derived `hud_text` supplies the top bar; state `message` supplies the bottom notice.
-Without this object, Vect Breach's presentation is preserved.
+A scene without `ui` or `presentation` draws the game world and any configured
+cinematic title. Games can also bind a shell element with `data-pixel-text=message`
+to show their own status or result, as Beacon Garden does.
 
 ## Structured HUD and accessible shell controls
 
@@ -1563,11 +1565,10 @@ Both work with the floating HUD. Native scenes using a map select the shared
 renderer so the diagram matches browser output, including pause maps.
 
 `@Scene ui = ui` binds a **declared top-level logic state field** to a portable
-HUD in both browser and native rendering. It takes precedence over
-`presentation`'s legacy HUD; games without `ui` keep their existing rendering.
+HUD in both browser and native rendering. It takes precedence over `presentation`.
 Refresh the object in actions when resources, status, or nearby interactions
-change. Rune Crypt's [UX logic](../../examples/games/rune_crypt/ux.rune) is a complete
-example.
+change. [Vect Breach's logic](../../examples/games/vect_breach/logic.rune) owns its
+health and ammo readout, sector briefings, and victory and defeat panels.
 
 ```rune
 @Logic/game

@@ -1,8 +1,15 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::PathBuf;
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{ensure, Result};
+#[cfg(not(target_arch = "wasm32"))]
+use anyhow::Context;
+#[cfg(not(target_arch = "wasm32"))]
 use sha2::{Digest, Sha256};
 
 use super::html_escape;
@@ -14,6 +21,8 @@ pub(crate) struct RuntimeBundle {
 
 impl RuntimeBundle {
     pub(crate) const fn new(name: &'static str, source: &'static str) -> Self {
+        #[cfg(target_arch = "wasm32")]
+        let source = { let _ = source; "" };
         Self { name, source }
     }
 
@@ -36,16 +45,18 @@ impl RuntimeBundle {
     }
 }
 
-pub(super) struct SharedRuntime<'a> {
+pub(super) struct SharedRuntime {
     pub(super) url: String,
+    #[cfg(not(target_arch = "wasm32"))]
     path: PathBuf,
-    bytes: &'a [u8],
+    #[cfg(not(target_arch = "wasm32"))]
+    bytes: &'static [u8],
 }
 
-impl<'a> SharedRuntime<'a> {
+impl SharedRuntime {
     pub(super) fn new(
-        bundle: &'a RuntimeBundle,
-        directory: &Path,
+        bundle: &RuntimeBundle,
+        _directory: &Path,
         url_prefix: &str,
     ) -> Result<Self> {
         ensure!(
@@ -57,22 +68,38 @@ impl<'a> SharedRuntime<'a> {
                     .any(|c| c.is_control() || c.is_whitespace()),
             "--runtime-url requires a root-relative or page-relative URL directory"
         );
-        let bytes = bundle.source.as_bytes();
-        let digest = Sha256::digest(bytes);
-        let filename = format!("{}.{digest:x}.js", bundle.name);
+        #[cfg(not(target_arch = "wasm32"))]
+        let (bytes, digest) = {
+            let bytes = bundle.source.as_bytes();
+            (bytes, format!("{:x}", Sha256::digest(bytes)))
+        };
+        #[cfg(target_arch = "wasm32")]
+        let digest = match bundle.name {
+            "rune-web" => env!("RUNE_WEB_HASH"),
+            "rune-pixel" => env!("RUNE_PIXEL_HASH"),
+            "rune-sprite2d" => env!("RUNE_SPRITE2D_HASH"),
+            "rune-pixel-3d" => env!("RUNE_PIXEL3D_HASH"),
+            "rune-ascii-browser" => env!("RUNE_ASCII_HASH"),
+            name => anyhow::bail!("No published browser runtime for {name}"),
+        };
+        let filename = format!("{}.{digest}.js", bundle.name);
         Ok(Self {
             url: format!("{}/{filename}", url_prefix.trim_end_matches('/')),
-            path: directory.join(filename),
+            #[cfg(not(target_arch = "wasm32"))]
+            path: _directory.join(filename),
+            #[cfg(not(target_arch = "wasm32"))]
             bytes,
         })
     }
 
     pub(super) fn export(self) -> Result<String> {
+        #[cfg(not(target_arch = "wasm32"))]
         self.write_asset()
             .with_context(|| format!("Cannot export browser runtime to {}", self.path.display()))?;
         Ok(self.url)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn write_asset(&self) -> Result<()> {
         let bytes = self.bytes;
         match fs::read(&self.path) {

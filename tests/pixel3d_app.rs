@@ -156,8 +156,8 @@ async fn compiles_vect_breach_game_and_html() {
 
     // Verify HTML export
     let html = pixel3d::html(&doc).await.unwrap();
-    assert!(html.contains("<!doctype html>"));
-    assert!(html.contains("<title>Vect Breach — Rune Pixel 3D</title>"));
+    assert!(html.to_ascii_lowercase().starts_with("<!doctype html>"));
+    assert!(html.contains("<title>Vect Breach — Three sectors. One way out.</title>"));
     assert!(html.contains("data-rune-pixel-3d"));
     assert!(html.contains("__RunePixel3DRuntime.boot({"));
 }
@@ -373,7 +373,7 @@ fn rune_crypt_native_logic_restores_training_and_exports_environment_state() {
                 ctx.eval::<(), _>("__RunePixel3D.start(); __RunePixel3D.step({});").unwrap();
                 let json: String = ctx.eval("JSON.stringify(__RunePixel3D.renderState())").unwrap();
                 let state: RenderState = serde_json::from_str(&json).unwrap();
-                assert_eq!(state.health, 110);
+                assert_eq!(ctx.eval::<i64, _>("__RunePixel3D.app.state.health").unwrap(), 110);
                 assert_eq!(state.level_map.as_deref(), Some("courtyard"));
                 assert!(state.hud_text.as_deref().unwrap().contains("HP 110/110"));
                 assert_eq!(state.presentation.as_ref().unwrap().title, "RUNE CRYPT");
@@ -621,7 +621,7 @@ fn native_rasterizer_renders_scene() {
     };
 
     let mut rasterizer = Rasterizer3D::new(width, height, 66.0, vec![texture], sprites, map);
-    let state = RenderState {
+    let mut state = RenderState {
         ui: None,
         paused: false,
         time: 0.0,
@@ -651,17 +651,8 @@ fn native_rasterizer_renders_scene() {
         }),
         flash: 0.0,
         status: Some("playing".to_string()),
-        health: 100,
-        ammo: 24,
-        score: 0,
-        kills: 0,
-        level: Some(1),
         level_map: Some("e1m1".to_string()),
-        level_title: Some("SECTOR 01".to_string()),
-        story_title: None,
-        story_body: None,
         message: None,
-        switch_activated: Some(false),
         wall_overrides: vec![],
     };
 
@@ -672,9 +663,14 @@ fn native_rasterizer_renders_scene() {
     let non_zero = frame.iter().any(|&b| b != 0);
     assert!(non_zero, "Rasterizer should have produced rendered pixels");
 
-    // HUD bar covers y=0..9, verify HUD bar background at (x=0, y=0)
-    let p0 = u32::from_ne_bytes([frame[0], frame[1], frame[2], frame[3]]);
-    assert_eq!(p0, 0xff0e0c0a);
+    // Game status alone must not add a HUD, briefing, or result screen.
+    let playing = frame.clone();
+    for status in ["title", "story", "won", "gameover"] {
+        state.status = Some(status.into());
+        rasterizer.render(&state, &mut frame);
+        assert!(frame == playing, "unexpected overlay for {status}");
+    }
+    state.status = Some("playing".into());
 
     // Pixel at center of screen is a rendered wall pixel
     let mid_idx = (100 * width + 160) * 4;

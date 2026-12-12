@@ -365,40 +365,38 @@ rules:
         padding = 1.75rem 2rem 2rem
 
     .menu-panel-inner.menu-panel-learn:
-        grid-template-columns = repeat(4, minmax(0, 1fr))
-        gap = 0.75rem
-
-    .learn-menu-links:
-        grid-column = 1 / -1
-        display = flex
-        flex-wrap = wrap
-        gap = 0.35rem
-
-    .learn-menu-links .nav-link:
-        width = auto
-        font-weight = 700
+        grid-template-columns = repeat(3, minmax(0, 1fr))
 
     .nav-disclosure:
         min-width = 0
-        border = 1px solid {border}
-        border-radius = 10px
 
     .nav-disclosure > summary:
         min-height = 44px
-        padding = 0.65rem 0.8rem
-        color = {brand-dark}
-        font-weight = 700
+        padding = 0.65rem 0.8rem 0.65rem 1.4rem
+        border-radius = 10px
+        color = #3e6260
+        font-size = 0.88rem
         cursor = pointer
 
+    .nav-disclosure[data-engine-group] > summary:
+        padding-inline-start = 0.8rem
+
     .nav-disclosure > summary:hover, .nav-disclosure[open] > summary:
-        background = {panel}
+        background = rgba(232, 243, 236, 0.9)
+
+    .nav-disclosure:has([aria-current="page"], [aria-current="location"]) > summary:
+        background = #e2eee7
+        color = {brand-dark}
+        font-weight = 700
 
     .nav-disclosure > summary:focus-visible:
         outline = 2px solid {brand}
         outline-offset = 2px
 
     .nav-disclosure-links:
-        padding = 0 0.25rem 0.25rem
+        margin = 0.25rem 0 0.35rem 1.4rem
+        padding-inline-start = 0.45rem
+        border-inline-start = 1px solid {border}
 
     .menu-panel-inner.menu-panel-tools:
         grid-template-columns = repeat(4, minmax(0, 1fr))
@@ -1039,10 +1037,195 @@ rules:
         flex-wrap = wrap
         gap = 0.5rem 1rem
 
-    .learn-next:
-        margin = 1.25rem 0
-        padding = 0.8rem 0
+    .learn-path-footer:
+        padding = 1rem 0
         border-top = 1px solid {border}
+
+    .learn-path-footer h2:
+        margin-top = 0
+
+    .engine-lessons:
+        max-width = 54rem
+
+    .engine-lessons > .section-heading > .content-link:
+        display = inline-block
+        padding-block = 0.3rem
+        font-size = 0.875rem
+
+    .engine-lessons > .section-heading > .content-link::before:
+        content = '"←"'
+        margin-inline-end = 0.45rem
+        display = inline-block
+
+    .engine-lessons > .section-heading > h1:
+        margin = 0.5rem 0 0.65rem
+
+    .engine-lessons > .section-heading > .lead:
+        margin = 0
+
+    .engine-lesson:
+        min-width = 0
+
+    .engine-lesson > h2:first-child, .engine-lesson > h3:first-child:
+        margin-top = 0
+
+    .engine-system-steps > section + section:
+        border-top = 1px solid {border}
+        margin-top = 1.25rem
+        padding-top = 1.25rem
+
+    .engine-system-steps h2:
+        font-size = 1.125rem
+        line-height = 1.3
+        margin = 0 0 0.45rem
+
+    .engine-system-steps p:
+        max-width = 72ch
+        line-height = 1.65
+        margin = 0
+
+    .engine-section-index:
+        scroll-margin-top = 6rem
+        margin = 1.25rem 0 0
+        padding = clamp(0.9rem, 2.5vw, 1.4rem)
+        border = 1px solid {border}
+        border-radius = 14px
+        background = #f8fbf9
+
+    .engine-section-index h2:
+        font-size = 1.125rem
+        margin = 0 0 0.75rem
+
+    .engine-section-links:
+        display = flex
+        flex-wrap = wrap
+        gap = 0.45rem
+        margin = 0
+        padding = 0
+        list-style = none
+
+    .engine-section-index .engine-section-links > li:
+        margin = 0
+
+    .engine-section-link:
+        display = inline-flex
+        align-items = center
+        min-height = 2.15rem
+        padding = 0.3rem 0.6rem
+        border = 1px solid #b8d2ca
+        border-radius = 6px
+        background = #edf5f1
+        color = {code-inline-text}
+        font-family = Consolas, "SFMono-Regular", Menlo, Monaco, monospace
+        font-size = 0.85rem
+        font-weight = 600
+        line-height = 1.25
+        text-decoration = none
+
+    .engine-section-link:hover, .engine-section-link:focus-visible:
+        background = #dceee5
+        border-color = #7aa99b
+        text-decoration = underline
+        text-underline-offset = 0.18em
+
+    .engine-section-link:focus-visible:
+        outline = 2px solid {brand}
+        outline-offset = 2px
+
+    .engine-section-reference:
+        margin = 0.8rem 0 0
+        font-size = 0.9rem
+
+    .section-mention:
+        font-size = 0.9em
+        line-height = 1
+        white-space = nowrap
+
+    .engine-lessons .code-block:
+        white-space = pre-wrap
+        overflow-wrap = anywhere
+
+    .ascii-demo iframe, .audio-preview, .practice-frame:
+        display = block
+        width = 100%
+        border = 1px solid {border}
+        border-radius = 12px
+        margin = 1rem 0
+
+    .ascii-demo iframe, .practice-frame:
+        height = 29rem
+
+    .practice-frame:
+        scroll-margin-top = 6rem
+
+    .practice-build-overlay:
+        width = min(24rem, calc(100% - 2rem))
+        margin = auto
+        padding = 1.4rem 1.6rem
+        border = 1px solid {border}
+        border-radius = 16px
+        background = #f8fbf9
+        color = {brand-dark}
+        box-shadow = {shadow}
+
+    .practice-build-overlay::backdrop:
+        background = rgba(16, 41, 45, 0.58)
+
+    .practice-build-message:
+        margin = 0 0 0.75rem
+        color = {brand-dark}
+        font-weight = 600
+
+    .practice-build-overlay progress:
+        display = block
+        width = 100%
+        height = 0.5rem
+        accent-color = {brand}
+
+    .practice-compiler-note:
+        margin = 0.65rem 0 0.85rem
+        padding = 0.15rem 0 0.15rem 0.75rem
+        border-inline-start = 2px solid {border}
+        color = {text-soft}
+        font-size = 0.9rem
+        line-height = 1.5
+
+    .practice-source:
+        margin-top = 1rem
+
+    .practice-source > summary:
+        cursor = pointer
+        font-weight = 700
+
+    .code-editor.practice-code-editor:
+        height = 20rem
+        min-height = 10rem
+        margin = 0.75rem 0
+
+    .practice-code-editor .syntax-editor, .practice-code-editor .editor-highlight:
+        font-size = 0.9rem
+        line-height = 1.55
+
+    .practice-code-editor .editor-highlight .code-block:
+        white-space = pre
+        overflow-wrap = normal
+
+    .audio-preview:
+        height = 12rem
+
+    .learn-next:
+        margin = 1rem 0
+        padding = 0.75rem 0
+        border-top = 1px solid {border}
+
+    .learn-next > span:
+        font-size = 0.875rem
+        color = {text-soft}
+
+    .learn-next > a::after:
+        content = '"→"'
+        display = inline-block
+        margin-inline-start = 0.4rem
 
     .document-toc:
         display = flex
@@ -1162,6 +1345,18 @@ rules:
         font-family = inherit
         font-size = inherit
         line-height = inherit
+
+    .syntax-editor, .editor-highlight:
+        font-style = normal
+        font-weight = 400
+        letter-spacing = normal
+        word-spacing = normal
+        font-kerning = none
+        font-variant-ligatures = none
+
+    .code-editor .editor-highlight .code-block .token:
+        font-weight = inherit
+        font-style = inherit
 
     .highlight-ready .editor-highlight:
         display = block
@@ -2311,6 +2506,10 @@ responsive:
             grid-template-columns = minmax(0, 1fr)
             gap = 0.9rem
             padding = 0.85rem 0.5rem 1rem
+
+        .menu-panel-learn .nav-group + .nav-group:
+            border-top = 1px solid {border}
+            padding-top = 0.9rem
 
         .menu-panel-games .game-preview:
             display = none

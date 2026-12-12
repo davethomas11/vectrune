@@ -1,4 +1,5 @@
 @App
+name = Starfield
 type = ascii-animator
 scene = warp
 

@@ -1,3 +1,14 @@
+@Component/EngineMenu
+props: [engine, label, docs]
+view:
+    details .nav-disclosure data-engine-menu="{engine}" name=learn-engines data-preserve-open=true:
+        summary "{label}"
+        div .nav-disclosure-links:
+            a .nav-link href="{i18n.Common.base_path}game-engines/{engine}/systems" data-route-link=true aria-current="{activePage == 'game-engines/' + engine + '/systems' ? 'page' : 'false'}" click="navigate('game-engines/{engine}/systems')" "%i18n.EngineSystems.systems%"
+            a .nav-link href="{i18n.Common.base_path}game-engines/{engine}/practice" data-route-link=true aria-current="{activePage == 'game-engines/' + engine + '/practice' ? 'page' : 'false'}" click="navigate('game-engines/{engine}/practice')" "%i18n.EngineSystems.practice%"
+            a .nav-link href="{i18n.Common.base_path}game-engines/{engine}/systems/#sections" "%i18n.EngineSectionGuide.index%"
+            a .nav-link href="{i18n.Common.base_path}{docs}" "%i18n.EngineSectionGuide.docs%"
+
 @Component/TeachingHeader
 view:
     header .site-header data-mobile-menu=false:
@@ -12,44 +23,59 @@ view:
                 summary .menu-category-label "%i18n.SiteMenu.learn%"
                 div .menu-panel:
                     div .menu-panel-inner .menu-panel-learn:
-                        div .learn-menu-links:
+                        div .nav-group:
+                            h3 "%i18n.LearnPaths.foundations%"
                             a .nav-link href="{i18n.Common.base_path}learn" data-route-link=true aria-current="{activePage == 'learn' ? 'page' : 'false'}" click="navigate('learn')" "%i18n.LearnPaths.title%"
-                            a .nav-link href="{i18n.Common.base_path}game-engines" data-route-link=true aria-current="{activePage == 'game-engines' ? 'page' : 'false'}" click="navigate('game-engines')" "%i18n.LearnPaths.engines_title%"
+                            a .nav-link href="{i18n.Common.base_path}#quickstart" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'quickstart' ? 'location' : 'false'}" click="navigateSection('quickstart')" "%i18n.Header.nav_quickstart%"
+                            a .nav-link href="{i18n.Common.base_path}documents" data-route-link=true aria-current="{activePage == 'documents' ? 'page' : 'false'}" click="navigate('documents')" "%i18n.DocumentSyntax.nav%"
+                            details .nav-disclosure name=learn-groups data-preserve-open=true:
+                                summary "%i18n.LearnPaths.more_foundations%"
+                                div .nav-disclosure-links:
+                                    a .nav-link href="{i18n.Common.base_path}" data-home-overview=true data-route-link=true aria-current="{activePage == 'home' and homeSectionSelected == false ? 'page' : 'false'}" click="navigate('home')" "%i18n.Nav.overview%"
+                                    a .nav-link href="{i18n.Common.base_path}#tour" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'tour' ? 'location' : 'false'}" click="navigateSection('tour')" "%i18n.Header.nav_tour%"
+                                    a .nav-link href="{i18n.Common.base_path}#walkthrough" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'walkthrough' ? 'location' : 'false'}" click="navigateSection('walkthrough')" "%i18n.Header.nav_walkthrough%"
+                                    a .nav-link href="{i18n.Common.base_path}#examples" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'examples' ? 'location' : 'false'}" click="navigateSection('examples')" "%i18n.Header.nav_examples%"
+                                    a .nav-link href="{i18n.Common.base_path}#next" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'next' ? 'location' : 'false'}" click="navigateSection('next')" "%i18n.Header.nav_next%"
+                                    a .nav-link href="{i18n.Common.base_path}localization" data-route-link=true aria-current="{activePage == 'localization' ? 'page' : 'false'}" click="navigate('localization')" "%i18n.Nav.localization%"
+                        div .nav-group:
+                            h3 "%i18n.LearnPaths.web_and_api%"
+                            a .nav-link href="{i18n.Common.base_path}rune_web" data-route-link=true aria-current="{activePage == 'rune_web' ? 'page' : 'false'}" click="navigate('rune_web')" "%i18n.Nav.rune_web%"
+                            details .nav-disclosure name=learn-groups data-preserve-open=true:
+                                summary "%i18n.LearnPaths.web_lessons%"
+                                div .nav-disclosure-links:
+                                    a .nav-link href="{i18n.Common.base_path}web_components" data-route-link=true aria-current="{activePage == 'web_components' ? 'page' : 'false'}" click="navigate('web_components')" "%i18n.RuneWebGuide.components_title%"
+                                    a .nav-link href="{i18n.Common.base_path}web_forms" data-route-link=true aria-current="{activePage == 'web_forms' ? 'page' : 'false'}" click="navigate('web_forms')" "%i18n.RuneWebGuide.forms_title%"
+                                    a .nav-link href="{i18n.Common.base_path}web_actions" data-route-link=true aria-current="{activePage == 'web_actions' ? 'page' : 'false'}" click="navigate('web_actions')" "%i18n.RuneWebGuide.actions_title%"
+                                    a .nav-link href="{i18n.Common.base_path}web_views" data-route-link=true aria-current="{activePage == 'web_views' ? 'page' : 'false'}" click="navigate('web_views')" "%i18n.RuneWebGuide.views_title%"
+                                    a .nav-link href="{i18n.Common.base_path}web_styles" data-route-link=true aria-current="{activePage == 'web_styles' ? 'page' : 'false'}" click="navigate('web_styles')" "%i18n.RuneWebGuide.styles_title%"
+                            a .nav-link href="{i18n.Common.base_path}rest" data-route-link=true aria-current="{activePage == 'rest' ? 'page' : 'false'}" click="navigate('rest')" "%i18n.Nav.rest%"
+                            details .nav-disclosure name=learn-groups data-preserve-open=true:
+                                summary "%i18n.LearnPaths.rest_lessons%"
+                                div .nav-disclosure-links:
+                                    a .nav-link href="{i18n.Common.base_path}rest_get" data-route-link=true aria-current="{activePage == 'rest_get' ? 'page' : 'false'}" click="navigate('rest_get')" "%i18n.Nav.get%"
+                                    a .nav-link href="{i18n.Common.base_path}rest_post" data-route-link=true aria-current="{activePage == 'rest_post' ? 'page' : 'false'}" click="navigate('rest_post')" "%i18n.Nav.post%"
+                                    a .nav-link href="{i18n.Common.base_path}rest_validation" data-route-link=true aria-current="{activePage == 'rest_validation' ? 'page' : 'false'}" click="navigate('rest_validation')" "%i18n.Nav.validation%"
+                            details .nav-disclosure name=learn-groups data-preserve-open=true:
+                                summary "%i18n.LearnPaths.more_web%"
+                                div .nav-disclosure-links:
+                                    a .nav-link href="{i18n.Common.base_path}static" data-route-link=true aria-current="{activePage == 'static' ? 'page' : 'false'}" click="navigate('static')" "%i18n.Nav.static%"
+                                    a .nav-link href="{i18n.Common.base_path}graphql" data-route-link=true aria-current="{activePage == 'graphql' ? 'page' : 'false'}" click="navigate('graphql')" "GraphQL"
+                                    a .nav-link href="{i18n.Common.base_path}websocket" data-route-link=true aria-current="{activePage == 'websocket' ? 'page' : 'false'}" click="navigate('websocket')" "%i18n.Nav.websockets%"
+                                    a .nav-link href="{i18n.Common.base_path}dynamic_ai" data-route-link=true aria-current="{activePage == 'dynamic_ai' ? 'page' : 'false'}" click="navigate('dynamic_ai')" "%i18n.DynamicAi.nav%"
+                        div .nav-group:
+                            h3 "%i18n.LearnPaths.games_and_experiments%"
+                            details .nav-disclosure data-engine-group=true name=learn-groups data-preserve-open=true:
+                                summary "%i18n.LearnPaths.engines_title%"
+                                div .nav-disclosure-links:
+                                    a .nav-link href="{i18n.Common.base_path}game-engines" data-route-link=true aria-current="{activePage == 'game-engines' ? 'page' : 'false'}" click="navigate('game-engines')" "%i18n.Nav.overview%"
+                                    EngineMenu engine=rune-web label="Rune-Web" docs="docs/library/declarations/#frontend"
+                                    EngineMenu engine=pixel-2d label="Pixel 2D" docs="docs/library/games/#scene"
+                                    EngineMenu engine=sprite2d label="Sprite2D" docs="docs/library/games/#sprite2d-app-type"
+                                    EngineMenu engine=pixel-3d label="Pixel 3D" docs="docs/library/games/#map"
+                                    EngineMenu engine=ascii-animator label="ASCII Animator" docs="docs/ascii-animator/"
+                                    EngineMenu engine=ascii3d label="Ascii3D" docs="docs/ascii-animator/#add-an-ascii3d-layer-to-the-canvas"
+                            a .nav-link href="{i18n.Common.base_path}learn/audio" data-route-link=true aria-current="{activePage == 'learn/audio' or activePage == 'learn/sound' ? 'page' : 'false'}" click="navigate('learn/audio')" "%i18n.LearnAudio.title%"
                             a .nav-link href="{i18n.Common.base_path}experimental" data-route-link=true aria-current="{activePage == 'experimental' ? 'page' : 'false'}" click="navigate('experimental')" "%i18n.LearnPaths.experimental_title%"
-                        details .nav-disclosure name=learn-groups data-preserve-open=true:
-                            summary "%i18n.LearnPaths.foundations%"
-                            div .nav-disclosure-links:
-                                a .nav-link href="{i18n.Common.base_path}#quickstart" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'quickstart' ? 'location' : 'false'}" click="navigateSection('quickstart')" "%i18n.Header.nav_quickstart%"
-                                a .nav-link href="{i18n.Common.base_path}#tour" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'tour' ? 'location' : 'false'}" click="navigateSection('tour')" "%i18n.Header.nav_tour%"
-                                a .nav-link href="{i18n.Common.base_path}#walkthrough" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'walkthrough' ? 'location' : 'false'}" click="navigateSection('walkthrough')" "%i18n.Header.nav_walkthrough%"
-                                a .nav-link href="{i18n.Common.base_path}#examples" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'examples' ? 'location' : 'false'}" click="navigateSection('examples')" "%i18n.Header.nav_examples%"
-                                a .nav-link href="{i18n.Common.base_path}#next" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'next' ? 'location' : 'false'}" click="navigateSection('next')" "%i18n.Header.nav_next%"
-                                a .nav-link href="{i18n.Common.base_path}" data-home-overview=true data-route-link=true aria-current="{activePage == 'home' and homeSectionSelected == false ? 'page' : 'false'}" click="navigate('home')" "%i18n.Nav.overview%"
-                                a .nav-link href="{i18n.Common.base_path}documents" data-route-link=true aria-current="{activePage == 'documents' ? 'page' : 'false'}" click="navigate('documents')" "%i18n.DocumentSyntax.nav%"
-                                a .nav-link href="{i18n.Common.base_path}localization" data-route-link=true aria-current="{activePage == 'localization' ? 'page' : 'false'}" click="navigate('localization')" "%i18n.Nav.localization%"
-                        details .nav-disclosure name=learn-groups data-preserve-open=true:
-                            summary "%i18n.LearnPaths.web_and_api%"
-                            div .nav-disclosure-links:
-                                a .nav-link href="{i18n.Common.base_path}rest" data-route-link=true aria-current="{activePage == 'rest' ? 'page' : 'false'}" click="navigate('rest')" "%i18n.Nav.rest%"
-                                a .nav-link href="{i18n.Common.base_path}static" data-route-link=true aria-current="{activePage == 'static' ? 'page' : 'false'}" click="navigate('static')" "%i18n.Nav.static%"
-                                a .nav-link href="{i18n.Common.base_path}graphql" data-route-link=true aria-current="{activePage == 'graphql' ? 'page' : 'false'}" click="navigate('graphql')" "GraphQL"
-                                a .nav-link href="{i18n.Common.base_path}dynamic_ai" data-route-link=true aria-current="{activePage == 'dynamic_ai' ? 'page' : 'false'}" click="navigate('dynamic_ai')" "%i18n.DynamicAi.nav%"
-                                a .nav-link href="{i18n.Common.base_path}rune_web" data-route-link=true aria-current="{activePage == 'rune_web' ? 'page' : 'false'}" click="navigate('rune_web')" "%i18n.Nav.rune_web%"
-                                a .nav-link href="{i18n.Common.base_path}websocket" data-route-link=true aria-current="{activePage == 'websocket' ? 'page' : 'false'}" click="navigate('websocket')" "%i18n.Nav.websockets%"
-                        details .nav-disclosure name=learn-groups data-preserve-open=true:
-                            summary "%i18n.LearnPaths.rest_lessons%"
-                            div .nav-disclosure-links:
-                                a .nav-link href="{i18n.Common.base_path}rest_get" data-route-link=true aria-current="{activePage == 'rest_get' ? 'page' : 'false'}" click="navigate('rest_get')" "%i18n.Nav.get%"
-                                a .nav-link href="{i18n.Common.base_path}rest_post" data-route-link=true aria-current="{activePage == 'rest_post' ? 'page' : 'false'}" click="navigate('rest_post')" "%i18n.Nav.post%"
-                                a .nav-link href="{i18n.Common.base_path}rest_validation" data-route-link=true aria-current="{activePage == 'rest_validation' ? 'page' : 'false'}" click="navigate('rest_validation')" "%i18n.Nav.validation%"
-                        details .nav-disclosure name=learn-groups data-preserve-open=true:
-                            summary "%i18n.RuneWebGuide.group%"
-                            div .nav-disclosure-links:
-                                a .nav-link href="{i18n.Common.base_path}web_components" data-route-link=true aria-current="{activePage == 'web_components' ? 'page' : 'false'}" click="navigate('web_components')" "%i18n.RuneWebGuide.components_title%"
-                                a .nav-link href="{i18n.Common.base_path}web_forms" data-route-link=true aria-current="{activePage == 'web_forms' ? 'page' : 'false'}" click="navigate('web_forms')" "%i18n.RuneWebGuide.forms_title%"
-                                a .nav-link href="{i18n.Common.base_path}web_actions" data-route-link=true aria-current="{activePage == 'web_actions' ? 'page' : 'false'}" click="navigate('web_actions')" "%i18n.RuneWebGuide.actions_title%"
-                                a .nav-link href="{i18n.Common.base_path}web_views" data-route-link=true aria-current="{activePage == 'web_views' ? 'page' : 'false'}" click="navigate('web_views')" "%i18n.RuneWebGuide.views_title%"
-                                a .nav-link href="{i18n.Common.base_path}web_styles" data-route-link=true aria-current="{activePage == 'web_styles' ? 'page' : 'false'}" click="navigate('web_styles')" "%i18n.RuneWebGuide.styles_title%"
             details .menu-category data-menu-category=developer name=site-sections:
                 summary .menu-category-label "%i18n.Developer.group%"
                 div .menu-panel:

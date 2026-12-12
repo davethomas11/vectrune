@@ -154,9 +154,6 @@ pub struct ViewmodelWeapon {
     pub y: Option<f64>,
 }
 
-fn default_health() -> i64 { 100 }
-fn default_ammo() -> i64 { 24 }
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WallOverride {
     pub x: i32,
@@ -181,22 +178,8 @@ pub struct RenderState {
     pub flash: f64,
     #[serde(default)]
     pub status: Option<String>,
-    #[serde(default = "default_health")]
-    pub health: i64,
-    #[serde(default = "default_ammo")]
-    pub ammo: i64,
-    #[serde(default)]
-    pub score: i64,
-    #[serde(default)]
-    pub kills: i64,
-    #[serde(default)]
-    pub level: Option<i64>,
     pub level_map: Option<String>,
-    pub level_title: Option<String>,
-    pub story_title: Option<String>,
-    pub story_body: Option<String>,
     pub message: Option<String>,
-    pub switch_activated: Option<bool>,
     #[serde(default)]
     pub wall_overrides: Vec<WallOverride>,
 }
@@ -667,138 +650,6 @@ impl Rasterizer3D {
             }
             self.draw_rect(0, h - 12, w, 12, 0xff0e0c0a);
             self.draw_text(state.message.as_deref().filter(|s| !s.is_empty()).unwrap_or(&p.objective), 6, h - 9, 0xe4e0d4, 1);
-            return;
-        }
-
-        // 1. Title Screen modal
-        if state.status.as_deref() == Some("title") {
-            let bw = 280;
-            let bh = 160;
-            let bx = (w - bw) / 2;
-            let by = (h - bh) / 2;
-
-            self.draw_rect(bx, by, bw, bh, 0xff070c12);
-            self.draw_rect(bx, by, bw, 2, 0xff3d7a8a);
-            self.draw_rect(bx, by + bh - 2, bw, 2, 0xff3d7a8a);
-            self.draw_rect(bx, by, 2, bh, 0xff3d7a8a);
-            self.draw_rect(bx + bw - 2, by, 2, bh, 0xff3d7a8a);
-
-            self.draw_text("VECT BREACH", bx + 36, by + 16, 0xf6cc44, 3);
-            self.draw_text("CYBERNETIC SECTOR INFILTRATION", bx + 28, by + 46, 0x8899aa, 1);
-
-            self.draw_rect(bx + 20, by + 60, bw - 40, 1, 0xff223344);
-
-            self.draw_text("WASD: MOVE / STRAFE       MOUSE: AIM", bx + 22, by + 72, 0xd49922, 1);
-            self.draw_text("SPACE / L-CLICK: FIRE     E: USE SWITCH", bx + 22, by + 86, 0xd49922, 1);
-            self.draw_text("PURGE GUARDS - UNLOCK ELEVATORS - SURVIVE", bx + 16, by + 102, 0x556677, 1);
-
-            self.draw_rect(bx + 20, by + 118, bw - 40, 1, 0xff223344);
-
-            self.draw_text("PRESS ENTER OR CLICK TO BEGIN MISSION", bx + 18, by + 132, 0x66aa44, 1);
-            return;
-        }
-
-        // 2. Story / Transmission Briefing modal
-        if state.status.as_deref() == Some("story") {
-            let bw = 284;
-            let bh = 164;
-            let bx = (w - bw) / 2;
-            let by = (h - bh) / 2;
-
-            self.draw_rect(bx, by, bw, bh, 0xff06110a);
-            self.draw_rect(bx, by, bw, 2, 0xff44aa33);
-            self.draw_rect(bx, by + bh - 2, bw, 2, 0xff44aa33);
-            self.draw_rect(bx, by, 2, bh, 0xff44aa33);
-            self.draw_rect(bx + bw - 2, by, 2, bh, 0xff44aa33);
-
-            self.draw_text("// HIGH COMMAND TRANSMISSION //", bx + 28, by + 12, 0xf6cc44, 1);
-            let title = state.level_title.as_deref()
-                .or(state.story_title.as_deref())
-                .unwrap_or("SECTOR BRIEFING");
-            self.draw_text(title, bx + 28, by + 26, 0x66aa44, 1);
-
-            self.draw_rect(bx + 16, by + 38, bw - 32, 1, 0xff1b4025);
-
-            if let Some(body) = &state.story_body {
-                let mut text_y = by + 48;
-                for line in body.split('|') {
-                    let trimmed = line.trim();
-                    if !trimmed.is_empty() {
-                        self.draw_text(trimmed, bx + 20, text_y, 0xe4e0d4, 1);
-                        text_y += 14;
-                    }
-                }
-            }
-
-            self.draw_rect(bx + 16, by + 124, bw - 32, 1, 0xff1b4025);
-            self.draw_text("OBJECTIVE: LOCATE TERMINAL SWITCH & EXTRACT", bx + 18, by + 132, 0xd49922, 1);
-            self.draw_text("PRESS ENTER OR CLICK TO ENGAGE", bx + 42, by + 146, 0x66aa44, 1);
-            return;
-        }
-
-        // 3. Top HUD Bar during gameplay
-        self.draw_rect(0, 0, w, 9, 0xff0e0c0a);
-        let hp_col = if state.health > 30 { 0x66aa44 } else { 0xdd3322 };
-        let lvl = state.level.unwrap_or(1);
-        self.draw_text(&format!("SEC 0{lvl}"), 6, 2, 0x8899aa, 1);
-        self.draw_text(&format!("HP: {}%", state.health), 54, 2, hp_col, 1);
-        self.draw_text(&format!("AMMO: {}", state.ammo), 114, 2, 0xf6cc44, 1);
-        self.draw_text(&format!("KILLS: {}", state.kills), 174, 2, 0x8899aa, 1);
-        self.draw_text(&format!("SCORE: {}", state.score), 230, 2, 0xe4e0d4, 1);
-
-        if state.switch_activated.unwrap_or(false) {
-            self.draw_text("OVR", 296, 2, 0x66aa44, 1);
-        }
-
-        let directions = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
-        let heading = ((state.camera.angle.rem_euclid(360.0) + 22.5) / 45.0).floor() as usize % 8;
-        self.draw_rect(w - 48, 11, 46, 9, 0xff0e0c0a);
-        self.draw_text(&format!("FACING {}", directions[heading]), w - 45, 13, 0xf6cc44, 1);
-
-        // 4. In-game Interactive Message Banner
-        if let Some(msg) = &state.message {
-            if !msg.is_empty() {
-                let msg_w = (msg.len() as i32 * 4 + 16).min(w - 20);
-                let msg_x = (w - msg_w) / 2;
-                self.draw_rect(msg_x, h - 24, msg_w, 12, 0xff0e0c0a);
-                self.draw_rect(msg_x, h - 24, msg_w, 1, 0xff2299d4);
-                self.draw_text(msg, msg_x + 8, h - 21, 0xf6cc44, 1);
-            }
-        }
-
-        // 5. Grand Victory overlay
-        if state.status.as_deref() == Some("won") {
-            let bw = 250;
-            let bh = 68;
-            let bx = (w - bw) / 2;
-            let by = (h - bh) / 2 - 10;
-            self.draw_rect(bx, by, bw, bh, 0xff0a140d);
-            self.draw_rect(bx, by, bw, 2, 0xff66aa44);
-            self.draw_rect(bx, by + bh - 2, bw, 2, 0xff66aa44);
-            self.draw_rect(bx, by, 2, bh, 0xff66aa44);
-            self.draw_rect(bx + bw - 2, by, 2, bh, 0xff66aa44);
-
-            self.draw_text("MISSION ACCOMPLISHED", bx + 26, by + 10, 0xf6cc44, 2);
-            self.draw_text("ALL 3 SECTORS SECURED // SYSTEM PURGED", bx + 16, by + 28, 0x66aa44, 1);
-            self.draw_text(&format!("FINAL SCORE: {}  |  KILLS: {}", state.score, state.kills), bx + 36, by + 40, 0x8899aa, 1);
-            self.draw_text("PRESS FIRE, CLICK OR ENTER TO REPLAY", bx + 20, by + 54, 0xe4e0d4, 1);
-        }
-
-        // 6. Game Over overlay
-        if state.status.as_deref() == Some("gameover") {
-            let bw = 240;
-            let bh = 60;
-            let bx = (w - bw) / 2;
-            let by = (h - bh) / 2 - 10;
-            self.draw_rect(bx, by, bw, bh, 0xff1f0a0a);
-            self.draw_rect(bx, by, bw, 2, 0xffdd3322);
-            self.draw_rect(bx, by + bh - 2, bw, 2, 0xffdd3322);
-            self.draw_rect(bx, by, 2, bh, 0xffdd3322);
-            self.draw_rect(bx + bw - 2, by, 2, bh, 0xffdd3322);
-
-            self.draw_text("AGENT TERMINATED", bx + 38, by + 10, 0xdd3322, 2);
-            self.draw_text("CRITICAL VITALS LOST // SIGNAL LOST", bx + 30, by + 28, 0xdd3322, 1);
-            self.draw_text("PRESS FIRE, CLICK OR ENTER TO RETRY", bx + 14, by + 44, 0xf6cc44, 1);
         }
     }
 }

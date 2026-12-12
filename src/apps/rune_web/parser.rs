@@ -58,6 +58,13 @@ fn resolve_preview_attribute(value: &str) -> Result<String, ParseError> {
     result
 }
 
+fn source_display_path(_path: &std::path::Path) -> Option<String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return crate::packages::source_display_path(_path);
+    #[cfg(target_arch = "wasm32")]
+    return None;
+}
+
 /// Embed a complete source bundle using the same recursive imports as the compiler.
 /// Usage: Example files="{sources ../examples/beginner/app.rune}"
 fn resolve_sources_attribute(value: &str) -> Result<String, ParseError> {
@@ -79,7 +86,7 @@ fn resolve_sources_attribute(value: &str) -> Result<String, ParseError> {
         let code = code.replace('{', "\u{E000}").replace('}', "\u{E001}");
         let name = match path.strip_prefix(root) {
             Ok(relative) => relative.to_string_lossy().replace('\\', "/"),
-            Err(_) => crate::packages::source_display_path(path)
+            Err(_) => source_display_path(path)
                 .unwrap_or_else(|| path.to_string_lossy().replace('\\', "/")),
         };
         Ok(serde_json::json!({ "path": name, "code": code }))
@@ -1059,7 +1066,7 @@ fn parse_static_mesh_sections(doc: &RuneDocument) -> Result<HashMap<String, Stat
                     let Value::Bool(enabled) = value else {
                         return Err(ParseError(format!("@StaticMesh/{name}: handshake must be true or false")));
                     };
-                    mesh.handshake_path = enabled.then(|| super::staticmesh::BASE_PATH.to_string());
+                    mesh.handshake_path = enabled.then(|| super::STATICMESH_BASE_PATH.to_string());
                     continue;
                 }
                 "stun_servers" => {

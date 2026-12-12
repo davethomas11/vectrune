@@ -15,6 +15,7 @@ path = "src/main.rs"
 default = ["native-audio"]
 # Native audio output via cpal; disable with --no-default-features for headless/container builds.
 native-audio = ["dep:cpal"]
+browser-compiler = []
 # Native window adapter is opt-in while the pixel engine is being developed.
 pixel-desktop = ["dep:pixels", "dep:winit", "dep:gilrs"]
 
@@ -45,6 +46,7 @@ uuid = { version = "1", features = ["v4", "js"] }
 futures = "0.3"
 rust-embed = "8.0"
 toml = "1.2.3"
+sha2 = "0.10"
 
 # Non-Wasm dependencies
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -58,7 +60,6 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
 naga = { version = "29.0.4", features = ["wgsl-in"] }
-sha2 = "0.10"
 tar = "0.4"
 flate2 = "1"
 lambda_runtime = "0.11"
@@ -92,6 +93,9 @@ tokio = { version = "1", features = ["sync"] } # Minimal tokio for wasm if neede
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[build-dependencies]
+sha2 = "0.10"
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }

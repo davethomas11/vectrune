@@ -99,18 +99,8 @@ export interface Stats3D {
   paused?: boolean;
   presentation?: Presentation;
   hudText?: string;
-  heading?: number;
   status?: string;
-  health?: number;
-  ammo?: number;
-  score?: number;
-  kills?: number;
-  level?: number;
-  levelTitle?: string;
-  storyTitle?: string;
-  storyBody?: string;
   message?: string;
-  switchActivated?: boolean;
 }
 
 export interface Presentation {
@@ -618,132 +608,6 @@ export class Raycaster3D {
       return;
     }
 
-    // 1. Title Screen modal
-    if (stats.status === 'title') {
-      const bw = 280;
-      const bh = 160;
-      const bx = Math.floor((W - bw) / 2);
-      const by = Math.floor((H - bh) / 2);
-
-      this.rect(bx, by, bw, bh, 0x070c12);
-      this.rect(bx, by, bw, 2, 0x3d7a8a);
-      this.rect(bx, by + bh - 2, bw, 2, 0x3d7a8a);
-      this.rect(bx, by, 2, bh, 0x3d7a8a);
-      this.rect(bx + bw - 2, by, 2, bh, 0x3d7a8a);
-
-      this.text('VECT BREACH', bx + 36, by + 16, 0xf6cc44, 3);
-      this.text('CYBERNETIC SECTOR INFILTRATION', bx + 28, by + 46, 0x8899aa, 1);
-
-      this.rect(bx + 20, by + 60, bw - 40, 1, 0x223344);
-
-      this.text('WASD: MOVE / STRAFE       MOUSE: AIM', bx + 22, by + 72, 0xd49922, 1);
-      this.text('SPACE / L-CLICK: FIRE     E: USE SWITCH', bx + 22, by + 86, 0xd49922, 1);
-      this.text('PURGE GUARDS - UNLOCK ELEVATORS - SURVIVE', bx + 16, by + 102, 0x556677, 1);
-
-      this.rect(bx + 20, by + 118, bw - 40, 1, 0x223344);
-
-      this.text('PRESS ENTER OR CLICK TO BEGIN MISSION', bx + 18, by + 132, 0x66aa44, 1);
-      return;
-    }
-
-    // 2. Story / Transmission Briefing modal
-    if (stats.status === 'story') {
-      const bw = 284;
-      const bh = 164;
-      const bx = Math.floor((W - bw) / 2);
-      const by = Math.floor((H - bh) / 2);
-
-      this.rect(bx, by, bw, bh, 0x06110a);
-      this.rect(bx, by, bw, 2, 0x44aa33);
-      this.rect(bx, by + bh - 2, bw, 2, 0x44aa33);
-      this.rect(bx, by, 2, bh, 0x44aa33);
-      this.rect(bx + bw - 2, by, 2, bh, 0x44aa33);
-
-      this.text('// HIGH COMMAND TRANSMISSION //', bx + 28, by + 12, 0xf6cc44, 1);
-      this.text(stats.levelTitle || stats.storyTitle || 'SECTOR BRIEFING', bx + 28, by + 26, 0x66aa44, 1);
-
-      this.rect(bx + 16, by + 38, bw - 32, 1, 0x1b4025);
-
-      const body = stats.storyBody || '';
-      const lines = body.split('|');
-      let textY = by + 48;
-      for (const line of lines) {
-        if (line.trim().length > 0) {
-          this.text(line.trim(), bx + 20, textY, 0xe4e0d4, 1);
-          textY += 14;
-        }
-      }
-
-      this.rect(bx + 16, by + 124, bw - 32, 1, 0x1b4025);
-      this.text('OBJECTIVE: LOCATE TERMINAL SWITCH & EXTRACT', bx + 18, by + 132, 0xd49922, 1);
-      this.text('PRESS ENTER OR CLICK TO ENGAGE', bx + 42, by + 146, 0x66aa44, 1);
-      return;
-    }
-
-    // 3. Top HUD bar during gameplay
-    this.rect(0, 0, W, 9, 0x0a0c0e);
-    const hp = stats.health ?? 100;
-    const hpColor = hp > 30 ? 0x66aa44 : 0xdd3322;
-    this.text(`SEC 0${stats.level ?? 1}`, 6, 2, 0x8899aa);
-    this.text(`HP: ${hp}%`, 54, 2, hpColor);
-    this.text(`AMMO: ${stats.ammo ?? 24}`, 114, 2, 0xf6cc44);
-    this.text(`KILLS: ${stats.kills ?? 0}`, 174, 2, 0x8899aa);
-    this.text(`SCORE: ${stats.score ?? 0}`, 230, 2, 0xe4e0d4);
-
-    if (stats.switchActivated) {
-      this.text('OVR', 296, 2, 0x66aa44);
-    }
-
-    if (stats.heading !== undefined) {
-      const directions = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
-      const direction = directions[Math.floor((((stats.heading % 360) + 360) % 360 + 22.5) / 45) % 8];
-      this.rect(W - 48, 11, 46, 9, 0x0a0c0e);
-      this.text(`FACING ${direction}`, W - 45, 13, 0xf6cc44);
-    }
-
-    // 4. In-game Interactive Message Banner
-    if (stats.message && stats.message.length > 0) {
-      const msgW = Math.min(W - 20, stats.message.length * 4 + 16);
-      const msgX = Math.floor((W - msgW) / 2);
-      this.rect(msgX, H - 24, msgW, 12, 0x0a0c0e);
-      this.rect(msgX, H - 24, msgW, 1, 0xd49922);
-      this.text(stats.message, msgX + 8, H - 21, 0xf6cc44, 1);
-    }
-
-    // 5. Grand Victory overlay
-    if (stats.status === 'won') {
-      const bw = 250;
-      const bh = 68;
-      const bx = Math.floor((W - bw) / 2);
-      const by = Math.floor((H - bh) / 2) - 10;
-      this.rect(bx, by, bw, bh, 0x0a140d);
-      this.rect(bx, by, bw, 2, 0x66aa44);
-      this.rect(bx, by + bh - 2, bw, 2, 0x66aa44);
-      this.rect(bx, by, 2, bh, 0x66aa44);
-      this.rect(bx + bw - 2, by, 2, bh, 0x66aa44);
-
-      this.text('MISSION ACCOMPLISHED', bx + 26, by + 10, 0xf6cc44, 2);
-      this.text('ALL 3 SECTORS SECURED // SYSTEM PURGED', bx + 16, by + 28, 0x66aa44, 1);
-      this.text(`FINAL SCORE: ${stats.score ?? 0}  |  KILLS: ${stats.kills ?? 0}`, bx + 36, by + 40, 0x8899aa, 1);
-      this.text('PRESS FIRE, CLICK OR ENTER TO REPLAY', bx + 20, by + 54, 0xe4e0d4, 1);
-    }
-
-    // 6. Game Over overlay
-    if (stats.status === 'gameover') {
-      const bw = 240;
-      const bh = 60;
-      const bx = Math.floor((W - bw) / 2);
-      const by = Math.floor((H - bh) / 2) - 10;
-      this.rect(bx, by, bw, bh, 0x1f0a0a);
-      this.rect(bx, by, bw, 2, 0xdd3322);
-      this.rect(bx, by + bh - 2, bw, 2, 0xdd3322);
-      this.rect(bx, by, 2, bh, 0xdd3322);
-      this.rect(bx + bw - 2, by, 2, bh, 0xdd3322);
-
-      this.text('AGENT TERMINATED', bx + 38, by + 10, 0xdd3322, 2);
-      this.text('CRITICAL VITALS LOST // SIGNAL LOST', bx + 30, by + 28, 0xdd3322, 1);
-      this.text('PRESS FIRE, CLICK OR ENTER TO RETRY', bx + 14, by + 44, 0xf6cc44, 1);
-    }
   }
 
   private renderFloorAndCeiling(

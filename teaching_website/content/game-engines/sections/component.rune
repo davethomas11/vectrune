@@ -1,0 +1,7 @@
+@Component/WorkshopCard
+props: [title, level, note?]
+view:
+    article .panel:
+        h2 "{title}"
+        p "Level: {level}"
+        p .muted "{note ?? 'Bring your curiosity.'}"

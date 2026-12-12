@@ -26,15 +26,22 @@ pub mod optimizer;
 mod modular;
 mod percussion;
 pub(crate) mod shared_runtime;
+#[cfg(not(target_arch = "wasm32"))]
 mod staticmesh;
+const STATICMESH_BASE_PATH: &str = "/_staticmesh";
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::core::AppState;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::util::{log, LogLevel};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::builtins::builtin::memory::get_memory_value;
+#[cfg(not(target_arch = "wasm32"))]
 use axum::{extract::Query, response::Html, routing::get, Extension, Router};
 use serde_json::{Map as JsonMap, Number as JsonNumber, Value as JsonValue};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 pub type PreviewUrls = HashMap<PathBuf, String>;
@@ -65,6 +72,7 @@ pub fn load_preview_urls(manifest: &Path) -> anyhow::Result<PreviewUrls> {
     Ok(urls)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub(crate) struct StaticMeshInviteOrigin(pub String);
 
@@ -73,6 +81,7 @@ pub(crate) struct StaticMeshInviteOrigin(pub String);
 /// This is called from frontend handling when `@Frontend type = rune-web` is detected.
 /// It extracts `@Page/<name>`, `@Style/<name>`, and `@Logic/<name>` sections,
 /// normalizes them, and mounts a basic HTML response at the configured frontend path.
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn build_rune_web_router(state: AppState) -> Router {
     log(LogLevel::Info, "Building Rune-Web frontend mount...");
 
@@ -225,7 +234,7 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
             if frontend.page_views.get(&page_name).and_then(|page| page.static_mesh.as_ref())
                 .is_some_and(|mesh| mesh.handshake_path.is_some())
             {
-                router = router.nest(staticmesh::BASE_PATH, staticmesh::router());
+                router = router.nest(STATICMESH_BASE_PATH, staticmesh::router());
             }
             router = crate::partitions::mount_partial_routes(router, state.doc.clone(), None);
             router
@@ -402,17 +411,23 @@ async fn render_page_html(
     invite_origin: Option<&str>,
     runtime_url: Option<&str>,
 ) -> String {
-    let memory_keys = frontend
-        .page_views
-        .get(page_name)
-        .map(|p| collect_memory_keys(&p.view_tree))
-        .unwrap_or_default();
-    let mut pre_fetched_memory: JsonMap<String, JsonValue> = JsonMap::new();
-    for key in memory_keys {
-        if let Some(value) = get_memory_value(&key).await {
-            pre_fetched_memory.insert(key, value);
+    #[cfg(not(target_arch = "wasm32"))]
+    let pre_fetched_memory = {
+        let memory_keys = frontend
+            .page_views
+            .get(page_name)
+            .map(|p| collect_memory_keys(&p.view_tree))
+            .unwrap_or_default();
+        let mut memory = JsonMap::new();
+        for key in memory_keys {
+            if let Some(value) = get_memory_value(&key).await {
+                memory.insert(key, value);
+            }
         }
-    }
+        memory
+    };
+    #[cfg(target_arch = "wasm32")]
+    let pre_fetched_memory = JsonMap::new();
 
     render_frontend_shell(
         frontend,
@@ -1154,66 +1169,68 @@ fn resolve_path_value(
         return None;
     }
 
-    let mut current = locals
-        .get(&segments[0])
-        .cloned()
-        .or_else(|| data.get(&segments[0]).cloned())?;
+    let root = segments[0];
+    let mut current = locals.get(root).or_else(|| data.get(root))?;
 
-    for segment in segments.iter().skip(1) {
-        let resolved_key = locals
-            .get(segment)
-            .cloned()
-            .or_else(|| data.get(segment).cloned())
-            .unwrap_or_else(|| JsonValue::String(segment.clone()));
+    for segment in segments.into_iter().skip(1) {
+        let lookup;
+        let key = if let Some(inner) = segment.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+            lookup = value_to_string(&resolve_expression_value(inner, data, locals)?);
+            lookup.as_str()
+        } else {
+            segment
+        };
         current = match current {
-            JsonValue::Object(map) => map.get(&value_to_string(&resolved_key)).cloned()?,
-            JsonValue::Array(list) => {
-                let index = value_to_string(&resolved_key).parse::<usize>().ok()?;
-                list.get(index).cloned()?
-            }
+            JsonValue::Object(map) => map.get(key)?,
+            JsonValue::Array(list) => list.get(key.parse::<usize>().ok()?)?,
             _ => return None,
         };
     }
 
-    Some(current)
+    Some(current.clone())
 }
 
-fn split_path_segments(expr: &str) -> Vec<String> {
+fn split_path_segments(expr: &str) -> Vec<&str> {
     let mut segments = Vec::new();
-    let mut current = String::new();
-    let mut in_brackets = false;
+    let mut start = 0;
+    let mut depth = 0;
+    let mut quote = None;
+    let mut escaped = false;
 
-    for ch in expr.chars() {
+    for (index, ch) in expr.char_indices() {
+        if let Some(delimiter) = quote {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == delimiter {
+                quote = None;
+            }
+            continue;
+        }
         match ch {
-            '.' if !in_brackets => {
-                if !current.is_empty() {
-                    segments.push(current.clone());
-                    current.clear();
+            '.' | '[' if depth == 0 => {
+                segments.push(&expr[start..index]);
+                start = index + 1;
+                if ch == '[' {
+                    start = index;
+                    depth = 1;
                 }
             }
-            '[' => {
-                if !current.is_empty() {
-                    segments.push(current.clone());
-                    current.clear();
+            '\'' | '"' if depth > 0 => quote = Some(ch),
+            '[' => depth += 1,
+            ']' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    segments.push(&expr[start..=index]);
+                    start = index + 1;
                 }
-                in_brackets = true;
             }
-            ']' => {
-                if !current.is_empty() {
-                    segments.push(current.clone());
-                    current.clear();
-                }
-                in_brackets = false;
-            }
-            _ => current.push(ch),
+            _ => {}
         }
     }
-
-    if !current.is_empty() {
-        segments.push(current);
-    }
-
-    segments.into_iter().map(|segment| segment.trim().to_string()).filter(|segment| !segment.is_empty()).collect()
+    segments.push(&expr[start..]);
+    segments.into_iter().map(str::trim).filter(|segment| !segment.is_empty()).collect()
 }
 
 fn is_nullish(value: Option<&JsonValue>) -> bool {

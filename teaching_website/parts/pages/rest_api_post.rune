@@ -1,11 +1,18 @@
 @Component/RestPostPage
 view:
-    div .page:
+    div .page .lesson-prose:
         div .section-heading:
             p .eyebrow "%i18n.Nav.rest%"
             h1 "%i18n.Tutorial.post_title%"
             p "%i18n.Tutorial.post_intro%"
             p .document-note "%i18n.Tutorial.post_try%"
+
+        section .card .rest-lesson-flow:
+            h2 "%i18n.RestGuide.flow_title%"
+            p "%i18n.RestGuide.post_trace%"
+            h2 "%i18n.RestGuide.change_title%"
+            p "%i18n.RestGuide.post_change%"
+            a .content-link href="{i18n.Common.base_path}docs/rest/#request-bodies" "%i18n.RestGuide.reference%"
 
         SandboxSection code="{raw examples/rest_api_post_example.rune}" show_output=true
         LearnNext route=rest_validation label="{i18n.Tutorial.validation_title}"

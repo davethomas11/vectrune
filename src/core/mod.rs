@@ -1073,31 +1073,7 @@ fn find_compound_assignment(s: &str) -> Option<(&str, char, &str)> {
     None
 }
 
-pub(crate) fn find_assignment_equals(s: &str) -> Option<usize> {
-    let mut in_quotes = false;
-    let mut escaped = false;
-    let bytes = s.as_bytes();
-    for i in 0..bytes.len() {
-        let c = bytes[i] as char;
-        if escaped { escaped = false; continue; }
-        if in_quotes && c == '\\' { escaped = true; continue; }
-        if c == '"' {
-            in_quotes = !in_quotes;
-        }
-        if !in_quotes && c == '=' {
-            let prev = if i > 0 { bytes[i - 1] as char } else { '\0' };
-            let next = if i + 1 < bytes.len() {
-                bytes[i + 1] as char
-            } else {
-                '\0'
-            };
-            if prev != '=' && next != '=' && prev != '!' && next != '>' && prev != '<' && prev != '>' {
-                return Some(i);
-            }
-        }
-    }
-    None
-}
+pub(crate) use crate::util::find_assignment_equals;
 
 async fn try_execute_arithmetic(
     state: &AppState,

@@ -1,0 +1,3 @@
+@Animation/option
+frames = ["option/1", "option/2"]
+fps = 10

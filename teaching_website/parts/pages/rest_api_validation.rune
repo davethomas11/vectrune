@@ -1,11 +1,18 @@
 @Component/RestValidationPage
 view:
-    div .page:
+    div .page .lesson-prose:
         div .section-heading:
             p .eyebrow "%i18n.Nav.rest%"
             h1 "%i18n.Tutorial.validation_title%"
             p "%i18n.Tutorial.validation_intro%"
             p .document-note "%i18n.Tutorial.validation_try%"
+
+        section .card .rest-lesson-flow:
+            h2 "%i18n.RestGuide.flow_title%"
+            p "%i18n.RestGuide.validation_trace%"
+            h2 "%i18n.RestGuide.change_title%"
+            p "%i18n.RestGuide.validation_change%"
+            a .content-link href="{i18n.Common.base_path}docs/validation/" "%i18n.RestGuide.reference%"
 
         SandboxSection code="{raw examples/rest_api_validation_example.rune}" show_output=true
         LearnNext route=developer_testing label="{i18n.Developer.testing}"

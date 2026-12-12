@@ -1,6 +1,6 @@
 //! Cell-based terminal animation driven by the shared Rune action interpreter.
 use crate::{
-    apps::pixel::native_audio::{Bridge, Output, Tone},
+    apps::pixel::tone::Tone,
     apps::rune_web::{
         ast::{ActionStep, LogicDefinition, ViewNode},
         jscodegen::JsCodegen,
@@ -9,6 +9,9 @@ use crate::{
     rune_ast::{RuneDocument, Value},
 };
 use anyhow::{anyhow, ensure, Context as _, Result};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::apps::pixel::native_audio::{Bridge, Output};
+#[cfg(not(target_arch = "wasm32"))]
 use crossterm::{
     cursor::{Hide, MoveTo, Show},
     event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
@@ -16,11 +19,13 @@ use crossterm::{
     style::{Color, ResetColor, SetForegroundColor},
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
+#[cfg(not(target_arch = "wasm32"))]
 use rquickjs::{CaughtError, Context, Runtime};
 use serde::Deserialize;
 use serde_json::Value as Json;
+use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
-    collections::HashMap,
     io::{self, IsTerminal, Write},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -28,8 +33,13 @@ use std::{
 pub mod ascii3d;
 #[cfg(feature = "pixel-desktop")]
 pub mod desktop;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod image;
 mod music;
+mod web;
+pub use web::export_html;
+
+const LOGIC_RUNTIME: &str = include_str!("../../runtime/rune-web/dist/rune-logic-test.js");
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -44,6 +54,7 @@ pub enum Ink {
     Magenta,
     Cyan,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Ink {
     fn terminal(self) -> Color {
         match self {
@@ -267,7 +278,7 @@ fn validate_steps(
                         logic.actions.contains_key(name),
                         "Unknown ASCII action {name}"
                     );
-                } else if let Some(eq) = crate::core::find_assignment_equals(source) {
+                } else if let Some(eq) = crate::util::find_assignment_equals(source) {
                     let rhs = source[eq + 1..].trim();
                     let command = rhs.split_whitespace().next().unwrap_or("");
                     ensure!(
@@ -349,6 +360,10 @@ pub struct Animation {
 }
 
 pub fn compile(doc: &RuneDocument) -> Result<Animation> {
+    compile_with_runtime(doc, LOGIC_RUNTIME)
+}
+
+fn compile_with_runtime(doc: &RuneDocument, runtime: &str) -> Result<Animation> {
     let app = doc
         .get_section("App")
         .context("ASCII Animator needs @App")?;
@@ -478,7 +493,7 @@ pub fn compile(doc: &RuneDocument) -> Result<Animation> {
         HashMap::new(),
         HashMap::new(),
     )
-    .generate_logic_test();
+    .generate_with_runtime(runtime);
     let mut sprites = HashMap::new();
     for section in doc
         .sections
@@ -493,42 +508,47 @@ pub fn compile(doc: &RuneDocument) -> Result<Animation> {
             );
         }
         if section.kv.contains_key("source") {
-            ensure!(
-                !section.kv.contains_key("frames") && !section.kv.contains_key("fps"),
-                "GIF source cannot be combined with frames or fps; GIF delays own timing"
-            );
-            let origin = section
-                .source_file
-                .as_ref()
-                .context("GIF sprites require a Rune source file path")?;
-            let path = std::path::Path::new(origin)
-                .parent()
-                .context("Rune source needs a parent directory")?
-                .join(text(section, "source")?);
-            let width = section
-                .kv
-                .get("width")
-                .map(value_json)
-                .unwrap_or(Json::from(16));
-            let width = width.as_f64().context("GIF sprite width must be numeric")?;
-            ensure!(
-                width.fract() == 0.0 && (1.0..=240.0).contains(&width),
-                "GIF sprite width must be an integer from 1 to 240"
-            );
-            let invert: bool = serde_json::from_value(
-                section
+            #[cfg(target_arch = "wasm32")]
+            anyhow::bail!("External GIF sprites require the Vectrune CLI");
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                ensure!(
+                    !section.kv.contains_key("frames") && !section.kv.contains_key("fps"),
+                    "GIF source cannot be combined with frames or fps; GIF delays own timing"
+                );
+                let origin = section
+                    .source_file
+                    .as_ref()
+                    .context("GIF sprites require a Rune source file path")?;
+                let path = std::path::Path::new(origin)
+                    .parent()
+                    .context("Rune source needs a parent directory")?
+                    .join(text(section, "source")?);
+                let width = section
                     .kv
-                    .get("invert")
+                    .get("width")
                     .map(value_json)
-                    .unwrap_or(Json::Bool(false)),
-            )?;
-            let sprite = image::sprite(&path, width as u16, invert)
-                .with_context(|| format!("Load @AsciiSprite/{}", section.path[1]))?;
-            ensure!(
-                sprites.insert(section.path[1].clone(), sprite).is_none(),
-                "Duplicate ASCII sprite"
-            );
-            continue;
+                    .unwrap_or(Json::from(16));
+                let width = width.as_f64().context("GIF sprite width must be numeric")?;
+                ensure!(
+                    width.fract() == 0.0 && (1.0..=240.0).contains(&width),
+                    "GIF sprite width must be an integer from 1 to 240"
+                );
+                let invert: bool = serde_json::from_value(
+                    section
+                        .kv
+                        .get("invert")
+                        .map(value_json)
+                        .unwrap_or(Json::Bool(false)),
+                )?;
+                let sprite = image::sprite(&path, width as u16, invert)
+                    .with_context(|| format!("Load @AsciiSprite/{}", section.path[1]))?;
+                ensure!(
+                    sprites.insert(section.path[1].clone(), sprite).is_none(),
+                    "Duplicate ASCII sprite"
+                );
+                continue;
+            }
         }
         ensure!(
             !section.kv.contains_key("width") && !section.kv.contains_key("invert"),
@@ -620,6 +640,7 @@ fn supported_key(key: &str) -> bool {
         || (key.len() == 6 && key.starts_with("Digit") && key.as_bytes()[5].is_ascii_digit())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Engine {
     animation: Animation,
     context: Context,
@@ -628,6 +649,7 @@ pub struct Engine {
     ticks: u64,
     audio: Bridge,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Engine {
     pub fn new(animation: Animation) -> Result<Self> {
         Self::with_audio(animation, Bridge::silent())
@@ -979,9 +1001,11 @@ impl Engine {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Terminal {
     active: bool,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Terminal {
     fn open() -> Result<Self> {
         terminal::enable_raw_mode()?;
@@ -1007,6 +1031,7 @@ impl Terminal {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Drop for Terminal {
     fn drop(&mut self) {
         if let Err(error) = self.close() {
@@ -1015,6 +1040,7 @@ impl Drop for Terminal {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run(
     animation: Animation,
     frames: Option<u64>,
@@ -1224,6 +1250,7 @@ pub fn run(
     cleanup
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn prompt(
     out: &mut impl Write,
     height: usize,

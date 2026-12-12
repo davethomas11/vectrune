@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 from artifacts_metadata import ARTIFACTS, GENERATED_IMPORT, read_catalog, render_catalog
+from practice_exports import BROWSER_ENGINES, export_settings, wrap_payloads
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from release_metadata import sync_release
 
@@ -138,6 +139,34 @@ def build_previews(binary, assets, base):
     return previews
 
 
+def build_engine_practice(binary, assets, runtime_flags, browser_compiler):
+    output = assets / "practice"
+    output.mkdir(parents=True, exist_ok=True)
+    compiler = None
+    if browser_compiler:
+        compiler = write_hashed_asset(output, "compiler", ".wasm", Path(browser_compiler).read_bytes())
+    sources = SITE.parent / "examples/games/engine_practice"
+    for source in sorted(sources.glob("*.rune")):
+        shutil.copyfile(source, output / source.name)
+        settings = export_settings(source)
+        if compiler and source.stem in BROWSER_ENGINES:
+            settings.update(compiler=compiler, engine=BROWSER_ENGINES[source.stem])
+        (output / f"{source.stem}.json").write_text(json.dumps(settings), encoding="utf-8")
+        if source.stem == "lantern-maze":
+            # This example uses the native Ascii3D renderer.
+            continue
+        result = subprocess.run(
+            [binary, str(source), "-o", "html", *runtime_flags],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        if result.returncode:
+            raise RuntimeError(f"Could not export {source.name}: {result.stderr.strip()}")
+        html = wrap_payloads(result.stdout, settings).replace(
+            "</head>", '<link rel="license" href="../games/license.txt"></head>', 1,
+        )
+        (output / f"{source.stem}.html").write_text(html, encoding="utf-8")
+
+
 def share_shell_assets(html, assets, style_url):
     """Share the stylesheet of the site's fixed Rune-Web page and its locale data."""
     head, separator, body = html.partition("</head>")
@@ -188,7 +217,7 @@ def starfall_web_app(html, directory):
     return html.replace('</head>', metadata + '</head>', 1)
 
 
-def build_site(destination, binary, base="/", selected_routes=None, site_url="https://vectrune.com"):
+def build_site(destination, binary, base="/", selected_routes=None, site_url="https://vectrune.com", browser_compiler=None):
     destination = Path(destination).resolve()
     binary = str(Path(binary).resolve())
     check_compiler(binary)
@@ -287,6 +316,27 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
         if slug in {'neon-circuit', 'marble-run', 'dog-walker'}:
             html = html.replace('</body>', '<script src="../../mobile-game-rotation.js?v=1"></script></body>', 1)
         (game / "index.html").write_text(html, encoding="utf-8")
+    ascii_demos = assets / "ascii"
+    ascii_demos.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SITE.parent / "LICENSE", ascii_demos / "license.txt")
+    for slug in ("starfield", "aquarium", "observatory", "meteors"):
+        demo = ascii_demos / slug
+        demo.mkdir(exist_ok=True)
+        source = SITE.parent / "examples/ascii" / f"{slug}.rune"
+        result = subprocess.run(
+            [binary, str(source), "-o", "html", *game_runtime_flags],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        if result.returncode:
+            raise RuntimeError(f"Could not export ASCII demo {slug}: {result.stderr.strip()}")
+        license_url = "../../games/license.txt" if slug == "meteors" else "../license.txt"
+        html = result.stdout.replace(
+            "</head>",
+            f'<link rel="icon" href="../../rune-logo-small.png"><link rel="license" href="{license_url}"></head>',
+            1,
+        )
+        (demo / "index.html").write_text(html, encoding="utf-8")
+    build_engine_practice(binary, assets, game_runtime_flags, browser_compiler)
     tools = assets / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SITE.parent / "tools/LICENSE.txt", tools / "license.txt")
@@ -382,12 +432,13 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True)
     parser.add_argument("--base", default="/")
     parser.add_argument("--site-url", default="https://vectrune.com", help="Public site origin for canonical URLs and sitemaps")
+    parser.add_argument("--browser-compiler", type=Path, help="Publish the browser compiler built for wasm32-unknown-unknown")
     parser.add_argument("--serve", action="store_true", help="Serve the generated site on localhost")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     try:
         binary = args.binary or workspace_compiler()
-        manifest = build_site(args.output, binary, args.base, site_url=args.site_url)
+        manifest = build_site(args.output, binary, args.base, site_url=args.site_url, browser_compiler=args.browser_compiler)
     except (RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(2, str(error) + "\n")
     print(f"Rendered {len(manifest['routes'])} routes in {len(LOCALES)} locales to {args.output}")

@@ -1,0 +1,11 @@
+@TV/yule
+resolution = [720,405]
+initial_focus = switch_scene
+hide_after = 6
+master_volume = 3
+volume_control = true
+summary = [
+    {"path":"scene_label","label":"SCENE"},
+    {"path":"track_label","label":"MUSIC"},
+    {"path":"auto_scene_label","label":"ROTATION"}
+]

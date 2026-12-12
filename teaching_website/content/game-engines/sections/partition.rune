@@ -1,0 +1,3 @@
+@Partition/hive
+source = "chapters/hive/hive.rune"
+label = "Chapter 1: The Hive"

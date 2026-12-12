@@ -1,0 +1,5 @@
+action fire:
+    stop when status != "playing"
+    stop when bullets.length >= 3
+    bullets.push({ "x": player.x + 16, "y": 405, "alive": true })
+    sound "laser"

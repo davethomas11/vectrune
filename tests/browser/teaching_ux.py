@@ -6,11 +6,13 @@ import argparse
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from playwright.sync_api import expect, sync_playwright
@@ -20,6 +22,15 @@ from rune_web_guide import ROOT
 sys.path.insert(0, str(ROOT / 'teaching_website'))
 from build_site import build_site
 from release_metadata import GITHUB, SOURCE, release_archive
+
+ENGINE_PRACTICE = (
+    ('rune-web', 'Rune-Web', 'firefly-tap', 'Firefly Tap'),
+    ('pixel-2d', 'Pixel 2D', 'moon-basket', 'Moon Basket'),
+    ('sprite2d', 'Sprite2D', 'kite-courier', 'Kite Courier'),
+    ('pixel-3d', 'Pixel 3D', 'beacon-garden', 'Beacon Garden'),
+    ('ascii-animator', 'ASCII Animator', 'comet-sweep', 'Comet Sweep'),
+    ('ascii3d', 'Ascii3D', 'lantern-maze', 'Lantern Maze'),
+)
 
 
 def check_starter(directory):
@@ -152,12 +163,33 @@ def check(base, directory, screenshots):
                     expect(learn).to_be_visible()
                     expect(page.locator('.menu-panel-learn')).to_be_hidden()
                     learn.click()
-                    expect(page.locator('.menu-panel-learn')).to_be_visible()
-                    groups = page.locator('.menu-panel-learn .nav-disclosure')
-                    expect(groups).to_have_count(4)
-                    expect(groups.locator('.nav-disclosure-links')).to_have_count(4)
-                    expect(page.locator('.menu-panel-learn .nav-disclosure[open]')).to_have_count(0)
+                    panel = page.locator('.menu-panel-learn')
+                    expect(panel).to_be_visible()
+                    expect(panel.locator('.nav-group > h3')).to_have_count(3)
+                    for destination in ('learn', '#quickstart', 'documents', 'rune_web', 'rest', 'learn/audio', 'experimental'):
+                        expect(panel.locator(f'a[href="/{locale}{destination}"]')).to_be_visible()
+                    groups = panel.locator('.nav-disclosure')
+                    expect(panel.locator('.nav-disclosure[open]')).to_have_count(0)
+                    engine_group = panel.locator('[data-engine-group]')
+                    engine_menus = engine_group.locator('[data-engine-menu]')
+                    expect(engine_menus).to_have_count(6)
+                    expect(panel.locator('[data-engine-menu] > summary:visible')).to_have_count(0)
+                    parent_summary = engine_group.locator(':scope > summary')
+                    parent_summary.press('Enter')
+                    expect(engine_group.locator(f'a[href="/{locale}game-engines"]')).to_be_visible()
+                    expect(engine_menus.locator('summary:visible')).to_have_count(6)
+                    engines = engine_group.locator('[data-engine-menu="sprite2d"]')
+                    engines.locator('summary').press('Enter')
+                    expect(engines.locator(f'a[href="/{locale}game-engines/sprite2d/systems/#sections"]')).to_be_visible()
+                    page.keyboard.press('Escape')
+                    expect(engines.locator('.nav-disclosure-links')).to_be_hidden()
+                    expect(parent_summary).to_be_visible()
+                    page.keyboard.press('Escape')
+                    expect(parent_summary).to_be_focused()
+                    expect(engine_menus.locator('summary:visible')).to_have_count(0)
                     lessons = groups.filter(has=page.locator(f'a[href="/{locale}rest_get"]'))
+                    rest_overview = lessons.locator('xpath=preceding-sibling::*[1]')
+                    expect(rest_overview).to_have_attribute('href', f'/{locale}rest')
                     summary = lessons.locator('summary')
                     summary.press('Enter')
                     expect(lessons.locator('.nav-disclosure-links')).to_be_visible()
@@ -176,6 +208,7 @@ def check(base, directory, screenshots):
             page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
             learn.press('Enter')
             expect(page.locator('.menu-panel-learn')).to_be_visible()
+            expect(page.locator('.menu-panel-learn [data-engine-group] > summary')).to_be_in_viewport()
             games.click()
             expect(page.locator('.menu-panel-games')).to_be_visible()
             expect(page.locator('.menu-panel-learn')).to_be_hidden()
@@ -351,30 +384,96 @@ def run(directory, screenshots):
     with preview(directory) as base:
         check(base, directory, screenshots)
         check_learn_paths(base)
+        check_engine_sections(base)
+        check_practice_games(base)
+        if 'compiler' in json.loads((directory / 'assets/practice/firefly-tap.json').read_text()):
+            check_compiled_practice(base)
+        else:
+            check_practice_editor(base)
+        check_ascii_demos(base)
         check_game_previews(base)
         check_release_archive(base)
 
 
 def check_learn_paths(base):
     titles = (
-        ('', 'Learn Vectrune', 'Game engines', 'Experimental app types'),
-        ('es/', 'Aprende Vectrune', 'Motores de juegos', 'Tipos de aplicación experimentales'),
-        ('fr/', 'Apprendre Vectrune', 'Moteurs de jeu', 'Types d’application expérimentaux'),
+        ('', 'Learn Vectrune', 'Game engines', 'Experimental app types', 'Edit Rune source'),
+        ('es/', 'Aprende Vectrune', 'Motores de juegos', 'Tipos de aplicación experimentales', 'Editar código Rune'),
+        ('fr/', 'Apprendre Vectrune', 'Moteurs de jeu', 'Types d’application expérimentaux', 'Modifier le code Rune'),
     )
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={'width': 390, 'height': 844})
-        for locale, overview, engines, experimental in titles:
+        for locale, overview, engines, experimental, editor_label in titles:
             page.goto(f'{base}/{locale}learn/')
             expect(page.locator('main h1')).to_have_text(overview)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
             page.evaluate('window.learnNavigationProbe = true')
             page.locator('main a[href$="/game-engines/"]').click()
             expect(page.locator('main h1')).to_have_text(engines)
-            expect(page.locator('main').get_by_role('heading', level=2)).to_contain_text(
-                ['Rune-Web', 'Pixel 2D', 'Sprite2D', 'Pixel 3D', 'ASCII Animator'],
-            )
+            assert page.evaluate('window.learnNavigationProbe')
+            expect(page.locator('main .engine-lesson h2')).to_have_text([chapter[1] for chapter in ENGINE_PRACTICE])
+            for anchor, _, slug, _ in ENGINE_PRACTICE:
+                lesson = page.locator(f'#{anchor}')
+                assert '%i18n.' not in lesson.inner_text()
+                expect(lesson.locator('a[href*="/docs/"]')).to_be_visible()
+                for phase in ('systems', 'practice'):
+                    route = f'game-engines/{anchor}/{phase}'
+                    link = lesson.locator(f'a[href="/{locale}{route}/"]')
+                    expect(link).to_be_visible()
+                    response = page.request.get(f'{base}/{locale}{route}/')
+                    html = response.text()
+                    assert response.ok and 'engine-lessons' in html, (locale, route)
+                    if phase == 'practice':
+                        assert f'/assets/practice/{slug}.rune' in html, (locale, route)
+                        assert f'<summary>{editor_label}</summary>' in html, (locale, route)
+                        assert f'aria-label="{editor_label}"' in html, (locale, route)
+            for path in page.locator('main a[href]').evaluate_all(
+                '(links) => links.map(link => link.getAttribute("href")).filter(path => path.startsWith("/"))'
+            ):
+                assert page.request.get(base + path).ok, (locale, path)
+            page.locator('main .document-toc a[href="#sprite2d"]').click()
+            expect(page.locator('#sprite2d')).to_be_focused()
+            chapter_url = urlsplit(page.url)
+            assert chapter_url.path.rstrip('/') == f'/{locale}game-engines'
+            assert chapter_url.fragment == 'sprite2d'
+            page.reload()
+            expect(page.locator('#sprite2d')).to_be_focused()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            page.locator(f'#sprite2d a[href="/{locale}game-engines/sprite2d/systems/"]').click()
+            expect(page.locator('main h1')).to_be_focused()
+            expect(page.locator('main')).to_have_attribute('data-route', 'game-engines/sprite2d/systems')
+            expect(page.locator('main .engine-lesson section h2')).to_have_count(4)
+            expect(page.locator('.engine-system-steps section').first.locator('p code.section-mention')).to_have_text(
+                ['@Sprite', '@Animation/kite', '@Scene'],
+            )
+            expect(page.locator('#sections a.engine-section-link').first).to_have_css('text-decoration-line', 'none')
+            expect(page.locator('#sections a.engine-section-link').first).to_have_css('font-family', re.compile('monospace'))
+            expect(page.locator('#sections .engine-section-links li').first).to_have_css('margin-bottom', '0px')
+            expect(page.locator('#sections .engine-section-reference a')).to_have_css('text-decoration-line', 'underline')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            page.locator('main .learn-next a').click()
+            expect(page.locator('main')).to_have_attribute('data-route', 'game-engines/sprite2d/practice')
+            expect(page.locator('main h1')).to_have_text('Kite Courier')
+            expect(page.locator('main .command-block code')).to_contain_text('kite-courier.rune -o html')
+            page.locator('.practice-source summary').click()
+            expect(page.locator('.practice-source textarea')).to_be_editable()
+            page.locator('#sections a[href$="/sections/cutscene/"]').click()
+            expect(page.locator('main h1')).to_have_text('@Cutscene')
+            expect(page.locator('main code.language-rune')).to_contain_text('@Cutscene/cut_orbital')
+            docs = page.locator('main a[href$="/docs/library/games/#sprite2d-cutscene"]')
+            expect(docs).to_be_visible()
+            docs.click()
+            expect(page.locator('#sprite2d-cutscene')).to_be_in_viewport()
+            page.go_back()
+            expect(page.locator('main h1')).to_have_text('@Cutscene')
+            menu_link(page, f'a[href="/{locale}learn/audio"]').click()
+            expect(page.locator('main h1')).to_be_focused()
+            expect(page.locator('main .language-rune')).to_contain_text('@Percussion/step')
+            page.locator('main .learn-next a').click()
+            expect(page.locator('main')).to_have_attribute('data-route', 'learn/sound')
+            expect(page.locator('main .language-rune').last).to_contain_text('@AsciiTone/confirm')
+            page.evaluate('window.learnNavigationProbe = true')
             menu_link(page, 'a[href$="experimental"]').click()
             expect(page.locator('main h1')).to_have_text(experimental)
             expect(page.locator('main').get_by_role('heading', level=2)).to_have_text(['VectorMetal', 'Tiny Rune'])
@@ -383,6 +482,9 @@ def check_learn_paths(base):
             expect(page.locator('main h1')).to_have_text(experimental)
             assert '%i18n.' not in page.locator('main').inner_text()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            page.locator('main a[href="#tiny-rune"]').click()
+            expect(page.locator('#tiny-rune')).to_be_focused()
+            expect(page.locator('#tiny-rune .command-block code')).to_contain_text('examples/health.rune')
             menu_link(page, f'a[href="/{locale}rest_get"]').click()
             expect(page.locator('main')).to_have_attribute('data-route', 'rest_get')
             for route in ('rest_post', 'rest_validation'):
@@ -390,8 +492,378 @@ def check_learn_paths(base):
                 expect(next_lesson).to_have_attribute('href', f'/{locale}{route}/')
                 next_lesson.click()
                 expect(page.locator('main')).to_have_attribute('data-route', route)
+            if not locale:
+                page.locator('#run-button').click()
+                request = page.locator('#sandbox-output .api-explorer')
+                result = page.locator('#sandbox-output .terminal')
+                for price, expected in (
+                    (3, 'Product validated successfully'),
+                    (0, 'Price must be greater than zero'),
+                    ('invalid', 'Field price must be a number'),
+                ):
+                    request.locator('textarea').fill(json.dumps({'title': 'Cup', 'price': price}))
+                    request.locator('button').click()
+                    expect(result).to_contain_text(expected)
         browser.close()
-    print('Learn paths, localized engine and experimental guides, and lazy navigation passed', flush=True)
+    print('Learn paths, localized engine lessons, chapter links, experimental guides, and lazy navigation passed', flush=True)
+
+
+def check_engine_sections(base):
+    sections = sorted((ROOT / 'teaching_website/content/game-engines/sections').glob('*.rune'))
+    references = {}
+    for locale in ('', 'es/', 'fr/'):
+        for sample in sections:
+            route = f'game-engines/sections/{sample.stem}'
+            with urlopen(f'{base}/{locale}{route}/') as response:
+                body = response.read().decode()
+            main = body.split('<main', 1)[1].split('</main>', 1)[0]
+            assert f'data-route="{route}"' in main, (locale, route)
+            section_name = sample.read_text().splitlines()[0].split('/', 1)[0].split()[0]
+            assert re.search(r'<h1[^>]*>' + re.escape(section_name) + '</h1>', main), (locale, route)
+            reference, = re.findall(r'href="([^"]*/docs/library/[^"]+#[^"]+)"', main)
+            path, anchor = reference.split('#', 1)
+            if path not in references:
+                with urlopen(base + path) as response:
+                    references[path] = response.read().decode()
+            assert f'id="{anchor}"' in references[path], reference
+    print(f'All {len(sections)} engine section lessons link to exact documentation entries in three locales', flush=True)
+
+
+def check_practice_editor_caret(page, source):
+    for zoom in (1, 1.25, 1.5):
+        check_object_literal_caret(page, source, zoom)
+    source.evaluate('area => { area.parentElement.style.zoom = ""; area.style.borderRight = ""; area.style.borderBottom = ""; }')
+
+
+def check_object_literal_caret(page, source, zoom):
+    source.evaluate('(area, zoom) => { area.parentElement.style.zoom = zoom; }', zoom)
+    source.scroll_into_view_if_needed()
+    # Reserve scrollbar space even when headless Chromium uses overlay scrollbars.
+    source.evaluate('''area => {
+        area.style.borderRight = '16px solid transparent';
+        area.style.borderBottom = '16px solid transparent';
+        area.scrollTo(area.scrollWidth, area.scrollHeight);
+    }''')
+    page.wait_for_function('''() => {
+        const area = document.querySelector('.practice-source textarea');
+        const mirror = area.previousElementSibling;
+        const transform = new DOMMatrix(getComputedStyle(mirror.querySelector('code')).transform);
+        return area.scrollLeft > 0 && area.scrollTop > 0 &&
+            area.clientWidth === mirror.clientWidth && area.clientHeight === mirror.clientHeight &&
+            Math.abs(area.scrollLeft + transform.m41) < 0.01 &&
+            Math.abs(area.scrollTop + transform.m42) < 0.01;
+    }''')
+    point = source.evaluate('''area => {
+        const code = area.previousElementSibling.querySelector('code');
+        const token = code.querySelector('.token.property');
+        if (getComputedStyle(token).fontWeight !== getComputedStyle(area).fontWeight) {
+            throw new Error('Highlighted object keys use a different font weight');
+        }
+        const offset = area.value.lastIndexOf('green gate') + 'green '.length;
+        const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+        let start = 0;
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (start + node.length > offset) {
+                const range = new Range();
+                range.setStart(node, offset - start);
+                range.collapse(true);
+                const rect = range.getBoundingClientRect();
+                return { offset, x: rect.x, y: rect.y + rect.height / 2 };
+            }
+            start += node.length;
+        }
+        throw new Error('Could not find the object literal in the highlighted text');
+    }''')
+    page.mouse.click(point['x'] + 0.2, point['y'])
+    assert source.evaluate('area => area.selectionStart') == point['offset']
+
+
+def check_practice_games(base):
+    sources = ROOT / 'examples/games/engine_practice'
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={'width': 390, 'height': 844})
+        for engine, _, slug, name in ENGINE_PRACTICE:
+            page.goto(f'{base}/game-engines/{engine}/practice/')
+            expect(page.locator('main h1')).to_have_text(name)
+            download = page.locator(f'a[download="{slug}.rune"]')
+            expect(download).to_have_attribute('href', f'/assets/practice/{slug}.rune')
+            source = page.request.get(base + download.get_attribute('href'))
+            assert source.ok and source.body() == (sources / f'{slug}.rune').read_bytes()
+            page.locator('.practice-source summary').click()
+            editor = page.locator('.practice-source textarea')
+            expect(editor).to_be_editable()
+            expect(editor).to_have_value(source.text())
+            expect(page.locator('.practice-source .editor-highlight .token.section-type').first).to_be_visible()
+            if engine == 'ascii3d':
+                expect(page.locator('.practice-frame')).to_have_count(0)
+                expect(page.locator('main .command-block code')).to_contain_text('ascii run lantern-maze.rune')
+                continue
+            frame = page.locator('.practice-frame')
+            frame.scroll_into_view_if_needed()
+            demo = frame.content_frame
+            if engine == 'rune-web':
+                demo.get_by_role('button', name='New round').click()
+                demo.get_by_role('button', name='Catch the firefly').click()
+                expect(demo.get_by_role('status')).to_contain_text('Caught 1')
+            elif engine == 'ascii-animator':
+                check_practice_editor_caret(page, editor)
+                canvas = demo.locator('canvas')
+                expect(canvas).to_have_attribute('data-tick', '0')
+                demo.get_by_role('button', name='Play', exact=True).click()
+                expect(canvas).not_to_have_attribute('data-tick', '0')
+            else:
+                expect(demo.locator('html')).to_have_attribute('data-rune-game-state', 'ready')
+                demo.get_by_role('button', name='Start', exact=True).click()
+                expect(frame).to_be_in_viewport()
+                expect(demo.locator('canvas')).to_be_focused()
+                if engine == 'pixel-3d':
+                    game = page.frame(url=f'{base}/assets/practice/{slug}.html')
+                    assert game
+                    def overlay_is_empty():
+                        return game.evaluate('''() => {
+                            const game = __RunePixel3D;
+                            game.raycaster.renderOverlay(game.frameHud(game.renderState()));
+                            return game.raycaster.buffer.every(pixel => pixel === 0);
+                        }''')
+                    assert overlay_is_empty()
+                    page.keyboard.down('ArrowUp')
+                    expect(demo.get_by_role('status')).to_have_text('Seed collected!', timeout=8000)
+                    page.keyboard.up('ArrowUp')
+                    assert overlay_is_empty()
+                else:
+                    host = '__RunePixel' if engine == 'pixel-2d' else '__RuneSprite2D'
+                    game = page.frame(url=f'{base}/assets/practice/{slug}.html')
+                    assert game
+                    game.wait_for_function(
+                        'host => window[host]?.app.state.score > 0',
+                        arg=host, polling=50, timeout=10000,
+                    )
+        browser.close()
+
+    keys = (
+        ['ArrowUp'] * 8 + ['ArrowLeft'] * 3 + ['ArrowUp'] * 12 +
+        ['ArrowRight'] * 3 + ['ArrowUp'] * 4 + ['ArrowLeft'] * 3 +
+        ['ArrowUp'] * 12 + ['ArrowLeft'] * 3 + ['ArrowUp'] * 4
+    )
+    result = subprocess.check_output([
+        str(ROOT / 'target/debug/vectrune'), 'ascii', 'run', str(sources / 'lantern-maze.rune'),
+        '--plain', '--frames', str(len(keys)), '--keys', ','.join(keys),
+    ], text=True, timeout=10)
+    assert 'LANTERN FOUND!' in result
+    print('Five original browser practice games play and the downloadable Lantern Maze reaches its terminal goal', flush=True)
+
+
+def check_practice_editor(base):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={'width': 390, 'height': 844})
+        page.goto(base + '/game-engines/rune-web/practice/')
+        editor = page.locator('.practice-source')
+        editor.locator('summary').click()
+        source = editor.locator('textarea')
+        expect(source).to_be_editable()
+        highlight = editor.locator('.editor-highlight')
+        expect(highlight.locator('.token.section-type', has_text='Logic')).to_be_visible()
+        expect(source).to_have_css('color', 'rgba(0, 0, 0, 0)')
+        starter = source.input_value()
+        assert highlight.locator('code').text_content() == starter + '\n'
+        source.evaluate('(area) => area.scrollTo(50, 100)')
+        page.wait_for_function('''() => {
+            const area = document.querySelector('.practice-source textarea');
+            const overlay = area.previousElementSibling;
+            const transform = new DOMMatrix(getComputedStyle(overlay.querySelector('code')).transform);
+            return area.scrollTop > 0 && area.scrollLeft > 0 &&
+                Math.abs(area.scrollLeft + transform.m41) < 0.01 &&
+                Math.abs(area.scrollTop + transform.m42) < 0.01;
+        }''')
+        changes = starter.replace('round_ticks = 100', 'round_ticks = 60').replace('#ffdf70', '#9ce7ff')
+        source.fill(changes)
+        expect(highlight.locator('.token.number', has_text=re.compile('^60$')).first).to_be_visible()
+        run = editor.get_by_role('button', name='Run edits')
+        run.click()
+        frame = page.locator('.practice-frame')
+        expect(frame).to_have_attribute('src', re.compile(r'edit\.round_ticks=60'))
+        demo = frame.content_frame
+        demo.get_by_role('button', name='New round').click()
+        expect(demo.get_by_role('status')).to_contain_text('6 seconds left')
+        expect(demo.get_by_role('button', name='Catch the firefly')).to_have_css('background-color', 'rgb(156, 231, 255)')
+
+        applied_url = frame.get_attribute('src')
+        source.fill(changes.replace('round_ticks = 60', 'round_ticks = 0'))
+        run.click()
+        expect(editor.get_by_role('status')).to_contain_text('round_ticks')
+        expect(frame).to_have_attribute('src', applied_url)
+        unsupported = changes.replace('click=catch', 'click=start')
+        source.fill(unsupported)
+        run.click()
+        expect(editor.get_by_role('status')).to_contain_text('Download this draft')
+        expect(frame).to_have_attribute('src', applied_url)
+
+        page.reload()
+        expect(frame).to_have_attribute('src', re.compile(r'edit\.round_ticks=60'))
+        editor.locator('summary').click()
+        expect(source).to_have_value(unsupported)
+        assert highlight.locator('code').text_content() == unsupported + '\n'
+        editor.get_by_role('button', name='Reset source').click()
+        expect(source).to_have_value(starter)
+        assert highlight.locator('code').text_content() == starter + '\n'
+        expect(frame).not_to_have_attribute('src', re.compile(r'edit\.round_ticks='))
+
+        page.goto(base + '/game-engines/ascii3d/practice/')
+        editor.locator('summary').click()
+        expect(source).to_be_editable()
+        changes = source.input_value().replace('stride = 0.25', 'stride = 0.4')
+        source.fill(changes)
+        expect(editor.get_by_role('button', name='Run edits')).to_have_count(0)
+        with page.expect_download() as event:
+            editor.get_by_role('button', name='Download edits').click()
+        assert event.value.suggested_filename == 'lantern-maze.rune'
+        assert Path(event.value.path()).read_text() == changes
+        browser.close()
+    print('Practice editor applies and retains valid preview values, rejects unsupported preview edits, and downloads terminal source', flush=True)
+
+
+def check_compiled_practice(base):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={'width': 390, 'height': 844})
+        for engine, _, _, name in ENGINE_PRACTICE:
+            if engine == 'ascii3d':
+                continue
+            page.goto(f'{base}/game-engines/{engine}/practice/')
+            editor = page.locator('.practice-source')
+            editor.locator('summary').click()
+            source = editor.locator('textarea')
+            expect(source).to_be_editable()
+            compiler_note = editor.locator('[data-practice-compiler-note]')
+            expect(compiler_note).to_be_visible()
+            expect(compiler_note).to_contain_text('Rune compiler built for WebAssembly')
+            starter = source.input_value()
+            edited = starter.replace(name, name + ' Edited')
+            if engine == 'rune-web':
+                edited = edited.replace('score += 1', 'score += 3')
+            elif engine != 'ascii-animator':
+                edited = edited.replace('"Start"', '"Begin practice"')
+            source.fill(edited)
+            run = editor.get_by_role('button', name='Run edits')
+            overlay = page.locator('[data-practice-build-overlay]')
+            if engine == 'rune-web':
+                overlay.evaluate('''dialog => {
+                    window.previewProgress = [];
+                    const status = dialog.querySelector('[role=status]');
+                    new MutationObserver(records => {
+                        for (const record of records) {
+                            for (const node of record.addedNodes) {
+                                window.previewProgress.push([node.textContent, dialog.open]);
+                            }
+                        }
+                    }).observe(status, { childList: true });
+                }''')
+            run.click()
+            expect(editor.get_by_role('status')).to_have_text('Preview restarted with your changes.', timeout=20000)
+            expect(overlay).to_be_hidden()
+            frame = page.locator('.practice-frame')
+            expect(frame).to_have_attribute('sandbox', 'allow-scripts')
+            expect(frame).to_be_in_viewport()
+            demo = frame.content_frame
+            if engine == 'rune-web':
+                assert page.evaluate('window.previewProgress') == [
+                    ['Loading the Rune compiler…', True],
+                    ['Compiling the preview…', True],
+                    ['Starting the game preview…', True],
+                ]
+                expect(demo.get_by_role('heading')).to_have_text('Firefly Tap Edited')
+                assert frame.evaluate('(iframe) => iframe.contentDocument === null')
+                demo.get_by_role('button', name='New round').click()
+                demo.get_by_role('button', name='Catch the firefly').click()
+                expect(demo.get_by_role('status')).to_contain_text('Caught 3')
+                last_good = frame.get_attribute('srcdoc')
+                source.fill('import "missing.rune"\n' + edited)
+                run.click()
+                expect(editor.get_by_role('status')).to_contain_text('single Rune file')
+                expect(overlay).to_be_hidden()
+                expect(frame).to_have_attribute('srcdoc', last_good)
+                page.reload()
+                editor.locator('summary').click()
+                expect(source).to_have_value('import "missing.rune"\n' + edited)
+                expect(demo.get_by_role('heading')).to_have_text('Firefly Tap Edited', timeout=20000)
+                editor.get_by_role('button', name='Reset source').click()
+                expect(source).to_have_value(starter)
+                expect(demo.get_by_role('heading')).to_have_text('Firefly Tap')
+            elif engine == 'ascii-animator':
+                canvas = demo.locator('canvas')
+                expect(canvas).to_have_attribute('aria-label', 'Comet Sweep Edited character display')
+                expect(canvas).to_have_attribute('data-tick', '0')
+                demo.get_by_role('button', name='Play', exact=True).click()
+                expect(canvas).not_to_have_attribute('data-tick', '0')
+            else:
+                expect(demo.locator('html')).to_have_attribute('data-rune-game-state', 'ready')
+                demo.get_by_role('button', name='Begin practice', exact=True).click()
+                expect(demo.locator('canvas')).to_be_focused()
+        browser.close()
+    print('Browser compiler runs source edits in five game engines and preserves the last working preview on errors', flush=True)
+
+
+def check_ascii_demos(base):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={'width': 390, 'height': 844})
+        page.add_init_script("""
+            window.asciiRows = [];
+            const prototype = CanvasRenderingContext2D.prototype;
+            const { clearRect, fillText } = prototype;
+            prototype.clearRect = function (...args) {
+                window.asciiRows = [];
+                return clearRect.apply(this, args);
+            };
+            prototype.fillText = function (glyph, x, y, ...args) {
+                const row = Math.floor(y / 20);
+                window.asciiRows[row] ??= [];
+                window.asciiRows[row][x / 12] = glyph;
+                return fillText.call(this, glyph, x, y, ...args);
+            };
+        """)
+        page.goto(base + '/fr/game-engines/ascii-animator/practice/')
+        page.locator('main .document-toc a[href="#aquarium"]').click()
+        expect(page.locator('#aquarium')).to_be_focused()
+        page.reload()
+        expect(page.locator('#aquarium')).to_be_focused()
+        demos = page.locator('main .ascii-demo iframe')
+        expect(demos).to_have_count(4)
+        for index in range(demos.count()):
+            demos.nth(index).scroll_into_view_if_needed()
+            demo = demos.nth(index).content_frame
+            canvas = demo.locator('canvas')
+            expect(canvas).to_have_attribute('data-tick', '0')
+            expect(demos.nth(index)).to_have_attribute('style', re.compile(r'height: \d+px'))
+            assert canvas.evaluate('''() => {
+                const root = document.documentElement;
+                return root.scrollHeight <= innerHeight && root.scrollWidth <= innerWidth;
+            }'''), index
+            demo.get_by_role('button', name='Play', exact=True).click()
+            expect(canvas).to_be_focused()
+            expect(canvas).not_to_have_attribute('data-tick', '0')
+            demo.get_by_role('button', name='Pause', exact=True).click()
+            demo.get_by_role('button', name='Reset', exact=True).click()
+            expect(canvas).to_have_attribute('data-tick', '0')
+            expect(demo.get_by_role('status')).to_be_empty()
+        page.goto(base + '/assets/ascii/starfield/index.html')
+        canvas = page.locator('canvas')
+        expect(canvas).to_have_attribute('data-tick', '0')
+        score = "speed => window.asciiRows[21]?.join('').includes('warpspeed' + speed + '|')"
+        page.wait_for_function(score, arg='1')
+        page.get_by_role('button', name='Play', exact=True).click()
+        page.keyboard.press('ArrowUp')
+        page.wait_for_function(score, arg='1.5')
+        page.get_by_role('button', name='↑ Up', exact=True).click()
+        page.wait_for_function(score, arg='2')
+        page.get_by_role('button', name='Reset', exact=True).click()
+        page.wait_for_function(score, arg='1')
+        expect(page.locator('script[src*="/assets/runtime/rune-ascii-browser."]')).to_have_count(1)
+        browser.close()
+    print('ASCII Animator browser demos share a runtime and support play, pause, reset, keyboard, and touch controls', flush=True)
 
 
 def check_release_archive(base):
@@ -469,10 +941,12 @@ def check_game_previews(base):
     print('Game previews rotate automatically and support pause, wrapping, reduced motion and localized game links', flush=True)
 
 
-def check_hosting_prefix():
+def check_hosting_prefix(browser_compiler=None):
     with tempfile.TemporaryDirectory(prefix='vectrune-subpath-') as folder:
         directory = Path(folder) / 'guide'
-        build_site(directory, ROOT / 'target/debug/vectrune', base='/guide/', selected_routes=['web_forms'])
+        build_site(directory, ROOT / 'target/debug/vectrune', base='/guide/',
+                   selected_routes=['web_forms', 'game-engines/ascii-animator/practice'],
+                   browser_compiler=browser_compiler)
         with preview(directory, '/guide/') as base:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
@@ -507,6 +981,28 @@ def check_hosting_prefix():
                 assert page.request.get(base + '/assets/rune-logo-small.png').ok
                 expect(page.locator('script[src^="/guide/assets/runtime/rune-sprite2d."]')).to_have_count(1)
                 expect(page.locator('html')).to_have_attribute('data-rune-game-state', 'ready')
+                page.goto(base + '/fr/game-engines/ascii-animator/practice/')
+                practice = page.locator('.practice-frame')
+                expect(practice).to_have_attribute('src', '/guide/assets/practice/comet-sweep.html')
+                expect(page.locator('a[download="comet-sweep.rune"]')).to_have_attribute(
+                    'href', '/guide/assets/practice/comet-sweep.rune',
+                )
+                page.locator('.practice-source summary').click()
+                expect(page.locator('.practice-source textarea')).to_be_editable()
+                if browser_compiler:
+                    source = page.locator('.practice-source textarea')
+                    source.fill(source.input_value().replace('Comet Sweep', 'Comet Sweep Updated'))
+                    page.locator('[data-practice-action="run"]').click()
+                    expect(practice.content_frame.locator('canvas')).to_have_attribute(
+                        'aria-label', 'Comet Sweep Updated character display', timeout=20000,
+                    )
+                iframe = page.locator('.ascii-demo iframe').first
+                expect(iframe).to_have_attribute('src', '/guide/assets/ascii/starfield/index.html')
+                iframe.scroll_into_view_if_needed()
+                expect(iframe.content_frame.locator('canvas')).to_have_attribute('data-tick', '0')
+                page.goto(base + '/assets/ascii/starfield/index.html')
+                expect(page.locator('script[src^="/guide/assets/runtime/rune-ascii-browser."]')).to_have_count(1)
+                expect(page.locator('canvas')).to_have_attribute('data-tick', '0')
                 browser.close()
             print('Static hosting prefix preserves routes, refresh, assets and language switching', flush=True)
 
@@ -532,4 +1028,10 @@ if __name__ == '__main__':
             build_site(Path(directory), ROOT / 'target/debug/vectrune')
             run(Path(directory), args.screenshots)
     if not args.url:
-        check_hosting_prefix()
+        browser_compiler = None
+        if args.site_dir:
+            practice = args.site_dir.resolve() / 'assets/practice'
+            manifest = json.loads((practice / 'firefly-tap.json').read_text())
+            if 'compiler' in manifest:
+                browser_compiler = practice / manifest['compiler']
+        check_hosting_prefix(browser_compiler)

@@ -1,0 +1,20 @@
+@Type/AquariumLife
+state:
+    age = 0
+    hunger = 0
+    dead = false
+    lifespan = 2700
+    starvation = 900
+    cause = ""
+
+action advance(seconds):
+    stop when dead
+    age += seconds
+    hunger = min(starvation,hunger+seconds)
+    if age>=lifespan || hunger>=starvation:
+        dead = true
+        cause = hunger>=starvation ? "Hunger" : "Old age"
+
+action nourish(amount):
+    stop when dead
+    hunger = max(0,hunger-amount)

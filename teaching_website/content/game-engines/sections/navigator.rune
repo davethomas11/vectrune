@@ -1,0 +1,4 @@
+@Navigator
+url bound to activePage
+mode = path
+fragment = activeSection

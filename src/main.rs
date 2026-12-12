@@ -168,7 +168,7 @@ async fn run_cli() -> anyhow::Result<()> {
                 .value_parser(clap::value_parser!(std::path::PathBuf))
                 .requires_all(["SCRIPT", "output", "runtime-url"])
                 .conflicts_with("calculate")
-                .help("Write shared browser runtimes for Rune-Web and game HTML exports"),
+                .help("Write shared browser runtimes for Rune-Web, game and ASCII Animator HTML exports"),
         )
         .arg(
             Arg::new("runtime-url")
@@ -787,11 +787,11 @@ async fn run_cli() -> anyhow::Result<()> {
         if shared_runtime.is_some() || preview_map.is_some() {
             let web_frontend = matches!(get_frontend_type(&doc), Some("rune-web" | "rune-mobile-web"));
             let game = app_type.as_deref().is_some_and(|kind| {
-                ["pixel", "pixel-3d", "sprite2d"].iter().any(|game| kind.eq_ignore_ascii_case(game))
+                ["pixel", "pixel-3d", "sprite2d", "ascii-animator"].iter().any(|game| kind.eq_ignore_ascii_case(game))
             });
             anyhow::ensure!(
                 shared_runtime.is_none() || web_frontend || game,
-                "--runtime-dir and --runtime-url require a Rune-Web, Sprite2D, Pixel, or Pixel 3D HTML export"
+                "--runtime-dir and --runtime-url require a Rune-Web, Sprite2D, Pixel, Pixel 3D, or ASCII Animator HTML export"
             );
             anyhow::ensure!(
                 preview_map.is_none() || (web_frontend && !game),
@@ -906,6 +906,11 @@ async fn run_cli() -> anyhow::Result<()> {
         }
 
         if output_format == Some("html") {
+            if app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("ascii-animator")) {
+                crate::util::set_log_stderr();
+                println!("{}", apps::ascii_animator::export_html(&doc, shared_runtime)?);
+                break;
+            }
             let chunks_dir = matches.get_one::<String>("chunks-dir").map(|s| s.as_str());
             let partials_dir = matches.get_one::<String>("partials-dir").map(|s| s.as_str());
             match get_frontend_type(&doc) {

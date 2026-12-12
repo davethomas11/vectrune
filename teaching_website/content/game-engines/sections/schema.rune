@@ -1,0 +1,7 @@
+@Schema/SocketEnvelope
+fields:
+    type: String
+    version: Integer
+    requestId: String
+    roomCode: String
+    payload: Object

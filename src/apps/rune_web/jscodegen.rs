@@ -11,8 +11,11 @@ use super::ast::{LogicDefinition, ViewNode};
 use std::cell::Cell;
 use std::collections::HashMap;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) const BROWSER_RUNTIME: &str =
     include_str!("../../../runtime/rune-web/dist/rune-runtime.js");
+#[cfg(target_arch = "wasm32")]
+pub(super) const BROWSER_RUNTIME: &str = "";
 
 /// JavaScript code generator from a page + logic definition.
 pub struct JsCodegen {

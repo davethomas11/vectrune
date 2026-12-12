@@ -1,0 +1,5 @@
+@Model/marble/ball
+palette = marble
+unit = 1
+shapes:
+    {"type":"sphere","center":[0,0,0],"radius":0.55,"color":"c"}

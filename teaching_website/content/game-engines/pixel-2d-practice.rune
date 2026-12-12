@@ -1,0 +1,5 @@
+layers = ["skyline", "buildings", "soldiers", "tanks", "aircraft", "shots", "crates", "companion", "monster", "power_fx", "combat_fx", "dust"]
+rects = [
+    {"x":0,"y":23,"width":384,"height":65,"color":"#233449"},
+    {"x":0,"y":88,"width":384,"height":102,"color":"#384853"}
+]

@@ -1,8 +1,27 @@
 # ASCII Animator (v0.3.12)
 
-ASCII Animator is a terminal-only app host available in the default native CLI
-build on macOS, Linux and Windows. It uses the same `@Logic` expression/action
-interpreter as Rune-Web, without a browser or a web server.
+ASCII Animator runs in the default native CLI on macOS, Linux and Windows. It
+uses the Rune-Web expression and action interpreter. A source build can also
+export 2D programs to HTML with the same Rune logic.
+
+## Browser export
+
+```sh
+vectrune examples/ascii/starfield.rune -o html > starfield.html
+```
+
+Open the HTML and select Play. The browser draws the character grid and runs
+Rune logic in a worker. Focus the canvas for keyboard input or use the buttons
+for the program's declared keys. Reset recreates the program state, and the host
+pauses its clock while the document is hidden. Text, lines, boxes, character
+sprites, and plots use the same `canvas` records as terminal playback.
+
+Single-file HTML works offline. To share the browser host and worker logic
+across exports, pair `--runtime-dir DIRECTORY` with `--runtime-url URL_PATH`
+and serve the HTML and generated assets together. The browser export currently
+rejects `@Ascii3D`, typed command prompts, and ASCII audio declarations. Those
+features are available in the terminal host. The teaching site runs Starfield,
+Aquarium, Observatory, and Meteors from the repository sources.
 
 ## Try it
 

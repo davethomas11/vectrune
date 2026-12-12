@@ -980,7 +980,6 @@ fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game
             "KeyE": "use"
         })),
         "mouseLook": scene.kv.get("mouse_look").map(json_value).unwrap_or(json!(true)),
-        "hud": scene.kv.get("hud").map(json_value).unwrap_or(Json::Null),
     });
     if let Some(field) = text(scene, "ui") {
         ensure!(logic.state.contains_key(field), "Scene ui references unknown state {field}");
@@ -1166,6 +1165,7 @@ pub async fn export_html(
     Ok(shell.replace("<script>/*__GAME__*/</script>", &script))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn router(doc: &RuneDocument) -> axum::Router {
     use axum::{response::Html, routing::get};
     match html(doc).await {

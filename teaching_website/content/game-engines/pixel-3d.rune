@@ -1,0 +1,8 @@
+@Perspective/downhill
+fov = 72
+
+@Scene/marble_run
+logic = marble_run
+map = valley
+camera = camera
+perspective = downhill

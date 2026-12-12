@@ -1,0 +1,17 @@
+@SideMap/lvl_01_fg
+plane_y = 7
+depth_y = 20
+materials = ["nc/deck","nc/deck_pink","nc/wall","nc/volt_gate","nc/cryo_ice","nc/blast_wall","nc/phase_gate","nc/saw_gate","nc/thermal_vent","nc/mag_block","nc/lane_grid"]
+legend = {
+    ".": {},
+    "#": {"voxel": 1, "depth": [5, 4], "center_voxel": 11},
+    "=": {"voxel": 2, "depth": [5, 4], "center_voxel": 11},
+    "W": {"voxel": 3, "depth": [4, 5]},
+    "M": {"voxel": 10, "depth": [5, 4]},
+    "|": {"ladder": true, "model": "nc/ladder"},
+    "D": {"boss_door": true, "voxel": 4, "depth": [5, 4], "model": "nc/boss_door_frame"},
+    "V": {"voxel": 4, "depth": [5, 4], "barrier": "volt"},
+    "B": {"voxel": 6, "depth": [5, 4], "barrier": "blast"},
+    "G": {"voxel": 7, "depth": [5, 4], "barrier": "phase"},
+    "S": {"voxel": 8, "depth": [5, 4], "barrier": "saw"},
+# …

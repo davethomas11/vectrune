@@ -1,0 +1,4 @@
+@Partial/TowerEscape
+control = scene_tower_escape
+type = lazy_image_loader
+label = "Flight from the Tower"

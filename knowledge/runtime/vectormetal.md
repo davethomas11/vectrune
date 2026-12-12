@@ -13,6 +13,15 @@ An optional, separate [GPU graphics profile](vectormetal-graphics.md) uses
 to build a native GPU app through Cargo instead of C. The console instruction
 set described below is unchanged; graphics shader bodies currently use WGSL.
 
+## Why VectorMetal
+
+The console profile explores a declarative, assembly-style language with named
+values and explicit arithmetic, branches, and loops. Small standalone programs
+help test the instruction model before using it as a building block for larger
+native applications. The graphics profile is an early step toward a future
+native GPU game engine. Its resource and frame declarations explore how to
+describe buffers, pipelines, and rendering passes at a similar level.
+
 ```sh
 vectrune vectormetal check examples/vectormetal/sum.rune
 vectrune vectormetal build examples/vectormetal/sum.rune --arch x86_64 -o sum

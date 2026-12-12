@@ -78,6 +78,7 @@ run:
     assert state.level == 2
     assert state.status == "story"
     assert state.level_map == "e1m2"
+    assert state.ui.panel.title == "SECTOR 02: THE REACTOR CORE"
     invoke advance
     assert state.status == "playing"
     invoke unlock_elevator
@@ -92,6 +93,11 @@ run:
     invoke teleport {"x":14.5,"y":7.4}
     invoke tick {"use":true}
     assert state.status == "won"
+    assert state.ui.heading == "MISSION ACCOMPLISHED"
+    assert state.ui.panel.title == "ALL 3 SECTORS SECURED // SYSTEM PURGED"
+    invoke advance
+    assert state.status == "title"
+    assert state.ui.panel == null
 
 @Test/VectBreach/SwitchRequiresUsePress
 type = logic

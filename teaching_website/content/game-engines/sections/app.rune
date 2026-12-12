@@ -1,0 +1,7 @@
+@App
+name = Monster City
+type = pixel
+scene = city
+resolution = [384, 216]
+tick_rate = 30
+port = 3010

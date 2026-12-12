@@ -849,19 +849,7 @@ export function mount(
         ? 'Paused — tap Resume or press P'
         : game.config.presentation
         ? `${game.config.presentation.title} — ${game.config.ui ? state[game.config.ui].prompt : state.message || game.config.presentation.objective}${game.saveStatus ? ` — Progress: ${game.saveStatus}` : ''}`
-        : state.status === 'title'
-        ? 'Vect Breach — Tap/click the game or press Enter/Space to commence mission.'
-        : state.status === 'story'
-        ? 'Incoming Transmission — Tap/click the game or press Enter/Space to engage.'
-        : state.status === 'won'
-        ? 'Mission Accomplished! All Sectors Cleared. Tap the game, or press Space/Enter to replay.'
-        : state.status === 'gameover'
-        ? 'Agent Terminated! Tap the game, or press Space/Enter to restart.'
-        : state.status === 'ready'
-        ? 'Click canvas or press Enter to begin mission.'
-        : navigator.maxTouchPoints > 0
-        ? 'Left stick: move. Drag the game: aim. FIRE: shoot. USE: terminal / elevator.'
-        : 'Click canvas to lock mouse look. WASD to move, left click / Space to fire, E to use switch.';
+        : state.message || (state.status === 'ready' ? 'Click the game or press Enter to start.' : '');
       if (announce.textContent !== status) {
         announce.textContent = status;
       }

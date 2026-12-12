@@ -6,7 +6,9 @@ use std::collections::HashMap;
 
 #[cfg(feature = "pixel-desktop")]
 pub mod desktop;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod native_audio;
+pub(crate) mod tone;
 #[cfg(any(feature = "pixel-desktop", test))]
 pub mod persistence;
 
@@ -497,6 +499,7 @@ pub async fn export_html(
     Ok(shell.replace("<script>/*__GAME__*/</script>", &script))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn router(doc: &RuneDocument) -> axum::Router {
     use axum::{response::Html, routing::get};
     match html(doc).await {

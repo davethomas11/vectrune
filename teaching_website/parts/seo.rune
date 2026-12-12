@@ -281,3 +281,288 @@ image = /assets/rune-logo.png
 title = %i18n.DogWalker.title% — Vectrune
 description = %i18n.DogWalker.description%
 image = /assets/rune-logo.png
+
+@SEO/game-engines/rune-web/systems
+title = %i18n.EngineSystems.web_systems_title% — Vectrune
+description = %i18n.EngineTutorials.web_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/rune-web/practice
+title = %i18n.EngineSystems.web_practice_title% — Vectrune
+description = %i18n.EngineTutorials.web_play%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/pixel-2d/systems
+title = %i18n.EngineSystems.pixel_systems_title% — Vectrune
+description = %i18n.EngineTutorials.pixel_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/pixel-2d/practice
+title = %i18n.EngineSystems.pixel_practice_title% — Vectrune
+description = %i18n.EngineTutorials.pixel_play%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sprite2d/systems
+title = %i18n.EngineSystems.sprite_systems_title% — Vectrune
+description = %i18n.EngineTutorials.sprite_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sprite2d/practice
+title = %i18n.EngineSystems.sprite_practice_title% — Vectrune
+description = %i18n.EngineTutorials.sprite_play%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/pixel-3d/systems
+title = %i18n.EngineSystems.three_systems_title% — Vectrune
+description = %i18n.EngineTutorials.three_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/pixel-3d/practice
+title = %i18n.EngineSystems.three_practice_title% — Vectrune
+description = %i18n.EngineTutorials.three_play%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/ascii-animator/systems
+title = %i18n.EngineSystems.ascii_systems_title% — Vectrune
+description = %i18n.EngineTutorials.ascii_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/ascii-animator/practice
+title = %i18n.EngineSystems.ascii_practice_title% — Vectrune
+description = %i18n.EngineTutorials.ascii_play%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/ascii3d/systems
+title = %i18n.EngineSystems.ray_systems_title% — Vectrune
+description = %i18n.EngineTutorials.ray_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/ascii3d/practice
+title = %i18n.EngineSystems.ray_practice_title% — Vectrune
+description = %i18n.EngineTutorials.ray_play%
+image = /assets/rune-logo.png
+
+@SEO/learn/audio
+title = %i18n.LearnAudio.score_title% — Vectrune
+description = %i18n.LearnAudio.intro%
+image = /assets/rune-logo.png
+
+@SEO/learn/sound
+title = %i18n.LearnAudio.sound_title% — Vectrune
+description = %i18n.LearnAudio.intro%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/app
+title = @App — Vectrune
+description = %i18n.EngineSectionGuide.app_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/frontend
+title = @Frontend — Vectrune
+description = %i18n.EngineSectionGuide.frontend_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/page
+title = @Page — Vectrune
+description = %i18n.EngineSectionGuide.page_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/component
+title = @Component — Vectrune
+description = %i18n.EngineSectionGuide.component_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/logic
+title = @Logic — Vectrune
+description = %i18n.EngineSectionGuide.logic_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/style
+title = @Style — Vectrune
+description = %i18n.EngineSectionGuide.style_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/navigator
+title = @Navigator — Vectrune
+description = %i18n.EngineSectionGuide.navigator_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/i18n
+title = @I18N — Vectrune
+description = %i18n.EngineSectionGuide.i18n_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/scene
+title = @Scene — Vectrune
+description = %i18n.EngineSectionGuide.scene_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/controls
+title = @Controls — Vectrune
+description = %i18n.EngineSectionGuide.controls_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/palette
+title = @Palette — Vectrune
+description = %i18n.EngineSectionGuide.palette_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/sprite
+title = @Sprite — Vectrune
+description = %i18n.EngineSectionGuide.sprite_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/animation
+title = @Animation — Vectrune
+description = %i18n.EngineSectionGuide.animation_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/defs
+title = @Defs — Vectrune
+description = %i18n.EngineSectionGuide.defs_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/cutscene
+title = @Cutscene — Vectrune
+description = %i18n.EngineSectionGuide.cutscene_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/map
+title = @Map — Vectrune
+description = %i18n.EngineSectionGuide.map_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/side-map
+title = @SideMap — Vectrune
+description = %i18n.EngineSectionGuide.side_map_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/texture
+title = @Texture — Vectrune
+description = %i18n.EngineSectionGuide.texture_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/model
+title = @Model — Vectrune
+description = %i18n.EngineSectionGuide.model_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/camera
+title = @Camera — Vectrune
+description = %i18n.EngineSectionGuide.camera_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/perspective
+title = @Perspective — Vectrune
+description = %i18n.EngineSectionGuide.perspective_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/tv
+title = @TV — Vectrune
+description = %i18n.EngineSectionGuide.tv_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/ascii-animator
+title = @AsciiAnimator — Vectrune
+description = %i18n.EngineSectionGuide.ascii_animator_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/ascii-sprite
+title = @AsciiSprite — Vectrune
+description = %i18n.EngineSectionGuide.ascii_sprite_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/ascii3d
+title = @Ascii3D — Vectrune
+description = %i18n.EngineSectionGuide.ascii3d_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/ascii-tone
+title = @AsciiTone — Vectrune
+description = %i18n.EngineSectionGuide.ascii_tone_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/ascii-music
+title = @AsciiMusic — Vectrune
+description = %i18n.EngineSectionGuide.ascii_music_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/sound
+title = @Sound — Vectrune
+description = %i18n.EngineSectionGuide.sound_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/music
+title = @Music — Vectrune
+description = %i18n.EngineSectionGuide.music_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/voice
+title = @Voice — Vectrune
+description = %i18n.EngineSectionGuide.voice_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/kit
+title = @Kit — Vectrune
+description = %i18n.EngineSectionGuide.kit_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/percussion
+title = @Percussion — Vectrune
+description = %i18n.EngineSectionGuide.percussion_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/audio-effects
+title = @AudioEffects — Vectrune
+description = %i18n.EngineSectionGuide.audio_effects_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/module
+title = @Module — Vectrune
+description = %i18n.EngineSectionGuide.module_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/type
+title = @Type — Vectrune
+description = %i18n.EngineSectionGuide.type_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/test
+title = @Test — Vectrune
+description = %i18n.EngineSectionGuide.test_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/partition
+title = @Partition — Vectrune
+description = %i18n.EngineSectionGuide.partition_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/partial
+title = @Partial — Vectrune
+description = %i18n.EngineSectionGuide.partial_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/memory
+title = @Memory — Vectrune
+description = %i18n.EngineSectionGuide.memory_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/schema
+title = @Schema — Vectrune
+description = %i18n.EngineSectionGuide.schema_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/websocket
+title = @Websocket — Vectrune
+description = %i18n.EngineSectionGuide.websocket_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/event
+title = @Event — Vectrune
+description = %i18n.EngineSectionGuide.event_overview%
+image = /assets/rune-logo.png
+
+@SEO/game-engines/sections/atlas
+title = @Atlas — Vectrune
+description = %i18n.EngineSectionGuide.atlas_overview%
+image = /assets/rune-logo.png

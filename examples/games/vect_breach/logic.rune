@@ -6,7 +6,7 @@ state:
     level_title = "SECTOR 01: PERIMETER FACILITY"
     level_hint = "FIND TERMINAL // PRESS E TO OVERRIDE"
     story_title = "// TRANSMISSION 01: INFILTRATION //"
-    story_body = "PRIORITY ALPHA: Infiltrate outer security perimeter.|Neutralize hostile cyborg guards on patrol.|Locate the Terminal Switch to unlock the shaft.|Press E at the Elevator to reach Reactor Core."
+    story_body = "PRIORITY ALPHA: Infiltrate the perimeter and clear the guards.|Press E at the terminal switch to unlock the shaft.|Press E at the elevator to reach Reactor Core."
     switch_pos = {"x":6.5,"y":4.5}
     exit_pos = {"x":14.5,"y":7.5}
     switch_activated = false
@@ -27,14 +27,21 @@ state:
     projectiles = []
     enemies = []
     pickups = []
+    ui = {"meters":[],"detail":"","objective":"","prompt":"","notice":"","heading":"","panel":null}
+    status_text = "Click the game or press Enter to begin."
 
 action initialize:
     status = "title"
     level = 1
     call setup_level_1
     music.stop
+    call refresh_ui
 
 action advance:
+    call advance_mission
+    call refresh_ui
+
+action advance_mission:
     if status == "title":
         status = "story"
         stop
@@ -77,6 +84,37 @@ action start:
     call setup_level_1
     music.stop
     music.play "breach_theme"
+    call refresh_ui
+
+action refresh_ui:
+    ui.heading = ""
+    ui.panel = null
+    ui.detail = ""
+    ui.notice = ""
+    if status == "title":
+        status_text = "Vect Breach. Click the game or press Enter to begin."
+        stop
+    if status == "story":
+        ui.heading = "INCOMING TRANSMISSION"
+        ui.detail = story_title
+        ui.panel = {"title":level_title,"body":story_body,"choices":[],"selected":0,"footer":"PRESS ENTER OR CLICK TO ENGAGE"}
+        status_text = level_title + ". Press Enter or click to engage."
+        stop
+    if status == "won":
+        ui.heading = "MISSION ACCOMPLISHED"
+        ui.panel = {"title":"ALL 3 SECTORS SECURED // SYSTEM PURGED","body":"FINAL SCORE: " + score + "  |  KILLS: " + kills,"choices":[],"selected":0,"footer":"PRESS FIRE, CLICK OR ENTER TO REPLAY"}
+        status_text = "Mission accomplished! All sectors cleared. Press Enter or click to replay."
+        stop
+    if status == "gameover":
+        ui.heading = "AGENT TERMINATED"
+        ui.panel = {"title":"CRITICAL VITALS LOST // SIGNAL LOST","body":"","choices":[],"selected":0,"footer":"PRESS FIRE, CLICK OR ENTER TO RETRY"}
+        status_text = "Agent terminated. Press Enter or click to retry."
+        stop
+    directions = ["E","SE","S","SW","W","NW","N","NE"]
+    facing = directions[floor(((player.angle % 360 + 360) % 360 + 22.5) / 45) % 8]
+    ui.detail = "SEC 0" + level + "  HP: " + health + "%  AMMO: " + ammo + "  KILLS: " + kills + "  SCORE: " + score + "  " + facing + (switch_activated ? "  OVR" : "")
+    ui.notice = message
+    status_text = message != "" ? message : level_title
 
 action unlock_elevator:
     switch_activated = true
@@ -91,7 +129,7 @@ action setup_level_1:
     level_title = "SECTOR 01: PERIMETER FACILITY"
     level_hint = "FIND TERMINAL // PRESS E TO OVERRIDE"
     story_title = "// TRANSMISSION 01: INFILTRATION //"
-    story_body = "PRIORITY ALPHA: Infiltrate outer security perimeter.|Neutralize hostile cyborg guards on patrol.|Locate the Terminal Switch to unlock the shaft.|Press E at the Elevator to reach Reactor Core."
+    story_body = "PRIORITY ALPHA: Infiltrate the perimeter and clear the guards.|Press E at the terminal switch to unlock the shaft.|Press E at the elevator to reach Reactor Core."
     switch_pos = {"x":6.5,"y":4.5}
     exit_pos = {"x":14.5,"y":7.5}
     switch_activated = false
@@ -120,7 +158,7 @@ action setup_level_2:
     level_title = "SECTOR 02: THE REACTOR CORE"
     level_hint = "TERMINAL: NORTHEAST // LOWER HALL EAST, THEN NORTH"
     story_title = "// TRANSMISSION 02: REACTOR HAZARD //"
-    story_body = "West lift arrival. Override terminal is northeast.|Follow the lower service hall east, then north.|Press E at the terminal to unlock the elevator.|Return southwest through the south service loop.|Press E at the elevator to enter Command Vault."
+    story_body = "West lift arrival. Follow the lower hall east, then north.|Press E at the northeast terminal to unlock the elevator.|Return southwest. Press E at the lift to enter Command Vault."
     switch_pos = {"x":14.5,"y":1.5}
     exit_pos = {"x":1.5,"y":7.5}
     switch_activated = false
@@ -152,7 +190,7 @@ action setup_level_3:
     level_title = "SECTOR 03: THE COMMAND VAULT"
     level_hint = "FIND CENTRAL TERMINAL // PRESS E TO OVERRIDE"
     story_title = "// TRANSMISSION 03: FINAL PURGE //"
-    story_body = "Final sector reached: The Command Vault.|The Supreme Cyber-Commander holds central bridge.|Eliminate all heavy guards and override the|Master Terminal to unlock extraction shuttle."
+    story_body = "The Supreme Cyber-Commander holds the central bridge.|Eliminate the heavy guards and override the master terminal.|Use the unlocked shuttle to extract."
     switch_pos = {"x":9.5,"y":4.5}
     exit_pos = {"x":14.5,"y":7.5}
     switch_activated = false
@@ -205,9 +243,13 @@ action shoot:
                         sound.play "guard_death"
 
 action tick(input):
+    call update_game input
+    call refresh_ui
+
+action update_game(input):
     if status != "playing":
         if input.fire == true || input.use == true || input.start == true:
-            call advance
+            call advance_mission
         stop
 
     use_pressed = input.use == true && use_held == false

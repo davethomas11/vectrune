@@ -1,0 +1,137 @@
+@App
+name = Beacon Garden
+type = pixel-3d
+scene = garden
+resolution = [256, 160]
+tick_rate = 30
+shell = garden
+
+@Scene/garden
+map = garden
+logic = garden
+camera = camera
+perspective = lens
+things = ["beacon"]
+controls = garden
+mouse_look = false
+click_to_start = false
+
+@Map/garden
+floor = "#354b3c"
+ceiling = "#253446"
+legend = {"#":{"wall":"hedge"},".":{}}
+grid:
+    "########"
+    "#......#"
+    "#..#...#"
+    "#......#"
+    "#......#"
+    "########"
+
+@Palette/garden
+colors = {"a":"#466547","b":"#657d52","g":"#ffda75"}
+
+@Texture/hedge
+palette = garden
+size = [8, 8]
+pixels:
+    "abbaaabb"
+    "baabbaab"
+    "abbaaabb"
+    "baabbaab"
+    "abbaaabb"
+    "baabbaab"
+    "abbaaabb"
+    "baabbaab"
+
+@Model/seed
+palette = garden
+shapes:
+    {"type":"sphere","center":[0,0,0],"radius":0.23,"color":"g"}
+
+@Perspective/lens
+fov = 65
+
+@Controls/garden
+keys:
+    ArrowUp -> forward
+    ArrowDown -> back
+    ArrowLeft -> left
+    ArrowRight -> right
+commands:
+    Enter -> host.start
+touch = {
+    "buttons": [
+        {"id":"left","input":"left","label":"←","aria_label":"Turn left","anchor":"bottom-left","offset":[10,12],"size":44},
+        {"id":"forward","input":"forward","label":"↑","aria_label":"Walk forward","anchor":"bottom-left","offset":[58,12],"size":44},
+        {"id":"right","input":"right","label":"→","aria_label":"Turn right","anchor":"bottom-left","offset":[106,12],"size":44}
+    ]
+}
+
+@Sound/beacon
+wave = sine
+freq = 360 -> 760
+duration = 150ms
+volume = 0.16
+
+@Logic/garden
+state:
+    step_size = 0.07
+    goal_x = 5.5
+    status = "ready"
+    camera = {"x":1.5,"y":3.5,"angle":0,"height":0.55}
+    beacon = {"x":5.5,"y":3.5,"z":0.5,"model":"seed","visible":true}
+    message = "Find the golden seed."
+action start:
+    status = "playing"
+    camera = {"x":1.5,"y":3.5,"angle":0,"height":0.55}
+    beacon.x = goal_x
+    beacon.visible = true
+    message = "Walk toward the seed to collect it."
+action tick(input):
+    stop when status != "playing"
+    if input.left:
+        camera.angle -= 4
+    if input.right:
+        camera.angle += 4
+    travel = input.forward ? step_size : (input.back ? -step_size : 0)
+    next = slide(camera.x, camera.y, cos(camera.angle) * travel, sin(camera.angle) * travel, 0.2)
+    camera.x = next.x
+    camera.y = next.y
+    if distance(camera, beacon) < 0.55:
+        beacon.visible = false
+        status = "won"
+        message = "Seed collected!"
+        sound "beacon"
+
+@Page/garden
+logic = garden
+style = practice
+view:
+    main:
+        canvas data-rune-pixel-3d=true width=256 height=160 tabindex=0 aria-label="Beacon Garden"
+        button type=button data-pixel-start=true "Start"
+        p data-pixel-text=message role=status "Find the golden seed."
+
+@Style/practice
+rules:
+    body:
+        margin = 0
+        padding = 12px
+        font-family = system-ui
+        background = #182635
+        color = #fff
+        text-align = center
+    canvas:
+        display = block
+        width = 100%
+        max-width = 512px
+        margin = 0 auto 8px
+        image-rendering = pixelated
+    button:
+        min-height = 44px
+        padding = 0 12px
+        font = inherit
+        cursor = pointer
+    p:
+        margin = 6px 0 0

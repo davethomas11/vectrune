@@ -1,0 +1,6 @@
+@Cutscene/cut_orbital
+next = beginSector
+lines:
+    left="pilot/calm" name="KAI" color="#5ce1ff" sound="capsule_pickup" text="Viper-01 online. All thrusters nominal. Approaching the Orbital Gate."
+    right="commander/alert" name="CMDR. REY" color="#ff9f43" sound="boss_warning" text="Kai, Admiral Vex's Eclipse Armada just hijacked the Rim relay network. Break their gate blockade!"
+    left="pilot/grin" name="KAI" color="#5ce1ff" sound="power_activate" text="Roger that, Commander. Grabbing weapon pods and clearing the lane — launching now!"

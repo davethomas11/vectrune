@@ -19222,106 +19222,6 @@ self.onmessage = (message) => handler.onmessage(message);
         this.text(message, 6, H - 9, 14999764);
         return;
       }
-      if (stats.status === "title") {
-        const bw = 280;
-        const bh = 160;
-        const bx = Math.floor((W - bw) / 2);
-        const by = Math.floor((H - bh) / 2);
-        this.rect(bx, by, bw, bh, 461842);
-        this.rect(bx, by, bw, 2, 4029066);
-        this.rect(bx, by + bh - 2, bw, 2, 4029066);
-        this.rect(bx, by, 2, bh, 4029066);
-        this.rect(bx + bw - 2, by, 2, bh, 4029066);
-        this.text("VECT BREACH", bx + 36, by + 16, 16174148, 3);
-        this.text("CYBERNETIC SECTOR INFILTRATION", bx + 28, by + 46, 8952234, 1);
-        this.rect(bx + 20, by + 60, bw - 40, 1, 2241348);
-        this.text("WASD: MOVE / STRAFE       MOUSE: AIM", bx + 22, by + 72, 13932834, 1);
-        this.text("SPACE / L-CLICK: FIRE     E: USE SWITCH", bx + 22, by + 86, 13932834, 1);
-        this.text("PURGE GUARDS - UNLOCK ELEVATORS - SURVIVE", bx + 16, by + 102, 5596791, 1);
-        this.rect(bx + 20, by + 118, bw - 40, 1, 2241348);
-        this.text("PRESS ENTER OR CLICK TO BEGIN MISSION", bx + 18, by + 132, 6728260, 1);
-        return;
-      }
-      if (stats.status === "story") {
-        const bw = 284;
-        const bh = 164;
-        const bx = Math.floor((W - bw) / 2);
-        const by = Math.floor((H - bh) / 2);
-        this.rect(bx, by, bw, bh, 397578);
-        this.rect(bx, by, bw, 2, 4500019);
-        this.rect(bx, by + bh - 2, bw, 2, 4500019);
-        this.rect(bx, by, 2, bh, 4500019);
-        this.rect(bx + bw - 2, by, 2, bh, 4500019);
-        this.text("// HIGH COMMAND TRANSMISSION //", bx + 28, by + 12, 16174148, 1);
-        this.text(stats.levelTitle || stats.storyTitle || "SECTOR BRIEFING", bx + 28, by + 26, 6728260, 1);
-        this.rect(bx + 16, by + 38, bw - 32, 1, 1785893);
-        const body = stats.storyBody || "";
-        const lines = body.split("|");
-        let textY = by + 48;
-        for (const line of lines) {
-          if (line.trim().length > 0) {
-            this.text(line.trim(), bx + 20, textY, 14999764, 1);
-            textY += 14;
-          }
-        }
-        this.rect(bx + 16, by + 124, bw - 32, 1, 1785893);
-        this.text("OBJECTIVE: LOCATE TERMINAL SWITCH & EXTRACT", bx + 18, by + 132, 13932834, 1);
-        this.text("PRESS ENTER OR CLICK TO ENGAGE", bx + 42, by + 146, 6728260, 1);
-        return;
-      }
-      this.rect(0, 0, W, 9, 658446);
-      const hp = stats.health ?? 100;
-      const hpColor = hp > 30 ? 6728260 : 14496546;
-      this.text(`SEC 0${stats.level ?? 1}`, 6, 2, 8952234);
-      this.text(`HP: ${hp}%`, 54, 2, hpColor);
-      this.text(`AMMO: ${stats.ammo ?? 24}`, 114, 2, 16174148);
-      this.text(`KILLS: ${stats.kills ?? 0}`, 174, 2, 8952234);
-      this.text(`SCORE: ${stats.score ?? 0}`, 230, 2, 14999764);
-      if (stats.switchActivated) {
-        this.text("OVR", 296, 2, 6728260);
-      }
-      if (stats.heading !== void 0) {
-        const directions = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
-        const direction = directions[Math.floor(((stats.heading % 360 + 360) % 360 + 22.5) / 45) % 8];
-        this.rect(W - 48, 11, 46, 9, 658446);
-        this.text(`FACING ${direction}`, W - 45, 13, 16174148);
-      }
-      if (stats.message && stats.message.length > 0) {
-        const msgW = Math.min(W - 20, stats.message.length * 4 + 16);
-        const msgX = Math.floor((W - msgW) / 2);
-        this.rect(msgX, H - 24, msgW, 12, 658446);
-        this.rect(msgX, H - 24, msgW, 1, 13932834);
-        this.text(stats.message, msgX + 8, H - 21, 16174148, 1);
-      }
-      if (stats.status === "won") {
-        const bw = 250;
-        const bh = 68;
-        const bx = Math.floor((W - bw) / 2);
-        const by = Math.floor((H - bh) / 2) - 10;
-        this.rect(bx, by, bw, bh, 660493);
-        this.rect(bx, by, bw, 2, 6728260);
-        this.rect(bx, by + bh - 2, bw, 2, 6728260);
-        this.rect(bx, by, 2, bh, 6728260);
-        this.rect(bx + bw - 2, by, 2, bh, 6728260);
-        this.text("MISSION ACCOMPLISHED", bx + 26, by + 10, 16174148, 2);
-        this.text("ALL 3 SECTORS SECURED // SYSTEM PURGED", bx + 16, by + 28, 6728260, 1);
-        this.text(`FINAL SCORE: ${stats.score ?? 0}  |  KILLS: ${stats.kills ?? 0}`, bx + 36, by + 40, 8952234, 1);
-        this.text("PRESS FIRE, CLICK OR ENTER TO REPLAY", bx + 20, by + 54, 14999764, 1);
-      }
-      if (stats.status === "gameover") {
-        const bw = 240;
-        const bh = 60;
-        const bx = Math.floor((W - bw) / 2);
-        const by = Math.floor((H - bh) / 2) - 10;
-        this.rect(bx, by, bw, bh, 2034186);
-        this.rect(bx, by, bw, 2, 14496546);
-        this.rect(bx, by + bh - 2, bw, 2, 14496546);
-        this.rect(bx, by, 2, bh, 14496546);
-        this.rect(bx + bw - 2, by, 2, bh, 14496546);
-        this.text("AGENT TERMINATED", bx + 38, by + 10, 14496546, 2);
-        this.text("CRITICAL VITALS LOST // SIGNAL LOST", bx + 30, by + 28, 14496546, 1);
-        this.text("PRESS FIRE, CLICK OR ENTER TO RETRY", bx + 14, by + 44, 16174148, 1);
-      }
     }
     renderFloorAndCeiling(px, py, dirX, dirY, planeX, planeY, time) {
       const W = this.width;
@@ -20173,17 +20073,9 @@ self.onmessage = (message) => handler.onmessage(message);
       }
       const flash = Number(state.flash || 0);
       const status = String(state.status || "ready");
-      const health = Number(state.health ?? 100);
-      const ammo = Number(state.ammo ?? 24);
-      const score = Number(state.score ?? 0);
-      const kills = Number(state.kills ?? 0);
-      const level = Number(state.level ?? 1);
+      const level = state.level === void 0 ? void 0 : Number(state.level);
       const level_map = state.level_map ? String(state.level_map) : void 0;
-      const level_title = state.level_title ? String(state.level_title) : void 0;
-      const story_title = state.story_title ? String(state.story_title) : void 0;
-      const story_body = state.story_body ? String(state.story_body) : void 0;
       const message = state.message ? String(state.message) : void 0;
-      const switch_activated = Boolean(state.switch_activated);
       const lights = titleScene ? titleScene.lights : this.config.lights;
       return {
         title_scene: titleScene,
@@ -20195,17 +20087,9 @@ self.onmessage = (message) => handler.onmessage(message);
         weapon: titleScene ? void 0 : weapon,
         flash: titleScene ? 0 : flash,
         status,
-        health,
-        ammo,
-        score,
-        kills,
         level,
         level_map,
-        level_title,
-        story_title,
-        story_body,
         message,
-        switch_activated,
         ui: this.paused && this.config.pauseUi && status === "playing" ? validateHud(state[this.config.pauseUi], this.config.sprites) : this.config.ui ? validateHud(state[this.config.ui], this.config.sprites) : void 0,
         paused: this.paused,
         time: this.ticks / this.config.tickRate,
@@ -20235,17 +20119,7 @@ self.onmessage = (message) => handler.onmessage(message);
         titleScene: stats.title_scene,
         presentationTime: stats.presentation_time,
         status: stats.status,
-        heading: stats.camera.angle,
-        health: stats.health,
-        ammo: stats.ammo,
-        score: stats.score,
-        kills: stats.kills,
-        level: stats.level,
-        levelTitle: stats.level_title,
-        storyTitle: stats.story_title,
-        storyBody: stats.story_body,
         message: stats.message,
-        switchActivated: stats.switch_activated,
         ui,
         paused: stats.paused,
         presentation: stats.presentation,
@@ -22498,7 +22372,7 @@ void main() {
       }
       const announce = document.querySelector("[data-pixel-status]");
       if (announce) {
-        const status = game.paused ? "Paused \u2014 tap Resume or press P" : game.config.presentation ? `${game.config.presentation.title} \u2014 ${game.config.ui ? state[game.config.ui].prompt : state.message || game.config.presentation.objective}${game.saveStatus ? ` \u2014 Progress: ${game.saveStatus}` : ""}` : state.status === "title" ? "Vect Breach \u2014 Tap/click the game or press Enter/Space to commence mission." : state.status === "story" ? "Incoming Transmission \u2014 Tap/click the game or press Enter/Space to engage." : state.status === "won" ? "Mission Accomplished! All Sectors Cleared. Tap the game, or press Space/Enter to replay." : state.status === "gameover" ? "Agent Terminated! Tap the game, or press Space/Enter to restart." : state.status === "ready" ? "Click canvas or press Enter to begin mission." : navigator.maxTouchPoints > 0 ? "Left stick: move. Drag the game: aim. FIRE: shoot. USE: terminal / elevator." : "Click canvas to lock mouse look. WASD to move, left click / Space to fire, E to use switch.";
+        const status = game.paused ? "Paused \u2014 tap Resume or press P" : game.config.presentation ? `${game.config.presentation.title} \u2014 ${game.config.ui ? state[game.config.ui].prompt : state.message || game.config.presentation.objective}${game.saveStatus ? ` \u2014 Progress: ${game.saveStatus}` : ""}` : state.message || (state.status === "ready" ? "Click the game or press Enter to start." : "");
         if (announce.textContent !== status) {
           announce.textContent = status;
         }

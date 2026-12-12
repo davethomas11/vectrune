@@ -20,8 +20,10 @@ with tempfile.TemporaryDirectory(prefix='vect-breach-') as folder, sync_playwrig
     canvas = page.locator('canvas')
     canvas.click()
     assert page.evaluate('__RunePixel3D.app.state.status') == 'story'
+    assert page.evaluate('__RunePixel3D.renderState().ui.panel.title') == 'SECTOR 01: PERIMETER FACILITY'
     canvas.click()
     assert page.evaluate('__RunePixel3D.app.state.status') == 'playing'
+    assert 'HP: 100%  AMMO: 24' in page.evaluate('__RunePixel3D.renderState().ui.detail')
     # All combatants and supplies must spawn on traversable tiles in every sector.
     assert page.evaluate('''() => {
       const g=__RunePixel3D;
@@ -72,6 +74,8 @@ with tempfile.TemporaryDirectory(prefix='vect-breach-') as folder, sync_playwrig
         g.step({});g.step({use:true});
         if(level<3 ? s.level!==level+1 : s.status!=='won')throw new Error('Elevator did not advance');
       }
+      const ui=g.renderState().ui;
+      if(ui.heading!=='MISSION ACCOMPLISHED'||!ui.panel.body.includes('FINAL SCORE:'))return false;
       // Map metadata controls position and heading, including a replay from another map.
       const spawn=g.config.maps.e1m2.spawn,original={...spawn};
       spawn.x=2.5;spawn.angle=180;g.invoke('setup_level_2');

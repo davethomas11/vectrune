@@ -1,0 +1,46 @@
+@Component/AudioExcerpt
+props: [code]
+view:
+    pre:
+        code .code-block .language-rune "{code}"
+
+@Component/LearnScore
+view:
+    article .page .application-guide .engine-lessons:
+        div .section-heading:
+            LearnLink route=learn label="{i18n.LearnPaths.title}"
+            h1 "%i18n.LearnAudio.score_title%"
+            p .lead "%i18n.LearnAudio.intro%"
+        section .card .engine-lesson:
+            h2 "@Music"
+            p "%i18n.LearnAudio.score%"
+            AudioExcerpt code="{raw ../../content/audio/score.rune}"
+            h2 "@Voice, @Kit, @Percussion"
+            p "%i18n.LearnAudio.voices%"
+            h2 "@AudioEffects"
+            p "%i18n.LearnAudio.effects%"
+            h2 "%i18n.EngineLessons.exercise%"
+            p "%i18n.LearnAudio.score_try%"
+            CommandBlock code="vectrune teaching_website/content/audio/preview.rune -o html > audio.html"
+            iframe .audio-preview loading=lazy src="{preview ../../content/audio/preview.rune}" title="%i18n.LearnAudio.preview%" sandbox="allow-scripts allow-same-origin" allow=autoplay
+            div .learn-path-links:
+                LearnLink route=studio label="{i18n.Nav.studio}"
+                LearnLink route=voice-modeler label="{i18n.VoiceModeler.title}"
+        LearnNext route=learn/sound label="{i18n.LearnAudio.sound_title}"
+
+@Component/LearnSound
+view:
+    article .page .application-guide .engine-lessons:
+        div .section-heading:
+            LearnLink route=learn/audio label="{i18n.LearnAudio.score_title}"
+            h1 "%i18n.LearnAudio.sound_title%"
+            p .lead "%i18n.LearnAudio.sound%"
+        section .card .engine-lesson:
+            h2 "@Sound"
+            AudioExcerpt code="{raw ../../content/audio/cue.rune}"
+            p "%i18n.LearnAudio.cue%"
+            iframe .audio-preview loading=lazy src="{preview ../../content/audio/preview.rune}" title="%i18n.LearnAudio.preview%" sandbox="allow-scripts allow-same-origin" allow=autoplay
+            h2 "@AsciiTone, @AsciiMusic"
+            AudioExcerpt code="{raw ../../content/audio/ascii.rune}"
+            p "%i18n.LearnAudio.ascii%"
+            a .content-link href="{i18n.Common.base_path}docs/ascii-animator/" "%i18n.LearnPaths.ascii_link%"

@@ -21,6 +21,63 @@ view:
                     "home"            -> HomeContent
                     "learn"           -> LearnHomePage
                     "game-engines"    -> GameEnginesGuide
+                    "game-engines/rune-web/systems" -> WebSystems
+                    "game-engines/rune-web/practice" -> WebPractice
+                    "game-engines/pixel-2d/systems" -> PixelSystems
+                    "game-engines/pixel-2d/practice" -> PixelPractice
+                    "game-engines/sprite2d/systems" -> SpriteSystems
+                    "game-engines/sprite2d/practice" -> SpritePractice
+                    "game-engines/pixel-3d/systems" -> ThreeSystems
+                    "game-engines/pixel-3d/practice" -> ThreePractice
+                    "game-engines/ascii-animator/systems" -> AsciiSystems
+                    "game-engines/ascii-animator/practice" -> AsciiPractice
+                    "game-engines/ascii3d/systems" -> RaySystems
+                    "game-engines/ascii3d/practice" -> RayPractice
+                    "game-engines/sections/app" -> EngineSectionApp
+                    "game-engines/sections/frontend" -> EngineSectionFrontend
+                    "game-engines/sections/page" -> EngineSectionPage
+                    "game-engines/sections/component" -> EngineSectionComponent
+                    "game-engines/sections/logic" -> EngineSectionLogic
+                    "game-engines/sections/style" -> EngineSectionStyle
+                    "game-engines/sections/navigator" -> EngineSectionNavigator
+                    "game-engines/sections/i18n" -> EngineSectionI18N
+                    "game-engines/sections/scene" -> EngineSectionScene
+                    "game-engines/sections/controls" -> EngineSectionControls
+                    "game-engines/sections/palette" -> EngineSectionPalette
+                    "game-engines/sections/sprite" -> EngineSectionSprite
+                    "game-engines/sections/animation" -> EngineSectionAnimation
+                    "game-engines/sections/defs" -> EngineSectionDefs
+                    "game-engines/sections/cutscene" -> EngineSectionCutscene
+                    "game-engines/sections/map" -> EngineSectionMap
+                    "game-engines/sections/side-map" -> EngineSectionSideMap
+                    "game-engines/sections/texture" -> EngineSectionTexture
+                    "game-engines/sections/model" -> EngineSectionModel
+                    "game-engines/sections/camera" -> EngineSectionCamera
+                    "game-engines/sections/perspective" -> EngineSectionPerspective
+                    "game-engines/sections/tv" -> EngineSectionTV
+                    "game-engines/sections/ascii-animator" -> EngineSectionAsciiAnimator
+                    "game-engines/sections/ascii-sprite" -> EngineSectionAsciiSprite
+                    "game-engines/sections/ascii3d" -> EngineSectionAscii3D
+                    "game-engines/sections/ascii-tone" -> EngineSectionAsciiTone
+                    "game-engines/sections/ascii-music" -> EngineSectionAsciiMusic
+                    "game-engines/sections/sound" -> EngineSectionSound
+                    "game-engines/sections/music" -> EngineSectionMusic
+                    "game-engines/sections/voice" -> EngineSectionVoice
+                    "game-engines/sections/kit" -> EngineSectionKit
+                    "game-engines/sections/percussion" -> EngineSectionPercussion
+                    "game-engines/sections/audio-effects" -> EngineSectionAudioEffects
+                    "game-engines/sections/module" -> EngineSectionModule
+                    "game-engines/sections/type" -> EngineSectionType
+                    "game-engines/sections/test" -> EngineSectionTest
+                    "game-engines/sections/partition" -> EngineSectionPartition
+                    "game-engines/sections/partial" -> EngineSectionPartial
+                    "game-engines/sections/memory" -> EngineSectionMemory
+                    "game-engines/sections/schema" -> EngineSectionSchema
+                    "game-engines/sections/websocket" -> EngineSectionWebsocket
+                    "game-engines/sections/event" -> EngineSectionEvent
+                    "game-engines/sections/atlas" -> EngineSectionAtlas
+                    "learn/audio" -> LearnScore
+                    "learn/sound" -> LearnSound
                     "experimental"    -> ExperimentalGuide
                     "documents"       -> DocumentSyntaxPage
                     "localization"    -> LocalizationPage

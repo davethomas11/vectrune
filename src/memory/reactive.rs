@@ -52,6 +52,7 @@ impl ReactiveMemoryBackend {
             return;
         }
         let msg = json!({"type": "memory_update", "key": key, "value": value, "timestamp": chrono::Utc::now().to_rfc3339()});
+        #[cfg(not(target_arch = "wasm32"))]
         crate::apps::rest::ws::broadcast(&self.config.ws_path, msg.to_string());
     }
 }

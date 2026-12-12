@@ -1,0 +1,91 @@
+@App
+name = Firefly Tap
+type = REST
+
+@Frontend
+type = rune-web
+page = meadow
+
+@Page/meadow
+style = meadow
+logic = meadow
+view:
+    main:
+        h1 "Firefly Tap"
+        p role=status "{message}"
+        button type=button click=start "New round"
+        div .meadow:
+            if playing:
+                button .firefly type=button click=catch style="left: {x}%; top: {y}%; background: {glow}" aria-label="Catch the firefly" "✦"
+
+@Style/meadow
+rules:
+    body:
+        margin = 0
+        padding = 12px
+        font-family = system-ui
+        color = #edf2ce
+        background = #132528
+    h1:
+        margin = 0
+    button:
+        min-height = 44px
+        padding = 0 0.85rem
+        border = 0
+        border-radius = 9px
+        font = inherit
+        cursor = pointer
+    .meadow:
+        position = relative
+        height = 174px
+        margin-top = 10px
+        border-radius = 12px
+        background = linear-gradient(#243950, #294b3a)
+    .firefly:
+        position = absolute
+        transform = translate(-50%, -50%)
+        width = 44px
+        padding = 0
+        color = #192c30
+
+@Sound/twinkle
+wave = triangle
+freq = 620 -> 920
+duration = 90ms
+volume = 0.16
+
+@Logic/meadow
+timer = tick 100ms
+state:
+    round_ticks = 100
+    glow = "#ffdf70"
+    x = 30
+    y = 40
+    left = 0
+    score = 0
+    playing = false
+    message = "Catch as many fireflies as you can."
+action start:
+    score = 0
+    left = round_ticks
+    x = 30
+    y = 40
+    playing = true
+    call show_clock
+action catch:
+    stop when playing == false
+    score += 1
+    x = 15 + (score * 31) % 71
+    y = 22 + (score * 23) % 57
+    sound "twinkle"
+    call show_clock
+action tick:
+    stop when playing == false
+    left -= 1
+    if left == 0:
+        playing = false
+        message = "Round over. You caught " + score + "."
+    else:
+        call show_clock
+action show_clock:
+    message = "Caught " + score + " · " + ceil(left / 10) + " seconds left"

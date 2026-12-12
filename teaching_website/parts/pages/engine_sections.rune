@@ -1,0 +1,346 @@
+@Component/EngineDocumentation
+props: [docs]
+view:
+    a .content-link href="{i18n.Common.base_path}{docs}" "%i18n.EngineSectionGuide.docs%"
+
+@Component/EngineSectionGuidePage
+props: [title, overview, details, exercise, excerpt, docs, source]
+view:
+    article .page .application-guide .engine-lessons:
+        section .card .engine-lesson:
+            LearnLink route=game-engines label="{i18n.LearnPaths.engines_title}"
+            h1 "{title}"
+            p .lead "{overview}"
+            h2 "%i18n.EngineSectionGuide.excerpt%"
+            pre:
+                code .code-block .language-rune "{excerpt}"
+            p "{details}"
+            h2 "%i18n.EngineLessons.exercise%"
+            p "{exercise}"
+            div .learn-path-links:
+                EngineDocumentation docs="{docs}"
+                a .content-link href="https://github.com/davethomas11/vectrune/blob/main/{source}" "%i18n.EngineSectionGuide.source%"
+
+@Component/EngineSectionApp
+view:
+    EngineSectionGuidePage title="@App" overview="{i18n.EngineSectionGuide.app_overview}" details="{i18n.EngineSectionGuide.app_details}" exercise="{i18n.EngineSectionGuide.app_exercise}" excerpt="{raw ../../content/game-engines/sections/app.rune}" docs="docs/library/declarations/#app" source="examples/games/monster_city/monster_city.rune"
+
+@Component/EngineSectionFrontend
+view:
+    EngineSectionGuidePage title="@Frontend" overview="{i18n.EngineSectionGuide.frontend_overview}" details="{i18n.EngineSectionGuide.frontend_details}" exercise="{i18n.EngineSectionGuide.frontend_exercise}" excerpt="{raw ../../content/game-engines/sections/frontend.rune}" docs="docs/library/declarations/#frontend" source="examples/games/space_invaders/space_invaders.rune"
+
+@Component/EngineSectionPage
+view:
+    EngineSectionGuidePage title="@Page" overview="{i18n.EngineSectionGuide.page_overview}" details="{i18n.EngineSectionGuide.page_details}" exercise="{i18n.EngineSectionGuide.page_exercise}" excerpt="{raw ../../content/game-engines/sections/page.rune}" docs="docs/library/declarations/#page" source="examples/rune-web/guide/forms.rune"
+
+@Component/EngineSectionComponent
+view:
+    EngineSectionGuidePage title="@Component" overview="{i18n.EngineSectionGuide.component_overview}" details="{i18n.EngineSectionGuide.component_details}" exercise="{i18n.EngineSectionGuide.component_exercise}" excerpt="{raw ../../content/game-engines/sections/component.rune}" docs="docs/library/declarations/#component" source="examples/rune-web/guide/components.rune"
+
+@Component/EngineSectionLogic
+view:
+    EngineSectionGuidePage title="@Logic" overview="{i18n.EngineSectionGuide.logic_overview}" details="{i18n.EngineSectionGuide.logic_details}" exercise="{i18n.EngineSectionGuide.logic_exercise}" excerpt="{raw ../../content/game-engines/sections/logic.rune}" docs="docs/library/declarations/#logic" source="examples/games/space_invaders/parts/logic.rune"
+
+@Component/EngineSectionStyle
+view:
+    EngineSectionGuidePage title="@Style" overview="{i18n.EngineSectionGuide.style_overview}" details="{i18n.EngineSectionGuide.style_details}" exercise="{i18n.EngineSectionGuide.style_exercise}" excerpt="{raw ../../content/game-engines/sections/style.rune}" docs="docs/library/declarations/#style" source="examples/rune-web/guide/parts/style.rune"
+
+@Component/EngineSectionNavigator
+view:
+    EngineSectionGuidePage title="@Navigator" overview="{i18n.EngineSectionGuide.navigator_overview}" details="{i18n.EngineSectionGuide.navigator_details}" exercise="{i18n.EngineSectionGuide.navigator_exercise}" excerpt="{raw ../../content/game-engines/sections/navigator.rune}" docs="docs/library/declarations/#navigator" source="teaching_website/parts/components/layout.rune"
+
+@Component/EngineSectionI18N
+view:
+    EngineSectionGuidePage title="@I18N" overview="{i18n.EngineSectionGuide.i18n_overview}" details="{i18n.EngineSectionGuide.i18n_details}" exercise="{i18n.EngineSectionGuide.i18n_exercise}" excerpt="{raw ../../content/game-engines/sections/i18n.rune}" docs="docs/library/declarations/#i18n" source="examples/rune-web/i18n_demo.rune"
+
+@Component/EngineSectionScene
+view:
+    EngineSectionGuidePage title="@Scene" overview="{i18n.EngineSectionGuide.scene_overview}" details="{i18n.EngineSectionGuide.scene_details}" exercise="{i18n.EngineSectionGuide.scene_exercise}" excerpt="{raw ../../content/game-engines/sections/scene.rune}" docs="docs/library/games/#scene" source="examples/games/star_viper/star_viper.rune"
+
+@Component/EngineSectionControls
+view:
+    EngineSectionGuidePage title="@Controls" overview="{i18n.EngineSectionGuide.controls_overview}" details="{i18n.EngineSectionGuide.controls_details}" exercise="{i18n.EngineSectionGuide.controls_exercise}" excerpt="{raw ../../content/game-engines/sections/controls.rune}" docs="docs/library/games/#controls" source="examples/games/star_viper/controls.rune"
+
+@Component/EngineSectionPalette
+view:
+    EngineSectionGuidePage title="@Palette" overview="{i18n.EngineSectionGuide.palette_overview}" details="{i18n.EngineSectionGuide.palette_details}" exercise="{i18n.EngineSectionGuide.palette_exercise}" excerpt="{raw ../../content/game-engines/sections/palette.rune}" docs="docs/library/games/#palette" source="examples/games/marble_run/models.rune"
+
+@Component/EngineSectionSprite
+view:
+    EngineSectionGuidePage title="@Sprite" overview="{i18n.EngineSectionGuide.sprite_overview}" details="{i18n.EngineSectionGuide.sprite_details}" exercise="{i18n.EngineSectionGuide.sprite_exercise}" excerpt="{raw ../../content/game-engines/sections/sprite.rune}" docs="docs/library/games/#sprite" source="examples/games/star_viper/sprites.rune"
+
+@Component/EngineSectionAnimation
+view:
+    EngineSectionGuidePage title="@Animation" overview="{i18n.EngineSectionGuide.animation_overview}" details="{i18n.EngineSectionGuide.animation_details}" exercise="{i18n.EngineSectionGuide.animation_exercise}" excerpt="{raw ../../content/game-engines/sections/animation.rune}" docs="docs/library/games/#animation" source="examples/games/star_viper/star_viper.rune"
+
+@Component/EngineSectionDefs
+view:
+    EngineSectionGuidePage title="@Defs" overview="{i18n.EngineSectionGuide.defs_overview}" details="{i18n.EngineSectionGuide.defs_details}" exercise="{i18n.EngineSectionGuide.defs_exercise}" excerpt="{raw ../../content/game-engines/sections/defs.rune}" docs="docs/library/games/#sprite2d-defs" source="examples/games/evergreen/blue_armor.rune"
+
+@Component/EngineSectionCutscene
+view:
+    EngineSectionGuidePage title="@Cutscene" overview="{i18n.EngineSectionGuide.cutscene_overview}" details="{i18n.EngineSectionGuide.cutscene_details}" exercise="{i18n.EngineSectionGuide.cutscene_exercise}" excerpt="{raw ../../content/game-engines/sections/cutscene.rune}" docs="docs/library/games/#sprite2d-cutscene" source="examples/games/star_viper/cutscenes.rune"
+
+@Component/EngineSectionMap
+view:
+    EngineSectionGuidePage title="@Map" overview="{i18n.EngineSectionGuide.map_overview}" details="{i18n.EngineSectionGuide.map_details}" exercise="{i18n.EngineSectionGuide.map_exercise}" excerpt="{raw ../../content/game-engines/sections/map.rune}" docs="docs/library/games/#map" source="examples/games/marble_run/marble_run.rune"
+
+@Component/EngineSectionSideMap
+view:
+    EngineSectionGuidePage title="@SideMap" overview="{i18n.EngineSectionGuide.side_map_overview}" details="{i18n.EngineSectionGuide.side_map_details}" exercise="{i18n.EngineSectionGuide.side_map_exercise}" excerpt="{raw ../../content/game-engines/sections/side-map.rune}" docs="docs/library/games/#side-map" source="examples/games/neon_circuit/levels/01_volt.rune"
+
+@Component/EngineSectionTexture
+view:
+    EngineSectionGuidePage title="@Texture" overview="{i18n.EngineSectionGuide.texture_overview}" details="{i18n.EngineSectionGuide.texture_details}" exercise="{i18n.EngineSectionGuide.texture_exercise}" excerpt="{raw ../../content/game-engines/sections/texture.rune}" docs="docs/library/games/#texture" source="examples/games/vect_breach/assets.rune"
+
+@Component/EngineSectionModel
+view:
+    EngineSectionGuidePage title="@Model" overview="{i18n.EngineSectionGuide.model_overview}" details="{i18n.EngineSectionGuide.model_details}" exercise="{i18n.EngineSectionGuide.model_exercise}" excerpt="{raw ../../content/game-engines/sections/model.rune}" docs="docs/library/games/#model" source="examples/games/marble_run/models.rune"
+
+@Component/EngineSectionCamera
+view:
+    EngineSectionGuidePage title="@Camera" overview="{i18n.EngineSectionGuide.camera_overview}" details="{i18n.EngineSectionGuide.camera_details}" exercise="{i18n.EngineSectionGuide.camera_exercise}" excerpt="{raw ../../content/game-engines/sections/camera.rune}" docs="docs/library/games/#camera" source="examples/games/marble_run/title.rune"
+
+@Component/EngineSectionPerspective
+view:
+    EngineSectionGuidePage title="@Perspective" overview="{i18n.EngineSectionGuide.perspective_overview}" details="{i18n.EngineSectionGuide.perspective_details}" exercise="{i18n.EngineSectionGuide.perspective_exercise}" excerpt="{raw ../../content/game-engines/sections/perspective.rune}" docs="docs/library/games/#perspective" source="examples/games/marble_run/title.rune"
+
+@Component/EngineSectionTV
+view:
+    EngineSectionGuidePage title="@TV" overview="{i18n.EngineSectionGuide.tv_overview}" details="{i18n.EngineSectionGuide.tv_details}" exercise="{i18n.EngineSectionGuide.tv_exercise}" excerpt="{raw ../../content/game-engines/sections/tv.rune}" docs="docs/library/games/#pixel3d-tv-profile" source="examples/games/yule_log/yule_log.rune"
+
+@Component/EngineSectionAsciiAnimator
+view:
+    EngineSectionGuidePage title="@AsciiAnimator" overview="{i18n.EngineSectionGuide.ascii_animator_overview}" details="{i18n.EngineSectionGuide.ascii_animator_details}" exercise="{i18n.EngineSectionGuide.ascii_animator_exercise}" excerpt="{raw ../../content/game-engines/sections/ascii-animator.rune}" docs="docs/library/declarations/#ascii-animator" source="examples/ascii/starfield.rune"
+
+@Component/EngineSectionAsciiSprite
+view:
+    EngineSectionGuidePage title="@AsciiSprite" overview="{i18n.EngineSectionGuide.ascii_sprite_overview}" details="{i18n.EngineSectionGuide.ascii_sprite_details}" exercise="{i18n.EngineSectionGuide.ascii_sprite_exercise}" excerpt="{raw ../../content/game-engines/sections/ascii-sprite.rune}" docs="docs/library/declarations/#ascii-sprite" source="examples/ascii/aquarium.rune"
+
+@Component/EngineSectionAscii3D
+view:
+    EngineSectionGuidePage title="@Ascii3D" overview="{i18n.EngineSectionGuide.ascii3d_overview}" details="{i18n.EngineSectionGuide.ascii3d_details}" exercise="{i18n.EngineSectionGuide.ascii3d_exercise}" excerpt="{raw ../../content/game-engines/sections/ascii3d.rune}" docs="docs/library/declarations/#ascii3d" source="examples/ascii/halls.rune"
+
+@Component/EngineSectionAsciiTone
+view:
+    EngineSectionGuidePage title="@AsciiTone" overview="{i18n.EngineSectionGuide.ascii_tone_overview}" details="{i18n.EngineSectionGuide.ascii_tone_details}" exercise="{i18n.EngineSectionGuide.ascii_tone_exercise}" excerpt="{raw ../../content/game-engines/sections/ascii-tone.rune}" docs="docs/library/declarations/#ascii-tone" source="teaching_website/content/audio/ascii.rune"
+
+@Component/EngineSectionAsciiMusic
+view:
+    EngineSectionGuidePage title="@AsciiMusic" overview="{i18n.EngineSectionGuide.ascii_music_overview}" details="{i18n.EngineSectionGuide.ascii_music_details}" exercise="{i18n.EngineSectionGuide.ascii_music_exercise}" excerpt="{raw ../../content/game-engines/sections/ascii-music.rune}" docs="docs/library/declarations/#ascii-music" source="teaching_website/content/audio/ascii.rune"
+
+@Component/EngineSectionSound
+view:
+    EngineSectionGuidePage title="@Sound" overview="{i18n.EngineSectionGuide.sound_overview}" details="{i18n.EngineSectionGuide.sound_details}" exercise="{i18n.EngineSectionGuide.sound_exercise}" excerpt="{raw ../../content/game-engines/sections/sound.rune}" docs="docs/library/games/#sound" source="teaching_website/content/audio/cue.rune"
+
+@Component/EngineSectionMusic
+view:
+    EngineSectionGuidePage title="@Music" overview="{i18n.EngineSectionGuide.music_overview}" details="{i18n.EngineSectionGuide.music_details}" exercise="{i18n.EngineSectionGuide.music_exercise}" excerpt="{raw ../../content/game-engines/sections/music.rune}" docs="docs/library/games/#music" source="teaching_website/content/audio/score.rune"
+
+@Component/EngineSectionVoice
+view:
+    EngineSectionGuidePage title="@Voice" overview="{i18n.EngineSectionGuide.voice_overview}" details="{i18n.EngineSectionGuide.voice_details}" exercise="{i18n.EngineSectionGuide.voice_exercise}" excerpt="{raw ../../content/game-engines/sections/voice.rune}" docs="docs/library/declarations/#voice" source="teaching_website/content/audio/score.rune"
+
+@Component/EngineSectionKit
+view:
+    EngineSectionGuidePage title="@Kit" overview="{i18n.EngineSectionGuide.kit_overview}" details="{i18n.EngineSectionGuide.kit_details}" exercise="{i18n.EngineSectionGuide.kit_exercise}" excerpt="{raw ../../content/game-engines/sections/kit.rune}" docs="docs/library/declarations/#kit" source="teaching_website/content/audio/score.rune"
+
+@Component/EngineSectionPercussion
+view:
+    EngineSectionGuidePage title="@Percussion" overview="{i18n.EngineSectionGuide.percussion_overview}" details="{i18n.EngineSectionGuide.percussion_details}" exercise="{i18n.EngineSectionGuide.percussion_exercise}" excerpt="{raw ../../content/game-engines/sections/percussion.rune}" docs="docs/library/declarations/#percussion-pattern" source="teaching_website/content/audio/score.rune"
+
+@Component/EngineSectionAudioEffects
+view:
+    EngineSectionGuidePage title="@AudioEffects" overview="{i18n.EngineSectionGuide.audio_effects_overview}" details="{i18n.EngineSectionGuide.audio_effects_details}" exercise="{i18n.EngineSectionGuide.audio_effects_exercise}" excerpt="{raw ../../content/game-engines/sections/audio-effects.rune}" docs="docs/library/declarations/#audio-effects" source="teaching_website/content/audio/score.rune"
+
+@Component/EngineSectionModule
+view:
+    EngineSectionGuidePage title="@Module" overview="{i18n.EngineSectionGuide.module_overview}" details="{i18n.EngineSectionGuide.module_details}" exercise="{i18n.EngineSectionGuide.module_exercise}" excerpt="{raw ../../content/game-engines/sections/module.rune}" docs="docs/library/declarations/#logic-module" source="examples/games/idle_aquarium/care.rune"
+
+@Component/EngineSectionType
+view:
+    EngineSectionGuidePage title="@Type" overview="{i18n.EngineSectionGuide.type_overview}" details="{i18n.EngineSectionGuide.type_details}" exercise="{i18n.EngineSectionGuide.type_exercise}" excerpt="{raw ../../content/game-engines/sections/type.rune}" docs="docs/library/declarations/#logic-entity-type" source="examples/games/idle_aquarium/care.rune"
+
+@Component/EngineSectionTest
+view:
+    EngineSectionGuidePage title="@Test" overview="{i18n.EngineSectionGuide.test_overview}" details="{i18n.EngineSectionGuide.test_details}" exercise="{i18n.EngineSectionGuide.test_exercise}" excerpt="{raw ../../content/game-engines/sections/test.rune}" docs="docs/library/testing/#test" source="examples/games/marble_run/marble.logic.test.rune"
+
+@Component/EngineSectionPartition
+view:
+    EngineSectionGuidePage title="@Partition" overview="{i18n.EngineSectionGuide.partition_overview}" details="{i18n.EngineSectionGuide.partition_details}" exercise="{i18n.EngineSectionGuide.partition_exercise}" excerpt="{raw ../../content/game-engines/sections/partition.rune}" docs="docs/library/declarations/#partition" source="examples/games/eldoria/eldoria.rune"
+
+@Component/EngineSectionPartial
+view:
+    EngineSectionGuidePage title="@Partial" overview="{i18n.EngineSectionGuide.partial_overview}" details="{i18n.EngineSectionGuide.partial_details}" exercise="{i18n.EngineSectionGuide.partial_exercise}" excerpt="{raw ../../content/game-engines/sections/partial.rune}" docs="docs/library/declarations/#partial" source="examples/games/eldoria/cutscene_art.rune"
+
+@Component/EngineSectionMemory
+view:
+    EngineSectionGuidePage title="@Memory" overview="{i18n.EngineSectionGuide.memory_overview}" details="{i18n.EngineSectionGuide.memory_details}" exercise="{i18n.EngineSectionGuide.memory_exercise}" excerpt="{raw ../../content/game-engines/sections/memory.rune}" docs="docs/library/declarations/#memory" source="examples/games/worm_game/worm_game.rune"
+
+@Component/EngineSectionSchema
+view:
+    EngineSectionGuidePage title="@Schema" overview="{i18n.EngineSectionGuide.schema_overview}" details="{i18n.EngineSectionGuide.schema_details}" exercise="{i18n.EngineSectionGuide.schema_exercise}" excerpt="{raw ../../content/game-engines/sections/schema.rune}" docs="docs/library/declarations/#schema" source="examples/games/retro_game.rune"
+
+@Component/EngineSectionWebsocket
+view:
+    EngineSectionGuidePage title="@Websocket" overview="{i18n.EngineSectionGuide.websocket_overview}" details="{i18n.EngineSectionGuide.websocket_details}" exercise="{i18n.EngineSectionGuide.websocket_exercise}" excerpt="{raw ../../content/game-engines/sections/websocket.rune}" docs="docs/library/declarations/#websocket" source="examples/games/worm_game/worm_game.rune"
+
+@Component/EngineSectionEvent
+view:
+    EngineSectionGuidePage title="@Event" overview="{i18n.EngineSectionGuide.event_overview}" details="{i18n.EngineSectionGuide.event_details}" exercise="{i18n.EngineSectionGuide.event_exercise}" excerpt="{raw ../../content/game-engines/sections/event.rune}" docs="docs/library/declarations/#event" source="examples/games/worm_game/worm_game.rune"
+
+@Component/EngineSectionAtlas
+view:
+    EngineSectionGuidePage title="@Atlas" overview="{i18n.EngineSectionGuide.atlas_overview}" details="{i18n.EngineSectionGuide.atlas_details}" exercise="{i18n.EngineSectionGuide.atlas_exercise}" excerpt="{raw ../../content/game-engines/sections/atlas.rune}" docs="docs/library/games/#sprite2d-atlas" source="knowledge/runtime/sprite2d.md#assets"
+
+@Component/EngineSectionLink
+props: [route, label]
+view:
+    li:
+        a .engine-section-link href="{i18n.Common.base_path}{route}/" data-route-link=true click="navigate('{route}')" "{label}"
+
+@Component/EngineSectionIndex
+props: [engine]
+view:
+    nav .engine-section-index id=sections aria-labelledby=engine-sections-title:
+        h2 #engine-sections-title "%i18n.EngineSectionGuide.index%"
+        match engine:
+            "rune-web" -> EngineIndexRuneWeb
+            "pixel-2d" -> EngineIndexPixel2D
+            "sprite2d" -> EngineIndexSprite2D
+            "pixel-3d" -> EngineIndexPixel3D
+            "ascii-animator" -> EngineIndexAsciiAnimator
+            "ascii3d" -> EngineIndexAscii3D
+
+@Component/EngineIndexRuneWeb
+view:
+    ul .engine-section-links:
+        EngineSectionLink route=game-engines/sections/app label="@App"
+        EngineSectionLink route=game-engines/sections/frontend label="@Frontend"
+        EngineSectionLink route=game-engines/sections/page label="@Page"
+        EngineSectionLink route=game-engines/sections/component label="@Component"
+        EngineSectionLink route=game-engines/sections/logic label="@Logic"
+        EngineSectionLink route=game-engines/sections/style label="@Style"
+        EngineSectionLink route=game-engines/sections/navigator label="@Navigator"
+        EngineSectionLink route=game-engines/sections/i18n label="@I18N"
+        EngineSectionLink route=game-engines/sections/sound label="@Sound"
+        EngineSectionLink route=game-engines/sections/music label="@Music"
+        EngineSectionLink route=game-engines/sections/voice label="@Voice"
+        EngineSectionLink route=game-engines/sections/percussion label="@Percussion"
+        EngineSectionLink route=game-engines/sections/kit label="@Kit"
+        EngineSectionLink route=game-engines/sections/audio-effects label="@AudioEffects"
+        EngineSectionLink route=game-engines/sections/test label="@Test"
+        EngineSectionLink route=game-engines/sections/partition label="@Partition"
+        EngineSectionLink route=game-engines/sections/partial label="@Partial"
+        EngineSectionLink route=game-engines/sections/memory label="@Memory"
+        EngineSectionLink route=game-engines/sections/schema label="@Schema"
+        EngineSectionLink route=game-engines/sections/websocket label="@Websocket"
+        EngineSectionLink route=game-engines/sections/event label="@Event"
+    p .engine-section-reference:
+        EngineDocumentation docs="docs/library/declarations/#frontend"
+
+@Component/EngineIndexPixel2D
+view:
+    ul .engine-section-links:
+        EngineSectionLink route=game-engines/sections/app label="@App"
+        EngineSectionLink route=game-engines/sections/scene label="@Scene"
+        EngineSectionLink route=game-engines/sections/controls label="@Controls"
+        EngineSectionLink route=game-engines/sections/logic label="@Logic"
+        EngineSectionLink route=game-engines/sections/palette label="@Palette"
+        EngineSectionLink route=game-engines/sections/sprite label="@Sprite"
+        EngineSectionLink route=game-engines/sections/animation label="@Animation"
+        EngineSectionLink route=game-engines/sections/page label="@Page"
+        EngineSectionLink route=game-engines/sections/style label="@Style"
+        EngineSectionLink route=game-engines/sections/sound label="@Sound"
+        EngineSectionLink route=game-engines/sections/music label="@Music"
+        EngineSectionLink route=game-engines/sections/voice label="@Voice"
+        EngineSectionLink route=game-engines/sections/percussion label="@Percussion"
+        EngineSectionLink route=game-engines/sections/kit label="@Kit"
+        EngineSectionLink route=game-engines/sections/audio-effects label="@AudioEffects"
+        EngineSectionLink route=game-engines/sections/test label="@Test"
+    p .engine-section-reference:
+        EngineDocumentation docs="docs/library/games/#scene"
+
+@Component/EngineIndexSprite2D
+view:
+    ul .engine-section-links:
+        EngineSectionLink route=game-engines/sections/app label="@App"
+        EngineSectionLink route=game-engines/sections/scene label="@Scene"
+        EngineSectionLink route=game-engines/sections/controls label="@Controls"
+        EngineSectionLink route=game-engines/sections/logic label="@Logic"
+        EngineSectionLink route=game-engines/sections/defs label="@Defs"
+        EngineSectionLink route=game-engines/sections/atlas label="@Atlas"
+        EngineSectionLink route=game-engines/sections/sprite label="@Sprite"
+        EngineSectionLink route=game-engines/sections/animation label="@Animation"
+        EngineSectionLink route=game-engines/sections/cutscene label="@Cutscene"
+        EngineSectionLink route=game-engines/sections/page label="@Page"
+        EngineSectionLink route=game-engines/sections/style label="@Style"
+        EngineSectionLink route=game-engines/sections/sound label="@Sound"
+        EngineSectionLink route=game-engines/sections/music label="@Music"
+        EngineSectionLink route=game-engines/sections/voice label="@Voice"
+        EngineSectionLink route=game-engines/sections/percussion label="@Percussion"
+        EngineSectionLink route=game-engines/sections/kit label="@Kit"
+        EngineSectionLink route=game-engines/sections/audio-effects label="@AudioEffects"
+        EngineSectionLink route=game-engines/sections/test label="@Test"
+        EngineSectionLink route=game-engines/sections/partition label="@Partition"
+        EngineSectionLink route=game-engines/sections/partial label="@Partial"
+    p .engine-section-reference:
+        EngineDocumentation docs="docs/library/games/#sprite2d-app-type"
+
+@Component/EngineIndexPixel3D
+view:
+    ul .engine-section-links:
+        EngineSectionLink route=game-engines/sections/app label="@App"
+        EngineSectionLink route=game-engines/sections/scene label="@Scene"
+        EngineSectionLink route=game-engines/sections/controls label="@Controls"
+        EngineSectionLink route=game-engines/sections/logic label="@Logic"
+        EngineSectionLink route=game-engines/sections/map label="@Map"
+        EngineSectionLink route=game-engines/sections/side-map label="@SideMap"
+        EngineSectionLink route=game-engines/sections/palette label="@Palette"
+        EngineSectionLink route=game-engines/sections/texture label="@Texture"
+        EngineSectionLink route=game-engines/sections/sprite label="@Sprite"
+        EngineSectionLink route=game-engines/sections/model label="@Model"
+        EngineSectionLink route=game-engines/sections/animation label="@Animation"
+        EngineSectionLink route=game-engines/sections/perspective label="@Perspective"
+        EngineSectionLink route=game-engines/sections/camera label="@Camera"
+        EngineSectionLink route=game-engines/sections/tv label="@TV"
+        EngineSectionLink route=game-engines/sections/page label="@Page"
+        EngineSectionLink route=game-engines/sections/style label="@Style"
+        EngineSectionLink route=game-engines/sections/sound label="@Sound"
+        EngineSectionLink route=game-engines/sections/music label="@Music"
+        EngineSectionLink route=game-engines/sections/voice label="@Voice"
+        EngineSectionLink route=game-engines/sections/percussion label="@Percussion"
+        EngineSectionLink route=game-engines/sections/kit label="@Kit"
+        EngineSectionLink route=game-engines/sections/audio-effects label="@AudioEffects"
+        EngineSectionLink route=game-engines/sections/module label="@Module"
+        EngineSectionLink route=game-engines/sections/type label="@Type"
+        EngineSectionLink route=game-engines/sections/test label="@Test"
+    p .engine-section-reference:
+        EngineDocumentation docs="docs/library/games/#map"
+
+@Component/EngineIndexAsciiAnimator
+view:
+    ul .engine-section-links:
+        EngineSectionLink route=game-engines/sections/app label="@App"
+        EngineSectionLink route=game-engines/sections/ascii-animator label="@AsciiAnimator"
+        EngineSectionLink route=game-engines/sections/logic label="@Logic"
+        EngineSectionLink route=game-engines/sections/ascii-sprite label="@AsciiSprite"
+        EngineSectionLink route=game-engines/sections/ascii-tone label="@AsciiTone"
+        EngineSectionLink route=game-engines/sections/ascii-music label="@AsciiMusic"
+        EngineSectionLink route=game-engines/sections/voice label="@Voice"
+    p .engine-section-reference:
+        EngineDocumentation docs="docs/ascii-animator/"
+
+@Component/EngineIndexAscii3D
+view:
+    ul .engine-section-links:
+        EngineSectionLink route=game-engines/sections/app label="@App"
+        EngineSectionLink route=game-engines/sections/ascii-animator label="@AsciiAnimator"
+        EngineSectionLink route=game-engines/sections/ascii3d label="@Ascii3D"
+        EngineSectionLink route=game-engines/sections/ascii-sprite label="@AsciiSprite"
+        EngineSectionLink route=game-engines/sections/logic label="@Logic"
+        EngineSectionLink route=game-engines/sections/ascii-tone label="@AsciiTone"
+        EngineSectionLink route=game-engines/sections/ascii-music label="@AsciiMusic"
+        EngineSectionLink route=game-engines/sections/voice label="@Voice"
+    p .engine-section-reference:
+        EngineDocumentation docs="docs/ascii-animator/#add-an-ascii3d-layer-to-the-canvas"

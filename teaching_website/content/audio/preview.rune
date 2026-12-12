@@ -1,0 +1,50 @@
+import "score.rune"
+import "cue.rune"
+
+@App
+name = Music and sound example
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = audio
+
+@Page/audio
+logic = audio
+style = audio
+view:
+    main:
+        button type=button click=play "Play the score"
+        button type=button click=cue "Play the cue"
+        button type=button click=stop "Stop"
+
+@Logic/audio
+action play:
+    music.play "study"
+action cue:
+    sound "confirm"
+action stop:
+    music.stop
+
+@Style/audio
+rules:
+    body:
+        margin = 0
+        background = #edf4ef
+        color = #15363d
+        font-family = system-ui
+    main:
+        display = flex
+        flex-wrap = wrap
+        gap = 0.6rem
+        padding = 1rem
+    button:
+        min-height = 44px
+        border = 1px solid #416463
+        border-radius = 8px
+        padding = 0.5rem 0.85rem
+        font = inherit
+        color = inherit
+        background = white
+        cursor = pointer

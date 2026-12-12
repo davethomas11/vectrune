@@ -1,0 +1,8 @@
+@App
+type = ascii-animator
+scene = warp
+
+@AsciiAnimator/warp
+size = [72, 22]
+fps = 24
+logic = warp

@@ -1,11 +1,18 @@
 @Component/RestGetPage
 view:
-    div .page:
+    div .page .lesson-prose:
         div .section-heading:
             p .eyebrow "%i18n.Nav.rest%"
             h1 "%i18n.Tutorial.get_title%"
             p "%i18n.Tutorial.get_intro%"
             p .document-note "%i18n.Tutorial.get_try%"
+
+        section .card .rest-lesson-flow:
+            h2 "%i18n.RestGuide.flow_title%"
+            p "%i18n.RestGuide.get_trace%"
+            h2 "%i18n.RestGuide.change_title%"
+            p "%i18n.RestGuide.get_change%"
+            a .content-link href="{i18n.Common.base_path}docs/rest/" "%i18n.RestGuide.reference%"
 
         SandboxSection code="{raw examples/rest_api_get_example.rune}" show_output=true
         LearnNext route=rest_post label="{i18n.Tutorial.post_title}"

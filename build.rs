@@ -1,3 +1,4 @@
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::process::Command;
 
@@ -43,4 +44,18 @@ fn main() {
             }
         }
     }
+
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {
+        for (name, file) in [
+            ("RUNE_WEB_HASH", "rune-runtime.js"),
+            ("RUNE_PIXEL_HASH", "rune-pixel.js"),
+            ("RUNE_SPRITE2D_HASH", "rune-sprite2d.js"),
+            ("RUNE_PIXEL3D_HASH", "rune-pixel-3d.js"),
+            ("RUNE_ASCII_HASH", "rune-ascii-browser.js"),
+        ] {
+            let bytes = std::fs::read(runtime_dir.join("dist").join(file)).unwrap();
+            println!("cargo:rustc-env={name}={:x}", Sha256::digest(bytes));
+        }
+    }
+
 }

@@ -84,13 +84,6 @@ export interface Pixel3DConfig {
   things?: string[]; // state paths to arrays of things
   tethers?: string[]; // state paths to individual tethers or arrays of tethers
   weapon?: string; // state path to weapon {sprite, bob, flash}
-  hud?: {
-    health?: string;
-    armor?: string;
-    ammo?: string;
-    score?: string;
-    face?: string;
-  };
   keys?: Record<string, string>;
   mouseLook?: boolean;
   commands?: Record<string, string>;
@@ -504,17 +497,9 @@ export class Pixel3DEngine {
     weapon?: ViewmodelWeapon;
     flash: number;
     status: string;
-    health: number;
-    ammo: number;
-    score: number;
-    kills: number;
-    level: number;
+    level?: number;
     level_map?: string;
-    level_title?: string;
-    story_title?: string;
-    story_body?: string;
     message?: string;
-    switch_activated?: boolean;
     wall_overrides: WallOverride[];
     time: number;
     presentation?: Presentation;
@@ -606,19 +591,11 @@ export class Pixel3DEngine {
     // 4. Resolve flash / damage tint
     const flash = Number(state.flash || 0);
 
-    // 5. Game status and stats
+    // 5. Game presentation and active map
     const status = String(state.status || 'ready');
-    const health = Number(state.health ?? 100);
-    const ammo = Number(state.ammo ?? 24);
-    const score = Number(state.score ?? 0);
-    const kills = Number(state.kills ?? 0);
-    const level = Number(state.level ?? 1);
+    const level = state.level === undefined ? undefined : Number(state.level);
     const level_map = state.level_map ? String(state.level_map) : undefined;
-    const level_title = state.level_title ? String(state.level_title) : undefined;
-    const story_title = state.story_title ? String(state.story_title) : undefined;
-    const story_body = state.story_body ? String(state.story_body) : undefined;
     const message = state.message ? String(state.message) : undefined;
-    const switch_activated = Boolean(state.switch_activated);
 
     const lights = titleScene ? titleScene.lights : this.config.lights;
     return {
@@ -631,17 +608,9 @@ export class Pixel3DEngine {
       weapon: titleScene ? undefined : weapon,
       flash: titleScene ? 0 : flash,
       status,
-      health,
-      ammo,
-      score,
-      kills,
       level,
       level_map,
-      level_title,
-      story_title,
-      story_body,
       message,
-      switch_activated,
       ui: this.paused && this.config.pauseUi && status === 'playing'
         ? validateHud(state[this.config.pauseUi], this.config.sprites)
         : this.config.ui ? validateHud(state[this.config.ui], this.config.sprites) : undefined,
@@ -674,17 +643,7 @@ export class Pixel3DEngine {
       titleScene: stats.title_scene,
       presentationTime: stats.presentation_time,
       status: stats.status,
-      heading: stats.camera.angle,
-      health: stats.health,
-      ammo: stats.ammo,
-      score: stats.score,
-      kills: stats.kills,
-      level: stats.level,
-      levelTitle: stats.level_title,
-      storyTitle: stats.story_title,
-      storyBody: stats.story_body,
       message: stats.message,
-      switchActivated: stats.switch_activated,
       ui,
       paused: stats.paused,
       presentation: stats.presentation,

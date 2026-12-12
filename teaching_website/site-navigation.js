@@ -9,6 +9,47 @@
     const base = (document.querySelector('meta[name="rune-base-path"]')?.content || '').replace(/\/$/, '');
     history.scrollRestoration = 'manual';
 
+    // Measure the embedded document, so a wrapped row of controls expands the
+    // teaching page instead of adding a second scroll area inside it.
+    const demoFrameSelector = '.ascii-demo iframe, iframe[data-practice-frame]';
+    const demoFrames = new Map();
+    let practiceEditorRequested = false;
+    function loadPracticeEditor() {
+      const editor = root.querySelector('[data-practice-editor]');
+      if (practiceEditorRequested || !editor) return;
+      practiceEditorRequested = true;
+      import('./practice-editor.js?v=4').catch(() => {
+        practiceEditorRequested = false;
+        const status = editor.querySelector('[data-practice-status]');
+        status.textContent = status.dataset.unavailable;
+      });
+    }
+    loadPracticeEditor();
+    function fitDemo(frame) {
+      const body = frame.contentDocument?.body;
+      const previous = demoFrames.get(frame);
+      if (!body) {
+        previous?.observer.disconnect();
+        demoFrames.delete(frame);
+        return;
+      }
+      if (previous?.body === body || !body.querySelector('main')) return;
+      previous?.observer.disconnect();
+      function resize() {
+        const height = `${Math.ceil(body.getBoundingClientRect().height) + 2}px`;
+        if (frame.style.height !== height) frame.style.height = height;
+      }
+      const observer = new ResizeObserver(resize);
+      observer.observe(body);
+      observer.observe(frame);
+      demoFrames.set(frame, { body, observer });
+      resize();
+    }
+    document.addEventListener('load', event => {
+      if (event.target.matches?.(demoFrameSelector)) fitDemo(event.target);
+    }, true);
+    root.querySelectorAll(demoFrameSelector).forEach(fitDemo);
+
     // The compiler leaves the initial route inline and describes the other
     // routes as LazyRoute nodes. Let Rune own state/history and chunk caching,
     // but defer the site's render until the selected route is available.
@@ -157,6 +198,14 @@
       savePosition();
     }
     function schedule() {
+      loadPracticeEditor();
+      for (const [frame, { observer }] of demoFrames) {
+        if (!frame.isConnected) {
+          observer.disconnect();
+          demoFrames.delete(frame);
+        }
+      }
+      root.querySelectorAll(demoFrameSelector).forEach(fitDemo);
       if (!queued) { queued = true; requestAnimationFrame(finish); }
     }
     document.addEventListener('click', event => {
@@ -220,7 +269,9 @@
       saving = true;
     }, { passive: true });
     window.addEventListener('pagehide', savePosition);
-    new MutationObserver(schedule).observe(root, { childList: true, subtree: true });
+    new MutationObserver(schedule).observe(root, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['data-section'],
+    });
     const route = window.runeWebApp?.state.activePage || 'home';
     if (history.state?.sitePosition) pending = { route, position: history.state.sitePosition, anchor: location.hash };
     else if (location.hash) pending = { route, anchor: location.hash };
