@@ -257,7 +257,7 @@ class TeachingBuildTests(unittest.TestCase):
             ],
             [
                 ('Rune-Web', ['games', 'vectworms']),
-                ('Pixel 2D', ['monster-city']),
+                ('Pixel 2D', ['monster-city', 'jetpack-post', 'tin-can-rodeo', 'tidepool-chef']),
                 ('Pixel 3D', [
                     'vect-breach', 'rune-crypt', 'skybound-2', 'starfall', 'marble-run',
                     'dog-walker', 'neon-circuit', 'glowtide-aquarium',
