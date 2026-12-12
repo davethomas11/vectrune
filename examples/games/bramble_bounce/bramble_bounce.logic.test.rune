@@ -104,7 +104,16 @@ action grantCoins:
 action lineUpLastTotem:
     remaining = 1
     totems = [
-        {"x": 176, "y": 80, "sprite": "totem/moss", "scale": 2, "hp": 1, "points": 40, "drops_gem": false, "visible": true}
+        {
+            "x": 176,
+            "y": 80,
+            "sprite": "totem/moss",
+            "scale": 2,
+            "hp": 1,
+            "points": 40,
+            "drops_gem": false,
+            "visible": true
+        }
     ]
     bumpers = []
     orb.launched = true

@@ -121,9 +121,7 @@ action renderStore:
         "subtitle": "COINS " + profile.coins,
         "cards": [],
         "note": "SELECT A MINER RIG TO BUY OR EQUIP",
-        "buttons": [
-            {"label": "BACK TO TITLE", "action": "openTitle"}
-        ]
+        "buttons": [{"label": "BACK TO TITLE", "action": "openTitle"}]
     }
     for skin in skins:
         owned = profile.owned.any(id => id == skin.id)
@@ -193,9 +191,39 @@ action generateDepth:
             {"x": 322, "y": 146, "sprite": "oil", "scale": 1, "alive": true}
         ]
         beetles = [
-            {"x": 88, "y": 98, "sprite": "beetle", "scale": 1, "vx": 1, "hp": 1, "stun": 0, "alive": true, "flip": false},
-            {"x": 264, "y": 146, "sprite": "beetle", "scale": 1, "vx": -1, "hp": 1, "stun": 0, "alive": true, "flip": true},
-            {"x": 152, "y": 178, "sprite": "beetle", "scale": 1, "vx": 1, "hp": 1, "stun": 0, "alive": true, "flip": false}
+            {
+                "x": 88,
+                "y": 98,
+                "sprite": "beetle",
+                "scale": 1,
+                "vx": 1,
+                "hp": 1,
+                "stun": 0,
+                "alive": true,
+                "flip": false
+            },
+            {
+                "x": 264,
+                "y": 146,
+                "sprite": "beetle",
+                "scale": 1,
+                "vx": -1,
+                "hp": 1,
+                "stun": 0,
+                "alive": true,
+                "flip": true
+            },
+            {
+                "x": 152,
+                "y": 178,
+                "sprite": "beetle",
+                "scale": 1,
+                "vx": 1,
+                "hp": 1,
+                "stun": 0,
+                "alive": true,
+                "flip": false
+            }
         ]
     if level > 1:
         relic_count = min(7, 3 + level)
@@ -279,7 +307,9 @@ action swingPick:
     dig_cooldown = 10
     dug_any = false
     for tile in dirt_tiles:
-        if tile.alive == true && abs(tile.x - (miner.x + facing_x * 12)) < 20 && abs(tile.y - (miner.y + facing_y * 12)) < 20:
+        if tile.alive == true
+            && abs(tile.x - (miner.x + facing_x * 12)) < 20
+            && abs(tile.y - (miner.y + facing_y * 12)) < 20:
             tile.alive = false
             score += 5
             dug_any = true
@@ -392,11 +422,22 @@ action tick(input):
         flare.y += flare.vy
         flare.life -= 1
         for beetle in beetles:
-            if beetle.alive == true && flare.life > 0 && abs(beetle.x - flare.x) < flare_radius && abs(beetle.y - flare.y) < flare_radius:
+            if beetle.alive == true
+                && flare.life > 0
+                && abs(beetle.x - flare.x) < flare_radius
+                && abs(beetle.y - flare.y) < flare_radius:
                 beetle.hp -= 1
                 beetle.stun = 45
                 flare.life = 0
-                sparks.push({"x": beetle.x + 4, "y": beetle.y + 2, "sprite": "spark", "scale": 1, "life": 12})
+                sparks.push(
+                    {
+                        "x": beetle.x + 4,
+                        "y": beetle.y + 2,
+                        "sprite": "spark",
+                        "scale": 1,
+                        "life": 12
+                    }
+                )
                 if beetle.hp <= 0:
                     beetle.alive = false
                     score += 75
@@ -422,7 +463,10 @@ action tick(input):
                         beetle.vx = 0 - beetle.vx
                 beetle.x = clamp(beetle.x, 20, 348)
                 beetle.y = clamp(beetle.y, 44, 188)
-            if beetle.stun == 0 && invuln == 0 && abs(beetle.x - miner.x) < 14 && abs(beetle.y - miner.y) < 12:
+            if beetle.stun == 0
+                && invuln == 0
+                && abs(beetle.x - miner.x) < 14
+                && abs(beetle.y - miner.y) < 12:
                 health = max(0, health - 25)
                 invuln = 24
                 sound.play("dig_hit")

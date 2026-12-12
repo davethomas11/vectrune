@@ -30,7 +30,21 @@ overlays = {"ready":"BOARDWALK SHIFT READY","won":"SHIFT COMPLETE","gameover":"K
 controls = chef
 persistence = {"key":"tidepool-chef-v1","state":"profile"}
 menu = menu
-menu_theme = {"style": "boardwalk", "victory_effect": "confetti", "panel": "#123442", "border": "#ff7a5c", "title": "#ffd166", "subtitle": "#9ceae8", "card": "#1b4a5c", "button": "#874c24", "button_text": "#fffdf7", "accent": "#2ec4b6", "note": "#ffcf8c", "footer": "#9bc6d1", "stripe": "#fff5e1"}
+menu_theme = {
+    "style": "boardwalk",
+    "victory_effect": "confetti",
+    "panel": "#123442",
+    "border": "#ff7a5c",
+    "title": "#ffd166",
+    "subtitle": "#9ceae8",
+    "card": "#1b4a5c",
+    "button": "#874c24",
+    "button_text": "#fffdf7",
+    "accent": "#2ec4b6",
+    "note": "#ffcf8c",
+    "footer": "#9bc6d1",
+    "stripe": "#fff5e1"
+}
 menu_sounds = {"move":"menu_move","confirm":"menu_confirm"}
 layers = ["ladders", "counter", "order_icon", "ingredients", "chef", "carried", "gulls", "sparks"]
 rects = [

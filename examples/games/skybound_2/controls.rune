@@ -45,10 +45,42 @@ touch = {
     "style": "compact",
     "opacity": 0.52,
     "buttons": [
-        {"id":"jump","input":"jump","icon":"jump","aria_label":"Jump or glide","offset":[8,8],"hit_size":72,"icon_size":36},
-        {"id":"run","input":"run","icon":"dash","aria_label":"Run","offset":[84,12],"hit_size":64,"icon_size":32},
-        {"id":"orbit_right","input":"orbit_right","icon":"cam_right","aria_label":"Orbit camera right","offset":[8,84],"hit_size":56,"icon_size":28},
-        {"id":"orbit_left","input":"orbit_left","icon":"cam_left","aria_label":"Orbit camera left","offset":[68,84],"hit_size":56,"icon_size":28},
+        {
+            "id": "jump",
+            "input": "jump",
+            "icon": "jump",
+            "aria_label": "Jump or glide",
+            "offset": [8,8],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "run",
+            "input": "run",
+            "icon": "dash",
+            "aria_label": "Run",
+            "offset": [84,12],
+            "hit_size": 64,
+            "icon_size": 32
+        },
+        {
+            "id": "orbit_right",
+            "input": "orbit_right",
+            "icon": "cam_right",
+            "aria_label": "Orbit camera right",
+            "offset": [8,84],
+            "hit_size": 56,
+            "icon_size": 28
+        },
+        {
+            "id": "orbit_left",
+            "input": "orbit_left",
+            "icon": "cam_left",
+            "aria_label": "Orbit camera left",
+            "offset": [68,84],
+            "hit_size": 56,
+            "icon_size": 28
+        },
         {
             "id": "pause",
             "command": "host.pause",

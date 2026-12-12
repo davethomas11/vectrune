@@ -37,13 +37,45 @@ gamepad:
 touch = {
     "style": "compact",
     "opacity": 0.5,
-    "icons": {
-        "claw": "M7 18c-2-3-2-8 1-11l3 5 3-5c3 3 3 8 1 11-2 2-6 2-8 0z"
-    },
+    "icons": {"claw":"M7 18c-2-3-2-8 1-11l3 5 3-5c3 3 3 8 1 11-2 2-6 2-8 0z"},
     "buttons": [
-        {"id":"grab","input":"grab","icon":"claw","aria_label":"Grab or serve ingredient","offset":[10,10],"hit_size":74,"icon_size":38},
-        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[6,6],"hit_size":52,"icon_size":26},
-        {"id":"fullscreen","command":"host.fullscreen","icon":"fullscreen","aria_label":"Toggle fullscreen","anchor":"top-left","offset":[6,6],"hit_size":52,"icon_size":26}
+        {
+            "id": "grab",
+            "input": "grab",
+            "icon": "claw",
+            "aria_label": "Grab or serve ingredient",
+            "offset": [10,10],
+            "hit_size": 74,
+            "icon_size": 38
+        },
+        {
+            "id": "pause",
+            "command": "host.pause",
+            "icon": "pause",
+            "aria_label": "Pause game",
+            "anchor": "top-right",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        },
+        {
+            "id": "fullscreen",
+            "command": "host.fullscreen",
+            "icon": "fullscreen",
+            "aria_label": "Toggle fullscreen",
+            "anchor": "top-left",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        }
     ],
-    "joystick": {"left":"left","right":"right","up":"up","down":"down","offset":[8,8],"hit_size":116,"icon_size":54}
+    "joystick": {
+        "left": "left",
+        "right": "right",
+        "up": "up",
+        "down": "down",
+        "offset": [8,8],
+        "hit_size": 116,
+        "icon_size": 54
+    }
 }

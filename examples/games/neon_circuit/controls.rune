@@ -54,7 +54,7 @@ touch = {
         "right": "right",
         "up": "aim_up",
         "down": "duck",
-        "offset": [8, 12],
+        "offset": [8,12],
         "hit_size": 120,
         "icon_size": 56,
         "visible": "touch_ready"

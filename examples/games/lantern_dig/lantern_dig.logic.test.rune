@@ -114,7 +114,19 @@ action lineUpLastRelic:
     miner.y = 44
 
 action arrangeFlareTarget:
-    beetles = [{"x": 196, "y": 44, "sprite": "beetle", "scale": 1, "vx": 0, "hp": 1, "stun": 0, "alive": true, "flip": false}]
+    beetles = [
+        {
+            "x": 196,
+            "y": 44,
+            "sprite": "beetle",
+            "scale": 1,
+            "vx": 0,
+            "hp": 1,
+            "stun": 0,
+            "alive": true,
+            "flip": false
+        }
+    ]
     miner.x = 184
     miner.y = 44
     facing_x = 1
@@ -126,4 +138,16 @@ action arrangeFatalBeetle:
     invuln = 0
     miner.x = 200
     miner.y = 100
-    beetles = [{"x": 200, "y": 100, "sprite": "beetle", "scale": 1, "vx": 0, "hp": 1, "stun": 0, "alive": true, "flip": false}]
+    beetles = [
+        {
+            "x": 200,
+            "y": 100,
+            "sprite": "beetle",
+            "scale": 1,
+            "vx": 0,
+            "hp": 1,
+            "stun": 0,
+            "alive": true,
+            "flip": false
+        }
+    ]

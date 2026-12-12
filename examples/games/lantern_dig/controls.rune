@@ -40,14 +40,54 @@ gamepad:
 touch = {
     "style": "compact",
     "opacity": 0.5,
-    "icons": {
-        "pick": "M5 19l9-9M11 5c3.5 0 6.5 1.5 8 4l-3 3c-1.5-2-3.5-3.5-6-4l1-3z"
-    },
+    "icons": {"pick":"M5 19l9-9M11 5c3.5 0 6.5 1.5 8 4l-3 3c-1.5-2-3.5-3.5-6-4l1-3z"},
     "buttons": [
-        {"id":"flare","input":"flare","icon":"star","aria_label":"Lantern flare","offset":[8,8],"hit_size":72,"icon_size":36},
-        {"id":"dig","input":"dig","icon":"pick","aria_label":"Pickaxe swing","offset":[82,12],"hit_size":64,"icon_size":32},
-        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[6,6],"hit_size":52,"icon_size":26},
-        {"id":"fullscreen","command":"host.fullscreen","icon":"fullscreen","aria_label":"Toggle fullscreen","anchor":"top-left","offset":[6,6],"hit_size":52,"icon_size":26}
+        {
+            "id": "flare",
+            "input": "flare",
+            "icon": "star",
+            "aria_label": "Lantern flare",
+            "offset": [8,8],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "dig",
+            "input": "dig",
+            "icon": "pick",
+            "aria_label": "Pickaxe swing",
+            "offset": [82,12],
+            "hit_size": 64,
+            "icon_size": 32
+        },
+        {
+            "id": "pause",
+            "command": "host.pause",
+            "icon": "pause",
+            "aria_label": "Pause game",
+            "anchor": "top-right",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        },
+        {
+            "id": "fullscreen",
+            "command": "host.fullscreen",
+            "icon": "fullscreen",
+            "aria_label": "Toggle fullscreen",
+            "anchor": "top-left",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        }
     ],
-    "joystick": {"left":"left","right":"right","up":"up","down":"down","offset":[8,8],"hit_size":116,"icon_size":54}
+    "joystick": {
+        "left": "left",
+        "right": "right",
+        "up": "up",
+        "down": "down",
+        "offset": [8,8],
+        "hit_size": 116,
+        "icon_size": 54
+    }
 }

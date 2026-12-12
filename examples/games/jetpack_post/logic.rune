@@ -129,9 +129,7 @@ action renderStore:
         "subtitle": "COINS " + profile.coins + " - CHOOSE YOUR JETPACK",
         "cards": [],
         "note": "SELECT A PACK TO BUY OR EQUIP",
-        "buttons": [
-            {"label": "BACK TO TITLE", "action": "openTitle"}
-        ]
+        "buttons": [{"label": "BACK TO TITLE", "action": "openTitle"}]
     }
     for skin in skins:
         owned = profile.owned.any(id => id == skin.id)
@@ -170,16 +168,32 @@ action chooseSkin(id):
 
 action spawnInitialRoute:
     hazards = [
-        {"x": 230, "y": 54, "sprite": "cloud", "scale": 2, "w": 36, "h": 20, "vx": 0.25, "damage": 25},
-        {"x": 360, "y": 148, "sprite": "windmill", "scale": 2, "w": 26, "h": 38, "vx": 0, "damage": 30}
+        {
+            "x": 230,
+            "y": 54,
+            "sprite": "cloud",
+            "scale": 2,
+            "w": 36,
+            "h": 20,
+            "vx": 0.25,
+            "damage": 25
+        },
+        {
+            "x": 360,
+            "y": 148,
+            "sprite": "windmill",
+            "scale": 2,
+            "w": 26,
+            "h": 38,
+            "vx": 0,
+            "damage": 30
+        }
     ]
     rings = [
         {"x": 190, "y": 96, "sprite": "ring", "scale": 2, "collected": false},
         {"x": 310, "y": 68, "sprite": "ring", "scale": 2, "collected": false}
     ]
-    chutes = [
-        {"x": 290, "y": 164, "sprite": "chute", "scale": 2, "delivered": false}
-    ]
+    chutes = [{"x": 290, "y": 164, "sprite": "chute", "scale": 2, "delivered": false}]
 
 action start:
     music.stop
@@ -237,7 +251,17 @@ action tick(input):
         vy = max(-3.8, vy - thrust_accel)
         courier.sprite = profile.skin + "/thrust"
         if clock % 3 == 0 && sparks.length < 24:
-            sparks.push({"x": courier.x + 2, "y": courier.y + 22, "sprite": "spark", "scale": 1, "vx": -1.4, "vy": 1.1, "life": 10})
+            sparks.push(
+                {
+                    "x": courier.x + 2,
+                    "y": courier.y + 22,
+                    "sprite": "spark",
+                    "scale": 1,
+                    "vx": -1.4,
+                    "vy": 1.1,
+                    "life": 10
+                }
+            )
         if clock % 6 == 0:
             sound.play("post_thrust")
     else:
@@ -259,12 +283,45 @@ action tick(input):
         kind = pick(["cloud", "windmill", "airship"], route_seed)
         if kind == "cloud":
             hy = random(30, 88, route_seed + 5)
-            hazards.push({"x": 396, "y": hy, "sprite": "cloud", "scale": 2, "w": 36, "h": 20, "vx": 0.3, "damage": 25})
+            hazards.push(
+                {
+                    "x": 396,
+                    "y": hy,
+                    "sprite": "cloud",
+                    "scale": 2,
+                    "w": 36,
+                    "h": 20,
+                    "vx": 0.3,
+                    "damage": 25
+                }
+            )
         if kind == "windmill":
-            hazards.push({"x": 396, "y": 148, "sprite": "windmill", "scale": 2, "w": 26, "h": 38, "vx": 0, "damage": 30})
+            hazards.push(
+                {
+                    "x": 396,
+                    "y": 148,
+                    "sprite": "windmill",
+                    "scale": 2,
+                    "w": 26,
+                    "h": 38,
+                    "vx": 0,
+                    "damage": 30
+                }
+            )
         if kind == "airship":
             ay = random(42, 128, route_seed + 11)
-            hazards.push({"x": 396, "y": ay, "sprite": "airship", "scale": 2, "w": 40, "h": 22, "vx": 0.55, "damage": 30})
+            hazards.push(
+                {
+                    "x": 396,
+                    "y": ay,
+                    "sprite": "airship",
+                    "scale": 2,
+                    "w": 40,
+                    "h": 22,
+                    "vx": 0.55,
+                    "damage": 30
+                }
+            )
 
     if clock % 68 == 0 && rings.length < 6:
         ry = random(38, 134, route_seed + 19)
@@ -284,7 +341,17 @@ action tick(input):
             ring.collected = true
             score += 50
             sound.play("post_ring")
-            sparks.push({"x": ring.x + 8, "y": ring.y + 10, "sprite": "spark", "scale": 2, "vx": 0, "vy": -0.6, "life": 14})
+            sparks.push(
+                {
+                    "x": ring.x + 8,
+                    "y": ring.y + 10,
+                    "sprite": "spark",
+                    "scale": 2,
+                    "vx": 0,
+                    "vy": -0.6,
+                    "life": 14
+                }
+            )
     rings = rings.filter(r => r.collected != true && r.x > -32)
 
     # Update rooftop mail chutes and check delivery.
@@ -300,8 +367,27 @@ action tick(input):
             score += 100
             route_label = "MAIL " + delivered + "/" + target
             sound.play("post_deliver")
-            parcels.push({"x": chute.x + 10, "y": courier.y + 18, "sprite": "mail", "scale": 2, "vy": 1.6, "life": 16})
-            sparks.push({"x": chute.x + 10, "y": chute.y - 4, "sprite": "spark", "scale": 2, "vx": 0, "vy": -0.8, "life": 16})
+            parcels.push(
+                {
+                    "x": chute.x + 10,
+                    "y": courier.y + 18,
+                    "sprite": "mail",
+                    "scale": 2,
+                    "vy": 1.6,
+                    "life": 16
+                }
+            )
+            sparks.push(
+                {
+                    "x": chute.x + 10,
+                    "y": chute.y - 4,
+                    "sprite": "spark",
+                    "scale": 2,
+                    "vx": 0,
+                    "vy": -0.8,
+                    "life": 16
+                }
+            )
     chutes = chutes.filter(c => c.x > -40)
 
     if delivered >= target:
@@ -321,12 +407,32 @@ action tick(input):
                 invuln = 30
                 perk_label = "SHIELD SPENT"
                 sound.play("post_hit")
-                sparks.push({"x": courier.x + 10, "y": courier.y + 8, "sprite": "spark", "scale": 2, "vx": -0.5, "vy": -0.5, "life": 14})
+                sparks.push(
+                    {
+                        "x": courier.x + 10,
+                        "y": courier.y + 8,
+                        "sprite": "spark",
+                        "scale": 2,
+                        "vx": -0.5,
+                        "vy": -0.5,
+                        "life": 14
+                    }
+                )
             else:
                 health = max(0, health - hazard.damage)
                 invuln = 28
                 sound.play("post_hit")
-                sparks.push({"x": courier.x + 10, "y": courier.y + 8, "sprite": "spark", "scale": 2, "vx": -0.5, "vy": -0.5, "life": 14})
+                sparks.push(
+                    {
+                        "x": courier.x + 10,
+                        "y": courier.y + 8,
+                        "sprite": "spark",
+                        "scale": 2,
+                        "vx": -0.5,
+                        "vy": -0.5,
+                        "life": 14
+                    }
+                )
     hazards = hazards.filter(h => h.x > -56)
 
     for parcel in parcels:

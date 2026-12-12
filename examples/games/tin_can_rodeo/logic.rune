@@ -186,7 +186,15 @@ action start:
         "ducking": false
     }
     bandits = [
-        {"x": 330, "y": 120, "sprite": "bandit", "scale": 2, "hp": 2, "target_x": 286, "fire_cd": 48}
+        {
+            "x": 330,
+            "y": 120,
+            "sprite": "bandit",
+            "scale": 2,
+            "hp": 2,
+            "target_x": 286,
+            "fire_cd": 48
+        }
     ]
     drones = []
     hazards = []
@@ -205,7 +213,7 @@ action fireShot:
     shots.push(
         {
             "x": rider.x + 28,
-            "y": rider.ducking ? rider.y + 8 : rider.y + 12,
+            "y": rider.ducking ? rider.y + 8: rider.y + 12,
             "sprite": "shot",
             "scale": 2,
             "vx": 9,
@@ -297,7 +305,9 @@ action tick(input):
         call fireShot
 
     active_enemies = bandits.length + drones.length
-    if spawn_timer == 0 && active_enemies < min(4, 2 + level) && defeated + active_enemies < wave_target:
+    if spawn_timer == 0
+        && active_enemies < min(4, 2 + level)
+        && defeated + active_enemies < wave_target:
         spawn_timer = max(32, 68 - level * 4)
         roll = random(1, 10, line_seed)
         if roll <= 6 || level == 1 && defeated == 0:
@@ -308,7 +318,7 @@ action tick(input):
                     "y": 120,
                     "sprite": "bandit",
                     "scale": 2,
-                    "hp": level >= 4 ? 3 : 2,
+                    "hp": level >= 4 ? 3: 2,
                     "target_x": patrol_x,
                     "fire_cd": max(34, 64 - level * 3)
                 }
@@ -332,40 +342,31 @@ action tick(input):
         hazard_timer = max(48, 86 - level * 4)
         kind_roll = random(1, 10, line_seed + 9)
         if kind_roll <= 5:
-            hazards.push(
-                {
-                    "kind": "crate",
-                    "x": 392,
-                    "y": 132,
-                    "sprite": "crate",
-                    "scale": 2,
-                    "hit": false
-                }
-            )
+            hazards.push({"kind": "crate", "x": 392, "y": 132, "sprite": "crate", "scale": 2, "hit": false})
         else:
-            hazards.push(
-                {
-                    "kind": "sign",
-                    "x": 392,
-                    "y": 92,
-                    "sprite": "sign",
-                    "scale": 2,
-                    "hit": false
-                }
-            )
+            hazards.push({"kind": "sign", "x": 392, "y": 92, "sprite": "sign", "scale": 2, "hit": false})
 
     for shot in shots:
         shot.x += shot.vx
         shot.life -= 1
         for bandit in bandits:
-            if shot.life > 0 && bandit.hp > 0
+            if shot.life > 0
+                && bandit.hp > 0
                 && shot.x + 12 > bandit.x
                 && shot.x < bandit.x + 32
                 && shot.y + 8 > bandit.y
                 && shot.y < bandit.y + 36:
                 shot.life = 0
                 bandit.hp -= 1
-                sparks.push({"x": bandit.x + 8, "y": bandit.y + 10, "sprite": "spark", "scale": 2, "life": 8})
+                sparks.push(
+                    {
+                        "x": bandit.x + 8,
+                        "y": bandit.y + 10,
+                        "sprite": "spark",
+                        "scale": 2,
+                        "life": 8
+                    }
+                )
                 if bandit.hp <= 0:
                     score += 50
                     defeated += 1
@@ -373,7 +374,8 @@ action tick(input):
                 else:
                     sound.play("rodeo_hit")
         for drone in drones:
-            if shot.life > 0 && drone.hp > 0
+            if shot.life > 0
+                && drone.hp > 0
                 && shot.x + 12 > drone.x
                 && shot.x < drone.x + 28
                 && shot.y + 8 > drone.y

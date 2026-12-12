@@ -32,7 +32,21 @@ overlays = {"ready":"LIGHT THE LANTERN","won":"DEPTH CLEARED","gameover":"LANTER
 controls = miner
 persistence = {"key":"lantern-dig-v1","state":"profile"}
 menu = menu
-menu_theme = {"style": "split", "victory_effect": "gems", "panel": "#1f1712", "border": "#f2a649", "title": "#ffd37a", "subtitle": "#d6a472", "card": "#30231b", "button": "#4a3322", "button_text": "#fff2d6", "accent": "#6ce0c8", "note": "#f7b267", "footer": "#a88f7a", "stripe": "#8c5228"}
+menu_theme = {
+    "style": "split",
+    "victory_effect": "gems",
+    "panel": "#1f1712",
+    "border": "#f2a649",
+    "title": "#ffd37a",
+    "subtitle": "#d6a472",
+    "card": "#30231b",
+    "button": "#4a3322",
+    "button_text": "#fff2d6",
+    "accent": "#6ce0c8",
+    "note": "#f7b267",
+    "footer": "#a88f7a",
+    "stripe": "#8c5228"
+}
 menu_sounds = {"move":"menu_move","confirm":"menu_confirm"}
 layers = ["dirt_tiles", "relics", "oils", "beetles", "flares", "miner", "sparks"]
 rects = [

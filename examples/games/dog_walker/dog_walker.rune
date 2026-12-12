@@ -100,9 +100,34 @@ touch = {
     "style": "compact",
     "opacity": 0.52,
     "buttons": [
-        {"id":"use","input":"use","icon":"paw","aria_label":"Dog action or throw","offset":[8,8],"hit_size":72,"icon_size":36},
-        {"id":"dash","input":"dash","icon":"dash","aria_label":"Dash","offset":[84,12],"hit_size":64,"icon_size":32},
-        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[6,6],"hit_size":52,"icon_size":26}
+        {
+            "id": "use",
+            "input": "use",
+            "icon": "paw",
+            "aria_label": "Dog action or throw",
+            "offset": [8,8],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "dash",
+            "input": "dash",
+            "icon": "dash",
+            "aria_label": "Dash",
+            "offset": [84,12],
+            "hit_size": 64,
+            "icon_size": 32
+        },
+        {
+            "id": "pause",
+            "command": "host.pause",
+            "icon": "pause",
+            "aria_label": "Pause game",
+            "anchor": "top-right",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        }
     ],
     "joystick": {"offset":[6,6],"hit_size":112,"icon_size":52,"x":"move_x","y":"move_y"},
     "visible": "touch_ready"

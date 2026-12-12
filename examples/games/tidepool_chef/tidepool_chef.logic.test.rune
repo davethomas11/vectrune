@@ -128,7 +128,16 @@ action arrangeGullHit:
     chef.x = 140
     chef.y = 108
     gulls = [
-        {"x": 140, "y": 108, "base_y": 108, "vx": 1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+        {
+            "x": 140,
+            "y": 108,
+            "base_y": 108,
+            "vx": 1,
+            "swoop": 0,
+            "sprite": "gull",
+            "scale": 2,
+            "flip": false
+        }
     ]
 
 action arrangeFatalGullHit:
@@ -137,5 +146,14 @@ action arrangeFatalGullHit:
     chef.x = 140
     chef.y = 108
     gulls = [
-        {"x": 140, "y": 108, "base_y": 108, "vx": 1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+        {
+            "x": 140,
+            "y": 108,
+            "base_y": 108,
+            "vx": 1,
+            "swoop": 0,
+            "sprite": "gull",
+            "scale": 2,
+            "flip": false
+        }
     ]

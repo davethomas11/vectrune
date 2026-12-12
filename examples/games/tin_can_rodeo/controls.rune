@@ -33,10 +33,55 @@ touch = {
     "style": "compact",
     "opacity": 0.5,
     "buttons": [
-        {"id":"jump","input":"jump","icon":"jump","aria_label":"Jump","anchor":"bottom-left","offset":[8,8],"hit_size":72,"icon_size":36},
-        {"id":"duck","input":"duck","icon":"down","aria_label":"Duck","anchor":"bottom-left","offset":[84,12],"hit_size":72,"icon_size":36},
-        {"id":"fire","input":"fire","icon":"fire","aria_label":"Fire","anchor":"bottom-right","offset":[8,8],"hit_size":72,"icon_size":36},
-        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[6,6],"hit_size":52,"icon_size":26},
-        {"id":"fullscreen","command":"host.fullscreen","icon":"fullscreen","aria_label":"Toggle fullscreen","anchor":"top-left","offset":[6,6],"hit_size":52,"icon_size":26}
+        {
+            "id": "jump",
+            "input": "jump",
+            "icon": "jump",
+            "aria_label": "Jump",
+            "anchor": "bottom-left",
+            "offset": [8,8],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "duck",
+            "input": "duck",
+            "icon": "down",
+            "aria_label": "Duck",
+            "anchor": "bottom-left",
+            "offset": [84,12],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "fire",
+            "input": "fire",
+            "icon": "fire",
+            "aria_label": "Fire",
+            "anchor": "bottom-right",
+            "offset": [8,8],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "pause",
+            "command": "host.pause",
+            "icon": "pause",
+            "aria_label": "Pause game",
+            "anchor": "top-right",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        },
+        {
+            "id": "fullscreen",
+            "command": "host.fullscreen",
+            "icon": "fullscreen",
+            "aria_label": "Toggle fullscreen",
+            "anchor": "top-left",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        }
     ]
 }

@@ -125,7 +125,9 @@ action placeCrateOnRoof:
 action lineUpFinalBandit:
     wave_target = 6
     defeated = 5
-    bandits = [{"x": 92, "y": 120, "sprite": "bandit", "scale": 2, "hp": 1, "target_x": 92, "fire_cd": 99}]
+    bandits = [
+        {"x": 92, "y": 120, "sprite": "bandit", "scale": 2, "hp": 1, "target_x": 92, "fire_cd": 99}
+    ]
     drones = []
     hazards = []
     enemy_shots = []

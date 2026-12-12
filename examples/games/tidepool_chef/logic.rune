@@ -10,9 +10,33 @@ state:
         "best_score": 0
     }
     skins = [
-        {"id": "coral", "name": "CORAL CHEF", "cost": 0, "perk": "BALANCED CLAWS", "speed": 3, "tip": 0, "bonus_coins": 0},
-        {"id": "king", "name": "KING CRAB", "cost": 100, "perk": "FAST SCUTTLE", "speed": 4, "tip": 10, "bonus_coins": 0},
-        {"id": "golden", "name": "GOLDEN CHEF", "cost": 220, "perk": "ROYAL TIPS", "speed": 4, "tip": 30, "bonus_coins": 25}
+        {
+            "id": "coral",
+            "name": "CORAL CHEF",
+            "cost": 0,
+            "perk": "BALANCED CLAWS",
+            "speed": 3,
+            "tip": 0,
+            "bonus_coins": 0
+        },
+        {
+            "id": "king",
+            "name": "KING CRAB",
+            "cost": 100,
+            "perk": "FAST SCUTTLE",
+            "speed": 4,
+            "tip": 10,
+            "bonus_coins": 0
+        },
+        {
+            "id": "golden",
+            "name": "GOLDEN CHEF",
+            "cost": 220,
+            "perk": "ROYAL TIPS",
+            "speed": 4,
+            "tip": 30,
+            "bonus_coins": 25
+        }
     ]
     level = 1
     score = 0
@@ -33,9 +57,7 @@ state:
     coin_bonus = 0
     menu = null
     chef = {"x": 84, "y": 164, "sprite": "coral/idle", "scale": 2, "flip": false}
-    counter = [
-        {"x": 24, "y": 160, "sprite": "counter", "scale": 2}
-    ]
+    counter = [{"x": 24, "y": 160, "sprite": "counter", "scale": 2}]
     ladders = [
         {"x": 120, "y": 132, "top": 108, "bottom": 164, "sprite": "ladder", "scale": 2},
         {"x": 300, "y": 132, "top": 108, "bottom": 164, "sprite": "ladder", "scale": 2},
@@ -126,9 +148,7 @@ action renderStore:
         "subtitle": "COINS " + profile.coins + " - CHOOSE YOUR CHEF",
         "cards": [],
         "note": "SELECT A CRAB CHEF TO BUY OR EQUIP",
-        "buttons": [
-            {"label": "BACK TO TITLE", "action": "openTitle"}
-        ]
+        "buttons": [{"label": "BACK TO TITLE", "action": "openTitle"}]
     }
     for skin in skins:
         owned = profile.owned.any(id => id == skin.id)
@@ -167,7 +187,9 @@ action chooseSkin(id):
 action syncLabels:
     order_name = order_item == "kelp" ? "KELP" : (order_item == "clam" ? "CLAM" : "PEARL")
     order_label = "ORDER: " + order_name + " " + orders_done + "/" + order_quota
-    carry_name = carrying == "" ? "EMPTY" : (carrying == "kelp" ? "KELP" : (carrying == "clam" ? "CLAM" : "PEARL"))
+    carry_name = carrying == ""
+        ? "EMPTY"
+        : (carrying == "kelp" ? "KELP": (carrying == "clam" ? "CLAM": "PEARL"))
     carry_label = "CLAW: " + carry_name
     order_icon = [{"x": 36, "y": 140, "sprite": order_item, "scale": 2}]
     if carrying != "":
@@ -199,18 +221,54 @@ action buildShift:
     gulls = []
     gull_speed = min(2.4, 1.0 + level * 0.2)
     gulls.push(
-        {"x": 310, "y": 46, "base_y": 46, "vx": 0 - gull_speed, "swoop": 0, "sprite": "gull", "scale": 2, "flip": true}
+        {
+            "x": 310,
+            "y": 46,
+            "base_y": 46,
+            "vx": 0 - gull_speed,
+            "swoop": 0,
+            "sprite": "gull",
+            "scale": 2,
+            "flip": true
+        }
     )
     gulls.push(
-        {"x": 60, "y": 102, "base_y": 102, "vx": gull_speed, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+        {
+            "x": 60,
+            "y": 102,
+            "base_y": 102,
+            "vx": gull_speed,
+            "swoop": 0,
+            "sprite": "gull",
+            "scale": 2,
+            "flip": false
+        }
     )
     if level >= 2:
         gulls.push(
-            {"x": 200, "y": 46, "base_y": 46, "vx": gull_speed * 1.1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+            {
+                "x": 200,
+                "y": 46,
+                "base_y": 46,
+                "vx": gull_speed * 1.1,
+                "swoop": 0,
+                "sprite": "gull",
+                "scale": 2,
+                "flip": false
+            }
         )
     if level >= 4:
         gulls.push(
-            {"x": 330, "y": 102, "base_y": 102, "vx": 0 - gull_speed * 1.1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": true}
+            {
+                "x": 330,
+                "y": 102,
+                "base_y": 102,
+                "vx": 0 - gull_speed * 1.1,
+                "swoop": 0,
+                "sprite": "gull",
+                "scale": 2,
+                "flip": true
+            }
         )
 
 action start:

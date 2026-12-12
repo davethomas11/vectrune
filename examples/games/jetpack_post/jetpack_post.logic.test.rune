@@ -114,19 +114,24 @@ action arrangeRingAndFinalChute:
     score = 0
     courier.y = 156
     hazards = []
-    rings = [
-        {"x": 62, "y": 152, "sprite": "ring", "scale": 2, "collected": false}
-    ]
-    chutes = [
-        {"x": 60, "y": 164, "sprite": "chute", "scale": 2, "delivered": false}
-    ]
+    rings = [{"x": 62, "y": 152, "sprite": "ring", "scale": 2, "collected": false}]
+    chutes = [{"x": 60, "y": 164, "sprite": "chute", "scale": 2, "delivered": false}]
 
 action arrangeHazardHit(dmg):
     invuln = 0
     rings = []
     chutes = []
     hazards = [
-        {"x": 60, "y": 96, "sprite": "airship", "scale": 2, "w": 40, "h": 22, "vx": 0, "damage": dmg}
+        {
+            "x": 60,
+            "y": 96,
+            "sprite": "airship",
+            "scale": 2,
+            "w": 40,
+            "h": 22,
+            "vx": 0,
+            "damage": dmg
+        }
     ]
 
 action clearInvuln:

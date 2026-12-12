@@ -42,10 +42,43 @@ touch = {
     "style": "compact",
     "opacity": 0.52,
     "buttons": [
-        {"drag_x":"look_x","id":"fire","input":"fire","icon":"sword","aria_label":"Swing sword","offset":[8,8],"hit_size":72,"icon_size":36},
-        {"id":"use","input":"use","icon":"use","aria_label":"Interact","offset":[84,12],"hit_size":60,"icon_size":30},
-        {"id":"spell","input":"spell","icon":"star","aria_label":"Cast rune","offset":[148,12],"hit_size":60,"icon_size":30},
-        {"id":"dodge","input":"dodge","icon":"dash","aria_label":"Dodge","offset":[12,84],"hit_size":60,"icon_size":30},
+        {
+            "drag_x": "look_x",
+            "id": "fire",
+            "input": "fire",
+            "icon": "sword",
+            "aria_label": "Swing sword",
+            "offset": [8,8],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "use",
+            "input": "use",
+            "icon": "use",
+            "aria_label": "Interact",
+            "offset": [84,12],
+            "hit_size": 60,
+            "icon_size": 30
+        },
+        {
+            "id": "spell",
+            "input": "spell",
+            "icon": "star",
+            "aria_label": "Cast rune",
+            "offset": [148,12],
+            "hit_size": 60,
+            "icon_size": 30
+        },
+        {
+            "id": "dodge",
+            "input": "dodge",
+            "icon": "dash",
+            "aria_label": "Dodge",
+            "offset": [12,84],
+            "hit_size": 60,
+            "icon_size": 30
+        },
         {
             "anchor": "top-right",
             "command": "cycle_choice",

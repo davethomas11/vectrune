@@ -25,23 +25,37 @@ hud = {
     "score": "score",
     "title": "BRAMBLE BOUNCE"
 }
-overlays = {"ready": "SHATTER THE CURSED TOTEMS", "won": "CRYPT CONQUERED", "gameover": "ORB SHATTERED"}
+overlays = {"ready":"SHATTER THE CURSED TOTEMS","won":"CRYPT CONQUERED","gameover":"ORB SHATTERED"}
 controls = bramble
 persistence = {"key": "bramble-bounce-v1", "state": "profile"}
 menu = menu
-menu_theme = {"style": "framed", "victory_effect": "sparkles", "panel": "#12211d", "border": "#5ce09e", "title": "#9bf5c2", "subtitle": "#ffd670", "card": "#1b332c", "button": "#254a3e", "button_text": "#effaf2", "accent": "#ffd670", "note": "#a8e6cf", "footer": "#7ea898", "stripe": "#2d6b56"}
+menu_theme = {
+    "style": "framed",
+    "victory_effect": "sparkles",
+    "panel": "#12211d",
+    "border": "#5ce09e",
+    "title": "#9bf5c2",
+    "subtitle": "#ffd670",
+    "card": "#1b332c",
+    "button": "#254a3e",
+    "button_text": "#effaf2",
+    "accent": "#ffd670",
+    "note": "#a8e6cf",
+    "footer": "#7ea898",
+    "stripe": "#2d6b56"
+}
 menu_sounds = {"move": "menu_move", "confirm": "menu_confirm"}
 layers = ["totems", "bumpers", "gems", "paddle", "orb", "sparks"]
 rects = [
-    {"x": 0, "y": 24, "width": 384, "height": 192, "color": "#131c2b"},
-    {"x": 16, "y": 28, "width": 352, "height": 188, "color": "#182834"},
-    {"x": 24, "y": 36, "width": 336, "height": 172, "color": "#14222c"},
-    {"x": 0, "y": 24, "width": 384, "height": 4, "color": "#2f5f4e"},
-    {"x": 0, "y": 28, "width": 16, "height": 188, "color": "#1e3a38"},
-    {"x": 368, "y": 28, "width": 16, "height": 188, "color": "#1e3a38"},
-    {"x": 14, "y": 28, "width": 2, "height": 188, "color": "#4fa37a"},
-    {"x": 368, "y": 28, "width": 2, "height": 188, "color": "#4fa37a"},
-    {"x": 16, "y": 208, "width": 352, "height": 8, "color": "#0d1520"}
+    {"x":0,"y":24,"width":384,"height":192,"color":"#131c2b"},
+    {"x":16,"y":28,"width":352,"height":188,"color":"#182834"},
+    {"x":24,"y":36,"width":336,"height":172,"color":"#14222c"},
+    {"x":0,"y":24,"width":384,"height":4,"color":"#2f5f4e"},
+    {"x":0,"y":28,"width":16,"height":188,"color":"#1e3a38"},
+    {"x":368,"y":28,"width":16,"height":188,"color":"#1e3a38"},
+    {"x":14,"y":28,"width":2,"height":188,"color":"#4fa37a"},
+    {"x":368,"y":28,"width":2,"height":188,"color":"#4fa37a"},
+    {"x":16,"y":208,"width":352,"height":8,"color":"#0d1520"}
 ]
 
 # Page metadata lets the same Rune actions run through vectrune test.

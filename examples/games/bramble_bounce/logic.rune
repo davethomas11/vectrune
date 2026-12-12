@@ -1,14 +1,7 @@
 @Logic/bramble
 state:
     status = "ready"
-    profile = {
-        "coins": 0,
-        "owned": ["oak"],
-        "skin": "oak",
-        "level": 1,
-        "seed": 0,
-        "best_score": 0
-    }
+    profile = {"coins": 0, "owned": ["oak"], "skin": "oak", "level": 1, "seed": 0, "best_score": 0}
     skins = [
         {"id": "oak", "name": "OAK RUNE", "cost": 0, "perk": "BALANCED PADDLE"},
         {"id": "ember", "name": "EMBER RUNE", "cost": 100, "perk": "FAST + 2X SCORE"},
@@ -120,9 +113,7 @@ action renderStore:
         "subtitle": "COINS " + profile.coins,
         "cards": [],
         "note": "SELECT A RUNE PADDLE TO BUY OR EQUIP",
-        "buttons": [
-            {"label": "BACK TO TITLE", "action": "openTitle"}
-        ]
+        "buttons": [{"label": "BACK TO TITLE", "action": "openTitle"}]
     }
     for skin in skins:
         owned = profile.owned.any(id => id == skin.id)
@@ -338,7 +329,16 @@ action tick(input):
                     score += totem.points * score_mult
                     sound.play("bramble_break")
                     if totem.drops_gem == true:
-                        gems.push({"x": totem.x + 10, "y": totem.y + 4, "sprite": "gem", "scale": 2, "value": 10, "active": true})
+                        gems.push(
+                            {
+                                "x": totem.x + 10,
+                                "y": totem.y + 4,
+                                "sprite": "gem",
+                                "scale": 2,
+                                "value": 10,
+                                "active": true
+                            }
+                        )
                 else:
                     totem.sprite = "totem/cracked"
                     score += 10 * score_mult

@@ -31,8 +31,24 @@ touch = {
     "style": "compact",
     "opacity": 0.52,
     "buttons": [
-        {"id":"jump","input":"jump","icon":"jump","aria_label":"Jump","offset":[8,8],"hit_size":68,"icon_size":34},
-        {"id":"charge","input":"charge","icon":"bolt","aria_label":"Charge blast","offset":[80,8],"hit_size":68,"icon_size":34},
+        {
+            "id": "jump",
+            "input": "jump",
+            "icon": "jump",
+            "aria_label": "Jump",
+            "offset": [8,8],
+            "hit_size": 68,
+            "icon_size": 34
+        },
+        {
+            "id": "charge",
+            "input": "charge",
+            "icon": "bolt",
+            "aria_label": "Charge blast",
+            "offset": [80,8],
+            "hit_size": 68,
+            "icon_size": 34
+        },
         {
             "id": "pause",
             "command": "host.pause",

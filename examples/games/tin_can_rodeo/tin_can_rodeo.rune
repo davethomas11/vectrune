@@ -29,7 +29,21 @@ overlays = {"ready":"RIDE THE IRON EXPRESS","won":"RAIL LINE CONQUERED","gameove
 controls = rodeo
 persistence = {"key":"tin-can-rodeo-v1","state":"profile"}
 menu = menu
-menu_theme = {"style": "marquee", "victory_effect": "fireworks", "panel": "#211129", "border": "#ff9e44", "title": "#ffd166", "subtitle": "#ff758f", "card": "#361a42", "button": "#59254a", "button_text": "#fff0db", "accent": "#4cc9f0", "note": "#ff9e44", "footer": "#b893bd", "stripe": "#ff4d6d"}
+menu_theme = {
+    "style": "marquee",
+    "victory_effect": "fireworks",
+    "panel": "#211129",
+    "border": "#ff9e44",
+    "title": "#ffd166",
+    "subtitle": "#ff758f",
+    "card": "#361a42",
+    "button": "#59254a",
+    "button_text": "#fff0db",
+    "accent": "#4cc9f0",
+    "note": "#ff9e44",
+    "footer": "#b893bd",
+    "stripe": "#ff4d6d"
+}
 menu_sounds = {"move":"menu_move","confirm":"menu_confirm"}
 layers = ["wheels", "hazards", "bandits", "drones", "shots", "enemy_shots", "rider", "sparks"]
 rects = [

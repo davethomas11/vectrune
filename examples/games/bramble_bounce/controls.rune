@@ -29,10 +29,36 @@ gamepad:
 touch = {
     "style": "compact",
     "opacity": 0.5,
-    "joystick": {"left": "left", "right": "right", "offset": [8, 8], "hit_size": 116, "icon_size": 54},
+    "joystick": {"left":"left","right":"right","offset":[8,8],"hit_size":116,"icon_size":54},
     "buttons": [
-        {"id": "launch", "input": "launch", "icon": "bolt", "aria_label": "Launch orb", "offset": [8, 8], "hit_size": 72, "icon_size": 36},
-        {"id": "pause", "command": "host.pause", "icon": "pause", "aria_label": "Pause game", "anchor": "top-right", "offset": [6, 6], "hit_size": 52, "icon_size": 26},
-        {"id": "fullscreen", "command": "host.fullscreen", "icon": "fullscreen", "aria_label": "Toggle fullscreen", "anchor": "top-left", "offset": [6, 6], "hit_size": 52, "icon_size": 26}
+        {
+            "id": "launch",
+            "input": "launch",
+            "icon": "bolt",
+            "aria_label": "Launch orb",
+            "offset": [8,8],
+            "hit_size": 72,
+            "icon_size": 36
+        },
+        {
+            "id": "pause",
+            "command": "host.pause",
+            "icon": "pause",
+            "aria_label": "Pause game",
+            "anchor": "top-right",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        },
+        {
+            "id": "fullscreen",
+            "command": "host.fullscreen",
+            "icon": "fullscreen",
+            "aria_label": "Toggle fullscreen",
+            "anchor": "top-left",
+            "offset": [6,6],
+            "hit_size": 52,
+            "icon_size": 26
+        }
     ]
 }
