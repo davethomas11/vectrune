@@ -1,89 +1,119 @@
 {
-  "version": "0.3.18",
+  "version": "0.3.19",
   "locales": {
     "en_us": {
-      "intro": "Play The Last Light of Evergreen, try direct browser networking with StaticMesh, and compile small REST apps with Tiny Rune.",
-      "summary": "Vectrune adds the Evergreen Sprite2D adventure, StaticMesh browser networking, experimental Tiny Rune compilation, and modeled music voices.",
+      "intro": "Edit and run Rune games in the browser, explore the expanded Learn guides, and build instruments with Voice Modeler.",
+      "summary": "Vectrune adds WebAssembly game editing to Learn, shared HTML runtimes, Voice Modeler, lazy document partitions, and experimental VectorMetal builds.",
       "highlights": [
         {
-          "title": "The Last Light of Evergreen",
+          "title": "Learn by editing games",
           "items": [
-            "Explore six dungeons with Pip, restore Mirsklight’s memories, and uncover tools, waystones, and a rideable horse.",
-            "Play in the showcase or in a separate tab using the same browser save."
+            "Edit five practice games with the Rune compiler running as WebAssembly. See compiler feedback and play each successful build in the lesson.",
+            "Follow the new game engine, declaration, music, and sound lessons."
           ]
         },
         {
-          "title": "StaticMesh and Tiny Rune",
+          "title": "Shared runtimes and audio tools",
           "items": [
-            "Exchange data between browsers over WebRTC, with manual and LAN invitation examples.",
-            "Check and compile supported Rune REST apps for Linux, macOS, Windows, or the ARM64 QEMU target."
+            "Share content-hashed browser runtimes across HTML exports. The default export still bundles the runtime in one file.",
+            "Build layered voices and drum patterns in Voice Modeler, then import your patches into Rune Studio."
           ]
         },
         {
-          "title": "Modeled music and arcade fixes",
+          "title": "Larger games and native experiments",
           "items": [
-            "Define reusable music voices with oscillator and noise layers, envelopes, filters, and vibrato.",
-            "VectRaiders movement and the VectWorms music loop have been fixed."
+            "Load chapters and assets on demand with document partitions and partials.",
+            "Try the experimental VectorMetal integer and GPU graphics profiles."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Juega a The Last Light of Evergreen, conecta navegadores con StaticMesh y compila pequeñas aplicaciones REST con Tiny Rune.",
-      "summary": "Vectrune incorpora la aventura Sprite2D Evergreen, conexiones entre navegadores con StaticMesh, compilación experimental con Tiny Rune e instrumentos musicales modelados.",
+      "intro": "Edita y ejecuta juegos Rune en el navegador, explora las guías de Aprende y crea instrumentos con Voice Modeler.",
+      "summary": "Vectrune incorpora edición de juegos con WebAssembly, runtimes HTML compartidos, Voice Modeler, particiones de carga diferida y compilaciones experimentales de VectorMetal.",
       "highlights": [
         {
-          "title": "The Last Light of Evergreen",
+          "title": "Aprende editando juegos",
           "items": [
-            "Explora seis mazmorras con Pip, recupera los recuerdos de Mirsklight y descubre herramientas, piedras de viaje y un caballo que puedes montar.",
-            "Juega en la página de muestra o en otra pestaña con la misma partida guardada."
+            "Edita cinco juegos de práctica con el compilador Rune ejecutado en WebAssembly. Consulta los mensajes de compilación y juega cada versión compilada en la lección.",
+            "Explora las nuevas lecciones de motores, declaraciones, música y sonido."
           ]
         },
         {
-          "title": "StaticMesh y Tiny Rune",
+          "title": "Runtimes compartidos y herramientas de audio",
           "items": [
-            "Intercambia datos entre navegadores mediante WebRTC con ejemplos de invitaciones manuales y por red local.",
-            "Comprueba y compila aplicaciones REST Rune compatibles para Linux, macOS, Windows o el entorno QEMU ARM64."
+            "Comparte runtimes del navegador con nombres basados en su contenido. La exportación HTML predeterminada incluye el runtime en el mismo archivo.",
+            "Crea voces por capas y patrones de percusión en Voice Modeler e importa los sonidos en Rune Studio."
           ]
         },
         {
-          "title": "Instrumentos y correcciones de juegos",
+          "title": "Juegos más grandes y experimentos nativos",
           "items": [
-            "Define instrumentos reutilizables con capas de osciladores y ruido, envolventes, filtros y vibrato.",
-            "Se han corregido el movimiento de VectRaiders y el bucle musical de VectWorms."
+            "Carga capítulos y recursos bajo demanda con particiones y secciones parciales.",
+            "Prueba los perfiles experimentales de enteros y gráficos GPU de VectorMetal."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Jouez à The Last Light of Evergreen, connectez des navigateurs avec StaticMesh et compilez de petites applications REST avec Tiny Rune.",
-      "summary": "Vectrune ajoute l’aventure Sprite2D Evergreen, les connexions entre navigateurs avec StaticMesh, la compilation expérimentale Tiny Rune et les instruments modélisés.",
+      "intro": "Modifiez et lancez des jeux Rune dans le navigateur, parcourez les nouveaux guides et créez des instruments avec Voice Modeler.",
+      "summary": "Vectrune ajoute l’édition de jeux avec WebAssembly, des runtimes HTML partagés, Voice Modeler, des partitions à chargement différé et la compilation expérimentale VectorMetal.",
       "highlights": [
         {
-          "title": "The Last Light of Evergreen",
+          "title": "Apprendre en modifiant les jeux",
           "items": [
-            "Explorez six donjons avec Pip, retrouvez les souvenirs de Mirsklight et découvrez des outils, des pierres de voyage et un cheval à monter.",
-            "Jouez dans la page de présentation ou dans un autre onglet avec la même sauvegarde."
+            "Modifiez cinq jeux d’exercice avec le compilateur Rune exécuté en WebAssembly. Consultez les messages de compilation et jouez à chaque version compilée dans la leçon.",
+            "Explorez les nouvelles leçons sur les moteurs, les déclarations, la musique et les sons."
           ]
         },
         {
-          "title": "StaticMesh et Tiny Rune",
+          "title": "Runtimes partagés et outils audio",
           "items": [
-            "Échangez des données entre navigateurs via WebRTC avec des exemples d’invitations manuelles et en réseau local.",
-            "Vérifiez et compilez les applications REST Rune compatibles pour Linux, macOS, Windows ou la cible ARM64 de QEMU."
+            "Partagez des runtimes de navigateur dont le nom dépend du contenu. L’export HTML par défaut embarque toujours son runtime dans un seul fichier.",
+            "Créez des voix multicouches et des motifs de percussion dans Voice Modeler, puis importez-les dans Rune Studio."
           ]
         },
         {
-          "title": "Instruments et correctifs de jeux",
+          "title": "Jeux plus vastes et expérimentations natives",
           "items": [
-            "Définissez des instruments réutilisables combinant oscillateurs, bruit, enveloppes, filtres et vibrato.",
-            "Les déplacements dans VectRaiders et la boucle musicale de VectWorms ont été corrigés."
+            "Chargez les chapitres et les ressources à la demande avec les partitions et les sections partielles.",
+            "Essayez les profils expérimentaux de calcul sur les entiers et de rendu GPU de VectorMetal."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.3.19",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune adds WebAssembly game editing to Learn, shared HTML runtimes, Voice Modeler, lazy document partitions, and experimental VectorMetal builds.",
+      "highlights": [
+        {
+          "title": "Learn by editing games",
+          "items": [
+            "Edit five practice games with the Rune compiler running as WebAssembly. See compiler feedback and play each successful build in the lesson.",
+            "Follow the new game engine, declaration, music, and sound lessons."
+          ]
+        },
+        {
+          "title": "Shared runtimes and audio tools",
+          "items": [
+            "Share content-hashed browser runtimes across HTML exports. The default export still bundles the runtime in one file.",
+            "Build layered voices and drum patterns in Voice Modeler, then import your patches into Rune Studio."
+          ]
+        },
+        {
+          "title": "Larger games and native experiments",
+          "items": [
+            "Load chapters and assets on demand with document partitions and partials.",
+            "Try the experimental VectorMetal integer and GPU graphics profiles."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.3.18",
       "tagged_on": "2026-12-07",
