@@ -1047,6 +1047,9 @@ rules:
     .engine-lessons:
         max-width = 54rem
 
+    .engine-lessons.ascii-demo-gallery:
+        padding-block-start = clamp(1.5rem, 4vw, 2.25rem)
+
     .engine-lessons > .section-heading > .content-link:
         display = inline-block
         padding-block = 0.3rem

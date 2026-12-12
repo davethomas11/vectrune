@@ -90,7 +90,7 @@ view:
 
 @Component/AsciiDemos
 view:
-    div .page .application-guide .engine-lessons:
+    div .page .application-guide .engine-lessons .ascii-demo-gallery:
         div .section-heading:
             h2 "%i18n.EngineTutorials.more_demos%"
             p .lead "%i18n.EngineSystems.ascii_practice_intro%"
