@@ -221,3 +221,12 @@ rules:
         cursor = pointer
         font-size = 14px
         min-height = 32px
+responsive:
+    (pointer: coarse) and (max-width: 480px):
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):
+            padding-bottom = 196px
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:
+            top = calc(100% - 196px) !important
+            height = 196px !important
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch .touch-build, .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch .touch-pause:
+            top = 8px !important

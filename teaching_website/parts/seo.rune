@@ -48,6 +48,21 @@ title = %i18n.Evergreen.title% — Vectrune
 description = %i18n.Evergreen.description%
 image = /assets/rune-logo.png
 
+@SEO/jetpack-post
+title = %i18n.JetpackPost.title% — Vectrune
+description = %i18n.JetpackPost.description%
+image = /assets/rune-logo.png
+
+@SEO/tin-can-rodeo
+title = %i18n.TinCanRodeo.title% — Vectrune
+description = %i18n.TinCanRodeo.description%
+image = /assets/rune-logo.png
+
+@SEO/tidepool-chef
+title = %i18n.TidepoolChef.title% — Vectrune
+description = %i18n.TidepoolChef.description%
+image = /assets/rune-logo.png
+
 @SEO/games
 title = VectRaiders Arcade — Built with Vectrune & Rune-Web
 description = Defend the vector grid in pure retro arcade action built entirely with declarative Rune-Web — featuring a 25fps game loop ticker, 2D collisions, real-time sound synthesizer, and touch controls.

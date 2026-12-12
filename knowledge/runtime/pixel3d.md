@@ -456,8 +456,23 @@ The fullscreen control remains available, and exiting stays in effect until
 the next rotation. Browser chrome may remain visible, especially on iPhone.
 This rotation behavior applies to the site exports, not all compiled games.
 All game exports on the teaching site disable accidental text selection and
-long-press callouts on game buttons; text inputs and the site's source viewer
-remain selectable. This is site-export styling, not a Rune runtime default.
+long-press callouts across the game document; text inputs and the site's source
+viewer remain selectable. This is site-export styling, not a Rune runtime default.
+
+Across `pixel`, `pixel3d`, and `sprite2d`, `@Controls` `touch` profiles also
+support a compact translucent touch framework: set `"style": "compact"` and
+`"opacity"` (0.1–1.0) on `touch`, use `"hit_size"` (44–240) for generous
+transparent touch targets around smaller `"icon_size"` (18–120) translucent
+visuals, and pick built-in SVG icons via `"icon"` (`fist`, `smash`, `sword`,
+`fire`, `shield`, `bolt`, `star`, `jump`, `dash`, `use`, `pause`, `play`,
+`fullscreen`, `weapon`, `left`, `right`, `up`, `down`, `cam_left`, `cam_right`,
+`paw`, `skip`). Games can also define custom icons in `"icons"` on `touch` (or
+inline on a button's `"icon"`) as SVG path strings (`"M..."`), objects with
+`"path"` / `"paths"` (plus optional `"view_box"`, `"stroke_width"`, `"fill"`),
+or custom image URLs / data URIs via `{"src": "..."}` — including overriding
+built-in icon names. Joysticks also accept `"offset"`, `"hit_size"`, `"icon_size"`,
+and `"opacity"`. Games that need no visible on-screen controls can bind
+`"tap": {"input": "...", "hold": true}` (or `"command"`) directly on `touch`.
 
 Dog Walker and Skybound 2 provide a touch pause control during play and an
 Exit fullscreen option in the pause menu. Dog Walker also offers an exit from

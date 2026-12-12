@@ -110,6 +110,24 @@ gamepad:
     Button12 -> {"command": "whistle_for_horse"}
     Button10 -> guard
     Button8 -> {"command": "confirm_journey"}
+touch = {
+    "style": "compact",
+    "opacity": 0.54,
+    "icons": {
+        "satchel": "M7 9h10l1 10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2l1-10zM9 9V7a3 3 0 0 1 6 0v2"
+    },
+    "joystick": {"left":"left","right":"right","up":"up","down":"down","offset":[8,8],"hit_size":116,"icon_size":54},
+    "buttons": [
+        {"id":"fire","input":"fire","icon":"sword","aria_label":"Sword","offset":[8,8],"hit_size":72,"icon_size":36},
+        {"id":"roll","input":"roll","icon":"use","aria_label":"Interact","offset":[84,10],"hit_size":62,"icon_size":32},
+        {"id":"power","input":"power","icon":"dash","aria_label":"Dodge","offset":[10,84],"hit_size":62,"icon_size":32},
+        {"id":"tool","input":"tool","icon":"star","aria_label":"Use item","offset":[76,78],"hit_size":56,"icon_size":28},
+        {"id":"guard","input":"guard","icon":"shield","aria_label":"Hold shield","offset":[148,14],"hit_size":56,"icon_size":28},
+        {"id":"satchel","command":"toggle_satchel","icon":"satchel","aria_label":"Open satchel","anchor":"top-right","offset":[62,6],"hit_size":52,"icon_size":26},
+        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[6,6],"hit_size":52,"icon_size":26},
+        {"id":"fullscreen","command":"host.fullscreen","icon":"fullscreen","aria_label":"Toggle fullscreen","anchor":"top-left","offset":[6,6],"hit_size":52,"icon_size":26}
+    ]
+}
 
 @Scene/evergreen
 logic = evergreen

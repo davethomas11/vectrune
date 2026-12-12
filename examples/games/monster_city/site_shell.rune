@@ -15,7 +15,9 @@ view:
             div:
                 h1 "{label}"
                 p "ATTACK OF THE KAJU"
-            button .primary data-pixel-start=true "Start rampage"
+            div .header-actions:
+                button .primary data-pixel-start=true "Start rampage"
+                button data-pixel-fullscreen=true "Fullscreen"
         div .game-surface:
             canvas data-rune-pixel=true tabindex=0 aria-label="Monster City. Enter to start, arrows to move, Space to smash, Down or S to block, X for special."
         p .status data-pixel-status=true role=status aria-live=polite "Ready to make a big entrance?"
@@ -62,8 +64,13 @@ rules:
         display = flex
         align-items = center
         justify-content = space-between
-        gap = 12px
+        flex-wrap = wrap
+        gap = 8px
         margin-bottom = 12px
+    .header-actions:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
     h1:
         color = #b5ef77
         font-size = 20px
@@ -102,11 +109,18 @@ rules:
         background = #0b1019
         border = 1px solid #849274
         border-radius = 5px
-    .game-surface:fullscreen:
+    .game-surface:fullscreen, .game-surface.rune-pixel-expanded:
         align-items = center
         padding = 0
         border = 0
+        border-radius = 0
         background = #080d16
+    .game-surface.rune-pixel-expanded:
+        position = fixed
+        inset = 0
+        z-index = 9999
+    .game-surface .rune-control-touch:
+        display = none !important
     canvas:
         display = block
         max-width = 100%
@@ -151,3 +165,19 @@ rules:
         line-height = 1.6
         color = #b8c6bb
         margin-top = 8px
+responsive:
+    (pointer: coarse) and (orientation: landscape):
+        .game-surface:fullscreen .rune-control-touch:not([hidden]), .game-surface.rune-pixel-expanded .rune-control-touch:not([hidden]):
+            display = block !important
+    (max-width: 480px):
+        .touch:
+            display = grid
+            grid-template-columns = repeat(6, minmax(0, 1fr))
+            gap = 6px
+        .touch button:
+            min-height = 48px
+            padding = 10px 6px
+        .touch button[data-pixel-input="left"], .touch button[data-pixel-input="right"]:
+            grid-column = span 3
+        .touch button[data-pixel-input="defend"], .touch button[data-pixel-input="special"], .touch button[data-pixel-input="smash"]:
+            grid-column = span 2

@@ -1,4 +1,31 @@
 @I18N/fr
+JetpackPost {
+    title = "Jetpack Post"
+    description = "Faufilez-vous entre moulins flottants, nuages d’orage et dirigeables en laiton pour livrer le courrier dans les cheminées dans ce jeu d’arcade Pixel 2D à commande tactile unique."
+    standalone = "Ouvrir Jetpack Post dans un nouvel onglet"
+    controls_title = "Commandes et sauvegardes"
+    controls = "Maintenez Espace, Haut, W, cliquez ou touchez n’importe où sur l’écran pour activer le réacteur. Relâchez pour planer. B ouvre la boutique, P met en pause, M coupe le son et F passe en plein écran."
+    save = "Vos pièces, coursiers débloqués et trajets sont sauvegardés dans ce navigateur et partagés entre l’aperçu intégré et la page autonome."
+    license = "Licence du jeu"
+}
+TinCanRodeo {
+    title = "Tin Can Rodeo"
+    description = "Sprintez sur le toit d’une locomotive au coucher du soleil dans le désert, sautez les caisses, baissez-vous sous les panneaux de tunnel et tirez sur les bandits mécaniques en Pixel 2D."
+    standalone = "Ouvrir Tin Can Rodeo dans un nouvel onglet"
+    controls_title = "Commandes et sauvegardes"
+    controls = "Sautez avec Espace, Haut ou W ; baissez-vous avec Bas ou S ; tirez avec X, J ou un clic. Sur mobile, utilisez les boutons sous l’arène ou passez en plein écran paysage pour les icônes tactiles compactes."
+    save = "Vos pièces, cavaliers débloqués et lignes ferroviaires sont sauvegardés dans ce navigateur et partagés entre l’aperçu intégré et la page autonome."
+    license = "Licence du jeu"
+}
+TidepoolChef {
+    title = "Tidepool Chef"
+    description = "Courez sur les pontons ensoleillés et grimpez aux échelles en incarnant un crabe cuisinier, récoltez algues, palourdes et perles fraîches tout en évitant les mouettes chapardeuses."
+    standalone = "Ouvrir Tidepool Chef dans un nouvel onglet"
+    controls_title = "Commandes et sauvegardes"
+    controls = "Déplacez-vous et montez aux échelles avec WASD ou les flèches, puis appuyez sur Espace pour saisir ou servir les ingrédients. Sur mobile, utilisez les boutons sous l’arène ou le plein écran paysage avec joystick compact."
+    save = "Vos pièces, chefs crabes débloqués et services sont sauvegardés dans ce navigateur et partagés entre l’aperçu intégré et la page autonome."
+    license = "Licence du jeu"
+}
 Evergreen {
     title = "The Last Light of Evergreen"
     description = "Explorez une vallée avec Pip, résolvez les énigmes de six donjons et retrouvez les souvenirs perdus de Mirsklight."

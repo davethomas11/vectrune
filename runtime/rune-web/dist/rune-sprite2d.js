@@ -1652,12 +1652,69 @@ var __RuneSprite2DRuntime = (() => {
     mount: () => mount
   });
 
+  // src/input/icons.ts
+  var PATHS = {
+    fist: '<path d="M7 11V7a1.5 1.5 0 0 1 3 0v3M10 10V6a1.5 1.5 0 0 1 3 0v4M13 10V7a1.5 1.5 0 0 1 3 0v4M16 11V8.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-2a5 5 0 0 1-5-5v-2.5A1.5 1.5 0 0 1 7.5 11H9"/>',
+    smash: '<path d="M12 3l2.2 4.8L19.5 6l-2.6 4.7L21 14l-5.2.8L14 20l-3.5-3.8L5 17.5l2.2-4.8L3 9.5l5.2-.8L12 3z"/>',
+    sword: '<path d="M18.5 3.5L20.5 5.5 10 16l-2.5.5.5-2.5L18.5 3.5zM6.5 14.5l3 3M5 19l2-2"/>',
+    fire: '<circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/>',
+    bolt: '<path d="M13 2L5 13h6l-1 9 9-12h-6l0-8z"/>',
+    star: '<path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3z"/>',
+    jump: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    dash: '<path d="M4 8h9M2 12h13M6 16h9M15 8l5 4-5 4"/>',
+    use: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>',
+    pause: '<path d="M9 6v12M15 6v12"/>',
+    play: '<path d="M8 6l10 6-10 6V6z" fill="currentColor"/>',
+    fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+    weapon: '<path d="M4 7h12l-3-3M20 17H8l3 3M20 7h-2M4 17h2"/>',
+    left: '<path d="M15 6l-6 6 6 6"/>',
+    right: '<path d="M9 6l6 6-6 6"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    cam_left: '<path d="M19 12a7 7 0 0 0-12-4.9L4 10M4 5v5h5"/>',
+    cam_right: '<path d="M5 12a7 7 0 0 1 12-4.9L20 10M20 5v5h-5"/>',
+    paw: '<circle cx="8" cy="9" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="7" r="1.6" fill="currentColor" stroke="none"/><circle cx="16" cy="9" r="1.6" fill="currentColor" stroke="none"/><path d="M8.5 15.5c0-2 1.6-3.5 3.5-3.5s3.5 1.5 3.5 3.5c0 1.4-1.2 2.5-3.5 2.5s-3.5-1.1-3.5-2.5z"/>',
+    skip: '<path d="M5 6l8 6-8 6V6zM17 6v12"/>'
+  };
+  function escapeAttr(value) {
+    return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function renderCustom(spec) {
+    if (spec.src) {
+      const trimmed = spec.src.trim();
+      const lower = trimmed.toLowerCase();
+      if (lower.startsWith("javascript:") || lower.startsWith("vbscript:")) return "";
+      return `<img class="control-icon-img" src="${escapeAttr(trimmed)}" alt="" aria-hidden="true" draggable="false">`;
+    }
+    const paths = spec.paths ? spec.paths : spec.path ? [spec.path] : [];
+    if (!paths.length) return "";
+    const viewBox = escapeAttr(spec.view_box || "0 0 24 24");
+    const fill = spec.fill ? "currentColor" : "none";
+    const stroke = spec.fill ? "none" : "currentColor";
+    const strokeWidth = spec.stroke_width ?? 2;
+    const body = paths.map((d) => `<path d="${escapeAttr(d)}"/>`).join("");
+    return `<svg class="control-icon" viewBox="${viewBox}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+  function renderTouchIcon(icon, customIcons) {
+    if (typeof icon !== "string") return renderCustom(icon);
+    const custom = customIcons?.[icon];
+    if (custom !== void 0) {
+      return typeof custom === "string" ? renderCustom({ path: custom }) : renderCustom(custom);
+    }
+    const body = PATHS[icon];
+    if (!body) return "";
+    return `<svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
   // src/input/touch.ts
   function mountControlTouch(canvas, controls, profile, options) {
     const surface = canvas.parentElement || canvas;
     const padding = Math.max(0, Math.min(24, Number(canvas.dataset.pixelTouchPadding) || 0));
+    const defaultCompact = profile.style === "compact";
+    const defaultOpacity = profile.opacity ?? 0.55;
     const style = document.createElement("style");
-    style.textContent = `.rune-control-touch{position:absolute;z-index:6;pointer-events:none;display:none;user-select:none;-webkit-user-select:none;touch-action:none}@media(pointer:coarse),(hover:none){.rune-control-touch{display:block}}.rune-control-touch.is-touch{display:block}.rune-control-touch[hidden]{display:none}.rune-control-touch button{position:absolute;pointer-events:auto;touch-action:none;color:#fff;background:#172c42bb;border:2px solid #efca6a99;border-radius:50%;font:bold 11px ui-monospace,monospace;padding:4px;box-sizing:border-box;min-width:44px;min-height:44px}.rune-control-touch button:focus-visible{outline:3px solid white}.rune-control-touch .control-thumb{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#efca6aaa;pointer-events:none}`;
+    style.textContent = `.rune-control-touch{position:absolute;z-index:6;pointer-events:none;display:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}@media(pointer:coarse),(hover:none){.rune-control-touch{display:block}}.rune-control-touch.is-touch{display:block}.rune-control-touch[hidden]{display:none}.rune-control-touch button{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#fff;background:#172c42bb;border:2px solid #efca6a99;border-radius:50%;font:bold 11px ui-monospace,monospace;padding:4px;box-sizing:border-box;min-width:44px;min-height:44px}.rune-control-touch button:focus-visible{outline:3px solid white}.rune-control-touch .control-thumb{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#efca6aaa;pointer-events:none}.rune-control-touch button.control-compact{background:transparent;border:0;padding:0;display:flex;align-items:center;justify-content:center}.rune-control-touch .control-badge,.rune-control-touch .control-stick-ring{position:relative;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(12,22,36,.44);border:1.5px solid rgba(255,255,255,.58);box-shadow:0 1px 6px rgba(0,0,0,.35);color:#fff;opacity:var(--control-opacity,.55);pointer-events:none;transition:opacity 90ms ease,transform 90ms ease,background-color 90ms ease}.rune-control-touch .control-badge-label{font:700 9px/1 ui-monospace,monospace;letter-spacing:.3px;pointer-events:none}.rune-control-touch .control-icon,.rune-control-touch .control-icon-img{width:58%;height:58%;display:block;pointer-events:none;object-fit:contain}.rune-control-touch .control-stick-ring .control-thumb{left:29%;top:29%;width:42%;height:42%;background:rgba(255,255,255,.78);box-shadow:0 1px 4px rgba(0,0,0,.35)}.rune-control-touch button.control-compact[data-active="true"] .control-badge,.rune-control-touch button.control-compact[data-active="true"] .control-stick-ring{opacity:min(1,calc(var(--control-opacity,.55) + .35));transform:scale(1.08);background:rgba(24,48,72,.72);border-color:rgba(255,255,255,.92)}`;
     document.head.append(style);
     const overlay2 = document.createElement("div");
     overlay2.className = "rune-control-touch";
@@ -1717,6 +1774,7 @@ var __RuneSprite2DRuntime = (() => {
     function capture(target, e, pointer) {
       occupied.add(target);
       pointers.set(e.pointerId, pointer);
+      if (target !== canvas && target !== surface) target.dataset.active = "true";
       try {
         target.setPointerCapture(e.pointerId);
       } catch {
@@ -1740,9 +1798,9 @@ var __RuneSprite2DRuntime = (() => {
     }
     if (profile.joystick) {
       let move2 = function(e, cancel = false) {
-        const rect = stick.getBoundingClientRect(), radius = rect.width * 0.36;
+        const rect = stick.getBoundingClientRect(), radius = (compact ? ringSize : rect.width) * 0.36;
         let x = e ? (e.clientX - rect.left - rect.width / 2) / radius : 0;
-        let y = e ? -(e.clientY - rect.top - rect.height / 2) / radius : 0;
+        let y = e && !horizontalOnly ? -(e.clientY - rect.top - rect.height / 2) / radius : 0;
         const length = Math.hypot(x, y), deadzone = def.deadzone ?? 0.15;
         const strength = Math.min(1, Math.max(0, (length - deadzone) / (1 - deadzone)));
         x = length ? x / length * strength : 0;
@@ -1756,25 +1814,61 @@ var __RuneSprite2DRuntime = (() => {
       };
       var move = move2;
       const def = profile.joystick;
-      const stick = button("MOVE", "joystick", def.anchor || "bottom-left", [12, 12], def.size || 96);
+      const compact = defaultCompact || def.icon_size !== void 0 || def.hit_size !== void 0 || def.opacity !== void 0;
+      const hitSize = def.hit_size ?? def.size ?? (compact ? 104 : 96);
+      const ringSize = Math.min(hitSize, def.icon_size ?? Math.round(hitSize * 0.5));
+      const stick = button(compact ? "" : "MOVE", "joystick", def.anchor || "bottom-left", def.offset || (compact ? [6, 6] : [12, 12]), hitSize);
       if (def.visible !== void 0) visibility.set(stick, def.visible);
       stick.dataset.gameplay = "true";
       stick.setAttribute("aria-label", "Move joystick");
       const thumb = document.createElement("span");
       thumb.className = "control-thumb";
-      stick.append(thumb);
+      if (compact) {
+        stick.classList.add("control-compact", "control-stick");
+        stick.style.setProperty("--control-opacity", String(def.opacity ?? defaultOpacity));
+        const ring = document.createElement("span");
+        ring.className = "control-stick-ring";
+        ring.style.width = ring.style.height = `${ringSize}px`;
+        ring.append(thumb);
+        stick.append(ring);
+      } else {
+        stick.append(thumb);
+      }
+      const horizontalOnly = !def.up && !def.down && !def.y;
       bind(stick, (e) => {
         if (occupied.has(stick) || !activate(e)) return;
         capture(stick, e, { target: stick, move: move2, end: (cancel) => move2(void 0, cancel) });
         move2(e);
       });
     }
+    const compactBadges = /* @__PURE__ */ new Map();
     for (const [index2, def] of (profile.buttons || []).entries()) {
-      const target = button(def.label, def.id, def.anchor || "bottom-right", def.offset || [12 + index2 * 68, 12], def.size || 56);
+      const compact = defaultCompact || def.icon !== void 0 || def.icon_size !== void 0 || def.hit_size !== void 0 || def.opacity !== void 0;
+      const hitSize = def.hit_size ?? def.size ?? (compact ? 64 : 56);
+      const label = def.label || def.aria_label || def.id;
+      const target = button(compact ? "" : label, def.id, def.anchor || "bottom-right", def.offset || [12 + index2 * (hitSize + 8), 12], hitSize);
       if (def.visible !== void 0) visibility.set(target, def.visible);
       target.classList.add("touch-" + def.id);
       if (def.aria_label) target.setAttribute("aria-label", def.aria_label);
       if (def.input) target.dataset.gameplay = "true";
+      if (compact) {
+        const iconSize = Math.min(hitSize, def.icon_size ?? Math.round(hitSize * 0.52));
+        target.classList.add("control-compact");
+        target.style.setProperty("--control-opacity", String(def.opacity ?? defaultOpacity));
+        const badge = document.createElement("span");
+        badge.className = "control-badge";
+        badge.style.width = badge.style.height = `${iconSize}px`;
+        if (def.icon) {
+          badge.innerHTML = renderTouchIcon(def.icon, profile.icons);
+        } else {
+          const text = document.createElement("span");
+          text.className = "control-badge-label";
+          text.textContent = label;
+          badge.append(text);
+        }
+        target.append(badge);
+        compactBadges.set(target, badge);
+      }
       bind(target, (e) => {
         if (def.command) {
           e.preventDefault();
@@ -1888,7 +1982,22 @@ var __RuneSprite2DRuntime = (() => {
     }
     listen(canvas, "pointerdown", (e) => {
       if (!["touch", "pen"].includes(e.pointerType) || occupied.has(canvas)) return;
-      if (!activate(e) || !profile.look) return;
+      if (!activate(e)) return;
+      if (profile.tap && !profile.look) {
+        if (profile.tap.command) {
+          if (controls.command(profile.tap.command) === "host.fullscreen") options.fullscreen();
+          return;
+        }
+        if (profile.tap.input) {
+          emit("tap", profile.tap.input, true, "button");
+          capture(canvas, e, {
+            target: canvas,
+            end: (cancel) => emit("tap", profile.tap.input, false, "button", cancel)
+          });
+        }
+        return;
+      }
+      if (!profile.look) return;
       let lastX = e.clientX, lastY = e.clientY;
       capture(canvas, e, { target: canvas, move: (e2) => {
         emit("aim", profile.look.x, (e2.clientX - lastX) * 1200 / Math.max(1, canvas.getBoundingClientRect().width) * (profile.look.sensitivity ?? 1), "delta");
@@ -1914,6 +2023,7 @@ var __RuneSprite2DRuntime = (() => {
       if (!pointer) return;
       pointers.delete(e.pointerId);
       occupied.delete(pointer.target);
+      delete pointer.target.dataset.active;
       pointer.end(e.type !== "pointerup");
     }
     for (const name2 of ["pointerup", "pointercancel", "lostpointercapture"]) listen(document, name2, end);
@@ -1923,6 +2033,7 @@ var __RuneSprite2DRuntime = (() => {
         if (keepMenu && pointer.needsOverlay === false) continue;
         pointers.delete(id);
         occupied.delete(pointer.target);
+        delete pointer.target.dataset.active;
         pointer.end(true);
         try {
           pointer.target.releasePointerCapture(id);
@@ -1941,6 +2052,7 @@ var __RuneSprite2DRuntime = (() => {
         if (overlay2.hidden && pointer.needsOverlay !== false || pointer.target.hidden) {
           pointers.delete(id);
           occupied.delete(pointer.target);
+          delete pointer.target.dataset.active;
           pointer.end(true);
           try {
             pointer.target.releasePointerCapture(id);
@@ -1952,11 +2064,22 @@ var __RuneSprite2DRuntime = (() => {
       hint.hidden = !expanded || innerWidth >= innerHeight;
       for (const def of profile.buttons || []) {
         const target = Array.from(overlay2.querySelectorAll("button")).find((b) => b.dataset.controlTouch === def.id);
+        const badge = compactBadges.get(target);
+        const label = def.label || def.aria_label || def.id;
         if (def.command === "host.pause") {
-          target.textContent = options.paused() ? "RESUME" : def.label;
-          target.setAttribute("aria-label", options.paused() ? "Resume game" : def.aria_label || def.label);
+          const isPaused = options.paused();
+          target.setAttribute("aria-label", isPaused ? "Resume game" : def.aria_label || label);
+          if (badge && def.icon) {
+            const desiredKey = isPaused ? "__play" : "__pause";
+            if (badge.dataset.icon !== desiredKey) {
+              badge.dataset.icon = desiredKey;
+              badge.innerHTML = renderTouchIcon(isPaused ? "play" : def.icon, profile.icons);
+            }
+          } else if (!badge) {
+            target.textContent = isPaused ? "RESUME" : label;
+          }
         }
-        if (def.command === "host.fullscreen") target.textContent = expanded ? "EXIT" : def.label;
+        if (def.command === "host.fullscreen" && !badge) target.textContent = expanded ? "EXIT" : label;
       }
     }
     const resize = new ResizeObserver(update);
@@ -4301,7 +4424,7 @@ var __RuneSprite2DRuntime = (() => {
         else if (["title", "won", "gameover"].includes(String(status))) this.game.start();
       } else if (command === "host.mute") this.game.muted = !this.game.muted;
       else if (command === "host.start") {
-        if (!this.game.key?.("Enter")) this.game.start();
+        if (!this.game.key?.("Enter") && this.game.app.state.status !== "playing") this.game.start();
       } else if (command === "host.advance") {
         if (this.game.app.state.status !== "playing") this.game.invoke("advance");
       } else this.game.invoke(command);
@@ -17826,12 +17949,30 @@ self.onmessage = (message) => handler.onmessage(message);
       game.muted = !game.muted;
       unlockAudio();
     };
+    const surfaceElement = () => canvas.closest(".stage") || canvas;
+    const isExpanded = () => !!document.fullscreenElement || surfaceElement().classList.contains("rune-sprite2d-expanded");
     const fullscreen = () => {
       unlockAudio();
-      const surface = canvas.closest(".stage") || canvas;
-      const result = document.fullscreenElement ? document.exitFullscreen() : surface.requestFullscreen?.();
-      result?.catch(() => {
-      });
+      const surface = surfaceElement();
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {
+        });
+        return;
+      }
+      if (surface.classList.contains("rune-sprite2d-expanded")) {
+        surface.classList.remove("rune-sprite2d-expanded");
+        resize();
+        return;
+      }
+      if (surface.requestFullscreen) {
+        surface.requestFullscreen().catch(() => {
+          surface.classList.add("rune-sprite2d-expanded");
+          resize();
+        });
+      } else {
+        surface.classList.add("rune-sprite2d-expanded");
+        resize();
+      }
     };
     mapped = game.controls ? mountControls(canvas, game.controls, {
       state: () => game.app.state,
@@ -17850,6 +17991,7 @@ self.onmessage = (message) => handler.onmessage(message);
         }
       },
       fullscreen,
+      expanded: isExpanded,
       interact: unlockAudio,
       menuKey: (code) => game.key(code)
     }) : void 0;
@@ -18001,7 +18143,7 @@ self.onmessage = (message) => handler.onmessage(message);
       if (!surface) return;
       const style = getComputedStyle(surface);
       const availW = surface.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const full = !!document.fullscreenElement;
+      const full = isExpanded();
       const availH = full ? window.innerHeight : Math.min(window.innerHeight * 0.78, availW * (height / width));
       const scale = Math.min(availW / width, availH / height);
       canvas.style.width = `${Math.max(1, Math.floor(width * scale))}px`;

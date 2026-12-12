@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PixelEngine, type PixelConfig } from '../src/pixel/engine';
+import { mount } from '../src/pixel/index';
 import type { RuneWebConfig } from '../src/types';
 
 function game() {
@@ -75,5 +76,90 @@ describe('portable pixel renderer and simulation', () => {
   it('fails clearly on missing sprite names', () => {
     const engine=game();(engine.app.state.actor as any).sprite='typo';
     expect(()=>engine.frame()).toThrow('Unknown pixel sprite: typo');
+  });
+  it('blocks menu confirmation briefly after winning so spammed input does not skip victory', () => {
+    const engine = game();
+    engine.config.menu = 'menu';
+    engine.app.state.menu = null;
+    const origTick = engine.app.invokeAction.bind(engine.app);
+    engine.app.invokeAction = (name: string, args: unknown[]) => {
+      if (name === 'tick' && engine.app.state.status === 'playing') {
+        engine.app.state.status = 'won';
+        engine.app.state.menu = { title: 'VICTORY', buttons: [{ label: 'NEXT', action: 'start' }] };
+        return;
+      }
+      origTick(name, args);
+    };
+    engine.step();
+    expect(engine.menuLockTicks).toBeGreaterThan(20);
+    // Spammed Space/Enter/click during the victory pause must not skip the menu.
+    expect(engine.key('Space')).toBe(true);
+    expect(engine.key('Enter')).toBe(true);
+    expect(engine.app.state.status).toBe('won');
+    // After the ~1.1s pause elapses, Enter confirms normally.
+    for (let i = 0; i < 40; i++) engine.step();
+    expect(engine.menuLockTicks).toBe(0);
+    expect(engine.key('Enter')).toBe(true);
+    expect(engine.app.state.count).toBe(0);
+  });
+});
+
+describe('pixel browser mount blur and pause handling', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not pause on null relatedTarget or touch overlay focus, but pauses on unrelated controls and window blur', () => {
+    class FakeElement extends EventTarget {
+      constructor(private selectorMatch = false) { super(); }
+      closest(_selector: string) { return this.selectorMatch ? this : null; }
+    }
+    vi.stubGlobal('Element', FakeElement);
+    vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray, public width: number, public height: number) {} });
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('getComputedStyle', () => ({ paddingLeft: '0', paddingRight: '0' }));
+    const win = Object.assign(new EventTarget(), {} as { parent?: unknown });
+    win.parent = win;
+    const doc = Object.assign(new EventTarget(), {
+      hidden: false,
+      fullscreenElement: null,
+      documentElement: { dataset: {} as Record<string, string> },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    });
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+
+    const canvas = Object.assign(new FakeElement(), {
+      width: 0,
+      height: 0,
+      style: {} as Record<string, string>,
+      parentElement: null,
+      focus() {},
+      getContext: () => ({ imageSmoothingEnabled: true, putImageData() {} }),
+    }) as unknown as HTMLCanvasElement;
+
+    const engine = game();
+    const dispose = mount(engine, canvas);
+    try {
+      // Mobile WebKit fires canvas blur with relatedTarget === null when tapping buttons.
+      canvas.dispatchEvent(Object.assign(new Event('blur'), { relatedTarget: null }));
+      expect(engine.paused).toBe(false);
+
+      // Focus moving to a game or touch control must not pause.
+      canvas.dispatchEvent(Object.assign(new Event('blur'), { relatedTarget: new FakeElement(true) }));
+      expect(engine.paused).toBe(false);
+
+      // Focus moving to an unrelated page control (e.g. help toggle) pauses gameplay.
+      canvas.dispatchEvent(Object.assign(new Event('blur'), { relatedTarget: new FakeElement(false) }));
+      expect(engine.paused).toBe(true);
+
+      // Window blur pauses gameplay.
+      engine.paused = false;
+      win.dispatchEvent(new Event('blur'));
+      expect(engine.paused).toBe(true);
+    } finally {
+      dispose();
+    }
   });
 });

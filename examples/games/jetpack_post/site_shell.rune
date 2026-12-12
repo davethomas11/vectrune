@@ -1,0 +1,154 @@
+#!RUNE
+# Compact Rune-Web cabinet for the teaching site and standalone browser play.
+import "jetpack_post.rune"
+
+@App
+shell = site_arcade
+
+@Page/site_arcade
+title = Jetpack Post — Sky Courier Express
+logic = site_arcade
+style = site_arcade
+view:
+    main .arcade:
+        header .arcade-heading:
+            div:
+                h1 "{label}"
+                p "SKY COURIER EXPRESS"
+            div .header-actions:
+                button .primary data-pixel-start=true "Start route"
+                button data-pixel-fullscreen=true "Fullscreen"
+        div .game-surface:
+            canvas data-rune-pixel=true tabindex=0 aria-label="Jetpack Post. Hold Space, Up, W, mouse button, or tap and hold anywhere on screen to fire thrust."
+        p .status data-pixel-status=true role=status aria-live=polite "Hold thrust to fly and drop mail into glowing rooftop chutes."
+        p .tap-hint "Tap and hold anywhere on the sky to fire your jetpack · Release to glide down"
+        div .toolbar:
+            button data-pixel-action="openStore" "Shop · B"
+            button data-pixel-action="openTitle" "Title · T"
+            button data-pixel-pause=true aria-pressed=false "Pause"
+            button data-pixel-mute=true aria-pressed=false aria-label="Mute game audio" "Sound on"
+            button data-pixel-fullscreen=true "Fullscreen"
+            button data-pixel-start=true "Restart"
+        nav .menu-controls data-pixel-menu=true aria-label="Game menu"
+        p .save data-pixel-save=true role=status
+        details .instructions:
+            summary "Controls"
+            p "Hold Space / Up / W / left-click to fire jetpack thrust · Release to glide · B hangar shop · T title · P pause · M sound · F fullscreen. On a phone or tablet, tap and hold anywhere on the sky."
+
+@Logic/site_arcade
+state:
+    label = "JETPACK POST"
+
+@Style/site_arcade
+rules:
+    :root:
+        color-scheme = dark
+    *:
+        box-sizing = border-box
+    body:
+        margin = 0
+        background = #131629
+        color = #f7efe2
+        font-family = ui-monospace, SFMono-Regular, Consolas, monospace
+    .arcade:
+        max-width = 1000px
+        margin = auto
+        padding = 12px
+    .arcade-heading:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        flex-wrap = wrap
+        gap = 8px
+        margin-bottom = 12px
+    .header-actions:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+    h1:
+        color = #ffd966
+        font-size = 20px
+        margin = 0
+        letter-spacing = 1px
+    .arcade-heading p:
+        color = #f4a27e
+        margin = 4px 0 0
+        font-size = 10px
+    button:
+        font = inherit
+        font-size = 11px
+        font-weight = bold
+        color = #f7efe2
+        background = #252b4a
+        border = 1px solid #6c7296
+        border-radius = 4px
+        padding = 10px
+        cursor = pointer
+        min-height = 44px
+    button:hover:
+        background = #353d66
+    button:disabled:
+        opacity = .45
+        cursor = default
+    button:focus-visible, canvas:focus-visible:
+        outline = 3px solid #ffd966
+        outline-offset = 3px
+    .primary:
+        background = #ffd966
+        color = #131629
+    .game-surface:
+        position = relative
+        display = flex
+        justify-content = center
+        padding = 6px
+        background = #0c0f1f
+        border = 1px solid #7f6c8a
+        border-radius = 5px
+    .game-surface:fullscreen, .game-surface.rune-pixel-expanded:
+        align-items = center
+        padding = 0
+        border = 0
+        border-radius = 0
+        background = #090b17
+    .game-surface.rune-pixel-expanded:
+        position = fixed
+        inset = 0
+        z-index = 9999
+    canvas:
+        display = block
+        max-width = 100%
+        image-rendering = pixelated
+        touch-action = none
+    .status, .save:
+        font-size = 11px
+        line-height = 1.5
+        color = #ffd966
+        margin = 8px 0
+    .tap-hint:
+        font-size = 11px
+        line-height = 1.5
+        color = #f4c095
+        margin = 0 0 10px
+        padding = 8px 10px
+        background = #1c213d
+        border = 1px solid #4c4f73
+        border-radius = 4px
+    .toolbar, .menu-controls:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+    .toolbar button:
+        flex = 1
+    .menu-controls:
+        margin-top = 8px
+    .menu-controls[hidden]:
+        display = none
+    .menu-controls span:
+        flex-basis = 100%
+        font-size = 11px
+        color = #c6c9de
+    .instructions:
+        font-size = 11px
+        line-height = 1.6
+        color = #c6c9de
+        margin-top = 8px

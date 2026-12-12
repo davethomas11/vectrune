@@ -97,3 +97,12 @@ rules:
         border-radius = 4px
     button:hover:
         background = #4a2b20
+responsive:
+    (pointer: coarse) and (max-width: 480px):
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):
+            padding-bottom = 140px
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:
+            top = calc(100% - 140px) !important
+            height = 140px !important
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch .touch-pause, .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch .touch-fullscreen:
+            top = 8px !important

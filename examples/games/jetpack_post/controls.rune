@@ -1,0 +1,26 @@
+#!RUNE
+# Physical devices map to the input names consumed by tick(input).
+# Showcases Vectrune's tap-only zero-UI touch framework: tap and hold anywhere to fire thrust.
+@Controls/courier
+keys:
+    Space -> thrust
+    ArrowUp -> thrust
+    KeyW -> thrust
+commands:
+    KeyB -> openStore
+    KeyT -> openTitle
+    Enter -> host.start
+    KeyP -> host.pause
+    KeyM -> host.mute
+    KeyF -> host.fullscreen
+    F11 -> host.fullscreen
+mouse:
+    Left -> thrust
+gamepad:
+    Button0 -> thrust
+    Button12 -> thrust
+    Axis1- -> thrust
+    Button9 -> {"command":"host.pause"}
+    Button8 -> {"command":"host.start"}
+
+touch = {"style": "compact", "opacity": 0.45, "tap": {"input": "thrust", "hold": true}, "buttons": [{"id": "pause", "command": "host.pause", "icon": "pause", "aria_label": "Pause game", "anchor": "top-right", "offset": [6, 6], "hit_size": 52, "icon_size": 26}, {"id": "fullscreen", "command": "host.fullscreen", "icon": "fullscreen", "aria_label": "Toggle fullscreen", "anchor": "top-left", "offset": [6, 6], "hit_size": 52, "icon_size": 26}]}

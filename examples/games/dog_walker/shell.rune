@@ -174,3 +174,9 @@ responsive:
             font-size = 13px
         .rotate-to-play span:first-child:
             font-size = 24px
+    (pointer: coarse) and (max-width: 480px):
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):
+            padding-bottom = 144px
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:
+            top = calc(100% - 144px) !important
+            height = 144px !important

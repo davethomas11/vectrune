@@ -1,0 +1,129 @@
+#!RUNE
+import "bramble_bounce.rune"
+
+@Test/Bramble/TitleAndReset
+type = logic
+page = crypt
+setup:
+    invoke initialize
+run:
+    assert state.status == "ready"
+    assert state.menu.title == "BRAMBLE BOUNCE"
+    assert state.menu.buttons[0].label == "PLAY CRYPT 1"
+    invoke advanceSavedLevel
+    invoke openTitle
+    assert state.menu.buttons[0].label == "PLAY CRYPT 4"
+    invoke requestLevelReset
+    assert state.status == "reset"
+    invoke confirmLevelReset
+    assert state.status == "ready"
+    assert state.profile.level == 1
+
+@Test/Bramble/StorePurchaseAndEquip
+type = logic
+page = crypt
+setup:
+    invoke initialize
+run:
+    invoke openStore
+    assert state.status == "store"
+    assert state.menu.title == "FORGE SHOP"
+    invoke chooseSkin "ember"
+    assert state.profile.skin == "oak"
+    invoke grantCoins
+    invoke chooseSkin "ember"
+    assert state.profile.skin == "ember"
+    assert state.profile.coins == 150
+    assert state.paddle.sprite == "ember/idle"
+    assert state.paddle_speed == 6
+    assert state.score_mult == 2
+    invoke chooseSkin "oak"
+    assert state.profile.skin == "oak"
+    assert state.profile.coins == 150
+    assert state.paddle_width == 48
+
+@Test/Bramble/StartMoveAndLaunch
+type = logic
+page = crypt
+setup:
+    invoke start
+run:
+    assert state.status == "playing"
+    assert state.health == 3
+    assert state.score == 0
+    assert state.orb.launched == false
+    assert state.paddle.x == 168
+    invoke tick {"right":true}
+    assert state.paddle.x == 173
+    assert state.orb.x == 191
+    invoke tick {"left":true}
+    assert state.paddle.x == 168
+    invoke tick {"launch":true}
+    assert state.orb.launched == true
+    assert state.orb.vy < 0
+
+@Test/Bramble/TotemBreakAndVictory
+type = logic
+page = crypt
+setup:
+    invoke start
+run:
+    invoke lineUpLastTotem
+    invoke tick {}
+    assert state.remaining == 0
+    assert state.status == "won"
+    assert state.profile.level == 2
+    assert state.profile.coins > 0
+    assert state.menu.title == "CRYPT CONQUERED"
+
+@Test/Bramble/MissAndGameOver
+type = logic
+page = crypt
+setup:
+    invoke start
+run:
+    invoke dropOrbToPit
+    invoke tick {}
+    assert state.health == 2
+    assert state.orb.launched == false
+    assert state.status == "playing"
+    invoke setLastLifeAndDrop
+    invoke tick {}
+    assert state.health == 0
+    assert state.status == "gameover"
+    assert state.menu.title == "ORB SHATTERED"
+
+# Test helpers are excluded from normal application imports and HTML exports.
+@Logic/bramble
+action advanceSavedLevel:
+    profile.level = 4
+
+action grantCoins:
+    profile.coins = 250
+
+action lineUpLastTotem:
+    remaining = 1
+    totems = [
+        {"x": 176, "y": 80, "sprite": "totem/moss", "scale": 2, "hp": 1, "points": 40, "drops_gem": false, "visible": true}
+    ]
+    bumpers = []
+    orb.launched = true
+    orb.x = 186
+    orb.y = 95
+    orb.vx = 0
+    orb.vy = -4
+
+action dropOrbToPit:
+    orb.launched = true
+    orb.x = 186
+    orb.y = 215
+    orb.vx = 0
+    orb.vy = 4
+
+action setLastLifeAndDrop:
+    health = 1
+    orb.launched = true
+    orb.x = 186
+    orb.y = 215
+    orb.vx = 0
+    orb.vy = 4

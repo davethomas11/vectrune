@@ -88,6 +88,9 @@ view:
                     "space_invaders"  -> SpaceInvadersPage
                     "vectworms"       -> VectWormsPage
                     "monster-city"    -> MonsterCityPage
+                    "jetpack-post"    -> JetpackPostPage
+                    "tin-can-rodeo"   -> TinCanRodeoPage
+                    "tidepool-chef"   -> TidepoolChefPage
                     "vect-breach"     -> VectBreachPage
                     "rune-crypt"      -> RuneCryptPage
                     "skybound-2"      -> SkyboundTwoPage

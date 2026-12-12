@@ -1,0 +1,197 @@
+@Palette/cavern
+colors = {
+    ".": "transparent",
+    "k": "#141114",
+    "d": "#2b2019",
+    "m": "#5c3f2b",
+    "n": "#7d583d",
+    "p": "#9d7655",
+    "s": "#7f8c9a",
+    "l": "#c2ced8",
+    "w": "#fff7d6",
+    "y": "#ffd452",
+    "a": "#e69a28",
+    "o": "#b8641f",
+    "r": "#d94a38",
+    "v": "#8f2424",
+    "c": "#4fd7e6",
+    "b": "#2a7aa3",
+    "i": "#a6f5ff",
+    "g": "#5aa85e",
+    "e": "#2e5e38",
+    "u": "#a35ce6"
+}
+
+@Sprite/brass/idle
+palette = cavern
+size = [16, 16]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kaaaaaak....."
+    "..kaaawwaaak...."
+    "..kyaayyaayk...."
+    "..kkkkkkkkkk...."
+    "...kppkppk..kk.."
+    "...kpppppkkkywk."
+    "..kmooooomkkyyk."
+    ".kmooooooom.kk.."
+    ".ksmooooomsk...."
+    "..kmooooomk....."
+    "...kdddddk......"
+    "...kdd.ddk......"
+    "...kdd.ddk......"
+    "..kmmk.kmmk....."
+    "..kkk...kkk....."
+
+@Sprite/crystal/idle
+palette = cavern
+size = [16, 16]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kcccccck....."
+    "..kccciiccck...."
+    "..kicciiccik...."
+    "..kkkkkkkkkk...."
+    "...kllkllk..kk.."
+    "...klllllkkkiwk."
+    "..kbbbbbbbkkick."
+    ".kbbbbbbbbk.kk.."
+    ".kcbbbbbbcck...."
+    "..kbbbbbbbk....."
+    "...ksssssk......"
+    "...kss.ssk......"
+    "...kss.ssk......"
+    "..kbbk.kbbk....."
+    "..kkk...kkk....."
+
+@Sprite/solar/idle
+palette = cavern
+size = [16, 16]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kyyyyyyk....."
+    "..kyyywwyyyk...."
+    "..krrywwyrkk...."
+    "..kkkkkkkkkk...."
+    "...kppkppk..kk.."
+    "...kpppppkkkwwk."
+    "..kvrrrrrvkkywk."
+    ".kvrrrrrrrv.kk.."
+    ".kyvrrrrrvyk...."
+    "..kvrrrrrvk....."
+    "...kvvvvvvk....."
+    "...kvv.vvk......"
+    "...kvv.vvk......"
+    "..kyyk.kyyk....."
+    "..kkk...kkk....."
+
+@Sprite/dirt
+palette = cavern
+size = [16, 16]
+origin = [0, 0]
+pixels:
+    "dddddddddddddddd"
+    "dnnnnnnnnnnnnnnd"
+    "dnmmmnnppnnmmnnd"
+    "dnmmnnnnnnnnmnnd"
+    "dnnnnmddddmnnnnd"
+    "dnppnmddddmnnnnd"
+    "dnnnnnmmmmnnnpnd"
+    "dnmmnnnnnnnnnnnd"
+    "dnnnnnppnnnnmmnd"
+    "dnmmnnnnnmmnnnnd"
+    "dnnnnnmmnnnppnnd"
+    "dnpnnnnnnnnnnnnd"
+    "dnnnnmddddmnmmnd"
+    "dnmmnnmmmmnnnnnd"
+    "dmmmmmmmmmmmmmmd"
+    "dddddddddddddddd"
+
+@Sprite/relic
+palette = cavern
+size = [12, 12]
+origin = [0, 0]
+pixels:
+    "....kkkk...."
+    "...kyyyyk..."
+    "..kywccwyk.."
+    ".kyyciicyyk."
+    ".kyaccccayk."
+    "..kaaccaak.."
+    "...kayyak..."
+    "..kyawwayk.."
+    ".kyaaaaaayk."
+    ".kkooooookk."
+    "..kkkkkkkk.."
+    "............"
+
+@Sprite/oil
+palette = cavern
+size = [12, 12]
+origin = [0, 0]
+pixels:
+    "....kkkk...."
+    "....kmmk...."
+    "...kssssk..."
+    "....kllk...."
+    "...klyylk..."
+    "..klywwylk.."
+    "..klyyyalk.."
+    "..klaaaalk.."
+    "..kloooalk.."
+    "...kllllk..."
+    "....kkkk...."
+    "............"
+
+@Sprite/beetle
+palette = cavern
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "....kkkkkkkk...."
+    "..kkvvvvvvvvkk.."
+    ".kvvrrrrrrrrvvk."
+    ".kvrrkrrkrrvrvk."
+    "kvrrykrrykrvvrvk"
+    "kvvvrrrrrrvvvvvk"
+    ".ksvvvvvvvvvvsk."
+    "..kssssssssssk.."
+    ".ksk.ksk.ksk.ksk"
+    "ksk..ksk.ksk..ks"
+    "kk...kk...kk...k"
+    "................"
+
+@Sprite/flare
+palette = cavern
+size = [12, 12]
+origin = [0, 0]
+pixels:
+    ".....yy....."
+    "....ywwy...."
+    "..yywwwwyy.."
+    "..ywwwwwwy.."
+    ".ywwwwwwwwy."
+    "yywwwwwwwwyy"
+    "yywwwwwwwwyy"
+    ".ywwwwwwwwy."
+    "..ywwwwwwy.."
+    "..yywwwwyy.."
+    "....ywwy...."
+    ".....yy....."
+
+@Sprite/spark
+palette = cavern
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "...yy..."
+    "...ww..."
+    ".ywwwwy."
+    "ywwwwwwy"
+    "ywwwwwwy"
+    ".ywwwwy."
+    "...ww..."
+    "...yy..."

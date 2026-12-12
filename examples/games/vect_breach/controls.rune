@@ -28,4 +28,14 @@ gamepad:
     Button0 -> use
     Button9 -> {"command":"host.pause"}
     Button8 -> {"command":"host.advance"}
-touch = {"joystick":{"x":"move_x","y":"move_y","size":96},"look":{"x":"look_x","sensitivity":1},"buttons":[{"id":"fire","input":"fire","label":"FIRE","aria_label":"Fire weapon","size":60,"offset":[12,12],"drag_x":"look_x"},{"id":"use","input":"use","label":"USE","aria_label":"Use terminal or elevator","size":48,"offset":[80,18]},{"id":"pause","command":"host.pause","label":"PAUSE","aria_label":"Pause game","anchor":"top-right","offset":[72,44],"size":48},{"id":"fullscreen","command":"host.fullscreen","label":"FULL","aria_label":"Toggle fullscreen","anchor":"top-right","offset":[12,44],"size":48}]}
+touch = {
+    "opacity": 0.52,
+    "joystick": {"x":"move_x","y":"move_y","offset":[6,6],"hit_size":112,"icon_size":52},
+    "look": {"x":"look_x","sensitivity":1},
+    "buttons": [
+        {"id":"fire","input":"fire","icon":"fire","aria_label":"Fire weapon","hit_size":72,"icon_size":36,"offset":[8,8],"drag_x":"look_x"},
+        {"id":"use","input":"use","icon":"use","aria_label":"Use terminal or elevator","hit_size":64,"icon_size":32,"offset":[84,12]},
+        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[64,8],"hit_size":52,"icon_size":26},
+        {"id":"fullscreen","command":"host.fullscreen","label":"FULL","aria_label":"Toggle fullscreen","anchor":"top-right","offset":[8,8],"size":48}
+    ]
+}

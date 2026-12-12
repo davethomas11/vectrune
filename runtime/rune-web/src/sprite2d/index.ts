@@ -100,13 +100,29 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
     game.muted = !game.muted;
     unlockAudio();
   };
+  const surfaceElement = () => canvas.closest<HTMLElement>('.stage') || canvas;
+  const isExpanded = () => !!document.fullscreenElement || surfaceElement().classList.contains('rune-sprite2d-expanded');
   const fullscreen = () => {
     unlockAudio();
-    const surface = canvas.closest<HTMLElement>('.stage') || canvas;
-    const result = document.fullscreenElement
-      ? document.exitFullscreen()
-      : surface.requestFullscreen?.();
-    result?.catch(() => {});
+    const surface = surfaceElement();
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    if (surface.classList.contains('rune-sprite2d-expanded')) {
+      surface.classList.remove('rune-sprite2d-expanded');
+      resize();
+      return;
+    }
+    if (surface.requestFullscreen) {
+      surface.requestFullscreen().catch(() => {
+        surface.classList.add('rune-sprite2d-expanded');
+        resize();
+      });
+    } else {
+      surface.classList.add('rune-sprite2d-expanded');
+      resize();
+    }
   };
 
   mapped = game.controls
@@ -127,6 +143,7 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
           }
         },
         fullscreen,
+        expanded: isExpanded,
         interact: unlockAudio,
         menuKey: (code) => game.key(code),
       })
@@ -282,7 +299,7 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
     if (!surface) return;
     const style = getComputedStyle(surface);
     const availW = surface.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const full = !!document.fullscreenElement;
+    const full = isExpanded();
     const availH = full ? window.innerHeight : Math.min(window.innerHeight * 0.78, availW * (height / width));
     const scale = Math.min(availW / width, availH / height);
     canvas.style.width = `${Math.max(1, Math.floor(width * scale))}px`;

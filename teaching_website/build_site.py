@@ -288,6 +288,9 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                         ("vectworms", "vectworms/vectworms.rune"),
                         ("tic-tac-toe", "tic_tac_toe/tic_tac_toe.rune"),
                         ("monster-city", "monster_city/site_shell.rune"),
+                        ("jetpack-post", "jetpack_post/site_shell.rune"),
+                        ("tin-can-rodeo", "tin_can_rodeo/site_shell.rune"),
+                        ("tidepool-chef", "tidepool_chef/site_shell.rune"),
                         ("vect-breach", "vect_breach/site_shell.rune"),
                         ("rune-crypt", "rune_crypt/rune_crypt.rune"),
                         ("skybound-2", "skybound_2/skybound_2.rune"),
@@ -312,7 +315,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
         head = re.sub(r'''<link\b[^>]*\srel=["'](?:shortcut )?icon["'][^>]*>\s*''', '', head, flags=re.IGNORECASE)
         html = (head + '<link rel="icon" type="image/png" href="../../rune-logo-small.png">\n'
                 '<link rel="license" href="../license.txt">\n'
-                '<link rel="stylesheet" href="../../game-controls.css?v=1">' + head_end + body)
+                '<link rel="stylesheet" href="../../game-controls.css?v=2">' + head_end + body)
         if slug in {'neon-circuit', 'marble-run', 'dog-walker'}:
             html = html.replace('</body>', '<script src="../../mobile-game-rotation.js?v=1"></script></body>', 1)
         (game / "index.html").write_text(html, encoding="utf-8")

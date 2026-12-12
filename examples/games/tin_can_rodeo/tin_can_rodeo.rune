@@ -1,0 +1,71 @@
+#!RUNE
+import "controls.rune"
+import "sprites.pixel.rune"
+import "logic.rune"
+import "sound.rune"
+
+@App
+name = Tin Can Rodeo
+type = pixel
+scene = train
+resolution = [384, 216]
+tick_rate = 30
+port = 3044
+
+@Scene/train
+logic = rodeo
+background = "#1b1033"
+hud = {
+    "coins": "profile.coins",
+    "health": "health",
+    "level": "level",
+    "level_label": "LINE",
+    "max_health": 100,
+    "message": "wave_label",
+    "score": "score",
+    "title": "TIN CAN RODEO"
+}
+overlays = {"ready":"RIDE THE IRON EXPRESS","won":"RAIL LINE CONQUERED","gameover":"DERAILED"}
+controls = rodeo
+persistence = {"key":"tin-can-rodeo-v1","state":"profile"}
+menu = menu
+menu_theme = {"style": "marquee", "victory_effect": "fireworks", "panel": "#211129", "border": "#ff9e44", "title": "#ffd166", "subtitle": "#ff758f", "card": "#361a42", "button": "#59254a", "button_text": "#fff0db", "accent": "#4cc9f0", "note": "#ff9e44", "footer": "#b893bd", "stripe": "#ff4d6d"}
+menu_sounds = {"move":"menu_move","confirm":"menu_confirm"}
+layers = ["wheels", "hazards", "bandits", "drones", "shots", "enemy_shots", "rider", "sparks"]
+rects = [
+    {"x":0,"y":22,"width":384,"height":28,"color":"#211240"},
+    {"x":0,"y":50,"width":384,"height":26,"color":"#3a1954"},
+    {"x":0,"y":76,"width":384,"height":24,"color":"#6d245e"},
+    {"x":0,"y":100,"width":384,"height":22,"color":"#b53d56"},
+    {"x":0,"y":122,"width":384,"height":20,"color":"#e87448"},
+    {"x":0,"y":142,"width":384,"height":14,"color":"#f5b85d"},
+    {"x":276,"y":58,"width":44,"height":44,"color":"#ffd466"},
+    {"x":276,"y":74,"width":44,"height":3,"color":"#e87448"},
+    {"x":276,"y":83,"width":44,"height":4,"color":"#b53d56"},
+    {"x":276,"y":92,"width":44,"height":5,"color":"#6d245e"},
+    {"x":14,"y":118,"width":64,"height":38,"color":"#331a3d"},
+    {"x":28,"y":108,"width":34,"height":10,"color":"#331a3d"},
+    {"x":136,"y":126,"width":82,"height":30,"color":"#421f45"},
+    {"x":156,"y":116,"width":40,"height":10,"color":"#421f45"},
+    {"x":298,"y":122,"width":74,"height":34,"color":"#331a3d"},
+    {"x":314,"y":112,"width":36,"height":10,"color":"#331a3d"},
+    {"x":0,"y":156,"width":384,"height":5,"color":"#7c8ca3"},
+    {"x":0,"y":161,"width":384,"height":3,"color":"#d99b4e"},
+    {"x":0,"y":164,"width":384,"height":32,"color":"#2b223b"},
+    {"x":24,"y":170,"width":30,"height":14,"color":"#ffb84d"},
+    {"x":74,"y":170,"width":30,"height":14,"color":"#ffb84d"},
+    {"x":124,"y":170,"width":30,"height":14,"color":"#ffb84d"},
+    {"x":184,"y":164,"width":8,"height":32,"color":"#150f21"},
+    {"x":214,"y":170,"width":30,"height":14,"color":"#ffb84d"},
+    {"x":264,"y":170,"width":30,"height":14,"color":"#ffb84d"},
+    {"x":314,"y":170,"width":30,"height":14,"color":"#ffb84d"},
+    {"x":0,"y":196,"width":384,"height":10,"color":"#1b1429"},
+    {"x":0,"y":206,"width":384,"height":4,"color":"#8c9bb0"},
+    {"x":0,"y":210,"width":384,"height":6,"color":"#261724"}
+]
+
+# Page metadata lets the same Rune actions run through vectrune test.
+@Page/train
+logic = rodeo
+view:
+    canvas data-rune-pixel=true

@@ -1,0 +1,357 @@
+#!RUNE
+@Logic/courier
+state:
+    status = "ready"
+    profile = {
+        "coins": 0,
+        "owned": ["brass"],
+        "skin": "brass",
+        "level": 1,
+        "seed": 0,
+        "best_score": 0
+    }
+    skins = [
+        {"id": "brass", "name": "BRASS", "cost": 0, "perk": "BALANCED PACK"},
+        {"id": "falcon", "name": "FALCON", "cost": 100, "perk": "SMOOTH LIFT"},
+        {"id": "comet", "name": "COMET", "cost": 220, "perk": "AERO SHIELD"}
+    ]
+    level = 1
+    difficulty = 1
+    reward = 0
+    score = 0
+    health = 100
+    shield = 0
+    delivered = 0
+    target = 5
+    clock = 0
+    invuln = 0
+    vy = 0
+    gravity = 0.28
+    thrust_accel = 0.62
+    scroll_speed = 2.0
+    route_label = "MAIL 0/5"
+    perk_label = "BALANCED PACK"
+    menu = null
+    courier = {"x": 58, "y": 96, "sprite": "brass/idle", "scale": 2, "flip": false}
+    bg_clouds = [
+        {"x": 40, "y": 46, "sprite": "cloud_bg", "scale": 2},
+        {"x": 180, "y": 72, "sprite": "cloud_bg", "scale": 2},
+        {"x": 310, "y": 54, "sprite": "cloud_bg", "scale": 2}
+    ]
+    hazards = []
+    rings = []
+    chutes = []
+    parcels = []
+    sparks = []
+
+# Save only the profile. Transient flight entities and menus are rebuilt.
+action initialize:
+    profile.coins = clamp(profile.coins, 0, 999999)
+    profile.level = clamp(profile.level, 1, 9999)
+    profile.best_score = clamp(profile.best_score, 0, 99999999)
+    profile.seed = clamp(profile.seed, 0, 2147483647)
+    if profile.seed <= 0:
+        profile.seed = random(1, 1000000000)
+    valid_owned = ["brass"]
+    for skin in skins:
+        is_owned = profile.owned.any(id => id == skin.id)
+        if skin.id != "brass" && is_owned == true:
+            valid_owned.push(skin.id)
+    profile.owned = valid_owned
+    if !profile.owned.any(id => id == profile.skin):
+        profile.skin = "brass"
+    call openTitle
+
+action applySkinPerks:
+    gravity = 0.28
+    thrust_accel = 0.62
+    shield = 0
+    perk_label = "BALANCED PACK"
+    if profile.skin == "falcon":
+        gravity = 0.23
+        thrust_accel = 0.68
+        perk_label = "SMOOTH LIFT"
+    if profile.skin == "comet":
+        gravity = 0.24
+        thrust_accel = 0.66
+        shield = 1
+        perk_label = "SHIELD READY"
+
+action openTitle:
+    music.stop
+    music.play "post_title"
+    status = "ready"
+    level = profile.level
+    target = 4 + min(6, level)
+    delivered = 0
+    route_label = "MAIL 0/" + target
+    call applySkinPerks
+    courier.sprite = profile.skin + "/idle"
+    menu = {
+        "title": "JETPACK POST",
+        "subtitle": "SKY COURIER EXPRESS",
+        "note": "HOLD THRUST TO FLY - DROP INTO GLOWING CHUTES",
+        "buttons": [
+            {"label": "PLAY ROUTE " + profile.level, "action": "start"},
+            {"label": "HANGAR SHOP", "action": "openStore"},
+            {"label": "RESET TO ROUTE 1", "action": "requestLevelReset"}
+        ]
+    }
+
+action requestLevelReset:
+    stop when status != "ready"
+    status = "reset"
+    menu = {
+        "title": "RESET TO ROUTE 1",
+        "subtitle": "COINS AND PACKS WILL BE KEPT",
+        "note": "ONLY YOUR ROUTE PROGRESS WILL RESET",
+        "buttons": [
+            {"label": "CANCEL", "action": "openTitle"},
+            {"label": "RESET TO ROUTE 1", "action": "confirmLevelReset"}
+        ]
+    }
+
+action confirmLevelReset:
+    stop when status != "reset"
+    profile.level = 1
+    call openTitle
+
+action openStore:
+    music.stop
+    music.play "post_shop"
+    status = "store"
+    call renderStore
+
+action renderStore:
+    menu = {
+        "id": "store-0",
+        "title": "HANGAR SHOP",
+        "subtitle": "COINS " + profile.coins + " - CHOOSE YOUR JETPACK",
+        "cards": [],
+        "note": "SELECT A PACK TO BUY OR EQUIP",
+        "buttons": [
+            {"label": "BACK TO TITLE", "action": "openTitle"}
+        ]
+    }
+    for skin in skins:
+        owned = profile.owned.any(id => id == skin.id)
+        detail = owned ? "OWNED - EQUIP" : skin.cost + " COINS - BUY"
+        if profile.skin == skin.id:
+            detail = "EQUIPPED"
+        menu.cards.push(
+            {
+                "name": skin.name,
+                "sprite": skin.id + "/idle",
+                "detail": detail,
+                "caption": skin.perk,
+                "action": "chooseSkin",
+                "args": [skin.id]
+            }
+        )
+
+action chooseSkin(id):
+    stop when status != "store"
+    valid_skin = skins.any(s => s.id == id)
+    stop when valid_skin != true
+    selected_skin = skins.find(s => s.id == id)
+    owned = profile.owned.any(s => s == id)
+    if !owned:
+        if profile.coins < selected_skin.cost:
+            sound.play("menu_denied")
+            menu.note = "MORE COINS NEEDED - COMPLETE A ROUTE TO EARN"
+            stop
+        profile.coins -= selected_skin.cost
+        profile.owned.push(id)
+        sound.play("menu_buy")
+    profile.skin = id
+    courier.sprite = id + "/idle"
+    call applySkinPerks
+    call renderStore
+
+action spawnInitialRoute:
+    hazards = [
+        {"x": 230, "y": 54, "sprite": "cloud", "scale": 2, "w": 36, "h": 20, "vx": 0.25, "damage": 25},
+        {"x": 360, "y": 148, "sprite": "windmill", "scale": 2, "w": 26, "h": 38, "vx": 0, "damage": 30}
+    ]
+    rings = [
+        {"x": 190, "y": 96, "sprite": "ring", "scale": 2, "collected": false},
+        {"x": 310, "y": 68, "sprite": "ring", "scale": 2, "collected": false}
+    ]
+    chutes = [
+        {"x": 290, "y": 164, "sprite": "chute", "scale": 2, "delivered": false}
+    ]
+
+action start:
+    music.stop
+    reset courier
+    level = profile.level
+    difficulty = min(level, 10)
+    target = 4 + min(6, level)
+    scroll_speed = 1.9 + difficulty * 0.14
+    call applySkinPerks
+    courier.sprite = profile.skin + "/idle"
+    score = 0
+    reward = 0
+    health = 100
+    delivered = 0
+    clock = 0
+    invuln = 0
+    vy = 0
+    parcels = []
+    sparks = []
+    route_label = "MAIL 0/" + target
+    call spawnInitialRoute
+    menu = null
+    status = "playing"
+    music.play "post_theme"
+    sound.play("post_thrust")
+
+action completeRoute:
+    stop when status != "playing"
+    stop when delivered < target
+    status = "won"
+    reward = 45 + level * 15 + (score - score % 20) / 20
+    profile.coins = min(999999, profile.coins + reward)
+    profile.best_score = max(profile.best_score, score)
+    profile.level = min(9999, level + 1)
+    music.stop
+    sound.play("post_victory")
+    menu = {
+        "title": "ROUTE DELIVERED",
+        "subtitle": "EARNED " + reward + " COINS - TOTAL " + profile.coins,
+        "note": "NEXT ROUTE " + profile.level + " READY FOR LAUNCH",
+        "buttons": [
+            {"label": "NEXT ROUTE " + profile.level, "action": "start"},
+            {"label": "HANGAR SHOP", "action": "openStore"},
+            {"label": "TITLE SCREEN", "action": "openTitle"}
+        ]
+    }
+
+action tick(input):
+    stop when status != "playing"
+    clock += 1
+    invuln = max(0, invuln - 1)
+    route_seed = profile.seed + level * 997 + clock * 13
+
+    if input.thrust == true:
+        vy = max(-3.8, vy - thrust_accel)
+        courier.sprite = profile.skin + "/thrust"
+        if clock % 3 == 0 && sparks.length < 24:
+            sparks.push({"x": courier.x + 2, "y": courier.y + 22, "sprite": "spark", "scale": 1, "vx": -1.4, "vy": 1.1, "life": 10})
+        if clock % 6 == 0:
+            sound.play("post_thrust")
+    else:
+        vy = min(3.8, vy + gravity)
+        courier.sprite = profile.skin + "/idle"
+
+    courier.y = clamp(courier.y + vy, 24, 174)
+    if courier.y <= 24 || courier.y >= 174:
+        vy = 0
+
+    for puff in bg_clouds:
+        puff.x -= 0.45
+        if puff.x < -36:
+            puff.x = 396
+
+    # Periodic spawns for hazards, golden rings, and rooftop mail chutes.
+    hazard_interval = max(46, 76 - difficulty * 3)
+    if clock % hazard_interval == 0 && hazards.length < 8:
+        kind = pick(["cloud", "windmill", "airship"], route_seed)
+        if kind == "cloud":
+            hy = random(30, 88, route_seed + 5)
+            hazards.push({"x": 396, "y": hy, "sprite": "cloud", "scale": 2, "w": 36, "h": 20, "vx": 0.3, "damage": 25})
+        if kind == "windmill":
+            hazards.push({"x": 396, "y": 148, "sprite": "windmill", "scale": 2, "w": 26, "h": 38, "vx": 0, "damage": 30})
+        if kind == "airship":
+            ay = random(42, 128, route_seed + 11)
+            hazards.push({"x": 396, "y": ay, "sprite": "airship", "scale": 2, "w": 40, "h": 22, "vx": 0.55, "damage": 30})
+
+    if clock % 68 == 0 && rings.length < 6:
+        ry = random(38, 134, route_seed + 19)
+        rings.push({"x": 396, "y": ry, "sprite": "ring", "scale": 2, "collected": false})
+
+    if clock % 92 == 0 && chutes.length < 4:
+        chutes.push({"x": 396, "y": 164, "sprite": "chute", "scale": 2, "delivered": false})
+
+    # Update rings and check collection.
+    for ring in rings:
+        ring.x -= scroll_speed
+        if ring.collected != true
+            && courier.x + 24 > ring.x + 2
+            && courier.x + 4 < ring.x + 22
+            && courier.y + 24 > ring.y + 2
+            && courier.y + 4 < ring.y + 30:
+            ring.collected = true
+            score += 50
+            sound.play("post_ring")
+            sparks.push({"x": ring.x + 8, "y": ring.y + 10, "sprite": "spark", "scale": 2, "vx": 0, "vy": -0.6, "life": 14})
+    rings = rings.filter(r => r.collected != true && r.x > -32)
+
+    # Update rooftop mail chutes and check delivery.
+    for chute in chutes:
+        chute.x -= scroll_speed
+        if chute.delivered != true
+            && courier.x + 24 > chute.x
+            && courier.x + 2 < chute.x + 32
+            && courier.y + 26 > chute.y - 16
+            && courier.y < chute.y + 32:
+            chute.delivered = true
+            delivered += 1
+            score += 100
+            route_label = "MAIL " + delivered + "/" + target
+            sound.play("post_deliver")
+            parcels.push({"x": chute.x + 10, "y": courier.y + 18, "sprite": "mail", "scale": 2, "vy": 1.6, "life": 16})
+            sparks.push({"x": chute.x + 10, "y": chute.y - 4, "sprite": "spark", "scale": 2, "vx": 0, "vy": -0.8, "life": 16})
+    chutes = chutes.filter(c => c.x > -40)
+
+    if delivered >= target:
+        call completeRoute
+        stop
+
+    # Update hazards and check collisions.
+    for hazard in hazards:
+        hazard.x -= scroll_speed + hazard.vx
+        if invuln == 0
+            && courier.x + 22 > hazard.x + 4
+            && courier.x + 6 < hazard.x + hazard.w - 4
+            && courier.y + 22 > hazard.y + 4
+            && courier.y + 6 < hazard.y + hazard.h - 4:
+            if shield > 0:
+                shield -= 1
+                invuln = 30
+                perk_label = "SHIELD SPENT"
+                sound.play("post_hit")
+                sparks.push({"x": courier.x + 10, "y": courier.y + 8, "sprite": "spark", "scale": 2, "vx": -0.5, "vy": -0.5, "life": 14})
+            else:
+                health = max(0, health - hazard.damage)
+                invuln = 28
+                sound.play("post_hit")
+                sparks.push({"x": courier.x + 10, "y": courier.y + 8, "sprite": "spark", "scale": 2, "vx": -0.5, "vy": -0.5, "life": 14})
+    hazards = hazards.filter(h => h.x > -56)
+
+    for parcel in parcels:
+        parcel.x -= scroll_speed * 0.5
+        parcel.y += parcel.vy
+        parcel.life -= 1
+    parcels = parcels.filter(p => p.life > 0)
+
+    for spark in sparks:
+        spark.x += spark.vx
+        spark.y += spark.vy
+        spark.life -= 1
+    sparks = sparks.filter(s => s.life > 0)
+
+    if health <= 0:
+        status = "gameover"
+        music.stop
+        sound.play("post_gameover")
+        menu = {
+            "title": "PACK DOWN",
+            "subtitle": "COINS SAFE - FLY THIS ROUTE AGAIN",
+            "note": "DODGE STORMS AND DROP INTO ROOFTOP CHUTES",
+            "buttons": [
+                {"label": "RETRY ROUTE " + level, "action": "start"},
+                {"label": "HANGAR SHOP", "action": "openStore"},
+                {"label": "TITLE SCREEN", "action": "openTitle"}
+            ]
+        }

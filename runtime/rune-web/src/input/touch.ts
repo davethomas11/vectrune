@@ -1,15 +1,18 @@
 import type { GameControls } from './game';
+import { renderTouchIcon } from './icons';
 import type { TouchControls } from './types';
 
-/** Profile-authored buttons and stick; each pointer owns an independent input source. */
+/** Profile-authored buttons, thumbstick, and canvas tap controls; each pointer owns an independent input source. */
 export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameControls, profile: TouchControls, options: {
   state?(): Record<string, unknown>;
   playing(): boolean; paused(): boolean; resume(): void; advance(): void; interact(): void; fullscreen(): void; expanded?(): boolean; tapToAdvance?: boolean;
 }) {
   const surface = canvas.parentElement || canvas;
   const padding = Math.max(0, Math.min(24, Number(canvas.dataset.pixelTouchPadding) || 0));
+  const defaultCompact = profile.style === 'compact';
+  const defaultOpacity = profile.opacity ?? 0.55;
   const style = document.createElement('style');
-  style.textContent = `.rune-control-touch{position:absolute;z-index:6;pointer-events:none;display:none;user-select:none;-webkit-user-select:none;touch-action:none}@media(pointer:coarse),(hover:none){.rune-control-touch{display:block}}.rune-control-touch.is-touch{display:block}.rune-control-touch[hidden]{display:none}.rune-control-touch button{position:absolute;pointer-events:auto;touch-action:none;color:#fff;background:#172c42bb;border:2px solid #efca6a99;border-radius:50%;font:bold 11px ui-monospace,monospace;padding:4px;box-sizing:border-box;min-width:44px;min-height:44px}.rune-control-touch button:focus-visible{outline:3px solid white}.rune-control-touch .control-thumb{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#efca6aaa;pointer-events:none}`;
+  style.textContent = `.rune-control-touch{position:absolute;z-index:6;pointer-events:none;display:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}@media(pointer:coarse),(hover:none){.rune-control-touch{display:block}}.rune-control-touch.is-touch{display:block}.rune-control-touch[hidden]{display:none}.rune-control-touch button{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#fff;background:#172c42bb;border:2px solid #efca6a99;border-radius:50%;font:bold 11px ui-monospace,monospace;padding:4px;box-sizing:border-box;min-width:44px;min-height:44px}.rune-control-touch button:focus-visible{outline:3px solid white}.rune-control-touch .control-thumb{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#efca6aaa;pointer-events:none}.rune-control-touch button.control-compact{background:transparent;border:0;padding:0;display:flex;align-items:center;justify-content:center}.rune-control-touch .control-badge,.rune-control-touch .control-stick-ring{position:relative;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(12,22,36,.44);border:1.5px solid rgba(255,255,255,.58);box-shadow:0 1px 6px rgba(0,0,0,.35);color:#fff;opacity:var(--control-opacity,.55);pointer-events:none;transition:opacity 90ms ease,transform 90ms ease,background-color 90ms ease}.rune-control-touch .control-badge-label{font:700 9px/1 ui-monospace,monospace;letter-spacing:.3px;pointer-events:none}.rune-control-touch .control-icon,.rune-control-touch .control-icon-img{width:58%;height:58%;display:block;pointer-events:none;object-fit:contain}.rune-control-touch .control-stick-ring .control-thumb{left:29%;top:29%;width:42%;height:42%;background:rgba(255,255,255,.78);box-shadow:0 1px 4px rgba(0,0,0,.35)}.rune-control-touch button.control-compact[data-active="true"] .control-badge,.rune-control-touch button.control-compact[data-active="true"] .control-stick-ring{opacity:min(1,calc(var(--control-opacity,.55) + .35));transform:scale(1.08);background:rgba(24,48,72,.72);border-color:rgba(255,255,255,.92)}`;
   document.head.append(style);
   const overlay = document.createElement('div'); overlay.className = 'rune-control-touch';
   surface.append(overlay);
@@ -50,6 +53,7 @@ export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameContr
   }
   function capture(target: HTMLElement, e: PointerEvent, pointer: Pointer) {
     occupied.add(target); pointers.set(e.pointerId, pointer);
+    if (target !== canvas && target !== surface) target.dataset.active = 'true';
     try { target.setPointerCapture(e.pointerId); } catch { /* Document listeners still clean up. */ }
   }
   function emit(id: string, input: string, value: boolean | number, mode: 'button' | 'value' | 'delta', cancel = false) {
@@ -65,14 +69,28 @@ export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameContr
   }
   if (profile.joystick) {
     const def = profile.joystick;
-    const stick = button('MOVE', 'joystick', def.anchor || 'bottom-left', [12, 12], def.size || 96);
+    const compact = defaultCompact || def.icon_size !== undefined || def.hit_size !== undefined || def.opacity !== undefined;
+    const hitSize = def.hit_size ?? def.size ?? (compact ? 104 : 96);
+    const ringSize = Math.min(hitSize, def.icon_size ?? Math.round(hitSize * 0.5));
+    const stick = button(compact ? '' : 'MOVE', 'joystick', def.anchor || 'bottom-left', def.offset || (compact ? [6, 6] : [12, 12]), hitSize);
     if (def.visible !== undefined) visibility.set(stick, def.visible);
     stick.dataset.gameplay = 'true'; stick.setAttribute('aria-label', 'Move joystick');
-    const thumb = document.createElement('span'); thumb.className = 'control-thumb'; stick.append(thumb);
+    const thumb = document.createElement('span'); thumb.className = 'control-thumb';
+    if (compact) {
+      stick.classList.add('control-compact', 'control-stick');
+      stick.style.setProperty('--control-opacity', String(def.opacity ?? defaultOpacity));
+      const ring = document.createElement('span'); ring.className = 'control-stick-ring';
+      ring.style.width = ring.style.height = `${ringSize}px`;
+      ring.append(thumb);
+      stick.append(ring);
+    } else {
+      stick.append(thumb);
+    }
+    const horizontalOnly = !def.up && !def.down && !def.y;
     function move(e?: PointerEvent, cancel = false) {
-      const rect = stick.getBoundingClientRect(), radius = rect.width * .36;
+      const rect = stick.getBoundingClientRect(), radius = (compact ? ringSize : rect.width) * .36;
       let x = e ? (e.clientX - rect.left - rect.width / 2) / radius : 0;
-      let y = e ? -(e.clientY - rect.top - rect.height / 2) / radius : 0;
+      let y = e && !horizontalOnly ? -(e.clientY - rect.top - rect.height / 2) / radius : 0;
       const length = Math.hypot(x, y), deadzone = def.deadzone ?? .15;
       const strength = Math.min(1, Math.max(0, (length - deadzone) / (1 - deadzone)));
       x = length ? x / length * strength : 0; y = length ? y / length * strength : 0;
@@ -88,12 +106,31 @@ export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameContr
       capture(stick, e, { target: stick, move, end: cancel => move(undefined, cancel) }); move(e);
     });
   }
+  const compactBadges = new Map<HTMLButtonElement, HTMLElement>();
   for (const [index, def] of (profile.buttons || []).entries()) {
-    const target = button(def.label, def.id, def.anchor || 'bottom-right', def.offset || [12 + index * 68, 12], def.size || 56);
+    const compact = defaultCompact || def.icon !== undefined || def.icon_size !== undefined || def.hit_size !== undefined || def.opacity !== undefined;
+    const hitSize = def.hit_size ?? def.size ?? (compact ? 64 : 56);
+    const label = def.label || def.aria_label || def.id;
+    const target = button(compact ? '' : label, def.id, def.anchor || 'bottom-right', def.offset || [12 + index * (hitSize + 8), 12], hitSize);
     if (def.visible !== undefined) visibility.set(target, def.visible);
     target.classList.add('touch-' + def.id);
     if (def.aria_label) target.setAttribute('aria-label', def.aria_label);
     if (def.input) target.dataset.gameplay = 'true';
+    if (compact) {
+      const iconSize = Math.min(hitSize, def.icon_size ?? Math.round(hitSize * 0.52));
+      target.classList.add('control-compact');
+      target.style.setProperty('--control-opacity', String(def.opacity ?? defaultOpacity));
+      const badge = document.createElement('span'); badge.className = 'control-badge';
+      badge.style.width = badge.style.height = `${iconSize}px`;
+      if (def.icon) {
+        badge.innerHTML = renderTouchIcon(def.icon, profile.icons);
+      } else {
+        const text = document.createElement('span'); text.className = 'control-badge-label'; text.textContent = label;
+        badge.append(text);
+      }
+      target.append(badge);
+      compactBadges.set(target, badge);
+    }
     bind(target, e => {
       if (def.command) {
         e.preventDefault(); e.stopPropagation(); options.interact(); canvas.focus({ preventScroll: true });
@@ -176,7 +213,22 @@ export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameContr
   }
   listen(canvas, 'pointerdown', e => {
     if (!['touch', 'pen'].includes(e.pointerType) || occupied.has(canvas)) return;
-    if (!activate(e) || !profile.look) return;
+    if (!activate(e)) return;
+    if (profile.tap && !profile.look) {
+      if (profile.tap.command) {
+        if (controls.command(profile.tap.command) === 'host.fullscreen') options.fullscreen();
+        return;
+      }
+      if (profile.tap.input) {
+        emit('tap', profile.tap.input, true, 'button');
+        capture(canvas, e, {
+          target: canvas,
+          end: cancel => emit('tap', profile.tap!.input!, false, 'button', cancel),
+        });
+      }
+      return;
+    }
+    if (!profile.look) return;
     let lastX = e.clientX, lastY = e.clientY;
     capture(canvas, e, { target: canvas, move: e => {
       emit('aim', profile.look!.x, (e.clientX - lastX) * 1200 / Math.max(1, canvas.getBoundingClientRect().width) * (profile.look!.sensitivity ?? 1), 'delta'); lastX = e.clientX;
@@ -192,14 +244,14 @@ export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameContr
   listen(document, 'pointermove', e => { const pointer = pointers.get(e.pointerId); if (pointer) { e.preventDefault(); pointer.move?.(e); } });
   function end(e: PointerEvent) {
     const pointer = pointers.get(e.pointerId); if (!pointer) return;
-    pointers.delete(e.pointerId); occupied.delete(pointer.target); pointer.end(e.type !== 'pointerup');
+    pointers.delete(e.pointerId); occupied.delete(pointer.target); delete pointer.target.dataset.active; pointer.end(e.type !== 'pointerup');
   }
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(document, name, end);
   function reset(keepMenu = false) {
     const active = [...pointers];
     for (const [id, pointer] of active) {
       if (keepMenu && pointer.needsOverlay === false) continue;
-      pointers.delete(id); occupied.delete(pointer.target);
+      pointers.delete(id); occupied.delete(pointer.target); delete pointer.target.dataset.active;
       pointer.end(true); try { pointer.target.releasePointerCapture(id); } catch { /* Already released. */ }
     }
   }
@@ -212,7 +264,7 @@ export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameContr
     }
     for (const [id, pointer] of [...pointers]) {
       if ((overlay.hidden && pointer.needsOverlay !== false) || pointer.target.hidden) {
-        pointers.delete(id); occupied.delete(pointer.target); pointer.end(true);
+        pointers.delete(id); occupied.delete(pointer.target); delete pointer.target.dataset.active; pointer.end(true);
         try { pointer.target.releasePointerCapture(id); } catch { /* Already released. */ }
       }
     }
@@ -220,8 +272,22 @@ export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameContr
     hint.hidden = !expanded || innerWidth >= innerHeight;
     for (const def of profile.buttons || []) {
       const target = Array.from(overlay.querySelectorAll<HTMLButtonElement>('button')).find(b => b.dataset.controlTouch === def.id)!;
-      if (def.command === 'host.pause') { target.textContent = options.paused() ? 'RESUME' : def.label; target.setAttribute('aria-label', options.paused() ? 'Resume game' : (def.aria_label || def.label)); }
-      if (def.command === 'host.fullscreen') target.textContent = expanded ? 'EXIT' : def.label;
+      const badge = compactBadges.get(target);
+      const label = def.label || def.aria_label || def.id;
+      if (def.command === 'host.pause') {
+        const isPaused = options.paused();
+        target.setAttribute('aria-label', isPaused ? 'Resume game' : (def.aria_label || label));
+        if (badge && def.icon) {
+          const desiredKey = isPaused ? '__play' : '__pause';
+          if (badge.dataset.icon !== desiredKey) {
+            badge.dataset.icon = desiredKey;
+            badge.innerHTML = renderTouchIcon(isPaused ? 'play' : def.icon, profile.icons);
+          }
+        } else if (!badge) {
+          target.textContent = isPaused ? 'RESUME' : label;
+        }
+      }
+      if (def.command === 'host.fullscreen' && !badge) target.textContent = expanded ? 'EXIT' : label;
     }
   }
   const resize = new ResizeObserver(update); resize.observe(canvas); resize.observe(surface); update();

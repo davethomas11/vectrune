@@ -43,3 +43,14 @@ gamepad:
     Button5 -> roll
     Button9 -> {"command": "host.pause"}
     Button8 -> {"command": "host.start"}
+touch = {
+    "style": "compact",
+    "opacity": 0.52,
+    "buttons": [
+        {"id":"fire","input":"fire","icon":"fire","aria_label":"Fire","offset":[8,8],"hit_size":72,"icon_size":36},
+        {"id":"power","input":"power","icon":"bolt","aria_label":"Use power","offset":[84,12],"hit_size":64,"icon_size":32},
+        {"id":"roll","input":"roll","icon":"dash","aria_label":"Barrel roll","offset":[12,84],"hit_size":64,"icon_size":32},
+        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[6,6],"hit_size":52,"icon_size":26}
+    ],
+    "joystick": {"left":"left","right":"right","up":"up","down":"down","offset":[6,6],"hit_size":112,"icon_size":52}
+}

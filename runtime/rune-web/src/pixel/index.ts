@@ -43,19 +43,37 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
   let mapped: ReturnType<typeof mountControls> | undefined;
   const clear = () => { input = {}; pending.clear(); mapped?.clear(); };
   const pause = () => { if(game.app.state.status !== 'playing') return; unlockAudio(); game.paused = !game.paused; clear(); previous = 0; accumulator = 0; };
-  const start = () => { unlockAudio(); clear(); game.activate('start'); previous = 0; accumulator = 0; canvas.focus(); };
+  const start = () => { if (game.menuLockTicks > 0) return; unlockAudio(); clear(); game.activate('start'); previous = 0; accumulator = 0; canvas.focus(); };
   const mute = () => { canvas.focus(); game.muted = !game.muted; unlockAudio(); };
+  const surfaceElement = () => canvas.closest<HTMLElement>('.game-surface') || canvas;
+  const isExpanded = () => !!document.fullscreenElement || surfaceElement().classList.contains('rune-pixel-expanded');
   const fullscreen = () => {
     unlockAudio();
-    const surface = canvas.closest<HTMLElement>('.game-surface') || canvas;
-    const result = document.fullscreenElement ? document.exitFullscreen() : surface.requestFullscreen?.();
-    result?.catch(() => { /* The browser may deny fullscreen; the game keeps working. */ });
+    const surface = surfaceElement();
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    if (surface.classList.contains('rune-pixel-expanded')) {
+      surface.classList.remove('rune-pixel-expanded');
+      resize();
+      return;
+    }
+    if (surface.requestFullscreen) {
+      surface.requestFullscreen().catch(() => {
+        surface.classList.add('rune-pixel-expanded');
+        resize();
+      });
+    } else {
+      surface.classList.add('rune-pixel-expanded');
+      resize();
+    }
   };
   mapped = game.controls ? mountControls(canvas, game.controls, {
     state: () => game.app.state,
     playing: () => game.app.state.status === 'playing', paused: () => game.paused,
     resume: () => { clear(); game.paused = false; }, advance: start,
-    fullscreen, interact: unlockAudio, menuKey: code => game.key(code),
+    fullscreen, expanded: isExpanded, interact: unlockAudio, menuKey: code => game.key(code),
   }) : undefined;
   listen(canvas, 'keydown', ((event: KeyboardEvent) => {
     if (mapped) return;
@@ -63,7 +81,7 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
     if (!event.repeat && game.key(event.code)) { event.preventDefault(); clear(); return; }
     if (keys[event.code] || ['Enter','KeyP','KeyF','KeyM'].includes(event.code)) event.preventDefault();
     if (keys[event.code]) { input[keys[event.code]] = true; pending.add(keys[event.code]); }
-    if (!event.repeat && event.code === 'Enter') start();
+    if (!event.repeat && event.code === 'Enter' && game.app.state.status !== 'playing') start();
     if (!event.repeat && event.code === 'KeyP') pause();
     if (!event.repeat && event.code === 'KeyF') fullscreen();
     if (!event.repeat && event.code === 'KeyM') mute();
@@ -84,7 +102,8 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
   listen(canvas, 'blur', ((event: FocusEvent) => {
     clear();
     const next = event.relatedTarget;
-    if (next instanceof Element && next.closest('[data-pixel-pause],[data-pixel-start],[data-pixel-fullscreen],[data-pixel-input],[data-pixel-mute],[data-pixel-action],[data-pixel-menu]')) return;
+    if (!(next instanceof Element)) return;
+    if (next.closest('[data-pixel-pause],[data-pixel-start],[data-pixel-fullscreen],[data-pixel-input],[data-pixel-mute],[data-pixel-action],[data-pixel-menu],[data-control-touch],.rune-control-touch')) return;
     if (game.app.state.status === 'playing') game.paused = true;
   }) as EventListener);
   listen(window, 'blur', () => { game.flushSave(); clear(); game.paused = true; });
@@ -107,9 +126,10 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
     if (!surface) return;
     const style = getComputedStyle(surface);
     const available = surface.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const full = !!document.fullscreenElement;
-    const scale = Math.max(1, Math.floor(Math.min(available / width, full ? innerHeight / height : Infinity)));
-    const displayWidth = Math.min(available, width * scale);
+    const full = isExpanded();
+    const displayWidth = full
+      ? Math.min(available, innerHeight * width / height)
+      : Math.min(available, width * Math.max(1, Math.floor(available / width)));
     canvas.style.width = displayWidth + 'px';
     canvas.style.height = displayWidth * height / width + 'px';
   };
@@ -118,6 +138,7 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
   listen(document, 'fullscreenchange', resize);
   resize();
   const announce = document.querySelector<HTMLElement>('[data-pixel-status]');
+  const initialStatus = announce?.textContent?.trim() || '';
   let lastStatus = '', lastMenu = '';
   const menuHost = document.querySelector<HTMLElement>('[data-pixel-menu]');
   const frame = (now: number) => {
@@ -145,7 +166,7 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
           const button=document.createElement('button');
           button.dataset.menuKey=JSON.stringify([item.action,item.args || []]);
           button.textContent=item.label || item.name + ': ' + item.detail + (item.caption ? ' — '+item.caption : '');
-          button.onclick = () => { unlockAudio(); game.activate(item.action,item.args || []); clear(); if(!game.config.menu || !game.app.state[game.config.menu]) canvas.focus(); };
+          button.onclick = () => { if (game.menuLockTicks > 0) return; unlockAudio(); game.activate(item.action,item.args || []); clear(); if(!game.config.menu || !game.app.state[game.config.menu]) canvas.focus(); };
           menuHost.append(button);
         }
         if(menu.note) { const note=document.createElement('span'); note.textContent=menu.note; menuHost.append(note); }
@@ -153,7 +174,20 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
       }
       lastMenu=menuJson;
     }
-    const status = game.paused ? 'Paused — press P to resume' : state.status === 'won' ? 'City conquered! Coins earned — continue to the next city or visit the shop.' : state.status === 'gameover' ? 'Monster down. Try another rampage!' : state.status === 'store' ? 'Monster shop — arrows to browse, Enter to buy or equip. Coins ' + (state.profile as any)?.coins : state.status === 'ready' ? 'Ready to make a big entrance?' : 'Smash buildings. Watch out for the army!';
+    const hudTitle = game.config.hud?.title || 'Game';
+    const hudMessageField = game.config.hud?.message;
+    const hudMessage = hudMessageField && state[hudMessageField] ? String(state[hudMessageField]) : '';
+    const status = game.paused
+      ? 'Paused — press P to resume'
+      : state.status === 'won'
+        ? (game.config.overlays?.won ? `${game.config.overlays.won} — coins earned! Continue or visit the shop.` : 'Stage cleared! Coins earned — continue or visit the shop.')
+        : state.status === 'gameover'
+          ? (game.config.overlays?.gameover ? `${game.config.overlays.gameover} — try another run!` : 'Run over — try again!')
+          : state.status === 'store'
+            ? `${hudTitle} shop — arrows to browse, Enter to buy or equip. Coins ${(state.profile as any)?.coins ?? 0}`
+            : state.status === 'ready'
+              ? (initialStatus || game.config.overlays?.ready || 'Ready to play.')
+              : (hudMessage || `${hudTitle} — in play.`);
     if (announce && status !== lastStatus) { announce.textContent = status; lastStatus = status; }
     for (const button of Array.from(document.querySelectorAll('[data-pixel-pause]'))) { const label = game.paused ? 'Resume' : 'Pause'; if (button.textContent !== label) button.textContent = label; button.setAttribute('aria-pressed',String(game.paused)); }
     for (const button of Array.from(document.querySelectorAll('[data-pixel-mute]'))) {
@@ -169,7 +203,7 @@ export function mount(game: PixelEngine, canvas: HTMLCanvasElement): () => void 
     }
     for(const button of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-pixel-input="defend"]'))) button.setAttribute('aria-pressed',String(!!combat.defending));
     const energyMeter=document.querySelector<HTMLElement>('[data-pixel-energy]');
-    if(energyMeter) energyMeter.textContent=String(combat.special_name || '')+' · '+Math.floor(combat.energy || 0)+'/100 energy · costs '+String(combat.special_cost || 0);
+    if(energyMeter) energyMeter.textContent=combat.special_name ? String(combat.special_name)+' · '+Math.floor(combat.energy || 0)+'/100 energy · costs '+String(combat.special_cost || 0) : '';
     const saveNotice=document.querySelector<HTMLElement>('[data-pixel-save]');
     if(saveNotice) saveNotice.textContent = game.saveStatus === 'saved' ? 'Progress saved on this device' : game.saveStatus === 'recovered' ? 'Save could not be read. A fresh profile was created.' : 'Progress lasts for this session only - storage unavailable';
     frameId = requestAnimationFrame(frame);

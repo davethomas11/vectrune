@@ -1,0 +1,133 @@
+#!RUNE
+import "jetpack_post.rune"
+
+@Test/JetpackPost/TitleAndResetFlow
+type = logic
+page = sky
+setup:
+    invoke setRouteThree
+    invoke initialize
+run:
+    assert state.status == "ready"
+    assert state.level == 3
+    assert state.menu.title == "JETPACK POST"
+    assert state.menu.buttons[0].label == "PLAY ROUTE 3"
+    invoke requestLevelReset
+    assert state.status == "reset"
+    invoke confirmLevelReset
+    assert state.status == "ready"
+    assert state.profile.level == 1
+    assert state.menu.buttons[0].label == "PLAY ROUTE 1"
+
+@Test/JetpackPost/StorePurchaseAndEquip
+type = logic
+page = sky
+setup:
+    invoke initialize
+    invoke openStore
+run:
+    assert state.status == "store"
+    assert state.menu.title == "HANGAR SHOP"
+    invoke chooseSkin "falcon"
+    assert state.profile.skin == "brass"
+    invoke grantCoins 250
+    invoke chooseSkin "falcon"
+    assert state.profile.skin == "falcon"
+    assert state.profile.coins == 150
+    assert state.perk_label == "SMOOTH LIFT"
+    invoke grantCoins 100
+    invoke chooseSkin "comet"
+    assert state.profile.skin == "comet"
+    assert state.profile.coins == 30
+    assert state.shield == 1
+    assert state.perk_label == "SHIELD READY"
+
+@Test/JetpackPost/StartAndThrustFlight
+type = logic
+page = sky
+setup:
+    invoke start
+run:
+    assert state.status == "playing"
+    assert state.health == 100
+    assert state.score == 0
+    assert state.courier.y == 96
+    invoke tick {"thrust": true}
+    assert state.courier.sprite == "brass/thrust"
+    assert state.courier.y < 96
+    invoke tick {}
+    assert state.courier.sprite == "brass/idle"
+    invoke tick {}
+    invoke tick {}
+    assert state.vy > 0
+
+@Test/JetpackPost/DeliveryScoringAndVictory
+type = logic
+page = sky
+setup:
+    invoke start
+    invoke arrangeRingAndFinalChute
+run:
+    invoke tick {}
+    assert state.score == 150
+    assert state.delivered == 5
+    assert state.status == "won"
+    assert state.profile.level == 2
+    assert state.profile.coins > 0
+    assert state.menu.title == "ROUTE DELIVERED"
+
+@Test/JetpackPost/HazardDamageShieldAndGameOver
+type = logic
+page = sky
+setup:
+    invoke initialize
+    invoke grantCoins 220
+    invoke openStore
+    invoke chooseSkin "comet"
+    invoke start
+    invoke arrangeHazardHit 40
+run:
+    invoke tick {}
+    assert state.shield == 0
+    assert state.health == 100
+    assert state.perk_label == "SHIELD SPENT"
+    invoke clearInvuln
+    invoke arrangeHazardHit 100
+    invoke tick {}
+    assert state.health == 0
+    assert state.status == "gameover"
+    assert state.menu.title == "PACK DOWN"
+    invoke tick {"thrust": true}
+    assert state.status == "gameover"
+
+# Test helpers are excluded from normal application imports and HTML exports.
+@Logic/courier
+action setRouteThree:
+    profile.level = 3
+
+action grantCoins(amount):
+    profile.coins += amount
+
+action arrangeRingAndFinalChute:
+    delivered = 4
+    target = 5
+    score = 0
+    courier.y = 156
+    hazards = []
+    rings = [
+        {"x": 62, "y": 152, "sprite": "ring", "scale": 2, "collected": false}
+    ]
+    chutes = [
+        {"x": 60, "y": 164, "sprite": "chute", "scale": 2, "delivered": false}
+    ]
+
+action arrangeHazardHit(dmg):
+    invuln = 0
+    rings = []
+    chutes = []
+    hazards = [
+        {"x": 60, "y": 96, "sprite": "airship", "scale": 2, "w": 40, "h": 22, "vx": 0, "damage": dmg}
+    ]
+
+action clearInvuln:
+    invuln = 0

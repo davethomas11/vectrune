@@ -1,0 +1,324 @@
+@Palette/boardwalk
+colors = {
+    ".": "transparent",
+    "k": "#1b263b",
+    "w": "#fffdf7",
+    "s": "#dfe8ee",
+    "r": "#e85d4a",
+    "R": "#b5382c",
+    "o": "#ff924c",
+    "p": "#7b4ae2",
+    "P": "#4e2a9e",
+    "l": "#b388ff",
+    "y": "#ffd166",
+    "Y": "#d49b27",
+    "g": "#2ec4b6",
+    "G": "#1b7f6c",
+    "c": "#ff9ebb",
+    "C": "#d16085",
+    "b": "#9ceae8",
+    "u": "#c97b42",
+    "U": "#874c24",
+    "t": "#e63946",
+    "a": "#4cc9f0"
+}
+
+@Sprite/coral/idle
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "......wwww......"
+    ".....wwwwww....."
+    ".....wssssw....."
+    ".oo...kkkk...oo."
+    "ooor.rrrrrr.rooo"
+    ".orrrkrrrrkrrro."
+    "..rrrrrrrrrrrr.."
+    "..rRRRRRRRRRRr.."
+    ".r.RrrrrrrrrR.r."
+    "r..r..RRRR..r..r"
+    "r.r..........r.r"
+    "..k..........k.."
+
+@Sprite/coral/walk1
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    ".....wwww......."
+    "....wwwwww......"
+    "....wssssw......"
+    "oo....kkkk...oo."
+    "ooor.rrrrrr.roo."
+    ".orrrkrrrrkrrro."
+    "..rrrrrrrrrrrr.."
+    "..rRRRRRRRRRRr.."
+    "r..RrrrrrrrrR.r."
+    ".r.r..RRRR..r..r"
+    "..k.r........r.."
+    "....k........k.."
+
+@Sprite/coral/walk2
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    ".......wwww....."
+    "......wwwwww...."
+    "......wssssw...."
+    ".oo...kkkk....oo"
+    ".oor.rrrrrr.rooo"
+    ".orrrkrrrrkrrro."
+    "..rrrrrrrrrrrr.."
+    "..rRRRRRRRRRRr.."
+    ".r.RrrrrrrrrR..r"
+    "r..r..RRRR..r.r."
+    "..r........r.k.."
+    "..k........k...."
+
+@Animation/coral/walk
+frames = ["coral/walk1", "coral/walk2"]
+fps = 10
+
+@Sprite/king/idle
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "....y.yyyy.y...."
+    "....yyyyyyyy...."
+    ".....wwwwww....."
+    ".ll...kkkk...ll."
+    "lllp.pppppp.plll"
+    ".lpppkppppkpppl."
+    "..pppppppppppp.."
+    "..pPPPPPPPPPPp.."
+    ".p.PppppppppP.p."
+    "p..p..PPPP..p..p"
+    "p.p..........p.p"
+    "..k..........k.."
+
+@Sprite/king/walk1
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "...y.yyyy.y....."
+    "...yyyyyyyy....."
+    "....wwwwww......"
+    "ll....kkkk...ll."
+    "lllp.pppppp.pll."
+    ".lpppkppppkpppl."
+    "..pppppppppppp.."
+    "..pPPPPPPPPPPp.."
+    "p..PppppppppP.p."
+    ".p.p..PPPP..p..p"
+    "..k.p........p.."
+    "....k........k.."
+
+@Sprite/king/walk2
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    ".....y.yyyy.y..."
+    ".....yyyyyyyy..."
+    "......wwwwww...."
+    ".ll...kkkk....ll"
+    ".llp.pppppp.plll"
+    ".lpppkppppkpppl."
+    "..pppppppppppp.."
+    "..pPPPPPPPPPPp.."
+    ".p.PppppppppP..p"
+    "p..p..PPPP..p.p."
+    "..p........p.k.."
+    "..k........k...."
+
+@Animation/king/walk
+frames = ["king/walk1", "king/walk2"]
+fps = 10
+
+@Sprite/golden/idle
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "......wwww......"
+    ".....wwwwww....."
+    ".....wyyyyw....."
+    ".ww...kkkk...ww."
+    "wwwy.yyyyyy.ywww"
+    ".wyyykYYYYkyyyw."
+    "..yyyyyyyyyyyy.."
+    "..yYYYYYYYYYYy.."
+    ".y.YyyyyyyyyY.y."
+    "y..y..YYYY..y..y"
+    "y.y..........y.y"
+    "..k..........k.."
+
+@Sprite/golden/walk1
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    ".....wwww......."
+    "....wwwwww......"
+    "....wyyyyw......"
+    "ww....kkkk...ww."
+    "wwwy.yyyyyy.yww."
+    ".wyyykYYYYkyyyw."
+    "..yyyyyyyyyyyy.."
+    "..yYYYYYYYYYYy.."
+    "y..YyyyyyyyyY.y."
+    ".y.y..YYYY..y..y"
+    "..k.y........y.."
+    "....k........k.."
+
+@Sprite/golden/walk2
+palette = boardwalk
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    ".......wwww....."
+    "......wwwwww...."
+    "......wyyyyw...."
+    ".ww...kkkk....ww"
+    ".wwy.yyyyyy.ywww"
+    ".wyyykYYYYkyyyw."
+    "..yyyyyyyyyyyy.."
+    "..yYYYYYYYYYYy.."
+    ".y.YyyyyyyyyY..y"
+    "y..y..YYYY..y.y."
+    "..y........y.k.."
+    "..k........k...."
+
+@Animation/golden/walk
+frames = ["golden/walk1", "golden/walk2"]
+fps = 10
+
+@Sprite/kelp
+palette = boardwalk
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "...gg..."
+    "..gGg..."
+    "...gGg.."
+    "..gGg..."
+    ".gGg.g.."
+    "..gGg..."
+    "...GG..."
+    "..GGGG.."
+
+@Sprite/clam
+palette = boardwalk
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "..cccc.."
+    ".cCccCc."
+    "cCccccCc"
+    "cCccccCc"
+    ".cCCCCc."
+    "..wwww.."
+    ".cCCCCc."
+    "..CCCC.."
+
+@Sprite/pearl
+palette = boardwalk
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "..bbbb.."
+    ".bwwwwb."
+    "bwwwwwsb"
+    "bwwwwwsb"
+    "bwwwwssb"
+    "bwwwsssb"
+    ".bssssb."
+    "..bbbb.."
+
+@Sprite/counter
+palette = boardwalk
+size = [20, 14]
+origin = [0, 0]
+pixels:
+    "ttttwwwwttttwwwwtttt"
+    "ttttwwwwttttwwwwtttt"
+    "t..t....t..t....t..t"
+    ".u................u."
+    ".u................u."
+    ".u................u."
+    "uuuuuuuuuuuuuuuuuuuu"
+    "UUUUUUUUUUUUUUUUUUUU"
+    ".uuaaaauuaaaauuaauu."
+    ".uuaaaauuaaaauuaauu."
+    ".uuuuuuuuuuuuuuuuuu."
+    ".uUuuuuUuuuuUuuuuUu."
+    ".uUuuuuUuuuuUuuuuUu."
+    "UUUUUUUUUUUUUUUUUUUU"
+
+@Sprite/gull
+palette = boardwalk
+size = [14, 10]
+origin = [0, 0]
+pixels:
+    "..ss......ss.."
+    ".swws....swws."
+    "swwwws..swwwws"
+    ".swwwwwwwwwws."
+    "..swwwwwwwws.."
+    "...swwkwwws..."
+    "...ooowwww...."
+    ".....swwws...."
+    "......o.o....."
+    ".....oo.oo...."
+
+@Sprite/ladder
+palette = boardwalk
+size = [12, 28]
+origin = [0, 0]
+pixels:
+    ".Uu......uU."
+    ".Uu......uU."
+    ".UuuuuuuuuU."
+    ".uUUUUUUUUu."
+    ".Uu......uU."
+    ".Uu......uU."
+    ".UuuuuuuuuU."
+    ".uUUUUUUUUu."
+    ".Uu......uU."
+    ".Uu......uU."
+    ".UuuuuuuuuU."
+    ".uUUUUUUUUu."
+    ".Uu......uU."
+    ".Uu......uU."
+    ".UuuuuuuuuU."
+    ".uUUUUUUUUu."
+    ".Uu......uU."
+    ".Uu......uU."
+    ".UuuuuuuuuU."
+    ".uUUUUUUUUu."
+    ".Uu......uU."
+    ".Uu......uU."
+    ".UuuuuuuuuU."
+    ".uUUUUUUUUu."
+    ".Uu......uU."
+    ".Uu......uU."
+    ".UuuuuuuuuU."
+    ".uUUUUUUUUu."
+
+@Sprite/spark
+palette = boardwalk
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "...yy..."
+    "...ww..."
+    "..ywwy.."
+    "ywwwwwwy"
+    "ywwwwwwy"
+    "..ywwy.."
+    "...ww..."
+    "...yy..."

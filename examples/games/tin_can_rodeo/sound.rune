@@ -1,0 +1,125 @@
+# Tin Can Rodeo — spaghetti-western galloping train chiptune & saloon ragtime.
+
+@Music/rodeo_theme
+type = 8bit
+tempo = 144
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.11
+lead:
+    E5:16 A4:16 E5:8 -:8 G5:8 F#5:8 E5:8 D5:8 B4:8 |
+    A4:8 B4:8 C5:8 B4:8 A4:4 E4:4 |
+    E5:16 A4:16 E5:8 -:8 G5:8 A5:8 G5:8 F#5:8 E5:8 |
+    D#5:8 E5:8 F#5:8 D#5:8 E5:4 -:4
+bass:
+    E2:8 E2:16 E2:16 B1:8 E2:16 E2:16 E2:8 E2:16 E2:16 B1:8 E2:16 E2:16 |
+    A1:8 A1:16 A1:16 E2:8 A1:16 A1:16 A1:8 A1:16 A1:16 E2:8 A1:16 A1:16 |
+    C2:8 C2:16 C2:16 G2:8 C2:16 C2:16 D2:8 D2:16 D2:16 A2:8 D2:16 D2:16 |
+    B1:8 B1:16 B1:16 F#2:8 B1:16 B1:16 E2:8 B1:8 E2:4
+drums:
+    kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 |
+    kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 kick:8 kick:16 kick:16 snare:8 hihat:8 |
+    kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 |
+    kick:8 snare:16 snare:16 kick:8 snare:8 kick:8 snare:8 hihat:4
+
+@Music/rodeo_title
+type = 8bit
+tempo = 92
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.09
+lead:
+    E4:8 B4:8 E5:4 -:8 D5:8 B4:8 A4:8 |
+    G4:4 -:4 E4:8 G4:8 A4:4 |
+    E4:8 B4:8 E5:4 -:8 G5:8 F#5:8 D#5:8 |
+    E5:4 -:4 -:2
+bass:
+    E2:4 -:8 B1:8 E2:4 B1:4 |
+    C2:4 -:8 G1:8 A1:4 E2:4 |
+    E2:4 -:8 B1:8 C2:4 B1:4 |
+    E2:8 B1:8 E2:4 -:2
+drums:
+    kick:4 -:8 hihat:8 snare:4 -:4 |
+    kick:8 kick:8 -:4 snare:4 hihat:4 |
+    kick:4 -:8 hihat:8 snare:4 -:4 |
+    kick:4 snare:8 snare:8 -:2
+
+@Music/rodeo_shop
+type = 8bit
+tempo = 118
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.08
+lead:
+    C5:8 E5:8 G5:8 E5:8 A5:8 G5:8 E5:8 C5:8 |
+    D5:8 F#5:8 A5:8 F#5:8 G5:4 D5:4 |
+    E5:8 G5:8 C6:8 G5:8 A5:8 G5:8 F5:8 D5:8 |
+    C5:8 D5:8 E5:8 G5:8 C5:4 -:4
+bass:
+    C2:8 G2:8 C3:8 G2:8 C2:8 G2:8 C3:8 G2:8 |
+    D2:8 A2:8 D3:8 A2:8 G2:8 D3:8 G2:8 D2:8 |
+    C2:8 G2:8 C3:8 G2:8 F2:8 C3:8 G2:8 D3:8 |
+    C2:8 G2:8 G2:8 G1:8 C2:4 -:4
+drums:
+    kick:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:8 hihat:8 |
+    kick:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:4 |
+    kick:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:8 hihat:8 |
+    kick:8 snare:8 kick:8 snare:8 kick:4 -:4
+
+@Sound/rodeo_jump
+wave = square
+freq = 260 -> 680
+duration = 95ms
+volume = 0.08
+
+@Sound/rodeo_shot
+wave = sawtooth
+freq = 1240 -> 340
+duration = 65ms
+volume = 0.075
+
+@Sound/rodeo_boom
+wave = noise
+filter = lowpass 1800 -> 60
+duration = 190ms
+volume = 0.14
+
+@Sound/rodeo_hit
+wave = sawtooth
+freq = 280 -> 70
+duration = 110ms
+volume = 0.11
+
+@Sound/rodeo_victory
+wave = triangle
+sequence = D4:80ms, F4:80ms, A4:80ms, D5:220ms
+volume = 0.14
+
+@Sound/rodeo_gameover
+wave = square
+sequence = D4:100ms, C4:100ms, A3:140ms, D3:260ms
+volume = 0.12
+
+@Sound/menu_move
+wave = triangle
+freq = 660 -> 880
+duration = 35ms
+volume = 0.045
+
+@Sound/menu_confirm
+wave = triangle
+sequence = D5:35ms, F#5:55ms
+volume = 0.065
+
+@Sound/menu_buy
+wave = triangle
+sequence = D5:45ms, F#5:45ms, A5:45ms, D6:100ms
+volume = 0.09
+
+@Sound/menu_denied
+wave = square
+sequence = D3:55ms, C3:85ms
+volume = 0.05

@@ -1,0 +1,163 @@
+@Palette/crypt
+colors = {
+    ".": "transparent",
+    "k": "#0d1520",
+    "d": "#1f2e3f",
+    "b": "#8c5f3d",
+    "o": "#b67e4d",
+    "w": "#f4f7e8",
+    "g": "#3a8f62",
+    "e": "#7de393",
+    "s": "#547680",
+    "y": "#f4cf64",
+    "f": "#e2883c",
+    "r": "#d44b4b",
+    "c": "#63d8f2",
+    "p": "#9b6be8"
+}
+
+@Sprite/oak/idle
+palette = crypt
+size = [24, 6]
+origin = [0, 0]
+pixels:
+    ".kkkkkkkkkkkkkkkkkkkkkk."
+    "kbbwwwwwwwwwwwwwwwwwwbbk"
+    "kbooggooogeeeegoooggoobk"
+    "kboooooooooooooooooooobk"
+    "kddbbbbbbbbbbbbbbbbbbddk"
+    ".kkkkkkkkkkkkkkkkkkkkkk."
+
+@Sprite/ember/idle
+palette = crypt
+size = [24, 6]
+origin = [0, 0]
+pixels:
+    ".kkkkkkkkkkkkkkkkkkkkkk."
+    "krrfyyyyyyyyyyyyyyyyfrrk"
+    "krffrrffrryyyyrrffrrffrk"
+    "krrrrrrrrrrrrrrrrrrrrrrk"
+    "kddrrrrrrrrrrrrrrrrrrddk"
+    ".kkkkkkkkkkkkkkkkkkkkkk."
+
+@Sprite/prism/idle
+palette = crypt
+size = [30, 6]
+origin = [0, 0]
+pixels:
+    ".kkkkkkkkkkkkkkkkkkkkkkkkkkkk."
+    "kppccccccccccccccccccccccccppk"
+    "kpccwwccppccwwwwwwccppccwwccpk"
+    "kppppppppppppppppppppppppppppk"
+    "kddppppppppppppppppppppppppddk"
+    ".kkkkkkkkkkkkkkkkkkkkkkkkkkkk."
+
+@Sprite/orb
+palette = crypt
+size = [6, 6]
+origin = [0, 0]
+pixels:
+    ".kkkk."
+    "kcewck"
+    "kewwck"
+    "kceeck"
+    "kcccck"
+    ".kkkk."
+
+@Sprite/totem/moss
+palette = crypt
+size = [16, 8]
+origin = [0, 0]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kggggggeeggggggk"
+    "kgssggggggggssgk"
+    "kgsesggssggsesgk"
+    "kgssggggggggssgk"
+    "kggddggggggddggk"
+    "kddddddddddddddk"
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/totem/gold
+palette = crypt
+size = [16, 8]
+origin = [0, 0]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kyyyyyywwyyyyyyk"
+    "kyffyyyyyyyyffyk"
+    "kyfyfyywwyyfyfyk"
+    "kyffyyyyyyyyffyk"
+    "kyyooyyyyyyooyyk"
+    "kooooooooooooook"
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/totem/cracked
+palette = crypt
+size = [16, 8]
+origin = [0, 0]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kssskssssssksssk"
+    "kssssksssskssssk"
+    "kssssskssksssssk"
+    "kssssksssskssssk"
+    "ksssksddddsksssk"
+    "kddddkddddkddddk"
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/totem/crystal
+palette = crypt
+size = [16, 8]
+origin = [0, 0]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kppppppwwppppppk"
+    "kpccppppppppccpk"
+    "kpcwcppwwppcwcpk"
+    "kpccppppppppccpk"
+    "kppddppppppddppk"
+    "kddddddddddddddk"
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/bumper
+palette = crypt
+size = [10, 10]
+origin = [0, 0]
+pixels:
+    "..kkkkkk.."
+    ".kppppppk."
+    "kpccccccpk"
+    "kpcwwwwcpk"
+    "kpcwyywcpk"
+    "kpcwyywcpk"
+    "kpcwwwwcpk"
+    "kpccccccpk"
+    ".kppppppk."
+    "..kkkkkk.."
+
+@Sprite/gem
+palette = crypt
+size = [6, 8]
+origin = [0, 0]
+pixels:
+    "..kk.."
+    ".kyyk."
+    "kywwyk"
+    "kywyyk"
+    "kyyyfk"
+    "kyfffk"
+    ".kffk."
+    "..kk.."
+
+@Sprite/spark
+palette = crypt
+size = [6, 6]
+origin = [0, 0]
+pixels:
+    "..ww.."
+    ".ywwy."
+    "wwyyww"
+    "wwyyww"
+    ".ywwy."
+    "..ww.."

@@ -1,0 +1,285 @@
+#!RUNE
+@Palette/sky
+colors = {
+    ".": "transparent",
+    "k": "#181a2c",
+    "d": "#2c3554",
+    "s": "#56658c",
+    "m": "#8c98b8",
+    "w": "#f7f4e8",
+    "y": "#ffd966",
+    "g": "#d9963b",
+    "b": "#9c5a2b",
+    "o": "#f27442",
+    "r": "#c93e4c",
+    "c": "#62d2e8",
+    "t": "#2f88a8",
+    "v": "#8f5db8",
+    "l": "#a9e878",
+    "e": "#4b9e63",
+    "p": "#f4c095"
+}
+
+@Sprite/brass/idle
+palette = sky
+size = [14, 14]
+origin = [0, 0]
+pixels:
+    ".....kkkk....."
+    "....kggggk...."
+    "...kgyyyyck..."
+    "...kggccwwk..."
+    "..kkggggggk..."
+    ".kbbkrrrrrk..."
+    ".kbgkbbwbbk..."
+    ".kbgkbbwbbk..."
+    ".kbbkggggk...."
+    "..kk.kddk....."
+    ".....kdkk....."
+    "....kbbkbbk..."
+    "....kkk.kkk..."
+    ".............."
+
+@Sprite/brass/thrust
+palette = sky
+size = [14, 14]
+origin = [0, 0]
+pixels:
+    ".....kkkk....."
+    "....kggggk...."
+    "...kgyyyyck..."
+    "...kggccwwk..."
+    "..kkggggggk..."
+    ".kbbkrrrrrk..."
+    ".kbgkbbwbbk..."
+    ".kbgkbbwbbk..."
+    ".kbbkggggk...."
+    ".koy.kddk....."
+    ".oyy.kdkk....."
+    "..oykbbkbbk..."
+    "..o.kkk.kkk..."
+    ".............."
+
+@Sprite/falcon/idle
+palette = sky
+size = [14, 14]
+origin = [0, 0]
+pixels:
+    "....kkkkk....."
+    "...krrrrrk...."
+    "..krwwycck...."
+    "...krrccwwk..."
+    "..kkrrrrrrk..."
+    ".kmmkyyyyyk..."
+    ".kmwkrrwrrk..."
+    ".kmwkrrwrrk..."
+    ".kmmkrrrrk...."
+    "..kk.kddk....."
+    ".....kdkk....."
+    "....krrkrrk..."
+    "....kkk.kkk..."
+    ".............."
+
+@Sprite/falcon/thrust
+palette = sky
+size = [14, 14]
+origin = [0, 0]
+pixels:
+    "....kkkkk....."
+    "...krrrrrk...."
+    "..krwwycck...."
+    "...krrccwwk..."
+    "..kkrrrrrrk..."
+    ".kmmkyyyyyk..."
+    ".kmwkrrwrrk..."
+    ".kmwkrrwrrk..."
+    ".kmmkrrrrk...."
+    ".koy.kddk....."
+    "ooyy.kdkk....."
+    ".oyykrrkrrk..."
+    "..o.kkk.kkk..."
+    ".............."
+
+@Sprite/comet/idle
+palette = sky
+size = [14, 14]
+origin = [0, 0]
+pixels:
+    ".....kkkk....."
+    "....kvvvvk...."
+    "...kvccccwk..."
+    "...kvvccwwk..."
+    "..kkvvvvvvk..."
+    ".kttkccccck..."
+    ".ktckvvwvvk..."
+    ".ktckvvwvvk..."
+    ".kttkttttk...."
+    "..kk.kddk....."
+    ".....kdkk....."
+    "....kvvkvvk..."
+    "....kkk.kkk..."
+    ".............."
+
+@Sprite/comet/thrust
+palette = sky
+size = [14, 14]
+origin = [0, 0]
+pixels:
+    ".....kkkk....."
+    "....kvvvvk...."
+    "...kvccccwk..."
+    "...kvvccwwk..."
+    "..kkvvvvvvk..."
+    ".kttkccccck..."
+    ".ktckvvwvvk..."
+    ".ktckvvwvvk..."
+    ".kttkttttk...."
+    ".kcw.kddk....."
+    "ccwy.kdkk....."
+    ".cwykvvkvvk..."
+    "..c.kkk.kkk..."
+    ".............."
+
+@Sprite/chute
+palette = sky
+size = [16, 16]
+origin = [0, 0]
+pixels:
+    "....llllllll...."
+    "...llwwwwwwll..."
+    "..kkkkkkkkkkkk.."
+    "..keeeeeeeeeek.."
+    "..keggggggggek.."
+    "...kggggggggk..."
+    "...kgbbbbbbgk..."
+    "...kgbwwwwbgk..."
+    "...kgbwrrwbgk..."
+    "...kgbwwwwbgk..."
+    "...kgbbbbbbgk..."
+    "..kkggggggggkk.."
+    "..kbbbbbbbbbbk.."
+    "..kddddddddddk.."
+    "..kddddddddddk.."
+    "..kkkkkkkkkkkk.."
+
+@Sprite/ring
+palette = sky
+size = [12, 16]
+origin = [0, 0]
+pixels:
+    "....kkkk...."
+    "..kkyyyyk..."
+    ".kgywwwwyk.."
+    ".kgyk..kygk."
+    "kgyk....kygk"
+    "kgyk....kygk"
+    "kgyk....kygk"
+    "kgyk....kygk"
+    "kgyk....kygk"
+    "kgyk....kygk"
+    "kgyk....kygk"
+    "kgyk....kygk"
+    ".kgyk..kygk."
+    ".kggyyyyggk."
+    "..kkggggkk.."
+    "....kkkk...."
+
+@Sprite/cloud
+palette = sky
+size = [18, 12]
+origin = [0, 0]
+pixels:
+    ".....kkkkkk......."
+    "...kksssssskk....."
+    "..kssmmmmsssskk..."
+    ".kssmmssssmmsssk.."
+    "kddssssssssssssdk."
+    "kdddssddddssddddk."
+    "kdddddddddddddddk."
+    ".kkkkkkkkkkkkkkkk."
+    "......kyy........."
+    ".....kyyk........."
+    "......kyk........."
+    ".......k.........."
+
+@Sprite/windmill
+palette = sky
+size = [14, 20]
+origin = [0, 0]
+pixels:
+    ".kk........kk."
+    "kwwk......kwwk"
+    ".kwwk....kwwk."
+    "..kwwk..kwwk.."
+    "...kwwkkwwk..."
+    "....kkyykk...."
+    "...kwwkkwwk..."
+    "..kwwkbbkwwk.."
+    ".kwwkkbbkkwwk."
+    "kwwk.kbgk.kwwk"
+    ".kk..kbgk..kk."
+    ".....kbgk....."
+    "....kbbggk...."
+    "....kbwwgk...."
+    "....kbbggk...."
+    "...kbbbbggk..."
+    "...kddddddk..."
+    "..kddddddddk.."
+    "..kkkkkkkkkk.."
+    ".............."
+
+@Sprite/airship
+palette = sky
+size = [20, 12]
+origin = [0, 0]
+pixels:
+    "....kkkkkkkkkkkk...."
+    "..kkggggggggggggkk.."
+    ".kggyyyyggggyyyyggk."
+    "krggggggggggggggggrk"
+    "krggbbbbggggbbbbggrk"
+    "krggggggggggggggggrk"
+    ".kggbbbbggggbbbbggk."
+    "..kkggggggggggggkk.."
+    "....kkk..k..kkk....."
+    "......kddbddk......."
+    "......kdddddk......."
+    ".......kkkkk........"
+
+@Sprite/spark
+palette = sky
+size = [6, 6]
+origin = [0, 0]
+pixels:
+    "..yy.."
+    ".ywwy."
+    "ywoowy"
+    "ywoowy"
+    ".yoo.."
+    "..oo.."
+
+@Sprite/mail
+palette = sky
+size = [8, 6]
+origin = [0, 0]
+pixels:
+    "kkkkkkkk"
+    "kwwwwwwk"
+    "kwkrrkwk"
+    "kwwkkwwk"
+    "kwwwwwwk"
+    "kkkkkkkk"
+
+@Sprite/cloud_bg
+palette = sky
+size = [16, 8]
+origin = [0, 0]
+pixels:
+    "....pppppp......"
+    "..pppppppppp...."
+    ".pppppppppppp..."
+    "ppppppppppppppp."
+    "pppppppppppppppp"
+    ".pppppppppppppp."
+    "..pppppppppppp.."
+    "................"

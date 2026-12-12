@@ -1,0 +1,63 @@
+#!RUNE
+import "controls.rune"
+import "sprites.pixel.rune"
+import "logic.rune"
+import "sound.rune"
+
+@App
+name = Tidepool Chef
+type = pixel
+scene = boardwalk
+resolution = [384, 216]
+tick_rate = 30
+port = 3045
+
+@Scene/boardwalk
+logic = chef
+background = "#7fd4ff"
+hud = {
+    "coins": "profile.coins",
+    "health": "health",
+    "level": "level",
+    "level_label": "SHIFT",
+    "max_health": 100,
+    "message": "order_label",
+    "score": "score",
+    "special": "carry_label",
+    "title": "TIDEPOOL CHEF"
+}
+overlays = {"ready":"BOARDWALK SHIFT READY","won":"SHIFT COMPLETE","gameover":"KITCHEN CLOSED"}
+controls = chef
+persistence = {"key":"tidepool-chef-v1","state":"profile"}
+menu = menu
+menu_theme = {"style": "boardwalk", "victory_effect": "confetti", "panel": "#123442", "border": "#ff7a5c", "title": "#ffd166", "subtitle": "#9ceae8", "card": "#1b4a5c", "button": "#874c24", "button_text": "#fffdf7", "accent": "#2ec4b6", "note": "#ffcf8c", "footer": "#9bc6d1", "stripe": "#fff5e1"}
+menu_sounds = {"move":"menu_move","confirm":"menu_confirm"}
+layers = ["ladders", "counter", "order_icon", "ingredients", "chef", "carried", "gulls", "sparks"]
+rects = [
+    {"x":0,"y":22,"width":384,"height":64,"color":"#7fd4ff"},
+    {"x":326,"y":28,"width":22,"height":22,"color":"#ffe66d"},
+    {"x":32,"y":34,"width":34,"height":8,"color":"#f5fbff"},
+    {"x":42,"y":29,"width":18,"height":6,"color":"#f5fbff"},
+    {"x":170,"y":38,"width":40,"height":8,"color":"#f5fbff"},
+    {"x":182,"y":33,"width":20,"height":6,"color":"#f5fbff"},
+    {"x":0,"y":86,"width":384,"height":36,"color":"#2ab7ca"},
+    {"x":0,"y":122,"width":384,"height":4,"color":"#9ceae8"},
+    {"x":0,"y":126,"width":384,"height":14,"color":"#e4be70"},
+    {"x":0,"y":140,"width":384,"height":76,"color":"#f4d58d"},
+    {"x":80,"y":76,"width":288,"height":5,"color":"#c97b42"},
+    {"x":80,"y":81,"width":288,"height":3,"color":"#874c24"},
+    {"x":40,"y":132,"width":328,"height":5,"color":"#c97b42"},
+    {"x":40,"y":137,"width":328,"height":3,"color":"#874c24"},
+    {"x":12,"y":188,"width":360,"height":6,"color":"#c97b42"},
+    {"x":12,"y":194,"width":360,"height":4,"color":"#874c24"},
+    {"x":24,"y":198,"width":8,"height":18,"color":"#874c24"},
+    {"x":140,"y":198,"width":8,"height":18,"color":"#874c24"},
+    {"x":256,"y":198,"width":8,"height":18,"color":"#874c24"},
+    {"x":356,"y":198,"width":8,"height":18,"color":"#874c24"}
+]
+
+# Page metadata lets the same Rune actions run through vectrune test.
+@Page/boardwalk
+logic = chef
+view:
+    canvas data-rune-pixel=true

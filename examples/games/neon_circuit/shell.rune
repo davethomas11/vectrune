@@ -208,11 +208,18 @@ rules:
         display = none
     .game-surface:fullscreen .fullscreen-exit, .game-surface.rune-pixel3d-expanded .fullscreen-exit:
         display = inline-block
-    .game-surface .rune-control-touch button:
-        background = radial-gradient(circle closest-side, #172c4273 80%, #00f5ff88 84%, #00f5ff88 88%, transparent 92%)
+    .game-surface .rune-control-touch button.control-compact:
+        background = transparent
         border = 0
-        border-radius = 0
-        text-shadow = 0 1px 3px #000
+    .game-surface .rune-control-touch .control-badge:
+        background = radial-gradient(circle closest-side, #172c4288 78%, #00f5ff99 84%, #00f5ff99 90%, transparent 96%)
+        border = 0
+        color = #e8feff
+    .game-surface .rune-control-touch .control-stick-ring:
+        background = #172c4273
+        border-color = #00f5ff99
+    .game-surface .rune-control-touch .control-stick-ring .control-thumb:
+        background = #00f5ffcc
     .game-surface .rune-control-touch .touch-next_weapon:
         right = calc(max(12px, env(safe-area-inset-right)) + 52px) !important
     canvas:

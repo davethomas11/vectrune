@@ -1,0 +1,17 @@
+@Component/TidepoolChefPage
+view:
+    div .page .application-guide .space-invaders-page:
+        section .card .showcase-intro:
+            div .section-heading:
+                span .tag .tag-advanced "Pixel 2D"
+                h1 "%i18n.TidepoolChef.title%"
+                p .lead "%i18n.TidepoolChef.description%"
+            a .secondary-cta href="/assets/games/tidepool-chef/index.html" target=_blank rel=noopener "%i18n.TidepoolChef.standalone%"
+
+        WebExample game=true title="{i18n.TidepoolChef.title}" preview="/assets/games/tidepool-chef/index.html" files="{sources ../../../examples/games/tidepool_chef/site_shell.rune}" show_heading=false
+
+        section .card:
+            h2 "%i18n.TidepoolChef.controls_title%"
+            p "%i18n.TidepoolChef.controls%"
+            p "%i18n.TidepoolChef.save%"
+            a href="/assets/games/license.txt" "%i18n.TidepoolChef.license%"

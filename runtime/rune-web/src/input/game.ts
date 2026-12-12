@@ -28,7 +28,9 @@ export class GameControls {
       else if (['title','won','gameover'].includes(String(status))) this.game.start();
     }
     else if (command === 'host.mute') this.game.muted = !this.game.muted;
-    else if (command === 'host.start') { if (!this.game.key?.('Enter')) this.game.start(); }
+    else if (command === 'host.start') {
+      if (!this.game.key?.('Enter') && this.game.app.state.status !== 'playing') this.game.start();
+    }
     else if (command === 'host.advance') {
       if (this.game.app.state.status !== 'playing') this.game.invoke('advance');
     } else this.game.invoke(command);

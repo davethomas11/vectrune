@@ -1,0 +1,54 @@
+#!RUNE
+import "controls.rune"
+import "sprites.pixel.rune"
+import "logic.rune"
+import "sound.rune"
+
+@App
+name = Lantern Dig
+type = pixel
+scene = cavern
+resolution = [384, 216]
+tick_rate = 30
+port = 3043
+
+@Scene/cavern
+logic = miner
+background = "#181310"
+hud = {
+    "coins": "profile.coins",
+    "energy": "oil",
+    "health": "health",
+    "level": "level",
+    "level_label": "DEPTH",
+    "max_energy": 100,
+    "max_health": 100,
+    "message": "status_note",
+    "score": "score",
+    "special": "perk_label",
+    "title": "LANTERN DIG"
+}
+overlays = {"ready":"LIGHT THE LANTERN","won":"DEPTH CLEARED","gameover":"LANTERN OUT"}
+controls = miner
+persistence = {"key":"lantern-dig-v1","state":"profile"}
+menu = menu
+menu_theme = {"style": "split", "victory_effect": "gems", "panel": "#1f1712", "border": "#f2a649", "title": "#ffd37a", "subtitle": "#d6a472", "card": "#30231b", "button": "#4a3322", "button_text": "#fff2d6", "accent": "#6ce0c8", "note": "#f7b267", "footer": "#a88f7a", "stripe": "#8c5228"}
+menu_sounds = {"move":"menu_move","confirm":"menu_confirm"}
+layers = ["dirt_tiles", "relics", "oils", "beetles", "flares", "miner", "sparks"]
+rects = [
+    {"x":0,"y":22,"width":384,"height":16,"color":"#1d2432"},
+    {"x":0,"y":38,"width":384,"height":3,"color":"#4b6b3c"},
+    {"x":0,"y":41,"width":384,"height":15,"color":"#3e2b1d"},
+    {"x":0,"y":56,"width":384,"height":48,"color":"#2c1f16"},
+    {"x":0,"y":104,"width":384,"height":54,"color":"#23261d"},
+    {"x":0,"y":158,"width":384,"height":54,"color":"#18181f"},
+    {"x":0,"y":212,"width":384,"height":4,"color":"#101016"},
+    {"x":0,"y":56,"width":16,"height":156,"color":"#141114"},
+    {"x":368,"y":56,"width":16,"height":156,"color":"#141114"}
+]
+
+# Page metadata lets the same Rune actions run through vectrune test.
+@Page/cavern
+logic = miner
+view:
+    canvas data-rune-pixel=true

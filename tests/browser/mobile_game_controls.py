@@ -62,19 +62,15 @@ with tempfile.TemporaryDirectory(prefix="mobile-game-controls-") as directory, s
                 expect(page.get_by_label("Stage selection")).to_contain_text("TIER 2 MASTER")
                 page.get_by_role("button", name="Play selected stage").tap()
                 page.wait_for_function('__RunePixel3D.app.state.status === "playing"')
-                expect(page.get_by_label("Move left")).to_be_visible()
-                expect(page.get_by_label("Move right")).to_be_visible()
-                expect(page.get_by_label("Aim or climb up")).to_be_visible()
-                expect(page.get_by_label("Duck or climb down")).to_be_visible()
+                expect(page.get_by_label("Move joystick")).to_be_visible()
                 expect(page.get_by_label("Next weapon")).to_be_visible()
                 weapon = page.get_by_label("Next weapon")
                 pause = page.get_by_label("Pause game", exact=True)
                 weapon_box, pause_box = weapon.bounding_box(), pause.bounding_box()
                 assert weapon_box["x"] + weapon_box["width"] <= pause_box["x"]
                 assert abs(weapon_box["y"] - pause_box["y"]) <= 1
-                assert "radial-gradient" in weapon.evaluate("(e) => getComputedStyle(e).backgroundImage")
-                assert page.locator('[data-control-touch="joystick"]').count() == 0
-                controls = ["left", "right", "up", "down", "jump", "fire", "next_weapon"]
+                assert "radial-gradient" in weapon.locator(".control-badge").evaluate("(e) => getComputedStyle(e).backgroundImage")
+                controls = ["joystick", "jump", "fire", "next_weapon"]
             else:
                 page.get_by_role("button", name="Levels", exact=True).tap()
                 expect(page.get_by_label("Level selector")).to_be_visible()
@@ -158,16 +154,23 @@ with tempfile.TemporaryDirectory(prefix="mobile-game-controls-") as directory, s
                 cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
                 page.wait_for_function('__RunePixel3D.app.state.active_weapon === "volt"')
                 assert page.evaluate("""() => {
-                    const left = document.querySelector('[data-control-touch="left"]');
+                    const stick = document.querySelector('[data-control-touch="joystick"]');
                     const fire = document.querySelector('[data-control-touch="fire"]');
-                    const send = (target, type, id) => target.dispatchEvent(new PointerEvent(type, {
-                        bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch'
+                    const rect = stick.getBoundingClientRect();
+                    stick.dispatchEvent(new PointerEvent('pointerdown', {
+                        bubbles: true, cancelable: true, pointerId: 11, pointerType: 'touch',
+                        clientX: rect.left + rect.width * 0.2, clientY: rect.top + rect.height / 2
                     }));
-                    send(left, 'pointerdown', 11);
-                    send(fire, 'pointerdown', 12);
+                    fire.dispatchEvent(new PointerEvent('pointerdown', {
+                        bubbles: true, cancelable: true, pointerId: 12, pointerType: 'touch'
+                    }));
                     const held = __RunePixel3D.controls.sample(1 / 30);
-                    send(left, 'pointerup', 11);
-                    send(fire, 'pointerup', 12);
+                    stick.dispatchEvent(new PointerEvent('pointerup', {
+                        bubbles: true, cancelable: true, pointerId: 11, pointerType: 'touch'
+                    }));
+                    fire.dispatchEvent(new PointerEvent('pointerup', {
+                        bubbles: true, cancelable: true, pointerId: 12, pointerType: 'touch'
+                    }));
                     const released = __RunePixel3D.controls.sample(1 / 30);
                     return held.left && held.fire && !released.left && !released.fire;
                 }""")

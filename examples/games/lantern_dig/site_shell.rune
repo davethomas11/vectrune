@@ -1,0 +1,183 @@
+#!RUNE
+# Compact Rune-Web cabinet for the teaching site and standalone browser play.
+import "lantern_dig.rune"
+
+@App
+shell = site_arcade
+
+@Page/site_arcade
+title = Lantern Dig — Subterranean Relic Hunt
+logic = site_arcade
+style = site_arcade
+view:
+    main .arcade:
+        header .arcade-heading:
+            div:
+                h1 "{label}"
+                p "SUBTERRANEAN RELIC HUNT"
+            div .header-actions:
+                button .primary data-pixel-start=true "Start dig"
+                button data-pixel-fullscreen=true "Fullscreen"
+        div .game-surface:
+            canvas data-rune-pixel=true tabindex=0 aria-label="Lantern Dig. Enter to start, WASD or arrows to dig in 4 directions, Space for lantern flare, X for pickaxe swing."
+        p .status data-pixel-status=true role=status aria-live=polite "Ready to light the lantern?"
+        div .touch aria-label="Game controls":
+            button data-pixel-input="up" aria-label="Dig up" "UP"
+            button data-pixel-input="down" aria-label="Dig down" "DOWN"
+            button data-pixel-input="left" aria-label="Dig left" "LEFT"
+            button data-pixel-input="right" aria-label="Dig right" "RIGHT"
+            button .flare data-pixel-input="flare" aria-label="Fire lantern flare" "FLARE"
+        p .energy data-pixel-energy=true
+        div .toolbar:
+            button data-pixel-action="openStore" "Shop · B"
+            button data-pixel-action="openTitle" "Title · T"
+            button data-pixel-pause=true aria-pressed=false "Pause"
+            button data-pixel-mute=true aria-pressed=false aria-label="Mute game audio" "Sound on"
+            button data-pixel-fullscreen=true "Fullscreen"
+            button data-pixel-start=true "Restart"
+        nav .menu-controls data-pixel-menu=true aria-label="Game menu"
+        p .save data-pixel-save=true role=status
+        details .instructions:
+            summary "Controls"
+            p "WASD/Arrows dig · Space lantern flare · X pickaxe swing · P pause · M sound · F fullscreen. On a phone, hold the buttons below the cavern or enter landscape fullscreen for the thumbstick."
+
+@Logic/site_arcade
+state:
+    label = "LANTERN DIG"
+
+@Style/site_arcade
+rules:
+    :root:
+        color-scheme = dark
+    *:
+        box-sizing = border-box
+    body:
+        margin = 0
+        background = #141114
+        color = #f4ead5
+        font-family = ui-monospace, SFMono-Regular, Consolas, monospace
+    .arcade:
+        max-width = 1000px
+        margin = auto
+        padding = 12px
+    .arcade-heading:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        flex-wrap = wrap
+        gap = 8px
+        margin-bottom = 12px
+    .header-actions:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+    h1:
+        color = #ffd452
+        font-size = 20px
+        margin = 0
+        letter-spacing = 1px
+    .arcade-heading p:
+        color = #d8a66c
+        margin = 4px 0 0
+        font-size = 10px
+    button:
+        font = inherit
+        font-size = 11px
+        font-weight = bold
+        color = #f4ead5
+        background = #2c231e
+        border = 1px solid #8a6c4e
+        border-radius = 4px
+        padding = 10px
+        cursor = pointer
+        min-height = 44px
+    button:hover:
+        background = #403227
+    button:disabled:
+        opacity = .45
+        cursor = default
+    button:focus-visible, canvas:focus-visible:
+        outline = 3px solid #ffd452
+        outline-offset = 3px
+    .primary:
+        background = #ffd452
+        color = #141114
+    .game-surface:
+        display = flex
+        justify-content = center
+        padding = 6px
+        background = #0c0a0d
+        border = 1px solid #8a6c4e
+        border-radius = 5px
+    .game-surface:fullscreen, .game-surface.rune-pixel-expanded:
+        align-items = center
+        padding = 0
+        border = 0
+        border-radius = 0
+        background = #09080a
+    .game-surface.rune-pixel-expanded:
+        position = fixed
+        inset = 0
+        z-index = 9999
+    .game-surface .rune-control-touch:
+        display = none !important
+    canvas:
+        display = block
+        max-width = 100%
+        image-rendering = pixelated
+        touch-action = none
+    .status, .energy, .save:
+        font-size = 11px
+        line-height = 1.5
+        color = #ffd452
+        margin = 8px 0
+    .touch:
+        display = flex
+        gap = 6px
+    .touch button:
+        flex = 1
+        min-width = 0
+        padding = 10px 4px
+        user-select = none
+        touch-action = none
+    .touch button[aria-pressed = "true"]:
+        background = #4fd7e6
+        color = #141114
+    .flare:
+        background = #e69a28
+        color = #141114
+    .toolbar, .menu-controls:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+    .toolbar button:
+        flex = 1
+    .menu-controls:
+        margin-top = 8px
+    .menu-controls[hidden]:
+        display = none
+    .menu-controls span:
+        flex-basis = 100%
+        font-size = 11px
+        color = #c7b8a3
+    .instructions:
+        font-size = 11px
+        line-height = 1.6
+        color = #c7b8a3
+        margin-top = 8px
+responsive:
+    (pointer: coarse) and (orientation: landscape):
+        .game-surface:fullscreen .rune-control-touch:not([hidden]), .game-surface.rune-pixel-expanded .rune-control-touch:not([hidden]):
+            display = block !important
+    (max-width: 480px):
+        .touch:
+            display = grid
+            grid-template-columns = repeat(6, minmax(0, 1fr))
+            gap = 6px
+        .touch button:
+            min-height = 48px
+            padding = 10px 6px
+        .touch button[data-pixel-input="up"], .touch button[data-pixel-input="down"]:
+            grid-column = span 3
+        .touch button[data-pixel-input="left"], .touch button[data-pixel-input="right"], .touch button[data-pixel-input="flare"]:
+            grid-column = span 2

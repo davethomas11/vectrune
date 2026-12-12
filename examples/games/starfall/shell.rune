@@ -246,3 +246,10 @@ rules:
     .game-surface:has(.pause-menu:not([hidden])) .rune-control-touch button:
         visibility = hidden
         pointer-events = none
+responsive:
+    (pointer: coarse) and (max-width: 480px):
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):
+            padding-bottom = 196px
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:
+            top = calc(100% - 196px) !important
+            height = 196px !important

@@ -1,0 +1,129 @@
+#!RUNE
+import "lantern_dig.rune"
+
+@Test/LanternDig/TitleAndReset
+type = logic
+page = cavern
+setup:
+    invoke initialize
+run:
+    assert state.status == "ready"
+    assert state.menu.title == "LANTERN DIG"
+    assert state.menu.buttons[0].label == "PLAY DEPTH 1"
+    invoke bumpLevelForReset
+    invoke requestLevelReset
+    assert state.status == "reset"
+    invoke confirmLevelReset
+    assert state.status == "ready"
+    assert state.profile.level == 1
+
+@Test/LanternDig/StorePurchaseAndEquip
+type = logic
+page = cavern
+setup:
+    invoke initialize
+run:
+    invoke openStore
+    assert state.status == "store"
+    assert state.menu.title == "CAMP SHOP"
+    invoke chooseSkin ["crystal"]
+    assert state.profile.skin == "brass"
+    invoke grantCoins
+    invoke chooseSkin ["crystal"]
+    assert state.profile.skin == "crystal"
+    assert state.profile.coins == 50
+    assert state.perk_label == "FAST DIG"
+    assert state.miner.sprite == "crystal/idle"
+
+@Test/LanternDig/StartAndFourWayDig
+type = logic
+page = cavern
+setup:
+    invoke start
+run:
+    assert state.status == "playing"
+    assert state.health == 100
+    assert state.oil == 100
+    assert state.miner.x == 184
+    assert state.miner.y == 44
+    invoke tick {"right":true}
+    assert state.miner.x == 186
+    assert state.miner.flip == false
+    invoke tick {"left":true}
+    assert state.miner.x == 184
+    assert state.miner.flip == true
+    invoke tick {"down":true}
+    assert state.miner.y == 46
+    invoke tick {"up":true}
+    assert state.miner.y == 44
+    invoke placeMinerNextToDirt
+    invoke tick {"right":true}
+    assert state.score == 5
+
+@Test/LanternDig/RelicCollectionAndVictory
+type = logic
+page = cavern
+setup:
+    invoke start
+run:
+    invoke lineUpLastRelic
+    invoke tick {"right":true}
+    assert state.relics_found == 4
+    assert state.status == "won"
+    assert state.profile.level == 2
+    assert state.profile.coins > 0
+    assert state.menu.title == "DEPTH CLEARED"
+
+@Test/LanternDig/FlareAndBeetleGameOver
+type = logic
+page = cavern
+setup:
+    invoke start
+run:
+    invoke arrangeFlareTarget
+    invoke tick {"flare":true}
+    assert state.score == 75
+    invoke arrangeFatalBeetle
+    invoke tick {}
+    assert state.health == 0
+    assert state.status == "gameover"
+    assert state.menu.title == "LANTERN OUT"
+    invoke tick {"right":true}
+    assert state.miner.x == 200
+
+# Test helpers are excluded from normal application imports and HTML exports.
+@Logic/miner
+action bumpLevelForReset:
+    profile.level = 3
+
+action grantCoins:
+    profile.coins = 150
+
+action placeMinerNextToDirt:
+    dirt_tiles = [{"x": 196, "y": 44, "sprite": "dirt", "scale": 1, "alive": true}]
+    miner.x = 184
+    miner.y = 44
+    score = 0
+
+action lineUpLastRelic:
+    relics_total = 4
+    relics_found = 3
+    relics = [{"x": 196, "y": 44, "sprite": "relic", "scale": 1, "alive": true}]
+    beetles = []
+    miner.x = 184
+    miner.y = 44
+
+action arrangeFlareTarget:
+    beetles = [{"x": 196, "y": 44, "sprite": "beetle", "scale": 1, "vx": 0, "hp": 1, "stun": 0, "alive": true, "flip": false}]
+    miner.x = 184
+    miner.y = 44
+    facing_x = 1
+    facing_y = 0
+    score = 0
+
+action arrangeFatalBeetle:
+    health = 25
+    invuln = 0
+    miner.x = 200
+    miner.y = 100
+    beetles = [{"x": 200, "y": 100, "sprite": "beetle", "scale": 1, "vx": 0, "hp": 1, "stun": 0, "alive": true, "flip": false}]

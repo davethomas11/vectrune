@@ -1,0 +1,456 @@
+@Logic/miner
+state:
+    status = "ready"
+    profile = {
+        "coins": 0,
+        "owned": ["brass"],
+        "skin": "brass",
+        "level": 1,
+        "seed": 0,
+        "best_score": 0
+    }
+    skins = [
+        {"id": "brass", "name": "BRASS", "cost": 0, "perk": "STEADY DIG"},
+        {"id": "crystal", "name": "CRYSTAL", "cost": 100, "perk": "FAST DIG"},
+        {"id": "solar", "name": "SOLAR", "cost": 220, "perk": "WIDE FLARE"}
+    ]
+    level = 1
+    score = 0
+    reward = 0
+    health = 100
+    oil = 100
+    relics_found = 0
+    relics_total = 0
+    clock = 0
+    flare_cooldown = 0
+    dig_cooldown = 0
+    invuln = 0
+    facing_x = 1
+    facing_y = 0
+    move_speed = 2
+    flare_radius = 16
+    perk_label = "STEADY DIG"
+    status_note = "DIG FOR RELICS"
+    menu = null
+    miner = {"x": 184, "y": 44, "sprite": "brass/idle", "scale": 1, "flip": false}
+    dirt_tiles = []
+    relics = []
+    oils = []
+    beetles = []
+    flares = []
+    sparks = []
+
+action initialize:
+    profile.coins = clamp(profile.coins, 0, 999999)
+    profile.level = clamp(profile.level, 1, 9999)
+    profile.best_score = clamp(profile.best_score, 0, 99999999)
+    profile.seed = clamp(profile.seed, 0, 2147483647)
+    if profile.seed <= 0:
+        profile.seed = random(1, 1000000000)
+    valid_owned = ["brass"]
+    for skin in skins:
+        is_owned = profile.owned.any(id => id == skin.id)
+        if skin.id != "brass" && is_owned == true:
+            valid_owned.push(skin.id)
+    profile.owned = valid_owned
+    if !profile.owned.any(id => id == profile.skin):
+        profile.skin = "brass"
+    call openTitle
+
+action applySkinPerk:
+    move_speed = 2
+    flare_radius = 16
+    perk_label = "STEADY DIG"
+    if profile.skin == "crystal":
+        move_speed = 3
+        perk_label = "FAST DIG"
+    if profile.skin == "solar":
+        flare_radius = 24
+        perk_label = "WIDE FLARE"
+
+action openTitle:
+    flares = []
+    sparks = []
+    music.stop
+    music.play "dig_title"
+    status = "ready"
+    level = profile.level
+    miner.sprite = profile.skin + "/idle"
+    call applySkinPerk
+    menu = {
+        "title": "LANTERN DIG",
+        "subtitle": "SUBTERRANEAN RELIC HUNT",
+        "note": "DIG RELICS - KEEP YOUR LANTERN LIT",
+        "buttons": [
+            {"label": "PLAY DEPTH " + profile.level, "action": "start"},
+            {"label": "CAMP SHOP", "action": "openStore"},
+            {"label": "RESET TO DEPTH 1", "action": "requestLevelReset"}
+        ]
+    }
+
+action requestLevelReset:
+    stop when status != "ready"
+    status = "reset"
+    menu = {
+        "title": "RESET TO DEPTH 1",
+        "subtitle": "COINS AND LANTERNS WILL BE KEPT",
+        "note": "ONLY YOUR DEPTH PROGRESS WILL RESET",
+        "buttons": [
+            {"label": "CANCEL", "action": "openTitle"},
+            {"label": "RESET TO DEPTH 1", "action": "confirmLevelReset"}
+        ]
+    }
+
+action confirmLevelReset:
+    stop when status != "reset"
+    profile.level = 1
+    call openTitle
+
+action openStore:
+    flares = []
+    sparks = []
+    music.stop
+    music.play "dig_shop"
+    status = "store"
+    call renderStore
+
+action renderStore:
+    menu = {
+        "id": "store-0",
+        "title": "CAMP SHOP",
+        "subtitle": "COINS " + profile.coins,
+        "cards": [],
+        "note": "SELECT A MINER RIG TO BUY OR EQUIP",
+        "buttons": [
+            {"label": "BACK TO TITLE", "action": "openTitle"}
+        ]
+    }
+    for skin in skins:
+        owned = profile.owned.any(id => id == skin.id)
+        detail = owned ? "OWNED - EQUIP" : skin.cost + " COINS - BUY"
+        if profile.skin == skin.id:
+            detail = "EQUIPPED"
+        menu.cards.push(
+            {
+                "name": skin.name,
+                "sprite": skin.id + "/idle",
+                "detail": detail,
+                "caption": skin.perk,
+                "action": "chooseSkin",
+                "args": [skin.id]
+            }
+        )
+
+action chooseSkin(id):
+    stop when status != "store"
+    valid_skin = skins.any(s => s.id == id)
+    stop when valid_skin != true
+    selected_skin = skins.find(s => s.id == id)
+    owned = profile.owned.any(s => s == id)
+    if !owned:
+        if profile.coins < selected_skin.cost:
+            sound.play("menu_denied")
+            menu.note = "MORE COINS NEEDED - CLEAR A DEPTH TO EARN"
+            stop
+        profile.coins -= selected_skin.cost
+        profile.owned.push(id)
+        sound.play("menu_buy")
+    profile.skin = id
+    miner.sprite = id + "/idle"
+    call applySkinPerk
+    call renderStore
+
+action generateDepth:
+    depth_seed = profile.seed + level * 1009
+    dirt_tiles = []
+    relics = []
+    oils = []
+    beetles = []
+    for row in [0, 1, 2, 3, 4, 5, 6, 7]:
+        for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
+            is_shaft = row == 0 && (col == 9 || col == 10)
+            is_pocket_a = row == 2 && (col == 3 || col == 4 || col == 5)
+            is_pocket_b = row == 5 && (col == 14 || col == 15 || col == 16)
+            if is_shaft != true && is_pocket_a != true && is_pocket_b != true:
+                dirt_tiles.push(
+                    {
+                        "x": 32 + col * 16,
+                        "y": 64 + row * 16,
+                        "sprite": "dirt",
+                        "scale": 1,
+                        "alive": true
+                    }
+                )
+    if level == 1:
+        relics = [
+            {"x": 66, "y": 82, "sprite": "relic", "scale": 1, "alive": true},
+            {"x": 290, "y": 98, "sprite": "relic", "scale": 1, "alive": true},
+            {"x": 114, "y": 162, "sprite": "relic", "scale": 1, "alive": true},
+            {"x": 274, "y": 178, "sprite": "relic", "scale": 1, "alive": true}
+        ]
+        oils = [
+            {"x": 194, "y": 114, "sprite": "oil", "scale": 1, "alive": true},
+            {"x": 322, "y": 146, "sprite": "oil", "scale": 1, "alive": true}
+        ]
+        beetles = [
+            {"x": 88, "y": 98, "sprite": "beetle", "scale": 1, "vx": 1, "hp": 1, "stun": 0, "alive": true, "flip": false},
+            {"x": 264, "y": 146, "sprite": "beetle", "scale": 1, "vx": -1, "hp": 1, "stun": 0, "alive": true, "flip": true},
+            {"x": 152, "y": 178, "sprite": "beetle", "scale": 1, "vx": 1, "hp": 1, "stun": 0, "alive": true, "flip": false}
+        ]
+    if level > 1:
+        relic_count = min(7, 3 + level)
+        for index in [0, 1, 2, 3, 4, 5, 6]:
+            if index < relic_count:
+                rx = random(48, 332, depth_seed + index * 17)
+                ry = random(76, 184, depth_seed + index * 31 + 9)
+                relics.push({"x": rx, "y": ry, "sprite": "relic", "scale": 1, "alive": true})
+        for index in [0, 1, 2]:
+            ox = random(56, 324, depth_seed + 200 + index * 19)
+            oy = random(84, 180, depth_seed + 250 + index * 23)
+            oils.push({"x": ox, "y": oy, "sprite": "oil", "scale": 1, "alive": true})
+        beetle_count = min(6, 2 + level)
+        for index in [0, 1, 2, 3, 4, 5]:
+            if index < beetle_count:
+                bx = random(56, 320, depth_seed + 400 + index * 29)
+                by = random(92, 184, depth_seed + 450 + index * 37)
+                bvx = index % 2 == 0 ? 1 : -1
+                bhp = level >= 4 ? 2 : 1
+                beetles.push(
+                    {
+                        "x": bx,
+                        "y": by,
+                        "sprite": "beetle",
+                        "scale": 1,
+                        "vx": bvx,
+                        "hp": bhp,
+                        "stun": 0,
+                        "alive": true,
+                        "flip": bvx < 0
+                    }
+                )
+    relics_total = relics.length
+
+action start:
+    music.stop
+    level = profile.level
+    miner = {"x": 184, "y": 44, "sprite": profile.skin + "/idle", "scale": 1, "flip": false}
+    facing_x = 1
+    facing_y = 0
+    call applySkinPerk
+    call generateDepth
+    score = 0
+    reward = 0
+    health = 100
+    oil = 100
+    relics_found = 0
+    clock = 0
+    flare_cooldown = 0
+    dig_cooldown = 0
+    invuln = 0
+    flares = []
+    sparks = []
+    menu = null
+    status = "playing"
+    status_note = "RELICS 0/" + relics_total
+    music.play "dig_theme"
+
+action fireFlare:
+    stop when status != "playing"
+    stop when flare_cooldown > 0
+    stop when oil < 8
+    flare_cooldown = 14
+    oil = max(0, oil - 8)
+    sound.play("dig_flare")
+    flares.push(
+        {
+            "x": miner.x + 2,
+            "y": miner.y + 2,
+            "sprite": "flare",
+            "scale": 1,
+            "vx": facing_x * 4,
+            "vy": facing_y * 4,
+            "life": 28
+        }
+    )
+
+action swingPick:
+    stop when status != "playing"
+    stop when dig_cooldown > 0
+    dig_cooldown = 10
+    dug_any = false
+    for tile in dirt_tiles:
+        if tile.alive == true && abs(tile.x - (miner.x + facing_x * 12)) < 20 && abs(tile.y - (miner.y + facing_y * 12)) < 20:
+            tile.alive = false
+            score += 5
+            dug_any = true
+            sparks.push({"x": tile.x + 4, "y": tile.y + 4, "sprite": "spark", "scale": 1, "life": 8})
+    if dug_any == true:
+        sound.play("dig_scoop")
+
+action completeDepth:
+    stop when status != "playing"
+    status = "won"
+    flares = []
+    reward = 40 + level * 15 + (score - score % 10) / 10
+    profile.coins = min(999999, profile.coins + reward)
+    profile.best_score = max(profile.best_score, score)
+    profile.level = min(9999, level + 1)
+    music.stop
+    sound.play("dig_victory")
+    menu = {
+        "title": "DEPTH CLEARED",
+        "subtitle": "EARNED " + reward + " COINS - TOTAL " + profile.coins,
+        "note": "UPGRADE YOUR LANTERN AT THE CAMP SHOP",
+        "buttons": [
+            {"label": "NEXT DEPTH " + profile.level, "action": "start"},
+            {"label": "CAMP SHOP", "action": "openStore"},
+            {"label": "TITLE SCREEN", "action": "openTitle"}
+        ]
+    }
+
+action tick(input):
+    stop when status != "playing"
+    clock += 1
+    flare_cooldown = max(0, flare_cooldown - 1)
+    dig_cooldown = max(0, dig_cooldown - 1)
+    invuln = max(0, invuln - 1)
+
+    if clock % 24 == 0:
+        oil = max(0, oil - 1)
+    if oil <= 0:
+        status_note = "LANTERN OIL EMPTY!"
+        if clock % 15 == 0:
+            health = max(0, health - 5)
+
+    moved = false
+    if input.left == true:
+        miner.x = clamp(miner.x - move_speed, 16, 352)
+        miner.flip = true
+        facing_x = -1
+        facing_y = 0
+        moved = true
+    if input.right == true:
+        miner.x = clamp(miner.x + move_speed, 16, 352)
+        miner.flip = false
+        facing_x = 1
+        facing_y = 0
+        moved = true
+    if input.up == true:
+        miner.y = clamp(miner.y - move_speed, 40, 192)
+        facing_x = 0
+        facing_y = -1
+        moved = true
+    if input.down == true:
+        miner.y = clamp(miner.y + move_speed, 40, 192)
+        facing_x = 0
+        facing_y = 1
+        moved = true
+
+    if moved == true:
+        dug = false
+        for tile in dirt_tiles:
+            if tile.alive == true && abs(tile.x - miner.x) < 14 && abs(tile.y - miner.y) < 14:
+                tile.alive = false
+                score += 5
+                dug = true
+                sparks.push({"x": tile.x + 4, "y": tile.y + 4, "sprite": "spark", "scale": 1, "life": 8})
+        if dug == true:
+            sound.play("dig_scoop")
+
+    if input.dig == true:
+        call swingPick
+    if input.flare == true:
+        call fireFlare
+
+    for relic in relics:
+        if relic.alive == true && abs(relic.x - miner.x) < 14 && abs(relic.y - miner.y) < 14:
+            relic.alive = false
+            relics_found += 1
+            score += 100
+            oil = min(100, oil + 10)
+            status_note = "RELICS " + relics_found + "/" + relics_total
+            sound.play("dig_relic")
+            sparks.push({"x": relic.x + 2, "y": relic.y + 2, "sprite": "spark", "scale": 1, "life": 12})
+
+    for flask in oils:
+        if flask.alive == true && abs(flask.x - miner.x) < 14 && abs(flask.y - miner.y) < 14:
+            flask.alive = false
+            oil = min(100, oil + 35)
+            score += 25
+            sound.play("dig_relic")
+            sparks.push({"x": flask.x + 2, "y": flask.y + 2, "sprite": "spark", "scale": 1, "life": 10})
+
+    if relics_found >= relics_total && relics_total > 0:
+        dirt_tiles = dirt_tiles.filter(t => t.alive == true)
+        relics = relics.filter(r => r.alive == true)
+        oils = oils.filter(o => o.alive == true)
+        call completeDepth
+        stop
+
+    for flare in flares:
+        flare.x += flare.vx
+        flare.y += flare.vy
+        flare.life -= 1
+        for beetle in beetles:
+            if beetle.alive == true && flare.life > 0 && abs(beetle.x - flare.x) < flare_radius && abs(beetle.y - flare.y) < flare_radius:
+                beetle.hp -= 1
+                beetle.stun = 45
+                flare.life = 0
+                sparks.push({"x": beetle.x + 4, "y": beetle.y + 2, "sprite": "spark", "scale": 1, "life": 12})
+                if beetle.hp <= 0:
+                    beetle.alive = false
+                    score += 75
+                    sound.play("dig_relic")
+
+    for beetle in beetles:
+        if beetle.alive == true:
+            if beetle.stun > 0:
+                beetle.stun -= 1
+            if beetle.stun == 0:
+                dx = miner.x - beetle.x
+                dy = miner.y - beetle.y
+                if abs(dx) < 88 && abs(dy) < 64:
+                    if abs(dx) > 2:
+                        beetle.x += dx > 0 ? 1 : -1
+                        beetle.flip = dx < 0
+                    if abs(dy) > 2:
+                        beetle.y += dy > 0 ? 1 : -1
+                else:
+                    beetle.x += beetle.vx
+                    beetle.flip = beetle.vx < 0
+                    if beetle.x < 24 || beetle.x > 344:
+                        beetle.vx = 0 - beetle.vx
+                beetle.x = clamp(beetle.x, 20, 348)
+                beetle.y = clamp(beetle.y, 44, 188)
+            if beetle.stun == 0 && invuln == 0 && abs(beetle.x - miner.x) < 14 && abs(beetle.y - miner.y) < 12:
+                health = max(0, health - 25)
+                invuln = 24
+                sound.play("dig_hit")
+                sparks.push({"x": miner.x + 4, "y": miner.y + 4, "sprite": "spark", "scale": 1, "life": 10})
+
+    for spark in sparks:
+        spark.y -= 1
+        spark.life -= 1
+
+    dirt_tiles = dirt_tiles.filter(t => t.alive == true)
+    relics = relics.filter(r => r.alive == true)
+    oils = oils.filter(o => o.alive == true)
+    beetles = beetles.filter(b => b.alive == true)
+    flares = flares.filter(f => f.life > 0 && f.x > 8 && f.x < 376 && f.y > 32 && f.y < 208)
+    sparks = sparks.filter(s => s.life > 0)
+
+    if health <= 0:
+        status = "gameover"
+        flares = []
+        music.stop
+        sound.play("dig_gameover")
+        menu = {
+            "title": "LANTERN OUT",
+            "subtitle": "COINS SAFE - TRY THIS DEPTH AGAIN",
+            "note": "COLLECT OIL FLASKS AND FLARE THE BEETLES",
+            "buttons": [
+                {"label": "RETRY DEPTH " + level, "action": "start"},
+                {"label": "CAMP SHOP", "action": "openStore"},
+                {"label": "TITLE SCREEN", "action": "openTitle"}
+            ]
+        }

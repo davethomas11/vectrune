@@ -290,6 +290,11 @@ fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game
         "Scene menu_sounds must reference defined sounds"
     );
     config["menu"] = scene.kv.get("menu").map(json_value).unwrap_or(Json::Null);
+    config["menuTheme"] = scene
+        .kv
+        .get("menu_theme")
+        .map(json_value)
+        .unwrap_or(Json::Null);
     config["commands"] = scene
         .kv
         .get("commands")

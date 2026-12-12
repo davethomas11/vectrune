@@ -1,4 +1,31 @@
 @I18N/en_us
+JetpackPost {
+    title = "Jetpack Post"
+    description = "Thread floating windmills, storm clouds, and brass airships to deliver mail into rooftop chutes in this tap-only Pixel 2D sky courier arcade."
+    standalone = "Open Jetpack Post in a new tab"
+    controls_title = "Controls and saves"
+    controls = "Hold Space, Up, W, click, or tap and hold anywhere on the screen to fire your jetpack. Release to glide down. Press B for the Hangar Shop, P to pause, M for sound, and F for fullscreen."
+    save = "Your coins, unlocked couriers, and route progress save in this browser, shared between the embedded preview and standalone page."
+    license = "Game license"
+}
+TinCanRodeo {
+    title = "Tin Can Rodeo"
+    description = "Sprint across a speeding desert-sunset locomotive roof, jump cargo crates, duck under low tunnel signs, and blast clockwork bandits in Pixel 2D."
+    standalone = "Open Tin Can Rodeo in a new tab"
+    controls_title = "Controls and saves"
+    controls = "Jump with Space, Up, or W; duck with Down or S; fire with X, J, or click. On a phone, use the buttons below the arena or switch to landscape fullscreen for compact translucent touch icons."
+    save = "Your coins, unlocked riders, and rail-line progress save in this browser, shared between the embedded preview and standalone page."
+    license = "Game license"
+}
+TidepoolChef {
+    title = "Tidepool Chef"
+    description = "Scuttle across sunny boardwalk decks and ladders as a pixel crab chef, grabbing fresh kelp, clams, and pearls while dodging swooping seagull thieves."
+    standalone = "Open Tidepool Chef in a new tab"
+    controls_title = "Controls and saves"
+    controls = "Move and climb ladders with WASD or the arrow keys, and press Space to grab or serve ingredients. On a phone, use the buttons below the arena or landscape fullscreen for the compact thumbstick and claw icon."
+    save = "Your coins, unlocked crab chefs, and shift progress save in this browser, shared between the embedded preview and standalone page."
+    license = "Game license"
+}
 Evergreen {
     title = "The Last Light of Evergreen"
     description = "Explore a connected valley with Pip, solve six dungeons, and restore the lost memories of Mirsklight."

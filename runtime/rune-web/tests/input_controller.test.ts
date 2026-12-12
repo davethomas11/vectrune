@@ -77,6 +77,17 @@ it('keeps Enter menu confirmation available when mapped to host.start', () => {
   expect(confirmed).toBe(true); expect(started).toBe(false);
 });
 
+it('does not restart an active run when host.start is pressed during gameplay', () => {
+  let starts = 0;
+  const game = { paused: false, muted: false, app: { state: { status: 'playing' } }, start() { starts++; }, invoke() {}, key: () => false };
+  const controls = new GameControls(profile, game);
+  controls.command('host.start');
+  expect(starts).toBe(0);
+  game.app.state.status = 'ready';
+  controls.command('host.start');
+  expect(starts).toBe(1);
+});
+
 it('keeps pause pressed through menu cleanup and rearms only on release', () => {
   const game = { paused: false, muted: false, app: { state: { status: 'playing' } }, start() {}, invoke() {} };
   const controls = new GameControls({ ...profile, gamepad: { Button9: { command: 'host.pause' }, Button0:'fire' } }, game);

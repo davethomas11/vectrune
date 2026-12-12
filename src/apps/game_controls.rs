@@ -174,16 +174,125 @@ fn validate(profile: &Json) -> Result<()> {
         }
     }
     if let Some(touch) = profile.get("touch").filter(|v| !v.is_null()) {
-        fields(touch, &["enabled", "joystick", "look", "buttons", "visible"], "touch")?;
+        fields(
+            touch,
+            &[
+                "enabled", "joystick", "look", "buttons", "visible", "style", "opacity", "tap",
+                "icons",
+            ],
+            "touch",
+        )?;
+        let validate_custom_icon = |spec: &Json, allow_string_path: bool| -> Result<()> {
+            if allow_string_path && spec.as_str().is_some_and(|s| !s.trim().is_empty()) {
+                return Ok(());
+            }
+            fields(
+                spec,
+                &["path", "paths", "src", "view_box", "stroke_width", "fill"],
+                "touch icon",
+            )?;
+            let has_path = spec.get("path").is_some();
+            let has_paths = spec.get("paths").is_some();
+            let has_src = spec.get("src").is_some();
+            ensure!(
+                (has_path as u8) + (has_paths as u8) + (has_src as u8) == 1,
+                "Custom touch icon needs exactly one of path, paths, or src"
+            );
+            if let Some(path) = spec.get("path") {
+                ensure!(
+                    path.as_str().is_some_and(|s| !s.trim().is_empty()),
+                    "Touch icon path must be non-empty SVG path data"
+                );
+            }
+            if let Some(paths) = spec.get("paths") {
+                ensure!(
+                    paths.as_array().is_some_and(|a| !a.is_empty()
+                        && a.iter()
+                            .all(|p| p.as_str().is_some_and(|s| !s.trim().is_empty()))),
+                    "Touch icon paths must be a non-empty list of SVG path strings"
+                );
+            }
+            if let Some(src) = spec.get("src") {
+                let s = src
+                    .as_str()
+                    .filter(|s| !s.trim().is_empty())
+                    .context("Touch icon src must be a non-empty URL or data URI")?;
+                let lower = s.trim().to_ascii_lowercase();
+                ensure!(
+                    !lower.starts_with("javascript:") && !lower.starts_with("vbscript:"),
+                    "Touch icon src uses an unsupported URL scheme"
+                );
+            }
+            if let Some(vb) = spec.get("view_box") {
+                ensure!(
+                    vb.as_str().is_some_and(|s| !s.trim().is_empty()),
+                    "Touch icon view_box must be text"
+                );
+            }
+            number(spec, "stroke_width", 0.5, 8.0)?;
+            if let Some(fill) = spec.get("fill") {
+                ensure!(fill.is_boolean(), "Touch icon fill must be boolean");
+            }
+            Ok(())
+        };
+        let mut custom_icons = std::collections::HashSet::new();
+        if let Some(icons) = touch.get("icons") {
+            let map = icons
+                .as_object()
+                .context("Touch icons must be a map of icon names to definitions")?;
+            for (name, spec) in map {
+                ensure!(
+                    !name.is_empty()
+                        && name
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
+                    "Invalid touch icon name: {name}"
+                );
+                validate_custom_icon(spec, true)?;
+                custom_icons.insert(name.as_str());
+            }
+        }
         visibility(touch)?;
         if let Some(enabled) = touch.get("enabled") {
             ensure!(enabled.is_boolean(), "Touch enabled must be boolean");
+        }
+        if let Some(style) = touch.get("style") {
+            ensure!(
+                matches!(style.as_str(), Some("compact" | "classic")),
+                "Touch style must be compact or classic"
+            );
+        }
+        number(touch, "opacity", 0.1, 1.0)?;
+        if let Some(tap) = touch.get("tap") {
+            fields(tap, &["input", "command", "hold"], "touch tap")?;
+            ensure!(
+                input(&tap["input"])
+                    ^ tap["command"].as_str().is_some_and(|s| !s.is_empty()),
+                "Touch tap needs exactly one input or command"
+            );
+            if let Some(hold) = tap.get("hold") {
+                ensure!(hold.is_boolean(), "Touch tap hold must be boolean");
+            }
+            if let Some(command) = tap["command"].as_str().filter(|s| s.starts_with("host.")) {
+                ensure!(
+                    [
+                        "host.start",
+                        "host.advance",
+                        "host.pause",
+                        "host.mute",
+                        "host.fullscreen"
+                    ]
+                    .contains(&command),
+                    "Unknown touch host command: {command}"
+                );
+            }
         }
         if let Some(stick) = touch.get("joystick") {
             fields(
                 stick,
                 &[
-                    "x", "y", "left", "right", "up", "down", "deadzone", "size", "anchor", "visible",
+                    "x", "y", "left", "right", "up", "down", "deadzone", "size", "hit_size",
+                    "icon_size", "opacity", "offset", "anchor", "visible",
                 ],
                 "joystick",
             )?;
@@ -201,6 +310,17 @@ fn validate(profile: &Json) -> Result<()> {
             );
             number(stick, "deadzone", 0., 0.99)?;
             number(stick, "size", 44., 200.)?;
+            number(stick, "hit_size", 44., 240.)?;
+            number(stick, "icon_size", 20., 120.)?;
+            number(stick, "opacity", 0.1, 1.0)?;
+            if let Some(offset) = stick.get("offset") {
+                ensure!(
+                    offset.as_array().is_some_and(|a| a.len() == 2
+                        && a.iter()
+                            .all(|n| n.as_f64().is_some_and(|n| (0.0..=2048.0).contains(&n)))),
+                    "Joystick offset must be [horizontal, vertical] pixels"
+                );
+            }
             if let Some(anchor) = stick.get("anchor") {
                 ensure!(
                     matches!(anchor.as_str(), Some("bottom-left" | "bottom-right")),
@@ -219,6 +339,11 @@ fn validate(profile: &Json) -> Result<()> {
         if let Some(buttons) = touch.get("buttons") {
             let buttons = buttons.as_array().context("Touch buttons must be a list")?;
             let mut ids = std::collections::HashSet::new();
+            const ICONS: &[&str] = &[
+                "fist", "smash", "sword", "fire", "shield", "bolt", "star", "jump", "dash", "use",
+                "pause", "play", "fullscreen", "weapon", "left", "right", "up", "down", "cam_left",
+                "cam_right", "paw", "skip",
+            ];
             for button in buttons {
                 fields(
                     button,
@@ -227,10 +352,14 @@ fn validate(profile: &Json) -> Result<()> {
                         "input",
                         "command",
                         "label",
+                        "icon",
                         "aria_label",
                         "anchor",
                         "offset",
                         "size",
+                        "hit_size",
+                        "icon_size",
+                        "opacity",
                         "drag_x",
                         "visible",
                     ],
@@ -246,9 +375,20 @@ fn validate(profile: &Json) -> Result<()> {
                         ^ button["command"].as_str().is_some_and(|s| !s.is_empty()),
                     "Touch button needs exactly one input or command"
                 );
+                if let Some(icon) = button.get("icon") {
+                    if let Some(name) = icon.as_str() {
+                        ensure!(
+                            custom_icons.contains(name) || ICONS.contains(&name),
+                            "Unknown touch button icon: {icon}"
+                        );
+                    } else {
+                        validate_custom_icon(icon, false)?;
+                    }
+                }
                 ensure!(
-                    button["label"].as_str().is_some_and(|s| !s.is_empty()),
-                    "Touch button needs a label"
+                    button["label"].as_str().is_some_and(|s| !s.is_empty())
+                        || button.get("icon").is_some(),
+                    "Touch button needs a label or icon"
                 );
                 if let Some(label) = button.get("aria_label") {
                     ensure!(label.is_string(), "Touch aria_label must be text");
@@ -266,6 +406,9 @@ fn validate(profile: &Json) -> Result<()> {
                     );
                 }
                 number(button, "size", 44., 200.)?;
+                number(button, "hit_size", 44., 200.)?;
+                number(button, "icon_size", 18., 120.)?;
+                number(button, "opacity", 0.1, 1.0)?;
                 if let Some(offset) = button.get("offset") {
                     ensure!(
                         offset.as_array().is_some_and(|a| a.len() == 2
@@ -330,6 +473,9 @@ fn validate(profile: &Json) -> Result<()> {
         if let Some(name) = profile["touch"]["look"][key].as_str() {
             channel(name, true)?;
         }
+    }
+    if let Some(name) = profile["touch"]["tap"]["input"].as_str() {
+        channel(name, false)?;
     }
     if let Some(buttons) = profile["touch"]["buttons"].as_array() {
         for button in buttons {
@@ -507,6 +653,69 @@ mod tests {
         ] {
             let d = doc(&body);
             assert!(compile(&d, &d.sections[0]).is_err());
+        }
+    }
+
+    #[test]
+    fn touch_framework_supports_compact_icons_hit_areas_and_tap_only() {
+        let source = r#"@Scene/game
+controls = test
+@Controls/test
+touch = {
+    "style": "compact",
+    "opacity": 0.5,
+    "joystick": {"left": "left", "right": "right", "hit_size": 112, "icon_size": 52, "offset": [8, 8]},
+    "buttons": [
+        {"id": "smash", "input": "smash", "icon": "fist", "aria_label": "Smash", "hit_size": 68, "icon_size": 34, "offset": [8, 8]},
+        {"id": "pause", "command": "host.pause", "icon": "pause", "anchor": "top-right", "hit_size": 52, "icon_size": 28, "offset": [4, 4]}
+    ]
+}
+"#;
+        let d = doc(source);
+        let profile = compile(&d, &d.sections[0]).unwrap().unwrap();
+        assert_eq!(profile["touch"]["style"], "compact");
+        assert_eq!(profile["touch"]["joystick"]["hit_size"], 112.0);
+        assert_eq!(profile["touch"]["buttons"][0]["icon"], "fist");
+
+        let tap_only = "@Scene/game\ncontrols = test\n@Controls/test\ntouch = {\"tap\":{\"input\":\"jump\",\"hold\":true}}\n";
+        let d = doc(tap_only);
+        let profile = compile(&d, &d.sections[0]).unwrap().unwrap();
+        assert_eq!(profile["touch"]["tap"]["input"], "jump");
+
+        let custom = r#"@Scene/game
+controls = test
+@Controls/test
+touch = {
+    "style": "compact",
+    "icons": {
+        "claw": "M6 19L11 5M12 19L15 5",
+        "pause": {"paths": ["M8 5v14", "M16 5v14"], "stroke_width": 2.5},
+        "badge": {"src": "data:image/png;base64,AAAA"}
+    },
+    "buttons": [
+        {"id": "slash", "input": "slash", "icon": "claw", "hit_size": 68, "icon_size": 34},
+        {"id": "custom_inline", "input": "beam", "icon": {"path": "M4 12h16", "view_box": "0 0 24 24", "fill": false}},
+        {"id": "img", "input": "item", "icon": "badge"},
+        {"id": "pause", "command": "host.pause", "icon": "pause"}
+    ]
+}
+"#;
+        let d = doc(custom);
+        let profile = compile(&d, &d.sections[0]).unwrap().unwrap();
+        assert_eq!(profile["touch"]["buttons"][0]["icon"], "claw");
+        assert_eq!(profile["touch"]["buttons"][1]["icon"]["path"], "M4 12h16");
+
+        // Unknown icon, unsafe src, or out-of-range opacity fails early.
+        for bad in [
+            r#"touch = {"buttons":[{"id":"a","input":"a","icon":"unknown_icon"}]}"#,
+            r#"touch = {"buttons":[{"id":"a","input":"a","icon":{"src":"javascript:alert(1)"}}]}"#,
+            r#"touch = {"buttons":[{"id":"a","input":"a","icon":{"path":"M0 0","src":"a.png"}}]}"#,
+            r#"touch = {"opacity": 0.01}"#,
+            r#"touch = {"style": "huge"}"#,
+            r#"touch = {"tap": {"input": "jump", "command": "host.pause"}}"#,
+        ] {
+            let d = doc(&format!("@Scene/game\ncontrols = test\n@Controls/test\n{bad}\n"));
+            assert!(compile(&d, &d.sections[0]).is_err(), "{bad}");
         }
     }
 }

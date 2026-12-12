@@ -1,0 +1,430 @@
+@Logic/chef
+state:
+    status = "ready"
+    profile = {
+        "coins": 0,
+        "owned": ["coral"],
+        "skin": "coral",
+        "level": 1,
+        "seed": 0,
+        "best_score": 0
+    }
+    skins = [
+        {"id": "coral", "name": "CORAL CHEF", "cost": 0, "perk": "BALANCED CLAWS", "speed": 3, "tip": 0, "bonus_coins": 0},
+        {"id": "king", "name": "KING CRAB", "cost": 100, "perk": "FAST SCUTTLE", "speed": 4, "tip": 10, "bonus_coins": 0},
+        {"id": "golden", "name": "GOLDEN CHEF", "cost": 220, "perk": "ROYAL TIPS", "speed": 4, "tip": 30, "bonus_coins": 25}
+    ]
+    level = 1
+    score = 0
+    health = 100
+    reward = 0
+    clock = 0
+    orders_done = 0
+    order_quota = 3
+    order_item = "kelp"
+    carrying = ""
+    order_label = "ORDER: KELP 0/3"
+    carry_label = "CLAW: EMPTY"
+    grab_cooldown = 0
+    grab_held = false
+    hurt_cooldown = 0
+    move_speed = 3
+    tip_bonus = 0
+    coin_bonus = 0
+    menu = null
+    chef = {"x": 84, "y": 164, "sprite": "coral/idle", "scale": 2, "flip": false}
+    counter = [
+        {"x": 24, "y": 160, "sprite": "counter", "scale": 2}
+    ]
+    ladders = [
+        {"x": 120, "y": 132, "top": 108, "bottom": 164, "sprite": "ladder", "scale": 2},
+        {"x": 300, "y": 132, "top": 108, "bottom": 164, "sprite": "ladder", "scale": 2},
+        {"x": 216, "y": 76, "top": 52, "bottom": 108, "sprite": "ladder", "scale": 2},
+        {"x": 324, "y": 76, "top": 52, "bottom": 108, "sprite": "ladder", "scale": 2}
+    ]
+    order_icon = []
+    ingredients = []
+    carried = []
+    gulls = []
+    sparks = []
+
+# Save only the profile. Scenes, ingredients and transient UI are rebuilt.
+action initialize:
+    profile.coins = clamp(profile.coins, 0, 999999)
+    profile.level = clamp(profile.level, 1, 9999)
+    profile.best_score = clamp(profile.best_score, 0, 99999999)
+    profile.seed = clamp(profile.seed, 0, 2147483647)
+    if profile.seed <= 0:
+        profile.seed = random(1, 1000000000)
+    valid_owned = ["coral"]
+    for skin in skins:
+        is_owned = profile.owned.any(id => id == skin.id)
+        if skin.id != "coral" && is_owned == true:
+            valid_owned.push(skin.id)
+    profile.owned = valid_owned
+    if !profile.owned.any(id => id == profile.skin):
+        profile.skin = "coral"
+    call applySkinPerks
+    call openTitle
+
+action applySkinPerks:
+    active = skins.find(s => s.id == profile.skin)
+    move_speed = active.speed
+    tip_bonus = active.tip
+    coin_bonus = active.bonus_coins
+    chef.sprite = profile.skin + "/idle"
+
+action openTitle:
+    music.stop
+    music.play "chef_title"
+    status = "ready"
+    level = profile.level
+    carrying = ""
+    carried = []
+    order_icon = []
+    sparks = []
+    call applySkinPerks
+    menu = {
+        "title": "TIDEPOOL CHEF",
+        "subtitle": "BOARDWALK CLAW KITCHEN",
+        "note": "GRAB FRESH CATCH - DODGE SEAGULLS - SERVE ORDERS",
+        "buttons": [
+            {"label": "PLAY SHIFT " + profile.level, "action": "start"},
+            {"label": "SHACK SHOP", "action": "openStore"},
+            {"label": "RESET TO SHIFT 1", "action": "requestLevelReset"}
+        ]
+    }
+
+action requestLevelReset:
+    stop when status != "ready"
+    status = "reset"
+    menu = {
+        "title": "RESET TO SHIFT 1",
+        "subtitle": "COINS AND SKINS WILL BE KEPT",
+        "note": "ONLY YOUR SHIFT PROGRESS WILL RESET",
+        "buttons": [
+            {"label": "CANCEL", "action": "openTitle"},
+            {"label": "RESET TO SHIFT 1", "action": "confirmLevelReset"}
+        ]
+    }
+
+action confirmLevelReset:
+    stop when status != "reset"
+    profile.level = 1
+    call openTitle
+
+action openStore:
+    music.stop
+    music.play "chef_shop"
+    status = "store"
+    call renderStore
+
+action renderStore:
+    menu = {
+        "id": "store-0",
+        "title": "SHACK SHOP",
+        "subtitle": "COINS " + profile.coins + " - CHOOSE YOUR CHEF",
+        "cards": [],
+        "note": "SELECT A CRAB CHEF TO BUY OR EQUIP",
+        "buttons": [
+            {"label": "BACK TO TITLE", "action": "openTitle"}
+        ]
+    }
+    for skin in skins:
+        owned = profile.owned.any(id => id == skin.id)
+        detail = owned ? "OWNED - EQUIP" : skin.cost + " COINS - BUY"
+        if profile.skin == skin.id:
+            detail = "EQUIPPED"
+        menu.cards.push(
+            {
+                "name": skin.name,
+                "sprite": skin.id + "/idle",
+                "detail": detail,
+                "caption": skin.perk,
+                "action": "chooseSkin",
+                "args": [skin.id]
+            }
+        )
+
+action chooseSkin(id):
+    stop when status != "store"
+    valid_skin = skins.any(s => s.id == id)
+    stop when valid_skin != true
+    selected_skin = skins.find(s => s.id == id)
+    owned = profile.owned.any(s => s == id)
+    if !owned:
+        if profile.coins < selected_skin.cost:
+            sound.play("menu_denied")
+            menu.note = "MORE COINS NEEDED - COMPLETE A SHIFT TO EARN"
+            stop
+        profile.coins -= selected_skin.cost
+        profile.owned.push(id)
+        sound.play("menu_buy")
+    profile.skin = id
+    call applySkinPerks
+    call renderStore
+
+action syncLabels:
+    order_name = order_item == "kelp" ? "KELP" : (order_item == "clam" ? "CLAM" : "PEARL")
+    order_label = "ORDER: " + order_name + " " + orders_done + "/" + order_quota
+    carry_name = carrying == "" ? "EMPTY" : (carrying == "kelp" ? "KELP" : (carrying == "clam" ? "CLAM" : "PEARL"))
+    carry_label = "CLAW: " + carry_name
+    order_icon = [{"x": 36, "y": 140, "sprite": order_item, "scale": 2}]
+    if carrying != "":
+        carried = [{"x": chef.x + 8, "y": chef.y - 16, "sprite": carrying, "scale": 2}]
+    if carrying == "":
+        carried = []
+
+action pickNextOrder:
+    order_seed = profile.seed + level * 131 + orders_done * 37
+    if level == 1 && orders_done == 0:
+        order_item = "kelp"
+    if level == 1 && orders_done == 1:
+        order_item = "clam"
+    if level == 1 && orders_done >= 2:
+        order_item = "pearl"
+    if level > 1:
+        order_item = pick(["kelp", "clam", "pearl"], order_seed)
+    call syncLabels
+
+action buildShift:
+    order_quota = min(8, 2 + level)
+    ingredients = [
+        {"x": 248, "y": 172, "kind": "kelp", "sprite": "kelp", "scale": 2, "visible": true},
+        {"x": 88, "y": 116, "kind": "clam", "sprite": "clam", "scale": 2, "visible": true},
+        {"x": 264, "y": 116, "kind": "kelp", "sprite": "kelp", "scale": 2, "visible": true},
+        {"x": 144, "y": 60, "kind": "pearl", "sprite": "pearl", "scale": 2, "visible": true},
+        {"x": 284, "y": 60, "kind": "clam", "sprite": "clam", "scale": 2, "visible": true}
+    ]
+    gulls = []
+    gull_speed = min(2.4, 1.0 + level * 0.2)
+    gulls.push(
+        {"x": 310, "y": 46, "base_y": 46, "vx": 0 - gull_speed, "swoop": 0, "sprite": "gull", "scale": 2, "flip": true}
+    )
+    gulls.push(
+        {"x": 60, "y": 102, "base_y": 102, "vx": gull_speed, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+    )
+    if level >= 2:
+        gulls.push(
+            {"x": 200, "y": 46, "base_y": 46, "vx": gull_speed * 1.1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+        )
+    if level >= 4:
+        gulls.push(
+            {"x": 330, "y": 102, "base_y": 102, "vx": 0 - gull_speed * 1.1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": true}
+        )
+
+action start:
+    music.stop
+    level = profile.level
+    call applySkinPerks
+    chef = {"x": 84, "y": 164, "sprite": profile.skin + "/idle", "scale": 2, "flip": false}
+    score = 0
+    health = 100
+    reward = 0
+    clock = 0
+    orders_done = 0
+    carrying = ""
+    grab_cooldown = 0
+    grab_held = false
+    hurt_cooldown = 0
+    sparks = []
+    menu = null
+    call buildShift
+    call pickNextOrder
+    status = "playing"
+    music.play "chef_theme"
+
+action completeShift:
+    stop when status != "playing"
+    status = "won"
+    carrying = ""
+    carried = []
+    order_icon = []
+    reward = 45 + level * 15 + coin_bonus + (score - score % 10) / 10
+    profile.coins = min(999999, profile.coins + reward)
+    profile.best_score = max(profile.best_score, score)
+    profile.level = min(9999, level + 1)
+    music.stop
+    sound.play("chef_victory")
+    menu = {
+        "title": "SHIFT COMPLETE",
+        "subtitle": "EARNED " + reward + " COINS - TOTAL " + profile.coins,
+        "note": "SERVED " + orders_done + " ORDERS - SCORE " + score,
+        "buttons": [
+            {"label": "NEXT SHIFT " + profile.level, "action": "start"},
+            {"label": "SHACK SHOP", "action": "openStore"},
+            {"label": "TITLE SCREEN", "action": "openTitle"}
+        ]
+    }
+
+action grabOrServe:
+    stop when status != "playing"
+    stop when grab_cooldown > 0
+    grab_cooldown = 8
+    # Deliver at the beachfront serving counter on the lower deck.
+    if carrying != "" && chef.y == 164 && chef.x <= 72:
+        if carrying == order_item:
+            orders_done += 1
+            score += 100 + tip_bonus
+            carrying = ""
+            sound.play("chef_serve")
+            sparks.push({"x": 40, "y": 146, "sprite": "spark", "scale": 2, "life": 12})
+            for item in ingredients:
+                item.visible = true
+            if orders_done >= order_quota:
+                call completeShift
+                stop
+            call pickNextOrder
+            stop
+        if carrying != order_item:
+            score += 25
+            carrying = ""
+            sound.play("chef_grab")
+            sparks.push({"x": 40, "y": 146, "sprite": "spark", "scale": 2, "life": 10})
+            for item in ingredients:
+                item.visible = true
+            call syncLabels
+            stop
+    # Otherwise, pick up (or swap with) a nearby visible ingredient.
+    picked = false
+    for item in ingredients:
+        if picked != true
+            && item.visible == true
+            && abs((item.x + 8) - (chef.x + 16)) < 28
+            && abs((item.y + 8) - (chef.y + 16)) < 28:
+            if carrying != "":
+                for restock in ingredients:
+                    if restock.kind == carrying && restock.visible != true:
+                        restock.visible = true
+            carrying = item.kind
+            item.visible = false
+            picked = true
+            sound.play("chef_grab")
+            sparks.push({"x": item.x, "y": item.y - 4, "sprite": "spark", "scale": 2, "life": 10})
+    call syncLabels
+
+action tick(input):
+    stop when status != "playing"
+    clock += 1
+    grab_cooldown = max(0, grab_cooldown - 1)
+    hurt_cooldown = max(0, hurt_cooldown - 1)
+
+    # Vertical ladder climbing.
+    climbed = false
+    if input.up == true:
+        for ladder in ladders:
+            if climbed != true
+                && abs((chef.x + 16) - (ladder.x + 12)) <= 16
+                && chef.y <= ladder.bottom
+                && chef.y > ladder.top:
+                chef.x = ladder.x - 4
+                chef.y = max(ladder.top, chef.y - 3)
+                climbed = true
+    if input.down == true && climbed != true:
+        for ladder in ladders:
+            if climbed != true
+                && abs((chef.x + 16) - (ladder.x + 12)) <= 16
+                && chef.y >= ladder.top
+                && chef.y < ladder.bottom:
+                chef.x = ladder.x - 4
+                chef.y = min(ladder.bottom, chef.y + 3)
+                climbed = true
+
+    # Horizontal scuttling when standing on (or within 4px of) a deck.
+    on_deck = false
+    deck_min = 12
+    deck_max = 340
+    if climbed != true:
+        if abs(chef.y - 164) <= 4:
+            chef.y = 164
+            on_deck = true
+            deck_min = 12
+            deck_max = 340
+        if abs(chef.y - 108) <= 4:
+            chef.y = 108
+            on_deck = true
+            deck_min = 40
+            deck_max = 336
+        if abs(chef.y - 52) <= 4:
+            chef.y = 52
+            on_deck = true
+            deck_min = 80
+            deck_max = 336
+
+    moving = climbed
+    if on_deck == true:
+        if input.left == true:
+            chef.x = clamp(chef.x - move_speed, deck_min, deck_max)
+            chef.flip = true
+            moving = true
+        if input.right == true:
+            chef.x = clamp(chef.x + move_speed, deck_min, deck_max)
+            chef.flip = false
+            moving = true
+    chef.sprite = moving ? profile.skin + "/walk" : profile.skin + "/idle"
+
+    # Grab or serve action.
+    if input.grab == true && grab_held != true:
+        call grabOrServe
+    grab_held = input.grab == true
+    stop when status != "playing"
+
+    # Seagull thieves patrol and occasionally swoop down toward the crab.
+    for gull in gulls:
+        gull.x += gull.vx
+        if gull.x < 14:
+            gull.x = 14
+            gull.vx = abs(gull.vx)
+        if gull.x > 346:
+            gull.x = 346
+            gull.vx = 0 - abs(gull.vx)
+        gull.flip = gull.vx < 0
+        if gull.swoop == 0 && clock % 75 == 0 && abs(gull.x - chef.x) < 76:
+            gull.swoop = 28
+            sound.play("chef_gull")
+        if gull.swoop > 0:
+            gull.swoop -= 1
+            if gull.swoop > 14:
+                gull.y = min(164, gull.y + 2)
+            if gull.swoop <= 14:
+                gull.y = max(gull.base_y, gull.y - 2)
+        if gull.swoop == 0 && gull.y > gull.base_y:
+            gull.y = max(gull.base_y, gull.y - 2)
+        if hurt_cooldown == 0
+            && abs((gull.x + 14) - (chef.x + 16)) < 20
+            && abs((gull.y + 10) - (chef.y + 12)) < 18:
+            health = max(0, health - 25)
+            hurt_cooldown = 36
+            sound.play("chef_hit")
+            sparks.push({"x": chef.x + 8, "y": chef.y, "sprite": "spark", "scale": 2, "life": 12})
+            if carrying != "":
+                carrying = ""
+                sound.play("chef_gull")
+                for restock in ingredients:
+                    restock.visible = true
+
+    # Update spark particles.
+    for spark in sparks:
+        spark.y -= 1
+        spark.life -= 1
+    sparks = sparks.filter(s => s.life > 0)
+
+    call syncLabels
+
+    if health <= 0:
+        status = "gameover"
+        carrying = ""
+        carried = []
+        order_icon = []
+        music.stop
+        sound.play("chef_gameover")
+        menu = {
+            "title": "KITCHEN CLOSED",
+            "subtitle": "COINS SAFE - TRY THIS SHIFT AGAIN",
+            "note": "DODGE THE SEAGULLS AND SERVE THE COUNTER",
+            "buttons": [
+                {"label": "RETRY SHIFT " + level, "action": "start"},
+                {"label": "SHACK SHOP", "action": "openStore"},
+                {"label": "TITLE SCREEN", "action": "openTitle"}
+            ]
+        }

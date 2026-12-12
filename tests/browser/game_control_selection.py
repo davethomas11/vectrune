@@ -10,9 +10,10 @@ parser.add_argument("--site-dir", required=True)
 args = parser.parse_args()
 
 games = [
-    "vectraiders", "vectworms", "tic-tac-toe", "monster-city", "vect-breach",
-    "rune-crypt", "skybound-2", "starfall", "marble-run", "dog-walker",
-    "neon-circuit", "glowtide-aquarium",
+    "vectraiders", "vectworms", "tic-tac-toe", "monster-city", "jetpack-post",
+    "tin-can-rodeo", "tidepool-chef", "vect-breach", "rune-crypt", "skybound-2",
+    "starfall", "marble-run", "dog-walker", "neon-circuit", "glowtide-aquarium",
+    "star-viper", "evergreen",
 ]
 
 with preview(Path(args.site_dir)) as base, sync_playwright() as pw:
@@ -22,6 +23,9 @@ with preview(Path(args.site_dir)) as base, sync_playwright() as pw:
     for game in games:
         page.goto(f"{base}/assets/games/{game}/index.html")
         page.wait_for_load_state("load")
+        assert page.locator("body").evaluate("(e) => getComputedStyle(e).webkitUserSelect") == "none", game
+        assert page.locator("body").evaluate("""(e) => !CSS.supports('-webkit-touch-callout', 'none') ||
+            getComputedStyle(e).getPropertyValue('-webkit-touch-callout') == 'none'"""), game
         button = page.locator("button").first
         assert button.count(), game
         assert button.evaluate("(e) => getComputedStyle(e).webkitUserSelect") == "none", game

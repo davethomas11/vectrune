@@ -197,9 +197,21 @@ rules:
         display = flex
         justify-content = center
         align-items = center
-    .stage:fullscreen:
+    .stage:fullscreen, .stage.rune-sprite2d-expanded:
         background = #10231f
         border = 0
+    .stage.rune-sprite2d-expanded:
+        position = fixed
+        inset = 0
+        z-index = 9999
+    .stage .rune-control-touch:
+        display = none !important
+    .stage .rune-control-touch .control-badge, .stage .rune-control-touch .control-stick-ring:
+        background = rgba(16, 35, 31, 0.5)
+        border-color = rgba(230, 214, 165, 0.72)
+        color = #f2dfa6
+    .stage .rune-control-touch .control-stick-ring .control-thumb:
+        background = rgba(242, 223, 166, 0.85)
     canvas:
         display = block
         width = 100%
@@ -226,3 +238,7 @@ rules:
     footer:
         margin-top = 24px
         border-top = 1px solid #47604c
+responsive:
+    (pointer: coarse) and (orientation: landscape):
+        .stage:fullscreen .rune-control-touch:not([hidden]), .stage.rune-sprite2d-expanded .rune-control-touch:not([hidden]):
+            display = block !important

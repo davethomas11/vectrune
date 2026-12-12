@@ -316,3 +316,10 @@ rules:
         color = #ffd574
     [hidden]:
         display = none !important
+responsive:
+    (pointer: coarse) and (max-width: 480px):
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):
+            padding-bottom = 204px
+        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:
+            top = calc(100% - 204px) !important
+            height = 204px !important

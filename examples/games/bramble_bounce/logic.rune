@@ -1,0 +1,386 @@
+@Logic/bramble
+state:
+    status = "ready"
+    profile = {
+        "coins": 0,
+        "owned": ["oak"],
+        "skin": "oak",
+        "level": 1,
+        "seed": 0,
+        "best_score": 0
+    }
+    skins = [
+        {"id": "oak", "name": "OAK RUNE", "cost": 0, "perk": "BALANCED PADDLE"},
+        {"id": "ember", "name": "EMBER RUNE", "cost": 100, "perk": "FAST + 2X SCORE"},
+        {"id": "prism", "name": "PRISM RUNE", "cost": 220, "perk": "WIDE PADDLE"}
+    ]
+    level = 1
+    score = 0
+    reward = 0
+    health = 3
+    clock = 0
+    remaining = 0
+    status_note = "PRESS SPACE TO LAUNCH"
+    menu = null
+    paddle = {"x": 168, "y": 192, "sprite": "oak/idle", "scale": 2}
+    paddle_width = 48
+    paddle_speed = 5
+    score_mult = 1
+    orb_speed_bonus = 0
+    orb = {"x": 186, "y": 180, "sprite": "orb", "scale": 2, "vx": 0, "vy": 0, "launched": false}
+    totems = []
+    bumpers = []
+    gems = []
+    sparks = []
+
+# Save only the profile. Scenes, totems, orbs and transient UI are rebuilt.
+action initialize:
+    profile.coins = clamp(profile.coins, 0, 999999)
+    profile.level = clamp(profile.level, 1, 9999)
+    profile.best_score = clamp(profile.best_score, 0, 99999999)
+    profile.seed = clamp(profile.seed, 0, 2147483647)
+    if profile.seed <= 0:
+        profile.seed = random(1, 1000000000)
+    valid_owned = ["oak"]
+    for skin in skins:
+        is_owned = profile.owned.any(id => id == skin.id)
+        if skin.id != "oak" && is_owned == true:
+            valid_owned.push(skin.id)
+    profile.owned = valid_owned
+    if !profile.owned.any(id => id == profile.skin):
+        profile.skin = "oak"
+    call openTitle
+
+action applySkin:
+    paddle.sprite = profile.skin + "/idle"
+    paddle_width = 48
+    paddle_speed = 5
+    score_mult = 1
+    orb_speed_bonus = 0
+    if profile.skin == "ember":
+        paddle_speed = 6
+        score_mult = 2
+        orb_speed_bonus = 0.5
+    if profile.skin == "prism":
+        paddle_width = 60
+        paddle_speed = 5
+        score_mult = 1
+        orb_speed_bonus = 0.25
+
+action openTitle:
+    gems = []
+    sparks = []
+    music.stop
+    music.play "bramble_title"
+    status = "ready"
+    level = profile.level
+    call applySkin
+    status_note = "PRESS SPACE TO LAUNCH"
+    menu = {
+        "title": "BRAMBLE BOUNCE",
+        "subtitle": "ENCHANTED CRYPT BREAKER",
+        "note": "CLEAR TOTEMS - CATCH GEMS - FORGE RUNES",
+        "buttons": [
+            {"label": "PLAY CRYPT " + profile.level, "action": "start"},
+            {"label": "FORGE SHOP", "action": "openStore"},
+            {"label": "RESET TO CRYPT 1", "action": "requestLevelReset"}
+        ]
+    }
+
+action requestLevelReset:
+    stop when status != "ready"
+    status = "reset"
+    menu = {
+        "title": "RESET TO CRYPT 1",
+        "subtitle": "COINS AND RUNES WILL BE KEPT",
+        "note": "ONLY YOUR CRYPT PROGRESS WILL RESET",
+        "buttons": [
+            {"label": "CANCEL", "action": "openTitle"},
+            {"label": "RESET TO CRYPT 1", "action": "confirmLevelReset"}
+        ]
+    }
+
+action confirmLevelReset:
+    stop when status != "reset"
+    profile.level = 1
+    call openTitle
+
+action openStore:
+    gems = []
+    sparks = []
+    music.stop
+    music.play "bramble_shop"
+    status = "store"
+    call renderStore
+
+action renderStore:
+    menu = {
+        "id": "forge-shop",
+        "title": "FORGE SHOP",
+        "subtitle": "COINS " + profile.coins,
+        "cards": [],
+        "note": "SELECT A RUNE PADDLE TO BUY OR EQUIP",
+        "buttons": [
+            {"label": "BACK TO TITLE", "action": "openTitle"}
+        ]
+    }
+    for skin in skins:
+        owned = profile.owned.any(id => id == skin.id)
+        detail = owned ? "OWNED - EQUIP" : skin.cost + " COINS - BUY"
+        if profile.skin == skin.id:
+            detail = "EQUIPPED"
+        menu.cards.push(
+            {
+                "name": skin.name,
+                "sprite": skin.id + "/idle",
+                "detail": detail,
+                "caption": skin.perk,
+                "action": "chooseSkin",
+                "args": [skin.id]
+            }
+        )
+
+action chooseSkin(id):
+    stop when status != "store"
+    valid_skin = skins.any(s => s.id == id)
+    stop when valid_skin != true
+    selected_skin = skins.find(s => s.id == id)
+    owned = profile.owned.any(s => s == id)
+    if !owned:
+        if profile.coins < selected_skin.cost:
+            sound.play("menu_denied")
+            menu.note = "MORE COINS NEEDED - CONQUER A CRYPT TO EARN"
+            stop
+        profile.coins -= selected_skin.cost
+        profile.owned.push(id)
+        sound.play("menu_buy")
+    profile.skin = id
+    call applySkin
+    call renderStore
+
+action generateCrypt:
+    crypt_seed = profile.seed + level * 1009
+    totems = []
+    bumpers = []
+    remaining = 0
+    for row in [0, 1, 2]:
+        for col in [0, 1, 2, 3, 4, 5, 6, 7]:
+            tx = 32 + col * 40
+            ty = 38 + row * 22
+            is_boss = row == 0 && (col == 3 || col == 4)
+            is_gold = row == 1 && (col == 1 || col == 3 || col == 4 || col == 6)
+            if level > 1 && !is_boss:
+                roll = random(1, 10, crypt_seed + row * 19 + col * 7)
+                if roll >= 8:
+                    is_gold = true
+            sprite_name = "totem/moss"
+            totem_hp = 1
+            totem_points = 40
+            drops_gem = false
+            if is_gold == true:
+                sprite_name = "totem/gold"
+                totem_hp = 2
+                totem_points = 80
+                drops_gem = true
+            if is_boss == true:
+                sprite_name = "totem/crystal"
+                totem_hp = min(4, 2 + (level - level % 2) / 2)
+                totem_points = 120
+                drops_gem = true
+            totems.push(
+                {
+                    "x": tx,
+                    "y": ty,
+                    "sprite": sprite_name,
+                    "scale": 2,
+                    "hp": totem_hp,
+                    "points": totem_points,
+                    "drops_gem": drops_gem,
+                    "visible": true
+                }
+            )
+            remaining += 1
+    bumpers.push({"x": 102, "y": 116, "sprite": "bumper", "scale": 2, "cooldown": 0, "visible": true})
+    bumpers.push({"x": 262, "y": 116, "sprite": "bumper", "scale": 2, "cooldown": 0, "visible": true})
+    if level >= 2:
+        bumpers.push({"x": 182, "y": 134, "sprite": "bumper", "scale": 2, "cooldown": 0, "visible": true})
+
+action dockOrb:
+    orb.launched = false
+    orb.vx = 0
+    orb.vy = 0
+    orb.x = paddle.x + (paddle_width - 12) / 2
+    orb.y = paddle.y - 12
+
+action launchOrb:
+    stop when status != "playing"
+    stop when orb.launched == true
+    orb.launched = true
+    orb.vx = 2.4 + orb_speed_bonus
+    orb.vy = 0 - (3.2 + orb_speed_bonus)
+    status_note = "SHATTER ALL TOTEMS"
+    sound.play("bramble_bounce")
+
+action start:
+    music.stop
+    level = profile.level
+    call applySkin
+    call generateCrypt
+    paddle.x = 192 - paddle_width / 2
+    paddle.y = 192
+    call dockOrb
+    score = 0
+    reward = 0
+    health = 3
+    clock = 0
+    gems = []
+    sparks = []
+    menu = null
+    status = "playing"
+    status_note = "PRESS SPACE TO LAUNCH"
+    music.play "bramble_theme"
+
+action completeCrypt:
+    stop when status != "playing"
+    stop when remaining > 0
+    status = "won"
+    gems = []
+    reward = 45 + level * 15 + (score - score % 20) / 20
+    profile.coins = min(999999, profile.coins + reward)
+    profile.best_score = max(profile.best_score, score)
+    profile.level = min(9999, level + 1)
+    status_note = "CRYPT CONQUERED"
+    music.stop
+    sound.play("bramble_victory")
+    menu = {
+        "title": "CRYPT CONQUERED",
+        "subtitle": "EARNED " + reward + " COINS - TOTAL " + profile.coins,
+        "note": "VISIT THE FORGE SHOP TO UPGRADE YOUR RUNE",
+        "buttons": [
+            {"label": "NEXT CRYPT " + profile.level, "action": "start"},
+            {"label": "FORGE SHOP", "action": "openStore"},
+            {"label": "TITLE SCREEN", "action": "openTitle"}
+        ]
+    }
+
+action tick(input):
+    stop when status != "playing"
+    clock += 1
+    max_paddle_x = 368 - paddle_width
+    if input.left == true:
+        paddle.x = clamp(paddle.x - paddle_speed, 16, max_paddle_x)
+    if input.right == true:
+        paddle.x = clamp(paddle.x + paddle_speed, 16, max_paddle_x)
+    if orb.launched != true:
+        orb.x = paddle.x + (paddle_width - 12) / 2
+        orb.y = paddle.y - 12
+        if input.launch == true:
+            call launchOrb
+    if orb.launched == true:
+        orb.x += orb.vx
+        orb.y += orb.vy
+        if orb.x <= 16:
+            orb.x = 16
+            orb.vx = abs(orb.vx)
+            sound.play("bramble_bounce")
+        if orb.x >= 356:
+            orb.x = 356
+            orb.vx = 0 - abs(orb.vx)
+            sound.play("bramble_bounce")
+        if orb.y <= 28:
+            orb.y = 28
+            orb.vy = abs(orb.vy)
+            sound.play("bramble_bounce")
+        if orb.vy > 0
+            && orb.y + 12 >= paddle.y
+            && orb.y <= paddle.y + 10
+            && orb.x + 12 >= paddle.x
+            && orb.x <= paddle.x + paddle_width:
+            orb.y = paddle.y - 12
+            orb.vy = 0 - abs(orb.vy)
+            hit_offset = (orb.x + 6) - (paddle.x + paddle_width / 2)
+            orb.vx = clamp(hit_offset * 0.14, -4.2, 4.2)
+            if abs(orb.vx) < 0.8:
+                orb.vx = hit_offset < 0 ? -1.1 : 1.1
+            sound.play("bramble_bounce")
+            sparks.push({"x": orb.x, "y": paddle.y - 6, "sprite": "spark", "scale": 2, "life": 8})
+        for bumper in bumpers:
+            if bumper.cooldown > 0:
+                bumper.cooldown -= 1
+            if bumper.cooldown == 0
+                && orb.x + 12 >= bumper.x
+                && orb.x <= bumper.x + 20
+                && orb.y + 12 >= bumper.y
+                && orb.y <= bumper.y + 20:
+                dx = (orb.x + 6) - (bumper.x + 10)
+                dy = (orb.y + 6) - (bumper.y + 10)
+                orb.vx = dx < 0 ? -3.4 : 3.4
+                orb.vy = dy < 0 ? -3.4 : 3.4
+                bumper.cooldown = 6
+                score += 15 * score_mult
+                sound.play("bramble_bounce")
+                sparks.push({"x": bumper.x + 4, "y": bumper.y + 4, "sprite": "spark", "scale": 2, "life": 8})
+        hit_totem = false
+        for totem in totems:
+            if hit_totem != true
+                && totem.hp > 0
+                && orb.x + 12 >= totem.x
+                && orb.x <= totem.x + 32
+                && orb.y + 12 >= totem.y
+                && orb.y <= totem.y + 16:
+                hit_totem = true
+                orb.vy = 0 - orb.vy
+                totem.hp -= 1
+                sparks.push({"x": totem.x + 10, "y": totem.y + 2, "sprite": "spark", "scale": 2, "life": 10})
+                if totem.hp <= 0:
+                    totem.visible = false
+                    remaining -= 1
+                    score += totem.points * score_mult
+                    sound.play("bramble_break")
+                    if totem.drops_gem == true:
+                        gems.push({"x": totem.x + 10, "y": totem.y + 4, "sprite": "gem", "scale": 2, "value": 10, "active": true})
+                else:
+                    totem.sprite = "totem/cracked"
+                    score += 10 * score_mult
+                    sound.play("bramble_bounce")
+        if orb.y > 216:
+            health = max(0, health - 1)
+            sound.play("bramble_miss")
+            if health <= 0:
+                gems = []
+                status = "gameover"
+                status_note = "ORB SHATTERED"
+                music.stop
+                sound.play("bramble_gameover")
+                menu = {
+                    "title": "ORB SHATTERED",
+                    "subtitle": "COINS SAFE - TRY THIS CRYPT AGAIN",
+                    "note": "DEFLECT THE ORB AND CATCH FALLING GEMS",
+                    "buttons": [
+                        {"label": "RETRY CRYPT " + level, "action": "start"},
+                        {"label": "FORGE SHOP", "action": "openStore"},
+                        {"label": "TITLE SCREEN", "action": "openTitle"}
+                    ]
+                }
+            else:
+                call dockOrb
+                status_note = "ORB LOST - PRESS SPACE"
+    stop when status != "playing"
+    for gem in gems:
+        gem.y += 2
+        if gem.active == true
+            && gem.y + 16 >= paddle.y
+            && gem.y <= paddle.y + 12
+            && gem.x + 12 >= paddle.x
+            && gem.x <= paddle.x + paddle_width:
+            gem.active = false
+            profile.coins = min(999999, profile.coins + gem.value)
+            score += 25 * score_mult
+            sound.play("bramble_gem")
+            sparks.push({"x": gem.x, "y": paddle.y - 6, "sprite": "spark", "scale": 2, "life": 8})
+    gems = gems.filter(g => g.active == true && g.y < 216)
+    for spark in sparks:
+        spark.life -= 1
+    sparks = sparks.filter(s => s.life > 0)
+    if remaining <= 0:
+        call completeCrypt

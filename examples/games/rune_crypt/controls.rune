@@ -39,28 +39,34 @@ gamepad:
     Button9 -> {"command":"host.pause"}
     Button8 -> {"command":"host.advance"}
 touch = {
+    "style": "compact",
+    "opacity": 0.52,
     "buttons": [
-        {"drag_x":"look_x","id":"fire","input":"fire","label":"SWORD","offset":[12,12],"size":60},
-        {"id":"use","input":"use","label":"USE","offset":[80,18],"size":48},
-        {"id":"spell","input":"spell","label":"RUNE","offset":[138,18],"size":48},
-        {"id":"dodge","input":"dodge","label":"DODGE","offset":[12,84],"size":48},
+        {"drag_x":"look_x","id":"fire","input":"fire","icon":"sword","aria_label":"Swing sword","offset":[8,8],"hit_size":72,"icon_size":36},
+        {"id":"use","input":"use","icon":"use","aria_label":"Interact","offset":[84,12],"hit_size":60,"icon_size":30},
+        {"id":"spell","input":"spell","icon":"star","aria_label":"Cast rune","offset":[148,12],"hit_size":60,"icon_size":30},
+        {"id":"dodge","input":"dodge","icon":"dash","aria_label":"Dodge","offset":[12,84],"hit_size":60,"icon_size":30},
         {
             "anchor": "top-right",
             "command": "cycle_choice",
             "id": "build",
-            "label": "BUILD",
-            "offset": [12,36],
-            "size": 48
+            "icon": "weapon",
+            "aria_label": "Cycle build choice",
+            "offset": [6,8],
+            "hit_size": 52,
+            "icon_size": 26
         },
         {
             "anchor": "top-right",
             "command": "host.pause",
             "id": "pause",
-            "label": "PAUSE",
-            "offset": [72,36],
-            "size": 48
+            "icon": "pause",
+            "aria_label": "Pause game",
+            "offset": [62,8],
+            "hit_size": 52,
+            "icon_size": 26
         }
     ],
-    "joystick": {"size":96,"x":"move_x","y":"move_y"},
+    "joystick": {"offset":[6,6],"hit_size":112,"icon_size":52,"x":"move_x","y":"move_y"},
     "look": {"sensitivity":1,"x":"look_x"}
 }

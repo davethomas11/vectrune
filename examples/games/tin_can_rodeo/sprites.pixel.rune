@@ -1,0 +1,276 @@
+@Palette/rodeo
+colors = {
+    ".": "transparent",
+    "k": "#160d24",
+    "w": "#fff5e4",
+    "y": "#ffd452",
+    "o": "#f27d42",
+    "e": "#e63956",
+    "m": "#ff4fd8",
+    "c": "#4df2ff",
+    "g": "#2cb8a8",
+    "v": "#6b3899",
+    "b": "#8c4a2f",
+    "r": "#c97a3d",
+    "t": "#e6b88a",
+    "s": "#b8c7d9",
+    "d": "#4b596e"
+}
+
+@Sprite/drifter/idle
+palette = rodeo
+size = [16, 18]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kbbbbbbk....."
+    ".kkkkkkkkkkkk..."
+    "..kbbbrrrrbbk..."
+    "...kktkktkk....."
+    "...kttttttk....."
+    "....keeeeek....."
+    "...kooooook....."
+    "..koorrrrook...."
+    "..koorrrrooksssk"
+    "..koorrrrookdddk"
+    "...kbbbbbbk....."
+    "...kddkddk......"
+    "...kddkddk......"
+    "...kddkddk......"
+    "...kbbkbbk......"
+    "..kbbkkbbk......"
+    "..kkkkkkkk......"
+
+@Sprite/drifter/duck
+palette = rodeo
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kbbbbbbk....."
+    ".kkkkkkkkkkkk..."
+    "..kbbbrrrrbbk..."
+    "...kttttttk....."
+    "..keeeeeeek....."
+    ".koorrrrrrookss."
+    ".koorrrrrrookdd."
+    "..kbbbbbbbbk...."
+    "..kddd..dddk...."
+    ".kbbbk..kbbbk..."
+    ".kkkkk..kkkkk..."
+
+@Sprite/marshal/idle
+palette = rodeo
+size = [16, 18]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kwwwwwwk....."
+    ".kkkkkkkkkkkk..."
+    "..kssyyyyyssk..."
+    "...kktkktkk....."
+    "...kttttttk....."
+    "....kdddddk....."
+    "...kddyyddk....."
+    "..kdddyydddk...."
+    "..kddddddddksssk"
+    "..kddddddddksssk"
+    "...kbbbybbk....."
+    "...kddkddk......"
+    "...kddkddk......"
+    "...kddkddk......"
+    "...ksskssk......"
+    "..ksskkssk......"
+    "..kkkkkkkk......"
+
+@Sprite/marshal/duck
+palette = rodeo
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kwwwwwwk....."
+    ".kkkkkkkkkkkk..."
+    "..kssyyyyyssk..."
+    "...kttttttk....."
+    "..kdddyydddk...."
+    ".kdddddddddksssk"
+    ".kdddddddddkdddk"
+    "..kbbbyybbbk...."
+    "..kddd..dddk...."
+    ".ksssk..ksssk..."
+    ".kkkkk..kkkkk..."
+
+@Sprite/volt/idle
+palette = rodeo
+size = [16, 18]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kvvvvvvk....."
+    ".kkkkkkkkkkkk..."
+    "..kvvcccccvvk..."
+    "...kkcccckk....."
+    "...kttttttk....."
+    "....kmmmmmk....."
+    "...kvvccvvk....."
+    "..kvvvccvvvk...."
+    "..kvvvccvvvkccck"
+    "..kvvvccvvvkdddk"
+    "...kmmmmmmk....."
+    "...kvvkddk......"
+    "...kvvkddk......"
+    "...kvvkddk......"
+    "...kcckcck......"
+    "..kcckkcck......"
+    "..kkkkkkkk......"
+
+@Sprite/volt/duck
+palette = rodeo
+size = [16, 12]
+origin = [0, 0]
+pixels:
+    "....kkkkkk......"
+    "...kvvvvvvk....."
+    ".kkkkkkkkkkkk..."
+    "..kvvcccccvvk..."
+    "...kkcccckk....."
+    "..kmmmmmmmk....."
+    ".kvvvccccvvvkcc."
+    ".kvvvccccvvvkdd."
+    "..kmmmmmmmmk...."
+    "..kvvv..vvvk...."
+    ".kccck..kccck..."
+    ".kkkkk..kkkkk..."
+
+@Sprite/bandit
+palette = rodeo
+size = [16, 18]
+origin = [0, 0]
+pixels:
+    "......kkkkkk...."
+    ".....kddddddk..."
+    "...kkkkkkkkkkkk."
+    "....kddrrrrddk.."
+    ".....kdssekdk..."
+    ".....kssssssk..."
+    ".....krrrrrrk..."
+    "....krrrrrrrrk.."
+    "kssskrrryyrrrk.."
+    "kdddkrrrrrrrrk.."
+    "....kddddddddk.."
+    ".....krrrrrrk..."
+    "......kddkddk..."
+    "......kddkddk..."
+    "......ksskssk..."
+    "......kddkddk..."
+    "......kddkkddk.."
+    "......kkkkkkkk.."
+
+@Sprite/drone
+palette = rodeo
+size = [14, 10]
+origin = [0, 0]
+pixels:
+    "....kkkkkk...."
+    "..kkddddddkk.."
+    ".kddssssssddk."
+    "kdsseessssddsk"
+    "kdsseessmmddsk"
+    ".kddddddddddk."
+    "..kkrrrrrrkk.."
+    "....kkoook...."
+    ".....kyyk....."
+    "......kk......"
+
+@Sprite/sign
+palette = rodeo
+size = [16, 18]
+origin = [0, 0]
+pixels:
+    "......kddk......"
+    "......kddk......"
+    "......kddk......"
+    "......kddk......"
+    ".kkkkkkkkkkkkkk."
+    "kyykkyykkyykkyyk"
+    "kkyykkyykkyykkyk"
+    "kddddddddddddddk"
+    "kdwwwwddddwwwwdk"
+    "kdwddwddddwddwdk"
+    "kdwwwwddddwwwwdk"
+    "kddddddddddddddk"
+    "keeeeeeddeeeeeek"
+    "kddddddddddddddk"
+    "kyykkyykkyykkyyk"
+    "kkyykkyykkyykkyk"
+    ".kkkkkkkkkkkkkk."
+    "................"
+
+@Sprite/crate
+palette = rodeo
+size = [14, 12]
+origin = [0, 0]
+pixels:
+    "kkkkkkkkkkkkkk"
+    "krrrrrrrrrrrrk"
+    "krbbbbbbbbbbkr"
+    "krbbrbbbbbrbkr"
+    "krbbbrbbbrbbkr"
+    "krbbbbrbrbbbkr"
+    "krbbbbbrbbbbkr"
+    "krbbbbrbrbbbkr"
+    "krbbbrbbbrbbkr"
+    "krbbrbbbbbrbkr"
+    "krrrrrrrrrrrrk"
+    "kkkkkkkkkkkkkk"
+
+@Sprite/shot
+palette = rodeo
+size = [6, 4]
+origin = [0, 0]
+pixels:
+    ".kkkk."
+    "kccwwk"
+    "kccwwk"
+    ".kkkk."
+
+@Sprite/enemy_shot
+palette = rodeo
+size = [6, 4]
+origin = [0, 0]
+pixels:
+    ".kkkk."
+    "kmeeyk"
+    "kmeeyk"
+    ".kkkk."
+
+@Sprite/spark
+palette = rodeo
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "...yy..."
+    ".y.oo.y."
+    "..owwo.."
+    "yowwwwoy"
+    "yowwwwoy"
+    "..owwo.."
+    ".y.oo.y."
+    "...yy..."
+
+@Sprite/car_wheel
+palette = rodeo
+size = [10, 10]
+origin = [0, 0]
+pixels:
+    "..kkkkkk.."
+    ".kssssssk."
+    "ksddddddsk"
+    "ksdskksdsk"
+    "ksdkrrkdsk"
+    "ksdkrrkdsk"
+    "ksdskksdsk"
+    "ksddddddsk"
+    ".kssssssk."
+    "..kkkkkk.."

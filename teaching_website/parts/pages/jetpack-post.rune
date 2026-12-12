@@ -1,0 +1,17 @@
+@Component/JetpackPostPage
+view:
+    div .page .application-guide .space-invaders-page:
+        section .card .showcase-intro:
+            div .section-heading:
+                span .tag .tag-advanced "Pixel 2D"
+                h1 "%i18n.JetpackPost.title%"
+                p .lead "%i18n.JetpackPost.description%"
+            a .secondary-cta href="/assets/games/jetpack-post/index.html" target=_blank rel=noopener "%i18n.JetpackPost.standalone%"
+
+        WebExample game=true title="{i18n.JetpackPost.title}" preview="/assets/games/jetpack-post/index.html" files="{sources ../../../examples/games/jetpack_post/site_shell.rune}" show_heading=false
+
+        section .card:
+            h2 "%i18n.JetpackPost.controls_title%"
+            p "%i18n.JetpackPost.controls%"
+            p "%i18n.JetpackPost.save%"
+            a href="/assets/games/license.txt" "%i18n.JetpackPost.license%"

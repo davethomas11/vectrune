@@ -1,0 +1,138 @@
+#!RUNE
+import "tin_can_rodeo.rune"
+
+@Test/Rodeo/TitleAndReset
+type = logic
+page = train
+setup:
+    invoke initialize
+run:
+    assert state.status == "ready"
+    assert state.menu.title == "TIN CAN RODEO"
+    invoke bumpLevel
+    invoke openTitle
+    assert state.level == 4
+    invoke requestLevelReset
+    assert state.status == "reset"
+    invoke confirmLevelReset
+    assert state.profile.level == 1
+    assert state.status == "ready"
+
+@Test/Rodeo/StorePurchaseAndEquip
+type = logic
+page = train
+setup:
+    invoke initialize
+run:
+    invoke openStore
+    assert state.status == "store"
+    invoke chooseSkin "marshal"
+    assert state.profile.skin == "drifter"
+    invoke grantCoins
+    invoke chooseSkin "marshal"
+    assert state.profile.skin == "marshal"
+    assert state.profile.coins == 50
+    assert state.rider.sprite == "marshal/idle"
+
+@Test/Rodeo/StartJumpAndDuck
+type = logic
+page = train
+setup:
+    invoke initialize
+    invoke start
+run:
+    assert state.status == "playing"
+    assert state.health == 100
+    assert state.rider.y == 120
+    invoke tick {"duck":true}
+    assert state.rider.ducking == true
+    assert state.rider.y == 132
+    assert state.rider.sprite == "drifter/duck"
+    invoke tick {}
+    assert state.rider.ducking == false
+    assert state.rider.y == 120
+    invoke tick {"jump":true}
+    assert state.rider.on_ground == false
+    assert state.rider.y < 120
+
+@Test/Rodeo/DuckUnderSignAndJumpCrate
+type = logic
+page = train
+setup:
+    invoke initialize
+    invoke start
+run:
+    invoke placeOverheadSign
+    invoke tick {"duck":true}
+    assert state.health == 100
+    invoke placeCrateOnRoof
+    invoke tick {"jump":true}
+    invoke tick {}
+    invoke tick {}
+    invoke tick {}
+    invoke tick {}
+    invoke tick {}
+    invoke tick {}
+    invoke tick {}
+    assert state.health == 100
+    assert state.hazards[0].x < 64
+
+@Test/Rodeo/ShootBanditAndLineVictory
+type = logic
+page = train
+setup:
+    invoke initialize
+    invoke start
+run:
+    invoke lineUpFinalBandit
+    invoke tick {"fire":true}
+    invoke tick {}
+    assert state.status == "won"
+    assert state.profile.level == 2
+    assert state.profile.coins > 0
+
+@Test/Rodeo/HazardDamageAndGameOver
+type = logic
+page = train
+setup:
+    invoke initialize
+    invoke start
+run:
+    invoke placeFatalCrate
+    invoke tick {}
+    assert state.health == 0
+    assert state.status == "gameover"
+    assert state.menu.title == "DERAILED"
+
+# Test helpers are excluded from normal application imports and HTML exports.
+@Logic/rodeo
+action bumpLevel:
+    profile.level = 4
+
+action grantCoins:
+    profile.coins = 150
+
+action placeOverheadSign:
+    hazards = [{"kind": "sign", "x": 64, "y": 92, "sprite": "sign", "scale": 2, "hit": false}]
+    enemy_shots = []
+    bandits = []
+
+action placeCrateOnRoof:
+    hazards = [{"kind": "crate", "x": 92, "y": 132, "sprite": "crate", "scale": 2, "hit": false}]
+    enemy_shots = []
+    bandits = []
+
+action lineUpFinalBandit:
+    wave_target = 6
+    defeated = 5
+    bandits = [{"x": 92, "y": 120, "sprite": "bandit", "scale": 2, "hp": 1, "target_x": 92, "fire_cd": 99}]
+    drones = []
+    hazards = []
+    enemy_shots = []
+
+action placeFatalCrate:
+    health = 20
+    hurt_cooldown = 0
+    hazards = [{"kind": "crate", "x": 64, "y": 132, "sprite": "crate", "scale": 2, "hit": false}]
+    bandits = []
+    enemy_shots = []

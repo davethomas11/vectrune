@@ -1,0 +1,141 @@
+#!RUNE
+import "tidepool_chef.rune"
+
+@Test/Chef/TitleAndReset
+type = logic
+page = boardwalk
+setup:
+    invoke initialize
+run:
+    assert state.status == "ready"
+    assert state.menu.title == "TIDEPOOL CHEF"
+    assert state.menu.buttons[0].label == "PLAY SHIFT 1"
+    assert state.menu.buttons[1].label == "SHACK SHOP"
+    invoke setShiftThree
+    invoke openTitle
+    assert state.menu.buttons[0].label == "PLAY SHIFT 3"
+    invoke requestLevelReset
+    assert state.status == "reset"
+    invoke confirmLevelReset
+    assert state.status == "ready"
+    assert state.profile.level == 1
+
+@Test/Chef/StorePurchaseAndEquip
+type = logic
+page = boardwalk
+setup:
+    invoke initialize
+run:
+    invoke openStore
+    assert state.status == "store"
+    assert state.menu.cards.length == 3
+    invoke chooseSkin "king"
+    assert state.profile.skin == "coral"
+    invoke grantCoins
+    invoke chooseSkin "king"
+    assert state.profile.skin == "king"
+    assert state.profile.coins == 50
+    assert state.move_speed == 4
+    assert state.chef.sprite == "king/idle"
+
+@Test/Chef/StartAndMovement
+type = logic
+page = boardwalk
+setup:
+    invoke initialize
+    invoke start
+run:
+    assert state.status == "playing"
+    assert state.health == 100
+    assert state.score == 0
+    assert state.chef.x == 84
+    assert state.chef.y == 164
+    invoke tick {"right":true}
+    assert state.chef.x == 87
+    assert state.chef.flip == false
+    invoke tick {"left":true}
+    assert state.chef.x == 84
+    assert state.chef.flip == true
+    invoke placeOnLadder
+    invoke tick {"up":true}
+    assert state.chef.y == 161
+
+@Test/Chef/GrabDeliverAndWinShift
+type = logic
+page = boardwalk
+setup:
+    invoke initialize
+    invoke start
+run:
+    invoke lineUpFinalOrder
+    invoke tick {"grab":true}
+    assert state.carrying == "kelp"
+    invoke moveToCounter
+    invoke tick {}
+    invoke tick {"grab":true}
+    assert state.orders_done == 3
+    assert state.status == "won"
+    assert state.score == 300
+    assert state.profile.level == 2
+    assert state.profile.coins == 90
+
+@Test/Chef/GullDamageAndGameOver
+type = logic
+page = boardwalk
+setup:
+    invoke initialize
+    invoke start
+run:
+    invoke arrangeGullHit
+    invoke tick {}
+    assert state.health == 75
+    assert state.carrying == ""
+    invoke arrangeFatalGullHit
+    invoke tick {}
+    assert state.health == 0
+    assert state.status == "gameover"
+    assert state.menu.title == "KITCHEN CLOSED"
+
+# Test helpers are excluded from normal application imports and HTML exports.
+@Logic/chef
+action setShiftThree:
+    profile.level = 3
+
+action grantCoins:
+    profile.coins = 150
+
+action placeOnLadder:
+    chef.x = 116
+    chef.y = 164
+
+action lineUpFinalOrder:
+    orders_done = 2
+    order_quota = 3
+    order_item = "kelp"
+    score = 200
+    chef.x = 244
+    chef.y = 164
+    gulls = []
+
+action moveToCounter:
+    chef.x = 56
+    chef.y = 164
+    grab_cooldown = 0
+
+action arrangeGullHit:
+    carrying = "kelp"
+    hurt_cooldown = 0
+    chef.x = 140
+    chef.y = 108
+    gulls = [
+        {"x": 140, "y": 108, "base_y": 108, "vx": 1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+    ]
+
+action arrangeFatalGullHit:
+    health = 25
+    hurt_cooldown = 0
+    chef.x = 140
+    chef.y = 108
+    gulls = [
+        {"x": 140, "y": 108, "base_y": 108, "vx": 1, "swoop": 0, "sprite": "gull", "scale": 2, "flip": false}
+    ]

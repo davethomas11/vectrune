@@ -1,0 +1,49 @@
+#!RUNE
+# Physical devices map to the input names consumed by tick(input).
+@Controls/chef
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right
+    ArrowUp -> up
+    ArrowDown -> down
+    KeyA -> left
+    KeyD -> right
+    KeyW -> up
+    KeyS -> down
+    Space -> grab
+commands:
+    KeyB -> openStore
+    KeyT -> openTitle
+    Enter -> host.start
+    KeyP -> host.pause
+    KeyM -> host.mute
+    KeyF -> host.fullscreen
+    F11 -> host.fullscreen
+mouse:
+    Left -> grab
+gamepad:
+    Axis0- -> left
+    Axis0+ -> right
+    Axis1- -> up
+    Axis1+ -> down
+    Button12 -> up
+    Button13 -> down
+    Button14 -> left
+    Button15 -> right
+    Button0 -> grab
+    Button9 -> {"command":"host.pause"}
+    Button8 -> {"command":"host.start"}
+
+touch = {
+    "style": "compact",
+    "opacity": 0.5,
+    "icons": {
+        "claw": "M7 18c-2-3-2-8 1-11l3 5 3-5c3 3 3 8 1 11-2 2-6 2-8 0z"
+    },
+    "buttons": [
+        {"id":"grab","input":"grab","icon":"claw","aria_label":"Grab or serve ingredient","offset":[10,10],"hit_size":74,"icon_size":38},
+        {"id":"pause","command":"host.pause","icon":"pause","aria_label":"Pause game","anchor":"top-right","offset":[6,6],"hit_size":52,"icon_size":26},
+        {"id":"fullscreen","command":"host.fullscreen","icon":"fullscreen","aria_label":"Toggle fullscreen","anchor":"top-left","offset":[6,6],"hit_size":52,"icon_size":26}
+    ],
+    "joystick": {"left":"left","right":"right","up":"up","down":"down","offset":[8,8],"hit_size":116,"icon_size":54}
+}

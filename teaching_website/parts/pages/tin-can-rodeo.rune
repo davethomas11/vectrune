@@ -1,0 +1,17 @@
+@Component/TinCanRodeoPage
+view:
+    div .page .application-guide .space-invaders-page:
+        section .card .showcase-intro:
+            div .section-heading:
+                span .tag .tag-advanced "Pixel 2D"
+                h1 "%i18n.TinCanRodeo.title%"
+                p .lead "%i18n.TinCanRodeo.description%"
+            a .secondary-cta href="/assets/games/tin-can-rodeo/index.html" target=_blank rel=noopener "%i18n.TinCanRodeo.standalone%"
+
+        WebExample game=true title="{i18n.TinCanRodeo.title}" preview="/assets/games/tin-can-rodeo/index.html" files="{sources ../../../examples/games/tin_can_rodeo/site_shell.rune}" show_heading=false
+
+        section .card:
+            h2 "%i18n.TinCanRodeo.controls_title%"
+            p "%i18n.TinCanRodeo.controls%"
+            p "%i18n.TinCanRodeo.save%"
+            a href="/assets/games/license.txt" "%i18n.TinCanRodeo.license%"

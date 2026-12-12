@@ -1,4 +1,31 @@
 @I18N/es
+JetpackPost {
+    title = "Jetpack Post"
+    description = "Esquiva molinos flotantes, nubes de tormenta y dirigibles de latón para entregar correo en buzones de tejado en este arcade aéreo Pixel 2D de un solo toque."
+    standalone = "Abrir Jetpack Post en una pestaña nueva"
+    controls_title = "Controles y partidas guardadas"
+    controls = "Mantén pulsado Espacio, Arriba, W, haz clic o mantén pulsado en cualquier parte de la pantalla para activar el propulsor. Suelta para planear. Pulsa B para la tienda, P para pausar, M para sonido y F para pantalla completa."
+    save = "Tus monedas, mensajeros desbloqueados y progreso de ruta se guardan en este navegador y se comparten entre la vista integrada y la página independiente."
+    license = "Licencia del juego"
+}
+TinCanRodeo {
+    title = "Tin Can Rodeo"
+    description = "Corre sobre el techo de una locomotora al atardecer en el desierto, salta cajas, agáchate bajo los carteles de túnel y derrota a bandidos mecánicos en Pixel 2D."
+    standalone = "Abrir Tin Can Rodeo en una pestaña nueva"
+    controls_title = "Controles y partidas guardadas"
+    controls = "Salta con Espacio, Arriba o W; agáchate con Abajo o S; dispara con X, J o clic. En el móvil, usa los botones debajo del juego o entra en pantalla completa horizontal para iconos táctiles compactos."
+    save = "Tus monedas, jinetes desbloqueados y progreso se guardan en este navegador y se comparten entre la vista integrada y la página independiente."
+    license = "Licencia del juego"
+}
+TidepoolChef {
+    title = "Tidepool Chef"
+    description = "Recorre muelles soleados y escaleras como un cangrejo chef de píxeles, recogiendo algas, almejas y perlas frescas mientras esquivas gaviotas ladronas."
+    standalone = "Abrir Tidepool Chef en una pestaña nueva"
+    controls_title = "Controles y partidas guardadas"
+    controls = "Muévete y sube escaleras con WASD o las flechas, y pulsa Espacio para agarrar o servir ingredientes. En el móvil, usa los botones debajo del juego o la pantalla completa horizontal con joystick compacto."
+    save = "Tus monedas, chefs desbloqueados y turnos se guardan en este navegador y se comparten entre la vista integrada y la página independiente."
+    license = "Licencia del juego"
+}
 Evergreen {
     title = "The Last Light of Evergreen"
     description = "Explora un valle conectado con Pip, resuelve seis mazmorras y recupera los recuerdos perdidos de Mirsklight."

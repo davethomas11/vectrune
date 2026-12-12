@@ -41,6 +41,7 @@ hud = {
     "energy": "energy",
     "health": "health",
     "level": "level",
+    "level_label": "CITY",
     "max_energy": 100,
     "max_health": 100,
     "message": "power_label",
@@ -52,6 +53,7 @@ overlays = {"ready":"MAKE A BIG ENTRANCE","won":"CITY CONQUERED","gameover":"MON
 controls = monster
 persistence = {"key":"monster-city-v1","state":"profile"}
 menu = menu
+menu_theme = {"style": "retro", "victory_effect": "shockwave"}
 menu_sounds = {"move":"menu_move","confirm":"menu_confirm"}
 layers = ["skyline", "buildings", "soldiers", "tanks", "aircraft", "shots", "crates", "companion", "monster", "power_fx", "combat_fx", "dust"]
 rects = [

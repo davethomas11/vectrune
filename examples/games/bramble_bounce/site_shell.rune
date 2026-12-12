@@ -1,0 +1,178 @@
+#!RUNE
+# Compact Rune-Web cabinet for the teaching site and standalone browser play.
+import "bramble_bounce.rune"
+
+@App
+shell = site_arcade
+
+@Page/site_arcade
+title = Bramble Bounce — Enchanted Crypt Breaker
+logic = site_arcade
+style = site_arcade
+view:
+    main .arcade:
+        header .arcade-heading:
+            div:
+                h1 "{label}"
+                p "ENCHANTED CRYPT BREAKER"
+            div .header-actions:
+                button .primary data-pixel-start=true "Start crypt"
+                button data-pixel-fullscreen=true "Fullscreen"
+        div .game-surface:
+            canvas data-rune-pixel=true tabindex=0 aria-label="Bramble Bounce. Enter to start, arrows or A/D to move paddle, Space to launch orb."
+        p .status data-pixel-status=true role=status aria-live=polite "Ready to shatter the cursed totems?"
+        div .touch aria-label="Game controls":
+            button data-pixel-input="left" aria-label="Move left" "LEFT"
+            button data-pixel-input="right" aria-label="Move right" "RIGHT"
+            button .launch data-pixel-input="launch" aria-label="Launch orb" "LAUNCH"
+        div .toolbar:
+            button data-pixel-action="openStore" "Shop · B"
+            button data-pixel-action="openTitle" "Title · T"
+            button data-pixel-pause=true aria-pressed=false "Pause"
+            button data-pixel-mute=true aria-pressed=false aria-label="Mute game audio" "Sound on"
+            button data-pixel-fullscreen=true "Fullscreen"
+            button data-pixel-start=true "Restart"
+        nav .menu-controls data-pixel-menu=true aria-label="Game menu"
+        p .save data-pixel-save=true role=status
+        details .instructions:
+            summary "Controls"
+            p "Arrows/A/D move · Space launch orb · P pause · M sound · F fullscreen. On a phone, hold the buttons below the crypt or rotate to landscape fullscreen for compact touch controls."
+
+@Logic/site_arcade
+state:
+    label = "BRAMBLE BOUNCE"
+
+@Style/site_arcade
+rules:
+    :root:
+        color-scheme = dark
+    *:
+        box-sizing = border-box
+    body:
+        margin = 0
+        background = #0e1621
+        color = #edf4ea
+        font-family = ui-monospace, SFMono-Regular, Consolas, monospace
+    .arcade:
+        max-width = 1000px
+        margin = auto
+        padding = 12px
+    .arcade-heading:
+        display = flex
+        align-items = center
+        justify-content = space-between
+        flex-wrap = wrap
+        gap = 8px
+        margin-bottom = 12px
+    .header-actions:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+    h1:
+        color = #7de393
+        font-size = 20px
+        margin = 0
+        letter-spacing = 1px
+    .arcade-heading p:
+        color = #f4cf64
+        margin = 4px 0 0
+        font-size = 10px
+    button:
+        font = inherit
+        font-size = 11px
+        font-weight = bold
+        color = #edf4ea
+        background = #1e3336
+        border = 1px solid #4f7b6f
+        border-radius = 4px
+        padding = 10px
+        cursor = pointer
+        min-height = 44px
+    button:hover:
+        background = #2c4a49
+    button:disabled:
+        opacity = .45
+        cursor = default
+    button:focus-visible, canvas:focus-visible:
+        outline = 3px solid #7de393
+        outline-offset = 3px
+    .primary:
+        background = #7de393
+        color = #0e1621
+    .game-surface:
+        display = flex
+        justify-content = center
+        padding = 6px
+        background = #091019
+        border = 1px solid #4fa37a
+        border-radius = 5px
+    .game-surface:fullscreen, .game-surface.rune-pixel-expanded:
+        align-items = center
+        padding = 0
+        border = 0
+        border-radius = 0
+        background = #070d15
+    .game-surface.rune-pixel-expanded:
+        position = fixed
+        inset = 0
+        z-index = 9999
+    .game-surface .rune-control-touch:
+        display = none !important
+    canvas:
+        display = block
+        max-width = 100%
+        image-rendering = pixelated
+        touch-action = none
+    .status, .save:
+        font-size = 11px
+        line-height = 1.5
+        color = #7de393
+        margin = 8px 0
+    .touch:
+        display = flex
+        gap = 6px
+        margin-bottom = 8px
+    .touch button:
+        flex = 1
+        min-width = 0
+        padding = 10px 4px
+        user-select = none
+        touch-action = none
+    .launch:
+        background = #f4cf64
+        color = #0e1621
+    .toolbar, .menu-controls:
+        display = flex
+        flex-wrap = wrap
+        gap = 6px
+    .toolbar button:
+        flex = 1
+    .menu-controls:
+        margin-top = 8px
+    .menu-controls[hidden]:
+        display = none
+    .menu-controls span:
+        flex-basis = 100%
+        font-size = 11px
+        color = #b5c9bf
+    .instructions:
+        font-size = 11px
+        line-height = 1.6
+        color = #b5c9bf
+        margin-top = 8px
+responsive:
+    (pointer: coarse) and (orientation: landscape):
+        .game-surface:fullscreen .rune-control-touch:not([hidden]), .game-surface.rune-pixel-expanded .rune-control-touch:not([hidden]):
+            display = block !important
+    (max-width: 480px):
+        .touch:
+            display = grid
+            grid-template-columns = repeat(6, minmax(0, 1fr))
+            gap = 6px
+        .touch button:
+            min-height = 48px
+            padding = 10px 6px
+        .touch button[data-pixel-input="left"], .touch button[data-pixel-input="right"]:
+            grid-column = span 2
+        .touch button[data-pixel-input="launch"]:
+            grid-column = span 2

@@ -318,7 +318,7 @@ responsive:
         .toolbar-settings summary:
             display = block
         .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):
-            padding-bottom = 112px
+            padding-bottom = 132px
         .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:
-            top = calc(100% - 112px) !important
-            height = 112px !important
+            top = calc(100% - 132px) !important
+            height = 132px !important

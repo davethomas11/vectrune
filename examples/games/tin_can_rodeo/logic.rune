@@ -1,0 +1,481 @@
+@Logic/rodeo
+state:
+    status = "ready"
+    profile = {
+        "coins": 0,
+        "owned": ["drifter"],
+        "skin": "drifter",
+        "level": 1,
+        "seed": 0,
+        "best_score": 0
+    }
+    skins = [
+        {"id": "drifter", "name": "DRIFTER", "cost": 0, "perk": "BALANCED RIDER"},
+        {"id": "marshal", "name": "MARSHAL", "cost": 100, "perk": "RAPID FIRE"},
+        {"id": "volt", "name": "VOLT", "cost": 220, "perk": "HIGH JUMP"}
+    ]
+    level = 1
+    score = 0
+    health = 100
+    reward = 0
+    clock = 0
+    wave_target = 6
+    defeated = 0
+    wave_label = "BANDITS 0/6"
+    fire_cooldown = 0
+    hurt_cooldown = 0
+    spawn_timer = 0
+    hazard_timer = 0
+    menu = null
+    rider = {
+        "x": 56,
+        "y": 120,
+        "sprite": "drifter/idle",
+        "scale": 2,
+        "vy": 0,
+        "on_ground": true,
+        "ducking": false
+    }
+    wheels = [
+        {"x": 28, "y": 190, "sprite": "car_wheel", "scale": 2},
+        {"x": 134, "y": 190, "sprite": "car_wheel", "scale": 2},
+        {"x": 218, "y": 190, "sprite": "car_wheel", "scale": 2},
+        {"x": 324, "y": 190, "sprite": "car_wheel", "scale": 2}
+    ]
+    bandits = []
+    drones = []
+    hazards = []
+    shots = []
+    enemy_shots = []
+    sparks = []
+
+# Save only the profile. Scenes, hazards and projectiles are rebuilt.
+action initialize:
+    profile.coins = clamp(profile.coins, 0, 999999)
+    profile.level = clamp(profile.level, 1, 9999)
+    profile.best_score = clamp(profile.best_score, 0, 99999999)
+    profile.seed = clamp(profile.seed, 0, 2147483647)
+    if profile.seed <= 0:
+        profile.seed = random(1, 1000000000)
+    valid_owned = ["drifter"]
+    for skin in skins:
+        is_owned = profile.owned.any(id => id == skin.id)
+        if skin.id != "drifter" && is_owned == true:
+            valid_owned.push(skin.id)
+    profile.owned = valid_owned
+    if !profile.owned.any(id => id == profile.skin):
+        profile.skin = "drifter"
+    call openTitle
+
+action openTitle:
+    music.stop
+    music.play "rodeo_title"
+    status = "ready"
+    level = profile.level
+    rider.y = 120
+    rider.vy = 0
+    rider.on_ground = true
+    rider.ducking = false
+    rider.sprite = profile.skin + "/idle"
+    bandits = []
+    drones = []
+    hazards = []
+    shots = []
+    enemy_shots = []
+    sparks = []
+    menu = {
+        "title": "TIN CAN RODEO",
+        "subtitle": "IRON EXPRESS ROOF RUNNER",
+        "note": "JUMP CRATES - DUCK SIGNS - BLAST BANDITS",
+        "buttons": [
+            {"label": "PLAY LINE " + profile.level, "action": "start"},
+            {"label": "DEPOT SHOP", "action": "openStore"},
+            {"label": "RESET TO LINE 1", "action": "requestLevelReset"}
+        ]
+    }
+
+action requestLevelReset:
+    stop when status != "ready"
+    status = "reset"
+    menu = {
+        "title": "RESET TO LINE 1",
+        "subtitle": "COINS AND RIDERS WILL BE KEPT",
+        "note": "ONLY YOUR RAIL LINE PROGRESS WILL RESET",
+        "buttons": [
+            {"label": "CANCEL", "action": "openTitle"},
+            {"label": "RESET TO LINE 1", "action": "confirmLevelReset"}
+        ]
+    }
+
+action confirmLevelReset:
+    stop when status != "reset"
+    profile.level = 1
+    call openTitle
+
+action openStore:
+    music.stop
+    music.play "rodeo_shop"
+    status = "store"
+    call renderStore
+
+action renderStore:
+    menu = {
+        "id": "store-0",
+        "title": "DEPOT SHOP",
+        "subtitle": "COINS " + profile.coins,
+        "cards": [],
+        "note": "SELECT A RIDER TO BUY OR EQUIP",
+        "buttons": []
+    }
+    for skin in skins:
+        owned = profile.owned.any(id => id == skin.id)
+        detail = owned ? "OWNED - EQUIP" : skin.cost + " COINS - BUY"
+        if profile.skin == skin.id:
+            detail = "EQUIPPED"
+        menu.cards.push(
+            {
+                "name": skin.name,
+                "sprite": skin.id + "/idle",
+                "detail": detail,
+                "caption": skin.perk,
+                "action": "chooseSkin",
+                "args": [skin.id]
+            }
+        )
+    menu.buttons.push({"label": "BACK TO TITLE", "action": "openTitle"})
+
+action chooseSkin(id):
+    stop when status != "store"
+    valid_skin = skins.any(s => s.id == id)
+    stop when valid_skin != true
+    selected_skin = skins.find(s => s.id == id)
+    owned = profile.owned.any(s => s == id)
+    if !owned:
+        if profile.coins < selected_skin.cost:
+            sound.play("menu_denied")
+            menu.note = "MORE COINS NEEDED - CLEAR A RAIL LINE"
+            stop
+        profile.coins -= selected_skin.cost
+        profile.owned.push(id)
+        sound.play("menu_buy")
+    profile.skin = id
+    rider.sprite = id + "/idle"
+    call renderStore
+
+action start:
+    music.stop
+    level = profile.level
+    wave_target = min(18, 5 + level)
+    defeated = 0
+    wave_label = "BANDITS 0/" + wave_target
+    score = 0
+    reward = 0
+    health = 100
+    clock = 0
+    fire_cooldown = 0
+    hurt_cooldown = 0
+    spawn_timer = 35
+    hazard_timer = 55
+    rider = {
+        "x": 56,
+        "y": 120,
+        "sprite": profile.skin + "/idle",
+        "scale": 2,
+        "vy": 0,
+        "on_ground": true,
+        "ducking": false
+    }
+    bandits = [
+        {"x": 330, "y": 120, "sprite": "bandit", "scale": 2, "hp": 2, "target_x": 286, "fire_cd": 48}
+    ]
+    drones = []
+    hazards = []
+    shots = []
+    enemy_shots = []
+    sparks = []
+    menu = null
+    status = "playing"
+    music.play "rodeo_theme"
+
+action fireShot:
+    stop when status != "playing"
+    stop when fire_cooldown > 0
+    fire_cooldown = profile.skin == "marshal" ? 6 : (profile.skin == "volt" ? 8 : 10)
+    sound.play("rodeo_shot")
+    shots.push(
+        {
+            "x": rider.x + 28,
+            "y": rider.ducking ? rider.y + 8 : rider.y + 12,
+            "sprite": "shot",
+            "scale": 2,
+            "vx": 9,
+            "life": 45
+        }
+    )
+
+action completeLine:
+    stop when status != "playing"
+    status = "won"
+    reward = 45 + level * 15 + (score - score % 20) / 20
+    profile.coins = min(999999, profile.coins + reward)
+    profile.best_score = max(profile.best_score, score)
+    profile.level = min(9999, level + 1)
+    bandits = []
+    drones = []
+    hazards = []
+    shots = []
+    enemy_shots = []
+    music.stop
+    sound.play("rodeo_victory")
+    menu = {
+        "title": "RAIL LINE CONQUERED",
+        "subtitle": "EARNED " + reward + " COINS - TOTAL " + profile.coins,
+        "note": "NEXT LINE BRINGS FASTER HAZARDS AND DRONES",
+        "buttons": [
+            {"label": "NEXT LINE " + profile.level, "action": "start"},
+            {"label": "DEPOT SHOP", "action": "openStore"},
+            {"label": "TITLE SCREEN", "action": "openTitle"}
+        ]
+    }
+
+action triggerGameOver:
+    status = "gameover"
+    bandits = []
+    drones = []
+    hazards = []
+    shots = []
+    enemy_shots = []
+    music.stop
+    sound.play("rodeo_gameover")
+    menu = {
+        "title": "DERAILED",
+        "subtitle": "COINS SAFE - TRY LINE " + level + " AGAIN",
+        "note": "JUMP CRATES AND DUCK LOW TUNNEL SIGNS",
+        "buttons": [
+            {"label": "RETRY LINE " + level, "action": "start"},
+            {"label": "DEPOT SHOP", "action": "openStore"},
+            {"label": "TITLE SCREEN", "action": "openTitle"}
+        ]
+    }
+
+action tick(input):
+    stop when status != "playing"
+    clock += 1
+    fire_cooldown = max(0, fire_cooldown - 1)
+    hurt_cooldown = max(0, hurt_cooldown - 1)
+    spawn_timer = max(0, spawn_timer - 1)
+    hazard_timer = max(0, hazard_timer - 1)
+    line_seed = profile.seed + level * 1009 + clock * 17
+    hazard_speed = min(6, 3.5 + level * 0.25)
+
+    for wheel in wheels:
+        wheel.y = clock % 4 < 2 ? 190 : 191
+
+    rider.ducking = input.duck == true && rider.on_ground == true
+    if input.jump == true && rider.on_ground == true:
+        rider.y = 120
+        rider.vy = profile.skin == "volt" ? -10.5 : -9
+        rider.on_ground = false
+        rider.ducking = false
+        sound.play("rodeo_jump")
+
+    if rider.on_ground != true:
+        rider.y += rider.vy
+        rider.vy += 0.75
+        if rider.y >= 120:
+            rider.y = 120
+            rider.vy = 0
+            rider.on_ground = true
+
+    if rider.on_ground == true:
+        rider.y = rider.ducking ? 132 : 120
+        rider.sprite = rider.ducking ? profile.skin + "/duck" : profile.skin + "/idle"
+    if rider.on_ground != true:
+        rider.sprite = profile.skin + "/idle"
+
+    if input.fire == true:
+        call fireShot
+
+    active_enemies = bandits.length + drones.length
+    if spawn_timer == 0 && active_enemies < min(4, 2 + level) && defeated + active_enemies < wave_target:
+        spawn_timer = max(32, 68 - level * 4)
+        roll = random(1, 10, line_seed)
+        if roll <= 6 || level == 1 && defeated == 0:
+            patrol_x = random(220, 326, line_seed + 3)
+            bandits.push(
+                {
+                    "x": 388,
+                    "y": 120,
+                    "sprite": "bandit",
+                    "scale": 2,
+                    "hp": level >= 4 ? 3 : 2,
+                    "target_x": patrol_x,
+                    "fire_cd": max(34, 64 - level * 3)
+                }
+            )
+        else:
+            drone_y = random(102, 122, line_seed + 5)
+            drones.push(
+                {
+                    "x": 388,
+                    "y": drone_y,
+                    "base_y": drone_y,
+                    "sprite": "drone",
+                    "scale": 2,
+                    "hp": 1,
+                    "vx": -1.6 - min(1.2, level * 0.15),
+                    "fire_cd": max(40, 72 - level * 4)
+                }
+            )
+
+    if hazard_timer == 0 && hazards.length < 2:
+        hazard_timer = max(48, 86 - level * 4)
+        kind_roll = random(1, 10, line_seed + 9)
+        if kind_roll <= 5:
+            hazards.push(
+                {
+                    "kind": "crate",
+                    "x": 392,
+                    "y": 132,
+                    "sprite": "crate",
+                    "scale": 2,
+                    "hit": false
+                }
+            )
+        else:
+            hazards.push(
+                {
+                    "kind": "sign",
+                    "x": 392,
+                    "y": 92,
+                    "sprite": "sign",
+                    "scale": 2,
+                    "hit": false
+                }
+            )
+
+    for shot in shots:
+        shot.x += shot.vx
+        shot.life -= 1
+        for bandit in bandits:
+            if shot.life > 0 && bandit.hp > 0
+                && shot.x + 12 > bandit.x
+                && shot.x < bandit.x + 32
+                && shot.y + 8 > bandit.y
+                && shot.y < bandit.y + 36:
+                shot.life = 0
+                bandit.hp -= 1
+                sparks.push({"x": bandit.x + 8, "y": bandit.y + 10, "sprite": "spark", "scale": 2, "life": 8})
+                if bandit.hp <= 0:
+                    score += 50
+                    defeated += 1
+                    sound.play("rodeo_boom")
+                else:
+                    sound.play("rodeo_hit")
+        for drone in drones:
+            if shot.life > 0 && drone.hp > 0
+                && shot.x + 12 > drone.x
+                && shot.x < drone.x + 28
+                && shot.y + 8 > drone.y
+                && shot.y < drone.y + 20:
+                shot.life = 0
+                drone.hp -= 1
+                sparks.push({"x": drone.x + 6, "y": drone.y + 4, "sprite": "spark", "scale": 2, "life": 8})
+                if drone.hp <= 0:
+                    score += 70
+                    defeated += 1
+                    sound.play("rodeo_boom")
+
+    shots = shots.filter(s => s.life > 0 && s.x < 392)
+    bandits = bandits.filter(b => b.hp > 0 && b.x > -40)
+    drones = drones.filter(d => d.hp > 0 && d.x > -40)
+    wave_label = "BANDITS " + min(defeated, wave_target) + "/" + wave_target
+
+    if defeated >= wave_target:
+        call completeLine
+        stop
+
+    for bandit in bandits:
+        if bandit.x > bandit.target_x:
+            bandit.x -= 2.2
+        bandit.fire_cd -= 1
+        if bandit.fire_cd <= 0 && enemy_shots.length < 24:
+            bandit.fire_cd = max(40, 74 - level * 3)
+            enemy_shots.push(
+                {
+                    "x": bandit.x - 6,
+                    "y": 134,
+                    "sprite": "enemy_shot",
+                    "scale": 2,
+                    "vx": -4.5 - min(1.5, level * 0.15),
+                    "life": 110,
+                    "damage": 12
+                }
+            )
+
+    for drone in drones:
+        drone.x += drone.vx
+        drone.y = drone.base_y + (clock % 20 < 10 ? -3 : 3)
+        drone.fire_cd -= 1
+        if drone.fire_cd <= 0 && enemy_shots.length < 24:
+            drone.fire_cd = max(45, 78 - level * 3)
+            enemy_shots.push(
+                {
+                    "x": drone.x - 4,
+                    "y": drone.y + 8,
+                    "sprite": "enemy_shot",
+                    "scale": 2,
+                    "vx": -5,
+                    "life": 110,
+                    "damage": 12
+                }
+            )
+
+    rx1 = rider.x + 6
+    rx2 = rider.x + 26
+    ry1 = rider.y + 4
+    ry2 = rider.ducking ? rider.y + 24 : rider.y + 34
+
+    for hazard in hazards:
+        hazard.x -= hazard_speed
+        hx1 = hazard.x + 2
+        hx2 = hazard.x + 30
+        hy1 = hazard.y
+        hy2 = hazard.y + 36
+        if hazard.kind == "crate":
+            hx2 = hazard.x + 26
+            hy1 = hazard.y + 6
+            hy2 = hazard.y + 24
+        if hazard.hit != true && rx2 > hx1 && rx1 < hx2 && ry2 > hy1 && ry1 < hy2:
+            hazard.hit = true
+            if hurt_cooldown == 0:
+                health = max(0, health - 20)
+                hurt_cooldown = 18
+                sound.play("rodeo_hit")
+                sparks.push({"x": rider.x + 10, "y": rider.y + 6, "sprite": "spark", "scale": 2, "life": 10})
+
+    hazards = hazards.filter(h => h.x > -40)
+
+    for eshot in enemy_shots:
+        eshot.x += eshot.vx
+        eshot.life -= 1
+        if eshot.life > 0
+            && eshot.x + 12 > rx1
+            && eshot.x < rx2
+            && eshot.y + 8 > ry1
+            && eshot.y < ry2:
+            eshot.life = 0
+            if hurt_cooldown == 0:
+                health = max(0, health - eshot.damage)
+                hurt_cooldown = 12
+                sound.play("rodeo_hit")
+                sparks.push({"x": rider.x + 10, "y": rider.y + 8, "sprite": "spark", "scale": 2, "life": 8})
+
+    enemy_shots = enemy_shots.filter(s => s.life > 0 && s.x > -16)
+
+    for spark in sparks:
+        spark.life -= 1
+    sparks = sparks.filter(s => s.life > 0)
+
+    if health <= 0:
+        call triggerGameOver

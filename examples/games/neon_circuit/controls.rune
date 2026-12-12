@@ -47,97 +47,80 @@ gamepad:
     Button8 -> {"command":"host.advance"}
     Button9 -> {"command":"host.pause"}
 touch = {
+    "style": "compact",
+    "opacity": 0.56,
+    "joystick": {
+        "left": "left",
+        "right": "right",
+        "up": "aim_up",
+        "down": "duck",
+        "offset": [8, 12],
+        "hit_size": 120,
+        "icon_size": 56,
+        "visible": "touch_ready"
+    },
     "buttons": [
-        {
-            "id": "left",
-            "input": "left",
-            "label": "LEFT",
-            "aria_label": "Move left",
-            "anchor": "bottom-left",
-            "offset": [8,64],
-            "size": 44,
-            "visible": "touch_ready"
-        },
-        {
-            "id": "right",
-            "input": "right",
-            "label": "RIGHT",
-            "aria_label": "Move right",
-            "anchor": "bottom-left",
-            "offset": [104,64],
-            "size": 44,
-            "visible": "touch_ready"
-        },
-        {
-            "id": "up",
-            "input": "aim_up",
-            "label": "UP",
-            "aria_label": "Aim or climb up",
-            "anchor": "bottom-left",
-            "offset": [56,112],
-            "size": 44,
-            "visible": "touch_ready"
-        },
-        {
-            "id": "down",
-            "input": "duck",
-            "label": "DOWN",
-            "aria_label": "Duck or climb down",
-            "anchor": "bottom-left",
-            "offset": [56,16],
-            "size": 44,
-            "visible": "touch_ready"
-        },
         {
             "id": "jump",
             "input": "jump",
-            "label": "JUMP",
-            "offset": [68,16],
-            "size": 52,
+            "icon": "jump",
+            "aria_label": "Jump",
+            "offset": [72,12],
+            "hit_size": 60,
+            "icon_size": 34,
             "visible": "touch_ready"
         },
         {
             "id": "fire",
             "input": "fire",
-            "label": "FIRE",
-            "offset": [8,16],
-            "size": 52,
+            "icon": "fire",
+            "aria_label": "Fire",
+            "offset": [8,12],
+            "hit_size": 60,
+            "icon_size": 34,
             "visible": "touch_ready"
         },
         {
             "id": "dash",
             "input": "dash",
-            "label": "DASH",
+            "icon": "dash",
+            "aria_label": "Dash",
             "offset": [8,76],
-            "size": 44,
+            "hit_size": 52,
+            "icon_size": 30,
             "visible": "touch_dash_ready"
         },
         {
             "id": "next_weapon",
             "input": "next_weapon",
-            "label": "WPN",
+            "icon": "weapon",
             "aria_label": "Next weapon",
             "anchor": "top-right",
             "offset": [64,12],
-            "size": 44,
+            "hit_size": 48,
+            "icon_size": 28,
             "visible": "touch_ready"
         },
         {
             "id": "turn_left",
             "input": "turn_left",
-            "label": "TURN L",
+            "icon": "cam_left",
+            "aria_label": "Turn left",
             "anchor": "top-left",
             "offset": [8,8],
-            "size": 44,
+            "hit_size": 48,
+            "icon_size": 28,
             "visible": "touch_turn_ready"
         },
         {
             "id": "turn_right",
             "input": "turn_right",
-            "label": "TURN R",
+            "icon": "cam_right",
+            "aria_label": "Turn right",
             "anchor": "top-left",
             "offset": [60,8],
-            "size": 44,
+            "hit_size": 48,
+            "icon_size": 28,
             "visible": "touch_turn_ready"
         },
         {
@@ -145,9 +128,10 @@ touch = {
             "aria_label": "Pause game",
             "command": "host.pause",
             "id": "pause",
-            "label": "II",
+            "icon": "pause",
             "offset": [12,12],
-            "size": 44
+            "hit_size": 48,
+            "icon_size": 28
         }
     ],
     "visible": "touch_ready"
