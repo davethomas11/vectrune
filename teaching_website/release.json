@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.3.19",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-11",
+      "github_tag": true,
+      "published_on": "2026-12-12",
       "summary": "Vectrune adds WebAssembly game editing to Learn, shared HTML runtimes, Voice Modeler, lazy document partitions, and experimental VectorMetal builds.",
       "highlights": [
         {
