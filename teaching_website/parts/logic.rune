@@ -26,3 +26,9 @@ action openApiStudio(preset):
     storage.set("rune_api_studio_preset", preset)
     activePage = "api-studio"
     activeSection = ""
+
+action setArchTab(tab):
+    archTab = tab
+
+action setArchNode(node):
+    archNode = node

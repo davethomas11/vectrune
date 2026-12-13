@@ -63,6 +63,10 @@ view:
             h2 "vectrune test"
             p "%i18n.Developer.test_text%"
             CommandBlock code="{i18n.Developer.cmd_6}"
+        section #repl .card:
+            h2 "vectrune repl"
+            p "%i18n.Developer.repl_text%"
+            CommandBlock code="{i18n.Developer.cmd_repl}"
         section .card:
             h2 "%i18n.Developer.json_title%"
             p "%i18n.Developer.json_text%"

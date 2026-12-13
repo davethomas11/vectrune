@@ -58,7 +58,8 @@ view:
 
 @Component/CounterExample
 view:
-    WebExample title="{i18n.Lab.counter}" preview="{preview ../../../examples/beginner/counter.rune}" files="{sources ../../../examples/beginner/counter.rune}"
+    div .compact-web-example:
+        WebExample title="{i18n.Lab.counter}" preview="{preview ../../../examples/beginner/counter.rune}" files="{sources ../../../examples/beginner/counter.rune}"
 
 @Component/TicTacToeExample
 view:

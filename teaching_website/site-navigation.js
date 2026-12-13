@@ -192,8 +192,10 @@
       target.focus({ preventScroll: true });
       if (navigation.position) {
         window.scrollTo({ left: navigation.position[0], top: navigation.position[1], behavior: 'instant' });
-      } else {
+      } else if (navigation.anchor) {
         target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else {
+        window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
       }
       savePosition();
     }
