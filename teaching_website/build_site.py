@@ -351,7 +351,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                         ("api-studio", "api_studio/api_studio.rune")]:
         tool = tools / slug
         tool.mkdir(parents=True, exist_ok=True)
-        result = subprocess.run([binary, str(SITE.parent / "examples/rune-web/tools" / entry), "-o", "html"], capture_output=True, text=True, encoding="utf-8", check=True)
+        result = subprocess.run([binary, str(SITE.parent / "examples/rune-web/tools" / entry), "-o", "html", *game_runtime_flags], capture_output=True, text=True, encoding="utf-8", check=True)
         html = result.stdout.replace('</head>', '<link rel="license" href="../license.txt"></head>', 1)
         (tool / "index.html").write_text(html, encoding="utf-8")
     legacy_voice = tools / "voice-studio"
