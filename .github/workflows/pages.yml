@@ -65,6 +65,9 @@ jobs:
           npm ci
           npm run build
 
+      - name: Restore teaching site add-ons
+        run: ./target/release/vectrune deps install --locked --project teaching_website
+
       - name: Check teaching site compiler compatibility guard
         env:
           VECTRUNE_BINARY: ${{ github.workspace }}/target/release/vectrune

@@ -154,6 +154,11 @@ class TeachingBuildTests(unittest.TestCase):
         }
         examples = {f'artifacts/authoring/{route}': files for route, files in examples.items()}
         site = root / "teaching_website"
+        if (site / "vectrune.lock").exists() and not (site / ".vectrune/packages").exists():
+            subprocess.run(
+                [str(binary.resolve()), "deps", "install", "--locked", "--project", str(site)],
+                cwd=root, check=True,
+            )
         _, catalog_view = render_catalog(read_catalog())
         source = (site / "teaching.rune").read_text(encoding="utf-8")
         source = source.replace(GENERATED_IMPORT + "\n", "", 1) + "\n" + catalog_view
