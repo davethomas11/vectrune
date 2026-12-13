@@ -10,7 +10,10 @@ view:
                     span .wm-white "ECT"
                     span .wm-r "R"
                     span .wm-white "UNE"
-                p .veil-lead "%i18n.Hero.lead%"
+                p .veil-lead:
+                    span "%i18n.Hero.lead_before%"
+                    span .veil-lead-rune ".rune"
+                    span "%i18n.Hero.lead_after%"
                 div .veil-actions:
                     a .cta href=#quickstart "%i18n.Hero.cta_install%"
                     a .secondary-cta href="{i18n.Common.base_path}artifacts/authoring/" "%i18n.Hero.cta_addon%"
