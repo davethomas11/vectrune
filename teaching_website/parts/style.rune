@@ -98,6 +98,9 @@ rules:
         line-height = 1.2
         scroll-margin-top = 6rem
 
+    h1[tabindex="-1"]:focus, main[tabindex="-1"]:focus:
+        outline = none
+
     #content:
         scroll-margin-top = 5rem
 
