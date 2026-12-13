@@ -2705,7 +2705,7 @@ rules:
         box-shadow = 0 -24px 64px rgba(2, 10, 14, 0.52)
         margin-top = -24px
 
-    .home-sheet-inner:
+    .page.home-sheet-inner:
         max-width = 1280px
         margin = 0 auto
         padding = clamp(1.5rem, 3vw, 2.75rem) clamp(1rem, 3vw, 2rem) 2.5rem
@@ -3110,9 +3110,6 @@ responsive:
         .app-layout[data-route="home"] .content-area:
             padding = 0
 
-        .page:
-            padding = 0
-
     (max-width: 640px):
         .release-entry:
             grid-template-columns = minmax(0, 1fr)
@@ -3188,8 +3185,11 @@ responsive:
             min-height = 64px
             align-items = center
 
+        .brand:
+            gap = 0
+
         .brand-name:
-            font-size = 1.25rem
+            display = none
 
         .brand-logo:
             width = 36px

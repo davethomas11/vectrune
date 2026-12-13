@@ -151,7 +151,15 @@ def check(base, directory, screenshots):
                 page.set_viewport_size({'width': width, 'height': 844})
                 page.evaluate('scrollTo(0, 0)')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (locale, width)
+                if width <= 640:
+                    expect(page.locator('.site-header .brand-name')).to_be_hidden()
+                    logo_box = page.locator('.site-header .brand-logo').bounding_box()
+                    pill_box = page.locator('.site-header .header-version-pill').bounding_box()
+                    assert logo_box['x'] + logo_box['width'] <= pill_box['x'], (locale, width, logo_box, pill_box)
                 if width == 390:
+                    for section_sel in ('.home-studios', '.home-showcase'):
+                        section_box = page.locator(section_sel).bounding_box()
+                        assert section_box['x'] >= 12 and section_box['x'] + section_box['width'] <= width - 12, (locale, section_sel, section_box)
                     box = page.locator('.hero-actions .cta').bounding_box()
                     assert box['y'] >= 0 and box['y'] + box['height'] <= 844, (locale, box)
                     assert page.locator('.built-with-tag').evaluate('(e) => getComputedStyle(e).position') == 'static'
