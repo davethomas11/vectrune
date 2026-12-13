@@ -157,9 +157,9 @@ def check(base, directory, screenshots):
                     pill_box = page.locator('.site-header .header-version-pill').bounding_box()
                     assert logo_box['x'] + logo_box['width'] <= pill_box['x'], (locale, width, logo_box, pill_box)
                 if width == 390:
-                    for section_sel in ('.home-studios', '.home-showcase'):
-                        section_box = page.locator(section_sel).bounding_box()
-                        assert section_box['x'] >= 12 and section_box['x'] + section_box['width'] <= width - 12, (locale, section_sel, section_box)
+                    for inner_sel in ('.home-studios .section-heading', '.home-studios-grid', '.home-showcase .section-heading', '.home-showcase-grid'):
+                        inner_box = page.locator(inner_sel).bounding_box()
+                        assert inner_box['x'] >= 12 and inner_box['x'] + inner_box['width'] <= width - 12, (locale, inner_sel, inner_box)
                     box = page.locator('.hero-actions .cta').bounding_box()
                     assert box['y'] >= 0 and box['y'] + box['height'] <= 844, (locale, box)
                     assert page.locator('.built-with-tag').evaluate('(e) => getComputedStyle(e).position') == 'static'

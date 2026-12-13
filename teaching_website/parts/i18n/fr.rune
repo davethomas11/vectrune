@@ -213,6 +213,8 @@ Hero {
     veil_eyebrow = "Les données en mouvement • Runtime open source en Rust"
     headline = "Obtenez une application Vectrune utile en quelques minutes."
     lead = "Un langage déclaratif .rune pour des API typées, des apps Rune-Web et des mondes 2D/3D/WebGPU."
+    lead_before = "Un langage déclaratif "
+    lead_after = " pour des API typées, des apps Rune-Web et des mondes 2D/3D/WebGPU."
     cta_primary = "Essayer dans le navigateur"
     cta_secondary = "Installer Vectrune"
     cta_install = "Installer la CLI (5 min)"
