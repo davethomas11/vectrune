@@ -1,0 +1,81 @@
+@Component/VectPage
+view:
+    div .page .vect-page:
+        section .card:
+            div .section-heading:
+                p .eyebrow "%i18n.VectPage.eyebrow%"
+                h1 "%i18n.VectPage.title%"
+                p .lead "%i18n.VectPage.intro%"
+            div .arch-pillars:
+                div .arch-pillar:
+                    strong "#!VECT"
+                    span "%i18n.VectPage.pillar_1%"
+                div .arch-pillar:
+                    strong "stdio -> / <-"
+                    span "%i18n.VectPage.pillar_2%"
+                div .arch-pillar:
+                    strong "%i18n.VectPage.pillar_3_title%"
+                    span "%i18n.VectPage.pillar_3%"
+        section .card:
+            div .section-heading:
+                p .eyebrow "%i18n.VectPage.arch_eyebrow%"
+                h2 "%i18n.VectPage.arch_title%"
+                p .section-copy "%i18n.VectPage.arch_lead%"
+            div .arch-flow:
+                div .arch-node:
+                    span .arch-node-tag ".VECT"
+                    strong "%i18n.VectPage.stage_1_title%"
+                    span .arch-node-sub "#!VECT · set · if · match · while"
+                span .arch-arrow aria-hidden=true "→"
+                div .arch-node:
+                    span .arch-node-tag .arch-tag-warm "PARSER"
+                    strong "%i18n.VectPage.stage_2_title%"
+                    span .arch-node-sub "%i18n.VectPage.stage_2_sub%"
+                span .arch-arrow aria-hidden=true "→"
+                div .arch-node .arch-node-active:
+                    span .arch-node-tag "SHARED ENGINE"
+                    strong "%i18n.VectPage.stage_3_title%"
+                    span .arch-node-sub "%i18n.VectPage.stage_3_sub%"
+                span .arch-arrow aria-hidden=true "→"
+                div .arch-node:
+                    span .arch-node-tag "HOST I/O"
+                    strong "%i18n.VectPage.stage_4_title%"
+                    span .arch-node-sub "%i18n.VectPage.stage_4_sub%"
+            div .arch-stack-grid .vect-compare-grid:
+                div .arch-stack-col:
+                    h3 ".rune"
+                    div .arch-stack-item:
+                        strong "%i18n.VectPage.cmp_shape%"
+                        span "%i18n.VectPage.cmp_rune_shape%"
+                    div .arch-stack-item:
+                        strong "%i18n.VectPage.cmp_best%"
+                        span "%i18n.VectPage.cmp_rune_best%"
+                    div .arch-stack-item:
+                        strong "%i18n.VectPage.cmp_loader%"
+                        span "%i18n.VectPage.cmp_rune_loader%"
+                div .arch-stack-col .arch-stack-new:
+                    h3 ".vect"
+                    div .arch-stack-item:
+                        strong "%i18n.VectPage.cmp_shape%"
+                        span "%i18n.VectPage.cmp_vect_shape%"
+                    div .arch-stack-item:
+                        strong "%i18n.VectPage.cmp_best%"
+                        span "%i18n.VectPage.cmp_vect_best%"
+                    div .arch-stack-item:
+                        strong "%i18n.VectPage.cmp_loader%"
+                        span "%i18n.VectPage.cmp_vect_loader%"
+        section .card:
+            div .section-heading:
+                p .eyebrow "%i18n.VectPage.example_eyebrow%"
+                h2 "%i18n.VectPage.example_title%"
+                p .section-copy "%i18n.VectPage.example_lead%"
+            div .command-block .quickstart-source:
+                button .command-copy type=button data-copied="%i18n.Quickstart.command_copied%" data-failed="%i18n.Quickstart.command_failed%" "%i18n.Examples.copy_source%"
+                ExampleSource code="{raw ../../../examples/vect/introducing.vect}"
+            h3 "%i18n.VectPage.run_title%"
+            CommandBlock code="vectrune examples/vect/introducing.vect"
+            div .callout .callout-info:
+                strong "%i18n.VectPage.note_title%"
+                p "%i18n.VectPage.note_body%"
+                a .secondary-cta href="{i18n.Common.base_path}developer_cli#repl" data-route-link=true click="navigate('developer_cli')" "%i18n.VectPage.repl_cta%"
+        LearnNext route=documents label="{i18n.DocumentSyntax.nav}"

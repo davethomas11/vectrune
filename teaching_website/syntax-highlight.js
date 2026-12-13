@@ -318,7 +318,7 @@
     const backdrop = wrapper?.querySelector('.editor-highlight');
     const code = backdrop?.querySelector('code');
     if (!code) return;
-    if (highlighted.get(editor) !== editor.value) {
+    if (highlighted.get(editor) !== editor.value || (editor.value.trim() && !code.querySelector('.token'))) {
       highlighted.set(editor, editor.value);
       code.innerHTML = highlight(editor.value, languageFromClassName(code.className) || 'rune') + '\n';
     }
@@ -382,6 +382,9 @@
         // Highlighting inserts many token spans. Recheck the enclosing block once.
         if (code) pending.add(code);
         else {
+          if (parent.matches?.('.code-editor textarea')) pending.add(parent);
+          const editor = parent.closest?.('.code-editor')?.querySelector('textarea');
+          if (editor) pending.add(editor);
           if (parent.matches?.(lessonProse)) pending.add(parent);
           record.addedNodes.forEach(queue);
         }

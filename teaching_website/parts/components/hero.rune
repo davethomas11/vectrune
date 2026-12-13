@@ -1,24 +1,25 @@
 @Component/HeroSection
 view:
-    section #hero .hero:
-        div .hero-copy:
-            p .eyebrow "%i18n.Hero.eyebrow%"
-            h1 "%i18n.Hero.headline%"
-            p .lead "%i18n.Hero.lead%"
-            div .hero-actions:
-                a .cta href=#sandbox "%i18n.Hero.cta_primary%"
-                a .secondary-cta href=#quickstart "%i18n.Hero.cta_secondary%"
-        div .hero-preview:
-            div .hero-preview-title:
-                span "app.rune"
-                span .hero-format "REST"
-            pre .hero-preview-code:
-                code:
-                    span .hero-code-heading "@App"
-                    span "name = Example API"
-                    span "type = REST"
-                    span .hero-code-heading .hero-code-route "@Route/GET /health"
-                    span "run:"
-                    span .hero-code-indent "respond 200 \"OK\""
-            div .hero-preview-footer:
-                a .hero-preview-link href="{i18n.Common.base_path}api-studio" data-route-link=true click="openApiStudio('hello_world')" "%i18n.Hero.preview_cta%"
+    section #hero .starfield-veil:
+        canvas .starfield-veil-canvas data-starfield-veil-canvas=true aria-hidden=true
+        div .starfield-veil-overlay:
+            div .starfield-veil-center:
+                p .veil-eyebrow "%i18n.Hero.veil_eyebrow%"
+                h1 .veil-wordmark aria-label="Vectrune":
+                    span .wm-v "V"
+                    span .wm-white "ECT"
+                    span .wm-r "R"
+                    span .wm-white "UNE"
+                p .veil-lead "%i18n.Hero.lead%"
+                div .veil-actions:
+                    a .cta href=#quickstart "%i18n.Hero.cta_install%"
+                    a .secondary-cta href="{i18n.Common.base_path}artifacts/authoring/" "%i18n.Hero.cta_addon%"
+            div .starfield-veil-footer:
+                div .veil-telemetry:
+                    span .veil-dot aria-hidden=true
+                    span .veil-source "starfield.rune"
+                    span .veil-sep aria-hidden=true "|"
+                    span .veil-mode data-veil-mode=true "WebGPU"
+                a .veil-scroll-hint href=#architecture:
+                    span "%i18n.Hero.scroll_hint%"
+                    span aria-hidden=true "↓"

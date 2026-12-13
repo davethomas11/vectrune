@@ -285,6 +285,82 @@ rules:
         align-items = center
         gap = 1.5rem
         border-bottom = 1px solid {border}
+        transition = background 0.25s ease, color 0.25s ease, border-color 0.25s ease, backdrop-filter 0.25s ease
+
+    .header-brand-slot:
+        display = inline-flex
+        align-items = center
+        gap = 0.65rem
+        min-width = 0
+
+    .header-version-pill:
+        display = inline-flex
+        align-items = center
+        padding = 0.22rem 0.55rem
+        border-radius = 6px
+        border = 1px solid {border}
+        background = rgba(40, 95, 100, 0.08)
+        color = {brand}
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.72rem
+        font-weight = 700
+        text-decoration = none
+        white-space = nowrap
+        transition = background 0.2s ease, color 0.2s ease, border-color 0.2s ease
+
+    .header-version-pill:hover:
+        background = rgba(40, 95, 100, 0.16)
+
+    .site-header[data-header-veil="true"]:
+        background = rgba(4, 14, 17, 0.52)
+        backdrop-filter = blur(16px)
+        -webkit-backdrop-filter = blur(16px)
+        border-bottom = 1px solid rgba(255, 255, 255, 0.12)
+        color = #f8fafc
+
+    .brand-name:
+        transition = opacity 0.22s ease, max-width 0.22s ease
+
+    .site-header[data-header-veil="true"] .brand-name:
+        opacity = 0
+        max-width = 0
+        overflow = hidden
+        margin = 0
+        padding = 0
+
+    .site-header[data-header-veil="true"] .brand:
+        gap = 0
+
+    .site-header[data-header-veil="true"] .brand-logo:
+        filter = drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65)) brightness(1.08)
+
+    .site-header[data-header-veil="true"] .header-version-pill:
+        border = 1px solid rgba(255, 255, 255, 0.22)
+        background = rgba(255, 255, 255, 0.08)
+        color = #86ddd3
+
+    .site-header[data-header-veil="true"] .header-version-pill:hover:
+        background = rgba(255, 255, 255, 0.16)
+        color = #ffffff
+
+    .site-header[data-header-veil="true"] .brand-name, .site-header[data-header-veil="true"] .menu-category-label, .site-header[data-header-veil="true"] .navigation-toggle, .site-header[data-header-veil="true"] .language-summary:
+        color = #f1f5f9
+
+    .site-header[data-header-veil="true"] .mobile-header-feedback button:
+        background = rgba(255, 255, 255, 0.10)
+        border = 1px solid rgba(255, 255, 255, 0.22)
+        color = #f1f5f9
+
+    .site-header[data-header-veil="true"] .mobile-header-feedback button:hover:
+        background = rgba(255, 255, 255, 0.18)
+        color = #ffffff
+
+    .site-header[data-header-veil="true"] .menu-category-label:hover, .site-header[data-header-veil="true"] .menu-category[open] .menu-category-label, .site-header[data-header-veil="true"] .menu-category:has([aria-current="page"], [aria-current="location"]) .menu-category-label, .site-header[data-header-veil="true"] .navigation-toggle:hover, .site-header[data-header-veil="true"] .language-summary:hover:
+        background = rgba(255, 255, 255, 0.13)
+        color = #ffffff
+
+    .site-header[data-header-veil="true"] .menu-panel:
+        color = {text}
 
     .brand-name:
         font-size = 1.55rem
@@ -1933,6 +2009,9 @@ rules:
         height = clamp(400px, 85svh, 720px)
         box-sizing = border-box
 
+    .compact-web-example .example-preview:
+        height = 240px
+
     .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="voice-modeler"], .content-area[data-route="voice-studio"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
         padding = 0.7rem 1rem 2rem
 
@@ -2441,6 +2520,437 @@ rules:
         align-items = center
         min-height = 44px
 
+    .app-layout[data-route="home"] .app-body:
+        max-width = none
+
+    .app-layout[data-route="home"] .content-area:
+        padding = 0
+
+    .home-veil-page:
+        width = 100%
+
+    .starfield-veil:
+        position = sticky
+        top = 0
+        height = 84vh
+        min-height = 520px
+        margin-top = -70px
+        padding-top = 70px
+        width = 100%
+        overflow = hidden
+        background = #040e11
+        z-index = 1
+
+    .starfield-veil-canvas:
+        position = absolute
+        inset = 0
+        width = 100%
+        height = 100%
+        display = block
+
+    .starfield-veil-overlay:
+        position = relative
+        z-index = 2
+        height = 100%
+        display = flex
+        flex-direction = column
+        justify-content = space-between
+        padding = clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem) clamp(2.4rem, 4.5vw, 3.25rem)
+        background = radial-gradient(ellipse 56% 38% at 50% 48%, rgba(2, 7, 10, 0.30) 0%, rgba(2, 6, 10, 0.06) 65%, rgba(2, 5, 9, 0.48) 100%)
+        pointer-events = none
+
+    .starfield-veil-overlay a, .starfield-veil-overlay button, .veil-telemetry:
+        pointer-events = auto
+
+    .starfield-veil-center:
+        max-width = 52rem
+        margin = auto
+        text-align = center
+
+    .veil-eyebrow:
+        margin = 0 0 1rem
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.75rem
+        font-weight = 700
+        letter-spacing = 0.2em
+        text-transform = uppercase
+        color = rgba(226, 240, 238, 0.9)
+        text-shadow = 0 2px 10px rgba(0, 0, 0, 0.95)
+
+    .content-area .veil-wordmark:
+        margin = 0 0 1.1rem
+        line-height = 1
+        font-family = "Futura", "Century Gothic", "Avenir Next", -apple-system, sans-serif
+        font-weight = 800
+        font-size = clamp(2.8rem, 8vw, 6.2rem)
+        letter-spacing = 0.24em
+        padding-left = 0.24em
+        display = inline-flex
+        align-items = baseline
+        justify-content = center
+        filter = drop-shadow(0 3px 3px rgba(0, 0, 0, 0.96)) drop-shadow(0 14px 32px rgba(0, 0, 0, 0.94))
+
+    .veil-wordmark .wm-white:
+        background-image = linear-gradient(180deg, #ffffff 0%, #f4f7fa 68%, #dce4ee 100%)
+        -webkit-background-clip = text
+        background-clip = text
+        -webkit-text-fill-color = transparent
+        color = transparent
+
+    .veil-wordmark .wm-v:
+        background-image = linear-gradient(180deg, #b8f5ec 0%, #64d2c5 58%, #3b9b96 100%)
+        -webkit-background-clip = text
+        background-clip = text
+        -webkit-text-fill-color = transparent
+        color = transparent
+
+    .veil-wordmark .wm-r:
+        background-image = linear-gradient(180deg, #ffd6c8 0%, #f59277 58%, #de6b4f 100%)
+        -webkit-background-clip = text
+        background-clip = text
+        -webkit-text-fill-color = transparent
+        color = transparent
+
+    .veil-lead:
+        margin = 0 auto 1.75rem
+        max-width = 40rem
+        font-size = clamp(1rem, 1.8vw, 1.15rem)
+        line-height = 1.65
+        color = rgba(241, 248, 247, 0.95)
+        text-shadow = 0 2px 16px rgba(0, 0, 0, 0.95)
+
+    .veil-actions:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = center
+        gap = 0.85rem
+
+    .starfield-veil .cta:
+        background = {brand-gradient}
+        color = #ffffff
+        border = 1px solid rgba(255, 255, 255, 0.2)
+        box-shadow = 0 12px 28px rgba(0, 0, 0, 0.45)
+
+    .starfield-veil .cta:hover:
+        background = {brand-gradient-hover}
+
+    .starfield-veil .secondary-cta:
+        background = rgba(4, 14, 17, 0.55)
+        color = #ffffff
+        border = 1px solid rgba(255, 255, 255, 0.3)
+        backdrop-filter = blur(10px)
+        box-shadow = 0 10px 24px rgba(0, 0, 0, 0.35)
+
+    .starfield-veil .secondary-cta:hover:
+        border-color = {accent}
+        background = rgba(10, 26, 31, 0.72)
+
+    .starfield-veil-footer:
+        max-width = 1280px
+        width = 100%
+        margin = 0 auto
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 0.75rem
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.74rem
+        color = rgba(226, 240, 238, 0.88)
+
+    .veil-telemetry:
+        display = inline-flex
+        align-items = center
+        gap = 0.45rem
+        padding = 0.3rem 0.65rem
+        border-radius = 999px
+        background = rgba(4, 14, 17, 0.52)
+        border = 1px solid rgba(255, 255, 255, 0.16)
+        backdrop-filter = blur(8px)
+
+    .veil-dot:
+        width = 7px
+        height = 7px
+        border-radius = 999px
+        background = #64d2c5
+
+    .veil-sep:
+        opacity = 0.35
+
+    .veil-mode:
+        color = #86ddd3
+
+    .veil-scroll-hint:
+        display = inline-flex
+        align-items = center
+        gap = 0.4rem
+        color = #e2f2ee
+        text-decoration = none
+        text-shadow = 0 2px 10px rgba(0, 0, 0, 0.95)
+
+    .veil-scroll-hint:hover:
+        color = #ffffff
+
+    .home-white-sheet:
+        position = relative
+        z-index = 10
+        background = {bg}
+        border-top = 1px solid {border}
+        border-top-left-radius = 24px
+        border-top-right-radius = 24px
+        box-shadow = 0 -24px 64px rgba(2, 10, 14, 0.52)
+        margin-top = -24px
+
+    .home-sheet-inner:
+        max-width = 1280px
+        margin = 0 auto
+        padding = clamp(1.5rem, 3vw, 2.75rem) clamp(1rem, 3vw, 2rem) 2.5rem
+
+    .arch-section:
+        scroll-margin-top = 5.5rem
+
+    .arch-intro-grid:
+        display = grid
+        grid-template-columns = minmax(0, 1.15fr) minmax(0, 0.95fr)
+        gap = clamp(1.25rem, 3.5vw, 2.5rem)
+        align-items = center
+        margin-bottom = 1.75rem
+
+    .arch-intro-copy h2:
+        margin = 0 0 0.75rem
+        font-size = clamp(1.5rem, 2.8vw, 2.05rem)
+        line-height = 1.2
+        color = {brand-dark}
+
+    .arch-pillars:
+        display = grid
+        grid-template-columns = repeat(3, minmax(0, 1fr))
+        gap = 0.75rem
+        margin-top = 1.15rem
+
+    .arch-pillar:
+        padding = 0.8rem 0.9rem
+        border-radius = 12px
+        border = 1px solid {border}
+        background = #f7fbf9
+        display = flex
+        flex-direction = column
+        gap = 0.25rem
+
+    .arch-pillar strong:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.82rem
+        color = {brand-dark}
+
+    .arch-pillar span:
+        font-size = 0.78rem
+        color = {text-soft}
+        line-height = 1.4
+
+    .arch-diagram-shell:
+        border-top = 1px solid {border}
+        padding-top = 1.5rem
+
+    .arch-diagram-head:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        justify-content = space-between
+        gap = 0.75rem
+        margin-bottom = 1.1rem
+
+    .arch-tabs:
+        display = inline-flex
+        gap = 0.4rem
+        padding = 0.25rem
+        border-radius = 10px
+        background = #eaf3ee
+        border = 1px solid {border}
+
+    .arch-tab:
+        border = 0
+        background = transparent
+        color = {text-soft}
+        font-family = inherit
+        font-size = 0.84rem
+        font-weight = 700
+        padding = 0.5rem 0.9rem
+        border-radius = 8px
+        cursor = pointer
+        min-height = 38px
+        transition = background 0.15s ease, color 0.15s ease
+
+    .arch-tab.arch-tab-active:
+        background = #ffffff
+        color = {brand-dark}
+        box-shadow = 0 2px 8px rgba(23, 62, 68, 0.1)
+
+    .arch-hint:
+        margin = 0 0 0.75rem
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.75rem
+        color = {text-soft}
+
+    .vect-compare-grid:
+        margin-top = 1.25rem
+
+    .arch-flow:
+        display = grid
+        grid-template-columns = minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.1fr) auto minmax(0, 1.25fr)
+        align-items = center
+        gap = 0.55rem
+
+    .arch-arrow:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-weight = 700
+        color = {brand}
+        font-size = 1.1rem
+        text-align = center
+
+    .arch-targets:
+        display = flex
+        flex-direction = column
+        gap = 0.5rem
+
+    .arch-node:
+        text-align = left
+        padding = 0.85rem 0.95rem
+        border-radius = 12px
+        border = 1.5px solid {border}
+        background = #ffffff
+        color = {text}
+        cursor = pointer
+        display = flex
+        flex-direction = column
+        gap = 0.2rem
+        transition = border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease
+        font-family = inherit
+
+    .arch-node:hover:
+        border-color = {brand}
+
+    .arch-node.arch-node-active:
+        border-color = {brand}
+        background = #f2faf7
+        box-shadow = 0 6px 18px rgba(40, 95, 100, 0.14)
+
+    .arch-node-tag:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.68rem
+        font-weight = 700
+        letter-spacing = 0.06em
+        color = {brand}
+
+    .arch-tag-warm:
+        color = {accent-ink}
+
+    .arch-node strong:
+        font-size = 0.88rem
+        color = {brand-dark}
+
+    .arch-node-sub:
+        font-size = 0.74rem
+        color = {text-soft}
+        line-height = 1.35
+
+    .arch-detail:
+        margin-top = 1rem
+        padding = 0.85rem 1rem
+        border-radius = 12px
+        border = 1px solid {info-border}
+        background = {info-bg}
+
+    .arch-detail-row:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 0.65rem 1rem
+
+    .arch-detail-badge:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.72rem
+        font-weight = 700
+        padding = 0.2rem 0.55rem
+        border-radius = 6px
+        background = #ffffff
+        border = 1px solid {border}
+        color = {brand-dark}
+
+    .arch-detail-row p:
+        margin = 0
+        flex = 1 1 260px
+        font-size = 0.88rem
+        color = {text}
+        line-height = 1.5
+
+    .arch-detail-link:
+        font-size = 0.84rem
+        font-weight = 700
+        color = {brand}
+        text-decoration = none
+        white-space = nowrap
+
+    .arch-detail-link:hover:
+        text-decoration = underline
+
+    .arch-stack-grid:
+        display = grid
+        grid-template-columns = repeat(2, minmax(0, 1fr))
+        gap = 1rem
+
+    .arch-stack-col:
+        padding = 1rem
+        border-radius = 14px
+        border = 1px solid {border}
+        background = #ffffff
+        display = flex
+        flex-direction = column
+        gap = 0.55rem
+
+    .arch-stack-col.arch-stack-new:
+        border-color = {info-border}
+        background = #f4faf7
+
+    .arch-stack-col h3:
+        margin = 0 0 0.35rem
+        font-size = 0.86rem
+        text-transform = uppercase
+        letter-spacing = 0.06em
+        color = {brand-dark}
+
+    .arch-stack-item:
+        display = flex
+        align-items = baseline
+        justify-content = space-between
+        gap = 0.75rem
+        padding = 0.55rem 0.7rem
+        border-radius = 8px
+        background = #f8fbfa
+        border = 1px solid {border}
+        font-size = 0.82rem
+
+    .arch-stack-item strong:
+        color = {text}
+
+    .arch-stack-item code:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-weight = 700
+        color = {brand-dark}
+        background = {code-inline-bg}
+        padding = 0.15rem 0.45rem
+        border-radius = 6px
+
+    .arch-stack-item span:
+        color = {text-soft}
+        text-align = right
+
+    .developer-callout-links:
+        display = flex
+        flex-wrap = wrap
+        gap = 1rem
+        margin-top = 0.75rem
+
 responsive:
     (pointer: coarse) and (orientation: portrait):
         .rotate-to-play:
@@ -2562,9 +3072,40 @@ responsive:
             grid-template-columns = minmax(0, 1fr)
             gap = 1.5rem
 
+        .starfield-veil:
+            margin-top = -64px
+            padding-top = 64px
+
+        .site-header[data-header-veil="true"] .site-nav:
+            color = {text}
+
+        .site-header[data-header-veil="true"] .site-nav .menu-category-label:
+            color = {brand-dark}
+
+        .site-header[data-header-veil="true"] .site-nav .menu-category-label:hover, .site-header[data-header-veil="true"] .site-nav .menu-category[open] .menu-category-label, .site-header[data-header-veil="true"] .site-nav .menu-category:has([aria-current="page"], [aria-current="location"]) .menu-category-label:
+            background = #eaf3ee
+            color = {brand-dark}
+
+        .arch-intro-grid:
+            grid-template-columns = minmax(0, 1fr)
+
+        .arch-flow:
+            grid-template-columns = minmax(0, 1fr)
+            gap = 0.45rem
+
+        .arch-arrow:
+            transform = rotate(90deg)
+            line-height = 1
+
+        .arch-stack-grid:
+            grid-template-columns = minmax(0, 1fr)
+
         .content-area:
             width = 100%
             padding = 1.5rem
+
+        .app-layout[data-route="home"] .content-area:
+            padding = 0
 
         .page:
             padding = 0
@@ -2582,6 +3123,41 @@ responsive:
 
         .developer-nav:
             display = none
+
+        .starfield-veil:
+            height = 66vh
+            min-height = 420px
+            max-height = 540px
+
+        .content-area .veil-wordmark:
+            font-size = clamp(2.1rem, 10.5vw, 3.4rem)
+            letter-spacing = 0.14em
+            padding-left = 0.14em
+
+        .veil-eyebrow:
+            font-size = 0.66rem
+            letter-spacing = 0.14em
+
+        .veil-actions > a:
+            flex = 1 1 auto
+            text-align = center
+
+        .starfield-veil-footer:
+            justify-content = center
+            font-size = 0.68rem
+
+        .veil-scroll-hint:
+            display = none
+
+        .arch-pillars:
+            grid-template-columns = minmax(0, 1fr)
+
+        .arch-stack-item:
+            flex-direction = column
+            gap = 0.25rem
+
+        .arch-stack-item span:
+            text-align = left
 
         .built-with-tag:
             padding = 0.55rem 0.7rem

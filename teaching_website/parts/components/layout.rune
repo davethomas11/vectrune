@@ -8,7 +8,7 @@ state:
     activePage = "home"
     activeSection = ""
 view:
-    div .app-layout:
+    div .app-layout data-route="{activePage}":
         a .skip-link href=#content "%i18n.Nav.skip%"
         DevBanner
         TeachingHeader
@@ -80,6 +80,7 @@ view:
                     "learn/sound" -> LearnSound
                     "experimental"    -> ExperimentalGuide
                     "documents"       -> DocumentSyntaxPage
+                    "vect"            -> VectPage
                     "localization"    -> LocalizationPage
                     "rest"            -> RestOverviewPage
                     "static"          -> StaticOverviewPage

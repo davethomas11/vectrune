@@ -12,9 +12,11 @@ view:
 @Component/TeachingHeader
 view:
     header .site-header data-mobile-menu=false:
-        a .brand href="{i18n.Common.base_path}" data-route-link=true click="navigate('home')" aria-label="%i18n.Header.home_label%":
-            img .brand-logo src=/assets/rune-logo-small.png width=44 height=44 alt="" decoding=async
-            strong .brand-name "%i18n.Common.app_name%"
+        div .header-brand-slot:
+            a .brand href="{i18n.Common.base_path}" data-route-link=true click="navigate('home')" aria-label="%i18n.Header.home_label%":
+                img .brand-logo src=/assets/rune-logo-small.png width=44 height=44 alt="" decoding=async
+                strong .brand-name "%i18n.Common.app_name%"
+            a .header-version-pill href="{i18n.Common.base_path}releases" data-route-link=true click="navigate('releases')" "v{release_info.version}"
         button .navigation-toggle type=button aria-expanded=false aria-controls=site-navigation:
             span .menu-icon aria-hidden=true
             span .menu-label "%i18n.SiteMenu.menu%"
@@ -28,6 +30,7 @@ view:
                             a .nav-link href="{i18n.Common.base_path}learn" data-route-link=true aria-current="{activePage == 'learn' ? 'page' : 'false'}" click="navigate('learn')" "%i18n.LearnPaths.title%"
                             a .nav-link href="{i18n.Common.base_path}#quickstart" data-route-link=true aria-current="{activePage == 'home' and activeSection == 'quickstart' ? 'location' : 'false'}" click="navigateSection('quickstart')" "%i18n.Header.nav_quickstart%"
                             a .nav-link href="{i18n.Common.base_path}documents" data-route-link=true aria-current="{activePage == 'documents' ? 'page' : 'false'}" click="navigate('documents')" "%i18n.DocumentSyntax.nav%"
+                            a .nav-link href="{i18n.Common.base_path}vect" data-route-link=true aria-current="{activePage == 'vect' ? 'page' : 'false'}" click="navigate('vect')" "%i18n.VectPage.nav%"
                             details .nav-disclosure name=learn-groups data-preserve-open=true:
                                 summary "%i18n.LearnPaths.more_foundations%"
                                 div .nav-disclosure-links:
@@ -151,8 +154,6 @@ view:
                         div .nav-group:
                             h3 "%i18n.Examples.lab_eyebrow%"
                             a .nav-link href="{i18n.Common.base_path}examples" data-route-link=true aria-current="{activePage == 'examples' ? 'page' : 'false'}" click="openExample('app')" "%i18n.Examples.lab_title%"
-            div .mobile-feedback-nav:
-                FeedbackTrigger label="{i18n.Feedback.send_link}"
         div .header-actions:
             div .mobile-header-feedback:
                 FeedbackIconTrigger label="{i18n.Feedback.send_link}"

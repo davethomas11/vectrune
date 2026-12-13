@@ -1,59 +1,65 @@
 @Component/HomeContent
 view:
-    div .page:
+    div .home-veil-page:
         HeroSection
-        section .home-showcase:
-            div .section-heading:
-                h2 "%i18n.SiteMenu.showcase_title%"
-                p "%i18n.SiteMenu.showcase_description%"
-            div .home-showcase-grid:
-                a .showcase-tile href="{i18n.Common.base_path}glowtide-aquarium" data-route-link=true click="navigate('glowtide-aquarium')":
-                    img src=/assets/glowtide-aquarium-cover.png width=640 height=400 alt="" decoding=async loading=lazy
-                    strong "%i18n.GlowtideAquarium.play%"
-                a .showcase-tile href="{i18n.Common.base_path}neon-circuit" data-route-link=true click="navigate('neon-circuit')":
-                    img src=/assets/neon-circuit-cover.png width=640 height=400 alt="" decoding=async loading=lazy
-                    strong "%i18n.NeonCircuit.play%"
-                a .showcase-tile href="{i18n.Common.base_path}dog-walker" data-route-link=true click="navigate('dog-walker')":
-                    img src=/assets/dog-walker-cover.png width=640 height=400 alt="" decoding=async loading=lazy
-                    strong "%i18n.DogWalker.play%"
-                a .showcase-tile href="{i18n.Common.base_path}marble-run" data-route-link=true click="navigate('marble-run')":
-                    img src=/assets/marble-run-cover.png width=640 height=400 alt="" decoding=async loading=lazy
-                    strong "%i18n.MarbleRun.play%"
-        section .home-studios aria-label="%i18n.SiteMenu.studios_title%":
-            div .section-heading:
-                h2 "%i18n.SiteMenu.studios_title%"
-                p "%i18n.SiteMenu.studios_description%"
-            div .home-studios-grid:
-                a .studio-feature-card .featured href="{i18n.Common.base_path}api-studio" data-route-link=true click="navigate('api-studio')":
-                    span .studio-card-tag "%i18n.SiteMenu.studio_api_tag%"
-                    h3 "%i18n.SiteMenu.studio_api_title%"
-                    p "%i18n.SiteMenu.studio_api_desc%"
-                    span .studio-card-cta "%i18n.SiteMenu.studio_api_cta%"
-                a .studio-feature-card href="{i18n.Common.base_path}model-studio" data-route-link=true click="navigate('model-studio')":
-                    span .studio-card-tag "%i18n.SiteMenu.studio_model_tag%"
-                    h3 "%i18n.SiteMenu.studio_model_title%"
-                    p "%i18n.SiteMenu.studio_model_desc%"
-                    span .studio-card-cta "%i18n.SiteMenu.studio_model_cta%"
-                a .studio-feature-card href="{i18n.Common.base_path}studio" data-route-link=true click="navigate('studio')":
-                    span .studio-card-tag "%i18n.SiteMenu.studio_music_tag%"
-                    h3 "%i18n.SiteMenu.studio_music_title%"
-                    p "%i18n.SiteMenu.studio_music_desc%"
-                    span .studio-card-cta "%i18n.SiteMenu.studio_music_cta%"
-                a .studio-feature-card href="{i18n.Common.base_path}voice-modeler" data-route-link=true click="navigate('voice-modeler')":
-                    span .studio-card-tag "@Voice"
-                    h3 "%i18n.VoiceModeler.title%"
-                    p "%i18n.VoiceModeler.description%"
-                    span .studio-card-cta "%i18n.VoiceModeler.standalone% →"
-        QuickstartSection
-        SandboxSection code="{raw ../../../examples/beginner/app.rune}"
-        section .card .developer-callout:
-            div .developer-callout-copy:
-                p .eyebrow "%i18n.Developer.group%"
-                h2 "%i18n.Developer.badge%"
-                p "%i18n.Developer.start_intro%"
-            a .secondary-cta href="{i18n.Common.base_path}developer" data-route-link=true click="navigate('developer')" "%i18n.Developer.start%"
-        LanguageTourSection
-        WalkthroughSection
-        ExamplesSection
-        WhatsNextSection
-        LearnNext route=learn label="{i18n.LearnPaths.title}"
+        div .home-white-sheet:
+            div .page .home-sheet-inner:
+                ArchitectureSection
+                section .home-studios aria-label="%i18n.SiteMenu.studios_title%":
+                    div .section-heading:
+                        h2 "%i18n.SiteMenu.studios_title%"
+                        p "%i18n.SiteMenu.studios_description%"
+                    div .home-studios-grid:
+                        a .studio-feature-card .featured href="{i18n.Common.base_path}api-studio" data-route-link=true click="navigate('api-studio')":
+                            span .studio-card-tag "%i18n.SiteMenu.studio_api_tag%"
+                            h3 "%i18n.SiteMenu.studio_api_title%"
+                            p "%i18n.SiteMenu.studio_api_desc%"
+                            span .studio-card-cta "%i18n.SiteMenu.studio_api_cta%"
+                        a .studio-feature-card href="{i18n.Common.base_path}model-studio" data-route-link=true click="navigate('model-studio')":
+                            span .studio-card-tag "%i18n.SiteMenu.studio_model_tag%"
+                            h3 "%i18n.SiteMenu.studio_model_title%"
+                            p "%i18n.SiteMenu.studio_model_desc%"
+                            span .studio-card-cta "%i18n.SiteMenu.studio_model_cta%"
+                        a .studio-feature-card href="{i18n.Common.base_path}studio" data-route-link=true click="navigate('studio')":
+                            span .studio-card-tag "%i18n.SiteMenu.studio_music_tag%"
+                            h3 "%i18n.SiteMenu.studio_music_title%"
+                            p "%i18n.SiteMenu.studio_music_desc%"
+                            span .studio-card-cta "%i18n.SiteMenu.studio_music_cta%"
+                        a .studio-feature-card href="{i18n.Common.base_path}voice-modeler" data-route-link=true click="navigate('voice-modeler')":
+                            span .studio-card-tag "@Voice"
+                            h3 "%i18n.VoiceModeler.title%"
+                            p "%i18n.VoiceModeler.description%"
+                            span .studio-card-cta "%i18n.VoiceModeler.standalone% →"
+                section .home-showcase:
+                    div .section-heading:
+                        h2 "%i18n.SiteMenu.showcase_title%"
+                        p "%i18n.SiteMenu.showcase_description%"
+                    div .home-showcase-grid:
+                        a .showcase-tile href="{i18n.Common.base_path}glowtide-aquarium" data-route-link=true click="navigate('glowtide-aquarium')":
+                            img src=/assets/glowtide-aquarium-cover.png width=640 height=400 alt="" decoding=async loading=lazy
+                            strong "%i18n.GlowtideAquarium.play%"
+                        a .showcase-tile href="{i18n.Common.base_path}neon-circuit" data-route-link=true click="navigate('neon-circuit')":
+                            img src=/assets/neon-circuit-cover.png width=640 height=400 alt="" decoding=async loading=lazy
+                            strong "%i18n.NeonCircuit.play%"
+                        a .showcase-tile href="{i18n.Common.base_path}dog-walker" data-route-link=true click="navigate('dog-walker')":
+                            img src=/assets/dog-walker-cover.png width=640 height=400 alt="" decoding=async loading=lazy
+                            strong "%i18n.DogWalker.play%"
+                        a .showcase-tile href="{i18n.Common.base_path}marble-run" data-route-link=true click="navigate('marble-run')":
+                            img src=/assets/marble-run-cover.png width=640 height=400 alt="" decoding=async loading=lazy
+                            strong "%i18n.MarbleRun.play%"
+                QuickstartSection
+                SandboxSection code="{raw ../../../examples/beginner/app.rune}"
+                section .card .developer-callout:
+                    div .developer-callout-copy:
+                        p .eyebrow "%i18n.Developer.group%"
+                        h2 "%i18n.Developer.badge%"
+                        p "%i18n.Developer.start_intro%"
+                        div .developer-callout-links:
+                            a .content-link href="{i18n.Common.base_path}artifacts/authoring/native/" "%i18n.Artifacts.abi_title% →"
+                            a .content-link href="{i18n.Common.base_path}artifacts/authoring/rune/" "%i18n.Artifacts.scaffold_title% →"
+                    a .secondary-cta href="{i18n.Common.base_path}developer" data-route-link=true click="navigate('developer')" "%i18n.Developer.start%"
+                LanguageTourSection
+                WalkthroughSection
+                ExamplesSection
+                WhatsNextSection
+                LearnNext route=learn label="{i18n.LearnPaths.title}"

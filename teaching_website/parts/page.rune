@@ -19,11 +19,12 @@ view:
         TeachingFooter
         BuiltWithTag
         SiteFeedback
-        script src="/assets/site-navigation.js?v=12"
+        script src="/assets/site-navigation.js?v=13"
         script src="/assets/command-copy.js?v=1"
         script src="/assets/source-explorer.js?v=1"
         script src="/assets/game-embeds.js?v=5"
         script src="/assets/game-previews.js?v=1"
-        script src="/assets/syntax-highlight.js?v=10"
+        script src="/assets/syntax-highlight.js?v=11"
         script src="/assets/sandbox.js?v=15"
         script src="/assets/builtin-reference.js?v=8"
+        script src="/assets/starfield-veil.js?v=2"

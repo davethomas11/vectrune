@@ -13,6 +13,11 @@ title = %i18n.LearnPaths.title% — Vectrune
 description = %i18n.LearnPaths.intro%
 image = /assets/rune-logo.png
 
+@SEO/vect
+title = %i18n.VectPage.title% — Vectrune
+description = %i18n.VectPage.intro%
+image = /assets/rune-logo.png
+
 @SEO/game-engines
 title = %i18n.LearnPaths.engines_title% — Vectrune
 description = %i18n.LearnPaths.engines_intro%
