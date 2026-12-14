@@ -101,29 +101,57 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
     unlockAudio();
   };
   const surfaceElement = () => canvas.closest<HTMLElement>('.stage') || canvas;
-  const isExpanded = () => !!document.fullscreenElement || surfaceElement().classList.contains('rune-sprite2d-expanded');
+  const docFs = document as Document & {
+    webkitFullscreenElement?: Element;
+    webkitExitFullscreen?: () => Promise<void> | void;
+  };
+  const notifyParent = (value: boolean) => {
+    if (window.parent !== window) window.parent.postMessage({ type: 'toggle_fullscreen', is_fullscreen: value }, '*');
+  };
+  const setExpanded = (surface: HTMLElement, value: boolean) => {
+    const had = !!surface.classList?.contains('rune-sprite2d-expanded');
+    surface.classList?.toggle('rune-sprite2d-expanded', value);
+    document.documentElement?.classList?.toggle('rune-sprite2d-expanded-page', value);
+    if (had !== value) notifyParent(value);
+    resize();
+    if (value) requestAnimationFrame(resize);
+  };
+  const isExpanded = () => !!(docFs.fullscreenElement || docFs.webkitFullscreenElement) || !!surfaceElement().classList?.contains('rune-sprite2d-expanded');
   const fullscreen = () => {
     unlockAudio();
-    const surface = surfaceElement();
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
+    const surface = surfaceElement() as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+    if (docFs.fullscreenElement) {
+      docFs.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    if (docFs.webkitFullscreenElement) {
+      Promise.resolve(docFs.webkitExitFullscreen?.()).catch(() => {});
       return;
     }
     if (surface.classList.contains('rune-sprite2d-expanded')) {
-      surface.classList.remove('rune-sprite2d-expanded');
-      resize();
+      setExpanded(surface, false);
       return;
     }
     if (surface.requestFullscreen) {
       surface.requestFullscreen().catch(() => {
-        surface.classList.add('rune-sprite2d-expanded');
-        resize();
+        setExpanded(surface, true);
+      });
+    } else if (surface.webkitRequestFullscreen) {
+      Promise.resolve(surface.webkitRequestFullscreen()).catch(() => {
+        setExpanded(surface, true);
       });
     } else {
-      surface.classList.add('rune-sprite2d-expanded');
-      resize();
+      setExpanded(surface, true);
     }
   };
+  listen(document, 'keydown', ((event: KeyboardEvent) => {
+    if (event.code !== 'Escape' || event.repeat) return;
+    const surface = surfaceElement();
+    if (!surface.classList.contains('rune-sprite2d-expanded')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setExpanded(surface, false);
+  }) as EventListener);
 
   mapped = game.controls
     ? mountControls(canvas, game.controls, {
@@ -369,6 +397,8 @@ export function mount(game: Sprite2DEngine, canvas: HTMLCanvasElement): () => vo
   frameId = requestAnimationFrame(loop);
 
   const dispose = () => {
+    const surface = surfaceElement();
+    if (surface.classList?.contains('rune-sprite2d-expanded')) setExpanded(surface, false);
     game.flushSave();
     stopped = true;
     game.paused = true;
