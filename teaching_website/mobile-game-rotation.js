@@ -18,6 +18,11 @@
   let cancelScrollPrompt = null;
   const stylesheetUrl = new URL('mobile-game-rotation.css', document.currentScript.src).href;
 
+  const isExpanded = () =>
+    surface.classList.contains('rune-pixel3d-expanded') ||
+    surface.classList.contains('rune-pixel-expanded') ||
+    surface.classList.contains('rune-sprite2d-expanded');
+
   function visible(element, viewport) {
     const rect = element.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 &&
@@ -78,7 +83,7 @@
       if (!active) return;
       cleanup();
       const afterExit = () => {
-        if (!surface.classList.contains('rune-pixel3d-expanded') &&
+        if (!isExpanded() &&
             document.fullscreenElement !== surface && document.webkitFullscreenElement !== surface) {
           observer.disconnect();
           document.removeEventListener('fullscreenchange', afterExit);
@@ -92,7 +97,7 @@
       document.addEventListener('webkitfullscreenchange', afterExit);
       fullscreen.click();
       host.setTimeout(() => {
-        if (!surface.classList.contains('rune-pixel3d-expanded') &&
+        if (!isExpanded() &&
             document.fullscreenElement !== surface && document.webkitFullscreenElement !== surface) {
           observer.disconnect();
           document.removeEventListener('fullscreenchange', afterExit);
@@ -125,7 +130,7 @@
     host.requestAnimationFrame(() => {
       if (!orientation.matches || document.hidden || host.document.hidden ||
           document.fullscreenElement || document.webkitFullscreenElement ||
-          surface.classList.contains('rune-pixel3d-expanded')) return;
+          isExpanded()) return;
       const frame = host === window ? null : window.frameElement;
       if (frame) {
         const panel = frame.closest('.example-game-panel');

@@ -118,6 +118,7 @@ describe('pixel browser mount blur and pause handling', () => {
     vi.stubGlobal('requestAnimationFrame', () => 1);
     vi.stubGlobal('cancelAnimationFrame', () => {});
     vi.stubGlobal('getComputedStyle', () => ({ paddingLeft: '0', paddingRight: '0' }));
+    vi.stubGlobal('innerHeight', 600);
     const win = Object.assign(new EventTarget(), {} as { parent?: unknown });
     win.parent = win;
     const doc = Object.assign(new EventTarget(), {
@@ -158,6 +159,64 @@ describe('pixel browser mount blur and pause handling', () => {
       engine.paused = false;
       win.dispatchEvent(new Event('blur'));
       expect(engine.paused).toBe(true);
+    } finally {
+      dispose();
+    }
+  });
+
+  it('notifies parent iframe with toggle_fullscreen when using fallback fullscreen on mobile', () => {
+    const postMessage = vi.fn();
+    const classes = new Set<string>();
+    const classList = {
+      contains: (c: string) => classes.has(c),
+      toggle: (c: string, force?: boolean) => {
+        const next = force ?? !classes.has(c);
+        if (next) classes.add(c); else classes.delete(c);
+        return next;
+      },
+    };
+    const fsButton = new EventTarget();
+    const surface = Object.assign(new EventTarget(), {
+      classList,
+      clientWidth: 320,
+      clientHeight: 200,
+    });
+    vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray, public width: number, public height: number) {} });
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('getComputedStyle', () => ({ paddingLeft: '0', paddingRight: '0' }));
+    vi.stubGlobal('innerHeight', 600);
+    const win = Object.assign(new EventTarget(), { parent: { postMessage } });
+    const doc = Object.assign(new EventTarget(), {
+      hidden: false,
+      fullscreenElement: null,
+      documentElement: { dataset: {} as Record<string, string>, classList },
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel === '[data-pixel-fullscreen]' ? [fsButton] : []),
+    });
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+
+    const canvas = Object.assign(new EventTarget(), {
+      width: 0,
+      height: 0,
+      style: {} as Record<string, string>,
+      parentElement: surface,
+      closest: (sel: string) => (sel === '.game-surface' ? surface : null),
+      focus() {},
+      getContext: () => ({ imageSmoothingEnabled: true, putImageData() {} }),
+    }) as unknown as HTMLCanvasElement;
+
+    const dispose = mount(game(), canvas);
+    try {
+      fsButton.dispatchEvent(new Event('click'));
+      expect(classes.has('rune-pixel-expanded')).toBe(true);
+      expect(postMessage).toHaveBeenLastCalledWith({ type: 'toggle_fullscreen', is_fullscreen: true }, '*');
+
+      doc.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape', repeat: false }));
+      expect(classes.has('rune-pixel-expanded')).toBe(false);
+      expect(postMessage).toHaveBeenLastCalledWith({ type: 'toggle_fullscreen', is_fullscreen: false }, '*');
     } finally {
       dispose();
     }

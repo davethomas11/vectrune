@@ -17431,30 +17431,56 @@ self.onmessage = (message) => handler.onmessage(message);
       unlockAudio();
     };
     const surfaceElement = () => canvas.closest(".game-surface") || canvas;
-    const isExpanded = () => !!document.fullscreenElement || surfaceElement().classList.contains("rune-pixel-expanded");
+    const docFs = document;
+    const notifyParent = (value) => {
+      if (window.parent !== window) window.parent.postMessage({ type: "toggle_fullscreen", is_fullscreen: value }, "*");
+    };
+    const setExpanded = (surface, value) => {
+      const had = !!surface.classList?.contains("rune-pixel-expanded");
+      surface.classList?.toggle("rune-pixel-expanded", value);
+      document.documentElement?.classList?.toggle("rune-pixel-expanded-page", value);
+      if (had !== value) notifyParent(value);
+      resize();
+      if (value) requestAnimationFrame(resize);
+    };
+    const isExpanded = () => !!(docFs.fullscreenElement || docFs.webkitFullscreenElement) || !!surfaceElement().classList?.contains("rune-pixel-expanded");
     const fullscreen = () => {
       unlockAudio();
       const surface = surfaceElement();
-      if (document.fullscreenElement) {
-        document.exitFullscreen?.().catch(() => {
+      if (docFs.fullscreenElement) {
+        docFs.exitFullscreen?.().catch(() => {
         });
         return;
       }
-      if (surface.classList.contains("rune-pixel-expanded")) {
-        surface.classList.remove("rune-pixel-expanded");
-        resize();
+      if (docFs.webkitFullscreenElement) {
+        Promise.resolve(docFs.webkitExitFullscreen?.()).catch(() => {
+        });
+        return;
+      }
+      if (surface.classList?.contains("rune-pixel-expanded")) {
+        setExpanded(surface, false);
         return;
       }
       if (surface.requestFullscreen) {
         surface.requestFullscreen().catch(() => {
-          surface.classList.add("rune-pixel-expanded");
-          resize();
+          setExpanded(surface, true);
+        });
+      } else if (surface.webkitRequestFullscreen) {
+        Promise.resolve(surface.webkitRequestFullscreen()).catch(() => {
+          setExpanded(surface, true);
         });
       } else {
-        surface.classList.add("rune-pixel-expanded");
-        resize();
+        setExpanded(surface, true);
       }
     };
+    listen(document, "keydown", ((event) => {
+      if (event.code !== "Escape" || event.repeat) return;
+      const surface = surfaceElement();
+      if (!surface.classList.contains("rune-pixel-expanded")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setExpanded(surface, false);
+    }));
     mapped = game.controls ? mountControls(canvas, game.controls, {
       state: () => game.app.state,
       playing: () => game.app.state.status === "playing",
@@ -17669,6 +17695,8 @@ self.onmessage = (message) => handler.onmessage(message);
     };
     frame(performance.now());
     const dispose = () => {
+      const surface = surfaceElement();
+      if (surface.classList?.contains("rune-pixel-expanded")) setExpanded(surface, false);
       game.flushSave();
       stopped = true;
       game.paused = true;
