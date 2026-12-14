@@ -7220,6 +7220,20 @@
       "example": "secret = $jwt_secret$"
     },
     {
+      "id": "environment-profiles",
+      "category": "environment",
+      "name": "@Environment",
+      "signature": "@Environment and @Environment/<profile>",
+      "summary": "Load a named dotenv profile and optional inline environment values before parsing a native CLI application.",
+      "sources": ["src/environment.rs", "src/main.rs"],
+      "example": "@Environment\ndev = dev.env\ndefault = dev\n\n@Environment/dev\nFEATURE_ENABLED = false",
+      "notes": [
+        "The selected file overrides profile entries and inherited environment values; --env-file bypasses all profile settings.",
+        "Profile paths are relative to the declaring file. Restart the process after editing the dotenv file.",
+        "Do not commit credentials. Substituted values may appear in generated output."
+      ]
+    },
+    {
       "id": "hook",
       "category": "declarations",
       "name": "@Hook",

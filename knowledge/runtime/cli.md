@@ -512,6 +512,8 @@ Current top-level flags include:
 - `-l`, `--log-level` — set log level
 - `--ai` — send a prompt to local AI integration
 - `--model` — select the model for `--ai`
+- `--env <PROFILE>` — select a declared `@Environment` profile for a single Rune app.
+- `--env-file <PATH>` — load a dotenv file relative to the working directory, overriding any profile. File values override the inherited process environment. See [environment variables](../language/core-language.md#environment-variables).
 - `--host <HOST>`, `--bind <HOST>` — override the listen address for server runtimes. Use `0.0.0.0` to listen on all IPv4 interfaces.
 - `--lan-invites[=<IPV4>]` — with `--bind 0.0.0.0`, print the LAN URL at startup and use it for StaticMesh links generated from `0.0.0.0` or a loopback address over HTTP. Supply an IPv4 address after `=` to override discovery. Applies to a single served Rune-Web app.
 - `-p`, `--port` — override app port for server runtimes

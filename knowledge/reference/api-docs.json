@@ -173,6 +173,13 @@
           "command": "vectrune app.rune"
         },
         {
+          "title": "Environment configuration",
+          "paragraphs": [
+            "Use --env-file dev.env to load a dotenv file before app parsing, or --env dev with an @Environment profile. An explicit file bypasses profile settings; file entries override the process environment. Never commit secrets, and do not place secrets in inline profile sections or exported documents."
+          ],
+          "command": "vectrune --env-file dev.env app.rune\nvectrune --env dev app.rune"
+        },
+        {
           "title": "4. Send requests",
           "paragraphs": [
             "The health request returns HTTP 200 and OK. The name route returns HTTP 200 with a serialized object containing name = Ada. The POST returns HTTP 201 with the submitted object. The current REST responder serves these bodies as text, including serialized JSON; do not assume an application/json response header."

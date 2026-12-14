@@ -1,0 +1,19 @@
+@Environment
+dev = dev.env
+prod = prod.env
+default = dev
+
+@Environment/dev
+GREETING = "Hello from the dev profile"
+
+@Values
+greeting = $GREETING$
+
+@App
+type = REST
+host = 127.0.0.1
+port = 3019
+
+@Route/GET /hello
+run:
+    respond 200 { greeting: greeting }

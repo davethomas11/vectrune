@@ -645,6 +645,51 @@ run:
 
 String values may reference environment variables using `$NAME$` syntax.
 This is primarily documented as a value-substitution feature for configuration-like values.
+An unset variable currently substitutes an empty string.
+
+The native CLI can load a dotenv file before parsing the app:
+
+```sh
+vectrune --env-file dev.env app.rune
+vectrune --env prod app.rune
+```
+
+Declare named profiles in the entry document or an imported Rune document:
+
+```rune
+@Environment
+dev = dev.env
+prod = prod.env
+default = dev
+
+@Environment/dev
+FEATURE_ENABLED = false
+```
+
+The selected profile's file is relative to the file containing `@Environment`;
+an explicit `--env-file` path is relative to the working directory. Without a
+flag, the `default` profile is loaded. `--env` selects another declared
+profile. `--env-file` ignores the profile declaration and inline settings,
+even when `--env` is also present. Files are required when selected. The
+optional `@Environment/<profile>` section contributes string, number, and
+boolean environment values; the selected dotenv file overrides these entries,
+and both override the inherited process environment. The process environment
+is changed only in the Vectrune process and its children.
+
+Dotenv supports comments, `export`, single and double quotes, and variable
+interpolation according to `dotenvy`. Quote values containing `$` with single
+quotes when they should remain literal. Errors fail startup without displaying
+the file contents. Loading is opt-in via a flag or an app's `@Environment`
+declaration, and does not discover `.env` files automatically. Profiles require
+a single Rune entry point; they are loaded at process startup, so restart after
+changing an environment file. `--env-file` also works with developer commands,
+including `vectrune test --env-file dev.env ...`.
+
+Do not commit credentials or put them in inline profile sections. Exclude local
+dotenv files from version control, and be aware that substituted values can
+appear in output, diagnostics, exported documents, or generated artifacts.
+The [environment example](../../examples/language/environment/app.rune) uses
+public demonstration values only.
 
 ## Authoring guidance
 

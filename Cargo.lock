@@ -4423,6 +4423,7 @@ dependencies = [
  "crossbeam-queue",
  "crossterm",
  "csv",
+ "dotenvy",
  "flate2",
  "font8x8",
  "futures",

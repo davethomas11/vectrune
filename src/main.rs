@@ -9,6 +9,7 @@ mod core;
 mod equality;
 mod crud_web_fe;
 mod execution;
+mod environment;
 mod lambda_main;
 mod memory;
 #[allow(dead_code)]
@@ -45,18 +46,26 @@ fn main() -> anyhow::Result<()> {
     run_cli()
 }
 
-#[tokio::main]
-async fn run_cli() -> anyhow::Result<()> {
-    if is_lambda_env() {
-        log(
-            LogLevel::Info,
-            "Running in AWS Lambda environment, launching Lambda runtime...",
-        );
-        launch_lambda().await?;
-        return Ok(());
+fn run_cli() -> anyhow::Result<()> {
+    let preflight = cli_command()
+        .mut_arg("port", |_| {
+            Arg::new("port")
+                .short('p')
+                .long("port")
+                .value_parser(clap::value_parser!(u16))
+        })
+        .mut_arg("host", |_| Arg::new("host").long("host").visible_alias("bind"));
+    if let Ok(matches) = preflight.try_get_matches() {
+        environment::configure(&matches)?;
     }
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run_cli_async(cli_command()))
+}
 
-    let command = Command::new("vectrune")
+fn cli_command() -> Command {
+    Command::new("vectrune")
         .version(env!("CARGO_PKG_VERSION"))
         .author("David Thomas")
         .about("Vectrune: Structured data in motion.")
@@ -71,6 +80,20 @@ async fn run_cli() -> anyhow::Result<()> {
         .subcommand(cli::tiny_rune::command())
         .subcommand(cli::vectormetal::command())
         .subcommand(Command::new("tiny-rune-plan").hide(true))
+        .arg(
+            Arg::new("env-file")
+                .long("env-file")
+                .global(true)
+                .value_name("PATH")
+                .help("Load environment variables from a file, overriding environment profiles"),
+        )
+        .arg(
+            Arg::new("env")
+                .long("env")
+                .global(true)
+                .value_name("PROFILE")
+                .help("Select an @Environment profile"),
+        )
         .arg(
             Arg::new("SCRIPT")
                 .help("Path to the .rune, .vect, or .vectrune script, directory, or '-' to read from STDIN")
@@ -427,7 +450,18 @@ async fn run_cli() -> anyhow::Result<()> {
                                 .help("Workspace root containing knowledge/, language/docs/, and documents/ai/"),
                         ),
                 ),
+        )
+}
+
+async fn run_cli_async(command: Command) -> anyhow::Result<()> {
+    if is_lambda_env() {
+        log(
+            LogLevel::Info,
+            "Running in AWS Lambda environment, launching Lambda runtime...",
         );
+        launch_lambda().await?;
+        return Ok(());
+    }
     if cli::package_tool::try_run(&command).await? {
         return Ok(());
     }
