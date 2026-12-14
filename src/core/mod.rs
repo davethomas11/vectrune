@@ -15,6 +15,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use crate::arithmetic::eval_arithmetic;
 
+const MAX_LOOP_ITERATIONS: usize = 100_000;
+
 #[cfg(not(target_arch = "wasm32"))]
 pub mod strict_steps;
 
@@ -480,7 +482,8 @@ pub async fn execute_steps_outcome(
     steps: &[Value],
     ctx: &mut Context,
 ) -> StepOutcome {
-    execute_steps_outcome_inner(state, steps, ctx)
+    let mut loop_budget = MAX_LOOP_ITERATIONS;
+    execute_steps_outcome_inner(state, steps, ctx, &mut loop_budget)
         .await
         .unwrap_or(StepOutcome::Completed)
 }
@@ -501,6 +504,7 @@ async fn execute_steps_outcome_inner(
     state: AppState,
     steps: &[Value],
     ctx: &mut Context,
+    loop_budget: &mut usize,
 ) -> Option<StepOutcome> {
     seed_values(&state.doc, ctx);
     let mut last_if_matched: Option<bool> = None;
@@ -570,7 +574,7 @@ async fn execute_steps_outcome_inner(
                     LogLevel::Debug,
                     &format!("Handling conditional block - block: {:#?}", m),
                 );
-                if let Some(resp) = handle_conditional_block(&state, m, ctx, &mut last_if_matched).await {
+                if let Some(resp) = handle_conditional_block(&state, m, ctx, &mut last_if_matched, loop_budget).await {
                     return Some(resp);
                 }
             }
@@ -919,7 +923,8 @@ pub(crate) async fn execute_steps_inner_no_fallthrough(
     steps: &[Value],
     ctx: &mut Context,
 ) -> Option<(u16, String)> {
-    execute_steps_outcome_inner(state, steps, ctx)
+    let mut loop_budget = MAX_LOOP_ITERATIONS;
+    execute_steps_outcome_inner(state, steps, ctx, &mut loop_budget)
         .await
         .and_then(StepOutcome::into_response)
 }
@@ -930,18 +935,62 @@ async fn handle_conditional_block(
     map: &HashMap<String, Value>,
     ctx: &mut Context,
     last_if_matched: &mut Option<bool>,
+    loop_budget: &mut usize,
 ) -> Option<StepOutcome> {
     if map.len() == 1 {
         let (k, v) = map.iter().next()?;
         let trimmed_k = k.trim();
-        if let Some(cond) = trimmed_k.strip_prefix("if ") {
+        if let Some(header) = trimmed_k.strip_prefix("for ") {
+            *last_if_matched = None;
+            let Some((bindings, collection)) = header.split_once(" in ") else {
+                return Some(StepOutcome::Failed("invalid for loop: expected `for item in collection`".into()));
+            };
+            let names: Vec<_> = bindings.split(',').map(str::trim).collect();
+            if names.is_empty() || names.len() > 2 || names.iter().any(|name| !is_identifier(name))
+                || names.len() == 2 && names[0] == names[1]
+                || names.iter().any(|name| is_value_name(&state.doc, name))
+            {
+                return Some(StepOutcome::Failed("invalid for loop bindings".into()));
+            }
+            let Value::List(nested) = v else {
+                return Some(StepOutcome::Failed("invalid for loop body".into()));
+            };
+            let collection = collection.trim();
+            let resolved = resolve_path(ctx, collection, None)
+                .or_else(|| crate::object_syntax::evaluate(collection, &|name| resolve_path(ctx, name, None)).ok());
+            let Some(JsonValue::Array(items)) = resolved else {
+                return Some(StepOutcome::Failed("for loop requires an array".into()));
+            };
+            for (index, item) in items.into_iter().enumerate() {
+                if *loop_budget == 0 {
+                    return Some(StepOutcome::Failed("for loop iteration limit exceeded".into()));
+                }
+                *loop_budget -= 1;
+                let mut child = ctx.clone();
+                child.insert(names[0].to_owned(), item);
+                if let Some(index_name) = names.get(1) {
+                    child.insert((*index_name).to_owned(), JsonValue::from(index));
+                }
+                let outcome = execute_steps_outcome_inner(state.clone(), nested, &mut child, loop_budget).await;
+                for (name, value) in ctx.iter_mut() {
+                    if !names.contains(&name.as_str()) {
+                        if let Some(updated) = child.remove(name) {
+                            *value = updated;
+                        }
+                    }
+                }
+                if outcome.is_some() {
+                    return outcome;
+                }
+            }
+        } else if let Some(cond) = trimmed_k.strip_prefix("if ") {
             if let Value::List(nested) = v {
                 let matched = eval_condition(ctx, cond, None);
                 *last_if_matched = Some(matched);
                 if matched {
                     // Execute nested steps; only propagate if it was an explicit respond/error,
                     // not the implicit end-of-block fallthrough from resolve_last_response.
-                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx).await {
+                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await {
                         return Some(resp);
                     }
                 }
@@ -955,7 +1004,7 @@ async fn handle_conditional_block(
                     let matched = eval_condition(ctx, cond, None);
                     if matched {
                         *last_if_matched = Some(true);
-                        if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx).await {
+                        if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await {
                             return Some(resp);
                         }
                     }
@@ -965,7 +1014,7 @@ async fn handle_conditional_block(
             if let Value::List(nested) = v {
                 if *last_if_matched == Some(false) {
                     *last_if_matched = Some(true);
-                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx).await {
+                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await {
                         return Some(resp);
                     }
                 }
@@ -1023,7 +1072,7 @@ async fn handle_conditional_block(
                 };
 
                 if matched {
-                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), steps, ctx).await {
+                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), steps, ctx, loop_budget).await {
                         return Some(resp);
                     }
                     break;

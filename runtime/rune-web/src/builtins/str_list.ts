@@ -3,6 +3,7 @@ import { evaluateExpression } from "../expression";
 import { assignPath } from "../statement";
 import { buildScope } from "../scope";
 import type { BuiltinCommand, CommandResult } from "./command";
+import { listMap } from "../../../shared/list_map";
 
 function splitAs(rest: string): [string, string | undefined] {
   const match = rest.match(/^(.*?)\s+as\s+([A-Za-z_][\w.[\]]*)$/);
@@ -176,6 +177,19 @@ export const listSliceCommand: BuiltinCommand = {
     const end = args[2] !== undefined ? Number(evaluateExpression(args[2], scope)) : undefined;
     const result = Array.isArray(list) ? list.slice(start, end) : [];
     return finish(result, target, locals);
+  },
+};
+
+export const listMapCommand: BuiltinCommand = {
+  prefix: ["list.map"],
+  signature: "list.map <array> <field-path> [as <var>]",
+  description: "Return an array of values selected by a dotted field path",
+  handler(statement: string, locals: any): CommandResult {
+    const [expr, target] = splitAs(statement.slice("list.map".length));
+    const args = splitArgs(expr);
+    if (args.length !== 2) throw new Error("list.map requires an array and a dotted field path");
+    const scope = buildScope(locals);
+    return finish(listMap(evaluateExpression(args[0], scope), evaluateExpression(args[1], scope)), target, locals);
   },
 };
 

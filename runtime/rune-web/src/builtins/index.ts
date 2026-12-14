@@ -38,6 +38,7 @@ import {
   strJoinCommand,
   listSortByCommand,
   listSliceCommand,
+  listMapCommand,
   toJsonCommand,
 } from "./str_list";
 
@@ -86,6 +87,7 @@ registerCommand(strSplitCommand);
 registerCommand(strJoinCommand);
 registerCommand(listSortByCommand);
 registerCommand(listSliceCommand);
+registerCommand(listMapCommand);
 registerCommand(toJsonCommand);
 
 /**

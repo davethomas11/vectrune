@@ -35,4 +35,24 @@ describe("str.*, list.*, and to-json Rune-Web builtins", () => {
     expect(JSON.parse(encoded)).toHaveLength(2);
     expect(readPath(locals, "jsonText")).toBe(encoded);
   });
+
+  it("maps nested fields without changing the source and rejects invalid paths", () => {
+    const locals = createLocals();
+    locals.items = [{ Item: { ItemID: "a" } }, { Item: { ItemID: null } }];
+    expect(runBuiltin('list.map items "Item.ItemID" as mapped', locals)).toEqual(["a", null]);
+    expect(locals.items[0].Item.ItemID).toBe("a");
+    locals.mapped = "unchanged";
+    for (const command of [
+      'list.map items "Item.missing" as mapped',
+      'list.map items "Item..ItemID" as mapped',
+      'list.map missing "Item.ItemID" as mapped',
+      'list.map items as mapped',
+      'list.map items "Item.ItemID" extra as mapped',
+    ]) {
+      expect(() => runBuiltin(command, locals)).toThrow("list.map");
+      expect(locals.mapped).toBe("unchanged");
+    }
+    locals.items = [];
+    expect(runBuiltin('list.map items "Item.ItemID" as mapped', locals)).toEqual([]);
+  });
 });

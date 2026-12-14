@@ -237,6 +237,35 @@ Current behavior:
 - the block `for` form compiles to the same loop AST/runtime behavior as the inline `<- ... in ...` form
 - loop collections are currently array-oriented in server rendering and browser runtime generation
 
+### Backend `run:` loops
+
+Backend `run:` blocks support the same item and optional zero-based index
+syntax:
+
+```rune
+result = []
+for line, index in order.lines:
+    mapped = { sku: line.sku, position: index }
+    append result mapped
+```
+
+Bindings are scoped to each iteration; initialize an accumulator before the
+loop to retain changes. Nested loops and responses from within loops are
+supported. A binding cannot shadow an `@Values` name. Unlike Rune-Web's action
+runtime, a missing or non-array collection fails the backend operation instead
+of silently skipping it. Each execution is limited to 100,000 iterations across
+all nested loops. The collection is evaluated once when the loop starts.
+These blocks use the shared backend step interpreter; experimental strict
+background jobs do not support nested blocks.
+
+For field projection without a loop, `ids = list.map orderLines "Item.ItemID"`
+returns a new array in input order. The second argument is a dot-separated
+string of object keys; array indices and expressions are not supported. An
+empty input produces an empty array, and existing null values are preserved.
+Non-arrays, invalid paths, and missing fields fail the operation without
+assigning a partial result. `list.map` is available in native execution,
+Rune-Web, and Rune-Emulator.
+
 ## Rune-Web localization
 
 Define translations in `@I18N/<locale>` sections with matching groups and keys:

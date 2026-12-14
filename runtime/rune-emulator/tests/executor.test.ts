@@ -42,6 +42,35 @@ function makeCtx(body?: string, pathParams?: Record<string, string>) {
   );
 }
 
+describe('list.map', () => {
+  it('maps nested fields through a REST route', () => {
+    const app = createApp(parse(`#!RUNE
+@App
+type = REST
+@Route/POST /map
+run:
+    data = parse-json
+    ids = list.map data.items "Item.ItemID"
+    respond 200 { ids: ids }
+`));
+    const response = app.request({
+      method: 'POST', path: '/map',
+      body: JSON.stringify({ items: [{ Item: { ItemID: "a" } }, { Item: { ItemID: null } }] }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ids: ['a', null] });
+  });
+
+  it('rejects missing fields without updating the target', () => {
+    const ctx = makeCtx();
+    ctx.state.items = [{ Item: {} }];
+    ctx.state.ids = 'unchanged';
+    const steps: RunStep[] = [{ kind: 'assignment', lhs: 'ids', rhs: 'list.map items "Item.ItemID"' }];
+    expect(() => executeSteps(steps, ctx)).toThrow('list.map');
+    expect(ctx.state.ids).toBe('unchanged');
+  });
+});
+
 // ---------------------------------------------------------------------------
 // log builtin
 // ---------------------------------------------------------------------------

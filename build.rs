@@ -15,6 +15,7 @@ fn main() {
     let runtime_dir = Path::new(&manifest_dir).join("runtime").join("rune-web");
 
     println!("cargo:rerun-if-changed=runtime/rune-web/src");
+    println!("cargo:rerun-if-changed=runtime/shared");
     println!("cargo:rerun-if-changed=runtime/rune-web/vendor/staticmesh");
     println!("cargo:rerun-if-changed=runtime/rune-web/package.json");
     println!("cargo:rerun-if-changed=runtime/rune-web/build.mjs");
