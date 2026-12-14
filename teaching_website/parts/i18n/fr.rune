@@ -230,7 +230,7 @@ Hero {
 }
 Architecture {
     eyebrow = "Qu'est-ce que Vectrune"
-    headline = "Un langage .rune lisible — des API typées aux mondes interactifs."
+    headline = "Un langage de programmation compilé et scriptable, avec un runtime conçu pour grandir."
     lead = "Plutôt que d'assembler des frameworks séparés pour les schémas, les routes, l'authentification, l'UI réactive et les moteurs temps réel, Vectrune compile les fichiers .rune dans un seul runtime typé."
     pillar_binary_title = "Cœur Rust"
     pillar_binary_desc = "CLI unique et runtime natif avec vérification statique"
