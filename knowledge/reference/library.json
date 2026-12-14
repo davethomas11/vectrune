@@ -2244,6 +2244,26 @@
       "fields": []
     },
     {
+      "id": "list-map",
+      "category": "native",
+      "name": "list.map",
+      "signature": "result = list.map <array> <field-path>",
+      "summary": "Select a dotted object field from every array element.",
+      "sources": [
+        "src/builtins/builtin/str_list.rs"
+      ],
+      "returns": "A new array of selected values in input order, including null values.",
+      "errors": "Fails if the input is not an array, the path is invalid, or any element lacks the path.",
+      "example": "itemIds = list.map orderLines \"Item.ItemID\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "The field path is a dot-separated string of object keys; array indexing and expressions are not supported.",
+        "Also available in Rune-Web and Rune-Emulator."
+      ],
+      "fields": []
+    },
+    {
       "id": "list-slice",
       "category": "native",
       "name": "list.slice",

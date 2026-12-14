@@ -6,6 +6,7 @@ import { summarize, SUMMARIZE_USAGE } from './summarize';
 import type { RequestContext } from './context';
 import { buildScopeFromContext } from './context';
 import { evaluateExpression, resolvePath, splitPathSegments, tryParseLiteral, valueToString } from './evaluate';
+import { listMap } from '../../../shared/list_map';
 
 // Sentinel returned when a builtin calls respond (halts execution)
 export const RESPONDED = Symbol('RESPONDED');
@@ -442,6 +443,12 @@ export function executeBuiltin(
     if (assignTarget) ctx.state[assignTarget] = result;
     return result;
   }
+  if (name === "list.map") {
+    if (args.length !== 2) throw new Error("list.map requires an array and a dotted field path");
+    const result = listMap(evaluateExpression(args[0], scope), evaluateExpression(args[1], scope));
+    if (assignTarget) ctx.state[assignTarget] = result;
+    return result;
+  }
   if (name === "uuid.v4" || name === "uuid") {
     const result = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
       const r = Math.random() * 16 | 0;
@@ -498,7 +505,7 @@ const KNOWN_BUILTINS = new Set([
   'delete',
   'stop', 'to-number', 'to-string', 'to-bool', 'to-json', 'uuid.v4', 'uuid', 'now', 'summarize',
   'str.lower', 'str.trim', 'str.contains', 'str.split', 'str.join',
-  'list.sort-by', 'list.slice',
+  'list.sort-by', 'list.slice', 'list.map',
 ]);
 
 export function isBuiltin(name: string): boolean {

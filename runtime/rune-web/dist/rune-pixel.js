@@ -4160,7 +4160,8 @@ var __RunePixelRuntime = (() => {
     "str.split",
     "str.join",
     "list.sort-by",
-    "list.slice"
+    "list.slice",
+    "list.map"
   ]);
   function parseRunSteps(lines, baseIndent) {
     const steps = [];
@@ -5192,6 +5193,26 @@ var __RunePixelRuntime = (() => {
     });
   }
 
+  // ../shared/list_map.ts
+  function listMap(list, path) {
+    if (!Array.isArray(list)) throw new Error("list.map requires an array");
+    if (typeof path !== "string" || path.split(".").some((part) => !part || /\s/.test(part))) {
+      throw new Error("list.map requires a dotted field path");
+    }
+    const segments = path.split(".");
+    return Array.from(list, (item, index2) => {
+      let current = item;
+      for (const segment of segments) {
+        if (current === null || typeof current !== "object" || Array.isArray(current) || !Object.prototype.hasOwnProperty.call(current, segment)) {
+          throw new Error(`list.map: missing field at index ${index2}`);
+        }
+        current = current[segment];
+        if (current === void 0) throw new Error(`list.map: missing field at index ${index2}`);
+      }
+      return current;
+    });
+  }
+
   // ../rune-emulator/src/engine/builtins.ts
   var RESPONDED = /* @__PURE__ */ Symbol("RESPONDED");
   function expandPlaceholders(template, scope) {
@@ -5510,6 +5531,12 @@ var __RunePixelRuntime = (() => {
       if (assignTarget) ctx2.state[assignTarget] = result;
       return result;
     }
+    if (name2 === "list.map") {
+      if (args.length !== 2) throw new Error("list.map requires an array and a dotted field path");
+      const result = listMap(evaluateExpression(args[0], scope), evaluateExpression(args[1], scope));
+      if (assignTarget) ctx2.state[assignTarget] = result;
+      return result;
+    }
     if (name2 === "uuid.v4" || name2 === "uuid") {
       const result = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
         const r = Math.random() * 16 | 0;
@@ -5583,7 +5610,8 @@ var __RunePixelRuntime = (() => {
     "str.split",
     "str.join",
     "list.sort-by",
-    "list.slice"
+    "list.slice",
+    "list.map"
   ]);
   function isBuiltin(name2) {
     return KNOWN_BUILTINS.has(name2);
@@ -13128,6 +13156,18 @@ self.onmessage = (message) => handler.onmessage(message);
       return finish(result, target, locals);
     }
   };
+  var listMapCommand = {
+    prefix: ["list.map"],
+    signature: "list.map <array> <field-path> [as <var>]",
+    description: "Return an array of values selected by a dotted field path",
+    handler(statement, locals) {
+      const [expr, target] = splitAs(statement.slice("list.map".length));
+      const args = splitArgs(expr);
+      if (args.length !== 2) throw new Error("list.map requires an array and a dotted field path");
+      const scope = buildScope(locals);
+      return finish(listMap(evaluateExpression2(args[0], scope), evaluateExpression2(args[1], scope)), target, locals);
+    }
+  };
   var toJsonCommand = {
     prefix: ["to-json"],
     signature: "to-json <expr> [as <var>]",
@@ -13187,6 +13227,7 @@ self.onmessage = (message) => handler.onmessage(message);
   registerCommand(strJoinCommand);
   registerCommand(listSortByCommand);
   registerCommand(listSliceCommand);
+  registerCommand(listMapCommand);
   registerCommand(toJsonCommand);
   function handleWhen(statement, locals) {
     const whenIndex = statement.lastIndexOf(" when ");

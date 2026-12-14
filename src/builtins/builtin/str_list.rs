@@ -242,6 +242,38 @@ pub fn builtin_list_slice(
     store(JsonValue::Array(sliced), assign_to, ctx)
 }
 
+pub fn builtin_list_map(
+    args: &[String],
+    assign_to: Option<&str>,
+    ctx: &mut Context,
+) -> BuiltinResult {
+    if args.len() != 2 {
+        return BuiltinResult::Error("list.map requires an array and a dotted field path".into());
+    }
+    let JsonValue::Array(items) = resolve_value(&args[0], ctx) else {
+        return BuiltinResult::Error("list.map requires an array".into());
+    };
+    let JsonValue::String(path) = resolve_value(&args[1], ctx) else {
+        return BuiltinResult::Error("list.map requires a dotted field path".into());
+    };
+    let segments: Vec<_> = path.split('.').collect();
+    if segments.iter().any(|segment| segment.is_empty() || segment.chars().any(char::is_whitespace)) {
+        return BuiltinResult::Error("list.map requires a dotted field path".into());
+    }
+    let mut result = Vec::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        let mut current = item;
+        for segment in &segments {
+            let Some(value) = current.as_object().and_then(|object| object.get(*segment)) else {
+                return BuiltinResult::Error(format!("list.map: missing field at index {index}"));
+            };
+            current = value;
+        }
+        result.push(current.clone());
+    }
+    store(JsonValue::Array(result), assign_to, ctx)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -283,5 +315,31 @@ mod tests {
 
         builtin_to_json(&["words".into()], Some("encoded"), &mut ctx);
         assert_eq!(ctx["encoded"], json!("[\"hello\",\"world\"]"));
+    }
+
+    #[test]
+    fn list_map_preserves_order_and_nulls_and_fails_atomically() {
+        let mut ctx = Context::from([
+            ("items".into(), json!([{"Item": {"ItemID": "a"}}, {"Item": {"ItemID": null}}])),
+            ("result".into(), json!("unchanged")),
+        ]);
+        assert!(matches!(builtin_list_map(&["items".into(), "\"Item.ItemID\"".into()], Some("result"), &mut ctx), BuiltinResult::Ok));
+        assert_eq!(ctx["result"], json!(["a", null]));
+        assert_eq!(ctx["items"][0]["Item"]["ItemID"], json!("a"));
+        ctx.insert("result".into(), json!("unchanged"));
+        for args in [
+            vec!["items", "\"Item.missing\""],
+            vec!["items", "\"Item..ItemID\""],
+            vec!["missing", "\"Item.ItemID\""],
+            vec!["items"],
+            vec!["items", "\"Item.ItemID\"", "extra"],
+        ] {
+            let args = args.into_iter().map(str::to_string).collect::<Vec<_>>();
+            assert!(matches!(builtin_list_map(&args, Some("result"), &mut ctx), BuiltinResult::Error(_)));
+            assert_eq!(ctx["result"], json!("unchanged"));
+        }
+        ctx.insert("empty".into(), json!([]));
+        assert!(matches!(builtin_list_map(&["empty".into(), "\"Item.ItemID\"".into()], Some("result"), &mut ctx), BuiltinResult::Ok));
+        assert_eq!(ctx["result"], json!([]));
     }
 }

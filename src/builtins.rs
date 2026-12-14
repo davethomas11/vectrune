@@ -81,7 +81,7 @@ pub fn is_builtin(name: &str) -> bool {
         "del-memory", "memory.del", "memory.push", "memory.cas", "append", "memory.append", "delete", "is-set",
         "return", "#",
         "to-number", "to-string", "to-bool", "to-json", "uuid.v4", "uuid", "now", "summarize", "fetch", "fetch-json",
-        "str.lower", "str.trim", "str.contains", "str.split", "str.join", "list.sort-by", "list.slice"
+        "str.lower", "str.trim", "str.contains", "str.split", "str.join", "list.sort-by", "list.slice", "list.map"
     ];
 
     core_builtins.contains(&name) || ws_builtins.contains(&name) || db_builtins.contains(&name)
@@ -594,6 +594,7 @@ pub async fn call_builtin(
         "str.join" => builtin::str_list::builtin_str_join(args, assign_to, ctx),
         "list.sort-by" => builtin::str_list::builtin_list_sort_by(args, assign_to, ctx),
         "list.slice" => builtin::str_list::builtin_list_slice(args, assign_to, ctx),
+        "list.map" => builtin::str_list::builtin_list_map(args, assign_to, ctx),
         "uuid.v4" | "uuid" => builtin_uuid_v4(args, assign_to, ctx),
         "now" => builtin_now(args, assign_to, ctx),
         "summarize" => builtin::summarize::builtin_summarize(args, ctx, assign_to),

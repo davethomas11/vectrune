@@ -32,7 +32,7 @@ const BUILTIN_NAMES = new Set([
   'ws.id', 'ws.send', 'ws.broadcast', 'broadcast-websocket',
   'stop', 'to-number', 'to-string', 'to-bool', 'to-json', 'uuid.v4', 'uuid', 'now', 'summarize',
   'str.lower', 'str.trim', 'str.contains', 'str.split', 'str.join',
-  'list.sort-by', 'list.slice',
+  'list.sort-by', 'list.slice', 'list.map',
 ]);
 
 // ---------------------------------------------------------------------------
