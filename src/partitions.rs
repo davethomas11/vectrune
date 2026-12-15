@@ -749,6 +749,7 @@ fn compile_partial_document(
         kv: page_kv,
         series: HashMap::from([("view".into(), vec![Value::String("div \"\"".into())])]),
         records: vec![],
+        mapper_config: None,
         source_file: None,
     });
 

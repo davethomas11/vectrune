@@ -481,6 +481,7 @@ pub async fn export_html(
             ]),
             series: HashMap::new(),
             records: vec![],
+            mapper_config: None,
             source_file: None,
         });
         let html = crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;

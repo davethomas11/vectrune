@@ -193,6 +193,142 @@ interpolation in markup attributes is rejected. Dynamic text is escaped, not
 treated as HTML. More complex markup should use child `@Html` nodes.
 Source: `src/rune_parser.rs`, `src/apps/rune_web/parser.rs`.
 
+## Backend object mappers
+
+Named `@Mapper` sections construct JSON objects without mutating their inputs.
+They run in standard native backend step assignments; they are not implemented
+in background jobs, Rune-Web, or the emulator. They have access only to
+`source` (or its shorthand `src`), an explicitly supplied `context` (or `ctx`),
+and declared `@Values` constants through `values`. They cannot directly access
+request variables, process environment values, or I/O.
+
+```rune
+@Schema/Tax
+name = string
+amount = number
+
+@Mapper/Defaults
+name:
+    when src.region == "US": "STATE"
+    when src.region == "CA": "BRTAX"
+    else: "VAT"
+
+@Mapper/Tax
+config {
+    output = Tax
+}
+name:
+    when source.type ?? "" in ["VAT", "GST", "STATE"]: source.type
+    else: ctx.name
+amount = src.amount
+
+@Mapper/Order
+taxes.items = map each Tax source.taxes with ctx
+
+@Route/POST /orders
+run:
+    request = parse-json body
+    defaults = map Defaults request
+    result = map Order request with defaults
+    respond 200 result
+```
+
+An optional `input = Schema` or `output = Schema` inside a `config` block applies the same required
+field, type, and nesting rules as `verify`. Schema failures are execution
+errors, not HTTP 400 responses. Fields may be JSON literals, dotted `source` or
+`context` paths, `??` fallbacks, or `map Mapper source.path [with context.path]`
+and `map each Mapper source.array [with context.path]`. `??` treats a missing
+path, null, and an empty string as absent. Mapped output paths can be dotted but
+cannot overlap. `input`, `output`, and `config` remain available as output
+field names when used as field assignments.
+`src` is interchangeable with `source`, and `ctx` with `context`, in mapper
+expressions, conditions, and nested map inputs or context arguments. Outside a
+mapper, `src` and `ctx` are ordinary context variable names, not aliases.
+
+Mapper expressions may reference constants from any `@Values` or
+`@Values/<namespace>` section, including imported sections:
+
+```rune
+@Values/tax
+taxTypes = ["GST", "VAT"]
+
+@Mapper/Tax
+name:
+    when src.type in values.taxTypes: src.type
+    else: "other"
+```
+
+`values.taxTypes` works when the name is unique across all value sections.
+For duplicate names, qualify them as `values.tax.taxTypes`; use
+`values.root.taxTypes` for an unnamed `@Values` section. `root` is reserved
+and cannot be used as a named `@Values` namespace in mapper lookups. A
+qualified namespace takes precedence over an unqualified object with the same
+name. Missing paths fail unless an explicit fallback is supplied; ambiguity
+is always an error, even with a fallback. Mapper lookups read the document's
+declared values, not variables named `values` from the request context. As with
+other `@Values`, `$NAME$` may be resolved from the environment during document
+loading; do not put secrets in values that mappings may return.
+
+`optional source.path` returns null for a missing path but preserves null and
+empty strings already present. `to-string` converts a value as the native
+`to-string` builtin does, but a missing path is an error unless made optional.
+String expressions can be joined with `+`; both operands must be strings. For
+example, `id = source.name + "_" + to-string source.number`. The fallback
+operator `??` has lower precedence than `+`, and `to-string` and `optional`
+apply to the operand to their right.
+
+Conditional fields use ordered `when` branches and a required final `else`;
+the first matching branch wins. Conditions support boolean values, `==`, `!=`,
+and `in` with an array, using JSON value equality. Branch results use the same
+field expressions. JSON strings require double quotes. This is a deliberately
+limited expression grammar, not arbitrary Rune expressions or builtins.
+
+Nested mappers receive no context unless `with` explicitly supplies one.
+`map each` requires an array and preserves its order. Missing paths without an
+explicit fallback, invalid definitions, schema mismatches, recursion, and
+resource limits fail the whole assignment without writing partial output.
+Mapper nesting is limited to 64 and each top-level invocation has a budget of
+100,000 mapped objects. `vectrune check` preflights mapper definitions,
+inheritance and nested mapper references, cycles, conflicting output paths,
+schema definitions, declared value references, and backend map calls without
+executing mappings. It cannot determine runtime source/context contents, so
+missing data, dynamic types and output schema mismatches still fail at runtime.
+Missing values guarded by `optional` or `??` are allowed; ambiguous values are
+always reported.
+
+### Composing mappers
+
+Use a parenthesized header to inherit fields, combining parents with `&`:
+
+```rune
+@Mapper/Address
+city = src.City
+phone = src.Phone
+
+@Mapper/Location
+country = src.Country
+
+@Mapper/ShippingAddress(Address & Location)
+phone = src.Phone ?? ""
+```
+
+The equivalent longhand puts `extends = Address & Location` inside a
+multiline `config { ... }` block on `@Mapper/ShippingAddress`. A header and
+config cannot both specify parents. Inherited fields evaluate against the same
+source and explicitly passed context as the child. Child fields replace
+identically named inherited fields before evaluation, so overridden expressions
+are not evaluated. Conflicts between different parents require the child to
+override the exact field; overlapping dotted paths remain errors. A common
+ancestor inherited through multiple parents is included once.
+
+All inherited and child `config` input schemas validate the original source;
+all output schemas validate the final merged object. Unknown parents, cycles,
+invalid config and unresolved conflicts fail the mapping without assigning
+partial output. `input`, `output`, and `extends` must be declared inside
+`config`, not as standalone assignments; standalone assignments create output
+fields. The JSON representation stores this separate metadata under
+`$mapper_config`.
+
 ## REST not-found responses
 
 REST apps serve a Vectrune 404 page when an unmatched request explicitly accepts

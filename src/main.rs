@@ -1592,6 +1592,7 @@ mod cli_params_tests {
             kv: HashMap::new(),
             series: HashMap::new(),
             records: Vec::new(),
+            mapper_config: None,
             source_file: None,
         }]);
         let params = parse_cli_params("dev=true").unwrap();
