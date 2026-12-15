@@ -63,6 +63,64 @@ job at runtime rather than producing an HTTP response.
 
 Frontend-oriented documents may also use `@Page`, `@Component`, `@Style`, and `@Logic` sections when `@Frontend type = rune-web` is configured. This is currently treated as a frontend mode layered onto app routing, not as a separate `@App type`.
 
+## Backend object mappers
+
+Named `@Mapper` sections construct JSON objects without mutating their inputs.
+They run in standard native backend step assignments; they are not implemented
+in background jobs, Rune-Web, or the emulator. They have access only to `source` and an explicitly
+supplied `context`, never to request variables, environment values, or I/O.
+
+```rune
+@Schema/Tax
+name = string
+amount = number
+
+@Mapper/Defaults
+name:
+    when source.region == "US": "STATE"
+    when source.region == "CA": "BRTAX"
+    else: "VAT"
+
+@Mapper/Tax
+output = Tax
+name:
+    when source.type ?? "" in ["VAT", "GST", "STATE"]: source.type
+    else: context.name
+amount = source.amount
+
+@Mapper/Order
+taxes.items = map each Tax source.taxes with context
+
+@Route/POST /orders
+run:
+    request = parse-json body
+    defaults = map Defaults request
+    result = map Order request with defaults
+    respond 200 result
+```
+
+An optional `input = Schema` or `output = Schema` applies the same required
+field, type, and nesting rules as `verify`. Schema failures are execution
+errors, not HTTP 400 responses. Fields may be JSON literals, dotted `source` or
+`context` paths, `??` fallbacks, or `map Mapper source.path [with context.path]`
+and `map each Mapper source.array [with context.path]`. `??` treats a missing
+path, null, and an empty string as absent. Mapped output paths can be dotted but
+cannot overlap. `input` and `output` are reserved mapper settings.
+
+Conditional fields use ordered `when` branches and a required final `else`;
+the first matching branch wins. Conditions support boolean values, `==`, `!=`,
+and `in` with an array, using JSON value equality. Branch results use the same
+field expressions. JSON strings require double quotes. This is a deliberately
+limited expression grammar, not arbitrary Rune expressions or builtins.
+
+Nested mappers receive no context unless `with` explicitly supplies one.
+`map each` requires an array and preserves its order. Missing paths without an
+explicit fallback, invalid definitions, schema mismatches, recursion, and
+resource limits fail the whole assignment without writing partial output.
+Mapper nesting is limited to 64 and each top-level invocation has a budget of
+100,000 mapped objects. `vectrune check` checks declared schema references;
+other mapper errors are reported at execution time.
+
 ## REST not-found responses
 
 REST apps serve a Vectrune 404 page when an unmatched request explicitly accepts

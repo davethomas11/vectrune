@@ -142,6 +142,7 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
         .flatten().any(|step| contains_step_command(step, "verify"));
     let has_validate = doc.sections.iter().flat_map(|section| section.series.values())
         .flatten().any(|step| contains_step_command(step, "validate"));
+    let has_mapper = doc.sections.iter().any(|section| section.path.first().is_some_and(|kind| kind == "Mapper"));
     let mut diagnostics = Vec::new();
     let mut routes = HashSet::new();
     for section in &doc.sections {
@@ -327,14 +328,27 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
                         || doc.sections.iter().any(|s| s.path == ["Schema", typ])
                 });
                 if !matches!(value.as_str(), Some("string" | "number" | "bool"))
-                    && !(has_verify && !has_validate && verify_type)
+                    && !((has_verify || has_mapper) && !has_validate && verify_type)
                 {
                     report("warning", "schema-type", format!("{field}: {value} is not a type supported by native validate (string, number, bool)"));
                 }
             }
         }
-        for steps in section.series.values() {
-            check_steps(steps, doc, &mut report);
+        if kind == "Mapper" {
+            if section.path.len() != 2 || section.path[1].is_empty() {
+                report("error", "mapper-name", "Expected @Mapper/<name>".into());
+            }
+            for key in ["input", "output"] {
+                if let Some(schema) = section.kv.get(key) {
+                    if !schema.as_str().is_some_and(|name| doc.sections.iter().any(|s| s.path == ["Schema", name])) {
+                        report("error", "mapper-schema", format!("Unknown or invalid {key} schema"));
+                    }
+                }
+            }
+        } else {
+            for steps in section.series.values() {
+                check_steps(steps, doc, &mut report);
+            }
         }
     }
     if let Some(frontend) = doc.sections.iter().find(|s| {

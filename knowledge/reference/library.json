@@ -1665,6 +1665,21 @@
       "fields": []
     },
     {
+      "id": "mapper",
+      "category": "declarations",
+      "name": "@Mapper",
+      "signature": "@Mapper/Name; field = source.path; result = map Name source [with context]",
+      "summary": "Declare pure backend object mappings with conditional fields, composition and optional schema checks.",
+      "sources": ["src/builtins/builtin/mapper.rs", "tests/mapper.rs", "knowledge/language/core-language.md"],
+      "returns": "Assigns a mapped object, or an ordered array for map each.",
+      "errors": "Missing paths, invalid mappings, schema failures, recursion and resource exhaustion fail the assignment without partial output.",
+      "example": "result = map Order request with defaults",
+      "parameters": [],
+      "aliases": ["map"],
+      "notes": ["Backend step assignments only. A nested mapper receives context only when explicitly passed with with.", "Expressions are restricted to JSON literals, source and context paths, fallback, mapping, and the documented conditions."],
+      "fields": []
+    },
+    {
       "id": "verify",
       "category": "native",
       "name": "verify",

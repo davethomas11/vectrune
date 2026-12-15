@@ -643,6 +643,11 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
                 if series_stack.is_empty() {
                     // Top-level series
+                    if sec.path.first().is_some_and(|name| name == "Mapper")
+                        && (sec.series.contains_key(&key) || sec.kv.contains_key(&key))
+                    {
+                        return Err(ParseError::General(format!("duplicate mapper field `{key}`")));
+                    }
                     sec.series.entry(key.clone()).or_insert_with(Vec::new);
                     series_stack.push((indent, vec![key]));
                 } else {
@@ -746,7 +751,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 if let Some((_, path)) = series_stack.last().cloned() {
                     // Compute the target list safely
                     let logic_expression = sec.path.first().is_some_and(|part| part == "Logic");
-                    let executable_expression = logic_expression || path.first().is_some_and(|part| matches!(part.as_str(), "run" | "setup" | "teardown"));
+                    let executable_expression = logic_expression
+                        || sec.path.first().is_some_and(|part| part == "Mapper")
+                        || path.first().is_some_and(|part| matches!(part.as_str(), "run" | "setup" | "teardown"));
                     let style_expression = sec.path.first().is_some_and(|part| part == "Style");
                     let maybe_list = resolve_series_path_mut(&mut sec.series, &path, false);
 
@@ -827,6 +834,11 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 let mut parts = pline.splitn(2, '=');
                 let key = parts.next().unwrap().trim().to_string();
                 let mut value_raw = parts.next().unwrap().trim().to_string();
+                if sec.path.first().is_some_and(|name| name == "Mapper")
+                    && (sec.kv.contains_key(&key) || sec.series.contains_key(&key))
+                {
+                    return Err(ParseError::General(format!("duplicate mapper field `{key}`")));
+                }
                 let values_array = matches!(sec.path.as_slice(), [name] if name == "Values")
                     && current_records.is_empty()
                     && value_raw.starts_with('[');
@@ -861,7 +873,13 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                     value_raw = assignment;
                 }
 
-                let value = if value_raw.starts_with('(') && value_raw.ends_with(')') {
+                let value = if sec.path.first().is_some_and(|name| name == "Mapper") {
+                    if key == "input" || key == "output" {
+                        Value::String(unescape_string(value_raw.trim_matches('"')))
+                    } else {
+                        Value::String(value_raw)
+                    }
+                } else if value_raw.starts_with('(') && value_raw.ends_with(')') {
                     let inner = &value_raw[1..value_raw.len() - 1];
                     let items: Vec<Value> = inner
                         .split_whitespace()

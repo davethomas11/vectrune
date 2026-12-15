@@ -26,6 +26,7 @@ pub mod builtin {
     pub mod respond;
     pub mod validate;
     pub mod verify;
+    pub mod mapper;
     pub mod function;
     #[cfg(not(target_arch = "wasm32"))]
     pub mod ws;
@@ -75,7 +76,7 @@ pub fn is_builtin(name: &str) -> bool {
     let db_builtins: [&str; 0] = [];
 
     let core_builtins = [
-        "func", "log", "respond", "parse-json", "validate", "verify", "csv.read", "csv.write",
+        "func", "log", "respond", "parse-json", "validate", "verify", "map", "csv.read", "csv.write",
         "csv.append", "json.read", "load-rune", "rune.parse", "rune.format", "set-memory",
         "memory.set", "get-memory", "memory.get", "clear-memory", "memory.clear",
         "del-memory", "memory.del", "memory.push", "memory.cas", "append", "memory.append", "delete", "is-set",
@@ -229,6 +230,9 @@ pub async fn call_builtin(
     app_state: &AppState,
     assign_to: Option<&str>,
 ) -> BuiltinResult {
+    if name == "map" {
+        return BuiltinResult::Error("map: requires an assignment target".into());
+    }
     #[cfg(not(target_arch = "wasm32"))]
     if matches!(name, "db" | "events") {
         let result: anyhow::Result<JsonValue> = async {

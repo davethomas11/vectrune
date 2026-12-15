@@ -66,7 +66,7 @@ pub(crate) fn validate_schema_definition(
     check_schema(name, schemas, &mut HashSet::new(), 0)
 }
 
-fn validate_value(
+pub(crate) fn validate_value(
     value: &JsonValue,
     name: &str,
     schemas: &HashMap<String, crate::rune_ast::Section>,
