@@ -52,6 +52,14 @@ the map still embed their HTML.
 
 [Workshop cards](../../examples/rune-web/guide/components.rune) render two instances of the same component with different required and optional inputs. Components reuse view structure; they do not declare server routes or imply independent state stores.
 
+A page may instead select `view = greeting` and place its tree directly in
+`@View/greeting`, with or without a `view:` block. Multiple pages can share the named view, each using its own
+state and logic. Views do not accept props; components within them can.
+See the [small view examples](../../examples/rune-web/view/README.md), including
+brace trees and path-based `@Html` fragments. The
+[language guide](core-language.md#brace-trees-and-html-paths) describes their
+syntax and current limits.
+
 ## Reactive state and forms
 
 State values are declared under `state:` on a page or referenced `@Logic`. Interpolation reads state in text and attributes. A named action updates state and the reactive runtime renders the resulting view.

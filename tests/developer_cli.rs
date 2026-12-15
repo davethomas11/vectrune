@@ -709,6 +709,27 @@ fn formatting_wraps_executable_collections_without_changing_tokens() {
     assert_eq!(fs::read_to_string(&entry).unwrap(), formatted);
 }
 
+#[test]
+fn formatting_preserves_ordered_block_headers_and_bodies() {
+    let dir = tempfile::tempdir().unwrap();
+    let entry = dir.path().join("view.rune");
+    let source = concat!(
+        "@Example\nname=example\n",
+        "Group role=\"list\" data-id={group.id} {\n",
+        "    Item title=\"Hello: {name}\" { text = name } <- items\n",
+        "}\n",
+        "@Page/home\nview {\n",
+        "    div class=\"cards\" {\n        p { text = \"Hello\" }\n    }\n}\n",
+    );
+    fs::write(&entry, source).unwrap();
+    json(cli().arg("fmt").arg(&entry).arg("--json"), true);
+    let formatted = fs::read_to_string(&entry).unwrap();
+    assert!(formatted.contains("name = example\n"), "{formatted}");
+    assert!(formatted.contains("Group role=\"list\" data-id={group.id} {\n    Item title=\"Hello: {name}\" { text = name } <- items\n}\n"), "{formatted}");
+    assert!(formatted.contains("    div class=\"cards\" {\n        p { text = \"Hello\" }\n    }\n"), "{formatted}");
+    json(cli().arg("fmt").arg(&entry).args(["--check", "--json"]), true);
+}
+
 #[cfg(unix)]
 #[test]
 fn watch_recovers_from_failed_assertions_missing_imports_and_atomic_saves() {

@@ -1,0 +1,16 @@
+#!RUNE
+import "parts/idiomatic_html_view.rune"
+
+@App
+name = Imported view
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Page/home
+view = imported
+state:
+    name = "Rune"

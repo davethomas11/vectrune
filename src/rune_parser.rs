@@ -462,6 +462,86 @@ fn resolve_series_path_mut<'a>(
     Some(current_list)
 }
 
+pub(crate) fn brace_tree_depth(source: &str) -> i32 {
+    let mut depth = 0;
+    let mut quote = None;
+    let mut escaped = false;
+    let mut line_start = true;
+    let mut comment = false;
+    for ch in source.chars() {
+        if ch == '\n' {
+            line_start = true;
+            comment = false;
+            continue;
+        }
+        if comment { continue; }
+        if quote.is_none() && line_start && ch == '#' {
+            comment = true;
+            continue;
+        }
+        if !ch.is_whitespace() { line_start = false; }
+        if escaped { escaped = false; continue; }
+        if ch == '\\' && quote.is_some() { escaped = true; continue; }
+        if let Some(q) = quote {
+            if ch == q { quote = None; }
+        } else if ch == '"' || ch == '\'' {
+            quote = Some(ch);
+        } else if ch == '{' {
+            depth += 1;
+        } else if ch == '}' {
+            depth -= 1;
+        }
+    }
+    depth
+}
+
+fn closing_brace(source: &str, opening: usize) -> Option<usize> {
+    let mut depth = 0;
+    let mut quote = None;
+    let mut escaped = false;
+    let mut line_start = false;
+    let mut comment = false;
+    for (offset, ch) in source[opening..].char_indices() {
+        if ch == '\n' {
+            line_start = true;
+            comment = false;
+            continue;
+        }
+        if comment { continue; }
+        if quote.is_none() && line_start && ch == '#' {
+            comment = true;
+            continue;
+        }
+        if !ch.is_whitespace() { line_start = false; }
+        if escaped { escaped = false; continue; }
+        if ch == '\\' && quote.is_some() { escaped = true; continue; }
+        if let Some(q) = quote {
+            if ch == q { quote = None; }
+        } else if ch == '"' || ch == '\'' {
+            quote = Some(ch);
+        } else if ch == '{' {
+            depth += 1;
+        } else if ch == '}' {
+            depth -= 1;
+            if depth == 0 { return Some(opening + offset); }
+        }
+    }
+    None
+}
+
+fn standalone_source_text(line: &str) -> bool {
+    let mut parts = line.trim().splitn(2, char::is_whitespace);
+    let name = parts.next().unwrap_or("");
+    if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '/' | '#' | '.')) {
+        return false;
+    }
+    match parts.next().map(str::trim) {
+        None | Some("") => true,
+        Some(rest) => (rest.starts_with('"') && rest.ends_with('"') && rest.len() >= 2)
+            || rest.starts_with('.') || rest.starts_with('#'),
+    }
+}
+
 pub fn parse_rune(input: &str) -> Result<RuneDocument, ParseError> {
     parse_rune_with_source(input, None)
 }
@@ -476,6 +556,11 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
     let mut current_records: Vec<Record> = Vec::new();
     let mut multiline_key: Option<String> = None;
     let mut multiline_buf: Vec<String> = Vec::new();
+    let declarations = crate::source_syntax::sections(input, source_file.clone()).map_err(ParseError::General)?;
+    for section in &declarations {
+        crate::source_syntax::validate_arrows(&section.statements)
+            .map_err(|error| ParseError::General(format!("@{}: {error}", section.path.join("/"))))?;
+    }
 
     let lines_seen = std::cell::Cell::new(0usize);
     let mut lines = input
@@ -566,17 +651,14 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
             // Map block parsing: allowed anywhere, but only if NOT indented in a series
             // and only when the line opens a standalone block (`Key {`), not inline `{ ... }`
             if !is_indented_in_series && line.contains('{') {
-                let eq_idx = line.find('=');
-                let brace_idx = line.rfind('{').filter(|&idx| !is_char_in_quotes(line, idx));
+                let brace_idx = crate::source_syntax::block_opening(line).or_else(|| {
+                    let (index, _) = line.match_indices('{').next()?;
+                    let key = line[..index].trim();
+                    (is_valid_map_block_key(key) && !key.contains('=') && !key.contains(':'))
+                        .then_some(index)
+                });
                 let is_map_block = brace_idx
-                    .map(|idx| {
-                        let is_no_assignment = eq_idx.is_none() || eq_idx.unwrap() > idx;
-                        let opens_block = line[idx + 1..].trim().is_empty()
-                            || line.trim_end().ends_with('}');
-                        let is_simple_key = is_valid_map_block_key(line[..idx].trim());
-                        is_no_assignment && opens_block && is_simple_key
-                    })
-                    .unwrap_or(false);
+                    .is_some();
 
                 if is_map_block {
                     let key = line[..brace_idx.unwrap()].trim().to_string();
@@ -614,17 +696,26 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                         continue;
                     }
                     // Collect map block lines
-                    let mut map_lines = Vec::new();
-                    while let Some(map_line) = lines.next() {
-                        let trimmed = map_line.trim();
-                        if trimmed == "}" {
-                            break;
+                    let mut block = line.to_string();
+                    let mut depth = brace_tree_depth(&block[brace_idx.unwrap()..]);
+                    while depth > 0 {
+                        let map_line = lines.next().ok_or_else(|| ParseError::General(format!("line {line_number}: unclosed block")))?;
+                        if map_line.starts_with('@') {
+                            return Err(ParseError::General(format!("line {line_number}: unclosed block before {map_line}")));
                         }
-                        map_lines.push(map_line);
+                        block.push('\n');
+                        block.push_str(&map_line);
+                        depth = brace_tree_depth(&block[brace_idx.unwrap()..]);
                     }
+                    if depth != 0 { return Err(ParseError::General(format!("line {line_number}: unexpected closing brace"))); }
+                    let opening = brace_idx.unwrap();
+                    let closing = closing_brace(&block, opening).ok_or_else(|| ParseError::General(format!("line {line_number}: unclosed block")))?;
+                    let map_lines: Vec<String> = block[opening + 1..closing].lines().map(str::to_string).collect();
                     let mut map_iter = map_lines.into_iter();
                     let map = parse_map_block(&mut map_iter);
-                    sec.kv.insert(key, Value::Map(map));
+                    if is_valid_map_block_key(&key) {
+                        sec.kv.insert(key, Value::Map(map));
+                    }
                     continue;
                 }
             }
@@ -1010,6 +1101,11 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 }
             }
 
+            // These declarations are retained in the ordered source tree.
+            if crate::source_syntax::is_arrow_declaration(line) || standalone_source_text(line) {
+                continue;
+            }
+
             return Err(ParseError::General(format!("Unrecognized line: {}", line)));
         } else {
             return Err(ParseError::NoSection(line.to_string()));
@@ -1033,7 +1129,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
         }
     }
 
-    Ok(RuneDocument::new(sections))
+    let mut document = RuneDocument::new(sections);
+    document.declarations = declarations;
+    Ok(document)
 }
 
 #[derive(Debug)]
@@ -1089,19 +1187,6 @@ pub fn parse_rune_line(line: &str) -> Result<ParsedLine, ParseError> {
     }
     // Raw line
     Ok(ParsedLine::Raw(line.to_string()))
-}
-
-fn is_char_in_quotes(s: &str, target_idx: usize) -> bool {
-    let mut in_quotes = false;
-    for (i, ch) in s.chars().enumerate() {
-        if i >= target_idx {
-            break;
-        }
-        if ch == '"' {
-            in_quotes = !in_quotes;
-        }
-    }
-    in_quotes
 }
 
 fn looks_like_object_literal_start(value_raw: &str) -> bool {

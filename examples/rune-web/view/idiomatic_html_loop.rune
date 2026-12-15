@@ -1,0 +1,25 @@
+#!RUNE
+@App
+name = View with a loop
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Logic/packing
+state:
+    items = [{"name": "Water"}, {"name": "Map"}, {"name": "Snacks"}]
+
+@Page/home
+logic = packing
+view = packing
+
+@View/packing
+view:
+    main:
+        h1 "Packing list"
+        ul:
+            for item in items:
+                li "{item.name}"

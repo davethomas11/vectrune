@@ -1,0 +1,26 @@
+#!RUNE
+# Change @Frontend page to evening to render the same view with different state.
+@App
+name = Shared view
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = morning
+
+@Page/morning
+view = greeting
+state:
+    message = "Good morning"
+
+@Page/evening
+view = greeting
+state:
+    message = "Good evening"
+
+@View/greeting
+view:
+    main:
+        h1 "{message}"
+        p "The page supplies the state."

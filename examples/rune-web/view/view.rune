@@ -1,0 +1,32 @@
+#!RUNE
+# A page attaches a named view, which composes an ordinary component.
+@App
+name = Idiomatic HTML in Rune
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Logic/showcase
+state:
+    cards = [{"text": "Simple views"}, {"text": "Reusable components"}]
+
+@Page/home
+title = Idiomatic HTML in Rune
+logic = showcase
+view = showcase
+
+@View/showcase
+main:
+    h1 "Idiomatic HTML in Rune"
+    p "A named view can use page state and components."
+    for card in cards:
+        Card text="{card.text}"
+
+@Component/Card
+props: [text]
+view:
+    article:
+        h2 "{text}"

@@ -23,6 +23,45 @@ Within sections, common constructs are:
 - series blocks like `run:` with indented steps
 - records introduced with `+` in data-oriented sections
 
+## Ordered document declarations and `<-`
+
+In addition to the existing section maps and indented series, the parser
+retains ordered source declarations. Blocks can nest and repeat, and a block
+or a standalone name can have a postfix `<-` declaration:
+
+```rune
+@Example
+Group {
+    Item { label = "First" }
+    Item { label = it.label } <- item in items
+}
+answer <- stdio
+```
+
+The ordered tree retains the two `Item` blocks separately. The second is an
+arrow node whose left side is the block and whose right side is the unevaluated
+source text `item in items`. Likewise, `answer <- stdio` has a text left side
+and `stdio` on the right. Assignment values retain their source spelling,
+including quotes. Declarations from imports are retained alongside their source
+file and in loading order. Separate a block header from its opening brace with
+whitespace. A header may include additional tokens such as `Group role="list"`;
+a leading `name = ...` remains an assignment, not a block. An arrow requires
+both operands.
+
+The document parser does not define a universal meaning for `<-`, evaluate its
+right side, or define `in` bindings. An application consuming this tree
+chooses and validates its own semantics; Rune-Web interprets a postfix arrow
+on a brace element as a loop, as described below. The separate `.vect` script
+parser interprets `answer <- stdio` as an input command; the example above is
+only an ordered document declaration and does not read standard input.
+This ordered representation supplements the legacy section maps and series;
+it does not change those maps into ordered or duplicate-preserving structures.
+Standalone names and simple named text declarations, such as `p "Hello"`,
+are also retained as source text for an application to interpret. They may be
+accepted even when the legacy section map has no corresponding value; consumers
+must validate declarations they use. Other unrecognized lines remain errors.
+Source: `src/source_syntax.rs`, `src/rune_ast.rs`.
+
 ## Verify JSON against a schema
 
 Native Rune execution supports `verify source as Schema into target`. It parses
@@ -62,6 +101,97 @@ and targets are preflighted before the job starts, while invalid data fails the
 job at runtime rather than producing an HTTP response.
 
 Frontend-oriented documents may also use `@Page`, `@Component`, `@Style`, and `@Logic` sections when `@Frontend type = rune-web` is configured. This is currently treated as a frontend mode layered onto app routing, not as a separate `@App type`.
+
+## Named Rune-Web views
+
+A page can attach a named view instead of declaring its own `view:` block:
+
+```rune
+@Page/home
+view = greeting
+state:
+    name = "Rune"
+
+@View/greeting
+main:
+    h1 "Hello {name}"
+```
+
+Multiple pages may attach the same `@View`; it uses each page's state, logic,
+bindings and component references. A view contains a tree directly in its
+section or in an explicit `view:` block; don't mix the two forms. It has no
+props; use `@Component` for reusable elements with props. A page cannot use
+both `view = ...` and `view:`. Missing or duplicate named views are errors.
+See [idiomatic HTML examples](../../examples/rune-web/view/README.md).
+Source: `src/apps/rune_web/parser.rs`.
+
+## Brace trees and HTML paths
+
+Rune-Web also accepts a brace tree in `@View`, or a `view { ... }` block in
+`@Page` or `@Component`. Existing indented trees remain supported:
+
+```rune
+@View/cards
+main {
+    h1 { text = "Cards" }
+    Card {
+        text = it.text
+    } <- cards
+}
+
+@Component/Card
+props: [text]
+view {
+    p { text = text }
+}
+```
+
+Brace element headers can also use the existing Rune-Web attribute syntax, for
+example `main class="cards" { ... }` or `p data-id={item.id} { ... }`.
+Write header attributes without spaces around `=`; properties inside the
+block use `name = value`.
+
+In brace properties, quoted strings are literals with `{...}` interpolation;
+unquoted values are expressions. Component properties pass through the same
+rules. `<- cards` binds `it`; `<- card in cards` uses an explicit binding.
+`style = {color: "red", font-size: "2rem"}` accepts an inline property map.
+Properties end at a newline or the enclosing `}`. A brace view currently has
+one root tree (or an explicit `view { ... }` wrapper), and brace syntax is not
+mixed into an indented `view:` block.
+
+HTML paths declare a tree across sections and can be inserted in either view
+style:
+
+```rune
+@View/home
+view:
+    main:
+        Html/example
+
+@Html<section>/example
+@Html<p>/example/greeting
+text = "Hello <strong>{name}</strong>"
+@Html<li>/example/card <- cards
+text = it.text
+```
+
+Paths identify nodes, not routes. Parent nodes must exist; paths are unique.
+`Html/example` inserts a subtree, and an unambiguous root name such as `example`
+is shorthand. On a collision, use `Html/name`, `Component/name`, or `Tag/name`.
+HTML tags and custom element names are allowed. `@Html#text/path` declares an
+escaped text node. A node's `text` precedes its children. Siblings default to
+one-based declaration order; `order = 3` overrides that value, with ties
+resolved by declaration order.
+
+Properties use the same quoted-literal/bare-expression rule. Nodes support
+`each = card in cards` (or `<- card in cards` on the header), `if = card.visible`,
+and Rune-Web events such as `click = select(card.id)`. The condition is evaluated
+inside the loop. `attrs = {"data-id": card.id}` supplies explicit attributes;
+maps must be on one line. Literal inline markup in `text` supports balanced
+`a`, `b`, `em`, `strong`, `i`, `span`, `code`, `small`, and `abbr` elements;
+interpolation in markup attributes is rejected. Dynamic text is escaped, not
+treated as HTML. More complex markup should use child `@Html` nodes.
+Source: `src/rune_parser.rs`, `src/apps/rune_web/parser.rs`.
 
 ## Backend object mappers
 

@@ -589,7 +589,8 @@ Long `@Logic` ternary assignments and `if` conditions may also wrap at
 ternary or boolean operators. When the right-hand side fits, a long assignment
 may wrap after `=`. Continuation lines are indented beyond the original line.
 Formatting checks the parsed document and logic tokens before writing, preserving
-quoted text and executable expressions. Long strings, scalar expressions and
+quoted text, ordered brace declarations and executable expressions. Brace
+blocks, including headers with attributes, remain verbatim. Long strings, scalar expressions and
 opaque view/style/source blocks can exceed the target width.
 For example, format Rune Crypt's touch controls with:
 

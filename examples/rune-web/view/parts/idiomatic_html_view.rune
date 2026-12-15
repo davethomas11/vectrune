@@ -1,0 +1,4 @@
+@View/imported
+main:
+    h1 "Hello {name}"
+    p "This view lives in another file."

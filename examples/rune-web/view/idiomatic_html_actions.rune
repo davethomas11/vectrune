@@ -1,0 +1,26 @@
+#!RUNE
+@App
+name = View with an action
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Logic/counter
+state:
+    count = 0
+action increment():
+    count = count + 1
+
+@Page/home
+logic = counter
+view = counter
+
+@View/counter
+view:
+    main:
+        h1 "Counter"
+        p "Count: {count}"
+        button click=increment() "Add one"
