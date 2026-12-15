@@ -2596,21 +2596,27 @@ rules:
         filter = drop-shadow(0 3px 3px rgba(0, 0, 0, 0.96)) drop-shadow(0 14px 32px rgba(0, 0, 0, 0.94))
 
     .veil-wordmark .wm-white:
-        background-image = linear-gradient(180deg, #ffffff 0%, #f4f7fa 68%, #dce4ee 100%)
+        background-image = linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.7) 50%, transparent 60%), linear-gradient(180deg, #ffffff 0%, #f4f7fa 68%, #dce4ee 100%)
+        background-size = 250% 100%, 100% 100%
+        background-position = 150% 0, 0 0
         -webkit-background-clip = text
         background-clip = text
         -webkit-text-fill-color = transparent
         color = transparent
 
     .veil-wordmark .wm-v:
-        background-image = linear-gradient(180deg, #b8f5ec 0%, #64d2c5 58%, #3b9b96 100%)
+        background-image = linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.7) 50%, transparent 60%), linear-gradient(180deg, #b8f5ec 0%, #64d2c5 58%, #3b9b96 100%)
+        background-size = 250% 100%, 100% 100%
+        background-position = 150% 0, 0 0
         -webkit-background-clip = text
         background-clip = text
         -webkit-text-fill-color = transparent
         color = transparent
 
     .veil-wordmark .wm-r:
-        background-image = linear-gradient(180deg, #ffd6c8 0%, #f59277 58%, #de6b4f 100%)
+        background-image = linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.7) 50%, transparent 60%), linear-gradient(180deg, #ffd6c8 0%, #f59277 58%, #de6b4f 100%)
+        background-size = 250% 100%, 100% 100%
+        background-position = 150% 0, 0 0
         -webkit-background-clip = text
         background-clip = text
         -webkit-text-fill-color = transparent
