@@ -107,6 +107,14 @@ and `map each Mapper source.array [with context.path]`. `??` treats a missing
 path, null, and an empty string as absent. Mapped output paths can be dotted but
 cannot overlap. `input` and `output` are reserved mapper settings.
 
+`optional source.path` returns null for a missing path but preserves null and
+empty strings already present. `to-string` converts a value as the native
+`to-string` builtin does, but a missing path is an error unless made optional.
+String expressions can be joined with `+`; both operands must be strings. For
+example, `id = source.name + "_" + to-string source.number`. The fallback
+operator `??` has lower precedence than `+`, and `to-string` and `optional`
+apply to the operand to their right.
+
 Conditional fields use ordered `when` branches and a required final `else`;
 the first matching branch wins. Conditions support boolean values, `==`, `!=`,
 and `in` with an array, using JSON value equality. Branch results use the same

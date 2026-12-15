@@ -101,6 +101,46 @@ fn errors_are_atomic_and_do_not_disclose_values() {
 }
 
 #[test]
+fn string_construction_and_optional_paths_are_pure_and_strict() {
+    let app = state(
+        r#"
+@Mapper/Strings
+key = source.name + "_" + to-string source.number + "+" + context.suffix
+missing = optional source.missing
+empty = optional source.empty
+explicitNull = optional source.nullValue
+exponent = to-string 1e+2
+fallback = optional source.missing ?? "default"
+"#,
+    );
+    let mut ctx = Context::new();
+    ctx.insert(
+        "input".into(),
+        json!({"name":"A","number":42,"empty":"","nullValue":null}),
+    );
+    ctx.insert("opts".into(), json!({"suffix":"Z"}));
+    assert_eq!(
+        execute("Strings input with opts", &ctx, &app).unwrap(),
+        json!({
+            "key":"A_42+Z", "missing":null, "empty":"", "explicitNull":null,
+            "exponent":"100.0", "fallback":"default"
+        })
+    );
+    for expr in [
+        "source.missing",
+        "to-string source.missing",
+        "optional request.secret",
+        "source.number + source.name",
+        "\"a\" + source.missing",
+    ] {
+        let invalid = state(&format!("@Mapper/Invalid\nvalue = {expr}\n"));
+        let before = ctx.clone();
+        assert!(execute("Invalid input", &ctx, &invalid).is_err(), "{expr}");
+        assert_eq!(ctx, before);
+    }
+}
+
+#[test]
 fn rejects_conflicting_paths_cycles_and_bad_fallbacks() {
     let mut ctx = Context::new();
     ctx.insert("input".into(), json!({}));

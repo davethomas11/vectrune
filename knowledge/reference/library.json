@@ -1676,7 +1676,7 @@
       "example": "result = map Order request with defaults",
       "parameters": [],
       "aliases": ["map"],
-      "notes": ["Backend step assignments only. A nested mapper receives context only when explicitly passed with with.", "Expressions are restricted to JSON literals, source and context paths, fallback, mapping, and the documented conditions."],
+      "notes": ["Backend step assignments only. A nested mapper receives context only when explicitly passed with with.", "Expressions support JSON literals, source and context paths, optional access, fallback, to-string, string concatenation, mapping, and the documented conditions."],
       "fields": []
     },
     {

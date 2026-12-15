@@ -53,7 +53,12 @@ fn split_operator<'a>(s: &'a str, operator: &str) -> Option<(&'a str, &'a str)> 
             ']' | '}' | ')' => depth = depth.saturating_sub(1),
             _ => {}
         }
-        if depth == 0 && s[i..].starts_with(operator) {
+        let exponent_sign = operator == "+"
+            && i > 1
+            && matches!(s.as_bytes()[i - 1], b'e' | b'E')
+            && s.as_bytes()[i - 2].is_ascii_digit()
+            && s.as_bytes().get(i + 1).is_some_and(u8::is_ascii_digit);
+        if depth == 0 && !exponent_sign && s[i..].starts_with(operator) {
             return Some((s[..i].trim(), s[i + operator.len()..].trim()));
         }
     }
@@ -62,6 +67,9 @@ fn split_operator<'a>(s: &'a str, operator: &str) -> Option<(&'a str, &'a str)> 
 
 fn expression(expr: &str, source: &Json, context: Option<&Json>) -> Result<Json, String> {
     let expr = expr.trim();
+    if let Ok(value) = serde_json::from_str::<Json>(expr) {
+        return Ok(value);
+    }
     if let Some((left, right)) = split_operator(expr, "??") {
         let value = expression(left, source, context);
         return match value {
@@ -71,8 +79,23 @@ fn expression(expr: &str, source: &Json, context: Option<&Json>) -> Result<Json,
             Err(error) => Err(error),
         };
     }
-    if let Ok(value) = serde_json::from_str::<Json>(expr) {
-        return Ok(value);
+    if let Some((left, right)) = split_operator(expr, "+") {
+        let left = expression(left, source, context)?;
+        let right = expression(right, source, context)?;
+        return match (left, right) {
+            (Json::String(left), Json::String(right)) => Ok(Json::String(left + &right)),
+            _ => Err("concatenation requires strings".into()),
+        };
+    }
+    if let Some(inner) = expr.strip_prefix("to-string ") {
+        return expression(inner, source, context)
+            .map(|value| Json::String(super::coercion::stringify(value)));
+    }
+    if let Some(inner) = expr.strip_prefix("optional ") {
+        return match expression(inner, source, context) {
+            Err(error) if error == "missing path" => Ok(Json::Null),
+            result => result,
+        };
     }
     if !path(expr) {
         return Err("invalid expression".into());
@@ -95,12 +118,22 @@ fn check_expression_depth(expr: &str, depth: usize) -> Result<(), String> {
         return Err("expression nesting limit exceeded".into());
     }
     let expr = expr.trim();
+    if serde_json::from_str::<Json>(expr).is_ok() {
+        return Ok(());
+    }
     if let Some((left, right)) = split_operator(expr, "??") {
         return check_expression_depth(left, depth + 1)
             .and_then(|_| check_expression_depth(right, depth + 1));
     }
-    if serde_json::from_str::<Json>(expr).is_ok() {
-        return Ok(());
+    if let Some((left, right)) = split_operator(expr, "+") {
+        return check_expression_depth(left, depth + 1)
+            .and_then(|_| check_expression_depth(right, depth + 1));
+    }
+    if let Some(inner) = expr
+        .strip_prefix("to-string ")
+        .or_else(|| expr.strip_prefix("optional "))
+    {
+        return check_expression_depth(inner, depth + 1);
     }
     if path(expr) && matches!(expr.split('.').next(), Some("source" | "context")) {
         Ok(())

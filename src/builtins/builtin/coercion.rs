@@ -5,6 +5,13 @@ use crate::builtins::{BuiltinResult, Context};
 use crate::core::resolve_path;
 use serde_json::Value as JsonValue;
 
+pub(crate) fn stringify(value: JsonValue) -> String {
+    match value {
+        JsonValue::String(text) => text,
+        other => other.to_string(),
+    }
+}
+
 pub fn builtin_to_number(
     args: &[String],
     assign_to: Option<&str>,
@@ -46,10 +53,7 @@ pub fn builtin_to_string(
 ) -> BuiltinResult {
     let s = if let Some(arg) = args.first() {
         if let Some(v) = resolve_path(ctx, arg, None) {
-            match v {
-                JsonValue::String(s) => s,
-                other => other.to_string(),
-            }
+            stringify(v)
         } else {
             arg.trim_matches('"').to_string()
         }
