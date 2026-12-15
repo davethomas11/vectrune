@@ -107,6 +107,7 @@ mod tests {
             kv,
             series: HashMap::new(),
             records: Vec::new(),
+            mapper_config: None,
             source_file: None,
         };
 

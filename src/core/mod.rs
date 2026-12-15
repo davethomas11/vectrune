@@ -850,6 +850,21 @@ async fn handle_assignment(
         )));
     }
 
+    if let Some(spec) = cmd.strip_prefix("map ") {
+        if compound.is_some() {
+            return Some(StepOutcome::Failed("map: compound assignment is not supported".into()));
+        }
+        return match crate::builtins::builtin::mapper::execute(spec, ctx, state) {
+            Ok(value) => {
+                if !mutate_path(ctx, var, value) {
+                    return Some(StepOutcome::Failed(format!("map: cannot assign to `{var}`")));
+                }
+                None
+            }
+            Err(error) => Some(StepOutcome::Failed(error)),
+        };
+    }
+
     if let Some(op) = compound {
         if var.contains("[]") && matches!(crate::object_syntax::assignment_path(var, &|name| resolve_path(ctx, name, None)), Ok(None)) {
             return None;

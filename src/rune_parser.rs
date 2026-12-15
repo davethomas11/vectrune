@@ -534,6 +534,7 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 kv: HashMap::new(),
                 series: HashMap::new(),
                 records: Vec::new(),
+                mapper_config: None,
                 source_file: source_file.clone(),
             });
             series_stack.clear();
@@ -579,6 +580,39 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
                 if is_map_block {
                     let key = line[..brace_idx.unwrap()].trim().to_string();
+                    if sec.path.first().is_some_and(|name| name == "Mapper") && key == "config" {
+                        if sec.mapper_config.is_some() {
+                            return Err(ParseError::General("duplicate mapper config block".into()));
+                        }
+                        if !line[brace_idx.unwrap() + 1..].trim().is_empty() {
+                            return Err(ParseError::General("mapper config must be a multiline block".into()));
+                        }
+                        let mut config = HashMap::new();
+                        let mut closed = false;
+                        while let Some(config_line) = lines.next() {
+                            let trimmed = config_line.trim();
+                            if trimmed == "}" {
+                                closed = true;
+                                break;
+                            }
+                            if trimmed.is_empty() || trimmed.starts_with('#') {
+                                continue;
+                            }
+                            let (name, value) = trimmed.split_once('=').ok_or_else(||
+                                ParseError::General("invalid mapper config entry".into()))?;
+                            let name = name.trim();
+                            let value = value.trim();
+                            if name.is_empty() || value.is_empty() || config.contains_key(name) {
+                                return Err(ParseError::General(format!("invalid or duplicate mapper config entry `{name}`")));
+                            }
+                            config.insert(name.to_string(), Value::String(value.trim_matches('"').to_string()));
+                        }
+                        if !closed {
+                            return Err(ParseError::General("unterminated mapper config block".into()));
+                        }
+                        sec.mapper_config = Some(config);
+                        continue;
+                    }
                     // Collect map block lines
                     let mut map_lines = Vec::new();
                     while let Some(map_line) = lines.next() {
@@ -643,6 +677,11 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
                 if series_stack.is_empty() {
                     // Top-level series
+                    if sec.path.first().is_some_and(|name| name == "Mapper")
+                        && (sec.series.contains_key(&key) || sec.kv.contains_key(&key))
+                    {
+                        return Err(ParseError::General(format!("duplicate mapper field `{key}`")));
+                    }
                     sec.series.entry(key.clone()).or_insert_with(Vec::new);
                     series_stack.push((indent, vec![key]));
                 } else {
@@ -746,7 +785,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 if let Some((_, path)) = series_stack.last().cloned() {
                     // Compute the target list safely
                     let logic_expression = sec.path.first().is_some_and(|part| part == "Logic");
-                    let executable_expression = logic_expression || path.first().is_some_and(|part| matches!(part.as_str(), "run" | "setup" | "teardown"));
+                    let executable_expression = logic_expression
+                        || sec.path.first().is_some_and(|part| part == "Mapper")
+                        || path.first().is_some_and(|part| matches!(part.as_str(), "run" | "setup" | "teardown"));
                     let style_expression = sec.path.first().is_some_and(|part| part == "Style");
                     let maybe_list = resolve_series_path_mut(&mut sec.series, &path, false);
 
@@ -827,7 +868,12 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 let mut parts = pline.splitn(2, '=');
                 let key = parts.next().unwrap().trim().to_string();
                 let mut value_raw = parts.next().unwrap().trim().to_string();
-                let values_array = matches!(sec.path.as_slice(), [name] if name == "Values")
+                if sec.path.first().is_some_and(|name| name == "Mapper")
+                    && (sec.kv.contains_key(&key) || sec.series.contains_key(&key))
+                {
+                    return Err(ParseError::General(format!("duplicate mapper field `{key}`")));
+                }
+                let values_array = matches!(sec.path.as_slice(), [name] | [name, _] if name == "Values")
                     && current_records.is_empty()
                     && value_raw.starts_with('[');
 
@@ -861,7 +907,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                     value_raw = assignment;
                 }
 
-                let value = if value_raw.starts_with('(') && value_raw.ends_with(')') {
+                let value = if sec.path.first().is_some_and(|name| name == "Mapper") {
+                    Value::String(value_raw)
+                } else if value_raw.starts_with('(') && value_raw.ends_with(')') {
                     let inner = &value_raw[1..value_raw.len() - 1];
                     let items: Vec<Value> = inner
                         .split_whitespace()
@@ -883,7 +931,8 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 {
                     match serde_json::from_str::<serde_json::Value>(&value_raw) {
                         Ok(v) => json_to_ast_value(&v),
-                        Err(_) if values_array => Value::String(unescape_string(&value_raw)),
+                        Err(_) if values_array && sec.path.len() == 1 => Value::String(unescape_string(&value_raw)),
+                        Err(_) if values_array => return Err(ParseError::General(format!("invalid array in @Values field `{key}`"))),
                         Err(_) => Value::String(value_raw),
                     }
                 } else if value_raw == "true" {

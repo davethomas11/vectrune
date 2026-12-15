@@ -66,10 +66,19 @@ impl RuneDocument {
                 let mut kv = HashMap::new();
                 let mut series = HashMap::new();
                 let mut records = Vec::new();
+                let mut mapper_config = None;
                 let mut sub_paths = Vec::new();
 
                 for (key, value) in map {
                     match value {
+                        serde_json::Value::Object(config)
+                            if current_path.len() == 2 && current_path[0] == "Mapper"
+                                && key == "$mapper_config" =>
+                        {
+                            mapper_config = Some(config.iter().map(|(key, value)| {
+                                (key.clone(), json_to_ast_value(value))
+                            }).collect());
+                        }
                         // If it's a nested object, it's likely a sub-path (Section)
                         serde_json::Value::Object(_) if key != "record" => {
                             sub_paths.push((key.clone(), value));
@@ -102,6 +111,7 @@ impl RuneDocument {
                     kv,
                     series,
                     records,
+                    mapper_config,
                     source_file: None,
                 });
 
@@ -340,6 +350,9 @@ impl RuneDocument {
                 }
                 // Merge records
                 existing_section.records.extend(other_section.records);
+                if other_section.mapper_config.is_some() {
+                    existing_section.mapper_config = other_section.mapper_config;
+                }
             } else {
                 self.sections.push(other_section);
             }
@@ -370,6 +383,11 @@ impl RuneDocument {
 
         for section in &self.sections {
             let mut section_obj = serde_json::Map::new();
+            if let Some(config) = &section.mapper_config {
+                section_obj.insert("$mapper_config".into(), serde_json::Value::Object(
+                    config.iter().map(|(key, value)| (key.clone(), value.to_json())).collect()
+                ));
+            }
             for (key, value) in &section.kv {
                 section_obj.insert(key.clone(), value.to_json());
             }
@@ -457,6 +475,8 @@ pub struct Section {
     pub kv: HashMap<String, Value>,
     pub series: HashMap<String, Vec<Value>>,
     pub records: Vec<Record>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mapper_config: Option<HashMap<String, Value>>,
     #[serde(skip)]
     pub source_file: Option<String>,
 }
@@ -552,10 +572,27 @@ impl fmt::Display for RuneDocument {
             }
             writeln!(f)?;
 
+            if let Some(config) = &section.mapper_config {
+                writeln!(f, "config {{")?;
+                let mut entries: Vec<_> = config.iter().collect();
+                entries.sort_by_key(|(key, _)| *key);
+                for (key, value) in entries {
+                    if let Value::String(text) = value {
+                        writeln!(f, "    {key} = {text}")?;
+                    } else {
+                        writeln!(f, "    {key} = {value}")?;
+                    }
+                }
+                writeln!(f, "}}")?;
+            }
+
             // Key/Value Assignments
             let values_section = matches!(section.path.as_slice(), [name] if name == "Values");
             for (key, value) in &section.kv {
                 match value {
+                    Value::String(text) if section.path.first().is_some_and(|kind| kind == "Mapper") => {
+                        writeln!(f, "{key} = {text}")?
+                    }
                     Value::List(_) if values_section => writeln!(f, "{key} = {}", value.to_json())?,
                     Value::String(text) if values_section && text.starts_with('[') => {
                         writeln!(f, "{key} = {}", value.to_json())?

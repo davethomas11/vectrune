@@ -33,6 +33,7 @@ mod memory_hooks_integration_tests {
             kv,
             series: HashMap::new(),
             records: Vec::new(),
+            mapper_config: None,
             source_file: None,
         }
     }
@@ -194,6 +195,7 @@ mod memory_hooks_integration_tests {
             kv,
             series: HashMap::new(),
             records: Vec::new(),
+            mapper_config: None,
             source_file: None,
         });
 

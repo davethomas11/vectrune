@@ -115,6 +115,7 @@ fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game
             kv: HashMap::from([("logic".into(), Value::String(logic_name.into()))]),
             series: HashMap::from([("view".into(), vec![Value::String("div \"\"".into())])]),
             records: vec![],
+            mapper_config: None,
             source_file: None,
         });
     }
@@ -361,6 +362,7 @@ pub async fn export_html(
             ]),
             series: HashMap::new(),
             records: vec![],
+            mapper_config: None,
             source_file: None,
         });
         let html = crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
