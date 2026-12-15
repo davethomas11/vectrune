@@ -102,9 +102,9 @@ fn expression(expr: &str, source: &Json, context: Option<&Json>) -> Result<Json,
     }
     let parts: Vec<_> = expr.split('.').collect();
     match parts[0] {
-        "source" => lookup(source, &parts[1..]),
-        "context" => context.and_then(|v| lookup(v, &parts[1..])),
-        _ => return Err("expressions may only access source and context".into()),
+        "source" | "src" => lookup(source, &parts[1..]),
+        "context" | "ctx" => context.and_then(|v| lookup(v, &parts[1..])),
+        _ => return Err("expressions may only access source (or src) and context (or ctx)".into()),
     }
     .ok_or_else(|| "missing path".into())
 }
@@ -135,7 +135,7 @@ fn check_expression_depth(expr: &str, depth: usize) -> Result<(), String> {
     {
         return check_expression_depth(inner, depth + 1);
     }
-    if path(expr) && matches!(expr.split('.').next(), Some("source" | "context")) {
+    if path(expr) && matches!(expr.split('.').next(), Some("source" | "src" | "context" | "ctx")) {
         Ok(())
     } else {
         Err("invalid or unscoped expression".into())

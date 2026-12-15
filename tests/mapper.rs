@@ -19,7 +19,7 @@ amount = number
 
 @Mapper/Defaults
 name:
-    when source.enterprise == "US": "STATE"
+    when src.enterprise == "US": "STATE"
     when source.enterprise == "CA":
         "BRTAX"
     else: "VAT"
@@ -98,6 +98,106 @@ fn errors_are_atomic_and_do_not_disclose_values() {
     assert!(execute("Tax input with defaults", &ctx, &state)
         .unwrap_err()
         .contains("amount"));
+}
+
+#[test]
+fn src_is_an_alias_in_mapper_expressions_and_composition() {
+    let app = state(
+        r#"
+@Mapper/Child
+value = src.value
+whole = src
+parent = context.name
+
+@Mapper/Parent
+original = source.name
+alias = src.name
+combined = src.name + "_" + to-string src.number
+missing = optional src.absent
+fallback = src.absent ?? "default"
+selection:
+    when src.name == "sample": src.name
+    else: "other"
+child = map Child src.child with src
+children = map each Child src.children with source
+"#,
+    );
+    let mut ctx = Context::new();
+    ctx.insert(
+        "input".into(),
+        json!({"name":"sample", "number":3, "child":{"value":1}, "children":[{"value":2}]}),
+    );
+    ctx.insert("src".into(), json!({"name":"ambient"}));
+    let identity = state("@Mapper/Identity\nvalue = src.name\n");
+    assert_eq!(
+        execute("Identity src", &ctx, &identity).unwrap(),
+        json!({"value":"ambient"})
+    );
+    let result = execute("Parent input", &ctx, &app).unwrap();
+    assert_eq!(
+        result,
+        json!({
+            "original":"sample", "alias":"sample", "combined":"sample_3",
+            "missing":null, "fallback":"default", "selection":"sample",
+            "child":{"value":1,"whole":{"value":1},"parent":"sample"},
+            "children":[{"value":2,"whole":{"value":2},"parent":"sample"}]
+        })
+    );
+    let invalid = state("@Mapper/Invalid\nvalue = src.absent\n");
+    let before = ctx.clone();
+    assert!(execute("Invalid input", &ctx, &invalid)
+        .unwrap_err()
+        .contains("missing path"));
+    assert_eq!(ctx, before);
+    let invalid = state("@Mapper/Invalid\nvalue = srcExtra.name\n");
+    assert!(execute("Invalid input", &ctx, &invalid).is_err());
+}
+
+#[test]
+fn ctx_is_an_explicit_context_alias_in_mapper_expressions_and_composition() {
+    let app = state(
+        r#"
+@Mapper/Child
+value = src.value
+alias = ctx.name
+original = context.name
+whole = ctx
+
+@Mapper/Parent
+name = ctx.name
+fallback = ctx.missing ?? "default"
+missing = optional ctx.missing
+combined = src.value + "_" + ctx.name
+selected:
+    when ctx.name == "explicit": ctx.name
+    else: "other"
+child = map Child src.child with ctx
+children = map each Child ctx.children with context
+"#,
+    );
+    let mut vars = Context::new();
+    vars.insert("input".into(), json!({"value":"item", "child":{"value":1}}));
+    vars.insert("options".into(), json!({"name":"explicit", "children":[{"value":2}]}));
+    vars.insert("ctx".into(), json!({"name":"ambient"}));
+    let result = execute("Parent input with options", &vars, &app).unwrap();
+    assert_eq!(result["name"], "explicit");
+    assert_eq!(result["combined"], "item_explicit");
+    assert_eq!(result["fallback"], "default");
+    assert_eq!(result["missing"], Value::Null);
+    assert_eq!(result["selected"], "explicit");
+    assert_eq!(result["child"]["alias"], "explicit");
+    assert_eq!(result["child"]["original"], "explicit");
+    assert_eq!(result["child"]["whole"], vars["options"]);
+    assert_eq!(result["children"][0]["alias"], "explicit");
+
+    let before = vars.clone();
+    let error = execute("Parent input", &vars, &app).unwrap_err();
+    assert!(error.contains("missing path"));
+    assert_eq!(vars, before);
+    let invalid = state("@Mapper/Invalid\nvalue = ctxExtra.name\n");
+    assert!(execute("Invalid input with options", &vars, &invalid).is_err());
+    let identity = state("@Mapper/Identity\nvalue = ctx.name\n");
+    assert_eq!(execute("Identity input with ctx", &vars, &identity).unwrap(), json!({"value":"ambient"}));
 }
 
 #[test]

@@ -67,8 +67,9 @@ Frontend-oriented documents may also use `@Page`, `@Component`, `@Style`, and `@
 
 Named `@Mapper` sections construct JSON objects without mutating their inputs.
 They run in standard native backend step assignments; they are not implemented
-in background jobs, Rune-Web, or the emulator. They have access only to `source` and an explicitly
-supplied `context`, never to request variables, environment values, or I/O.
+in background jobs, Rune-Web, or the emulator. They have access only to
+`source` (or its shorthand `src`) and an explicitly supplied `context` (or
+`ctx`), never to request variables, environment values, or I/O.
 
 ```rune
 @Schema/Tax
@@ -77,19 +78,19 @@ amount = number
 
 @Mapper/Defaults
 name:
-    when source.region == "US": "STATE"
-    when source.region == "CA": "BRTAX"
+    when src.region == "US": "STATE"
+    when src.region == "CA": "BRTAX"
     else: "VAT"
 
 @Mapper/Tax
 output = Tax
 name:
     when source.type ?? "" in ["VAT", "GST", "STATE"]: source.type
-    else: context.name
-amount = source.amount
+    else: ctx.name
+amount = src.amount
 
 @Mapper/Order
-taxes.items = map each Tax source.taxes with context
+taxes.items = map each Tax source.taxes with ctx
 
 @Route/POST /orders
 run:
@@ -106,6 +107,9 @@ errors, not HTTP 400 responses. Fields may be JSON literals, dotted `source` or
 and `map each Mapper source.array [with context.path]`. `??` treats a missing
 path, null, and an empty string as absent. Mapped output paths can be dotted but
 cannot overlap. `input` and `output` are reserved mapper settings.
+`src` is interchangeable with `source`, and `ctx` with `context`, in mapper
+expressions, conditions, and nested map inputs or context arguments. Outside a
+mapper, `src` and `ctx` are ordinary context variable names, not aliases.
 
 `optional source.path` returns null for a missing path but preserves null and
 empty strings already present. `to-string` converts a value as the native
