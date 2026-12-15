@@ -45,3 +45,4 @@ pub mod execution;
 pub mod vectrune;
 #[cfg(not(feature = "browser-compiler"))]
 pub mod wasm;
+pub mod source_syntax;

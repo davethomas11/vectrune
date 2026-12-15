@@ -1,0 +1,33 @@
+#!RUNE
+@App
+name = Brace tree
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Logic/cards
+state:
+    cards = [{"text": "Simple"}, {"text": "Reusable"}]
+
+@Page/home
+logic = cards
+view = cards
+
+@View/cards
+main class="cards" data-section="examples" {
+    h1 { text = "Cards" }
+    Card {
+        text = it.text
+    } <- cards
+}
+
+@Component/Card
+props: [text]
+view {
+    article data-kind="card" {
+        p { text = text }
+    }
+}

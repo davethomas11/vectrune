@@ -1,0 +1,26 @@
+#!RUNE
+@App
+name = View with components
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Page/home
+view = workshops
+
+@View/workshops
+view:
+    main:
+        h1 "Workshops"
+        Workshop title="First Rune app" level="Beginner"
+        Workshop title="Interface studio" level="Intermediate"
+
+@Component/Workshop
+props: [title, level]
+view:
+    article:
+        h2 "{title}"
+        p "Level: {level}"

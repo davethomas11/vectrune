@@ -123,6 +123,8 @@ pub fn parse_rune_web_frontend(
     doc: &RuneDocument,
     default_page_name: &str,
 ) -> Result<RuneWebFrontend, ParseError> {
+    let prepared = prepare_frontend_document(doc)?;
+    let doc = &prepared;
     let mut page_views = HashMap::new();
     let mut component_definitions = HashMap::new();
     let mut style_definitions: HashMap<String, StyleDefinition> = HashMap::new();
@@ -130,12 +132,119 @@ pub fn parse_rune_web_frontend(
     let mut i18n_sections = HashMap::new();
     let static_meshes = parse_static_mesh_sections(doc)?;
 
+    let mut named_views = HashMap::new();
+    for section in &doc.sections {
+        if section.path.first().is_some_and(|kind| kind == "View") {
+            if section.path.len() != 2 || section.path[1].is_empty() {
+                return Err(ParseError("@View requires a single name: @View/<name>".into()));
+            }
+            let name = section.path[1].as_str();
+            if named_views.insert(name, section).is_some() {
+                return Err(ParseError(format!("Duplicate @View/{name}")));
+            }
+            if section.kv.keys().any(|key| key != "__brace_view") || section.series.keys().any(|key| key != "view") || !section.records.is_empty() {
+                return Err(ParseError(format!(
+                    "@View/{name} accepts only a view tree; configure state and logic on the page"
+                )));
+            }
+            if !section.series.contains_key("view") && !section.kv.contains_key("__brace_view") {
+                return Err(ParseError(format!("@View/{name} is missing a view tree")));
+            }
+            if section.series.contains_key("view") && section.kv.contains_key("__brace_view") {
+                return Err(ParseError(format!("@View/{name} cannot mix brace and indented views")));
+            }
+        }
+    }
+
+    fn prepare_frontend_document(doc: &RuneDocument) -> Result<RuneDocument, ParseError> {
+        let mut result = doc.clone();
+        let mut views = HashMap::new();
+        let mut html = std::collections::HashSet::new();
+        for declaration in &doc.declarations {
+            let Some(kind) = declaration.path.first() else { continue };
+            let is_view = kind == "View";
+            let is_html = kind.starts_with("Html<") || kind == "Html#text";
+            if is_view {
+                let source = declaration.source_file.as_deref().unwrap_or("<unknown>");
+                if let Some(first) = views.insert(declaration.path.clone(), source) {
+                    return Err(ParseError(format!("Duplicate @{}: {first} and {source}", declaration.path.join("/"))));
+                }
+            }
+            if is_html {
+                let path = declaration.path[1..].join("/");
+                let path = path.split("<-").next().unwrap_or("").trim().to_string();
+                if !html.insert(path.clone()) { return Err(ParseError(format!("Duplicate @Html path '{path}'"))); }
+            }
+            if !is_view && !is_html && kind != "Page" && kind != "Component" { continue; }
+            let Some(section) = result.sections.iter_mut().find(|section| section.path == declaration.path) else { continue };
+            if is_html {
+                let mut properties = Vec::new();
+                for line in declaration.body.lines() {
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() || trimmed.starts_with('#') { continue; }
+                    if !trimmed.contains('=') {
+                        return Err(ParseError(format!("@{}: expected a property assignment", declaration.path.join("/"))));
+                    }
+                    properties.push(Value::String(trimmed.into()));
+                }
+                section.series.insert("__html_properties".into(), properties);
+                continue;
+            }
+            let brace = declaration.statements.iter().find(|statement| match statement {
+                crate::rune_ast::SourceStatement::Block { name, .. } => is_view || name == "view",
+                crate::rune_ast::SourceStatement::Arrow { left, .. } => matches!(left.as_ref(), crate::rune_ast::SourceStatement::Block { name, .. } if is_view || name == "view"),
+                _ => false,
+            });
+            if let Some(block) = brace {
+                if is_view && declaration.statements.iter().any(|statement| {
+                    !std::ptr::eq(statement, block) && !matches!(statement, crate::rune_ast::SourceStatement::Text(text) if text.starts_with('#'))
+                }) {
+                    return Err(ParseError(format!("@{} requires exactly one brace tree", declaration.path.join("/"))));
+                }
+                let name = match block {
+                    crate::rune_ast::SourceStatement::Block { name, .. } => name.as_str(),
+                    crate::rune_ast::SourceStatement::Arrow { left, .. } => match left.as_ref() {
+                        crate::rune_ast::SourceStatement::Block { name, .. } => name.as_str(),
+                        _ => unreachable!(),
+                    },
+                    _ => unreachable!(),
+                };
+                if is_view || name == "view" {
+                    section.kv.insert("__brace_view".into(), Value::String(
+                        serde_json::to_string(block).map_err(|error| ParseError(error.to_string()))?
+                    ));
+                    section.kv.remove(name);
+                    continue;
+                }
+            }
+            if is_view {
+                let first = declaration.body.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#'));
+                if first.is_some_and(|line| line != "view:" && !line.starts_with("props:") && !line.starts_with("state:") && !line.starts_with("bindings:") && !line.contains(" = ")) {
+                    if declaration.body.lines().any(|line| line == "view:") {
+                        return Err(ParseError(format!("@{} cannot mix direct and explicit views", declaration.path.join("/"))));
+                    }
+                    let mut source = String::from("@Temporary\nview:\n");
+                    for line in declaration.body.lines() {
+                        if line.starts_with('#') { continue; }
+                        source.push_str("    ");
+                        source.push_str(line);
+                        source.push('\n');
+                    }
+                    let parsed = crate::rune_parser::parse_rune(&source).map_err(|error| ParseError(error.to_string()))?;
+                    section.series = parsed.sections[0].series.clone();
+                    section.kv.clear();
+                }
+            }
+        }
+        Ok(result)
+    }
+
     // Extract @Page sections
     for section in &doc.sections {
         if section.path.len() == 2 && section.path[0] == "Page" {
             CURRENT_SOURCE_FILE.with(|f| *f.borrow_mut() = section.source_file.clone());
             let page_name = &section.path[1];
-            let page_def = parse_page_section(section, &static_meshes)?;
+            let page_def = parse_page_section(section, &static_meshes, &named_views)?;
             page_views.insert(page_name.clone(), page_def);
         }
     }
@@ -148,6 +257,13 @@ pub fn parse_rune_web_frontend(
             let component_def = parse_component_section(section)?;
             component_definitions.insert(component_name.clone(), component_def);
         }
+    }
+    for (name, view_tree) in parse_html_sections(doc)? {
+        component_definitions.insert(format!("Html/{name}"), ComponentDefinition {
+            props: None,
+            state: HashMap::new(),
+            view_tree,
+        });
     }
 
     // Extract @Style sections
@@ -1098,6 +1214,7 @@ fn parse_static_mesh_sections(doc: &RuneDocument) -> Result<HashMap<String, Stat
 fn parse_page_section(
     section: &crate::rune_ast::Section,
     static_meshes: &HashMap<String, StaticMeshDefinition>,
+    named_views: &HashMap<&str, &crate::rune_ast::Section>,
 ) -> Result<PageDefinition, ParseError> {
     let title = section
         .kv
@@ -1127,14 +1244,36 @@ fn parse_page_section(
         static_meshes.get(name).cloned().ok_or_else(|| ParseError(format!("@Page/{page}: @StaticMesh/{name} is not defined")))
     }).transpose()?;
 
-    // Parse the view tree from the "view:" series
-    let view_tree = if let Some(view_items) = section.series.get("view") {
-        parse_view_nodes(view_items, &bindings)?
-    } else {
-        return Err(ParseError(
+    let view_tree = if let Some(source) = section.kv.get("__brace_view").and_then(Value::as_str) {
+        if section.series.contains_key("view") || section.kv.contains_key("view") {
+            return Err(ParseError(format!("@Page/{} cannot mix view forms", section.path[1])));
+        }
+        parse_brace_view(source, &bindings)?
+    } else { match (section.series.get("view"), section.kv.get("view")) {
+        (Some(_), Some(_)) => return Err(ParseError(format!(
+            "@Page/{} cannot have both 'view:' and 'view = ...'",
+            section.path[1]
+        ))),
+        (Some(items), None) => parse_view_nodes(items, &bindings)?,
+        (None, Some(value)) => {
+            let name = value.as_str().filter(|name| !name.trim().is_empty())
+                .ok_or_else(|| ParseError(format!("@Page/{}: view must name an @View", section.path[1])))?;
+            let view = named_views.get(name).ok_or_else(|| ParseError(format!(
+                "@Page/{}: @View/{} is not defined", section.path[1], name
+            )))?;
+            let previous_source = CURRENT_SOURCE_FILE.with(|source| source.replace(view.source_file.clone()));
+            let parsed = if let Some(source) = view.kv.get("__brace_view").and_then(Value::as_str) {
+                parse_brace_view(source, &bindings)
+            } else {
+                parse_view_nodes(&view.series["view"], &bindings)
+            };
+            CURRENT_SOURCE_FILE.with(|source| *source.borrow_mut() = previous_source);
+            parsed?
+        }
+        (None, None) => return Err(ParseError(
             "Page section missing 'view:' block".to_string(),
-        ));
-    };
+        )),
+    }};
 
     Ok(PageDefinition {
         title,
@@ -1180,7 +1319,12 @@ fn parse_component_section(
 
     let bindings = parse_bindings(section);
 
-    let view_tree = if let Some(view_items) = section.series.get("view") {
+    let view_tree = if let Some(source) = section.kv.get("__brace_view").and_then(Value::as_str) {
+        if section.series.contains_key("view") {
+            return Err(ParseError("Component cannot mix brace and indented views".into()));
+        }
+        parse_brace_view(source, &bindings)?
+    } else if let Some(view_items) = section.series.get("view") {
         parse_view_nodes(view_items, &bindings)?
     } else {
         return Err(ParseError(
@@ -1243,7 +1387,35 @@ fn expand_component_refs_in_node(
             for_each,
             children,
         } => {
-            if component_definitions.contains_key(tag) {
+            let explicit_tag = tag.strip_prefix("Tag/");
+            let explicit_component = tag.strip_prefix("Component/");
+            let html_alias = format!("Html/{tag}");
+            let html_exists = component_definitions.contains_key(&html_alias);
+            if explicit_tag.is_none() && explicit_component.is_none() && html_exists
+                && (component_definitions.contains_key(tag) || is_html_tag(tag))
+            {
+                return Err(ParseError(format!("Ambiguous '{tag}': use Html/{tag}, Component/{tag}, or Tag/{tag}")));
+            }
+            let resolved_tag = if let Some(name) = explicit_component {
+                if !component_definitions.contains_key(name) {
+                    return Err(ParseError(format!("Unknown component reference: {name}")));
+                }
+                name
+            } else if explicit_tag.is_none() && html_exists {
+                html_alias.as_str()
+            } else {
+                tag.as_str()
+            };
+            if tag.starts_with("Html/") && !component_definitions.contains_key(tag) {
+                return Err(ParseError(format!("Unknown HTML fragment: {tag}")));
+            }
+            if explicit_tag.is_none() && component_definitions.contains_key(resolved_tag) {
+                let mut component_attrs = attrs.clone();
+                if let Some(value) = component_attrs.remove("__rune_brace_text") {
+                    if component_attrs.insert("text".into(), value).is_some() {
+                        return Err(ParseError(format!("Duplicate text prop for component '{tag}'")));
+                    }
+                }
                 if !classes.is_empty()
                     || id.is_some()
                     || !events.is_empty()
@@ -1258,19 +1430,19 @@ fn expand_component_refs_in_node(
 
                 // Validate required props if the component declares a props list.
                 if let Some(declared_props) = component_definitions
-                    .get(tag)
+                    .get(resolved_tag)
                     .and_then(|c| c.props.as_ref())
                 {
                     let mut missing: Vec<&str> = Vec::new();
                     for decl in declared_props {
-                        if decl.required && !attrs.contains_key(&decl.name) {
+                        if decl.required && !component_attrs.contains_key(&decl.name) {
                             missing.push(&decl.name);
                         }
                     }
                     if !missing.is_empty() {
                         return Err(ParseError(format!(
                             "Component '{}' is missing required prop(s): {}. Declare optional props with a trailing '?' in the component's `props:` list.",
-                            tag,
+                            resolved_tag,
                             missing.join(", ")
                         )));
                     }
@@ -1284,11 +1456,11 @@ fn expand_component_refs_in_node(
                 )?;
 
                 // Wrap with ComponentScope if any props were passed
-                let scoped_tree = if attrs.is_empty() {
+                let scoped_tree = if component_attrs.is_empty() {
                     component_tree
                 } else {
                     ViewNode::ComponentScope {
-                        props: attrs.clone(),
+                        props: component_attrs,
                         body: Box::new(component_tree),
                     }
                 };
@@ -1315,13 +1487,15 @@ fn expand_component_refs_in_node(
                 )?);
             }
 
+            let mut element_attrs = attrs.clone();
+            let brace_text = element_attrs.remove("__rune_brace_text");
             Ok(ViewNode::Element {
-                tag: tag.clone(),
+                tag: explicit_tag.unwrap_or(tag).to_string(),
                 classes: classes.clone(),
                 id: id.clone(),
-                attrs: attrs.clone(),
+                attrs: element_attrs,
                 events: events.clone(),
-                text: text.clone(),
+                text: brace_text.or_else(|| text.clone()),
                 for_each: for_each.clone(),
                 children: expanded_children,
             })
@@ -1451,6 +1625,332 @@ fn expand_component_refs_in_node(
             fallback: fallback.clone(),
         }),
     }
+}
+
+fn is_html_tag(name: &str) -> bool {
+    matches!(name, "a" | "abbr" | "address" | "area" | "article" | "aside" | "audio" | "b" | "base" | "bdi" | "bdo" | "blockquote" | "body" | "br" | "button" | "canvas" | "caption" | "cite" | "code" | "col" | "colgroup" | "data" | "datalist" | "dd" | "del" | "details" | "dfn" | "dialog" | "div" | "dl" | "dt" | "em" | "embed" | "fieldset" | "figcaption" | "figure" | "footer" | "form" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "head" | "header" | "hgroup" | "hr" | "html" | "i" | "iframe" | "img" | "input" | "ins" | "kbd" | "label" | "legend" | "li" | "link" | "main" | "map" | "mark" | "menu" | "meta" | "meter" | "nav" | "noscript" | "object" | "ol" | "optgroup" | "option" | "output" | "p" | "picture" | "pre" | "progress" | "q" | "rp" | "rt" | "ruby" | "s" | "samp" | "script" | "search" | "section" | "select" | "slot" | "small" | "source" | "span" | "strong" | "style" | "sub" | "summary" | "sup" | "table" | "tbody" | "td" | "template" | "textarea" | "tfoot" | "th" | "thead" | "time" | "title" | "tr" | "track" | "u" | "ul" | "var" | "video" | "wbr")
+}
+
+struct HtmlSection<'a> {
+    tag: &'a str,
+    path: String,
+    section: &'a crate::rune_ast::Section,
+    header_loop: Option<String>,
+}
+
+fn parse_html_sections(doc: &RuneDocument) -> Result<HashMap<String, ViewNode>, ParseError> {
+    let mut sections = Vec::new();
+    let mut paths = std::collections::HashSet::new();
+    for section in &doc.sections {
+        let Some(kind) = section.path.first() else { continue };
+        let tag = if kind == "Html#text" { "#text" }
+            else if let Some(tag) = kind.strip_prefix("Html<").and_then(|s| s.strip_suffix('>')) { tag }
+            else if kind.starts_with("Html<") { return Err(ParseError(format!("Invalid @Html declaration '{kind}'"))); }
+            else { continue };
+        if tag != "#text" && (tag.is_empty() || !tag.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
+            return Err(ParseError(format!("Invalid @Html tag '{tag}'")));
+        }
+        let rest = section.path[1..].join("/");
+        let (path, header_loop) = match rest.split_once("<-") {
+            Some((path, clause)) => (path.trim(), Some(clause.trim().to_string())),
+            None => (rest.trim(), None),
+        };
+        if path.is_empty() || path.split('/').any(|part| part.is_empty() || !part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
+            return Err(ParseError(format!("Invalid @Html path '{path}'")));
+        }
+        if !paths.insert(path.to_string()) { return Err(ParseError(format!("Duplicate @Html path '{path}'"))); }
+        sections.push(HtmlSection { tag, path: path.into(), section, header_loop });
+    }
+    for node in &sections {
+        if let Some((parent, _)) = node.path.rsplit_once('/') {
+            if !paths.contains(parent) { return Err(ParseError(format!("@Html/{} has missing parent '{parent}'", node.path))); }
+        }
+    }
+    fn build(path: &str, nodes: &[HtmlSection<'_>]) -> Result<ViewNode, ParseError> {
+        let node = nodes.iter().find(|node| node.path == path).ok_or_else(|| ParseError(format!("Unknown @Html path '{path}'")))?;
+        let mut props = HashMap::new();
+        if let Some(lines) = node.section.series.get("__html_properties") {
+            for line in lines {
+                let raw = line.as_str().ok_or_else(|| ParseError(format!("Invalid @Html property in {path}")))?;
+                let (name, value) = raw.split_once('=').ok_or_else(|| ParseError(format!("Invalid @Html property in {path}")))?;
+                let name = name.trim();
+                if props.insert(name.to_string(), value.trim().to_string()).is_some() {
+                    return Err(ParseError(format!("Duplicate @Html property '{name}' in {path}")));
+                }
+            }
+        }
+        let mut children = Vec::new();
+        let siblings: Vec<_> = nodes.iter().filter(|child| child.path.rsplit_once('/').is_some_and(|(parent, _)| parent == path)).collect();
+        let mut ordered = Vec::new();
+        for (index, child) in siblings.iter().enumerate() {
+            let order = child.section.series.get("__html_properties").into_iter().flatten()
+                .filter_map(Value::as_str)
+                .find_map(|line| line.split_once('=').filter(|(key, _)| key.trim() == "order").map(|(_, value)| value.trim()));
+            let order = match order {
+                Some(value) => value.parse::<i64>().map_err(|_| ParseError(format!("@Html/{} order must be an integer", child.path)))?,
+                None => (index + 1) as i64,
+            };
+            ordered.push((order, index, child.path.as_str()));
+        }
+        ordered.sort_by_key(|(order, index, _)| (*order, *index));
+        for (_, _, child) in ordered { children.push(build(child, nodes)?); }
+        let text_source = props.remove("text");
+        let mut text = text_source.as_deref().map(html_property_value).transpose()?;
+        if node.tag != "#text" && text_source.as_ref().is_some_and(|s| s.starts_with('"'))
+            && text.as_ref().is_some_and(|s| s.contains('<'))
+        {
+            let markup = parse_html_inline_markup(text.take().unwrap().as_str())?;
+            children.splice(0..0, markup);
+        }
+        let condition = props.remove("if");
+        let body_loop = props.remove("each");
+        props.remove("order");
+        if body_loop.is_some() && node.header_loop.is_some() {
+            return Err(ParseError(format!("@Html/{path}: use only one loop")));
+        }
+        let loop_clause = node.header_loop.as_ref().or(body_loop.as_ref());
+        let mut result = if node.tag == "#text" {
+            if !children.is_empty() || !props.is_empty() { return Err(ParseError(format!("@Html#text/{path} only accepts text, each, if and order"))); }
+            ViewNode::Text(text.ok_or_else(|| ParseError(format!("@Html#text/{path} requires text")))?)
+        } else {
+            let mut attrs = HashMap::new();
+            let mut events = HashMap::new();
+            if let Some(map) = props.remove("attrs") {
+                for (name, value) in parse_property_map(&map)? {
+                    if props.contains_key(&name) {
+                        return Err(ParseError(format!("@Html/{path}: duplicate attribute '{name}'")));
+                    }
+                    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                        || name.to_ascii_lowercase().starts_with("on") || matches!(name.as_str(), "rune-text" | "memo")
+                    {
+                        return Err(ParseError(format!("@Html/{path}: invalid attribute '{name}'")));
+                    }
+                    attrs.insert(name, html_property_value(&value)?);
+                }
+            }
+            for (name, value) in props {
+                if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') || name.is_empty() {
+                    return Err(ParseError(format!("@Html/{path}: invalid attribute '{name}'")));
+                }
+                if name == "click" || name == "change" || name.starts_with("on_") {
+                    events.insert(name.strip_prefix("on_").unwrap_or(&name).to_string(), value.trim_matches('"').to_string());
+                } else {
+                    let rendered = if name == "style" && value.starts_with('{') {
+                        style_property_map(&value)?
+                    } else { html_property_value(&value)? };
+                    attrs.insert(name, rendered);
+                }
+            }
+            ViewNode::Element { tag: format!("Tag/{}", node.tag), classes: vec![], id: None, attrs, events, text, for_each: None, children }
+        };
+        if let Some(condition) = condition {
+            if condition.trim().is_empty() { return Err(ParseError(format!("@Html/{path}: empty condition"))); }
+            result = ViewNode::Conditional { condition, body: vec![result], else_branches: vec![], else_body: vec![] };
+        }
+        if let Some(clause) = loop_clause {
+            let clause = clause.trim();
+            if clause.is_empty() { return Err(ParseError(format!("@Html/{path}: empty loop"))); }
+            let binding = if clause.contains(" in ") { parse_inline_loop_binding(clause)? } else {
+                ForEachDefinition { item_name: "it".into(), index_name: None, collection: clause.into() }
+            };
+            result = ViewNode::Loop { item_name: binding.item_name, index_name: binding.index_name, collection: binding.collection, body: vec![result] };
+        }
+        Ok(result)
+    }
+    let mut result = HashMap::new();
+    for node in &sections { result.insert(node.path.clone(), build(&node.path, &sections)?); }
+    Ok(result)
+}
+
+fn parse_html_inline_markup(source: &str) -> Result<Vec<ViewNode>, ParseError> {
+    use quick_xml::events::Event;
+    let wrapped = format!("<rune-root>{source}</rune-root>");
+    let mut reader = quick_xml::Reader::from_str(&wrapped);
+    let mut stack: Vec<(String, HashMap<String, String>, Vec<ViewNode>)> = Vec::new();
+    loop {
+        match reader.read_event().map_err(|e| ParseError(format!("Invalid inline HTML: {e}")))? {
+            Event::Start(start) => {
+                let tag = String::from_utf8(start.name().as_ref().to_vec()).map_err(|_| ParseError("Invalid inline HTML tag".into()))?;
+                if !matches!(tag.as_str(), "rune-root" | "a" | "b" | "em" | "strong" | "i" | "span" | "code" | "small" | "abbr") {
+                    return Err(ParseError(format!("Unsupported inline HTML tag '{tag}'; use @Html child nodes")));
+                }
+                let mut attrs = HashMap::new();
+                for attr in start.attributes() {
+                    let attr = attr.map_err(|e| ParseError(format!("Invalid inline HTML attribute: {e}")))?;
+                    let name = String::from_utf8(attr.key.as_ref().to_vec()).map_err(|_| ParseError("Invalid inline HTML attribute".into()))?;
+                    let value = attr.decode_and_unescape_value(reader.decoder()).map_err(|e| ParseError(format!("Invalid inline HTML attribute: {e}")))?.into_owned();
+                    if value.contains('{') || value.contains('}') || name.to_ascii_lowercase().starts_with("on") {
+                        return Err(ParseError("Inline HTML does not support interpolation or event attributes".into()));
+                    }
+                    attrs.insert(name, value);
+                }
+                stack.push((tag, attrs, Vec::new()));
+            }
+            Event::Text(text) => {
+                let text = text.decode().map_err(|e| ParseError(format!("Invalid inline HTML text: {e}")))?;
+                let text = quick_xml::escape::unescape(&text).map_err(|e| ParseError(format!("Invalid inline HTML text: {e}")))?;
+                stack.last_mut().ok_or_else(|| ParseError("Invalid inline HTML".into()))?.2.push(ViewNode::Text(text.into_owned()));
+            }
+            Event::End(_) => {
+                let (tag, attrs, children) = stack.pop().ok_or_else(|| ParseError("Invalid inline HTML nesting".into()))?;
+                if tag == "rune-root" { return Ok(children); }
+                let node = ViewNode::Element { tag: format!("Tag/{tag}"), classes: vec![], id: None, attrs, events: HashMap::new(), text: None, for_each: None, children };
+                stack.last_mut().ok_or_else(|| ParseError("Invalid inline HTML nesting".into()))?.2.push(node);
+            }
+            Event::Eof => return Err(ParseError("Unclosed inline HTML".into())),
+            _ => return Err(ParseError("Unsupported inline HTML content".into())),
+        }
+    }
+}
+
+fn html_property_value(value: &str) -> Result<String, ParseError> {
+    if value.starts_with('"') {
+        serde_json::from_str::<String>(value).map_err(|e| ParseError(format!("Invalid quoted HTML property: {e}")))
+    } else if value.trim().is_empty() {
+        Err(ParseError("HTML property value cannot be empty".into()))
+    } else {
+        Ok(format!("{{{value}}}"))
+    }
+}
+
+fn parse_property_map(source: &str) -> Result<HashMap<String, String>, ParseError> {
+    let inner = source.trim().strip_prefix('{').and_then(|s| s.strip_suffix('}'))
+        .ok_or_else(|| ParseError("Expected an inline property map enclosed in braces".into()))?;
+    let mut parser = BraceViewParser { chars: inner.chars().collect(), pos: 0 };
+    let mut result = HashMap::new();
+    loop {
+        parser.skip_space();
+        if parser.pos == parser.chars.len() { break; }
+        let key = parser.read_until(&[':'])?;
+        if parser.chars.get(parser.pos) != Some(&':') { return Err(ParseError("Expected ':' in property map".into())); }
+        parser.pos += 1;
+        let value = parser.read_until(&[','])?;
+        let key = if key.starts_with('"') {
+            serde_json::from_str::<String>(&key).map_err(|e| ParseError(format!("Invalid property map key: {e}")))?
+        } else { key };
+        if key.is_empty() || value.is_empty() || result.insert(key.clone(), value).is_some() {
+            return Err(ParseError(format!("Invalid or duplicate property map entry '{key}'")));
+        }
+        if parser.chars.get(parser.pos) == Some(&',') { parser.pos += 1; }
+    }
+    Ok(result)
+}
+
+fn style_property_map(source: &str) -> Result<String, ParseError> {
+    let map = parse_property_map(source)?;
+    let mut keys = map.keys().collect::<Vec<_>>();
+    keys.sort();
+    keys.into_iter().map(|name| Ok(format!("{name}: {}", html_property_value(&map[name])?)))
+        .collect::<Result<Vec<_>, ParseError>>().map(|values| values.join("; "))
+}
+
+struct BraceViewParser {
+    chars: Vec<char>,
+    pos: usize,
+}
+
+impl BraceViewParser {
+    fn skip_space(&mut self) {
+        while self.pos < self.chars.len() && self.chars[self.pos].is_whitespace() {
+            self.pos += 1;
+        }
+    }
+
+    fn read_until(&mut self, stops: &[char]) -> Result<String, ParseError> {
+        let mut result = String::new();
+        let mut quote = None;
+        let mut escaped = false;
+        while let Some(&ch) = self.chars.get(self.pos) {
+            if quote.is_none() && stops.contains(&ch) { break; }
+            self.pos += 1;
+            result.push(ch);
+            if escaped { escaped = false; continue; }
+            if ch == '\\' && quote.is_some() { escaped = true; continue; }
+            if let Some(q) = quote {
+                if ch == q { quote = None; }
+            } else if ch == '"' || ch == '\'' {
+                quote = Some(ch);
+            }
+        }
+        if quote.is_some() { return Err(ParseError("Unclosed string in brace view".into())); }
+        Ok(result.trim().to_string())
+    }
+
+}
+
+fn parse_brace_view(source: &str, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+    use crate::rune_ast::SourceStatement;
+    fn convert(statement: &SourceStatement, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+        match statement {
+            SourceStatement::Arrow { left, right } => {
+                let mut node = convert(left, bindings)?;
+                if right.is_empty() { return Err(ParseError("Brace loop is missing its collection".into())); }
+                let binding = if right.contains(" in ") { parse_inline_loop_binding(right)? } else {
+                    ForEachDefinition { item_name: "it".into(), index_name: None, collection: right.clone() }
+                };
+                if let ViewNode::Element { for_each, .. } = &mut node {
+                    *for_each = Some(binding);
+                    Ok(node)
+                } else {
+                    Err(ParseError("Brace loop requires an element".into()))
+                }
+            }
+            SourceStatement::Text(text) => try_parse_element_from_string(text, bindings),
+            SourceStatement::Assignment { .. } => Err(ParseError("Brace property requires an enclosing element".into())),
+            SourceStatement::Block { name, body } => {
+                let parts = tokenize_element_line(name);
+                for part in parts.iter().skip(1) {
+                    if !part.starts_with(['.', '#', '{', '"', '\'']) {
+                        if let Some((key, value)) = part.split_once('=') {
+                            if key.is_empty() || value.is_empty() {
+                                return Err(ParseError("Brace header attributes require name=value without spaces around '='".into()));
+                            }
+                        }
+                    }
+                }
+                let (tag, classes, id, mut attrs, mut events, _) =
+                    extract_element_parts(&parts, bindings)?;
+                let mut children = Vec::new();
+                for item in body {
+                    if let SourceStatement::Assignment { name, value } = item {
+                        if name.is_empty() || value.is_empty() { return Err(ParseError("Brace property requires a name and value".into())); }
+                        let literal = if name == "style" && value.starts_with('{') {
+                            style_property_map(value)?
+                        } else { html_property_value(value)? };
+                        if name == "text" {
+                            if attrs.insert("__rune_brace_text".into(), literal).is_some() {
+                                return Err(ParseError("Duplicate text property".into()));
+                            }
+                        } else if name == "click" || name == "change" || name.starts_with("on") {
+                            let event = name.strip_prefix("on_").or_else(|| name.strip_prefix("on")).unwrap_or(name);
+                            if events.insert(event.to_string(), value.trim_matches('"').to_string()).is_some() {
+                                return Err(ParseError(format!("Duplicate event '{name}'")));
+                            }
+                        } else if attrs.insert(name.clone(), literal).is_some() {
+                            return Err(ParseError(format!("Duplicate attribute '{name}'")));
+                        }
+                    } else {
+                        children.push(convert(item, bindings)?);
+                    }
+                }
+                Ok(ViewNode::Element { tag, classes, id, attrs, events, text: None, for_each: None, children })
+            }
+        }
+    }
+    let statement: SourceStatement = serde_json::from_str(source).map_err(|error| ParseError(format!("Invalid brace tree: {error}")))?;
+    let node = convert(&statement, bindings)?;
+    if let ViewNode::Element { tag, children, attrs, events, text, for_each, classes, id } = &node {
+        if tag == "view" {
+            if !attrs.is_empty() || !events.is_empty() || text.is_some() || for_each.is_some() || !classes.is_empty() || id.is_some() {
+                return Err(ParseError("view { } cannot have properties".into()));
+            }
+            return if children.len() == 1 { Ok(children[0].clone()) } else {
+                Ok(ViewNode::Element { tag: "div".into(), classes: vec![], id: None, attrs: HashMap::new(), events: HashMap::new(), text: None, for_each: None, children: children.clone() })
+            };
+        }
+    }
+    Ok(node)
 }
 
 /// Parse view nodes from a series list.
@@ -2793,6 +3293,306 @@ fn parse_callable_signature(sig: &str, prefix: &str) -> Option<(String, Vec<Stri
 mod tests {
     use super::*;
     use crate::rune_parser::parse_rune;
+
+    #[test]
+    fn brace_view_root_can_have_an_interpolated_class() {
+        let source = "@Page/home\nview = home\n@View/home\ndiv .item-{status} {\n p { text = \"Ready\" }\n}\n";
+        let doc = parse_rune(source).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        let data = serde_json::json!({"status": "active"});
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        assert!(html.contains("class=\"item-active\""), "{html}");
+        assert!(html.contains("<p>Ready</p>"), "{html}");
+    }
+
+    #[test]
+    fn brace_headers_keep_attributes_on_roots_and_nested_elements() {
+        let source = r#"
+@Page/home
+view = home
+@View/home
+div class="greeting" data-title="Hello: {name}" {
+    p data-name={name} { text = "Welcome" }
+}
+"#;
+        let doc = parse_rune(source).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        let data = serde_json::json!({"name": "Rune"});
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        assert!(html.contains("class=\"greeting\""), "{html}");
+        assert!(html.contains("data-title=\"Hello: Rune\""), "{html}");
+        assert!(html.contains("data-name=\"Rune\""), "{html}");
+        assert!(html.contains(">Welcome</p>"), "{html}");
+        for header in ["div class = \"greeting\"", "div class= \"greeting\"", "div class =\"greeting\""] {
+            let source = format!("@Page/home\nview = home\n@View/home\n{header} {{\n p {{ text = \"Welcome\" }}\n}}\n");
+            let doc = parse_rune(&source).unwrap();
+            let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+            assert!(error.contains("without spaces around '='"), "{header}: {error}");
+        }
+    }
+
+    #[test]
+    fn brace_views_and_html_paths_render_with_loops_and_props() {
+        let source = r#"
+@Page/home
+view = showcase
+@View/showcase
+main {
+    h1 { text = "Cards" }
+    Card {
+        text = it.text
+    } <- cards
+    Html/example
+}
+@Component/Card
+props: [text]
+view {
+    article {
+        p { text = text }
+    }
+}
+@Html<section>/example
+@Html<h2>/example/heading
+text = "Hello {name}"
+@Html<p>/example/second
+order = 1
+text = "Second"
+@Html#text/example/heading/tail
+text = "!"
+"#;
+        let doc = parse_rune(source).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        let data = serde_json::json!({"cards": [{"text": "One"}, {"text": "Two"}], "name": "Rune"});
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        assert!(html.contains("<article><p>One</p></article><article><p>Two</p></article>"), "{html}");
+        assert!(html.contains("<section><h2>Hello Rune!</h2><p>Second</p></section>"), "{html}");
+    }
+
+    #[test]
+    fn html_paths_reject_missing_parents_and_missing_references() {
+        for (extra, expected) in [
+            ("@Html<p>/missing/child\ntext = \"hello\"\n", "missing parent"),
+            ("@Html<p>/example\ntext = \"<a href=\\\"{url}\\\">hello</a>\"\n", "interpolation or event attributes"),
+        ] {
+            let source = format!("@Page/home\nview:\n    p \"hello\"\n{extra}");
+            let error = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "home").unwrap_err().to_string();
+            assert!(error.contains(expected), "{error}");
+        }
+        let source = "@Page/home\nview:\n    Html/missing\n";
+        let error = parse_rune_web_frontend(&parse_rune(source).unwrap(), "home").unwrap_err().to_string();
+        assert!(error.contains("Unknown HTML fragment"), "{error}");
+    }
+
+    #[test]
+    fn html_order_aliases_and_escaping_are_explicit() {
+        let source = r#"
+@Page/home
+view:
+    main:
+        Html/example
+@Html<div>/example
+@Html<p>/example/first
+order = 3
+text = "First"
+@Html<p>/example/second
+text = "Hello <strong>{name}</strong>"
+@Html#text/example/third
+text = "Third"
+"#;
+        let doc = parse_rune(source).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        let data = serde_json::json!({"name": "<img src=x onerror=alert(1)>"});
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        assert!(html.contains("<p>Hello <strong>&lt;img src=x onerror=alert(1)&gt;</strong></p><p>First</p>Third"), "{html}");
+
+        let ambiguous = "@Page/home\nview:\n    div\n@Html<span>/div\ntext = \"fragment\"\n";
+        let error = parse_rune_web_frontend(&parse_rune(ambiguous).unwrap(), "home").unwrap_err().to_string();
+        assert!(error.contains("Ambiguous 'div'"), "{error}");
+        let explicit = "@Page/home\nview:\n    Tag/div:\n        Html/div\n@Html<span>/div\ntext = \"fragment\"\n";
+        let frontend = parse_rune_web_frontend(&parse_rune(explicit).unwrap(), "home").unwrap();
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
+        assert!(html.contains("<div><span>fragment</span></div>"), "{html}");
+    }
+
+    #[test]
+    fn brace_and_html_style_maps_and_subtree_references() {
+        let source = r#"
+@Page/home
+view:
+    main:
+        Html/example/heading
+        Html/example
+@Html<section>/example
+@Html<h2>/example/heading
+text = "Hello"
+style = {color: "red", font-size: "2rem"}
+attrs = {"data-kind": "heading"}
+"#;
+        let doc = parse_rune(source).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
+        assert_eq!(html.matches("<h2 ").count(), 2, "{html}");
+        assert_eq!(html.matches("style=\"color: red; font-size: 2rem\"").count(), 2, "{html}");
+        assert_eq!(html.matches("data-kind=\"heading\"").count(), 2, "{html}");
+        let brace = "@Page/home\nview {\n    p {\n        text = \"Styled\"\n        style = {color: \"red\", font-size: \"2rem\"}\n    }\n}\n";
+        let frontend = parse_rune_web_frontend(&parse_rune(brace).unwrap(), "home").unwrap();
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
+        assert!(html.contains("style=\"color: red; font-size: 2rem\""), "{html}");
+    }
+
+    #[test]
+    fn direct_named_view_with_interpolated_class_is_not_a_brace_tree() {
+        let source = "@Page/home\nview = home\n@View/home\ndiv .{active ? 'selected' : ''}:\n    p \"Hello\"\n";
+        let doc = parse_rune(source).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        let data = serde_json::json!({"active": true});
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        assert!(html.contains("<p>Hello</p>"), "{html}");
+    }
+
+    #[test]
+    fn named_view_is_shared_by_pages_and_uses_page_scope() {
+        let doc = parse_rune(r#"
+@Page/first
+view = shared
+@Page/second
+view = shared
+@View/shared
+view:
+    main:
+        h1 "{title}"
+        for card in cards:
+            Card text="{card.text}"
+@Component/Card
+props: [text]
+view:
+    p "{text}"
+"#).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "first").unwrap();
+        for (page, title) in [("first", "First"), ("second", "Second")] {
+            let data = serde_json::json!({"title": title, "cards": [{"text": "One"}, {"text": "Two"}]});
+            let rendered = super::super::render_view_node(
+                &frontend.page_views[page].view_tree,
+                data.as_object().unwrap(),
+                &serde_json::Map::new(),
+            );
+            assert!(rendered.contains(&format!("<h1>{title}</h1>")), "{rendered}");
+            assert!(rendered.contains("<p>One</p>"), "{rendered}");
+            assert!(rendered.contains("<p>Two</p>"), "{rendered}");
+        }
+    }
+
+    #[test]
+    fn named_view_reports_invalid_references_and_declarations() {
+        for (source, expected) in [
+            ("@Page/home\nview = missing\n", "@View/missing is not defined"),
+            ("@Page/home\nview = shared\n@View/shared\n", "missing a view tree"),
+            ("@Page/home\nview = shared\nview:\n    p \"inline\"\n@View/shared\nview:\n    p \"named\"\n", "cannot have both"),
+            ("@Page/home\nview = shared\n@View/shared\nprops: [name]\nview:\n    p \"hello\"\n", "accepts only a view tree"),
+            ("@Page/home\nview = shared\n@View/shared\nview:\n    p \"one\"\n@View/shared\nview:\n    p \"two\"\n", "Duplicate @View/shared"),
+            ("@Page/home\nview:\n    p \"hello\"\n@View/a/b\nview:\n    p \"no\"\n", "@View requires a single name"),
+        ] {
+            let doc = parse_rune(source).unwrap();
+            let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+            assert!(error.contains(expected), "{error}");
+        }
+    }
+
+    #[test]
+    fn named_view_direct_tree_matches_explicit_view_block() {
+        let direct = r#"@Page/home
+view = shared
+@View/shared
+# Root nodes stay in source order.
+h1 "Welcome {name}"
+main:
+    for card in cards:
+        Card text="{card.text}"
+@Component/Card
+props: [text]
+view:
+    p "{text}"
+"#;
+        let explicit = r#"@Page/home
+view = shared
+@View/shared
+view:
+    h1 "Welcome {name}"
+    main:
+        for card in cards:
+            Card text="{card.text}"
+@Component/Card
+props: [text]
+view:
+    p "{text}"
+"#;
+        let data = serde_json::json!({"name": "Rune", "cards": [{"text": "One"}, {"text": "Two"}]});
+        let render = |source| {
+            let doc = parse_rune(source).unwrap();
+            let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+            super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new())
+        };
+        let html = render(direct);
+        assert_eq!(html, render(explicit));
+        assert!(html.contains("<h1>Welcome Rune</h1><main><p>One</p><p>Two</p></main>"), "{html}");
+        let doc = parse_rune("@Page/home\nview = shared\n@View/shared\nmain:\n    p \"hello\"\nview:\n    p \"again\"\n").unwrap();
+        let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+        assert!(error.contains("cannot mix"), "{error}");
+        let commented = "@Page/home\nview = shared\n@View/shared\nmain:\n    # between children\n    p \"hello\"\n    # another child comment\n    p \"world\"\n";
+        let doc = parse_rune(commented).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
+        assert!(html.contains("<!-- between children --><p>hello</p><!-- another child comment --><p>world</p>"), "{html}");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn named_view_resolves_sources_relative_to_its_own_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let parts = dir.path().join("parts");
+        std::fs::create_dir(&parts).unwrap();
+        std::fs::write(parts.join("snippet.rune"), "@Value\nmessage = hello\n").unwrap();
+        let mut doc = parse_rune(r#"
+@Page/home
+view = shared
+@View/shared
+view:
+    Example files="{sources snippet.rune}"
+@Component/Example
+props: [files]
+view:
+    pre "{files}"
+"#).unwrap();
+        doc.sections.iter_mut().find(|section| section.path == ["View", "shared"])
+            .unwrap().source_file = Some(parts.join("view.rune").to_string_lossy().into_owned());
+        let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
+        match &frontend.page_views["home"].view_tree {
+            ViewNode::ComponentScope { props, .. } => {
+                assert!(props["files"].contains("snippet.rune"));
+                assert!(props["files"].contains("message = hello"));
+            }
+            other => panic!("expected component scope, got {other:?}"),
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn named_view_duplicates_are_rejected_during_import_loading() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app.rune");
+        let shared = dir.path().join("shared.rune");
+        std::fs::write(&shared, "@View/shared\nview:\n    p \"one\"\n").unwrap();
+        std::fs::write(&app, "import \"shared.rune\"\n@Page/home\nview = shared\n@View/shared\nview:\n    p \"two\"\n").unwrap();
+        let doc = crate::rune_parser::load_rune_document_from_path(&app).unwrap();
+        let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+        assert!(error.contains("Duplicate @View/shared"), "{error}");
+        assert!(error.contains("app.rune") && error.contains("shared.rune"), "{error}");
+
+        std::fs::write(&app, "@Page/home\nview = shared\n@View/shared\nview:\n    p \"one\"\n@View/shared\nview:\n    p \"two\"\n").unwrap();
+        let doc = crate::rune_parser::load_rune_document_from_path(&app).unwrap();
+        let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+        assert!(error.contains("Duplicate @View/shared"), "{error}");
+    }
 
     #[test]
     fn server_only_serializes_loop_scope_for_event_handlers() {

@@ -20,6 +20,8 @@ pub fn format_source(
     let mut levels = Vec::new();
     let mut raw = false;
     let mut logic = false;
+    let mut named_view = false;
+    let mut brace_block = String::new();
     let mut lines = source.lines().map(str::to_string).peekable();
     while let Some(mut line) = lines.next() {
         if logic && line.starts_with(char::is_whitespace) && !raw {
@@ -32,10 +34,15 @@ pub fn format_source(
             None
         };
         if line.starts_with('@') {
+            brace_block.clear();
             logic = line[1..]
                 .split('/')
                 .next()
                 .is_some_and(|part| part.trim() == "Logic");
+            named_view = line[1..]
+                .split('/')
+                .next()
+                .is_some_and(|part| part.trim() == "View");
             raw = false;
             run_block = false;
             output.push('@');
@@ -46,10 +53,27 @@ pub fn format_source(
                     .collect::<Vec<_>>()
                     .join("/"),
             );
+        } else if named_view {
+            output.push_str(line);
         } else if raw {
             output.push_str(line);
             if line.is_empty() {
                 raw = false;
+            }
+        } else if !brace_block.is_empty() {
+            output.push_str(line);
+            brace_block.push('\n');
+            brace_block.push_str(line);
+            if crate::rune_parser::brace_tree_depth(&brace_block) <= 0 {
+                brace_block.clear();
+            }
+        } else if !line.starts_with(char::is_whitespace)
+            && crate::source_syntax::block_opening(line).is_some()
+        {
+            output.push_str(line);
+            let opening = crate::source_syntax::block_opening(line).unwrap();
+            if crate::rune_parser::brace_tree_depth(&line[opening..]) > 0 {
+                brace_block.push_str(&line[opening..]);
             }
         } else if line.trim().is_empty() {
             output.push_str(line);
@@ -400,6 +424,41 @@ fn normalize_logic_layout(doc: &mut crate::rune_ast::RuneDocument) {
     }
 }
 
+fn source_declarations_equal(
+    before: &[crate::rune_ast::SourceSection],
+    after: &[crate::rune_ast::SourceSection],
+) -> bool {
+    before.len() == after.len() && before.iter().zip(after).all(|(left, right)| {
+        left.path == right.path
+            && crate::rune_parser::expression_tokens(&left.body)
+                == crate::rune_parser::expression_tokens(&right.body)
+            && source_blocks_equal(&left.statements, &right.statements)
+    })
+}
+
+fn source_blocks_equal(
+    left: &[crate::rune_ast::SourceStatement],
+    right: &[crate::rune_ast::SourceStatement],
+) -> bool {
+    use crate::rune_ast::SourceStatement;
+    fn blocks(items: &[SourceStatement]) -> Vec<&SourceStatement> {
+        items.iter().filter(|item| matches!(item, SourceStatement::Block { .. })
+            || matches!(item, SourceStatement::Arrow { left, .. } if matches!(left.as_ref(), SourceStatement::Block { .. }))).collect()
+    }
+    let (left, right) = (blocks(left), blocks(right));
+    left.len() == right.len() && left.iter().zip(right).all(|(left, right)| {
+        match (*left, right) {
+            (SourceStatement::Block { name: a, body: x }, SourceStatement::Block { name: b, body: y }) => {
+                a == b && x == y
+            }
+            (SourceStatement::Arrow { left: a, right: x }, SourceStatement::Arrow { left: b, right: y }) => {
+                a == b && x == y
+            }
+            _ => false,
+        }
+    })
+}
+
 /// JSON that remembers key order, so formatting never reorders a document's fields.
 enum Literal {
     Object(Vec<(String, Literal)>),
@@ -566,7 +625,27 @@ fn assignment(line: &str) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_source, normalize_logic_layout};
+    use super::{format_source, normalize_logic_layout, source_declarations_equal};
+
+    #[test]
+    fn source_comparison_checks_ordered_blocks_and_quoted_values() {
+        let parse = |s| crate::rune_parser::parse_rune(s).unwrap().declarations;
+        let base = parse("@Example\nGroup role=\"list\" {\n Item { text = \"hello world\" }\n}\n");
+        let changed_text = parse("@Example\nGroup role=\"list\" {\n Item { text = \"hello  world\" }\n}\n");
+        let changed_header = parse("@Example\nGroup role=\"other\" {\n Item { text = \"hello world\" }\n}\n");
+        assert!(!source_declarations_equal(&base, &changed_text));
+        assert!(!source_declarations_equal(&base, &changed_header));
+        assert!(source_declarations_equal(&parse("@Example\nname=value\n"), &parse("@Example\nname = value\n")));
+    }
+
+    #[test]
+    fn preserves_direct_named_view_lines() {
+        let source = "@View/example\nCard title=\"First card\"\nmain:\n    p \"Hello\"\n@App\nname=Example\n";
+        let formatted = format_source(source, 100).unwrap();
+        assert!(formatted.contains("Card title=\"First card\"\nmain:\n    p \"Hello\"\n"));
+        assert!(formatted.ends_with("@App\nname = Example\n"));
+        assert_eq!(format_source(&formatted, 100).unwrap(), formatted);
+    }
 
     #[test]
     fn example_logic_can_be_formatted_without_changing_its_parse() {
@@ -708,6 +787,13 @@ pub fn run(path: &Path, args: &ArgMatches) -> Result<bool> {
         let mut after = loader(&formatted, base, &file.to_string_lossy())?;
         normalize_logic_layout(&mut before);
         normalize_logic_layout(&mut after);
+        anyhow::ensure!(
+            source_declarations_equal(&before.declarations, &after.declarations),
+            "Refusing to change meaning while formatting {}",
+            file.display()
+        );
+        before.declarations.clear();
+        after.declarations.clear();
         anyhow::ensure!(
             serde_json::to_value(before)? == serde_json::to_value(after)?,
             "Refusing to change meaning while formatting {}",

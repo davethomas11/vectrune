@@ -1,0 +1,38 @@
+#!RUNE
+@App
+name = HTML path actions
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Logic/choices
+state:
+    selected = "None"
+    choices = [{"name": "First", "visible": true}, {"name": "Hidden", "visible": false}, {"name": "Second", "visible": true}]
+action choose(name):
+    selected = name
+
+@Page/home
+logic = choices
+view = choices
+
+@View/choices
+main {
+    h1 { text = "Choose a card" }
+    Html/choices
+}
+
+@Html<section>/choices
+
+@Html<p>/choices/selected
+text = "Selected: {selected}"
+
+@Html<button>/choices/choice
+each = choice in choices
+if = choice.visible
+click = choose(choice.name)
+text = choice.name
+attrs = {"data-kind": "choice"}

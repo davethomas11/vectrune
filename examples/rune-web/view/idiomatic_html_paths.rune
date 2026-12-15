@@ -1,0 +1,44 @@
+#!RUNE
+@App
+name = HTML paths
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Logic/showcase
+state:
+    name = "Rune"
+    cards = [{"text": "First"}, {"text": "Second"}]
+
+@Page/home
+logic = showcase
+view = showcase
+
+@View/showcase
+view:
+    main:
+        h1 "HTML paths"
+        Html/example
+
+@Html<section>/example
+class = "example"
+
+@Html<p>/example/intro
+text = "Hello <strong>{name}</strong>!"
+
+@Html<ul>/example/cards
+
+@Html<li>/example/cards/card <- cards
+text = it.text
+
+@Html<p>/example/note
+text = "Before "
+
+@Html<strong>/example/note/emphasis
+text = "the end"
+
+@Html#text/example/note/after
+text = "."

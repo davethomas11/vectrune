@@ -23,6 +23,7 @@ mod lan_invites;
 mod storage;
 mod rune_ast;
 mod rune_parser;
+mod source_syntax;
 mod util;
 mod vectrune;
 

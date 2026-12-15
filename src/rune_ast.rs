@@ -11,9 +11,29 @@ use quick_xml::Reader;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RuneDocument {
     pub sections: Vec<Section>,
+    /// Ordered source declarations, retained alongside the legacy merged sections.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub declarations: Vec<SourceSection>,
     #[cfg(not(target_arch = "wasm32"))]
     #[serde(skip)]
     pub native_imports: Vec<crate::packages::NativeImport>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SourceSection {
+    pub path: Vec<String>,
+    pub body: String,
+    pub statements: Vec<SourceStatement>,
+    #[serde(skip)]
+    pub source_file: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub enum SourceStatement {
+    Block { name: String, body: Vec<SourceStatement> },
+    Assignment { name: String, value: String },
+    Arrow { left: Box<SourceStatement>, right: String },
+    Text(String),
 }
 
 pub fn json_to_ast_value(v: &serde_json::Value) -> Value {
@@ -323,6 +343,7 @@ impl RuneDocument {
             }
         }
 
+        self.declarations.extend(other.declarations);
         for other_section in other.sections {
             if let Some(existing_section) = self
                 .sections

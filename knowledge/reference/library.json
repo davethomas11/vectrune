@@ -74,6 +74,22 @@
   ],
   "entries": [
     {
+      "id": "ordered-document-declarations",
+      "category": "language",
+      "name": "Ordered document blocks and arrows",
+      "signature": "Block { ... } <- source; name <- source",
+      "summary": "Retain nested, repeated source blocks and postfix arrows in an ordered document tree.",
+      "runtime": "Rune document parser; semantics depend on the consuming application.",
+      "sources": ["src/source_syntax.rs", "src/rune_ast.rs", "knowledge/language/core-language.md", "examples/rune-web/view/idiomatic_html_braces.rune"],
+      "returns": "Ordered block, assignment, text and arrow nodes alongside the existing section representation.",
+      "errors": "An arrow requires both operands; consumers validate their own declarations and arrow semantics.",
+      "example": "Item { text = it.text } <- item in items",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["The arrow right side is retained as source text; the document parser does not evaluate it or assign loop semantics.", "Rune-Web uses arrows on brace elements for loops. The separate .vect parser interprets answer <- stdio as an input command; a document declaration does not read input.", "Repeated declarations and their order are retained in the source tree, not the legacy merged maps."],
+      "fields": []
+    },
+    {
       "id": "vectormetal-graphics",
       "category": "declarations",
       "name": "VectorMetal GPU graphics",
@@ -3903,9 +3919,9 @@
       "fields": [
         {
           "name": "view",
-          "type": "view tree",
+          "type": "view tree or named view",
           "default": "—",
-          "description": "Indented frontend elements and components."
+          "description": "An indented view: tree, or view = name to attach @View/name."
         },
         {
           "name": "style",
@@ -3949,6 +3965,49 @@
           "default": "—",
           "description": "Initial page-local state."
         }
+      ]
+    },
+    {
+      "id": "named-view",
+      "category": "declarations",
+      "name": "@View",
+      "signature": "@View/<name>",
+      "summary": "Declare a Rune-Web view that one or more pages can attach.",
+      "sources": ["src/apps/rune_web/parser.rs", "knowledge/language/core-language.md", "examples/rune-web/view/view.rune"],
+      "returns": "",
+      "errors": "Missing or duplicate views, unsupported properties, and pages specifying both view forms are errors.",
+      "example": "@Page/home\nview = greeting\n@View/greeting\nh1 \"Hello\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["Uses the attaching page's state and logic; props belong to components.", "The view tree may be written directly in the section, in a view: block, or as a brace tree; do not mix forms.", "Brace element headers support attributes such as main class=\"cards\" { ... }; write header attributes without spaces around =."],
+      "fields": [
+        {
+          "name": "view",
+          "type": "view tree",
+          "default": "—",
+          "description": "Frontend elements and components, written directly or in a view: block."
+        }
+      ]
+    },
+    {
+      "id": "html-paths",
+      "category": "declarations",
+      "name": "@Html",
+      "signature": "@Html<tag>/<path>; @Html#text/<path>",
+      "summary": "Declare ordered nodes in a Rune-Web HTML fragment addressable by path.",
+      "sources": ["src/rune_parser.rs", "src/apps/rune_web/parser.rs", "knowledge/language/core-language.md", "examples/rune-web/view/idiomatic_html_paths.rune"],
+      "returns": "",
+      "errors": "Missing parents, duplicate paths, ambiguous bare references and unsupported inline markup are errors.",
+      "example": "@Html<section>/example\n@Html<p>/example/greeting\ntext = \"Hello {name}\"",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["Use Html/example in a view to insert a subtree.", "Text interpolation is escaped; inline markup has a restricted set of balanced elements and no interpolated attributes.", "Inline attribute and style maps must be on one line."],
+      "fields": [
+        {"name": "text", "type": "expression or string", "default": "—", "description": "Text or supported authored inline markup before children."},
+        {"name": "each", "type": "loop expression", "default": "—", "description": "Repeat the node and its children."},
+        {"name": "if", "type": "expression", "default": "—", "description": "Condition evaluated inside the node loop."},
+        {"name": "order", "type": "integer", "default": "declaration position", "description": "Sibling order; declaration order resolves ties."},
+        {"name": "attrs", "type": "inline map", "default": "—", "description": "Explicit HTML attributes."}
       ]
     },
     {
