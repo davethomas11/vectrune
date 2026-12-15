@@ -7,6 +7,20 @@ fn cli() -> Command {
 }
 
 #[test]
+fn check_reports_imported_mapper_errors_without_running_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app.rune");
+    let mappings = dir.path().join("mappings.rune");
+    fs::write(&app, "import \"mappings.rune\"\n@App\ntype = REST\n@Route/GET/test\nrun:\n    result = map Missing input\n").unwrap();
+    fs::write(&mappings, "@Mapper/Unused\nfield = values.unknown\n").unwrap();
+    let report = json(cli().arg("check").arg(&app).arg("--json"), false);
+    let text = report.to_string();
+    assert!(text.contains("mapper-definition") && text.contains("unknown values path"), "{text}");
+    assert!(text.contains("mappings.rune") && text.contains("@Mapper/Unused"), "{text}");
+    assert!(text.contains("mapper-reference") && text.contains("unknown mapper"), "{text}");
+}
+
+#[test]
 fn is_set_checks_presence_for_negative_and_null_request_values() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(

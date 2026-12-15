@@ -25,7 +25,9 @@ name:
     else: "VAT"
 
 @Mapper/Tax
-output = Tax
+config {
+    output = Tax
+}
 name:
     when source.kind in ["VAT", "GST",
                          "STATE"]: source.kind
@@ -98,6 +100,97 @@ fn errors_are_atomic_and_do_not_disclose_values() {
     assert!(execute("Tax input with defaults", &ctx, &state)
         .unwrap_err()
         .contains("amount"));
+}
+
+#[test]
+fn mapper_reads_named_and_unnamed_values_without_ambient_context() {
+    let app = state(
+        r#"
+@Values
+prefix = "ROOT"
+@Values/mappingValues
+taxTypes = ["GST", "VAT"]
+label = "named"
+@Values/other
+suffix = "other"
+
+@Mapper/Child
+value = src
+label = ctx
+
+@Mapper/Test
+copied = values.taxTypes
+qualified = values.mappingValues.taxTypes
+joined = values.prefix + "_" + values.suffix
+selection:
+    when src.type in values.taxTypes: values.mappingValues.label
+    else: "unknown"
+child = map each Child values.taxTypes with values.mappingValues.label
+"#,
+    );
+    let mut vars = Context::new();
+    vars.insert("input".into(), json!({"type":"GST"}));
+    vars.insert("values".into(), json!({"taxTypes":["SHADOW"]}));
+    assert_eq!(
+        execute("Test input", &vars, &app).unwrap(),
+        json!({
+            "copied":["GST","VAT"], "qualified":["GST","VAT"], "joined":"ROOT_other",
+            "selection":"named",
+            "child":[{"value":"GST","label":"named"},{"value":"VAT","label":"named"}]
+        })
+    );
+    assert!(parse_rune("@Values/mappingValues\nbad = [not-json]\n").is_err());
+}
+
+#[test]
+fn duplicate_mapper_values_require_explicit_namespace() {
+    let app = state(
+        r#"
+@Values
+label = "root"
+@Values/first
+label = "first"
+@Values/second
+label = "second"
+@Values/shadow
+other = "named"
+@Values/objects
+shadow = {"missing": "object-value"}
+@Mapper/Qualified
+root = values.root.label
+first = values.first.label
+second = values.second.label
+@Mapper/Ambiguous
+value = values.label ?? "fallback"
+@Mapper/Missing
+value = values.absent ?? "fallback"
+@Mapper/NamespacePrecedence
+value = values.shadow.missing ?? "fallback"
+"#,
+    );
+    let mut vars = Context::new();
+    vars.insert("input".into(), json!({}));
+    assert_eq!(
+        execute("Qualified input", &vars, &app).unwrap(),
+        json!({"root":"root", "first":"first", "second":"second"})
+    );
+    let before = vars.clone();
+    assert!(execute("Ambiguous input", &vars, &app)
+        .unwrap_err()
+        .contains("ambiguous"));
+    assert_eq!(
+        execute("Missing input", &vars, &app).unwrap(),
+        json!({"value":"fallback"})
+    );
+    assert_eq!(
+        execute("NamespacePrecedence input", &vars, &app).unwrap(),
+        json!({"value":"fallback"})
+    );
+    assert_eq!(vars, before);
+    let reserved = state("@Values/root\nitem = 1\n@Mapper/A\nitem = values.item\n");
+    assert!(execute("A input", &vars, &reserved)
+        .unwrap_err()
+        .contains("reserved"));
 }
 
 #[test]
@@ -177,7 +270,10 @@ children = map each Child ctx.children with context
     );
     let mut vars = Context::new();
     vars.insert("input".into(), json!({"value":"item", "child":{"value":1}}));
-    vars.insert("options".into(), json!({"name":"explicit", "children":[{"value":2}]}));
+    vars.insert(
+        "options".into(),
+        json!({"name":"explicit", "children":[{"value":2}]}),
+    );
     vars.insert("ctx".into(), json!({"name":"ambient"}));
     let result = execute("Parent input with options", &vars, &app).unwrap();
     assert_eq!(result["name"], "explicit");
@@ -197,7 +293,188 @@ children = map each Child ctx.children with context
     let invalid = state("@Mapper/Invalid\nvalue = ctxExtra.name\n");
     assert!(execute("Invalid input with options", &vars, &invalid).is_err());
     let identity = state("@Mapper/Identity\nvalue = ctx.name\n");
-    assert_eq!(execute("Identity input with ctx", &vars, &identity).unwrap(), json!({"value":"ambient"}));
+    assert_eq!(
+        execute("Identity input with ctx", &vars, &identity).unwrap(),
+        json!({"value":"ambient"})
+    );
+}
+
+#[test]
+fn inheritance_overrides_before_evaluation_and_preserves_output_names() {
+    let app = state(
+        r#"
+@Mapper/Base
+phone = src.requiredPhone
+config = src.config
+input = src.input
+output = src.output
+conditional:
+    when src.missing == true: "bad"
+    else: "bad"
+
+@Mapper/Extra
+city = src.city
+
+@Mapper/Child(Base & Extra)
+config {
+    input = Required
+    output = Result
+}
+phone = src.phone ?? ""
+conditional = "replaced"
+
+@Schema/Required
+city = string
+@Schema/Result
+phone = string
+city = string
+"#,
+    );
+    let mut vars = Context::new();
+    vars.insert(
+        "input".into(),
+        json!({"city":"Example", "config":"c", "input":"i", "output":"o"}),
+    );
+    assert_eq!(
+        execute("Child input", &vars, &app).unwrap(),
+        json!({
+            "phone":"", "city":"Example", "config":"c", "input":"i", "output":"o", "conditional":"replaced"
+        })
+    );
+    let longhand = state("@Mapper/Base\nfield = src.field\n@Mapper/Child\nconfig {\nextends = Base\n}\nfield = \"override\"\n");
+    assert_eq!(
+        execute("Child input", &vars, &longhand).unwrap(),
+        json!({"field":"override"})
+    );
+}
+
+#[test]
+fn inherited_schemas_validate_source_and_final_output() {
+    let app = state(
+        r#"
+@Schema/ParentInput
+first = string
+@Schema/ChildInput
+second = string
+@Schema/ParentOutput
+result = string
+@Schema/ChildOutput
+extra = string
+@Mapper/Base
+config {
+    input = ParentInput
+    output = ParentOutput
+}
+result = src.first
+@Mapper/Child(Base)
+config {
+    input = ChildInput
+    output = ChildOutput
+}
+result = src.second
+extra = "yes"
+"#,
+    );
+    let mut vars = Context::new();
+    vars.insert("value".into(), json!({"first":"a", "second":"b"}));
+    assert_eq!(
+        execute("Child value", &vars, &app).unwrap(),
+        json!({"result":"b","extra":"yes"})
+    );
+    vars.insert("value".into(), json!({"second":"b"}));
+    assert!(execute("Child value", &vars, &app)
+        .unwrap_err()
+        .contains("Base` input"));
+    vars.insert("value".into(), json!({"first":"a"}));
+    assert!(execute("Child value", &vars, &app)
+        .unwrap_err()
+        .contains("Child` input"));
+    let invalid = state(
+        r#"
+@Schema/ParentOutput
+result = string
+@Mapper/Base
+config {
+    output = ParentOutput
+}
+result = "good"
+@Mapper/Child(Base)
+result = 1
+"#,
+    );
+    assert!(execute("Child value", &vars, &invalid)
+        .unwrap_err()
+        .contains("Base` output"));
+}
+
+#[test]
+fn inheritance_rejects_conflicts_cycles_and_invalid_config() {
+    let mut vars = Context::new();
+    vars.insert("value".into(), json!({}));
+    for source in [
+        "@Mapper/A\nx = 1\n@Mapper/B\nx = 2\n@Mapper/C(A & B)\ny = 3\n",
+        "@Mapper/A(B)\nx = 1\n@Mapper/B(A)\ny = 2\n",
+        "@Mapper/C(Missing)\nx = 1\n",
+        "@Mapper/A\nx = 1\n@Mapper/C(A)\nconfig {\nextends = A\n}\n",
+        "@Mapper/C\nconfig {\nunknown = Value\n}\n",
+        "@Mapper/C\nconfig {\nextends = A | B\n}\n",
+        "@Mapper/A\nx = 1\n@Mapper/C(A &)\ny = 1\n",
+        "@Mapper/A\nx = 1\n@Mapper/B\nx.y = 2\n@Mapper/C(A & B)\nz = 3\n",
+    ] {
+        assert!(
+            execute("C value", &vars, &state(source)).is_err(),
+            "{source}"
+        );
+    }
+    let app = state("@Mapper/A\nx = 1\n@Mapper/B\nx = 2\n@Mapper/C(A & B)\nx = 3\n");
+    assert_eq!(execute("C value", &vars, &app).unwrap(), json!({"x":3}));
+    let app =
+        state("@Mapper/A\nx = 1\n@Mapper/B(A)\ny = 2\n@Mapper/D(A)\nz = 3\n@Mapper/C(B & D)\n");
+    assert_eq!(
+        execute("C value", &vars, &app).unwrap(),
+        json!({"x":1,"y":2,"z":3})
+    );
+}
+
+#[test]
+fn mapper_config_survives_document_roundtrip() {
+    let source = r#"
+@Schema/Required
+config = string
+@Mapper/Parent
+config {
+    input = Required
+}
+config = src.config
+input = "field"
+@Mapper/Child(Parent)
+output = "field"
+"#;
+    let doc = parse_rune(source).unwrap();
+    let json = doc.to_json();
+    assert_eq!(
+        json["Mapper"]["Parent"]["$mapper_config"]["input"],
+        "Required"
+    );
+    let roundtrip = rune_runtime::rune_ast::RuneDocument::from_json(&json);
+    let text = roundtrip.to_string();
+    let parsed = parse_rune(&text).unwrap();
+    assert_eq!(parsed.to_json()["Mapper"], json["Mapper"]);
+    assert_eq!(parsed.to_json()["Schema"], json["Schema"]);
+    let mut vars = Context::new();
+    vars.insert("value".into(), json!({"config":"ok"}));
+    let app = AppState {
+        schemas: Arc::new(extract_schemas(&parsed)),
+        data_sources: Arc::new(extract_data_sources(&parsed)),
+        doc: Arc::new(parsed),
+        path: PathBuf::from("mapper-roundtrip.rune"),
+    };
+    assert_eq!(
+        execute("Child value", &vars, &app).unwrap(),
+        json!({
+            "config":"ok", "input":"field", "output":"field"
+        })
+    );
 }
 
 #[test]
@@ -267,7 +544,9 @@ fn input_schema_scope_duplicates_and_limits() {
 @Schema/Input
 name = string
 @Mapper/Child
-input = Input
+config {
+    input = Input
+}
 name = source.name
 @Mapper/Parent
 child = map Child source
@@ -292,7 +571,7 @@ child = map Child source
     assert!(parse_rune("@Mapper/A\nx = 1\nx = 2\n").is_err());
     assert!(parse_rune("@Mapper/A\nx:\n    else: 1\nx = 2\n").is_err());
     ctx.insert("empty".into(), json!([]));
-    let invalid = state("@Mapper/Invalid\noutput = Unknown\nfield = source.name\n");
+    let invalid = state("@Mapper/Invalid\nconfig {\noutput = Unknown\n}\nfield = source.name\n");
     assert!(execute("each Invalid empty", &ctx, &invalid).is_err());
     let invalid = state("@Mapper/Invalid\nfield = map each Missing source.items\n");
     assert!(execute("each Invalid empty", &ctx, &invalid).is_err());
@@ -310,12 +589,12 @@ fn mapper_composition_across_imports() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("child.rune"),
-        "@Mapper/Child\nvalue = source.value\n",
+        "@Values/imported\nlabel = \"imported\"\n@Mapper/Child\nvalue = source.value\n",
     )
     .unwrap();
     std::fs::write(
         dir.path().join("main.rune"),
-        "import \"child.rune\"\n@Mapper/Parent\nchild = map Child source\n",
+        "import \"child.rune\"\n@Mapper/Parent\nchild = map Child source\n@Mapper/Inherited(Child)\nextra = values.label\n",
     )
     .unwrap();
     let doc =
@@ -333,6 +612,10 @@ fn mapper_composition_across_imports() {
         execute("Parent input", &ctx, &state).unwrap(),
         json!({"child": {"value":"ok"}})
     );
+    assert_eq!(
+        execute("Inherited input", &ctx, &state).unwrap(),
+        json!({"value":"ok", "extra":"imported"})
+    );
 }
 
 #[test]
@@ -343,6 +626,49 @@ fn developer_checks_schemas_and_ignores_conditional_branches() {
     assert!(rune_runtime::cli::developer::check(&doc)
         .iter()
         .any(|d| d.code == "mapper-schema"));
+}
+
+#[test]
+fn developer_preflights_mapper_definitions_and_calls() {
+    let cases = [
+        ("@Mapper/Bad\nx = request.secret\n", "invalid or unscoped"),
+        ("@Mapper/Bad\nx = src.x +\n", "invalid or unscoped"),
+        ("@Mapper/Bad\nx:\n    when src.x == 1: \"yes\"\n", "requires else"),
+        ("@Mapper/Bad\nx = map Missing src\n", "unknown mapper"),
+        ("@Mapper/Bad(Missing)\nx = 1\n", "unknown mapper"),
+        ("@Mapper/Bad\nx = map Bad src\n", "recursive"),
+        ("@Mapper/Bad(Other)\n@Mapper/Other(Bad)\n", "inheritance cycle"),
+        ("@Mapper/Bad\nx = 1\nx.y = 2\n", "conflicting output paths"),
+        ("@Mapper/Bad\nx = values.unknown\n", "unknown values path"),
+        ("@Values/one\nname = \"one\"\n@Values/two\nname = \"two\"\n@Mapper/Bad\nx = values.name ?? \"default\"\n", "ambiguous values"),
+        ("@Mapper/Bad\nconfig {\ninput = Missing\n}\nx = 1\n", "unknown schema"),
+    ];
+    for (source, expected) in cases {
+        let doc = parse_rune(source).unwrap();
+        let diagnostics = rune_runtime::cli::developer::check(&doc);
+        assert!(
+            diagnostics.iter().any(|d| d.severity == "error"
+                && d.code == "mapper-definition"
+                && d.message.contains(expected)),
+            "{source}: {diagnostics:?}"
+        );
+    }
+
+    let doc = parse_rune("@Route/GET/test\nrun:\n    result = map Missing item\n").unwrap();
+    assert!(rune_runtime::cli::developer::check(&doc)
+        .iter()
+        .any(|d| d.code == "mapper-reference" && d.message.contains("unknown mapper")));
+    let doc = parse_rune("@Route/GET/test\nrun:\n    result = map\n").unwrap();
+    assert!(rune_runtime::cli::developer::check(&doc).iter().any(|d|
+        d.code == "mapper-reference" && d.message.contains("expected")));
+    let doc =
+        parse_rune("@Mapper/Good\nx = values.missing ?? \"default\"\ny = optional values.absent\n")
+            .unwrap();
+    assert!(rune_runtime::cli::developer::check(&doc).is_empty());
+    let doc = parse_rune("@Widget/Example\nrun:\n    result = map Missing item\n").unwrap();
+    assert!(!rune_runtime::cli::developer::check(&doc)
+        .iter()
+        .any(|d| d.code == "mapper-reference"));
 }
 
 #[tokio::test]

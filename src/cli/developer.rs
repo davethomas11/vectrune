@@ -143,6 +143,12 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
     let has_validate = doc.sections.iter().flat_map(|section| section.series.values())
         .flatten().any(|step| contains_step_command(step, "validate"));
     let has_mapper = doc.sections.iter().any(|section| section.path.first().is_some_and(|kind| kind == "Mapper"));
+    let mapper_state = has_mapper.then(|| crate::core::AppState {
+        doc: std::sync::Arc::new(doc.clone()),
+        schemas: std::sync::Arc::new(crate::core::extract_schemas(doc)),
+        data_sources: std::sync::Arc::new(crate::core::extract_data_sources(doc)),
+        path: PathBuf::new(),
+    });
     let mut diagnostics = Vec::new();
     let mut routes = HashSet::new();
     for section in &doc.sections {
@@ -335,19 +341,40 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
             }
         }
         if kind == "Mapper" {
-            if section.path.len() != 2 || section.path[1].is_empty() {
-                report("error", "mapper-name", "Expected @Mapper/<name>".into());
+            match crate::builtins::builtin::mapper::header(section) {
+                Err(_) => report("error", "mapper-name", "Expected @Mapper/<name> or @Mapper/<name>(<parent> & ...)".into()),
+                Ok((name, _)) => {
+                    if let Err(error) = crate::builtins::builtin::mapper::check_definition(name, mapper_state.as_ref().expect("mapper state")) {
+                        report("error", "mapper-definition", error);
+                    }
+                }
+            }
+            if let Some(config) = &section.mapper_config {
+                for key in config.keys() {
+                    if !matches!(key.as_str(), "extends" | "input" | "output") {
+                        report("error", "mapper-config", format!("Unknown mapper config `{key}`"));
+                    }
+                }
             }
             for key in ["input", "output"] {
-                if let Some(schema) = section.kv.get(key) {
+                if let Some(schema) = section.mapper_config.as_ref().and_then(|config| config.get(key)) {
                     if !schema.as_str().is_some_and(|name| doc.sections.iter().any(|s| s.path == ["Schema", name])) {
                         report("error", "mapper-schema", format!("Unknown or invalid {key} schema"));
                     }
                 }
             }
         } else {
-            for steps in section.series.values() {
-                check_steps(steps, doc, &mut report);
+            for (key, steps) in &section.series {
+                let executable = match kind {
+                    "App" | "Route" | "MCP" | "Event" => key == "run",
+                    "Test" | "TestSuite" | "TestFixture" => {
+                        matches!(key.as_str(), "run" | "setup" | "teardown")
+                    }
+                    "Websocket" => matches!(key.as_str(), "on_connect" | "on_disconnect" | "on_message"),
+                    "GraphQL" => section.path.get(1).is_some_and(|part| matches!(part.as_str(), "Query" | "Mutation")),
+                    _ => false,
+                };
+                check_steps(steps, doc, executable, &mut report);
             }
         }
     }
@@ -442,6 +469,7 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
 fn check_steps(
     steps: &[crate::rune_ast::Value],
     doc: &RuneDocument,
+    executable: bool,
     report: &mut impl FnMut(&'static str, &'static str, String),
 ) {
     use crate::rune_ast::Value;
@@ -449,6 +477,15 @@ fn check_steps(
         match step {
             Value::String(line) => {
                 let words: Vec<_> = line.split_whitespace().collect();
+                if let Some(index) = crate::core::find_assignment_equals(line).filter(|_| executable) {
+                    let command = line[index + 1..].trim();
+                    if command == "map" || command.starts_with("map ") {
+                        let spec = command.strip_prefix("map").unwrap().trim_start();
+                        if let Err(error) = crate::builtins::builtin::mapper::check_invocation(spec, doc) {
+                            report("error", "mapper-reference", error);
+                        }
+                    }
+                }
                 // Only schema arguments to validate, never strings containing a hash.
                 if words.first() == Some(&"validate") {
                     if let Some(schema) = words.get(2).and_then(|s| s.strip_prefix('#')) {
@@ -476,7 +513,7 @@ fn check_steps(
             Value::Map(map) => {
                 for value in map.values() {
                     if let Value::List(nested) = value {
-                        check_steps(nested, doc, report);
+                        check_steps(nested, doc, executable, report);
                     }
                 }
             }

@@ -1668,7 +1668,7 @@
       "id": "mapper",
       "category": "declarations",
       "name": "@Mapper",
-      "signature": "@Mapper/Name; field = source.path; result = map Name source [with context]",
+      "signature": "@Mapper/Name(Parent & Other); config { input = Schema }; field = source.path; result = map Name source [with context]",
       "summary": "Declare pure backend object mappings with conditional fields, composition and optional schema checks.",
       "sources": ["src/builtins/builtin/mapper.rs", "tests/mapper.rs", "knowledge/language/core-language.md"],
       "returns": "Assigns a mapped object, or an ordered array for map each.",
@@ -1676,7 +1676,7 @@
       "example": "result = map Order request with defaults",
       "parameters": [],
       "aliases": ["map"],
-      "notes": ["Backend step assignments only. A nested mapper receives context only when explicitly passed with with.", "Inside mapper expressions, src is shorthand for source and ctx is shorthand for context; outside a mapper they are ordinary variables.", "Expressions support JSON literals, source and context paths, optional access, fallback, to-string, string concatenation, mapping, and the documented conditions."],
+      "notes": ["Backend step assignments only. A nested mapper receives context only when explicitly passed with with.", "Parents may be declared in the mapper header with &, or via extends in config; child fields override before evaluation and all inherited schemas validate.", "Inside mapper expressions, src is shorthand for source and ctx is shorthand for context; outside a mapper they are ordinary variables.", "Mapper values.name references declared @Values; use values.namespace.name for duplicates and values.root.name for unnamed values. root is reserved.", "Expressions support JSON literals, source and context paths, optional access, fallback, to-string, string concatenation, mapping, and the documented conditions."],
       "fields": []
     },
     {
