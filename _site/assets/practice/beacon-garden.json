@@ -1,1 +1,0 @@
-{"version": "677cd8b3c40fb4c4c9dbe6088f580271917b42e667a18ddedd78172571298915", "fields": [{"section": "@Logic/garden", "name": "goal_x", "kind": "number", "payload": "state", "path": ["goal_x"], "min": 2.5, "max": 6.5, "default": 5.5}, {"section": "@Perspective/lens", "name": "fov", "kind": "number", "payload": "renderer", "path": ["fov"], "min": 35, "max": 110, "default": 65}]}

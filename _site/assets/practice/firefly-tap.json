@@ -1,1 +1,0 @@
-{"version": "011fdc401fc96545810a9bf8d822ddc1678bda28f18d7df3d160524aabaa5bba", "fields": [{"section": "@Logic/meadow", "name": "round_ticks", "kind": "integer", "payload": "state", "path": ["round_ticks"], "min": 10, "max": 1200, "default": 100}, {"section": "@Logic/meadow", "name": "glow", "kind": "color", "payload": "state", "path": ["glow"], "default": "#ffdf70"}]}
