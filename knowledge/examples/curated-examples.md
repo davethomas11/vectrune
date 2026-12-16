@@ -10,6 +10,10 @@ private noncommercial modifications. Redistribution, sale, and public hosting
 require David Thomas's written permission. Ordinary teaching snippets follow
 the [repository's MIT license](../../LICENSE).
 
+`examples/games/` groups projects by their current host: `pixel/`, `pixel-3d/`,
+`sprite2d/`, `rune-web/`, and `websocket/`. The mixed `engine_practice/`
+collection stays together; standalone ASCII games remain under `examples/ascii/`.
+
 ## ASCII Animator (v0.3.12)
 
 `examples/ascii/` contains two screensavers (`starfield`, `aquarium`), a
@@ -97,8 +101,8 @@ Use this example when explaining:
 
 ## 5. WebSocket worm game
 
-- Source: `examples/games/worm_game/worm_game.rune`
-- Companion: `examples/games/worm_game/assets/index.html`
+- Source: `examples/games/websocket/worm_game/worm_game.rune`
+- Companion: `examples/games/websocket/worm_game/assets/index.html`
 - Why it matters:
   - demonstrates `@Websocket` and `@Event` flow with JSON message dispatch
   - shows `json.read`, `ws.id`, `ws.send`, `ws.broadcast`, memory-backed state, and bracket-path mutation
@@ -157,4 +161,4 @@ When expanding this curated set, prefer examples that are:
 Once the starter set is stable, likely next candidates are:
 - memory-oriented REST examples
 - auth examples
-- the multi-file `examples/games/tic_tac_toe/` rune-web proposal for teaching imports and frontend-oriented sections
+- the multi-file `examples/games/rune-web/tic_tac_toe/` rune-web proposal for teaching imports and frontend-oriented sections

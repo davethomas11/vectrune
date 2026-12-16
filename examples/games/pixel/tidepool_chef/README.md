@@ -5,15 +5,15 @@ A daytime boardwalk arcade score-chaser built with Vectrune Pixel 2D. Scurry acr
 ## Running
 
 ```sh
-vectrune examples/games/tidepool_chef/site_shell.rune
+vectrune examples/games/pixel/tidepool_chef/site_shell.rune
 ```
 
 Run the logic tests:
 
 ```sh
-vectrune test examples/games/tidepool_chef
+vectrune test examples/games/pixel/tidepool_chef
 ```
 
 ## License
 
-This game is licensed under the [Vectrune Games Source-Available License](../LICENSE.txt).
+This game is licensed under the [Vectrune Games Source-Available License](../../LICENSE.txt).

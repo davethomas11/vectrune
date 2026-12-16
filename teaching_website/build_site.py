@@ -293,23 +293,23 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     games.mkdir(parents=True, exist_ok=True)
     game_runtime_flags = ["--runtime-dir", str(assets / "runtime"), "--runtime-url", f"{base}assets/runtime/"]
     shutil.copyfile(SITE.parent / "examples/games/LICENSE.txt", games / "license.txt")
-    for slug, entry in [("vectraiders", "space_invaders/space_invaders.rune"),
-                        ("vectworms", "vectworms/vectworms.rune"),
-                        ("tic-tac-toe", "tic_tac_toe/tic_tac_toe.rune"),
-                        ("monster-city", "monster_city/site_shell.rune"),
-                        ("jetpack-post", "jetpack_post/site_shell.rune"),
-                        ("tin-can-rodeo", "tin_can_rodeo/site_shell.rune"),
-                        ("tidepool-chef", "tidepool_chef/site_shell.rune"),
-                        ("vect-breach", "vect_breach/site_shell.rune"),
-                        ("rune-crypt", "rune_crypt/rune_crypt.rune"),
-                        ("skybound-2", "skybound_2/skybound_2.rune"),
-                        ("starfall", "starfall/starfall.rune"),
-                        ("marble-run", "marble_run/marble_run.rune"),
-                        ("dog-walker", "dog_walker/dog_walker.rune"),
-                        ("neon-circuit", "neon_circuit/neon_circuit.rune"),
-                        ("glowtide-aquarium", "idle_aquarium/idle_aquarium.rune"),
-                        ("star-viper", "star_viper/star_viper.rune"),
-                        ("evergreen", "evergreen/evergreen.rune")]:
+    for slug, entry in [("vectraiders", "rune-web/space_invaders/space_invaders.rune"),
+                        ("vectworms", "rune-web/vectworms/vectworms.rune"),
+                        ("tic-tac-toe", "rune-web/tic_tac_toe/tic_tac_toe.rune"),
+                        ("monster-city", "pixel/monster_city/site_shell.rune"),
+                        ("jetpack-post", "pixel/jetpack_post/site_shell.rune"),
+                        ("tin-can-rodeo", "pixel/tin_can_rodeo/site_shell.rune"),
+                        ("tidepool-chef", "pixel/tidepool_chef/site_shell.rune"),
+                        ("vect-breach", "pixel-3d/vect_breach/site_shell.rune"),
+                        ("rune-crypt", "pixel-3d/rune_crypt/rune_crypt.rune"),
+                        ("skybound-2", "pixel-3d/skybound_2/skybound_2.rune"),
+                        ("starfall", "pixel-3d/starfall/starfall.rune"),
+                        ("marble-run", "pixel-3d/marble_run/marble_run.rune"),
+                        ("dog-walker", "pixel-3d/dog_walker/dog_walker.rune"),
+                        ("neon-circuit", "pixel-3d/neon_circuit/neon_circuit.rune"),
+                        ("glowtide-aquarium", "pixel-3d/idle_aquarium/idle_aquarium.rune"),
+                        ("star-viper", "sprite2d/star_viper/star_viper.rune"),
+                        ("evergreen", "sprite2d/evergreen/evergreen.rune")]:
         game = games / slug
         game.mkdir(parents=True, exist_ok=True)
         result = subprocess.run(

@@ -13,7 +13,7 @@ SHOTS = os.environ.get("NEON_LIGHTING_SHOTS")
 with tempfile.TemporaryDirectory(prefix="neon-lighting-") as folder, sync_playwright() as pw:
     preview = Path(folder) / "neon.html"
     preview.write_bytes(subprocess.check_output([
-        "vectrune", str(ROOT / "examples/games/neon_circuit/neon_circuit.rune"), "-o", "html",
+        "vectrune", str(ROOT / "examples/games/pixel-3d/neon_circuit/neon_circuit.rune"), "-o", "html",
     ]))
     browser = pw.chromium.launch()
     page = browser.new_page(viewport={"width": 1100, "height": 900})

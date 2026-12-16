@@ -8,9 +8,9 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory(prefix='rune-controls-') as folder, sync_playwright() as pw:
     browser = pw.chromium.launch()
-    for example, profile, action in [('vect_breach', 'breach', 'fire'), ('monster_city', 'monster', 'smash')]:
+    for engine, example, profile, action in [('pixel-3d', 'vect_breach', 'breach', 'fire'), ('pixel', 'monster_city', 'monster', 'smash')]:
         game_dir = Path(folder)/example
-        shutil.copytree(ROOT/'examples/games'/example, game_dir)
+        shutil.copytree(ROOT/'examples/games'/engine/example, game_dir)
         controls = game_dir/'controls.rune'
         original = controls.read_text().replace('@Controls/'+profile, '@Controls/defaults', 1)
         controls.write_text(original + f'\n@Controls/{profile}\nextends = defaults\nkeys:\n    Space -> null\n    KeyZ -> {action}\nmouse:\n    Left -> null\n    Right -> {action}\n')

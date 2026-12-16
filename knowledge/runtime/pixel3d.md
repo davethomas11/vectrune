@@ -47,7 +47,7 @@ interaction parity remain open; see the
 ### `@TV` profile
 
 A scene may opt in to Apple TV remote behavior with `tv = name` and a matching
-`@TV/name` section (see `examples/games/idle_aquarium/idle_aquarium.rune`).
+`@TV/name` section (see `examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune`).
 Fields: `initial_focus` (a HUD action), `wrap`, `hide_after` (optional idle
 timeout in seconds, 1–60), `master_volume` (optional TV output multiplier, 0–4,
 default 1), `volume_control` (optional remote HUD control, default false), `summary` (up to three
@@ -95,7 +95,7 @@ The grid-map semantics below remain unchanged.
 
 ## Yule Log prototype
 
-An early standalone [Yule Log prototype](../../examples/games/yule_log/yule_log.rune)
+An early standalone [Yule Log prototype](../../examples/games/pixel-3d/yule_log/yule_log.rune)
 uses the same Pixel 3D scene, synth music and browser fullscreen
 building blocks. It cycles from a decorated room with flickering model flames
 and sparks, to a snowy snowman scene with moving children and dogs, to a North
@@ -171,7 +171,7 @@ views and site languages. The game interface is currently English; its
 standalone shell includes a collapsible guide to controls, care and saves.
 
 The aquarium shares fish/critter care through
-[`@Module/AquariumCare` and composed `@Type/AquariumLife`](../../examples/games/idle_aquarium/care.rune).
+[`@Module/AquariumCare` and composed `@Type/AquariumLife`](../../examples/games/pixel-3d/idle_aquarium/care.rune).
 These [language features](../language/logic-modules.md) use the shared Rune-Web
 runtime, not a Pixel-3D-only extension. Old saves migrate without losing names,
 ages or hunger; nested care records retain stable IDs across rebuilds and reloads.
@@ -199,7 +199,7 @@ framebuffer and depth hashes. Timing results are machine/load-dependent; this
 CPU stage does not promise a frame-rate gain. The subsequent opt-in GPU lighting
 stage is described under browser presentation below; adaptive quality remains pending.
 
-[Glowtide Aquarium](../../examples/games/idle_aquarium/idle_aquarium.rune)
+[Glowtide Aquarium](../../examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune)
 is a relaxed, model-based idle aquarium. Eight animated fish varieties earn
 pearls while the simulation runs. The starter tank is physically compact
 (scale 0.75); expansions grow it to 1.0 and 1.25 without moving the camera
@@ -286,7 +286,7 @@ The menu and browser shell offer **Tank care upgrades**, each capped at three le
   to living and future fish/critters, up to +30%. Saved base lifespans prevent
   compounding on reload. Dead residents stay dead; starvation limits are unchanged.
 
-Implementation: [`upgrades.rune`](../../examples/games/idle_aquarium/upgrades.rune).
+Implementation: [`upgrades.rune`](../../examples/games/pixel-3d/idle_aquarium/upgrades.rune).
 Purchase/cap guards are exercised by `upgrades.logic.test.rune`; real canvas
 purchase targets, animated geometry and persistence by
 `tests/browser/idle_aquarium_upgrades.py`.
@@ -339,7 +339,7 @@ without feet. Reef upgrades move any newly obstructed critter to clear sand;
 decorations themselves never move to avoid animals.
 Purchased varieties and floral planting slots survive reload, but critter
 positions and walking phases restart. The reusable example logic is
-[`critters.rune`](../../examples/games/idle_aquarium/critters.rune).
+[`critters.rune`](../../examples/games/pixel-3d/idle_aquarium/critters.rune).
 
 Tap a living critter for its connected in-game profile, with editable name,
 age, hunger and lifespan; Rename uses the same canvas keyboard as fish.
@@ -390,7 +390,7 @@ or M mute without stopping idle earnings; pause quiets and parks the music.
 Menus and feeding do not restart the loop.
 Browser `data-pixel-mute` buttons expose the mute state through `aria-pressed`
 and return focus to the canvas so keyboard shortcuts continue working.
-The score is [music.rune](../../examples/games/idle_aquarium/music.rune);
+The score is [music.rune](../../examples/games/pixel-3d/idle_aquarium/music.rune);
 `python3 tests/browser/idle_aquarium_audio.py` checks real Web Audio output.
 
 Tap/click a visible fish to open its top-left in-game profile bubble with species,
@@ -415,10 +415,10 @@ gain the new care fields without replacing fish. There are no offline earnings o
 saves. This is a local example, not a published teaching-site game.
 
 ```sh
-vectrune examples/games/idle_aquarium/idle_aquarium.rune
+vectrune examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune
 # Open http://localhost:3036, or export a self-contained HTML file:
-vectrune examples/games/idle_aquarium/idle_aquarium.rune -o html > aquarium.html
-vectrune test examples/games/idle_aquarium --type logic
+vectrune examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune -o html > aquarium.html
+vectrune test examples/games/pixel-3d/idle_aquarium --type logic
 python3 tests/browser/idle_aquarium.py
 ```
 
@@ -482,7 +482,7 @@ fullscreen exit outside gameplay and in its pause menu.
 Glowtide Aquarium's in-canvas menu contains its fullscreen toggle, keeping
 the tank's touch controls unobstructed.
 
-[Neon Circuit](../../examples/games/neon_circuit/neon_circuit.rune) starts as
+[Neon Circuit](../../examples/games/pixel-3d/neon_circuit/neon_circuit.rune) starts as
 a side-scrolling action platformer. Each sector has its own entrance and
 route colors. Cyan marks checkpoints and warm red marks boss gates.
 Four-tile-wide platforms have a two-tile center lane. Circuit markings,
@@ -626,8 +626,8 @@ python3 tests/browser/neon_circuit_performance.py --html after.html --output aft
 
 ```sh
 cargo build --bin vectrune
-target/debug/vectrune examples/games/neon_circuit/neon_circuit.rune -o html > neon-circuit.html
-target/debug/vectrune test examples/games/neon_circuit --type logic
+target/debug/vectrune examples/games/pixel-3d/neon_circuit/neon_circuit.rune -o html > neon-circuit.html
+target/debug/vectrune test examples/games/pixel-3d/neon_circuit --type logic
 ```
 
 ### Side-map center materials
@@ -679,11 +679,11 @@ zero and at most 64. Intensity is between 0 and 1. Move or dim a light by
 updating its record in an action. Set the list to `[]` to remove all lights.
 The additive falloff uses the distance to each visible voxel or model surface
 and is unshadowed. Sky, the side-on backdrop, and the HUD keep their own colors.
-See [Neon Circuit’s lighting actions](../../examples/games/neon_circuit/lighting.rune).
+See [Neon Circuit’s lighting actions](../../examples/games/pixel-3d/neon_circuit/lighting.rune).
 
 ## Signal Run
 
-[Signal Run](../../examples/games/signal_run/signal_run.rune) is a first-person
+[Signal Run](../../examples/games/pixel-3d/signal_run/signal_run.rune) is a first-person
 voxel shooter and spaceflight campaign. A courier and the shuttle AI Lumen follow
 a falsified evacuation report from Cinder's mine to the archive on Glass and
 the orbital relay on Tempest. Each chapter starts with a two-angle launch
@@ -703,8 +703,8 @@ sequence.
 
 ```sh
 cargo build --bin vectrune
-target/debug/vectrune examples/games/signal_run/signal_run.rune -o html > signal-run.html
-target/debug/vectrune test examples/games/signal_run --type logic
+target/debug/vectrune examples/games/pixel-3d/signal_run/signal_run.rune -o html > signal-run.html
+target/debug/vectrune test examples/games/pixel-3d/signal_run --type logic
 ```
 
 Open `signal-run.html` and choose **Begin campaign**. WASD moves on foot or
@@ -733,17 +733,17 @@ Cyan pulses show the blaster's path, red bolts travel through the world and
 the Warden fires a three-bolt spread. Solid cover stops shots. The pulse
 blaster recharges when you stop firing and green packs restore suit charge.
 
-The [planet layouts](../../examples/games/signal_run/planets.rune) and
-[flight routes](../../examples/games/signal_run/flight.rune) swap voxel
+The [planet layouts](../../examples/games/pixel-3d/signal_run/planets.rune) and
+[flight routes](../../examples/games/pixel-3d/signal_run/flight.rune) swap voxel
 volumes with `voxel_world` and `voxel_fill`. The map supplies the sky.
-[Ground controls](../../examples/games/signal_run/campaign.rune) use
+[Ground controls](../../examples/games/pixel-3d/signal_run/campaign.rune) use
 `voxel_move` for gravity, jumping and stairs, while the flight controls apply
 thrust without gravity and share voxel clearance checks with the
-[enemy movement and combat](../../examples/games/signal_run/combat.rune).
-The [cutscene logic](../../examples/games/signal_run/cinematics.rune) positions
+[enemy movement and combat](../../examples/games/pixel-3d/signal_run/combat.rune).
+The [cutscene logic](../../examples/games/pixel-3d/signal_run/cinematics.rune) positions
 a separate camera, shuttle, and exhaust effect in the same voxel worlds.
 The scene switches from the orbital map to the ground map during reentry.
-The [boarding animation](../../examples/games/signal_run/boarding.rune) slides
+The [boarding animation](../../examples/games/pixel-3d/signal_run/boarding.rune) slides
 the hatch panels, scales the ramp around its cabin-floor anchor, and alternates
 pilot stride models while following the ramp's height. The HUD uses `ui.cinema`
 to label shots and fade between the two maps.
@@ -751,7 +751,7 @@ to label shots and fade between the two maps.
 ## Starfall Protocol: side-scrolling space adventure (v0.3.6)
 
 [Play Starfall Protocol](https://vectrune.com/starfall/) or explore its
-[Rune source](../../examples/games/starfall/starfall.rune). It is a space
+[Rune source](../../examples/games/pixel-3d/starfall/starfall.rune). It is a space
 metroidvania built on pixel-3d, with movement confined to one plane and a fixed
 side-on camera. Explore Kepler Station, recover jump jets in the cargo bay,
 enter the overgrown Hydroponics sector, unlock air dash, and restore its relay.
@@ -768,8 +768,8 @@ axis, subject to the logical-volume and resident-chunk budgets described below.
 
 ```sh
 cargo build --bin vectrune
-target/debug/vectrune examples/games/starfall/starfall.rune -o html > starfall.html
-target/debug/vectrune test examples/games/starfall --type logic
+target/debug/vectrune examples/games/pixel-3d/starfall/starfall.rune -o html > starfall.html
+target/debug/vectrune test examples/games/pixel-3d/starfall --type logic
 cargo test --test starfall_app
 python3 tests/browser/starfall.py
 ```
@@ -928,7 +928,7 @@ The reusable `ui.cinema` HUD supports up to 64 text `lines`, a pixel scroll
 The fade darkens the world beneath the letterboxed text, keeping the story
 readable in both browser and shared desktop rendering. Starfall's cinematic
 worlds, ship animations, and text timing are authored in
-[`cinematics.rune`](../../examples/games/starfall/cinematics.rune).
+[`cinematics.rune`](../../examples/games/pixel-3d/starfall/cinematics.rune).
 
 After finding plasma, hold fire for 24 ticks (0.8 seconds; 18 ticks with the optional capacitor), then release to fire
 a six-damage charged blast. The muzzle orb grows as it charges, the HUD displays
@@ -1033,7 +1033,7 @@ projectile damage. Keyboard, controller and touch ducking use the real adapters.
 
 ## Skybound: third-person platforming (v0.3.5)
 
-[Skybound](../../examples/games/skybound/skybound.rune) is an original, Mario-inspired
+[Skybound](../../examples/games/pixel-3d/skybound/skybound.rune) is an original, Mario-inspired
 3D platform game built in Rune: six floating islands, twelve collectible coins,
 three patrolling bugs to stomp, three hearts, a blue checkpoint flag, and a
 golden summit star. Coins are optional for victory and remain collected after a
@@ -1044,8 +1044,8 @@ Build the current CLI from source, then export a self-contained browser game:
 
 ```sh
 cargo build --bin vectrune
-target/debug/vectrune examples/games/skybound/skybound.rune -o html > skybound.html
-target/debug/vectrune test examples/games/skybound --type logic
+target/debug/vectrune examples/games/pixel-3d/skybound/skybound.rune -o html > skybound.html
+target/debug/vectrune test examples/games/pixel-3d/skybound --type logic
 ```
 
 Open `skybound.html`, then select **Begin adventure** or press Enter with the
@@ -1074,7 +1074,7 @@ checks QuickJS rendering without opening a window.
 
 ## Skybound 2: Beyond the Concept (v0.3.5)
 
-[Skybound 2](../../examples/games/skybound_2/skybound_2.rune) is a separate campaign;
+[Skybound 2](../../examples/games/pixel-3d/skybound_2/skybound_2.rune) is a separate campaign;
 the original Skybound sources and exported game remain intact. Its protagonist
 is **Nix, a lantern moth** with six feet, antennae, folding wings and a glowing
 abdomen. Hold jump while descending to glide. Movement, camera orbit, running,
@@ -1147,8 +1147,8 @@ retries the selected stage while preserving campaign progress.
 
 ```sh
 cargo build --bin vectrune
-target/debug/vectrune examples/games/skybound_2/skybound_2.rune -o html > skybound-2.html
-target/debug/vectrune test examples/games/skybound_2 --type logic
+target/debug/vectrune examples/games/pixel-3d/skybound_2/skybound_2.rune -o html > skybound-2.html
+target/debug/vectrune test examples/games/pixel-3d/skybound_2 --type logic
 python3 tests/browser/skybound_2.py
 ```
 
@@ -1464,8 +1464,8 @@ themed textures without changing walkable geometry; multiple wall types appear
 in every layout. Six wall designs are 32x32; fluted pillars are 64x64 with
 carved bands, chips and cracks. Floors and ceilings are 32x32, including
 stone slabs, moss, inset ceiling ribs and glowing rune patterns.
-See [the compact texture assets](../../examples/games/rune_crypt/assets.rune) and
-[authored map variety](../../examples/games/rune_crypt/maps.rune).
+See [the compact texture assets](../../examples/games/pixel-3d/rune_crypt/assets.rune) and
+[authored map variety](../../examples/games/pixel-3d/rune_crypt/maps.rune).
 
 ## Dynamically generated skies
 
@@ -1499,7 +1499,7 @@ sky = {"seed":73,"zenith":"#061e1b","horizon":"#255a42","cloud":"#44785e","speed
 For a floating course, add an opaque `"below"` color to the sky object and
 omit `floor`. The sky then extends beneath the horizon with a second gradient
 and two cloud layers that drift at different speeds. Models can still appear
-below world height zero, as in [Marble Run](../../examples/games/marble_run/).
+below world height zero, as in [Marble Run](../../examples/games/pixel-3d/marble_run/).
 
 ## 3D tethers
 
@@ -1582,7 +1582,7 @@ renderer so the diagram matches browser output, including pause maps.
 `@Scene ui = ui` binds a **declared top-level logic state field** to a portable
 HUD in both browser and native rendering. It takes precedence over `presentation`.
 Refresh the object in actions when resources, status, or nearby interactions
-change. [Vect Breach's logic](../../examples/games/vect_breach/logic.rune) owns its
+change. [Vect Breach's logic](../../examples/games/pixel-3d/vect_breach/logic.rune) owns its
 health and ammo readout, sector briefings, and victory and defeat panels.
 
 ```rune
@@ -1638,8 +1638,8 @@ The layout uses the actual sprite dimensions and draws at integer scale; small
 icons around 8–12 pixels work well. Meter `color` controls bar fill; icon colors
 come from their palettes.
 
-For example, Skybound 2's [hud.rune](../../examples/games/skybound_2/hud.rune) owns its
-six HUD sprites and palette. Its [UX logic](../../examples/games/skybound_2/ux.rune)
+For example, Skybound 2's [hud.rune](../../examples/games/pixel-3d/skybound_2/hud.rune) owns its
+six HUD sprites and palette. Its [UX logic](../../examples/games/pixel-3d/skybound_2/ux.rune)
 selects the resources and display modes:
 
 ```rune
@@ -1780,7 +1780,7 @@ The aquarium stays animated and keeps earning unless deliberately paused.
 
 For example, refresh this object from game logic and supply `close_menu`
 and `menu_move` actions, as in
-[Glowtide's logic](../../examples/games/idle_aquarium/logic.rune):
+[Glowtide's logic](../../examples/games/pixel-3d/idle_aquarium/logic.rune):
 
 ```rune
 ui = {
@@ -1942,12 +1942,12 @@ in English, Spanish and French. The game itself is currently English-only.
 Its stable same-origin standalone URL is
 `/assets/games/rune-crypt/index.html`, preserving browser saves across site
 locale changes. [`teaching_website/build_site.py`](../../teaching_website/build_site.py)
-exports the game from `examples/games/rune_crypt/rune_crypt.rune`; site builds require
+exports the game from `examples/games/pixel-3d/rune_crypt/rune_crypt.rune`; site builds require
 0.3.4 or newer so older embedded renderers cannot silently omit engine features.
 
 ```sh
-vectrune examples/games/rune_crypt/rune_crypt.rune -o html > rune-crypt.html
-vectrune test examples/games/rune_crypt --type logic
+vectrune examples/games/pixel-3d/rune_crypt/rune_crypt.rune -o html > rune-crypt.html
+vectrune test examples/games/pixel-3d/rune_crypt --type logic
 ```
 
 Open the exported HTML in a browser. Five depths cross the outdoor courtyard,
@@ -1965,7 +1965,7 @@ buttons or 1/2/3, then Enter or **Begin a new run** starts gameplay.
 The title banner also identifies the game on death and victory menus.
 
 Four original synthesized chiptunes live in
-[`sound.rune`](../../examples/games/rune_crypt/sound.rune): `crypt_title` (84 BPM,
+[`sound.rune`](../../examples/games/pixel-3d/rune_crypt/sound.rune): `crypt_title` (84 BPM,
 looping title/death theme), `crypt_dungeon` (104 BPM, looping depths 1-4),
 `crypt_warden` (132 BPM, looping final-depth boss theme), and `crypt_victory`
 (100 BPM, one-shot fanfare). Music switches on state transitions rather than
@@ -2002,7 +2002,7 @@ The browser pause menu also provides accessible resume/restart buttons.
 
 ### First-person weapon animation
 
-[`weapon.rune`](../../examples/games/rune_crypt/weapon.rune) animates 24x24
+[`weapon.rune`](../../examples/games/pixel-3d/rune_crypt/weapon.rune) animates 24x24
 palette sprites: a shaded steel sword with a gold guard and gloved grip,
 a diagonal slash, and a glowing rune cast. Sword attacks animate anticipation,
 a lateral sweep and recovery over ten simulation ticks; casting uses a
@@ -2019,7 +2019,7 @@ The effect freezes when paused and clears on changing depth or restarting.
 The defeated enemy is immediately untargetable and cannot move or attack;
 kill rewards occur once and stairs do not wait for the animation to finish.
 The scene behind shows through discarded fragments in browser and native hosts.
-See [`combat.rune`](../../examples/games/rune_crypt/combat.rune) and the
+See [`combat.rune`](../../examples/games/pixel-3d/rune_crypt/combat.rune) and the
 [model dissolve field](../language/pixel-models.md#pixel-dissolve).
 
 ### Combat readability
@@ -2086,19 +2086,19 @@ Sources: [compiler](../../src/apps/pixel3d/mod.rs),
 [native renderer](../../src/apps/pixel3d/raster.rs),
 [browser renderer](../../runtime/rune-web/src/pixel3d/raycaster.ts),
 [sky generator](../../runtime/rune-web/src/pixel3d/sky.ts),
-[game](../../examples/games/rune_crypt/rune_crypt.rune),
-[combat](../../examples/games/rune_crypt/combat.rune),
-[exploration and builds](../../examples/games/rune_crypt/exploration.rune),
+[game](../../examples/games/pixel-3d/rune_crypt/rune_crypt.rune),
+[combat](../../examples/games/pixel-3d/rune_crypt/combat.rune),
+[exploration and builds](../../examples/games/pixel-3d/rune_crypt/exploration.rune),
 [portable HUD](../../runtime/rune-web/src/pixel3d/hud.ts),
 [native HUD](../../src/apps/pixel3d/hud.rs),
-[UX and choice state](../../examples/games/rune_crypt/ux.rune),
-[logic scenarios](../../examples/games/rune_crypt/crypt.logic.test.rune),
+[UX and choice state](../../examples/games/pixel-3d/rune_crypt/ux.rune),
+[logic scenarios](../../examples/games/pixel-3d/rune_crypt/crypt.logic.test.rune),
 [browser regressions](../../tests/browser/rune_crypt.py),
 [compiler/raster tests](../../tests/pixel3d_app.rs).
 
 ## Declarative cameras and cinematic title scenes (v0.3.6)
 
-Vect Breach's [title scene](../../examples/games/vect_breach/title.rune) demonstrates
+Vect Breach's [title scene](../../examples/games/pixel-3d/vect_breach/title.rune) demonstrates
 an elevated, pitched camera tour of its actual first level, with glowing bitmap
 lettering. The game scene opts in with `title_scene = breach_title`; its normal
 `camera = player`, briefing, controls, combat and run state are preserved.
@@ -2148,7 +2148,7 @@ horizontally. Otherwise it follows camera X while keeping its own Y,
 elevation and sightline. Give a model instance a
 `pitch` in degrees to tilt it around local Y before its horizontal `angle`.
 Neon Circuit uses these fields in its
-[glass-deck transition](../../examples/games/neon_circuit/escape.rune).
+[glass-deck transition](../../examples/games/pixel-3d/neon_circuit/escape.rune).
 
 Tracks use smooth cubic interpolation and shortest-path angles. `loop` defaults
 to true and joins the final point back to the first with continuous motion;
@@ -2264,7 +2264,7 @@ on-screen size. The simulation continues at its authored tick rate.
 A `select data-pixel-palette=true` can offer `original` and options containing
 2 to 16 comma-separated six-digit RGB colors, without `#`, ordered from
 dark to light. The renderer maps each finished pixel by brightness to the
-selected color ramp. [Marble Run](../../examples/games/marble_run/shell.rune)
+selected color ramp. [Marble Run](../../examples/games/pixel-3d/marble_run/shell.rune)
 uses both controls.
 Add `data-pixel-outline=true` to a palette option to draw depth-based
 silhouettes in its darkest color. Marble Run uses it for the Pocket palette.
@@ -2295,7 +2295,7 @@ is not blurred. The GPU lighting path does not interpolate simulation poses.
 Side-camera backdrop rendering and its bloom remain CPU work.
 
 Enable **GPU lighting** in
-[Glowtide's toolbar](../../examples/games/idle_aquarium/shell.rune) to try it.
+[Glowtide's toolbar](../../examples/games/pixel-3d/idle_aquarium/shell.rune) to try it.
 Custom browser shells can use:
 
 ```rune

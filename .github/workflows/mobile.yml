@@ -82,21 +82,23 @@ jobs:
           name: rune-mobile-web-android-debug
           path: ${{ runner.temp }}/rune-mobile-web-android/android/app/build/outputs/apk/debug/app-debug.apk
 
-  ios:
-    needs: bundle
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: npm ci && npm run build
-        working-directory: runtime/rune-web
-      - run: cargo run -- examples/rune-mobile-web --build ios --build-dir "${{ runner.temp }}/rune-mobile-web-ios"
-      - run: ditto -c -k --sequesterRsrc --keepParent "${{ runner.temp }}/rune-mobile-web-ios/build/ios/Build/Products/Debug-iphonesimulator/App.app" "${{ runner.temp }}/rune-mobile-web-ios-simulator.zip"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: rune-mobile-web-ios-simulator
-          path: ${{ runner.temp }}/rune-mobile-web-ios-simulator.zip
+  # Disabled while iOS web remains an experimental use case. Re-enable when
+  # development resumes; the shared bundle and Android checks remain active.
+  # ios:
+  #   needs: bundle
+  #   runs-on: macos-26
+  #   steps:
+  #     - uses: actions/checkout@v5
+  #     - uses: actions/setup-node@v5
+  #       with:
+  #         node-version: 24
+  #     - uses: dtolnay/rust-toolchain@stable
+  #     - uses: Swatinem/rust-cache@v2
+  #     - run: npm ci && npm run build
+  #       working-directory: runtime/rune-web
+  #     - run: cargo run -- examples/rune-mobile-web --build ios --build-dir "${{ runner.temp }}/rune-mobile-web-ios"
+  #     - run: ditto -c -k --sequesterRsrc --keepParent "${{ runner.temp }}/rune-mobile-web-ios/build/ios/Build/Products/Debug-iphonesimulator/App.app" "${{ runner.temp }}/rune-mobile-web-ios-simulator.zip"
+  #     - uses: actions/upload-artifact@v6
+  #       with:
+  #         name: rune-mobile-web-ios-simulator
+  #         path: ${{ runner.temp }}/rune-mobile-web-ios-simulator.zip

@@ -128,11 +128,11 @@ maps without disturbing core application state.
   that read and compile each partition from disk on demand.
 - **Static site export**:
   ```sh
-  vectrune examples/games/eldoria/eldoria.rune -o html --partials-dir dist/partials > dist/index.html
+  vectrune examples/games/sprite2d/eldoria/eldoria.rune -o html --partials-dir dist/partials > dist/index.html
   ```
 - **Headless logic tests (`vectrune test ... --type logic`)**: provides an
   on-disk host loader so tests verify partitions start `"unloaded"`, load on
   demand, and unload cleanly (`partitions.<name>.status`).
 
-Runnable example: [`examples/games/eldoria/eldoria.rune`](../../examples/games/eldoria/eldoria.rune)
-and [`examples/games/eldoria/chapters/hive/hive.rune`](../../examples/games/eldoria/chapters/hive/hive.rune).
+Runnable example: [`examples/games/sprite2d/eldoria/eldoria.rune`](../../examples/games/sprite2d/eldoria/eldoria.rune)
+and [`examples/games/sprite2d/eldoria/chapters/hive/hive.rune`](../../examples/games/sprite2d/eldoria/chapters/hive/hive.rune).

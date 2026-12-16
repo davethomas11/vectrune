@@ -7,9 +7,9 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 games = {
-    "dog_walker": ("examples/games/dog_walker/dog_walker.rune", ".launch", "Start walk"),
-    "skybound_2": ("examples/games/skybound_2/skybound_2.rune", ".atlas", "Explore destination / Enter"),
-    "rune_crypt": ("examples/games/rune_crypt/rune_crypt.rune", None, None),
+    "dog_walker": ("examples/games/pixel-3d/dog_walker/dog_walker.rune", ".launch", "Start walk"),
+    "skybound_2": ("examples/games/pixel-3d/skybound_2/skybound_2.rune", ".atlas", "Explore destination / Enter"),
+    "rune_crypt": ("examples/games/pixel-3d/rune_crypt/rune_crypt.rune", None, None),
 }
 
 with tempfile.TemporaryDirectory(prefix="game-fullscreen-") as directory, sync_playwright() as pw:

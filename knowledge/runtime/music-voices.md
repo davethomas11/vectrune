@@ -374,7 +374,7 @@ FM uses a single carrier and modulator pair.
 `vectrune fmt --line-width 100` wraps JSON properties while preserving compact
 layer lines; it does not split a primitive instruction.
 
-Evergreen's [voice presets](../../examples/games/evergreen/voices.rune) provide
+Evergreen's [voice presets](../../examples/games/sprite2d/evergreen/voices.rune) provide
 a harmonic flute with breath noise and a detuned sawtooth/triangle string
 ensemble with bow noise, soft onset and a brightness sweep. A warm bass combines
 sine/triangle layers with a short pluck envelope and a darkening lowpass sweep.

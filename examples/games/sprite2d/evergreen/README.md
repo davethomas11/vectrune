@@ -218,7 +218,7 @@ fundamental. Neither adds pitch wobble to the bass or bell.
 Browser and native PCM music hosts support the voice engine. The
 reverb, delay and chorus effects remain
 browser Web Audio effects. See the
-[voice language guide](../../../knowledge/runtime/music-voices.md).
+[voice language guide](../../../../knowledge/runtime/music-voices.md).
 
 The woods and Heart use brighter reed, quicker strings and plucked harp accents;
 the valley adds an original harp/flute/choir arrangement, highlands marimba/horn,
@@ -247,7 +247,7 @@ Villager chatter, keepsake replies, and Pip's dungeon greetings use small
 speech bubbles above the speaker. Conversations stay non-modal. Villager
 bubbles close after five seconds or when you walk away.
 
-See the [expanded adventure guide](../../../knowledge/examples/evergreen.md)
+See the [expanded adventure guide](../../../../knowledge/examples/evergreen.md)
 for the final trial, regional attacks and save compatibility.
 
 The five entrances have distinct root, bell, furnace, mirror and living-tree
@@ -260,14 +260,14 @@ remain in place.
 
 ```sh
 cargo build --bin vectrune
-target/debug/vectrune examples/games/evergreen/evergreen.rune
+target/debug/vectrune examples/games/sprite2d/evergreen/evergreen.rune
 # Open http://localhost:3032
 ```
 
 Export a standalone browser build:
 
 ```sh
-target/debug/vectrune examples/games/evergreen/evergreen.rune -o html > evergreen.html
+target/debug/vectrune examples/games/sprite2d/evergreen/evergreen.rune -o html > evergreen.html
 ```
 
 Keep the included `LICENSE.txt` beside exported builds. This game, including its
@@ -451,8 +451,8 @@ derive from restored memories. The teaching-site build includes an Evergreen
 showcase and a standalone browser build that share save progress on the same origin.
 
 ```sh
-target/debug/vectrune check examples/games/evergreen/evergreen.rune
-target/debug/vectrune test examples/games/evergreen/evergreen.test.rune --type logic --timeout 120
+target/debug/vectrune check examples/games/sprite2d/evergreen/evergreen.rune
+target/debug/vectrune test examples/games/sprite2d/evergreen/evergreen.test.rune --type logic --timeout 120
 python3 tests/browser/evergreen.py
 python3 tests/browser/evergreen.py --browser webkit
 # Capture regions, dungeon chambers, outdoor entrances, sword phases and tree stages:
@@ -465,8 +465,8 @@ regressions in the headless logic interpreter, not a delay in browser gameplay.
 ## Formatting the source
 
 ```sh
-target/debug/vectrune fmt examples/games/evergreen --line-width 100
-target/debug/vectrune fmt examples/games/evergreen --line-width 100 --check
+target/debug/vectrune fmt examples/games/sprite2d/evergreen --line-width 100
+target/debug/vectrune fmt examples/games/sprite2d/evergreen --line-width 100 --check
 ```
 
 The formatter wraps supported collections, calls inside expressions, conditions

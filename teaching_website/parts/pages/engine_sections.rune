@@ -23,11 +23,11 @@ view:
 
 @Component/EngineSectionApp
 view:
-    EngineSectionGuidePage title="@App" overview="{i18n.EngineSectionGuide.app_overview}" details="{i18n.EngineSectionGuide.app_details}" exercise="{i18n.EngineSectionGuide.app_exercise}" excerpt="{raw ../../content/game-engines/sections/app.rune}" docs="docs/library/declarations/#app" source="examples/games/monster_city/monster_city.rune"
+    EngineSectionGuidePage title="@App" overview="{i18n.EngineSectionGuide.app_overview}" details="{i18n.EngineSectionGuide.app_details}" exercise="{i18n.EngineSectionGuide.app_exercise}" excerpt="{raw ../../content/game-engines/sections/app.rune}" docs="docs/library/declarations/#app" source="examples/games/pixel/monster_city/monster_city.rune"
 
 @Component/EngineSectionFrontend
 view:
-    EngineSectionGuidePage title="@Frontend" overview="{i18n.EngineSectionGuide.frontend_overview}" details="{i18n.EngineSectionGuide.frontend_details}" exercise="{i18n.EngineSectionGuide.frontend_exercise}" excerpt="{raw ../../content/game-engines/sections/frontend.rune}" docs="docs/library/declarations/#frontend" source="examples/games/space_invaders/space_invaders.rune"
+    EngineSectionGuidePage title="@Frontend" overview="{i18n.EngineSectionGuide.frontend_overview}" details="{i18n.EngineSectionGuide.frontend_details}" exercise="{i18n.EngineSectionGuide.frontend_exercise}" excerpt="{raw ../../content/game-engines/sections/frontend.rune}" docs="docs/library/declarations/#frontend" source="examples/games/rune-web/space_invaders/space_invaders.rune"
 
 @Component/EngineSectionPage
 view:
@@ -39,7 +39,7 @@ view:
 
 @Component/EngineSectionLogic
 view:
-    EngineSectionGuidePage title="@Logic" overview="{i18n.EngineSectionGuide.logic_overview}" details="{i18n.EngineSectionGuide.logic_details}" exercise="{i18n.EngineSectionGuide.logic_exercise}" excerpt="{raw ../../content/game-engines/sections/logic.rune}" docs="docs/library/declarations/#logic" source="examples/games/space_invaders/parts/logic.rune"
+    EngineSectionGuidePage title="@Logic" overview="{i18n.EngineSectionGuide.logic_overview}" details="{i18n.EngineSectionGuide.logic_details}" exercise="{i18n.EngineSectionGuide.logic_exercise}" excerpt="{raw ../../content/game-engines/sections/logic.rune}" docs="docs/library/declarations/#logic" source="examples/games/rune-web/space_invaders/parts/logic.rune"
 
 @Component/EngineSectionStyle
 view:
@@ -55,59 +55,59 @@ view:
 
 @Component/EngineSectionScene
 view:
-    EngineSectionGuidePage title="@Scene" overview="{i18n.EngineSectionGuide.scene_overview}" details="{i18n.EngineSectionGuide.scene_details}" exercise="{i18n.EngineSectionGuide.scene_exercise}" excerpt="{raw ../../content/game-engines/sections/scene.rune}" docs="docs/library/games/#scene" source="examples/games/star_viper/star_viper.rune"
+    EngineSectionGuidePage title="@Scene" overview="{i18n.EngineSectionGuide.scene_overview}" details="{i18n.EngineSectionGuide.scene_details}" exercise="{i18n.EngineSectionGuide.scene_exercise}" excerpt="{raw ../../content/game-engines/sections/scene.rune}" docs="docs/library/games/#scene" source="examples/games/sprite2d/star_viper/star_viper.rune"
 
 @Component/EngineSectionControls
 view:
-    EngineSectionGuidePage title="@Controls" overview="{i18n.EngineSectionGuide.controls_overview}" details="{i18n.EngineSectionGuide.controls_details}" exercise="{i18n.EngineSectionGuide.controls_exercise}" excerpt="{raw ../../content/game-engines/sections/controls.rune}" docs="docs/library/games/#controls" source="examples/games/star_viper/controls.rune"
+    EngineSectionGuidePage title="@Controls" overview="{i18n.EngineSectionGuide.controls_overview}" details="{i18n.EngineSectionGuide.controls_details}" exercise="{i18n.EngineSectionGuide.controls_exercise}" excerpt="{raw ../../content/game-engines/sections/controls.rune}" docs="docs/library/games/#controls" source="examples/games/sprite2d/star_viper/controls.rune"
 
 @Component/EngineSectionPalette
 view:
-    EngineSectionGuidePage title="@Palette" overview="{i18n.EngineSectionGuide.palette_overview}" details="{i18n.EngineSectionGuide.palette_details}" exercise="{i18n.EngineSectionGuide.palette_exercise}" excerpt="{raw ../../content/game-engines/sections/palette.rune}" docs="docs/library/games/#palette" source="examples/games/marble_run/models.rune"
+    EngineSectionGuidePage title="@Palette" overview="{i18n.EngineSectionGuide.palette_overview}" details="{i18n.EngineSectionGuide.palette_details}" exercise="{i18n.EngineSectionGuide.palette_exercise}" excerpt="{raw ../../content/game-engines/sections/palette.rune}" docs="docs/library/games/#palette" source="examples/games/pixel-3d/marble_run/models.rune"
 
 @Component/EngineSectionSprite
 view:
-    EngineSectionGuidePage title="@Sprite" overview="{i18n.EngineSectionGuide.sprite_overview}" details="{i18n.EngineSectionGuide.sprite_details}" exercise="{i18n.EngineSectionGuide.sprite_exercise}" excerpt="{raw ../../content/game-engines/sections/sprite.rune}" docs="docs/library/games/#sprite" source="examples/games/star_viper/sprites.rune"
+    EngineSectionGuidePage title="@Sprite" overview="{i18n.EngineSectionGuide.sprite_overview}" details="{i18n.EngineSectionGuide.sprite_details}" exercise="{i18n.EngineSectionGuide.sprite_exercise}" excerpt="{raw ../../content/game-engines/sections/sprite.rune}" docs="docs/library/games/#sprite" source="examples/games/sprite2d/star_viper/sprites.rune"
 
 @Component/EngineSectionAnimation
 view:
-    EngineSectionGuidePage title="@Animation" overview="{i18n.EngineSectionGuide.animation_overview}" details="{i18n.EngineSectionGuide.animation_details}" exercise="{i18n.EngineSectionGuide.animation_exercise}" excerpt="{raw ../../content/game-engines/sections/animation.rune}" docs="docs/library/games/#animation" source="examples/games/star_viper/star_viper.rune"
+    EngineSectionGuidePage title="@Animation" overview="{i18n.EngineSectionGuide.animation_overview}" details="{i18n.EngineSectionGuide.animation_details}" exercise="{i18n.EngineSectionGuide.animation_exercise}" excerpt="{raw ../../content/game-engines/sections/animation.rune}" docs="docs/library/games/#animation" source="examples/games/sprite2d/star_viper/star_viper.rune"
 
 @Component/EngineSectionDefs
 view:
-    EngineSectionGuidePage title="@Defs" overview="{i18n.EngineSectionGuide.defs_overview}" details="{i18n.EngineSectionGuide.defs_details}" exercise="{i18n.EngineSectionGuide.defs_exercise}" excerpt="{raw ../../content/game-engines/sections/defs.rune}" docs="docs/library/games/#sprite2d-defs" source="examples/games/evergreen/blue_armor.rune"
+    EngineSectionGuidePage title="@Defs" overview="{i18n.EngineSectionGuide.defs_overview}" details="{i18n.EngineSectionGuide.defs_details}" exercise="{i18n.EngineSectionGuide.defs_exercise}" excerpt="{raw ../../content/game-engines/sections/defs.rune}" docs="docs/library/games/#sprite2d-defs" source="examples/games/sprite2d/evergreen/blue_armor.rune"
 
 @Component/EngineSectionCutscene
 view:
-    EngineSectionGuidePage title="@Cutscene" overview="{i18n.EngineSectionGuide.cutscene_overview}" details="{i18n.EngineSectionGuide.cutscene_details}" exercise="{i18n.EngineSectionGuide.cutscene_exercise}" excerpt="{raw ../../content/game-engines/sections/cutscene.rune}" docs="docs/library/games/#sprite2d-cutscene" source="examples/games/star_viper/cutscenes.rune"
+    EngineSectionGuidePage title="@Cutscene" overview="{i18n.EngineSectionGuide.cutscene_overview}" details="{i18n.EngineSectionGuide.cutscene_details}" exercise="{i18n.EngineSectionGuide.cutscene_exercise}" excerpt="{raw ../../content/game-engines/sections/cutscene.rune}" docs="docs/library/games/#sprite2d-cutscene" source="examples/games/sprite2d/star_viper/cutscenes.rune"
 
 @Component/EngineSectionMap
 view:
-    EngineSectionGuidePage title="@Map" overview="{i18n.EngineSectionGuide.map_overview}" details="{i18n.EngineSectionGuide.map_details}" exercise="{i18n.EngineSectionGuide.map_exercise}" excerpt="{raw ../../content/game-engines/sections/map.rune}" docs="docs/library/games/#map" source="examples/games/marble_run/marble_run.rune"
+    EngineSectionGuidePage title="@Map" overview="{i18n.EngineSectionGuide.map_overview}" details="{i18n.EngineSectionGuide.map_details}" exercise="{i18n.EngineSectionGuide.map_exercise}" excerpt="{raw ../../content/game-engines/sections/map.rune}" docs="docs/library/games/#map" source="examples/games/pixel-3d/marble_run/marble_run.rune"
 
 @Component/EngineSectionSideMap
 view:
-    EngineSectionGuidePage title="@SideMap" overview="{i18n.EngineSectionGuide.side_map_overview}" details="{i18n.EngineSectionGuide.side_map_details}" exercise="{i18n.EngineSectionGuide.side_map_exercise}" excerpt="{raw ../../content/game-engines/sections/side-map.rune}" docs="docs/library/games/#side-map" source="examples/games/neon_circuit/levels/01_volt.rune"
+    EngineSectionGuidePage title="@SideMap" overview="{i18n.EngineSectionGuide.side_map_overview}" details="{i18n.EngineSectionGuide.side_map_details}" exercise="{i18n.EngineSectionGuide.side_map_exercise}" excerpt="{raw ../../content/game-engines/sections/side-map.rune}" docs="docs/library/games/#side-map" source="examples/games/pixel-3d/neon_circuit/levels/01_volt.rune"
 
 @Component/EngineSectionTexture
 view:
-    EngineSectionGuidePage title="@Texture" overview="{i18n.EngineSectionGuide.texture_overview}" details="{i18n.EngineSectionGuide.texture_details}" exercise="{i18n.EngineSectionGuide.texture_exercise}" excerpt="{raw ../../content/game-engines/sections/texture.rune}" docs="docs/library/games/#texture" source="examples/games/vect_breach/assets.rune"
+    EngineSectionGuidePage title="@Texture" overview="{i18n.EngineSectionGuide.texture_overview}" details="{i18n.EngineSectionGuide.texture_details}" exercise="{i18n.EngineSectionGuide.texture_exercise}" excerpt="{raw ../../content/game-engines/sections/texture.rune}" docs="docs/library/games/#texture" source="examples/games/pixel-3d/vect_breach/assets.rune"
 
 @Component/EngineSectionModel
 view:
-    EngineSectionGuidePage title="@Model" overview="{i18n.EngineSectionGuide.model_overview}" details="{i18n.EngineSectionGuide.model_details}" exercise="{i18n.EngineSectionGuide.model_exercise}" excerpt="{raw ../../content/game-engines/sections/model.rune}" docs="docs/library/games/#model" source="examples/games/marble_run/models.rune"
+    EngineSectionGuidePage title="@Model" overview="{i18n.EngineSectionGuide.model_overview}" details="{i18n.EngineSectionGuide.model_details}" exercise="{i18n.EngineSectionGuide.model_exercise}" excerpt="{raw ../../content/game-engines/sections/model.rune}" docs="docs/library/games/#model" source="examples/games/pixel-3d/marble_run/models.rune"
 
 @Component/EngineSectionCamera
 view:
-    EngineSectionGuidePage title="@Camera" overview="{i18n.EngineSectionGuide.camera_overview}" details="{i18n.EngineSectionGuide.camera_details}" exercise="{i18n.EngineSectionGuide.camera_exercise}" excerpt="{raw ../../content/game-engines/sections/camera.rune}" docs="docs/library/games/#camera" source="examples/games/marble_run/title.rune"
+    EngineSectionGuidePage title="@Camera" overview="{i18n.EngineSectionGuide.camera_overview}" details="{i18n.EngineSectionGuide.camera_details}" exercise="{i18n.EngineSectionGuide.camera_exercise}" excerpt="{raw ../../content/game-engines/sections/camera.rune}" docs="docs/library/games/#camera" source="examples/games/pixel-3d/marble_run/title.rune"
 
 @Component/EngineSectionPerspective
 view:
-    EngineSectionGuidePage title="@Perspective" overview="{i18n.EngineSectionGuide.perspective_overview}" details="{i18n.EngineSectionGuide.perspective_details}" exercise="{i18n.EngineSectionGuide.perspective_exercise}" excerpt="{raw ../../content/game-engines/sections/perspective.rune}" docs="docs/library/games/#perspective" source="examples/games/marble_run/title.rune"
+    EngineSectionGuidePage title="@Perspective" overview="{i18n.EngineSectionGuide.perspective_overview}" details="{i18n.EngineSectionGuide.perspective_details}" exercise="{i18n.EngineSectionGuide.perspective_exercise}" excerpt="{raw ../../content/game-engines/sections/perspective.rune}" docs="docs/library/games/#perspective" source="examples/games/pixel-3d/marble_run/title.rune"
 
 @Component/EngineSectionTV
 view:
-    EngineSectionGuidePage title="@TV" overview="{i18n.EngineSectionGuide.tv_overview}" details="{i18n.EngineSectionGuide.tv_details}" exercise="{i18n.EngineSectionGuide.tv_exercise}" excerpt="{raw ../../content/game-engines/sections/tv.rune}" docs="docs/library/games/#pixel3d-tv-profile" source="examples/games/yule_log/yule_log.rune"
+    EngineSectionGuidePage title="@TV" overview="{i18n.EngineSectionGuide.tv_overview}" details="{i18n.EngineSectionGuide.tv_details}" exercise="{i18n.EngineSectionGuide.tv_exercise}" excerpt="{raw ../../content/game-engines/sections/tv.rune}" docs="docs/library/games/#pixel3d-tv-profile" source="examples/games/pixel-3d/yule_log/yule_log.rune"
 
 @Component/EngineSectionAsciiAnimator
 view:
@@ -155,39 +155,39 @@ view:
 
 @Component/EngineSectionModule
 view:
-    EngineSectionGuidePage title="@Module" overview="{i18n.EngineSectionGuide.module_overview}" details="{i18n.EngineSectionGuide.module_details}" exercise="{i18n.EngineSectionGuide.module_exercise}" excerpt="{raw ../../content/game-engines/sections/module.rune}" docs="docs/library/declarations/#logic-module" source="examples/games/idle_aquarium/care.rune"
+    EngineSectionGuidePage title="@Module" overview="{i18n.EngineSectionGuide.module_overview}" details="{i18n.EngineSectionGuide.module_details}" exercise="{i18n.EngineSectionGuide.module_exercise}" excerpt="{raw ../../content/game-engines/sections/module.rune}" docs="docs/library/declarations/#logic-module" source="examples/games/pixel-3d/idle_aquarium/care.rune"
 
 @Component/EngineSectionType
 view:
-    EngineSectionGuidePage title="@Type" overview="{i18n.EngineSectionGuide.type_overview}" details="{i18n.EngineSectionGuide.type_details}" exercise="{i18n.EngineSectionGuide.type_exercise}" excerpt="{raw ../../content/game-engines/sections/type.rune}" docs="docs/library/declarations/#logic-entity-type" source="examples/games/idle_aquarium/care.rune"
+    EngineSectionGuidePage title="@Type" overview="{i18n.EngineSectionGuide.type_overview}" details="{i18n.EngineSectionGuide.type_details}" exercise="{i18n.EngineSectionGuide.type_exercise}" excerpt="{raw ../../content/game-engines/sections/type.rune}" docs="docs/library/declarations/#logic-entity-type" source="examples/games/pixel-3d/idle_aquarium/care.rune"
 
 @Component/EngineSectionTest
 view:
-    EngineSectionGuidePage title="@Test" overview="{i18n.EngineSectionGuide.test_overview}" details="{i18n.EngineSectionGuide.test_details}" exercise="{i18n.EngineSectionGuide.test_exercise}" excerpt="{raw ../../content/game-engines/sections/test.rune}" docs="docs/library/testing/#test" source="examples/games/marble_run/marble.logic.test.rune"
+    EngineSectionGuidePage title="@Test" overview="{i18n.EngineSectionGuide.test_overview}" details="{i18n.EngineSectionGuide.test_details}" exercise="{i18n.EngineSectionGuide.test_exercise}" excerpt="{raw ../../content/game-engines/sections/test.rune}" docs="docs/library/testing/#test" source="examples/games/pixel-3d/marble_run/marble.logic.test.rune"
 
 @Component/EngineSectionPartition
 view:
-    EngineSectionGuidePage title="@Partition" overview="{i18n.EngineSectionGuide.partition_overview}" details="{i18n.EngineSectionGuide.partition_details}" exercise="{i18n.EngineSectionGuide.partition_exercise}" excerpt="{raw ../../content/game-engines/sections/partition.rune}" docs="docs/library/declarations/#partition" source="examples/games/eldoria/eldoria.rune"
+    EngineSectionGuidePage title="@Partition" overview="{i18n.EngineSectionGuide.partition_overview}" details="{i18n.EngineSectionGuide.partition_details}" exercise="{i18n.EngineSectionGuide.partition_exercise}" excerpt="{raw ../../content/game-engines/sections/partition.rune}" docs="docs/library/declarations/#partition" source="examples/games/sprite2d/eldoria/eldoria.rune"
 
 @Component/EngineSectionPartial
 view:
-    EngineSectionGuidePage title="@Partial" overview="{i18n.EngineSectionGuide.partial_overview}" details="{i18n.EngineSectionGuide.partial_details}" exercise="{i18n.EngineSectionGuide.partial_exercise}" excerpt="{raw ../../content/game-engines/sections/partial.rune}" docs="docs/library/declarations/#partial" source="examples/games/eldoria/cutscene_art.rune"
+    EngineSectionGuidePage title="@Partial" overview="{i18n.EngineSectionGuide.partial_overview}" details="{i18n.EngineSectionGuide.partial_details}" exercise="{i18n.EngineSectionGuide.partial_exercise}" excerpt="{raw ../../content/game-engines/sections/partial.rune}" docs="docs/library/declarations/#partial" source="examples/games/sprite2d/eldoria/cutscene_art.rune"
 
 @Component/EngineSectionMemory
 view:
-    EngineSectionGuidePage title="@Memory" overview="{i18n.EngineSectionGuide.memory_overview}" details="{i18n.EngineSectionGuide.memory_details}" exercise="{i18n.EngineSectionGuide.memory_exercise}" excerpt="{raw ../../content/game-engines/sections/memory.rune}" docs="docs/library/declarations/#memory" source="examples/games/worm_game/worm_game.rune"
+    EngineSectionGuidePage title="@Memory" overview="{i18n.EngineSectionGuide.memory_overview}" details="{i18n.EngineSectionGuide.memory_details}" exercise="{i18n.EngineSectionGuide.memory_exercise}" excerpt="{raw ../../content/game-engines/sections/memory.rune}" docs="docs/library/declarations/#memory" source="examples/games/websocket/worm_game/worm_game.rune"
 
 @Component/EngineSectionSchema
 view:
-    EngineSectionGuidePage title="@Schema" overview="{i18n.EngineSectionGuide.schema_overview}" details="{i18n.EngineSectionGuide.schema_details}" exercise="{i18n.EngineSectionGuide.schema_exercise}" excerpt="{raw ../../content/game-engines/sections/schema.rune}" docs="docs/library/declarations/#schema" source="examples/games/retro_game.rune"
+    EngineSectionGuidePage title="@Schema" overview="{i18n.EngineSectionGuide.schema_overview}" details="{i18n.EngineSectionGuide.schema_details}" exercise="{i18n.EngineSectionGuide.schema_exercise}" excerpt="{raw ../../content/game-engines/sections/schema.rune}" docs="docs/library/declarations/#schema" source="examples/games/websocket/retro_game.rune"
 
 @Component/EngineSectionWebsocket
 view:
-    EngineSectionGuidePage title="@Websocket" overview="{i18n.EngineSectionGuide.websocket_overview}" details="{i18n.EngineSectionGuide.websocket_details}" exercise="{i18n.EngineSectionGuide.websocket_exercise}" excerpt="{raw ../../content/game-engines/sections/websocket.rune}" docs="docs/library/declarations/#websocket" source="examples/games/worm_game/worm_game.rune"
+    EngineSectionGuidePage title="@Websocket" overview="{i18n.EngineSectionGuide.websocket_overview}" details="{i18n.EngineSectionGuide.websocket_details}" exercise="{i18n.EngineSectionGuide.websocket_exercise}" excerpt="{raw ../../content/game-engines/sections/websocket.rune}" docs="docs/library/declarations/#websocket" source="examples/games/websocket/worm_game/worm_game.rune"
 
 @Component/EngineSectionEvent
 view:
-    EngineSectionGuidePage title="@Event" overview="{i18n.EngineSectionGuide.event_overview}" details="{i18n.EngineSectionGuide.event_details}" exercise="{i18n.EngineSectionGuide.event_exercise}" excerpt="{raw ../../content/game-engines/sections/event.rune}" docs="docs/library/declarations/#event" source="examples/games/worm_game/worm_game.rune"
+    EngineSectionGuidePage title="@Event" overview="{i18n.EngineSectionGuide.event_overview}" details="{i18n.EngineSectionGuide.event_details}" exercise="{i18n.EngineSectionGuide.event_exercise}" excerpt="{raw ../../content/game-engines/sections/event.rune}" docs="docs/library/declarations/#event" source="examples/games/websocket/worm_game/worm_game.rune"
 
 @Component/EngineSectionAtlas
 view:

@@ -34,16 +34,16 @@ pages:
     title: The Last Light of Evergreen
     audience: [ai, human]
     sources:
-      - examples/games/evergreen/adventure.rune
-      - examples/games/evergreen/adventure_art.rune
-      - examples/games/evergreen/overworld.rune
-      - examples/games/evergreen/menus.rune
-      - examples/games/evergreen/items.rune
-      - examples/games/evergreen/items_art.rune
-      - examples/games/evergreen/caves.rune
-      - examples/games/evergreen/creatures.rune
-      - examples/games/evergreen/region_music.rune
-      - examples/games/evergreen/evergreen.test.rune
+      - examples/games/sprite2d/evergreen/adventure.rune
+      - examples/games/sprite2d/evergreen/adventure_art.rune
+      - examples/games/sprite2d/evergreen/overworld.rune
+      - examples/games/sprite2d/evergreen/menus.rune
+      - examples/games/sprite2d/evergreen/items.rune
+      - examples/games/sprite2d/evergreen/items_art.rune
+      - examples/games/sprite2d/evergreen/caves.rune
+      - examples/games/sprite2d/evergreen/creatures.rune
+      - examples/games/sprite2d/evergreen/region_music.rune
+      - examples/games/sprite2d/evergreen/evergreen.test.rune
       - tests/browser/evergreen.py
   - id: runtime.music-voices
     path: runtime/music-voices.md
@@ -60,7 +60,7 @@ pages:
       - tests/music_voices.rs
       - tests/audio_effects.rs
       - tests/percussion.rs
-      - examples/games/evergreen/voices.rune
+      - examples/games/sprite2d/evergreen/voices.rune
       - examples/rune-web/tools/voice_modeler/voice_modeler.rune
   - id: runtime.mcp-servers
     path: runtime/mcp-servers.md
@@ -214,8 +214,8 @@ pages:
       - runtime/rune-web/src/partitions.ts
       - runtime/rune-web/tests/partitions.test.ts
       - tests/partitions.rs
-      - examples/games/eldoria/eldoria.rune
-      - examples/games/eldoria/chapters/hive/hive.rune
+      - examples/games/sprite2d/eldoria/eldoria.rune
+      - examples/games/sprite2d/eldoria/chapters/hive/hive.rune
   - id: language.logic-modules
     path: language/logic-modules.md
     kind: page
@@ -226,7 +226,7 @@ pages:
       - runtime/rune-web/src/modular.ts
       - runtime/rune-web/tests/modular.test.ts
       - examples/rune-web/modules/modules.rune
-      - examples/games/idle_aquarium/care.rune
+      - examples/games/pixel-3d/idle_aquarium/care.rune
       - tests/browser/logic_modules.py
   - id: example.clockwork-forest
     path: examples/clockwork-forest.md
@@ -302,7 +302,7 @@ pages:
     sources:
       - runtime/rune-web/src/pixel3d/voxel.ts
       - src/apps/pixel3d/desktop.rs
-      - examples/games/rune_miners/
+      - examples/games/pixel-3d/rune_miners/
       - tests/rune_miners_app.rs
       - tests/browser/rune_miners.py
   - id: language.pixel-models
@@ -316,7 +316,7 @@ pages:
       - src/apps/pixel3d/model.rs
       - src/apps/pixel3d/mod.rs
       - runtime/rune-web/src/pixel3d/model.ts
-      - examples/games/rune_crypt/models.rune
+      - examples/games/pixel-3d/rune_crypt/models.rune
       - tests/pixel3d_app.rs
   - id: runtime.pixel3d
     path: runtime/pixel3d.md
@@ -329,7 +329,7 @@ pages:
       - src/apps/pixel3d/
       - runtime/rune-web/src/pixel3d/
       - runtime/rune-web/src/pixel/persistence.ts
-      - examples/games/rune_crypt/
+      - examples/games/pixel-3d/rune_crypt/
       - tests/pixel3d_app.rs
       - tests/browser/rune_crypt.py
       - tests/game_save_schedule.rs
@@ -346,8 +346,8 @@ pages:
       - src/apps/sprite2d/
       - src/apps/rune_web/aot.rs
       - runtime/rune-web/src/sprite2d/
-      - examples/games/star_viper/
-      - examples/games/eldoria/
+      - examples/games/sprite2d/star_viper/
+      - examples/games/sprite2d/eldoria/
   - id: runtime.model-shapes
     path: runtime/model-shapes.md
     kind: page
@@ -358,7 +358,7 @@ pages:
     sources:
       - src/apps/pixel3d/mod.rs
       - runtime/rune-web/src/pixel3d/model.ts
-      - examples/games/marble_run/models.rune
+      - examples/games/pixel-3d/marble_run/models.rune
       - tests/pixel3d_shapes.rs
   - id: runtime.dog-walker
     path: runtime/dog-walker.md
@@ -368,7 +368,7 @@ pages:
       - ai
       - human
     sources:
-      - examples/games/dog_walker/
+      - examples/games/pixel-3d/dog_walker/
       - tests/browser/dog_walker.py
   - id: product.overview
     path: product/overview.md
@@ -452,7 +452,7 @@ pages:
       - examples/rune-web/parts/staticmesh-style.rune
       - tests/browser/staticmesh.py
       - examples/rune-web/guide/
-      - examples/games/space_invaders/
+      - examples/games/rune-web/space_invaders/
       - teaching_website/parts/pages/rune_web_guide.rune
       - tests/browser/rune_web_guide.py
       - tests/browser/space_invaders.py
@@ -465,7 +465,7 @@ pages:
       - human
     sources:
       - src/apps/rune_web/
-      - examples/games/tic_tac_toe/
+      - examples/games/rune-web/tic_tac_toe/
       - tests/integration_app.rs
   - id: language.css-tokens-presets
     path: language/css-tokens-presets.md
@@ -476,7 +476,7 @@ pages:
       - human
     sources:
       - src/apps/rune_web/css.rs
-      - examples/games/tic_tac_toe/parts/style.rune
+      - examples/games/rune-web/tic_tac_toe/parts/style.rune
   - id: language.javascript-runtime
     path: language/javascript-runtime.md
     kind: page
@@ -487,7 +487,7 @@ pages:
     sources:
       - src/apps/rune_web/jscodegen.rs
       - src/apps/rune_web/parser.rs
-      - examples/games/tic_tac_toe/parts/logic.rune
+      - examples/games/rune-web/tic_tac_toe/parts/logic.rune
   - id: language.reactive-memory
     path: language/reactive-memory.md
     kind: page

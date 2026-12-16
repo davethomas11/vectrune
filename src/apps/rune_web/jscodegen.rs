@@ -1100,7 +1100,7 @@ mod tests {
 
     #[test]
     fn test_space_invaders_parse() {
-        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new("examples/games/space_invaders/space_invaders.rune")).unwrap();
+        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new("examples/games/rune-web/space_invaders/space_invaders.rune")).unwrap();
         let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(&doc, "space-invaders").unwrap();
         let logic = frontend.logic_definitions.get("invaders").unwrap();
         assert!(logic.state.contains_key("aliens"));
@@ -1108,7 +1108,7 @@ mod tests {
 
     #[test]
     fn test_vectworms_parse() {
-        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new("examples/games/vectworms/vectworms.rune")).unwrap();
+        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new("examples/games/rune-web/vectworms/vectworms.rune")).unwrap();
         let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(&doc, "vectworms").unwrap();
         let logic = frontend.logic_definitions.get("vectworms").unwrap().clone();
         assert!(logic.state.contains_key("mushrooms"));

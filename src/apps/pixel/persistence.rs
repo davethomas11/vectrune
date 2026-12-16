@@ -80,7 +80,7 @@ mod tests {
     fn native_game_restores_purchased_skin_wallet_and_progress() {
         let dir = tempfile::tempdir().unwrap();
         let doc = crate::rune_parser::load_rune_document_from_path(Path::new(
-            "examples/games/monster_city/monster_city.rune",
+            "examples/games/pixel/monster_city/monster_city.rune",
         ))
         .unwrap();
         let game = crate::apps::pixel::compile(&doc).unwrap();
@@ -105,7 +105,7 @@ mod tests {
     fn marble_unlocks_survive_a_new_native_session() {
         let dir = tempfile::tempdir().unwrap();
         let doc = crate::rune_parser::load_rune_document_from_path(Path::new(
-            "examples/games/marble_run/marble_run.rune",
+            "examples/games/pixel-3d/marble_run/marble_run.rune",
         ))
         .unwrap();
         let game = crate::apps::pixel3d::compile(&doc).unwrap();

@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory(prefix="marble-run-") as folder, sync_playwright() as pw:
     html = subprocess.run(
-        [str(ROOT / "target/debug/vectrune"), str(ROOT / "examples/games/marble_run/marble_run.rune"), "-o", "html"],
+        [str(ROOT / "target/debug/vectrune"), str(ROOT / "examples/games/pixel-3d/marble_run/marble_run.rune"), "-o", "html"],
         capture_output=True, text=True, check=True,
     ).stdout
     game = Path(folder) / "marble.html"

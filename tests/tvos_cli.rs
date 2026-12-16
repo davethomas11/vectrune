@@ -27,7 +27,7 @@ fn tvos_help_describes_existing_projects_and_required_arguments() {
 }
 
 fn aquarium() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/games/idle_aquarium/idle_aquarium.rune")
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune")
 }
 
 #[test]

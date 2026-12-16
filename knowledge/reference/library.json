@@ -631,7 +631,7 @@
       "sources": [
         "runtime/rune-web/src/pixel3d/engine.ts",
         "runtime/rune-web/src/audio_sync.ts",
-        "examples/games/yule_log/logic.rune",
+        "examples/games/pixel-3d/yule_log/logic.rune",
         "tests/browser/yule_log.py"
       ],
       "returns": "audio.track is the active track name or null; audio.playing is true while the track is playing or paused.",
@@ -704,8 +704,8 @@
       "summary": "Eight fish species with persisted care and feeding priced per living resident.",
       "runtime": "Glowtide Aquarium example, shared Pixel-3D logic",
       "sources": [
-        "examples/games/idle_aquarium/models.rune",
-        "examples/games/idle_aquarium/logic.rune",
+        "examples/games/pixel-3d/idle_aquarium/models.rune",
+        "examples/games/pixel-3d/idle_aquarium/logic.rune",
         "tests/browser/idle_aquarium_variety.py",
         "knowledge/runtime/pixel3d.md"
       ],
@@ -729,9 +729,9 @@
       "summary": "Per-fish animated cosmetics, bounded tank care and half-rate income with a 100,000-pearl wallet cap.",
       "runtime": "Glowtide Aquarium example, shared Pixel-3D logic",
       "sources": [
-        "examples/games/idle_aquarium/upgrades.rune",
-        "examples/games/idle_aquarium/logic.rune",
-        "examples/games/idle_aquarium/upgrades.logic.test.rune",
+        "examples/games/pixel-3d/idle_aquarium/upgrades.rune",
+        "examples/games/pixel-3d/idle_aquarium/logic.rune",
+        "examples/games/pixel-3d/idle_aquarium/upgrades.logic.test.rune",
         "tests/browser/idle_aquarium_upgrades.py",
         "knowledge/runtime/pixel3d.md"
       ],
@@ -760,7 +760,7 @@
         "runtime/rune-web/src/pixel3d/tv.ts",
         "native/tvos/runtime/src/tv_input.js",
         "tests/pixel3d_app.rs",
-        "examples/games/idle_aquarium/idle_aquarium.rune"
+        "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"
       ],
       "returns": "A tv profile in the compiled scene configuration that drives focus rings, mode buttons and the summary strip.",
       "errors": "Unknown fields, unknown actions, unknown state paths, bad labels (1-24 ASCII characters), more than three summary items or two modes fail compilation.",
@@ -788,7 +788,7 @@
         "runtime/rune-web/src/sprite2d/index.ts",
         "runtime/rune-web/src/sprite2d/engine.ts",
         "knowledge/runtime/sprite2d.md",
-        "examples/games/star_viper/star_viper.rune"
+        "examples/games/sprite2d/star_viper/star_viper.rune"
       ],
       "returns": "A canvas game exported with vectrune <file> -o html.",
       "errors": "Invalid sprite, atlas or cutscene definitions fail vectrune check.",
@@ -832,7 +832,7 @@
       "runtime": "Pixel-3D browser host",
       "sources": [
         "runtime/rune-web/src/pixel3d/index.ts",
-        "examples/games/idle_aquarium/logic.rune",
+        "examples/games/pixel-3d/idle_aquarium/logic.rune",
         "tests/browser/idle_aquarium_rotation.py"
       ],
       "returns": "Action receives signed degrees: 180 per canvas width dragged horizontally.",
@@ -858,7 +858,7 @@
         "runtime/rune-web/src/pixel3d/index.ts",
         "runtime/rune-web/src/pixel3d/raycaster.ts",
         "knowledge/runtime/pixel3d.md",
-        "examples/games/idle_aquarium/shell.rune",
+        "examples/games/pixel-3d/idle_aquarium/shell.rune",
         "tests/browser/pixel3d_gpu_lighting.py"
       ],
       "returns": "GPU-composited scene with crisp, unblurred pixel HUD and unchanged CPU picking/simulation.",
@@ -964,7 +964,7 @@
         "runtime/rune-web/src/expression.ts",
         "runtime/rune-web/src/logic.ts",
         "knowledge/language/logic-modules.md",
-        "examples/games/idle_aquarium/care.rune"
+        "examples/games/pixel-3d/idle_aquarium/care.rune"
       ],
       "returns": "JSON-serializable {id, __type, ...declaredFields}; method dispatch survives JSON restore.",
       "errors": "Empty/non-string IDs, non-record overrides, unknown fields, identity mutation, missing receivers and unsupported initial-state constructors raise errors.",
@@ -6289,7 +6289,7 @@
       "summary": "Build side-view voxel terrain and scenery from a row-based map with side_level.",
       "sources": [
         "runtime/rune-web/src/pixel3d/sidemap.ts",
-        "examples/games/neon_circuit/levels/01_volt.rune"
+        "examples/games/pixel-3d/neon_circuit/levels/01_volt.rune"
       ],
       "returns": "",
       "errors": "",
@@ -6314,7 +6314,7 @@
       "summary": "Apply colored light to nearby visible scene and model surfaces.",
       "sources": [
         "runtime/rune-web/src/pixel3d/lighting.ts",
-        "examples/games/neon_circuit/lighting.rune"
+        "examples/games/pixel-3d/neon_circuit/lighting.rune"
       ],
       "returns": "",
       "errors": "",

@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn compiles_and_simulates_star_viper_in_quickjs() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("examples/games/star_viper/star_viper.rune");
+            .join("examples/games/sprite2d/star_viper/star_viper.rune");
         let doc = load_rune_document_from_path(&path).expect("load star_viper.rune");
         let game = compile(&doc).expect("compile star_viper");
         assert_eq!(game.title, "Star Viper");
@@ -474,7 +474,7 @@ mod tests {
     #[test]
     fn aot_matches_interpreted_star_viper_simulation() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("examples/games/star_viper/star_viper.rune");
+            .join("examples/games/sprite2d/star_viper/star_viper.rune");
         let doc_aot = load_rune_document_from_path(&path).expect("load star_viper.rune");
         let mut doc_interp = doc_aot.clone();
         for sec in &mut doc_interp.sections {

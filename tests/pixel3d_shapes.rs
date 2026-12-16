@@ -67,7 +67,7 @@ fn compiles_radius_shapes_and_wedges_and_rejects_bad_geometry() {
 fn shared_and_native_shape_colors_and_depth_agree() {
     use rune_runtime::rune_parser::load_rune_document_from_path;
     let doc = load_rune_document_from_path(std::path::Path::new(
-        "examples/games/marble_run/marble_run.rune",
+        "examples/games/pixel-3d/marble_run/marble_run.rune",
     ))
     .unwrap();
     let game = pixel3d::compile(&doc).unwrap();

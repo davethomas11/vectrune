@@ -45,28 +45,33 @@ for any third-party material.
 
 ## Games
 
+Games are grouped under `games/pixel/`, `games/pixel-3d/`, `games/sprite2d/`,
+`games/rune-web/`, and `games/websocket/` by their current host. The
+multi-engine teaching collection remains in `games/engine_practice/`; ASCII
+games outside `games/` remain in their existing locations.
+
 | Example | Entry file |
 | --- | --- |
-| VectRaiders | [space_invaders/space_invaders.rune](games/space_invaders/space_invaders.rune) |
-| VectWorms | [vectworms/vectworms.rune](games/vectworms/vectworms.rune) |
-| Tic-tac-toe | [tic_tac_toe/tic_tac_toe.rune](games/tic_tac_toe/tic_tac_toe.rune) |
-| Monster City | [monster_city/monster_city.rune](games/monster_city/monster_city.rune) |
-| Vect Breach | [vect_breach/vect_breach.rune](games/vect_breach/vect_breach.rune) |
-| Glowtide Aquarium (idle, enhanced lighting) | [idle_aquarium/idle_aquarium.rune](games/idle_aquarium/idle_aquarium.rune) |
-| Signal Run | [signal_run/signal_run.rune](games/signal_run/signal_run.rune) |
-| Rune Crypt | [rune_crypt/rune_crypt.rune](games/rune_crypt/rune_crypt.rune) |
-| Rune Miners | [rune_miners/rune_miners.rune](games/rune_miners/rune_miners.rune) |
-| Skybound | [skybound/skybound.rune](games/skybound/skybound.rune) |
-| Skybound 2 | [skybound_2/skybound_2.rune](games/skybound_2/skybound_2.rune) |
-| Starfall Protocol | [starfall/starfall.rune](games/starfall/starfall.rune) |
-| Dog Walker | [dog_walker/dog_walker.rune](games/dog_walker/dog_walker.rune) |
-| Worm Game | [worm_game/worm_game.rune](games/worm_game/worm_game.rune) |
+| VectRaiders | [space_invaders/space_invaders.rune](games/rune-web/space_invaders/space_invaders.rune) |
+| VectWorms | [vectworms/vectworms.rune](games/rune-web/vectworms/vectworms.rune) |
+| Tic-tac-toe | [tic_tac_toe/tic_tac_toe.rune](games/rune-web/tic_tac_toe/tic_tac_toe.rune) |
+| Monster City | [monster_city/monster_city.rune](games/pixel/monster_city/monster_city.rune) |
+| Vect Breach | [vect_breach/vect_breach.rune](games/pixel-3d/vect_breach/vect_breach.rune) |
+| Glowtide Aquarium (idle, enhanced lighting) | [idle_aquarium/idle_aquarium.rune](games/pixel-3d/idle_aquarium/idle_aquarium.rune) |
+| Signal Run | [signal_run/signal_run.rune](games/pixel-3d/signal_run/signal_run.rune) |
+| Rune Crypt | [rune_crypt/rune_crypt.rune](games/pixel-3d/rune_crypt/rune_crypt.rune) |
+| Rune Miners | [rune_miners/rune_miners.rune](games/pixel-3d/rune_miners/rune_miners.rune) |
+| Skybound | [skybound/skybound.rune](games/pixel-3d/skybound/skybound.rune) |
+| Skybound 2 | [skybound_2/skybound_2.rune](games/pixel-3d/skybound_2/skybound_2.rune) |
+| Starfall Protocol | [starfall/starfall.rune](games/pixel-3d/starfall/starfall.rune) |
+| Dog Walker | [dog_walker/dog_walker.rune](games/pixel-3d/dog_walker/dog_walker.rune) |
+| Worm Game | [worm_game/worm_game.rune](games/websocket/worm_game/worm_game.rune) |
 
 For example:
 
 ```sh
-vectrune examples/games/starfall/starfall.rune -o html > starfall.html
-vectrune test examples/games/starfall --type logic
+vectrune examples/games/pixel-3d/starfall/starfall.rune -o html > starfall.html
+vectrune test examples/games/pixel-3d/starfall --type logic
 ```
 
 Keep an example's provider files, imports, data, assets and tests together when

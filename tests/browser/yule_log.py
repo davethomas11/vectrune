@@ -13,7 +13,7 @@ BINARY = os.environ.get("VECTRUNE_BINARY", str(ROOT / "target/debug/vectrune"))
 with tempfile.TemporaryDirectory(prefix="yule-log-") as directory, sync_playwright() as pw:
     preview = Path(directory) / "yule.html"
     preview.write_bytes(subprocess.check_output([
-        BINARY, str(ROOT / "examples/games/yule_log/yule_log.rune"), "-o", "html",
+        BINARY, str(ROOT / "examples/games/pixel-3d/yule_log/yule_log.rune"), "-o", "html",
     ]))
     browser = pw.chromium.launch()
     for fallback in (False, True):

@@ -1,6 +1,6 @@
 # Dog Walker
 
-[Dog Walker](../../examples/games/dog_walker/dog_walker.rune) is a score
+[Dog Walker](../../examples/games/pixel-3d/dog_walker/dog_walker.rune) is a score
 attack game built with the Pixel 3D renderer. The teaching site builds a
 showcase at `/dog-walker/` and a standalone game at
 `/assets/games/dog-walker/index.html`. The embedded and standalone games
@@ -36,8 +36,8 @@ The leash demonstrates the engine's [3D tether](pixel3d.md#3d-tethers)
 between the walker's hand and the dog's collar.
 
 ```sh
-vectrune examples/games/dog_walker/dog_walker.rune -o html > dog-walker.html
-vectrune test examples/games/dog_walker --type logic
+vectrune examples/games/pixel-3d/dog_walker/dog_walker.rune -o html > dog-walker.html
+vectrune test examples/games/pixel-3d/dog_walker --type logic
 ```
 
 With the development binary and Playwright installed,

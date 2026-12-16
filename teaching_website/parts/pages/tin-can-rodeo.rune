@@ -8,7 +8,7 @@ view:
                 p .lead "%i18n.TinCanRodeo.description%"
             a .secondary-cta href="/assets/games/tin-can-rodeo/index.html" target=_blank rel=noopener "%i18n.TinCanRodeo.standalone%"
 
-        WebExample game=true title="{i18n.TinCanRodeo.title}" preview="/assets/games/tin-can-rodeo/index.html" files="{sources ../../../examples/games/tin_can_rodeo/site_shell.rune}" show_heading=false
+        WebExample game=true title="{i18n.TinCanRodeo.title}" preview="/assets/games/tin-can-rodeo/index.html" files="{sources ../../../examples/games/pixel/tin_can_rodeo/site_shell.rune}" show_heading=false
 
         section .card:
             h2 "%i18n.TinCanRodeo.controls_title%"

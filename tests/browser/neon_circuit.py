@@ -7,7 +7,7 @@ import tempfile
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-ENTRY = ROOT / "examples/games/neon_circuit/neon_circuit.rune"
+ENTRY = ROOT / "examples/games/pixel-3d/neon_circuit/neon_circuit.rune"
 SHOTS_DIR = os.environ.get("NEON_CIRCUIT_SHOTS")
 
 with tempfile.TemporaryDirectory(prefix="neon-circuit-") as folder, sync_playwright() as pw:

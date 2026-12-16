@@ -156,7 +156,7 @@ with tempfile.TemporaryDirectory(prefix="pixel3d-gpu-") as folder, sync_playwrig
     folder = Path(folder)
     preview = folder / "aquarium.html"
     preview.write_bytes(subprocess.check_output([
-        BINARY, str(ROOT / "examples/games/idle_aquarium/idle_aquarium.rune"), "-o", "html",
+        BINARY, str(ROOT / "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"), "-o", "html",
     ]))
     fixture = folder / "lighting.js"
     subprocess.run([

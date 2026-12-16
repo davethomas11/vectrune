@@ -81,8 +81,8 @@ app_types:
     sources:
       - src/apps/pixel3d/
       - runtime/rune-web/src/pixel3d/
-      - examples/games/rune_crypt/
-      - examples/games/rune_miners/
+      - examples/games/pixel-3d/rune_crypt/
+      - examples/games/pixel-3d/rune_miners/
       - knowledge/runtime/pixel3d.md
       - knowledge/runtime/voxel-worlds.md
   - name: REST
@@ -135,7 +135,7 @@ app_types:
     sources:
       - src/apps/rest/ws.rs
       - src/builtins/builtin/ws.rs
-      - examples/games/worm_game/worm_game.rune
+      - examples/games/websocket/worm_game/worm_game.rune
   - name: Frontend Static Hosting
     summary: "Frontend hosting through `@Frontend` configuration."
     behavior:

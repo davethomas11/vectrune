@@ -58,7 +58,7 @@ __pycache__/
 # Rendered HTML exports
 /*.html
 examples/**/*.html
-!examples/games/worm_game/assets/index.html
+!examples/games/websocket/worm_game/assets/index.html
 native/tvos/runtime/target/
 
 # Local VS Code extension build output

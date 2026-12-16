@@ -19,7 +19,7 @@ use std::path::Path;
 #[test]
 fn aquarium_quickjs_scene_preparation_does_not_retain_per_frame_indexes() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -60,7 +60,7 @@ fn aquarium_quickjs_scene_preparation_does_not_retain_per_frame_indexes() {
 #[test]
 fn enhanced_glass_and_haze_match_shared_voxel_renderer() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -214,7 +214,7 @@ fn glass_preserves_coplanar_and_front_geometry() {
 #[test]
 fn aquarium_glass_matches_shared_tint_and_haze() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -277,7 +277,7 @@ fn aquarium_glass_matches_shared_tint_and_haze() {
 #[test]
 fn bloom_compositing_matches_shared_and_respects_occlusion() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -335,7 +335,7 @@ fn bloom_compositing_matches_shared_and_respects_occlusion() {
 #[test]
 fn bloom_tiles_match_shared_at_edges_and_with_stale_samples() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -437,7 +437,7 @@ fn bloom_rejects_bad_samples_before_writing_and_preserves_inputs() {
 #[test]
 fn native_emissive_models_match_shared_bloom_and_visibility() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -614,7 +614,7 @@ fn model_emission_rejects_mismatched_buffers_before_writing() {
 #[test]
 fn contact_shadows_match_shared_floor_and_glass() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -759,7 +759,7 @@ fn invalid_contact_shadow_input_does_not_modify_frame() {
 #[test]
 fn aquarium_casters_without_support_match_shared_terrain() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -826,7 +826,7 @@ fn aquarium_casters_without_support_match_shared_terrain() {
 #[test]
 fn aquarium_enhanced_world_frames_match_shared_renderer() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -1058,7 +1058,7 @@ fn shared_hud_overlay_rejects_malformed_input_atomically() {
 #[test]
 fn distant_enhanced_voxel_models_match_shared_skyline_haze() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
@@ -1128,7 +1128,7 @@ fn distant_enhanced_voxel_models_match_shared_skyline_haze() {
 #[test]
 fn shared_aquarium_hud_overlays_match_direct_rendering() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/idle_aquarium/idle_aquarium.rune"))
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
             .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();

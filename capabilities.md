@@ -194,7 +194,7 @@ Vectrune's power is best understood through practical examples. These demonstrat
 
 ### 4.4. Game Development
 
-*   **`retro_game.rune` / `worm_game/worm_game.rune`**: Examples for game logic development, potentially using:
+*   **`examples/games/websocket/retro_game.rune` / `examples/games/websocket/worm_game/worm_game.rune`**: Examples for game logic development, potentially using:
     *   Game state management via `memory.set`/`memory.get`.
     *   Input handling and simple rendering logic.
     *   *Illustrates:* Application development beyond typical web services.

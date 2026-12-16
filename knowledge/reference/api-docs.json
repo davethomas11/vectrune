@@ -15,7 +15,7 @@
     "examples/ascii/halls.rune",
     "examples/ascii/sentinel.rune",
     "examples/ascii/descent.rune",
-    "examples/games/vect_breach/"
+    "examples/games/pixel-3d/vect_breach/"
   ],
   "pages": [
     {

@@ -49,7 +49,7 @@ export. Their generated modules are embedded by default, or written as
 content-hashed assets alongside the shared runtime when these flags are set.
 
 Sprite2D, Pixel, Pixel 3D, and ASCII Animator exports use the same flags. For example,
-`vectrune examples/games/evergreen/evergreen.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/evergreen.html`
+`vectrune examples/games/sprite2d/evergreen/evergreen.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/evergreen.html`
 writes Evergreen's HTML and the shared Sprite2D and Rune-Web bundles. Create
 `_site` before redirecting the HTML into it.
 
@@ -626,8 +626,8 @@ opaque view/style/source blocks can exceed the target width.
 For example, format Rune Crypt's touch controls with:
 
 ```bash
-vectrune fmt examples/games/rune_crypt --line-width 100
-vectrune fmt examples/games/rune_crypt --check
+vectrune fmt examples/games/pixel-3d/rune_crypt --line-width 100
+vectrune fmt examples/games/pixel-3d/rune_crypt --check
 ```
 
 The limit is a target, not a hard cap: individual strings, comments, expressions
