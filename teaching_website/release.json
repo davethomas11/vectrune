@@ -1,89 +1,119 @@
 {
-  "version": "0.3.19",
+  "version": "0.3.20",
   "locales": {
     "en_us": {
-      "intro": "Edit and run Rune games in the browser, explore the expanded Learn guides, and build instruments with Voice Modeler.",
-      "summary": "Vectrune adds WebAssembly game editing to Learn, shared HTML runtimes, Voice Modeler, lazy document partitions, and experimental VectorMetal builds.",
+      "intro": "Bring VectorMetal graphics to the web, map backend data in Rune, and explore three new games.",
+      "summary": "Vectrune adds WebGPU exports and Rune-Web integration for VectorMetal, backend mappers and loops, environment profiles, and three Pixel 2D games.",
       "highlights": [
         {
-          "title": "Learn by editing games",
+          "title": "VectorMetal on the web",
           "items": [
-            "Edit five practice games with the Rune compiler running as WebAssembly. See compiler feedback and play each successful build in the lesson.",
-            "Follow the new game engine, declaration, music, and sound lessons."
+            "Export WebGPU modules or link VectorMetal source directly from a Rune-Web page. Run a graphics scene locally with -o web.",
+            "The teaching site's animated starfield uses VectorMetal, with an application-supplied Canvas 2D fallback."
           ]
         },
         {
-          "title": "Shared runtimes and audio tools",
+          "title": "Backend data and configuration",
           "items": [
-            "Share content-hashed browser runtimes across HTML exports. The default export still bundles the runtime in one file.",
-            "Build layered voices and drum patterns in Voice Modeler, then import your patches into Rune Studio."
+            "Construct objects with @Mapper, iterate in backend run blocks, and project fields with list.map.",
+            "Select dotenv files and inline settings using @Environment profiles, --env, and --env-file."
           ]
         },
         {
-          "title": "Larger games and native experiments",
+          "title": "New games and mobile controls",
           "items": [
-            "Load chapters and assets on demand with document partitions and partials.",
-            "Try the experimental VectorMetal integer and GPU graphics profiles."
+            "Play Jetpack Post, Tin Can Rodeo, and Tidepool Chef in the showcase.",
+            "Compact touch controls and embedded fullscreen improvements make games easier to play on mobile."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Edita y ejecuta juegos Rune en el navegador, explora las guías de Aprende y crea instrumentos con Voice Modeler.",
-      "summary": "Vectrune incorpora edición de juegos con WebAssembly, runtimes HTML compartidos, Voice Modeler, particiones de carga diferida y compilaciones experimentales de VectorMetal.",
+      "intro": "Lleva gráficos VectorMetal a la web, transforma datos en el servidor con Rune y descubre tres juegos nuevos.",
+      "summary": "Vectrune incorpora exportaciones WebGPU e integración Rune-Web para VectorMetal, mapeadores y bucles de servidor, perfiles de entorno y tres juegos Pixel 2D.",
       "highlights": [
         {
-          "title": "Aprende editando juegos",
+          "title": "VectorMetal en la web",
           "items": [
-            "Edita cinco juegos de práctica con el compilador Rune ejecutado en WebAssembly. Consulta los mensajes de compilación y juega cada versión compilada en la lección.",
-            "Explora las nuevas lecciones de motores, declaraciones, música y sonido."
+            "Exporta módulos WebGPU o vincula código VectorMetal desde una página Rune-Web. Ejecuta una escena local con -o web.",
+            "El cielo animado del sitio usa VectorMetal, con una alternativa Canvas 2D proporcionada por la aplicación."
           ]
         },
         {
-          "title": "Runtimes compartidos y herramientas de audio",
+          "title": "Datos y configuración del servidor",
           "items": [
-            "Comparte runtimes del navegador con nombres basados en su contenido. La exportación HTML predeterminada incluye el runtime en el mismo archivo.",
-            "Crea voces por capas y patrones de percusión en Voice Modeler e importa los sonidos en Rune Studio."
+            "Construye objetos con @Mapper, itera en bloques run y proyecta campos con list.map.",
+            "Selecciona archivos dotenv y ajustes con perfiles @Environment, --env y --env-file."
           ]
         },
         {
-          "title": "Juegos más grandes y experimentos nativos",
+          "title": "Nuevos juegos y controles móviles",
           "items": [
-            "Carga capítulos y recursos bajo demanda con particiones y secciones parciales.",
-            "Prueba los perfiles experimentales de enteros y gráficos GPU de VectorMetal."
+            "Juega a Jetpack Post, Tin Can Rodeo y Tidepool Chef en la galería.",
+            "Los controles táctiles compactos y las mejoras de pantalla completa facilitan el juego en móviles."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Modifiez et lancez des jeux Rune dans le navigateur, parcourez les nouveaux guides et créez des instruments avec Voice Modeler.",
-      "summary": "Vectrune ajoute l’édition de jeux avec WebAssembly, des runtimes HTML partagés, Voice Modeler, des partitions à chargement différé et la compilation expérimentale VectorMetal.",
+      "intro": "Publiez des graphismes VectorMetal sur le web, transformez des données côté serveur avec Rune et découvrez trois nouveaux jeux.",
+      "summary": "Vectrune ajoute l’export WebGPU et l’intégration Rune-Web pour VectorMetal, des mappeurs et boucles serveur, des profils d’environnement et trois jeux Pixel 2D.",
       "highlights": [
         {
-          "title": "Apprendre en modifiant les jeux",
+          "title": "VectorMetal sur le web",
           "items": [
-            "Modifiez cinq jeux d’exercice avec le compilateur Rune exécuté en WebAssembly. Consultez les messages de compilation et jouez à chaque version compilée dans la leçon.",
-            "Explorez les nouvelles leçons sur les moteurs, les déclarations, la musique et les sons."
+            "Exportez des modules WebGPU ou liez une source VectorMetal depuis une page Rune-Web. Lancez une scène locale avec -o web.",
+            "Le ciel animé du site utilise VectorMetal, avec une solution Canvas 2D fournie par l’application."
           ]
         },
         {
-          "title": "Runtimes partagés et outils audio",
+          "title": "Données et configuration serveur",
           "items": [
-            "Partagez des runtimes de navigateur dont le nom dépend du contenu. L’export HTML par défaut embarque toujours son runtime dans un seul fichier.",
-            "Créez des voix multicouches et des motifs de percussion dans Voice Modeler, puis importez-les dans Rune Studio."
+            "Construisez des objets avec @Mapper, parcourez des données dans les blocs run et projetez des champs avec list.map.",
+            "Sélectionnez des fichiers dotenv et des paramètres avec les profils @Environment, --env et --env-file."
           ]
         },
         {
-          "title": "Jeux plus vastes et expérimentations natives",
+          "title": "Nouveaux jeux et commandes mobiles",
           "items": [
-            "Chargez les chapitres et les ressources à la demande avec les partitions et les sections partielles.",
-            "Essayez les profils expérimentaux de calcul sur les entiers et de rendu GPU de VectorMetal."
+            "Jouez à Jetpack Post, Tin Can Rodeo et Tidepool Chef dans la vitrine.",
+            "Les commandes tactiles compactes et le plein écran intégré facilitent le jeu sur mobile."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.3.20",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune adds WebGPU exports and Rune-Web integration for VectorMetal, backend mappers and loops, environment profiles, and three Pixel 2D games.",
+      "highlights": [
+        {
+          "title": "VectorMetal on the web",
+          "items": [
+            "Export WebGPU modules or link VectorMetal source directly from a Rune-Web page. Run a graphics scene locally with -o web.",
+            "The teaching site's animated starfield uses VectorMetal, with an application-supplied Canvas 2D fallback."
+          ]
+        },
+        {
+          "title": "Backend data and configuration",
+          "items": [
+            "Construct objects with @Mapper, iterate in backend run blocks, and project fields with list.map.",
+            "Select dotenv files and inline settings using @Environment profiles, --env, and --env-file."
+          ]
+        },
+        {
+          "title": "New games and mobile controls",
+          "items": [
+            "Play Jetpack Post, Tin Can Rodeo, and Tidepool Chef in the showcase.",
+            "Compact touch controls and embedded fullscreen improvements make games easier to play on mobile."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.3.19",
       "tagged_on": "2026-12-11",
