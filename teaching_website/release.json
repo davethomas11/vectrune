@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.3.20",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-16",
+      "github_tag": true,
+      "published_on": "2026-12-16",
       "summary": "Vectrune adds WebGPU exports and Rune-Web integration for VectorMetal, backend mappers and loops, environment profiles, and three Pixel 2D games.",
       "highlights": [
         {
