@@ -1,6 +1,6 @@
 use rune_runtime::{apps::rune_web::parser::parse_rune_web_frontend, rune_parser::parse_rune};
 
-const FLUTE: &str = include_str!("../examples/games/evergreen/voices.rune");
+const FLUTE: &str = include_str!("../examples/games/sprite2d/evergreen/voices.rune");
 
 fn score(voices: &str, instrument: &str) -> Result<serde_json::Value, String> {
     let source = format!(
@@ -254,8 +254,8 @@ action tick:
 fn evergreen_bass_and_bell_change_only_timbres() {
     let source = format!(
         "@Page/home\nview:\n    p \"Score\"\n{FLUTE}\n{}\n{}",
-        include_str!("../examples/games/evergreen/sound.rune"),
-        include_str!("../examples/games/evergreen/region_music.rune")
+        include_str!("../examples/games/sprite2d/evergreen/sound.rune"),
+        include_str!("../examples/games/sprite2d/evergreen/region_music.rune")
     );
     let previous = source
         .replace("voice:evergreen/bass", "sine")

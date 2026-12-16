@@ -11,7 +11,7 @@ BINARY = ROOT / "target/debug/vectrune"
 with tempfile.TemporaryDirectory(prefix="mobile-game-controls-") as directory, sync_playwright() as pw:
     browser = pw.chromium.launch()
     for game in ["neon_circuit", "marble_run"]:
-        source = ROOT / f"examples/games/{game}/{game}.rune"
+        source = ROOT / f"examples/games/pixel-3d/{game}/{game}.rune"
         path = Path(directory) / f"{game}.html"
         path.write_bytes(subprocess.check_output([str(BINARY), str(source), "-o", "html"]))
         for width, height in [(320, 700), (390, 844), (844, 390)]:

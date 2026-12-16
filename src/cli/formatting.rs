@@ -650,12 +650,12 @@ mod tests {
     #[test]
     fn example_logic_can_be_formatted_without_changing_its_parse() {
         for (name, source) in [
-            ("aquarium", include_str!("../../examples/games/idle_aquarium/logic.rune")),
-            ("traffic", include_str!("../../examples/games/dog_walker/traffic.rune")),
-            ("marble", include_str!("../../examples/games/marble_run/logic.rune")),
-            ("neon", include_str!("../../examples/games/neon_circuit/logic.rune")),
-            ("crypt", include_str!("../../examples/games/rune_crypt/ux.rune")),
-            ("starfall", include_str!("../../examples/games/starfall/hydroponics.rune")),
+            ("aquarium", include_str!("../../examples/games/pixel-3d/idle_aquarium/logic.rune")),
+            ("traffic", include_str!("../../examples/games/pixel-3d/dog_walker/traffic.rune")),
+            ("marble", include_str!("../../examples/games/pixel-3d/marble_run/logic.rune")),
+            ("neon", include_str!("../../examples/games/pixel-3d/neon_circuit/logic.rune")),
+            ("crypt", include_str!("../../examples/games/pixel-3d/rune_crypt/ux.rune")),
+            ("starfall", include_str!("../../examples/games/pixel-3d/starfall/hydroponics.rune")),
         ] {
             let formatted = format_source(source, 100).unwrap();
             let mut before = crate::rune_parser::parse_rune(source).unwrap();

@@ -7,21 +7,21 @@ Move your pixel rune-paddle left and right to deflect a glowing orb into rows of
 ## Run locally
 
 ```sh
-vectrune examples/games/bramble_bounce/bramble_bounce.rune
+vectrune examples/games/pixel/bramble_bounce/bramble_bounce.rune
 ```
 
 Or build the standalone browser cabinet:
 
 ```sh
-vectrune examples/games/bramble_bounce/site_shell.rune -o html > bramble_bounce.html
+vectrune examples/games/pixel/bramble_bounce/site_shell.rune -o html > bramble_bounce.html
 ```
 
 ## Run tests
 
 ```sh
-vectrune test examples/games/bramble_bounce
+vectrune test examples/games/pixel/bramble_bounce
 ```
 
 ## License
 
-Licensed under the [Vectrune Games Source-Available License](../LICENSE.txt).
+Licensed under the [Vectrune Games Source-Available License](../../LICENSE.txt).

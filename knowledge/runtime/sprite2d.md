@@ -4,14 +4,14 @@
 authored in the compact Rune Vector syntax (or imported PNG atlases), baked once
 on a HiDPI Canvas 2D surface, and drawn in batches each frame.
 
-Runnable example: [`examples/games/star_viper/star_viper.rune`](../../examples/games/star_viper/star_viper.rune).
+Runnable example: [`examples/games/sprite2d/star_viper/star_viper.rune`](../../examples/games/sprite2d/star_viper/star_viper.rune).
 
 Top-down adventure prototype:
-[`The Last Light of Evergreen`](../../examples/games/evergreen/README.md).
+[`The Last Light of Evergreen`](../../examples/games/sprite2d/evergreen/README.md).
 It uses vector sprites, collision rectangles, telegraphed sword combat, five
 regional lantern-puzzle dungeons, an additional final trial, persistent memory
 restoration and three endings.
-Run `vectrune examples/games/evergreen/evergreen.rune` and open port 3032.
+Run `vectrune examples/games/sprite2d/evergreen/evergreen.rune` and open port 3032.
 This is a locally runnable game, not a published teaching-site entry; its source,
 assets and exports use the included Games Source-Available License.
 Its browser save keeps five restored memories, keepsakes, shared NPC memories,
@@ -38,7 +38,7 @@ blends through approximately 560-pixel winding border zones. This also blends
 four-region intersections; ground texture is continuous and vegetation mixes
 across boundaries. The constant floor is cached independently of restored
 landmarks, rivers and the healing tree.
-[`dungeons.rune`](../../examples/games/evergreen/dungeons.rune) expands each interior
+[`dungeons.rune`](../../examples/games/sprite2d/evergreen/dungeons.rune) expands each interior
 to three connected chambers across 2880 x 640, with camera following and terrain
 culling. The original lantern rules open the gallery seal; both smaller echoes
 must rest before the guardian sanctum opens. Regional gallery collision layouts
@@ -65,7 +65,7 @@ eight active ticks and eleven recovery ticks, with a 28-tick cooldown. Each enem
 takes at most one hit per swing; movement slows while attacking and dodge cancels
 the swing. `sound.rune` and `region_music.rune` select layered scores for the village,
 regional overworld journeys, interiors, guardians, the Crown and endings.
-[`voices.rune`](../../examples/games/evergreen/voices.rune) provides modeled
+[`voices.rune`](../../examples/games/sprite2d/evergreen/voices.rune) provides modeled
 flute and string timbres through the shared [`@Voice` engine](music-voices.md):
 harmonic/breath layers, detuned bowed layers, envelopes, filters and delayed
 vibrato. Mirsklight uses a separate theme with felt keys and muted plucked
@@ -96,7 +96,7 @@ and a two-tick pause that a ready dodge can interrupt. Defeated sprites fade for
 24 ticks (guardians 72) without delaying altar access; player damage adds a directional hurt
 pose and screen-edge cue. Music declares reverb, damped delay and chorus buses
 with per-channel sends; bass stays dry.
-[`dungeon_art.rune`](../../examples/games/evergreen/dungeon_art.rune) adds shaded
+[`dungeon_art.rune`](../../examples/games/sprite2d/evergreen/dungeon_art.rune) adds shaded
 masonry, worn paving, beveled pools, copper memory engines, mirror beds, regional
 relief pictures and arena mosaics without changing collision footprints.
 Six braziers alternate flame sprites and cast colored light; shafts and moonbeams
@@ -135,7 +135,7 @@ and progression. H/POTION restores four crystals from a purchased bottle;
 stock persists. Bow use has an eight-tick draw and refunds a canceled arrow.
 
 ```sh
-vectrune test examples/games/evergreen/evergreen.test.rune --type logic --timeout 120
+vectrune test examples/games/sprite2d/evergreen/evergreen.test.rune --type logic --timeout 120
 python3 tests/browser/evergreen.py
 python3 tests/browser/evergreen.py --browser webkit
 ```
@@ -145,21 +145,21 @@ The browser screenshot option also captures all three dungeon chambers, outdoor
 entrances, attack phases and all six tree appearances.
 
 The example is formatted with
-`vectrune fmt examples/games/evergreen --line-width 100`.
+`vectrune fmt examples/games/sprite2d/evergreen --line-width 100`.
 This wraps supported logic expressions and collections, not indivisible text
 or compact SVG shape lines. Current `path "M ..."` data remains a single quoted
 string; multiline path-command blocks would require parser/asset/formatter
 support and are not currently available.
 
 ```sh
-vectrune check examples/games/star_viper/star_viper.rune
-vectrune examples/games/star_viper/star_viper.rune -o html > star_viper.html
+vectrune check examples/games/sprite2d/star_viper/star_viper.rune
+vectrune examples/games/sprite2d/star_viper/star_viper.rune -o html > star_viper.html
 ```
 
 ## Turn-based encounters
 
-[The Chronicles of Eldoria](../../examples/games/eldoria/README.md) is a locally
-runnable JRPG prologue. Run `vectrune examples/games/eldoria/eldoria.rune` and
+[The Chronicles of Eldoria](../../examples/games/sprite2d/eldoria/README.md) is a locally
+runnable JRPG prologue. Run `vectrune examples/games/sprite2d/eldoria/eldoria.rune` and
 open port 3046. It uses `@Controls` for held movement and command actions,
 `onPlayClick` for walk targets and command buttons, and separate Sprite2D
 layers for scenery, actors, effects and HUD. Rune logic stages the town
@@ -179,7 +179,7 @@ The typewriter action plays distinct
 reveal. The Shadowed Glen score uses modeled voices and individual chorus,
 delay, and reverb sends while keeping its bass dry. The same game logic drives
 the standalone HTML export and
-`vectrune test examples/games/eldoria/eldoria.test.rune --type logic`.
+`vectrune test examples/games/sprite2d/eldoria/eldoria.test.rune --type logic`.
 
 ## Assets
 

@@ -64,7 +64,7 @@ MEASURE = """async crowded => {
 with tempfile.TemporaryDirectory(prefix="glowtide-cpu-") as folder, sync_playwright() as pw:
     preview = Path(folder) / "aquarium.html"
     preview.write_bytes(subprocess.check_output([
-        BINARY, str(ROOT / "examples/games/idle_aquarium/idle_aquarium.rune"), "-o", "html",
+        BINARY, str(ROOT / "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"), "-o", "html",
     ]))
     browser = pw.chromium.launch()
     runs = {}

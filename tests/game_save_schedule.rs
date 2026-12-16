@@ -27,14 +27,14 @@ fn game_compilers_validate_optional_save_schedules_and_revisions() {
     for is_3d in [false, true] {
         let (path, scene, state, logic) = if is_3d {
             (
-                "examples/games/idle_aquarium/idle_aquarium.rune",
+                "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
                 "aquarium",
                 "progress",
                 "aquarium",
             )
         } else {
             (
-                "examples/games/monster_city/monster_city.rune",
+                "examples/games/pixel/monster_city/monster_city.rune",
                 "city",
                 "profile",
                 "monster",

@@ -11,4 +11,4 @@ view:
                     span "%i18n.DogWalker.rotate%"
             a .secondary-cta href="/assets/games/dog-walker/index.html" target=_blank rel=noopener "%i18n.DogWalker.standalone%"
 
-        WebExample game=true title="{i18n.DogWalker.title}" preview="/assets/games/dog-walker/index.html" files="{sources ../../../examples/games/dog_walker/dog_walker.rune}" show_heading=false
+        WebExample game=true title="{i18n.DogWalker.title}" preview="/assets/games/dog-walker/index.html" files="{sources ../../../examples/games/pixel-3d/dog_walker/dog_walker.rune}" show_heading=false

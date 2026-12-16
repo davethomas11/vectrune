@@ -8,7 +8,7 @@ view:
                 p .lead "%i18n.JetpackPost.description%"
             a .secondary-cta href="/assets/games/jetpack-post/index.html" target=_blank rel=noopener "%i18n.JetpackPost.standalone%"
 
-        WebExample game=true title="{i18n.JetpackPost.title}" preview="/assets/games/jetpack-post/index.html" files="{sources ../../../examples/games/jetpack_post/site_shell.rune}" show_heading=false
+        WebExample game=true title="{i18n.JetpackPost.title}" preview="/assets/games/jetpack-post/index.html" files="{sources ../../../examples/games/pixel/jetpack_post/site_shell.rune}" show_heading=false
 
         section .card:
             h2 "%i18n.JetpackPost.controls_title%"

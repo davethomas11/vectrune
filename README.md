@@ -155,23 +155,23 @@ Explore the running apps, then read the Rune source behind them.
   </tr>
   <tr>
     <td><strong>Rune Studio</strong> — compose, edit, play, save, and export chiptune music.<br><a href="https://vectrune.com/studio/">Open the app</a> · <a href="examples/rune-web/tools/studio/">Read the source</a></td>
-    <td><strong>Vect Breach</strong> — a first-person pixel game with maps, enemies, controls, sound, and cinematic cameras.<br><a href="https://vectrune.com/vect-breach/">Play</a> · <a href="examples/games/vect_breach/">Read the source</a></td>
+    <td><strong>Vect Breach</strong> — a first-person pixel game with maps, enemies, controls, sound, and cinematic cameras.<br><a href="https://vectrune.com/vect-breach/">Play</a> · <a href="examples/games/pixel-3d/vect_breach/">Read the source</a></td>
   </tr>
 </table>
 
 | App | What it demonstrates | Try it | Source |
 | --- | --- | --- | --- |
-| **Starfall Protocol** | A space metroidvania with connected sectors, linked abilities, four bosses and cinematic flight sequences | [Play](https://vectrune.com/starfall/) | [Rune source](examples/games/starfall/) |
-| **Rune Crypt** | A dungeon roguelite with block models, combat, equipment, and exploration | [Play](https://vectrune.com/rune-crypt/) | [Rune source](examples/games/rune_crypt/) |
-| **Monster City** | A 2D kaiju game with destructible buildings, a shop, saved progress, and synthesized audio | [Play](https://vectrune.com/monster-city/) | [Rune source](examples/games/monster_city/) |
-| **VectRaiders** | An arcade game with reactive game state, collisions, input, and sound | [Play](https://vectrune.com/games/) | [Rune source](examples/games/space_invaders/) |
-| **Skybound 2** | A lantern-moth adventure across seven sky worlds, with squashable creatures, two bosses, and an original score | [Play](https://vectrune.com/skybound-2/) | [Rune source](examples/games/skybound_2/) |
-| **Marble Run** | Six downhill courses above Cloudworks, with jumps, banked turns, and a browser demo of GPU rendering, palettes, and frame rates | [Play](https://vectrune.com/marble-run/) | [Rune source](examples/games/marble_run/) |
+| **Starfall Protocol** | A space metroidvania with connected sectors, linked abilities, four bosses and cinematic flight sequences | [Play](https://vectrune.com/starfall/) | [Rune source](examples/games/pixel-3d/starfall/) |
+| **Rune Crypt** | A dungeon roguelite with block models, combat, equipment, and exploration | [Play](https://vectrune.com/rune-crypt/) | [Rune source](examples/games/pixel-3d/rune_crypt/) |
+| **Monster City** | A 2D kaiju game with destructible buildings, a shop, saved progress, and synthesized audio | [Play](https://vectrune.com/monster-city/) | [Rune source](examples/games/pixel/monster_city/) |
+| **VectRaiders** | An arcade game with reactive game state, collisions, input, and sound | [Play](https://vectrune.com/games/) | [Rune source](examples/games/rune-web/space_invaders/) |
+| **Skybound 2** | A lantern-moth adventure across seven sky worlds, with squashable creatures, two bosses, and an original score | [Play](https://vectrune.com/skybound-2/) | [Rune source](examples/games/pixel-3d/skybound_2/) |
+| **Marble Run** | Six downhill courses above Cloudworks, with jumps, banked turns, and a browser demo of GPU rendering, palettes, and frame rates | [Play](https://vectrune.com/marble-run/) | [Rune source](examples/games/pixel-3d/marble_run/) |
 | **Learning site** | The site's own components, navigation, localization, and example explorer | [Visit](https://vectrune.com/) | [Site source](teaching_website/) |
 
 The [Pixel 3D model guide](knowledge/runtime/model-shapes.md) covers radius-based spheres, cylinders, and ramps.
 
-The [Rune Miners experiment](examples/games/rune_miners/) explores seeded voxel worlds, mining, inventory, and shared browser/native game logic on `main`. Authored worlds can use [sparse terrain chunks](knowledge/runtime/voxel-worlds.md) up to 4,096 tiles wide, while shared nearby-entity queries let real-time games sleep distant actors.
+The [Rune Miners experiment](examples/games/pixel-3d/rune_miners/) explores seeded voxel worlds, mining, inventory, and shared browser/native game logic on `main`. Authored worlds can use [sparse terrain chunks](knowledge/runtime/voxel-worlds.md) up to 4,096 tiles wide, while shared nearby-entity queries let real-time games sleep distant actors.
 
 ## Terminal fun: ASCII Animator (v0.3.12)
 
@@ -216,9 +216,9 @@ From a repository checkout, run an example with `vectrune <path>`:
 | File-backed API | [`examples/api/user_api.rune`](examples/api/user_api.rune) | CSV reads/writes, schemas, and CRUD-style routes |
 | GraphQL | [`examples/api/book_graphql.rune`](examples/api/book_graphql.rune) | Queries, mutations, and memory-backed books/authors |
 | Reactive UI | [`examples/beginner/counter.rune`](examples/beginner/counter.rune) | State, events, and styles in one file |
-| 3D platformer | [`examples/games/skybound/skybound.rune`](examples/games/skybound/skybound.rune) | Third-person camera, jumping, coins, enemies, and checkpoints; [play/build instructions](knowledge/runtime/pixel3d.md#skybound-third-person-platforming-v035) |
-| Platform adventure | [`examples/games/skybound_2/skybound_2.rune`](examples/games/skybound_2/skybound_2.rune) | Nix the lantern moth, a seven-level atlas, two bosses, saved progression, and arranged music; [play/build instructions](knowledge/runtime/pixel3d.md#skybound-2-beyond-the-concept-v035) |
-| Space metroidvania | [`examples/games/starfall/starfall.rune`](examples/games/starfall/starfall.rune) | Connected sectors, four bosses, exploration map, optional movement-puzzle rooms and saved upgrades; [play/build instructions](knowledge/runtime/pixel3d.md#starfall-protocol-side-scrolling-space-adventure) |
+| 3D platformer | [`examples/games/pixel-3d/skybound/skybound.rune`](examples/games/pixel-3d/skybound/skybound.rune) | Third-person camera, jumping, coins, enemies, and checkpoints; [play/build instructions](knowledge/runtime/pixel3d.md#skybound-third-person-platforming-v035) |
+| Platform adventure | [`examples/games/pixel-3d/skybound_2/skybound_2.rune`](examples/games/pixel-3d/skybound_2/skybound_2.rune) | Nix the lantern moth, a seven-level atlas, two bosses, saved progression, and arranged music; [play/build instructions](knowledge/runtime/pixel3d.md#skybound-2-beyond-the-concept-v035) |
+| Space metroidvania | [`examples/games/pixel-3d/starfall/starfall.rune`](examples/games/pixel-3d/starfall/starfall.rune) | Connected sectors, four bosses, exploration map, optional movement-puzzle rooms and saved upgrades; [play/build instructions](knowledge/runtime/pixel3d.md#starfall-protocol-side-scrolling-space-adventure) |
 | Forms and components | [`examples/rune-web/guide/`](examples/rune-web/guide/) | Run an individual lesson such as `forms.rune` or `packing.rune` |
 | Reports | [`examples/data/reports/sales_report.rune`](examples/data/reports/sales_report.rune) | Grouped counts, sums, averages, medians, and distinct values |
 | Database and events | [`examples/data/storage/README.md`](examples/data/storage/README.md) | Server-backed Rune-Web, atomic document/event batches, replay and browser-local persistence |
@@ -399,7 +399,7 @@ vectrune --version
 The default game target is the browser. The optional desktop host is built with `pixel-desktop`:
 
 ```sh
-cargo run --features pixel-desktop -- examples/games/monster_city/monster_city.rune --target desktop
+cargo run --features pixel-desktop -- examples/games/pixel/monster_city/monster_city.rune --target desktop
 ```
 
 Desktop builds use native window, input, and audio libraries. See [Pixel 3D runtime notes](knowledge/runtime/pixel3d.md), [voxel worlds](knowledge/runtime/voxel-worlds.md), and the [controls reference](https://vectrune.com/docs/library/games/#controls) for host-specific behavior.

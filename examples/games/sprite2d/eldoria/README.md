@@ -4,11 +4,11 @@
 
 ## Play the prologue
 
-From the repository root, run `vectrune examples/games/eldoria/eldoria.rune` and open `http://127.0.0.1:3046`. The game can also be exported as a standalone HTML file.
+From the repository root, run `vectrune examples/games/sprite2d/eldoria/eldoria.rune` and open `http://127.0.0.1:3046`. The game can also be exported as a standalone HTML file.
 
 ```sh
-vectrune examples/games/eldoria/eldoria.rune -o html > eldoria.html
-vectrune test examples/games/eldoria/eldoria.test.rune --type logic
+vectrune examples/games/sprite2d/eldoria/eldoria.rune -o html > eldoria.html
+vectrune test examples/games/sprite2d/eldoria/eldoria.test.rune --type logic
 ```
 
 - Walk with arrows or WASD, or tap along the path. Press E or tap the interaction prompt when it appears. Touch an enemy to start a battle.
@@ -22,7 +22,7 @@ Rowan has front, back and side walking poses with a distance-driven gait, bent k
 
 [voices.rune](voices.rune) contains the seven modeled instruments. [music.rune](music.rune) keeps the Shadowed Glen’s 68 BPM lead and bass and adds an eight-bar bowed-glass and copper-bell arrangement. The Glen sends the reed and bell to a damped eighth-note delay, gives the glass chorus, and keeps the bass dry. The forest adds felt keys and a light bell answer. The Sunskip spar has its own playful track. The Briar Wisp and elemental share the more urgent bowed lead, glass harmony, and frame drum of the battle score.
 
-The game's source, drafts, artwork, music and builds are covered by the [Vectrune Games Source-Available License](../LICENSE.txt). Keep the license with any authorized published build.
+The game's source, drafts, artwork, music and builds are covered by the [Vectrune Games Source-Available License](../../LICENSE.txt). Keep the license with any authorized published build.
 
 ## Story and campaign draft
 

@@ -44,7 +44,7 @@ label = "Chapter One"
 #[test]
 fn compiles_and_exports_eldoria_hive_partial_json() {
     let eldoria_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("examples/games/eldoria/eldoria.rune");
+        .join("examples/games/sprite2d/eldoria/eldoria.rune");
     let doc = load_rune_document_from_path(&eldoria_path).expect("load eldoria.rune");
 
     // Verify Hive sprites were NOT eagerly merged into the root document.
@@ -91,7 +91,7 @@ fn compiles_and_exports_eldoria_hive_partial_json() {
 #[tokio::test]
 async fn sprite2d_router_serves_hive_partial_lazily_on_demand() {
     let eldoria_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("examples/games/eldoria/eldoria.rune");
+        .join("examples/games/sprite2d/eldoria/eldoria.rune");
     let doc = load_rune_document_from_path(&eldoria_path).expect("load eldoria.rune");
     let router = rune_runtime::apps::sprite2d::router(&doc).await;
 

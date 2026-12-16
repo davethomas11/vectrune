@@ -377,7 +377,7 @@ The shared grid adapts its column count to the available width; focus-visible ru
 
 ## Fitting a game board
 
-The [VectRaiders arcade](../../examples/games/space_invaders/space_invaders.rune) keeps game logic in a fixed 480 by 460 coordinate system. The HTML view maps logical coordinates to percentage positions, with proportional player, invader and shot sizes inside a fluid arena. Physics coordinates remain unchanged; container-relative font sizing keeps alien symbols proportional. The arena uses border-box sizing so its borders fit inside the visible rectangle. This avoids clipping a fixed-size board inside a smaller mobile container.
+The [VectRaiders arcade](../../examples/games/rune-web/space_invaders/space_invaders.rune) keeps game logic in a fixed 480 by 460 coordinate system. The HTML view maps logical coordinates to percentage positions, with proportional player, invader and shot sizes inside a fluid arena. Physics coordinates remain unchanged; container-relative font sizing keeps alien symbols proportional. The arena uses border-box sizing so its borders fit inside the visible rectangle. This avoids clipping a fixed-size board inside a smaller mobile container.
 
 Cabinet width also respects available viewport height, leaving space for its header and controls. Short landscape views use compact labels and keep touch controls at least 44 pixels high. Both the Games page and Example Lab use the same bounded preview height. The teaching document can scroll normally; the game iframe fits its entire cabinet without an internal scrollbar.
 
@@ -385,7 +385,7 @@ VectRaiders renders projectiles in their own container so adding or removing a s
 
 Run `python3 tests/browser/space_invaders.py` to verify both placements in three locales at six viewport sizes. Use `--browser webkit` to check Safari-style rendering, and `--url https://vectrune.com` for a deployed-site check. It verifies arena and entity bounds, iframe overflow, touch targets, movement, firing and keyboard input.
 
-In the [VectWorms score](../../examples/games/vectworms/parts/sound.rune), the lead, bass and drums each fill four bars in 4/4, including rests. Keep looping tracks within the intended bar count because Rune-Web rounds the longest track up to a full bar.
+In the [VectWorms score](../../examples/games/rune-web/vectworms/parts/sound.rune), the lead, bass and drums each fill four bars in 4/4, including rests. Keep looping tracks within the intended bar count because Rune-Web rounds the longest track up to a full bar.
 
 Run `python3 tests/browser/arcade_regressions.py --site-dir _site` to check the fleet's transitions when a shot expires at a turn and verify that VectWorms loops after four bars.
 

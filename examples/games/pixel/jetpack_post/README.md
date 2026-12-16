@@ -12,10 +12,10 @@
 ## Running & Testing
 
 ```sh
-cargo run --bin vectrune -- test examples/games/jetpack_post
-cargo run --bin vectrune -- examples/games/jetpack_post/site_shell.rune -o html > /dev/null
+cargo run --bin vectrune -- test examples/games/pixel/jetpack_post
+cargo run --bin vectrune -- examples/games/pixel/jetpack_post/site_shell.rune -o html > /dev/null
 ```
 
 ## License
 
-This game is licensed under the [Vectrune Games Source-Available License](../LICENSE.txt).
+This game is licensed under the [Vectrune Games Source-Available License](../../LICENSE.txt).

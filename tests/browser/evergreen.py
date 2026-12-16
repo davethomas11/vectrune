@@ -1802,7 +1802,7 @@ def check_horse_rescue(page, screenshot):
 def check(binary, screenshot, browser_name):
     with tempfile.TemporaryDirectory(prefix="evergreen-") as directory:
         html = subprocess.run(
-            [str(binary), str(ROOT / "examples/games/evergreen/evergreen.rune"), "-o", "html"],
+            [str(binary), str(ROOT / "examples/games/sprite2d/evergreen/evergreen.rune"), "-o", "html"],
             capture_output=True, text=True, check=True,
         ).stdout
         Path(directory, "index.html").write_text(html, encoding="utf-8")

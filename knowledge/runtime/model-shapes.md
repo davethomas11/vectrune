@@ -34,9 +34,9 @@ Models define visible geometry; collision remains game logic. For a ramp with ba
 ## Marble Run / Six Descents
 
 ```sh
-cargo run -- examples/games/marble_run/marble_run.rune
-cargo run -- examples/games/marble_run/marble_run.rune -o html > /tmp/marble-run.html
-cargo run -- test examples/games/marble_run --type logic
+cargo run -- examples/games/pixel-3d/marble_run/marble_run.rune
+cargo run -- examples/games/pixel-3d/marble_run/marble_run.rune -o html > /tmp/marble-run.html
+cargo run -- test examples/games/pixel-3d/marble_run --type logic
 cargo test --test pixel3d_shapes --test marble_run_app
 python3 tests/browser/marble_run.py
 ```
@@ -68,7 +68,7 @@ A lost life triggers a 1.2-second dissolve and cyan/white pixel shatter. Movemen
 
 The main song now has seven distinct sections: intro, verse, pre-chorus, chorus, bridge, breakdown, and coda. Its nine-cue arrangement is 56 bars, approximately 1 minute 47 seconds at 126 BPM, with plucked lead, strings, bell arpeggios, bass, and drums. The title has a separate four-bar bell theme.
 
-The gameplay HUD uses the existing floating style with transparent backgrounds and game-owned pixel icons in `examples/games/marble_run/hud.rune`. Lives are cyan marble pips and cells are gold battery pips; hollow icons show what has been spent. Charge uses a cyan ready bolt, gold charging bolt, cooldown hourglass, and muted empty bolt, with an outlined progress meter.
+The gameplay HUD uses the existing floating style with transparent backgrounds and game-owned pixel icons in `examples/games/pixel-3d/marble_run/hud.rune`. Lives are cyan marble pips and cells are gold battery pips; hollow icons show what has been spent. Charge uses a cyan ready bolt, gold charging bolt, cooldown hourglass, and muted empty bolt, with an outlined progress meter.
 
 The controller uses the left stick, A for jump, and X or the right trigger for charge; touch has a movement stick and jump/charge buttons. P pauses, M mutes, F enters fullscreen, and T returns to the title after pausing an active run.
 

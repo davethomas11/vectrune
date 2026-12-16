@@ -63,17 +63,17 @@ view:
 
 @Component/TicTacToeExample
 view:
-    WebExample game=true title="{i18n.Lab.tic}" preview="/assets/games/tic-tac-toe/index.html" files="{sources ../../../examples/games/tic_tac_toe/tic_tac_toe.rune}"
+    WebExample game=true title="{i18n.Lab.tic}" preview="/assets/games/tic-tac-toe/index.html" files="{sources ../../../examples/games/rune-web/tic_tac_toe/tic_tac_toe.rune}"
 
 @Component/SpaceInvadersExample
 view:
     div .space-invaders-page:
-        WebExample game=true title="{i18n.Lab.invaders_title}" preview="/assets/games/vectraiders/index.html" files="{sources ../../../examples/games/space_invaders/space_invaders.rune}"
+        WebExample game=true title="{i18n.Lab.invaders_title}" preview="/assets/games/vectraiders/index.html" files="{sources ../../../examples/games/rune-web/space_invaders/space_invaders.rune}"
 
 @Component/VectWormsExample
 view:
     div .space-invaders-page:
-        WebExample game=true title="{i18n.Lab.worms_title}" preview="/assets/games/vectworms/index.html" files="{sources ../../../examples/games/vectworms/vectworms.rune}"
+        WebExample game=true title="{i18n.Lab.worms_title}" preview="/assets/games/vectworms/index.html" files="{sources ../../../examples/games/rune-web/vectworms/vectworms.rune}"
 
 @Component/WebExample
 props: [title, preview, files, show_heading?, game?, tool?]

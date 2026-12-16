@@ -10,12 +10,12 @@ on:
       - 'examples/testing/**'
       - 'examples/rune-web/tools/studio/**'
       - 'examples/rune-web/tools/voice_modeler/**'
-      - 'examples/games/monster_city/**'
-      - 'examples/games/vect_breach/**'
-      - 'examples/games/idle_aquarium/**'
-      - 'examples/games/rune_crypt/**'
-      - 'examples/games/starfall/**'
-      - 'examples/games/marble_run/**'
+      - 'examples/games/pixel/monster_city/**'
+      - 'examples/games/pixel-3d/vect_breach/**'
+      - 'examples/games/pixel-3d/idle_aquarium/**'
+      - 'examples/games/pixel-3d/rune_crypt/**'
+      - 'examples/games/pixel-3d/starfall/**'
+      - 'examples/games/pixel-3d/marble_run/**'
       - 'teaching_website/build_developer_starter.py'
       - 'teaching_website/build_man_pages.py'
       - 'teaching_website/release.json'
@@ -38,12 +38,12 @@ on:
       - 'examples/testing/**'
       - 'examples/rune-web/tools/studio/**'
       - 'examples/rune-web/tools/voice_modeler/**'
-      - 'examples/games/monster_city/**'
-      - 'examples/games/vect_breach/**'
-      - 'examples/games/idle_aquarium/**'
-      - 'examples/games/rune_crypt/**'
-      - 'examples/games/starfall/**'
-      - 'examples/games/marble_run/**'
+      - 'examples/games/pixel/monster_city/**'
+      - 'examples/games/pixel-3d/vect_breach/**'
+      - 'examples/games/pixel-3d/idle_aquarium/**'
+      - 'examples/games/pixel-3d/rune_crypt/**'
+      - 'examples/games/pixel-3d/starfall/**'
+      - 'examples/games/pixel-3d/marble_run/**'
       - 'teaching_website/build_developer_starter.py'
       - 'teaching_website/build_man_pages.py'
       - 'teaching_website/release.json'
@@ -159,17 +159,17 @@ jobs:
       - name: Lint Monster City and run pixel game tests
         if: env.FULL_COVERAGE == 'true'
         run: |
-          target/debug/vectrune check examples/games/monster_city --deny-warnings
-          target/debug/vectrune fmt examples/games/monster_city --check
-          target/debug/vectrune test examples/games/monster_city --json
+          target/debug/vectrune check examples/games/pixel/monster_city --deny-warnings
+          target/debug/vectrune fmt examples/games/pixel/monster_city --check
+          target/debug/vectrune test examples/games/pixel/monster_city --json
       - name: Test Vect Breach game logic
         if: env.FULL_COVERAGE == 'true'
-        run: target/debug/vectrune test examples/games/vect_breach --type logic --json
+        run: target/debug/vectrune test examples/games/pixel-3d/vect_breach --type logic --json
       - name: Test Rune Crypt game logic
         if: env.FULL_COVERAGE == 'true'
         run: |
-          target/debug/vectrune fmt examples/games/rune_crypt --check
-          target/debug/vectrune test examples/games/rune_crypt --type logic --json
+          target/debug/vectrune fmt examples/games/pixel-3d/rune_crypt --check
+          target/debug/vectrune test examples/games/pixel-3d/rune_crypt --type logic --json
       - name: Check optional desktop pixel host
         if: env.FULL_COVERAGE == 'true'
         run: cargo check --features pixel-desktop
@@ -177,18 +177,18 @@ jobs:
       - name: Test Skybound adventures
         if: env.FULL_COVERAGE == 'true'
         run: |
-          target/debug/vectrune fmt examples/games/skybound --check
-          target/debug/vectrune fmt examples/games/skybound_2 --check
-          target/debug/vectrune test examples/games/skybound --type logic --json
-          target/debug/vectrune test examples/games/skybound_2 --type logic --timeout 60 --json
+          target/debug/vectrune fmt examples/games/pixel-3d/skybound --check
+          target/debug/vectrune fmt examples/games/pixel-3d/skybound_2 --check
+          target/debug/vectrune test examples/games/pixel-3d/skybound --type logic --json
+          target/debug/vectrune test examples/games/pixel-3d/skybound_2 --type logic --timeout 60 --json
 
       - name: Test Starfall Protocol
         if: env.FULL_COVERAGE == 'true'
-        run: target/debug/vectrune test examples/games/starfall --type logic --timeout 60 --json
+        run: target/debug/vectrune test examples/games/pixel-3d/starfall --type logic --timeout 60 --json
 
       - name: Test Marble Run
         if: env.FULL_COVERAGE == 'true'
         run: |
-          target/debug/vectrune fmt examples/games/marble_run --check
-          target/debug/vectrune check examples/games/marble_run --deny-warnings
-          target/debug/vectrune test examples/games/marble_run --type logic --json
+          target/debug/vectrune fmt examples/games/pixel-3d/marble_run --check
+          target/debug/vectrune check examples/games/pixel-3d/marble_run --deny-warnings
+          target/debug/vectrune test examples/games/pixel-3d/marble_run --type logic --json

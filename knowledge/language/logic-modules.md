@@ -117,7 +117,7 @@ vectrune examples/rune-web/modules/modules.rune
 vectrune test examples/rune-web/modules --type logic
 ```
 
-[Glowtide's care module](../../examples/games/idle_aquarium/care.rune) uses the
+[Glowtide's care module](../../examples/games/pixel-3d/idle_aquarium/care.rune) uses the
 same APIs for fish and bottom critters. Its save migration keeps legacy flat care
 fields as compatible mirrors and assigns persisted, monotonically allocated
 resident IDs; feeding thresholds and death timings are unchanged.

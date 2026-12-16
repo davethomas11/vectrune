@@ -10,7 +10,7 @@ use std::{collections::HashMap, io::Cursor, sync::Arc};
 #[tokio::test]
 async fn vectraiders_html_bootstraps_all_three_alien_rows() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("examples/games/space_invaders/space_invaders.rune");
+        .join("examples/games/rune-web/space_invaders/space_invaders.rune");
     let document = rune_runtime::rune_parser::load_rune_document_from_path(&path).unwrap();
     let html = render_html_for_path(&document, "/").await.unwrap();
     let state = html.lines().find_map(|line| line.strip_prefix("  stateJson: "))

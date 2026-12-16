@@ -125,11 +125,11 @@ jobs:
           "$BIN" examples/data/storage/replay.vect
           "$BIN" test examples/language/objects --json
           "$BIN" test examples/rune-web/tools/studio --json
-          "$BIN" test examples/games/vect_breach --type logic --json
-          "$BIN" test examples/games/rune_crypt --type logic --json
-          "$BIN" test examples/games/skybound --type logic --json
-          "$BIN" test examples/games/skybound_2 --type logic --timeout 60 --json
-          "$BIN" test examples/games/starfall --type logic --timeout 60 --json
+          "$BIN" test examples/games/pixel-3d/vect_breach --type logic --json
+          "$BIN" test examples/games/pixel-3d/rune_crypt --type logic --json
+          "$BIN" test examples/games/pixel-3d/skybound --type logic --json
+          "$BIN" test examples/games/pixel-3d/skybound_2 --type logic --timeout 60 --json
+          "$BIN" test examples/games/pixel-3d/starfall --type logic --timeout 60 --json
 
       - name: Package
         shell: bash

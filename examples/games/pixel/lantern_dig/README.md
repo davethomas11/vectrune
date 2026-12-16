@@ -17,12 +17,12 @@ Carve tunnels through layered earth strata, collect buried glowing relics and la
 
 ```sh
 # Run logic tests
-cargo run --bin vectrune -- test examples/games/lantern_dig
+cargo run --bin vectrune -- test examples/games/pixel/lantern_dig
 
 # Build standalone HTML cabinet
-cargo run --bin vectrune -- examples/games/lantern_dig/site_shell.rune -o html > lantern_dig.html
+cargo run --bin vectrune -- examples/games/pixel/lantern_dig/site_shell.rune -o html > lantern_dig.html
 ```
 
 ## License
 
-This game is licensed under the [Vectrune Games Source-Available License](../LICENSE.txt).
+This game is licensed under the [Vectrune Games Source-Available License](../../LICENSE.txt).

@@ -7,7 +7,7 @@ music and exports use the included Games Source-Available License.
 
 ```sh
 cargo build --bin vectrune
-target/debug/vectrune examples/games/evergreen/evergreen.rune
+target/debug/vectrune examples/games/sprite2d/evergreen/evergreen.rune
 # http://localhost:3032
 ```
 
@@ -399,12 +399,12 @@ projectiles, uncollected drops, explosions and defeat animation do not.
 Confirmed reset also resets the economy and gear.
 
 ```sh
-target/debug/vectrune test examples/games/evergreen/evergreen.test.rune --type logic --timeout 120
+target/debug/vectrune test examples/games/sprite2d/evergreen/evergreen.test.rune --type logic --timeout 120
 python3 tests/browser/evergreen.py
 python3 tests/browser/evergreen.py --browser webkit --screenshot evergreen.png
 ```
 
-Sources: `examples/games/evergreen/adventure.rune`, `adventure_art.rune`,
+Sources: `examples/games/sprite2d/evergreen/adventure.rune`, `adventure_art.rune`,
 `overworld.rune`, `world.rune`, `logic.rune`, `presentation.rune`, `sound.rune`,
 `voices.rune`, `region_music.rune`, `menus.rune`, `items.rune`, `items_art.rune`,
 `creatures.rune`, `evergreen.test.rune`, and `tests/browser/evergreen.py`.

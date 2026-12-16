@@ -221,7 +221,7 @@ file.write("numbers.json", json.stringify(numbers))
 stdio -> "Saved {numbers.length} numbers"
 ```
 
-Run `vectrune examples/games/vect_breach/generate_guards.vect` to regenerate all 40
+Run `vectrune examples/games/pixel-3d/vect_breach/generate_guards.vect` to regenerate all 40
 directional guard views without Python or Node. `file.write(path, text)` resolves
 relative paths beside the script, regardless of the current working directory;
 absolute paths remain absolute. `script_dir` exposes that directory. Writes

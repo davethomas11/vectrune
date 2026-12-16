@@ -6,7 +6,7 @@ use std::{
 
 #[test]
 fn marble_campaign_completes_with_input_only_in_quickjs() {
-    let doc = load_rune_document_from_path(Path::new("examples/games/marble_run/marble_run.rune"))
+    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/marble_run/marble_run.rune"))
         .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     assert_eq!(
@@ -42,7 +42,7 @@ fn marble_campaign_completes_with_input_only_in_quickjs() {
 #[test]
 fn marble_title_death_and_arranged_music_work() {
     use rune_runtime::apps::rune_web::{ast::MusicCue, parser::parse_rune_web_frontend};
-    let doc = load_rune_document_from_path(Path::new("examples/games/marble_run/marble_run.rune"))
+    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/marble_run/marble_run.rune"))
         .unwrap();
     let frontend = parse_rune_web_frontend(&doc, "marble_run").unwrap();
     let song = &frontend.music["marble_theme"];

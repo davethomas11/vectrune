@@ -3631,7 +3631,7 @@ view:
     fn compiles_real_web_previews_and_rejects_preview_cycles() {
         use base64::Engine;
         let example = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("examples/games/tic_tac_toe/tic_tac_toe.rune");
+            .join("examples/games/rune-web/tic_tac_toe/tic_tac_toe.rune");
         let url = resolve_preview_attribute(&format!("{{preview {}}}", example.display())).unwrap();
         let html = base64::engine::general_purpose::STANDARD
             .decode(url.strip_prefix("data:text/html;base64,").unwrap()).unwrap();

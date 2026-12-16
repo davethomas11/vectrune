@@ -64,10 +64,10 @@ class TeachingBuildTests(unittest.TestCase):
             self.skipTest('Build Vectrune to check game HTML exports')
 
         cases = (
-            ('star_viper/star_viper.rune', 'sprite2d', 'Sprite2D', False),
-            ('evergreen/evergreen.rune', 'sprite2d', 'Sprite2D', True),
-            ('monster_city/site_shell.rune', 'pixel', 'Pixel', True),
-            ('vect_breach/site_shell.rune', 'pixel-3d', 'Pixel3D', True),
+            ('sprite2d/star_viper/star_viper.rune', 'sprite2d', 'Sprite2D', False),
+            ('sprite2d/evergreen/evergreen.rune', 'sprite2d', 'Sprite2D', True),
+            ('pixel/monster_city/site_shell.rune', 'pixel', 'Pixel', True),
+            ('pixel-3d/vect_breach/site_shell.rune', 'pixel-3d', 'Pixel3D', True),
         )
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder) / 'runtime'

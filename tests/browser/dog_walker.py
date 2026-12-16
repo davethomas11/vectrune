@@ -6,7 +6,7 @@ import tempfile
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-ENTRY = ROOT / 'examples/games/dog_walker/dog_walker.rune'
+ENTRY = ROOT / 'examples/games/pixel-3d/dog_walker/dog_walker.rune'
 
 with tempfile.TemporaryDirectory(prefix='dog-walker-') as folder, sync_playwright() as pw:
     export = subprocess.run(

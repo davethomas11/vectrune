@@ -12,7 +12,7 @@ BINARY = os.environ.get("VECTRUNE_BINARY", str(ROOT / "target/debug/vectrune"))
 with tempfile.TemporaryDirectory(prefix="aquarium-upgrades-") as folder, sync_playwright() as pw:
     preview = Path(folder) / "aquarium.html"
     preview.write_bytes(subprocess.check_output([
-        BINARY, str(ROOT / "examples/games/idle_aquarium/idle_aquarium.rune"), "-o", "html",
+        BINARY, str(ROOT / "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"), "-o", "html",
     ]))
     hud_fixture = Path(folder) / "hud.js"
     subprocess.run([

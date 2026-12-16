@@ -9,7 +9,7 @@ view:
             p .showcase-try "%i18n.GlowtideAquarium.try_it%"
             a .secondary-cta href="/assets/games/glowtide-aquarium/index.html" target=_blank rel=noopener "%i18n.GlowtideAquarium.standalone%"
 
-        WebExample game=true title="{i18n.GlowtideAquarium.title}" preview="/assets/games/glowtide-aquarium/index.html" files="{sources ../../../examples/games/idle_aquarium/idle_aquarium.rune}" show_heading=false
+        WebExample game=true title="{i18n.GlowtideAquarium.title}" preview="/assets/games/glowtide-aquarium/index.html" files="{sources ../../../examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune}" show_heading=false
 
         section .card:
             h2 "%i18n.GlowtideAquarium.care_title%"
@@ -21,5 +21,5 @@ view:
         details .card .showcase-notes:
             summary "%i18n.GlowtideAquarium.source_title%"
             p "%i18n.GlowtideAquarium.source_text%"
-            CommandBlock code="vectrune examples/games/idle_aquarium/idle_aquarium.rune"
-            CommandBlock code="vectrune test examples/games/idle_aquarium --type logic"
+            CommandBlock code="vectrune examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"
+            CommandBlock code="vectrune test examples/games/pixel-3d/idle_aquarium --type logic"
