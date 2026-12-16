@@ -22,6 +22,8 @@ pub struct Runtime {
 impl Runtime {
     /// Preflight app declarations before binding any listeners.
     pub fn compile(state: &AppState) -> Result<(Self, Vec<Job>)> {
+        crate::apps::rune_web::compile_vectormetal_modules(&state.doc)
+            .context("invalid VectorMetal modules")?;
         let native = Plan::compile(state)?;
         let mut receivers = receivers::compile(&state.doc).context("invalid jobs")?;
         ensure!(

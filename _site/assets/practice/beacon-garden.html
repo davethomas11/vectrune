@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Untitled</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Untitled">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Untitled">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+body {
+  margin: 0;
+  background: #182635;
+  font-family: system-ui;
+  padding: 12px;
+  text-align: center;
+  color: #fff;
+}
+p {
+  margin: 6px 0 0;
+}
+canvas {
+  max-width: 512px;
+  display: block;
+  image-rendering: pixelated;
+  margin: 0 auto 8px;
+  width: 100%;
+}
+button {
+  padding: 0 12px;
+  font-family: inherit;
+  min-height: 44px;
+  cursor: pointer;
+}
+</style>
+<script id="practice-settings" type="application/json">{"version":"677cd8b3c40fb4c4c9dbe6088f580271917b42e667a18ddedd78172571298915","fields":[{"section":"@Logic/garden","name":"goal_x","kind":"number","payload":"state","path":["goal_x"],"min":2.5,"max":6.5,"default":5.5},{"section":"@Perspective/lens","name":"fov","kind":"number","payload":"renderer","path":["fov"],"min":35,"max":110,"default":65}]}</script><script src="../practice-values.js?v=1"></script><link rel="license" href="../games/license.txt"></head>
+<body>
+    <div id="app"><main><canvas data-rune-pixel-3d="true" tabindex="0" width="256" height="160" aria-label="Beacon Garden"></canvas><button type="button" data-pixel-start="true">Start</button><p data-pixel-text="message" role="status">Find the golden seed.</p></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"canvas","classes":[],"id":null,"attrs":{"data-rune-pixel-3d":"true","tabindex":"0","width":"256","height":"160","aria-label":"Beacon Garden"},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button","data-pixel-start":"true"},"events":{},"text":"Start","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{"data-pixel-text":"message","role":"status"},"events":{},"text":"Find the golden seed.","for_each":null,"children":[]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"start":{"params":[],"steps":[{"Statement":"status = \"playing\""},{"Statement":"camera = {\"x\":1.5,\"y\":3.5,\"angle\":0,\"height\":0.55}"},{"Statement":"beacon.x = goal_x"},{"Statement":"beacon.visible = true"},{"Statement":"message = \"Walk toward the seed to collect it.\""}]},"tick":{"params":["input"],"steps":[{"Statement":"stop when status != \"playing\""},{"Conditional":{"condition":"input.left","steps":[{"Statement":"camera.angle -= 4"}]}},{"Conditional":{"condition":"input.right","steps":[{"Statement":"camera.angle += 4"}]}},{"Statement":"travel = input.forward ? step_size : (input.back ? -step_size : 0)"},{"Statement":"next = slide(camera.x, camera.y, cos(camera.angle) * travel, sin(camera.angle) * travel, 0.2)"},{"Statement":"camera.x = next.x"},{"Statement":"camera.y = next.y"},{"Conditional":{"condition":"distance(camera, beacon) < 0.55","steps":[{"Statement":"beacon.visible = false"},{"Statement":"status = \"won\""},{"Statement":"message = \"Seed collected!\""},{"Statement":"sound \"beacon\""}]}}]}},
+  compiledActions: {"start":function(S,L,R){S.status="playing";
+S.camera={"x":1.5,"y":3.5,"angle":0,"height":0.55};
+S.beacon.x=S.goal_x;
+S.beacon.visible=true;
+S.message="Walk toward the seed to collect it.";
+R.v();}},
+  i18nData: {},
+  stateJson: __RunePractice.apply("state",{"beacon":{"model":"seed","visible":true,"x":5.5,"y":3.5,"z":0.5},"camera":{"angle":0,"height":0.55,"x":1.5,"y":3.5},"goal_x":5.5,"message":"Find the golden seed.","status":"ready","step_size":0.07}),
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"beacon":{"wave":"sine","freq_start":360.0,"freq_end":760.0,"duration":0.15,"volume":0.16,"curve":"exponential","filter":null,"notes":[],"sequence":[]}},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+<script src="/assets/runtime/rune-pixel-3d.ec8a9932a0dc7286b450f6fe686ec50062a5f487f060f3f01954950c520d9232.js"></script>
+<script>
+
+
+__RunePixel3DRuntime.configure(__RunePractice.apply("renderer",{"animations":{},"camera":"camera","clickToStart":false,"commands":{},"controls":{"commands":{"Enter":"host.start"},"gamepad":{},"keys":{"ArrowDown":"back","ArrowLeft":"left","ArrowRight":"right","ArrowUp":"forward"},"mouse":{},"name":"garden","touch":{"buttons":[{"anchor":"bottom-left","aria_label":"Turn left","id":"left","input":"left","label":"←","offset":[10.0,12.0],"size":44.0},{"anchor":"bottom-left","aria_label":"Walk forward","id":"forward","input":"forward","label":"↑","offset":[58.0,12.0],"size":44.0},{"anchor":"bottom-left","aria_label":"Turn right","id":"right","input":"right","label":"→","offset":[106.0,12.0],"size":44.0}]},"version":1},"fov":65.0,"height":160,"keys":{"ArrowDown":"back","ArrowLeft":"left","ArrowRight":"right","ArrowUp":"forward"},"map":{"ceiling":4282790949,"ceilingHeight":1.0,"floor":4282141493,"grid":[1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,0,0,1,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1],"height":6,"sky":null,"spawn":null,"width":8},"maps":{"garden":{"ceiling":4282790949,"ceilingHeight":1.0,"floor":4282141493,"grid":[1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,0,0,1,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1],"height":6,"sky":null,"spawn":null,"width":8}},"models":{"seed":{"blocks":[{"color":4285913855,"from":[-0.02875,-0.02875,-0.02875],"shape":"sphere","size":[0.0575,0.0575,0.0575]}]}},"mouseLook":false,"sideMaps":{},"sprites":{},"textures":{"hedge":{"height":8,"pixels":[4282869062,4283596133,4283596133,4282869062,4282869062,4282869062,4283596133,4283596133,4283596133,4282869062,4282869062,4283596133,4283596133,4282869062,4282869062,4283596133,4282869062,4283596133,4283596133,4282869062,4282869062,4282869062,4283596133,4283596133,4283596133,4282869062,4282869062,4283596133,4283596133,4282869062,4282869062,4283596133,4282869062,4283596133,4283596133,4282869062,4282869062,4282869062,4283596133,4283596133,4283596133,4282869062,4282869062,4283596133,4283596133,4282869062,4282869062,4283596133,4282869062,4283596133,4283596133,4282869062,4282869062,4282869062,4283596133,4283596133,4283596133,4282869062,4282869062,4283596133,4283596133,4282869062,4282869062,4283596133],"width":8}},"things":["beacon"],"tickRate":30.0,"weapon":null,"width":256}));
+__RunePixel3DRuntime.boot({
+  pageTree: {"Comment":"pixel-3d"},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"start":{"params":[],"steps":[{"Statement":"status = \"playing\""},{"Statement":"camera = {\"x\":1.5,\"y\":3.5,\"angle\":0,\"height\":0.55}"},{"Statement":"beacon.x = goal_x"},{"Statement":"beacon.visible = true"},{"Statement":"message = \"Walk toward the seed to collect it.\""}]},"tick":{"params":["input"],"steps":[{"Statement":"stop when status != \"playing\""},{"Conditional":{"condition":"input.left","steps":[{"Statement":"camera.angle -= 4"}]}},{"Conditional":{"condition":"input.right","steps":[{"Statement":"camera.angle += 4"}]}},{"Statement":"travel = input.forward ? step_size : (input.back ? -step_size : 0)"},{"Statement":"next = slide(camera.x, camera.y, cos(camera.angle) * travel, sin(camera.angle) * travel, 0.2)"},{"Statement":"camera.x = next.x"},{"Statement":"camera.y = next.y"},{"Conditional":{"condition":"distance(camera, beacon) < 0.55","steps":[{"Statement":"beacon.visible = false"},{"Statement":"status = \"won\""},{"Statement":"message = \"Seed collected!\""},{"Statement":"sound \"beacon\""}]}}]}},
+  compiledActions: {"start":function(S,L,R){S.status="playing";
+S.camera={"x":1.5,"y":3.5,"angle":0,"height":0.55};
+S.beacon.x=S.goal_x;
+S.beacon.visible=true;
+S.message="Walk toward the seed to collect it.";
+R.v();}},
+  i18nData: {},
+  stateJson: __RunePractice.apply("state",{"beacon":{"model":"seed","visible":true,"x":5.5,"y":3.5,"z":0.5},"camera":{"angle":0,"height":0.55,"x":1.5,"y":3.5},"goal_x":5.5,"message":"Find the golden seed.","status":"ready","step_size":0.07}),
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"beacon":{"wave":"sine","freq_start":360.0,"freq_end":760.0,"duration":0.15,"volume":0.16,"curve":"exponential","filter":null,"notes":[],"sequence":[]}},
+  music: {},
+  partitions: {}
+});
+</script></body>
+</html>

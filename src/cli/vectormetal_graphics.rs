@@ -6,6 +6,33 @@ use clap::ArgMatches;
 mod config;
 use config::{Buffer, Config, Pipeline, Shader, Step, Window};
 
+fn write_web_output(output: &std::path::Path, body: &str) -> Result<()> {
+    use std::io::Write;
+    let parent = output.parent().filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let mut file = tempfile::NamedTempFile::new_in(parent)
+        .with_context(|| format!("preparing {}", output.display()))?;
+    file.write_all(body.as_bytes()).with_context(|| format!("writing {}", output.display()))?;
+    file.persist_noclobber(output)
+        .with_context(|| format!("publishing {} (output must not already exist)", output.display()))?;
+    Ok(())
+}
+
+pub(super) fn build_web(config: &Config, args: &ArgMatches) -> Result<()> {
+    let output = args.get_one::<PathBuf>("output").expect("output required");
+    write_web_output(output, &web_module(config)?)
+}
+
+pub(super) fn web_module(config: &Config) -> Result<String> {
+    let json = serde_json::to_string(config)?;
+    Ok(format!("const config = {};\n{}", json, include_str!("../../runtime/vectormetal-graphics/web.js")))
+}
+
+pub(super) fn build_web_loader(args: &ArgMatches) -> Result<()> {
+    let output = args.get_one::<PathBuf>("output").expect("output required");
+    write_web_output(output, include_str!("../../runtime/vectormetal-graphics/web-loader.js"))
+}
+
 struct Section {
     path: String,
     values: BTreeMap<String, String>,
@@ -188,7 +215,7 @@ pub fn compile(source: &str) -> Result<Config> {
         config.buffers.len() <= 4,
         "at most four storage buffers are supported"
     );
-    let mut prelude = String::from("struct Frame { resolution: vec2f, time: f32, delta: f32, pointer: vec2f, pressed: u32, index: u32, }\n@group(0) @binding(0) var<uniform> frame: Frame;\n");
+    let mut prelude = String::from("struct Frame { resolution: vec2f, time: f32, delta: f32, pointer: vec2f, pressed: u32, index: u32, scroll: f32, scroll_velocity: f32, }\n@group(0) @binding(0) var<uniform> frame: Frame;\n");
     for (index, buffer) in config.buffers.iter().enumerate() {
         prelude.push_str(&format!("struct VM_{} {{\n", buffer.name));
         for (field, ty) in &buffer.fields {

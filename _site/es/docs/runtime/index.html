@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vectrune language and runtime map — Vectrune documentation</title><meta name="description" content="Find Vectrune documentation for language syntax, builtins, shared memory, frontend apps, CLI tools, and Pixel game runtimes.">
+<link rel="canonical" href="https://vectrune.com/docs/runtime/"><link rel="stylesheet" href="/assets/docs.css?v=1">
+<link rel="icon" href="/favicon.ico"><script defer src="/assets/docs-search.js?v=1"></script></head>
+<body data-search-index="/docs/search-index.json"><a class="skip-link" href="#docs-main">Skip to content</a>
+<header class="docs-header"><a class="docs-brand" href="/docs/">Vectrune <span>documentation</span></a><span class="alpha-label">Alpha reference</span><a class="site-link" href="/">Learning site ↗</a></header>
+<div class="docs-layout"><aside class="docs-sidebar"><form class="docs-search" role="search" action="/docs/">
+<label for="reference-search">Search the reference</label><div class="search-input-row"><input id="reference-search" name="q" type="search" autocomplete="off" placeholder="Function, section, or command…" aria-controls="search-results"><button type="submit" aria-label="Search">⌕</button></div>
+<label class="filter-label" for="reference-category">Topic</label><select id="reference-category" name="topic"><option value="">All topics</option><option value="language">Language and documents</option><option value="native">Native functions</option><option value="collections">Native collection methods</option><option value="declarations">Application declarations</option><option value="web">Rune-Web commands</option><option value="expressions">Frontend expressions</option><option value="host">Browser and host APIs</option><option value="games">Pixel and 3D configuration</option><option value="testing">Testing</option><option value="cli">Command-line interface</option><option value="environment">Runtime context and environment</option></select></form>
+<noscript><p>Search needs JavaScript. <a href="/docs/index/">Browse the A–Z index</a>.</p></noscript>
+<details class="docs-menu" open><summary>Contents</summary><nav aria-label="Documentation"><a class="sidebar-home" href="/docs/">Reference manual</a><a href="/docs/index/">A–Z dictionary</a><h2>Library reference</h2><a href="/docs/library/language/">Language and documents</a><a href="/docs/library/native/">Native functions</a><a href="/docs/library/collections/">Native collection methods</a><a href="/docs/library/declarations/">Application declarations</a><a href="/docs/library/web/">Rune-Web commands</a><a href="/docs/library/expressions/">Frontend expressions</a><a href="/docs/library/host/">Browser and host APIs</a><a href="/docs/library/games/">Pixel and 3D configuration</a><a href="/docs/library/testing/">Testing</a><a href="/docs/library/cli/">Command-line interface</a><a href="/docs/library/environment/">Runtime context and environment</a><h2>Guides</h2><a href="/docs/ascii-animator/">ASCII Animator and Ascii3D</a><a href="/docs/getting-started/">Quickstart</a><a href="/docs/rest/">HTTP routing</a><a href="/docs/rune-web/">Rune-Web frontend</a><a href="/docs/validation/">Validation</a><a href="/docs/openapi/">OpenAPI</a><a href="/docs/graphql/">GraphQL</a><a href="/docs/websockets/">WebSockets</a><a href="/docs/runtime/">Language map</a><a href="/docs/storage/">Database and event streams</a><h2>About this reference</h2><a href="/docs/coverage/">Coverage and implementation</a></nav></details></aside>
+<main id="docs-main" tabindex="-1"><section id="search-panel" hidden aria-label="Search results"><h1>Search results</h1><p id="search-status" role="status" aria-live="polite"></p><button id="clear-search" type="button">Clear search</button><ol id="search-results"></ol></section>
+<article id="reference-content"><div class="breadcrumbs"><a href="/docs/">Reference</a> / Vectrune language and runtime map</div><h1>Vectrune language and runtime map</h1><p class="lead">Find Vectrune documentation for language syntax, builtins, shared memory, frontend apps, CLI tools, and Pixel game runtimes.</p><section id="build-a-native-gpu-starfield"><h2>Build a native GPU starfield</h2><p>An experimental VectorMetal document with @Window selects a standalone GPU host. Declare typed storage buffers, shader sections, compute/render pipelines and ordered @Pass/frame commands in Rune. Shader bodies currently use WGSL; they are not yet Rune-native shader instructions. The starfield example simulates 24,000 stars on the GPU and renders a procedural nebula, halos and warp trails. Browser shaders can read frame.scroll and frame.scroll_velocity in viewport-height units; native hosts supply zero.</p><p>Graphics builds require Cargo, the selected Rust target and platform SDK/linker; generated executables embed their shaders and do not need Vectrune installed. On macOS use Clang/Xcode and Metal. Linux/Vulkan and Intel GPU hardware still need platform integration validation. Run with --capture stars.ppm --frames 60 for an offscreen GPU image; F toggles fullscreen and the left mouse button enables warp speed.</p><p>Run vectrune examples/vectormetal/graphics/header-starfield.rune -o web for a local browser preview with an automatically generated canvas. The same declarations can be exported with vectrune vectormetal web to a standalone JavaScript module for WebGPU browsers. Rune-Web pages can instead declare @VectorMetal/name with a source path and use data-vectormetal-module=name; startup or HTML export compiles the module automatically. The application supplies any fallback; there is no built-in Canvas 2D fallback.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>@App
+type = vectormetal
+
+@Window
+title = VectorMetal - Through the Veil
+width = 1280
+height = 720
+
+@Buffer/stars
+count = 24000
+fields:
+    position = vec4f
+
+@Shader/Simulation
+code:
+    fn hash(value: u32) -&gt; f32 {
+        var x = value;
+        x = (x ^ (x &gt;&gt; 16u)) * 2246822519u;
+        x = (x ^ (x &gt;&gt; 13u)) * 3266489917u;
+        return f32(x ^ (x &gt;&gt; 16u)) / 4294967295.0;
+    }
+    @compute @workgroup_size(64)
+    fn update(@builtin(global_invocation_id) id: vec3u) {
+        if id.x &gt;= stars_count { return; }
+        let seed = id.x * 17u + 1u;
+        var p = stars[id.x].position;
+        if frame.index == 0u {
+            p = vec4f((hash(seed) - 0.5) * 90.0, (hash(seed + 1u) - 0.5) * 60.0, hash(seed + 2u) * 100.0 + 1.0, hash(seed + 3u));
+        }
+        let speed = mix(5.0, 38.0, f32(frame.pressed)) + 2.0 * sin(frame.time * 0.23);
+        p.z -= frame.delta * speed;
+        if p.z &lt; 0.7 { p.z += 100.0; }
+        stars[id.x].position = p;
+    }
+
+@Shader/Nebula
+code:
+    struct Vertex {
+        @builtin(position) position: vec4f,
+        @location(0) uv: vec2f,
+    }
+    fn hash2(p: vec2f) -&gt; f32 {
+        return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+    }
+    fn noise(p: vec2f) -&gt; f32 {
+        let i = floor(p);
+        let f = fract(p);
+        let u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash2(i), hash2(i + vec2f(1.0, 0.0)), u.x), mix(hash2(i + vec2f(0.0, 1.0)), hash2(i + vec2f(1.0, 1.0)), u.x), u.y);
+    }
+    fn cloud(p: vec2f) -&gt; f32 {
+        var q = p;
+        var amplitude = 0.5;
+        var value = 0.0;
+        for (var i = 0; i &lt; 5; i += 1) {
+            value += noise(q) * amplitude;
+            q = vec2f(q.x * 1.6 - q.y * 1.2, q.x * 1.2 + q.y * 1.6) + 7.3;
+            amplitude *= 0.5;
+        }
+        return value;
+    }
+    @vertex fn vs_main(@builtin(vertex_index) index: u32) -&gt; Vertex {
+        let positions = array&lt;vec2f, 3&gt;(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+        var result: Vertex;
+        result.position = vec4f(positions[index], 0.0, 1.0);
+        result.uv = positions[index];
+        return result;
+    }
+    @fragment fn fs_main(vertex: Vertex) -&gt; @location(0) vec4f {
+        let uv = vertex.uv * vec2f(frame.resolution.x / frame.resolution.y, 1.0);
+        let drift = vec2f(frame.time * 0.006, -frame.time * 0.003);
+        let warp = cloud(uv * 1.5 + drift);
+        let density = cloud(uv * 2.1 + vec2f(warp * 2.4) + drift);
+        let band = exp(-pow((uv.y + sin(uv.x * 0.9) * 0.45) * 1.8, 2.0));
+        let filaments = pow(max(density - 0.27, 0.0), 2.4) * band;
+        let palette = mix(vec3f(0.06, 0.15, 0.65), vec3f(0.65, 0.08, 0.32), smoothstep(-1.4, 1.5, uv.x + warp));
+        var color = vec3f(0.0008, 0.0015, 0.006) + palette * filaments * 1.6;
+        let dust = smoothstep(0.48, 0.74, cloud(uv * 3.4 + vec2f(9.0, 4.0)));
+        color *= 1.0 - dust * 0.7;
+        let halo = exp(-length(uv - vec2f(-0.65, 0.12)) * 2.8);
+        color += vec3f(0.015, 0.035, 0.07) * halo;
+        let vignette = clamp(1.0 - dot(vertex.uv, vertex.uv) * 0.23, 0.15, 1.0);
+        return vec4f(color * vignette, 1.0);
+    }
+
+@Shader/Starlight
+code:
+    struct Vertex {
+        @builtin(position) position: vec4f,
+        @location(0) uv: vec2f,
+        @location(1) color: vec3f,
+        @location(2) brightness: f32,
+    }
+    @vertex fn vs_main(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -&gt; Vertex {
+        let corners = array&lt;vec2f, 6&gt;(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
+        let p = stars[index].position;
+        let depth = max(p.z, 0.7);
+        let camera = (frame.pointer - vec2f(0.5)) * vec2f(5.0, -3.0);
+        let projected = (p.xy - camera) / depth;
+        let aspect = frame.resolution.y / frame.resolution.x;
+        let center = projected * vec2f(aspect, 1.0);
+        let radius = clamp(35.0 / depth, 0.5, 4.0) * (0.7 + p.w);
+        let stretch = 1.0 + f32(frame.pressed) * min(length(projected) * 6.0, 18.0);
+        let direction = normalize(projected + vec2f(0.0001));
+        let perpendicular = vec2f(-direction.y, direction.x);
+        let corner = corners[vertex];
+        let offset = (perpendicular * corner.x + direction * corner.y * stretch) * radius * 5.0;
+        var result: Vertex;
+        result.position = vec4f(center + offset * 2.0 / frame.resolution, 0.0, 1.0);
+        result.uv = corner;
+        result.color = mix(vec3f(0.35, 0.6, 1.0), vec3f(1.0, 0.78, 0.5), pow(p.w, 3.0));
+        result.brightness = select(0.0, 1.0, p.z &gt;= 0.7) * (0.12 + p.w * 0.65) * (1.0 - smoothstep(65.0, 101.0, p.z)) * (0.9 + 0.1 * sin(frame.time * 2.0 + p.w * 90.0));
+        return result;
+    }
+    @fragment fn fs_main(vertex: Vertex) -&gt; @location(0) vec4f {
+        let r = length(vertex.uv);
+        let core = exp(-r * r * 95.0);
+        let halo = exp(-r * 7.0) * 0.2;
+        let spikes = (exp(-abs(vertex.uv.x) * 95.0) + exp(-abs(vertex.uv.y) * 95.0)) * exp(-r * 6.0) * 0.08;
+        let light = (core + halo + spikes) * vertex.brightness;
+        return vec4f(vertex.color * light, 1.0);
+    }
+
+@Pipeline/Update
+shader = Simulation
+compute = update
+
+@Pipeline/Background
+shader = Nebula
+vertices = 3
+
+@Pipeline/Stars
+shader = Starlight
+vertices = 6
+instances = 24000
+blend = additive
+
+@Pass/frame
+run:
+    dispatch Update 375
+    draw Background
+    draw Stars
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune vectormetal check examples/vectormetal/graphics/starfield.rune
+vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield
+./starfield</code></pre></div><p><a href="/docs/library/declarations/">VectorMetal GPU graphics reference</a></p></section><section id="compile-a-vectormetal-program"><h2>Compile a VectorMetal program</h2><p>Experimental VectorMetal programs use the same portable unsigned integer instructions for Linux and macOS x86-64 or ARM64 executables. Declare variables in @Variables and use structured if/else and while, arithmetic, bitwise operations or explicit jumps. Programs compile through an external optimizing C compiler, are not direct assembly, and do not have access to the regular Rune runtime. Install the matching compiler and target SDK or sysroot separately. Linux is the default; use --target macos with Clang and the macOS SDK for macOS.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>@App
+type = vectormetal
+
+@Variables
+count = 1
+total = 0
+limit = 10
+
+@Program
+run:
+    while count &lt;= limit:
+        add total count
+        increment count
+    print total
+    exit 0
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune vectormetal check examples/vectormetal/sum.rune
+vectrune vectormetal build examples/vectormetal/sum.rune --target macos --arch arm64 -o sum</code></pre></div><p><a href="/docs/library/declarations/">VectorMetal reference</a></p></section><section id="core-language-and-builtins"><h2>Core language and builtins</h2><p>Rune documents combine @Section paths, key/value data, records, and ordered run steps. The CLI also supports .vect and .vectrune script workflows. Flow control includes conditional if/else blocks and structured match or switch statements that evaluate single branches.</p><p>The existing builtin catalog is a starter reference, not a complete inventory. Runtime availability differs between the native CLI, browser emulator, WebAssembly, and frontend JavaScript; check the implementation before assuming a builtin is portable.</p><p><a href="/documents/">Document syntax</a></p><p><a href="/builtins/">Builtin catalog</a></p><p><a href="/developer_cli/">CLI reference</a></p></section><section id="look-up-a-matching-object"><h2>Look up a matching object</h2><p>Use items[]id to find the first item whose id matches the current id binding. The ?? operator gives a fallback when the lookup finds no match.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Matching lookup with fallback
+type = REST
+
+@Route/GET/items/{id}
+run:
+    items = [{ id: &quot;intro&quot;, title: &quot;Introduction&quot; }]
+    item = items[]id ?? null
+    respond 200 { item: item }
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune check examples/language/matching_lookup_fallback.rune --deny-warnings</code></pre></div></section><section id="build-and-test-an-add-on"><h2>Build and test an add-on</h2><p>Run these commands from the consuming project. A local package directory supplies its manifest and live Rune files. For a direct native library install, pass the package manifest and approve the library during installation.</p><p>Use --global for the user-wide tool scope. Local links and approvals stay outside the project manifest and lockfile.</p><p>The add-on authoring guide walks through vectrune.toml, dependency aliases, and the C ABI v1 lifecycle. Its downloadable Echo package shows how [native.tool] turns a package alias into a local CLI command.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune deps install ../my-addon
+vectrune deps install ../libsender.dylib --manifest ../sender/vectrune.toml --global
+vectrune deps global list
+vectrune deps global remove sender</code></pre></div><p><a href="/artifacts/authoring/">Read the add-on authoring guide</a></p></section><section id="wrap-a-cli-as-a-package-command"><h2>Wrap a CLI as a package command</h2><p>Use [command] for an installed alias that launches a specific executable. Each manifest slot becomes one argument. The operator approves the executable, argument layout, timeout, and combined output limit.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune deps install ../print-message
+vectrune command approve print-message /usr/bin/printf
+vectrune print-message --message &quot;Hello from an add-on&quot;</code></pre></div><p><a href="/artifacts/authoring/commands/">Package commands guide</a></p></section><section id="read-only-list-constants"><h2>Read-only list constants</h2><p>Declare arrays in a top-level @Values section to use them as read-only lists in native Rune handlers. Enclose the array in quotes to keep its source text as a string.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = List constants
+type = REST
+
+@Values
+points = [1, 2]
+levels = [
+    {&quot;name&quot;:&quot;intro&quot;,&quot;badges&quot;:[&quot;first&quot;],&quot;visible&quot;:true},
+    {&quot;name&quot;:&quot;review&quot;,&quot;badges&quot;:[],&quot;visible&quot;:false}
+]
+empty = []
+literal_text = &quot;[1,2]&quot;
+
+@Route/GET/values
+run:
+    respond 200 { points: points, levels: levels, empty: empty, literal: literal_text }
+</code></pre></div></section><section id="shared-memory-and-data"><h2>Shared memory and data</h2><p>Memory builtins read and write state shared within a running server. Treat it as process-local state rather than durable storage. CSV, JSON, and configured data-source operations provide separate data workflows.</p><p>A fresh request context does not isolate shared memory. In native Rune, append --key-from-context to memory.set, memory.get, memory.del, memory.push, or memory.cas to use a context path as the key. Use memory.push or memory.cas for atomic concurrent updates, and --ttl &lt;seconds&gt; to expire entries. In this example, each learner ID selects its own record.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Learner records
+type = REST
+
+@Route/PUT/learners/{id}
+run:
+    record = parse-json body
+    memory.set path.params.id record --key-from-context
+    respond 200 record
+
+@Route/GET/learners/{id}
+run:
+    record = memory.get id --key-from-context
+    found = is-set record
+    if found == true:
+        respond 200 record
+    respond 404 &quot;Learner record not found&quot;
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune test examples/data/memory/learner_records.test.rune</code></pre></div></section><section id="web-interfaces-and-deployment"><h2>Web interfaces and deployment</h2><p>Rune-Web is a frontend mode mounted through @Frontend on a REST app. Static hosting, dynamic AI sites, and Lambda packaging are separate parts of the runtime surface.</p><p>In Rune-Web, @Navigator can bind the active route and a separate section fragment. Use fragment = activeSection with mode = path or mode = query to share links such as /#quickstart and restore the selected section on refresh or Back and Forward.</p><p><a href="/rune_web/">Rune-Web frontend guide</a></p><p><a href="/game-engines/">Choose a game engine</a></p><p><a href="/experimental/">Experimental app types</a></p><p><a href="/static/">Static hosting</a></p><p><a href="/dynamic_ai/">Dynamic AI sites</a></p><p><a href="/developer_testing/">Testing Rune applications</a></p></section><section id="share-the-browser-runtime-across-html-exports"><h2>Share the browser runtime across HTML exports</h2><p>A plain -o html export embeds the Rune-Web runtime. Pair --runtime-dir with --runtime-url to deploy a common JavaScript file across pages. Pass the filesystem directory to the first option and the browser URL directory to the second. The content hash in the generated filename lets browsers reuse the runtime across pages and locales.</p><p>Sprite2D, Pixel, and Pixel 3D game exports also accept the paired flags. Each engine has its own shared bundle. A game with a Rune-Web shell can reuse the same Rune-Web bundle as other pages.</p><p>Use --preview-map to link to prebuilt preview pages. The JSON file maps source paths to root-relative URLs, and the compiler applies it to both HTML and route chunk exports. Preview sources without mappings are embedded as usual.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Counter
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = counter
+
+@Page/counter
+title = Counter
+style = counter
+state:
+    clicks = 0
+view:
+    main .counter:
+        p &quot;A little state goes a long way.&quot;
+        h1 &quot;Count: {clicks}&quot;
+        div .actions:
+            button click=&quot;decrement clicks by 1&quot; &quot;− Decrease&quot;
+            button click=&quot;increment clicks by 1&quot; &quot;+ Increase&quot;
+            button click=&quot;clicks = 0&quot; &quot;Reset&quot;
+
+@Style/counter
+rules:
+    body:
+        margin = 0
+        font-family = system-ui, sans-serif
+        background = #eff6ff
+        color = #172033
+    .counter:
+        padding = 2rem 1rem
+        text-align = center
+    .actions:
+        display = flex
+        justify-content = center
+        flex-wrap = wrap
+        gap = 0.75rem
+    button:
+        padding = 0.75rem 1rem
+        border = 0
+        border-radius = 10px
+        background = #2563eb
+        color = white
+        font-size = 1rem
+        cursor = pointer
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>mkdir -p _site
+vectrune examples/beginner/counter.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ &gt; _site/index.html
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site</code></pre></div></section><section id="edit-and-play-fixed-measure-scores"><h2>Edit and play fixed-measure scores</h2><p>score.measures returns unpadded measures grouped into lanes. Rune Studio uses that layout to add, duplicate, and delete bars across voices. score.patterns pads and clips those lanes to a fixed meter for music.compose_song and export.</p><p>Pair data-sync-channel with data-sync-step to highlight notes on arbitrary named playback channels. Use token indices that include rests and bar separators. Studio uses its Rune grid projection to place and label the notes.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+import &quot;parts&quot;
+
+@App
+name = RuneStudio
+version = 1.0
+type = REST
+port = 3001
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = studio
+
+@Page/studio
+title = Rune Studio — 8-Bit Chiptune DAW
+style = studio
+logic = studio
+on_mount = initStudio
+view:
+    main .studio-cabinet {.transport-running when is_playing} on_pointermove=&quot;moveNoteGesture(event.pointerId, event.clientX, event.clientY)&quot; on_pointerup=&quot;finishNoteGesture(event.pointerId, event.clientX, event.clientY)&quot; on_pointercancel=&quot;cancelNotePointer(event.pointerId)&quot; on_windowblur=&quot;cancelNoteGesture&quot;:
+        StudioHeader
+        SongSelector
+        TransportBar
+        div .studio-workspace hidden=&quot;{studio_mixer_open}&quot;:
+            StudioTrackList
+            NoteEditorPanel
+        if studio_mixer_open:
+            StudioMixer
+        LowerContentTabs
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune examples/rune-web/tools/studio/rune_studio.rune -o html &gt; /tmp/rune-studio.html</code></pre></div></section><section id="connect-two-browsers-from-a-static-rune-web-page"><h2>Connect two browsers from a static Rune-Web page</h2><p>Bind @StaticMesh/peer with static_mesh = peer on @Page. Rune embeds the WebRTC client in the HTML export. Serve it from localhost or HTTPS.</p><p>Create an invitation in browser A. Open it in browser B, join, and paste the response back into the original browser A tab. The connected action signals when the page can send JSON.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+# This example shows how to use StaticMesh to exchange messages between two browsers with no server in between.
+# The Rune server is only used to introduce the browsers to each other.
+# The example uses a simple invitation link that can be shared between the browsers.
+# StaticMesh is built on top of WebRTC, which is a peer-to-peer protocol for real-time communication.
+#
+# On the host computer, run this from the repository root:
+#   vectrune examples/rune-web/staticmesh.rune --bind 0.0.0.0 --port 8000 --lan-invites
+# Open http://localhost:8000/ or http://0.0.0.0:8000/ and create an invitation.
+# Rune prints the LAN URL and uses it in the invitation. Open the link on the other device
+# on the same network and join, then paste its response into the original tab.
+# Use --lan-invites=192.168.1.42 with your host&#x27;s IPv4 address to pick an interface.
+
+import &quot;parts/staticmesh-style.rune&quot;
+
+@App
+name = StaticMesh Message Exchange
+type = REST
+
+@Frontend/rune-web
+path = %ROOT%
+page = exchange
+
+@StaticMesh/peer
+stun_servers: []
+on_link = shareLink
+on_connected = connectedToPeer
+on_disconnected = disconnectedFromPeer
+on_message = receiveMessage
+on_error = showError
+
+@Page/exchange
+title = StaticMesh Message Exchange
+logic = exchange
+style = staticmesh
+static_mesh = peer
+state:
+    connected = false
+    status = &quot;Create an invitation, or open one from the other browser.&quot;
+    link = &quot;&quot;
+    linkLabel = &quot;&quot;
+    answer = &quot;&quot;
+    draft = &quot;&quot;
+    received = &quot;&quot;
+    errorMessage = &quot;&quot;
+view:
+    main:
+        header #instructions:
+            h1 &quot;StaticMesh message exchange&quot;
+            p &quot;Create an invitation in browser A. Open it in browser B and join, then paste the response link back into browser A.&quot;
+        div .layout:
+            section .panel:
+                h2 &quot;Connection&quot;
+                p #status .status role=status &quot;{status}&quot;
+                div .actions:
+                    button .primary type=button disabled=&quot;{connected}&quot; click=&quot;invite()&quot; &quot;Create invitation&quot;
+                    button type=button disabled=&quot;{connected}&quot; click=&quot;joinInvite()&quot; &quot;Join invitation&quot;
+                    button type=button click=&quot;closeConnection()&quot; &quot;Close connection&quot;
+                if link != &quot;&quot;:
+                    label for=share-link &quot;{linkLabel}&quot;
+                    input #share-link type=text readonly=true value=&quot;{link}&quot;
+                    button type=button click=&quot;copyLink()&quot; &quot;Copy link&quot;
+                if link != &quot;&quot; &amp;&amp; linkLabel == &quot;Invitation link&quot;:
+                    label for=answer-link &quot;Response link&quot;
+                    input #answer-link type=text value=&quot;{answer}&quot; on_input=&quot;setAnswer(this.value)&quot; placeholder=&quot;Paste the link from browser B&quot;
+                    button type=button click=&quot;acceptResponse()&quot; &quot;Accept response&quot;
+                if errorMessage != &quot;&quot;:
+                    p .error role=alert &quot;{errorMessage}&quot;
+            section .panel:
+                h2 &quot;Peer messages&quot;
+                if connected:
+                    label for=outgoing-message &quot;Message&quot;
+                    input #outgoing-message type=text value=&quot;{draft}&quot; on_input=&quot;setDraft(this.value)&quot;
+                    button .primary type=button click=&quot;sendMessage()&quot; &quot;Send&quot;
+                else:
+                    p .muted &quot;Connect to a peer to exchange messages.&quot;
+                if received != &quot;&quot;:
+                    p #received .received aria-live=polite &quot;Peer said: {received}&quot;
+
+@Logic/exchange
+action invite():
+    errorMessage = &quot;&quot;
+    staticmesh.invite
+
+action joinInvite():
+    errorMessage = &quot;&quot;
+    staticmesh.join
+
+action setAnswer(value):
+    answer = value
+
+action acceptResponse():
+    errorMessage = &quot;&quot;
+    staticmesh.accept answer
+
+action copyLink():
+    clipboard.copy(link)
+
+action shareLink(url, kind):
+    link = url
+    if kind == &quot;offer&quot;:
+        linkLabel = &quot;Invitation link&quot;
+        status = &quot;Waiting for a response link.&quot;
+    else:
+        linkLabel = &quot;Response to send back&quot;
+        status = &quot;Send the response link back to the creator.&quot;
+
+action connectedToPeer():
+    connected = true
+    link = &quot;&quot;
+    answer = &quot;&quot;
+    errorMessage = &quot;&quot;
+    status = &quot;Connected&quot;
+
+action disconnectedFromPeer():
+    connected = false
+    status = &quot;Disconnected&quot;
+    link = &quot;&quot;
+    answer = &quot;&quot;
+
+action setDraft(value):
+    draft = value
+
+action sendMessage():
+    errorMessage = &quot;&quot;
+    staticmesh.send {text: draft}
+
+action receiveMessage(packet):
+    received = packet.text
+
+action closeConnection():
+    errorMessage = &quot;&quot;
+    staticmesh.close
+
+action showError(error):
+    errorMessage = error.message
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>mkdir -p /tmp/vectrune-staticmesh
+vectrune examples/rune-web/staticmesh.rune -o html &gt; /tmp/vectrune-staticmesh/index.html
+python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/vectrune-staticmesh</code></pre></div></section><section id="serve-short-staticmesh-invitations-from-rune"><h2>Serve short StaticMesh invitations from Rune</h2><p>Declare @App type = REST and @Frontend/rune-web in the same file. Set handshake = true in the page&#x27;s @StaticMesh section to mount same-origin signaling at /_staticmesh.</p><p>Open the Rune server in browser A and create a link. In browser B, open it and join. The server exchanges the answer automatically, then messages travel between browsers over WebRTC. Keep both tabs open to recover dropped connections using the original session.</p><p>For two devices on the same network, use --bind 0.0.0.0 --lan-invites. Rune prints the LAN URL and uses it in invitations created from localhost or 0.0.0.0. Choose a specific address with --lan-invites=192.168.1.42.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+# This example shows how to use StaticMesh to exchange messages between two browsers with no server in between.
+# The Rune server exchanges connection details during setup and reconnection.
+# The example uses a simple invitation link that can be shared between the browsers.
+# StaticMesh is built on top of WebRTC, which is a peer-to-peer protocol for real-time communication.
+#
+# On the host computer, run this from the repository root:
+#   vectrune examples/rune-web/staticmesh_handshake.rune --bind 0.0.0.0 --port 8000 --lan-invites
+# Open http://localhost:8000/ or http://0.0.0.0:8000/ and send the invitation to
+# another device on the same network. Rune prints the LAN URL and uses it in the invitation.
+# Select Join invitation on the other device and keep both browser tabs open.
+# Use --lan-invites=192.168.1.42 with your host&#x27;s IPv4 address to pick an interface.
+
+import &quot;parts/staticmesh-style.rune&quot;
+
+@App
+name = StaticMesh Short Invitations
+type = REST
+
+@Frontend/rune-web
+page = exchange
+
+@StaticMesh/peer
+handshake = true
+stun_servers: []
+on_link = shareLink
+on_connected = connectedToPeer
+on_disconnected = disconnectedFromPeer
+on_reconnecting = reconnectingToPeer
+on_reconnect_failed = reconnectFailed
+on_message = receiveMessage
+on_error = showError
+
+@Page/exchange
+title = StaticMesh Short Invitations
+logic = exchange
+style = staticmesh
+static_mesh = peer
+state:
+    connected = false
+    busy = false
+    recovering = false
+    status = &quot;Create an invitation, or open one from the other browser.&quot;
+    link = &quot;&quot;
+    draft = &quot;&quot;
+    received = &quot;&quot;
+    errorMessage = &quot;&quot;
+view:
+    main:
+        header #instructions:
+            h1 &quot;StaticMesh short invitations&quot;
+            p &quot;Create a link in browser A and open it in browser B. Select Join invitation there and keep both tabs open.&quot;
+        div .layout:
+            section .panel:
+                h2 &quot;Connection&quot;
+                p #status .status role=status &quot;{status}&quot;
+                div .actions:
+                    button .primary type=button disabled=&quot;{connected || busy}&quot; click=&quot;invite()&quot; &quot;Create invitation&quot;
+                    button type=button disabled=&quot;{connected || busy}&quot; click=&quot;joinInvite()&quot; &quot;Join invitation&quot;
+                    button type=button click=&quot;closeConnection()&quot; &quot;Close connection&quot;
+                if link != &quot;&quot;:
+                    label for=share-link &quot;Invitation link&quot;
+                    input #share-link type=text readonly=true value=&quot;{link}&quot;
+                    button type=button click=&quot;copyLink()&quot; &quot;Copy link&quot;
+                if errorMessage != &quot;&quot;:
+                    p .error role=alert &quot;{errorMessage}&quot;
+            section .panel:
+                h2 &quot;Peer messages&quot;
+                if connected:
+                    label for=outgoing-message &quot;Message&quot;
+                    input #outgoing-message type=text value=&quot;{draft}&quot; on_input=&quot;setDraft(this.value)&quot;
+                    button .primary type=button click=&quot;sendMessage()&quot; &quot;Send&quot;
+                else:
+                    p .muted &quot;Keep both tabs open. StaticMesh automatically tries to reconnect after a drop.&quot;
+                if received != &quot;&quot;:
+                    p #received .received aria-live=polite &quot;Peer said: {received}&quot;
+
+@Logic/exchange
+action invite():
+    errorMessage = &quot;&quot;
+    busy = true
+    status = &quot;Preparing invitation…&quot;
+    staticmesh.invite
+
+action joinInvite():
+    errorMessage = &quot;&quot;
+    busy = true
+    status = &quot;Joining invitation…&quot;
+    staticmesh.join
+
+action copyLink():
+    clipboard.copy(link)
+
+action shareLink(url, kind):
+    link = url
+    status = &quot;Waiting for the other browser to join.&quot;
+
+action connectedToPeer():
+    connected = true
+    busy = false
+    recovering = false
+    link = &quot;&quot;
+    errorMessage = &quot;&quot;
+    status = &quot;Connected&quot;
+
+action disconnectedFromPeer():
+    connected = false
+    busy = false
+    recovering = false
+    status = &quot;Disconnected&quot;
+    link = &quot;&quot;
+
+action reconnectingToPeer():
+    connected = false
+    busy = true
+    recovering = true
+    status = &quot;Reconnecting…&quot;
+
+action reconnectFailed(error):
+    connected = false
+    busy = false
+    recovering = false
+    status = &quot;Connection lost. Create a new invitation.&quot;
+    errorMessage = error.message
+
+action setDraft(value):
+    draft = value
+
+action sendMessage():
+    errorMessage = &quot;&quot;
+    staticmesh.send {text: draft}
+
+action receiveMessage(packet):
+    received = packet.text
+
+action closeConnection():
+    errorMessage = &quot;&quot;
+    staticmesh.close
+
+action showError(error):
+    errorMessage = error.message
+    if busy &amp;&amp; recovering == false:
+        busy = false
+        link = &quot;&quot;
+        status = &quot;Could not complete the handshake.&quot;
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune examples/rune-web/staticmesh_handshake.rune --port 8000</code></pre></div></section><section id="pixel-games-and-vect-breach"><h2>Pixel games and Vect Breach</h2><p>Vect Breach demonstrates the pixel-3d app type with runtime = hybrid. Its entry file imports controls, title scenes, assets, guards, maps, sound, and game logic. @Scene connects those definitions to the camera, things, weapon, HUD, and input controls.</p><p>Neon Circuit uses live voxel camera state for its boss finish. It renders the existing platforms around a hinge and draws the original scenery from a side-on camera beneath the glass. Model pitch animates Axel’s somersault. After a Master Robot, the camera descends toward Axel and a fade reveals his first-person view of the glass deck. The scene’s weapon binding and HUD reticle show where he is aiming. A sound attack builds the glass lift’s hum, and music.play with a fade duration blends the victory fanfare into the escape score at landing. The lights binding colors nearby floors, walls, and models in the shared Pixel 3D renderer. Neon Circuit binds a separate set for its title scene and changes its robot-preview lighting as the player browses sectors. Its side-map legend uses center_voxel to give a four-tile platform a two-tile walking lane. Its floating HUD countdown shows the time remaining on the escape route and pulses red during the final ten seconds.</p><p>The Master Gate reads recovered cores from the existing campaign save. The cabinet&#x27;s Super Code is a data-pixel-action form that submits one record of named text fields to the game. The finale sequences voxel rooms with side, miniature, overhead, and first-person cameras while the same music track continues playing.</p><p>Neon Circuit&#x27;s select data-pixel-lighting control enables Enhanced lighting at the selected resolution. Model metadata marks emissive palette colors, glass panes, and contact shadow radii for the CPU renderer.</p><p><a href="/vect-breach/">Explore Vect Breach</a></p><p><a href="/rune-crypt/">Explore Rune Crypt</a></p></section></article>
+<footer class="docs-footer">Vectrune alpha reference · English · <a href="/docs/coverage/">Coverage and source information</a></footer></main></div></body></html>

@@ -46,6 +46,69 @@ use std::sync::Arc;
 
 pub type PreviewUrls = HashMap<PathBuf, String>;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub fn compile_vectormetal_modules(
+    doc: &crate::rune_ast::RuneDocument,
+) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    use anyhow::{ensure, Context};
+    let mut modules = std::collections::BTreeMap::new();
+    let mut names = std::collections::HashSet::new();
+    for declaration in &doc.declarations {
+        if declaration.path.first().is_some_and(|part| part == "VectorMetal") {
+            ensure!(names.insert(declaration.path.clone()), "Duplicate @{}", declaration.path.join("/"));
+        }
+    }
+    for section in &doc.sections {
+        if !section.path.first().is_some_and(|part| part == "VectorMetal") { continue; }
+        ensure!(section.path.len() == 2 && !section.path[1].is_empty()
+            && section.path[1].chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
+            "@VectorMetal requires a name containing only letters, digits, underscores or hyphens");
+        let name = &section.path[1];
+        ensure!(section.kv.len() == 1 && section.kv.contains_key("source")
+            && section.series.is_empty() && section.records.is_empty(),
+            "@VectorMetal/{name} accepts only source = <path>");
+        let source = section.kv.get("source").and_then(|v| v.as_str())
+            .filter(|value| !value.trim().is_empty())
+            .with_context(|| format!("@VectorMetal/{name} source must be a nonempty path"))?;
+        let owner = section.source_file.as_deref()
+            .with_context(|| format!("@VectorMetal/{name} requires a file-backed source"))?;
+        let path = Path::new(owner).parent().unwrap_or_else(|| Path::new(".")).join(source);
+        let text = std::fs::read_to_string(&path)
+            .with_context(|| format!("@VectorMetal/{name}: reading {}", path.display()))?;
+        let js = crate::cli::vectormetal::compile_web_module(&text)
+            .with_context(|| format!("@VectorMetal/{name}: compiling {}", path.display()))?;
+        modules.insert(name.clone(), js);
+    }
+    Ok(modules)
+}
+
+fn prepare_vectormetal_modules(
+    doc: &crate::rune_ast::RuneDocument,
+    _runtime: Option<(&Path, &str)>,
+) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    use base64::Engine;
+    let mut modules = compile_vectormetal_modules(doc)?;
+    for source in modules.values_mut() {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some((directory, prefix)) = _runtime {
+            *source = shared_runtime::publish_module(directory, prefix, source)?;
+            continue;
+        }
+        *source = format!(
+            "data:text/javascript;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(source.as_bytes())
+        );
+    }
+    Ok(modules)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn compile_vectormetal_modules(doc: &crate::rune_ast::RuneDocument) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    anyhow::ensure!(!doc.sections.iter().any(|section| section.path.first().is_some_and(|kind| kind == "VectorMetal")),
+        "@VectorMetal source compilation is not available in the browser compiler");
+    Ok(Default::default())
+}
+
 /// Load prebuilt browser URLs keyed by the canonical source path of each preview.
 pub fn load_preview_urls(manifest: &Path) -> anyhow::Result<PreviewUrls> {
     use anyhow::Context;
@@ -128,6 +191,13 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
 
     match parser::parse_rune_web_frontend(&state.doc, page_name) {
         Ok(mut frontend) => {
+            match prepare_vectormetal_modules(&state.doc, None) {
+                Ok(modules) => frontend.vectormetal_modules = modules,
+                Err(error) => {
+                    log(LogLevel::Error, &format!("Rune-Web: VectorMetal compilation failed: {error:#}"));
+                    return Router::new();
+                }
+            }
             log(
                 LogLevel::Info,
                 &format!(
@@ -263,6 +333,7 @@ pub async fn export_static_html(
     runtime: Option<(&Path, &str)>,
     preview_urls: Option<&PreviewUrls>,
 ) -> anyhow::Result<String> {
+    let runtime_options = runtime;
     let bundle = shared_runtime::RuntimeBundle::new("rune-web", jscodegen::BROWSER_RUNTIME);
     let runtime = runtime
         .map(|(directory, url)| shared_runtime::SharedRuntime::new(&bundle, directory, url))
@@ -272,6 +343,7 @@ pub async fn export_static_html(
         request_path,
         runtime.as_ref().map(|asset| asset.url.as_str()),
         preview_urls,
+        runtime_options,
     )
     .await?;
     if let Some(runtime) = runtime {
@@ -285,6 +357,7 @@ async fn render_html_for_path_with_runtime(
     request_path: &str,
     runtime_url: Option<&str>,
     preview_urls: Option<&PreviewUrls>,
+    runtime_options: Option<(&Path, &str)>,
 ) -> anyhow::Result<String> {
     let frontend_section = doc
         .sections
@@ -350,6 +423,7 @@ async fn render_html_for_path_with_runtime(
 
     let mut frontend = parser::parse_with_preview_urls(doc, page_name, preview_urls)
         .map_err(|e| anyhow::anyhow!("Rune-Web parse error: {}", e))?;
+    frontend.vectormetal_modules = prepare_vectormetal_modules(doc, runtime_options)?;
 
     let trimmed_route = request_path.trim_matches('/').to_lowercase();
     let is_subpath_or_route = canonicalize_path(request_path) == canonicalize_path(mount_path)
@@ -619,6 +693,17 @@ fn render_frontend_shell(
         frontend.partitions.clone(),
         runtime_url,
     );
+    let vectormetal_html = if page.is_some_and(|p| p.vectormetal) || !frontend.vectormetal_modules.is_empty() {
+        let modules = serde_json::to_string(&frontend.vectormetal_modules)
+            .expect("VectorMetal module URLs are JSON serializable")
+            .replace('<', "\\u003c");
+        format!(
+            "<script type=\"module\">\nconst vectormetalModules = {modules};\n{}\n</script>",
+            include_str!("../../../runtime/vectormetal-graphics/web-loader.js")
+        )
+    } else {
+        String::new()
+    };
 
     format!(
         r#"<!DOCTYPE html>
@@ -649,6 +734,7 @@ fn render_frontend_shell(
 <body>
     <div id="app">{page_html}</div>
     {logic_html}
+    {vectormetal_html}
 </body>
 </html>"#,
     )

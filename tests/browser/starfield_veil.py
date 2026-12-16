@@ -90,72 +90,6 @@ def frame(page, count=1):
     }""", count)
 
 
-def check_webgpu(playwright):
-    browser = playwright.chromium.launch(args=[
-        '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    ])
-    for reduced in ('no-preference', 'reduce'):
-        context = browser.new_context(reduced_motion=reduced)
-        page = context.new_page()
-        page.route('https://starfield.test/', lambda route: route.fulfill(body=HTML, content_type='text/html'))
-        page.goto('https://starfield.test/')
-        if not page.evaluate('async () => !!(navigator.gpu && await navigator.gpu.requestAdapter())'):
-            print('WebGPU adapter unavailable; skipping WebGPU checks')
-            context.close()
-            break
-        page.evaluate("""() => {
-          window.shaderModules = [];
-          const create = GPUDevice.prototype.createShaderModule;
-          GPUDevice.prototype.createShaderModule = function(descriptor) {
-            const module = create.call(this, descriptor);
-            window.shaderModules.push(module);
-            return module;
-          };
-          window.frames = [];
-          const write = GPUQueue.prototype.writeBuffer;
-          GPUQueue.prototype.writeBuffer = function(buffer, offset, data, ...rest) {
-            if (data instanceof ArrayBuffer && data.byteLength === 96 + 28 * 16) {
-              const frame = new Float32Array(data);
-              window.frames.push({time: frame[4], lightning: frame[10], shape: frame[11],
-                placement: Array.from(frame.slice(12, 15)), energy: Array.from(frame.slice(16, 22)),
-                segments: Array.from(frame.slice(24))});
-            }
-            return write.call(this, buffer, offset, data, ...rest);
-          };
-        }""")
-        page.add_script_tag(path=str(SCRIPT))
-        page.wait_for_function("document.querySelector('[data-veil-mode]').textContent.startsWith('WebGPU')")
-        page.wait_for_function('frames.length > 0')
-        errors = page.evaluate("""async () => {
-          const infos = await Promise.all(shaderModules.map(module => module.getCompilationInfo()));
-          return infos.flatMap(info => [...info.messages]
-            .filter(message => message.type === 'error').map(message => message.message));
-        }""")
-        assert not errors, errors
-        if reduced == 'reduce':
-            page.evaluate("window.dispatchEvent(new Event('focus'))")
-            page.wait_for_function('frames.length > 1')
-            assert page.evaluate('frames.every(frame => frame.time === 0 && frame.lightning === 0 && frame.energy[3] === 0)')
-        else:
-            page.wait_for_function('frames.some(frame => frame.lightning > 0.8)')
-            page.wait_for_function('frames.some(frame => frame.shape === 2 && frame.lightning > 0.8)')
-            page.wait_for_function('frames.some(frame => frame.time > 5.2 && frame.lightning === 0)')
-            page.wait_for_function('frames.some(frame => frame.energy[3] > 0.8)')
-            assert page.evaluate('frames.some(frame => frame.energy[3] > 0.8 && frame.energy[0] < 0.4)')
-            assert page.evaluate('frames.some(frame => frame.shape === 0 && frame.lightning > 0.8)')
-            assert page.evaluate('frames.some(frame => frame.shape === 1 && frame.lightning > 0.8)')
-            assert page.evaluate('frames.some(frame => frame.segments.filter(v => v !== 0).length > 40)')
-            assert page.evaluate("""() => {
-              const left = frames.find(f => f.shape === 0 && f.lightning > 0.8).placement;
-              const snap = frames.find(f => f.shape === 1 && f.lightning > 0.8).placement;
-              const right = frames.find(f => f.shape === 2 && f.lightning > 0.8).placement;
-              return left[0] < 0.4 && right[0] > 0.6 && left.every((v, i) => v === snap[i])
-                && left[1] >= 0.3 && left[1] <= 0.7 && left[2] >= 0.65 && left[2] <= 1.45;
-            }""")
-        context.close()
-    browser.close()
-
-
 def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -251,7 +185,6 @@ def main():
         assert page.evaluate('pendingFrames()') == 0
         context.close()
         browser.close()
-        check_webgpu(playwright)
 
 
 if __name__ == '__main__':

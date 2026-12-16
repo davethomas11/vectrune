@@ -219,6 +219,12 @@ You can use the same command with `staticmesh.rune` for manual links. Use
 the link field to copy manually if your browser blocks clipboard access on HTTP.
 Both devices need to be on a network that allows peer connections.
 
+Use `@VectorMetal/name` with `source = "./scene.rune"` and reference `name`
+in `data-vectormetal-module` to compile the scene at server startup or HTML
+export. Alternatively, set `vectormetal = true` on `@Page` to load a separately
+compiled module. The application chooses its own fallback; see
+[VectorMetal GPU graphics](../runtime/vectormetal-graphics.md#rune-web-integration-and-optional-fallback).
+
 ### Startup and interactive maps
 
 Set `on_mount = initialize` on `@Page` to invoke a named `@Logic` action once

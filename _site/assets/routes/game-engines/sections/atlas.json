@@ -1,0 +1,231 @@
+[
+  {
+    "ComponentScope": {
+      "props": {
+        "exercise": "{i18n.EngineSectionGuide.atlas_exercise}",
+        "details": "{i18n.EngineSectionGuide.atlas_details}",
+        "docs": "docs/library/games/#sprite2d-atlas",
+        "source": "knowledge/runtime/sprite2d.md#assets",
+        "title": "@Atlas",
+        "overview": "{i18n.EngineSectionGuide.atlas_overview}",
+        "excerpt": "\"@Atlas/actors\\nsrc = \\\"actors.png\\\"\\ncell = [32, 32]\\n\\n@Sprite/hero/idle\\natlas = actors\\nframe = [0, 0]\\n\\n@Sprite/hero/walk\\natlas = actors\\nframe = [1, 0]\\n\""
+      },
+      "body": {
+        "Element": {
+          "tag": "article",
+          "classes": [
+            "page",
+            "application-guide",
+            "engine-lessons"
+          ],
+          "id": null,
+          "attrs": {},
+          "events": {},
+          "text": null,
+          "for_each": null,
+          "children": [
+            {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card",
+                  "engine-lesson"
+                ],
+                "id": null,
+                "attrs": {},
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "ComponentScope": {
+                      "props": {
+                        "label": "{i18n.LearnPaths.engines_title}",
+                        "route": "game-engines"
+                      },
+                      "body": {
+                        "Element": {
+                          "tag": "a",
+                          "classes": [
+                            "content-link"
+                          ],
+                          "id": null,
+                          "attrs": {
+                            "data-route-link": "true",
+                            "href": "{i18n.Common.base_path}{route}/"
+                          },
+                          "events": {
+                            "click": "navigate('{route}')"
+                          },
+                          "text": "{label}",
+                          "for_each": null,
+                          "children": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h1",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{title}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [
+                        "lead"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{overview}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.EngineSectionGuide.excerpt%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "pre",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "code",
+                            "classes": [
+                              "code-block",
+                              "language-rune"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{excerpt}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{details}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.EngineLessons.exercise%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{exercise}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "learn-path-links"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "ComponentScope": {
+                            "props": {
+                              "docs": "{docs}"
+                            },
+                            "body": {
+                              "Element": {
+                                "tag": "a",
+                                "classes": [
+                                  "content-link"
+                                ],
+                                "id": null,
+                                "attrs": {
+                                  "href": "{i18n.Common.base_path}{docs}"
+                                },
+                                "events": {},
+                                "text": "%i18n.EngineSectionGuide.docs%",
+                                "for_each": null,
+                                "children": []
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "a",
+                            "classes": [
+                              "content-link"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "href": "https://github.com/davethomas11/vectrune/blob/main/{source}"
+                            },
+                            "events": {},
+                            "text": "%i18n.EngineSectionGuide.source%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+]

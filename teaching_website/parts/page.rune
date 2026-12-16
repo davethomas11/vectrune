@@ -3,6 +3,9 @@ import "i18n"
 import "pages"
 import "seo"
 
+@VectorMetal/header
+source = "../../examples/vectormetal/graphics/header-starfield.rune"
+
 @Optimizer
 dynamic_xhr = on
 pre_load = false
@@ -27,4 +30,4 @@ view:
         script src="/assets/syntax-highlight.js?v=11"
         script src="/assets/sandbox.js?v=15"
         script src="/assets/builtin-reference.js?v=8"
-        script src="/assets/starfield-veil.js?v=13"
+        script src="/assets/starfield-veil.js?v=14"

@@ -9,6 +9,9 @@ use std::collections::HashMap;
 /// A complete Rune-Web frontend definition.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RuneWebFrontend {
+    /// Compiled VectorMetal modules, keyed by their declared names.
+    #[serde(skip)]
+    pub vectormetal_modules: std::collections::BTreeMap<String, String>,
     /// Browser-safe datasource settings; native paths and secrets are excluded.
     #[serde(default)]
     pub data_sources: serde_json::Value,
@@ -257,6 +260,10 @@ pub struct PageDefinition {
 
     /// Optional client-only action to run after the initial render.
     pub on_mount: Option<String>,
+
+    /// Include the optional VectorMetal browser loader.
+    #[serde(default)]
+    pub vectormetal: bool,
 
     #[serde(default)]
     pub static_mesh: Option<StaticMeshDefinition>,

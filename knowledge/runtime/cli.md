@@ -14,6 +14,29 @@ Common entrypoints include:
 - `vectrune <script.rune> --merge-with <spec>`
 - `vectrune --ai <prompt>`
 
+## Local web previews
+
+`vectrune SOURCE -o web` starts a server until Ctrl-C. Rune-Web and
+Rune-Mobile-Web sources use their normal application server. A VectorMetal
+graphics source is compiled and displayed in a full-window canvas, with an
+error message if WebGPU is unavailable. For example:
+
+```sh
+vectrune examples/vectormetal/graphics/header-starfield.rune -o web
+```
+
+Open `http://127.0.0.1:3000/`. Other Rune documents and JSON, XML, or YAML
+inputs (selected with `-i json`, `-i xml`, or `-i yaml`) are shown as a
+readable, escaped document; `?format=json`, `?format=xml`,
+and `?format=yaml` return the same converted document as the corresponding CLI
+output. VectorMetal previews also support these query formats. Unknown formats
+return HTTP 400. This viewer exposes the document contents, including any
+secrets in it: use `--host`/`--bind` to expose it beyond localhost only when
+that is intended. `--port` changes the port and `--watch` reloads changed
+sources in watched directories. Rune-Web retains its normal host and port
+configuration. The `.vect` and `.vectrune` prototype script formats do not
+support this document output mode.
+
 ## Rune-Web and game HTML exports
 
 `-o html` embeds the browser runtime in the HTML by default. Pair
@@ -21,6 +44,9 @@ Common entrypoints include:
 content-hashed runtime file and reference it from each exported page. See the
 [Rune-Web guide](../language/rune-web-guide.md#share-the-runtime-across-html-exports)
 for a runnable example and subpath hosting instructions.
+Rune-Web `@VectorMetal/name` sources are compiled at server startup or HTML
+export. Their generated modules are embedded by default, or written as
+content-hashed assets alongside the shared runtime when these flags are set.
 
 Sprite2D, Pixel, Pixel 3D, and ASCII Animator exports use the same flags. For example,
 `vectrune examples/games/evergreen/evergreen.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/evergreen.html`
@@ -50,6 +76,11 @@ Documents with `@Window` select the experimental GPU graphics profile:
 --target macos --arch arm64 -o starfield`. Graphics builds require Cargo and the
 selected Rust target/platform SDK, not `--cc`; `check` validates their
 declarations and WGSL without a GPU. See [GPU graphics](vectormetal-graphics.md).
+`vectrune vectormetal web app.rune -o app.js` validates a graphics document and
+exports a standalone WebGPU ES module. It requires a WebGPU-capable browser
+and does not include a Canvas 2D fallback. `vectrune vectormetal web-loader
+-o loader.js` exports the optional declarative Rune-Web loader; the page supplies
+its own fallback element or module.
 
 Both build profiles report stages on stderr using the AI thinking spinner,
 including compilation/linking and (for graphics) waiting for the cache lock.

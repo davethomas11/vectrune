@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a REST API in Vectrune — Vectrune documentation</title><meta name="description" content="Create a declarative REST API with URL parameters, JSON validation, and generated Swagger documentation in one Rune file.">
+<link rel="canonical" href="https://vectrune.com/docs/getting-started/"><link rel="stylesheet" href="/assets/docs.css?v=1">
+<link rel="icon" href="/favicon.ico"><script defer src="/assets/docs-search.js?v=1"></script></head>
+<body data-search-index="/docs/search-index.json"><a class="skip-link" href="#docs-main">Skip to content</a>
+<header class="docs-header"><a class="docs-brand" href="/docs/">Vectrune <span>documentation</span></a><span class="alpha-label">Alpha reference</span><a class="site-link" href="/">Learning site ↗</a></header>
+<div class="docs-layout"><aside class="docs-sidebar"><form class="docs-search" role="search" action="/docs/">
+<label for="reference-search">Search the reference</label><div class="search-input-row"><input id="reference-search" name="q" type="search" autocomplete="off" placeholder="Function, section, or command…" aria-controls="search-results"><button type="submit" aria-label="Search">⌕</button></div>
+<label class="filter-label" for="reference-category">Topic</label><select id="reference-category" name="topic"><option value="">All topics</option><option value="language">Language and documents</option><option value="native">Native functions</option><option value="collections">Native collection methods</option><option value="declarations">Application declarations</option><option value="web">Rune-Web commands</option><option value="expressions">Frontend expressions</option><option value="host">Browser and host APIs</option><option value="games">Pixel and 3D configuration</option><option value="testing">Testing</option><option value="cli">Command-line interface</option><option value="environment">Runtime context and environment</option></select></form>
+<noscript><p>Search needs JavaScript. <a href="/docs/index/">Browse the A–Z index</a>.</p></noscript>
+<details class="docs-menu" open><summary>Contents</summary><nav aria-label="Documentation"><a class="sidebar-home" href="/docs/">Reference manual</a><a href="/docs/index/">A–Z dictionary</a><h2>Library reference</h2><a href="/docs/library/language/">Language and documents</a><a href="/docs/library/native/">Native functions</a><a href="/docs/library/collections/">Native collection methods</a><a href="/docs/library/declarations/">Application declarations</a><a href="/docs/library/web/">Rune-Web commands</a><a href="/docs/library/expressions/">Frontend expressions</a><a href="/docs/library/host/">Browser and host APIs</a><a href="/docs/library/games/">Pixel and 3D configuration</a><a href="/docs/library/testing/">Testing</a><a href="/docs/library/cli/">Command-line interface</a><a href="/docs/library/environment/">Runtime context and environment</a><h2>Guides</h2><a href="/docs/ascii-animator/">ASCII Animator and Ascii3D</a><a href="/docs/getting-started/">Quickstart</a><a href="/docs/rest/">HTTP routing</a><a href="/docs/rune-web/">Rune-Web frontend</a><a href="/docs/validation/">Validation</a><a href="/docs/openapi/">OpenAPI</a><a href="/docs/graphql/">GraphQL</a><a href="/docs/websockets/">WebSockets</a><a href="/docs/runtime/">Language map</a><a href="/docs/storage/">Database and event streams</a><h2>About this reference</h2><a href="/docs/coverage/">Coverage and implementation</a></nav></details></aside>
+<main id="docs-main" tabindex="-1"><section id="search-panel" hidden aria-label="Search results"><h1>Search results</h1><p id="search-status" role="status" aria-live="polite"></p><button id="clear-search" type="button">Clear search</button><ol id="search-results"></ol></section>
+<article id="reference-content"><div class="breadcrumbs"><a href="/docs/">Reference</a> / Build a REST API in Vectrune</div><h1>Build a REST API in Vectrune</h1><p class="lead">Create a declarative REST API with URL parameters, JSON validation, and generated Swagger documentation in one Rune file.</p><section id="1-install-and-verify"><h2>1. Install and verify</h2><p>On macOS or Linux with Homebrew, install the CLI and confirm it is available. Windows binaries and source installation are covered in the developer quickstart.</p><p>Releases that bundle offline manuals also install man vectrune for CLI commands and man vectrune-language for language/library details through Homebrew. These manuals match the packaged release; the website may describe newer features.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>brew install davethomas11/vectrune/vectrune
+vectrune --version</code></pre></div><p><a href="/developer/">Installation and developer setup</a></p></section><section id="2-save-this-as-app-rune"><h2>2. Save this as app.rune</h2><p>The service uses port 3000. Stop another service using that port, or change the port field and the URLs below.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Greeting API
+type = REST
+port = 3000
+swagger = true
+
+@Schema/Greeting
+name = string
+enthusiastic = bool
+
+@Route/GET /health
+description = Check that the API is running
+run:
+    respond 200 &quot;OK&quot;
+
+@Route/GET /greetings/{name}
+description = Read a name from the URL
+run:
+    result = { name: name }
+    respond 200 result
+
+@Route/POST /greetings
+description = Validate and echo a greeting
+expect = Greeting
+run:
+    parse-json
+    validate body #Greeting
+    respond 201 body
+</code></pre></div><p><a href="/assets/content/docs/app.rune" download>Download app.rune</a></p></section><section id="3-start-the-service"><h2>3. Start the service</h2><p>Run this in the folder containing app.rune. Leave it running and open a second terminal for requests. Stop the server with Ctrl+C when finished.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune app.rune</code></pre></div></section><section id="environment-configuration"><h2>Environment configuration</h2><p>Use --env-file dev.env to load a dotenv file before app parsing, or --env dev with an @Environment profile. An explicit file bypasses profile settings; file entries override the process environment. Never commit secrets, and do not place secrets in inline profile sections or exported documents.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune --env-file dev.env app.rune
+vectrune --env dev app.rune</code></pre></div></section><section id="4-send-requests"><h2>4. Send requests</h2><p>The health request returns HTTP 200 and OK. The name route returns HTTP 200 with a serialized object containing name = Ada. The POST returns HTTP 201 with the submitted object. The current REST responder serves these bodies as text, including serialized JSON; do not assume an application/json response header.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>curl -i http://127.0.0.1:3000/health
+curl -i http://127.0.0.1:3000/greetings/Ada
+curl -i http://127.0.0.1:3000/greetings -H &#x27;Content-Type: application/json&#x27; -d &#x27;{&quot;name&quot;:&quot;Ada&quot;,&quot;enthusiastic&quot;:true}&#x27;</code></pre></div></section><section id="5-try-invalid-input"><h2>5. Try invalid input</h2><p>This request omits enthusiastic. The server returns HTTP 400 with Missing field `enthusiastic`.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>curl -i http://127.0.0.1:3000/greetings -H &#x27;Content-Type: application/json&#x27; -d &#x27;{&quot;name&quot;:&quot;Ada&quot;}&#x27;</code></pre></div></section><section id="6-inspect-and-test"><h2>6. Inspect and test</h2><p>Open http://127.0.0.1:3000/swagger-ui in a browser. Download api.test.rune beside app.rune to run five request tests without starting a separate server.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune test api.test.rune --json</code></pre></div><p><a href="/assets/content/docs/api.test.rune" download>Download api.test.rune</a></p><p><a href="/docs/openapi/">Understand the generated API contract</a></p></section><section id="test-independent-apps-together"><h2>Test independent apps together</h2><p>A positional directory loads as a single project. Repeat --app with a directory or entry file for each independent app to keep its constants, routes, and test fixtures separate.</p><p>Use --list to see the app-qualified test names or --filter to match names within each suite. JSON output combines the results in one report.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune test --app examples/testing --app examples/language/objects/objects-api.test.rune --json</code></pre></div></section><section id="package-a-reusable-route"><h2>Package a reusable route</h2><p>Use deps init to create an importable route with a smoke test and a Rune-Web usage guide. Pass --mit-license with the copyright holder if you choose MIT.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune deps init my-addon
+cd my-addon
+vectrune test tests/smoke.test.rune
+vectrune docs/usage.rune -o html &gt; usage.html</code></pre></div><p><a href="/artifacts/authoring/">Publish an add-on</a></p></section></article>
+<footer class="docs-footer">Vectrune alpha reference · English · <a href="/docs/coverage/">Coverage and source information</a></footer></main></div></body></html>

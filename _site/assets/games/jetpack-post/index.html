@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jetpack Post — Sky Courier Express</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Jetpack Post — Sky Courier Express">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Jetpack Post — Sky Courier Express">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <style>
+.menu-controls span {
+  color: #c6c9de;
+  font-size: 11px;
+  flex-basis: 100%;
+}
+button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+button:hover {
+  background: #353d66;
+}
+.arcade-heading p {
+  color: #f4a27e;
+  font-size: 10px;
+  margin: 4px 0 0;
+}
+body {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  background: #131629;
+  margin: 0;
+  color: #f7efe2;
+}
+.primary {
+  color: #131629;
+  background: #ffd966;
+}
+* {
+  box-sizing: border-box;
+}
+.toolbar, .menu-controls {
+  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+}
+.instructions {
+  color: #c6c9de;
+  line-height: 1.6;
+  font-size: 11px;
+  margin-top: 8px;
+}
+.menu-controls {
+  margin-top: 8px;
+}
+.game-surface:fullscreen, .game-surface.rune-pixel-expanded {
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  align-items: center;
+  background: #090b17;
+}
+.tap-hint {
+  line-height: 1.5;
+  color: #f4c095;
+  border: 1px solid #4c4f73;
+  font-size: 11px;
+  padding: 8px 10px;
+  background: #1c213d;
+  margin: 0 0 10px;
+  border-radius: 4px;
+}
+.game-surface.rune-pixel-expanded {
+  z-index: 9999;
+  inset: 0;
+  position: fixed;
+}
+button {
+  border: 1px solid #6c7296;
+  cursor: pointer;
+  font-weight: bold;
+  padding: 10px;
+  color: #f7efe2;
+  border-radius: 4px;
+  background: #252b4a;
+  min-height: 44px;
+  font-size: 11px;
+  font-family: inherit;
+}
+.arcade {
+  margin: auto;
+  max-width: 1000px;
+  padding: 12px;
+}
+.game-surface {
+  background: #0c0f1f;
+  padding: 6px;
+  position: relative;
+  display: flex;
+  border-radius: 5px;
+  border: 1px solid #7f6c8a;
+  justify-content: center;
+}
+button:focus-visible, canvas:focus-visible {
+  outline: 3px solid #ffd966;
+  outline-offset: 3px;
+}
+.header-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+h1 {
+  margin: 0;
+  color: #ffd966;
+  letter-spacing: 1px;
+  font-size: 20px;
+}
+canvas {
+  image-rendering: pixelated;
+  display: block;
+  touch-action: none;
+  max-width: 100%;
+}
+.menu-controls[hidden] {
+  display: none;
+}
+.arcade-heading {
+  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.status, .save {
+  line-height: 1.5;
+  margin: 8px 0;
+  color: #ffd966;
+  font-size: 11px;
+}
+:root {
+  color-scheme: dark;
+}
+.toolbar button {
+  flex: 1;
+}
+</style>
+<link rel="icon" type="image/png" href="../../rune-logo-small.png">
+<link rel="license" href="../license.txt">
+<link rel="stylesheet" href="../../game-controls.css?v=2"></head>
+<body>
+    <div id="app"><main class="arcade"><header class="arcade-heading"><div><h1>JETPACK POST</h1><p>SKY COURIER EXPRESS</p></div><div class="header-actions"><button class="primary" data-pixel-start="true">Start route</button><button data-pixel-fullscreen="true">Fullscreen</button></div></header><div class="game-surface"><canvas aria-label="Jetpack Post. Hold Space, Up, W, mouse button, or tap and hold anywhere on screen to fire thrust." data-rune-pixel="true" tabindex="0"></canvas></div><p class="status" role="status" aria-live="polite" data-pixel-status="true">Hold thrust to fly and drop mail into glowing rooftop chutes.</p><p class="tap-hint">Tap and hold anywhere on the sky to fire your jetpack · Release to glide down</p><div class="toolbar"><button data-pixel-action="openStore">Shop · B</button><button data-pixel-action="openTitle">Title · T</button><button data-pixel-pause="true" aria-pressed="false">Pause</button><button data-pixel-mute="true" aria-pressed="false" aria-label="Mute game audio">Sound on</button><button data-pixel-fullscreen="true">Fullscreen</button><button data-pixel-start="true">Restart</button></div><nav class="menu-controls" data-pixel-menu="true" aria-label="Game menu"></nav><p class="save" role="status" data-pixel-save="true"></p><details class="instructions"><summary>Controls</summary><p>Hold Space / Up / W / left-click to fire jetpack thrust · Release to glide · B hangar shop · T title · P pause · M sound · F fullscreen. On a phone or tablet, tap and hold anywhere on the sky.</p></details></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":["arcade"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"header","classes":["arcade-heading"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":[],"id":null,"attrs":{},"events":{},"text":"{label}","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"SKY COURIER EXPRESS","for_each":null,"children":[]}}]}},{"Element":{"tag":"div","classes":["header-actions"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["primary"],"id":null,"attrs":{"data-pixel-start":"true"},"events":{},"text":"Start route","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Fullscreen","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"div","classes":["game-surface"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"canvas","classes":[],"id":null,"attrs":{"aria-label":"Jetpack Post. Hold Space, Up, W, mouse button, or tap and hold anywhere on screen to fire thrust.","data-rune-pixel":"true","tabindex":"0"},"events":{},"text":null,"for_each":null,"children":[]}}]}},{"Element":{"tag":"p","classes":["status"],"id":null,"attrs":{"role":"status","aria-live":"polite","data-pixel-status":"true"},"events":{},"text":"Hold thrust to fly and drop mail into glowing rooftop chutes.","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":["tap-hint"],"id":null,"attrs":{},"events":{},"text":"Tap and hold anywhere on the sky to fire your jetpack · Release to glide down","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["toolbar"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-action":"openStore"},"events":{},"text":"Shop · B","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-action":"openTitle"},"events":{},"text":"Title · T","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-pause":"true","aria-pressed":"false"},"events":{},"text":"Pause","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-mute":"true","aria-pressed":"false","aria-label":"Mute game audio"},"events":{},"text":"Sound on","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Fullscreen","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-start":"true"},"events":{},"text":"Restart","for_each":null,"children":[]}}]}},{"Element":{"tag":"nav","classes":["menu-controls"],"id":null,"attrs":{"data-pixel-menu":"true","aria-label":"Game menu"},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"p","classes":["save"],"id":null,"attrs":{"role":"status","data-pixel-save":"true"},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"details","classes":["instructions"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"summary","classes":[],"id":null,"attrs":{},"events":{},"text":"Controls","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Hold Space / Up / W / left-click to fire jetpack thrust · Release to glide · B hangar shop · T title · P pause · M sound · F fullscreen. On a phone or tablet, tap and hold anywhere on the sky.","for_each":null,"children":[]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {},
+  compiledActions: {},
+  i18nData: {},
+  stateJson: {"label":"JETPACK POST"},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"post_deliver":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.11,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.045],[493.8833012561241,0.045],[587.3295358348151,0.045],[783.9908719634985,0.11]]},"post_victory":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.14,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.07],[493.8833012561241,0.07],[587.3295358348151,0.07],[783.9908719634985,0.18]]},"menu_denied":{"wave":"square","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.05,"curve":"exponential","filter":null,"notes":[],"sequence":[[146.8323839587038,0.055],[130.8127826502993,0.085]]},"menu_buy":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.045],[659.2551138257398,0.045],[783.9908719634985,0.045],[1046.5022612023945,0.1]]},"post_hit":{"wave":"sawtooth","freq_start":280.0,"freq_end":70.0,"duration":0.11,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"menu_move":{"wave":"triangle","freq_start":660.0,"freq_end":880.0,"duration":0.035,"volume":0.045,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"post_gameover":{"wave":"square","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.09],[369.9944227116344,0.09],[293.6647679174076,0.12],[195.99771799087463,0.24]]},"menu_confirm":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.065,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.035],[659.2551138257398,0.055]]},"post_ring":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[659.2551138257398,0.04],[987.7666025122483,0.08]]},"post_thrust":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.065,"volume":0.06,"curve":"exponential","filter":{"filter_type":"lowpass","start_freq":1100.0,"end_freq":260.0},"notes":[],"sequence":[]}},
+  music: {"post_shop":{"music_type":"8bit","tempo":108.0,"time_signature":"4/4","bars":4,"loop_track":true,"volume":0.07,"lead":"A4:8 C5:8 F5:8 C5:8 D5:4 C5:4 | | G4:8 B4:8 D5:8 B4:8 C5:4 A4:4 | | F4:8 A4:8 C5:8 E5:8 D5:4 B4:4 | | C5:8 B4:8 A4:8 G4:8 F4:4 -:4","bass":"F2:4 C3:4 Bb2:4 F2:4 | | G2:4 D3:4 C2:4 G2:4 | | F2:4 C3:4 G2:4 D3:4 | | C2:4 G2:4 F2:4 -:4","drums":"kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 -:4","tracks":{}},"post_theme":{"music_type":"8bit","tempo":142.0,"time_signature":"4/4","bars":4,"loop_track":true,"volume":0.1,"lead":"F4:8 A4:8 C5:8 E5:8 F5:4 E5:8 C5:8 | | B4:8 C5:8 D5:8 B4:8 C5:4 G4:4 | | A4:8 C5:8 E5:8 G5:8 F5:4 D5:8 B4:8 | | C5:8 D5:8 E5:8 G5:8 F5:4 -:4","bass":"F2:8 F3:8 C2:8 C3:8 F2:8 F3:8 A2:8 A3:8 | | G2:8 G3:8 D2:8 D3:8 C2:8 C3:8 G2:8 G3:8 | | A2:8 A3:8 E2:8 E3:8 D2:8 D3:8 G2:8 G3:8 | | C2:8 C3:8 G2:8 C3:8 F2:4 -:4","drums":"[kick,hihat]:8 hihat:8 [snare,hihat]:8 hihat:8 kick:8 [kick,hihat]:8 snare:8 hihat:8 | | [kick,hihat]:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:8 hihat:8 | | [kick,hihat]:8 hihat:8 [snare,hihat]:8 hihat:8 kick:8 [kick,hihat]:8 snare:8 hihat:8 | | kick:8 snare:8 kick:8 snare:8 kick:4 -:4","tracks":{}},"post_title":{"music_type":"8bit","tempo":118.0,"time_signature":"4/4","bars":4,"loop_track":true,"volume":0.08,"lead":"C5:4 F5:8 E5:8 C5:4 A4:4 | | B4:8 C5:8 D5:4 C5:4 G4:4 | | A4:8 C5:8 F5:4 E5:8 D5:8 C5:4 | | G4:8 A4:8 B4:8 C5:8 F5:4 -:4","bass":"F2:4 C3:4 F2:4 C3:4 | | G2:4 D3:4 C2:4 G2:4 | | F2:4 C3:4 A2:4 E3:4 | | G2:4 C3:4 F2:4 -:4","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | | kick:4 snare:8 snare:8 kick:4 -:4","tracks":{}}},
+  partitions: {}
+});
+</script>
+    
+<script src="/assets/runtime/rune-pixel.1ad60149554ab38a4b827fdcaf0f6fa391d9736b16d20998438f68f81b2f5ed8.js"></script>
+<script>
+
+
+__RunePixelRuntime.configure({"animations":{},"background":1910344,"commands":{"KeyB":"openStore","KeyT":"openTitle"},"controls":{"commands":{"Enter":"host.start","F11":"host.fullscreen","KeyB":"openStore","KeyF":"host.fullscreen","KeyM":"host.mute","KeyP":"host.pause","KeyT":"openTitle"},"gamepad":{"Axis1-":"thrust","Button0":"thrust","Button12":"thrust","Button8":{"command":"host.start"},"Button9":{"command":"host.pause"}},"keys":{"ArrowUp":"thrust","KeyW":"thrust","Space":"thrust"},"mouse":{"Left":"thrust"},"name":"courier","touch":{"buttons":[{"anchor":"top-right","aria_label":"Pause game","command":"host.pause","hit_size":52.0,"icon":"pause","icon_size":26.0,"id":"pause","offset":[6.0,6.0]},{"anchor":"top-left","aria_label":"Toggle fullscreen","command":"host.fullscreen","hit_size":52.0,"icon":"fullscreen","icon_size":26.0,"id":"fullscreen","offset":[6.0,6.0]}],"opacity":0.45,"style":"compact","tap":{"hold":true,"input":"thrust"}},"version":1},"height":216,"hud":{"coins":"profile.coins","health":"health","level":"level","level_label":"ROUTE","max_health":100.0,"message":"route_label","score":"score","special":"perk_label","title":"JETPACK POST"},"keys":{"ArrowUp":"thrust","KeyW":"thrust","Space":"thrust"},"layers":["bg_clouds","chutes","rings","hazards","parcels","sparks","courier"],"menu":"menu","menuSounds":{"confirm":"menu_confirm","move":"menu_move"},"menuTheme":{"accent":"#7cd8ff","border":"#f4c063","button":"#334c78","button_text":"#fff6e5","card":"#25345c","footer":"#9eb2d4","note":"#ffb87a","panel":"#1a2442","stripe":"#60a8d8","style":"banner","subtitle":"#9be0ff","title":"#ffe08a","victory_effect":"clouds"},"overlays":{"gameover":"PACK DOWN","ready":"HOLD THRUST TO DELIVER MAIL","won":"ROUTE DELIVERED"},"persistence":{"key":"jetpack-post-v1","state":"profile"},"rects":[{"color":"#26325c","height":34,"width":384,"x":0,"y":22},{"color":"#3d4274","height":34,"width":384,"x":0,"y":56},{"color":"#6f4e7c","height":34,"width":384,"x":0,"y":90},{"color":"#b4656f","height":30,"width":384,"x":0,"y":124},{"color":"#e5966a","height":24,"width":384,"x":0,"y":154},{"color":"#f6c978","height":18,"width":384,"x":0,"y":178},{"color":"#ffe8a3","height":28,"width":28,"x":298,"y":114},{"color":"#fff6d1","height":20,"width":20,"x":302,"y":118},{"color":"#f4b97c","height":10,"width":68,"x":16,"y":176},{"color":"#f9d696","height":8,"width":42,"x":28,"y":170},{"color":"#f4b97c","height":10,"width":84,"x":134,"y":180},{"color":"#f9d696","height":8,"width":48,"x":152,"y":174},{"color":"#f4b97c","height":11,"width":96,"x":266,"y":175},{"color":"#f9d696","height":8,"width":56,"x":286,"y":169},{"color":"#23223b","height":20,"width":384,"x":0,"y":196},{"color":"#2f2e4f","height":8,"width":34,"x":18,"y":188},{"color":"#2f2e4f","height":6,"width":46,"x":108,"y":190},{"color":"#2f2e4f","height":9,"width":38,"x":224,"y":187},{"color":"#2f2e4f","height":7,"width":42,"x":324,"y":189}],"sprites":{"airship":{"colors":[null,1579564,14259771,16767334,13188684,10246699,2897236],"height":12,"origin":[0,0],"pixels":[0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,2,2,2,2,2,2,2,2,2,2,2,2,1,1,0,0,0,1,2,2,3,3,3,3,2,2,2,2,3,3,3,3,2,2,1,0,1,4,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,4,1,1,4,2,2,5,5,5,5,2,2,2,2,5,5,5,5,2,2,4,1,1,4,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,4,1,0,1,2,2,5,5,5,5,2,2,2,2,5,5,5,5,2,2,1,0,0,0,1,1,2,2,2,2,2,2,2,2,2,2,2,2,1,1,0,0,0,0,0,0,1,1,1,0,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,6,6,5,6,6,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,6,6,6,6,6,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0],"width":20},"brass/idle":{"colors":[null,1579564,14259771,16767334,6476520,16250088,10246699,13188684,2897236],"height":14,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,1,2,2,2,2,1,0,0,0,0,0,0,0,1,2,3,3,3,3,4,1,0,0,0,0,0,0,1,2,2,4,4,5,5,1,0,0,0,0,0,1,1,2,2,2,2,2,2,1,0,0,0,0,1,6,6,1,7,7,7,7,7,1,0,0,0,0,1,6,2,1,6,6,5,6,6,1,0,0,0,0,1,6,2,1,6,6,5,6,6,1,0,0,0,0,1,6,6,1,2,2,2,2,1,0,0,0,0,0,0,1,1,0,1,8,8,1,0,0,0,0,0,0,0,0,0,0,1,8,1,1,0,0,0,0,0,0,0,0,0,1,6,6,1,6,6,1,0,0,0,0,0,0,0,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":14},"brass/thrust":{"colors":[null,1579564,14259771,16767334,6476520,16250088,10246699,13188684,15889474,2897236],"height":14,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,1,2,2,2,2,1,0,0,0,0,0,0,0,1,2,3,3,3,3,4,1,0,0,0,0,0,0,1,2,2,4,4,5,5,1,0,0,0,0,0,1,1,2,2,2,2,2,2,1,0,0,0,0,1,6,6,1,7,7,7,7,7,1,0,0,0,0,1,6,2,1,6,6,5,6,6,1,0,0,0,0,1,6,2,1,6,6,5,6,6,1,0,0,0,0,1,6,6,1,2,2,2,2,1,0,0,0,0,0,1,8,3,0,1,9,9,1,0,0,0,0,0,0,8,3,3,0,1,9,1,1,0,0,0,0,0,0,0,8,3,1,6,6,1,6,6,1,0,0,0,0,0,8,0,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":14},"chute":{"colors":[null,11135096,16250088,1579564,4955747,14259771,10246699,13188684,2897236],"height":16,"origin":[0,0],"pixels":[0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,2,2,2,2,2,2,1,1,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,3,4,4,4,4,4,4,4,4,4,4,3,0,0,0,0,3,4,5,5,5,5,5,5,5,5,4,3,0,0,0,0,0,3,5,5,5,5,5,5,5,5,3,0,0,0,0,0,0,3,5,6,6,6,6,6,6,5,3,0,0,0,0,0,0,3,5,6,2,2,2,2,6,5,3,0,0,0,0,0,0,3,5,6,2,7,7,2,6,5,3,0,0,0,0,0,0,3,5,6,2,2,2,2,6,5,3,0,0,0,0,0,0,3,5,6,6,6,6,6,6,5,3,0,0,0,0,0,3,3,5,5,5,5,5,5,5,5,3,3,0,0,0,0,3,6,6,6,6,6,6,6,6,6,6,3,0,0,0,0,3,8,8,8,8,8,8,8,8,8,8,3,0,0,0,0,3,8,8,8,8,8,8,8,8,8,8,3,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,0,0],"width":16},"cloud":{"colors":[null,1579564,5662092,9214136,2897236,16767334],"height":12,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,1,1,2,2,2,2,2,2,1,1,0,0,0,0,0,0,0,1,2,2,3,3,3,3,2,2,2,2,1,1,0,0,0,0,1,2,2,3,3,2,2,2,2,3,3,2,2,2,1,0,0,1,4,4,2,2,2,2,2,2,2,2,2,2,2,2,4,1,0,1,4,4,4,2,2,4,4,4,4,2,2,4,4,4,4,1,0,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,5,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,5,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0],"width":18},"cloud_bg":{"colors":[null,16040085],"height":8,"origin":[0,0],"pixels":[0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":16},"comet/idle":{"colors":[null,1579564,9395640,6476520,16250088,3115176,2897236],"height":14,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,1,2,2,2,2,1,0,0,0,0,0,0,0,1,2,3,3,3,3,4,1,0,0,0,0,0,0,1,2,2,3,3,4,4,1,0,0,0,0,0,1,1,2,2,2,2,2,2,1,0,0,0,0,1,5,5,1,3,3,3,3,3,1,0,0,0,0,1,5,3,1,2,2,4,2,2,1,0,0,0,0,1,5,3,1,2,2,4,2,2,1,0,0,0,0,1,5,5,1,5,5,5,5,1,0,0,0,0,0,0,1,1,0,1,6,6,1,0,0,0,0,0,0,0,0,0,0,1,6,1,1,0,0,0,0,0,0,0,0,0,1,2,2,1,2,2,1,0,0,0,0,0,0,0,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":14},"comet/thrust":{"colors":[null,1579564,9395640,6476520,16250088,3115176,2897236,16767334],"height":14,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,1,2,2,2,2,1,0,0,0,0,0,0,0,1,2,3,3,3,3,4,1,0,0,0,0,0,0,1,2,2,3,3,4,4,1,0,0,0,0,0,1,1,2,2,2,2,2,2,1,0,0,0,0,1,5,5,1,3,3,3,3,3,1,0,0,0,0,1,5,3,1,2,2,4,2,2,1,0,0,0,0,1,5,3,1,2,2,4,2,2,1,0,0,0,0,1,5,5,1,5,5,5,5,1,0,0,0,0,0,1,3,4,0,1,6,6,1,0,0,0,0,0,3,3,4,7,0,1,6,1,1,0,0,0,0,0,0,3,4,7,1,2,2,1,2,2,1,0,0,0,0,0,3,0,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":14},"falcon/idle":{"colors":[null,1579564,13188684,16250088,16767334,6476520,9214136,2897236],"height":14,"origin":[0,0],"pixels":[0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,1,2,2,2,2,2,1,0,0,0,0,0,0,1,2,3,3,4,5,5,1,0,0,0,0,0,0,0,1,2,2,5,5,3,3,1,0,0,0,0,0,1,1,2,2,2,2,2,2,1,0,0,0,0,1,6,6,1,4,4,4,4,4,1,0,0,0,0,1,6,3,1,2,2,3,2,2,1,0,0,0,0,1,6,3,1,2,2,3,2,2,1,0,0,0,0,1,6,6,1,2,2,2,2,1,0,0,0,0,0,0,1,1,0,1,7,7,1,0,0,0,0,0,0,0,0,0,0,1,7,1,1,0,0,0,0,0,0,0,0,0,1,2,2,1,2,2,1,0,0,0,0,0,0,0,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":14},"falcon/thrust":{"colors":[null,1579564,13188684,16250088,16767334,6476520,9214136,15889474,2897236],"height":14,"origin":[0,0],"pixels":[0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,1,2,2,2,2,2,1,0,0,0,0,0,0,1,2,3,3,4,5,5,1,0,0,0,0,0,0,0,1,2,2,5,5,3,3,1,0,0,0,0,0,1,1,2,2,2,2,2,2,1,0,0,0,0,1,6,6,1,4,4,4,4,4,1,0,0,0,0,1,6,3,1,2,2,3,2,2,1,0,0,0,0,1,6,3,1,2,2,3,2,2,1,0,0,0,0,1,6,6,1,2,2,2,2,1,0,0,0,0,0,1,7,4,0,1,8,8,1,0,0,0,0,0,7,7,4,4,0,1,8,1,1,0,0,0,0,0,0,7,4,4,1,2,2,1,2,2,1,0,0,0,0,0,7,0,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":14},"mail":{"colors":[null,1579564,16250088,13188684],"height":6,"origin":[0,0],"pixels":[1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,1,1,2,1,3,3,1,2,1,1,2,2,1,1,2,2,1,1,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1],"width":8},"ring":{"colors":[null,1579564,16767334,14259771,16250088],"height":16,"origin":[0,0],"pixels":[0,0,0,0,1,1,1,1,0,0,0,0,0,0,1,1,2,2,2,2,1,0,0,0,0,1,3,2,4,4,4,4,2,1,0,0,0,1,3,2,1,0,0,1,2,3,1,0,1,3,2,1,0,0,0,0,1,2,3,1,1,3,2,1,0,0,0,0,1,2,3,1,1,3,2,1,0,0,0,0,1,2,3,1,1,3,2,1,0,0,0,0,1,2,3,1,1,3,2,1,0,0,0,0,1,2,3,1,1,3,2,1,0,0,0,0,1,2,3,1,1,3,2,1,0,0,0,0,1,2,3,1,1,3,2,1,0,0,0,0,1,2,3,1,0,1,3,2,1,0,0,1,2,3,1,0,0,1,3,3,2,2,2,2,3,3,1,0,0,0,1,1,3,3,3,3,1,1,0,0,0,0,0,0,1,1,1,1,0,0,0,0],"width":12},"spark":{"colors":[null,16767334,16250088,15889474],"height":6,"origin":[0,0],"pixels":[0,0,1,1,0,0,0,1,2,2,1,0,1,2,3,3,2,1,1,2,3,3,2,1,0,1,3,3,0,0,0,0,3,3,0,0],"width":6},"windmill":{"colors":[null,1579564,16250088,16767334,10246699,14259771,2897236],"height":20,"origin":[0,0],"pixels":[0,1,1,0,0,0,0,0,0,0,0,1,1,0,1,2,2,1,0,0,0,0,0,0,1,2,2,1,0,1,2,2,1,0,0,0,0,1,2,2,1,0,0,0,1,2,2,1,0,0,1,2,2,1,0,0,0,0,0,1,2,2,1,1,2,2,1,0,0,0,0,0,0,0,1,1,3,3,1,1,0,0,0,0,0,0,0,1,2,2,1,1,2,2,1,0,0,0,0,0,1,2,2,1,4,4,1,2,2,1,0,0,0,1,2,2,1,1,4,4,1,1,2,2,1,0,1,2,2,1,0,1,4,5,1,0,1,2,2,1,0,1,1,0,0,1,4,5,1,0,0,1,1,0,0,0,0,0,0,1,4,5,1,0,0,0,0,0,0,0,0,0,1,4,4,5,5,1,0,0,0,0,0,0,0,0,1,4,2,2,5,1,0,0,0,0,0,0,0,0,1,4,4,5,5,1,0,0,0,0,0,0,0,1,4,4,4,4,5,5,1,0,0,0,0,0,0,1,6,6,6,6,6,6,1,0,0,0,0,0,1,6,6,6,6,6,6,6,6,1,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"width":14}},"tickRate":30.0,"width":384});
+__RunePixelRuntime.boot({
+  pageTree: {"Comment":"pixel"},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"applySkinPerks":{"params":[],"steps":[{"Statement":"gravity = 0.28"},{"Statement":"thrust_accel = 0.62"},{"Statement":"shield = 0"},{"Statement":"perk_label = \"BALANCED PACK\""},{"Conditional":{"condition":"profile.skin == \"falcon\"","steps":[{"Statement":"gravity = 0.23"},{"Statement":"thrust_accel = 0.68"},{"Statement":"perk_label = \"SMOOTH LIFT\""}]}},{"Conditional":{"condition":"profile.skin == \"comet\"","steps":[{"Statement":"gravity = 0.24"},{"Statement":"thrust_accel = 0.66"},{"Statement":"shield = 1"},{"Statement":"perk_label = \"SHIELD READY\""}]}}]},"confirmLevelReset":{"params":[],"steps":[{"Statement":"stop when status != \"reset\""},{"Statement":"profile.level = 1"},{"Statement":"call openTitle"}]},"tick":{"params":["input"],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"clock += 1"},{"Statement":"invuln = max(0, invuln - 1)"},{"Statement":"route_seed = profile.seed + level * 997 + clock * 13"},{"Conditional":{"condition":"input.thrust == true","steps":[{"Statement":"vy = max(-3.8, vy - thrust_accel)"},{"Statement":"courier.sprite = profile.skin + \"/thrust\""},{"Conditional":{"condition":"clock % 3 == 0 && sparks.length < 24","steps":[{"Statement":"sparks.push( { \"x\": courier.x + 2, \"y\": courier.y + 22, \"sprite\": \"spark\", \"scale\": 1, \"vx\": -1.4, \"vy\": 1.1, \"life\": 10 } )"}]}},{"Conditional":{"condition":"clock % 6 == 0","steps":[{"Statement":"sound.play(\"post_thrust\")"}]}}],"else_steps":[{"Statement":"vy = min(3.8, vy + gravity)"},{"Statement":"courier.sprite = profile.skin + \"/idle\""}]}},{"Statement":"courier.y = clamp(courier.y + vy, 24, 174)"},{"Conditional":{"condition":"courier.y <= 24 || courier.y >= 174","steps":[{"Statement":"vy = 0"}]}},{"ForLoop":{"item_name":"puff","index_name":null,"collection":"bg_clouds","steps":[{"Statement":"puff.x -= 0.45"},{"Conditional":{"condition":"puff.x < -36","steps":[{"Statement":"puff.x = 396"}]}}]}},{"Statement":"# Periodic spawns for hazards, golden rings, and rooftop mail chutes."},{"Statement":"hazard_interval = max(46, 76 - difficulty * 3)"},{"Conditional":{"condition":"clock % hazard_interval == 0 && hazards.length < 8","steps":[{"Statement":"kind = pick([\"cloud\", \"windmill\", \"airship\"], route_seed)"},{"Conditional":{"condition":"kind == \"cloud\"","steps":[{"Statement":"hy = random(30, 88, route_seed + 5)"},{"Statement":"hazards.push( { \"x\": 396, \"y\": hy, \"sprite\": \"cloud\", \"scale\": 2, \"w\": 36, \"h\": 20, \"vx\": 0.3, \"damage\": 25 } )"}]}},{"Conditional":{"condition":"kind == \"windmill\"","steps":[{"Statement":"hazards.push( { \"x\": 396, \"y\": 148, \"sprite\": \"windmill\", \"scale\": 2, \"w\": 26, \"h\": 38, \"vx\": 0, \"damage\": 30 } )"}]}},{"Conditional":{"condition":"kind == \"airship\"","steps":[{"Statement":"ay = random(42, 128, route_seed + 11)"},{"Statement":"hazards.push( { \"x\": 396, \"y\": ay, \"sprite\": \"airship\", \"scale\": 2, \"w\": 40, \"h\": 22, \"vx\": 0.55, \"damage\": 30 } )"}]}}]}},{"Conditional":{"condition":"clock % 68 == 0 && rings.length < 6","steps":[{"Statement":"ry = random(38, 134, route_seed + 19)"},{"Statement":"rings.push({\"x\": 396, \"y\": ry, \"sprite\": \"ring\", \"scale\": 2, \"collected\": false})"}]}},{"Conditional":{"condition":"clock % 92 == 0 && chutes.length < 4","steps":[{"Statement":"chutes.push({\"x\": 396, \"y\": 164, \"sprite\": \"chute\", \"scale\": 2, \"delivered\": false})"}]}},{"Statement":"# Update rings and check collection."},{"ForLoop":{"item_name":"ring","index_name":null,"collection":"rings","steps":[{"Statement":"ring.x -= scroll_speed"},{"Conditional":{"condition":"ring.collected != true && courier.x + 24 > ring.x + 2 && courier.x + 4 < ring.x + 22 && courier.y + 24 > ring.y + 2 && courier.y + 4 < ring.y + 30","steps":[{"Statement":"ring.collected = true"},{"Statement":"score += 50"},{"Statement":"sound.play(\"post_ring\")"},{"Statement":"sparks.push( { \"x\": ring.x + 8, \"y\": ring.y + 10, \"sprite\": \"spark\", \"scale\": 2, \"vx\": 0, \"vy\": -0.6, \"life\": 14 } )"}]}}]}},{"Statement":"rings = rings.filter(r => r.collected != true && r.x > -32)"},{"Statement":"# Update rooftop mail chutes and check delivery."},{"ForLoop":{"item_name":"chute","index_name":null,"collection":"chutes","steps":[{"Statement":"chute.x -= scroll_speed"},{"Conditional":{"condition":"chute.delivered != true && courier.x + 24 > chute.x && courier.x + 2 < chute.x + 32 && courier.y + 26 > chute.y - 16 && courier.y < chute.y + 32","steps":[{"Statement":"chute.delivered = true"},{"Statement":"delivered += 1"},{"Statement":"score += 100"},{"Statement":"route_label = \"MAIL \" + delivered + \"/\" + target"},{"Statement":"sound.play(\"post_deliver\")"},{"Statement":"parcels.push( { \"x\": chute.x + 10, \"y\": courier.y + 18, \"sprite\": \"mail\", \"scale\": 2, \"vy\": 1.6, \"life\": 16 } )"},{"Statement":"sparks.push( { \"x\": chute.x + 10, \"y\": chute.y - 4, \"sprite\": \"spark\", \"scale\": 2, \"vx\": 0, \"vy\": -0.8, \"life\": 16 } )"}]}}]}},{"Statement":"chutes = chutes.filter(c => c.x > -40)"},{"Conditional":{"condition":"delivered >= target","steps":[{"Statement":"call completeRoute"},{"Statement":"stop"}]}},{"Statement":"# Update hazards and check collisions."},{"ForLoop":{"item_name":"hazard","index_name":null,"collection":"hazards","steps":[{"Statement":"hazard.x -= scroll_speed + hazard.vx"},{"Conditional":{"condition":"invuln == 0 && courier.x + 22 > hazard.x + 4 && courier.x + 6 < hazard.x + hazard.w - 4 && courier.y + 22 > hazard.y + 4 && courier.y + 6 < hazard.y + hazard.h - 4","steps":[{"Conditional":{"condition":"shield > 0","steps":[{"Statement":"shield -= 1"},{"Statement":"invuln = 30"},{"Statement":"perk_label = \"SHIELD SPENT\""},{"Statement":"sound.play(\"post_hit\")"},{"Statement":"sparks.push( { \"x\": courier.x + 10, \"y\": courier.y + 8, \"sprite\": \"spark\", \"scale\": 2, \"vx\": -0.5, \"vy\": -0.5, \"life\": 14 } )"}],"else_steps":[{"Statement":"health = max(0, health - hazard.damage)"},{"Statement":"invuln = 28"},{"Statement":"sound.play(\"post_hit\")"},{"Statement":"sparks.push( { \"x\": courier.x + 10, \"y\": courier.y + 8, \"sprite\": \"spark\", \"scale\": 2, \"vx\": -0.5, \"vy\": -0.5, \"life\": 14 } )"}]}}]}}]}},{"Statement":"hazards = hazards.filter(h => h.x > -56)"},{"ForLoop":{"item_name":"parcel","index_name":null,"collection":"parcels","steps":[{"Statement":"parcel.x -= scroll_speed * 0.5"},{"Statement":"parcel.y += parcel.vy"},{"Statement":"parcel.life -= 1"}]}},{"Statement":"parcels = parcels.filter(p => p.life > 0)"},{"ForLoop":{"item_name":"spark","index_name":null,"collection":"sparks","steps":[{"Statement":"spark.x += spark.vx"},{"Statement":"spark.y += spark.vy"},{"Statement":"spark.life -= 1"}]}},{"Statement":"sparks = sparks.filter(s => s.life > 0)"},{"Conditional":{"condition":"health <= 0","steps":[{"Statement":"status = \"gameover\""},{"Statement":"music.stop"},{"Statement":"sound.play(\"post_gameover\")"},{"Statement":"menu = { \"title\": \"PACK DOWN\", \"subtitle\": \"COINS SAFE - FLY THIS ROUTE AGAIN\", \"note\": \"DODGE STORMS AND DROP INTO ROOFTOP CHUTES\", \"buttons\": [ {\"label\": \"RETRY ROUTE \" + level, \"action\": \"start\"}, {\"label\": \"HANGAR SHOP\", \"action\": \"openStore\"}, {\"label\": \"TITLE SCREEN\", \"action\": \"openTitle\"} ] }"}]}}]},"openTitle":{"params":[],"steps":[{"Statement":"music.stop"},{"Statement":"music.play \"post_title\""},{"Statement":"status = \"ready\""},{"Statement":"level = profile.level"},{"Statement":"target = 4 + min(6, level)"},{"Statement":"delivered = 0"},{"Statement":"route_label = \"MAIL 0/\" + target"},{"Statement":"call applySkinPerks"},{"Statement":"courier.sprite = profile.skin + \"/idle\""},{"Statement":"menu = { \"title\": \"JETPACK POST\", \"subtitle\": \"SKY COURIER EXPRESS\", \"note\": \"HOLD THRUST TO FLY - DROP INTO GLOWING CHUTES\", \"buttons\": [ {\"label\": \"PLAY ROUTE \" + profile.level, \"action\": \"start\"}, {\"label\": \"HANGAR SHOP\", \"action\": \"openStore\"}, {\"label\": \"RESET TO ROUTE 1\", \"action\": \"requestLevelReset\"} ] }"}]},"requestLevelReset":{"params":[],"steps":[{"Statement":"stop when status != \"ready\""},{"Statement":"status = \"reset\""},{"Statement":"menu = { \"title\": \"RESET TO ROUTE 1\", \"subtitle\": \"COINS AND PACKS WILL BE KEPT\", \"note\": \"ONLY YOUR ROUTE PROGRESS WILL RESET\", \"buttons\": [ {\"label\": \"CANCEL\", \"action\": \"openTitle\"}, {\"label\": \"RESET TO ROUTE 1\", \"action\": \"confirmLevelReset\"} ] }"}]},"spawnInitialRoute":{"params":[],"steps":[{"Statement":"hazards = [ { \"x\": 230, \"y\": 54, \"sprite\": \"cloud\", \"scale\": 2, \"w\": 36, \"h\": 20, \"vx\": 0.25, \"damage\": 25 }, { \"x\": 360, \"y\": 148, \"sprite\": \"windmill\", \"scale\": 2, \"w\": 26, \"h\": 38, \"vx\": 0, \"damage\": 30 } ]"},{"Statement":"rings = [ {\"x\": 190, \"y\": 96, \"sprite\": \"ring\", \"scale\": 2, \"collected\": false}, {\"x\": 310, \"y\": 68, \"sprite\": \"ring\", \"scale\": 2, \"collected\": false} ]"},{"Statement":"chutes = [{\"x\": 290, \"y\": 164, \"sprite\": \"chute\", \"scale\": 2, \"delivered\": false}]"}]},"completeRoute":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"stop when delivered < target"},{"Statement":"status = \"won\""},{"Statement":"reward = 45 + level * 15 + (score - score % 20) / 20"},{"Statement":"profile.coins = min(999999, profile.coins + reward)"},{"Statement":"profile.best_score = max(profile.best_score, score)"},{"Statement":"profile.level = min(9999, level + 1)"},{"Statement":"music.stop"},{"Statement":"sound.play(\"post_victory\")"},{"Statement":"menu = { \"title\": \"ROUTE DELIVERED\", \"subtitle\": \"EARNED \" + reward + \" COINS - TOTAL \" + profile.coins, \"note\": \"NEXT ROUTE \" + profile.level + \" READY FOR LAUNCH\", \"buttons\": [ {\"label\": \"NEXT ROUTE \" + profile.level, \"action\": \"start\"}, {\"label\": \"HANGAR SHOP\", \"action\": \"openStore\"}, {\"label\": \"TITLE SCREEN\", \"action\": \"openTitle\"} ] }"}]},"start":{"params":[],"steps":[{"Statement":"music.stop"},{"Statement":"reset courier"},{"Statement":"level = profile.level"},{"Statement":"difficulty = min(level, 10)"},{"Statement":"target = 4 + min(6, level)"},{"Statement":"scroll_speed = 1.9 + difficulty * 0.14"},{"Statement":"call applySkinPerks"},{"Statement":"courier.sprite = profile.skin + \"/idle\""},{"Statement":"score = 0"},{"Statement":"reward = 0"},{"Statement":"health = 100"},{"Statement":"delivered = 0"},{"Statement":"clock = 0"},{"Statement":"invuln = 0"},{"Statement":"vy = 0"},{"Statement":"parcels = []"},{"Statement":"sparks = []"},{"Statement":"route_label = \"MAIL 0/\" + target"},{"Statement":"call spawnInitialRoute"},{"Statement":"menu = null"},{"Statement":"status = \"playing\""},{"Statement":"music.play \"post_theme\""},{"Statement":"sound.play(\"post_thrust\")"}]},"initialize":{"params":[],"steps":[{"Statement":"profile.coins = clamp(profile.coins, 0, 999999)"},{"Statement":"profile.level = clamp(profile.level, 1, 9999)"},{"Statement":"profile.best_score = clamp(profile.best_score, 0, 99999999)"},{"Statement":"profile.seed = clamp(profile.seed, 0, 2147483647)"},{"Conditional":{"condition":"profile.seed <= 0","steps":[{"Statement":"profile.seed = random(1, 1000000000)"}]}},{"Statement":"valid_owned = [\"brass\"]"},{"ForLoop":{"item_name":"skin","index_name":null,"collection":"skins","steps":[{"Statement":"is_owned = profile.owned.any(id => id == skin.id)"},{"Conditional":{"condition":"skin.id != \"brass\" && is_owned == true","steps":[{"Statement":"valid_owned.push(skin.id)"}]}}]}},{"Statement":"profile.owned = valid_owned"},{"Conditional":{"condition":"!profile.owned.any(id => id == profile.skin)","steps":[{"Statement":"profile.skin = \"brass\""}]}},{"Statement":"call openTitle"}]},"chooseSkin":{"params":["id"],"steps":[{"Statement":"stop when status != \"store\""},{"Statement":"valid_skin = skins.any(s => s.id == id)"},{"Statement":"stop when valid_skin != true"},{"Statement":"selected_skin = skins.find(s => s.id == id)"},{"Statement":"owned = profile.owned.any(s => s == id)"},{"Conditional":{"condition":"!owned","steps":[{"Conditional":{"condition":"profile.coins < selected_skin.cost","steps":[{"Statement":"sound.play(\"menu_denied\")"},{"Statement":"menu.note = \"MORE COINS NEEDED - COMPLETE A ROUTE TO EARN\""},{"Statement":"stop"}]}},{"Statement":"profile.coins -= selected_skin.cost"},{"Statement":"profile.owned.push(id)"},{"Statement":"sound.play(\"menu_buy\")"}]}},{"Statement":"profile.skin = id"},{"Statement":"courier.sprite = id + \"/idle\""},{"Statement":"call applySkinPerks"},{"Statement":"call renderStore"}]},"renderStore":{"params":[],"steps":[{"Statement":"menu = { \"id\": \"store-0\", \"title\": \"HANGAR SHOP\", \"subtitle\": \"COINS \" + profile.coins + \" - CHOOSE YOUR JETPACK\", \"cards\": [], \"note\": \"SELECT A PACK TO BUY OR EQUIP\", \"buttons\": [{\"label\": \"BACK TO TITLE\", \"action\": \"openTitle\"}] }"},{"ForLoop":{"item_name":"skin","index_name":null,"collection":"skins","steps":[{"Statement":"owned = profile.owned.any(id => id == skin.id)"},{"Statement":"detail = owned ? \"OWNED - EQUIP\" : skin.cost + \" COINS - BUY\""},{"Conditional":{"condition":"profile.skin == skin.id","steps":[{"Statement":"detail = \"EQUIPPED\""}]}},{"Statement":"menu.cards.push( { \"name\": skin.name, \"sprite\": skin.id + \"/idle\", \"detail\": detail, \"caption\": skin.perk, \"action\": \"chooseSkin\", \"args\": [skin.id] } )"}]}}]},"openStore":{"params":[],"steps":[{"Statement":"music.stop"},{"Statement":"music.play \"post_shop\""},{"Statement":"status = \"store\""},{"Statement":"call renderStore"}]}},
+  compiledActions: {"applySkinPerks":function(S,L,R){S.gravity=0.28;
+S.thrust_accel=0.62;
+S.shield=0;
+S.perk_label="BALANCED PACK";
+if(R.eq(S.profile?.skin,"falcon")){S.gravity=0.23;
+S.thrust_accel=0.68;
+S.perk_label="SMOOTH LIFT";
+}
+if(R.eq(S.profile?.skin,"comet")){S.gravity=0.24;
+S.thrust_accel=0.66;
+S.shield=1;
+S.perk_label="SHIELD READY";
+}
+R.v();},
+"completeRoute":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+if(((S.delivered)<(S.target)))return;
+S.status="won";
+S.reward=((((45)+(((S.level)*(15)))))+((((((S.score)-(((S.score)%(20))))))/(20))));
+S.profile.coins=R.f.min(999999,((S.profile?.coins)+(S.reward)));
+S.profile.best_score=R.f.max(S.profile?.best_score,S.score);
+S.profile.level=R.f.min(9999,((S.level)+(1)));
+R.mStop();
+R.sPlay("post_victory");
+S.menu={"title":"ROUTE DELIVERED","subtitle":(((((("EARNED ")+(S.reward)))+(" COINS - TOTAL ")))+(S.profile?.coins)),"note":(((("NEXT ROUTE ")+(S.profile?.level)))+(" READY FOR LAUNCH")),"buttons":[{"label":(("NEXT ROUTE ")+(S.profile?.level)),"action":"start"},{"label":"HANGAR SHOP","action":"openStore"},{"label":"TITLE SCREEN","action":"openTitle"}]};
+R.v();},
+"confirmLevelReset":function(S,L,R){if((!R.eq(S.status,"reset")))return;
+S.profile.level=1;
+R.call("openTitle",[]);
+R.v();},
+"openStore":function(S,L,R){R.mStop();
+R.mPlay("post_shop");
+S.status="store";
+R.call("renderStore",[]);
+R.v();},
+"openTitle":function(S,L,R){R.mStop();
+R.mPlay("post_title");
+S.status="ready";
+S.level=S.profile?.level;
+S.target=((4)+(R.f.min(6,S.level)));
+S.delivered=0;
+S.route_label=(("MAIL 0/")+(S.target));
+R.call("applySkinPerks",[]);
+S.courier.sprite=((S.profile?.skin)+("/idle"));
+S.menu={"title":"JETPACK POST","subtitle":"SKY COURIER EXPRESS","note":"HOLD THRUST TO FLY - DROP INTO GLOWING CHUTES","buttons":[{"label":(("PLAY ROUTE ")+(S.profile?.level)),"action":"start"},{"label":"HANGAR SHOP","action":"openStore"},{"label":"RESET TO ROUTE 1","action":"requestLevelReset"}]};
+R.v();},
+"requestLevelReset":function(S,L,R){if((!R.eq(S.status,"ready")))return;
+S.status="reset";
+S.menu={"title":"RESET TO ROUTE 1","subtitle":"COINS AND PACKS WILL BE KEPT","note":"ONLY YOUR ROUTE PROGRESS WILL RESET","buttons":[{"label":"CANCEL","action":"openTitle"},{"label":"RESET TO ROUTE 1","action":"confirmLevelReset"}]};
+R.v();},
+"spawnInitialRoute":function(S,L,R){S.hazards=[{"x":230,"y":54,"sprite":"cloud","scale":2,"w":36,"h":20,"vx":0.25,"damage":25},{"x":360,"y":148,"sprite":"windmill","scale":2,"w":26,"h":38,"vx":0,"damage":30}];
+S.rings=[{"x":190,"y":96,"sprite":"ring","scale":2,"collected":false},{"x":310,"y":68,"sprite":"ring","scale":2,"collected":false}];
+S.chutes=[{"x":290,"y":164,"sprite":"chute","scale":2,"delivered":false}];
+R.v();}},
+  i18nData: {},
+  stateJson: {"bg_clouds":[{"scale":2,"sprite":"cloud_bg","x":40,"y":46},{"scale":2,"sprite":"cloud_bg","x":180,"y":72},{"scale":2,"sprite":"cloud_bg","x":310,"y":54}],"chutes":[],"clock":0,"courier":{"flip":false,"scale":2,"sprite":"brass/idle","x":58,"y":96},"delivered":0,"difficulty":1,"gravity":0.28,"hazards":[],"health":100,"invuln":0,"level":1,"menu":null,"parcels":[],"perk_label":"BALANCED PACK","profile":{"best_score":0,"coins":0,"level":1,"owned":["brass"],"seed":0,"skin":"brass"},"reward":0,"rings":[],"route_label":"MAIL 0/5","score":0,"scroll_speed":2,"shield":0,"skins":[{"cost":0,"id":"brass","name":"BRASS","perk":"BALANCED PACK"},{"cost":100,"id":"falcon","name":"FALCON","perk":"SMOOTH LIFT"},{"cost":220,"id":"comet","name":"COMET","perk":"AERO SHIELD"}],"sparks":[],"status":"ready","target":5,"thrust_accel":0.62,"vy":0},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"post_ring":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[659.2551138257398,0.04],[987.7666025122483,0.08]]},"post_thrust":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.065,"volume":0.06,"curve":"exponential","filter":{"filter_type":"lowpass","start_freq":1100.0,"end_freq":260.0},"notes":[],"sequence":[]},"menu_buy":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.045],[659.2551138257398,0.045],[783.9908719634985,0.045],[1046.5022612023945,0.1]]},"post_gameover":{"wave":"square","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.09],[369.9944227116344,0.09],[293.6647679174076,0.12],[195.99771799087463,0.24]]},"menu_denied":{"wave":"square","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.05,"curve":"exponential","filter":null,"notes":[],"sequence":[[146.8323839587038,0.055],[130.8127826502993,0.085]]},"post_victory":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.14,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.07],[493.8833012561241,0.07],[587.3295358348151,0.07],[783.9908719634985,0.18]]},"post_hit":{"wave":"sawtooth","freq_start":280.0,"freq_end":70.0,"duration":0.11,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"menu_move":{"wave":"triangle","freq_start":660.0,"freq_end":880.0,"duration":0.035,"volume":0.045,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"menu_confirm":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.065,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.035],[659.2551138257398,0.055]]},"post_deliver":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.11,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.045],[493.8833012561241,0.045],[587.3295358348151,0.045],[783.9908719634985,0.11]]}},
+  music: {"post_shop":{"music_type":"8bit","tempo":108.0,"time_signature":"4/4","bars":4,"loop_track":true,"volume":0.07,"lead":"A4:8 C5:8 F5:8 C5:8 D5:4 C5:4 | | G4:8 B4:8 D5:8 B4:8 C5:4 A4:4 | | F4:8 A4:8 C5:8 E5:8 D5:4 B4:4 | | C5:8 B4:8 A4:8 G4:8 F4:4 -:4","bass":"F2:4 C3:4 Bb2:4 F2:4 | | G2:4 D3:4 C2:4 G2:4 | | F2:4 C3:4 G2:4 D3:4 | | C2:4 G2:4 F2:4 -:4","drums":"kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 -:4","tracks":{}},"post_theme":{"music_type":"8bit","tempo":142.0,"time_signature":"4/4","bars":4,"loop_track":true,"volume":0.1,"lead":"F4:8 A4:8 C5:8 E5:8 F5:4 E5:8 C5:8 | | B4:8 C5:8 D5:8 B4:8 C5:4 G4:4 | | A4:8 C5:8 E5:8 G5:8 F5:4 D5:8 B4:8 | | C5:8 D5:8 E5:8 G5:8 F5:4 -:4","bass":"F2:8 F3:8 C2:8 C3:8 F2:8 F3:8 A2:8 A3:8 | | G2:8 G3:8 D2:8 D3:8 C2:8 C3:8 G2:8 G3:8 | | A2:8 A3:8 E2:8 E3:8 D2:8 D3:8 G2:8 G3:8 | | C2:8 C3:8 G2:8 C3:8 F2:4 -:4","drums":"[kick,hihat]:8 hihat:8 [snare,hihat]:8 hihat:8 kick:8 [kick,hihat]:8 snare:8 hihat:8 | | [kick,hihat]:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:8 hihat:8 | | [kick,hihat]:8 hihat:8 [snare,hihat]:8 hihat:8 kick:8 [kick,hihat]:8 snare:8 hihat:8 | | kick:8 snare:8 kick:8 snare:8 kick:4 -:4","tracks":{}},"post_title":{"music_type":"8bit","tempo":118.0,"time_signature":"4/4","bars":4,"loop_track":true,"volume":0.08,"lead":"C5:4 F5:8 E5:8 C5:4 A4:4 | | B4:8 C5:8 D5:4 C5:4 G4:4 | | A4:8 C5:8 F5:4 E5:8 D5:8 C5:4 | | G4:8 A4:8 B4:8 C5:8 F5:4 -:4","bass":"F2:4 C3:4 F2:4 C3:4 | | G2:4 D3:4 C2:4 G2:4 | | F2:4 C3:4 A2:4 E3:4 | | G2:4 C3:4 F2:4 -:4","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | | kick:4 hihat:4 snare:4 hihat:4 | | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | | kick:4 snare:8 snare:8 kick:4 -:4","tracks":{}}},
+  partitions: {}
+});
+</script></body>
+</html>

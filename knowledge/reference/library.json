@@ -94,16 +94,34 @@
       "category": "declarations",
       "name": "VectorMetal GPU graphics",
       "signature": "@App type = vectormetal; @Window; @Buffer/name; @Shader/name code:; @Pipeline/name; @Pass/frame run:",
-      "summary": "Build a standalone native GPU executable with declarative resources, compute/render pipelines and embedded WGSL shaders.",
-      "runtime": "Experimental native graphics host using wgpu and winit. Cargo, selected Rust target and platform SDK/linker required at build time; GPU driver required at runtime.",
-      "sources": ["src/cli/vectormetal_graphics.rs", "runtime/vectormetal-graphics/main.rs", "runtime/vectormetal-graphics/config.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/vectormetal/graphics/starfield.rune"],
-      "returns": "check validates declarations and WGSL without a GPU; build embeds the host, configuration and shaders into a native executable.",
+      "summary": "Build native GPU executables or WebGPU JavaScript modules with declarative resources, compute/render pipelines and embedded WGSL shaders.",
+      "runtime": "Experimental native wgpu/winit host or standalone browser WebGPU module. Native builds require Cargo and a platform SDK/linker; browser modules require WebGPU and a secure context.",
+      "sources": ["src/cli/vectormetal_graphics.rs", "runtime/vectormetal-graphics/main.rs", "runtime/vectormetal-graphics/web.js", "runtime/vectormetal-graphics/web-loader.js", "runtime/vectormetal-graphics/config.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/vectormetal/graphics/starfield.rune"],
+      "returns": "check validates declarations and WGSL without a GPU; build creates a native executable; web exports an ES module with mount(canvas, options).",
       "errors": "Unsupported declarations, shader errors, missing toolchains, invalid GPU pipelines and unavailable adapters are explicit errors.",
       "example": "vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield",
       "parameters": [],
       "aliases": [],
-      "notes": ["Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer and mouse state.", "The Metal host has native integration coverage. Vulkan/Linux and Intel GPU hardware still require platform validation; full HDR bloom is not implemented."],
+      "notes": ["Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
       "fields": []
+    },
+    {
+      "id": "rune-web-vectormetal",
+      "category": "declarations",
+      "name": "@VectorMetal",
+      "signature": "@VectorMetal/name; source = \"./scene.rune\"",
+      "summary": "Compile a named VectorMetal graphics source for a Rune-Web page.",
+      "runtime": "Native Rune-Web server startup and HTML export; browser execution requires WebGPU.",
+      "sources": ["src/apps/rune_web/mod.rs", "src/cli/vectormetal_graphics.rs", "examples/vectormetal/graphics/web-preview.rune", "knowledge/runtime/vectormetal-graphics.md"],
+      "returns": "Embeds a compiled JavaScript module and its loader, or publishes a content-addressed module with --runtime-dir and --runtime-url.",
+      "errors": "Missing sources, duplicate or invalid declarations and invalid graphics programs fail startup or export.",
+      "example": "@VectorMetal/stars\nsource = \"./starfield.rune\"\n@Page/home\nview:\n    div data-vectormetal-module=\"stars\":\n        canvas data-vectormetal-canvas=true",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["The source path is relative to the declaring file; data-vectormetal-module selects the declared name.", "The application supplies any fallback. The browser compiler cannot compile local sources; embedded modules use data URLs."],
+      "fields": [
+        {"name": "source", "type": "path", "default": "required", "description": "Path to a VectorMetal graphics Rune source relative to the declaring file."}
+      ]
     },
     {
       "id": "vectormetal",
@@ -302,6 +320,26 @@
       "notes": [
         "Give each marked input a stable, unique ID."
       ],
+      "fields": []
+    },
+    {
+      "id": "cli-web-preview",
+      "category": "cli",
+      "name": "Local web preview",
+      "signature": "vectrune SOURCE -o web [--host HOST] [--port PORT] [--watch]",
+      "summary": "Serve a Rune-Web app, VectorMetal graphics scene, or readable document locally.",
+      "runtime": "Native Vectrune CLI; WebGPU is required for VectorMetal graphics.",
+      "sources": ["src/main.rs", "src/cli/web.rs", "knowledge/runtime/cli.md", "tests/browser/web_output.py"],
+      "returns": "Starts a server until interrupted; non-Rune-Web document previews support ?format=json, xml, or yaml.",
+      "errors": "Invalid source, unsupported formats, unavailable ports, or invalid CLI combinations are reported.",
+      "example": "vectrune examples/vectormetal/graphics/header-starfield.rune -o web",
+      "parameters": [
+        {"name": "host", "description": "Viewer bind address; defaults to 127.0.0.1. Rune-Web uses its normal application configuration."},
+        {"name": "port", "description": "Override the listening port."},
+        {"name": "watch", "description": "Restart when files in watched directories change."}
+      ],
+      "aliases": [],
+      "notes": ["The viewer exposes complete document contents, including secrets; bind beyond localhost only intentionally.", "VectorMetal compilation supports graphics sources with @Window; console VectorMetal programs cannot be previewed as graphics.", ".vect and .vectrune prototype scripts do not support document output."],
       "fields": []
     },
     {
@@ -3955,6 +3993,12 @@
           "type": "action name",
           "default": "—",
           "description": "Existing action invoked once after initial browser rendering, never during server rendering or export."
+        },
+        {
+          "name": "vectormetal",
+          "type": "boolean",
+          "default": "false",
+          "description": "Embed the declarative VectorMetal browser loader; the app supplies compiled modules and optional fallback."
         },
         {
           "name": "static_mesh",

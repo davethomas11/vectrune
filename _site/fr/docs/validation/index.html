@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schema validation reference — Vectrune documentation</title><meta name="description" content="Validate JSON request bodies with Vectrune schemas, required scalar fields, and explicit HTTP 400 failures.">
+<link rel="canonical" href="https://vectrune.com/docs/validation/"><link rel="stylesheet" href="/assets/docs.css?v=1">
+<link rel="icon" href="/favicon.ico"><script defer src="/assets/docs-search.js?v=1"></script></head>
+<body data-search-index="/docs/search-index.json"><a class="skip-link" href="#docs-main">Skip to content</a>
+<header class="docs-header"><a class="docs-brand" href="/docs/">Vectrune <span>documentation</span></a><span class="alpha-label">Alpha reference</span><a class="site-link" href="/">Learning site ↗</a></header>
+<div class="docs-layout"><aside class="docs-sidebar"><form class="docs-search" role="search" action="/docs/">
+<label for="reference-search">Search the reference</label><div class="search-input-row"><input id="reference-search" name="q" type="search" autocomplete="off" placeholder="Function, section, or command…" aria-controls="search-results"><button type="submit" aria-label="Search">⌕</button></div>
+<label class="filter-label" for="reference-category">Topic</label><select id="reference-category" name="topic"><option value="">All topics</option><option value="language">Language and documents</option><option value="native">Native functions</option><option value="collections">Native collection methods</option><option value="declarations">Application declarations</option><option value="web">Rune-Web commands</option><option value="expressions">Frontend expressions</option><option value="host">Browser and host APIs</option><option value="games">Pixel and 3D configuration</option><option value="testing">Testing</option><option value="cli">Command-line interface</option><option value="environment">Runtime context and environment</option></select></form>
+<noscript><p>Search needs JavaScript. <a href="/docs/index/">Browse the A–Z index</a>.</p></noscript>
+<details class="docs-menu" open><summary>Contents</summary><nav aria-label="Documentation"><a class="sidebar-home" href="/docs/">Reference manual</a><a href="/docs/index/">A–Z dictionary</a><h2>Library reference</h2><a href="/docs/library/language/">Language and documents</a><a href="/docs/library/native/">Native functions</a><a href="/docs/library/collections/">Native collection methods</a><a href="/docs/library/declarations/">Application declarations</a><a href="/docs/library/web/">Rune-Web commands</a><a href="/docs/library/expressions/">Frontend expressions</a><a href="/docs/library/host/">Browser and host APIs</a><a href="/docs/library/games/">Pixel and 3D configuration</a><a href="/docs/library/testing/">Testing</a><a href="/docs/library/cli/">Command-line interface</a><a href="/docs/library/environment/">Runtime context and environment</a><h2>Guides</h2><a href="/docs/ascii-animator/">ASCII Animator and Ascii3D</a><a href="/docs/getting-started/">Quickstart</a><a href="/docs/rest/">HTTP routing</a><a href="/docs/rune-web/">Rune-Web frontend</a><a href="/docs/validation/">Validation</a><a href="/docs/openapi/">OpenAPI</a><a href="/docs/graphql/">GraphQL</a><a href="/docs/websockets/">WebSockets</a><a href="/docs/runtime/">Language map</a><a href="/docs/storage/">Database and event streams</a><h2>About this reference</h2><a href="/docs/coverage/">Coverage and implementation</a></nav></details></aside>
+<main id="docs-main" tabindex="-1"><section id="search-panel" hidden aria-label="Search results"><h1>Search results</h1><p id="search-status" role="status" aria-live="polite"></p><button id="clear-search" type="button">Clear search</button><ol id="search-results"></ol></section>
+<article id="reference-content"><div class="breadcrumbs"><a href="/docs/">Reference</a> / Schema validation reference</div><h1>Schema validation reference</h1><p class="lead">Validate JSON request bodies with Vectrune schemas, required scalar fields, and explicit HTTP 400 failures.</p><section id="declare-a-schema-and-validate-it"><h2>Declare a schema and validate it</h2><p>@Schema/Greeting declares name = string and enthusiastic = bool. Parse the request body, then call validate body #Greeting before using the input.</p><p>The expect = Greeting route metadata connects POST and PUT request bodies to the generated OpenAPI schema. Keep explicit validation: expect does not perform runtime validation.</p><p>Alternatively, verify body as Greeting into greeting parses the JSON string and validates it before writing greeting. Unlike scalar validate, verify also supports nested named schemas and arrays, such as [Sku]. See examples/api/verify_order.rune.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Greeting API
+type = REST
+port = 3000
+swagger = true
+
+@Schema/Greeting
+name = string
+enthusiastic = bool
+
+@Route/GET /health
+description = Check that the API is running
+run:
+    respond 200 &quot;OK&quot;
+
+@Route/GET /greetings/{name}
+description = Read a name from the URL
+run:
+    result = { name: name }
+    respond 200 result
+
+@Route/POST /greetings
+description = Validate and echo a greeting
+expect = Greeting
+run:
+    parse-json
+    validate body #Greeting
+    respond 201 body
+</code></pre></div></section><section id="supported-validation-behavior"><h2>Supported validation behavior</h2><ul><li>string accepts a JSON string.</li><li>number accepts a JSON number.</li><li>bool accepts a JSON boolean; use bool in the Rune schema, not boolean.</li><li>Every field declared in the schema is required.</li><li>Additional JSON properties are not rejected by this validator.</li><li>The legacy validate path does not implement nested schemas, optional fields, or array constraints. verify supports nested schemas and arrays, but not optional fields.</li></ul></section><section id="failure-responses"><h2>Failure responses</h2><p>Missing fields and type mismatches return HTTP 400 and stop execution. Examples include Missing field `name` and Field `enthusiastic` type mismatch. A missing schema or value returns Validation failed.</p><p>verify returns HTTP 400 for malformed JSON or invalid data. A separate parse-json step on malformed JSON returns a builtin error and HTTP 500.</p><p>When several fields are invalid, do not depend on which field error is returned first.</p></section><section id="exercise-valid-and-invalid-requests"><h2>Exercise valid and invalid requests</h2><p>The companion test file checks health, a URL parameter, valid JSON, a missing required field, and a scalar type mismatch.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+import &quot;app.rune&quot;
+
+@Test/Health
+run:
+    req = { method: &quot;GET&quot;, path: &quot;/health&quot; }
+    res = test-request req
+    assert res.status == 200
+    assert res.text == &quot;OK&quot;
+
+@Test/PathParameter
+run:
+    req = { method: &quot;GET&quot;, path: &quot;/greetings/Ada&quot; }
+    res = test-request req
+    assert res.status == 200
+    assert res.body.name == &quot;Ada&quot;
+
+@Test/ValidGreeting
+run:
+    req = { method: &quot;POST&quot;, path: &quot;/greetings&quot;, body: { name: &quot;Ada&quot;, enthusiastic: true } }
+    res = test-request req
+    assert res.status == 201
+    assert res.body.name == &quot;Ada&quot;
+    assert res.body.enthusiastic == true
+
+@Test/MissingField
+run:
+    req = { method: &quot;POST&quot;, path: &quot;/greetings&quot;, body: { name: &quot;Ada&quot; } }
+    res = test-request req
+    assert res.status == 400
+    assert res.text contains &quot;enthusiastic&quot;
+
+@Test/WrongType
+run:
+    req = { method: &quot;POST&quot;, path: &quot;/greetings&quot;, body: { name: &quot;Ada&quot;, enthusiastic: &quot;yes&quot; } }
+    res = test-request req
+    assert res.status == 400
+    assert res.text contains &quot;type mismatch&quot;
+</code></pre></div><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune test api.test.rune --json</code></pre></div></section></article>
+<footer class="docs-footer">Vectrune alpha reference · English · <a href="/docs/coverage/">Coverage and source information</a></footer></main></div></body></html>

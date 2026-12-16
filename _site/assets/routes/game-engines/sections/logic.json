@@ -1,0 +1,231 @@
+[
+  {
+    "ComponentScope": {
+      "props": {
+        "exercise": "{i18n.EngineSectionGuide.logic_exercise}",
+        "title": "@Logic",
+        "details": "{i18n.EngineSectionGuide.logic_details}",
+        "docs": "docs/library/declarations/#logic",
+        "source": "examples/games/space_invaders/parts/logic.rune",
+        "overview": "{i18n.EngineSectionGuide.logic_overview}",
+        "excerpt": "\"@Logic/invaders\\ntimer = tick 40ms\\n\\nkeys:\\n    ArrowLeft -> moveLeft\\n    ArrowRight -> moveRight\\n    Space -> fire\\n    KeyA -> moveLeft\\n    KeyD -> moveRight\\n\\nstate:\\n    player =  \\\"x\\\": 220, \\\"y\\\": 420 \\n    bullets = []\\n    alien_bullets = []\\n    particles = emitter  \\\"life\\\": 14, \\\"friction\\\": 0.92, \\\"size\\\": [3, 5] \\n    alien_dir = 1\\n    alien_speed = 3\\n    alien_count = 18\\n    move_dir = 0\\n    score = 0\\n    lives = 3\\n    status = \\\"ready\\\"\\n    game_message = \\\"VECTRAIDERS\\\"\\n\\n# …\\n\""
+      },
+      "body": {
+        "Element": {
+          "tag": "article",
+          "classes": [
+            "page",
+            "application-guide",
+            "engine-lessons"
+          ],
+          "id": null,
+          "attrs": {},
+          "events": {},
+          "text": null,
+          "for_each": null,
+          "children": [
+            {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card",
+                  "engine-lesson"
+                ],
+                "id": null,
+                "attrs": {},
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "ComponentScope": {
+                      "props": {
+                        "label": "{i18n.LearnPaths.engines_title}",
+                        "route": "game-engines"
+                      },
+                      "body": {
+                        "Element": {
+                          "tag": "a",
+                          "classes": [
+                            "content-link"
+                          ],
+                          "id": null,
+                          "attrs": {
+                            "data-route-link": "true",
+                            "href": "{i18n.Common.base_path}{route}/"
+                          },
+                          "events": {
+                            "click": "navigate('{route}')"
+                          },
+                          "text": "{label}",
+                          "for_each": null,
+                          "children": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h1",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{title}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [
+                        "lead"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{overview}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.EngineSectionGuide.excerpt%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "pre",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "code",
+                            "classes": [
+                              "code-block",
+                              "language-rune"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{excerpt}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{details}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.EngineLessons.exercise%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{exercise}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "learn-path-links"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "ComponentScope": {
+                            "props": {
+                              "docs": "{docs}"
+                            },
+                            "body": {
+                              "Element": {
+                                "tag": "a",
+                                "classes": [
+                                  "content-link"
+                                ],
+                                "id": null,
+                                "attrs": {
+                                  "href": "{i18n.Common.base_path}{docs}"
+                                },
+                                "events": {},
+                                "text": "%i18n.EngineSectionGuide.docs%",
+                                "for_each": null,
+                                "children": []
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "a",
+                            "classes": [
+                              "content-link"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "href": "https://github.com/davethomas11/vectrune/blob/main/{source}"
+                            },
+                            "events": {},
+                            "text": "%i18n.EngineSectionGuide.source%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+]

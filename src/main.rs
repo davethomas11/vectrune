@@ -124,9 +124,9 @@ fn cli_command() -> Command {
             Arg::new("output")
                 .short('o')
                 .long("output")
-                .help("Output format")
+                .help("Output format; web starts a local preview server")
                 .value_name("output_format")
-                .value_parser(["text", "json", "rune", "xml", "yaml", "curl", "html"]),
+                .value_parser(["text", "json", "rune", "xml", "yaml", "curl", "html", "web"]),
         )
         .arg(Arg::new("target").long("target").conflicts_with("output").value_parser(["web", "desktop"]).help("Pixel presentation host (default: web)"))
         .arg(Arg::new("desktop").long("desktop").requires("SCRIPT").conflicts_with_all(["target", "output", "watch", "secondary-app"]).action(clap::ArgAction::SetTrue).help("Render an ASCII Animator app with original GIF sprites in a window"))
@@ -633,6 +633,15 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         .get_one::<String>("path")
         .map(|s| s.as_str())
         .unwrap_or("/");
+    if output_format == Some("web") {
+        anyhow::ensure!(
+            calc_expr.is_none() && transform_spec.is_none() && merge_spec.is_none()
+                && filter_path.is_none()
+                && matches.get_one::<String>("chunks-dir").is_none()
+                && matches.get_one::<String>("partials-dir").is_none(),
+            "-o web cannot be combined with calculation, transformation, filtering, or export directories"
+        );
+    }
 
     if let Some(prompt) = ai_prompt {
         cli::handle_ai(prompt, model).await?;
@@ -734,6 +743,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
     loop {
         let mut doc: Option<RuneDocument> = None;
+        let mut web_source: Option<String> = None;
 
         for path_str in &script_paths {
             if *path_str == "-" {
@@ -746,6 +756,9 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                     );
                     process::exit(1);
                 });
+                if output_format == Some("web") && script_paths.len() == 1 {
+                    web_source = Some(buf.clone());
+                }
                 let stdin_doc = parse_content("-", &buf, input_format)?;
                 if let Some(ref mut d) = doc {
                     d.merge(stdin_doc);
@@ -755,6 +768,9 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             } else {
                 let path = std::path::Path::new(path_str);
                 if matches!(input_format, None | Some("rune")) && (path.is_dir() || path.extension().and_then(|s| s.to_str()) == Some("rune")) {
+                    if output_format == Some("web") && script_paths.len() == 1 && path.is_file() {
+                        web_source = Some(fs::read_to_string(path)?);
+                    }
                     let file_doc = load_rune_document_from_path(path).map_err(|e| anyhow::anyhow!(e))?;
                     if let Some(ref mut d) = doc {
                         d.merge(file_doc);
@@ -766,6 +782,9 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                         log(LogLevel::Error, &format!("Error reading script {}: {}", path_str, err));
                         process::exit(1);
                     });
+                    if output_format == Some("web") && script_paths.len() == 1 {
+                        web_source = Some(content.clone());
+                    }
                     let file_doc = parse_content(path_str, &content, input_format)?;
                     if let Some(ref mut d) = doc {
                         d.merge(file_doc);
@@ -819,6 +838,30 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         }
 
         let app_type = get_app_type(&doc);
+        let is_rune_web = matches!(get_frontend_type(&doc), Some("rune-web" | "rune-mobile-web"));
+        if output_format == Some("web") && !is_rune_web {
+            anyhow::ensure!(
+                matches.get_one::<String>("params").is_none() && lan_invites.is_none()
+                    && matches.value_source("path") != Some(clap::parser::ValueSource::CommandLine),
+                "Document and VectorMetal web previews do not support --params, --lan-invites, or --path"
+            );
+            let module = if app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("vectormetal")) {
+                anyhow::ensure!(matches!(input_format, None | Some("rune")), "VectorMetal web preview requires Rune source");
+                let source = web_source.as_deref().ok_or_else(|| anyhow::anyhow!(
+                    "VectorMetal web preview requires one source file or stdin"
+                ))?;
+                Some(cli::vectormetal::compile_web_module(source)?)
+            } else {
+                None
+            };
+            if cli::web::serve(doc, module, host_override, port_override, watch_rx.as_ref()).await? {
+                log(LogLevel::Info, "File change detected. Restarting server...");
+                if let Some(rx) = &watch_rx { while rx.try_recv().is_ok() {} }
+                continue;
+            }
+            break;
+        }
+        let output_format = if output_format == Some("web") && is_rune_web { None } else { output_format };
         if shared_runtime.is_some() || preview_map.is_some() {
             let web_frontend = matches!(get_frontend_type(&doc), Some("rune-web" | "rune-mobile-web"));
             let game = app_type.as_deref().is_some_and(|kind| {

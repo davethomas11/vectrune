@@ -1,0 +1,231 @@
+[
+  {
+    "ComponentScope": {
+      "props": {
+        "excerpt": "\"@Map/valley\\nsky = \\n    \\\"below\\\": \\\"#4d405a\\\",\\n    \\\"cloud\\\": \\\"#ddb5aa\\\",\\n    \\\"horizon\\\": \\\"#edac83\\\",\\n    \\\"seed\\\": 87,\\n    \\\"speed\\\": 0.16,\\n    \\\"zenith\\\": \\\"#423958\\\"\\n\\nlegend = \\\".\\\":\\ngrid:\\n    \\\"...\\\"\\n    \\\"...\\\"\\n    \\\"...\\\"\\n\"",
+        "overview": "{i18n.EngineSectionGuide.map_overview}",
+        "docs": "docs/library/games/#map",
+        "source": "examples/games/marble_run/marble_run.rune",
+        "exercise": "{i18n.EngineSectionGuide.map_exercise}",
+        "title": "@Map",
+        "details": "{i18n.EngineSectionGuide.map_details}"
+      },
+      "body": {
+        "Element": {
+          "tag": "article",
+          "classes": [
+            "page",
+            "application-guide",
+            "engine-lessons"
+          ],
+          "id": null,
+          "attrs": {},
+          "events": {},
+          "text": null,
+          "for_each": null,
+          "children": [
+            {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card",
+                  "engine-lesson"
+                ],
+                "id": null,
+                "attrs": {},
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "ComponentScope": {
+                      "props": {
+                        "label": "{i18n.LearnPaths.engines_title}",
+                        "route": "game-engines"
+                      },
+                      "body": {
+                        "Element": {
+                          "tag": "a",
+                          "classes": [
+                            "content-link"
+                          ],
+                          "id": null,
+                          "attrs": {
+                            "data-route-link": "true",
+                            "href": "{i18n.Common.base_path}{route}/"
+                          },
+                          "events": {
+                            "click": "navigate('{route}')"
+                          },
+                          "text": "{label}",
+                          "for_each": null,
+                          "children": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h1",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{title}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [
+                        "lead"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{overview}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.EngineSectionGuide.excerpt%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "pre",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "code",
+                            "classes": [
+                              "code-block",
+                              "language-rune"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{excerpt}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{details}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.EngineLessons.exercise%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{exercise}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "learn-path-links"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "ComponentScope": {
+                            "props": {
+                              "docs": "{docs}"
+                            },
+                            "body": {
+                              "Element": {
+                                "tag": "a",
+                                "classes": [
+                                  "content-link"
+                                ],
+                                "id": null,
+                                "attrs": {
+                                  "href": "{i18n.Common.base_path}{docs}"
+                                },
+                                "events": {},
+                                "text": "%i18n.EngineSectionGuide.docs%",
+                                "for_each": null,
+                                "children": []
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "a",
+                            "classes": [
+                              "content-link"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "href": "https://github.com/davethomas11/vectrune/blob/main/{source}"
+                            },
+                            "events": {},
+                            "text": "%i18n.EngineSectionGuide.source%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+]

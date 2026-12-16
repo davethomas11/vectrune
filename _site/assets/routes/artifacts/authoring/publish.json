@@ -1,0 +1,647 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "artifact-authoring-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "content-link"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "{i18n.Common.base_path}artifacts/authoring/"
+                  },
+                  "events": {},
+                  "text": "%i18n.Artifacts.authoring%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.publish_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.publish_summary%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.tag_release_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.publish_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.native_authoring%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "{\"vectrune deps add https://example.com/your-addon.git --tag v0.1.0\\nvectrune deps install\"}"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.usage_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.usage_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune docs/usage.rune -o html > index.html"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.usage_pages%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.usage_listing%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.submit_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "ol",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.submit_body%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.submit_details%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.submit_validate%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "python3 teaching_website/artifacts_metadata.py"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.submit_review%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "artifact-links"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [
+                          "secondary-cta"
+                        ],
+                        "id": null,
+                        "attrs": {
+                          "href": "https://github.com/davethomas11/vectrune/blob/main/teaching_website/artifacts/packages/health.json"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.catalog_example%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [
+                          "content-link"
+                        ],
+                        "id": null,
+                        "attrs": {
+                          "href": "https://github.com/davethomas11/vectrune/tree/main/teaching_website/artifacts/packages"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.catalog_source%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [
+                          "content-link"
+                        ],
+                        "id": null,
+                        "attrs": {
+                          "href": "https://github.com/davethomas11/vectrune/compare"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.pull_requests%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.automate_versions%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.protocol_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.protocol_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "artifact-links"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [
+                          "content-link"
+                        ],
+                        "id": null,
+                        "attrs": {
+                          "href": "/artifacts/protocol.md"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.protocol_link%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [
+                          "content-link"
+                        ],
+                        "id": null,
+                        "attrs": {
+                          "href": "/artifacts/index-v1.schema.json"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.schema%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

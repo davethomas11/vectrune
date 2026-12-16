@@ -12,6 +12,7 @@ pub mod formatting;
 pub mod testing;
 pub mod tiny_rune;
 pub mod vectormetal;
+pub mod web;
 pub mod test_watch;
 pub mod calculate;
 pub mod knowledge;

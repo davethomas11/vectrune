@@ -1,0 +1,53 @@
+@App
+name = Comet Sweep
+type = ascii-animator
+scene = sweep
+
+@AsciiAnimator/sweep
+size = [44, 12]
+fps = 12
+logic = sweep
+
+@Logic/sweep
+state:
+    comet_speed = 1
+    gate_range = 2
+    goal = 3
+    comet = 2
+    direction = 1
+    score = 0
+    tries = 0
+    canvas = []
+keys:
+    Space -> sweep
+    KeyR -> initialize
+action initialize:
+    comet = 2
+    direction = 1
+    score = 0
+    tries = 0
+    call paint
+action sweep:
+    stop when score >= goal
+    tries += 1
+    if abs(comet - 21) <= gate_range:
+        score += 1
+        comet = 2
+        direction = 1
+    call paint
+action tick:
+    if score < goal:
+        comet += direction * comet_speed
+        if comet >= 41 or comet <= 2:
+            direction = -direction
+            comet = clamp(comet, 2, 41)
+    call paint
+action paint:
+    canvas = [
+        {"type":"text","x":2,"y":1,"text":"COMET SWEEP","color":"cyan"},
+        {"type":"line","x":2,"y":5,"x2":41,"y2":5,"glyph":".","color":"gray"},
+        {"type":"text","x":19,"y":5,"text":"[=|=]","color":"green"},
+        {"type":"text","x":comet,"y":5,"text":"*","color":"yellow"},
+        {"type":"text","x":2,"y":8,"text":"Caught: " + score + "/" + goal + "  Tries: " + tries,"color":"white"},
+        {"type":"text","x":2,"y":10,"text":score >= goal ? "Clear sky! Press R to play again." : "Space: sweep over the green gate","color":"cyan"}
+    ]

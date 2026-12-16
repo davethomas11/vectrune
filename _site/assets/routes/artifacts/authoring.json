@@ -1,0 +1,366 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "artifact-authoring-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "content-link"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "{i18n.Common.base_path}artifacts/"
+                  },
+                  "events": {},
+                  "text": "%i18n.Artifacts.title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.authoring%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.authoring_intro%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "div",
+            "classes": [
+              "artifact-grid"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "article",
+                  "classes": [
+                    "card",
+                    "artifact-card"
+                  ],
+                  "id": "rune-addon",
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "h2",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "a",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {
+                                "href": "{i18n.Common.base_path}artifacts/authoring/rune/"
+                              },
+                              "events": {},
+                              "text": "%i18n.Artifacts.scaffold_title%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.rune_summary%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "article",
+                  "classes": [
+                    "card",
+                    "artifact-card"
+                  ],
+                  "id": "manifest",
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "h2",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "a",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {
+                                "href": "{i18n.Common.base_path}artifacts/authoring/manifest/"
+                              },
+                              "events": {},
+                              "text": "vectrune.toml",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.manifest_summary%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "article",
+                  "classes": [
+                    "card",
+                    "artifact-card"
+                  ],
+                  "id": "native-abi",
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "h2",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "a",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {
+                                "href": "{i18n.Common.base_path}artifacts/authoring/native/"
+                              },
+                              "events": {},
+                              "text": "%i18n.Artifacts.abi_title%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.native_summary%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "article",
+                  "classes": [
+                    "card",
+                    "artifact-card"
+                  ],
+                  "id": "package-command",
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "h2",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "a",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {
+                                "href": "{i18n.Common.base_path}artifacts/authoring/commands/"
+                              },
+                              "events": {},
+                              "text": "%i18n.Artifacts.command_page%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.command_summary%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "article",
+                  "classes": [
+                    "card",
+                    "artifact-card"
+                  ],
+                  "id": "publish-addon",
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "h2",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "a",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {
+                                "href": "{i18n.Common.base_path}artifacts/authoring/publish/"
+                              },
+                              "events": {},
+                              "text": "%i18n.Artifacts.publish_title%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.publish_summary%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

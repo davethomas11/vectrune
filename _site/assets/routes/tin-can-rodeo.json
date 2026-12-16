@@ -1,0 +1,1056 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "application-guide",
+        "space-invaders-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "showcase-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "section-heading"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "span",
+                        "classes": [
+                          "tag",
+                          "tag-advanced"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "Pixel 2D",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "h1",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.TinCanRodeo.title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [
+                          "lead"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.TinCanRodeo.description%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "secondary-cta"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "rel": "noopener",
+                    "target": "_blank",
+                    "href": "/assets/games/tin-can-rodeo/index.html"
+                  },
+                  "events": {},
+                  "text": "%i18n.TinCanRodeo.standalone%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "ComponentScope": {
+            "props": {
+              "game": "true",
+              "title": "{i18n.TinCanRodeo.title}",
+              "preview": "/assets/games/tin-can-rodeo/index.html",
+              "files": "[{\"code\":\"#!RUNE\\n# Compact Rune-Web cabinet for Tin Can Rodeo.\\nimport \\\"tin_can_rodeo.rune\\\"\\n\\n@App\\nshell = site_arcade\\n\\n@Page/site_arcade\\ntitle = Tin Can Rodeo — Iron Express Roof Runner\\nlogic = site_arcade\\nstyle = site_arcade\\nview:\\n    main .arcade:\\n        header .arcade-heading:\\n            div:\\n                h1 \\\"label\\\"\\n                p \\\"IRON EXPRESS ROOF RUNNER\\\"\\n            div .header-actions:\\n                button .primary data-pixel-start=true \\\"Start ride\\\"\\n                button data-pixel-fullscreen=true \\\"Fullscreen\\\"\\n        div .game-surface:\\n            canvas data-rune-pixel=true tabindex=0 aria-label=\\\"Tin Can Rodeo. Enter to start, Space or Up to jump, Down or S to duck, X or J or click to fire.\\\"\\n        p .status data-pixel-status=true role=status aria-live=polite \\\"Ready to ride the Iron Express?\\\"\\n        div .touch aria-label=\\\"Game controls\\\":\\n            button data-pixel-input=\\\"jump\\\" aria-label=\\\"Jump\\\" \\\"JUMP\\\"\\n            button data-pixel-input=\\\"duck\\\" aria-label=\\\"Duck\\\" aria-pressed=false \\\"DUCK\\\"\\n            button .fire data-pixel-input=\\\"fire\\\" aria-label=\\\"Fire\\\" \\\"FIRE\\\"\\n        div .toolbar:\\n            button data-pixel-action=\\\"openStore\\\" \\\"Shop · B\\\"\\n            button data-pixel-action=\\\"openTitle\\\" \\\"Title · T\\\"\\n            button data-pixel-pause=true aria-pressed=false \\\"Pause\\\"\\n            button data-pixel-mute=true aria-pressed=false aria-label=\\\"Mute game audio\\\" \\\"Sound on\\\"\\n            button data-pixel-fullscreen=true \\\"Fullscreen\\\"\\n            button data-pixel-start=true \\\"Restart\\\"\\n        nav .menu-controls data-pixel-menu=true aria-label=\\\"Game menu\\\"\\n        p .save data-pixel-save=true role=status\\n        details .instructions:\\n            summary \\\"Controls\\\"\\n            p \\\"Space/Up/W jump · Down/S duck · X/J/Click fire · P pause · M sound · F fullscreen. On a phone, tap the controls below the train or play in landscape fullscreen.\\\"\\n\\n@Logic/site_arcade\\nstate:\\n    label = \\\"TIN CAN RODEO\\\"\\n\\n@Style/site_arcade\\nrules:\\n    :root:\\n        color-scheme = dark\\n    *:\\n        box-sizing = border-box\\n    body:\\n        margin = 0\\n        background = #160d24\\n        color = #fff5e4\\n        font-family = ui-monospace, SFMono-Regular, Consolas, monospace\\n    .arcade:\\n        max-width = 1000px\\n        margin = auto\\n        padding = 12px\\n    .arcade-heading:\\n        display = flex\\n        align-items = center\\n        justify-content = space-between\\n        flex-wrap = wrap\\n        gap = 8px\\n        margin-bottom = 12px\\n    .header-actions:\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 6px\\n    h1:\\n        color = #ffd452\\n        font-size = 20px\\n        margin = 0\\n        letter-spacing = 1px\\n    .arcade-heading p:\\n        color = #ff4fd8\\n        margin = 4px 0 0\\n        font-size = 10px\\n    button:\\n        font = inherit\\n        font-size = 11px\\n        font-weight = bold\\n        color = #fff5e4\\n        background = #2b1a42\\n        border = 1px solid #8c5a8a\\n        border-radius = 4px\\n        padding = 10px\\n        cursor = pointer\\n        min-height = 44px\\n    button:hover:\\n        background = #42265e\\n    button:disabled:\\n        opacity = .45\\n        cursor = default\\n    button:focus-visible, canvas:focus-visible:\\n        outline = 3px solid #4df2ff\\n        outline-offset = 3px\\n    .primary:\\n        background = #ffd452\\n        color = #160d24\\n    .game-surface:\\n        display = flex\\n        justify-content = center\\n        padding = 6px\\n        background = #0e0818\\n        border = 1px solid #8c5a8a\\n        border-radius = 5px\\n    .game-surface:fullscreen, .game-surface.rune-pixel-expanded:\\n        align-items = center\\n        padding = 0\\n        border = 0\\n        border-radius = 0\\n        background = #0b0614\\n    .game-surface.rune-pixel-expanded:\\n        position = fixed\\n        inset = 0\\n        z-index = 9999\\n    .game-surface .rune-control-touch:\\n        display = none !important\\n    canvas:\\n        display = block\\n        max-width = 100%\\n        image-rendering = pixelated\\n        touch-action = none\\n    .status, .save:\\n        font-size = 11px\\n        line-height = 1.5\\n        color = #ffd452\\n        margin = 8px 0\\n    .touch:\\n        display = flex\\n        gap = 6px\\n    .touch button:\\n        flex = 1\\n        min-width = 0\\n        padding = 10px 4px\\n        user-select = none\\n        touch-action = none\\n    .touch button[aria-pressed = \\\"true\\\"]:\\n        background = #4df2ff\\n        color = #160d24\\n    .fire:\\n        background = #f27d42\\n        color = #160d24\\n    .toolbar, .menu-controls:\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 6px\\n    .toolbar button:\\n        flex = 1\\n    .menu-controls:\\n        margin-top = 8px\\n    .menu-controls[hidden]:\\n        display = none\\n    .menu-controls span:\\n        flex-basis = 100%\\n        font-size = 11px\\n        color = #d8c2e0\\n    .instructions:\\n        font-size = 11px\\n        line-height = 1.6\\n        color = #d8c2e0\\n        margin-top = 8px\\nresponsive:\\n    (pointer: coarse) and (orientation: landscape):\\n        .game-surface:fullscreen .rune-control-touch:not([hidden]), .game-surface.rune-pixel-expanded .rune-control-touch:not([hidden]):\\n            display = block !important\\n    (max-width: 480px):\\n        .touch:\\n            display = grid\\n            grid-template-columns = repeat(3, minmax(0, 1fr))\\n            gap = 6px\\n        .touch button:\\n            min-height = 48px\\n            padding = 10px 6px\\n\",\"path\":\"site_shell.rune\"},{\"code\":\"#!RUNE\\n# Physical devices map to the input names consumed by tick(input).\\n@Controls/rodeo\\nkeys:\\n    Space -> jump\\n    ArrowUp -> jump\\n    KeyW -> jump\\n    ArrowDown -> duck\\n    KeyS -> duck\\n    KeyX -> fire\\n    KeyJ -> fire\\ncommands:\\n    KeyB -> openStore\\n    KeyT -> openTitle\\n    Enter -> host.start\\n    KeyP -> host.pause\\n    KeyM -> host.mute\\n    KeyF -> host.fullscreen\\n    F11 -> host.fullscreen\\nmouse:\\n    Left -> fire\\n    Right -> jump\\ngamepad:\\n    Button0 -> jump\\n    Button1 -> duck\\n    Button2 -> fire\\n    Button12 -> jump\\n    Button13 -> duck\\n    Button9 -> \\\"command\\\":\\\"host.pause\\\"\\n    Button8 -> \\\"command\\\":\\\"host.start\\\"\\n\\ntouch = \\n    \\\"style\\\": \\\"compact\\\",\\n    \\\"opacity\\\": 0.5,\\n    \\\"buttons\\\": [\\n        \\n            \\\"id\\\": \\\"jump\\\",\\n            \\\"input\\\": \\\"jump\\\",\\n            \\\"icon\\\": \\\"jump\\\",\\n            \\\"aria_label\\\": \\\"Jump\\\",\\n            \\\"anchor\\\": \\\"bottom-left\\\",\\n            \\\"offset\\\": [8,8],\\n            \\\"hit_size\\\": 72,\\n            \\\"icon_size\\\": 36\\n        ,\\n        \\n            \\\"id\\\": \\\"duck\\\",\\n            \\\"input\\\": \\\"duck\\\",\\n            \\\"icon\\\": \\\"down\\\",\\n            \\\"aria_label\\\": \\\"Duck\\\",\\n            \\\"anchor\\\": \\\"bottom-left\\\",\\n            \\\"offset\\\": [84,12],\\n            \\\"hit_size\\\": 72,\\n            \\\"icon_size\\\": 36\\n        ,\\n        \\n            \\\"id\\\": \\\"fire\\\",\\n            \\\"input\\\": \\\"fire\\\",\\n            \\\"icon\\\": \\\"fire\\\",\\n            \\\"aria_label\\\": \\\"Fire\\\",\\n            \\\"anchor\\\": \\\"bottom-right\\\",\\n            \\\"offset\\\": [8,8],\\n            \\\"hit_size\\\": 72,\\n            \\\"icon_size\\\": 36\\n        ,\\n        \\n            \\\"id\\\": \\\"pause\\\",\\n            \\\"command\\\": \\\"host.pause\\\",\\n            \\\"icon\\\": \\\"pause\\\",\\n            \\\"aria_label\\\": \\\"Pause game\\\",\\n            \\\"anchor\\\": \\\"top-right\\\",\\n            \\\"offset\\\": [6,6],\\n            \\\"hit_size\\\": 52,\\n            \\\"icon_size\\\": 26\\n        ,\\n        \\n            \\\"id\\\": \\\"fullscreen\\\",\\n            \\\"command\\\": \\\"host.fullscreen\\\",\\n            \\\"icon\\\": \\\"fullscreen\\\",\\n            \\\"aria_label\\\": \\\"Toggle fullscreen\\\",\\n            \\\"anchor\\\": \\\"top-left\\\",\\n            \\\"offset\\\": [6,6],\\n            \\\"hit_size\\\": 52,\\n            \\\"icon_size\\\": 26\\n        \\n    ]\\n\\n\",\"path\":\"controls.rune\"},{\"code\":\"@Logic/rodeo\\nstate:\\n    status = \\\"ready\\\"\\n    profile = \\n        \\\"coins\\\": 0,\\n        \\\"owned\\\": [\\\"drifter\\\"],\\n        \\\"skin\\\": \\\"drifter\\\",\\n        \\\"level\\\": 1,\\n        \\\"seed\\\": 0,\\n        \\\"best_score\\\": 0\\n    \\n    skins = [\\n        \\\"id\\\": \\\"drifter\\\", \\\"name\\\": \\\"DRIFTER\\\", \\\"cost\\\": 0, \\\"perk\\\": \\\"BALANCED RIDER\\\",\\n        \\\"id\\\": \\\"marshal\\\", \\\"name\\\": \\\"MARSHAL\\\", \\\"cost\\\": 100, \\\"perk\\\": \\\"RAPID FIRE\\\",\\n        \\\"id\\\": \\\"volt\\\", \\\"name\\\": \\\"VOLT\\\", \\\"cost\\\": 220, \\\"perk\\\": \\\"HIGH JUMP\\\"\\n    ]\\n    level = 1\\n    score = 0\\n    health = 100\\n    reward = 0\\n    clock = 0\\n    wave_target = 6\\n    defeated = 0\\n    wave_label = \\\"BANDITS 0/6\\\"\\n    fire_cooldown = 0\\n    hurt_cooldown = 0\\n    spawn_timer = 0\\n    hazard_timer = 0\\n    menu = null\\n    rider = \\n        \\\"x\\\": 56,\\n        \\\"y\\\": 120,\\n        \\\"sprite\\\": \\\"drifter/idle\\\",\\n        \\\"scale\\\": 2,\\n        \\\"vy\\\": 0,\\n        \\\"on_ground\\\": true,\\n        \\\"ducking\\\": false\\n    \\n    wheels = [\\n        \\\"x\\\": 28, \\\"y\\\": 190, \\\"sprite\\\": \\\"car_wheel\\\", \\\"scale\\\": 2,\\n        \\\"x\\\": 134, \\\"y\\\": 190, \\\"sprite\\\": \\\"car_wheel\\\", \\\"scale\\\": 2,\\n        \\\"x\\\": 218, \\\"y\\\": 190, \\\"sprite\\\": \\\"car_wheel\\\", \\\"scale\\\": 2,\\n        \\\"x\\\": 324, \\\"y\\\": 190, \\\"sprite\\\": \\\"car_wheel\\\", \\\"scale\\\": 2\\n    ]\\n    bandits = []\\n    drones = []\\n    hazards = []\\n    shots = []\\n    enemy_shots = []\\n    sparks = []\\n\\n# Save only the profile. Scenes, hazards and projectiles are rebuilt.\\naction initialize:\\n    profile.coins = clamp(profile.coins, 0, 999999)\\n    profile.level = clamp(profile.level, 1, 9999)\\n    profile.best_score = clamp(profile.best_score, 0, 99999999)\\n    profile.seed = clamp(profile.seed, 0, 2147483647)\\n    if profile.seed <= 0:\\n        profile.seed = random(1, 1000000000)\\n    valid_owned = [\\\"drifter\\\"]\\n    for skin in skins:\\n        is_owned = profile.owned.any(id => id == skin.id)\\n        if skin.id != \\\"drifter\\\" && is_owned == true:\\n            valid_owned.push(skin.id)\\n    profile.owned = valid_owned\\n    if !profile.owned.any(id => id == profile.skin):\\n        profile.skin = \\\"drifter\\\"\\n    call openTitle\\n\\naction openTitle:\\n    music.stop\\n    music.play \\\"rodeo_title\\\"\\n    status = \\\"ready\\\"\\n    level = profile.level\\n    rider.y = 120\\n    rider.vy = 0\\n    rider.on_ground = true\\n    rider.ducking = false\\n    rider.sprite = profile.skin + \\\"/idle\\\"\\n    bandits = []\\n    drones = []\\n    hazards = []\\n    shots = []\\n    enemy_shots = []\\n    sparks = []\\n    menu = \\n        \\\"title\\\": \\\"TIN CAN RODEO\\\",\\n        \\\"subtitle\\\": \\\"IRON EXPRESS ROOF RUNNER\\\",\\n        \\\"note\\\": \\\"JUMP CRATES - DUCK SIGNS - BLAST BANDITS\\\",\\n        \\\"buttons\\\": [\\n            \\\"label\\\": \\\"PLAY LINE \\\" + profile.level, \\\"action\\\": \\\"start\\\",\\n            \\\"label\\\": \\\"DEPOT SHOP\\\", \\\"action\\\": \\\"openStore\\\",\\n            \\\"label\\\": \\\"RESET TO LINE 1\\\", \\\"action\\\": \\\"requestLevelReset\\\"\\n        ]\\n    \\n\\naction requestLevelReset:\\n    stop when status != \\\"ready\\\"\\n    status = \\\"reset\\\"\\n    menu = \\n        \\\"title\\\": \\\"RESET TO LINE 1\\\",\\n        \\\"subtitle\\\": \\\"COINS AND RIDERS WILL BE KEPT\\\",\\n        \\\"note\\\": \\\"ONLY YOUR RAIL LINE PROGRESS WILL RESET\\\",\\n        \\\"buttons\\\": [\\n            \\\"label\\\": \\\"CANCEL\\\", \\\"action\\\": \\\"openTitle\\\",\\n            \\\"label\\\": \\\"RESET TO LINE 1\\\", \\\"action\\\": \\\"confirmLevelReset\\\"\\n        ]\\n    \\n\\naction confirmLevelReset:\\n    stop when status != \\\"reset\\\"\\n    profile.level = 1\\n    call openTitle\\n\\naction openStore:\\n    music.stop\\n    music.play \\\"rodeo_shop\\\"\\n    status = \\\"store\\\"\\n    call renderStore\\n\\naction renderStore:\\n    menu = \\n        \\\"id\\\": \\\"store-0\\\",\\n        \\\"title\\\": \\\"DEPOT SHOP\\\",\\n        \\\"subtitle\\\": \\\"COINS \\\" + profile.coins,\\n        \\\"cards\\\": [],\\n        \\\"note\\\": \\\"SELECT A RIDER TO BUY OR EQUIP\\\",\\n        \\\"buttons\\\": []\\n    \\n    for skin in skins:\\n        owned = profile.owned.any(id => id == skin.id)\\n        detail = owned ? \\\"OWNED - EQUIP\\\" : skin.cost + \\\" COINS - BUY\\\"\\n        if profile.skin == skin.id:\\n            detail = \\\"EQUIPPED\\\"\\n        menu.cards.push(\\n            \\n                \\\"name\\\": skin.name,\\n                \\\"sprite\\\": skin.id + \\\"/idle\\\",\\n                \\\"detail\\\": detail,\\n                \\\"caption\\\": skin.perk,\\n                \\\"action\\\": \\\"chooseSkin\\\",\\n                \\\"args\\\": [skin.id]\\n            \\n        )\\n    menu.buttons.push(\\\"label\\\": \\\"BACK TO TITLE\\\", \\\"action\\\": \\\"openTitle\\\")\\n\\naction chooseSkin(id):\\n    stop when status != \\\"store\\\"\\n    valid_skin = skins.any(s => s.id == id)\\n    stop when valid_skin != true\\n    selected_skin = skins.find(s => s.id == id)\\n    owned = profile.owned.any(s => s == id)\\n    if !owned:\\n        if profile.coins < selected_skin.cost:\\n            sound.play(\\\"menu_denied\\\")\\n            menu.note = \\\"MORE COINS NEEDED - CLEAR A RAIL LINE\\\"\\n            stop\\n        profile.coins -= selected_skin.cost\\n        profile.owned.push(id)\\n        sound.play(\\\"menu_buy\\\")\\n    profile.skin = id\\n    rider.sprite = id + \\\"/idle\\\"\\n    call renderStore\\n\\naction start:\\n    music.stop\\n    level = profile.level\\n    wave_target = min(18, 5 + level)\\n    defeated = 0\\n    wave_label = \\\"BANDITS 0/\\\" + wave_target\\n    score = 0\\n    reward = 0\\n    health = 100\\n    clock = 0\\n    fire_cooldown = 0\\n    hurt_cooldown = 0\\n    spawn_timer = 35\\n    hazard_timer = 55\\n    rider = \\n        \\\"x\\\": 56,\\n        \\\"y\\\": 120,\\n        \\\"sprite\\\": profile.skin + \\\"/idle\\\",\\n        \\\"scale\\\": 2,\\n        \\\"vy\\\": 0,\\n        \\\"on_ground\\\": true,\\n        \\\"ducking\\\": false\\n    \\n    bandits = [\\n        \\n            \\\"x\\\": 330,\\n            \\\"y\\\": 120,\\n            \\\"sprite\\\": \\\"bandit\\\",\\n            \\\"scale\\\": 2,\\n            \\\"hp\\\": 2,\\n            \\\"target_x\\\": 286,\\n            \\\"fire_cd\\\": 48\\n        \\n    ]\\n    drones = []\\n    hazards = []\\n    shots = []\\n    enemy_shots = []\\n    sparks = []\\n    menu = null\\n    status = \\\"playing\\\"\\n    music.play \\\"rodeo_theme\\\"\\n\\naction fireShot:\\n    stop when status != \\\"playing\\\"\\n    stop when fire_cooldown > 0\\n    fire_cooldown = profile.skin == \\\"marshal\\\" ? 6 : (profile.skin == \\\"volt\\\" ? 8 : 10)\\n    sound.play(\\\"rodeo_shot\\\")\\n    shots.push(\\n        \\n            \\\"x\\\": rider.x + 28,\\n            \\\"y\\\": rider.ducking ? rider.y + 8: rider.y + 12,\\n            \\\"sprite\\\": \\\"shot\\\",\\n            \\\"scale\\\": 2,\\n            \\\"vx\\\": 9,\\n            \\\"life\\\": 45\\n        \\n    )\\n\\naction completeLine:\\n    stop when status != \\\"playing\\\"\\n    status = \\\"won\\\"\\n    reward = 45 + level * 15 + (score - score % 20) / 20\\n    profile.coins = min(999999, profile.coins + reward)\\n    profile.best_score = max(profile.best_score, score)\\n    profile.level = min(9999, level + 1)\\n    bandits = []\\n    drones = []\\n    hazards = []\\n    shots = []\\n    enemy_shots = []\\n    music.stop\\n    sound.play(\\\"rodeo_victory\\\")\\n    menu = \\n        \\\"title\\\": \\\"RAIL LINE CONQUERED\\\",\\n        \\\"subtitle\\\": \\\"EARNED \\\" + reward + \\\" COINS - TOTAL \\\" + profile.coins,\\n        \\\"note\\\": \\\"NEXT LINE BRINGS FASTER HAZARDS AND DRONES\\\",\\n        \\\"buttons\\\": [\\n            \\\"label\\\": \\\"NEXT LINE \\\" + profile.level, \\\"action\\\": \\\"start\\\",\\n            \\\"label\\\": \\\"DEPOT SHOP\\\", \\\"action\\\": \\\"openStore\\\",\\n            \\\"label\\\": \\\"TITLE SCREEN\\\", \\\"action\\\": \\\"openTitle\\\"\\n        ]\\n    \\n\\naction triggerGameOver:\\n    status = \\\"gameover\\\"\\n    bandits = []\\n    drones = []\\n    hazards = []\\n    shots = []\\n    enemy_shots = []\\n    music.stop\\n    sound.play(\\\"rodeo_gameover\\\")\\n    menu = \\n        \\\"title\\\": \\\"DERAILED\\\",\\n        \\\"subtitle\\\": \\\"COINS SAFE - TRY LINE \\\" + level + \\\" AGAIN\\\",\\n        \\\"note\\\": \\\"JUMP CRATES AND DUCK LOW TUNNEL SIGNS\\\",\\n        \\\"buttons\\\": [\\n            \\\"label\\\": \\\"RETRY LINE \\\" + level, \\\"action\\\": \\\"start\\\",\\n            \\\"label\\\": \\\"DEPOT SHOP\\\", \\\"action\\\": \\\"openStore\\\",\\n            \\\"label\\\": \\\"TITLE SCREEN\\\", \\\"action\\\": \\\"openTitle\\\"\\n        ]\\n    \\n\\naction tick(input):\\n    stop when status != \\\"playing\\\"\\n    clock += 1\\n    fire_cooldown = max(0, fire_cooldown - 1)\\n    hurt_cooldown = max(0, hurt_cooldown - 1)\\n    spawn_timer = max(0, spawn_timer - 1)\\n    hazard_timer = max(0, hazard_timer - 1)\\n    line_seed = profile.seed + level * 1009 + clock * 17\\n    hazard_speed = min(6, 3.5 + level * 0.25)\\n\\n    for wheel in wheels:\\n        wheel.y = clock % 4 < 2 ? 190 : 191\\n\\n    rider.ducking = input.duck == true && rider.on_ground == true\\n    if input.jump == true && rider.on_ground == true:\\n        rider.y = 120\\n        rider.vy = profile.skin == \\\"volt\\\" ? -10.5 : -9\\n        rider.on_ground = false\\n        rider.ducking = false\\n        sound.play(\\\"rodeo_jump\\\")\\n\\n    if rider.on_ground != true:\\n        rider.y += rider.vy\\n        rider.vy += 0.75\\n        if rider.y >= 120:\\n            rider.y = 120\\n            rider.vy = 0\\n            rider.on_ground = true\\n\\n    if rider.on_ground == true:\\n        rider.y = rider.ducking ? 132 : 120\\n        rider.sprite = rider.ducking ? profile.skin + \\\"/duck\\\" : profile.skin + \\\"/idle\\\"\\n    if rider.on_ground != true:\\n        rider.sprite = profile.skin + \\\"/idle\\\"\\n\\n    if input.fire == true:\\n        call fireShot\\n\\n    active_enemies = bandits.length + drones.length\\n    if spawn_timer == 0\\n        && active_enemies < min(4, 2 + level)\\n        && defeated + active_enemies < wave_target:\\n        spawn_timer = max(32, 68 - level * 4)\\n        roll = random(1, 10, line_seed)\\n        if roll <= 6 || level == 1 && defeated == 0:\\n            patrol_x = random(220, 326, line_seed + 3)\\n            bandits.push(\\n                \\n                    \\\"x\\\": 388,\\n                    \\\"y\\\": 120,\\n                    \\\"sprite\\\": \\\"bandit\\\",\\n                    \\\"scale\\\": 2,\\n                    \\\"hp\\\": level >= 4 ? 3: 2,\\n                    \\\"target_x\\\": patrol_x,\\n                    \\\"fire_cd\\\": max(34, 64 - level * 3)\\n                \\n            )\\n        else:\\n            drone_y = random(102, 122, line_seed + 5)\\n            drones.push(\\n                \\n                    \\\"x\\\": 388,\\n                    \\\"y\\\": drone_y,\\n                    \\\"base_y\\\": drone_y,\\n                    \\\"sprite\\\": \\\"drone\\\",\\n                    \\\"scale\\\": 2,\\n                    \\\"hp\\\": 1,\\n                    \\\"vx\\\": -1.6 - min(1.2, level * 0.15),\\n                    \\\"fire_cd\\\": max(40, 72 - level * 4)\\n                \\n            )\\n\\n    if hazard_timer == 0 && hazards.length < 2:\\n        hazard_timer = max(48, 86 - level * 4)\\n        kind_roll = random(1, 10, line_seed + 9)\\n        if kind_roll <= 5:\\n            hazards.push(\\\"kind\\\": \\\"crate\\\", \\\"x\\\": 392, \\\"y\\\": 132, \\\"sprite\\\": \\\"crate\\\", \\\"scale\\\": 2, \\\"hit\\\": false)\\n        else:\\n            hazards.push(\\\"kind\\\": \\\"sign\\\", \\\"x\\\": 392, \\\"y\\\": 92, \\\"sprite\\\": \\\"sign\\\", \\\"scale\\\": 2, \\\"hit\\\": false)\\n\\n    for shot in shots:\\n        shot.x += shot.vx\\n        shot.life -= 1\\n        for bandit in bandits:\\n            if shot.life > 0\\n                && bandit.hp > 0\\n                && shot.x + 12 > bandit.x\\n                && shot.x < bandit.x + 32\\n                && shot.y + 8 > bandit.y\\n                && shot.y < bandit.y + 36:\\n                shot.life = 0\\n                bandit.hp -= 1\\n                sparks.push(\\n                    \\n                        \\\"x\\\": bandit.x + 8,\\n                        \\\"y\\\": bandit.y + 10,\\n                        \\\"sprite\\\": \\\"spark\\\",\\n                        \\\"scale\\\": 2,\\n                        \\\"life\\\": 8\\n                    \\n                )\\n                if bandit.hp <= 0:\\n                    score += 50\\n                    defeated += 1\\n                    sound.play(\\\"rodeo_boom\\\")\\n                else:\\n                    sound.play(\\\"rodeo_hit\\\")\\n        for drone in drones:\\n            if shot.life > 0\\n                && drone.hp > 0\\n                && shot.x + 12 > drone.x\\n                && shot.x < drone.x + 28\\n                && shot.y + 8 > drone.y\\n                && shot.y < drone.y + 20:\\n                shot.life = 0\\n                drone.hp -= 1\\n                sparks.push(\\\"x\\\": drone.x + 6, \\\"y\\\": drone.y + 4, \\\"sprite\\\": \\\"spark\\\", \\\"scale\\\": 2, \\\"life\\\": 8)\\n                if drone.hp <= 0:\\n                    score += 70\\n                    defeated += 1\\n                    sound.play(\\\"rodeo_boom\\\")\\n\\n    shots = shots.filter(s => s.life > 0 && s.x < 392)\\n    bandits = bandits.filter(b => b.hp > 0 && b.x > -40)\\n    drones = drones.filter(d => d.hp > 0 && d.x > -40)\\n    wave_label = \\\"BANDITS \\\" + min(defeated, wave_target) + \\\"/\\\" + wave_target\\n\\n    if defeated >= wave_target:\\n        call completeLine\\n        stop\\n\\n    for bandit in bandits:\\n        if bandit.x > bandit.target_x:\\n            bandit.x -= 2.2\\n        bandit.fire_cd -= 1\\n        if bandit.fire_cd <= 0 && enemy_shots.length < 24:\\n            bandit.fire_cd = max(40, 74 - level * 3)\\n            enemy_shots.push(\\n                \\n                    \\\"x\\\": bandit.x - 6,\\n                    \\\"y\\\": 134,\\n                    \\\"sprite\\\": \\\"enemy_shot\\\",\\n                    \\\"scale\\\": 2,\\n                    \\\"vx\\\": -4.5 - min(1.5, level * 0.15),\\n                    \\\"life\\\": 110,\\n                    \\\"damage\\\": 12\\n                \\n            )\\n\\n    for drone in drones:\\n        drone.x += drone.vx\\n        drone.y = drone.base_y + (clock % 20 < 10 ? -3 : 3)\\n        drone.fire_cd -= 1\\n        if drone.fire_cd <= 0 && enemy_shots.length < 24:\\n            drone.fire_cd = max(45, 78 - level * 3)\\n            enemy_shots.push(\\n                \\n                    \\\"x\\\": drone.x - 4,\\n                    \\\"y\\\": drone.y + 8,\\n                    \\\"sprite\\\": \\\"enemy_shot\\\",\\n                    \\\"scale\\\": 2,\\n                    \\\"vx\\\": -5,\\n                    \\\"life\\\": 110,\\n                    \\\"damage\\\": 12\\n                \\n            )\\n\\n    rx1 = rider.x + 6\\n    rx2 = rider.x + 26\\n    ry1 = rider.y + 4\\n    ry2 = rider.ducking ? rider.y + 24 : rider.y + 34\\n\\n    for hazard in hazards:\\n        hazard.x -= hazard_speed\\n        hx1 = hazard.x + 2\\n        hx2 = hazard.x + 30\\n        hy1 = hazard.y\\n        hy2 = hazard.y + 36\\n        if hazard.kind == \\\"crate\\\":\\n            hx2 = hazard.x + 26\\n            hy1 = hazard.y + 6\\n            hy2 = hazard.y + 24\\n        if hazard.hit != true && rx2 > hx1 && rx1 < hx2 && ry2 > hy1 && ry1 < hy2:\\n            hazard.hit = true\\n            if hurt_cooldown == 0:\\n                health = max(0, health - 20)\\n                hurt_cooldown = 18\\n                sound.play(\\\"rodeo_hit\\\")\\n                sparks.push(\\\"x\\\": rider.x + 10, \\\"y\\\": rider.y + 6, \\\"sprite\\\": \\\"spark\\\", \\\"scale\\\": 2, \\\"life\\\": 10)\\n\\n    hazards = hazards.filter(h => h.x > -40)\\n\\n    for eshot in enemy_shots:\\n        eshot.x += eshot.vx\\n        eshot.life -= 1\\n        if eshot.life > 0\\n            && eshot.x + 12 > rx1\\n            && eshot.x < rx2\\n            && eshot.y + 8 > ry1\\n            && eshot.y < ry2:\\n            eshot.life = 0\\n            if hurt_cooldown == 0:\\n                health = max(0, health - eshot.damage)\\n                hurt_cooldown = 12\\n                sound.play(\\\"rodeo_hit\\\")\\n                sparks.push(\\\"x\\\": rider.x + 10, \\\"y\\\": rider.y + 8, \\\"sprite\\\": \\\"spark\\\", \\\"scale\\\": 2, \\\"life\\\": 8)\\n\\n    enemy_shots = enemy_shots.filter(s => s.life > 0 && s.x > -16)\\n\\n    for spark in sparks:\\n        spark.life -= 1\\n    sparks = sparks.filter(s => s.life > 0)\\n\\n    if health <= 0:\\n        call triggerGameOver\\n\",\"path\":\"logic.rune\"},{\"code\":\"# Tin Can Rodeo — spaghetti-western galloping train chiptune & saloon ragtime.\\n\\n@Music/rodeo_theme\\ntype = 8bit\\ntempo = 144\\ntime_signature = 4/4\\nbars = 4\\nloop = true\\nvolume = 0.11\\nlead:\\n    E5:16 A4:16 E5:8 -:8 G5:8 F#5:8 E5:8 D5:8 B4:8 |\\n    A4:8 B4:8 C5:8 B4:8 A4:4 E4:4 |\\n    E5:16 A4:16 E5:8 -:8 G5:8 A5:8 G5:8 F#5:8 E5:8 |\\n    D#5:8 E5:8 F#5:8 D#5:8 E5:4 -:4\\nbass:\\n    E2:8 E2:16 E2:16 B1:8 E2:16 E2:16 E2:8 E2:16 E2:16 B1:8 E2:16 E2:16 |\\n    A1:8 A1:16 A1:16 E2:8 A1:16 A1:16 A1:8 A1:16 A1:16 E2:8 A1:16 A1:16 |\\n    C2:8 C2:16 C2:16 G2:8 C2:16 C2:16 D2:8 D2:16 D2:16 A2:8 D2:16 D2:16 |\\n    B1:8 B1:16 B1:16 F#2:8 B1:16 B1:16 E2:8 B1:8 E2:4\\ndrums:\\n    kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 |\\n    kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 kick:8 kick:16 kick:16 snare:8 hihat:8 |\\n    kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 kick:8 kick:16 kick:16 [snare,hihat]:8 hihat:16 hihat:16 |\\n    kick:8 snare:16 snare:16 kick:8 snare:8 kick:8 snare:8 hihat:4\\n\\n@Music/rodeo_title\\ntype = 8bit\\ntempo = 92\\ntime_signature = 4/4\\nbars = 4\\nloop = true\\nvolume = 0.09\\nlead:\\n    E4:8 B4:8 E5:4 -:8 D5:8 B4:8 A4:8 |\\n    G4:4 -:4 E4:8 G4:8 A4:4 |\\n    E4:8 B4:8 E5:4 -:8 G5:8 F#5:8 D#5:8 |\\n    E5:4 -:4 -:2\\nbass:\\n    E2:4 -:8 B1:8 E2:4 B1:4 |\\n    C2:4 -:8 G1:8 A1:4 E2:4 |\\n    E2:4 -:8 B1:8 C2:4 B1:4 |\\n    E2:8 B1:8 E2:4 -:2\\ndrums:\\n    kick:4 -:8 hihat:8 snare:4 -:4 |\\n    kick:8 kick:8 -:4 snare:4 hihat:4 |\\n    kick:4 -:8 hihat:8 snare:4 -:4 |\\n    kick:4 snare:8 snare:8 -:2\\n\\n@Music/rodeo_shop\\ntype = 8bit\\ntempo = 118\\ntime_signature = 4/4\\nbars = 4\\nloop = true\\nvolume = 0.08\\nlead:\\n    C5:8 E5:8 G5:8 E5:8 A5:8 G5:8 E5:8 C5:8 |\\n    D5:8 F#5:8 A5:8 F#5:8 G5:4 D5:4 |\\n    E5:8 G5:8 C6:8 G5:8 A5:8 G5:8 F5:8 D5:8 |\\n    C5:8 D5:8 E5:8 G5:8 C5:4 -:4\\nbass:\\n    C2:8 G2:8 C3:8 G2:8 C2:8 G2:8 C3:8 G2:8 |\\n    D2:8 A2:8 D3:8 A2:8 G2:8 D3:8 G2:8 D2:8 |\\n    C2:8 G2:8 C3:8 G2:8 F2:8 C3:8 G2:8 D3:8 |\\n    C2:8 G2:8 G2:8 G1:8 C2:4 -:4\\ndrums:\\n    kick:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:8 hihat:8 |\\n    kick:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:4 |\\n    kick:8 hihat:8 snare:8 hihat:8 kick:8 hihat:8 snare:8 hihat:8 |\\n    kick:8 snare:8 kick:8 snare:8 kick:4 -:4\\n\\n@Sound/rodeo_jump\\nwave = square\\nfreq = 260 -> 680\\nduration = 95ms\\nvolume = 0.08\\n\\n@Sound/rodeo_shot\\nwave = sawtooth\\nfreq = 1240 -> 340\\nduration = 65ms\\nvolume = 0.075\\n\\n@Sound/rodeo_boom\\nwave = noise\\nfilter = lowpass 1800 -> 60\\nduration = 190ms\\nvolume = 0.14\\n\\n@Sound/rodeo_hit\\nwave = sawtooth\\nfreq = 280 -> 70\\nduration = 110ms\\nvolume = 0.11\\n\\n@Sound/rodeo_victory\\nwave = triangle\\nsequence = D4:80ms, F4:80ms, A4:80ms, D5:220ms\\nvolume = 0.14\\n\\n@Sound/rodeo_gameover\\nwave = square\\nsequence = D4:100ms, C4:100ms, A3:140ms, D3:260ms\\nvolume = 0.12\\n\\n@Sound/menu_move\\nwave = triangle\\nfreq = 660 -> 880\\nduration = 35ms\\nvolume = 0.045\\n\\n@Sound/menu_confirm\\nwave = triangle\\nsequence = D5:35ms, F#5:55ms\\nvolume = 0.065\\n\\n@Sound/menu_buy\\nwave = triangle\\nsequence = D5:45ms, F#5:45ms, A5:45ms, D6:100ms\\nvolume = 0.09\\n\\n@Sound/menu_denied\\nwave = square\\nsequence = D3:55ms, C3:85ms\\nvolume = 0.05\\n\",\"path\":\"sound.rune\"},{\"code\":\"@Palette/rodeo\\ncolors = \\n    \\\".\\\": \\\"transparent\\\",\\n    \\\"k\\\": \\\"#160d24\\\",\\n    \\\"w\\\": \\\"#fff5e4\\\",\\n    \\\"y\\\": \\\"#ffd452\\\",\\n    \\\"o\\\": \\\"#f27d42\\\",\\n    \\\"e\\\": \\\"#e63956\\\",\\n    \\\"m\\\": \\\"#ff4fd8\\\",\\n    \\\"c\\\": \\\"#4df2ff\\\",\\n    \\\"g\\\": \\\"#2cb8a8\\\",\\n    \\\"v\\\": \\\"#6b3899\\\",\\n    \\\"b\\\": \\\"#8c4a2f\\\",\\n    \\\"r\\\": \\\"#c97a3d\\\",\\n    \\\"t\\\": \\\"#e6b88a\\\",\\n    \\\"s\\\": \\\"#b8c7d9\\\",\\n    \\\"d\\\": \\\"#4b596e\\\"\\n\\n\\n@Sprite/drifter/idle\\npalette = rodeo\\nsize = [16, 18]\\norigin = [0, 0]\\npixels:\\n    \\\"....kkkkkk......\\\"\\n    \\\"...kbbbbbbk.....\\\"\\n    \\\".kkkkkkkkkkkk...\\\"\\n    \\\"..kbbbrrrrbbk...\\\"\\n    \\\"...kktkktkk.....\\\"\\n    \\\"...kttttttk.....\\\"\\n    \\\"....keeeeek.....\\\"\\n    \\\"...kooooook.....\\\"\\n    \\\"..koorrrrook....\\\"\\n    \\\"..koorrrrooksssk\\\"\\n    \\\"..koorrrrookdddk\\\"\\n    \\\"...kbbbbbbk.....\\\"\\n    \\\"...kddkddk......\\\"\\n    \\\"...kddkddk......\\\"\\n    \\\"...kddkddk......\\\"\\n    \\\"...kbbkbbk......\\\"\\n    \\\"..kbbkkbbk......\\\"\\n    \\\"..kkkkkkkk......\\\"\\n\\n@Sprite/drifter/duck\\npalette = rodeo\\nsize = [16, 12]\\norigin = [0, 0]\\npixels:\\n    \\\"....kkkkkk......\\\"\\n    \\\"...kbbbbbbk.....\\\"\\n    \\\".kkkkkkkkkkkk...\\\"\\n    \\\"..kbbbrrrrbbk...\\\"\\n    \\\"...kttttttk.....\\\"\\n    \\\"..keeeeeeek.....\\\"\\n    \\\".koorrrrrrookss.\\\"\\n    \\\".koorrrrrrookdd.\\\"\\n    \\\"..kbbbbbbbbk....\\\"\\n    \\\"..kddd..dddk....\\\"\\n    \\\".kbbbk..kbbbk...\\\"\\n    \\\".kkkkk..kkkkk...\\\"\\n\\n@Sprite/marshal/idle\\npalette = rodeo\\nsize = [16, 18]\\norigin = [0, 0]\\npixels:\\n    \\\"....kkkkkk......\\\"\\n    \\\"...kwwwwwwk.....\\\"\\n    \\\".kkkkkkkkkkkk...\\\"\\n    \\\"..kssyyyyyssk...\\\"\\n    \\\"...kktkktkk.....\\\"\\n    \\\"...kttttttk.....\\\"\\n    \\\"....kdddddk.....\\\"\\n    \\\"...kddyyddk.....\\\"\\n    \\\"..kdddyydddk....\\\"\\n    \\\"..kddddddddksssk\\\"\\n    \\\"..kddddddddksssk\\\"\\n    \\\"...kbbbybbk.....\\\"\\n    \\\"...kddkddk......\\\"\\n    \\\"...kddkddk......\\\"\\n    \\\"...kddkddk......\\\"\\n    \\\"...ksskssk......\\\"\\n    \\\"..ksskkssk......\\\"\\n    \\\"..kkkkkkkk......\\\"\\n\\n@Sprite/marshal/duck\\npalette = rodeo\\nsize = [16, 12]\\norigin = [0, 0]\\npixels:\\n    \\\"....kkkkkk......\\\"\\n    \\\"...kwwwwwwk.....\\\"\\n    \\\".kkkkkkkkkkkk...\\\"\\n    \\\"..kssyyyyyssk...\\\"\\n    \\\"...kttttttk.....\\\"\\n    \\\"..kdddyydddk....\\\"\\n    \\\".kdddddddddksssk\\\"\\n    \\\".kdddddddddkdddk\\\"\\n    \\\"..kbbbyybbbk....\\\"\\n    \\\"..kddd..dddk....\\\"\\n    \\\".ksssk..ksssk...\\\"\\n    \\\".kkkkk..kkkkk...\\\"\\n\\n@Sprite/volt/idle\\npalette = rodeo\\nsize = [16, 18]\\norigin = [0, 0]\\npixels:\\n    \\\"....kkkkkk......\\\"\\n    \\\"...kvvvvvvk.....\\\"\\n    \\\".kkkkkkkkkkkk...\\\"\\n    \\\"..kvvcccccvvk...\\\"\\n    \\\"...kkcccckk.....\\\"\\n    \\\"...kttttttk.....\\\"\\n    \\\"....kmmmmmk.....\\\"\\n    \\\"...kvvccvvk.....\\\"\\n    \\\"..kvvvccvvvk....\\\"\\n    \\\"..kvvvccvvvkccck\\\"\\n    \\\"..kvvvccvvvkdddk\\\"\\n    \\\"...kmmmmmmk.....\\\"\\n    \\\"...kvvkddk......\\\"\\n    \\\"...kvvkddk......\\\"\\n    \\\"...kvvkddk......\\\"\\n    \\\"...kcckcck......\\\"\\n    \\\"..kcckkcck......\\\"\\n    \\\"..kkkkkkkk......\\\"\\n\\n@Sprite/volt/duck\\npalette = rodeo\\nsize = [16, 12]\\norigin = [0, 0]\\npixels:\\n    \\\"....kkkkkk......\\\"\\n    \\\"...kvvvvvvk.....\\\"\\n    \\\".kkkkkkkkkkkk...\\\"\\n    \\\"..kvvcccccvvk...\\\"\\n    \\\"...kkcccckk.....\\\"\\n    \\\"..kmmmmmmmk.....\\\"\\n    \\\".kvvvccccvvvkcc.\\\"\\n    \\\".kvvvccccvvvkdd.\\\"\\n    \\\"..kmmmmmmmmk....\\\"\\n    \\\"..kvvv..vvvk....\\\"\\n    \\\".kccck..kccck...\\\"\\n    \\\".kkkkk..kkkkk...\\\"\\n\\n@Sprite/bandit\\npalette = rodeo\\nsize = [16, 18]\\norigin = [0, 0]\\npixels:\\n    \\\"......kkkkkk....\\\"\\n    \\\".....kddddddk...\\\"\\n    \\\"...kkkkkkkkkkkk.\\\"\\n    \\\"....kddrrrrddk..\\\"\\n    \\\".....kdssekdk...\\\"\\n    \\\".....kssssssk...\\\"\\n    \\\".....krrrrrrk...\\\"\\n    \\\"....krrrrrrrrk..\\\"\\n    \\\"kssskrrryyrrrk..\\\"\\n    \\\"kdddkrrrrrrrrk..\\\"\\n    \\\"....kddddddddk..\\\"\\n    \\\".....krrrrrrk...\\\"\\n    \\\"......kddkddk...\\\"\\n    \\\"......kddkddk...\\\"\\n    \\\"......ksskssk...\\\"\\n    \\\"......kddkddk...\\\"\\n    \\\"......kddkkddk..\\\"\\n    \\\"......kkkkkkkk..\\\"\\n\\n@Sprite/drone\\npalette = rodeo\\nsize = [14, 10]\\norigin = [0, 0]\\npixels:\\n    \\\"....kkkkkk....\\\"\\n    \\\"..kkddddddkk..\\\"\\n    \\\".kddssssssddk.\\\"\\n    \\\"kdsseessssddsk\\\"\\n    \\\"kdsseessmmddsk\\\"\\n    \\\".kddddddddddk.\\\"\\n    \\\"..kkrrrrrrkk..\\\"\\n    \\\"....kkoook....\\\"\\n    \\\".....kyyk.....\\\"\\n    \\\"......kk......\\\"\\n\\n@Sprite/sign\\npalette = rodeo\\nsize = [16, 18]\\norigin = [0, 0]\\npixels:\\n    \\\"......kddk......\\\"\\n    \\\"......kddk......\\\"\\n    \\\"......kddk......\\\"\\n    \\\"......kddk......\\\"\\n    \\\".kkkkkkkkkkkkkk.\\\"\\n    \\\"kyykkyykkyykkyyk\\\"\\n    \\\"kkyykkyykkyykkyk\\\"\\n    \\\"kddddddddddddddk\\\"\\n    \\\"kdwwwwddddwwwwdk\\\"\\n    \\\"kdwddwddddwddwdk\\\"\\n    \\\"kdwwwwddddwwwwdk\\\"\\n    \\\"kddddddddddddddk\\\"\\n    \\\"keeeeeeddeeeeeek\\\"\\n    \\\"kddddddddddddddk\\\"\\n    \\\"kyykkyykkyykkyyk\\\"\\n    \\\"kkyykkyykkyykkyk\\\"\\n    \\\".kkkkkkkkkkkkkk.\\\"\\n    \\\"................\\\"\\n\\n@Sprite/crate\\npalette = rodeo\\nsize = [14, 12]\\norigin = [0, 0]\\npixels:\\n    \\\"kkkkkkkkkkkkkk\\\"\\n    \\\"krrrrrrrrrrrrk\\\"\\n    \\\"krbbbbbbbbbbkr\\\"\\n    \\\"krbbrbbbbbrbkr\\\"\\n    \\\"krbbbrbbbrbbkr\\\"\\n    \\\"krbbbbrbrbbbkr\\\"\\n    \\\"krbbbbbrbbbbkr\\\"\\n    \\\"krbbbbrbrbbbkr\\\"\\n    \\\"krbbbrbbbrbbkr\\\"\\n    \\\"krbbrbbbbbrbkr\\\"\\n    \\\"krrrrrrrrrrrrk\\\"\\n    \\\"kkkkkkkkkkkkkk\\\"\\n\\n@Sprite/shot\\npalette = rodeo\\nsize = [6, 4]\\norigin = [0, 0]\\npixels:\\n    \\\".kkkk.\\\"\\n    \\\"kccwwk\\\"\\n    \\\"kccwwk\\\"\\n    \\\".kkkk.\\\"\\n\\n@Sprite/enemy_shot\\npalette = rodeo\\nsize = [6, 4]\\norigin = [0, 0]\\npixels:\\n    \\\".kkkk.\\\"\\n    \\\"kmeeyk\\\"\\n    \\\"kmeeyk\\\"\\n    \\\".kkkk.\\\"\\n\\n@Sprite/spark\\npalette = rodeo\\nsize = [8, 8]\\norigin = [0, 0]\\npixels:\\n    \\\"...yy...\\\"\\n    \\\".y.oo.y.\\\"\\n    \\\"..owwo..\\\"\\n    \\\"yowwwwoy\\\"\\n    \\\"yowwwwoy\\\"\\n    \\\"..owwo..\\\"\\n    \\\".y.oo.y.\\\"\\n    \\\"...yy...\\\"\\n\\n@Sprite/car_wheel\\npalette = rodeo\\nsize = [10, 10]\\norigin = [0, 0]\\npixels:\\n    \\\"..kkkkkk..\\\"\\n    \\\".kssssssk.\\\"\\n    \\\"ksddddddsk\\\"\\n    \\\"ksdskksdsk\\\"\\n    \\\"ksdkrrkdsk\\\"\\n    \\\"ksdkrrkdsk\\\"\\n    \\\"ksdskksdsk\\\"\\n    \\\"ksddddddsk\\\"\\n    \\\".kssssssk.\\\"\\n    \\\"..kkkkkk..\\\"\\n\",\"path\":\"sprites.pixel.rune\"},{\"code\":\"#!RUNE\\nimport \\\"controls.rune\\\"\\nimport \\\"sprites.pixel.rune\\\"\\nimport \\\"logic.rune\\\"\\nimport \\\"sound.rune\\\"\\n\\n@App\\nname = Tin Can Rodeo\\ntype = pixel\\nscene = train\\nresolution = [384, 216]\\ntick_rate = 30\\nport = 3044\\n\\n@Scene/train\\nlogic = rodeo\\nbackground = \\\"#1b1033\\\"\\nhud = \\n    \\\"coins\\\": \\\"profile.coins\\\",\\n    \\\"health\\\": \\\"health\\\",\\n    \\\"level\\\": \\\"level\\\",\\n    \\\"level_label\\\": \\\"LINE\\\",\\n    \\\"max_health\\\": 100,\\n    \\\"message\\\": \\\"wave_label\\\",\\n    \\\"score\\\": \\\"score\\\",\\n    \\\"title\\\": \\\"TIN CAN RODEO\\\"\\n\\noverlays = \\\"ready\\\":\\\"RIDE THE IRON EXPRESS\\\",\\\"won\\\":\\\"RAIL LINE CONQUERED\\\",\\\"gameover\\\":\\\"DERAILED\\\"\\ncontrols = rodeo\\npersistence = \\\"key\\\":\\\"tin-can-rodeo-v1\\\",\\\"state\\\":\\\"profile\\\"\\nmenu = menu\\nmenu_theme = \\n    \\\"style\\\": \\\"marquee\\\",\\n    \\\"victory_effect\\\": \\\"fireworks\\\",\\n    \\\"panel\\\": \\\"#211129\\\",\\n    \\\"border\\\": \\\"#ff9e44\\\",\\n    \\\"title\\\": \\\"#ffd166\\\",\\n    \\\"subtitle\\\": \\\"#ff758f\\\",\\n    \\\"card\\\": \\\"#361a42\\\",\\n    \\\"button\\\": \\\"#59254a\\\",\\n    \\\"button_text\\\": \\\"#fff0db\\\",\\n    \\\"accent\\\": \\\"#4cc9f0\\\",\\n    \\\"note\\\": \\\"#ff9e44\\\",\\n    \\\"footer\\\": \\\"#b893bd\\\",\\n    \\\"stripe\\\": \\\"#ff4d6d\\\"\\n\\nmenu_sounds = \\\"move\\\":\\\"menu_move\\\",\\\"confirm\\\":\\\"menu_confirm\\\"\\nlayers = [\\\"wheels\\\", \\\"hazards\\\", \\\"bandits\\\", \\\"drones\\\", \\\"shots\\\", \\\"enemy_shots\\\", \\\"rider\\\", \\\"sparks\\\"]\\nrects = [\\n    \\\"x\\\":0,\\\"y\\\":22,\\\"width\\\":384,\\\"height\\\":28,\\\"color\\\":\\\"#211240\\\",\\n    \\\"x\\\":0,\\\"y\\\":50,\\\"width\\\":384,\\\"height\\\":26,\\\"color\\\":\\\"#3a1954\\\",\\n    \\\"x\\\":0,\\\"y\\\":76,\\\"width\\\":384,\\\"height\\\":24,\\\"color\\\":\\\"#6d245e\\\",\\n    \\\"x\\\":0,\\\"y\\\":100,\\\"width\\\":384,\\\"height\\\":22,\\\"color\\\":\\\"#b53d56\\\",\\n    \\\"x\\\":0,\\\"y\\\":122,\\\"width\\\":384,\\\"height\\\":20,\\\"color\\\":\\\"#e87448\\\",\\n    \\\"x\\\":0,\\\"y\\\":142,\\\"width\\\":384,\\\"height\\\":14,\\\"color\\\":\\\"#f5b85d\\\",\\n    \\\"x\\\":276,\\\"y\\\":58,\\\"width\\\":44,\\\"height\\\":44,\\\"color\\\":\\\"#ffd466\\\",\\n    \\\"x\\\":276,\\\"y\\\":74,\\\"width\\\":44,\\\"height\\\":3,\\\"color\\\":\\\"#e87448\\\",\\n    \\\"x\\\":276,\\\"y\\\":83,\\\"width\\\":44,\\\"height\\\":4,\\\"color\\\":\\\"#b53d56\\\",\\n    \\\"x\\\":276,\\\"y\\\":92,\\\"width\\\":44,\\\"height\\\":5,\\\"color\\\":\\\"#6d245e\\\",\\n    \\\"x\\\":14,\\\"y\\\":118,\\\"width\\\":64,\\\"height\\\":38,\\\"color\\\":\\\"#331a3d\\\",\\n    \\\"x\\\":28,\\\"y\\\":108,\\\"width\\\":34,\\\"height\\\":10,\\\"color\\\":\\\"#331a3d\\\",\\n    \\\"x\\\":136,\\\"y\\\":126,\\\"width\\\":82,\\\"height\\\":30,\\\"color\\\":\\\"#421f45\\\",\\n    \\\"x\\\":156,\\\"y\\\":116,\\\"width\\\":40,\\\"height\\\":10,\\\"color\\\":\\\"#421f45\\\",\\n    \\\"x\\\":298,\\\"y\\\":122,\\\"width\\\":74,\\\"height\\\":34,\\\"color\\\":\\\"#331a3d\\\",\\n    \\\"x\\\":314,\\\"y\\\":112,\\\"width\\\":36,\\\"height\\\":10,\\\"color\\\":\\\"#331a3d\\\",\\n    \\\"x\\\":0,\\\"y\\\":156,\\\"width\\\":384,\\\"height\\\":5,\\\"color\\\":\\\"#7c8ca3\\\",\\n    \\\"x\\\":0,\\\"y\\\":161,\\\"width\\\":384,\\\"height\\\":3,\\\"color\\\":\\\"#d99b4e\\\",\\n    \\\"x\\\":0,\\\"y\\\":164,\\\"width\\\":384,\\\"height\\\":32,\\\"color\\\":\\\"#2b223b\\\",\\n    \\\"x\\\":24,\\\"y\\\":170,\\\"width\\\":30,\\\"height\\\":14,\\\"color\\\":\\\"#ffb84d\\\",\\n    \\\"x\\\":74,\\\"y\\\":170,\\\"width\\\":30,\\\"height\\\":14,\\\"color\\\":\\\"#ffb84d\\\",\\n    \\\"x\\\":124,\\\"y\\\":170,\\\"width\\\":30,\\\"height\\\":14,\\\"color\\\":\\\"#ffb84d\\\",\\n    \\\"x\\\":184,\\\"y\\\":164,\\\"width\\\":8,\\\"height\\\":32,\\\"color\\\":\\\"#150f21\\\",\\n    \\\"x\\\":214,\\\"y\\\":170,\\\"width\\\":30,\\\"height\\\":14,\\\"color\\\":\\\"#ffb84d\\\",\\n    \\\"x\\\":264,\\\"y\\\":170,\\\"width\\\":30,\\\"height\\\":14,\\\"color\\\":\\\"#ffb84d\\\",\\n    \\\"x\\\":314,\\\"y\\\":170,\\\"width\\\":30,\\\"height\\\":14,\\\"color\\\":\\\"#ffb84d\\\",\\n    \\\"x\\\":0,\\\"y\\\":196,\\\"width\\\":384,\\\"height\\\":10,\\\"color\\\":\\\"#1b1429\\\",\\n    \\\"x\\\":0,\\\"y\\\":206,\\\"width\\\":384,\\\"height\\\":4,\\\"color\\\":\\\"#8c9bb0\\\",\\n    \\\"x\\\":0,\\\"y\\\":210,\\\"width\\\":384,\\\"height\\\":6,\\\"color\\\":\\\"#261724\\\"\\n]\\n\\n# Page metadata lets the same Rune actions run through vectrune test.\\n@Page/train\\nlogic = rodeo\\nview:\\n    canvas data-rune-pixel=true\\n\",\"path\":\"tin_can_rodeo.rune\"}]",
+              "show_heading": "false"
+            },
+            "body": {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card",
+                  "web-example"
+                ],
+                "id": null,
+                "attrs": {
+                  "data-active-tab": "game",
+                  "data-tool": "{tool ?? false}",
+                  "data-game": "{game ?? false}",
+                  "data-key": "{(game ?? false) ? preview : ''}",
+                  "data-load-state": "loading"
+                },
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "Conditional": {
+                      "condition": "show_heading ?? true",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "section-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "tag",
+                                    "tag-practical"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.live_preview%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "h2",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{title}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.web_hint%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Conditional": {
+                      "condition": "game ?? false",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "example-tabs"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{title}",
+                              "role": "tablist"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-example-tab": "game",
+                                    "type": "button",
+                                    "role": "tab",
+                                    "aria-selected": "true"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.game_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "tabindex": "-1",
+                                    "data-example-tab": "source",
+                                    "role": "tab",
+                                    "type": "button",
+                                    "aria-selected": "false"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.source_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-game-panel"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "aria-busy": "{game ?? false}"
+                      },
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "div",
+                                  "classes": [
+                                    "game-loader"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "game-loader-card"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "strong",
+                                              "classes": [],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": "{title}",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "p",
+                                              "classes": [
+                                                "game-load-status"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "data-failed": "%i18n.Examples.loading_failed%",
+                                                "data-loading": "%i18n.Examples.loading_game%",
+                                                "role": "status",
+                                                "data-slow": "%i18n.Examples.loading_slow%",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.loading_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "progress",
+                                              "classes": [
+                                                "game-load-progress"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "button",
+                                              "classes": [
+                                                "game-load-retry"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "button",
+                                                "hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.retry_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "iframe",
+                                  "classes": [
+                                    "example-preview"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "title": "{title}",
+                                    "src": "{preview}",
+                                    "allow": "fullscreen; autoplay",
+                                    "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                    "tabindex": "-1",
+                                    "aria-hidden": "true",
+                                    "inert": "true",
+                                    "allowfullscreen": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(game ?? false)",
+                            "body": [
+                              {
+                                "Conditional": {
+                                  "condition": "tool ?? false",
+                                  "body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "src": "{preview}",
+                                          "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "title": "{title}",
+                                          "allow": "fullscreen; autoplay; clipboard-write",
+                                          "allowfullscreen": "true"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ],
+                                  "else_body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "allow": "fullscreen; autoplay",
+                                          "title": "{title}",
+                                          "allowfullscreen": "true",
+                                          "sandbox": "allow-scripts allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "src": "{preview}"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-source-panel"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "a",
+                                        "classes": [
+                                          "content-link"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "href": "/assets/games/license.txt"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.game_license%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "tool ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "a",
+                                              "classes": [
+                                                "content-link"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "href": "/assets/tools/license.txt"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.tool_license%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "search",
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "role": "status",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%",
+                                                            "data-failed": "%i18n.Examples.copy_failed%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(tool ?? false)",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "open": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "type": "search",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-live": "polite",
+                                                "role": "status"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "data-failed": "%i18n.Examples.copy_failed%",
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.TinCanRodeo.controls_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.TinCanRodeo.controls%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.TinCanRodeo.save%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {
+                    "href": "/assets/games/license.txt"
+                  },
+                  "events": {},
+                  "text": "%i18n.TinCanRodeo.license%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

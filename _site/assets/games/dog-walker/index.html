@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dog Walker</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Dog Walker">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Dog Walker">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <style>
+.primary {
+  color: #0b142d;
+  background: #b8e1fc;
+  padding: 9px 18px;
+  border-color: #b8e1fc;
+}
+.rotate-to-play {
+  display: none;
+}
+.game-surface:fullscreen .fullscreen-exit, .game-surface.rune-pixel3d-expanded .fullscreen-exit {
+  display: inline-block;
+}
+.settings {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+canvas {
+  position: relative;
+  display: block;
+  image-rendering: pixelated;
+  width: 100%;
+  outline-offset: -3px;
+  touch-action: none;
+  height: auto;
+  aspect-ratio: 8 / 5;
+}
+.pause-menu {
+  flex-direction: column;
+  gap: 10px;
+  display: flex;
+  align-items: center;
+  position: absolute;
+  justify-content: center;
+  inset: 0;
+  background: #0b142df2;
+}
+button:focus-visible, select:focus-visible, summary:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #b8e1fc;
+}
+:root {
+  color-scheme: dark;
+}
+.cabinet {
+  margin: auto;
+  padding: clamp(10px, 3vw, 30px);
+  max-width: 1060px;
+}
+body {
+  color: #daeffa;
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: #0b142d;
+}
+[hidden] {
+  display: none !important;
+}
+* {
+  box-sizing: border-box;
+}
+.fullscreen-exit {
+  display: none;
+}
+.launch {
+  display: flex;
+  bottom: clamp(26px, 5.5vw, 54px);
+  right: 12px;
+  justify-content: center;
+  position: absolute;
+  left: 12px;
+  align-items: center;
+  gap: 10px;
+}
+button, select {
+  font-weight: 700;
+  color: #daeffa;
+  cursor: pointer;
+  padding: 7px 11px;
+  border: 1px solid #527da7;
+  font-family: inherit;
+  border-radius: 5px;
+  background: #223953;
+  font-size: 12px;
+  min-height: 42px;
+}
+.toolbar {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 8px 12px;
+  display: flex;
+}
+button:hover {
+  background: #31527c;
+}
+.primary:hover {
+  background: #daeffa;
+}
+summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.pause-menu h2 {
+  margin: 0;
+}
+input {
+  accent-color: #83b3d4;
+}
+label {
+  font-size: 12px;
+  gap: 6px;
+  font-weight: 700;
+  align-items: center;
+  display: flex;
+}
+.best {
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #0b142de6;
+  font-size: 12px;
+}
+.machine {
+  border: 1px solid #527da7;
+  box-shadow: 0 10px 0 #080e1c;
+  overflow: hidden;
+  border-radius: 11px;
+  background: #111f3a;
+}
+.game-surface {
+  position: relative;
+  background: #182948;
+}
+.guide {
+  margin-top: 24px;
+  font-size: 14px;
+  max-width: 640px;
+  line-height: 1.5;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+html[data-game-rotation] body:not(.rune-embedded-game) .rotate-to-play {
+  align-items: center;
+  gap: 8px;
+  display: flex;
+  font-size: 13px;
+  color: #daeffa;
+}
+.rotate-to-play span:first-child {
+  font-size: 24px;
+}
+}
+@media (pointer: coarse) and (max-width: 480px) {
+.game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch {
+  top: calc(100% - 144px) !important;
+  height: 144px !important;
+}
+.game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])) {
+  padding-bottom: 144px;
+}
+}
+</style>
+<link rel="icon" type="image/png" href="../../rune-logo-small.png">
+<link rel="license" href="../license.txt">
+<link rel="stylesheet" href="../../game-controls.css?v=2"></head>
+<body>
+    <div id="app"><main class="cabinet"><p class="rotate-to-play"><span aria-hidden="true">↻</span><span>Rotate your phone to play in landscape.</span></p><section class="machine"><div class="toolbar"><div class="settings"><label><span>Palette</span><select data-pixel-palette="true"><option value="080f26,1a2c50,31527c,527da7,83b3d4,daeffa" data-pixel-outline="true" selected="true">Blue Pocket</option><option value="original">Original</option></select></label><label><input data-pixel-gpu="true" type="checkbox"></input><span>GPU</span></label></div><div class="settings"><button data-pixel-hidden="pause_hidden" data-pixel-pause="true">Pause / P</button><button data-pixel-mute="true">Sound</button><button data-pixel-fullscreen="true">Fullscreen</button></div></div><div class="game-surface"><canvas tabindex="0" data-rune-pixel-3d="true" autofocus="true" aria-label="Dog Walker. Arrows steer, Space tells your dog to go or throws the ball, and X dashes."></canvas><div class="pause-menu" hidden="true" data-pixel-paused="true" data-pixel-menu="true"><h2>Paused</h2><button data-pixel-pause="true">Resume</button><button data-pixel-restart="true">Return to title</button><button class="fullscreen-exit" data-pixel-fullscreen="true">Exit fullscreen</button></div><div class="launch" data-pixel-hidden="title_hidden"><button class="primary" data-pixel-start="true">Start walk</button><button class="fullscreen-exit" data-pixel-fullscreen="true">Exit fullscreen</button><span class="best" data-pixel-text="best_label">Best 0</span></div><div class="launch" data-pixel-hidden="launch_hidden" hidden="true"><button class="primary" data-pixel-action="advance">Walk again</button><button class="fullscreen-exit" data-pixel-fullscreen="true">Exit fullscreen</button></div></div></section><details class="guide"><summary>How to play</summary><p>You walk forward automatically. Use the arrows or WASD to steer. Up speeds up and Down lets you backtrack.</p><p>Tap Space at a hydrant or lamppost for a 10-point pee or on a lawn patch for a 40-point poop. Angry neighbors chase lawn visits. Dash with X or Shift. Getting caught costs one heart and 25 points.</p><p>Steer around garbage trucks. If a courier distracts your dog, steer away or dash. If the leash snaps, run after your dog and press Space when you&#39;re close enough to clip it back on.</p><p>At the park, steer into the lane with the lit ring and press Space to throw. Every completed fetch scores. Hit the lit ring for a bonus, then keep the streak going for all three throws.</p><p>On a controller, use the left stick, the bottom face button for Dog, and the left face button to dash. Touchscreen play has a stick and buttons; use pause to exit fullscreen.</p></details></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":["cabinet"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"p","classes":["rotate-to-play"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{"aria-hidden":"true"},"events":{},"text":"↻","for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"Rotate your phone to play in landscape.","for_each":null,"children":[]}}]}},{"Element":{"tag":"section","classes":["machine"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["toolbar"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["settings"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"label","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"Palette","for_each":null,"children":[]}},{"Element":{"tag":"select","classes":[],"id":null,"attrs":{"data-pixel-palette":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"080f26,1a2c50,31527c,527da7,83b3d4,daeffa","data-pixel-outline":"true","selected":"true"},"events":{},"text":"Blue Pocket","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"original"},"events":{},"text":"Original","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"label","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"input","classes":[],"id":null,"attrs":{"data-pixel-gpu":"true","type":"checkbox"},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"GPU","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"div","classes":["settings"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-hidden":"pause_hidden","data-pixel-pause":"true"},"events":{},"text":"Pause / P","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-mute":"true"},"events":{},"text":"Sound","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Fullscreen","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"div","classes":["game-surface"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"canvas","classes":[],"id":null,"attrs":{"tabindex":"0","data-rune-pixel-3d":"true","autofocus":"true","aria-label":"Dog Walker. Arrows steer, Space tells your dog to go or throws the ball, and X dashes."},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["pause-menu"],"id":null,"attrs":{"hidden":"true","data-pixel-paused":"true","data-pixel-menu":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"Paused","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-pause":"true"},"events":{},"text":"Resume","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-restart":"true"},"events":{},"text":"Return to title","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["fullscreen-exit"],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Exit fullscreen","for_each":null,"children":[]}}]}},{"Element":{"tag":"div","classes":["launch"],"id":null,"attrs":{"data-pixel-hidden":"title_hidden"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["primary"],"id":null,"attrs":{"data-pixel-start":"true"},"events":{},"text":"Start walk","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["fullscreen-exit"],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Exit fullscreen","for_each":null,"children":[]}},{"Element":{"tag":"span","classes":["best"],"id":null,"attrs":{"data-pixel-text":"best_label"},"events":{},"text":"Best 0","for_each":null,"children":[]}}]}},{"Element":{"tag":"div","classes":["launch"],"id":null,"attrs":{"data-pixel-hidden":"launch_hidden","hidden":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["primary"],"id":null,"attrs":{"data-pixel-action":"advance"},"events":{},"text":"Walk again","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["fullscreen-exit"],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Exit fullscreen","for_each":null,"children":[]}}]}}]}}]}},{"Element":{"tag":"details","classes":["guide"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"summary","classes":[],"id":null,"attrs":{},"events":{},"text":"How to play","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"You walk forward automatically. Use the arrows or WASD to steer. Up speeds up and Down lets you backtrack.","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Tap Space at a hydrant or lamppost for a 10-point pee or on a lawn patch for a 40-point poop. Angry neighbors chase lawn visits. Dash with X or Shift. Getting caught costs one heart and 25 points.","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Steer around garbage trucks. If a courier distracts your dog, steer away or dash. If the leash snaps, run after your dog and press Space when you're close enough to clip it back on.","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"At the park, steer into the lane with the lit ring and press Space to throw. Every completed fetch scores. Hit the lit ring for a bonus, then keep the streak going for all three throws.","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"On a controller, use the left stick, the bottom face button for Dog, and the left face button to dash. Touchscreen play has a stick and buttons; use pause to exit fullscreen.","for_each":null,"children":[]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {},
+  compiledActions: {},
+  i18nData: {},
+  stateJson: {"name":"Dog Walker"},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"walk_alert":{"wave":"square","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.08,"curve":"exponential","filter":null,"notes":[],"sequence":[[329.6275569128699,0.095],[349.2282314330039,0.095],[246.94165062806206,0.135]]},"walk_finish":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.13,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.095],[493.8833012561241,0.095],[659.2551138257398,0.095],[783.9908719634985,0.23]]},"walk_start":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.11,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.065],[493.8833012561241,0.065],[587.3295358348151,0.1]]},"walk_throw":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.07,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.038],[440.0,0.04],[587.3295358348151,0.065]]},"walk_plop":{"wave":"sine","freq_start":285.0,"freq_end":72.0,"duration":0.115,"volume":0.2,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"walk_mark":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[587.3295358348151,0.055],[783.9908719634985,0.09]]},"walk_dash":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.07,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.04],[391.99543598174927,0.055],[587.3295358348151,0.065]]},"walk_caught":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.13,"curve":"exponential","filter":null,"notes":[],"sequence":[[349.2282314330039,0.095],[293.6647679174076,0.095],[220.0,0.17]]},"walk_grab":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[587.3295358348151,0.045],[659.2551138257398,0.068]]},"walk_snap":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[783.9908719634985,0.05],[293.6647679174076,0.09]]}},
+  music: {"walk_theme":{"music_type":"synth","tempo":116.0,"time_signature":"4/4","bars":null,"loop_track":true,"volume":0.05,"lead":null,"bass":null,"drums":null,"tracks":{},"sections":{"lamps":{"bars":4.0,"bass":"G2:4 G3:4 D3:4 G3:4 | E2:4 E3:4 B2:4 E3:4 | C3:4 E3:4 G3:4 E3:4 | D3:4 F#3:4 A3:4 D3:4","drums":"kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 kick:4","lead":"D5:4 G5:8 F#5:8 E5:4 D5:4 | B4:4 E5:8 D5:8 B4:4 G4:4 | E5:4 G5:8 E5:8 C5:4 B4:4 | A4:8 D5:8 A4:4 F#4:4 G4:4"},"street":{"bars":4.0,"drums":"kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:8 hihat:8 kick:4","lead":"G4:8 B4:8 D5:4 B4:8 A4:8 G4:4 | E4:8 G4:8 B4:4 D5:8 B4:8 G4:4 | C5:8 B4:8 G4:4 E4:8 G4:8 A4:4 | D5:8 B4:8 A4:4 D4:8 A4:8 D5:4","bass":"G2:4 D3:4 G3:4 D3:4 | E2:4 B2:4 E3:4 B2:4 | C3:4 G3:4 C4:4 G3:4 | D3:4 A3:4 D4:4 A3:4"}},"arrangement":["street","lamps","street","lamps"],"instruments":{"lead":"pluck","bass":"triangle","drums":"drums"}}},
+  partitions: {}
+});
+</script>
+    
+<script src="/assets/runtime/rune-pixel-3d.ec8a9932a0dc7286b450f6fe686ec50062a5f487f060f3f01954950c520d9232.js"></script>
+<script>
+
+
+__RunePixel3DRuntime.configure({"animations":{},"camera":"camera","clickToStart":false,"commands":{"KeyT":"return_to_title"},"controls":{"commands":{"Enter":"host.advance","KeyF":"host.fullscreen","KeyM":"host.mute","KeyP":"host.pause","KeyT":"return_to_title"},"gamepad":{"Axis0":{"deadzone":0.15,"input":"move_x"},"Axis1":{"deadzone":0.15,"input":"move_y","invert":true},"Button0":"use","Button2":"dash","Button8":{"command":"host.advance"},"Button9":{"command":"host.pause"}},"keys":{"ArrowDown":"back","ArrowLeft":"left","ArrowRight":"right","ArrowUp":"forward","KeyA":"left","KeyD":"right","KeyS":"back","KeyW":"forward","KeyX":"dash","ShiftLeft":"dash","ShiftRight":"dash","Space":"use"},"mouse":{},"name":"dog_walker","touch":{"buttons":[{"aria_label":"Dog action or throw","hit_size":72.0,"icon":"paw","icon_size":36.0,"id":"use","input":"use","offset":[8.0,8.0]},{"aria_label":"Dash","hit_size":64.0,"icon":"dash","icon_size":32.0,"id":"dash","input":"dash","offset":[84.0,12.0]},{"anchor":"top-right","aria_label":"Pause game","command":"host.pause","hit_size":52.0,"icon":"pause","icon_size":26.0,"id":"pause","offset":[6.0,6.0]}],"joystick":{"hit_size":112.0,"icon_size":52.0,"offset":[6.0,6.0],"x":"move_x","y":"move_y"},"opacity":0.52,"style":"compact","visible":"touch_ready"},"version":1},"fov":68.0,"height":240,"keys":{"ArrowDown":"back","ArrowLeft":"left","ArrowRight":"right","ArrowUp":"forward","KeyA":"left","KeyD":"right","KeyS":"back","KeyW":"forward","KeyX":"dash","ShiftLeft":"dash","ShiftRight":"dash","Space":"use"},"map":{"ceiling":4279308561,"ceilingHeight":1.0,"floor":4280427042,"grid":[0,0,0,0,0,0,0,0,0],"height":3,"sky":{"below":4285813562,"cloud":4290421133,"horizon":4289631607,"seed":23,"speed":0.075,"zenith":4284562725},"spawn":null,"width":3},"maps":{"blue_street":{"ceiling":4279308561,"ceilingHeight":1.0,"floor":4280427042,"grid":[0,0,0,0,0,0,0,0,0],"height":3,"sky":{"below":4285813562,"cloud":4290421133,"horizon":4289631607,"seed":23,"speed":0.075,"zenith":4284562725},"spawn":null,"width":3}},"models":{"walk/alert":{"blocks":[{"color":4293851121,"from":[-0.1,-0.1,0.0],"size":[0.2,0.2,0.2]},{"color":4293851121,"from":[-0.1,-0.1,0.35000000000000003],"size":[0.2,0.2,0.55]}]},"walk/ball":{"blocks":[{"color":4293851121,"from":[-0.19,-0.19,-0.19],"shape":"sphere","size":[0.38,0.38,0.38]}]},"walk/bungalow":{"blocks":[{"color":4291148945,"from":[-2.1,-1.7999999999999998,0.0],"size":[4.35,3.5999999999999996,2.1]},{"color":4282462500,"from":[-2.4,-2.1,2.1],"size":[4.6499999999999995,4.05,0.3]},{"color":4285092405,"from":[-2.1,-1.65,2.55],"size":[4.35,3.15,0.3]},{"color":4285092405,"from":[-2.1,-1.05,2.85],"size":[4.35,2.1,0.3]},{"color":4286408530,"from":[-2.1,-0.44999999999999996,3.15],"size":[4.35,0.8999999999999999,0.3]},{"color":4282462500,"from":[-1.3499999999999999,-1.95,0.15],"size":[0.75,0.15,1.5]},{"color":4293851121,"from":[0.3,-1.7999999999999998,0.8999999999999999],"size":[1.3499999999999999,0.15,0.8999999999999999]},{"color":4286408530,"from":[0.8999999999999999,-1.95,0.8999999999999999],"size":[0.15,0.15,0.8999999999999999]},{"color":4287265894,"from":[-1.65,-2.4,0.0],"size":[1.05,0.75,0.15]}]},"walk/delivery":{"blocks":[{"color":4285092405,"from":[-0.1875,-0.25,0.0],"size":[0.375,0.1875,0.625]},{"color":4285092405,"from":[-0.125,0.0625,0.0],"size":[0.375,0.1875,0.625]},{"color":4291148945,"from":[-0.25,-0.3125,0.625],"size":[0.5,0.625,0.5625]},{"color":4282462500,"from":[-0.3125,-0.25,1.125],"size":[0.625,0.5,0.1875]},{"color":4293851121,"from":[-0.25,-0.1875,1.3125],"size":[0.5,0.375,0.1875]},{"color":4290041570,"from":[0.25,-0.375,0.625],"size":[0.375,0.75,0.4375]},{"color":4292004542,"from":[0.1875,-0.0625,1.0625],"size":[0.5,0.125,0.0625]},{"color":4292004542,"from":[-0.175,-0.2375,1.075],"shape":"sphere","size":[0.475,0.475,0.475]}]},"walk/delivery_van":{"blocks":[{"color":4292004542,"from":[-2.0,-0.8,0.4],"size":[3.0,1.6,1.8]},{"color":4291148945,"from":[0.8,-0.8,0.4],"size":[1.2000000000000002,1.6,1.2000000000000002]},{"color":4285092405,"from":[1.6,-0.6000000000000001,1.4000000000000001],"size":[0.2,1.2000000000000002,0.4]},{"color":4293851121,"from":[-1.2000000000000002,-1.0,0.8],"size":[0.8,0.2,0.6000000000000001]},{"color":4293851121,"from":[-1.4000000000000001,0.8,0.8],"size":[1.4000000000000001,0.2,0.6000000000000001]},{"color":4282462500,"from":[-1.6,-1.0,0.0],"size":[0.6000000000000001,2.0,0.6000000000000001]},{"color":4282462500,"from":[1.2000000000000002,-1.0,0.0],"size":[0.6000000000000001,2.0,0.6000000000000001]}]},"walk/dog":{"blocks":[{"color":4293851121,"from":[0.275,-0.22,0.0],"size":[0.165,0.165,0.385]},{"color":4290041570,"from":[0.22,0.055,0.0],"size":[0.165,0.165,0.385]},{"color":4290041570,"from":[-0.605,-0.22,0.33],"size":[1.1,0.44,0.495]},{"color":4293851121,"from":[0.385,-0.22,0.605],"size":[0.495,0.44,0.44]},{"color":4293851121,"from":[0.715,-0.165,0.605],"size":[0.275,0.33,0.22]},{"color":4281605393,"from":[0.99,-0.11,0.715],"size":[0.11,0.22,0.11]},{"color":4283856539,"from":[0.385,-0.275,0.715],"size":[0.22,0.11,0.33]},{"color":4283856539,"from":[0.385,0.165,0.715],"size":[0.22,0.11,0.33]},{"color":4281605393,"from":[0.715,-0.22,0.88],"size":[0.055,0.055,0.055]},{"color":4281605393,"from":[0.715,0.22,0.88],"size":[0.055,0.055,0.055]},{"color":4286408530,"from":[0.33,-0.22,0.44],"size":[0.165,0.495,0.165]}]},"walk/dog_legs":{"blocks":[{"color":4290041570,"from":[-0.44,-0.22,0.0],"size":[0.165,0.165,0.385]},{"color":4293851121,"from":[-0.385,0.055,0.0],"size":[0.165,0.165,0.385]}]},"walk/dog_pee_negative":{"blocks":[{"color":4293851121,"from":[-0.385,0.055,0.0],"size":[0.165,0.165,0.385]},{"color":4290041570,"from":[-0.44,-0.385,0.275],"size":[0.22,0.275,0.165]},{"color":4293851121,"from":[-0.44,-0.495,0.22],"size":[0.165,0.165,0.11]}]},"walk/dog_pee_positive":{"blocks":[{"color":4290041570,"from":[-0.44,-0.22,0.0],"size":[0.165,0.165,0.385]},{"color":4290041570,"from":[-0.44,0.11,0.275],"size":[0.22,0.275,0.165]},{"color":4293851121,"from":[-0.44,0.33,0.22],"size":[0.165,0.165,0.11]}]},"walk/dog_squat":{"blocks":[{"color":4290041570,"from":[-0.55,-0.275,0.11],"size":[0.55,0.55,0.495]},{"color":4290041570,"from":[-0.11,-0.22,0.275],"size":[0.605,0.44,0.495]},{"color":4290041570,"from":[-0.55,-0.385,0.0],"size":[0.275,0.22,0.22]},{"color":4293851121,"from":[-0.495,0.165,0.0],"size":[0.275,0.22,0.22]},{"color":4293851121,"from":[0.275,-0.22,0.0],"size":[0.165,0.165,0.385]},{"color":4290041570,"from":[0.22,0.055,0.0],"size":[0.165,0.165,0.385]},{"color":4293851121,"from":[0.385,-0.22,0.605],"size":[0.495,0.44,0.44]},{"color":4293851121,"from":[0.715,-0.165,0.605],"size":[0.275,0.33,0.22]},{"color":4281605393,"from":[0.99,-0.11,0.715],"size":[0.11,0.22,0.11]},{"color":4283856539,"from":[0.385,-0.275,0.66],"size":[0.22,0.11,0.385]},{"color":4283856539,"from":[0.385,0.165,0.66],"size":[0.22,0.11,0.385]},{"color":4281605393,"from":[0.715,-0.22,0.88],"size":[0.055,0.055,0.055]},{"color":4281605393,"from":[0.715,0.22,0.88],"size":[0.055,0.055,0.055]},{"color":4286408530,"from":[0.33,-0.22,0.44],"size":[0.165,0.495,0.165]}]},"walk/garbage_truck":{"blocks":[{"color":4282462500,"from":[-2.4000000000000004,-1.0,0.4],"size":[4.800000000000001,2.0,0.4]},{"color":4286408530,"from":[-2.4000000000000004,-1.0,0.8],"size":[3.2,2.0,1.6]},{"color":4287265894,"from":[-2.0,-0.8,2.4000000000000004],"size":[2.6,1.6,0.4]},{"color":4291148945,"from":[-2.4000000000000004,-1.2000000000000002,1.6],"size":[3.2,0.2,0.2]},{"color":4291148945,"from":[-2.4000000000000004,1.0,1.6],"size":[3.2,0.2,0.2]},{"color":4292004542,"from":[0.8,-1.0,0.8],"size":[1.8,2.0,1.2000000000000002]},{"color":4285092405,"from":[1.4000000000000001,-0.8,2.0],"size":[0.8,1.6,0.2]},{"color":4282462500,"from":[2.2,-0.8,1.8],"size":[0.2,1.6,0.2]},{"color":4293851121,"from":[2.4000000000000004,-1.0,1.0],"size":[0.4,0.4,0.4]},{"color":4293851121,"from":[2.4000000000000004,0.6000000000000001,1.0],"size":[0.4,0.4,0.4]},{"color":4282462500,"from":[-1.8,-1.2000000000000002,0.0],"size":[0.8,2.4000000000000004,0.8]},{"color":4282462500,"from":[1.4000000000000001,-1.2000000000000002,0.0],"size":[0.8,2.4000000000000004,0.8]},{"color":4293851121,"from":[0.3400000000000001,-0.26,2.5500000000000003],"shape":"cylinder","size":[0.52,0.52,0.5]}]},"walk/gate":{"blocks":[{"color":4282462500,"from":[0.0,-4.2,0.0],"size":[0.6,0.6,2.1]},{"color":4293851121,"from":[0.0,-4.5,2.1],"size":[0.6,1.2,0.3]},{"color":4282462500,"from":[0.0,3.9,0.0],"size":[0.6,0.6,2.1]},{"color":4282462500,"from":[0.0,6.0,0.0],"size":[0.6,0.6,2.1]},{"color":4285092405,"from":[-0.3,3.5999999999999996,1.5],"size":[0.6,3.3,0.8999999999999999]},{"color":4293851121,"from":[-0.6,3.9,1.7999999999999998],"size":[0.3,2.6999999999999997,0.3]}]},"walk/house":{"blocks":[{"color":4292004542,"from":[-2.6,-2.0,0.0],"size":[5.2,4.2,2.6]},{"color":4285092405,"from":[-2.8000000000000003,-2.4000000000000004,2.6],"size":[5.6000000000000005,4.800000000000001,0.4]},{"color":4285092405,"from":[-2.8000000000000003,-1.8,3.0],"size":[5.6000000000000005,3.6,0.4]},{"color":4286408530,"from":[-2.8000000000000003,-1.2000000000000002,3.4000000000000004],"size":[5.6000000000000005,2.4000000000000004,0.4]},{"color":4286408530,"from":[-2.8000000000000003,-0.6000000000000001,3.8000000000000003],"size":[5.6000000000000005,1.2000000000000002,0.4]},{"color":4287265894,"from":[1.4000000000000001,0.6000000000000001,3.2],"size":[0.6000000000000001,0.6000000000000001,1.4000000000000001]},{"color":4282462500,"from":[-0.4,-2.2,0.2],"size":[0.8,0.2,1.6]},{"color":4293851121,"from":[-2.0,-2.2,1.0],"size":[1.0,0.2,0.8]},{"color":4293851121,"from":[1.0,-2.2,1.0],"size":[1.0,0.2,0.8]},{"color":4286408530,"from":[-1.6,-2.2,1.0],"size":[0.2,0.2,0.8]},{"color":4286408530,"from":[1.4000000000000001,-2.2,1.0],"size":[0.2,0.2,0.8]},{"color":4287265894,"from":[-0.6000000000000001,-2.6,0.0],"size":[1.4000000000000001,0.6000000000000001,0.2]}]},"walk/hydrant":{"blocks":[{"color":4291148945,"from":[-0.35000000000000003,-0.1,0.35000000000000003],"size":[0.7250000000000001,0.2,0.2]},{"color":4285092405,"from":[-0.34,-0.34,0.05500000000000001],"shape":"cylinder","size":[0.68,0.68,0.11000000000000001]},{"color":4293851121,"from":[-0.22000000000000003,-0.22000000000000003,0.09000000000000002],"shape":"cylinder","size":[0.44000000000000006,0.44000000000000006,0.58]},{"color":4291148945,"from":[-0.22999999999999998,-0.22999999999999998,0.45000000000000007],"shape":"sphere","size":[0.45999999999999996,0.45999999999999996,0.45999999999999996]}]},"walk/lamp":{"blocks":[{"color":4293851121,"from":[-0.2,-0.2,2.2],"size":[0.4,0.4,0.30000000000000004]},{"color":4285092405,"from":[-0.2,-0.2,2.6],"size":[0.5,0.5,0.1]},{"color":4282462500,"from":[-0.07500000000000001,-0.07500000000000001,0.0],"shape":"cylinder","size":[0.15000000000000002,0.15000000000000002,2.3600000000000003]},{"color":4285092405,"from":[-0.21000000000000002,-0.21000000000000002,0.0],"shape":"cylinder","size":[0.42000000000000004,0.42000000000000004,0.26]}]},"walk/lawn_spot":{"blocks":[{"color":4287534453,"from":[-0.2,-0.2,0.15000000000000002],"size":[0.2,0.35000000000000003,0.25]},{"color":4287534453,"from":[0.0,0.05,0.15000000000000002],"size":[0.2,0.2,0.4]},{"color":4285092405,"from":[-1.04,-1.04,-0.05000000000000001],"shape":"cylinder","size":[2.08,2.08,0.15000000000000002]},{"color":4291148945,"from":[-0.78,-0.78,0.07400000000000001],"shape":"cylinder","size":[1.56,1.56,0.06]}]},"walk/neighbor":{"blocks":[{"color":4282462500,"from":[-0.165,-0.22,0.0],"size":[0.385,0.165,0.605]},{"color":4282462500,"from":[-0.11,0.055,0.0],"size":[0.385,0.165,0.605]},{"color":4283856539,"from":[-0.22,-0.275,0.605],"size":[0.44,0.55,0.605]},{"color":4290041570,"from":[0.11,-0.385,0.935],"size":[0.44,0.165,0.165]},{"color":4290041570,"from":[0.055,0.22,0.88],"size":[0.44,0.165,0.165]},{"color":4293851121,"from":[-0.190003,-0.2600015,1.1299970000000001],"shape":"sphere","size":[0.520003,0.520003,0.520003]},{"color":4286408530,"from":[-0.29999750000000003,-0.229999,1.2900029999999998],"shape":"sphere","size":[0.459998,0.459998,0.459998]}]},"walk/park":{"blocks":[{"color":4287534453,"from":[0.0,-13.0,-1.0],"size":[27.0,26.0,1.0]},{"color":4285092405,"from":[0.0,-10.0,0.0],"size":[26.0,1.0,1.0]},{"color":4285092405,"from":[0.0,9.0,0.0],"size":[26.0,1.0,1.0]},{"color":4285092405,"from":[26.0,-10.0,0.0],"size":[1.0,20.0,1.0]}]},"walk/park_lit":{"blocks":[{"color":4293851121,"from":[-1.13,-1.13,0.0],"shape":"cylinder","size":[2.26,2.26,0.12]},{"color":4285092405,"from":[-0.91,-0.91,0.10999999999999999],"shape":"cylinder","size":[1.82,1.82,0.08]},{"color":4293851121,"from":[-0.24,-0.24,0.2],"shape":"cylinder","size":[0.48,0.48,0.1]}]},"walk/park_ring":{"blocks":[{"color":4285092405,"from":[-1.13,-1.13,0.0],"shape":"cylinder","size":[2.26,2.26,0.12]},{"color":4287534453,"from":[-0.91,-0.91,0.10999999999999999],"shape":"cylinder","size":[1.82,1.82,0.08]}]},"walk/pee":{"blocks":[{"color":4291148945,"from":[-0.4,-0.4,0.105],"shape":"cylinder","size":[0.8,0.8,0.03]}]},"walk/poop":{"blocks":[{"color":4283856539,"from":[-0.26,-0.26,-0.09],"shape":"sphere","size":[0.52,0.52,0.52]},{"color":4283856539,"from":[-0.08,-0.13,0.19999999999999998],"shape":"sphere","size":[0.32,0.32,0.32]},{"color":4290041570,"from":[0.06000000000000001,-0.05,0.39999999999999997],"shape":"sphere","size":[0.16,0.16,0.16]}]},"walk/ready":{"blocks":[{"color":4293851121,"from":[-0.24,-0.24,-0.24],"shape":"sphere","size":[0.48,0.48,0.48]},{"color":4293851121,"from":[-0.09,-0.09,-0.42],"shape":"cylinder","size":[0.18,0.18,0.14]}]},"walk/road":{"blocks":[{"color":4287534453,"from":[0.0,-14.0,-1.0],"size":[12.0,9.0,1.0]},{"color":4292004542,"from":[0.0,-5.0,-1.0],"size":[12.0,2.0,1.0]},{"color":4286408530,"from":[0.0,-3.0,-1.0],"size":[12.0,6.0,1.0]},{"color":4292004542,"from":[0.0,3.0,-1.0],"size":[12.0,2.0,1.0]},{"color":4287534453,"from":[0.0,5.0,-1.0],"size":[12.0,9.0,1.0]}]},"walk/stripe":{"blocks":[{"color":4291148945,"from":[0.0,-0.125,0.0],"size":[2.0,0.25,0.125]}]},"walk/tail":{"blocks":[{"color":4290041570,"from":[-0.4,-0.07500000000000001,0.0],"size":[0.42500000000000004,0.15000000000000002,0.15000000000000002]},{"color":4293851121,"from":[-0.5,-0.07500000000000001,0.1],"size":[0.17500000000000002,0.15000000000000002,0.15000000000000002]}]},"walk/tree":{"blocks":[{"color":4283856539,"from":[-0.18,-0.18,0.0],"shape":"cylinder","size":[0.36,0.36,1.9]},{"color":4285092405,"from":[-1.05,-1.05,1.45],"shape":"sphere","size":[2.1,2.1,2.1]},{"color":4287534453,"from":[-1.18,-0.61,1.6400000000000001],"shape":"sphere","size":[1.42,1.42,1.42]},{"color":4287534453,"from":[-0.52,-1.04,2.16],"shape":"sphere","size":[1.44,1.44,1.44]}]},"walk/walker":{"blocks":[{"color":4282462500,"from":[-0.22,-0.275,0.0],"size":[0.44,0.165,0.165]},{"color":4282462500,"from":[-0.11,0.11,0.0],"size":[0.44,0.165,0.165]},{"color":4286408530,"from":[-0.11,-0.22,0.165],"size":[0.275,0.165,0.495]},{"color":4286408530,"from":[-0.11,0.055,0.165],"size":[0.275,0.165,0.495]},{"color":4291148945,"from":[-0.22,-0.275,0.66],"size":[0.44,0.55,0.55]},{"color":4292004542,"from":[-0.11,-0.385,0.715],"size":[0.275,0.165,0.44]},{"color":4292004542,"from":[0.055,0.275,0.77],"size":[0.385,0.165,0.22]},{"color":4285092405,"from":[-0.275,-0.22,0.715],"size":[0.165,0.495,0.44]},{"color":4285092405,"from":[0.11,-0.275,1.485],"size":[0.33,0.55,0.055]},{"color":4290041570,"from":[-0.1799985,-0.239998,1.1200035000000002],"shape":"sphere","size":[0.479996,0.479996,0.479996]},{"color":4285092405,"from":[-0.2600015,-0.2700005,1.49000225],"shape":"cylinder","size":[0.540001,0.540001,0.1799985]}]}},"mouseLook":false,"pauseUi":"pause_ui","persistence":{"key":"dog-walker-best-v1","state":"record"},"renderRadius":42.0,"restartAction":"return_to_title","sideMaps":{},"sprites":{"walk/hud/empty":{"colors":[null,1121588],"height":6,"origin":[0,0],"pixels":[0,1,1,0,1,1,0,1,0,0,1,0,0,1,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0],"width":7},"walk/hud/heart":{"colors":[null,1121588,15857646,9551045],"height":6,"origin":[0,0],"pixels":[0,1,1,0,1,1,0,1,2,3,1,3,2,1,1,3,3,3,3,3,1,0,1,3,3,3,1,0,0,0,1,3,1,0,0,0,0,0,1,0,0,0],"width":7}},"tethers":["leash"],"textures":{},"things":["street","properties","spots","marks","targets","walkers","chase_signs","trucks","couriers","walker","dog","dog_legs","tail","ball","marker"],"tickRate":30.0,"titleScene":{"camera":{"duration":10.0,"loop":true,"points":[{"angle":31,"height":7,"pitch":-26,"x":-5,"y":-6},{"angle":33,"height":6.5,"pitch":-25,"x":-4,"y":-5}]},"fov":68.0,"heading":"DOG WALKER","map":{"ceiling":4279308561,"ceilingHeight":1.0,"floor":4280427042,"grid":[0,0,0,0,0,0,0,0,0],"height":3,"sky":{"below":4285813562,"cloud":4290421133,"horizon":4289631607,"seed":23,"speed":0.075,"zenith":4284562725},"spawn":null,"width":3},"prompt":"ENTER START","subtitle":"THE BLUE HOUR ROUTE","tethers":["leash"],"things":["street","properties","walker","dog","dog_legs","tail"]},"ui":"ui","weapon":null,"width":384});
+__RunePixel3DRuntime.boot({
+  pageTree: {"Comment":"pixel-3d"},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"award":{"params":["points","label"],"steps":[{"Statement":"score += points"},{"Statement":"notice = label"},{"Statement":"notice_timer = 52"}]},"caught":{"params":[],"steps":[{"Statement":"call take_hit 25, \"CAUGHT / -25\""}]},"finish":{"params":["result"],"steps":[{"Statement":"status = result"},{"Statement":"record.best = max(record.best,score)"},{"Statement":"music.stop"},{"Statement":"sound.play \"walk_finish\""}]},"tick":{"params":["input"],"steps":[{"Conditional":{"condition":"status == \"title\"","steps":[{"Statement":"ticks += 1"},{"Statement":"call update_view"}]}},{"Statement":"stop when status != \"playing\""},{"Statement":"ticks += 1"},{"Statement":"dash_timer = max(0,dash_timer-1)"},{"Statement":"dash_cooldown = max(0,dash_cooldown-1)"},{"Statement":"safety = max(0,safety-1)"},{"Statement":"notice_timer = max(0,notice_timer-1)"},{"Statement":"flash = max(0,flash-0.025)"},{"Statement":"fresh_use = !!input.use && !use_held"},{"Statement":"fresh_dash = !!input.dash && !dash_held"},{"Statement":"use_held = !!input.use"},{"Statement":"dash_held = !!input.dash"},{"Statement":"forward = clamp((input.forward ? 1 : 0)-(input.back ? 1 : 0)+(input.move_y ? input.move_y : 0),-1,1)"},{"Statement":"side = clamp((input.right ? 1 : 0)-(input.left ? 1 : 0)+(input.move_x ? input.move_x : 0),-1,1)"},{"Conditional":{"condition":"phase == \"park\"","steps":[{"Statement":"call tick_park"},{"Statement":"call update_view"},{"Statement":"stop when true"}]}},{"Statement":"call start_dash"},{"Statement":"was_loose = dog_loose"},{"Conditional":{"condition":"was_loose","steps":[{"Statement":"call chase_dog"}]}},{"Conditional":{"condition":"!was_loose","steps":[{"Statement":"call tick_street"}]}},{"Conditional":{"condition":"phase == \"street\" && status == \"playing\"","steps":[{"Statement":"call update_traffic"}]}},{"Conditional":{"condition":"phase == \"street\" && status == \"playing\"","steps":[{"Statement":"call move_neighbors"}]}},{"Statement":"call update_view"}]},"update_view":{"params":[],"steps":[{"Statement":"walker.x = player.x"},{"Statement":"walker.y = player.y"},{"Statement":"walker.z = status == \"playing\" && potty_timer == 0 ? abs(sin(ticks*22))*0.067 : 0"},{"Statement":"walker.angle = phase == \"park\" ? 0 : clamp(side*29,-29,29)"},{"Statement":"walker.visible = safety == 0 || ticks % 6 < 4"},{"Statement":"dog.z = potty_timer > 0 ? 0.025 : 0.055+abs(sin(ticks*31))*0.082"},{"Statement":"dog.scale = potty_timer > 0 && pee_pose == 0 && spots[potty_spot].kind != \"lawn\" ? 0.91 : 1"},{"Statement":"dog.model = \"walk/dog\""},{"Conditional":{"condition":"potty_timer > 0 && potty_timer <= 12 && spots[potty_spot].kind == \"lawn\"","steps":[{"Conditional":{"condition":"potty_timer >= 4","steps":[{"Statement":"dog.model = \"walk/dog_squat\""},{"Statement":"dog.z = 0.04+abs(sin(potty_timer*75))*0.048"}]}},{"Conditional":{"condition":"potty_timer < 4","steps":[{"Statement":"dog.z = 0.055+sin(potty_timer*45)*0.27"}]}}]}},{"Statement":"dog_legs.x = dog.x"},{"Statement":"dog_legs.y = dog.y"},{"Statement":"dog_legs.z = dog.z"},{"Statement":"dog_legs.angle = dog.angle"},{"Statement":"dog_legs.scale = dog.scale"},{"Statement":"dog_legs.visible = dog.model != \"walk/dog_squat\""},{"Statement":"dog_legs.model = \"walk/dog_legs\""},{"Conditional":{"condition":"potty_timer > 0 && pee_pose != 0","steps":[{"Statement":"dog_legs.model = pee_pose > 0 ? \"walk/dog_pee_positive\" : \"walk/dog_pee_negative\""}]}},{"Statement":"tail.x = dog.x-cos(dog.angle)*0.57*dog.scale"},{"Statement":"tail.y = dog.y-sin(dog.angle)*0.57*dog.scale"},{"Statement":"tail.z = dog.z+0.64*dog.scale"},{"Statement":"tail.angle = dog.angle+sin(ticks*24)*24"},{"Conditional":{"condition":"dog.model == \"walk/dog_squat\"","steps":[{"Statement":"tail.z = dog.z+0.42"},{"Statement":"tail.angle = dog.angle+sin(ticks*72)*43"}]}},{"Statement":"hand_x = walker.x+cos(walker.angle)*0.31-sin(walker.angle)*0.32"},{"Statement":"hand_y = walker.y+sin(walker.angle)*0.31+cos(walker.angle)*0.32"},{"Statement":"collar_x = dog.x+cos(dog.angle)*0.4*dog.scale"},{"Statement":"collar_y = dog.y+sin(dog.angle)*0.4*dog.scale"},{"Statement":"leash.points = [ [hand_x, hand_y, walker.z + 0.9], [collar_x, collar_y, dog.z + 0.54 * dog.scale] ]"},{"Statement":"leash_distance = sqrt((hand_x-collar_x)*(hand_x-collar_x)+(hand_y-collar_y)*(hand_y-collar_y))"},{"Statement":"leash.slack = distracted_by >= 0 ? 0 : clamp((1.75-leash_distance)*0.34,0,0.32)"},{"Statement":"leash.visible = phase == \"street\" && !dog_loose"},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,walkers.length)","steps":[{"Statement":"neighbor = walkers[i]"},{"Statement":"sign = chase_signs[i]"},{"Statement":"sign.x = neighbor.x"},{"Statement":"sign.y = neighbor.y"},{"Statement":"sign.z = 1.9+abs(sin(ticks*14))*0.22"},{"Statement":"sign.visible = neighbor.visible && neighbor.timer > 105"}]}},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,targets.length)","steps":[{"Statement":"targets[i].model = phase == \"park\" && catches < 3 && i == target_order[catches] ? \"walk/park_lit\" : \"walk/park_ring\""}]}},{"Statement":"marker.visible = phase == \"street\" && !dog_loose && ready_spot >= 0 && potty_timer == 0"},{"Conditional":{"condition":"marker.visible","steps":[{"Statement":"marker.x = spots[ready_spot].x"},{"Statement":"marker.y = spots[ready_spot].y"},{"Statement":"marker.z = 1.45+sin(ticks*15)*0.21"}]}},{"Conditional":{"condition":"distracted_by >= 0","steps":[{"Statement":"marker.visible = true"},{"Statement":"marker.x = couriers[distracted_by].x"},{"Statement":"marker.y = couriers[distracted_by].y"},{"Statement":"marker.z = 1.88+sin(ticks*18)*0.14"}]}},{"Conditional":{"condition":"phase == \"park\" && fetch == \"ready\" && catches < 3","steps":[{"Statement":"marker.visible = true"},{"Statement":"marker.x = targets[aim].x"},{"Statement":"marker.y = targets[aim].y"},{"Statement":"marker.z = 0.9+sin(ticks*15)*0.16"}]}},{"Statement":"camera.x = player.x-10.8"},{"Statement":"camera.y = player.y*0.6-1.8"},{"Statement":"touch_ready = status == \"playing\""},{"Statement":"title_hidden = status != \"title\""},{"Statement":"launch_hidden = status != \"won\" && status != \"gameover\""},{"Statement":"pause_hidden = status != \"playing\""},{"Statement":"best_label = \"Best \"+record.best"},{"Statement":"call build_hud"}]},"wait_for_dog":{"params":[],"steps":[{"Statement":"spot = spots[potty_spot]"},{"Conditional":{"condition":"spot.kind == \"lawn\" && potty_timer > 12","steps":[{"Statement":"call move_dog spot.x-0.28, spot.y, 0.24"},{"Conditional":{"condition":"potty_timer == 13","steps":[{"Statement":"stop when abs(dog.x-(spot.x-0.28))+abs(dog.y-spot.y) > 0.10"},{"Statement":"dog.angle = 0"}]}}]}},{"Conditional":{"condition":"spot.kind != \"lawn\"","steps":[{"Statement":"spot_side = spot.y > 0 ? 1 : -1"},{"Statement":"pee_x = spot.x+0.42"},{"Statement":"pee_y = spot.y-spot_side*0.59"},{"Statement":"call move_dog pee_x, pee_y, 0.32"},{"Statement":"stop when abs(dog.x-pee_x)+abs(dog.y-pee_y) > 0.10"},{"Statement":"dog.angle = 0"},{"Statement":"pee_pose = spot_side"}]}},{"Statement":"potty_timer -= 1"},{"Conditional":{"condition":"spot.kind == \"lawn\" && potty_timer == 4","steps":[{"Statement":"spot.used = true"},{"Statement":"lawns += 1"},{"Statement":"call award 40, \"+40 / LAWN - RUN!\""},{"Statement":"marks.push({\"x\": spot.x - 0.87, \"y\": spot.y, \"model\": \"walk/poop\"})"},{"Statement":"walkers[potty_spot].reveal = 5"},{"Statement":"sound.play \"walk_plop\""}]}},{"Statement":"stop when potty_timer > 0"},{"Statement":"ready_spot = -1"},{"Conditional":{"condition":"spot.kind != \"lawn\"","steps":[{"Statement":"spot.used = true"},{"Statement":"marked += 1"},{"Statement":"mark_notice = spot.kind == \"lamp\" ? \"+10 / LAMPPOST\" : \"+10 / HYDRANT\""},{"Statement":"call award 10, mark_notice"},{"Statement":"marks.push({\"x\": spot.x - 0.12, \"y\": spot.y - spot_side * 0.18, \"model\": \"walk/pee\"})"},{"Statement":"sound.play \"walk_mark\""},{"Statement":"pee_pose = 0"}]}},{"Statement":"potty_spot = -1"}]},"return_to_title":{"params":[],"steps":[{"Statement":"music.stop"},{"Statement":"call initialize"}]},"initialize":{"params":[],"steps":[{"Statement":"call reset_route"},{"Statement":"status = \"title\""},{"Statement":"call update_view"}]},"chase_dog":{"params":[],"steps":[{"Statement":"runaway_ticks -= 1"},{"Statement":"speed = dash_timer > 0 ? 0.29 : 0.205"},{"Statement":"magnitude = max(1,sqrt(forward*forward+side*side))"},{"Statement":"player.x = clamp(player.x+forward*speed/magnitude,0.5,park_x+21)"},{"Statement":"player.y = clamp(player.y+side*speed/magnitude,-7.25,7.25)"},{"Statement":"dog.x = min(park_x+22,dog.x+0.168)"},{"Statement":"dog.y = clamp(dog.y+sin(runaway_ticks*10)*0.055,-7.1,7.1)"},{"Statement":"leash_gap = sqrt((dog.x-player.x)*(dog.x-player.x)+(dog.y-player.y)*(dog.y-player.y))"},{"Conditional":{"condition":"fresh_use && leash_gap < 1.15","steps":[{"Statement":"dog_loose = false"},{"Statement":"safety = max(safety,35)"},{"Statement":"notice = \"LEASH CLIPPED\""},{"Statement":"notice_timer = 40"},{"Statement":"sound.play \"walk_mark\""},{"Statement":"stop when true"}]}},{"Conditional":{"condition":"runaway_ticks <= 0","steps":[{"Statement":"dog_escaped = true"},{"Statement":"call finish \"gameover\""}]}}]},"distracted_walk":{"params":[],"steps":[{"Statement":"courier = couriers[distracted_by]"},{"Statement":"pull_x = courier.x-player.x"},{"Statement":"pull_y = courier.y-player.y"},{"Conditional":{"condition":"dash_timer > 0 || pull_x*pull_x+pull_y*pull_y > 19","steps":[{"Statement":"distracted_by = -1"},{"Statement":"pull_ticks = 0"},{"Statement":"stop when true"}]}},{"Statement":"pull_ticks -= 1"},{"Conditional":{"condition":"pull_ticks <= 0","steps":[{"Statement":"call snap_leash"},{"Statement":"stop when true"}]}},{"Statement":"player.y = clamp(player.y+clamp(pull_y*0.04,-0.062,0.062),-7.25,7.25)"},{"Statement":"call move_dog courier.x, courier.y, 0.19"}]},"move_on_street":{"params":[],"steps":[{"Statement":"walk_stride = clamp(0.105+forward*0.145,-0.05,0.155)"},{"Conditional":{"condition":"dash_timer > 0","steps":[{"Statement":"walk_stride = max(0.22,walk_stride)"}]}},{"Conditional":{"condition":"distracted_by >= 0 && dash_timer == 0","steps":[{"Statement":"walk_stride = min(walk_stride,0.065)"}]}},{"Statement":"player.x = clamp(player.x+walk_stride,0.5,park_x+6)"},{"Statement":"player.y = clamp(player.y+side*(dash_timer > 0 ? 0.22 : 0.17),-7.25,7.25)"},{"Conditional":{"condition":"distracted_by >= 0","steps":[{"Statement":"call distracted_walk"},{"Statement":"stop when distracted_by >= 0 || dog_loose"}]}},{"Statement":"call move_dog player.x-0.92, clamp(player.y+0.83,-7.35,7.35), (dash_timer > 0 ? 0.30 : 0.20)"},{"Statement":"dog.angle = walk_stride < 0 ? 180-clamp(side*30,-30,30) : clamp(side*30,-30,30)"}]},"advance":{"params":[],"steps":[{"Statement":"stop when status == \"playing\""},{"Statement":"call start"}]},"scan_spots":{"params":[],"steps":[{"Statement":"ready_spot = -1"},{"Statement":"nearest = 2.10"},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,spots.length)","steps":[{"Statement":"spot = spots[i]"},{"Statement":"distance = (spot.x-player.x)*(spot.x-player.x)+(spot.y-player.y)*(spot.y-player.y)"},{"Conditional":{"condition":"!spot.used && distance <= nearest","steps":[{"Statement":"ready_spot = i"},{"Statement":"nearest = distance"}]}}]}}]},"enter_park":{"params":[],"steps":[{"Statement":"phase = \"park\""},{"Statement":"ready_spot = -1"},{"ForLoop":{"item_name":"neighbor","index_name":null,"collection":"walkers","steps":[{"Statement":"neighbor.visible = false"}]}},{"Statement":"notice = \"DOG PARK / THREE THROWS\""},{"Statement":"notice_timer = 90"},{"Statement":"sound.play \"walk_start\""}]},"lay_route":{"params":[],"steps":[{"Statement":"street = []"},{"Statement":"properties = []"},{"Statement":"spots = []"},{"Statement":"walkers = []"},{"Statement":"chase_signs = []"},{"Statement":"street.push({\"x\": -24, \"y\": 0, \"model\": \"walk/road\"})"},{"Statement":"street.push({\"x\": -12, \"y\": 0, \"model\": \"walk/road\"})"},{"ForLoop":{"item_name":"block","index_name":null,"collection":"range(0,9)","steps":[{"Statement":"street.push({\"x\": block * 12, \"y\": 0, \"model\": \"walk/road\"})"},{"Statement":"street.push({\"x\": block * 12 + 2, \"y\": 0, \"z\": -0.08, \"model\": \"walk/stripe\"})"},{"Statement":"street.push({\"x\": block * 12 + 8, \"y\": 0, \"z\": -0.08, \"model\": \"walk/stripe\"})"},{"ForLoop":{"item_name":"side","index_name":null,"collection":"[-1,1]","steps":[{"Statement":"address = block*12+(side > 0 ? 6 : 3)"},{"Statement":"properties.push( { \"x\": address, \"y\": side * 9.9, \"angle\": side < 0 ? 180: 0, \"model\": block % 2 == 0 ? \"walk/house\": \"walk/bungalow\" } )"},{"Statement":"properties.push({\"x\": address + 4.1, \"y\": side * (block % 2 == 0 ? 7.7: 12.2), \"model\": \"walk/tree\"})"}]}}]}},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,12)","steps":[{"Statement":"side = i % 2 == 0 ? 1 : -1"},{"Statement":"lawn = i % 3 == 2 || i == 4 || i == 6 || i == 9 || i == 10"},{"Statement":"curb = 8+i*8.05"},{"Statement":"spots.push( { \"x\": curb, \"y\": side * (lawn ? 6.35: 3.3), \"kind\": lawn ? \"lawn\": \"hydrant\", \"used\": false, \"model\": lawn ? \"walk/lawn_spot\": \"walk/hydrant\" } )"},{"Statement":"walkers.push( { \"x\": curb + 1.65, \"y\": side * 8.9, \"home_x\": curb + 1.65, \"home_y\": side * 8.9, \"angle\": 0, \"timer\": 0, \"reveal\": 0, \"visible\": false, \"model\": \"walk/neighbor\" } )"},{"Statement":"chase_signs.push({\"x\": curb, \"y\": 0, \"z\": 2, \"visible\": false, \"model\": \"walk/alert\"})"}]}},{"ForLoop":{"item_name":"block","index_name":null,"collection":"range(0,9)","steps":[{"Statement":"spots.push( { \"x\": block * 12 + 1, \"y\": block % 2 == 0 ? 4.8: -4.8, \"kind\": \"lamp\", \"used\": false, \"model\": \"walk/lamp\" } )"}]}},{"Statement":"street.push({\"x\": park_x, \"y\": 0, \"model\": \"walk/park\"})"},{"Statement":"properties.push({\"x\": park_x, \"y\": 0, \"model\": \"walk/gate\"})"},{"Statement":"properties.push({\"x\": park_x + 8, \"y\": -8.2, \"model\": \"walk/tree\"})"},{"Statement":"properties.push({\"x\": park_x + 22, \"y\": 8.6, \"model\": \"walk/tree\"})"},{"Statement":"properties.push({\"x\": park_x + 18, \"y\": -8.6, \"model\": \"walk/lamp\"})"},{"Statement":"targets = []"},{"ForLoop":{"item_name":"lane","index_name":null,"collection":"[-4,0,4]","steps":[{"Statement":"targets.push({\"x\": park_x + 17, \"y\": lane, \"model\": \"walk/park_ring\"})"}]}}]},"build_hud":{"params":[],"steps":[{"Statement":"hud_prompt = \"\""},{"Conditional":{"condition":"phase == \"street\" && ready_spot >= 0 && potty_timer == 0","steps":[{"Statement":"hud_prompt = spots[ready_spot].kind == \"lawn\" ? \"DOG: POOP / +40\" : \"DOG: PEE / +10\""}]}},{"Conditional":{"condition":"phase == \"park\" && fetch == \"ready\"","steps":[{"Statement":"hud_prompt = \"DOG: THROW / AIM FOR THE LIT RING\""}]}},{"Conditional":{"condition":"dog_loose","steps":[{"Statement":"hud_prompt = leash_gap < 1.15 ? \"DOG: CLIP LEASH\" : \"RUN AFTER YOUR DOG\""}]}},{"Conditional":{"condition":"distracted_by >= 0","steps":[{"Statement":"hud_prompt = \"DASH TO RECALL\""}]}},{"Statement":"ui = { \"style\": \"floating\", \"meters\": [ { \"label\": \"\", \"display\": \"pips\", \"icon\": \"walk/hud/heart\", \"emptyIcon\": \"walk/hud/empty\", \"value\": lives, \"max\": 3, \"color\": 11920895 }, { \"label\": \"DASH\", \"display\": \"bar\", \"showValue\": false, \"value\": 82 - dash_cooldown, \"max\": 82, \"color\": 10274303 } ], \"detail\": \"SCORE \" + score, \"objective\": dog_loose ? \"DOG LOOSE / \" + ceil(runaway_ticks / 30) + \"S\": (phase == \"park\" ? \"FETCH \" + catches + \"/3\": \"\"), \"notice\": notice_timer > 0 ? notice: \"\", \"prompt\": hud_prompt, \"panel\": null }"},{"Conditional":{"condition":"!launch_hidden","steps":[{"Statement":"ui.meters = []"},{"Statement":"ui.heading = status == \"won\" ? \"WALK COMPLETE\" : (dog_escaped ? \"DOG GOT AWAY\" : \"WALK OVER\")"},{"Statement":"ui.objective = \"BEST \"+record.best"},{"Statement":"ui.notice = \"MARKS \"+marked+\" / LAWNS \"+lawns+\" / BULLSEYES \"+bullseyes"},{"Statement":"ui.prompt = \"ENTER / WALK AGAIN\""}]}}]},"move_dog":{"params":["x","y","speed"],"steps":[{"Statement":"dx = x-dog.x"},{"Statement":"dy = y-dog.y"},{"Statement":"distance = sqrt(dx*dx+dy*dy)"},{"Statement":"stop when distance < 0.04"},{"Statement":"stride = min(speed,distance)/distance"},{"Statement":"dog.x += dx*stride"},{"Statement":"dog.y += dy*stride"},{"Conditional":{"condition":"distance > 0.35","steps":[{"Statement":"dog.angle = abs(dx) >= abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : 270)"}]}}]},"setup_traffic":{"params":[],"steps":[{"Statement":"distracted_by = -1"},{"Statement":"pull_ticks = 0"},{"Statement":"dog_loose = false"},{"Statement":"dog_escaped = false"},{"Statement":"runaway_ticks = 0"},{"Statement":"trucks = [ {\"x\": 46, \"y\": 0.6, \"home_x\": 46, \"home_y\": 0.6, \"angle\": 0, \"model\": \"walk/garbage_truck\"}, { \"x\": 77, \"y\": -1.6, \"home_x\": 77, \"home_y\": -1.6, \"angle\": 180, \"model\": \"walk/garbage_truck\" } ]"},{"Statement":"couriers = []"},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,3)","steps":[{"Statement":"address = 32+i*27"},{"Statement":"curb_side = i % 2 == 0 ? 1 : -1"},{"Statement":"couriers.push( { \"x\": address, \"y\": curb_side * 5, \"curb_side\": curb_side, \"angle\": curb_side > 0 ? 270: 90, \"used\": false, \"model\": \"walk/delivery\" } )"},{"Statement":"properties.push({\"x\": address + 3.6, \"y\": curb_side * 8.7, \"angle\": 180, \"model\": \"walk/delivery_van\"})"}]}}]},"start":{"params":[],"steps":[{"Statement":"call reset_route"},{"Statement":"status = \"playing\""},{"Statement":"notice = \"STEER TO THE FIRST HYDRANT\""},{"Statement":"notice_timer = 58"},{"Statement":"sound.play \"walk_start\""},{"Statement":"music.play \"walk_theme\""},{"Statement":"call update_view"}]},"reset_route":{"params":[],"steps":[{"Statement":"call lay_route"},{"Statement":"call setup_traffic"},{"Statement":"player = {\"x\": 2, \"y\": 0}"},{"Statement":"dog.x = 1"},{"Statement":"dog.y = 1.05"},{"Statement":"dog.angle = 0"},{"Statement":"dog.visible = true"},{"Statement":"ball.visible = false"},{"Statement":"marker.visible = false"},{"Statement":"marks = []"},{"Statement":"phase = \"street\""},{"Statement":"score = 0"},{"Statement":"marked = 0"},{"Statement":"lawns = 0"},{"Statement":"catches = 0"},{"Statement":"bullseyes = 0"},{"Statement":"streak = 0"},{"Statement":"lives = 3"},{"Statement":"ticks = 0"},{"Statement":"ready_spot = -1"},{"Statement":"potty_spot = -1"},{"Statement":"potty_timer = 0"},{"Statement":"pee_pose = 0"},{"Statement":"dash_timer = 0"},{"Statement":"dash_cooldown = 0"},{"Statement":"safety = 0"},{"Statement":"flash = 0"},{"Statement":"use_held = false"},{"Statement":"dash_held = false"},{"Statement":"fetch = \"ready\""},{"Statement":"aim = 1"},{"Statement":"notice = \"\""},{"Statement":"notice_timer = 0"}]},"receive_ball":{"params":[],"steps":[{"Statement":"fetch = \"ready\""},{"Statement":"ball.visible = false"},{"Statement":"hit_ring = landing_y == targets[target_order[catches]].y"},{"Conditional":{"condition":"hit_ring","steps":[{"Statement":"bullseyes += 1"},{"Statement":"streak += 1"},{"Statement":"bonus = 50+15*(streak-1)"},{"Statement":"call award bonus, \"BULLSEYE / +\"+bonus"}]}},{"Conditional":{"condition":"!hit_ring","steps":[{"Statement":"streak = 0"},{"Statement":"call award 20, \"FETCH / +20\""}]}},{"Statement":"catches += 1"},{"Statement":"sound.play \"walk_mark\""},{"Conditional":{"condition":"catches == 3","steps":[{"Statement":"call finish \"won\""}]}}]},"tick_street":{"params":[],"steps":[{"Conditional":{"condition":"potty_timer > 0","steps":[{"Statement":"call wait_for_dog"},{"Statement":"stop when true"}]}},{"Statement":"call move_on_street"},{"Conditional":{"condition":"distracted_by >= 0 || dog_loose","steps":[{"Statement":"ready_spot = -1"},{"Statement":"stop when true"}]}},{"Statement":"call scan_spots"},{"Conditional":{"condition":"fresh_use && ready_spot >= 0","steps":[{"Statement":"potty_spot = ready_spot"},{"Statement":"potty_timer = spots[potty_spot].kind == \"lawn\" ? 17 : 10"},{"Statement":"pee_pose = 0"},{"Statement":"dash_timer = 0"}]}},{"Conditional":{"condition":"player.x >= park_x+1","steps":[{"Statement":"call enter_park"}]}}]},"take_hit":{"params":["points","label"],"steps":[{"Statement":"lives -= 1"},{"Statement":"score = max(0,score-points)"},{"Statement":"safety = 58"},{"Statement":"flash = 0.32"},{"Statement":"potty_timer = 0"},{"Statement":"potty_spot = -1"},{"Statement":"pee_pose = 0"},{"Statement":"notice = label"},{"Statement":"notice_timer = 54"},{"Statement":"sound.play \"walk_caught\""},{"Conditional":{"condition":"lives == 0","steps":[{"Statement":"call finish \"gameover\""}]}},{"Conditional":{"condition":"lives > 0 && distracted_by >= 0","steps":[{"Statement":"call snap_leash"}]}}]},"update_traffic":{"params":[],"steps":[{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,trucks.length)","steps":[{"Statement":"truck = trucks[i]"},{"Statement":"truck.x = truck.home_x+sin(ticks*1.2+i*54)*2.4"},{"Statement":"truck.y = truck.home_y+sin(ticks*0.95+i*30)*0.36"},{"Conditional":{"condition":"safety == 0 && abs(player.x-truck.x) < 2.55 && abs(player.y-truck.y) < 1.18","steps":[{"Statement":"player.y = clamp(truck.y+(player.y < truck.y ? -1.65 : 1.65),-7.25,7.25)"},{"Statement":"call take_hit 15, \"TRUCK / -15\""}]}}]}},{"Statement":"stop when status != \"playing\""},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,couriers.length)","steps":[{"Statement":"courier = couriers[i]"},{"Statement":"courier.y = courier.curb_side*(4.6+sin(ticks*1.6+i*75)*0.65)"},{"Statement":"courier.z = abs(sin(ticks*20+i*15))*0.055"},{"Conditional":{"condition":"!dog_loose && distracted_by < 0 && !courier.used && dash_timer == 0 && potty_timer == 0 && safety == 0 && abs(dog.x-courier.x) < 1.9 && abs(dog.y-courier.y) < 1.65","steps":[{"Statement":"courier.used = true"},{"Statement":"distracted_by = i"},{"Statement":"pull_ticks = 39"},{"Statement":"notice = \"COURIER!\""},{"Statement":"notice_timer = 42"},{"Statement":"sound.play \"walk_alert\""}]}}]}}]},"start_dash":{"params":[],"steps":[{"Conditional":{"condition":"fresh_dash && dash_cooldown == 0 && potty_timer == 0","steps":[{"Statement":"dash_timer = 18"},{"Statement":"dash_cooldown = 82"},{"Statement":"sound.play \"walk_dash\""}]}}]},"tick_park":{"params":[],"steps":[{"Statement":"player.x = clamp(player.x+forward*0.12,park_x+1,park_x+6)"},{"Statement":"player.y = clamp(player.y+side*0.15,-6.2,6.2)"},{"Statement":"aim = player.y < -2 ? 0 : (player.y > 2 ? 2 : 1)"},{"Conditional":{"condition":"fetch == \"ready\"","steps":[{"Statement":"call move_dog player.x-0.90, player.y+0.83, 0.24"},{"Conditional":{"condition":"fresh_use","steps":[{"Statement":"call throw_ball"}]}},{"Statement":"stop when true"}]}},{"Conditional":{"condition":"fetch == \"flight\"","steps":[{"Statement":"flight += 1"},{"Statement":"t = min(1,flight/25)"},{"Statement":"ball.x = throw_x+(park_x+17-throw_x)*t"},{"Statement":"ball.y = throw_y+(landing_y-throw_y)*t"},{"Statement":"ball.z = 0.27+0.85*(1-t)+sin(t*180)*3.25"},{"Statement":"call move_dog ball.x, ball.y, 0.27"},{"Conditional":{"condition":"flight >= 25","steps":[{"Statement":"fetch = \"chase\""}]}},{"Statement":"stop when true"}]}},{"Conditional":{"condition":"fetch == \"chase\"","steps":[{"Statement":"call move_dog ball.x, ball.y, 0.33"},{"Conditional":{"condition":"abs(dog.x-ball.x)+abs(dog.y-ball.y) < 0.36","steps":[{"Statement":"fetch = \"return\""},{"Statement":"sound.play \"walk_grab\""}]}},{"Statement":"stop when true"}]}},{"Statement":"call move_dog player.x+0.42, player.y+0.50, 0.33"},{"Statement":"ball.x = dog.x+cos(dog.angle)*0.93"},{"Statement":"ball.y = dog.y+sin(dog.angle)*0.93"},{"Statement":"ball.z = 0.75"},{"Conditional":{"condition":"abs(dog.x-player.x)+abs(dog.y-player.y) < 1.24","steps":[{"Statement":"call receive_ball"}]}}]},"move_neighbors":{"params":[],"steps":[{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,walkers.length)","steps":[{"Statement":"neighbor = walkers[i]"},{"Conditional":{"condition":"neighbor.visible","steps":[{"Statement":"dx = player.x-neighbor.x"},{"Statement":"dy = player.y-neighbor.y"},{"Statement":"distance = sqrt(dx*dx+dy*dy)"},{"Conditional":{"condition":"distance < 0.75 && safety == 0","steps":[{"Statement":"neighbor.visible = false"},{"Statement":"neighbor.timer = 0"},{"Statement":"call caught"}]}},{"Conditional":{"condition":"neighbor.visible","steps":[{"Statement":"stride = min(0.138+min(0.034,max(0,player.x-28)*0.00055),distance)/max(0.001,distance)"},{"Statement":"neighbor.x += dx*stride"},{"Statement":"neighbor.y += dy*stride"},{"Statement":"neighbor.angle = abs(dx) >= abs(dy) ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : 270)"},{"Statement":"neighbor.z = abs(sin(ticks*32+i*15))*0.09"},{"Statement":"neighbor.timer -= 1"},{"Conditional":{"condition":"neighbor.timer <= 0","steps":[{"Statement":"neighbor.visible = false"}]}}]}}]}},{"Conditional":{"condition":"neighbor.reveal > 0","steps":[{"Statement":"neighbor.reveal -= 1"},{"Conditional":{"condition":"neighbor.reveal == 0","steps":[{"Statement":"neighbor.x = neighbor.home_x"},{"Statement":"neighbor.y = neighbor.home_y"},{"Statement":"neighbor.timer = 145"},{"Statement":"neighbor.visible = true"},{"Statement":"sound.play \"walk_alert\""}]}}]}}]}}]},"throw_ball":{"params":[],"steps":[{"Statement":"throw_x = player.x+0.55"},{"Statement":"throw_y = player.y"},{"Statement":"landing_y = targets[aim].y"},{"Statement":"ball.x = throw_x"},{"Statement":"ball.y = throw_y"},{"Statement":"ball.z = 1.1"},{"Statement":"ball.visible = true"},{"Statement":"flight = 0"},{"Statement":"fetch = \"flight\""},{"Statement":"sound.play \"walk_throw\""}]},"snap_leash":{"params":[],"steps":[{"Statement":"distracted_by = -1"},{"Statement":"potty_timer = 0"},{"Statement":"potty_spot = -1"},{"Statement":"pee_pose = 0"},{"Statement":"ready_spot = -1"},{"Statement":"dog_loose = true"},{"Statement":"runaway_ticks = 135"},{"Statement":"dog.x = max(dog.x,player.x+1)"},{"Statement":"dog.angle = 0"},{"Statement":"leash_gap = 2"},{"Statement":"notice = \"LEASH SNAPPED!\""},{"Statement":"notice_timer = 42"},{"Statement":"sound.play \"walk_snap\""}]}},
+  compiledActions: {"advance":function(S,L,R){if(R.eq(S.status,"playing"))return;
+R.call("start",[]);
+R.v();},
+"build_hud":function(S,L,R){(Object.prototype.hasOwnProperty.call(L,"hud_prompt")?L:S).hud_prompt="";
+if(((((R.eq(S.phase,"street"))&&(((S.ready_spot)>=(0)))))&&(R.eq(S.potty_timer,0)))){(Object.prototype.hasOwnProperty.call(L,"hud_prompt")?L:S).hud_prompt=((R.eq(S.spots[S.ready_spot]?.kind,"lawn"))?("DOG: POOP / +40"):("DOG: PEE / +10"));
+}
+if(((R.eq(S.phase,"park"))&&(R.eq(S.fetch,"ready")))){(Object.prototype.hasOwnProperty.call(L,"hud_prompt")?L:S).hud_prompt="DOG: THROW / AIM FOR THE LIT RING";
+}
+if(S.dog_loose){(Object.prototype.hasOwnProperty.call(L,"hud_prompt")?L:S).hud_prompt=((((S.leash_gap)<(1.15)))?("DOG: CLIP LEASH"):("RUN AFTER YOUR DOG"));
+}
+if(((S.distracted_by)>=(0))){(Object.prototype.hasOwnProperty.call(L,"hud_prompt")?L:S).hud_prompt="DASH TO RECALL";
+}
+S.ui={"style":"floating","meters":[{"label":"","display":"pips","icon":"walk/hud/heart","emptyIcon":"walk/hud/empty","value":S.lives,"max":3,"color":11920895},{"label":"DASH","display":"bar","showValue":false,"value":((82)-(S.dash_cooldown)),"max":82,"color":10274303}],"detail":(("SCORE ")+(S.score)),"objective":((S.dog_loose)?((((("DOG LOOSE / ")+(R.f.ceil(((S.runaway_ticks)/(30))))))+("S"))):((((R.eq(S.phase,"park"))?((((("FETCH ")+(S.catches)))+("/3"))):(""))))),"notice":((((S.notice_timer)>(0)))?(S.notice):("")),"prompt":(Object.prototype.hasOwnProperty.call(L,"hud_prompt")?L:S).hud_prompt,"panel":null};
+if((!(S.launch_hidden))){S.ui.meters=[];
+S.ui.heading=((R.eq(S.status,"won"))?("WALK COMPLETE"):((((S.dog_escaped)?("DOG GOT AWAY"):("WALK OVER")))));
+S.ui.objective=(("BEST ")+(S.record?.best));
+S.ui.notice=(((((((((("MARKS ")+(S.marked)))+(" / LAWNS ")))+(S.lawns)))+(" / BULLSEYES ")))+(S.bullseyes));
+S.ui.prompt="ENTER / WALK AGAIN";
+}
+R.v();},
+"caught":function(S,L,R){R.call("take_hit",[25,"CAUGHT / -25"]);
+R.v();},
+"enter_park":function(S,L,R){S.phase="park";
+S.ready_spot=(-(1));
+{const _c0=(S.walkers)||[];for(let _i0=0;_i0<_c0.length;_i0++){let neighbor=_c0[_i0];neighbor.visible=false;
+}}
+S.notice="DOG PARK / THREE THROWS";
+S.notice_timer=90;
+R.sPlay("walk_start");
+R.v();},
+"finish":function(S,L,R){let result=L["result"];S.status=result;
+S.record.best=R.f.max(S.record?.best,S.score);
+R.mStop();
+R.sPlay("walk_finish");
+R.v();},
+"initialize":function(S,L,R){R.call("reset_route",[]);
+S.status="title";
+R.call("update_view",[]);
+R.v();},
+"move_on_street":function(S,L,R){(Object.prototype.hasOwnProperty.call(L,"walk_stride")?L:S).walk_stride=R.f.clamp(((0.105)+(((S.forward)*(0.145)))),(-(0.05)),0.155);
+if(((S.dash_timer)>(0))){(Object.prototype.hasOwnProperty.call(L,"walk_stride")?L:S).walk_stride=R.f.max(0.22,(Object.prototype.hasOwnProperty.call(L,"walk_stride")?L:S).walk_stride);
+}
+if(((((S.distracted_by)>=(0)))&&(R.eq(S.dash_timer,0)))){(Object.prototype.hasOwnProperty.call(L,"walk_stride")?L:S).walk_stride=R.f.min((Object.prototype.hasOwnProperty.call(L,"walk_stride")?L:S).walk_stride,0.065);
+}
+S.player.x=R.f.clamp(((S.player?.x)+((Object.prototype.hasOwnProperty.call(L,"walk_stride")?L:S).walk_stride)),0.5,((S.park_x)+(6)));
+S.player.y=R.f.clamp(((S.player?.y)+(((S.side)*((((((S.dash_timer)>(0)))?(0.22):(0.17))))))),(-(7.25)),7.25);
+if(((S.distracted_by)>=(0))){R.call("distracted_walk",[]);
+if(((((S.distracted_by)>=(0)))||(S.dog_loose)))return;
+}
+R.call("move_dog",[((S.player?.x)-(0.92)),R.f.clamp(((S.player?.y)+(0.83)),(-(7.35)),7.35),(((((S.dash_timer)>(0)))?(0.30):(0.20)))]);
+S.dog.angle=(((((Object.prototype.hasOwnProperty.call(L,"walk_stride")?L:S).walk_stride)<(0)))?(((180)-(R.f.clamp(((S.side)*(30)),(-(30)),30)))):(R.f.clamp(((S.side)*(30)),(-(30)),30)));
+R.v();},
+"reset_route":function(S,L,R){R.call("lay_route",[]);
+R.call("setup_traffic",[]);
+S.player={"x":2,"y":0};
+S.dog.x=1;
+S.dog.y=1.05;
+S.dog.angle=0;
+S.dog.visible=true;
+S.ball.visible=false;
+S.marker.visible=false;
+S.marks=[];
+S.phase="street";
+S.score=0;
+S.marked=0;
+S.lawns=0;
+S.catches=0;
+S.bullseyes=0;
+S.streak=0;
+S.lives=3;
+S.ticks=0;
+S.ready_spot=(-(1));
+S.potty_spot=(-(1));
+S.potty_timer=0;
+S.pee_pose=0;
+S.dash_timer=0;
+S.dash_cooldown=0;
+S.safety=0;
+S.flash=0;
+S.use_held=false;
+S.dash_held=false;
+S.fetch="ready";
+S.aim=1;
+S.notice="";
+S.notice_timer=0;
+R.v();},
+"return_to_title":function(S,L,R){R.mStop();
+R.call("initialize",[]);
+R.v();},
+"snap_leash":function(S,L,R){S.distracted_by=(-(1));
+S.potty_timer=0;
+S.potty_spot=(-(1));
+S.pee_pose=0;
+S.ready_spot=(-(1));
+S.dog_loose=true;
+S.runaway_ticks=135;
+S.dog.x=R.f.max(S.dog?.x,((S.player?.x)+(1)));
+S.dog.angle=0;
+S.leash_gap=2;
+S.notice="LEASH SNAPPED!";
+S.notice_timer=42;
+R.sPlay("walk_snap");
+R.v();},
+"start":function(S,L,R){R.call("reset_route",[]);
+S.status="playing";
+S.notice="STEER TO THE FIRST HYDRANT";
+S.notice_timer=58;
+R.sPlay("walk_start");
+R.mPlay("walk_theme");
+R.call("update_view",[]);
+R.v();},
+"start_dash":function(S,L,R){if(((((S.fresh_dash)&&(R.eq(S.dash_cooldown,0))))&&(R.eq(S.potty_timer,0)))){S.dash_timer=18;
+S.dash_cooldown=82;
+R.sPlay("walk_dash");
+}
+R.v();},
+"throw_ball":function(S,L,R){S.throw_x=((S.player?.x)+(0.55));
+S.throw_y=S.player?.y;
+S.landing_y=S.targets[S.aim]?.y;
+S.ball.x=S.throw_x;
+S.ball.y=S.throw_y;
+S.ball.z=1.1;
+S.ball.visible=true;
+S.flight=0;
+S.fetch="flight";
+R.sPlay("walk_throw");
+R.v();},
+"tick_street":function(S,L,R){if(((S.potty_timer)>(0))){R.call("wait_for_dog",[]);
+if(true)return;
+}
+R.call("move_on_street",[]);
+if(((((S.distracted_by)>=(0)))||(S.dog_loose))){S.ready_spot=(-(1));
+if(true)return;
+}
+R.call("scan_spots",[]);
+if(((S.fresh_use)&&(((S.ready_spot)>=(0))))){S.potty_spot=S.ready_spot;
+S.potty_timer=((R.eq(S.spots[S.potty_spot]?.kind,"lawn"))?(17):(10));
+S.pee_pose=0;
+S.dash_timer=0;
+}
+if(((S.player?.x)>=(((S.park_x)+(1))))){R.call("enter_park",[]);
+}
+R.v();}},
+  i18nData: {},
+  stateJson: {"aim":1,"ball":{"model":"walk/ball","visible":false,"x":0,"y":0,"z":0},"best_label":"Best 0","bullseyes":0,"camera":{"angle":8,"height":11,"pitch":-37,"x":-9,"y":-1.8},"catches":0,"chase_signs":[],"couriers":[],"dash_cooldown":0,"dash_held":false,"dash_timer":0,"distracted_by":-1,"dog":{"angle":0,"model":"walk/dog","x":1,"y":1.05,"z":0.07},"dog_escaped":false,"dog_legs":{"angle":0,"model":"walk/dog_legs","scale":1,"x":1,"y":1.05,"z":0.07},"dog_loose":false,"fetch":"ready","flash":0,"flight":0,"forward":0,"fresh_dash":false,"fresh_use":false,"landing_y":0,"launch_hidden":true,"lawns":0,"leash":{"color":13292015,"points":[[2,0.31,0.91],[1.4,1.05,0.61]],"radius":0.038,"slack":0.16,"visible":true},"leash_gap":2,"lives":3,"marked":0,"marker":{"model":"walk/ready","visible":false,"x":0,"y":0,"z":0},"marks":[],"notice":"","notice_timer":0,"park_x":108,"pause_hidden":true,"pause_ui":{"detail":"","meters":[],"notice":"","objective":"PAUSED","panel":null,"prompt":"P RESUME / T TITLE","style":"floating"},"pee_pose":0,"phase":"street","player":{"x":2,"y":0},"potty_spot":-1,"potty_timer":0,"properties":[],"pull_ticks":0,"ready_spot":-1,"record":{"best":0},"runaway_ticks":0,"safety":0,"score":0,"side":0,"spots":[],"status":"title","streak":0,"street":[],"tail":{"model":"walk/tail","x":0.4,"y":1.05,"z":0.66},"target_order":[1,2,0],"targets":[],"throw_x":0,"throw_y":0,"ticks":0,"title_hidden":false,"touch_ready":false,"trucks":[],"ui":{"detail":"","meters":[],"notice":"","objective":"","panel":null,"prompt":"","style":"floating"},"use_held":false,"walker":{"model":"walk/walker","x":2,"y":0},"walkers":[]},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"walk_plop":{"wave":"sine","freq_start":285.0,"freq_end":72.0,"duration":0.115,"volume":0.2,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"walk_finish":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.13,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.095],[493.8833012561241,0.095],[659.2551138257398,0.095],[783.9908719634985,0.23]]},"walk_throw":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.07,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.038],[440.0,0.04],[587.3295358348151,0.065]]},"walk_start":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.11,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.065],[493.8833012561241,0.065],[587.3295358348151,0.1]]},"walk_grab":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[587.3295358348151,0.045],[659.2551138257398,0.068]]},"walk_alert":{"wave":"square","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.08,"curve":"exponential","filter":null,"notes":[],"sequence":[[329.6275569128699,0.095],[349.2282314330039,0.095],[246.94165062806206,0.135]]},"walk_snap":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[783.9908719634985,0.05],[293.6647679174076,0.09]]},"walk_mark":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[587.3295358348151,0.055],[783.9908719634985,0.09]]},"walk_dash":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.07,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.04],[391.99543598174927,0.055],[587.3295358348151,0.065]]},"walk_caught":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.13,"curve":"exponential","filter":null,"notes":[],"sequence":[[349.2282314330039,0.095],[293.6647679174076,0.095],[220.0,0.17]]}},
+  music: {"walk_theme":{"music_type":"synth","tempo":116.0,"time_signature":"4/4","bars":null,"loop_track":true,"volume":0.05,"lead":null,"bass":null,"drums":null,"tracks":{},"sections":{"lamps":{"bars":4.0,"bass":"G2:4 G3:4 D3:4 G3:4 | E2:4 E3:4 B2:4 E3:4 | C3:4 E3:4 G3:4 E3:4 | D3:4 F#3:4 A3:4 D3:4","drums":"kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 kick:4","lead":"D5:4 G5:8 F#5:8 E5:4 D5:4 | B4:4 E5:8 D5:8 B4:4 G4:4 | E5:4 G5:8 E5:8 C5:4 B4:4 | A4:8 D5:8 A4:4 F#4:4 G4:4"},"street":{"bars":4.0,"bass":"G2:4 D3:4 G3:4 D3:4 | E2:4 B2:4 E3:4 B2:4 | C3:4 G3:4 C4:4 G3:4 | D3:4 A3:4 D4:4 A3:4","drums":"kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:4 hihat:4 | kick:4 hihat:4 snare:8 hihat:8 kick:4","lead":"G4:8 B4:8 D5:4 B4:8 A4:8 G4:4 | E4:8 G4:8 B4:4 D5:8 B4:8 G4:4 | C5:8 B4:8 G4:4 E4:8 G4:8 A4:4 | D5:8 B4:8 A4:4 D4:8 A4:8 D5:4"}},"arrangement":["street","lamps","street","lamps"],"instruments":{"lead":"pluck","drums":"drums","bass":"triangle"}}},
+  partitions: {}
+});
+</script><script src="../../mobile-game-rotation.js?v=1"></script></body>
+</html>

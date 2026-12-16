@@ -1,0 +1,419 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "artifact-authoring-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "content-link"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "{i18n.Common.base_path}artifacts/authoring/"
+                  },
+                  "events": {},
+                  "text": "%i18n.Artifacts.authoring%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "vectrune.toml",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.manifest_intro%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.manifest_fields_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "filename": "vectrune.toml",
+                    "code": "\"version = 1\\n\\n[package]\\nname = \\\"example-health\\\"\\nversion = \\\"0.1.0\\\"\\ndescription = \\\"Example reusable liveness route\\\"\\nauthors = [\\\"Vectrune contributors\\\"]\\nlicense = \\\"MIT\\\"\\nreadme = \\\"README.md\\\"\\nkeywords = [\\\"rest\\\", \\\"health\\\"]\\n\\n[compatibility]\\nvectrune = \\\">=0.3.13\\\"\\nhosts = [\\\"native\\\"]\\napp_types = [\\\"REST\\\"]\\n\\n[exports]\\nhealth = \\\"health.rune\\\"\\n\""
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "figure",
+                      "classes": [
+                        "artifact-file",
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "figcaption",
+                            "classes": [
+                              "artifact-file-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "artifact-filename"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{filename}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [
+                                    "command-copy"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-copied": "%i18n.Quickstart.command_copied%",
+                                    "data-failed": "%i18n.Quickstart.command_failed%",
+                                    "type": "button"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.copy_source%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [
+                              "artifact-install"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{filename}",
+                              "tabindex": "0"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "ul",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.manifest_package%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.manifest_compatibility%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.manifest_exports%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.manifest_alias%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.manifest_deps_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "filename": "vectrune.toml",
+                    "code": "{\"[dependencies.health]\\ngit = \\\"https://github.com/davethomas11/vectrune-health.git\\\"\\ntag = \\\"v0.1.0\\\"\"}"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "figure",
+                      "classes": [
+                        "artifact-file",
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "figcaption",
+                            "classes": [
+                              "artifact-file-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "artifact-filename"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{filename}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [
+                                    "command-copy"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-copied": "%i18n.Quickstart.command_copied%",
+                                    "data-failed": "%i18n.Quickstart.command_failed%",
+                                    "type": "button"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.copy_source%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [
+                              "artifact-install"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{filename}",
+                              "tabindex": "0"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.manifest_deps%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.manifest_lock%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

@@ -36,7 +36,7 @@ Common use cases in this repository include:
 
 - `README.md` introduces the project, provides a complete greeting API quickstart, and links to runnable examples and live applications.
 - [vectrune.com](https://vectrune.com/) provides the interactive learning site.
-- Its landing-page starfield uses drifting nebula clouds, shifting light, fast-growing branching lightning and soft expanding energy blooms in teal and warm colors in WebGPU and Canvas 2D. An independent shine passes over the wordmark; reduced-motion users see a still image (`teaching_website/starfield-veil.js`).
+- Its landing-page starfield compiles the VectorMetal scene in `examples/vectormetal/graphics/header-starfield.rune` for WebGPU, with the site's separate Canvas 2D fallback in `teaching_website/starfield-veil.js`. Both animate nebula clouds, lightning and energy blooms and respond to scrolling; the wordmark has an independent shine and reduced-motion users see a still image.
 - [vectrune.com/docs/](https://vectrune.com/docs/) provides the searchable language and library reference, including runtime availability and implementation limits.
 - The repository is alpha; examples on `main` may use features ahead of the latest release.
 

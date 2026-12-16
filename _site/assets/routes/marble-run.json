@@ -1,0 +1,1058 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "application-guide",
+        "space-invaders-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "showcase-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "section-heading"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "span",
+                        "classes": [
+                          "tag",
+                          "tag-advanced"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "Pixel 3D",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "h1",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.MarbleRun.title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [
+                          "lead"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.MarbleRun.description%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [
+                          "rotate-to-play"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "span",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {
+                                "aria-hidden": "true"
+                              },
+                              "events": {},
+                              "text": "↻",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "span",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {},
+                              "events": {},
+                              "text": "%i18n.MarbleRun.rotate%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "showcase-try"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.MarbleRun.display_options%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.MarbleRun.mobile_controls%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "secondary-cta"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "/assets/games/marble-run/index.html",
+                    "target": "_blank",
+                    "rel": "noopener"
+                  },
+                  "events": {},
+                  "text": "%i18n.MarbleRun.standalone%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "ComponentScope": {
+            "props": {
+              "game": "true",
+              "files": "[{\"code\":\"#!RUNE\\nimport \\\"models.rune\\\"\\nimport \\\"cloudworks.rune\\\"\\nimport \\\"hud.rune\\\"\\nimport \\\"logic.rune\\\"\\nimport \\\"menus.rune\\\"\\nimport \\\"title.rune\\\"\\nimport \\\"levels.rune\\\"\\nimport \\\"controls.rune\\\"\\nimport \\\"sound.rune\\\"\\nimport \\\"shell.rune\\\"\\n\\n@App\\nname = Marble Run\\ntype = pixel-3d\\nruntime = hybrid\\nscene = marble_run\\nresolution = [384,240]\\ntick_rate = 30\\nport = 3027\\nshell = marble_cabinet\\n\\n@Perspective/downhill\\nfov = 72\\n\\n@Scene/marble_run\\nlogic = marble_run\\nmap = valley\\ncamera = camera\\nperspective = downhill\\nthings = [\\\"factory\\\",\\\"track\\\",\\\"scenery\\\",\\\"enemies\\\",\\\"spikes\\\",\\\"shadow\\\",\\\"avatar\\\",\\\"stripe\\\",\\\"charge_orbs\\\",\\\"fragments\\\",\\\"goal\\\"]\\ncontrols = marble_run\\nui = ui\\ntitle_scene = marble_title_scene\\npersistence = \\\"key\\\":\\\"marble-run-campaign-v1\\\",\\\"state\\\":\\\"progress\\\"\\npause_ui = pause_ui\\nrestart_action = return_to_title\\nclick_to_start = false\\nmouse_look = false\\n@Map/valley\\nsky = \\n    \\\"below\\\": \\\"#4d405a\\\",\\n    \\\"cloud\\\": \\\"#ddb5aa\\\",\\n    \\\"horizon\\\": \\\"#edac83\\\",\\n    \\\"seed\\\": 87,\\n    \\\"speed\\\": 0.16,\\n    \\\"zenith\\\": \\\"#423958\\\"\\n\\nlegend = \\\".\\\":\\ngrid:\\n    \\\"...\\\"\\n    \\\"...\\\"\\n    \\\"...\\\"\\n\\n@Page/marble_run\\nlogic = marble_run\\nview:\\n    canvas data-rune-pixel-3d=true\\n\",\"path\":\"marble_run.rune\"},{\"code\":\"# Scenic models only. They sit below the playable decks and have no collision.\\n@Logic/marble_run\\nstate:\\n    factory = [\\n        \\\"x\\\": 18, \\\"y\\\": -16, \\\"z\\\": -24, \\\"angle\\\": 15, \\\"model\\\": \\\"cloudworks/tower\\\",\\n        \\\"x\\\": 37, \\\"y\\\": 21, \\\"z\\\": -23, \\\"angle\\\": 30, \\\"model\\\": \\\"cloudworks/mill\\\",\\n        \\\"x\\\": 52, \\\"y\\\": -14, \\\"z\\\": -30, \\\"angle\\\": 0, \\\"model\\\": \\\"cloudworks/trestle\\\",\\n        \\\"x\\\": 75, \\\"y\\\": -14, \\\"z\\\": -29, \\\"angle\\\": 45, \\\"model\\\": \\\"cloudworks/tower\\\",\\n        \\\"x\\\": 70, \\\"y\\\": 35, \\\"z\\\": -29, \\\"angle\\\": 55, \\\"model\\\": \\\"cloudworks/trestle\\\",\\n        \\\"x\\\": 86, \\\"y\\\": 59, \\\"z\\\": -28, \\\"angle\\\": 0, \\\"model\\\": \\\"cloudworks/mill\\\",\\n        \\\"x\\\": 108, \\\"y\\\": 18, \\\"z\\\": -31, \\\"angle\\\": 80, \\\"model\\\": \\\"cloudworks/tower\\\",\\n        \\\"x\\\": 128, \\\"y\\\": 38, \\\"z\\\": -29, \\\"angle\\\": 90, \\\"model\\\": \\\"cloudworks/trestle\\\",\\n        \\\"x\\\": 124, \\\"y\\\": -23, \\\"z\\\": -30, \\\"angle\\\": 40, \\\"model\\\": \\\"cloudworks/mill\\\",\\n        \\\"x\\\": -14, \\\"y\\\": 26, \\\"z\\\": -22, \\\"angle\\\": 90, \\\"model\\\": \\\"cloudworks/tower\\\"\\n    ]\\n\\n@Palette/cloudworks\\ncolors = \\\"h\\\":\\\"#9d7884\\\",\\\"m\\\":\\\"#ac8285\\\",\\\"r\\\":\\\"#bd938e\\\",\\\"s\\\":\\\"#886d81\\\",\\\"w\\\":\\\"#d1a394\\\"\\n\\n@Model/cloudworks/tower\\npalette = cloudworks\\nunit = 1\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,10,5],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-4,-4,5],\\\"size\\\":[8,8,7],\\\"color\\\":\\\"h\\\"\\n    \\\"from\\\":[-5,-5,12],\\\"size\\\":[10,10,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-3,13],\\\"size\\\":[6,6,3],\\\"color\\\":\\\"m\\\"\\n    \\\"from\\\":[-2,-5,8],\\\"size\\\":[4,1,1],\\\"color\\\":\\\"w\\\"\\nshapes:\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[1,1,16],\\\"radius\\\":1.5,\\\"height\\\":6,\\\"color\\\":\\\"s\\\"\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[1,1,19],\\\"radius\\\":1.8,\\\"height\\\":1,\\\"color\\\":\\\"r\\\"\\n\\n@Model/cloudworks/mill\\npalette = cloudworks\\nunit = 1\\nblocks:\\n    \\\"from\\\":[-8,-5,0],\\\"size\\\":[16,10,4],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-7,-4,4],\\\"size\\\":[14,8,4],\\\"color\\\":\\\"h\\\"\\n    \\\"from\\\":[-8,-5,8],\\\"size\\\":[16,10,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-6,-5,6],\\\"size\\\":[2,1,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-2,-5,6],\\\"size\\\":[2,1,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[2,-5,6],\\\"size\\\":[2,1,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-6,-1,12],\\\"size\\\":[12,2,1],\\\"color\\\":\\\"m\\\"\\n    \\\"from\\\":[-1,-6,12],\\\"size\\\":[2,12,1],\\\"color\\\":\\\"m\\\"\\nshapes:\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,11],\\\"radius\\\":5,\\\"height\\\":2,\\\"color\\\":\\\"h\\\"\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,13],\\\"radius\\\":2,\\\"height\\\":2,\\\"color\\\":\\\"w\\\"\\n\\n@Model/cloudworks/trestle\\npalette = cloudworks\\nunit = 1\\nblocks:\\n    \\\"from\\\":[-11,-2,0],\\\"size\\\":[2,4,11],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[9,-2,0],\\\"size\\\":[2,4,11],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-12,-3,11],\\\"size\\\":[24,6,1],\\\"color\\\":\\\"m\\\"\\n    \\\"from\\\":[-12,-3,12],\\\"size\\\":[24,1,1],\\\"color\\\":\\\"h\\\"\\n    \\\"from\\\":[-12,2,12],\\\"size\\\":[24,1,1],\\\"color\\\":\\\"h\\\"\\n\",\"path\":\"cloudworks.rune\"},{\"code\":\"@Controls/marble_run\\nkeys:\\n    KeyW -> forward\\n    ArrowUp -> forward\\n    KeyS -> back\\n    ArrowDown -> back\\n    KeyA -> left\\n    ArrowLeft -> left\\n    KeyD -> right\\n    ArrowRight -> right\\n    Space -> jump\\n    KeyX -> charge\\n    ShiftLeft -> charge\\n    ShiftRight -> charge\\ncommands:\\n    Enter -> host.advance\\n    KeyP -> host.pause\\n    KeyM -> host.mute\\n    KeyF -> host.fullscreen\\n    KeyT -> return_to_title\\n    KeyL -> open_selector\\ngamepad:\\n    Axis0 -> \\\"input\\\":\\\"move_x\\\",\\\"deadzone\\\":0.15\\n    Axis1 -> \\\"input\\\":\\\"move_y\\\",\\\"invert\\\":true,\\\"deadzone\\\":0.15\\n    Button0 -> jump\\n    Button2 -> charge\\n    Button7 -> \\\"input\\\":\\\"charge\\\",\\\"threshold\\\":0.3\\n    Button8 -> \\\"command\\\":\\\"host.advance\\\"\\n    Button9 -> \\\"command\\\":\\\"host.pause\\\"\\ntouch = \\n    \\\"style\\\": \\\"compact\\\",\\n    \\\"opacity\\\": 0.52,\\n    \\\"buttons\\\": [\\n        \\n            \\\"id\\\": \\\"jump\\\",\\n            \\\"input\\\": \\\"jump\\\",\\n            \\\"icon\\\": \\\"jump\\\",\\n            \\\"aria_label\\\": \\\"Jump\\\",\\n            \\\"offset\\\": [8,8],\\n            \\\"hit_size\\\": 68,\\n            \\\"icon_size\\\": 34\\n        ,\\n        \\n            \\\"id\\\": \\\"charge\\\",\\n            \\\"input\\\": \\\"charge\\\",\\n            \\\"icon\\\": \\\"bolt\\\",\\n            \\\"aria_label\\\": \\\"Charge blast\\\",\\n            \\\"offset\\\": [80,8],\\n            \\\"hit_size\\\": 68,\\n            \\\"icon_size\\\": 34\\n        ,\\n        \\n            \\\"id\\\": \\\"pause\\\",\\n            \\\"command\\\": \\\"host.pause\\\",\\n            \\\"icon\\\": \\\"pause\\\",\\n            \\\"aria_label\\\": \\\"Pause game\\\",\\n            \\\"anchor\\\": \\\"top-right\\\",\\n            \\\"offset\\\": [8,6],\\n            \\\"hit_size\\\": 44,\\n            \\\"icon_size\\\": 24\\n        \\n    ],\\n    \\\"joystick\\\": \\\"offset\\\":[8,8],\\\"hit_size\\\":96,\\\"icon_size\\\":48,\\\"x\\\":\\\"move_x\\\",\\\"y\\\":\\\"move_y\\\",\\n    \\\"visible\\\": \\\"touch_ready\\\"\\n\\n\",\"path\":\"controls.rune\"},{\"code\":\"# Game-owned HUD icons. Dots stay transparent over the 3D scene.\\n@Palette/marble_hud\\ncolors = \\n    \\\".\\\": \\\"transparent\\\",\\n    \\\"c\\\": \\\"#68e1e8\\\",\\n    \\\"g\\\": \\\"#f7d68b\\\",\\n    \\\"k\\\": \\\"#142b38\\\",\\n    \\\"o\\\": \\\"#d59968\\\",\\n    \\\"s\\\": \\\"#67838d\\\",\\n    \\\"t\\\": \\\"#277eab\\\",\\n    \\\"w\\\": \\\"#e5fbdf\\\"\\n\\n\\n@Sprite/marble/hud/marble_full\\npalette = marble_hud\\nsize = [9,9]\\norigin = [0,0]\\npixels:\\n    \\\"..kkkkk..\\\"\\n    \\\".kccwcck.\\\"\\n    \\\"kcwwccctk\\\"\\n    \\\"kcwcccctk\\\"\\n    \\\"kcccccctk\\\"\\n    \\\"kcccctttk\\\"\\n    \\\"kcttttttk\\\"\\n    \\\".ktttttk.\\\"\\n    \\\"..kkkkk..\\\"\\n\\n@Sprite/marble/hud/marble_empty\\npalette = marble_hud\\nsize = [9,9]\\norigin = [0,0]\\npixels:\\n    \\\"..kkkkk..\\\"\\n    \\\".ksssssk.\\\"\\n    \\\"ks.....sk\\\"\\n    \\\"ks.....sk\\\"\\n    \\\"ks.....sk\\\"\\n    \\\"ks.....sk\\\"\\n    \\\"ks.....sk\\\"\\n    \\\".ksssssk.\\\"\\n    \\\"..kkkkk..\\\"\\n\\n@Sprite/marble/hud/cell_full\\npalette = marble_hud\\nsize = [7,11]\\norigin = [0,0]\\npixels:\\n    \\\"..kkk..\\\"\\n    \\\".kgggk.\\\"\\n    \\\"kkkkkkk\\\"\\n    \\\"kgwwwgk\\\"\\n    \\\"kgggggk\\\"\\n    \\\"kgggggk\\\"\\n    \\\"kgwwwgk\\\"\\n    \\\"kgggggk\\\"\\n    \\\"kgooogk\\\"\\n    \\\"koooook\\\"\\n    \\\"kkkkkkk\\\"\\n\\n@Sprite/marble/hud/cell_empty\\npalette = marble_hud\\nsize = [7,11]\\norigin = [0,0]\\npixels:\\n    \\\"..kkk..\\\"\\n    \\\".ksssk.\\\"\\n    \\\"kkkkkkk\\\"\\n    \\\"ks...sk\\\"\\n    \\\"ks...sk\\\"\\n    \\\"ks...sk\\\"\\n    \\\"ks...sk\\\"\\n    \\\"ks...sk\\\"\\n    \\\"ks...sk\\\"\\n    \\\"ksssssk\\\"\\n    \\\"kkkkkkk\\\"\\n\\n@Sprite/marble/hud/bolt_charge\\npalette = marble_hud\\nsize = [9,11]\\norigin = [0,0]\\npixels:\\n    \\\".....kk..\\\"\\n    \\\"....kgk..\\\"\\n    \\\"...kggk..\\\"\\n    \\\"..kggk...\\\"\\n    \\\".kgggkkk.\\\"\\n    \\\"kgggggggk\\\"\\n    \\\".kkkgggk.\\\"\\n    \\\"...kggk..\\\"\\n    \\\"..kggk...\\\"\\n    \\\"..kgk....\\\"\\n    \\\"..kk.....\\\"\\n\\n@Sprite/marble/hud/bolt_ready\\npalette = marble_hud\\nsize = [9,11]\\norigin = [0,0]\\npixels:\\n    \\\".....kk..\\\"\\n    \\\"....kck..\\\"\\n    \\\"...kcck..\\\"\\n    \\\"..kcck...\\\"\\n    \\\".kccckkk.\\\"\\n    \\\"kccccccck\\\"\\n    \\\".kkkccck.\\\"\\n    \\\"...kcck..\\\"\\n    \\\"..kcck...\\\"\\n    \\\"..kck....\\\"\\n    \\\"..kk.....\\\"\\n\\n@Sprite/marble/hud/bolt_empty\\npalette = marble_hud\\nsize = [9,11]\\norigin = [0,0]\\npixels:\\n    \\\".....kk..\\\"\\n    \\\"....ksk..\\\"\\n    \\\"...kssk..\\\"\\n    \\\"..kssk...\\\"\\n    \\\".kssskkk.\\\"\\n    \\\"ksssssssk\\\"\\n    \\\".kkksssk.\\\"\\n    \\\"...kssk..\\\"\\n    \\\"..kssk...\\\"\\n    \\\"..ksk....\\\"\\n    \\\"..kk.....\\\"\\n\\n@Sprite/marble/hud/hourglass\\npalette = marble_hud\\nsize = [9,11]\\norigin = [0,0]\\npixels:\\n    \\\"kkkkkkkkk\\\"\\n    \\\"ktttttttk\\\"\\n    \\\".kswwwsk.\\\"\\n    \\\"..kswsk..\\\"\\n    \\\"...ksk...\\\"\\n    \\\"....k....\\\"\\n    \\\"...kgk...\\\"\\n    \\\"..kgggk..\\\"\\n    \\\".kgggggk.\\\"\\n    \\\"ktttttttk\\\"\\n    \\\"kkkkkkkkk\\\"\\n\",\"path\":\"hud.rune\"},{\"code\":\"@Logic/marble_run\\naction define_course:\\n    track = []\\n    surfaces = []\\n    scenery = []\\n    enemies = []\\n    spikes = []\\n    gaps = []\\n    route = []\\n    waypoints = []\\n    corner_count = 0\\n    pipe_count = 0\\n    max_speed = min(0.38,0.34+(level-1)*0.02)\\n    if level == 1:\\n        level_name = \\\"01 / COPPER CASCADE\\\"\\n        start_height = 10\\n        checkpoint_x = 36.5\\n        checkpoint_z = 6\\n        call begin_path\\n        call deck 3, \\\"marble/deck\\\"\\n        call ramp 3, \\\"marble/slope\\\"\\n        call deck 3, \\\"marble/deck\\\"\\n        call gap 3, 3\\n        call deck 4, \\\"marble/landing\\\"\\n        call corner 90\\n        call half_pipe\\n        call ramp 4, \\\"marble/wide_slope\\\"\\n        call deck 4, \\\"marble/landing\\\"\\n        call finish_path\\n        call sentry_at 18, 1.6, 2, 0\\n        call sentry_at 41.5, 1.6, 2, 120\\n        call sentry_at 74, 1.5, 2, 240\\n        call spike_at 28, 1.8\\n        call spike_at 86, -2.5\\n        call spike_at 86, 2.5\\n    if level == 2:\\n        level_name = \\\"02 / GLASS SPINE\\\"\\n        start_height = 14\\n        checkpoint_x = 37\\n        checkpoint_z = 10\\n        call begin_path\\n        call deck 2.25, \\\"marble/deck_glass\\\"\\n        call ramp 2.25, \\\"marble/slope_glass\\\"\\n        call deck 2.25, \\\"marble/deck_glass\\\"\\n        call gap 3.5, 2.25\\n        call deck 2.25, \\\"marble/deck_glass\\\"\\n        call corner 90\\n        call half_pipe\\n        call deck 2.25, \\\"marble/deck_glass\\\"\\n        call gap 4, 2.25\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call corner -90\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call finish_path\\n        call sentry_at 18, 1.2, 3, 0\\n        call sentry_at 60, 1.2, 3, 90\\n        call sentry_at 108, 0.95, 3, 180\\n        call sentry_at 113, 1.5, 3, 270\\n        call spike_at 28, -1.5\\n        call spike_at 61, -2.3\\n        call spike_at 61, 2.3\\n        call spike_at 102, -1\\n        call spike_at 102, 0\\n        call spike_at 102, 1\\n    if level == 3:\\n        level_name = \\\"03 / TEMPEST RIDGE\\\"\\n        start_height = 18\\n        checkpoint_x = 37.5\\n        checkpoint_z = 14\\n        call begin_path\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner 90\\n        call half_pipe\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4.25, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner 90\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner -90\\n        call half_pipe\\n        call deck 1.5, \\\"marble/deck_storm\\\"\\n        call gap 4.5, 1.5\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call ramp 1.5, \\\"marble/slope_storm\\\"\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call finish_path\\n        call sentry_at 18, 1, 4, 0\\n        call sentry_at 70, 1, 4, 72\\n        call sentry_at 110, 0.8, 4, 144\\n        call sentry_at 138, 1.2, 4, 216\\n        call sentry_at 178.5, 1.1, 4, 288\\n        call spike_at 28, 1.2\\n        call spike_at 60, 0\\n        call spike_at 104, -1\\n        call spike_at 104, 0\\n        call spike_at 104, 1\\n        call spike_at 137, -2.3\\n        call spike_at 137, 2.3\\n        call spike_at 171, -0.9\\n        call spike_at 171, 0\\n        call spike_at 171, 0.9\\n\\n    if level == 4:\\n        level_name = \\\"04 / AURORA SWITCHBACK\\\"\\n        start_height = 18\\n        checkpoint_x = 37\\n        checkpoint_z = 14\\n        call begin_path\\n        call deck 2.25, \\\"marble/deck_glass\\\"\\n        call ramp 2.25, \\\"marble/slope_glass\\\"\\n        call deck 2.25, \\\"marble/deck_glass\\\"\\n        call gap 3.5, 2.25\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call corner -90\\n        call half_pipe\\n        call deck 2.25, \\\"marble/deck_glass\\\"\\n        call gap 3.5, 2.25\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call corner 90\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call corner 90\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call gap 4, 2\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call corner -90\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call finish_path\\n        call sentry_at 18, 1.2, 3.5, 0\\n        call sentry_at 60, 1.2, 3.5, 90\\n        call sentry_at 106, 0.8, 3.5, 180\\n        call sentry_at 154, 0.8, 3.5, 240\\n        call sentry_at 166, 1.2, 3.5, 300\\n        call spike_at 28, -1.5\\n        call spike_at 61, -2.3\\n        call spike_at 61, 2.3\\n        call spike_at 103, -1\\n        call spike_at 103, 0\\n        call spike_at 103, 1\\n        call spike_at 155, -1\\n        call spike_at 155, 0\\n        call spike_at 155, 1\\n    if level == 5:\\n        level_name = \\\"05 / EMBER FOUNDRY\\\"\\n        start_height = 22\\n        checkpoint_x = 37.5\\n        checkpoint_z = 18\\n        call begin_path\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner 90\\n        call half_pipe\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner 90\\n        call ramp 1.5, \\\"marble/slope_storm\\\"\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call gap 4, 2\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner -90\\n        call half_pipe\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner -90\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call finish_path\\n        call sentry_at 18, 1, 4, 0\\n        call sentry_at 60, 1.2, 4, 60\\n        call sentry_at 90, 1.3, 4, 120\\n        call sentry_at 108, 0.8, 4, 180\\n        call sentry_at 150, 1.2, 4, 240\\n        call sentry_at 196, 0.8, 4, 300\\n        call spike_at 28, 1.2\\n        call spike_at 104, -1\\n        call spike_at 104, 0\\n        call spike_at 104, 1\\n        call spike_at 150, -2.3\\n        call spike_at 150, 2.3\\n        call spike_at 192, -1\\n        call spike_at 192, 0\\n        call spike_at 192, 1\\n    if level == 6:\\n        level_name = \\\"06 / CELESTIAL CROWN\\\"\\n        start_height = 26\\n        checkpoint_x = 37.5\\n        checkpoint_z = 22\\n        call begin_path\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner 90\\n        call half_pipe\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner -90\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call gap 4, 2\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner -90\\n        call half_pipe\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner 90\\n        call ramp 1.5, \\\"marble/slope_storm\\\"\\n        call deck 1.75, \\\"marble/deck_spine\\\"\\n        call gap 4, 1.75\\n        call deck 2, \\\"marble/deck_ridge\\\"\\n        call corner 90\\n        call ramp 1.75, \\\"marble/slope_spine\\\"\\n        call deck 2.5, \\\"marble/deck_finish\\\"\\n        call finish_path\\n        call sentry_at 18, 1, 4.5, 0\\n        call sentry_at 60, 1.2, 4.5, 50\\n        call sentry_at 90, 1.3, 4.5, 100\\n        call sentry_at 108, 0.8, 4.5, 150\\n        call sentry_at 150, 1.2, 4.5, 200\\n        call sentry_at 194, 0.8, 4.5, 250\\n        call sentry_at 240, 0.8, 4.5, 300\\n        call spike_at 28, 1.2\\n        call spike_at 60, 0\\n        call spike_at 104, -1\\n        call spike_at 104, 0\\n        call spike_at 104, 1\\n        call spike_at 150, -2.3\\n        call spike_at 150, 2.3\\n        call spike_at 192, -1\\n        call spike_at 192, 0\\n        call spike_at 192, 1\\n        call spike_at 236, -1\\n        call spike_at 236, 0\\n        call spike_at 236, 1\\n\\n# The path cursor authors both rendered geometry and oriented collision planes.\\naction begin_path:\\n    build_x = 0\\n    build_y = 0\\n    build_z = start_height\\n    build_angle = 0\\n    build_s = 0\\n\\naction lane(length,slope,half,kind):\\n    route.push(\\n        \\n            \\\"x\\\": build_x,\\n            \\\"y\\\": build_y,\\n            \\\"z\\\": build_z,\\n            \\\"angle\\\": build_angle,\\n            \\\"dx\\\": cos(build_angle),\\n            \\\"dy\\\": sin(build_angle),\\n            \\\"s\\\": build_s,\\n            \\\"length\\\": length,\\n            \\\"slope\\\": slope,\\n            \\\"half\\\": half,\\n            \\\"kind\\\": kind\\n        \\n    )\\n    build_x += cos(build_angle)*length\\n    build_y += sin(build_angle)*length\\n    build_z += slope*length\\n    build_s += length\\n    waypoints.push(\\\"x\\\": build_x, \\\"y\\\": build_y, \\\"s\\\": build_s, \\\"kind\\\": kind)\\n\\naction plane(length,slope,half,pipe):\\n    dx = cos(build_angle)\\n    dy = sin(build_angle)\\n    surfaces.push(\\n        \\n            \\\"x\\\": build_x,\\n            \\\"y\\\": build_y,\\n            \\\"z\\\": build_z,\\n            \\\"angle\\\": build_angle,\\n            \\\"dx\\\": dx,\\n            \\\"dy\\\": dy,\\n            \\\"length\\\": length,\\n            \\\"slope\\\": slope,\\n            \\\"half\\\": half,\\n            \\\"pipe\\\": pipe,\\n            \\\"min_x\\\": min(build_x, build_x + dx * length) - abs(dy) * half - 0.000001,\\n            \\\"max_x\\\": max(build_x, build_x + dx * length) + abs(dy) * half + 0.000001,\\n            \\\"min_y\\\": min(build_y, build_y + dy * length) - abs(dx) * half - 0.000001,\\n            \\\"max_y\\\": max(build_y, build_y + dy * length) + abs(dx) * half + 0.000001\\n        \\n    )\\n\\naction deck(half,model):\\n    call plane 8, 0, half, false\\n    track.push(\\\"x\\\": build_x, \\\"y\\\": build_y, \\\"z\\\": build_z, \\\"angle\\\": build_angle, \\\"model\\\": model)\\n    call lane 8, 0, half, \\\"deck\\\"\\n\\naction ramp(half,model):\\n    call plane 16, -0.25, half, false\\n    track.push(\\n        \\n            \\\"x\\\": build_x + cos(build_angle) * 16,\\n            \\\"y\\\": build_y + sin(build_angle) * 16,\\n            \\\"z\\\": build_z - 4,\\n            \\\"angle\\\": build_angle + 180,\\n            \\\"model\\\": model\\n        \\n    )\\n    call lane 16, -0.25, half, \\\"ramp\\\"\\n\\naction gap(width,half):\\n    gaps.push(\\\"s\\\": build_s, \\\"landing\\\": build_s + width)\\n    scenery.push(\\n        \\n            \\\"x\\\": build_x - cos(build_angle) + sin(build_angle) * (half - 0.1),\\n            \\\"y\\\": build_y - sin(build_angle) - cos(build_angle) * (half - 0.1),\\n            \\\"z\\\": build_z,\\n            \\\"model\\\": \\\"marble/pillar\\\"\\n        \\n    )\\n    scenery.push(\\n        \\n            \\\"x\\\": build_x - cos(build_angle) - sin(build_angle) * (half - 0.1),\\n            \\\"y\\\": build_y - sin(build_angle) + cos(build_angle) * (half - 0.1),\\n            \\\"z\\\": build_z,\\n            \\\"model\\\": \\\"marble/pillar\\\"\\n        \\n    )\\n    call lane width, 0, half, \\\"gap\\\"\\n\\naction corner(turn):\\n    # An eight-tile square gives room to slow down and cut the inside of the bend.\\n    center_x = build_x+cos(build_angle)*4\\n    center_y = build_y+sin(build_angle)*4\\n    surfaces.push(\\n        \\n            \\\"x\\\": center_x - 4,\\n            \\\"y\\\": center_y,\\n            \\\"z\\\": build_z,\\n            \\\"angle\\\": 0,\\n            \\\"dx\\\": 1,\\n            \\\"dy\\\": 0,\\n            \\\"min_x\\\": center_x - 4.000001,\\n            \\\"max_x\\\": center_x + 4.000001,\\n            \\\"min_y\\\": center_y - 4.000001,\\n            \\\"max_y\\\": center_y + 4.000001,\\n            \\\"length\\\": 8,\\n            \\\"slope\\\": 0,\\n            \\\"half\\\": 4,\\n            \\\"pipe\\\": false\\n        \\n    )\\n    track.push(\\\"x\\\": center_x, \\\"y\\\": center_y, \\\"z\\\": build_z, \\\"model\\\": \\\"marble/corner\\\")\\n    call lane 4, 0, 4, \\\"turn\\\"\\n    build_angle += turn\\n    track.push(\\n        \\n            \\\"x\\\": build_x,\\n            \\\"y\\\": build_y,\\n            \\\"z\\\": build_z + 0.03,\\n            \\\"angle\\\": build_angle,\\n            \\\"model\\\": \\\"marble/arrow\\\"\\n        \\n    )\\n    call lane 4, 0, 4, \\\"turn\\\"\\n    corner_count += 1\\n\\naction half_pipe:\\n    call plane 16, 0, 3, true\\n    for slab in range(0,2):\\n        track.push(\\n            \\n                \\\"x\\\": build_x + cos(build_angle) * slab * 8,\\n                \\\"y\\\": build_y + sin(build_angle) * slab * 8,\\n                \\\"z\\\": build_z,\\n                \\\"angle\\\": build_angle,\\n                \\\"model\\\": \\\"marble/deck\\\"\\n            \\n        )\\n    # Four matching planes on each bank approximate a rounded U with a flat trough.\\n    for strip in range(0,4):\\n        for band in range(0,4):\\n            for sign in [-1,1]:\\n                across = sign*(0.5+band*0.625)\\n                along = strip*4+2\\n                track.push(\\n                    \\n                        \\\"x\\\": build_x + cos(build_angle) * along - sin(build_angle) * across,\\n                        \\\"y\\\": build_y + sin(build_angle) * along + cos(build_angle) * across,\\n                        \\\"z\\\": build_z + band * band * 0.125,\\n                        \\\"angle\\\": build_angle + sign * 90,\\n                        \\\"model\\\": \\\"marble/pipe_bank_\\\" + band\\n                    \\n                )\\n    call lane 16, 0, 3, \\\"pipe\\\"\\n    pipe_count += 1\\n\\naction route_point(distance):\\n    for segment in route:\\n        if distance >= segment.s && distance <= segment.s+segment.length:\\n            along = distance-segment.s\\n            route_x = segment.x+segment.dx*along\\n            route_y = segment.y+segment.dy*along\\n            route_z = segment.z+segment.slope*along\\n            route_angle = segment.angle\\n            route_pipe = segment.kind == \\\"pipe\\\"\\n\\naction finish_path:\\n    course_length = build_s\\n    call route_point build_s-3\\n    goal.x = route_x\\n    goal.y = route_y\\n    goal.z = route_z\\n    call route_point checkpoint_x\\n    checkpoint_y = route_y\\n    checkpoint_world_x = route_x\\n\\naction sentry_at(distance,span,speed,phase):\\n    call route_point distance\\n    enemies.push(\\n        \\n            \\\"x\\\": route_x,\\n            \\\"y\\\": route_y,\\n            \\\"z\\\": route_z,\\n            \\\"home_x\\\": route_x,\\n            \\\"home_y\\\": route_y,\\n            \\\"home_z\\\": route_z,\\n            \\\"axis_x\\\": -sin(route_angle),\\n            \\\"axis_y\\\": cos(route_angle),\\n            \\\"pipe\\\": route_pipe,\\n            \\\"angle\\\": route_angle,\\n            \\\"s\\\": distance,\\n            \\\"span\\\": span,\\n            \\\"speed\\\": speed,\\n            \\\"phase\\\": phase,\\n            \\\"model\\\": \\\"marble/sentry\\\",\\n            \\\"visible\\\": true,\\n            \\\"dissolve\\\": 0\\n        \\n    )\\n\\naction spike_at(distance,across):\\n    call route_point distance\\n    hazard_x = route_x-sin(route_angle)*across\\n    hazard_y = route_y+cos(route_angle)*across\\n    call surface_at hazard_x, hazard_y\\n    spikes.push(\\n        \\n            \\\"x\\\": hazard_x,\\n            \\\"y\\\": hazard_y,\\n            \\\"z\\\": floor_z,\\n            \\\"s\\\": distance,\\n            \\\"across\\\": across,\\n            \\\"model\\\": \\\"marble/spikes\\\"\\n        \\n    )\\n\",\"path\":\"levels.rune\"},{\"code\":\"@Logic/marble_run\\nstate:\\n    status = \\\"title\\\"\\n    player = \\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": 10, \\\"vx\\\": 0, \\\"vy\\\": 0, \\\"vz\\\": 0\\n    camera = \\\"x\\\": -7, \\\"y\\\": -6, \\\"height\\\": 19, \\\"angle\\\": 31, \\\"pitch\\\": -36\\n    avatar = \\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": 10.55, \\\"angle\\\": 0, \\\"model\\\": \\\"marble/ball\\\"\\n    shadow = \\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": 10.02, \\\"model\\\": \\\"marble/shadow\\\"\\n    stripe = \\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": 11.07, \\\"model\\\": \\\"marble/stripe\\\"\\n    goal = \\\"x\\\": 64, \\\"y\\\": 0, \\\"z\\\": 2, \\\"model\\\": \\\"marble/beacon\\\"\\n    track = []\\n    surfaces = []\\n    scenery = []\\n    enemies = []\\n    charge_orbs = []\\n    fragments = []\\n    checkpoint = \\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": 10\\n    checkpoint_active = false\\n    lives = 3\\n    level = 1\\n    level_count = 6\\n    unlocked_level = 1\\n    completed_levels = 0\\n    level_name = \\\"01 / COPPER CASCADE\\\"\\n    start_height = 10\\n    checkpoint_x = 36.5\\n    checkpoint_z = 6\\n    max_speed = 0.34\\n    gaps = []\\n    spikes = []\\n    route = []\\n    waypoints = []\\n    build_x = 0\\n    build_y = 0\\n    build_z = 10\\n    build_s = 0\\n    build_angle = 0\\n    route_x = 0\\n    route_y = 0\\n    route_z = 0\\n    route_angle = 0\\n    route_pipe = false\\n    course_s = 0\\n    course_angle = 0\\n    course_length = 0\\n    corner_count = 0\\n    pipe_count = 0\\n    checkpoint_y = 0\\n    checkpoint_world_x = 36.5\\n    slope_y = 0\\n    charges_left = 3\\n    charge_duration = 24\\n    charge_cooldown = 0\\n    charge_held = false\\n    blast_radius = 3\\n    kills = 0\\n    ticks = 0\\n    roll = 0\\n    grounded = true\\n    jump_held = false\\n    charging = false\\n    charge = 0\\n    blast_ticks = 0\\n    blast_power = 0\\n    invulnerable = 0\\n    floor_z = -100\\n    slope_x = 0\\n    announcement = \\\"\\\"\\n    launch_label = \\\"Next course\\\"\\n    touch_ready = false\\n    title_hidden = false\\n    ui = \\\"meters\\\": [], \\\"objective\\\": \\\"\\\", \\\"detail\\\": \\\"\\\", \\\"prompt\\\": \\\"\\\", \\\"notice\\\": \\\"\\\", \\\"panel\\\": null\\n    pause_ui = \\n        \\\"meters\\\": [],\\n        \\\"objective\\\": \\\"\\\",\\n        \\\"detail\\\": \\\"\\\",\\n        \\\"prompt\\\": \\\"\\\",\\n        \\\"notice\\\": \\\"\\\",\\n        \\\"panel\\\": null\\n    \\n\\naction initialize:\\n    progress.cleared = clamp(floor(progress.cleared),0,level_count)\\n    progress.unlocked = clamp(max(floor(progress.unlocked),progress.cleared+1),1,level_count)\\n    level = 1\\n    unlocked_level = progress.unlocked\\n    completed_levels = 0\\n    selected_level = 1\\n    call setup_course\\n    call setup_title\\n    status = \\\"title\\\"\\n    announcement = \\\"Marble Run\\\"\\n    music.play \\\"marble_title\\\"\\n    call update_menu\\n    call update_view\\n\\naction setup_course:\\n    call define_course\\n    player = \\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": start_height, \\\"vx\\\": 0, \\\"vy\\\": 0, \\\"vz\\\": 0\\n    checkpoint = \\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": start_height\\n    camera = \\\"x\\\": -7, \\\"y\\\": -6, \\\"height\\\": start_height + 9, \\\"angle\\\": 31, \\\"pitch\\\": -36\\n    lives = 3\\n    kills = 0\\n    course_s = 3\\n    course_segment = -1\\n    course_angle = 0\\n    ticks = 0\\n    roll = 0\\n    grounded = true\\n    jump_held = false\\n    charging = false\\n    charge = 0\\n    charge_cooldown = 0\\n    charge_held = false\\n    charges_left = 3\\n    blast_ticks = 0\\n    death_timer = 0\\n    death_age = 0\\n    death_phase = \\\"none\\\"\\n    flash = 0\\n    invulnerable = 0\\n    checkpoint_active = false\\n    fragments = []\\n    charge_orbs = []\\n    for i in range(0,12):\\n        charge_orbs.push(\\\"x\\\": 3, \\\"y\\\": 0, \\\"z\\\": 10.55, \\\"model\\\": \\\"marble/mote\\\", \\\"visible\\\": false)\\n\\naction start:\\n    level = 1\\n    unlocked_level = progress.unlocked\\n    completed_levels = 0\\n    call begin_level\\n\\naction begin_level:\\n    call setup_course\\n    status = \\\"playing\\\"\\n    announcement = level_name\\n    sound.play \\\"marble_start\\\"\\n    music.play \\\"marble_theme\\\"\\n    selected_level = level\\n    call update_menu\\n    call update_view\\n\\naction advance:\\n    stop when status == \\\"playing\\\"\\n    if status == \\\"level_select\\\":\\n        call play_selected\\n        stop when true\\n    if status == \\\"level_complete\\\":\\n        level += 1\\n        unlocked_level = max(unlocked_level,level)\\n        call begin_level\\n        stop when true\\n    if status == \\\"gameover\\\":\\n        call begin_level\\n        stop when true\\n    call start\\n\\naction return_to_title:\\n    music.stop\\n    call initialize\\n\\n# Collision uses the same continuous planes as the visual wedges, not stair steps.\\n# The radius supports edge overhang; the ball falls once its center leaves a deck.\\naction surface_at(x,y):\\n    floor_z = -100\\n    slope_x = 0\\n    slope_y = 0\\n    for deck in surfaces:\\n        if x >= deck.min_x && x <= deck.max_x && y >= deck.min_y && y <= deck.max_y:\\n            along = (x-deck.x)*deck.dx+(y-deck.y)*deck.dy\\n            across = -(x-deck.x)*deck.dy+(y-deck.y)*deck.dx\\n            if along >= - 0.000001\\n                && along <= deck.length + 0.000001\\n                && abs(across) <= deck.half + 0.000001:\\n                candidate = deck.z+along*deck.slope\\n                bank_slope = 0\\n                if deck.pipe && abs(across) > 0.5:\\n                    bank = min(3,floor((abs(across)-0.5)/0.625))\\n                    rise = (2*bank+1)*0.125/0.625\\n                    candidate += bank*bank*0.125+(abs(across)-0.5-bank*0.625)*rise\\n                    bank_slope = (across > 0 ? 1 : -1)*rise\\n                if candidate > floor_z:\\n                    floor_z = candidate\\n                    slope_x = deck.dx*deck.slope-deck.dy*bank_slope\\n                    slope_y = deck.dy*deck.slope+deck.dx*bank_slope\\n\\n# Progress follows the closest path leg, including while the marble jumps a gap.\\naction locate_route:\\n    nearest = 1000000\\n    from_index = course_segment-1\\n    to_index = course_segment+2\\n    best_index = course_segment\\n    for segment, index in route:\\n        if course_segment < 0 || (index >= from_index && index <= to_index):\\n            along = clamp((player.x-segment.x)*segment.dx+(player.y-segment.y)*segment.dy,0,segment.length)\\n            px = segment.x+segment.dx*along\\n            py = segment.y+segment.dy*along\\n            distance = (player.x-px)*(player.x-px)+(player.y-py)*(player.y-py)\\n            if distance < nearest:\\n                nearest = distance\\n                best_index = index\\n                course_s = segment.s+along\\n                course_angle = segment.angle\\n    course_segment = best_index\\n\\naction tick(input):\\n    if status == \\\"title\\\" || status == \\\"level_select\\\":\\n        call tick_menu input\\n        call update_view\\n        stop when true\\n    stop when status != \\\"playing\\\"\\n    if death_timer > 0:\\n        call tick_death input\\n        stop when true\\n    ticks += 1\\n    invulnerable = max(0, invulnerable-1)\\n    blast_ticks = max(0, blast_ticks-1)\\n    charge_cooldown = max(0,charge_cooldown-1)\\n    call surface_at player.x, player.y\\n    grounded = floor_z > -50 && abs(player.z-floor_z) < 0.04 && player.vz <= 0\\n    forward = clamp((input.forward ? 1 : 0)-(input.back ? 1 : 0)+(input.move_y ? input.move_y : 0),-1,1)\\n    side =\\n        clamp((input.right ? 1: 0) - (input.left ? 1: 0) + (input.move_x ? input.move_x: 0), -1, 1)\\n    magnitude = max(1,sqrt(forward*forward+side*side))\\n    # Camera-relative steering with diagonal normalization and downhill gravity.\\n    ax = (cos(31)*forward-sin(31)*side)/magnitude\\n    ay = (sin(31)*forward+cos(31)*side)/magnitude\\n    # A press commits one cell to the entire wind-up. Early release cannot fire,\\n    # and holding the button after discharge cannot queue another charge.\\n    if !!input.charge\\n        && !charge_held\\n        && grounded\\n        && !charging\\n        && charges_left > 0\\n        && charge_cooldown == 0:\\n        charging = true\\n        charge = 0\\n        charges_left -= 1\\n        sound.play \\\"marble_charge\\\"\\n    charge_held = !!input.charge\\n    anchored = charging\\n    if anchored:\\n        charge = min(charge_duration,charge+1)\\n        player.vx = 0\\n        player.vy = 0\\n        player.vz = 0\\n        if charge == charge_duration:\\n            call blast\\n            charging = false\\n            charge = 0\\n            charge_cooldown = 90\\n    if !anchored:\\n        player.vx = clamp(player.vx*0.975+ax*0.017-(grounded ? slope_x*0.035 : 0),-max_speed,max_speed)\\n        player.vy = clamp(player.vy*0.975+ay*0.017-(grounded ? slope_y*0.035 : 0),-max_speed,max_speed)\\n        velocity = sqrt(player.vx*player.vx+player.vy*player.vy)\\n        if velocity > max_speed:\\n            player.vx = player.vx/velocity*max_speed\\n            player.vy = player.vy/velocity*max_speed\\n        if !!input.jump && !jump_held && grounded:\\n            player.vz = 0.34\\n            grounded = false\\n            sound.play \\\"marble_jump\\\"\\n        old_z = player.z\\n        # Substeps keep edge crossings and landings stable at maximum speed.\\n        for substep in range(0,4):\\n            launch_vz = slope_x*player.vx+slope_y*player.vy\\n            previous_x = player.x\\n            previous_y = player.y\\n            player.x += player.vx/4\\n            player.y += player.vy/4\\n            call surface_at player.x, player.y\\n            if grounded && floor_z > player.z+0.18:\\n                player.x = previous_x\\n                player.y = previous_y\\n                player.vx = 0\\n                player.vy = 0\\n                call surface_at player.x, player.y\\n            follows_surface = grounded && floor_z > -50 && abs(player.z-floor_z) < 0.15\\n            if follows_surface:\\n                player.z = floor_z\\n            if !follows_surface:\\n                if grounded && floor_z < -50:\\n                    player.vz = clamp(launch_vz,-0.4,0.5)\\n                grounded = false\\n                player.z += player.vz/4\\n                if player.vz <= 0\\n                    && floor_z > - 50\\n                    && player.z <= floor_z\\n                    && old_z >= floor_z - 0.15:\\n                    player.z = floor_z\\n                    player.vz = 0\\n                    grounded = true\\n            old_z = player.z\\n        if !grounded:\\n            player.vz = max(-0.7,player.vz-0.028)\\n        roll += sqrt(player.vx*player.vx+player.vy*player.vy)*100\\n    jump_held = !!input.jump\\n    for post in scenery:\\n        dx = player.x-post.x\\n        dy = player.y-post.y\\n        distance = sqrt(dx*dx+dy*dy)\\n        if distance < 0.95 && abs(player.z-post.z) < 1.2:\\n            if distance < 0.01:\\n                dx = -1\\n                distance = 1\\n            player.x = post.x+dx/distance*0.96\\n            player.y = post.y+dy/distance*0.96\\n            player.vx = dx/distance*0.16\\n            player.vy = dy/distance*0.16\\n    for enemy in enemies:\\n        if enemy.dissolve > 0:\\n            enemy.dissolve = min(1,enemy.dissolve+0.08)\\n            enemy.visible = enemy.dissolve < 1\\n        if enemy.dissolve == 0:\\n            offset = sin(ticks*enemy.speed+enemy.phase)*enemy.span\\n            enemy.x = enemy.home_x+enemy.axis_x*offset\\n            enemy.y = enemy.home_y+enemy.axis_y*offset\\n            enemy.z = enemy.home_z\\n            if enemy.pipe && abs(offset) > 0.5:\\n                bank = min(3,floor((abs(offset)-0.5)/0.625))\\n                enemy.z+=\\n                    bank * bank * 0.125 + (abs(offset) - 0.5 - bank * 0.625) * (2 * bank + 1) * 0.2\\n            if abs(player.x - enemy.x) < 0.9\\n                && abs(player.y - enemy.y) < 0.9\\n                && abs(player.z - enemy.z) < 1\\n                && invulnerable == 0:\\n                call lose_life\\n    for spike in spikes:\\n        dx = player.x-spike.x\\n        dy = player.y-spike.y\\n        if dx * dx + dy * dy < 0.85 * 0.85\\n            && player.z < spike.z + 0.7\\n            && player.z + 1.1 > spike.z\\n            && invulnerable == 0:\\n            call lose_life\\n    if death_timer > 0:\\n        call update_view\\n        stop when true\\n    call locate_route\\n    if course_s > checkpoint_x - 0.5\\n        && course_s < checkpoint_x + 5\\n        && grounded\\n        && !checkpoint_active:\\n        checkpoint = \\\"x\\\": checkpoint_world_x, \\\"y\\\": checkpoint_y, \\\"z\\\": checkpoint_z\\n        checkpoint_active = true\\n        announcement = \\\"Checkpoint saved\\\"\\n        sound.play \\\"marble_checkpoint\\\"\\n    if player.z < 0.8:\\n        call lose_life\\n    if death_timer > 0:\\n        call update_view\\n        stop when true\\n    goal_distance =\\n        (player.x - goal.x) * (player.x - goal.x) + (player.y - goal.y) * (player.y - goal.y)\\n    if status == \\\"playing\\\" && goal_distance < 1.5*1.5 && abs(player.z-goal.z) < 0.1 && grounded:\\n        completed_levels = level\\n        progress.cleared = max(progress.cleared,level)\\n        progress.unlocked = max(progress.unlocked,min(level_count,level+1))\\n        unlocked_level = progress.unlocked\\n        call update_menu\\n        status = level < level_count ? \\\"level_complete\\\" : \\\"won\\\"\\n        announcement = status == \\\"won\\\" ? \\\"All courses cleared\\\" : \\\"Course clear\\\"\\n        music.stop\\n        sound.play \\\"marble_win\\\"\\n    call update_effects\\n    call update_view\\n\\naction blast:\\n    stop when !charging || charge < charge_duration\\n    blast_power = 1\\n    blast_ticks = 18\\n    radius = blast_radius\\n    sound.play \\\"marble_blast\\\"\\n    for enemy in enemies:\\n        distance = sqrt((enemy.x-player.x)*(enemy.x-player.x)+(enemy.y-player.y)*(enemy.y-player.y)+(enemy.z-player.z)*(enemy.z-player.z))\\n        if enemy.visible && enemy.dissolve == 0 && distance < radius:\\n            enemy.dissolve = 0.01\\n            kills += 1\\n            for i in range(0,10):\\n                angle = i*36\\n                fragments.push(\\n                    \\n                        \\\"x\\\": enemy.x,\\n                        \\\"y\\\": enemy.y,\\n                        \\\"z\\\": enemy.z + 0.7,\\n                        \\\"vx\\\": cos(angle) * 0.16,\\n                        \\\"vy\\\": sin(angle) * 0.16,\\n                        \\\"vz\\\": 0.12 + i * 0.012,\\n                        \\\"life\\\": 28,\\n                        \\\"life_max\\\": 28,\\n                        \\\"model\\\": \\\"marble/shard\\\",\\n                        \\\"scale\\\": 0.8 + i * 0.035,\\n                        \\\"visible\\\": true\\n                    \\n                )\\n\\naction lose_life:\\n    stop when status != \\\"playing\\\" || death_timer > 0\\n    lives = max(0,lives-1)\\n    death_timer = 36\\n    death_age = 0\\n    death_phase = \\\"shatter\\\"\\n    flash = 0.18\\n    invulnerable = 75\\n    player.vx = 0\\n    player.vy = 0\\n    player.vz = 0\\n    charge = 0\\n    charging = false\\n    blast_ticks = 0\\n    announcement = lives > 0 ? \\\"Marble lost. Lives left: \\\"+lives : \\\"Game over\\\"\\n    sound.play \\\"marble_shatter\\\"\\n    for i in range(0,24):\\n        angle = i*137.5\\n        fragments.push(\\n            \\n                \\\"x\\\": player.x,\\n                \\\"y\\\": player.y,\\n                \\\"z\\\": max(0.8, player.z) + 0.55,\\n                \\\"vx\\\": cos(angle) * (0.08 + i * 0.004),\\n                \\\"vy\\\": sin(angle) * (0.08 + i * 0.004),\\n                \\\"vz\\\": 0.12 + (i % 5) * 0.04,\\n                \\\"life\\\": 36,\\n                \\\"life_max\\\": 36,\\n                \\\"model\\\": i % 2 == 0 ? \\\"marble/death_shard\\\": \\\"marble/death_glint\\\",\\n                \\\"scale\\\": 0.6 + (i % 4) * 0.15,\\n                \\\"visible\\\": true\\n            \\n        )\\n\\naction tick_death(input):\\n    ticks += 1\\n    death_age += 1\\n    death_timer -= 1\\n    flash = max(0,0.18-death_age*0.012)\\n    jump_held = !!input.jump\\n    charge_held = !!input.charge\\n    call update_effects\\n    if death_timer == 0:\\n        death_phase = \\\"none\\\"\\n        fragments = []\\n        if lives > 0:\\n            player = \\n                \\\"x\\\": checkpoint.x,\\n                \\\"y\\\": checkpoint.y,\\n                \\\"z\\\": checkpoint.z,\\n                \\\"vx\\\": 0,\\n                \\\"vy\\\": 0,\\n                \\\"vz\\\": 0\\n            \\n            grounded = true\\n            course_segment = -1\\n            invulnerable = 75\\n        if lives == 0:\\n            status = \\\"gameover\\\"\\n            music.stop\\n    call update_view\\n\\naction update_effects:\\n    for i in range(0,12):\\n        orb = charge_orbs[i]\\n        orb.visible = charging || blast_ticks > 0\\n        angle = ticks*6+i*30\\n        radius = charging\\n            ? 0.7 + charge / charge_duration * 0.6\\n            : (18 - blast_ticks) * blast_radius / 18\\n        orb.x = player.x+cos(angle)*radius\\n        orb.y = player.y+sin(angle)*radius\\n        orb.z = player.z+0.55+sin(angle*2)*0.15\\n        orb.scale = charging ? 0.5+charge/charge_duration : max(0.1,blast_ticks/12)\\n    # Bounded effect lifetime avoids accumulating invisible objects on long runs.\\n    alive = []\\n    for shard in fragments:\\n        shard.x += shard.vx\\n        shard.y += shard.vy\\n        shard.z += shard.vz\\n        shard.vz -= 0.025\\n        shard.life -= 1\\n        shard.dissolve = clamp(1-shard.life/shard.life_max,0,1)\\n        if shard.life > 0:\\n            alive.push(shard)\\n    fragments = alive\\n\\naction update_view:\\n    avatar.x = player.x\\n    avatar.y = player.y\\n    avatar.z = player.z+0.55\\n    avatar.angle = roll\\n    avatar.visible = death_timer > 0\\n        ? death_age < 24\\n        : (lives > 0 && (invulnerable == 0 || ticks % 6 < 3))\\n    avatar.dissolve = death_timer > 0 ? min(1,death_age/20) : 0\\n    avatar.scale = death_timer > 0 ? 1+min(death_age,8)*0.025 : 1\\n    stripe.x = player.x+sin(roll)*0.53\\n    stripe.y = player.y\\n    stripe.z = player.z+0.55+cos(roll)*0.53\\n    call surface_at player.x, player.y\\n    shadow.x = player.x\\n    shadow.y = player.y\\n    shadow.z = floor_z+0.02\\n    shadow.visible = floor_z > 0\\n    stripe.visible = avatar.visible\\n    stripe.dissolve = avatar.dissolve\\n    camera.x = player.x-10\\n    camera.y = player.y-6\\n    camera.height = max(8,player.z+9)\\n    touch_ready = status == \\\"playing\\\" && death_timer == 0\\n    title_hidden = status == \\\"playing\\\"\\n    pause_hidden = status != \\\"playing\\\"\\n    title_actions_hidden = status != \\\"title\\\"\\n    selector_hidden = status != \\\"level_select\\\"\\n    selector_unavailable = status == \\\"playing\\\"\\n    launch_hidden = status == \\\"title\\\" || status == \\\"level_select\\\" || status == \\\"playing\\\"\\n    launch_label = status == \\\"level_complete\\\"\\n        ? \\\"Next course\\\"\\n        : (status == \\\"gameover\\\" ? \\\"Retry\\\": \\\"Play again\\\")\\n    ui = \\n        \\\"style\\\": \\\"floating\\\",\\n        \\\"meters\\\": [\\n            \\n                \\\"label\\\": \\\"\\\",\\n                \\\"icon\\\": \\\"marble/hud/marble_full\\\",\\n                \\\"emptyIcon\\\": \\\"marble/hud/marble_empty\\\",\\n                \\\"display\\\": \\\"pips\\\",\\n                \\\"value\\\": lives,\\n                \\\"max\\\": 3,\\n                \\\"color\\\": 6873576\\n            ,\\n            \\n                \\\"label\\\": \\\"\\\",\\n                \\\"showValue\\\": false,\\n                \\\"icon\\\": charging ? \\\"marble/hud/bolt_charge\\\": (charges_left == 0 ? \\\"marble/hud/bolt_empty\\\": (charge_cooldown > 0 ? \\\"marble/hud/hourglass\\\": \\\"marble/hud/bolt_ready\\\")),\\n                \\\"value\\\": charging ? floor(charge * 100 / charge_duration): (charges_left == 0 ? 0: (charge_cooldown > 0 ? floor((90 - charge_cooldown) * 100 / 90): 100)),\\n                \\\"max\\\": 100,\\n                \\\"color\\\": charging ? 16242315: (charges_left == 0 ? 6783885: 6873576),\\n                \\\"display\\\": \\\"bar\\\"\\n            ,\\n            \\n                \\\"label\\\": \\\"\\\",\\n                \\\"icon\\\": \\\"marble/hud/cell_full\\\",\\n                \\\"emptyIcon\\\": \\\"marble/hud/cell_empty\\\",\\n                \\\"display\\\": \\\"pips\\\",\\n                \\\"value\\\": charges_left,\\n                \\\"max\\\": 3,\\n                \\\"color\\\": 16242315\\n            \\n        ],\\n        \\\"objective\\\": \\\"\\\",\\n        \\\"detail\\\": \\\"\\\",\\n        \\\"prompt\\\": \\\"\\\",\\n        \\\"notice\\\": \\\"\\\",\\n        \\\"panel\\\": null\\n    \\n    if !launch_hidden:\\n        ui.meters = []\\n        ui.heading = announcement\\n        ui.prompt = \\\"ENTER / \\\"+launch_label\\n    pause_ui = \\n        \\\"meters\\\": [],\\n        \\\"objective\\\": \\\"ARROWS STEER / SPACE JUMP / X BLAST\\\",\\n        \\\"detail\\\": level_name,\\n        \\\"prompt\\\": \\\"P RESUME / T TITLE\\\",\\n        \\\"notice\\\": \\\"\\\",\\n        \\\"panel\\\": null\\n    \\n\\n    if status == \\\"level_select\\\":\\n        ui = \\n            \\\"meters\\\": [],\\n            \\\"objective\\\": \\\"\\\",\\n            \\\"detail\\\": \\\"\\\",\\n            \\\"prompt\\\": \\\"\\\",\\n            \\\"notice\\\": \\\"\\\",\\n            \\\"panel\\\": \\n                \\\"title\\\": \\\"COURSE \\\" + selected_level + \\\" / \\\" + level_count,\\n                \\\"body\\\": selection_description,\\n                \\\"choices\\\": [\\n                    \\\"< PREVIOUS\\\",\\n                    selection_name + (selection_locked ? \\\" / LOCKED\\\": \\\" / READY\\\"),\\n                    \\\"NEXT >\\\"\\n                ],\\n                \\\"selected\\\": 1,\\n                \\\"footer\\\": \\\"LEFT / RIGHT / ENTER\\\"\\n            \\n        \\n\",\"path\":\"logic.rune\"},{\"code\":\"@Logic/marble_run\\nstate:\\n    progress = \\\"unlocked\\\": 1, \\\"cleared\\\": 0\\n    course_segment = -1\\n    death_timer = 0\\n    death_age = 0\\n    death_phase = \\\"none\\\"\\n    flash = 0\\n    title_props = []\\n    menu_ticks = 0\\n    menu_nav_held = false\\n    menu_confirm_held = false\\n    title_actions_hidden = false\\n    selector_hidden = true\\n    selector_unavailable = false\\n    launch_hidden = true\\n    pause_hidden = true\\n    selected_level = 1\\n    selection_name = \\\"COPPER CASCADE\\\"\\n    selection_description = \\\"\\\"\\n    selection_locked = false\\n    course_cards = []\\n    course_names = [\\n        \\\"COPPER CASCADE\\\",\\n        \\\"GLASS SPINE\\\",\\n        \\\"TEMPEST RIDGE\\\",\\n        \\\"AURORA SWITCHBACK\\\",\\n        \\\"EMBER FOUNDRY\\\",\\n        \\\"CELESTIAL CROWN\\\"\\n    ]\\n    course_descriptions = [\\n        \\\"Learn the charge, first corner and blue banks.\\\",\\n        \\\"Narrow blue ramps, bank spikes and a zigzag.\\\",\\n        \\\"Return legs, trough hazards and three gaps.\\\",\\n        \\\"Reverse direction through four aurora bends.\\\",\\n        \\\"Four jumps and a furnace of spike rows.\\\",\\n        \\\"Five gaps, seven sentries and the final crown.\\\"\\n    ]\\n\\naction setup_title:\\n    menu_ticks = 0\\n    menu_nav_held = false\\n    menu_confirm_held = false\\n    title_props = [\\n        \\\"x\\\": 10, \\\"y\\\": 8, \\\"z\\\": 1.2, \\\"model\\\": \\\"marble/corner\\\", \\\"scale\\\": 0.7,\\n        \\\"x\\\": 10, \\\"y\\\": 8, \\\"z\\\": 3, \\\"model\\\": \\\"marble/ball\\\", \\\"scale\\\": 3,\\n        \\\"x\\\": 10, \\\"y\\\": 8, \\\"z\\\": 4.65, \\\"model\\\": \\\"marble/stripe\\\", \\\"scale\\\": 2\\n    ]\\n    for i in range(0,8):\\n        title_props.push(\\n            \\n                \\\"x\\\": 10 + cos(i * 45) * 3,\\n                \\\"y\\\": 8 + sin(i * 45) * 3,\\n                \\\"z\\\": 2.8,\\n                \\\"model\\\": \\\"marble/mote\\\",\\n                \\\"scale\\\": 2\\n            \\n        )\\n\\naction open_selector:\\n    stop when status == \\\"playing\\\"\\n    selected_level = level\\n    status = \\\"level_select\\\"\\n    menu_nav_held = false\\n    menu_confirm_held = false\\n    music.play \\\"marble_title\\\"\\n    call update_menu\\n    call update_view\\n\\naction select_course(number):\\n    stop when status != \\\"level_select\\\"\\n    selected_level = clamp(floor(number),1,level_count)\\n    sound.play \\\"marble_menu\\\"\\n    call update_menu\\n    call update_view\\n\\naction play_selected:\\n    stop when status != \\\"level_select\\\" || selected_level > progress.unlocked\\n    level = selected_level\\n    unlocked_level = progress.unlocked\\n    completed_levels = level-1\\n    call begin_level\\n\\naction tick_menu(input):\\n    menu_ticks += 1\\n    title_props[1].angle = menu_ticks*2\\n    title_props[1].z = 3+sin(menu_ticks*2)*0.15\\n    title_props[2].x = 10+sin(menu_ticks*2)*1.5\\n    title_props[2].z = 3+cos(menu_ticks*2)*1.5\\n    if status == \\\"level_select\\\":\\n        direction = (input.right || input.back ? 1 : 0)-(input.left || input.forward ? 1 : 0)+(input.move_x ? input.move_x : 0)-(input.move_y ? input.move_y : 0)\\n        if abs(direction) > 0.5 && !menu_nav_held:\\n            call select_course selected_level+(direction > 0 ? 1 : -1)\\n        menu_nav_held = abs(direction) > 0.5\\n    if !!input.jump && !menu_confirm_held:\\n        call advance\\n    menu_confirm_held = !!input.jump\\n\\naction update_menu:\\n    selected_level = clamp(selected_level,1,level_count)\\n    selection_name = course_names[selected_level-1]\\n    selection_description = course_descriptions[selected_level-1]\\n    selection_locked = selected_level > progress.unlocked\\n    course_cards = []\\n    for number in range(1,level_count+1):\\n        label = \\\"0\\\"+number+\\\" / \\\"+course_names[number-1]\\n        label+=number > progress.unlocked\\n            ? \\\" / LOCKED\\\"\\n            : (number <= progress.cleared ? \\\" / CLEAR\\\": \\\" / READY\\\")\\n        course_cards.push(\\\"label\\\": label, \\\"selected\\\": number == selected_level)\\n\",\"path\":\"menus.rune\"},{\"code\":\"@Palette/marble\\ncolors = \\n    \\\"b\\\": \\\"#277eab\\\",\\n    \\\"c\\\": \\\"#68e1e8\\\",\\n    \\\"d\\\": \\\"#5f3157\\\",\\n    \\\"g\\\": \\\"#f7d68b\\\",\\n    \\\"o\\\": \\\"#d59968\\\",\\n    \\\"p\\\": \\\"#ba5871\\\",\\n    \\\"s\\\": \\\"#344f61\\\",\\n    \\\"t\\\": \\\"#668b87\\\",\\n    \\\"w\\\": \\\"#e5fbdf\\\"\\n\\n\\n@Model/marble/ball\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":0.55,\\\"color\\\":\\\"c\\\"\\n\\n@Model/marble/stripe\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":0.13,\\\"color\\\":\\\"w\\\"\\n\\n@Model/marble/mote\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":0.09,\\\"color\\\":\\\"g\\\"\\n\\n@Model/marble/shard\\npalette = marble\\nunit = 0.125\\nblocks:\\n    \\\"from\\\":[-1,-1,-1],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"p\\\"\\n\\n@Model/marble/deck\\npalette = marble\\nunit = 1\\nblocks:\\n    \\\"from\\\":[0,-3,-1],\\\"size\\\":[8,6,1],\\\"color\\\":\\\"t\\\"\\n\\n@Model/marble/landing\\npalette = marble\\nunit = 1\\nblocks:\\n    \\\"from\\\":[0,-4,-1],\\\"size\\\":[8,8,1],\\\"color\\\":\\\"t\\\"\\n\\n# A wedge rises along local +X. Rotating it 180 degrees makes a downhill run.\\n@Model/marble/slope\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-3,0],\\\"size\\\":[16,6,4],\\\"color\\\":\\\"o\\\"\\nblocks:\\n    \\\"from\\\":[0,-3,-1],\\\"size\\\":[16,6,1],\\\"color\\\":\\\"s\\\"\\n\\n@Model/marble/wide_slope\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-4,0],\\\"size\\\":[16,8,4],\\\"color\\\":\\\"o\\\"\\nblocks:\\n    \\\"from\\\":[0,-4,-1],\\\"size\\\":[16,8,1],\\\"color\\\":\\\"s\\\"\\n\\n@Model/marble/sentry\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,0.38],\\\"radius\\\":0.55,\\\"height\\\":0.76,\\\"color\\\":\\\"d\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0.8],\\\"radius\\\":0.48,\\\"color\\\":\\\"p\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-0.42,0,0.88],\\\"radius\\\":0.16,\\\"color\\\":\\\"g\\\"\\n\\n@Model/marble/pillar\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,0.6],\\\"radius\\\":0.4,\\\"height\\\":1.2,\\\"color\\\":\\\"s\\\"\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,1.22],\\\"radius\\\":0.48,\\\"height\\\":0.12,\\\"color\\\":\\\"g\\\"\\n\\n@Model/marble/beacon\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,0.12],\\\"radius\\\":1.5,\\\"height\\\":0.24,\\\"color\\\":\\\"g\\\"\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,1],\\\"radius\\\":0.12,\\\"height\\\":2,\\\"color\\\":\\\"c\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,2.2],\\\"radius\\\":0.5,\\\"color\\\":\\\"w\\\"\\n\\n@Model/marble/shadow\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"cylinder\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":0.6,\\\"height\\\":0.03,\\\"color\\\":\\\"s\\\"\\n\\n@Model/marble/deck_glass\\npalette = marble\\nunit = 0.25\\nblocks:\\n    \\\"from\\\":[0,-9,-4],\\\"size\\\":[32,18,4],\\\"color\\\":\\\"t\\\"\\n\\n@Model/marble/deck_spine\\npalette = marble\\nunit = 0.25\\nblocks:\\n    \\\"from\\\":[0,-7,-4],\\\"size\\\":[32,14,4],\\\"color\\\":\\\"t\\\"\\n\\n@Model/marble/deck_finish\\npalette = marble\\nunit = 0.25\\nblocks:\\n    \\\"from\\\":[0,-10,-4],\\\"size\\\":[32,20,4],\\\"color\\\":\\\"t\\\"\\n\\n@Model/marble/deck_ridge\\npalette = marble\\nunit = 0.25\\nblocks:\\n    \\\"from\\\":[0,-8,-4],\\\"size\\\":[32,16,4],\\\"color\\\":\\\"t\\\"\\n\\n@Model/marble/deck_storm\\npalette = marble\\nunit = 0.25\\nblocks:\\n    \\\"from\\\":[0,-6,-4],\\\"size\\\":[32,12,4],\\\"color\\\":\\\"t\\\"\\n\\n@Model/marble/slope_glass\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-2.25,0],\\\"size\\\":[16,4.5,4],\\\"color\\\":\\\"b\\\"\\n\\n@Model/marble/slope_spine\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-1.75,0],\\\"size\\\":[16,3.5,4],\\\"color\\\":\\\"b\\\"\\n\\n@Model/marble/slope_storm\\npalette = marble\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-1.5,0],\\\"size\\\":[16,3.0,4],\\\"color\\\":\\\"p\\\"\\n\\n@Model/marble/corner\\npalette = marble\\nunit = 0.25\\nblocks:\\n    \\\"from\\\":[-16,-16,-4],\\\"size\\\":[32,32,4],\\\"color\\\":\\\"t\\\"\\n\\n@Model/marble/arrow\\npalette = marble\\nunit = 0.125\\nblocks:\\n    \\\"from\\\":[-7,-1,0],\\\"size\\\":[10,2,1],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[2,-4,0],\\\"size\\\":[2,8,1],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[4,-3,0],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[6,-1,0],\\\"size\\\":[2,2,1],\\\"color\\\":\\\"g\\\"\\n\\n@Model/marble/spikes\\npalette = marble\\nunit = 0.125\\nblocks:\\n    \\\"from\\\":[-5,-5,-1],\\\"size\\\":[10,10,1],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[-4,-4,0],\\\"size\\\":[8,8,1],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-3,-3,1],\\\"size\\\":[6,6,1],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-2,-2,2],\\\"size\\\":[4,4,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-1,3],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"w\\\"\\n\\n@Model/marble/pipe_bank_0\\npalette = marble\\nunit = 0.125\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-16,0],\\\"size\\\":[5,32,1],\\\"color\\\":\\\"b\\\"\\n\\n@Model/marble/pipe_bank_1\\npalette = marble\\nunit = 0.125\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-16,0],\\\"size\\\":[5,32,3],\\\"color\\\":\\\"b\\\"\\nblocks:\\n    \\\"from\\\":[0,-16,-1],\\\"size\\\":[5,32,1],\\\"color\\\":\\\"s\\\"\\n\\n@Model/marble/pipe_bank_2\\npalette = marble\\nunit = 0.125\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-16,0],\\\"size\\\":[5,32,5],\\\"color\\\":\\\"b\\\"\\nblocks:\\n    \\\"from\\\":[0,-16,-4],\\\"size\\\":[5,32,4],\\\"color\\\":\\\"s\\\"\\n\\n@Model/marble/pipe_bank_3\\npalette = marble\\nunit = 0.125\\nshapes:\\n    \\\"type\\\":\\\"ramp\\\",\\\"from\\\":[0,-16,0],\\\"size\\\":[5,32,7],\\\"color\\\":\\\"b\\\"\\nblocks:\\n    \\\"from\\\":[0,-16,-9],\\\"size\\\":[5,32,9],\\\"color\\\":\\\"s\\\"\\n\\n@Model/marble/death_shard\\npalette = marble\\nunit = 0.125\\nblocks:\\n    \\\"from\\\":[-1,-1,-1],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"c\\\"\\n\\n@Model/marble/death_glint\\npalette = marble\\nunit = 0.125\\nblocks:\\n    \\\"from\\\":[-1,-1,-1],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"w\\\"\\n\",\"path\":\"models.rune\"},{\"code\":\"@Page/marble_cabinet\\ntitle = Marble Run - Six Descents\\nlogic = marble_cabinet\\nstyle = marble_cabinet\\nview:\\n    main .cabinet:\\n        p .rotate-to-play:\\n            span aria-hidden=true \\\"↻\\\"\\n            span \\\"Rotate your phone to play in landscape.\\\"\\n        section .game-card:\\n            div .toolbar:\\n                details .toolbar-settings open=true:\\n                    summary \\\"Game options\\\"\\n                    div .display-options:\\n                        label:\\n                            span \\\"Resolution\\\"\\n                            select data-pixel-resolution=true:\\n                                option value=\\\"384x240\\\" \\\"384 × 240\\\"\\n                                option value=\\\"576x360\\\" selected=true \\\"576 × 360\\\"\\n                                option value=\\\"768x480\\\" \\\"768 × 480\\\"\\n                        label:\\n                            span \\\"Palette\\\"\\n                            select data-pixel-palette=true:\\n                                option value=original \\\"Original\\\"\\n                                option value=\\\"09120c,39533a,78944f,b9ce77,e7edaf\\\" data-pixel-outline=true selected=true \\\"Pocket\\\"\\n                                option value=\\\"26160d,4e2616,784421,a86931,d39745,f0c87a,fff1ba\\\" \\\"Amber\\\"\\n                                option value=\\\"151325,2f314f,535675,7b8aad,adcbd3,eff5cf\\\" \\\"Moonlight\\\"\\n                        label:\\n                            span \\\"Frame rate\\\"\\n                            select data-pixel-frame-rate=true:\\n                                option value=simulation \\\"30 FPS\\\"\\n                                option value=60 \\\"60 FPS\\\"\\n                                option value=display \\\"Uncapped (display)\\\"\\n                        label:\\n                            input type=checkbox data-pixel-gpu=true title=\\\"Experimental WebGL 2 renderer\\\"\\n                            span \\\"GPU\\\"\\n                        span .fps data-pixel-fps=true title=\\\"Frames drawn per second\\\" \\\"CPU · — FPS\\\"\\n                    div .buttons:\\n                        button data-pixel-pause=true data-pixel-hidden=pause_hidden \\\"Pause / P\\\"\\n                        button data-pixel-mute=true \\\"Sound\\\"\\n                button data-pixel-fullscreen=true \\\"Fullscreen\\\"\\n            div .game-surface:\\n                canvas data-rune-pixel-3d=true tabindex=0 autofocus=true aria-label=\\\"Marble Run. Arrows steer, Space jumps, X charges a blast.\\\"\\n                div .pause-menu data-pixel-paused=true data-pixel-menu=true hidden=true:\\n                    h2 \\\"Paused\\\"\\n                    button data-pixel-pause=true \\\"Resume / P\\\"\\n                    button data-pixel-restart=true \\\"Return to title / T\\\"\\n                    button .fullscreen-exit data-pixel-fullscreen=true \\\"Exit fullscreen\\\"\\n                div .title-actions data-pixel-hidden=title_actions_hidden:\\n                    button .primary data-pixel-start=true \\\"Start\\\"\\n                    button data-pixel-action=\\\"open_selector\\\" \\\"Levels\\\"\\n                    button .fullscreen-exit data-pixel-fullscreen=true \\\"Exit fullscreen\\\"\\n                section .level-picker data-pixel-hidden=selector_hidden hidden=true aria-label=\\\"Level selector\\\":\\n                    div .picker-heading:\\n                        h2 \\\"Choose a course\\\"\\n                        button data-pixel-action=\\\"return_to_title\\\" \\\"Title / T\\\"\\n                    div .course-grid:\\n                        button .course-card data-pixel-action=\\\"select_course\\\" data-pixel-args=\\\"[1]\\\" data-pixel-text=course_cards.0.label data-pixel-selected=course_cards.0.selected \\\"Course 1\\\"\\n                        button .course-card data-pixel-action=\\\"select_course\\\" data-pixel-args=\\\"[2]\\\" data-pixel-text=course_cards.1.label data-pixel-selected=course_cards.1.selected \\\"Course 2\\\"\\n                        button .course-card data-pixel-action=\\\"select_course\\\" data-pixel-args=\\\"[3]\\\" data-pixel-text=course_cards.2.label data-pixel-selected=course_cards.2.selected \\\"Course 3\\\"\\n                        button .course-card data-pixel-action=\\\"select_course\\\" data-pixel-args=\\\"[4]\\\" data-pixel-text=course_cards.3.label data-pixel-selected=course_cards.3.selected \\\"Course 4\\\"\\n                        button .course-card data-pixel-action=\\\"select_course\\\" data-pixel-args=\\\"[5]\\\" data-pixel-text=course_cards.4.label data-pixel-selected=course_cards.4.selected \\\"Course 5\\\"\\n                        button .course-card data-pixel-action=\\\"select_course\\\" data-pixel-args=\\\"[6]\\\" data-pixel-text=course_cards.5.label data-pixel-selected=course_cards.5.selected \\\"Course 6\\\"\\n                    p .course-description data-pixel-text=selection_description \\\"Pick a course.\\\"\\n                    div .picker-footer:\\n                        button data-pixel-action=\\\"select_course\\\" data-pixel-args=\\\"[1]\\\" \\\"First course\\\"\\n                        button .primary data-pixel-action=\\\"play_selected\\\" data-pixel-disabled=selection_locked \\\"Play selected / Enter\\\"\\n                        button .fullscreen-exit data-pixel-fullscreen=true \\\"Exit fullscreen\\\"\\n            div .launch data-pixel-hidden=launch_hidden:\\n                button .primary data-pixel-action=\\\"advance\\\" data-pixel-text=launch_label \\\"Next course\\\"\\n            p .announcement data-pixel-text=announcement role=status aria-live=polite \\\"Marble Run\\\"\\n        details .guide:\\n            summary \\\"How to play\\\"\\n            p \\\"Steer with the arrows or WASD. Follow the gold arrows through corners and ride the blue banks. Gold posts mark gaps. Jump over gaps and spikes with Space.\\\"\\n            p \\\"Press X or Shift to spend a cell. The marble stops and blasts automatically when the bolt gauge fills. An hourglass shows the cooldown. You get three cells per course.\\\"\\n            p \\\"On a controller, use the left stick to steer, the bottom face button to jump, and the left face button or right trigger to blast. On touchscreens, use the on-screen stick and buttons; tap the pause button in the top-right corner. Use the pause menu to leave fullscreen.\\\"\\n\\n@Logic/marble_cabinet\\nstate:\\n    label = \\\"Marble Run\\\"\\n\\n@Style/marble_cabinet\\nrules:\\n    :root:\\n        color-scheme = light\\n    *:\\n        box-sizing = border-box\\n    body:\\n        margin = 0\\n        background = #eef0e4\\n        color = #173b46\\n        font-family = system-ui, sans-serif\\n    .cabinet:\\n        max-width = 1120px\\n        margin = auto\\n        padding = clamp(16px, 3vw, 40px)\\n    .game-card:\\n        overflow = hidden\\n        background = #173b46\\n        border = 4px solid #173b46\\n        border-radius = 16px\\n        box-shadow = 0 12px 0 #d8ddcb\\n    .toolbar:\\n        display = flex\\n        align-items = center\\n        justify-content = space-between\\n        flex-wrap = wrap\\n        gap = 8px\\n        padding = 8px\\n    .display-options:\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 8px 14px\\n    .toolbar-settings summary:\\n        display = none\\n        cursor = pointer\\n        padding = 12px\\n        color = #fff4d6\\n        font-size = 12px\\n        font-weight = 700\\n    .toolbar-settings:not([open]) summary:\\n        display = block\\n    .display-options label:\\n        display = flex\\n        align-items = center\\n        gap = 6px\\n        color = #fff4d6\\n        font-size = 12px\\n        font-weight = 700\\n    .display-options select:\\n        min-height = 44px\\n        padding = 6px\\n        border = 1px solid #718195\\n        border-radius = 6px\\n        background = #344e6b\\n        color = #fff4d6\\n        font = inherit\\n    .display-options input:\\n        margin = 0\\n        width = 17px\\n        height = 17px\\n        accent-color = #ffe18a\\n    .fps:\\n        align-self = center\\n        color = #fff4d6\\n        font-size = 12px\\n        font-weight = 700\\n        font-variant-numeric = tabular-nums\\n        min-width = 90px\\n    .buttons:\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 6px\\n    button:\\n        cursor = pointer\\n        border = 1px solid #718195\\n        border-radius = 6px\\n        background = #344e6b\\n        color = #fff4d6\\n        padding = 10px 12px\\n        min-height = 44px\\n        font = inherit\\n        font-size = 12px\\n        font-weight = 700\\n    button:hover:\\n        background = #45617f\\n    button:focus-visible, select:focus-visible:\\n        outline = 3px solid #ffe18a\\n        outline-offset = 3px\\n    .game-surface:\\n        position = relative\\n        background = #427cc4\\n    .rotate-to-play:\\n        display = none\\n    .fullscreen-exit:\\n        display = none\\n    .game-surface:fullscreen .fullscreen-exit, .game-surface.rune-pixel3d-expanded .fullscreen-exit:\\n        display = inline-block\\n    canvas:\\n        position = relative\\n        display = block\\n        width = 100%\\n        height = auto\\n        aspect-ratio = 8 / 5\\n        image-rendering = pixelated\\n        touch-action = none\\n        outline-offset = -3px\\n    .launch:\\n        display = flex\\n        align-items = center\\n        justify-content = center\\n        flex-wrap = wrap\\n        gap = 8px 20px\\n        padding = 16px\\n        color = #d2dedf\\n        font-size = 13px\\n    .primary:\\n        background = #ffe18a\\n        border-color = #ffe18a\\n        color = #173b46\\n        padding = 14px 24px\\n        font-size = 14px\\n    .primary:hover:\\n        background = #fff4d6\\n    .announcement:\\n        position = absolute\\n        width = 1px\\n        height = 1px\\n        overflow = hidden\\n        clip-path = inset(50%)\\n    .guide:\\n        max-width = 640px\\n        margin-top = 24px\\n    .guide summary:\\n        cursor = pointer\\n        font-size = 14px\\n        font-weight = 700\\n    .guide p:\\n        font-size = 13px\\n        line-height = 1.7\\n        color = #546b6f\\n    .pause-menu:\\n        position = absolute\\n        inset = 0\\n        display = flex\\n        flex-direction = column\\n        justify-content = center\\n        align-items = center\\n        gap = 12px\\n        padding = 20px\\n        background = #173b46ed\\n        color = #fff4d6\\n    .pause-menu h2:\\n        margin = 0\\n    [hidden]:\\n        display = none !important\\n\\n    .title-actions:\\n        position = absolute\\n        bottom = clamp(36px, 5.4vw, 64px)\\n        left = 16px\\n        right = 16px\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 10px\\n        justify-content = center\\n    .level-picker:\\n        position = absolute\\n        inset = 0\\n        overflow = auto\\n        background = #102a40\\n        color = #fff4d6\\n        padding = clamp(12px, 3vw, 28px)\\n        display = flex\\n        flex-direction = column\\n        justify-content = flex-start\\n        gap = 14px\\n    .picker-heading:\\n        display = flex\\n        justify-content = space-between\\n        align-items = center\\n        gap = 12px\\n    .picker-heading h2:\\n        margin = 0\\n        font-size = clamp(18px, 3vw, 32px)\\n        letter-spacing = 1px\\n    .course-grid:\\n        display = grid\\n        grid-template-columns = repeat(3, minmax(0, 1fr))\\n        gap = 10px\\n    .course-card:\\n        min-height = clamp(52px, 8vw, 88px)\\n        text-align = left\\n        line-height = 1.7\\n        background = #214554\\n        border-color = #537973\\n        font-size = clamp(9px, 1.2vw, 13px)\\n    .course-card[aria-pressed=\\\"true\\\"]:\\n        background = #315b63\\n        border-color = #ffe18a\\n        box-shadow = inset 0 0 0 2px #ffe18a\\n    .course-description:\\n        margin = 0\\n        color = #b5d5ce\\n        min-height = 22px\\n        font-size = 13px\\n    .picker-footer:\\n        display = flex\\n        justify-content = space-between\\n        align-items = center\\n        gap = 12px\\n    button:disabled:\\n        cursor = not-allowed\\n        opacity = 0.45\\n\\n    .game-surface:has(.level-picker:not([hidden])):\\n        min-height = 340px\\n\\nresponsive:\\n    (pointer: coarse) and (orientation: portrait):\\n        html[data-game-rotation] body:not(.rune-embedded-game) .rotate-to-play:\\n            display = flex\\n            align-items = center\\n            gap = 8px\\n            color = #173b46\\n            font-size = 13px\\n        .rotate-to-play span:first-child:\\n            font-size = 24px\\n    (max-width: 480px):\\n        .course-grid:\\n            grid-template-columns = repeat(2, minmax(0, 1fr))\\n            gap = 8px\\n        .course-card:\\n            font-size = 12px\\n        .picker-footer:\\n            flex-wrap = wrap\\n    (pointer: coarse) and (max-width: 480px):\\n        .toolbar-settings summary:\\n            display = block\\n        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):\\n            padding-bottom = 132px\\n        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:\\n            top = calc(100% - 132px) !important\\n            height = 132px !important\\n\",\"path\":\"shell.rune\"},{\"code\":\"@Sound/marble_jump\\nwave = triangle\\nsequence = C4:40ms, G4:40ms, C5:60ms\\nvolume = 0.1\\n\\n@Sound/marble_charge\\nwave = sine\\nsequence = C4:120ms, E4:120ms, G4:120ms, C5:120ms, E5:120ms, G5:120ms, C6:80ms\\nvolume = 0.09\\n\\n@Sound/marble_blast\\nwave = noise\\nsequence = G3:50ms, C3:70ms, G2:100ms\\nvolume = 0.12\\n\\n@Sound/marble_hurt\\nwave = triangle\\nsequence = E4:70ms, C4:70ms, G3:100ms\\nvolume = 0.12\\n\\n@Sound/marble_checkpoint\\nwave = sine\\nsequence = C5:80ms, E5:80ms, G5:140ms\\nvolume = 0.12\\n\\n@Sound/marble_win\\nwave = triangle\\nsequence = C5:100ms, E5:100ms, G5:100ms, C6:250ms\\nvolume = 0.13\\n\\n# Original 56-bar song form, approximately 1:47 at 126 BPM before looping.\\n@Music/marble_theme\\ntype = synth\\ntempo = 126\\ntime_signature = 4/4\\nloop = true\\nvolume = 0.055\\ninstruments = \\\"lead\\\":\\\"pluck\\\",\\\"harmony\\\":\\\"strings\\\",\\\"arp\\\":\\\"bell\\\",\\\"bass\\\":\\\"triangle\\\",\\\"drums\\\":\\\"drums\\\"\\nsections = \\n    \\\"breakdown\\\": \\n        \\\"arp\\\": \\\"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8\\\",\\n        \\\"bars\\\": 4,\\n        \\\"bass\\\": \\\"C3:2 G3:2 | A2:2 E3:2 | F2:2 C3:2 | G2:2 D3:2\\\",\\n        \\\"harmony\\\": \\\"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1\\\",\\n        \\\"lead\\\": \\\"C5:1 | A4:2 E5:2 | F5:2 C5:2 | D5:4 B4:4 G4:2\\\"\\n    ,\\n    \\\"bridge\\\": \\n        \\\"arp\\\": \\\"A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8\\\",\\n        \\\"bars\\\": 8,\\n        \\\"bass\\\": \\\"A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4\\\",\\n        \\\"drums\\\": \\\"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4\\\",\\n        \\\"harmony\\\": \\\"[A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1\\\",\\n        \\\"lead\\\": \\\"E5:4 A5:4 C6:4 B5:4 | A5:8 G5:8 F5:4 E5:4 C5:4 | D5:8 F5:8 A5:4 G5:4 F5:4 | E5:4 B4:4 E5:2 | A4:8 C5:8 E5:4 A5:2 | G5:4 F5:4 E5:4 C5:4 | D5:4 F5:8 A5:8 C6:4 A5:4 | B5:4 G5:4 D5:2\\\"\\n    ,\\n    \\\"chorus\\\": \\n        \\\"arp\\\": \\\"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8\\\",\\n        \\\"bars\\\": 8,\\n        \\\"bass\\\": \\\"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4\\\",\\n        \\\"drums\\\": \\\"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4\\\",\\n        \\\"harmony\\\": \\\"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1\\\",\\n        \\\"lead\\\": \\\"C6:4 G5:8 E5:8 G5:2 | A5:4 C6:4 B5:8 A5:8 G5:4 | A5:8 G5:8 F5:4 E5:8 F5:8 G5:4 | D5:4 G5:4 B5:4 G5:4 | E6:8 D6:8 C6:4 G5:4 E5:4 | A5:8 B5:8 C6:4 E6:4 C6:4 | F6:4 E6:8 D6:8 C6:4 A5:4 | G5:4 B5:4 C6:2\\\"\\n    ,\\n    \\\"coda\\\": \\n        \\\"arp\\\": \\\"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8\\\",\\n        \\\"bars\\\": 4,\\n        \\\"bass\\\": \\\"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4\\\",\\n        \\\"drums\\\": \\\"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4\\\",\\n        \\\"harmony\\\": \\\"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1\\\",\\n        \\\"lead\\\": \\\"E5:8 D5:8 C5:4 G4:4 C5:4 | A5:4 G5:4 E5:2 | F5:4 E5:4 D5:4 B4:4 | C5:2 G4:4 C5:4\\\"\\n    ,\\n    \\\"intro\\\": \\n        \\\"arp\\\": \\\"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8\\\",\\n        \\\"bars\\\": 4,\\n        \\\"bass\\\": \\\"C3:2 G3:2 | A2:2 E3:2 | F2:2 C3:2 | G2:2 D3:2\\\",\\n        \\\"harmony\\\": \\\"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1\\\",\\n        \\\"lead\\\": \\\"C5:2 G4:4 E5:4 | A4:2 E5:2 | F5:4 E5:4 C5:2 | D5:4 G5:4 B5:2\\\"\\n    ,\\n    \\\"pre_chorus\\\": \\n        \\\"arp\\\": \\\"F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8\\\",\\n        \\\"bars\\\": 4,\\n        \\\"bass\\\": \\\"F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4\\\",\\n        \\\"drums\\\": \\\"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4\\\",\\n        \\\"harmony\\\": \\\"[F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1\\\",\\n        \\\"lead\\\": \\\"F5:4 A5:4 C6:2 | E5:8 G5:8 A5:4 B5:2 | F5:4 A5:8 C6:8 D6:4 C6:4 | B5:4 G5:4 D5:4 G5:4\\\"\\n    ,\\n    \\\"verse\\\": \\n        \\\"arp\\\": \\\"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8\\\",\\n        \\\"bars\\\": 8,\\n        \\\"bass\\\": \\\"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4\\\",\\n        \\\"drums\\\": \\\"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4\\\",\\n        \\\"harmony\\\": \\\"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1\\\",\\n        \\\"lead\\\": \\\"C5:8 E5:8 G5:4 E5:8 C5:8 D5:4 | E5:8 G5:8 A5:4 G5:4 E5:4 | F5:8 A5:8 G5:4 E5:8 D5:8 C5:4 | D5:8 E5:8 G5:4 D5:4 C5:4 | E5:8 D5:8 C5:4 G4:4 C5:4 | A5:8 G5:8 E5:4 C5:8 E5:8 G5:4 | F5:4 E5:8 D5:8 C5:4 A4:4 | B4:8 D5:8 G5:4 D5:4 G4:4\\\"\\n    \\n\\narrangement = [\\\"intro\\\",\\\"verse\\\",\\\"pre_chorus\\\",\\\"chorus\\\",\\\"verse\\\",\\\"bridge\\\",\\\"breakdown\\\",\\\"chorus\\\",\\\"coda\\\"]\\n\\n@Music/marble_title\\ntype = synth\\ntempo = 96\\ntime_signature = 4/4\\nloop = true\\nvolume = 0.045\\ninstruments = \\\"lead\\\":\\\"bell\\\",\\\"harmony\\\":\\\"strings\\\",\\\"bass\\\":\\\"triangle\\\"\\nsections = \\n    \\\"welcome\\\": \\n        \\\"bars\\\": 4,\\n        \\\"bass\\\": \\\"C3:1 | A2:1 | F2:1 | G2:1\\\",\\n        \\\"harmony\\\": \\\"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1\\\",\\n        \\\"lead\\\": \\\"C5:2 G5:4 E5:4 | A5:2 E5:2 | F5:4 E5:4 C5:2 | D5:4 G4:4 C5:2\\\"\\n    \\n\\narrangement = [\\\"welcome\\\"]\\n\\n@Sound/marble_shatter\\nwave = noise\\nsequence = C5:40ms, G4:60ms, C3:120ms, C2:120ms\\nvolume = 0.11\\n\\n@Sound/marble_start\\nwave = sine\\nsequence = C4:60ms, E4:60ms, G4:100ms\\nvolume = 0.1\\n\\n@Sound/marble_menu\\nwave = sine\\nsequence = C5:30ms, E5:30ms\\nvolume = 0.05\\n\",\"path\":\"sound.rune\"},{\"code\":\"@Perspective/marble_title_view\\nfov = 70\\n\\n@Camera/marble_attract_camera\\nduration = 28\\nloop = true\\npoints = [\\n    \\\"x\\\":0,\\\"y\\\":2,\\\"height\\\":10,\\\"angle\\\":31,\\\"pitch\\\":-28,\\n    \\\"x\\\":16,\\\"y\\\":-2,\\\"height\\\":9,\\\"angle\\\":121,\\\"pitch\\\":-27,\\n    \\\"x\\\":20,\\\"y\\\":14,\\\"height\\\":10,\\\"angle\\\":211,\\\"pitch\\\":-28,\\n    \\\"x\\\":4,\\\"y\\\":18,\\\"height\\\":9,\\\"angle\\\":301,\\\"pitch\\\":-27\\n]\\n\\n@Scene/marble_title_scene\\nmap = valley\\nthings = [\\\"factory\\\",\\\"title_props\\\"]\\ncamera = marble_attract_camera\\nperspective = marble_title_view\\nheading = MARBLE RUN\\nprompt = ENTER START / L LEVELS\\n\",\"path\":\"title.rune\"}]",
+              "show_heading": "false",
+              "preview": "/assets/games/marble-run/index.html",
+              "title": "{i18n.MarbleRun.title}"
+            },
+            "body": {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card",
+                  "web-example"
+                ],
+                "id": null,
+                "attrs": {
+                  "data-active-tab": "game",
+                  "data-tool": "{tool ?? false}",
+                  "data-game": "{game ?? false}",
+                  "data-key": "{(game ?? false) ? preview : ''}",
+                  "data-load-state": "loading"
+                },
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "Conditional": {
+                      "condition": "show_heading ?? true",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "section-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "tag",
+                                    "tag-practical"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.live_preview%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "h2",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{title}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.web_hint%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Conditional": {
+                      "condition": "game ?? false",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "example-tabs"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{title}",
+                              "role": "tablist"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-example-tab": "game",
+                                    "type": "button",
+                                    "role": "tab",
+                                    "aria-selected": "true"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.game_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "tabindex": "-1",
+                                    "data-example-tab": "source",
+                                    "role": "tab",
+                                    "type": "button",
+                                    "aria-selected": "false"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.source_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-game-panel"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "aria-busy": "{game ?? false}"
+                      },
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "div",
+                                  "classes": [
+                                    "game-loader"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "game-loader-card"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "strong",
+                                              "classes": [],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": "{title}",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "p",
+                                              "classes": [
+                                                "game-load-status"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "data-failed": "%i18n.Examples.loading_failed%",
+                                                "data-loading": "%i18n.Examples.loading_game%",
+                                                "role": "status",
+                                                "data-slow": "%i18n.Examples.loading_slow%",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.loading_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "progress",
+                                              "classes": [
+                                                "game-load-progress"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "button",
+                                              "classes": [
+                                                "game-load-retry"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "button",
+                                                "hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.retry_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "iframe",
+                                  "classes": [
+                                    "example-preview"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "title": "{title}",
+                                    "src": "{preview}",
+                                    "allow": "fullscreen; autoplay",
+                                    "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                    "tabindex": "-1",
+                                    "aria-hidden": "true",
+                                    "inert": "true",
+                                    "allowfullscreen": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(game ?? false)",
+                            "body": [
+                              {
+                                "Conditional": {
+                                  "condition": "tool ?? false",
+                                  "body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "src": "{preview}",
+                                          "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "title": "{title}",
+                                          "allow": "fullscreen; autoplay; clipboard-write",
+                                          "allowfullscreen": "true"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ],
+                                  "else_body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "allow": "fullscreen; autoplay",
+                                          "title": "{title}",
+                                          "allowfullscreen": "true",
+                                          "sandbox": "allow-scripts allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "src": "{preview}"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-source-panel"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "a",
+                                        "classes": [
+                                          "content-link"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "href": "/assets/games/license.txt"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.game_license%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "tool ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "a",
+                                              "classes": [
+                                                "content-link"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "href": "/assets/tools/license.txt"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.tool_license%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "search",
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "role": "status",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%",
+                                                            "data-failed": "%i18n.Examples.copy_failed%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(tool ?? false)",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "open": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "type": "search",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-live": "polite",
+                                                "role": "status"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "data-failed": "%i18n.Examples.copy_failed%",
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+]

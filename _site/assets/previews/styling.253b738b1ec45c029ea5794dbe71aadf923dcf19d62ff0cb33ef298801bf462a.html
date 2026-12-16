@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Responsive reading shelf</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Responsive reading shelf">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Responsive reading shelf">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+:root {
+  --brand: #166b73;
+  --surface: #ffffff;
+  --space: 1rem;
+  --ink: #143841;
+}
+button.active {
+  background: #a94022;
+}
+.done {
+  text-decoration: line-through;
+}
+.grid {
+  gap: var(--space);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  display: grid;
+}
+h1 {
+  font-size: clamp(1.5rem, 5vw, 2.2rem);
+}
+.muted {
+  color: #44646b;
+}
+button {
+  background: var(--brand);
+  cursor: pointer;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-family: inherit;
+}
+.panel {
+  margin-bottom: 1rem;
+  border-radius: 16px;
+  border: 1px solid #c7e2e4;
+  background: var(--surface);
+  padding: var(--space);
+}
+body {
+  background: #edf7f7;
+  margin: 0;
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+input, select {
+  width: 100%;
+  border: 1px solid #8baeb3;
+  font-family: inherit;
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin: 0.5rem 0 1rem;
+  box-sizing: border-box;
+  display: block;
+}
+main {
+  padding: 1rem;
+  margin: 0 auto;
+  max-width: 900px;
+}
+button:focus-visible {
+  outline-offset: 3px;
+  outline: 3px solid #d56c45;
+}
+.choices {
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  display: flex;
+}
+p, li {
+  line-height: 1.6;
+}
+</style>
+</head>
+<body>
+    <div id="app"><main><h1>A little reading shelf</h1><p>Resize the preview: these cards flow into the space available.</p><div class="grid"><article class="panel"><h2>Discover</h2><p>Start with a small Rune document.</p></article><article class="panel"><h2>Build</h2><p>Compose a page from reusable pieces.</p></article><article class="panel"><h2>Share</h2><p>Export your page and let someone try it.</p></article></div></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":[],"id":null,"attrs":{},"events":{},"text":"A little reading shelf","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Resize the preview: these cards flow into the space available.","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["grid"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"article","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"Discover","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Start with a small Rune document.","for_each":null,"children":[]}}]}},{"Element":{"tag":"article","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"Build","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Compose a page from reusable pieces.","for_each":null,"children":[]}}]}},{"Element":{"tag":"article","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"Share","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Export your page and let someone try it.","for_each":null,"children":[]}}]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {},
+  compiledActions: {},
+  i18nData: {},
+  stateJson: {},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>

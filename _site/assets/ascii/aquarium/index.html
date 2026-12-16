@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aquarium | ASCII Animator</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 1rem; font: 1rem system-ui, sans-serif; background: #101c20; color: #e6f3ee; }
+  main { max-width: 64rem; margin-inline: auto; }
+  canvas { display: block; width: 100%; height: auto; background: #081418; border: 1px solid #4e6e70; border-radius: 8px; }
+  .controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+  button { padding: .5rem .8rem; min-height: 44px; text-transform: none; font: inherit; border: 1px solid #648889; border-radius: 6px; background: #1c373e; color: inherit; cursor: pointer; }
+  button:focus-visible, canvas:focus-visible { outline: 2px solid #82ead3; outline-offset: 2px; }
+</style>
+<link rel="icon" href="../../rune-logo-small.png"><link rel="license" href="../license.txt"></head>
+<body>
+<main>
+  <canvas tabindex="0" aria-label="Aquarium character display" aria-describedby="ascii-controls"></canvas>
+  <div class="controls" id="ascii-controls" role="group" aria-label="Animation controls">
+    <button type="button" id="ascii-play">Play</button>
+    <button type="button" id="ascii-reset">Reset</button>
+  </div>
+  <p role="status" id="ascii-status"></p>
+</main>
+<script src="/assets/runtime/rune-ascii-browser.5e3c1b36683e5e456ebd928bacde90e43364cf5c5339174635a6616e4a55952b.js"></script>
+<script>
+__RuneAsciiBrowser.mount({"canvas":"canvas","fps":12,"height":22,"keys":{},"logic":"","logicUrl":"/assets/runtime/rune-ascii-logic.4f2c6de8a67f86f4fa191e0533f3ce12504d309ce0c3b29231275865941a626c.js","program":"\n\n\n__RuneWeb.boot({\n  pageTree: {\"Text\":\"\"},\n  derivedDefinitions: {},\n  computedDefinitions: [],\n  watcherDefinitions: [],\n  helperDefinitions: {},\n  actionDefinitions: {\"initialize\":{\"params\":[],\"steps\":[{\"Statement\":\"fish = [ {\\\"x\\\": 4, \\\"y\\\": 5, \\\"speed\\\": 0.4}, {\\\"x\\\": 26, \\\"y\\\": 10, \\\"speed\\\": 0.7}, {\\\"x\\\": 51, \\\"y\\\": 15, \\\"speed\\\": 0.3} ]\"},{\"Statement\":\"bubbles = []\"},{\"ForLoop\":{\"item_name\":\"i\",\"index_name\":null,\"collection\":\"range(0, 16)\",\"steps\":[{\"Statement\":\"bubbles.push({\\\"x\\\": 5 + (i * 17) % 62, \\\"y\\\": 2 + i % 17})\"}]}},{\"Statement\":\"call paint\"}]},\"paint\":{\"params\":[],\"steps\":[{\"Statement\":\"canvas = [ {\\\"type\\\": \\\"text\\\", \\\"x\\\": 2, \\\"y\\\": 0, \\\"text\\\": \\\"T H E   Q U I E T   R E E F\\\", \\\"color\\\": \\\"cyan\\\"}, {\\\"type\\\": \\\"line\\\", \\\"x\\\": 0, \\\"y\\\": 2, \\\"x2\\\": 71, \\\"y2\\\": 2, \\\"glyph\\\": \\\"~\\\", \\\"color\\\": \\\"blue\\\"}, {\\\"type\\\": \\\"line\\\", \\\"x\\\": 0, \\\"y\\\": 20, \\\"x2\\\": 71, \\\"y2\\\": 20, \\\"glyph\\\": \\\".\\\", \\\"color\\\": \\\"yellow\\\"} ]\"},{\"ForLoop\":{\"item_name\":\"b\",\"index_name\":null,\"collection\":\"bubbles\",\"steps\":[{\"Statement\":\"canvas.push({\\\"type\\\": \\\"text\\\", \\\"x\\\": b.x, \\\"y\\\": b.y, \\\"text\\\": \\\"o\\\", \\\"color\\\": \\\"blue\\\"})\"}]}},{\"ForLoop\":{\"item_name\":\"f\",\"index_name\":null,\"collection\":\"fish\",\"steps\":[{\"Statement\":\"canvas.push({\\\"type\\\": \\\"sprite\\\", \\\"x\\\": f.x, \\\"y\\\": f.y, \\\"name\\\": \\\"fish\\\", \\\"color\\\": \\\"yellow\\\"})\"}]}},{\"Statement\":\"canvas.push( { \\\"type\\\": \\\"sprite\\\", \\\"x\\\": 48 + sin(ticks * 3) * 8, \\\"y\\\": 4 + cos(ticks * 5) * 2, \\\"name\\\": \\\"jelly\\\", \\\"color\\\": \\\"magenta\\\" } )\"},{\"ForLoop\":{\"item_name\":\"i\",\"index_name\":null,\"collection\":\"range(0, 10)\",\"steps\":[{\"Statement\":\"canvas.push( { \\\"type\\\": \\\"line\\\", \\\"x\\\": 3 + i * 7, \\\"y\\\": 19, \\\"x2\\\": 3 + i * 7 + sin(ticks * 8 + i * 30) * 2, \\\"y2\\\": 16 - i % 3, \\\"glyph\\\": \\\"/\\\", \\\"color\\\": \\\"green\\\" } )\"}]}},{\"Statement\":\"canvas.push( { \\\"type\\\": \\\"text\\\", \\\"x\\\": 2, \\\"y\\\": 21, \\\"text\\\": \\\"Breathe. Watch the reef. Q: return to shore.\\\", \\\"color\\\": \\\"cyan\\\" } )\"}]},\"tick\":{\"params\":[],\"steps\":[{\"Statement\":\"ticks += 1\"},{\"ForLoop\":{\"item_name\":\"f\",\"index_name\":null,\"collection\":\"fish\",\"steps\":[{\"Statement\":\"f.x += f.speed\"},{\"Conditional\":{\"condition\":\"f.x > 71\",\"steps\":[{\"Statement\":\"f.x = -7\"}]}}]}},{\"ForLoop\":{\"item_name\":\"b\",\"index_name\":null,\"collection\":\"bubbles\",\"steps\":[{\"Statement\":\"b.y -= 0.25\"},{\"Conditional\":{\"condition\":\"b.y \u003c 2\",\"steps\":[{\"Statement\":\"b.y = 19\"}]}}]}},{\"Statement\":\"call paint\"}]}},\n  compiledActions: {},\n  i18nData: {},\n  stateJson: {\"bubbles\":[],\"canvas\":[],\"fish\":[],\"ticks\":0},\n  dataSources: {},\n  webLlm: null,\n  midiController: null,\n  onMount: null,\n  wsEndpoint: null,\n  timer: null,\n  keys: {},\n  navigator: null,\n  emitters: {},\n  seo: null,\n  optimizer: null,\n  sounds: {},\n  music: {},\n  partitions: {}\n});\n","sprites":{"fish":{"delays":null,"fps":3,"frames":[[">\u003c(((o>"],[">\u003c((o>"]],"masks":null},"jelly":{"delays":null,"fps":4,"frames":[[" .---.","(o   o)"," | | |"],[" .---.","(o   o)","  | |"]],"masks":null}},"width":72});</script>
+</body>
+</html>

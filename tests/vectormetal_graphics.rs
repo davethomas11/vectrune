@@ -2,8 +2,67 @@ use assert_cmd::Command;
 use std::{fs, path::Path};
 
 #[test]
+fn web_export_validates_and_preserves_existing_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("starfield.js");
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .args(["vectormetal", "web", "examples/vectormetal/graphics/starfield.rune", "-o"])
+        .arg(&output)
+        .assert()
+        .success();
+    let javascript = fs::read_to_string(&output).unwrap();
+    assert!(javascript.contains("export async function mount"));
+    assert!(javascript.contains("const config = "));
+    assert!(javascript.contains("dispatchWorkgroups"));
+    assert!(javascript.contains("scroll_velocity: f32"));
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .args(["vectormetal", "web", "examples/vectormetal/graphics/starfield.rune", "-o"])
+        .arg(&output)
+        .assert()
+        .failure();
+    assert_eq!(fs::read_to_string(&output).unwrap(), javascript);
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
+        .args(["vectormetal", "web", "examples/vectormetal/sum.rune", "-o"])
+        .arg(dir.path().join("console.js"))
+        .assert()
+        .failure();
+    assert!(String::from_utf8_lossy(&result.get_output().stderr)
+        .contains("requires a VectorMetal graphics program"));
+    let invalid = dir.path().join("invalid.rune");
+    let text = fs::read_to_string("examples/vectormetal/graphics/starfield.rune").unwrap();
+    fs::write(&invalid, text.replace("dispatch Update 375", "dispatch Stars 375")).unwrap();
+    let rejected = dir.path().join("invalid.js");
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .args(["vectormetal", "web"])
+        .arg(&invalid)
+        .arg("-o")
+        .arg(&rejected)
+        .assert()
+        .failure();
+    assert!(!rejected.exists());
+    let loader = dir.path().join("loader.js");
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .args(["vectormetal", "web-loader", "-o"])
+        .arg(&loader)
+        .assert()
+        .success();
+    assert!(fs::read_to_string(&loader).unwrap().contains("data-vectormetal-module"));
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .args(["vectormetal", "web-loader", "-o"])
+        .arg(&loader)
+        .assert()
+        .failure();
+}
+
+#[test]
 fn checks_graphics_examples_without_a_gpu() {
-    for name in ["triangle", "starfield"] {
+    for name in ["triangle", "starfield", "header-starfield"] {
         Command::cargo_bin("vectrune")
             .unwrap()
             .args(["vectormetal", "check"])
@@ -219,26 +278,34 @@ fn native_gpu_starfield_has_visible_animated_compute_particles() {
         "compute particles are missing"
     );
     let triangle = dir.path().join("triangle");
+    let triangle_source = dir.path().join("triangle-scroll.rune");
+    let source = fs::read_to_string("examples/vectormetal/graphics/triangle.rune").unwrap();
+    fs::write(
+        &triangle_source,
+        source.replace(
+            "return vec4f(vertex.color, 1.0);",
+            "return vec4f(frame.scroll, 1.0 - abs(frame.scroll_velocity), 0.0, 1.0);",
+        ),
+    )
+    .unwrap();
     Command::cargo_bin("vectrune")
         .unwrap()
-        .args([
-            "vectormetal",
-            "build",
-            "examples/vectormetal/graphics/triangle.rune",
-            "--target",
-            target,
-            "--arch",
-            arch,
-            "-o",
-        ])
+        .args(["vectormetal", "build"])
+        .arg(&triangle_source)
+        .args(["--target", target, "--arch", arch, "-o"])
         .arg(&triangle)
         .assert()
         .success();
     let image = dir.path().join("triangle.ppm");
     assert!(std::process::Command::new(&triangle)
         .arg("--capture")
-        .arg(image)
+        .arg(&image)
         .status()
         .unwrap()
         .success());
+    let data = fs::read(image).unwrap();
+    let header = b"P6\n960 640\n255\n";
+    assert!(data.starts_with(header));
+    let center = header.len() + (320 * 960 + 480) * 3;
+    assert_eq!(&data[center..center + 3], &[0, 255, 0]);
 }

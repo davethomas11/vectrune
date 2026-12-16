@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VectWorms</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="VectWorms">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="VectWorms">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <style>
+:root {
+  --grid_border: #1c2742;
+  --neon_magenta: #ff007f;
+  --cabinet_bg: #060812;
+  --text_muted: #7e8c9f;
+  --card_bg: #0c1022;
+  --btn_bg: #161e36;
+  --neon_cyan: #00e5ff;
+  --neon_lime: #39ff14;
+  --neon_amber: #ffaa00;
+  --arena_bg: #02040a;
+}
+.mushroom.damaged {
+  opacity: 0.6;
+  box-shadow: 0 0 4px color-mix(in srgb, var(--neon_amber) 30%, transparent);
+}
+.game-arena {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--arena_bg);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  border: 2px solid var(--grid_border);
+  border-radius: 8px;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.start-btn {
+  border: none;
+  padding: 0.85rem 2.25rem;
+  pointer-events: auto;
+  user-select: none;
+  cursor: pointer;
+  font-weight: bold;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  transition: all 0.1s ease;
+  border-radius: 8px;
+  background: var(--neon_lime);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--neon_lime) 60%, transparent);
+  letter-spacing: 2px;
+  transition: all 0.15s ease;
+  font-size: 1.15rem;
+  color: var(--arena_bg);
+}
+.start-btn:active {
+  transform: scale(0.97);
+}
+.start-btn:hover {
+  box-shadow: 0 0 30px color-mix(in srgb, var(--neon_lime) 90%, transparent);
+  transform: scale(1.05);
+  background: #5aff38;
+}
+.stat-label {
+  color: var(--text_muted);
+}
+.dpad-grid {
+  grid-template-columns: repeat(3, 44px);
+  gap: 4px;
+  display: grid;
+  grid-template-rows: repeat(2, 44px);
+}
+.particle {
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 15;
+  will-change: transform, opacity;
+  position: absolute;
+  pointer-events: none;
+  pointer-events: none;
+}
+.ctrl-btn {
+  color: var(--neon_lime);
+  border: 2px solid var(--grid_border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.1s ease;
+  user-select: none;
+  touch-action: manipulation;
+  pointer-events: auto;
+  font-weight: bold;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  background: var(--btn_bg);
+  min-height: 44px;
+}
+.ctrl-btn:hover {
+  border-color: var(--neon_lime);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--neon_lime) 30%, transparent);
+}
+.ctrl-btn:active {
+  transform: scale(0.95);
+  color: var(--arena_bg);
+  background: var(--neon_lime);
+}
+.arena-viewport {
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+  height: auto;
+  display: block;
+  aspect-ratio: 480 / 480;
+  width: 100%;
+  container-type: inline-size;
+}
+.arena-grid {
+  background-image: radial-gradient(color-mix(in srgb, var(--grid_border) 40%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.45;
+  pointer-events: none;
+  position: absolute;
+}
+.worm {
+  transition: all 0.04s linear;
+  border-radius: 50%;
+  pointer-events: none;
+  position: absolute;
+  width: 4.166667%;
+  height: 4.166667%;
+  background: var(--neon_lime);
+  box-shadow: 0 0 12px var(--neon_lime);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 6;
+}
+.mushroom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.75%;
+  height: 3.75%;
+  font-size: 0.65rem;
+  font-weight: bold;
+  transform: translate(-50%, -50%);
+  color: #000000;
+  border-radius: 50%;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--neon_amber) 60%, transparent);
+  z-index: 5;
+  background: var(--neon_amber);
+  pointer-events: none;
+  position: absolute;
+}
+.stats-bar {
+  justify-content: space-between;
+  display: flex;
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: var(--neon_cyan);
+  letter-spacing: 2px;
+}
+.player-zone {
+  border-top: 1px dashed color-mix(in srgb, var(--neon_cyan) 25%, transparent);
+  right: 0;
+  left: 0;
+  background: color-mix(in srgb, var(--neon_cyan) 3%, transparent);
+  pointer-events: none;
+  position: absolute;
+  top: 75%;
+  bottom: 0;
+}
+.player-cannon {
+  box-shadow: 0 0 14px var(--neon_cyan), inset 0 0 4px #ffffff;
+  background: var(--neon_cyan);
+  border-radius: 4px;
+  width: 100%;
+  height: 100%;
+}
+.overlay-title {
+  text-align: center;
+  font-weight: 900;
+  font-size: 1.6rem;
+  text-shadow: 0 0 15px var(--neon_lime);
+  margin-bottom: 1rem;
+  color: var(--neon_lime);
+  padding: 0 1rem;
+  letter-spacing: 3px;
+}
+body {
+  padding: 8px;
+  box-sizing: border-box;
+  margin: 0;
+  background: var(--cabinet_bg);
+}
+.rune-embedded-game .arcade-cabinet {
+  max-width: 540px;
+}
+.overlay {
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--arena_bg) 88%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+}
+.arcade-controls {
+  margin-top: 1.1rem;
+  position: relative;
+  justify-content: space-between;
+  display: flex;
+  z-index: 100;
+  width: 100%;
+  align-items: center;
+  pointer-events: auto;
+  gap: 0.75rem;
+  box-sizing: border-box;
+}
+.cabinet-title {
+  letter-spacing: 4px;
+  font-weight: 900;
+  font-size: 1.75rem;
+  text-shadow: 0 0 10px var(--neon_lime), 0 0 20px var(--neon_lime);
+  color: var(--neon_lime);
+  margin: 0 0 0.5rem 0;
+}
+.controls-hint {
+  font-size: 0.8rem;
+  color: #64748b;
+  text-align: center;
+  margin-top: 0.75rem;
+  letter-spacing: 1px;
+}
+.bullet {
+  width: 0.833333%;
+  height: 2.5%;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  box-shadow: 0 0 8px var(--neon_cyan), 0 0 14px #ffffff;
+  border-radius: 2px;
+  background: #ffffff;
+  pointer-events: none;
+  position: absolute;
+}
+.arcade-cabinet {
+  color: #ffffff;
+  margin: 0 auto;
+  max-width: min(540px, calc((100svh - 272px) * 480 / 480 + 32px));
+  box-sizing: border-box;
+  background: var(--card_bg);
+  border-radius: 16px;
+  box-shadow: 0 0 35px color-mix(in srgb, var(--neon_lime) 25%, transparent), inset 0 0 20px rgba(0, 0, 0, 0.8);
+  font-family: "Courier New", monospace, sans-serif;
+  user-select: none;
+  touch-action: manipulation;
+  border: 3px solid var(--neon_lime);
+  padding: 0.75rem;
+  width: 100%;
+}
+.fire-btn {
+  color: #ffffff;
+  box-shadow: 0 0 15px color-mix(in srgb, var(--neon_magenta) 40%, transparent);
+  font-size: 1.25rem;
+  letter-spacing: 2px;
+  max-width: 160px;
+  flex: 1;
+  min-height: 92px;
+  cursor: pointer;
+  position: relative;
+  touch-action: manipulation;
+  user-select: none;
+  transition: all 0.1s ease;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  border-color: var(--neon_magenta);
+  background: var(--neon_magenta);
+  border-radius: 12px;
+}
+.fire-btn:active {
+  transform: scale(0.95);
+  background: #e60073;
+}
+.fire-btn:hover {
+  box-shadow: 0 0 25px color-mix(in srgb, var(--neon_magenta) 70%, transparent);
+  background: #ff3399;
+}
+.player {
+  width: 6.25%;
+  height: 4.166667%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.05s linear;
+  z-index: 10;
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.worm.is-head {
+  background: var(--neon_magenta);
+  box-shadow: 0 0 16px var(--neon_magenta), inset 0 0 6px #ffffff;
+  z-index: 7;
+}
+.cabinet-header {
+  text-align: center;
+  margin-bottom: 0.75rem;
+  border-bottom: 2px solid color-mix(in srgb, var(--neon_lime) 30%, transparent);
+  padding-bottom: 0.6rem;
+}
+@media (max-width: 520px) {
+.fire-btn {
+  min-height: 80px;
+  font-size: 1.1rem;
+}
+.arcade-cabinet {
+  margin: 0 auto;
+  border-width: 2px;
+  border-radius: 12px;
+  padding: 0.5rem;
+}
+.cabinet-title {
+  letter-spacing: 2px;
+  font-size: 1.35rem;
+}
+.arcade-controls {
+  gap: 0.4rem;
+  position: relative;
+  z-index: 100;
+  margin-top: 0.6rem;
+}
+.controls-hint {
+  font-size: 0.7rem;
+}
+.stats-bar {
+  letter-spacing: 1px;
+  font-size: 0.8rem;
+}
+}
+</style>
+<link rel="icon" type="image/png" href="../../rune-logo-small.png">
+<link rel="license" href="../license.txt">
+<link rel="stylesheet" href="../../game-controls.css?v=2"></head>
+<body>
+    <div id="app"><main class="arcade-cabinet"><header class="cabinet-header"><h1 class="cabinet-title">VECTWORMS</h1><div class="stats-bar"><span>SCORE: 0.0</span><span>LIVES: 3.0</span><span>WORMS: 10.0</span></div></header><div class="arena-viewport"><div class="game-arena"><div class="arena-grid"></div><div class="player-zone"></div><!-- Mushroom field --><!-- Worm segments --><!-- Player Blaster --><div class="player" style="left: calc(220 * 100% / 480); top: calc(440 * 100% / 480);"><div class="player-cannon"></div></div><!-- Player Lasers --><!-- Explosions & Particles --><!-- Game State Overlay --><div class="overlay"><h2 class="overlay-title">VECTWORMS</h2><button class="start-btn" data-on-click="start" data-on-pointerdown="start">PLAY NOW</button></div></div></div><!-- Arcade Controls for Touch and Mouse --><div class="arcade-controls"><div class="dpad-grid"><div></div><button class="ctrl-btn" data-on-pointerdown="startUp" data-on-click="moveUp" data-on-pointerup="stopMoveY" data-on-pointerleave="stopMoveY">▲</button><div></div><button class="ctrl-btn" data-on-pointerdown="startLeft" data-on-pointerup="stopMoveX" data-on-pointerleave="stopMoveX" data-on-click="moveLeft">◀</button><button class="ctrl-btn" data-on-pointerup="stopMoveY" data-on-pointerdown="startDown" data-on-pointerleave="stopMoveY" data-on-click="moveDown">▼</button><button class="ctrl-btn" data-on-pointerleave="stopMoveX" data-on-pointerdown="startRight" data-on-click="moveRight" data-on-pointerup="stopMoveX">▶</button></div><button class="ctrl-btn fire-btn" data-on-pointerdown="fire" data-on-click="fire">⚡ FIRE</button></div><p class="controls-hint">KEYBOARD: [WASD / ARROWS] MOVE  •  [SPACE] FIRE</p></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":["arcade-cabinet"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"header","classes":["cabinet-header"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":["cabinet-title"],"id":null,"attrs":{},"events":{},"text":"VECTWORMS","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["stats-bar"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"SCORE: {score}","for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"LIVES: {lives}","for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"WORMS: {worm_count}","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"div","classes":["arena-viewport"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["game-arena"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["arena-grid"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["player-zone"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[]}},{"Comment":"Mushroom field"},{"Element":{"tag":"div","classes":["mushroom"],"id":null,"attrs":{"style":"left: calc({m.x} * 100% / 480); top: calc({m.y} * 100% / 480); display: {m.alive ? 'flex' : 'none'}; opacity: calc({m.hp} / 3);"},"events":{},"text":null,"for_each":{"item_name":"m","index_name":null,"collection":"mushrooms"},"children":[{"Text":"🍄"}]}},{"Comment":"Worm segments"},{"Element":{"tag":"div","classes":["worm"],"id":null,"attrs":{"style":"left: calc({w.x} * 100% / 480); top: calc({w.y} * 100% / 480); display: {w.alive ? 'flex' : 'none'}; background: {w.is_head ? '#ff007f' : '#39ff14'};"},"events":{},"text":null,"for_each":{"item_name":"w","index_name":null,"collection":"worms"},"children":[{"Text":"{w.is_head ? '👀' : '🟢'}"}]}},{"Comment":"Player Blaster"},{"Element":{"tag":"div","classes":["player"],"id":null,"attrs":{"style":"left: calc({player.x} * 100% / 480); top: calc({player.y} * 100% / 480);"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["player-cannon"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[]}}]}},{"Comment":"Player Lasers"},{"Element":{"tag":"div","classes":["bullet"],"id":null,"attrs":{"style":"left: calc({bullet.x} * 100% / 480); top: calc({bullet.y} * 100% / 480);"},"events":{},"text":null,"for_each":{"item_name":"bullet","index_name":null,"collection":"bullets"},"children":[]}},{"Comment":"Explosions & Particles"},{"Element":{"tag":"div","classes":["particle"],"id":null,"attrs":{"style":"left: calc({p.x} * 100% / 480); top: calc({p.y} * 100% / 480); opacity: calc({p.life} / {p.max_life}); width: {p.size}px; height: {p.size}px; background: {p.color};"},"events":{},"text":null,"for_each":{"item_name":"p","index_name":null,"collection":"particles"},"children":[]}},{"Comment":"Game State Overlay"},{"Conditional":{"condition":"status != \"playing\"","body":[{"Element":{"tag":"div","classes":["overlay"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":["overlay-title"],"id":null,"attrs":{},"events":{},"text":"{game_message}","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["start-btn"],"id":null,"attrs":{},"events":{"click":"start","pointerdown":"start"},"text":"PLAY NOW","for_each":null,"children":[]}}]}}]}}]}}]}},{"Comment":"Arcade Controls for Touch and Mouse"},{"Element":{"tag":"div","classes":["arcade-controls"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["dpad-grid"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["ctrl-btn"],"id":null,"attrs":{},"events":{"pointerdown":"startUp","click":"moveUp","pointerup":"stopMoveY","pointerleave":"stopMoveY"},"text":"▲","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["ctrl-btn"],"id":null,"attrs":{},"events":{"pointerdown":"startLeft","pointerup":"stopMoveX","pointerleave":"stopMoveX","click":"moveLeft"},"text":"◀","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["ctrl-btn"],"id":null,"attrs":{},"events":{"pointerup":"stopMoveY","pointerdown":"startDown","pointerleave":"stopMoveY","click":"moveDown"},"text":"▼","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["ctrl-btn"],"id":null,"attrs":{},"events":{"pointerleave":"stopMoveX","pointerdown":"startRight","click":"moveRight","pointerup":"stopMoveX"},"text":"▶","for_each":null,"children":[]}}]}},{"Element":{"tag":"button","classes":["ctrl-btn","fire-btn"],"id":null,"attrs":{},"events":{"pointerdown":"fire","click":"fire"},"text":"⚡ FIRE","for_each":null,"children":[]}}]}},{"Element":{"tag":"p","classes":["controls-hint"],"id":null,"attrs":{},"events":{},"text":"KEYBOARD: [WASD / ARROWS] MOVE  •  [SPACE] FIRE","for_each":null,"children":[]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"startDown":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"move_dir_y = 1"},{"Statement":"player.y = clamp(player.y + 14, 360, 455)"}]},"moveDown":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"player.y = clamp(player.y + 16, 360, 455)"}]},"startUp":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"move_dir_y = -1"},{"Statement":"player.y = clamp(player.y - 14, 360, 455)"}]},"moveLeft":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"player.x = clamp(player.x - 18, 10, 450)"}]},"start":{"params":[],"steps":[{"Statement":"score = 0"},{"Statement":"lives = 3"},{"Statement":"worm_count = 10"},{"Statement":"move_dir_x = 0"},{"Statement":"move_dir_y = 0"},{"Statement":"player.x = 220"},{"Statement":"player.y = 440"},{"Statement":"bullets = []"},{"Statement":"particles = []"},{"Statement":"restore worms"},{"Statement":"restore mushrooms"},{"Statement":"status = \"playing\""},{"Statement":"game_message = \"\""},{"Statement":"music.play \"vectworms\""}]},"startRight":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"move_dir_x = 1"},{"Statement":"player.x = clamp(player.x + 16, 10, 450)"}]},"moveUp":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"player.y = clamp(player.y - 16, 360, 455)"}]},"startLeft":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"move_dir_x = -1"},{"Statement":"player.x = clamp(player.x - 16, 10, 450)"}]},"fire":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"stop when bullets.length >= 4"},{"Statement":"bullets.push({ \"x\": player.x, \"y\": player.y - 12, \"alive\": true })"},{"Statement":"sound \"laser\""}]},"stopMoveY":{"params":[],"steps":[{"Statement":"move_dir_y = 0"}]},"tick":{"params":[],"steps":[{"Statement":"particles.step()"},{"Statement":"stop when status != \"playing\""},{"Statement":"# 1. Smooth player motion"},{"Conditional":{"condition":"move_dir_x < 0","steps":[{"Statement":"player.x = clamp(player.x - 10, 10, 450)"}]}},{"Conditional":{"condition":"move_dir_x > 0","steps":[{"Statement":"player.x = clamp(player.x + 10, 10, 450)"}]}},{"Conditional":{"condition":"move_dir_y < 0","steps":[{"Statement":"player.y = clamp(player.y - 10, 360, 455)"}]}},{"Conditional":{"condition":"move_dir_y > 0","steps":[{"Statement":"player.y = clamp(player.y + 10, 360, 455)"}]}},{"Statement":"# 2. Update player bullets"},{"ForLoop":{"item_name":"b","index_name":null,"collection":"bullets","steps":[{"Statement":"b.y -= 14"}]}},{"Statement":"bullets = bullets.filter it.y > 0 and it.alive"},{"Statement":"# 3. Bullets hit mushrooms"},{"ForLoop":{"item_name":"b","index_name":null,"collection":"bullets","steps":[{"ForLoop":{"item_name":"m","index_name":null,"collection":"mushrooms","steps":[{"Conditional":{"condition":"b.alive and m.alive","steps":[{"Conditional":{"condition":"collide(b, m, 18, 18)","steps":[{"Statement":"b.alive = false"},{"Statement":"m.hp -= 1"},{"Statement":"sound \"hit\""},{"Conditional":{"condition":"m.hp <= 0","steps":[{"Statement":"m.alive = false"},{"Statement":"score += 5"},{"Statement":"particles.burst(m.x, m.y, 8, \"#00ff88\", 6)"}]}}]}}]}}]}}]}},{"Statement":"# 4. Move worm segments"},{"ForLoop":{"item_name":"w","index_name":null,"collection":"worms","steps":[{"Conditional":{"condition":"w.alive","steps":[{"Statement":"next_x = w.x + w.dir_x * worm_speed"},{"Statement":"hit_obstacle = false"},{"Statement":"# Check screen boundaries"},{"Conditional":{"condition":"next_x > 450 or next_x < 10","steps":[{"Statement":"hit_obstacle = true"}]}},{"Statement":"# Check mushroom collisions"},{"ForLoop":{"item_name":"m","index_name":null,"collection":"mushrooms","steps":[{"Conditional":{"condition":"m.alive and collide({ \"x\": next_x, \"y\": w.y }, m, 18, 18)","steps":[{"Statement":"hit_obstacle = true"}]}}]}},{"Conditional":{"condition":"hit_obstacle","steps":[{"Statement":"w.y += 20"},{"Statement":"w.dir_x = -w.dir_x"},{"Conditional":{"condition":"w.y >= 460","steps":[{"Statement":"w.y = 360"}]}}]}},{"Conditional":{"condition":"!hit_obstacle","steps":[{"Statement":"w.x = next_x"}]}}]}}]}},{"Statement":"# 5. Check bullet collisions with worm segments"},{"ForLoop":{"item_name":"b","index_name":null,"collection":"bullets","steps":[{"ForLoop":{"item_name":"w","index_name":null,"collection":"worms","steps":[{"Conditional":{"condition":"b.alive and w.alive","steps":[{"Conditional":{"condition":"collide(b, w, 20, 20)","steps":[{"Statement":"b.alive = false"},{"Statement":"w.alive = false"},{"Statement":"score += 100"},{"Statement":"worm_count -= 1"},{"Statement":"sound \"explosion\""},{"Statement":"particles.burst(w.x, w.y, 12, \"#39ff14\", 8)"},{"Statement":"mushrooms.push({ \"x\": w.x, \"y\": w.y, \"hp\": 3, \"alive\": true })"},{"Statement":"# Splitting: trailing segment becomes a new independent head"},{"ForLoop":{"item_name":"s","index_name":null,"collection":"worms","steps":[{"Conditional":{"condition":"s.alive and s.id == w.id + 1","steps":[{"Statement":"s.is_head = true"}]}}]}}]}}]}}]}}]}},{"Statement":"# 6. Check worm collision with player"},{"ForLoop":{"item_name":"w","index_name":null,"collection":"worms","steps":[{"Conditional":{"condition":"w.alive","steps":[{"Conditional":{"condition":"collide(player, w, 22, 20)","steps":[{"Statement":"lives -= 1"},{"Statement":"sound \"hit\""},{"Statement":"particles.burst(player.x, player.y, 16, \"#00e5ff\", 9)"},{"Statement":"player.x = 220"},{"Statement":"player.y = 440"},{"ForLoop":{"item_name":"seg","index_name":null,"collection":"worms","steps":[{"Conditional":{"condition":"seg.alive","steps":[{"Statement":"seg.x = seg.start_x"},{"Statement":"seg.y = seg.start_y"},{"Statement":"seg.dir_x = 1"}]}}]}},{"Conditional":{"condition":"lives <= 0","steps":[{"Statement":"sound \"gameover\""},{"Statement":"music.stop"},{"Statement":"status = \"game_over\""},{"Statement":"game_message = \"GRID OVERRUN! GAME OVER\""},{"Statement":"stop"}]}}]}}]}}]}},{"Statement":"# 7. Check victory condition"},{"Conditional":{"condition":"worm_count <= 0","steps":[{"Statement":"sound \"victory\""},{"Statement":"music.stop"},{"Statement":"status = \"victory\""},{"Statement":"game_message = \"SECTOR PURGED! YOU WIN!\""},{"Statement":"stop"}]}}]},"moveRight":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"player.x = clamp(player.x + 18, 10, 450)"}]},"stopMoveX":{"params":[],"steps":[{"Statement":"move_dir_x = 0"}]}},
+  compiledActions: {"moveDown":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.player.y=R.f.clamp(((S.player?.y)+(16)),360,455);
+R.v();},
+"moveLeft":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.player.x=R.f.clamp(((S.player?.x)-(18)),10,450);
+R.v();},
+"moveRight":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.player.x=R.f.clamp(((S.player?.x)+(18)),10,450);
+R.v();},
+"moveUp":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.player.y=R.f.clamp(((S.player?.y)-(16)),360,455);
+R.v();},
+"startDown":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.move_dir_y=1;
+S.player.y=R.f.clamp(((S.player?.y)+(14)),360,455);
+R.v();},
+"startLeft":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.move_dir_x=(-(1));
+S.player.x=R.f.clamp(((S.player?.x)-(16)),10,450);
+R.v();},
+"startRight":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.move_dir_x=1;
+S.player.x=R.f.clamp(((S.player?.x)+(16)),10,450);
+R.v();},
+"startUp":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.move_dir_y=(-(1));
+S.player.y=R.f.clamp(((S.player?.y)-(14)),360,455);
+R.v();},
+"stopMoveX":function(S,L,R){S.move_dir_x=0;
+R.v();},
+"stopMoveY":function(S,L,R){S.move_dir_y=0;
+R.v();}},
+  i18nData: {},
+  stateJson: {"bullets":[],"game_message":"VECTWORMS","lives":3,"move_dir_x":0,"move_dir_y":0,"mushrooms":[{"alive":true,"hp":3,"x":60,"y":60},{"alive":true,"hp":3,"x":170,"y":60},{"alive":true,"hp":3,"x":280,"y":60},{"alive":true,"hp":3,"x":390,"y":60},{"alive":true,"hp":3,"x":100,"y":100},{"alive":true,"hp":3,"x":205,"y":100},{"alive":true,"hp":3,"x":310,"y":100},{"alive":true,"hp":3,"x":415,"y":100},{"alive":true,"hp":3,"x":80,"y":140},{"alive":true,"hp":3,"x":220,"y":140},{"alive":true,"hp":3,"x":360,"y":140},{"alive":true,"hp":3,"x":60,"y":180},{"alive":true,"hp":3,"x":170,"y":180},{"alive":true,"hp":3,"x":280,"y":180},{"alive":true,"hp":3,"x":390,"y":180},{"alive":true,"hp":3,"x":100,"y":220},{"alive":true,"hp":3,"x":205,"y":220},{"alive":true,"hp":3,"x":310,"y":220},{"alive":true,"hp":3,"x":415,"y":220},{"alive":true,"hp":3,"x":80,"y":260},{"alive":true,"hp":3,"x":220,"y":260},{"alive":true,"hp":3,"x":360,"y":260},{"alive":true,"hp":3,"x":60,"y":300},{"alive":true,"hp":3,"x":170,"y":300},{"alive":true,"hp":3,"x":280,"y":300},{"alive":true,"hp":3,"x":390,"y":300},{"alive":true,"hp":3,"x":100,"y":340},{"alive":true,"hp":3,"x":205,"y":340},{"alive":true,"hp":3,"x":310,"y":340},{"alive":true,"hp":3,"x":415,"y":340}],"particles":[],"player":{"x":220,"y":440},"score":0,"status":"ready","worm_count":10,"worm_speed":4,"worms":[{"alive":true,"dir_x":1,"dir_y":1,"id":0,"is_head":true,"start_x":220,"start_y":20,"x":220,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":1,"is_head":false,"start_x":200,"start_y":20,"x":200,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":2,"is_head":false,"start_x":180,"start_y":20,"x":180,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":3,"is_head":false,"start_x":160,"start_y":20,"x":160,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":4,"is_head":false,"start_x":140,"start_y":20,"x":140,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":5,"is_head":false,"start_x":120,"start_y":20,"x":120,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":6,"is_head":false,"start_x":100,"start_y":20,"x":100,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":7,"is_head":false,"start_x":80,"start_y":20,"x":80,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":8,"is_head":false,"start_x":60,"start_y":20,"x":60,"y":20},{"alive":true,"dir_x":1,"dir_y":1,"id":9,"is_head":false,"start_x":40,"start_y":20,"x":40,"y":20}]},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: 'tick 35ms',
+  keys: {"ArrowLeft":"moveLeft","ArrowUp":"moveUp","KeyD":"moveRight","Space":"fire","ArrowRight":"moveRight","KeyA":"moveLeft","KeyW":"moveUp","ArrowDown":"moveDown","KeyS":"moveDown"},
+  navigator: null,
+  emitters: {"particles":{"friction":0.9,"life":16,"size":[3,6]}},
+  seo: null,
+  optimizer: null,
+  sounds: {"gameover":{"wave":"sawtooth","freq_start":null,"freq_end":null,"duration":0.55,"volume":0.3,"curve":"exponential","filter":null,"notes":[],"sequence":[[293.6647679174076,0.14],[277.1826309768721,0.14],[261.6255653005986,0.22],[184.9972113558172,0.4]]},"explosion":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.3,"volume":0.4,"curve":"exponential","filter":{"filter_type":"lowpass","start_freq":950.0,"end_freq":70.0},"notes":[],"sequence":[]},"hit":{"wave":"square","freq_start":240.0,"freq_end":60.0,"duration":0.08,"volume":0.3,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"laser":{"wave":"sawtooth","freq_start":740.0,"freq_end":180.0,"duration":0.1,"volume":0.22,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"victory":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.55,"volume":0.3,"curve":"exponential","filter":null,"notes":[],"sequence":[[391.99543598174927,0.1],[493.8833012561241,0.1],[587.3295358348151,0.1],[783.9908719634985,0.25]]}},
+  music: {"vectworms":{"music_type":"8bit","tempo":136.0,"time_signature":null,"bars":null,"loop_track":true,"volume":0.18,"lead":"C4:8 E4:8 G4:8 A4:8 G4:8 E4:8 C4:8 D4:8 | E4:8 G4:8 A4:8 C5:8 B4:4 G4:4 | A4:8 G4:8 E4:8 C4:8 D4:8 E4:8 D4:4 | C4:2 -:2","bass":"C2:4 G2:4 C2:4 G2:4 | E2:4 B2:4 E2:4 B2:4 | F2:4 C3:4 G2:4 D3:4 | C2:4 G2:4 C2:2","drums":"kick:4 snare:4 kick:8 kick:8 snare:4 | kick:4 snare:4 kick:8 hihat:8 snare:4 | kick:4 snare:4 kick:8 kick:8 snare:4 | kick:4 snare:4 kick:2","tracks":{}}},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>

@@ -1,0 +1,1461 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "application-guide",
+        "space-invaders-page",
+        "rune-crypt-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "showcase-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "section-heading"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "span",
+                        "classes": [
+                          "tag",
+                          "tag-advanced"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.RuneCrypt.badge%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "h1",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.RuneCrypt.title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [
+                          "lead"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.RuneCrypt.description%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "showcase-try"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.try_it%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "secondary-cta"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "/assets/games/rune-crypt/index.html",
+                    "rel": "noopener",
+                    "target": "_blank"
+                  },
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.standalone%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "ComponentScope": {
+            "props": {
+              "title": "{i18n.RuneCrypt.title}",
+              "game": "true",
+              "preview": "/assets/games/rune-crypt/index.html",
+              "files": "[{\"code\":\"#!RUNE\\nimport \\\"assets.rune\\\"\\nimport \\\"models.rune\\\"\\nimport \\\"maps.rune\\\"\\nimport \\\"controls.rune\\\"\\nimport \\\"logic.rune\\\"\\nimport \\\"combat.rune\\\"\\nimport \\\"exploration.rune\\\"\\nimport \\\"ux.rune\\\"\\nimport \\\"sound.rune\\\"\\nimport \\\"weapon.rune\\\"\\nimport \\\"shell.rune\\\"\\n\\n@App\\nname = Rune Crypt\\ntype = pixel-3d\\nruntime = hybrid\\nscene = crypt\\nresolution = [320, 200]\\ntick_rate = 30\\nport = 3021\\nshell = crypt_cabinet\\n\\n@Scene/crypt\\nlogic = crypt\\nmap = courtyard\\ncamera = player\\nthings = [\\\"enemies\\\", \\\"pickups\\\", \\\"landmarks\\\", \\\"projectiles\\\", \\\"hazards\\\", \\\"warnings\\\", \\\"death_effects\\\"]\\nweapon = weapon\\ncontrols = crypt\\nui = ui\\npause_ui = pause_ui\\nrestart_action = return_to_title\\nclick_to_start = false\\nmouse_look = true\\npersistence = \\\"key\\\":\\\"rune-crypt\\\",\\\"state\\\":\\\"legacy\\\"\\npresentation = \\n    \\\"defeat\\\": \\\"THE CRYPT ENDURES\\\",\\n    \\\"instructions\\\": [\\n        \\\"WASD MOVE / MOUSE LOOK / SHIFT DODGE\\\",\\n        \\\"CLICK SWORD / Q RUNE / E INTERACT\\\",\\n        \\\"C CYCLES CLASS, REWARD OR EXIT ROUTE\\\",\\n        \\\"YELLOW WARNS. RED HURTS. KEEP MOVING.\\\",\\n        \\\"R TRAIN AT CAMP / SHARDS SURVIVE DEATH\\\"\\n    ],\\n    \\\"objective\\\": \\\"EXPLORE - BUILD - SURVIVE FIVE DEPTHS\\\",\\n    \\\"subtitle\\\": \\\"FIVE DEPTHS. BUILD YOUR OWN LEGEND.\\\",\\n    \\\"title\\\": \\\"RUNE CRYPT\\\",\\n    \\\"victory\\\": \\\"HEART RECLAIMED\\\"\\n\\n\\n@Page/crypt\\nlogic = crypt\\nview:\\n    canvas data-rune-pixel-3d=true\\n\",\"path\":\"rune_crypt.rune\"},{\"code\":\"@Palette/crypt\\ncolors = \\n    \\\".\\\": \\\"transparent\\\",\\n    \\\"a\\\": \\\"#d79158\\\",\\n    \\\"b\\\": \\\"#43536d\\\",\\n    \\\"c\\\": \\\"#7fbcc4\\\",\\n    \\\"d\\\": \\\"#302c3c\\\",\\n    \\\"g\\\": \\\"#6e8660\\\",\\n    \\\"k\\\": \\\"#161620\\\",\\n    \\\"l\\\": \\\"#786b75\\\",\\n    \\\"m\\\": \\\"#3c5141\\\",\\n    \\\"r\\\": \\\"#9d3b50\\\",\\n    \\\"s\\\": \\\"#514958\\\",\\n    \\\"w\\\": \\\"#d7ceb4\\\",\\n    \\\"y\\\": \\\"#f2d58a\\\"\\n\\n\\n@Texture/stone/wall\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"chip\\\": \\\"k*2 l s*3 l*2 s*7 d k l s*9 d*3 d k\\\",\\n    \\\"edge\\\": \\\"k*2 l*14 k l*14 k\\\",\\n    \\\"face\\\": \\\"k*2 l s*12 d k l s*12 d k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"offset\\\": \\\"s*6 d k l s*12 d k l s*6 d k\\\",\\n    \\\"offset_chip\\\": \\\"s*2 d s*3 d k l s*5 l s*6 d k l s*6 d k\\\",\\n    \\\"offset_edge\\\": \\\"l*7 k l*14 k l*8 k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"chip\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset_edge\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"offset_chip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"chip\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset_edge\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"offset_chip\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n\\n@Texture/stone/pillar\\npalette = crypt\\nsize = [64, 64]\\npatterns = \\n    \\\"cap\\\": \\\"k*64\\\",\\n    \\\"carving\\\": \\\"d*3 s*3 l*4 w*4 l*4 d*4 l*4 w*4 l*4 d*4 l*4 w*4 l*4 d*4 l*4 s*3 d*3\\\",\\n    \\\"chip\\\": \\\"d*4 s*2 l*3 w*2 l*3 s*2 d*4 s*2 l*3 d*2 l*3 s*2 d*4 s*2 l*3 w*2 l*3 s*2 d*4 s*2 l*3 w*2 l*3 s*2\\\",\\n    \\\"crack\\\": \\\"d*4 s*2 l*3 w*2 l*3 s*2 d*4 s*2 l*3 w*2 l*3 s*2 d*4 s*2 l*2 k w*2 l*3 s*2 d*4 s*2 l*3 w*2 l*3 s*2\\\",\\n    \\\"flute\\\": \\\"d*4 s*2 l*3 w*2 l*3 s*2 d*4 s*2 l*3 w*2 l*3 s*2 d*4 s*2 l*3 w*2 l*3 s*2 d*4 s*2 l*3 w*2 l*3 s*2\\\",\\n    \\\"rim\\\": \\\"d*3 s*3 l*52 s*3 d*3\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"cap\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"rim\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"carving\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"rim\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"flute\\\",\\\"repeat\\\":12\\n    \\\"pattern\\\":\\\"chip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"flute\\\",\\\"repeat\\\":10\\n    \\\"pattern\\\":\\\"crack\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"flute\\\",\\\"repeat\\\":15\\n    \\\"pattern\\\":\\\"chip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"flute\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"rim\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"carving\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"rim\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"cap\\\",\\\"repeat\\\":2\\n\\n@Texture/stone/moss_wall\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"edge\\\": \\\"k*2 l*14 k m*6 l*8 k\\\",\\n    \\\"face\\\": \\\"k*2 l s*12 d k m*2 s*10 d*2 k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"moss\\\": \\\"k*2 l s*8 m*3 s d k m g*2 m*3 s*7 d k\\\",\\n    \\\"offset\\\": \\\"s*6 d k l s*8 m*3 s d k l s*6 d k\\\",\\n    \\\"root\\\": \\\"k*2 m*2 s*8 m*2 s d k m*3 s*10 d k\\\",\\n    \\\"vine\\\": \\\"s*6 d k m g m s*3 m*3 s*4 d k l s*6 d k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"moss\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"root\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"vine\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"root\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"vine\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n\\n@Texture/stone/cracked\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"crack_a\\\": \\\"k*2 l s*4 k s*7 d k l s*12 d k\\\",\\n    \\\"crack_b\\\": \\\"k*2 l s*5 k s*6 d k l s*12 d k\\\",\\n    \\\"crack_c\\\": \\\"k*2 l s*6 k s*5 d k l s*12 d k\\\",\\n    \\\"edge\\\": \\\"k*2 l*14 k l*14 k\\\",\\n    \\\"face\\\": \\\"k*2 l s*12 d k l s*12 d k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"offset\\\": \\\"s*6 d k l s*12 d k l s*6 d k\\\",\\n    \\\"split\\\": \\\"s*6 d k l s*3 k s*8 d k l s*6 d k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\"\\n    \\\"pattern\\\":\\\"crack_a\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"crack_b\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"crack_c\\\"\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"split\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"crack_c\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"crack_b\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"crack_a\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"split\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n\\n@Texture/stone/ossuary\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"bone\\\": \\\"s*6 d k l s*3 w*6 s*3 d k l s*6 d k\\\",\\n    \\\"edge\\\": \\\"k*2 l*14 k l*14 k\\\",\\n    \\\"eyes\\\": \\\"k*2 l s*3 k w k*2 w k s*3 d k l s*3 k w k*2 w k s*3 d k\\\",\\n    \\\"face\\\": \\\"k*2 l s*12 d k l s*12 d k\\\",\\n    \\\"jaw\\\": \\\"k*2 l s*3 k*2 w*2 k*2 s*3 d k l s*3 k*2 w*2 k*2 s*3 d k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"niche\\\": \\\"k*2 l s*3 k*6 s*3 d k l s*3 k*6 s*3 d k\\\",\\n    \\\"offset\\\": \\\"s*6 d k l s*12 d k l s*6 d k\\\",\\n    \\\"skull\\\": \\\"k*2 l s*3 k w*4 k s*3 d k l s*3 k w*4 k s*3 d k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"niche\\\"\\n    \\\"pattern\\\":\\\"skull\\\"\\n    \\\"pattern\\\":\\\"eyes\\\"\\n    \\\"pattern\\\":\\\"jaw\\\"\\n    \\\"pattern\\\":\\\"niche\\\"\\n    \\\"pattern\\\":\\\"face\\\"\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"bone\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\"\\n    \\\"pattern\\\":\\\"niche\\\"\\n    \\\"pattern\\\":\\\"skull\\\"\\n    \\\"pattern\\\":\\\"eyes\\\"\\n    \\\"pattern\\\":\\\"jaw\\\"\\n    \\\"pattern\\\":\\\"niche\\\"\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"bone\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"offset\\\",\\\"repeat\\\":2\\n\\n@Texture/stone/floor\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"chip\\\": \\\"k l s*4 l s*12 d s*9 d*2 k\\\",\\n    \\\"crack\\\": \\\"k l s*16 k s*10 d*2 k\\\",\\n    \\\"edge\\\": \\\"k l*29 d k\\\",\\n    \\\"face\\\": \\\"k l s*27 d*2 k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"lower\\\": \\\"k d*30 k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":6\\n    \\\"pattern\\\":\\\"chip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":7\\n    \\\"pattern\\\":\\\"crack\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":8\\n    \\\"pattern\\\":\\\"lower\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"joint\\\"\\n\\n@Texture/stone/moss\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"edge\\\": \\\"k l*29 d k\\\",\\n    \\\"face\\\": \\\"k l s*27 d*2 k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"lower\\\": \\\"k d*24 m*4 g*2 k\\\",\\n    \\\"moss\\\": \\\"k l s*6 m*3 g*2 m*3 s*13 d*2 k\\\",\\n    \\\"root\\\": \\\"k l s*5 m*2 s*2 m*4 s*11 m*3 d*2 k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"root\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"moss\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"root\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":12\\n    \\\"pattern\\\":\\\"root\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"lower\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"joint\\\"\\n\\n@Texture/stone/ceiling\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"center\\\": \\\"k l d*4 s*3 l d*5 s*2 d*5 l s*3 d*3 s*2 k\\\",\\n    \\\"face\\\": \\\"k l d*27 s*2 k\\\",\\n    \\\"inset\\\": \\\"k l d*4 s*3 l d*12 l s*3 d*3 s*2 k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"rib\\\": \\\"k l d*4 s*3 l*2 s*10 l*2 s*3 d*3 s*2 k\\\",\\n    \\\"rim\\\": \\\"k l*30 k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"rim\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"rib\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"inset\\\",\\\"repeat\\\":5\\n    \\\"pattern\\\":\\\"center\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"inset\\\",\\\"repeat\\\":5\\n    \\\"pattern\\\":\\\"rib\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"rim\\\"\\n    \\\"pattern\\\":\\\"joint\\\"\\n\\n@Texture/rune/wall\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"bar\\\": \\\"k s b*10 c*8 b*10 s k\\\",\\n    \\\"bottom\\\": \\\"k s b*12 c*6 b*10 s k\\\",\\n    \\\"chip\\\": \\\"k s b*4 d*2 b*22 s k\\\",\\n    \\\"edge\\\": \\\"k s l*28 s k\\\",\\n    \\\"face\\\": \\\"k s b*28 s k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"stem\\\": \\\"k s b*10 c*2 b*16 s k\\\",\\n    \\\"top\\\": \\\"k s b*10 c*6 b*12 s k\\\",\\n    \\\"turn\\\": \\\"k s b*16 c*2 b*10 s k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"top\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"stem\\\",\\\"repeat\\\":5\\n    \\\"pattern\\\":\\\"bar\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"turn\\\",\\\"repeat\\\":5\\n    \\\"pattern\\\":\\\"bottom\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"chip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"joint\\\",\\\"repeat\\\":2\\n\\n@Texture/rune/seal\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"bar\\\": \\\"k s b*6 c*16 b*6 s k\\\",\\n    \\\"center\\\": \\\"k s b*6 c*2 b*5 y*2 b*5 c*2 b*6 s k\\\",\\n    \\\"face\\\": \\\"k s b*28 s k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"tip\\\": \\\"k s b*12 y*4 b*12 s k\\\",\\n    \\\"upper\\\": \\\"k s b*10 c*2 b*4 c*2 b*10 s k\\\",\\n    \\\"wide\\\": \\\"k s b*8 c*2 b*8 c*2 b*8 s k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"tip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"upper\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"wide\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"center\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"bar\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"center\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"wide\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"upper\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"tip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":3\\n    \\\"pattern\\\":\\\"joint\\\",\\\"repeat\\\":2\\n\\n@Texture/rune/floor\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"bar\\\": \\\"k l b*7 c*12 b*8 d*2 k\\\",\\n    \\\"edge\\\": \\\"k l*29 d k\\\",\\n    \\\"face\\\": \\\"k l b*27 d*2 k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"lower\\\": \\\"k d*30 k\\\",\\n    \\\"stem\\\": \\\"k l b*11 c*2 b*14 d*2 k\\\",\\n    \\\"tip\\\": \\\"k l b*11 c*4 b*12 d*2 k\\\",\\n    \\\"turn\\\": \\\"k l b*17 c*2 b*8 d*2 k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"edge\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"tip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"stem\\\",\\\"repeat\\\":6\\n    \\\"pattern\\\":\\\"bar\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"turn\\\",\\\"repeat\\\":6\\n    \\\"pattern\\\":\\\"tip\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":5\\n    \\\"pattern\\\":\\\"lower\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"joint\\\"\\n\\n@Texture/rune/ceiling\\npalette = crypt\\nsize = [32, 32]\\npatterns = \\n    \\\"face\\\": \\\"k b d*28 b k\\\",\\n    \\\"heart\\\": \\\"k b d*8 c*2 d*3 y*2 d*3 c*2 d*8 b k\\\",\\n    \\\"joint\\\": \\\"k*32\\\",\\n    \\\"rim\\\": \\\"k b*30 k\\\",\\n    \\\"side\\\": \\\"k b d*8 c*2 d*8 c*2 d*8 b k\\\",\\n    \\\"top\\\": \\\"k b d*8 c*12 d*8 b k\\\"\\n\\npixels:\\n    \\\"pattern\\\":\\\"joint\\\"\\n    \\\"pattern\\\":\\\"rim\\\"\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":6\\n    \\\"pattern\\\":\\\"top\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"side\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"heart\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"side\\\",\\\"repeat\\\":4\\n    \\\"pattern\\\":\\\"top\\\",\\\"repeat\\\":2\\n    \\\"pattern\\\":\\\"face\\\",\\\"repeat\\\":6\\n    \\\"pattern\\\":\\\"rim\\\"\\n    \\\"pattern\\\":\\\"joint\\\"\\n\\n@Sprite/enemy/skeleton\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"..wwww..\\\"\\n    \\\"..wkkw..\\\"\\n    \\\"...ww...\\\"\\n    \\\".wwwwww.\\\"\\n    \\\"w.wkkw.w\\\"\\n    \\\"..wwww..\\\"\\n    \\\"..w..w..\\\"\\n    \\\".ww..ww.\\\"\\n\\n@Sprite/enemy/wraith\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"...cc...\\\"\\n    \\\"..cbbc..\\\"\\n    \\\"..cyyc..\\\"\\n    \\\".cbbbbc.\\\"\\n    \\\"ccbbbbcc\\\"\\n    \\\".cbbbbc.\\\"\\n    \\\"..cbbc..\\\"\\n    \\\".c.cc.c.\\\"\\n\\n@Sprite/enemy/skeleton_warn\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"..yyyy..\\\"\\n    \\\"..ykky..\\\"\\n    \\\"...yy..w\\\"\\n    \\\".yyyyy.w\\\"\\n    \\\"y.ykkyww\\\"\\n    \\\"..yyyy..\\\"\\n    \\\"..y..y..\\\"\\n    \\\".yy..yy.\\\"\\n\\n@Sprite/enemy/wraith_warn\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"...yy...\\\"\\n    \\\"..ybby..\\\"\\n    \\\"..ywwy..\\\"\\n    \\\".ybbbby.\\\"\\n    \\\"yybbbbyy\\\"\\n    \\\".ybbbby.\\\"\\n    \\\"..ybby..\\\"\\n    \\\".y.yy.y.\\\"\\n\\n@Sprite/enemy/warden_warn\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\".y.yy.y.\\\"\\n    \\\"..ywwy..\\\"\\n    \\\"..ykky..\\\"\\n    \\\".yyyyyy.\\\"\\n    \\\"ycyyyycy\\\"\\n    \\\".yyyyyy.\\\"\\n    \\\"..y..y..\\\"\\n    \\\".yy..yy.\\\"\\n\\n@Sprite/enemy/hit\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"..rrrr..\\\"\\n    \\\"..rwwr..\\\"\\n    \\\"...rr...\\\"\\n    \\\".rrrrrr.\\\"\\n    \\\"r.rwwr.r\\\"\\n    \\\"..rrrr..\\\"\\n    \\\"..r..r..\\\"\\n    \\\".rr..rr.\\\"\\n\\n@Sprite/enemy/bolt\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"...rr...\\\"\\n    \\\"..raar..\\\"\\n    \\\".rayyar.\\\"\\n    \\\"raywwyar\\\"\\n    \\\"raywwyar\\\"\\n    \\\".rayyar.\\\"\\n    \\\"..raar..\\\"\\n    \\\"...rr...\\\"\\n\\n@Sprite/world/warning\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"........\\\"\\n    \\\"...yy...\\\"\\n    \\\"..y..y..\\\"\\n    \\\".y.yy.y.\\\"\\n    \\\".y.yy.y.\\\"\\n    \\\"..y..y..\\\"\\n    \\\"...yy...\\\"\\n    \\\"........\\\"\\n\\n@Sprite/world/trap\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"........\\\"\\n    \\\"........\\\"\\n    \\\"........\\\"\\n    \\\".ssssss.\\\"\\n    \\\".skkksk.\\\"\\n    \\\".ssssss.\\\"\\n    \\\"kkkkkkkk\\\"\\n    \\\"........\\\"\\n\\n@Sprite/world/trap_warn\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"........\\\"\\n    \\\"...yy...\\\"\\n    \\\"...yy...\\\"\\n    \\\".yyyyyy.\\\"\\n    \\\".ykkkyk.\\\"\\n    \\\".yyyyyy.\\\"\\n    \\\"kkkkkkkk\\\"\\n    \\\"........\\\"\\n\\n@Sprite/world/trap_active\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"..w..w..\\\"\\n    \\\"..w..w..\\\"\\n    \\\".rwr.wr.\\\"\\n    \\\".rwwwwr.\\\"\\n    \\\".rrrrrr.\\\"\\n    \\\".rrrrrr.\\\"\\n    \\\"kkkkkkkk\\\"\\n    \\\"........\\\"\\n\\n@Sprite/world/chest\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"........\\\"\\n    \\\"..aaaa..\\\"\\n    \\\".ayyyya.\\\"\\n    \\\".akkkka.\\\"\\n    \\\".aayyaa.\\\"\\n    \\\".ayyyya.\\\"\\n    \\\".aaaaaa.\\\"\\n    \\\"kkkkkkkk\\\"\\n\\n@Sprite/world/chest_open\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"..aaaa..\\\"\\n    \\\".ayyyya.\\\"\\n    \\\".aaaaaa.\\\"\\n    \\\".kkkkkk.\\\"\\n    \\\".akkkka.\\\"\\n    \\\".aaaaaa.\\\"\\n    \\\".aaaaaa.\\\"\\n    \\\"kkkkkkkk\\\"\\n\\n@Sprite/world/crack\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\".ssssss.\\\"\\n    \\\".ssykss.\\\"\\n    \\\".ssksss.\\\"\\n    \\\".sskyss.\\\"\\n    \\\".syksss.\\\"\\n    \\\".ssskss.\\\"\\n    \\\".ssssss.\\\"\\n    \\\"kkkkkkkk\\\"\\n\\n@Sprite/world/tablet\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"..ssss..\\\"\\n    \\\".slllls.\\\"\\n    \\\".lkkkkl.\\\"\\n    \\\".lklkkl.\\\"\\n    \\\".lkkkkl.\\\"\\n    \\\".lklkkl.\\\"\\n    \\\".slllls.\\\"\\n    \\\"kkkkkkkk\\\"\\n\\n@Sprite/world/shrine_spent\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"...dd...\\\"\\n    \\\"..dssd..\\\"\\n    \\\"...ss...\\\"\\n    \\\"...ll...\\\"\\n    \\\"..slls..\\\"\\n    \\\".slllls.\\\"\\n    \\\".ssssss.\\\"\\n    \\\"kkkkkkkk\\\"\\n\\n@Sprite/enemy/warden\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\".a.aa.a.\\\"\\n    \\\"..ayya..\\\"\\n    \\\"..akka..\\\"\\n    \\\".aaaaaa.\\\"\\n    \\\"asaaaasa\\\"\\n    \\\".aaaaaa.\\\"\\n    \\\"..a..a..\\\"\\n    \\\".aa..aa.\\\"\\n\\n@Sprite/loot/shard\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"........\\\"\\n    \\\"...c....\\\"\\n    \\\"..ccc...\\\"\\n    \\\".ccwcc..\\\"\\n    \\\"..ccc...\\\"\\n    \\\"...c....\\\"\\n    \\\"...b....\\\"\\n    \\\"........\\\"\\n\\n@Sprite/loot/potion\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"........\\\"\\n    \\\"...aa...\\\"\\n    \\\"...ww...\\\"\\n    \\\"..wrrw..\\\"\\n    \\\"..wrrw..\\\"\\n    \\\"..rrrr..\\\"\\n    \\\"...rr...\\\"\\n    \\\"........\\\"\\n\\n@Sprite/world/shrine\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"...yy...\\\"\\n    \\\"..yccy..\\\"\\n    \\\"...cc...\\\"\\n    \\\"...ll...\\\"\\n    \\\"..slls..\\\"\\n    \\\".slllls.\\\"\\n    \\\".ssssss.\\\"\\n    \\\"kkkkkkkk\\\"\\n\\n@Sprite/world/stairs\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\"........\\\"\\n    \\\"........\\\"\\n    \\\"....ww..\\\"\\n    \\\"...wss..\\\"\\n    \\\"..wsss..\\\"\\n    \\\".wssss..\\\"\\n    \\\"wsssss..\\\"\\n    \\\"kkkkkkkk\\\"\\n\\n@Sprite/world/heart\\npalette = crypt\\nsize = [8, 8]\\npixels:\\n    \\\".cc..cc.\\\"\\n    \\\"cwwccwwc\\\"\\n    \\\"cwwwwwwc\\\"\\n    \\\".cwwwwc.\\\"\\n    \\\"..cwwc..\\\"\\n    \\\"...cc...\\\"\\n    \\\"..slls..\\\"\\n    \\\".ssssss.\\\"\\n\\n@Sprite/weapon/sword\\npalette = crypt\\nsize = [24, 24]\\npixels:\\n    \\\"....................w...\\\"\\n    \\\"...................ww...\\\"\\n    \\\"..................wwl...\\\"\\n    \\\".................wwwl...\\\"\\n    \\\"................wwcls...\\\"\\n    \\\"...............wwclsk...\\\"\\n    \\\"..............wwclsk....\\\"\\n    \\\".............wwclsk.....\\\"\\n    \\\"............wwclsk......\\\"\\n    \\\"...........wwclsk.......\\\"\\n    \\\"..........wwclsk........\\\"\\n    \\\".........wwclsk.........\\\"\\n    \\\"........wwclsk..........\\\"\\n    \\\".......wwclsk...........\\\"\\n    \\\"......wwclsk............\\\"\\n    \\\".....ywclsk.............\\\"\\n    \\\"...kyyyylk..............\\\"\\n    \\\"..kyyyaysk..............\\\"\\n    \\\"...kkayak...............\\\"\\n    \\\".....aaask..............\\\"\\n    \\\".....aassk..............\\\"\\n    \\\"......assdk.............\\\"\\n    \\\".......ddddk............\\\"\\n    \\\"........ddddk...........\\\"\\n\\n@Sprite/weapon/swing\\npalette = crypt\\nsize = [24, 24]\\npixels:\\n    \\\"........................\\\"\\n    \\\"........................\\\"\\n    \\\"........................\\\"\\n    \\\"........................\\\"\\n    \\\"......................w.\\\"\\n    \\\"....................www.\\\"\\n    \\\"..................wwwls.\\\"\\n    \\\"................wwwclsk.\\\"\\n    \\\"..............wwwclsk...\\\"\\n    \\\"............wwwclsk.....\\\"\\n    \\\"..........wwwclsk.......\\\"\\n    \\\"........wwwclsk.........\\\"\\n    \\\"......wwwclsk...........\\\"\\n    \\\"....wwwclsk.............\\\"\\n    \\\"..ywwwclsk..............\\\"\\n    \\\".kyyyylsk...............\\\"\\n    \\\"..kyyaysk...............\\\"\\n    \\\"...kayak................\\\"\\n    \\\"....aaask...............\\\"\\n    \\\"....aassk...............\\\"\\n    \\\".....assdk..............\\\"\\n    \\\"......ddddk.............\\\"\\n    \\\".......ddddk............\\\"\\n    \\\"........ddddk...........\\\"\\n\\n@Sprite/weapon/cast\\npalette = crypt\\nsize = [24, 24]\\npixels:\\n    \\\"........................\\\"\\n    \\\"............c...........\\\"\\n    \\\".........c.....c........\\\"\\n    \\\"...........ccc..........\\\"\\n    \\\".........ccwwwcc........\\\"\\n    \\\"........ccwywywcc.......\\\"\\n    \\\".......ccwwyyywwcc......\\\"\\n    \\\".......cwywwwwwywc......\\\"\\n    \\\".......ccwwyyywwcc......\\\"\\n    \\\"........ccwywywcc.......\\\"\\n    \\\".........ccwwwcc........\\\"\\n    \\\"...........ccc..........\\\"\\n    \\\"........c.......c.......\\\"\\n    \\\"..........c.c...........\\\"\\n    \\\".........a...a..........\\\"\\n    \\\"........aa..aa..........\\\"\\n    \\\"........aa.aaa..........\\\"\\n    \\\"........aaaaas..........\\\"\\n    \\\".........aaass..........\\\"\\n    \\\".........aassk..........\\\"\\n    \\\"..........assdk.........\\\"\\n    \\\"...........ddddk........\\\"\\n    \\\"............ddddk.......\\\"\\n    \\\".............ddddk......\\\"\\n\",\"path\":\"assets.rune\"},{\"code\":\"@Logic/crypt\\naction enemy_death(foe):\\n    death_model = \\\"enemy/\\\" + (foe.kind ? foe.kind : \\\"skeleton\\\")\\n    death_z = foe.z ? foe.z : 0\\n    death_scale = foe.scale ? foe.scale : 1\\n    death_angle = foe.angle ? foe.angle : 0\\n    death_effects.push(\\n        \\n            \\\"x\\\": foe.x,\\n            \\\"y\\\": foe.y,\\n            \\\"z\\\": death_z,\\n            \\\"start_z\\\": death_z,\\n            \\\"angle\\\": death_angle,\\n            \\\"scale\\\": death_scale,\\n            \\\"model\\\": death_model,\\n            \\\"dissolve\\\": 0,\\n            \\\"age\\\": 0,\\n            \\\"visible\\\": true\\n        \\n    )\\n\\naction update_deaths:\\n    for remains in death_effects:\\n        remains.age += 1\\n        remains.z = remains.start_z - min(0.16, remains.age * 0.008)\\n        remains.dissolve = clamp((remains.age - 4) / 26, 0, 1)\\n        if remains.age >= 30:\\n            remains.visible = false\\n    death_effects = death_effects.filter(d => d.visible == true)\\n\\naction take_damage(amount):\\n    stop when health <= 0\\n    stop when invulnerable > 0\\n    health = max(0, health - max(1, amount - armor))\\n    invulnerable = 12\\n    flash = 6\\n    sound.play \\\"hurt\\\"\\n\\naction spawn_bolt(enemy, offset):\\n    angle = enemy.aim + offset\\n    projectiles.push(\\n        \\n            \\\"x\\\": enemy.x,\\n            \\\"y\\\": enemy.y,\\n            \\\"z\\\": 0.5,\\n            \\\"angle\\\": angle,\\n            \\\"vx\\\": cos(angle) * 0.12,\\n            \\\"vy\\\": sin(angle) * 0.12,\\n            \\\"model\\\": \\\"enemy/bolt\\\",\\n            \\\"visible\\\": true,\\n            \\\"life\\\": 100,\\n            \\\"damage\\\": 8 + level\\n        \\n    )\\n\\naction update_combat:\\n    remaining = 0\\n    nearest = 999\\n    hint = \\\"\\\"\\n    warnings = []\\n    for bolt in projectiles:\\n        if bolt.visible == true:\\n            bolt.life -= 1\\n            next = \\\"x\\\": bolt.x + bolt.vx, \\\"y\\\": bolt.y + bolt.vy\\n            moved = slide(bolt.x, bolt.y, bolt.vx, bolt.vy, 0.08)\\n            if sees(bolt, next) == false\\n                || abs(moved.x - next.x) > 0.01\\n                || abs(moved.y - next.y) > 0.01:\\n                bolt.visible = false\\n            if bolt.visible == true:\\n                bolt.x = next.x\\n                bolt.y = next.y\\n                if distance(bolt, player) < 0.3:\\n                    bolt.visible = false\\n                    call take_damage bolt.damage\\n            if bolt.life <= 0:\\n                bolt.visible = false\\n    projectiles = projectiles.filter(b => b.visible == true)\\n    for enemy in enemies:\\n        if enemy.visible == true && enemy.hp > 0:\\n            remaining += 1\\n            dist = distance(player, enemy)\\n            if dist < nearest:\\n                nearest = dist\\n                directions = [\\\"E\\\", \\\"SE\\\", \\\"S\\\", \\\"SW\\\", \\\"W\\\", \\\"NW\\\", \\\"N\\\", \\\"NE\\\"]\\n                heading = floor(((angle_to(player, enemy) + 382.5) % 360) / 45)\\n                hint = \\\" / HUNT \\\" + directions[heading]\\n            if !enemy.kind:\\n                enemy.kind = \\\"skeleton\\\"\\n            if !enemy.windup:\\n                enemy.windup = 0\\n            if !enemy.stagger:\\n                enemy.stagger = 0\\n            if !enemy.phase:\\n                enemy.phase = 1\\n            enemy.cooldown = max(0, enemy.cooldown - 1)\\n            enemy.stagger = max(0, enemy.stagger - 1)\\n            enemy.model = \\\"enemy/\\\" + enemy.kind\\n            enemy.angle = angle_to(enemy, player)\\n            enemy.z = 0\\n            if enemy.kind == \\\"wraith\\\":\\n                enemy.z = 0.06 + sin(clock * 6) * 0.04\\n            if enemy.kind == \\\"warden\\\" && enemy.hp <= enemy.max_hp / 2 && enemy.phase == 1:\\n                enemy.phase = 2\\n                notice = \\\"WARDEN ENRAGED - DODGE THE THREE BOLTS!\\\"\\n                notice_ticks = 90\\n                enemy.cooldown = 0\\n                sound.play \\\"warning\\\"\\n            busy = enemy.windup > 0\\n            if busy:\\n                enemy.windup -= 1\\n                enemy.model = \\\"enemy/\\\" + enemy.kind + \\\"_warn\\\"\\n                if enemy.kind == \\\"skeleton\\\":\\n                    warnings.push(\\n                        \\n                            \\\"x\\\": enemy.target.x,\\n                            \\\"y\\\": enemy.target.y,\\n                            \\\"model\\\": \\\"world/warning\\\",\\n                            \\\"visible\\\": true\\n                        \\n                    )\\n                if enemy.windup == 0:\\n                    if enemy.kind == \\\"skeleton\\\":\\n                        if distance(player, enemy.target) < 0.65\\n                            && dist < 1.7\\n                            && sees(enemy, player):\\n                            call take_damage (6 + level * 2)\\n                        enemy.cooldown = 36\\n                    if enemy.kind != \\\"skeleton\\\":\\n                        call spawn_bolt enemy, 0\\n                        if enemy.kind == \\\"warden\\\" && enemy.phase == 2:\\n                            call spawn_bolt enemy, -18\\n                            call spawn_bolt enemy, 18\\n                        enemy.cooldown = 65\\n                        if enemy.kind == \\\"warden\\\" && enemy.phase == 2:\\n                            enemy.cooldown = 36\\n            if enemy.stagger > 0 && busy == false:\\n                warnings.push(\\n                    \\n                        \\\"x\\\": enemy.x,\\n                        \\\"y\\\": enemy.y,\\n                        \\\"z\\\": 0.65,\\n                        \\\"angle\\\": enemy.angle,\\n                        \\\"model\\\": \\\"enemy/hit\\\",\\n                        \\\"visible\\\": true\\n                    \\n                )\\n            if busy == false && enemy.stagger == 0 && dist < 9 && sees(enemy, player):\\n                angle = angle_to(enemy, player)\\n                stride = 0.026 + level * 0.002\\n                move = 0\\n                if enemy.kind == \\\"skeleton\\\" && dist > 1.1:\\n                    move = stride\\n                if enemy.kind != \\\"skeleton\\\" && dist > 5:\\n                    move = stride * 0.75\\n                if enemy.kind == \\\"wraith\\\" && dist < 3:\\n                    move = -stride\\n                if move != 0:\\n                    moved = slide(enemy.x, enemy.y, cos(angle) * move, sin(angle) * move, 0.24)\\n                    enemy.x = moved.x\\n                    enemy.y = moved.y\\n                can_attack = enemy.kind != \\\"skeleton\\\" || dist < 1.5\\n                if enemy.cooldown == 0 && can_attack:\\n                    enemy.windup = 24\\n                    if enemy.kind == \\\"skeleton\\\":\\n                        enemy.windup = 18\\n                    if enemy.kind == \\\"warden\\\":\\n                        enemy.windup = 30\\n                    enemy.aim = angle\\n                    enemy.target = \\\"x\\\": player.x, \\\"y\\\": player.y\\n                    enemy.model = \\\"enemy/\\\" + enemy.kind + \\\"_warn\\\"\\n                    sound.play \\\"warning\\\"\\n\",\"path\":\"combat.rune\"},{\"code\":\"@Controls/crypt\\nkeys:\\n    KeyW -> forward\\n    KeyS -> back\\n    KeyA -> strafe_left\\n    KeyD -> strafe_right\\n    ArrowLeft -> turn_left\\n    ArrowRight -> turn_right\\n    Space -> fire\\n    KeyQ -> spell\\n    KeyE -> use\\n    ShiftLeft -> dodge\\n    ShiftRight -> dodge\\ncommands:\\n    Enter -> host.advance\\n    KeyR -> train\\n    KeyC -> cycle_choice\\n    Digit1 -> select_one\\n    Digit2 -> select_two\\n    Digit3 -> select_three\\n    KeyP -> host.pause\\n    KeyT -> return_to_title\\n    KeyM -> host.mute\\n    KeyF -> host.fullscreen\\n    F11 -> host.fullscreen\\nmouse:\\n    Left -> fire\\n    MoveX -> look_x\\ngamepad:\\n    Axis0 -> \\\"input\\\":\\\"move_x\\\",\\\"deadzone\\\":0.18\\n    Axis1 -> \\\"input\\\":\\\"move_y\\\",\\\"invert\\\":true,\\\"deadzone\\\":0.18\\n    Axis2 -> \\\"input\\\":\\\"look_x\\\",\\\"mode\\\":\\\"rate\\\",\\\"scale\\\":900,\\\"deadzone\\\":0.18\\n    Button7 -> fire\\n    Button6 -> spell\\n    Button0 -> use\\n    Button1 -> dodge\\n    Button2 -> \\\"command\\\":\\\"cycle_choice\\\"\\n    Button3 -> \\\"command\\\":\\\"train\\\"\\n    Button9 -> \\\"command\\\":\\\"host.pause\\\"\\n    Button8 -> \\\"command\\\":\\\"host.advance\\\"\\ntouch = \\n    \\\"style\\\": \\\"compact\\\",\\n    \\\"opacity\\\": 0.52,\\n    \\\"buttons\\\": [\\n        \\n            \\\"drag_x\\\": \\\"look_x\\\",\\n            \\\"id\\\": \\\"fire\\\",\\n            \\\"input\\\": \\\"fire\\\",\\n            \\\"icon\\\": \\\"sword\\\",\\n            \\\"aria_label\\\": \\\"Swing sword\\\",\\n            \\\"offset\\\": [8,8],\\n            \\\"hit_size\\\": 72,\\n            \\\"icon_size\\\": 36\\n        ,\\n        \\n            \\\"id\\\": \\\"use\\\",\\n            \\\"input\\\": \\\"use\\\",\\n            \\\"icon\\\": \\\"use\\\",\\n            \\\"aria_label\\\": \\\"Interact\\\",\\n            \\\"offset\\\": [84,12],\\n            \\\"hit_size\\\": 60,\\n            \\\"icon_size\\\": 30\\n        ,\\n        \\n            \\\"id\\\": \\\"spell\\\",\\n            \\\"input\\\": \\\"spell\\\",\\n            \\\"icon\\\": \\\"star\\\",\\n            \\\"aria_label\\\": \\\"Cast rune\\\",\\n            \\\"offset\\\": [148,12],\\n            \\\"hit_size\\\": 60,\\n            \\\"icon_size\\\": 30\\n        ,\\n        \\n            \\\"id\\\": \\\"dodge\\\",\\n            \\\"input\\\": \\\"dodge\\\",\\n            \\\"icon\\\": \\\"dash\\\",\\n            \\\"aria_label\\\": \\\"Dodge\\\",\\n            \\\"offset\\\": [12,84],\\n            \\\"hit_size\\\": 60,\\n            \\\"icon_size\\\": 30\\n        ,\\n        \\n            \\\"anchor\\\": \\\"top-right\\\",\\n            \\\"command\\\": \\\"cycle_choice\\\",\\n            \\\"id\\\": \\\"build\\\",\\n            \\\"icon\\\": \\\"weapon\\\",\\n            \\\"aria_label\\\": \\\"Cycle build choice\\\",\\n            \\\"offset\\\": [6,8],\\n            \\\"hit_size\\\": 52,\\n            \\\"icon_size\\\": 26\\n        ,\\n        \\n            \\\"anchor\\\": \\\"top-right\\\",\\n            \\\"command\\\": \\\"host.pause\\\",\\n            \\\"id\\\": \\\"pause\\\",\\n            \\\"icon\\\": \\\"pause\\\",\\n            \\\"aria_label\\\": \\\"Pause game\\\",\\n            \\\"offset\\\": [62,8],\\n            \\\"hit_size\\\": 52,\\n            \\\"icon_size\\\": 26\\n        \\n    ],\\n    \\\"joystick\\\": \\\"offset\\\":[6,6],\\\"hit_size\\\":112,\\\"icon_size\\\":52,\\\"x\\\":\\\"move_x\\\",\\\"y\\\":\\\"move_y\\\",\\n    \\\"look\\\": \\\"sensitivity\\\":1,\\\"x\\\":\\\"look_x\\\"\\n\\n\",\"path\":\"controls.rune\"},{\"code\":\"@Logic/crypt\\naction class_label:\\n    class_name = \\\"KNIGHT\\\"\\n    if hero_class == 1:\\n        class_name = \\\"ARCANIST\\\"\\n    if hero_class == 2:\\n        class_name = \\\"SCOUT\\\"\\n\\naction equip_class:\\n    call class_label\\n    if hero_class == 0:\\n        armor = 2\\n    if hero_class == 1:\\n        max_health -= 20\\n        damage -= 1\\n        spell_power = 6\\n        mana_max = 8\\n        mana_rate = 60\\n    if hero_class == 2:\\n        max_health -= 10\\n        move_speed = 0.09\\n        attack_rate = 12\\n        dodge_rate = 40\\n\\naction cycle_choice:\\n    if status != \\\"playing\\\":\\n        hero_class = (hero_class + 1) % 3\\n        legacy.class = hero_class\\n        call class_label\\n        message = \\\"CLASS \\\" + class_name + \\\" / ENTER: NEW RUN\\\"\\n        if hero_class == 0:\\n            message = \\\"KNIGHT: 100 HP / ARMOR 2 / C: CLASS\\\"\\n        if hero_class == 1:\\n            message = \\\"ARCANIST: 80 HP / STRONG RUNES / C: CLASS\\\"\\n        if hero_class == 2:\\n            message = \\\"SCOUT: 90 HP / FAST DODGE / C: CLASS\\\"\\n        call refresh_ui\\n        stop\\n    if distance(player, exit_pos) < 0.8 && level < 5 && remaining == 0:\\n        route_choice = (route_choice + 1) % 2\\n        notice_ticks = 0\\n        call refresh_ui\\n        stop\\n    reward_choice = (reward_choice + 1) % 3\\n    notice = \\\"BUILD \\\" + (reward_choice == 0 ? \\\"BLADE\\\" : reward_choice == 1 ? \\\"RUNE\\\" : \\\"GUARD\\\") + \\\" / E: CLAIM AT SHRINE OR CHEST\\\"\\n    notice_ticks = 45\\n    call refresh_ui\\n\\naction setup_exploration:\\n    level_title = \\\"ASHEN COURTYARD\\\"\\n    lore = \\\"THE FIRST KNIGHTS LEFT THEIR BLADES HERE.\\\"\\n    if level == 2:\\n        level_title = \\\"HALL OF WHISPERS\\\"\\n        lore = \\\"WRAITHS AIM BEFORE CASTING. STRAFE THE GLOW.\\\"\\n    if level == 3:\\n        level_title = \\\"THE SUNKEN OSSUARY\\\"\\n        lore = \\\"THE GOLD CRACK HIDES THE PILGRIMS' CACHE.\\\"\\n    if level == 4:\\n        level_title = \\\"THE CURSED APPROACH\\\"\\n        lore = \\\"THE WARDEN SPLITS HIS WRATH AT HALF LIFE.\\\"\\n    if level == 5:\\n        level_title = \\\"THE HEART VAULT\\\"\\n        lore = \\\"THE HEART REMEMBERS EVERY FALLEN PILGRIM.\\\"\\n    hazards = []\\n    if level > 1:\\n        hazards = [\\n            \\\"x\\\": 6.5, \\\"y\\\": 3.5, \\\"model\\\": \\\"world/trap\\\", \\\"visible\\\": true, \\\"offset\\\": 0,\\n            \\\"x\\\": 11.5, \\\"y\\\": 7.5, \\\"model\\\": \\\"world/trap\\\", \\\"visible\\\": true, \\\"offset\\\": 60\\n        ]\\n    notice = level_title + \\\" / E: READ TABLETS\\\"\\n    notice_ticks = 60\\n\\naction update_hazards:\\n    for trap in hazards:\\n        phase = (clock + trap.offset) % 120\\n        trap.model = \\\"world/trap\\\"\\n        if phase >= 70 && phase < 100:\\n            trap.model = \\\"world/trap_warn\\\"\\n        if phase >= 100:\\n            trap.model = \\\"world/trap_active\\\"\\n            if distance(player, trap) < 0.5:\\n                call take_damage 12\\n\\naction interact_exploration(pressed):\\n    if distance(player, lore_pos) < 0.9:\\n        message = \\\"E: READ THE PILGRIM TABLET\\\"\\n        if pressed:\\n            lore_read = true\\n            notice = lore\\n            notice_ticks = 150\\n    if distance(player, secret_pos) < 0.9 && secret_found == false:\\n        message = \\\"E: SEARCH THE GOLD-FLECKED CRACK\\\"\\n        if pressed:\\n            secret_found = true\\n            legacy.shards += 3\\n            health = min(max_health, health + 15)\\n            landmarks[3].model = \\\"world/chest_open\\\"\\n            notice = \\\"SECRET CACHE! +3 SHARDS +15 HP\\\"\\n            notice_ticks = 90\\n            sound.play \\\"secret\\\"\\n    if distance(player, shrine_pos) < 1 && shrine_used == false:\\n        reward = \\\"BLADE +2 DAMAGE\\\"\\n        if reward_choice == 1:\\n            reward = \\\"RUNE +2 POWER +1 MAX MANA\\\"\\n        if reward_choice == 2:\\n            reward = \\\"GUARD +25 MAX HP\\\"\\n        message = \\\"E: \\\" + reward + \\\" / C: CHOOSE\\\"\\n        if pressed:\\n            shrine_used = true\\n            landmarks[0].model = \\\"world/shrine_spent\\\"\\n            if reward_choice == 0:\\n                damage += 2\\n            if reward_choice == 1:\\n                spell_power += 2\\n                mana_max += 1\\n                ammo = mana_max\\n            if reward_choice == 2:\\n                max_health += 25\\n                health = min(max_health, health + 25)\\n            notice = \\\"SHRINE: \\\" + reward\\n            notice_ticks = 90\\n            sound.play \\\"blessing\\\"\\n    if distance(player, chest_pos) < 0.9 && chest_opened == false:\\n        reward = \\\"FANG: FAST SWORD\\\"\\n        if reward_choice == 1:\\n            reward = \\\"LANTERN: FAST MANA\\\"\\n        if reward_choice == 2:\\n            reward = \\\"AEGIS: +2 ARMOR\\\"\\n        message = \\\"E: EQUIP \\\" + reward + \\\" / C: CHOOSE\\\"\\n        if pressed:\\n            chest_opened = true\\n            landmarks[2].model = \\\"world/chest_open\\\"\\n            if relic == \\\"FANG\\\":\\n                attack_rate += 3\\n            if relic == \\\"LANTERN\\\":\\n                mana_rate += 30\\n            if relic == \\\"AEGIS\\\":\\n                armor -= 2\\n            relic = \\\"FANG\\\"\\n            if reward_choice == 0:\\n                attack_rate -= 3\\n            if reward_choice == 1:\\n                relic = \\\"LANTERN\\\"\\n                mana_rate -= 30\\n            if reward_choice == 2:\\n                relic = \\\"AEGIS\\\"\\n                armor += 2\\n            notice = \\\"EQUIPPED \\\" + relic + \\\" - ONE RELIC SLOT\\\"\\n            notice_ticks = 90\\n            sound.play \\\"blessing\\\"\\n\",\"path\":\"exploration.rune\"},{\"code\":\"@Logic/crypt\\nstate:\\n    status = \\\"title\\\"\\n    legacy = \\\"shards\\\": 0, \\\"rank\\\": 0, \\\"runs\\\": 0, \\\"wins\\\": 0, \\\"class\\\": 0\\n    hero_class = 0\\n    class_name = \\\"KNIGHT\\\"\\n    armor = 0\\n    spell_power = 3\\n    mana_max = 6\\n    mana_rate = 90\\n    move_speed = 0.075\\n    attack_rate = 15\\n    dodge_rate = 60\\n    dodge_cooldown = 0\\n    dodge_ticks = 0\\n    dodge_x = 0\\n    dodge_y = 0\\n    invulnerable = 0\\n    dodge_held = false\\n    relic = \\\"NONE\\\"\\n    route_choice = 0\\n    route = 0\\n    reward_choice = 0\\n    chest_opened = false\\n    secret_found = false\\n    lore_read = false\\n    chest_pos = \\\"x\\\": 11.5, \\\"y\\\": 1.5\\n    secret_pos = \\\"x\\\": 1.5, \\\"y\\\": 11.5\\n    lore_pos = \\\"x\\\": 1.5, \\\"y\\\": 5.5\\n    level_title = \\\"THE ASHEN COURTYARD\\\"\\n    lore = \\\"\\\"\\n    projectiles = []\\n    hazards = []\\n    warnings = []\\n    death_effects = []\\n    remaining = 0\\n    hint = \\\"\\\"\\n    level = 1\\n    level_map = \\\"courtyard\\\"\\n    health = 100\\n    max_health = 100\\n    ammo = 6\\n    score = 0\\n    kills = 0\\n    damage = 3\\n    xp = 0\\n    rpg_level = 1\\n    clock = 0\\n    run_seed = 731\\n    cooldown = 0\\n    flash = 0\\n    use_held = false\\n    spell_held = false\\n    shrine_used = false\\n    notice = \\\"\\\"\\n    notice_ticks = 0\\n    message = \\\"\\\"\\n    player = \\\"x\\\": 1.5, \\\"y\\\": 1.5, \\\"angle\\\": 0\\n    weapon = \\\"sprite\\\": \\\"weapon/sword\\\", \\\"bob\\\": 0\\n    enemies = []\\n    pickups = []\\n    landmarks = []\\n    shrine_pos = \\\"x\\\": 6.5, \\\"y\\\": 1.5\\n    exit_pos = \\\"x\\\": 11.5, \\\"y\\\": 11.5\\nderive:\\n    hud_text from health:\\n        _ then \\\"D\\\" + level + \\\" HP \\\" + health + \\\"/\\\" + max_health + \\\" MP \\\" + ammo + \\\" L\\\" + rpg_level + \\\" XP\\\" + xp + \\\"/3 SH\\\" + legacy.shards + (dodge_cooldown == 0 ? \\\" DODGE OK\\\" : \\\" DODGE \\\" + ceil(dodge_cooldown / 30))\\n\\naction initialize:\\n    hero_class = clamp(legacy.class, 0, 2)\\n    call class_label\\n    call setup_depth\\n    status = \\\"title\\\"\\n    message = \\\"C: CLASS \\\" + class_name + \\\" / R: TRAIN 5 SHARDS\\\"\\n    player = \\\"x\\\": 8.5, \\\"y\\\": 10.5, \\\"angle\\\": 20\\n    weapon = \\\"sprite\\\": \\\"\\\", \\\"bob\\\": 0\\n    call play_score \\\"crypt_title\\\"\\n    call refresh_ui\\n\\naction return_to_title:\\n    level = 1\\n    camp_feedback = \\\"\\\"\\n    call initialize\\n\\naction train:\\n    stop when status == \\\"playing\\\"\\n    if legacy.rank >= 10:\\n        message = \\\"TRAINING COMPLETE - RANK 10\\\"\\n        camp_feedback = message\\n        call refresh_ui\\n        stop\\n    if legacy.shards < 5:\\n        message = \\\"TRAINING NEEDS 5 SHARDS / HAVE \\\" + legacy.shards\\n        camp_feedback = message\\n        call refresh_ui\\n        stop\\n    legacy.shards -= 5\\n    legacy.rank += 1\\n    message = \\\"LEGACY RANK \\\" + legacy.rank + \\\" - NEXT RUN +HP +DAMAGE\\\"\\n    camp_feedback = message\\n    sound.play \\\"blessing\\\"\\n    call refresh_ui\\n\\naction advance:\\n    call start\\n\\naction start:\\n    camp_feedback = \\\"\\\"\\n    legacy.runs += 1\\n    run_seed = random(1, 1000000000)\\n    level = 1\\n    max_health = 100 + legacy.rank * 10\\n    health = max_health\\n    damage = 3 + legacy.rank\\n    armor = 0\\n    spell_power = 3\\n    mana_max = 6\\n    mana_rate = 90\\n    move_speed = 0.075\\n    attack_rate = 15\\n    dodge_rate = 60\\n    relic = \\\"NONE\\\"\\n    route = 0\\n    route_choice = 0\\n    reward_choice = 0\\n    call equip_class\\n    health = max_health\\n    ammo = mana_max\\n    score = 0\\n    kills = 0\\n    xp = 0\\n    rpg_level = 1\\n    clock = 0\\n    status = \\\"playing\\\"\\n    use_held = false\\n    spell_held = false\\n    dodge_held = false\\n    learned_move = false\\n    learned_sword = false\\n    learned_rune = false\\n    learned_dodge = false\\n    call setup_depth\\n    call play_score \\\"crypt_dungeon\\\"\\n\\naction setup_depth:\\n    level_map = \\\"courtyard\\\"\\n    if level == 2:\\n        level_map = \\\"crypt_a\\\"\\n        if route == 1 || random(0, 1, run_seed + level * 101) == 1:\\n            level_map = \\\"crypt_b\\\"\\n    if level == 3:\\n        level_map = \\\"ossuary\\\"\\n    if level == 4:\\n        level_map = \\\"approach\\\"\\n    if level == 5:\\n        level_map = \\\"vault\\\"\\n    player = map_spawn(level_map)\\n    cooldown = 0\\n    flash = 0\\n    dodge_cooldown = 0\\n    dodge_ticks = 0\\n    invulnerable = 0\\n    projectiles = []\\n    warnings = []\\n    death_effects = []\\n    shrine_used = false\\n    chest_opened = false\\n    secret_found = false\\n    lore_read = false\\n    route_choice = 0\\n    notice = \\\"\\\"\\n    notice_ticks = 0\\n    weapon = \\\"sprite\\\": \\\"weapon/sword\\\", \\\"bob\\\": 0, \\\"x\\\": 34, \\\"y\\\": -12\\n    weapon_ticks = 0\\n    weapon_magic = false\\n    landmarks = [\\n        \\\"x\\\": 6.5, \\\"y\\\": 1.5, \\\"model\\\": \\\"world/shrine\\\", \\\"angle\\\": 180, \\\"visible\\\": true,\\n        \\\"x\\\": 11.5, \\\"y\\\": 11.5, \\\"model\\\": \\\"world/stairs\\\", \\\"angle\\\": 0, \\\"scale\\\": 0.7, \\\"visible\\\": true,\\n        \\\"x\\\": 11.5, \\\"y\\\": 1.5, \\\"model\\\": \\\"world/chest\\\", \\\"angle\\\": 180, \\\"visible\\\": true,\\n        \\\"x\\\": 1.5, \\\"y\\\": 11.5, \\\"model\\\": \\\"world/crack\\\", \\\"angle\\\": 270, \\\"visible\\\": true,\\n        \\\"x\\\": 1.5, \\\"y\\\": 5.5, \\\"model\\\": \\\"world/tablet\\\", \\\"angle\\\": 270, \\\"visible\\\": true\\n    ]\\n    if level == 5:\\n        landmarks[1] = \\\"x\\\": 11.5, \\\"y\\\": 11.5, \\\"model\\\": \\\"world/heart\\\", \\\"angle\\\": 225, \\\"visible\\\": true\\n    enemies = []\\n    slots = [\\n        \\\"x\\\": 9.5, \\\"y\\\": 3.5,\\n        \\\"x\\\": 3.5, \\\"y\\\": 7.5,\\n        \\\"x\\\": 9.5, \\\"y\\\": 9.5,\\n        \\\"x\\\": 6.5, \\\"y\\\": 11.5,\\n        \\\"x\\\": 6.5, \\\"y\\\": 5.5,\\n        \\\"x\\\": 3.5, \\\"y\\\": 3.5,\\n        \\\"x\\\": 6.5, \\\"y\\\": 9.5\\n    ]\\n    index = 0\\n    for pos in slots:\\n        if index < level + 2:\\n            kind = \\\"skeleton\\\"\\n            if index % 2 == 1:\\n                kind = \\\"wraith\\\"\\n            enemy_hp = 5 + level * 2\\n            if route == 1:\\n                enemy_hp += 3\\n            if level == 5 && index == 6:\\n                kind = \\\"warden\\\"\\n                enemy_hp = 42\\n            enemy_model = \\\"enemy/\\\" + kind\\n            facing = angle_to(pos, player)\\n            enemies.push(\\n                \\n                    \\\"x\\\": pos.x,\\n                    \\\"y\\\": pos.y,\\n                    \\\"model\\\": enemy_model,\\n                    \\\"angle\\\": facing,\\n                    \\\"kind\\\": kind,\\n                    \\\"hp\\\": enemy_hp,\\n                    \\\"max_hp\\\": enemy_hp,\\n                    \\\"visible\\\": true,\\n                    \\\"cooldown\\\": 30 + index * 12,\\n                    \\\"windup\\\": 0,\\n                    \\\"stagger\\\": 0,\\n                    \\\"phase\\\": 1,\\n                    \\\"scale\\\": 0.8\\n                \\n            )\\n        index += 1\\n    pickups = [\\n        \\\"x\\\": 3.5, \\\"y\\\": 1.5, \\\"model\\\": \\\"loot/shard\\\", \\\"kind\\\": \\\"shard\\\", \\\"visible\\\": true,\\n        \\\"x\\\": 1.5, \\\"y\\\": 9.5, \\\"model\\\": \\\"loot/potion\\\", \\\"kind\\\": \\\"health\\\", \\\"visible\\\": true\\n    ]\\n    supply = random(0, 1, run_seed + level * 401)\\n    if supply == 1:\\n        pickups.push(\\\"x\\\": 11.5, \\\"y\\\": 5.5, \\\"model\\\": \\\"loot/potion\\\", \\\"kind\\\": \\\"health\\\", \\\"visible\\\": true)\\n    if supply == 0:\\n        pickups.push(\\\"x\\\": 11.5, \\\"y\\\": 5.5, \\\"model\\\": \\\"loot/shard\\\", \\\"kind\\\": \\\"shard\\\", \\\"visible\\\": true)\\n    call setup_exploration\\n    remaining = enemies.length\\n    call refresh_ui\\n\\naction attack(magic):\\n    stop when status != \\\"playing\\\"\\n    if cooldown > 0:\\n        notice = \\\"WEAPON RECOVERING - KEEP MOVING\\\"\\n        notice_ticks = 20\\n        call refresh_ui\\n        stop\\n    reach = 1.35\\n    power = damage\\n    arc = 40\\n    if magic == true:\\n        if ammo <= 0:\\n            notice = \\\"NO MANA - USE YOUR SWORD WHILE MANA REGENERATES\\\"\\n            notice_ticks = 60\\n            call refresh_ui\\n            stop\\n        learned_rune = true\\n        ammo -= 1\\n        reach = 9\\n        power = damage + spell_power\\n        arc = 12\\n        sound.play \\\"rune\\\"\\n    if magic == false:\\n        learned_sword = true\\n        sound.play \\\"sword\\\"\\n    cooldown = attack_rate\\n    weapon_ticks = 10\\n    weapon_magic = magic\\n    call animate_weapon\\n    target = -1\\n    nearest = reach\\n    index = 0\\n    for enemy in enemies:\\n        if enemy.visible == true && enemy.hp > 0:\\n            dist = distance(player, enemy)\\n            aim = abs((angle_to(player, enemy) - player.angle + 540) % 360 - 180)\\n            if dist < nearest && aim < arc && sees(player, enemy):\\n                target = index\\n                nearest = dist\\n        index += 1\\n    if target >= 0:\\n        enemies[target].hp -= power\\n        if magic == false:\\n            enemies[target].stagger = 8\\n            enemies[target].windup = 0\\n            enemies[target].cooldown = max(20, enemies[target].cooldown)\\n        notice = \\\"HIT \\\" + power + \\\" / FOE HP \\\" + max(0, enemies[target].hp)\\n        notice_ticks = 24\\n        if enemies[target].hp <= 0:\\n            call enemy_death enemies[target]\\n            enemies[target].visible = false\\n            kills += 1\\n            xp += 1\\n            score += 100 * level\\n            legacy.shards += 1\\n            if route == 1:\\n                legacy.shards += 1\\n            sound.play \\\"shard\\\"\\n            if xp >= 3:\\n                xp = 0\\n                rpg_level += 1\\n                damage += 2\\n                max_health += 10\\n                health = min(max_health, health + 25)\\n                notice = \\\"LEVEL UP! +DAMAGE +HP\\\"\\n                notice_ticks = 90\\n                sound.play \\\"blessing\\\"\\n    if target < 0:\\n        notice = magic == true\\n            ? \\\"RUNE MISSED - AIM THE CROSSHAIR AT A FOE\\\"\\n            : \\\"SWORD MISSED - GET CLOSER TO THE FOE\\\"\\n        notice_ticks = 30\\n    call refresh_ui\\n\\naction tick(input):\\n    stop when status != \\\"playing\\\"\\n    use_pressed = input.use == true && use_held == false\\n    spell_pressed = input.spell == true && spell_held == false\\n    dodge_pressed = input.dodge == true && dodge_held == false\\n    use_held = input.use == true\\n    spell_held = input.spell == true\\n    dodge_held = input.dodge == true\\n    clock += 1\\n    call update_deaths\\n    cooldown = max(0, cooldown - 1)\\n    flash = max(0, flash - 1)\\n    notice_ticks = max(0, notice_ticks - 1)\\n    dodge_cooldown = max(0, dodge_cooldown - 1)\\n    invulnerable = max(0, invulnerable - 1)\\n    weapon_ticks = max(0, weapon_ticks - 1)\\n    call animate_weapon\\n    if clock % mana_rate == 0:\\n        ammo = min(mana_max, ammo + 1)\\n    turn = 0\\n    if input.turn_left == true:\\n        turn -= 4\\n    if input.turn_right == true:\\n        turn += 4\\n    if input.look_x:\\n        turn += input.look_x * 0.15\\n    player.angle = ((player.angle + turn) % 360 + 360) % 360\\n    fwd = 0\\n    strafe = 0\\n    if input.forward == true:\\n        fwd += move_speed\\n    if input.back == true:\\n        fwd -= move_speed\\n    if input.strafe_left == true:\\n        strafe -= move_speed\\n    if input.strafe_right == true:\\n        strafe += move_speed\\n    if input.move_y:\\n        fwd += clamp(input.move_y, -1, 1) * move_speed\\n    if input.move_x:\\n        strafe += clamp(input.move_x, -1, 1) * move_speed\\n    fwd = clamp(fwd, -move_speed, move_speed)\\n    strafe = clamp(strafe, -move_speed, move_speed)\\n    length = sqrt(fwd * fwd + strafe * strafe)\\n    if length > move_speed:\\n        fwd = fwd / length * move_speed\\n        strafe = strafe / length * move_speed\\n    dx = cos(player.angle) * fwd - sin(player.angle) * strafe\\n    dy = sin(player.angle) * fwd + cos(player.angle) * strafe\\n    if dodge_pressed && dodge_cooldown == 0:\\n        learned_dodge = true\\n        dodge_cooldown = dodge_rate\\n        dodge_ticks = 8\\n        invulnerable = 8\\n        dodge_x = -cos(player.angle) * 0.18\\n        dodge_y = -sin(player.angle) * 0.18\\n        if length > 0:\\n            dodge_x = dx / sqrt(dx * dx + dy * dy) * 0.18\\n            dodge_y = dy / sqrt(dx * dx + dy * dy) * 0.18\\n        sound.play \\\"dodge\\\"\\n    if dodge_ticks > 0:\\n        dx = dodge_x\\n        dy = dodge_y\\n        dodge_ticks -= 1\\n    moved = slide(player.x, player.y, dx, dy, 0.25)\\n    player.x = moved.x\\n    player.y = moved.y\\n    if fwd != 0 || strafe != 0:\\n        learned_move = true\\n        weapon.bob += 0.25\\n    if fwd == 0 && strafe == 0:\\n        weapon.bob = 0\\n    if spell_pressed:\\n        call attack true\\n    if input.fire == true:\\n        call attack false\\n    for item in pickups:\\n        if item.kind == \\\"shard\\\":\\n            item.angle = clock * 3\\n            item.z = 0.08 + sin(clock * 6) * 0.04\\n        if item.visible == true && distance(player, item) < 0.55:\\n            if item.kind == \\\"shard\\\":\\n                legacy.shards += 2\\n                item.visible = false\\n                sound.play \\\"shard\\\"\\n            if item.kind == \\\"health\\\" && health < max_health:\\n                health = min(max_health, health + 35)\\n                item.visible = false\\n                sound.play \\\"blessing\\\"\\n    call update_combat\\n    call update_hazards\\n    if health <= 0:\\n        status = \\\"gameover\\\"\\n        call play_score \\\"crypt_title\\\"\\n        message = \\\"SHARDS KEPT \\\" + legacy.shards + \\\" / R: TRAIN AT CAMP\\\"\\n        call refresh_ui\\n        stop\\n    message = level_title + \\\" / \\\" + class_name + \\\" / \\\" + relic + \\\" / FOES \\\" + remaining + hint\\n    call interact_exploration use_pressed\\n    if distance(player, exit_pos) < 0.8:\\n        message = \\\"STAIRS SEALED - DEFEAT ALL FOES\\\"\\n        if remaining == 0:\\n            message = \\\"E: SANCTUARY +25 HP / C: CHANGE ROUTE\\\"\\n            if route_choice == 1:\\n                message = \\\"E: CURSED +FOE HP +SHARDS / C: ROUTE\\\"\\n            if level == 5:\\n                message = \\\"E: CLAIM THE RUNE HEART\\\"\\n            if use_pressed:\\n                call use_exit\\n                stop\\n    if notice_ticks > 0:\\n        message = notice\\n    call refresh_ui\\n\\naction use_exit:\\n    stop when status != \\\"playing\\\"\\n    stop when distance(player, exit_pos) >= 0.8 || remaining > 0\\n    if level == 5:\\n        status = \\\"won\\\"\\n        call play_score \\\"crypt_victory\\\"\\n        legacy.wins += 1\\n        legacy.shards += 5\\n        message = \\\"HEART CLAIMED! +5 SHARDS / R: TRAIN\\\"\\n        sound.play \\\"blessing\\\"\\n        call refresh_ui\\n        stop\\n    level += 1\\n    route = route_choice\\n    if route == 0:\\n        health = min(max_health, health + 25)\\n    ammo = mana_max\\n    call setup_depth\\n    if level == 5:\\n        call play_score \\\"crypt_warden\\\"\\n\",\"path\":\"logic.rune\"},{\"code\":\"# All layouts are authored and connected. Depth two has two crypt variants.\\n@Map/courtyard\\nspawn = \\\"x\\\":1.5,\\\"y\\\":1.5,\\\"angle\\\":0\\nfloor = stone/moss\\nsky = \\\"seed\\\":731,\\\"zenith\\\":\\\"#202c55\\\",\\\"horizon\\\":\\\"#bd8b83\\\",\\\"cloud\\\":\\\"#c0bdcf\\\",\\\"speed\\\":0.35\\nlegend = \\n    \\\"#\\\": \\\"wall\\\":\\\"stone/moss_wall\\\",\\n    \\\".\\\": ,\\n    \\\"P\\\": \\\"wall\\\":\\\"stone/pillar\\\",\\n    \\\"X\\\": \\\"wall\\\":\\\"stone/cracked\\\"\\n\\ngrid:\\n    \\\"#############\\\"\\n    \\\"#...........#\\\"\\n    \\\"#..P.....P..#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#....#X#....#\\\"\\n    \\\"#....X.X....#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#....X.X....#\\\"\\n    \\\"#....#X#....#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#..P.....P..#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#############\\\"\\n\\n@Map/crypt_a\\nceiling_height = 1.5\\nspawn = \\\"x\\\":1.5,\\\"y\\\":1.5,\\\"angle\\\":0\\nfloor = stone/floor\\nceiling = stone/ceiling\\nlegend = \\\"#\\\":\\\"wall\\\":\\\"stone/wall\\\",\\\"P\\\":\\\"wall\\\":\\\"stone/pillar\\\",\\\"X\\\":\\\"wall\\\":\\\"stone/cracked\\\",\\\".\\\":\\ngrid:\\n    \\\"#############\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#X#...#X#.#\\\"\\n    \\\"#.#.......#.#\\\"\\n    \\\"#.#.P...P.#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#....#X#....#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#.P...P.#.#\\\"\\n    \\\"#.#.......#.#\\\"\\n    \\\"#.#X#...#X#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#############\\\"\\n\\n@Map/crypt_b\\nceiling_height = 1.5\\nspawn = \\\"x\\\":1.5,\\\"y\\\":1.5,\\\"angle\\\":90\\nfloor = stone/moss\\nceiling = stone/ceiling\\nlegend = \\n    \\\"#\\\": \\\"wall\\\":\\\"stone/cracked\\\",\\n    \\\".\\\": ,\\n    \\\"M\\\": \\\"wall\\\":\\\"stone/moss_wall\\\",\\n    \\\"P\\\": \\\"wall\\\":\\\"stone/pillar\\\"\\n\\ngrid:\\n    \\\"#############\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.###...###.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#...M...M...#\\\"\\n    \\\"#...M...M...#\\\"\\n    \\\"#.P.#...#.P.#\\\"\\n    \\\"#...M...M...#\\\"\\n    \\\"#...#...#...#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.###...###.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#############\\\"\\n\\n@Map/vault\\nceiling_height = 3\\nspawn = \\\"x\\\":1.5,\\\"y\\\":1.5,\\\"angle\\\":0\\nfloor = rune/floor\\nceiling = rune/ceiling\\nlegend = \\\"#\\\":\\\"wall\\\":\\\"rune/wall\\\",\\\"P\\\":\\\"wall\\\":\\\"stone/pillar\\\",\\\"S\\\":\\\"wall\\\":\\\"rune/seal\\\",\\\".\\\":\\ngrid:\\n    \\\"##S###S###S##\\\"\\n    \\\"#...........#\\\"\\n    \\\"#..P.....P..#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.P.......P.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#....P.P....#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.P.......P.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#..P.....P..#\\\"\\n    \\\"#...........#\\\"\\n    \\\"##S###S###S##\\\"\\n\\n@Map/ossuary\\nceiling_height = 2\\nspawn = \\\"x\\\":1.5,\\\"y\\\":1.5,\\\"angle\\\":90\\nfloor = stone/moss\\nceiling = rune/ceiling\\nlegend = \\n    \\\"#\\\": \\\"wall\\\":\\\"stone/ossuary\\\",\\n    \\\".\\\": ,\\n    \\\"P\\\": \\\"wall\\\":\\\"stone/pillar\\\",\\n    \\\"X\\\": \\\"wall\\\":\\\"stone/cracked\\\"\\n\\ngrid:\\n    \\\"#############\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.PP...PP...#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#X.....X#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.P..P.P..P.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#X.....X#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#...PP...PP.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#############\\\"\\n\\n@Map/approach\\nceiling_height = 2.5\\nspawn = \\\"x\\\":1.5,\\\"y\\\":1.5,\\\"angle\\\":0\\nfloor = rune/floor\\nceiling = stone/ceiling\\nlegend = \\n    \\\"#\\\": \\\"wall\\\":\\\"rune/wall\\\",\\n    \\\".\\\": ,\\n    \\\"P\\\": \\\"wall\\\":\\\"stone/pillar\\\",\\n    \\\"S\\\": \\\"wall\\\":\\\"rune/seal\\\",\\n    \\\"X\\\": \\\"wall\\\":\\\"stone/cracked\\\"\\n\\ngrid:\\n    \\\"#############\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#S#.X.#S#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#.#...#.#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#.S.X.S.#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#.#...#.#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#.#S#.X.#S#.#\\\"\\n    \\\"#...........#\\\"\\n    \\\"#############\\\"\\n\",\"path\":\"maps.rune\"},{\"code\":\"# Coordinates are [x, y, z]; z points up. Four solid steps rise along local +y.\\n# One unit is a quarter tile; the footprint is centered on the instance.\\n@Model/world/stairs\\npalette = crypt\\nunit = 0.25\\nblocks:\\n    \\\"from\\\":[-2,-2,0],\\\"size\\\":[4,1,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-2,-1,0],\\\"size\\\":[4,1,2],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-2,0,0],\\\"size\\\":[4,1,3],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-2,1,0],\\\"size\\\":[4,1,4],\\\"color\\\":\\\"l\\\"\\n\\n# Creatures face local +x. Feet rest on z=0; combat rotates them toward the player.\\n@Model/enemy/skeleton\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-2,-3,0],\\\"size\\\":[5,2,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-2,1,0],\\\"size\\\":[5,2,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-1,-3,1],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,1,1],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-3,6],\\\"size\\\":[2,6,2],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-1,-1,8],\\\"size\\\":[2,2,4],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-3,8],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-3,10],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-2,-4,12],\\\"size\\\":[4,8,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-5,8],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,3,8],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-2,-3,13],\\\"size\\\":[5,6,4],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-2,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[3,1,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[3,-2,13],\\\"size\\\":[1,4,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[0,-6,9],\\\"size\\\":[3,4,1],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[1,-5,10],\\\"size\\\":[1,1,6],\\\"color\\\":\\\"c\\\"\\n\\n@Model/enemy/skeleton_warn\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-2,-3,0],\\\"size\\\":[5,2,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-2,1,0],\\\"size\\\":[5,2,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-1,-3,1],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,1,1],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,-3,6],\\\"size\\\":[2,6,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-1,-1,8],\\\"size\\\":[2,2,4],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,-3,8],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,-3,10],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,-4,12],\\\"size\\\":[4,8,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,-5,8],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,3,8],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,-3,13],\\\"size\\\":[5,6,4],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[3,-2,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[3,1,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[3,-2,13],\\\"size\\\":[1,4,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[0,-6,12],\\\"size\\\":[3,4,1],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[1,-5,13],\\\"size\\\":[1,1,6],\\\"color\\\":\\\"y\\\"\\n\\n@Model/enemy/wraith\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-3,-4,2],\\\"size\\\":[5,8,2],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[-3,-3,4],\\\"size\\\":[5,6,6],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[-2,-4,10],\\\"size\\\":[5,8,3],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[-2,-3,13],\\\"size\\\":[5,6,4],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[3,-2,13],\\\"size\\\":[1,4,3],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-2,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[4,1,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-1,-6,8],\\\"size\\\":[3,2,5],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[-1,4,8],\\\"size\\\":[3,2,5],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[2,-6,8],\\\"size\\\":[3,2,2],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[2,4,8],\\\"size\\\":[3,2,2],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-2,-3,0],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-2,2,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"c\\\"\\n\\n@Model/enemy/wraith_warn\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-3,-4,2],\\\"size\\\":[5,8,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-3,-3,4],\\\"size\\\":[5,6,6],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-2,-4,10],\\\"size\\\":[5,8,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,-3,13],\\\"size\\\":[5,6,4],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[3,-2,13],\\\"size\\\":[1,4,3],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-2,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[4,1,15],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,-6,10],\\\"size\\\":[3,2,5],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,4,10],\\\"size\\\":[3,2,5],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[2,-6,12],\\\"size\\\":[3,2,2],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[2,4,12],\\\"size\\\":[3,2,2],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,-3,0],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,2,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"y\\\"\\n\\n@Model/enemy/warden\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-3,-4,0],\\\"size\\\":[7,3,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,1,0],\\\"size\\\":[7,3,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-2,-4,2],\\\"size\\\":[4,3,5],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-2,1,2],\\\"size\\\":[4,3,5],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-3,-4,7],\\\"size\\\":[6,8,7],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[3,-3,8],\\\"size\\\":[1,6,5],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-7,12],\\\"size\\\":[6,3,3],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-3,4,12],\\\"size\\\":[6,3,3],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-2,-7,7],\\\"size\\\":[4,2,5],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-2,5,7],\\\"size\\\":[4,2,5],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,-3,14],\\\"size\\\":[6,6,5],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[3,-2,16],\\\"size\\\":[1,4,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-2,-4,18],\\\"size\\\":[2,2,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,2,18],\\\"size\\\":[2,2,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-4,-3,5],\\\"size\\\":[1,6,11],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[1,-9,9],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[1,-7,10],\\\"size\\\":[2,2,10],\\\"color\\\":\\\"c\\\"\\n\\n@Model/enemy/warden_warn\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-3,-4,0],\\\"size\\\":[7,3,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,1,0],\\\"size\\\":[7,3,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-2,-4,2],\\\"size\\\":[4,3,5],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-2,1,2],\\\"size\\\":[4,3,5],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-3,-4,7],\\\"size\\\":[6,8,7],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[3,-3,8],\\\"size\\\":[1,6,5],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-7,12],\\\"size\\\":[6,3,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-3,4,12],\\\"size\\\":[6,3,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,-7,7],\\\"size\\\":[4,2,5],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-2,5,7],\\\"size\\\":[4,2,5],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-3,-3,14],\\\"size\\\":[6,6,5],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[3,-2,16],\\\"size\\\":[1,4,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-2,-4,18],\\\"size\\\":[2,2,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-2,2,18],\\\"size\\\":[2,2,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-4,-3,5],\\\"size\\\":[1,6,11],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[1,-9,12],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[1,-7,13],\\\"size\\\":[2,2,10],\\\"color\\\":\\\"y\\\"\\n\\n@Model/enemy/hit\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-1,-4,0],\\\"size\\\":[2,8,2],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-1,-1,-3],\\\"size\\\":[2,2,8],\\\"color\\\":\\\"a\\\"\\n\\n@Model/enemy/bolt\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-2,-1,-1],\\\"size\\\":[4,2,2],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-1,-2,-1],\\\"size\\\":[2,4,2],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[-1,-1,-2],\\\"size\\\":[2,2,4],\\\"color\\\":\\\"w\\\"\\n\\n@Model/loot/shard\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-1,-1,0],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-2,-2,2],\\\"size\\\":[4,4,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-1,-1,5],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"w\\\"\\n\\n@Model/loot/potion\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-2,-2,0],\\\"size\\\":[4,4,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,-3,1],\\\"size\\\":[6,6,4],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-3,5],\\\"size\\\":[6,6,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-1,-1,6],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-1,-1,8],\\\"size\\\":[2,2,1],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[3,-1,2],\\\"size\\\":[1,2,2],\\\"color\\\":\\\"w\\\"\\n\\n@Model/world/shrine\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,10,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,-3,2],\\\"size\\\":[6,6,7],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-5,-5,9],\\\"size\\\":[10,10,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-2,-2,11],\\\"size\\\":[4,4,3],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-1,-1,14],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"y\\\"\\n\\n@Model/world/shrine_spent\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,10,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,-3,2],\\\"size\\\":[6,6,7],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-5,-5,9],\\\"size\\\":[10,10,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-2,-2,11],\\\"size\\\":[4,4,2],\\\"color\\\":\\\"d\\\"\\n\\n@Model/world/chest\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-4,-5,0],\\\"size\\\":[8,10,5],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-4,-5,5],\\\"size\\\":[8,10,2],\\\"color\\\":\\\"m\\\"\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[1,10,7],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[4,-5,0],\\\"size\\\":[1,10,7],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-4,-4,7],\\\"size\\\":[8,2,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-4,2,7],\\\"size\\\":[8,2,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[4,-1,3],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"y\\\"\\n\\n@Model/world/chest_open\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-4,-5,0],\\\"size\\\":[8,10,1],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-4,-5,1],\\\"size\\\":[8,1,4],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-4,4,1],\\\"size\\\":[8,1,4],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[3,-5,1],\\\"size\\\":[1,10,4],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[1,10,10],\\\"color\\\":\\\"m\\\"\\n    \\\"from\\\":[-5,-5,8],\\\"size\\\":[1,10,2],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-3,-4,1],\\\"size\\\":[6,8,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-1,3],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"y\\\"\\n\\n@Model/world/crack\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-2,-4,0],\\\"size\\\":[4,8,11],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[2,-2,1],\\\"size\\\":[1,1,4],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[2,-1,4],\\\"size\\\":[1,1,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[2,0,7],\\\"size\\\":[1,1,3],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[2,2,2],\\\"size\\\":[1,1,2],\\\"color\\\":\\\"a\\\"\\n\\n@Model/world/tablet\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-3,-5,0],\\\"size\\\":[6,10,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-1,-4,2],\\\"size\\\":[2,8,10],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[1,-3,8],\\\"size\\\":[1,6,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[1,-3,6],\\\"size\\\":[1,4,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[1,-3,4],\\\"size\\\":[1,5,1],\\\"color\\\":\\\"w\\\"\\n\\n@Model/world/heart\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,10,2],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,-3,2],\\\"size\\\":[6,6,4],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-2,-2,7],\\\"size\\\":[4,4,3],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-2,-3,10],\\\"size\\\":[4,6,2],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-1,-2,12],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-1,1,12],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[2,-1,9],\\\"size\\\":[1,2,2],\\\"color\\\":\\\"y\\\"\\n\\n@Model/world/warning\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,1,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-5,4,0],\\\"size\\\":[10,1,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-5,-4,0],\\\"size\\\":[1,8,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[4,-4,0],\\\"size\\\":[1,8,1],\\\"color\\\":\\\"y\\\"\\n\\n@Model/world/trap\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,10,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-3,-3,1],\\\"size\\\":[2,2,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[1,-3,1],\\\"size\\\":[2,2,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-3,1,1],\\\"size\\\":[2,2,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[1,1,1],\\\"size\\\":[2,2,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/world/trap_warn\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,10,1],\\\"color\\\":\\\"y\\\"\\n    \\\"from\\\":[-3,-3,1],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[1,-3,1],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[-3,1,1],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"a\\\"\\n    \\\"from\\\":[1,1,1],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"a\\\"\\n\\n@Model/world/trap_active\\npalette = crypt\\nunit = 0.0625\\nblocks:\\n    \\\"from\\\":[-5,-5,0],\\\"size\\\":[10,10,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-3,1],\\\"size\\\":[2,2,6],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[1,-3,1],\\\"size\\\":[2,2,6],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,1,1],\\\"size\\\":[2,2,6],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[1,1,1],\\\"size\\\":[2,2,6],\\\"color\\\":\\\"r\\\"\\n\",\"path\":\"models.rune\"},{\"code\":\"@Page/crypt_cabinet\\ntitle = Rune Crypt - The crypt remembers.\\nlogic = crypt_cabinet\\nstyle = crypt_cabinet\\nview:\\n    main .cabinet:\\n        header:\\n            h1 \\\"RUNE CRYPT\\\"\\n            p \\\"A FIVE-DEPTH DUNGEON ADVENTURE\\\"\\n        p .intro \\\"Choose a class. Clear each depth. Claim the Rune Heart. Shards survive every run.\\\"\\n        p .music-note \\\"Original chiptune soundtrack. Select a class to hear the title theme; Sound / M mutes music and effects.\\\"\\n        div .toolbar:\\n            button .primary data-pixel-start=true data-pixel-confirm=\\\"End this run and start over? Your shards are kept, but run upgrades reset.\\\" \\\"Begin a new run\\\"\\n            button data-pixel-pause=true \\\"Pause / P\\\"\\n            button data-pixel-fullscreen=true \\\"Fullscreen\\\"\\n            button data-pixel-mute=true \\\"Sound / M\\\"\\n        div .game-info data-pixel-hidden=resources_hidden:\\n            p data-pixel-text=ui.objective \\\"Your objective\\\"\\n            p data-pixel-text=ui_resources \\\"Your resources\\\"\\n        div .game-surface:\\n            canvas data-rune-pixel-3d=true tabindex=0 aria-label=\\\"Rune Crypt. C chooses class at camp, Enter begins. WASD move, mouse or arrows look, Space sword, Q rune, Shift dodge, E interact, C cycle reward or exit route, R train at camp.\\\"\\n            button .fullscreen-exit .fullscreen-exit-hud data-pixel-hidden=camp_locked data-pixel-fullscreen=true \\\"Exit fullscreen\\\"\\n            div .pause-menu data-pixel-paused=true hidden=true role=group aria-label=\\\"Pause menu\\\":\\n                h2 \\\"PAUSED\\\"\\n                p data-pixel-text=ui.objective \\\"Depth status\\\"\\n                p data-pixel-text=ui_resources \\\"Health, mana and dodge\\\"\\n                p data-pixel-text=ui_run_status \\\"Level and defeated foes\\\"\\n                p data-pixel-text=ui_summary \\\"Run status\\\"\\n                div .pause-actions:\\n                    button data-pixel-pause=true \\\"Resume / P\\\"\\n                    button data-pixel-restart=true \\\"Return to title / T\\\"\\n                    button .fullscreen-exit data-pixel-fullscreen=true \\\"Exit fullscreen\\\"\\n                p \\\"Returning to title ends this run. Saved shards and training are kept.\\\"\\n        p data-pixel-status=true role=status aria-live=polite \\\"Enter the crypt.\\\"\\n        p .summary data-pixel-text=ui_summary \\\"Your adventurer\\\"\\n        div .choices role=group aria-label=\\\"Class, upgrade or route selection\\\" data-pixel-hidden=choice_locked:\\n            button data-pixel-action=select_choice data-pixel-args=\\\"[0]\\\" data-pixel-text=ui_choice_one data-pixel-disabled=choice_locked data-pixel-selected=selected_one \\\"Knight - recommended\\\"\\n            button data-pixel-action=select_choice data-pixel-args=\\\"[1]\\\" data-pixel-text=ui_choice_two data-pixel-disabled=choice_locked data-pixel-selected=selected_two \\\"Arcanist\\\"\\n            button data-pixel-action=select_choice data-pixel-args=\\\"[2]\\\" data-pixel-text=ui_choice_three data-pixel-disabled=third_choice_locked data-pixel-selected=selected_three \\\"Scout\\\"\\n        div .toolbar:\\n            button data-pixel-action=confirm_choice data-pixel-disabled=confirm_locked \\\"Confirm choice / E\\\"\\n            button data-pixel-action=train data-pixel-disabled=train_locked \\\"Train: 5 shards / R\\\"\\n        div .quick-start:\\n            section:\\n                h2 \\\"1. MOVE AND FIGHT\\\"\\n                p \\\"WASD or left stick moves. Mouse or arrows aim. Click / Space swings up close. Q casts a ranged rune.\\\"\\n            section:\\n                h2 \\\"2. WATCH AND DODGE\\\"\\n                p \\\"Yellow enemies warn before attacking. Shift / DODGE evades in your movement direction. Red traps hurt.\\\"\\n            section:\\n                h2 \\\"3. INTERACT AND DESCEND\\\"\\n                p \\\"E / USE interacts nearby. Choose visible rewards with 1 / 2 / 3, C, or the buttons above. Then confirm with E.\\\"\\n        details:\\n            summary \\\"Classes, upgrades and what survives a run\\\"\\n            p \\\"Knight is the safest first class: armor reduces damage. Arcanist trades health for magic. Scout moves and dodges faster.\\\"\\n            p \\\"Shrines give a free run upgrade. Chests replace your single relic. Sanctuary heals before the next depth; Cursed offers tougher foes and more shards.\\\"\\n            p \\\"Training costs 5 saved shards and adds permanent health and sword damage. Health, levels, blessings and relics reset on a new run. Class, training and shards are saved.\\\"\\n            p \\\"Search gold-flecked cracks for bonus caches. Read tablets for clues. All foes must be defeated before the stairs unlock.\\\"\\n\\n@Logic/crypt_cabinet\\nstate:\\n    label = \\\"Rune Crypt\\\"\\n\\n@Style/crypt_cabinet\\nrules:\\n    :root:\\n        color-scheme = dark\\n    *:\\n        box-sizing = border-box\\n    body:\\n        margin = 0\\n        background = #10121c\\n        color = #d7ceb4\\n        font-family = ui-monospace, SFMono-Regular, Consolas, monospace\\n    .cabinet:\\n        max-width = 1080px\\n        margin = auto\\n        padding = 16px\\n    header:\\n        display = flex\\n        align-items = center\\n        justify-content = space-between\\n        flex-wrap = wrap\\n        gap = 12px\\n    h1, h2:\\n        color = #f2d58a\\n    h1:\\n        letter-spacing = 3px\\n        font-size = 28px\\n    h2:\\n        font-size = 14px\\n    p:\\n        font-size = 14px\\n        line-height = 1.7\\n        color = #a0b6c7\\n    .game-surface:\\n        display = flex\\n        justify-content = center\\n        background = #060709\\n        border = 2px solid #786b75\\n        position = relative\\n        margin-top = 12px\\n    .fullscreen-exit:\\n        display = none\\n    .game-surface:fullscreen .fullscreen-exit, .game-surface.rune-pixel3d-expanded .fullscreen-exit:\\n        display = inline-block\\n    .fullscreen-exit-hud:\\n        position = absolute\\n        top = max(8px, env(safe-area-inset-top))\\n        left = max(8px, env(safe-area-inset-left))\\n        z-index = 9\\n        min-height = 44px\\n    .fullscreen-exit-hud[hidden]:\\n        display = none !important\\n    .game-info:\\n        background = #172133\\n        padding = 4px 12px\\n        margin-top = 12px\\n    .game-info p:\\n        color = #f2d58a\\n    .choices[hidden], .game-info[hidden]:\\n        display = none\\n    .pause-menu[hidden]:\\n        display = none\\n    .pause-menu:\\n        position = absolute\\n        z-index = 7\\n        inset = 0\\n        background = #10121c\\n        padding = 16px\\n        border = 2px solid #f2d58a\\n        text-align = center\\n        display = flex\\n        flex-direction = column\\n        justify-content = safe center\\n        overflow = auto\\n        gap = 8px\\n    .pause-menu p:\\n        margin = 4px 0\\n    .pause-menu h2:\\n        margin = 0\\n        font-size = 24px\\n    .pause-actions:\\n        display = flex\\n        flex-wrap = wrap\\n        justify-content = center\\n        gap = 8px\\n    .game-surface:has(.pause-menu:not([hidden])):\\n        min-height = 520px\\n    .game-surface:fullscreen:has(.pause-menu:not([hidden])):\\n        min-height = 0\\n    canvas:\\n        display = block\\n        width = 100%\\n        max-width = none\\n        height = auto\\n        aspect-ratio = 8 / 5\\n        image-rendering = pixelated\\n        touch-action = none\\n        cursor = crosshair\\n    canvas:focus-visible, button:focus-visible:\\n        outline = 3px solid #f2d58a\\n        outline-offset = 2px\\n    .game-surface:fullscreen:\\n        border = 0\\n        align-items = center\\n    .game-surface:fullscreen canvas:\\n        width = min(100vw, 160vh)\\n        max-width = none\\n        max-height = 100vh\\n    .toolbar:\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 8px\\n        margin-top = 12px\\n    .choices, .quick-start:\\n        display = grid\\n        grid-template-columns = repeat(auto-fit, minmax(min(100%, 240px), 1fr))\\n        gap = 10px\\n        margin-top = 12px\\n    .choices button:\\n        text-align = left\\n        padding = 14px\\n        min-height = 64px\\n        line-height = 1.5\\n    button[aria-pressed=true]:\\n        background = #30445c\\n        border = 2px solid #f2d58a\\n    button:disabled:\\n        opacity = 0.55\\n        cursor = not-allowed\\n    button.primary:\\n        background = #345e49\\n        color = #ffffff\\n    .intro:\\n        font-size = 14px\\n    .summary:\\n        padding = 10px\\n        background = #172133\\n        color = #d7ceb4\\n    button:\\n        font = inherit\\n        font-size = 14px\\n        cursor = pointer\\n        min-height = 44px\\n        padding = 10px 14px\\n        color = #f2d58a\\n        background = #302c3c\\n        border = 1px solid #786b75\\n        border-radius = 4px\\n    button:hover:\\n        background = #514958\\n    section:\\n        border-top = 1px solid #514958\\n        margin-top = 20px\\n    details:\\n        margin-top = 18px\\n        padding = 14px\\n        border = 1px solid #514958\\n    summary:\\n        cursor = pointer\\n        font-size = 14px\\n        min-height = 32px\\nresponsive:\\n    (pointer: coarse) and (max-width: 480px):\\n        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])):\\n            padding-bottom = 196px\\n        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch:\\n            top = calc(100% - 196px) !important\\n            height = 196px !important\\n        .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch .touch-build, .game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch .touch-pause:\\n            top = 8px !important\\n\",\"path\":\"shell.rune\"},{\"code\":\"@Logic/crypt\\nstate:\\n    music_track = \\\"\\\"\\n\\naction play_score(track):\\n    music.stop\\n    music_track = track\\n    music.play track\\n\\n# Original minor-key title melody, with a gentle pulse beneath the class menu.\\n@Music/crypt_title\\ntype = 8bit\\ntempo = 84\\ntime_signature = 4/4\\nbars = 4\\nloop = true\\nvolume = 0.07\\nlead:\\n    A4:4 E5:8 D5:8 C5:4 B4:4 |\\n    G4:4 B4:8 D5:8 E5:4 D5:4 |\\n    F4:4 A4:8 C5:8 E5:4 C5:4 |\\n    E4:4 G#4:4 B4:4 A4:4\\nbass:\\n    A2:2 E3:2 |\\n    G2:2 D3:2 |\\n    F2:2 C3:2 |\\n    E2:2 A2:2\\ndrums:\\n    kick:4 -:4 hihat:4 -:4 |\\n    kick:4 -:4 hihat:4 -:4 |\\n    kick:4 -:4 hihat:4 -:4 |\\n    kick:4 hihat:4 -:4 -:4\\n\\n@Music/crypt_dungeon\\ntype = 8bit\\ntempo = 104\\ntime_signature = 4/4\\nbars = 4\\nloop = true\\nvolume = 0.065\\nlead:\\n    A3:8 E4:8 -:8 C4:8 B3:4 E4:4 |\\n    G3:8 D4:8 -:8 B3:8 A3:4 D4:4 |\\n    F3:8 C4:8 -:8 A3:8 G3:4 C4:4 |\\n    E3:8 B3:8 G#3:8 B3:8 A3:4 -:4\\nbass:\\n    A2:4 -:4 E2:4 A2:4 |\\n    G2:4 -:4 D2:4 G2:4 |\\n    F2:4 -:4 C2:4 F2:4 |\\n    E2:4 B1:4 E2:4 -:4\\ndrums:\\n    kick:4 hihat:4 snare:4 hihat:4 |\\n    kick:4 hihat:4 snare:4 -:4 |\\n    kick:4 hihat:4 snare:4 hihat:4 |\\n    kick:4 hihat:8 hihat:8 snare:4 -:4\\n\\n@Music/crypt_warden\\ntype = 8bit\\ntempo = 132\\ntime_signature = 4/4\\nbars = 4\\nloop = true\\nvolume = 0.075\\nlead:\\n    A4:8 E4:8 A4:8 Bb4:8 E5:4 C5:4 |\\n    G4:8 D4:8 G4:8 Ab4:8 D5:4 B4:4 |\\n    F4:8 C4:8 F4:8 G4:8 C5:4 A4:4 |\\n    E4:8 B4:8 G#4:8 E5:8 B4:4 A4:4\\nbass:\\n    A2:8 A2:8 E2:4 A2:8 A2:8 E2:4 |\\n    G2:8 G2:8 D2:4 G2:8 G2:8 D2:4 |\\n    F2:8 F2:8 C2:4 F2:8 F2:8 C2:4 |\\n    E2:8 E2:8 B1:4 E2:8 G#2:8 A2:4\\ndrums:\\n    [kick,hihat]:4 [snare,hihat]:4 kick:8 hihat:8 [snare,hihat]:4 |\\n    [kick,hihat]:4 [snare,hihat]:4 kick:8 kick:8 snare:4 |\\n    [kick,hihat]:4 [snare,hihat]:4 kick:8 hihat:8 [snare,hihat]:4 |\\n    kick:4 snare:4 kick:8 snare:8 snare:8 hihat:8\\n\\n@Music/crypt_victory\\ntype = 8bit\\ntempo = 100\\ntime_signature = 4/4\\nbars = 4\\nloop = false\\nvolume = 0.08\\nlead:\\n    C5:4 E5:4 G5:4 E5:4 |\\n    F5:4 A5:4 G5:2 |\\n    E5:8 G5:8 C6:4 B5:4 G5:4 |\\n    C6:2 -:2\\nbass:\\n    C3:2 G3:2 |\\n    F3:2 C3:2 |\\n    G2:2 G3:2 |\\n    C3:2 -:2\\ndrums:\\n    kick:4 hihat:4 snare:4 -:4 |\\n    kick:4 hihat:4 snare:4 -:4 |\\n    kick:4 snare:4 hihat:4 snare:4 |\\n    kick:2 -:2\\n\\n@Sound/sword\\nwave = noise\\nfilter = lowpass 1600 -> 120\\nduration = 120ms\\nvolume = 0.2\\n\\n@Sound/rune\\nwave = triangle\\nsequence = E5:50ms, B5:50ms, E6:80ms\\nvolume = 0.2\\n\\n@Sound/shard\\nwave = sine\\nsequence = A5:50ms, E6:70ms\\nvolume = 0.15\\n\\n@Sound/warning\\nwave = square\\nsequence = D4:60ms, A4:100ms\\nvolume = 0.1\\n\\n@Sound/dodge\\nwave = noise\\nfilter = lowpass 900 -> 100\\nduration = 100ms\\nvolume = 0.1\\n\\n@Sound/secret\\nwave = triangle\\nsequence = C5:70ms, G5:70ms, C6:160ms\\nvolume = 0.15\\n\\n@Sound/blessing\\nwave = triangle\\nsequence = C5:80ms, E5:80ms, G5:140ms\\nvolume = 0.15\\n\\n@Sound/hurt\\nwave = sawtooth\\nsequence = A2:60ms, E2:60ms\\nvolume = 0.15\\n\",\"path\":\"sound.rune\"},{\"code\":\"@Logic/crypt\\nstate:\\n    ui = \\\"meters\\\": [], \\\"objective\\\": \\\"\\\", \\\"detail\\\": \\\"\\\", \\\"prompt\\\": \\\"\\\", \\\"notice\\\": \\\"\\\", \\\"panel\\\": null\\n    pause_ui = \\n        \\\"meters\\\": [],\\n        \\\"objective\\\": \\\"\\\",\\n        \\\"detail\\\": \\\"\\\",\\n        \\\"prompt\\\": \\\"\\\",\\n        \\\"notice\\\": \\\"\\\",\\n        \\\"panel\\\": null\\n    \\n    camp_locked = false\\n    choice_locked = true\\n    confirm_locked = true\\n    train_locked = true\\n    ui_summary = \\\"\\\"\\n    ui_resources = \\\"\\\"\\n    ui_run_status = \\\"\\\"\\n    resources_hidden = true\\n    ui_choice_one = \\\"\\\"\\n    ui_choice_two = \\\"\\\"\\n    ui_choice_three = \\\"\\\"\\n    third_choice_locked = true\\n    selected_one = false\\n    selected_two = false\\n    selected_three = false\\n    learned_move = false\\n    learned_sword = false\\n    learned_rune = false\\n    learned_dodge = false\\n    context = \\\"\\\"\\n    camp_feedback = \\\"\\\"\\n\\naction select_class(index):\\n    stop when status == \\\"playing\\\"\\n    stop when index < 0 || index > 2\\n    hero_class = index\\n    legacy.class = index\\n    camp_feedback = \\\"\\\"\\n    call class_label\\n    call refresh_ui\\n\\naction confirm_choice:\\n    stop when status != \\\"playing\\\"\\n    stop when choice_locked\\n    use_held = true\\n    call interact_exploration true\\n    call use_exit\\n    call refresh_ui\\n\\naction select_one:\\n    call select_choice 0\\n\\naction select_two:\\n    call select_choice 1\\n\\naction select_three:\\n    call select_choice 2\\n\\naction select_choice(index):\\n    stop when index < 0 || index > 2 || index != floor(index)\\n    if status != \\\"playing\\\":\\n        call select_class index\\n        stop\\n    if distance(player, exit_pos) < 0.8 && level < 5 && remaining == 0:\\n        if index < 2:\\n            route_choice = index\\n    if distance(player, exit_pos) >= 0.8 || level >= 5 || remaining > 0:\\n        if (distance(player, shrine_pos) < 1 && shrine_used == false)\\n            || (distance(player, chest_pos) < 0.9 && chest_opened == false):\\n            reward_choice = index\\n    call refresh_ui\\n\\naction refresh_ui:\\n    camp_locked = status == \\\"playing\\\"\\n    resources_hidden = status != \\\"playing\\\"\\n    train_locked = camp_locked || legacy.shards < 5 || legacy.rank >= 10\\n    choice_locked = true\\n    confirm_locked = true\\n    third_choice_locked = true\\n    selected_one = false\\n    selected_two = false\\n    selected_three = false\\n    context = \\\"\\\"\\n    ui = \\n        \\\"meters\\\": [\\n            \\\"label\\\": \\\"HEALTH\\\", \\\"value\\\": health, \\\"max\\\": max_health, \\\"color\\\": 8312492,\\n            \\\"label\\\": \\\"MANA\\\", \\\"value\\\": ammo, \\\"max\\\": mana_max, \\\"color\\\": 8371396,\\n            \\n                \\\"label\\\": \\\"DODGE\\\",\\n                \\\"value\\\": dodge_rate - dodge_cooldown,\\n                \\\"max\\\": dodge_rate,\\n                \\\"color\\\": 15914378\\n            \\n        ],\\n        \\\"objective\\\": \\\"DEPTH \\\" + level + \\\"/5 - DEFEAT \\\" + remaining + \\\" FOES\\\",\\n        \\\"detail\\\": class_name + \\\" / \\\" + relic + \\\" / LV \\\" + rpg_level + \\\" XP \\\" + xp + \\\"/3 / SHARDS \\\" + legacy.shards,\\n        \\\"prompt\\\": \\\"CLICK / SPACE: SWORD   Q: RUNE   SHIFT: DODGE\\\",\\n        \\\"notice\\\": notice_ticks > 0 ? notice: \\\"\\\",\\n        \\\"panel\\\": null\\n    \\n    ui_summary = class_name + \\\" | Relic: \\\" + relic + \\\" | Training rank: \\\" + legacy.rank + \\\" | Shards: \\\" + legacy.shards\\n    ui_resources = \\\"Health \\\" + health + \\\"/\\\" + max_health + \\\" | Mana \\\" + ammo + \\\"/\\\" + mana_max + (dodge_cooldown == 0 ? \\\" | Dodge ready\\\" : \\\" | Dodge \\\" + ceil(dodge_cooldown / 30) + \\\"s\\\")\\n    ui_run_status = level_title + \\\" | RPG level \\\" + rpg_level + \\\" | \\\" + kills + \\\" foes defeated\\\"\\n    if status != \\\"playing\\\":\\n        context = \\\"camp\\\"\\n        choice_locked = false\\n        ui.meters = []\\n        ui.heading = \\\"RUNE CRYPT\\\"\\n        ui.objective = \\\"REACH DEPTH FIVE. DEFEAT THE WARDEN. CLAIM THE HEART.\\\"\\n        ui.prompt = \\\"1 / 2 / 3: CLASS   ENTER / NEW RUN: BEGIN\\\"\\n        ui.panel = \\n            \\\"title\\\": \\\"CHOOSE YOUR CLASS\\\",\\n            \\\"body\\\": \\\"Move with WASD. Aim with mouse or arrows. Your shards survive death; your run upgrades reset.\\\",\\n            \\\"choices\\\": [\\n                \\\"KNIGHT - ARMOR / BEST FIRST RUN\\\",\\n                \\\"ARCANIST - STRONG MAGIC / LESS HEALTH\\\",\\n                \\\"SCOUT - FAST MOVEMENT / FAST DODGE\\\"\\n            ],\\n            \\\"selected\\\": hero_class,\\n            \\\"footer\\\": \\\"1 / 2 / 3: CLASS   ENTER / NEW RUN: BEGIN\\\"\\n        \\n        if status == \\\"gameover\\\":\\n            ui.panel.title = \\\"YOU FELL. YOUR SHARDS ARE SAFE.\\\"\\n            ui.panel.body = \\\"Reached depth \\\" + level + \\\"/5. Defeated \\\" + kills + \\\" foes. Spend 5 shards on training, or try another class.\\\"\\n        if status == \\\"won\\\":\\n            ui.panel.title = \\\"RUNE HEART RECLAIMED!\\\"\\n            ui.panel.body = \\\"Five depths survived. \\\" + kills + \\\" foes defeated. +5 bonus shards saved. Choose your next class.\\\"\\n        if status == \\\"title\\\":\\n            ui.prompt = \\\"1 / 2 / 3: CLASS   ENTER / NEW RUN: BEGIN\\\"\\n        if status != \\\"title\\\" && message:\\n            ui.prompt = message\\n        if camp_feedback:\\n            ui.prompt = camp_feedback\\n    if status == \\\"playing\\\":\\n        if remaining == 0:\\n            ui.objective = \\\"DEPTH \\\" + level + \\\"/5 CLEAR - FIND THE STAIRS\\\"\\n            ui.prompt = \\\"OPTIONAL: SEARCH CACHES / CLAIM A SHRINE\\\"\\n            if level == 5:\\n                ui.objective = \\\"VAULT CLEAR - CLAIM THE RUNE HEART\\\"\\n        if remaining > 0:\\n            ui.objective += hint\\n        if learned_move == false && remaining > 0:\\n            ui.prompt = \\\"FIRST: WASD / LEFT STICK TO MOVE\\\"\\n        if learned_move && learned_sword == false && remaining > 0:\\n            ui.prompt = \\\"GET CLOSE. CLICK / SPACE / SWORD TO ATTACK.\\\"\\n        if learned_move && learned_sword && learned_rune == false && remaining > 0:\\n            ui.prompt = \\\"Q / RUNE: RANGED ATTACK. MANA REGENERATES.\\\"\\n        if learned_move && learned_sword && learned_rune && learned_dodge == false && remaining > 0:\\n            ui.prompt = \\\"SHIFT / DODGE: EVADE. YELLOW WARNS OF ATTACKS.\\\"\\n        if health <= max_health * 0.25:\\n            ui.detail = \\\"LOW HEALTH - SEEK POTIONS / GUARD / SANCTUARY\\\"\\n        if distance(player, lore_pos) < 0.9:\\n            ui.prompt = \\\"E / USE: READ TABLET - A CLUE, NOT A REQUIREMENT\\\"\\n        if distance(player, secret_pos) < 0.9 && secret_found == false:\\n            ui.prompt = \\\"E / USE: SEARCH CRACK - BONUS SHARDS AND HEALING\\\"\\n        if distance(player, shrine_pos) < 1 && shrine_used == false:\\n            context = \\\"shrine\\\"\\n            choice_locked = false\\n            ui.panel = \\n                \\\"title\\\": \\\"SHRINE - ONE FREE UPGRADE\\\",\\n                \\\"body\\\": \\\"Choose your upgrade, then press E / USE. This bonus lasts for the run.\\\",\\n                \\\"choices\\\": [\\n                    \\\"BLADE - SWORD DAMAGE +2\\\",\\n                    \\\"RUNE - MAGIC +2 / MAX MANA +1\\\",\\n                    \\\"GUARD - MAX HEALTH +25 / HEAL 25\\\"\\n                ],\\n                \\\"selected\\\": reward_choice,\\n                \\\"footer\\\": \\\"1 / 2 / 3 OR C: SELECT   E / USE: CLAIM\\\"\\n            \\n            ui.prompt = \\\"ENEMIES STILL MOVE. KEEP WATCH WHILE CHOOSING.\\\"\\n        if distance(player, chest_pos) < 0.9 && chest_opened == false:\\n            context = \\\"chest\\\"\\n            choice_locked = false\\n            ui.panel = \\n                \\\"title\\\": \\\"CHEST - CHOOSE ONE RELIC\\\",\\n                \\\"body\\\": \\\"Current: \\\" + relic + \\\". New equipment replaces it; effects do not stack.\\\",\\n                \\\"choices\\\": [\\n                    \\\"FANG - FASTER SWORD SWINGS\\\",\\n                    \\\"LANTERN - FASTER MANA REGENERATION\\\",\\n                    \\\"AEGIS - ARMOR +2 / LESS DAMAGE\\\"\\n                ],\\n                \\\"selected\\\": reward_choice,\\n                \\\"footer\\\": \\\"1 / 2 / 3 OR C: SELECT   E / USE: EQUIP\\\"\\n            \\n            ui.prompt = \\\"ENEMIES STILL MOVE. KEEP WATCH WHILE CHOOSING.\\\"\\n        if distance(player, exit_pos) < 0.8:\\n            if remaining > 0:\\n                ui.prompt = \\\"STAIRS LOCKED - DEFEAT THE REMAINING FOES\\\"\\n            if remaining == 0:\\n                if level == 5:\\n                    ui.prompt = \\\"E / USE: CLAIM THE HEART AND COMPLETE THE RUN\\\"\\n                if level < 5:\\n                    context = \\\"stairs\\\"\\n                    choice_locked = false\\n                    ui.panel = \\n                        \\\"title\\\": \\\"DEPTH CLEARED - CHOOSE YOUR NEXT ROUTE\\\",\\n                        \\\"body\\\": \\\"Both routes refill mana. Sanctuary is the safer choice.\\\",\\n                        \\\"choices\\\": [\\n                            \\\"SANCTUARY - HEAL 25 BEFORE DESCENDING\\\",\\n                            \\\"CURSED - FOES +3 HP / DOUBLE KILL SHARDS\\\"\\n                        ],\\n                        \\\"selected\\\": route_choice,\\n                        \\\"footer\\\": \\\"1 / 2 OR C: SELECT   E / USE: DESCEND\\\"\\n                    \\n                    ui.prompt = \\\"YOUR UPGRADES AND RELIC CARRY TO THE NEXT DEPTH\\\"\\n    ui_choice_one = \\\"No choice nearby\\\"\\n    ui_choice_two = \\\"No choice nearby\\\"\\n    ui_choice_three = \\\"No choice nearby\\\"\\n    if ui.panel:\\n        ui_choice_one = ui.panel.choices[0]\\n        ui_choice_two = ui.panel.choices[1]\\n        ui_choice_three = ui.panel.choices.length > 2 ? ui.panel.choices[2] : \\\"Only two routes\\\"\\n        selected_one = ui.panel.selected == 0\\n        selected_two = ui.panel.selected == 1\\n        selected_three = ui.panel.selected == 2\\n        third_choice_locked = ui.panel.choices.length < 3\\n        confirm_locked = status != \\\"playing\\\"\\n    pause_ui = \\n        \\\"heading\\\": \\\"PAUSED\\\",\\n        \\\"meters\\\": ui.meters,\\n        \\\"objective\\\": ui.objective,\\n        \\\"detail\\\": ui.detail,\\n        \\\"prompt\\\": \\\"P: RESUME   T: RETURN TO TITLE\\\",\\n        \\\"notice\\\": \\\"\\\",\\n        \\\"panel\\\": \\n            \\\"title\\\": \\\"YOUR RUN IS SAFE WHILE PAUSED\\\",\\n            \\\"body\\\": class_name + \\\" / \\\" + level_title + \\\"|Level \\\" + rpg_level + \\\" / \\\" + kills + \\\" foes defeated / \\\" + relic + \\\"|Return to title keeps shards and training, but ends this run.\\\",\\n            \\\"choices\\\": [],\\n            \\\"selected\\\": 0,\\n            \\\"footer\\\": \\\"P: RESUME   T: TITLE / CHOOSE CLASS\\\"\\n        \\n    \\n\",\"path\":\"ux.rune\"},{\"code\":\"@Logic/crypt\\nstate:\\n    weapon_ticks = 0\\n    weapon_magic = false\\n\\naction animate_weapon:\\n    weapon.sprite = \\\"weapon/sword\\\"\\n    weapon.x = 34\\n    weapon.y = -12\\n    if weapon_ticks > 0 && weapon_magic == false:\\n        weapon.x = -12 + (4 - min(4, weapon_ticks)) * 11\\n        weapon.y = -8\\n        if weapon_ticks > 4:\\n            weapon.sprite = \\\"weapon/swing\\\"\\n            weapon.x = 30 - (10 - weapon_ticks) * 14\\n            weapon.y = -20\\n        if weapon_ticks > 8:\\n            weapon.sprite = \\\"weapon/sword\\\"\\n            weapon.x = 46\\n            weapon.y = -16\\n    if weapon_ticks > 0 && weapon_magic:\\n        weapon.sprite = \\\"weapon/cast\\\"\\n        weapon.x = 16\\n        weapon.y = -12 - weapon_ticks\\n\",\"path\":\"weapon.rune\"}]",
+              "show_heading": "false"
+            },
+            "body": {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card",
+                  "web-example"
+                ],
+                "id": null,
+                "attrs": {
+                  "data-active-tab": "game",
+                  "data-tool": "{tool ?? false}",
+                  "data-game": "{game ?? false}",
+                  "data-key": "{(game ?? false) ? preview : ''}",
+                  "data-load-state": "loading"
+                },
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "Conditional": {
+                      "condition": "show_heading ?? true",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "section-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "tag",
+                                    "tag-practical"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.live_preview%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "h2",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{title}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.web_hint%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Conditional": {
+                      "condition": "game ?? false",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "example-tabs"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{title}",
+                              "role": "tablist"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-example-tab": "game",
+                                    "type": "button",
+                                    "role": "tab",
+                                    "aria-selected": "true"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.game_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "tabindex": "-1",
+                                    "data-example-tab": "source",
+                                    "role": "tab",
+                                    "type": "button",
+                                    "aria-selected": "false"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.source_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-game-panel"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "aria-busy": "{game ?? false}"
+                      },
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "div",
+                                  "classes": [
+                                    "game-loader"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "game-loader-card"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "strong",
+                                              "classes": [],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": "{title}",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "p",
+                                              "classes": [
+                                                "game-load-status"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "data-failed": "%i18n.Examples.loading_failed%",
+                                                "data-loading": "%i18n.Examples.loading_game%",
+                                                "role": "status",
+                                                "data-slow": "%i18n.Examples.loading_slow%",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.loading_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "progress",
+                                              "classes": [
+                                                "game-load-progress"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "button",
+                                              "classes": [
+                                                "game-load-retry"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "button",
+                                                "hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.retry_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "iframe",
+                                  "classes": [
+                                    "example-preview"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "title": "{title}",
+                                    "src": "{preview}",
+                                    "allow": "fullscreen; autoplay",
+                                    "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                    "tabindex": "-1",
+                                    "aria-hidden": "true",
+                                    "inert": "true",
+                                    "allowfullscreen": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(game ?? false)",
+                            "body": [
+                              {
+                                "Conditional": {
+                                  "condition": "tool ?? false",
+                                  "body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "src": "{preview}",
+                                          "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "title": "{title}",
+                                          "allow": "fullscreen; autoplay; clipboard-write",
+                                          "allowfullscreen": "true"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ],
+                                  "else_body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "allow": "fullscreen; autoplay",
+                                          "title": "{title}",
+                                          "allowfullscreen": "true",
+                                          "sandbox": "allow-scripts allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "src": "{preview}"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-source-panel"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "a",
+                                        "classes": [
+                                          "content-link"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "href": "/assets/games/license.txt"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.game_license%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "tool ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "a",
+                                              "classes": [
+                                                "content-link"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "href": "/assets/tools/license.txt"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.tool_license%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "search",
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "role": "status",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%",
+                                                            "data-failed": "%i18n.Examples.copy_failed%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(tool ?? false)",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "open": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "type": "search",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-live": "polite",
+                                                "role": "status"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "data-failed": "%i18n.Examples.copy_failed%",
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.controls_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.controls%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.objective%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.device%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "details",
+            "classes": [
+              "card",
+              "showcase-notes"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "summary",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.source_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.source_text%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "{\"git clone https://github.com/davethomas11/vectrune.git\\ncd vectrune\"}"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune examples/games/rune_crypt/rune_crypt.rune -o html > rune-crypt.html"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune test examples/games/rune_crypt --type logic"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune fmt examples/games/rune_crypt --line-width 100"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.RuneCrypt.native%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "cargo run --features pixel-desktop -- examples/games/rune_crypt/rune_crypt.rune --target desktop"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

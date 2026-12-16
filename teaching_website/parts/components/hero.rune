@@ -1,7 +1,8 @@
 @Component/HeroSection
 view:
-    section #hero .starfield-veil:
-        canvas .starfield-veil-canvas data-starfield-veil-canvas=true aria-hidden=true
+    section #hero .starfield-veil data-vectormetal-module="header":
+        canvas .starfield-veil-canvas data-vectormetal-canvas=true aria-hidden=true
+        canvas .starfield-veil-canvas data-vectormetal-fallback=true data-starfield-veil-canvas=true aria-hidden=true hidden=true
         div .starfield-veil-overlay:
             div .starfield-veil-center:
                 p .veil-eyebrow "%i18n.Hero.veil_eyebrow%"
@@ -20,7 +21,7 @@ view:
             div .starfield-veil-footer:
                 div .veil-telemetry:
                     span .veil-dot aria-hidden=true
-                    span .veil-source "starfield.rune"
+                    span .veil-source "header-starfield.rune"
                     span .veil-sep aria-hidden=true "|"
                     span .veil-mode data-veil-mode=true "WebGPU"
                 a .veil-scroll-hint href=#architecture:

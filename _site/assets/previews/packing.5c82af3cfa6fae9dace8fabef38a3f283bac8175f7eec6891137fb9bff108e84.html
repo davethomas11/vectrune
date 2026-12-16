@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weekend packing list</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Weekend packing list">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Weekend packing list">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+:root {
+  --surface: #ffffff;
+  --space: 1rem;
+  --brand: #166b73;
+  --ink: #143841;
+}
+.panel {
+  margin-bottom: 1rem;
+  border: 1px solid #c7e2e4;
+  background: var(--surface);
+  padding: var(--space);
+  border-radius: 16px;
+}
+button.active {
+  background: #a94022;
+}
+main {
+  max-width: 900px;
+  padding: 1rem;
+  margin: 0 auto;
+}
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: #edf7f7;
+}
+p, li {
+  line-height: 1.6;
+}
+h1 {
+  font-size: clamp(1.5rem, 5vw, 2.2rem);
+}
+button {
+  color: white;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  background: var(--brand);
+}
+button:focus-visible {
+  outline-offset: 3px;
+  outline: 3px solid #d56c45;
+}
+.muted {
+  color: #44646b;
+}
+.done {
+  text-decoration: line-through;
+}
+.choices {
+  margin-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space);
+  display: grid;
+}
+input, select {
+  display: block;
+  border: 1px solid #8baeb3;
+  width: 100%;
+  border-radius: 8px;
+  font-family: inherit;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  margin: 0.5rem 0 1rem;
+}
+</style>
+</head>
+<body>
+    <div id="app"><main><h1>Pack for the weekend</h1><label for="new-item">Item to bring</label><input id="new-item" type="text" value="" data-on-change="setDraft(this.value)"></input><button data-on-click="addItem()">Add item</button><p>Items: items.length</p><article class="panel"><h2>Water bottle</h2><p>Still to pack</p><div class="choices"><button data-rune-scope="{&quot;item&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;Water bottle&quot;,&quot;packed&quot;:false}}" data-on-click="toggleItem(1)">Pack</button><button data-rune-scope="{&quot;item&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;Water bottle&quot;,&quot;packed&quot;:false}}" data-on-click="removeItem(1)">Remove Water bottle</button></div></article><article class="panel"><h2>Rain jacket</h2><p>Still to pack</p><div class="choices"><button data-rune-scope="{&quot;item&quot;:{&quot;id&quot;:2,&quot;name&quot;:&quot;Rain jacket&quot;,&quot;packed&quot;:false}}" data-on-click="toggleItem(2)">Pack</button><button data-rune-scope="{&quot;item&quot;:{&quot;id&quot;:2,&quot;name&quot;:&quot;Rain jacket&quot;,&quot;packed&quot;:false}}" data-on-click="removeItem(2)">Remove Rain jacket</button></div></article></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":[],"id":null,"attrs":{},"events":{},"text":"Pack for the weekend","for_each":null,"children":[]}},{"Element":{"tag":"label","classes":[],"id":null,"attrs":{"for":"new-item"},"events":{},"text":"Item to bring","for_each":null,"children":[]}},{"Element":{"tag":"input","classes":[],"id":"new-item","attrs":{"type":"text","value":"{draft}"},"events":{"change":"setDraft(this.value)"},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{},"events":{"click":"addItem()"},"text":"Add item","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Items: {items.length}","for_each":null,"children":[]}},{"Conditional":{"condition":"items.length == 0","body":[{"Element":{"tag":"p","classes":["panel"],"id":null,"attrs":{},"events":{},"text":"Your list is empty. Add something for your trip.","for_each":null,"children":[]}}]}},{"Loop":{"item_name":"item","index_name":null,"collection":"items","body":[{"Element":{"tag":"article","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":["{item.packed ? 'done' : ''}"],"id":null,"attrs":{},"events":{},"text":"{item.name}","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"{item.packed ? 'Packed' : 'Still to pack'}","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["choices"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{},"events":{"click":"toggleItem({item.id})"},"text":"{item.packed ? 'Unpack' : 'Pack'}","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{},"events":{"click":"removeItem({item.id})"},"text":"Remove {item.name}","for_each":null,"children":[]}}]}}]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"toggleItem":{"params":["id"],"steps":[{"ForLoop":{"item_name":"item","index_name":null,"collection":"items","steps":[{"Conditional":{"condition":"item.id == id","steps":[{"Statement":"item.packed = !item.packed"}]}}]}}]},"addItem":{"params":[],"steps":[{"Conditional":{"condition":"draft != \"\"","steps":[{"Statement":"items.push({ \"id\": nextId, \"name\": draft, \"packed\": false })"},{"Statement":"nextId = nextId + 1"},{"Statement":"draft = \"\""}]}}]},"setDraft":{"params":["value"],"steps":[{"Statement":"draft = value"}]},"removeItem":{"params":["id"],"steps":[{"Statement":"items = items.filter it.id != id"}]}},
+  compiledActions: {"addItem":function(S,L,R){if((!R.eq(S.draft,""))){(S.items).push({"id":S.nextId,"name":S.draft,"packed":false});
+S.nextId=((S.nextId)+(1));
+S.draft="";
+}
+R.v();},
+"removeItem":function(S,L,R){let id=L["id"];S.items=(S.items).filter((it)=>((!R.eq(it?.id,id))));
+R.v();},
+"setDraft":function(S,L,R){let value=L["value"];S.draft=value;
+R.v();},
+"toggleItem":function(S,L,R){let id=L["id"];{const _c0=(S.items)||[];for(let _i0=0;_i0<_c0.length;_i0++){let item=_c0[_i0];if(R.eq(item?.id,id)){item.packed=(!(item?.packed));
+}
+}}
+R.v();}},
+  i18nData: {},
+  stateJson: {"draft":"","items":[{"id":1,"name":"Water bottle","packed":false},{"id":2,"name":"Rain jacket","packed":false}],"nextId":3},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>

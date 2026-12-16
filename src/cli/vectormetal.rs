@@ -10,6 +10,11 @@ use clap::{value_parser, Arg, ArgMatches, Command};
 #[path = "vectormetal_graphics.rs"]
 mod graphics;
 
+pub(crate) fn compile_web_module(source: &str) -> Result<String> {
+    ensure!(graphics::is_graphics(source), "web target requires a VectorMetal graphics program with @Window");
+    graphics::web_module(&graphics::compile(source)?)
+}
+
 struct BuildProgress(indicatif::ProgressBar);
 
 impl BuildProgress {
@@ -69,6 +74,33 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(
+            Command::new("web-loader")
+                .about("Export the optional Rune-Web VectorMetal loader")
+                .arg(
+                    Arg::new("output")
+                        .short('o')
+                        .long("output")
+                        .required(true)
+                        .value_parser(value_parser!(PathBuf)),
+                ),
+        )
+        .subcommand(
+            Command::new("web")
+                .about("Compile a VectorMetal graphics program to a standalone JavaScript module")
+                .arg(
+                    Arg::new("source")
+                        .required(true)
+                        .value_parser(value_parser!(PathBuf)),
+                )
+                .arg(
+                    Arg::new("output")
+                        .short('o')
+                        .long("output")
+                        .required(true)
+                        .value_parser(value_parser!(PathBuf)),
+                ),
+        )
+        .subcommand(
             Command::new("build")
                 .about("Build a Linux or macOS executable (C for console, Cargo for GPU graphics)")
                 .arg(
@@ -107,6 +139,9 @@ pub fn command() -> Command {
 
 pub fn run(matches: &ArgMatches) -> Result<()> {
     let (action, args) = matches.subcommand().expect("subcommand required");
+    if action == "web-loader" {
+        return graphics::build_web_loader(args);
+    }
     let source = args.get_one::<PathBuf>("source").expect("source required");
     let progress = if action == "build" {
         Some(BuildProgress::new(source)?)
@@ -124,12 +159,16 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
             println!("VectorMetal graphics program is valid");
             return Ok(());
         }
+        if action == "web" {
+            return graphics::build_web(&config, args);
+        }
         ensure!(
             args.get_one::<PathBuf>("cc").is_none(),
             "--cc is only supported for console programs; graphics builds use Cargo"
         );
         return graphics::build(&config, args, progress.as_ref().expect("build progress"));
     }
+    ensure!(action != "web", "web target requires a VectorMetal graphics program with @Window");
     if let Some(progress) = &progress {
         progress.step("Validating instructions and generating C");
     }

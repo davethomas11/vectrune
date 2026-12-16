@@ -1,0 +1,718 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "releases-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "release-archive-header"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Releases.title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Releases.description%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "secondary-cta"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "{release_info.github_url}"
+                  },
+                  "events": {},
+                  "text": "%i18n.Releases.github_all%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "ol",
+            "classes": [
+              "release-list"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "li",
+                  "classes": [
+                    "card",
+                    "release-entry"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "id": "{release.tag}"
+                  },
+                  "events": {},
+                  "text": null,
+                  "for_each": {
+                    "item_name": "release",
+                    "index_name": null,
+                    "collection": "release_info.releases"
+                  },
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "div",
+                        "classes": [
+                          "release-entry-meta"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "h2",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {},
+                              "events": {},
+                              "text": "{release.tag}",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Conditional": {
+                              "condition": "release.date",
+                              "body": [
+                                {
+                                  "Element": {
+                                    "tag": "time",
+                                    "classes": [],
+                                    "id": null,
+                                    "attrs": {
+                                      "datetime": "{release.date}"
+                                    },
+                                    "events": {},
+                                    "text": "{release.date}",
+                                    "for_each": null,
+                                    "children": []
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "Conditional": {
+                              "condition": "release.status == \"unpublished\"",
+                              "body": [
+                                {
+                                  "Element": {
+                                    "tag": "span",
+                                    "classes": [],
+                                    "id": null,
+                                    "attrs": {},
+                                    "events": {},
+                                    "text": "%i18n.Releases.unpublished%",
+                                    "for_each": null,
+                                    "children": []
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "div",
+                        "classes": [
+                          "release-entry-body"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Conditional": {
+                              "condition": "release.current",
+                              "body": [
+                                {
+                                  "Element": {
+                                    "tag": "p",
+                                    "classes": [],
+                                    "id": null,
+                                    "attrs": {},
+                                    "events": {},
+                                    "text": "{i18n.Common.locale == 'es' ? release_info.locales.es.summary : i18n.Common.locale == 'fr' ? release_info.locales.fr.summary : release_info.locales.en_us.summary}",
+                                    "for_each": null,
+                                    "children": []
+                                  }
+                                },
+                                {
+                                  "Conditional": {
+                                    "condition": "i18n.Common.locale == \"en_us\"",
+                                    "body": [
+                                      {
+                                        "ComponentScope": {
+                                          "props": {
+                                            "groups": "{release_info.locales.en_us.highlights}"
+                                          },
+                                          "body": {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "release-highlights"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "section",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": {
+                                                      "item_name": "group",
+                                                      "index_name": null,
+                                                      "collection": "groups"
+                                                    },
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "h3",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": "{group.title}",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "ul",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "li",
+                                                                "classes": [],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": "{item}",
+                                                                "for_each": {
+                                                                  "item_name": "item",
+                                                                  "index_name": null,
+                                                                  "collection": "group.items"
+                                                                },
+                                                                "children": []
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "Conditional": {
+                                    "condition": "i18n.Common.locale == \"es\"",
+                                    "body": [
+                                      {
+                                        "ComponentScope": {
+                                          "props": {
+                                            "groups": "{release_info.locales.es.highlights}"
+                                          },
+                                          "body": {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "release-highlights"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "section",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": {
+                                                      "item_name": "group",
+                                                      "index_name": null,
+                                                      "collection": "groups"
+                                                    },
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "h3",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": "{group.title}",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "ul",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "li",
+                                                                "classes": [],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": "{item}",
+                                                                "for_each": {
+                                                                  "item_name": "item",
+                                                                  "index_name": null,
+                                                                  "collection": "group.items"
+                                                                },
+                                                                "children": []
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "Conditional": {
+                                    "condition": "i18n.Common.locale == \"fr\"",
+                                    "body": [
+                                      {
+                                        "ComponentScope": {
+                                          "props": {
+                                            "groups": "{release_info.locales.fr.highlights}"
+                                          },
+                                          "body": {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "release-highlights"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "section",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": {
+                                                      "item_name": "group",
+                                                      "index_name": null,
+                                                      "collection": "groups"
+                                                    },
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "h3",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": "{group.title}",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "ul",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "li",
+                                                                "classes": [],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": "{item}",
+                                                                "for_each": {
+                                                                  "item_name": "item",
+                                                                  "index_name": null,
+                                                                  "collection": "group.items"
+                                                                },
+                                                                "children": []
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "Conditional": {
+                              "condition": "release.current == false",
+                              "body": [
+                                {
+                                  "Element": {
+                                    "tag": "div",
+                                    "classes": [],
+                                    "id": null,
+                                    "attrs": {
+                                      "lang": "en"
+                                    },
+                                    "events": {},
+                                    "text": null,
+                                    "for_each": null,
+                                    "children": [
+                                      {
+                                        "Element": {
+                                          "tag": "p",
+                                          "classes": [],
+                                          "id": null,
+                                          "attrs": {},
+                                          "events": {},
+                                          "text": "{release.summary}",
+                                          "for_each": null,
+                                          "children": []
+                                        }
+                                      },
+                                      {
+                                        "ComponentScope": {
+                                          "props": {
+                                            "groups": "{release.highlights}"
+                                          },
+                                          "body": {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "release-highlights"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "section",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": {
+                                                      "item_name": "group",
+                                                      "index_name": null,
+                                                      "collection": "groups"
+                                                    },
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "h3",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": "{group.title}",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "ul",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "li",
+                                                                "classes": [],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": "{item}",
+                                                                "for_each": {
+                                                                  "item_name": "item",
+                                                                  "index_name": null,
+                                                                  "collection": "group.items"
+                                                                },
+                                                                "children": []
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "div",
+                              "classes": [
+                                "release-links"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {},
+                              "text": null,
+                              "for_each": null,
+                              "children": [
+                                {
+                                  "Conditional": {
+                                    "condition": "release.catalog_links",
+                                    "body": [
+                                      {
+                                        "Element": {
+                                          "tag": "a",
+                                          "classes": [
+                                            "content-link"
+                                          ],
+                                          "id": null,
+                                          "attrs": {
+                                            "href": "{i18n.Common.base_path}artifacts/",
+                                            "data-route-link": "true"
+                                          },
+                                          "events": {
+                                            "click": "navigate('artifacts')"
+                                          },
+                                          "text": "%i18n.Artifacts.browse%",
+                                          "for_each": null,
+                                          "children": []
+                                        }
+                                      },
+                                      {
+                                        "Element": {
+                                          "tag": "a",
+                                          "classes": [
+                                            "content-link"
+                                          ],
+                                          "id": null,
+                                          "attrs": {
+                                            "href": "{i18n.Common.base_path}artifacts/authoring/"
+                                          },
+                                          "events": {},
+                                          "text": "%i18n.Artifacts.authoring%",
+                                          "for_each": null,
+                                          "children": []
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "Conditional": {
+                                    "condition": "release.notes_url",
+                                    "body": [
+                                      {
+                                        "Element": {
+                                          "tag": "a",
+                                          "classes": [
+                                            "content-link"
+                                          ],
+                                          "id": null,
+                                          "attrs": {
+                                            "aria-label": "{i18n.Releases.notes} {release.tag}",
+                                            "href": "{release.notes_url}"
+                                          },
+                                          "events": {},
+                                          "text": "%i18n.Releases.notes%",
+                                          "for_each": null,
+                                          "children": []
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "Conditional": {
+                                    "condition": "release.status == \"published\"",
+                                    "body": [
+                                      {
+                                        "Element": {
+                                          "tag": "a",
+                                          "classes": [
+                                            "content-link"
+                                          ],
+                                          "id": null,
+                                          "attrs": {
+                                            "href": "{release.url}",
+                                            "aria-label": "{i18n.Releases.github_release} {release.tag}"
+                                          },
+                                          "events": {},
+                                          "text": "%i18n.Releases.github_release%",
+                                          "for_each": null,
+                                          "children": []
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "Conditional": {
+                                    "condition": "release.status == \"tag\"",
+                                    "body": [
+                                      {
+                                        "Element": {
+                                          "tag": "a",
+                                          "classes": [
+                                            "content-link"
+                                          ],
+                                          "id": null,
+                                          "attrs": {
+                                            "href": "{release.url}",
+                                            "aria-label": "{i18n.Releases.github_tag} {release.tag}"
+                                          },
+                                          "events": {},
+                                          "text": "%i18n.Releases.github_tag%",
+                                          "for_each": null,
+                                          "children": []
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

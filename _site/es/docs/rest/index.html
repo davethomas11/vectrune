@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP routing reference — Vectrune documentation</title><meta name="description" content="Define Vectrune REST routes, read path parameters, parse JSON request bodies, and return explicit HTTP responses.">
+<link rel="canonical" href="https://vectrune.com/docs/rest/"><link rel="stylesheet" href="/assets/docs.css?v=1">
+<link rel="icon" href="/favicon.ico"><script defer src="/assets/docs-search.js?v=1"></script></head>
+<body data-search-index="/docs/search-index.json"><a class="skip-link" href="#docs-main">Skip to content</a>
+<header class="docs-header"><a class="docs-brand" href="/docs/">Vectrune <span>documentation</span></a><span class="alpha-label">Alpha reference</span><a class="site-link" href="/">Learning site ↗</a></header>
+<div class="docs-layout"><aside class="docs-sidebar"><form class="docs-search" role="search" action="/docs/">
+<label for="reference-search">Search the reference</label><div class="search-input-row"><input id="reference-search" name="q" type="search" autocomplete="off" placeholder="Function, section, or command…" aria-controls="search-results"><button type="submit" aria-label="Search">⌕</button></div>
+<label class="filter-label" for="reference-category">Topic</label><select id="reference-category" name="topic"><option value="">All topics</option><option value="language">Language and documents</option><option value="native">Native functions</option><option value="collections">Native collection methods</option><option value="declarations">Application declarations</option><option value="web">Rune-Web commands</option><option value="expressions">Frontend expressions</option><option value="host">Browser and host APIs</option><option value="games">Pixel and 3D configuration</option><option value="testing">Testing</option><option value="cli">Command-line interface</option><option value="environment">Runtime context and environment</option></select></form>
+<noscript><p>Search needs JavaScript. <a href="/docs/index/">Browse the A–Z index</a>.</p></noscript>
+<details class="docs-menu" open><summary>Contents</summary><nav aria-label="Documentation"><a class="sidebar-home" href="/docs/">Reference manual</a><a href="/docs/index/">A–Z dictionary</a><h2>Library reference</h2><a href="/docs/library/language/">Language and documents</a><a href="/docs/library/native/">Native functions</a><a href="/docs/library/collections/">Native collection methods</a><a href="/docs/library/declarations/">Application declarations</a><a href="/docs/library/web/">Rune-Web commands</a><a href="/docs/library/expressions/">Frontend expressions</a><a href="/docs/library/host/">Browser and host APIs</a><a href="/docs/library/games/">Pixel and 3D configuration</a><a href="/docs/library/testing/">Testing</a><a href="/docs/library/cli/">Command-line interface</a><a href="/docs/library/environment/">Runtime context and environment</a><h2>Guides</h2><a href="/docs/ascii-animator/">ASCII Animator and Ascii3D</a><a href="/docs/getting-started/">Quickstart</a><a href="/docs/rest/">HTTP routing</a><a href="/docs/rune-web/">Rune-Web frontend</a><a href="/docs/validation/">Validation</a><a href="/docs/openapi/">OpenAPI</a><a href="/docs/graphql/">GraphQL</a><a href="/docs/websockets/">WebSockets</a><a href="/docs/runtime/">Language map</a><a href="/docs/storage/">Database and event streams</a><h2>About this reference</h2><a href="/docs/coverage/">Coverage and implementation</a></nav></details></aside>
+<main id="docs-main" tabindex="-1"><section id="search-panel" hidden aria-label="Search results"><h1>Search results</h1><p id="search-status" role="status" aria-live="polite"></p><button id="clear-search" type="button">Clear search</button><ol id="search-results"></ol></section>
+<article id="reference-content"><div class="breadcrumbs"><a href="/docs/">Reference</a> / HTTP routing reference</div><h1>HTTP routing reference</h1><p class="lead">Define Vectrune REST routes, read path parameters, parse JSON request bodies, and return explicit HTTP responses.</p><section id="app-and-route-declarations"><h2>App and route declarations</h2><p>Declare @App with type = REST. A route section combines a method and URL, for example @Route/GET /health. Its run series executes statements in order.</p><p>The current REST router registers GET, POST, PUT, and DELETE. CRUD expands into those methods; PATCH and OPTIONS handlers are not registered by this router.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Greeting API
+type = REST
+port = 3000
+swagger = true
+
+@Schema/Greeting
+name = string
+enthusiastic = bool
+
+@Route/GET /health
+description = Check that the API is running
+run:
+    respond 200 &quot;OK&quot;
+
+@Route/GET /greetings/{name}
+description = Read a name from the URL
+run:
+    result = { name: name }
+    respond 200 result
+
+@Route/POST /greetings
+description = Validate and echo a greeting
+expect = Greeting
+run:
+    parse-json
+    validate body #Greeting
+    respond 201 body
+</code></pre></div></section><section id="url-parameters"><h2>URL parameters</h2><p>Use braces in the route URL: /greetings/{name}. Parameters enter the execution context as strings, accessible directly as name or through path.params.name.</p><p>For numeric comparisons, convert a parameter deliberately with to-number. Do not assume an ID from the URL is already a JSON number.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>curl -i http://127.0.0.1:3000/greetings/Ada</code></pre></div></section><section id="find-records-by-id"><h2>Find records by ID</h2><p>Native find and find-index compare two string IDs exactly, so 1.1 and 1.10 select different records. A numeric ID can still match a URL parameter with the same numeric value.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Find exact IDs
+type = REST
+
+@Route/GET/items/{id}
+run:
+    items = [{ id: &quot;1.1&quot; }, { id: &quot;1.10&quot; }, { id: 5 }]
+    item = items.find it.id == id
+    index = items.find-index it.id == id
+    respond 200 { item: item, index: index }
+</code></pre></div></section><section id="request-bodies"><h2>Request bodies</h2><p>POST and PUT handlers receive the raw request body as body. Run parse-json to replace body with its parsed JSON value, or assign parsed = parse-json body to preserve the raw body.</p><p>Each request gets a fresh execution context. Query parameters and general HTTP headers are not automatically exposed by this REST handler. Shared state requires an explicit memory or data-source operation.</p><p><a href="/docs/validation/">Validate a parsed request body</a></p></section><section id="check-whether-a-request-field-exists"><h2>Check whether a request field exists</h2><p>For a numeric business rule such as a positive price, validate the input shape first. Then use an if branch to return 400 with a specific message when the value is out of range, and keep the success response after that branch.</p><p>After parse-json, use is-set body.response to check whether the request included response. Negative numbers and explicit null values count as present. A missing field returns false.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Response presence
+type = REST
+
+@Route/POST/response
+run:
+    body = parse-json body
+    present = is-set body.response
+    respond 200 { present: present }
+</code></pre></div></section><section id="responses-and-execution"><h2>Responses and execution</h2><p>respond 201 body returns status 201 and serializes the context variable body. respond 404 &quot;Not found&quot; returns a literal message. respond 202 { queued: true, queueId: id } evaluates a Rune object expression and serializes it as JSON. A response stops the current request step sequence.</p><p>Without an explicit response, the executor can return the last computed result with HTTP 200, falling back to OK when no result is available. A builtin execution error becomes HTTP 500. Use explicit responses and validation for predictable API contracts.</p><p>The native REST handler returns a status and a string body. Object serialization does not automatically select application/json; verify the wire response before building clients that depend on response headers.</p><p>Response message text expands {path} using request context, and {pretty path} inserts indented JSON. Unknown placeholders remain unchanged; escape literal braces with \{ and \}. For example, respond 200 &quot;Echoed: {pretty data}&quot; returns text rather than a JSON document. Direct variable responses retain their existing serialization.</p><p>Append ?pretty=1 to indent valid JSON from REST routes, CRUD handlers, /openapi.json, or @NotFound responses with text/plain, application/json or +json content types. The parameter is enabled by its presence, including ?pretty=0 or an empty value. Non-JSON bodies, static files, frontends, status codes, and response headers are unchanged.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>curl &#x27;http://127.0.0.1:3000/greetings/Ada?pretty=1&#x27;</code></pre></div></section><section id="develop-a-route-from-a-client-request"><h2>Develop a route from a client request</h2><p>Start by writing down the method, path, expected input, success status, and response fields. For a create route, send a JSON object and return the new record with 201 after the create succeeds. A read route can return 200 with the selected record or an explicit 404 when it is absent.</p><p>Validate before using fields or changing data. Test each route with a valid request, a malformed body where applicable, and a missing or invalid field. Use curl -i to inspect the status and response headers, then check the body rather than relying only on the browser preview.</p><p>Route-local values belong to one request. When results must survive later requests or process restarts, decide whether you need shared memory or durable storage. Keep the storage choice and authorization rules explicit in the application.</p><p><a href="/rest/">Work through the REST lessons</a></p><p><a href="/docs/validation/">Schema validation</a></p><p><a href="/docs/storage/">Shared state and durable storage</a></p></section><section id="unmatched-routes"><h2>Unmatched routes</h2><p>REST apps return a Vectrune HTML 404 page when Accept explicitly permits text/html. The page lists declared route methods and paths, including authenticated routes. Safe concrete GET paths are links; parameterized and non-GET routes are text. Set not_found_page = false under @App to avoid exposing the list. Requests without explicit HTML acceptance retain the empty 404.</p><p>An @NotFound run block overrides the default for unmatched requests regardless of Accept, even when the page is disabled. Set content_type for HTML or another media type, and use respond to choose the status and body. Matched routes, method mismatches, /assets and non-root static mounts retain their own responses; root static files are served first.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Example API
+type = REST
+port = 3000
+
+@Route/GET/health
+run:
+    respond 200 &quot;OK&quot;
+
+# Remove this section to use the built-in HTML page for browser requests.
+@NotFound
+content_type = text/html; charset=utf-8
+run:
+    respond 404 &quot;&lt;h1&gt;Sorry, this page does not exist.&lt;/h1&gt;&quot;
+</code></pre></div></section><section id="compare-computed-values"><h2>Compare computed values</h2><p>In a native if condition, each side of a comparison can be a numeric expression. For example, compare correct * 100 with pass_percent * total to check a threshold without rounding.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+
+@App
+name = Arithmetic comparisons
+type = REST
+
+@Route/GET/score/below-threshold
+run:
+    a = 0
+    b = 55
+    if a * 100 &gt;= b * 4:
+        respond 200 { passed: true }
+    respond 200 { passed: false }
+
+@Route/GET/score/above-threshold
+run:
+    a = 1
+    b = 55
+    if a * 100 &gt;= b:
+        respond 200 { passed: true }
+    respond 200 { passed: false }
+</code></pre></div></section><section id="branching-with-match-and-switch"><h2>Branching with match and switch</h2><p>Use match &lt;expression&gt;: or switch &lt;expression&gt;: to branch on an evaluated variable or string expression across multiple cases without evaluating every branch.</p><p>Cases match literal values, identifiers, comma-separated lists (&quot;guest&quot;, &quot;anonymous&quot;:), or default fallbacks (else, default, _, *). Only the first matching branch executes its nested run steps.</p></section></article>
+<footer class="docs-footer">Vectrune alpha reference · English · <a href="/docs/coverage/">Coverage and source information</a></footer></main></div></body></html>

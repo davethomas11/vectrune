@@ -2553,6 +2553,9 @@ rules:
         height = 100%
         display = block
 
+    .starfield-veil-canvas[hidden]:
+        display = none
+
     .starfield-veil-overlay:
         position = relative
         z-index = 2

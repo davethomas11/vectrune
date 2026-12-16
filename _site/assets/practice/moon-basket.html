@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Untitled</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Untitled">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Untitled">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+canvas {
+  margin: auto;
+  max-width: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+body {
+  margin: 0;
+  font-family: system-ui;
+  color: #fff;
+  padding: 12px;
+  background: #182635;
+}
+.controls {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 8px;
+  display: flex;
+}
+button {
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0 12px;
+  touch-action: none;
+  min-height: 44px;
+}
+</style>
+<script id="practice-settings" type="application/json">{"version":"65a7fb7a93a93f452f9f708d034964aaef960af6870906a717fe70f46ac0aff3","fields":[{"section":"@Logic/basket","name":"fall_speed","kind":"number","payload":"state","path":["fall_speed"],"min":0.25,"max":10,"default":1.8},{"section":"@Logic/basket","name":"catch_range","kind":"integer","payload":"state","path":["catch_range"],"min":4,"max":50,"default":17}]}</script><script src="../practice-values.js?v=1"></script><link rel="license" href="../games/license.txt"></head>
+<body>
+    <div id="app"><main><canvas height="144" width="256" tabindex="0" data-rune-pixel="true" aria-label="Moon Basket"></canvas><div class="controls"><button type="button" data-pixel-start="true">Start</button><button type="button" data-pixel-input="left">← Left</button><button type="button" data-pixel-input="right">Right →</button></div></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"canvas","classes":[],"id":null,"attrs":{"height":"144","width":"256","tabindex":"0","data-rune-pixel":"true","aria-label":"Moon Basket"},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["controls"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button","data-pixel-start":"true"},"events":{},"text":"Start","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button","data-pixel-input":"left"},"events":{},"text":"← Left","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button","data-pixel-input":"right"},"events":{},"text":"Right →","for_each":null,"children":[]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"tick":{"params":["input"],"steps":[{"Statement":"stop when status != \"playing\""},{"Conditional":{"condition":"input.left","steps":[{"Statement":"basket.x = max(16, basket.x - 5)"}]}},{"Conditional":{"condition":"input.right","steps":[{"Statement":"basket.x = min(240, basket.x + 5)"}]}},{"Statement":"stars[0].y += fall_speed"},{"Conditional":{"condition":"stars[0].y >= 115","steps":[{"Conditional":{"condition":"abs(stars[0].x - basket.x) <= catch_range","steps":[{"Statement":"score += 1"},{"Statement":"tally.push({\"x\":14 + score * 15, \"y\":12, \"sprite\":\"star\"})"},{"Statement":"sound \"caught\""},{"Conditional":{"condition":"score == 3","steps":[{"Statement":"status = \"won\""}]}}]}},{"Statement":"call reset_star"}]}}]},"reset_star":{"params":[],"steps":[{"Statement":"stars[0].x = drop == 0 ? 128 : 38 + (drop * 57) % 180"},{"Statement":"stars[0].y = 23"},{"Statement":"drop += 1"}]},"start":{"params":[],"steps":[{"Statement":"status = \"playing\""},{"Statement":"score = 0"},{"Statement":"drop = 0"},{"Statement":"basket.x = 128"},{"Statement":"tally = []"},{"Statement":"call reset_star"}]}},
+  compiledActions: {"start":function(S,L,R){S.status="playing";
+S.score=0;
+S.drop=0;
+S.basket.x=128;
+S.tally=[];
+R.call("reset_star",[]);
+R.v();}},
+  i18nData: {},
+  stateJson: __RunePractice.apply("state",{"basket":{"scale":4,"sprite":"basket","x":128,"y":120},"catch_range":17,"drop":0,"fall_speed":1.8,"score":0,"stars":[{"scale":2,"sprite":"star","x":128,"y":24}],"status":"ready","tally":[]}),
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"caught":{"wave":"triangle","freq_start":400.0,"freq_end":800.0,"duration":0.1,"volume":0.15,"curve":"exponential","filter":null,"notes":[],"sequence":[]}},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+<script src="/assets/runtime/rune-pixel.1ad60149554ab38a4b827fdcaf0f6fa391d9736b16d20998438f68f81b2f5ed8.js"></script>
+<script>
+
+
+__RunePixelRuntime.configure(__RunePractice.apply("renderer",{"animations":{},"background":1386305,"commands":{},"controls":{"commands":{},"gamepad":{},"keys":{"ArrowLeft":"left","ArrowRight":"right"},"mouse":{},"name":"basket","version":1},"height":144,"hud":null,"keys":{"ArrowLeft":"left","ArrowRight":"right"},"layers":["stars","basket","tally"],"menu":null,"menuSounds":{},"menuTheme":null,"overlays":{"won":"THREE CAUGHT"},"persistence":null,"rects":[{"color":"#426078","height":13,"width":256,"x":0,"y":131}],"sprites":{"basket":{"colors":[null,7724507],"height":3,"origin":[0,0],"pixels":[1,0,0,0,0,0,1,1,1,1,1,1,1,1,0,1,1,1,1,1,0],"width":7},"star":{"colors":[null,16773511],"height":5,"origin":[0,0],"pixels":[0,0,1,0,0,0,1,1,1,0,1,1,1,1,1,0,1,1,1,0,0,0,1,0,0],"width":5}},"tickRate":30.0,"width":256}));
+__RunePixelRuntime.boot({
+  pageTree: {"Comment":"pixel"},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"reset_star":{"params":[],"steps":[{"Statement":"stars[0].x = drop == 0 ? 128 : 38 + (drop * 57) % 180"},{"Statement":"stars[0].y = 23"},{"Statement":"drop += 1"}]},"tick":{"params":["input"],"steps":[{"Statement":"stop when status != \"playing\""},{"Conditional":{"condition":"input.left","steps":[{"Statement":"basket.x = max(16, basket.x - 5)"}]}},{"Conditional":{"condition":"input.right","steps":[{"Statement":"basket.x = min(240, basket.x + 5)"}]}},{"Statement":"stars[0].y += fall_speed"},{"Conditional":{"condition":"stars[0].y >= 115","steps":[{"Conditional":{"condition":"abs(stars[0].x - basket.x) <= catch_range","steps":[{"Statement":"score += 1"},{"Statement":"tally.push({\"x\":14 + score * 15, \"y\":12, \"sprite\":\"star\"})"},{"Statement":"sound \"caught\""},{"Conditional":{"condition":"score == 3","steps":[{"Statement":"status = \"won\""}]}}]}},{"Statement":"call reset_star"}]}}]},"start":{"params":[],"steps":[{"Statement":"status = \"playing\""},{"Statement":"score = 0"},{"Statement":"drop = 0"},{"Statement":"basket.x = 128"},{"Statement":"tally = []"},{"Statement":"call reset_star"}]}},
+  compiledActions: {"start":function(S,L,R){S.status="playing";
+S.score=0;
+S.drop=0;
+S.basket.x=128;
+S.tally=[];
+R.call("reset_star",[]);
+R.v();}},
+  i18nData: {},
+  stateJson: __RunePractice.apply("state",{"basket":{"scale":4,"sprite":"basket","x":128,"y":120},"catch_range":17,"drop":0,"fall_speed":1.8,"score":0,"stars":[{"scale":2,"sprite":"star","x":128,"y":24}],"status":"ready","tally":[]}),
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"caught":{"wave":"triangle","freq_start":400.0,"freq_end":800.0,"duration":0.1,"volume":0.15,"curve":"exponential","filter":null,"notes":[],"sequence":[]}},
+  music: {},
+  partitions: {}
+});
+</script></body>
+</html>

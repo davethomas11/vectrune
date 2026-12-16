@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marble Run - Six Descents</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Marble Run - Six Descents">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Marble Run - Six Descents">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <style>
+.pause-menu h2 {
+  margin: 0;
+}
+.fps {
+  font-variant-numeric: tabular-nums;
+  align-self: center;
+  color: #fff4d6;
+  min-width: 90px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.course-card[aria-pressed="true"] {
+  background: #315b63;
+  border-color: #ffe18a;
+  box-shadow: inset 0 0 0 2px #ffe18a;
+}
+.course-description {
+  margin: 0;
+  color: #b5d5ce;
+  min-height: 22px;
+  font-size: 13px;
+}
+.course-card {
+  min-height: clamp(52px, 8vw, 88px);
+  border-color: #537973;
+  background: #214554;
+  text-align: left;
+  font-size: clamp(9px, 1.2vw, 13px);
+  line-height: 1.7;
+}
+.game-surface:fullscreen .fullscreen-exit, .game-surface.rune-pixel3d-expanded .fullscreen-exit {
+  display: inline-block;
+}
+.display-options select {
+  border: 1px solid #718195;
+  min-height: 44px;
+  background: #344e6b;
+  color: #fff4d6;
+  font-family: inherit;
+  border-radius: 6px;
+  padding: 6px;
+}
+[hidden] {
+  display: none !important;
+}
+.announcement {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  height: 1px;
+  width: 1px;
+}
+.toolbar-settings summary {
+  cursor: pointer;
+  font-size: 12px;
+  padding: 12px;
+  color: #fff4d6;
+  font-weight: 700;
+  display: none;
+}
+.toolbar-settings:not([open]) summary {
+  display: block;
+}
+button:hover {
+  background: #45617f;
+}
+.display-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.guide summary {
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.buttons {
+  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+}
+button:focus-visible, select:focus-visible {
+  outline: 3px solid #ffe18a;
+  outline-offset: 3px;
+}
+.game-card {
+  border: 4px solid #173b46;
+  background: #173b46;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 12px 0 #d8ddcb;
+}
+.level-picker {
+  justify-content: flex-start;
+  display: flex;
+  background: #102a40;
+  position: absolute;
+  padding: clamp(12px, 3vw, 28px);
+  inset: 0;
+  flex-direction: column;
+  overflow: auto;
+  gap: 14px;
+  color: #fff4d6;
+}
+.launch {
+  font-size: 13px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 16px;
+  display: flex;
+  gap: 8px 20px;
+  color: #d2dedf;
+}
+.guide p {
+  color: #546b6f;
+  line-height: 1.7;
+  font-size: 13px;
+}
+.picker-footer {
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  display: flex;
+}
+.primary:hover {
+  background: #fff4d6;
+}
+:root {
+  color-scheme: light;
+}
+.display-options input {
+  width: 17px;
+  margin: 0;
+  accent-color: #ffe18a;
+  height: 17px;
+}
+.title-actions {
+  left: 16px;
+  flex-wrap: wrap;
+  right: 16px;
+  gap: 10px;
+  bottom: clamp(36px, 5.4vw, 64px);
+  justify-content: center;
+  display: flex;
+  position: absolute;
+}
+body {
+  font-family: system-ui, sans-serif;
+  background: #eef0e4;
+  color: #173b46;
+  margin: 0;
+}
+.game-surface {
+  background: #427cc4;
+  position: relative;
+}
+.primary {
+  font-size: 14px;
+  border-color: #ffe18a;
+  padding: 14px 24px;
+  background: #ffe18a;
+  color: #173b46;
+}
+.game-surface:has(.level-picker:not([hidden])) {
+  min-height: 340px;
+}
+.rotate-to-play {
+  display: none;
+}
+.guide {
+  max-width: 640px;
+  margin-top: 24px;
+}
+.pause-menu {
+  inset: 0;
+  position: absolute;
+  align-items: center;
+  gap: 12px;
+  color: #fff4d6;
+  padding: 20px;
+  flex-direction: column;
+  display: flex;
+  background: #173b46ed;
+  justify-content: center;
+}
+.toolbar {
+  justify-content: space-between;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  align-items: center;
+}
+* {
+  box-sizing: border-box;
+}
+.display-options label {
+  display: flex;
+  font-size: 12px;
+  align-items: center;
+  gap: 6px;
+  color: #fff4d6;
+  font-weight: 700;
+}
+.fullscreen-exit {
+  display: none;
+}
+canvas {
+  aspect-ratio: 8 / 5;
+  display: block;
+  outline-offset: -3px;
+  width: 100%;
+  height: auto;
+  position: relative;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+.picker-heading h2 {
+  font-size: clamp(18px, 3vw, 32px);
+  margin: 0;
+  letter-spacing: 1px;
+}
+.cabinet {
+  padding: clamp(16px, 3vw, 40px);
+  margin: auto;
+  max-width: 1120px;
+}
+.course-grid {
+  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.picker-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+button {
+  border-radius: 6px;
+  font-family: inherit;
+  padding: 10px 12px;
+  border: 1px solid #718195;
+  background: #344e6b;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff4d6;
+  font-size: 12px;
+  min-height: 44px;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+.rotate-to-play span:first-child {
+  font-size: 24px;
+}
+html[data-game-rotation] body:not(.rune-embedded-game) .rotate-to-play {
+  gap: 8px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: #173b46;
+}
+}
+@media (max-width: 480px) {
+.course-card {
+  font-size: 12px;
+}
+.picker-footer {
+  flex-wrap: wrap;
+}
+.course-grid {
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+@media (pointer: coarse) and (max-width: 480px) {
+.toolbar-settings summary {
+  display: block;
+}
+.game-surface:not(:fullscreen):not(.rune-pixel3d-expanded):has(.rune-control-touch:not([hidden])) {
+  padding-bottom: 132px;
+}
+.game-surface:not(:fullscreen):not(.rune-pixel3d-expanded) .rune-control-touch {
+  height: 132px !important;
+  top: calc(100% - 132px) !important;
+}
+}
+</style>
+<link rel="icon" type="image/png" href="../../rune-logo-small.png">
+<link rel="license" href="../license.txt">
+<link rel="stylesheet" href="../../game-controls.css?v=2"></head>
+<body>
+    <div id="app"><main class="cabinet"><p class="rotate-to-play"><span aria-hidden="true">↻</span><span>Rotate your phone to play in landscape.</span></p><section class="game-card"><div class="toolbar"><details class="toolbar-settings" open="true"><summary>Game options</summary><div class="display-options"><label><span>Resolution</span><select data-pixel-resolution="true"><option value="384x240">384 × 240</option><option selected="true" value="576x360">576 × 360</option><option value="768x480">768 × 480</option></select></label><label><span>Palette</span><select data-pixel-palette="true"><option value="original">Original</option><option value="09120c,39533a,78944f,b9ce77,e7edaf" data-pixel-outline="true" selected="true">Pocket</option><option value="26160d,4e2616,784421,a86931,d39745,f0c87a,fff1ba">Amber</option><option value="151325,2f314f,535675,7b8aad,adcbd3,eff5cf">Moonlight</option></select></label><label><span>Frame rate</span><select data-pixel-frame-rate="true"><option value="simulation">30 FPS</option><option value="60">60 FPS</option><option value="display">Uncapped (display)</option></select></label><label><input data-pixel-gpu="true" title="Experimental WebGL 2 renderer" type="checkbox"></input><span>GPU</span></label><span class="fps" data-pixel-fps="true" title="Frames drawn per second">CPU · — FPS</span></div><div class="buttons"><button data-pixel-pause="true" data-pixel-hidden="pause_hidden">Pause / P</button><button data-pixel-mute="true">Sound</button></div></details><button data-pixel-fullscreen="true">Fullscreen</button></div><div class="game-surface"><canvas tabindex="0" data-rune-pixel-3d="true" autofocus="true" aria-label="Marble Run. Arrows steer, Space jumps, X charges a blast."></canvas><div class="pause-menu" hidden="true" data-pixel-paused="true" data-pixel-menu="true"><h2>Paused</h2><button data-pixel-pause="true">Resume / P</button><button data-pixel-restart="true">Return to title / T</button><button class="fullscreen-exit" data-pixel-fullscreen="true">Exit fullscreen</button></div><div class="title-actions" data-pixel-hidden="title_actions_hidden"><button class="primary" data-pixel-start="true">Start</button><button data-pixel-action="open_selector">Levels</button><button class="fullscreen-exit" data-pixel-fullscreen="true">Exit fullscreen</button></div><section class="level-picker" hidden="true" aria-label="Level selector" data-pixel-hidden="selector_hidden"><div class="picker-heading"><h2>Choose a course</h2><button data-pixel-action="return_to_title">Title / T</button></div><div class="course-grid"><button class="course-card" data-pixel-selected="course_cards.0.selected" data-pixel-action="select_course" data-pixel-args="[1]" data-pixel-text="course_cards.0.label">Course 1</button><button class="course-card" data-pixel-text="course_cards.1.label" data-pixel-args="[2]" data-pixel-selected="course_cards.1.selected" data-pixel-action="select_course">Course 2</button><button class="course-card" data-pixel-args="[3]" data-pixel-selected="course_cards.2.selected" data-pixel-action="select_course" data-pixel-text="course_cards.2.label">Course 3</button><button class="course-card" data-pixel-selected="course_cards.3.selected" data-pixel-args="[4]" data-pixel-text="course_cards.3.label" data-pixel-action="select_course">Course 4</button><button class="course-card" data-pixel-args="[5]" data-pixel-selected="course_cards.4.selected" data-pixel-action="select_course" data-pixel-text="course_cards.4.label">Course 5</button><button class="course-card" data-pixel-args="[6]" data-pixel-text="course_cards.5.label" data-pixel-action="select_course" data-pixel-selected="course_cards.5.selected">Course 6</button></div><p class="course-description" data-pixel-text="selection_description">Pick a course.</p><div class="picker-footer"><button data-pixel-action="select_course" data-pixel-args="[1]">First course</button><button class="primary" data-pixel-disabled="selection_locked" data-pixel-action="play_selected">Play selected / Enter</button><button class="fullscreen-exit" data-pixel-fullscreen="true">Exit fullscreen</button></div></section></div><div class="launch" data-pixel-hidden="launch_hidden"><button class="primary" data-pixel-text="launch_label" data-pixel-action="advance">Next course</button></div><p class="announcement" data-pixel-text="announcement" aria-live="polite" role="status">Marble Run</p></section><details class="guide"><summary>How to play</summary><p>Steer with the arrows or WASD. Follow the gold arrows through corners and ride the blue banks. Gold posts mark gaps. Jump over gaps and spikes with Space.</p><p>Press X or Shift to spend a cell. The marble stops and blasts automatically when the bolt gauge fills. An hourglass shows the cooldown. You get three cells per course.</p><p>On a controller, use the left stick to steer, the bottom face button to jump, and the left face button or right trigger to blast. On touchscreens, use the on-screen stick and buttons; tap the pause button in the top-right corner. Use the pause menu to leave fullscreen.</p></details></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":["cabinet"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"p","classes":["rotate-to-play"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{"aria-hidden":"true"},"events":{},"text":"↻","for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"Rotate your phone to play in landscape.","for_each":null,"children":[]}}]}},{"Element":{"tag":"section","classes":["game-card"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["toolbar"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"details","classes":["toolbar-settings"],"id":null,"attrs":{"open":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"summary","classes":[],"id":null,"attrs":{},"events":{},"text":"Game options","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["display-options"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"label","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"Resolution","for_each":null,"children":[]}},{"Element":{"tag":"select","classes":[],"id":null,"attrs":{"data-pixel-resolution":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"384x240"},"events":{},"text":"384 × 240","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"selected":"true","value":"576x360"},"events":{},"text":"576 × 360","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"768x480"},"events":{},"text":"768 × 480","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"label","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"Palette","for_each":null,"children":[]}},{"Element":{"tag":"select","classes":[],"id":null,"attrs":{"data-pixel-palette":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"original"},"events":{},"text":"Original","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"09120c,39533a,78944f,b9ce77,e7edaf","data-pixel-outline":"true","selected":"true"},"events":{},"text":"Pocket","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"26160d,4e2616,784421,a86931,d39745,f0c87a,fff1ba"},"events":{},"text":"Amber","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"151325,2f314f,535675,7b8aad,adcbd3,eff5cf"},"events":{},"text":"Moonlight","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"label","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"Frame rate","for_each":null,"children":[]}},{"Element":{"tag":"select","classes":[],"id":null,"attrs":{"data-pixel-frame-rate":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"simulation"},"events":{},"text":"30 FPS","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"60"},"events":{},"text":"60 FPS","for_each":null,"children":[]}},{"Element":{"tag":"option","classes":[],"id":null,"attrs":{"value":"display"},"events":{},"text":"Uncapped (display)","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"label","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"input","classes":[],"id":null,"attrs":{"data-pixel-gpu":"true","title":"Experimental WebGL 2 renderer","type":"checkbox"},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"GPU","for_each":null,"children":[]}}]}},{"Element":{"tag":"span","classes":["fps"],"id":null,"attrs":{"data-pixel-fps":"true","title":"Frames drawn per second"},"events":{},"text":"CPU · — FPS","for_each":null,"children":[]}}]}},{"Element":{"tag":"div","classes":["buttons"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-pause":"true","data-pixel-hidden":"pause_hidden"},"events":{},"text":"Pause / P","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-mute":"true"},"events":{},"text":"Sound","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Fullscreen","for_each":null,"children":[]}}]}},{"Element":{"tag":"div","classes":["game-surface"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"canvas","classes":[],"id":null,"attrs":{"tabindex":"0","data-rune-pixel-3d":"true","autofocus":"true","aria-label":"Marble Run. Arrows steer, Space jumps, X charges a blast."},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["pause-menu"],"id":null,"attrs":{"hidden":"true","data-pixel-paused":"true","data-pixel-menu":"true"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"Paused","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-pause":"true"},"events":{},"text":"Resume / P","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-restart":"true"},"events":{},"text":"Return to title / T","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["fullscreen-exit"],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Exit fullscreen","for_each":null,"children":[]}}]}},{"Element":{"tag":"div","classes":["title-actions"],"id":null,"attrs":{"data-pixel-hidden":"title_actions_hidden"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["primary"],"id":null,"attrs":{"data-pixel-start":"true"},"events":{},"text":"Start","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-action":"open_selector"},"events":{},"text":"Levels","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["fullscreen-exit"],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Exit fullscreen","for_each":null,"children":[]}}]}},{"Element":{"tag":"section","classes":["level-picker"],"id":null,"attrs":{"hidden":"true","aria-label":"Level selector","data-pixel-hidden":"selector_hidden"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["picker-heading"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"Choose a course","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-action":"return_to_title"},"events":{},"text":"Title / T","for_each":null,"children":[]}}]}},{"Element":{"tag":"div","classes":["course-grid"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["course-card"],"id":null,"attrs":{"data-pixel-selected":"course_cards.0.selected","data-pixel-action":"select_course","data-pixel-args":"[1]","data-pixel-text":"course_cards.0.label"},"events":{},"text":"Course 1","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["course-card"],"id":null,"attrs":{"data-pixel-text":"course_cards.1.label","data-pixel-args":"[2]","data-pixel-selected":"course_cards.1.selected","data-pixel-action":"select_course"},"events":{},"text":"Course 2","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["course-card"],"id":null,"attrs":{"data-pixel-args":"[3]","data-pixel-selected":"course_cards.2.selected","data-pixel-action":"select_course","data-pixel-text":"course_cards.2.label"},"events":{},"text":"Course 3","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["course-card"],"id":null,"attrs":{"data-pixel-selected":"course_cards.3.selected","data-pixel-args":"[4]","data-pixel-text":"course_cards.3.label","data-pixel-action":"select_course"},"events":{},"text":"Course 4","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["course-card"],"id":null,"attrs":{"data-pixel-args":"[5]","data-pixel-selected":"course_cards.4.selected","data-pixel-action":"select_course","data-pixel-text":"course_cards.4.label"},"events":{},"text":"Course 5","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["course-card"],"id":null,"attrs":{"data-pixel-args":"[6]","data-pixel-text":"course_cards.5.label","data-pixel-action":"select_course","data-pixel-selected":"course_cards.5.selected"},"events":{},"text":"Course 6","for_each":null,"children":[]}}]}},{"Element":{"tag":"p","classes":["course-description"],"id":null,"attrs":{"data-pixel-text":"selection_description"},"events":{},"text":"Pick a course.","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["picker-footer"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"data-pixel-action":"select_course","data-pixel-args":"[1]"},"events":{},"text":"First course","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["primary"],"id":null,"attrs":{"data-pixel-disabled":"selection_locked","data-pixel-action":"play_selected"},"events":{},"text":"Play selected / Enter","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["fullscreen-exit"],"id":null,"attrs":{"data-pixel-fullscreen":"true"},"events":{},"text":"Exit fullscreen","for_each":null,"children":[]}}]}}]}}]}},{"Element":{"tag":"div","classes":["launch"],"id":null,"attrs":{"data-pixel-hidden":"launch_hidden"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["primary"],"id":null,"attrs":{"data-pixel-text":"launch_label","data-pixel-action":"advance"},"events":{},"text":"Next course","for_each":null,"children":[]}}]}},{"Element":{"tag":"p","classes":["announcement"],"id":null,"attrs":{"data-pixel-text":"announcement","aria-live":"polite","role":"status"},"events":{},"text":"Marble Run","for_each":null,"children":[]}}]}},{"Element":{"tag":"details","classes":["guide"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"summary","classes":[],"id":null,"attrs":{},"events":{},"text":"How to play","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Steer with the arrows or WASD. Follow the gold arrows through corners and ride the blue banks. Gold posts mark gaps. Jump over gaps and spikes with Space.","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Press X or Shift to spend a cell. The marble stops and blasts automatically when the bolt gauge fills. An hourglass shows the cooldown. You get three cells per course.","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"On a controller, use the left stick to steer, the bottom face button to jump, and the left face button or right trigger to blast. On touchscreens, use the on-screen stick and buttons; tap the pause button in the top-right corner. Use the pause menu to leave fullscreen.","for_each":null,"children":[]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {},
+  compiledActions: {},
+  i18nData: {},
+  stateJson: {"label":"Marble Run"},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"marble_charge":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.12],[329.6275569128699,0.12],[391.99543598174927,0.12],[523.2511306011972,0.12],[659.2551138257398,0.12],[783.9908719634985,0.12],[1046.5022612023945,0.08]]},"marble_jump":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.1,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.04],[391.99543598174927,0.04],[523.2511306011972,0.06]]},"marble_blast":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[195.99771799087463,0.05],[130.8127826502993,0.07],[97.99885899543733,0.1]]},"marble_checkpoint":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.08],[659.2551138257398,0.08],[783.9908719634985,0.14]]},"marble_win":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.13,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.1],[659.2551138257398,0.1],[783.9908719634985,0.1],[1046.5022612023945,0.25]]},"marble_hurt":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[329.6275569128699,0.07],[261.6255653005986,0.07],[195.99771799087463,0.1]]},"marble_menu":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.05,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.03],[659.2551138257398,0.03]]},"marble_shatter":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.11,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.04],[391.99543598174927,0.06],[130.8127826502993,0.12],[65.40639132514966,0.12]]},"marble_start":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.1,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.06],[329.6275569128699,0.06],[391.99543598174927,0.1]]}},
+  music: {"marble_title":{"music_type":"synth","tempo":96.0,"time_signature":"4/4","bars":null,"loop_track":true,"volume":0.045,"lead":null,"bass":null,"drums":null,"tracks":{},"sections":{"welcome":{"bars":4.0,"bass":"C3:1 | A2:1 | F2:1 | G2:1","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","lead":"C5:2 G5:4 E5:4 | A5:2 E5:2 | F5:4 E5:4 C5:2 | D5:4 G4:4 C5:2"}},"arrangement":["welcome"],"instruments":{"lead":"bell","harmony":"strings","bass":"triangle"}},"marble_theme":{"music_type":"synth","tempo":126.0,"time_signature":"4/4","bars":null,"loop_track":true,"volume":0.055,"lead":null,"bass":null,"drums":null,"tracks":{},"sections":{"chorus":{"bars":8.0,"drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","lead":"C6:4 G5:8 E5:8 G5:2 | A5:4 C6:4 B5:8 A5:8 G5:4 | A5:8 G5:8 F5:4 E5:8 F5:8 G5:4 | D5:4 G5:4 B5:4 G5:4 | E6:8 D6:8 C6:4 G5:4 E5:4 | A5:8 B5:8 C6:4 E6:4 C6:4 | F6:4 E6:8 D6:8 C6:4 A5:4 | G5:4 B5:4 C6:2","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8","bass":"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4"},"breakdown":{"bars":4.0,"harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","lead":"C5:1 | A4:2 E5:2 | F5:2 C5:2 | D5:4 B4:4 G4:2","bass":"C3:2 G3:2 | A2:2 E3:2 | F2:2 C3:2 | G2:2 D3:2","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8"},"intro":{"bars":4.0,"lead":"C5:2 G4:4 E5:4 | A4:2 E5:2 | F5:4 E5:4 C5:2 | D5:4 G5:4 B5:2","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8","bass":"C3:2 G3:2 | A2:2 E3:2 | F2:2 C3:2 | G2:2 D3:2"},"verse":{"bars":8.0,"drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","bass":"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","lead":"C5:8 E5:8 G5:4 E5:8 C5:8 D5:4 | E5:8 G5:8 A5:4 G5:4 E5:4 | F5:8 A5:8 G5:4 E5:8 D5:8 C5:4 | D5:8 E5:8 G5:4 D5:4 C5:4 | E5:8 D5:8 C5:4 G4:4 C5:4 | A5:8 G5:8 E5:4 C5:8 E5:8 G5:4 | F5:4 E5:8 D5:8 C5:4 A4:4 | B4:8 D5:8 G5:4 D5:4 G4:4","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8"},"bridge":{"bars":8.0,"bass":"A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4","lead":"E5:4 A5:4 C6:4 B5:4 | A5:8 G5:8 F5:4 E5:4 C5:4 | D5:8 F5:8 A5:4 G5:4 F5:4 | E5:4 B4:4 E5:2 | A4:8 C5:8 E5:4 A5:2 | G5:4 F5:4 E5:4 C5:4 | D5:4 F5:8 A5:8 C6:4 A5:4 | B5:4 G5:4 D5:2","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","arp":"A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8","harmony":"[A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1"},"coda":{"bars":4.0,"arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","lead":"E5:8 D5:8 C5:4 G4:4 C5:4 | A5:4 G5:4 E5:2 | F5:4 E5:4 D5:4 B4:4 | C5:2 G4:4 C5:4","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","bass":"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4"},"pre_chorus":{"bars":4.0,"bass":"F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","harmony":"[F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1","lead":"F5:4 A5:4 C6:2 | E5:8 G5:8 A5:4 B5:2 | F5:4 A5:8 C6:8 D6:4 C6:4 | B5:4 G5:4 D5:4 G5:4","arp":"F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8"}},"arrangement":["intro","verse","pre_chorus","chorus","verse","bridge","breakdown","chorus","coda"],"instruments":{"arp":"bell","drums":"drums","harmony":"strings","lead":"pluck","bass":"triangle"}}},
+  partitions: {}
+});
+</script>
+    
+<script src="/assets/runtime/rune-pixel-3d.ec8a9932a0dc7286b450f6fe686ec50062a5f487f060f3f01954950c520d9232.js"></script>
+<script>
+
+
+__RunePixel3DRuntime.configure({"animations":{},"camera":"camera","clickToStart":false,"commands":{"KeyL":"open_selector","KeyT":"return_to_title"},"controls":{"commands":{"Enter":"host.advance","KeyF":"host.fullscreen","KeyL":"open_selector","KeyM":"host.mute","KeyP":"host.pause","KeyT":"return_to_title"},"gamepad":{"Axis0":{"deadzone":0.15,"input":"move_x"},"Axis1":{"deadzone":0.15,"input":"move_y","invert":true},"Button0":"jump","Button2":"charge","Button7":{"input":"charge","threshold":0.3},"Button8":{"command":"host.advance"},"Button9":{"command":"host.pause"}},"keys":{"ArrowDown":"back","ArrowLeft":"left","ArrowRight":"right","ArrowUp":"forward","KeyA":"left","KeyD":"right","KeyS":"back","KeyW":"forward","KeyX":"charge","ShiftLeft":"charge","ShiftRight":"charge","Space":"jump"},"mouse":{},"name":"marble_run","touch":{"buttons":[{"aria_label":"Jump","hit_size":68.0,"icon":"jump","icon_size":34.0,"id":"jump","input":"jump","offset":[8.0,8.0]},{"aria_label":"Charge blast","hit_size":68.0,"icon":"bolt","icon_size":34.0,"id":"charge","input":"charge","offset":[80.0,8.0]},{"anchor":"top-right","aria_label":"Pause game","command":"host.pause","hit_size":44.0,"icon":"pause","icon_size":24.0,"id":"pause","offset":[8.0,6.0]}],"joystick":{"hit_size":96.0,"icon_size":48.0,"offset":[8.0,8.0],"x":"move_x","y":"move_y"},"opacity":0.52,"style":"compact","visible":"touch_ready"},"version":1},"fov":72.0,"height":240,"keys":{"ArrowDown":"back","ArrowLeft":"left","ArrowRight":"right","ArrowUp":"forward","KeyA":"left","KeyD":"right","KeyS":"back","KeyW":"forward","KeyX":"charge","ShiftLeft":"charge","ShiftRight":"charge","Space":"jump"},"map":{"ceiling":4279308561,"ceilingHeight":1.0,"floor":4280427042,"grid":[0,0,0,0,0,0,0,0,0],"height":3,"sky":{"below":4284104781,"cloud":4289377757,"horizon":4286819565,"seed":87,"speed":0.16,"zenith":4283971906},"spawn":null,"width":3},"maps":{"valley":{"ceiling":4279308561,"ceilingHeight":1.0,"floor":4280427042,"grid":[0,0,0,0,0,0,0,0,0],"height":3,"sky":{"below":4284104781,"cloud":4289377757,"horizon":4286819565,"seed":87,"speed":0.16,"zenith":4283971906},"spawn":null,"width":3}},"models":{"cloudworks/mill":{"blocks":[{"color":4286672264,"from":[-8.0,-5.0,0.0],"size":[16.0,10.0,4.0]},{"color":4286871709,"from":[-7.0,-4.0,4.0],"size":[14.0,8.0,4.0]},{"color":4287534013,"from":[-8.0,-5.0,8.0],"size":[16.0,10.0,1.0]},{"color":4287931345,"from":[-6.0,-5.0,6.0],"size":[2.0,1.0,1.0]},{"color":4287931345,"from":[-2.0,-5.0,6.0],"size":[2.0,1.0,1.0]},{"color":4287931345,"from":[2.0,-5.0,6.0],"size":[2.0,1.0,1.0]},{"color":4286939820,"from":[-6.0,-1.0,12.0],"size":[12.0,2.0,1.0]},{"color":4286939820,"from":[-1.0,-6.0,12.0],"size":[2.0,12.0,1.0]},{"color":4286871709,"from":[-5.0,-5.0,10.0],"shape":"cylinder","size":[10.0,10.0,2.0]},{"color":4287931345,"from":[-2.0,-2.0,12.0],"shape":"cylinder","size":[4.0,4.0,2.0]}]},"cloudworks/tower":{"blocks":[{"color":4286672264,"from":[-5.0,-5.0,0.0],"size":[10.0,10.0,5.0]},{"color":4286871709,"from":[-4.0,-4.0,5.0],"size":[8.0,8.0,7.0]},{"color":4287534013,"from":[-5.0,-5.0,12.0],"size":[10.0,10.0,1.0]},{"color":4286939820,"from":[-3.0,-3.0,13.0],"size":[6.0,6.0,3.0]},{"color":4287931345,"from":[-2.0,-5.0,8.0],"size":[4.0,1.0,1.0]},{"color":4286672264,"from":[-0.5,-0.5,13.0],"shape":"cylinder","size":[3.0,3.0,6.0]},{"color":4287534013,"from":[-0.8,-0.8,18.5],"shape":"cylinder","size":[3.6,3.6,1.0]}]},"cloudworks/trestle":{"blocks":[{"color":4286672264,"from":[-11.0,-2.0,0.0],"size":[2.0,4.0,11.0]},{"color":4286672264,"from":[9.0,-2.0,0.0],"size":[2.0,4.0,11.0]},{"color":4286939820,"from":[-12.0,-3.0,11.0],"size":[24.0,6.0,1.0]},{"color":4286871709,"from":[-12.0,-3.0,12.0],"size":[24.0,1.0,1.0]},{"color":4286871709,"from":[-12.0,2.0,12.0],"size":[24.0,1.0,1.0]}]},"marble/arrow":{"blocks":[{"color":4287354615,"from":[-0.875,-0.125,0.0],"size":[1.25,0.25,0.125]},{"color":4287354615,"from":[0.25,-0.5,0.0],"size":[0.25,1.0,0.125]},{"color":4287354615,"from":[0.5,-0.375,0.0],"size":[0.25,0.75,0.125]},{"color":4287354615,"from":[0.75,-0.125,0.0],"size":[0.25,0.25,0.125]}]},"marble/ball":{"blocks":[{"color":4293452136,"from":[-0.55,-0.55,-0.55],"shape":"sphere","size":[1.1,1.1,1.1]}]},"marble/beacon":{"blocks":[{"color":4287354615,"from":[-1.5,-1.5,0.0],"shape":"cylinder","size":[3.0,3.0,0.24]},{"color":4293452136,"from":[-0.12,-0.12,0.0],"shape":"cylinder","size":[0.24,0.24,2.0]},{"color":4292869093,"from":[-0.5,-0.5,1.7000000000000002],"shape":"sphere","size":[1.0,1.0,1.0]}]},"marble/corner":{"blocks":[{"color":4287073126,"from":[-4.0,-4.0,-1.0],"size":[8.0,8.0,1.0]}]},"marble/death_glint":{"blocks":[{"color":4292869093,"from":[-0.125,-0.125,-0.125],"size":[0.25,0.25,0.25]}]},"marble/death_shard":{"blocks":[{"color":4293452136,"from":[-0.125,-0.125,-0.125],"size":[0.25,0.25,0.25]}]},"marble/deck":{"blocks":[{"color":4287073126,"from":[0.0,-3.0,-1.0],"size":[8.0,6.0,1.0]}]},"marble/deck_finish":{"blocks":[{"color":4287073126,"from":[0.0,-2.5,-1.0],"size":[8.0,5.0,1.0]}]},"marble/deck_glass":{"blocks":[{"color":4287073126,"from":[0.0,-2.25,-1.0],"size":[8.0,4.5,1.0]}]},"marble/deck_ridge":{"blocks":[{"color":4287073126,"from":[0.0,-2.0,-1.0],"size":[8.0,4.0,1.0]}]},"marble/deck_spine":{"blocks":[{"color":4287073126,"from":[0.0,-1.75,-1.0],"size":[8.0,3.5,1.0]}]},"marble/deck_storm":{"blocks":[{"color":4287073126,"from":[0.0,-1.5,-1.0],"size":[8.0,3.0,1.0]}]},"marble/landing":{"blocks":[{"color":4287073126,"from":[0.0,-4.0,-1.0],"size":[8.0,8.0,1.0]}]},"marble/mote":{"blocks":[{"color":4287354615,"from":[-0.09,-0.09,-0.09],"shape":"sphere","size":[0.18,0.18,0.18]}]},"marble/pillar":{"blocks":[{"color":4284567348,"from":[-0.4,-0.4,0.0],"shape":"cylinder","size":[0.8,0.8,1.2]},{"color":4287354615,"from":[-0.48,-0.48,1.16],"shape":"cylinder","size":[0.96,0.96,0.12]}]},"marble/pipe_bank_0":{"blocks":[{"color":4289429031,"from":[0.0,-2.0,0.0],"shape":"ramp","size":[0.625,4.0,0.125]}]},"marble/pipe_bank_1":{"blocks":[{"color":4284567348,"from":[0.0,-2.0,-0.125],"size":[0.625,4.0,0.125]},{"color":4289429031,"from":[0.0,-2.0,0.0],"shape":"ramp","size":[0.625,4.0,0.375]}]},"marble/pipe_bank_2":{"blocks":[{"color":4284567348,"from":[0.0,-2.0,-0.5],"size":[0.625,4.0,0.5]},{"color":4289429031,"from":[0.0,-2.0,0.0],"shape":"ramp","size":[0.625,4.0,0.625]}]},"marble/pipe_bank_3":{"blocks":[{"color":4284567348,"from":[0.0,-2.0,-1.125],"size":[0.625,4.0,1.125]},{"color":4289429031,"from":[0.0,-2.0,0.0],"shape":"ramp","size":[0.625,4.0,0.875]}]},"marble/sentry":{"blocks":[{"color":4283904351,"from":[-0.55,-0.55,0.0],"shape":"cylinder","size":[1.1,1.1,0.76]},{"color":4285618362,"from":[-0.48,-0.48,0.32000000000000006],"shape":"sphere","size":[0.96,0.96,0.96]},{"color":4287354615,"from":[-0.58,-0.16,0.72],"shape":"sphere","size":[0.32,0.32,0.32]}]},"marble/shadow":{"blocks":[{"color":4284567348,"from":[-0.6,-0.6,-0.015],"shape":"cylinder","size":[1.2,1.2,0.03]}]},"marble/shard":{"blocks":[{"color":4285618362,"from":[-0.125,-0.125,-0.125],"size":[0.25,0.25,0.25]}]},"marble/slope":{"blocks":[{"color":4284567348,"from":[0.0,-3.0,-1.0],"size":[16.0,6.0,1.0]},{"color":4285045205,"from":[0.0,-3.0,0.0],"shape":"ramp","size":[16.0,6.0,4.0]}]},"marble/slope_glass":{"blocks":[{"color":4289429031,"from":[0.0,-2.25,0.0],"shape":"ramp","size":[16.0,4.5,4.0]}]},"marble/slope_spine":{"blocks":[{"color":4289429031,"from":[0.0,-1.75,0.0],"shape":"ramp","size":[16.0,3.5,4.0]}]},"marble/slope_storm":{"blocks":[{"color":4285618362,"from":[0.0,-1.5,0.0],"shape":"ramp","size":[16.0,3.0,4.0]}]},"marble/spikes":{"blocks":[{"color":4287354615,"from":[-0.625,-0.625,-0.125],"size":[1.25,1.25,0.125]},{"color":4285618362,"from":[-0.5,-0.5,0.0],"size":[1.0,1.0,0.125]},{"color":4285618362,"from":[-0.375,-0.375,0.125],"size":[0.75,0.75,0.125]},{"color":4292869093,"from":[-0.25,-0.25,0.25],"size":[0.5,0.5,0.125]},{"color":4292869093,"from":[-0.125,-0.125,0.375],"size":[0.25,0.25,0.25]}]},"marble/stripe":{"blocks":[{"color":4292869093,"from":[-0.13,-0.13,-0.13],"shape":"sphere","size":[0.26,0.26,0.26]}]},"marble/wide_slope":{"blocks":[{"color":4284567348,"from":[0.0,-4.0,-1.0],"size":[16.0,8.0,1.0]},{"color":4285045205,"from":[0.0,-4.0,0.0],"shape":"ramp","size":[16.0,8.0,4.0]}]}},"mouseLook":false,"pauseUi":"pause_ui","persistence":{"key":"marble-run-campaign-v1","state":"progress"},"restartAction":"return_to_title","sideMaps":{},"sprites":{"marble/hud/bolt_charge":{"colors":[null,1321784,16242315],"height":11,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,0,0,0,0,0,0,1,2,1,0,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,2,1,1,1,0,1,2,2,2,2,2,2,2,1,0,1,1,1,2,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,0,1,2,1,0,0,0,0,0,0,1,1,0,0,0,0,0],"width":9},"marble/hud/bolt_empty":{"colors":[null,1321784,6783885],"height":11,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,0,0,0,0,0,0,1,2,1,0,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,2,1,1,1,0,1,2,2,2,2,2,2,2,1,0,1,1,1,2,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,0,1,2,1,0,0,0,0,0,0,1,1,0,0,0,0,0],"width":9},"marble/hud/bolt_ready":{"colors":[null,1321784,6873576],"height":11,"origin":[0,0],"pixels":[0,0,0,0,0,1,1,0,0,0,0,0,0,1,2,1,0,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,2,1,1,1,0,1,2,2,2,2,2,2,2,1,0,1,1,1,2,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,1,2,2,1,0,0,0,0,0,1,2,1,0,0,0,0,0,0,1,1,0,0,0,0,0],"width":9},"marble/hud/cell_empty":{"colors":[null,1321784,6783885],"height":11,"origin":[0,0],"pixels":[0,0,1,1,1,0,0,0,1,2,2,2,1,0,1,1,1,1,1,1,1,1,2,0,0,0,2,1,1,2,0,0,0,2,1,1,2,0,0,0,2,1,1,2,0,0,0,2,1,1,2,0,0,0,2,1,1,2,0,0,0,2,1,1,2,2,2,2,2,1,1,1,1,1,1,1,1],"width":7},"marble/hud/cell_full":{"colors":[null,1321784,16242315,15072223,13998440],"height":11,"origin":[0,0],"pixels":[0,0,1,1,1,0,0,0,1,2,2,2,1,0,1,1,1,1,1,1,1,1,2,3,3,3,2,1,1,2,2,2,2,2,1,1,2,2,2,2,2,1,1,2,3,3,3,2,1,1,2,2,2,2,2,1,1,2,4,4,4,2,1,1,4,4,4,4,4,1,1,1,1,1,1,1,1],"width":7},"marble/hud/hourglass":{"colors":[null,1321784,2588331,6783885,15072223,16242315],"height":11,"origin":[0,0],"pixels":[1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,1,0,1,3,4,4,4,3,1,0,0,0,1,3,4,3,1,0,0,0,0,0,1,3,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,5,1,0,0,0,0,0,1,5,5,5,1,0,0,0,1,5,5,5,5,5,1,0,1,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1],"width":9},"marble/hud/marble_empty":{"colors":[null,1321784,6783885],"height":9,"origin":[0,0],"pixels":[0,0,1,1,1,1,1,0,0,0,1,2,2,2,2,2,1,0,1,2,0,0,0,0,0,2,1,1,2,0,0,0,0,0,2,1,1,2,0,0,0,0,0,2,1,1,2,0,0,0,0,0,2,1,1,2,0,0,0,0,0,2,1,0,1,2,2,2,2,2,1,0,0,0,1,1,1,1,1,0,0],"width":9},"marble/hud/marble_full":{"colors":[null,1321784,6873576,15072223,2588331],"height":9,"origin":[0,0],"pixels":[0,0,1,1,1,1,1,0,0,0,1,2,2,3,2,2,1,0,1,2,3,3,2,2,2,4,1,1,2,3,2,2,2,2,4,1,1,2,2,2,2,2,2,4,1,1,2,2,2,2,4,4,4,1,1,2,4,4,4,4,4,4,1,0,1,4,4,4,4,4,1,0,0,0,1,1,1,1,1,0,0],"width":9}},"textures":{},"things":["factory","track","scenery","enemies","spikes","shadow","avatar","stripe","charge_orbs","fragments","goal"],"tickRate":30.0,"titleScene":{"camera":{"duration":28.0,"loop":true,"points":[{"angle":31,"height":10,"pitch":-28,"x":0,"y":2},{"angle":121,"height":9,"pitch":-27,"x":16,"y":-2},{"angle":211,"height":10,"pitch":-28,"x":20,"y":14},{"angle":301,"height":9,"pitch":-27,"x":4,"y":18}]},"fov":70.0,"heading":"MARBLE RUN","map":{"ceiling":4279308561,"ceilingHeight":1.0,"floor":4280427042,"grid":[0,0,0,0,0,0,0,0,0],"height":3,"sky":{"below":4284104781,"cloud":4289377757,"horizon":4286819565,"seed":87,"speed":0.16,"zenith":4283971906},"spawn":null,"width":3},"prompt":"ENTER START / L LEVELS","subtitle":"","things":["factory","title_props"]},"ui":"ui","weapon":null,"width":384});
+__RunePixel3DRuntime.boot({
+  pageTree: {"Comment":"pixel-3d"},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"gap":{"params":["width","half"],"steps":[{"Statement":"gaps.push({\"s\": build_s, \"landing\": build_s + width})"},{"Statement":"scenery.push( { \"x\": build_x - cos(build_angle) + sin(build_angle) * (half - 0.1), \"y\": build_y - sin(build_angle) - cos(build_angle) * (half - 0.1), \"z\": build_z, \"model\": \"marble/pillar\" } )"},{"Statement":"scenery.push( { \"x\": build_x - cos(build_angle) - sin(build_angle) * (half - 0.1), \"y\": build_y - sin(build_angle) + cos(build_angle) * (half - 0.1), \"z\": build_z, \"model\": \"marble/pillar\" } )"},{"Statement":"call lane width, 0, half, \"gap\""}]},"open_selector":{"params":[],"steps":[{"Statement":"stop when status == \"playing\""},{"Statement":"selected_level = level"},{"Statement":"status = \"level_select\""},{"Statement":"menu_nav_held = false"},{"Statement":"menu_confirm_held = false"},{"Statement":"music.play \"marble_title\""},{"Statement":"call update_menu"},{"Statement":"call update_view"}]},"surface_at":{"params":["x","y"],"steps":[{"Statement":"floor_z = -100"},{"Statement":"slope_x = 0"},{"Statement":"slope_y = 0"},{"ForLoop":{"item_name":"deck","index_name":null,"collection":"surfaces","steps":[{"Conditional":{"condition":"x >= deck.min_x && x <= deck.max_x && y >= deck.min_y && y <= deck.max_y","steps":[{"Statement":"along = (x-deck.x)*deck.dx+(y-deck.y)*deck.dy"},{"Statement":"across = -(x-deck.x)*deck.dy+(y-deck.y)*deck.dx"},{"Conditional":{"condition":"along >= - 0.000001 && along <= deck.length + 0.000001 && abs(across) <= deck.half + 0.000001","steps":[{"Statement":"candidate = deck.z+along*deck.slope"},{"Statement":"bank_slope = 0"},{"Conditional":{"condition":"deck.pipe && abs(across) > 0.5","steps":[{"Statement":"bank = min(3,floor((abs(across)-0.5)/0.625))"},{"Statement":"rise = (2*bank+1)*0.125/0.625"},{"Statement":"candidate += bank*bank*0.125+(abs(across)-0.5-bank*0.625)*rise"},{"Statement":"bank_slope = (across > 0 ? 1 : -1)*rise"}]}},{"Conditional":{"condition":"candidate > floor_z","steps":[{"Statement":"floor_z = candidate"},{"Statement":"slope_x = deck.dx*deck.slope-deck.dy*bank_slope"},{"Statement":"slope_y = deck.dy*deck.slope+deck.dx*bank_slope"}]}}]}}]}}]}}]},"advance":{"params":[],"steps":[{"Statement":"stop when status == \"playing\""},{"Conditional":{"condition":"status == \"level_select\"","steps":[{"Statement":"call play_selected"},{"Statement":"stop when true"}]}},{"Conditional":{"condition":"status == \"level_complete\"","steps":[{"Statement":"level += 1"},{"Statement":"unlocked_level = max(unlocked_level,level)"},{"Statement":"call begin_level"},{"Statement":"stop when true"}]}},{"Conditional":{"condition":"status == \"gameover\"","steps":[{"Statement":"call begin_level"},{"Statement":"stop when true"}]}},{"Statement":"call start"}]},"setup_title":{"params":[],"steps":[{"Statement":"menu_ticks = 0"},{"Statement":"menu_nav_held = false"},{"Statement":"menu_confirm_held = false"},{"Statement":"title_props = [ {\"x\": 10, \"y\": 8, \"z\": 1.2, \"model\": \"marble/corner\", \"scale\": 0.7}, {\"x\": 10, \"y\": 8, \"z\": 3, \"model\": \"marble/ball\", \"scale\": 3}, {\"x\": 10, \"y\": 8, \"z\": 4.65, \"model\": \"marble/stripe\", \"scale\": 2} ]"},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,8)","steps":[{"Statement":"title_props.push( { \"x\": 10 + cos(i * 45) * 3, \"y\": 8 + sin(i * 45) * 3, \"z\": 2.8, \"model\": \"marble/mote\", \"scale\": 2 } )"}]}}]},"select_course":{"params":["number"],"steps":[{"Statement":"stop when status != \"level_select\""},{"Statement":"selected_level = clamp(floor(number),1,level_count)"},{"Statement":"sound.play \"marble_menu\""},{"Statement":"call update_menu"},{"Statement":"call update_view"}]},"begin_level":{"params":[],"steps":[{"Statement":"call setup_course"},{"Statement":"status = \"playing\""},{"Statement":"announcement = level_name"},{"Statement":"sound.play \"marble_start\""},{"Statement":"music.play \"marble_theme\""},{"Statement":"selected_level = level"},{"Statement":"call update_menu"},{"Statement":"call update_view"}]},"sentry_at":{"params":["distance","span","speed","phase"],"steps":[{"Statement":"call route_point distance"},{"Statement":"enemies.push( { \"x\": route_x, \"y\": route_y, \"z\": route_z, \"home_x\": route_x, \"home_y\": route_y, \"home_z\": route_z, \"axis_x\": -sin(route_angle), \"axis_y\": cos(route_angle), \"pipe\": route_pipe, \"angle\": route_angle, \"s\": distance, \"span\": span, \"speed\": speed, \"phase\": phase, \"model\": \"marble/sentry\", \"visible\": true, \"dissolve\": 0 } )"}]},"start":{"params":[],"steps":[{"Statement":"level = 1"},{"Statement":"unlocked_level = progress.unlocked"},{"Statement":"completed_levels = 0"},{"Statement":"call begin_level"}]},"define_course":{"params":[],"steps":[{"Statement":"track = []"},{"Statement":"surfaces = []"},{"Statement":"scenery = []"},{"Statement":"enemies = []"},{"Statement":"spikes = []"},{"Statement":"gaps = []"},{"Statement":"route = []"},{"Statement":"waypoints = []"},{"Statement":"corner_count = 0"},{"Statement":"pipe_count = 0"},{"Statement":"max_speed = min(0.38,0.34+(level-1)*0.02)"},{"Conditional":{"condition":"level == 1","steps":[{"Statement":"level_name = \"01 / COPPER CASCADE\""},{"Statement":"start_height = 10"},{"Statement":"checkpoint_x = 36.5"},{"Statement":"checkpoint_z = 6"},{"Statement":"call begin_path"},{"Statement":"call deck 3, \"marble/deck\""},{"Statement":"call ramp 3, \"marble/slope\""},{"Statement":"call deck 3, \"marble/deck\""},{"Statement":"call gap 3, 3"},{"Statement":"call deck 4, \"marble/landing\""},{"Statement":"call corner 90"},{"Statement":"call half_pipe"},{"Statement":"call ramp 4, \"marble/wide_slope\""},{"Statement":"call deck 4, \"marble/landing\""},{"Statement":"call finish_path"},{"Statement":"call sentry_at 18, 1.6, 2, 0"},{"Statement":"call sentry_at 41.5, 1.6, 2, 120"},{"Statement":"call sentry_at 74, 1.5, 2, 240"},{"Statement":"call spike_at 28, 1.8"},{"Statement":"call spike_at 86, -2.5"},{"Statement":"call spike_at 86, 2.5"}]}},{"Conditional":{"condition":"level == 2","steps":[{"Statement":"level_name = \"02 / GLASS SPINE\""},{"Statement":"start_height = 14"},{"Statement":"checkpoint_x = 37"},{"Statement":"checkpoint_z = 10"},{"Statement":"call begin_path"},{"Statement":"call deck 2.25, \"marble/deck_glass\""},{"Statement":"call ramp 2.25, \"marble/slope_glass\""},{"Statement":"call deck 2.25, \"marble/deck_glass\""},{"Statement":"call gap 3.5, 2.25"},{"Statement":"call deck 2.25, \"marble/deck_glass\""},{"Statement":"call corner 90"},{"Statement":"call half_pipe"},{"Statement":"call deck 2.25, \"marble/deck_glass\""},{"Statement":"call gap 4, 2.25"},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call corner -90"},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call finish_path"},{"Statement":"call sentry_at 18, 1.2, 3, 0"},{"Statement":"call sentry_at 60, 1.2, 3, 90"},{"Statement":"call sentry_at 108, 0.95, 3, 180"},{"Statement":"call sentry_at 113, 1.5, 3, 270"},{"Statement":"call spike_at 28, -1.5"},{"Statement":"call spike_at 61, -2.3"},{"Statement":"call spike_at 61, 2.3"},{"Statement":"call spike_at 102, -1"},{"Statement":"call spike_at 102, 0"},{"Statement":"call spike_at 102, 1"}]}},{"Conditional":{"condition":"level == 3","steps":[{"Statement":"level_name = \"03 / TEMPEST RIDGE\""},{"Statement":"start_height = 18"},{"Statement":"checkpoint_x = 37.5"},{"Statement":"checkpoint_z = 14"},{"Statement":"call begin_path"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner 90"},{"Statement":"call half_pipe"},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4.25, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner 90"},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner -90"},{"Statement":"call half_pipe"},{"Statement":"call deck 1.5, \"marble/deck_storm\""},{"Statement":"call gap 4.5, 1.5"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call ramp 1.5, \"marble/slope_storm\""},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call finish_path"},{"Statement":"call sentry_at 18, 1, 4, 0"},{"Statement":"call sentry_at 70, 1, 4, 72"},{"Statement":"call sentry_at 110, 0.8, 4, 144"},{"Statement":"call sentry_at 138, 1.2, 4, 216"},{"Statement":"call sentry_at 178.5, 1.1, 4, 288"},{"Statement":"call spike_at 28, 1.2"},{"Statement":"call spike_at 60, 0"},{"Statement":"call spike_at 104, -1"},{"Statement":"call spike_at 104, 0"},{"Statement":"call spike_at 104, 1"},{"Statement":"call spike_at 137, -2.3"},{"Statement":"call spike_at 137, 2.3"},{"Statement":"call spike_at 171, -0.9"},{"Statement":"call spike_at 171, 0"},{"Statement":"call spike_at 171, 0.9"}]}},{"Conditional":{"condition":"level == 4","steps":[{"Statement":"level_name = \"04 / AURORA SWITCHBACK\""},{"Statement":"start_height = 18"},{"Statement":"checkpoint_x = 37"},{"Statement":"checkpoint_z = 14"},{"Statement":"call begin_path"},{"Statement":"call deck 2.25, \"marble/deck_glass\""},{"Statement":"call ramp 2.25, \"marble/slope_glass\""},{"Statement":"call deck 2.25, \"marble/deck_glass\""},{"Statement":"call gap 3.5, 2.25"},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call corner -90"},{"Statement":"call half_pipe"},{"Statement":"call deck 2.25, \"marble/deck_glass\""},{"Statement":"call gap 3.5, 2.25"},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call corner 90"},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call corner 90"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call gap 4, 2"},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call corner -90"},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call finish_path"},{"Statement":"call sentry_at 18, 1.2, 3.5, 0"},{"Statement":"call sentry_at 60, 1.2, 3.5, 90"},{"Statement":"call sentry_at 106, 0.8, 3.5, 180"},{"Statement":"call sentry_at 154, 0.8, 3.5, 240"},{"Statement":"call sentry_at 166, 1.2, 3.5, 300"},{"Statement":"call spike_at 28, -1.5"},{"Statement":"call spike_at 61, -2.3"},{"Statement":"call spike_at 61, 2.3"},{"Statement":"call spike_at 103, -1"},{"Statement":"call spike_at 103, 0"},{"Statement":"call spike_at 103, 1"},{"Statement":"call spike_at 155, -1"},{"Statement":"call spike_at 155, 0"},{"Statement":"call spike_at 155, 1"}]}},{"Conditional":{"condition":"level == 5","steps":[{"Statement":"level_name = \"05 / EMBER FOUNDRY\""},{"Statement":"start_height = 22"},{"Statement":"checkpoint_x = 37.5"},{"Statement":"checkpoint_z = 18"},{"Statement":"call begin_path"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner 90"},{"Statement":"call half_pipe"},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner 90"},{"Statement":"call ramp 1.5, \"marble/slope_storm\""},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call gap 4, 2"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner -90"},{"Statement":"call half_pipe"},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner -90"},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call finish_path"},{"Statement":"call sentry_at 18, 1, 4, 0"},{"Statement":"call sentry_at 60, 1.2, 4, 60"},{"Statement":"call sentry_at 90, 1.3, 4, 120"},{"Statement":"call sentry_at 108, 0.8, 4, 180"},{"Statement":"call sentry_at 150, 1.2, 4, 240"},{"Statement":"call sentry_at 196, 0.8, 4, 300"},{"Statement":"call spike_at 28, 1.2"},{"Statement":"call spike_at 104, -1"},{"Statement":"call spike_at 104, 0"},{"Statement":"call spike_at 104, 1"},{"Statement":"call spike_at 150, -2.3"},{"Statement":"call spike_at 150, 2.3"},{"Statement":"call spike_at 192, -1"},{"Statement":"call spike_at 192, 0"},{"Statement":"call spike_at 192, 1"}]}},{"Conditional":{"condition":"level == 6","steps":[{"Statement":"level_name = \"06 / CELESTIAL CROWN\""},{"Statement":"start_height = 26"},{"Statement":"checkpoint_x = 37.5"},{"Statement":"checkpoint_z = 22"},{"Statement":"call begin_path"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner 90"},{"Statement":"call half_pipe"},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner -90"},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call gap 4, 2"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner -90"},{"Statement":"call half_pipe"},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner 90"},{"Statement":"call ramp 1.5, \"marble/slope_storm\""},{"Statement":"call deck 1.75, \"marble/deck_spine\""},{"Statement":"call gap 4, 1.75"},{"Statement":"call deck 2, \"marble/deck_ridge\""},{"Statement":"call corner 90"},{"Statement":"call ramp 1.75, \"marble/slope_spine\""},{"Statement":"call deck 2.5, \"marble/deck_finish\""},{"Statement":"call finish_path"},{"Statement":"call sentry_at 18, 1, 4.5, 0"},{"Statement":"call sentry_at 60, 1.2, 4.5, 50"},{"Statement":"call sentry_at 90, 1.3, 4.5, 100"},{"Statement":"call sentry_at 108, 0.8, 4.5, 150"},{"Statement":"call sentry_at 150, 1.2, 4.5, 200"},{"Statement":"call sentry_at 194, 0.8, 4.5, 250"},{"Statement":"call sentry_at 240, 0.8, 4.5, 300"},{"Statement":"call spike_at 28, 1.2"},{"Statement":"call spike_at 60, 0"},{"Statement":"call spike_at 104, -1"},{"Statement":"call spike_at 104, 0"},{"Statement":"call spike_at 104, 1"},{"Statement":"call spike_at 150, -2.3"},{"Statement":"call spike_at 150, 2.3"},{"Statement":"call spike_at 192, -1"},{"Statement":"call spike_at 192, 0"},{"Statement":"call spike_at 192, 1"},{"Statement":"call spike_at 236, -1"},{"Statement":"call spike_at 236, 0"},{"Statement":"call spike_at 236, 1"}]}}]},"deck":{"params":["half","model"],"steps":[{"Statement":"call plane 8, 0, half, false"},{"Statement":"track.push({\"x\": build_x, \"y\": build_y, \"z\": build_z, \"angle\": build_angle, \"model\": model})"},{"Statement":"call lane 8, 0, half, \"deck\""}]},"tick_death":{"params":["input"],"steps":[{"Statement":"ticks += 1"},{"Statement":"death_age += 1"},{"Statement":"death_timer -= 1"},{"Statement":"flash = max(0,0.18-death_age*0.012)"},{"Statement":"jump_held = !!input.jump"},{"Statement":"charge_held = !!input.charge"},{"Statement":"call update_effects"},{"Conditional":{"condition":"death_timer == 0","steps":[{"Statement":"death_phase = \"none\""},{"Statement":"fragments = []"},{"Conditional":{"condition":"lives > 0","steps":[{"Statement":"player = { \"x\": checkpoint.x, \"y\": checkpoint.y, \"z\": checkpoint.z, \"vx\": 0, \"vy\": 0, \"vz\": 0 }"},{"Statement":"grounded = true"},{"Statement":"course_segment = -1"},{"Statement":"invulnerable = 75"}]}},{"Conditional":{"condition":"lives == 0","steps":[{"Statement":"status = \"gameover\""},{"Statement":"music.stop"}]}}]}},{"Statement":"call update_view"}]},"plane":{"params":["length","slope","half","pipe"],"steps":[{"Statement":"dx = cos(build_angle)"},{"Statement":"dy = sin(build_angle)"},{"Statement":"surfaces.push( { \"x\": build_x, \"y\": build_y, \"z\": build_z, \"angle\": build_angle, \"dx\": dx, \"dy\": dy, \"length\": length, \"slope\": slope, \"half\": half, \"pipe\": pipe, \"min_x\": min(build_x, build_x + dx * length) - abs(dy) * half - 0.000001, \"max_x\": max(build_x, build_x + dx * length) + abs(dy) * half + 0.000001, \"min_y\": min(build_y, build_y + dy * length) - abs(dx) * half - 0.000001, \"max_y\": max(build_y, build_y + dy * length) + abs(dx) * half + 0.000001 } )"}]},"tick":{"params":["input"],"steps":[{"Conditional":{"condition":"status == \"title\" || status == \"level_select\"","steps":[{"Statement":"call tick_menu input"},{"Statement":"call update_view"},{"Statement":"stop when true"}]}},{"Statement":"stop when status != \"playing\""},{"Conditional":{"condition":"death_timer > 0","steps":[{"Statement":"call tick_death input"},{"Statement":"stop when true"}]}},{"Statement":"ticks += 1"},{"Statement":"invulnerable = max(0, invulnerable-1)"},{"Statement":"blast_ticks = max(0, blast_ticks-1)"},{"Statement":"charge_cooldown = max(0,charge_cooldown-1)"},{"Statement":"call surface_at player.x, player.y"},{"Statement":"grounded = floor_z > -50 && abs(player.z-floor_z) < 0.04 && player.vz <= 0"},{"Statement":"forward = clamp((input.forward ? 1 : 0)-(input.back ? 1 : 0)+(input.move_y ? input.move_y : 0),-1,1)"},{"Statement":"side = clamp((input.right ? 1: 0) - (input.left ? 1: 0) + (input.move_x ? input.move_x: 0), -1, 1)"},{"Statement":"magnitude = max(1,sqrt(forward*forward+side*side))"},{"Statement":"# Camera-relative steering with diagonal normalization and downhill gravity."},{"Statement":"ax = (cos(31)*forward-sin(31)*side)/magnitude"},{"Statement":"ay = (sin(31)*forward+cos(31)*side)/magnitude"},{"Statement":"# A press commits one cell to the entire wind-up. Early release cannot fire,"},{"Statement":"# and holding the button after discharge cannot queue another charge."},{"Conditional":{"condition":"!!input.charge && !charge_held && grounded && !charging && charges_left > 0 && charge_cooldown == 0","steps":[{"Statement":"charging = true"},{"Statement":"charge = 0"},{"Statement":"charges_left -= 1"},{"Statement":"sound.play \"marble_charge\""}]}},{"Statement":"charge_held = !!input.charge"},{"Statement":"anchored = charging"},{"Conditional":{"condition":"anchored","steps":[{"Statement":"charge = min(charge_duration,charge+1)"},{"Statement":"player.vx = 0"},{"Statement":"player.vy = 0"},{"Statement":"player.vz = 0"},{"Conditional":{"condition":"charge == charge_duration","steps":[{"Statement":"call blast"},{"Statement":"charging = false"},{"Statement":"charge = 0"},{"Statement":"charge_cooldown = 90"}]}}]}},{"Conditional":{"condition":"!anchored","steps":[{"Statement":"player.vx = clamp(player.vx*0.975+ax*0.017-(grounded ? slope_x*0.035 : 0),-max_speed,max_speed)"},{"Statement":"player.vy = clamp(player.vy*0.975+ay*0.017-(grounded ? slope_y*0.035 : 0),-max_speed,max_speed)"},{"Statement":"velocity = sqrt(player.vx*player.vx+player.vy*player.vy)"},{"Conditional":{"condition":"velocity > max_speed","steps":[{"Statement":"player.vx = player.vx/velocity*max_speed"},{"Statement":"player.vy = player.vy/velocity*max_speed"}]}},{"Conditional":{"condition":"!!input.jump && !jump_held && grounded","steps":[{"Statement":"player.vz = 0.34"},{"Statement":"grounded = false"},{"Statement":"sound.play \"marble_jump\""}]}},{"Statement":"old_z = player.z"},{"Statement":"# Substeps keep edge crossings and landings stable at maximum speed."},{"ForLoop":{"item_name":"substep","index_name":null,"collection":"range(0,4)","steps":[{"Statement":"launch_vz = slope_x*player.vx+slope_y*player.vy"},{"Statement":"previous_x = player.x"},{"Statement":"previous_y = player.y"},{"Statement":"player.x += player.vx/4"},{"Statement":"player.y += player.vy/4"},{"Statement":"call surface_at player.x, player.y"},{"Conditional":{"condition":"grounded && floor_z > player.z+0.18","steps":[{"Statement":"player.x = previous_x"},{"Statement":"player.y = previous_y"},{"Statement":"player.vx = 0"},{"Statement":"player.vy = 0"},{"Statement":"call surface_at player.x, player.y"}]}},{"Statement":"follows_surface = grounded && floor_z > -50 && abs(player.z-floor_z) < 0.15"},{"Conditional":{"condition":"follows_surface","steps":[{"Statement":"player.z = floor_z"}]}},{"Conditional":{"condition":"!follows_surface","steps":[{"Conditional":{"condition":"grounded && floor_z < -50","steps":[{"Statement":"player.vz = clamp(launch_vz,-0.4,0.5)"}]}},{"Statement":"grounded = false"},{"Statement":"player.z += player.vz/4"},{"Conditional":{"condition":"player.vz <= 0 && floor_z > - 50 && player.z <= floor_z && old_z >= floor_z - 0.15","steps":[{"Statement":"player.z = floor_z"},{"Statement":"player.vz = 0"},{"Statement":"grounded = true"}]}}]}},{"Statement":"old_z = player.z"}]}},{"Conditional":{"condition":"!grounded","steps":[{"Statement":"player.vz = max(-0.7,player.vz-0.028)"}]}},{"Statement":"roll += sqrt(player.vx*player.vx+player.vy*player.vy)*100"}]}},{"Statement":"jump_held = !!input.jump"},{"ForLoop":{"item_name":"post","index_name":null,"collection":"scenery","steps":[{"Statement":"dx = player.x-post.x"},{"Statement":"dy = player.y-post.y"},{"Statement":"distance = sqrt(dx*dx+dy*dy)"},{"Conditional":{"condition":"distance < 0.95 && abs(player.z-post.z) < 1.2","steps":[{"Conditional":{"condition":"distance < 0.01","steps":[{"Statement":"dx = -1"},{"Statement":"distance = 1"}]}},{"Statement":"player.x = post.x+dx/distance*0.96"},{"Statement":"player.y = post.y+dy/distance*0.96"},{"Statement":"player.vx = dx/distance*0.16"},{"Statement":"player.vy = dy/distance*0.16"}]}}]}},{"ForLoop":{"item_name":"enemy","index_name":null,"collection":"enemies","steps":[{"Conditional":{"condition":"enemy.dissolve > 0","steps":[{"Statement":"enemy.dissolve = min(1,enemy.dissolve+0.08)"},{"Statement":"enemy.visible = enemy.dissolve < 1"}]}},{"Conditional":{"condition":"enemy.dissolve == 0","steps":[{"Statement":"offset = sin(ticks*enemy.speed+enemy.phase)*enemy.span"},{"Statement":"enemy.x = enemy.home_x+enemy.axis_x*offset"},{"Statement":"enemy.y = enemy.home_y+enemy.axis_y*offset"},{"Statement":"enemy.z = enemy.home_z"},{"Conditional":{"condition":"enemy.pipe && abs(offset) > 0.5","steps":[{"Statement":"bank = min(3,floor((abs(offset)-0.5)/0.625))"},{"Statement":"enemy.z+= bank * bank * 0.125 + (abs(offset) - 0.5 - bank * 0.625) * (2 * bank + 1) * 0.2"}]}},{"Conditional":{"condition":"abs(player.x - enemy.x) < 0.9 && abs(player.y - enemy.y) < 0.9 && abs(player.z - enemy.z) < 1 && invulnerable == 0","steps":[{"Statement":"call lose_life"}]}}]}}]}},{"ForLoop":{"item_name":"spike","index_name":null,"collection":"spikes","steps":[{"Statement":"dx = player.x-spike.x"},{"Statement":"dy = player.y-spike.y"},{"Conditional":{"condition":"dx * dx + dy * dy < 0.85 * 0.85 && player.z < spike.z + 0.7 && player.z + 1.1 > spike.z && invulnerable == 0","steps":[{"Statement":"call lose_life"}]}}]}},{"Conditional":{"condition":"death_timer > 0","steps":[{"Statement":"call update_view"},{"Statement":"stop when true"}]}},{"Statement":"call locate_route"},{"Conditional":{"condition":"course_s > checkpoint_x - 0.5 && course_s < checkpoint_x + 5 && grounded && !checkpoint_active","steps":[{"Statement":"checkpoint = {\"x\": checkpoint_world_x, \"y\": checkpoint_y, \"z\": checkpoint_z}"},{"Statement":"checkpoint_active = true"},{"Statement":"announcement = \"Checkpoint saved\""},{"Statement":"sound.play \"marble_checkpoint\""}]}},{"Conditional":{"condition":"player.z < 0.8","steps":[{"Statement":"call lose_life"}]}},{"Conditional":{"condition":"death_timer > 0","steps":[{"Statement":"call update_view"},{"Statement":"stop when true"}]}},{"Statement":"goal_distance = (player.x - goal.x) * (player.x - goal.x) + (player.y - goal.y) * (player.y - goal.y)"},{"Conditional":{"condition":"status == \"playing\" && goal_distance < 1.5*1.5 && abs(player.z-goal.z) < 0.1 && grounded","steps":[{"Statement":"completed_levels = level"},{"Statement":"progress.cleared = max(progress.cleared,level)"},{"Statement":"progress.unlocked = max(progress.unlocked,min(level_count,level+1))"},{"Statement":"unlocked_level = progress.unlocked"},{"Statement":"call update_menu"},{"Statement":"status = level < level_count ? \"level_complete\" : \"won\""},{"Statement":"announcement = status == \"won\" ? \"All courses cleared\" : \"Course clear\""},{"Statement":"music.stop"},{"Statement":"sound.play \"marble_win\""}]}},{"Statement":"call update_effects"},{"Statement":"call update_view"}]},"return_to_title":{"params":[],"steps":[{"Statement":"music.stop"},{"Statement":"call initialize"}]},"tick_menu":{"params":["input"],"steps":[{"Statement":"menu_ticks += 1"},{"Statement":"title_props[1].angle = menu_ticks*2"},{"Statement":"title_props[1].z = 3+sin(menu_ticks*2)*0.15"},{"Statement":"title_props[2].x = 10+sin(menu_ticks*2)*1.5"},{"Statement":"title_props[2].z = 3+cos(menu_ticks*2)*1.5"},{"Conditional":{"condition":"status == \"level_select\"","steps":[{"Statement":"direction = (input.right || input.back ? 1 : 0)-(input.left || input.forward ? 1 : 0)+(input.move_x ? input.move_x : 0)-(input.move_y ? input.move_y : 0)"},{"Conditional":{"condition":"abs(direction) > 0.5 && !menu_nav_held","steps":[{"Statement":"call select_course selected_level+(direction > 0 ? 1 : -1)"}]}},{"Statement":"menu_nav_held = abs(direction) > 0.5"}]}},{"Conditional":{"condition":"!!input.jump && !menu_confirm_held","steps":[{"Statement":"call advance"}]}},{"Statement":"menu_confirm_held = !!input.jump"}]},"blast":{"params":[],"steps":[{"Statement":"stop when !charging || charge < charge_duration"},{"Statement":"blast_power = 1"},{"Statement":"blast_ticks = 18"},{"Statement":"radius = blast_radius"},{"Statement":"sound.play \"marble_blast\""},{"ForLoop":{"item_name":"enemy","index_name":null,"collection":"enemies","steps":[{"Statement":"distance = sqrt((enemy.x-player.x)*(enemy.x-player.x)+(enemy.y-player.y)*(enemy.y-player.y)+(enemy.z-player.z)*(enemy.z-player.z))"},{"Conditional":{"condition":"enemy.visible && enemy.dissolve == 0 && distance < radius","steps":[{"Statement":"enemy.dissolve = 0.01"},{"Statement":"kills += 1"},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,10)","steps":[{"Statement":"angle = i*36"},{"Statement":"fragments.push( { \"x\": enemy.x, \"y\": enemy.y, \"z\": enemy.z + 0.7, \"vx\": cos(angle) * 0.16, \"vy\": sin(angle) * 0.16, \"vz\": 0.12 + i * 0.012, \"life\": 28, \"life_max\": 28, \"model\": \"marble/shard\", \"scale\": 0.8 + i * 0.035, \"visible\": true } )"}]}}]}}]}}]},"lose_life":{"params":[],"steps":[{"Statement":"stop when status != \"playing\" || death_timer > 0"},{"Statement":"lives = max(0,lives-1)"},{"Statement":"death_timer = 36"},{"Statement":"death_age = 0"},{"Statement":"death_phase = \"shatter\""},{"Statement":"flash = 0.18"},{"Statement":"invulnerable = 75"},{"Statement":"player.vx = 0"},{"Statement":"player.vy = 0"},{"Statement":"player.vz = 0"},{"Statement":"charge = 0"},{"Statement":"charging = false"},{"Statement":"blast_ticks = 0"},{"Statement":"announcement = lives > 0 ? \"Marble lost. Lives left: \"+lives : \"Game over\""},{"Statement":"sound.play \"marble_shatter\""},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,24)","steps":[{"Statement":"angle = i*137.5"},{"Statement":"fragments.push( { \"x\": player.x, \"y\": player.y, \"z\": max(0.8, player.z) + 0.55, \"vx\": cos(angle) * (0.08 + i * 0.004), \"vy\": sin(angle) * (0.08 + i * 0.004), \"vz\": 0.12 + (i % 5) * 0.04, \"life\": 36, \"life_max\": 36, \"model\": i % 2 == 0 ? \"marble/death_shard\": \"marble/death_glint\", \"scale\": 0.6 + (i % 4) * 0.15, \"visible\": true } )"}]}}]},"spike_at":{"params":["distance","across"],"steps":[{"Statement":"call route_point distance"},{"Statement":"hazard_x = route_x-sin(route_angle)*across"},{"Statement":"hazard_y = route_y+cos(route_angle)*across"},{"Statement":"call surface_at hazard_x, hazard_y"},{"Statement":"spikes.push( { \"x\": hazard_x, \"y\": hazard_y, \"z\": floor_z, \"s\": distance, \"across\": across, \"model\": \"marble/spikes\" } )"}]},"ramp":{"params":["half","model"],"steps":[{"Statement":"call plane 16, -0.25, half, false"},{"Statement":"track.push( { \"x\": build_x + cos(build_angle) * 16, \"y\": build_y + sin(build_angle) * 16, \"z\": build_z - 4, \"angle\": build_angle + 180, \"model\": model } )"},{"Statement":"call lane 16, -0.25, half, \"ramp\""}]},"update_effects":{"params":[],"steps":[{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,12)","steps":[{"Statement":"orb = charge_orbs[i]"},{"Statement":"orb.visible = charging || blast_ticks > 0"},{"Statement":"angle = ticks*6+i*30"},{"Statement":"radius = charging ? 0.7 + charge / charge_duration * 0.6 : (18 - blast_ticks) * blast_radius / 18"},{"Statement":"orb.x = player.x+cos(angle)*radius"},{"Statement":"orb.y = player.y+sin(angle)*radius"},{"Statement":"orb.z = player.z+0.55+sin(angle*2)*0.15"},{"Statement":"orb.scale = charging ? 0.5+charge/charge_duration : max(0.1,blast_ticks/12)"}]}},{"Statement":"# Bounded effect lifetime avoids accumulating invisible objects on long runs."},{"Statement":"alive = []"},{"ForLoop":{"item_name":"shard","index_name":null,"collection":"fragments","steps":[{"Statement":"shard.x += shard.vx"},{"Statement":"shard.y += shard.vy"},{"Statement":"shard.z += shard.vz"},{"Statement":"shard.vz -= 0.025"},{"Statement":"shard.life -= 1"},{"Statement":"shard.dissolve = clamp(1-shard.life/shard.life_max,0,1)"},{"Conditional":{"condition":"shard.life > 0","steps":[{"Statement":"alive.push(shard)"}]}}]}},{"Statement":"fragments = alive"}]},"half_pipe":{"params":[],"steps":[{"Statement":"call plane 16, 0, 3, true"},{"ForLoop":{"item_name":"slab","index_name":null,"collection":"range(0,2)","steps":[{"Statement":"track.push( { \"x\": build_x + cos(build_angle) * slab * 8, \"y\": build_y + sin(build_angle) * slab * 8, \"z\": build_z, \"angle\": build_angle, \"model\": \"marble/deck\" } )"}]}},{"Statement":"# Four matching planes on each bank approximate a rounded U with a flat trough."},{"ForLoop":{"item_name":"strip","index_name":null,"collection":"range(0,4)","steps":[{"ForLoop":{"item_name":"band","index_name":null,"collection":"range(0,4)","steps":[{"ForLoop":{"item_name":"sign","index_name":null,"collection":"[-1,1]","steps":[{"Statement":"across = sign*(0.5+band*0.625)"},{"Statement":"along = strip*4+2"},{"Statement":"track.push( { \"x\": build_x + cos(build_angle) * along - sin(build_angle) * across, \"y\": build_y + sin(build_angle) * along + cos(build_angle) * across, \"z\": build_z + band * band * 0.125, \"angle\": build_angle + sign * 90, \"model\": \"marble/pipe_bank_\" + band } )"}]}}]}}]}},{"Statement":"call lane 16, 0, 3, \"pipe\""},{"Statement":"pipe_count += 1"}]},"route_point":{"params":["distance"],"steps":[{"ForLoop":{"item_name":"segment","index_name":null,"collection":"route","steps":[{"Conditional":{"condition":"distance >= segment.s && distance <= segment.s+segment.length","steps":[{"Statement":"along = distance-segment.s"},{"Statement":"route_x = segment.x+segment.dx*along"},{"Statement":"route_y = segment.y+segment.dy*along"},{"Statement":"route_z = segment.z+segment.slope*along"},{"Statement":"route_angle = segment.angle"},{"Statement":"route_pipe = segment.kind == \"pipe\""}]}}]}}]},"play_selected":{"params":[],"steps":[{"Statement":"stop when status != \"level_select\" || selected_level > progress.unlocked"},{"Statement":"level = selected_level"},{"Statement":"unlocked_level = progress.unlocked"},{"Statement":"completed_levels = level-1"},{"Statement":"call begin_level"}]},"initialize":{"params":[],"steps":[{"Statement":"progress.cleared = clamp(floor(progress.cleared),0,level_count)"},{"Statement":"progress.unlocked = clamp(max(floor(progress.unlocked),progress.cleared+1),1,level_count)"},{"Statement":"level = 1"},{"Statement":"unlocked_level = progress.unlocked"},{"Statement":"completed_levels = 0"},{"Statement":"selected_level = 1"},{"Statement":"call setup_course"},{"Statement":"call setup_title"},{"Statement":"status = \"title\""},{"Statement":"announcement = \"Marble Run\""},{"Statement":"music.play \"marble_title\""},{"Statement":"call update_menu"},{"Statement":"call update_view"}]},"locate_route":{"params":[],"steps":[{"Statement":"nearest = 1000000"},{"Statement":"from_index = course_segment-1"},{"Statement":"to_index = course_segment+2"},{"Statement":"best_index = course_segment"},{"ForLoop":{"item_name":"segment","index_name":"index","collection":"route","steps":[{"Conditional":{"condition":"course_segment < 0 || (index >= from_index && index <= to_index)","steps":[{"Statement":"along = clamp((player.x-segment.x)*segment.dx+(player.y-segment.y)*segment.dy,0,segment.length)"},{"Statement":"px = segment.x+segment.dx*along"},{"Statement":"py = segment.y+segment.dy*along"},{"Statement":"distance = (player.x-px)*(player.x-px)+(player.y-py)*(player.y-py)"},{"Conditional":{"condition":"distance < nearest","steps":[{"Statement":"nearest = distance"},{"Statement":"best_index = index"},{"Statement":"course_s = segment.s+along"},{"Statement":"course_angle = segment.angle"}]}}]}}]}},{"Statement":"course_segment = best_index"}]},"finish_path":{"params":[],"steps":[{"Statement":"course_length = build_s"},{"Statement":"call route_point build_s-3"},{"Statement":"goal.x = route_x"},{"Statement":"goal.y = route_y"},{"Statement":"goal.z = route_z"},{"Statement":"call route_point checkpoint_x"},{"Statement":"checkpoint_y = route_y"},{"Statement":"checkpoint_world_x = route_x"}]},"lane":{"params":["length","slope","half","kind"],"steps":[{"Statement":"route.push( { \"x\": build_x, \"y\": build_y, \"z\": build_z, \"angle\": build_angle, \"dx\": cos(build_angle), \"dy\": sin(build_angle), \"s\": build_s, \"length\": length, \"slope\": slope, \"half\": half, \"kind\": kind } )"},{"Statement":"build_x += cos(build_angle)*length"},{"Statement":"build_y += sin(build_angle)*length"},{"Statement":"build_z += slope*length"},{"Statement":"build_s += length"},{"Statement":"waypoints.push({\"x\": build_x, \"y\": build_y, \"s\": build_s, \"kind\": kind})"}]},"update_menu":{"params":[],"steps":[{"Statement":"selected_level = clamp(selected_level,1,level_count)"},{"Statement":"selection_name = course_names[selected_level-1]"},{"Statement":"selection_description = course_descriptions[selected_level-1]"},{"Statement":"selection_locked = selected_level > progress.unlocked"},{"Statement":"course_cards = []"},{"ForLoop":{"item_name":"number","index_name":null,"collection":"range(1,level_count+1)","steps":[{"Statement":"label = \"0\"+number+\" / \"+course_names[number-1]"},{"Statement":"label+=number > progress.unlocked ? \" / LOCKED\" : (number <= progress.cleared ? \" / CLEAR\": \" / READY\")"},{"Statement":"course_cards.push({\"label\": label, \"selected\": number == selected_level})"}]}}]},"update_view":{"params":[],"steps":[{"Statement":"avatar.x = player.x"},{"Statement":"avatar.y = player.y"},{"Statement":"avatar.z = player.z+0.55"},{"Statement":"avatar.angle = roll"},{"Statement":"avatar.visible = death_timer > 0 ? death_age < 24 : (lives > 0 && (invulnerable == 0 || ticks % 6 < 3))"},{"Statement":"avatar.dissolve = death_timer > 0 ? min(1,death_age/20) : 0"},{"Statement":"avatar.scale = death_timer > 0 ? 1+min(death_age,8)*0.025 : 1"},{"Statement":"stripe.x = player.x+sin(roll)*0.53"},{"Statement":"stripe.y = player.y"},{"Statement":"stripe.z = player.z+0.55+cos(roll)*0.53"},{"Statement":"call surface_at player.x, player.y"},{"Statement":"shadow.x = player.x"},{"Statement":"shadow.y = player.y"},{"Statement":"shadow.z = floor_z+0.02"},{"Statement":"shadow.visible = floor_z > 0"},{"Statement":"stripe.visible = avatar.visible"},{"Statement":"stripe.dissolve = avatar.dissolve"},{"Statement":"camera.x = player.x-10"},{"Statement":"camera.y = player.y-6"},{"Statement":"camera.height = max(8,player.z+9)"},{"Statement":"touch_ready = status == \"playing\" && death_timer == 0"},{"Statement":"title_hidden = status == \"playing\""},{"Statement":"pause_hidden = status != \"playing\""},{"Statement":"title_actions_hidden = status != \"title\""},{"Statement":"selector_hidden = status != \"level_select\""},{"Statement":"selector_unavailable = status == \"playing\""},{"Statement":"launch_hidden = status == \"title\" || status == \"level_select\" || status == \"playing\""},{"Statement":"launch_label = status == \"level_complete\" ? \"Next course\" : (status == \"gameover\" ? \"Retry\": \"Play again\")"},{"Statement":"ui = { \"style\": \"floating\", \"meters\": [ { \"label\": \"\", \"icon\": \"marble/hud/marble_full\", \"emptyIcon\": \"marble/hud/marble_empty\", \"display\": \"pips\", \"value\": lives, \"max\": 3, \"color\": 6873576 }, { \"label\": \"\", \"showValue\": false, \"icon\": charging ? \"marble/hud/bolt_charge\": (charges_left == 0 ? \"marble/hud/bolt_empty\": (charge_cooldown > 0 ? \"marble/hud/hourglass\": \"marble/hud/bolt_ready\")), \"value\": charging ? floor(charge * 100 / charge_duration): (charges_left == 0 ? 0: (charge_cooldown > 0 ? floor((90 - charge_cooldown) * 100 / 90): 100)), \"max\": 100, \"color\": charging ? 16242315: (charges_left == 0 ? 6783885: 6873576), \"display\": \"bar\" }, { \"label\": \"\", \"icon\": \"marble/hud/cell_full\", \"emptyIcon\": \"marble/hud/cell_empty\", \"display\": \"pips\", \"value\": charges_left, \"max\": 3, \"color\": 16242315 } ], \"objective\": \"\", \"detail\": \"\", \"prompt\": \"\", \"notice\": \"\", \"panel\": null }"},{"Conditional":{"condition":"!launch_hidden","steps":[{"Statement":"ui.meters = []"},{"Statement":"ui.heading = announcement"},{"Statement":"ui.prompt = \"ENTER / \"+launch_label"}]}},{"Statement":"pause_ui = { \"meters\": [], \"objective\": \"ARROWS STEER / SPACE JUMP / X BLAST\", \"detail\": level_name, \"prompt\": \"P RESUME / T TITLE\", \"notice\": \"\", \"panel\": null }"},{"Conditional":{"condition":"status == \"level_select\"","steps":[{"Statement":"ui = { \"meters\": [], \"objective\": \"\", \"detail\": \"\", \"prompt\": \"\", \"notice\": \"\", \"panel\": { \"title\": \"COURSE \" + selected_level + \" / \" + level_count, \"body\": selection_description, \"choices\": [ \"< PREVIOUS\", selection_name + (selection_locked ? \" / LOCKED\": \" / READY\"), \"NEXT >\" ], \"selected\": 1, \"footer\": \"LEFT / RIGHT / ENTER\" } }"}]}}]},"setup_course":{"params":[],"steps":[{"Statement":"call define_course"},{"Statement":"player = {\"x\": 3, \"y\": 0, \"z\": start_height, \"vx\": 0, \"vy\": 0, \"vz\": 0}"},{"Statement":"checkpoint = {\"x\": 3, \"y\": 0, \"z\": start_height}"},{"Statement":"camera = {\"x\": -7, \"y\": -6, \"height\": start_height + 9, \"angle\": 31, \"pitch\": -36}"},{"Statement":"lives = 3"},{"Statement":"kills = 0"},{"Statement":"course_s = 3"},{"Statement":"course_segment = -1"},{"Statement":"course_angle = 0"},{"Statement":"ticks = 0"},{"Statement":"roll = 0"},{"Statement":"grounded = true"},{"Statement":"jump_held = false"},{"Statement":"charging = false"},{"Statement":"charge = 0"},{"Statement":"charge_cooldown = 0"},{"Statement":"charge_held = false"},{"Statement":"charges_left = 3"},{"Statement":"blast_ticks = 0"},{"Statement":"death_timer = 0"},{"Statement":"death_age = 0"},{"Statement":"death_phase = \"none\""},{"Statement":"flash = 0"},{"Statement":"invulnerable = 0"},{"Statement":"checkpoint_active = false"},{"Statement":"fragments = []"},{"Statement":"charge_orbs = []"},{"ForLoop":{"item_name":"i","index_name":null,"collection":"range(0,12)","steps":[{"Statement":"charge_orbs.push({\"x\": 3, \"y\": 0, \"z\": 10.55, \"model\": \"marble/mote\", \"visible\": false})"}]}}]},"begin_path":{"params":[],"steps":[{"Statement":"build_x = 0"},{"Statement":"build_y = 0"},{"Statement":"build_z = start_height"},{"Statement":"build_angle = 0"},{"Statement":"build_s = 0"}]},"corner":{"params":["turn"],"steps":[{"Statement":"# An eight-tile square gives room to slow down and cut the inside of the bend."},{"Statement":"center_x = build_x+cos(build_angle)*4"},{"Statement":"center_y = build_y+sin(build_angle)*4"},{"Statement":"surfaces.push( { \"x\": center_x - 4, \"y\": center_y, \"z\": build_z, \"angle\": 0, \"dx\": 1, \"dy\": 0, \"min_x\": center_x - 4.000001, \"max_x\": center_x + 4.000001, \"min_y\": center_y - 4.000001, \"max_y\": center_y + 4.000001, \"length\": 8, \"slope\": 0, \"half\": 4, \"pipe\": false } )"},{"Statement":"track.push({\"x\": center_x, \"y\": center_y, \"z\": build_z, \"model\": \"marble/corner\"})"},{"Statement":"call lane 4, 0, 4, \"turn\""},{"Statement":"build_angle += turn"},{"Statement":"track.push( { \"x\": build_x, \"y\": build_y, \"z\": build_z + 0.03, \"angle\": build_angle, \"model\": \"marble/arrow\" } )"},{"Statement":"call lane 4, 0, 4, \"turn\""},{"Statement":"corner_count += 1"}]}},
+  compiledActions: {"begin_level":function(S,L,R){R.call("setup_course",[]);
+S.status="playing";
+S.announcement=S.level_name;
+R.sPlay("marble_start");
+R.mPlay("marble_theme");
+S.selected_level=S.level;
+R.call("update_menu",[]);
+R.call("update_view",[]);
+R.v();},
+"begin_path":function(S,L,R){S.build_x=0;
+S.build_y=0;
+S.build_z=S.start_height;
+S.build_angle=0;
+S.build_s=0;
+R.v();},
+"deck":function(S,L,R){let half=L["half"];let model=L["model"];R.call("plane",[8,0,half,false]);
+(S.track).push({"x":S.build_x,"y":S.build_y,"z":S.build_z,"angle":S.build_angle,"model":model});
+R.call("lane",[8,0,half,"deck"]);
+R.v();},
+"define_course":function(S,L,R){S.track=[];
+S.surfaces=[];
+S.scenery=[];
+S.enemies=[];
+S.spikes=[];
+S.gaps=[];
+S.route=[];
+S.waypoints=[];
+S.corner_count=0;
+S.pipe_count=0;
+S.max_speed=R.f.min(0.38,((0.34)+((((((S.level)-(1))))*(0.02)))));
+if(R.eq(S.level,1)){S.level_name="01 / COPPER CASCADE";
+S.start_height=10;
+S.checkpoint_x=36.5;
+S.checkpoint_z=6;
+R.call("begin_path",[]);
+R.call("deck",[3,"marble/deck"]);
+R.call("ramp",[3,"marble/slope"]);
+R.call("deck",[3,"marble/deck"]);
+R.call("gap",[3,3]);
+R.call("deck",[4,"marble/landing"]);
+R.call("corner",[90]);
+R.call("half_pipe",[]);
+R.call("ramp",[4,"marble/wide_slope"]);
+R.call("deck",[4,"marble/landing"]);
+R.call("finish_path",[]);
+R.call("sentry_at",[18,1.6,2,0]);
+R.call("sentry_at",[41.5,1.6,2,120]);
+R.call("sentry_at",[74,1.5,2,240]);
+R.call("spike_at",[28,1.8]);
+R.call("spike_at",[86,(-(2.5))]);
+R.call("spike_at",[86,2.5]);
+}
+if(R.eq(S.level,2)){S.level_name="02 / GLASS SPINE";
+S.start_height=14;
+S.checkpoint_x=37;
+S.checkpoint_z=10;
+R.call("begin_path",[]);
+R.call("deck",[2.25,"marble/deck_glass"]);
+R.call("ramp",[2.25,"marble/slope_glass"]);
+R.call("deck",[2.25,"marble/deck_glass"]);
+R.call("gap",[3.5,2.25]);
+R.call("deck",[2.25,"marble/deck_glass"]);
+R.call("corner",[90]);
+R.call("half_pipe",[]);
+R.call("deck",[2.25,"marble/deck_glass"]);
+R.call("gap",[4,2.25]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("corner",[(-(90))]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("finish_path",[]);
+R.call("sentry_at",[18,1.2,3,0]);
+R.call("sentry_at",[60,1.2,3,90]);
+R.call("sentry_at",[108,0.95,3,180]);
+R.call("sentry_at",[113,1.5,3,270]);
+R.call("spike_at",[28,(-(1.5))]);
+R.call("spike_at",[61,(-(2.3))]);
+R.call("spike_at",[61,2.3]);
+R.call("spike_at",[102,(-(1))]);
+R.call("spike_at",[102,0]);
+R.call("spike_at",[102,1]);
+}
+if(R.eq(S.level,3)){S.level_name="03 / TEMPEST RIDGE";
+S.start_height=18;
+S.checkpoint_x=37.5;
+S.checkpoint_z=14;
+R.call("begin_path",[]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[90]);
+R.call("half_pipe",[]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4.25,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[90]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[(-(90))]);
+R.call("half_pipe",[]);
+R.call("deck",[1.5,"marble/deck_storm"]);
+R.call("gap",[4.5,1.5]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("ramp",[1.5,"marble/slope_storm"]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("finish_path",[]);
+R.call("sentry_at",[18,1,4,0]);
+R.call("sentry_at",[70,1,4,72]);
+R.call("sentry_at",[110,0.8,4,144]);
+R.call("sentry_at",[138,1.2,4,216]);
+R.call("sentry_at",[178.5,1.1,4,288]);
+R.call("spike_at",[28,1.2]);
+R.call("spike_at",[60,0]);
+R.call("spike_at",[104,(-(1))]);
+R.call("spike_at",[104,0]);
+R.call("spike_at",[104,1]);
+R.call("spike_at",[137,(-(2.3))]);
+R.call("spike_at",[137,2.3]);
+R.call("spike_at",[171,(-(0.9))]);
+R.call("spike_at",[171,0]);
+R.call("spike_at",[171,0.9]);
+}
+if(R.eq(S.level,4)){S.level_name="04 / AURORA SWITCHBACK";
+S.start_height=18;
+S.checkpoint_x=37;
+S.checkpoint_z=14;
+R.call("begin_path",[]);
+R.call("deck",[2.25,"marble/deck_glass"]);
+R.call("ramp",[2.25,"marble/slope_glass"]);
+R.call("deck",[2.25,"marble/deck_glass"]);
+R.call("gap",[3.5,2.25]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("corner",[(-(90))]);
+R.call("half_pipe",[]);
+R.call("deck",[2.25,"marble/deck_glass"]);
+R.call("gap",[3.5,2.25]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("corner",[90]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("corner",[90]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("gap",[4,2]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("corner",[(-(90))]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("finish_path",[]);
+R.call("sentry_at",[18,1.2,3.5,0]);
+R.call("sentry_at",[60,1.2,3.5,90]);
+R.call("sentry_at",[106,0.8,3.5,180]);
+R.call("sentry_at",[154,0.8,3.5,240]);
+R.call("sentry_at",[166,1.2,3.5,300]);
+R.call("spike_at",[28,(-(1.5))]);
+R.call("spike_at",[61,(-(2.3))]);
+R.call("spike_at",[61,2.3]);
+R.call("spike_at",[103,(-(1))]);
+R.call("spike_at",[103,0]);
+R.call("spike_at",[103,1]);
+R.call("spike_at",[155,(-(1))]);
+R.call("spike_at",[155,0]);
+R.call("spike_at",[155,1]);
+}
+if(R.eq(S.level,5)){S.level_name="05 / EMBER FOUNDRY";
+S.start_height=22;
+S.checkpoint_x=37.5;
+S.checkpoint_z=18;
+R.call("begin_path",[]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[90]);
+R.call("half_pipe",[]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[90]);
+R.call("ramp",[1.5,"marble/slope_storm"]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("gap",[4,2]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[(-(90))]);
+R.call("half_pipe",[]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[(-(90))]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("finish_path",[]);
+R.call("sentry_at",[18,1,4,0]);
+R.call("sentry_at",[60,1.2,4,60]);
+R.call("sentry_at",[90,1.3,4,120]);
+R.call("sentry_at",[108,0.8,4,180]);
+R.call("sentry_at",[150,1.2,4,240]);
+R.call("sentry_at",[196,0.8,4,300]);
+R.call("spike_at",[28,1.2]);
+R.call("spike_at",[104,(-(1))]);
+R.call("spike_at",[104,0]);
+R.call("spike_at",[104,1]);
+R.call("spike_at",[150,(-(2.3))]);
+R.call("spike_at",[150,2.3]);
+R.call("spike_at",[192,(-(1))]);
+R.call("spike_at",[192,0]);
+R.call("spike_at",[192,1]);
+}
+if(R.eq(S.level,6)){S.level_name="06 / CELESTIAL CROWN";
+S.start_height=26;
+S.checkpoint_x=37.5;
+S.checkpoint_z=22;
+R.call("begin_path",[]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[90]);
+R.call("half_pipe",[]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[(-(90))]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("gap",[4,2]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[(-(90))]);
+R.call("half_pipe",[]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[90]);
+R.call("ramp",[1.5,"marble/slope_storm"]);
+R.call("deck",[1.75,"marble/deck_spine"]);
+R.call("gap",[4,1.75]);
+R.call("deck",[2,"marble/deck_ridge"]);
+R.call("corner",[90]);
+R.call("ramp",[1.75,"marble/slope_spine"]);
+R.call("deck",[2.5,"marble/deck_finish"]);
+R.call("finish_path",[]);
+R.call("sentry_at",[18,1,4.5,0]);
+R.call("sentry_at",[60,1.2,4.5,50]);
+R.call("sentry_at",[90,1.3,4.5,100]);
+R.call("sentry_at",[108,0.8,4.5,150]);
+R.call("sentry_at",[150,1.2,4.5,200]);
+R.call("sentry_at",[194,0.8,4.5,250]);
+R.call("sentry_at",[240,0.8,4.5,300]);
+R.call("spike_at",[28,1.2]);
+R.call("spike_at",[60,0]);
+R.call("spike_at",[104,(-(1))]);
+R.call("spike_at",[104,0]);
+R.call("spike_at",[104,1]);
+R.call("spike_at",[150,(-(2.3))]);
+R.call("spike_at",[150,2.3]);
+R.call("spike_at",[192,(-(1))]);
+R.call("spike_at",[192,0]);
+R.call("spike_at",[192,1]);
+R.call("spike_at",[236,(-(1))]);
+R.call("spike_at",[236,0]);
+R.call("spike_at",[236,1]);
+}
+R.v();},
+"finish_path":function(S,L,R){S.course_length=S.build_s;
+R.call("route_point",[((S.build_s)-(3))]);
+S.goal.x=S.route_x;
+S.goal.y=S.route_y;
+S.goal.z=S.route_z;
+R.call("route_point",[S.checkpoint_x]);
+S.checkpoint_y=S.route_y;
+S.checkpoint_world_x=S.route_x;
+R.v();},
+"gap":function(S,L,R){let width=L["width"];let half=L["half"];(S.gaps).push({"s":S.build_s,"landing":((S.build_s)+(width))});
+(S.scenery).push({"x":((((S.build_x)-(R.f.cos(S.build_angle))))+(((R.f.sin(S.build_angle))*((((half)-(0.1))))))),"y":((((S.build_y)-(R.f.sin(S.build_angle))))-(((R.f.cos(S.build_angle))*((((half)-(0.1))))))),"z":S.build_z,"model":"marble/pillar"});
+(S.scenery).push({"x":((((S.build_x)-(R.f.cos(S.build_angle))))-(((R.f.sin(S.build_angle))*((((half)-(0.1))))))),"y":((((S.build_y)-(R.f.sin(S.build_angle))))+(((R.f.cos(S.build_angle))*((((half)-(0.1))))))),"z":S.build_z,"model":"marble/pillar"});
+R.call("lane",[width,0,half,"gap"]);
+R.v();},
+"initialize":function(S,L,R){S.progress.cleared=R.f.clamp(R.f.floor(S.progress?.cleared),0,S.level_count);
+S.progress.unlocked=R.f.clamp(R.f.max(R.f.floor(S.progress?.unlocked),((S.progress?.cleared)+(1))),1,S.level_count);
+S.level=1;
+S.unlocked_level=S.progress?.unlocked;
+S.completed_levels=0;
+S.selected_level=1;
+R.call("setup_course",[]);
+R.call("setup_title",[]);
+S.status="title";
+S.announcement="Marble Run";
+R.mPlay("marble_title");
+R.call("update_menu",[]);
+R.call("update_view",[]);
+R.v();},
+"locate_route":function(S,L,R){(Object.prototype.hasOwnProperty.call(L,"nearest")?L:S).nearest=1000000;
+(Object.prototype.hasOwnProperty.call(L,"from_index")?L:S).from_index=((S.course_segment)-(1));
+(Object.prototype.hasOwnProperty.call(L,"to_index")?L:S).to_index=((S.course_segment)+(2));
+(Object.prototype.hasOwnProperty.call(L,"best_index")?L:S).best_index=S.course_segment;
+{const _c0=(S.route)||[];for(let _i0=0;_i0<_c0.length;_i0++){let segment=_c0[_i0];let index=_i0;if(((((S.course_segment)<(0)))||((((((index)>=((Object.prototype.hasOwnProperty.call(L,"from_index")?L:S).from_index)))&&(((index)<=((Object.prototype.hasOwnProperty.call(L,"to_index")?L:S).to_index)))))))){(Object.prototype.hasOwnProperty.call(L,"along")?L:S).along=R.f.clamp((((((((S.player?.x)-(segment?.x))))*(segment?.dx)))+((((((S.player?.y)-(segment?.y))))*(segment?.dy)))),0,segment?.length);
+(Object.prototype.hasOwnProperty.call(L,"px")?L:S).px=((segment?.x)+(((segment?.dx)*((Object.prototype.hasOwnProperty.call(L,"along")?L:S).along))));
+(Object.prototype.hasOwnProperty.call(L,"py")?L:S).py=((segment?.y)+(((segment?.dy)*((Object.prototype.hasOwnProperty.call(L,"along")?L:S).along))));
+(Object.prototype.hasOwnProperty.call(L,"distance")?L:S).distance=(((((((S.player?.x)-((Object.prototype.hasOwnProperty.call(L,"px")?L:S).px))))*((((S.player?.x)-((Object.prototype.hasOwnProperty.call(L,"px")?L:S).px))))))+((((((S.player?.y)-((Object.prototype.hasOwnProperty.call(L,"py")?L:S).py))))*((((S.player?.y)-((Object.prototype.hasOwnProperty.call(L,"py")?L:S).py)))))));
+if((((Object.prototype.hasOwnProperty.call(L,"distance")?L:S).distance)<((Object.prototype.hasOwnProperty.call(L,"nearest")?L:S).nearest))){(Object.prototype.hasOwnProperty.call(L,"nearest")?L:S).nearest=(Object.prototype.hasOwnProperty.call(L,"distance")?L:S).distance;
+(Object.prototype.hasOwnProperty.call(L,"best_index")?L:S).best_index=index;
+S.course_s=((segment?.s)+((Object.prototype.hasOwnProperty.call(L,"along")?L:S).along));
+S.course_angle=segment?.angle;
+}
+}
+}}
+S.course_segment=(Object.prototype.hasOwnProperty.call(L,"best_index")?L:S).best_index;
+R.v();},
+"open_selector":function(S,L,R){if(R.eq(S.status,"playing"))return;
+S.selected_level=S.level;
+S.status="level_select";
+S.menu_nav_held=false;
+S.menu_confirm_held=false;
+R.mPlay("marble_title");
+R.call("update_menu",[]);
+R.call("update_view",[]);
+R.v();},
+"plane":function(S,L,R){let length=L["length"];let slope=L["slope"];let half=L["half"];let pipe=L["pipe"];(Object.prototype.hasOwnProperty.call(L,"dx")?L:S).dx=R.f.cos(S.build_angle);
+(Object.prototype.hasOwnProperty.call(L,"dy")?L:S).dy=R.f.sin(S.build_angle);
+(S.surfaces).push({"x":S.build_x,"y":S.build_y,"z":S.build_z,"angle":S.build_angle,"dx":(Object.prototype.hasOwnProperty.call(L,"dx")?L:S).dx,"dy":(Object.prototype.hasOwnProperty.call(L,"dy")?L:S).dy,"length":length,"slope":slope,"half":half,"pipe":pipe,"min_x":((((R.f.min(S.build_x,((S.build_x)+((((Object.prototype.hasOwnProperty.call(L,"dx")?L:S).dx)*(length))))))-(((R.f.abs((Object.prototype.hasOwnProperty.call(L,"dy")?L:S).dy))*(half)))))-(0.000001)),"max_x":((((R.f.max(S.build_x,((S.build_x)+((((Object.prototype.hasOwnProperty.call(L,"dx")?L:S).dx)*(length))))))+(((R.f.abs((Object.prototype.hasOwnProperty.call(L,"dy")?L:S).dy))*(half)))))+(0.000001)),"min_y":((((R.f.min(S.build_y,((S.build_y)+((((Object.prototype.hasOwnProperty.call(L,"dy")?L:S).dy)*(length))))))-(((R.f.abs((Object.prototype.hasOwnProperty.call(L,"dx")?L:S).dx))*(half)))))-(0.000001)),"max_y":((((R.f.max(S.build_y,((S.build_y)+((((Object.prototype.hasOwnProperty.call(L,"dy")?L:S).dy)*(length))))))+(((R.f.abs((Object.prototype.hasOwnProperty.call(L,"dx")?L:S).dx))*(half)))))+(0.000001))});
+R.v();},
+"play_selected":function(S,L,R){if((((!R.eq(S.status,"level_select")))||(((S.selected_level)>(S.progress?.unlocked)))))return;
+S.level=S.selected_level;
+S.unlocked_level=S.progress?.unlocked;
+S.completed_levels=((S.level)-(1));
+R.call("begin_level",[]);
+R.v();},
+"ramp":function(S,L,R){let half=L["half"];let model=L["model"];R.call("plane",[16,(-(0.25)),half,false]);
+(S.track).push({"x":((S.build_x)+(((R.f.cos(S.build_angle))*(16)))),"y":((S.build_y)+(((R.f.sin(S.build_angle))*(16)))),"z":((S.build_z)-(4)),"angle":((S.build_angle)+(180)),"model":model});
+R.call("lane",[16,(-(0.25)),half,"ramp"]);
+R.v();},
+"return_to_title":function(S,L,R){R.mStop();
+R.call("initialize",[]);
+R.v();},
+"route_point":function(S,L,R){let distance=L["distance"];{const _c0=(S.route)||[];for(let _i0=0;_i0<_c0.length;_i0++){let segment=_c0[_i0];if(((((distance)>=(segment?.s)))&&(((distance)<=(((segment?.s)+(segment?.length))))))){(Object.prototype.hasOwnProperty.call(L,"along")?L:S).along=((distance)-(segment?.s));
+S.route_x=((segment?.x)+(((segment?.dx)*((Object.prototype.hasOwnProperty.call(L,"along")?L:S).along))));
+S.route_y=((segment?.y)+(((segment?.dy)*((Object.prototype.hasOwnProperty.call(L,"along")?L:S).along))));
+S.route_z=((segment?.z)+(((segment?.slope)*((Object.prototype.hasOwnProperty.call(L,"along")?L:S).along))));
+S.route_angle=segment?.angle;
+S.route_pipe=R.eq(segment?.kind,"pipe");
+}
+}}
+R.v();},
+"select_course":function(S,L,R){let number=L["number"];if((!R.eq(S.status,"level_select")))return;
+S.selected_level=R.f.clamp(R.f.floor(number),1,S.level_count);
+R.sPlay("marble_menu");
+R.call("update_menu",[]);
+R.call("update_view",[]);
+R.v();},
+"sentry_at":function(S,L,R){let distance=L["distance"];let span=L["span"];let speed=L["speed"];let phase=L["phase"];R.call("route_point",[distance]);
+(S.enemies).push({"x":S.route_x,"y":S.route_y,"z":S.route_z,"home_x":S.route_x,"home_y":S.route_y,"home_z":S.route_z,"axis_x":(-(R.f.sin(S.route_angle))),"axis_y":R.f.cos(S.route_angle),"pipe":S.route_pipe,"angle":S.route_angle,"s":distance,"span":span,"speed":speed,"phase":phase,"model":"marble/sentry","visible":true,"dissolve":0});
+R.v();},
+"spike_at":function(S,L,R){let distance=L["distance"];let across=L["across"];R.call("route_point",[distance]);
+(Object.prototype.hasOwnProperty.call(L,"hazard_x")?L:S).hazard_x=((S.route_x)-(((R.f.sin(S.route_angle))*(across))));
+(Object.prototype.hasOwnProperty.call(L,"hazard_y")?L:S).hazard_y=((S.route_y)+(((R.f.cos(S.route_angle))*(across))));
+R.call("surface_at",[(Object.prototype.hasOwnProperty.call(L,"hazard_x")?L:S).hazard_x,(Object.prototype.hasOwnProperty.call(L,"hazard_y")?L:S).hazard_y]);
+(S.spikes).push({"x":(Object.prototype.hasOwnProperty.call(L,"hazard_x")?L:S).hazard_x,"y":(Object.prototype.hasOwnProperty.call(L,"hazard_y")?L:S).hazard_y,"z":S.floor_z,"s":distance,"across":across,"model":"marble/spikes"});
+R.v();},
+"start":function(S,L,R){S.level=1;
+S.unlocked_level=S.progress?.unlocked;
+S.completed_levels=0;
+R.call("begin_level",[]);
+R.v();},
+"update_view":function(S,L,R){S.avatar.x=S.player?.x;
+S.avatar.y=S.player?.y;
+S.avatar.z=((S.player?.z)+(0.55));
+S.avatar.angle=S.roll;
+S.avatar.visible=((((S.death_timer)>(0)))?(((S.death_age)<(24))):((((((S.lives)>(0)))&&((((R.eq(S.invulnerable,0))||(((((S.ticks)%(6)))<(3))))))))));
+S.avatar.dissolve=((((S.death_timer)>(0)))?(R.f.min(1,((S.death_age)/(20)))):(0));
+S.avatar.scale=((((S.death_timer)>(0)))?(((1)+(((R.f.min(S.death_age,8))*(0.025))))):(1));
+S.stripe.x=((S.player?.x)+(((R.f.sin(S.roll))*(0.53))));
+S.stripe.y=S.player?.y;
+S.stripe.z=((((S.player?.z)+(0.55)))+(((R.f.cos(S.roll))*(0.53))));
+R.call("surface_at",[S.player?.x,S.player?.y]);
+S.shadow.x=S.player?.x;
+S.shadow.y=S.player?.y;
+S.shadow.z=((S.floor_z)+(0.02));
+S.shadow.visible=((S.floor_z)>(0));
+S.stripe.visible=S.avatar?.visible;
+S.stripe.dissolve=S.avatar?.dissolve;
+S.camera.x=((S.player?.x)-(10));
+S.camera.y=((S.player?.y)-(6));
+S.camera.height=R.f.max(8,((S.player?.z)+(9)));
+S.touch_ready=((R.eq(S.status,"playing"))&&(R.eq(S.death_timer,0)));
+S.title_hidden=R.eq(S.status,"playing");
+S.pause_hidden=(!R.eq(S.status,"playing"));
+S.title_actions_hidden=(!R.eq(S.status,"title"));
+S.selector_hidden=(!R.eq(S.status,"level_select"));
+S.selector_unavailable=R.eq(S.status,"playing");
+S.launch_hidden=((((R.eq(S.status,"title"))||(R.eq(S.status,"level_select"))))||(R.eq(S.status,"playing")));
+S.launch_label=((R.eq(S.status,"level_complete"))?("Next course"):((((R.eq(S.status,"gameover"))?("Retry"):("Play again")))));
+S.ui={"style":"floating","meters":[{"label":"","icon":"marble/hud/marble_full","emptyIcon":"marble/hud/marble_empty","display":"pips","value":S.lives,"max":3,"color":6873576},{"label":"","showValue":false,"icon":((S.charging)?("marble/hud/bolt_charge"):((((R.eq(S.charges_left,0))?("marble/hud/bolt_empty"):((((((S.charge_cooldown)>(0)))?("marble/hud/hourglass"):("marble/hud/bolt_ready")))))))),"value":((S.charging)?(R.f.floor(((((S.charge)*(100)))/(S.charge_duration)))):((((R.eq(S.charges_left,0))?(0):((((((S.charge_cooldown)>(0)))?(R.f.floor((((((((90)-(S.charge_cooldown))))*(100)))/(90)))):(100)))))))),"max":100,"color":((S.charging)?(16242315):((((R.eq(S.charges_left,0))?(6783885):(6873576))))),"display":"bar"},{"label":"","icon":"marble/hud/cell_full","emptyIcon":"marble/hud/cell_empty","display":"pips","value":S.charges_left,"max":3,"color":16242315}],"objective":"","detail":"","prompt":"","notice":"","panel":null};
+if((!(S.launch_hidden))){S.ui.meters=[];
+S.ui.heading=S.announcement;
+S.ui.prompt=(("ENTER / ")+(S.launch_label));
+}
+S.pause_ui={"meters":[],"objective":"ARROWS STEER / SPACE JUMP / X BLAST","detail":S.level_name,"prompt":"P RESUME / T TITLE","notice":"","panel":null};
+if(R.eq(S.status,"level_select")){S.ui={"meters":[],"objective":"","detail":"","prompt":"","notice":"","panel":{"title":(((((("COURSE ")+(S.selected_level)))+(" / ")))+(S.level_count)),"body":S.selection_description,"choices":["< PREVIOUS",((S.selection_name)+((((S.selection_locked)?(" / LOCKED"):(" / READY"))))),"NEXT >"],"selected":1,"footer":"LEFT / RIGHT / ENTER"}};
+}
+R.v();}},
+  i18nData: {},
+  stateJson: {"announcement":"","avatar":{"angle":0,"model":"marble/ball","x":3,"y":0,"z":10.55},"blast_power":0,"blast_radius":3,"blast_ticks":0,"build_angle":0,"build_s":0,"build_x":0,"build_y":0,"build_z":10,"camera":{"angle":31,"height":19,"pitch":-36,"x":-7,"y":-6},"charge":0,"charge_cooldown":0,"charge_duration":24,"charge_held":false,"charge_orbs":[],"charges_left":3,"charging":false,"checkpoint":{"x":3,"y":0,"z":10},"checkpoint_active":false,"checkpoint_world_x":36.5,"checkpoint_x":36.5,"checkpoint_y":0,"checkpoint_z":6,"completed_levels":0,"corner_count":0,"course_angle":0,"course_cards":[],"course_descriptions":["Learn the charge, first corner and blue banks.","Narrow blue ramps, bank spikes and a zigzag.","Return legs, trough hazards and three gaps.","Reverse direction through four aurora bends.","Four jumps and a furnace of spike rows.","Five gaps, seven sentries and the final crown."],"course_length":0,"course_names":["COPPER CASCADE","GLASS SPINE","TEMPEST RIDGE","AURORA SWITCHBACK","EMBER FOUNDRY","CELESTIAL CROWN"],"course_s":0,"course_segment":-1,"death_age":0,"death_phase":"none","death_timer":0,"enemies":[],"factory":[{"angle":15,"model":"cloudworks/tower","x":18,"y":-16,"z":-24},{"angle":30,"model":"cloudworks/mill","x":37,"y":21,"z":-23},{"angle":0,"model":"cloudworks/trestle","x":52,"y":-14,"z":-30},{"angle":45,"model":"cloudworks/tower","x":75,"y":-14,"z":-29},{"angle":55,"model":"cloudworks/trestle","x":70,"y":35,"z":-29},{"angle":0,"model":"cloudworks/mill","x":86,"y":59,"z":-28},{"angle":80,"model":"cloudworks/tower","x":108,"y":18,"z":-31},{"angle":90,"model":"cloudworks/trestle","x":128,"y":38,"z":-29},{"angle":40,"model":"cloudworks/mill","x":124,"y":-23,"z":-30},{"angle":90,"model":"cloudworks/tower","x":-14,"y":26,"z":-22}],"flash":0,"floor_z":-100,"fragments":[],"gaps":[],"goal":{"model":"marble/beacon","x":64,"y":0,"z":2},"grounded":true,"invulnerable":0,"jump_held":false,"kills":0,"launch_hidden":true,"launch_label":"Next course","level":1,"level_count":6,"level_name":"01 / COPPER CASCADE","lives":3,"max_speed":0.34,"menu_confirm_held":false,"menu_nav_held":false,"menu_ticks":0,"pause_hidden":true,"pause_ui":{"detail":"","meters":[],"notice":"","objective":"","panel":null,"prompt":""},"pipe_count":0,"player":{"vx":0,"vy":0,"vz":0,"x":3,"y":0,"z":10},"progress":{"cleared":0,"unlocked":1},"roll":0,"route":[],"route_angle":0,"route_pipe":false,"route_x":0,"route_y":0,"route_z":0,"scenery":[],"selected_level":1,"selection_description":"","selection_locked":false,"selection_name":"COPPER CASCADE","selector_hidden":true,"selector_unavailable":false,"shadow":{"model":"marble/shadow","x":3,"y":0,"z":10.02},"slope_x":0,"slope_y":0,"spikes":[],"start_height":10,"status":"title","stripe":{"model":"marble/stripe","x":3,"y":0,"z":11.07},"surfaces":[],"ticks":0,"title_actions_hidden":false,"title_hidden":false,"title_props":[],"touch_ready":false,"track":[],"ui":{"detail":"","meters":[],"notice":"","objective":"","panel":null,"prompt":""},"unlocked_level":1,"waypoints":[]},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"marble_win":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.13,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.1],[659.2551138257398,0.1],[783.9908719634985,0.1],[1046.5022612023945,0.25]]},"marble_hurt":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[329.6275569128699,0.07],[261.6255653005986,0.07],[195.99771799087463,0.1]]},"marble_jump":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.1,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.04],[391.99543598174927,0.04],[523.2511306011972,0.06]]},"marble_shatter":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.11,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.04],[391.99543598174927,0.06],[130.8127826502993,0.12],[65.40639132514966,0.12]]},"marble_checkpoint":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.08],[659.2551138257398,0.08],[783.9908719634985,0.14]]},"marble_blast":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.12,"curve":"exponential","filter":null,"notes":[],"sequence":[[195.99771799087463,0.05],[130.8127826502993,0.07],[97.99885899543733,0.1]]},"marble_start":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.1,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.06],[329.6275569128699,0.06],[391.99543598174927,0.1]]},"marble_menu":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.05,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.03],[659.2551138257398,0.03]]},"marble_charge":{"wave":"sine","freq_start":null,"freq_end":null,"duration":0.12,"volume":0.09,"curve":"exponential","filter":null,"notes":[],"sequence":[[261.6255653005986,0.12],[329.6275569128699,0.12],[391.99543598174927,0.12],[523.2511306011972,0.12],[659.2551138257398,0.12],[783.9908719634985,0.12],[1046.5022612023945,0.08]]}},
+  music: {"marble_theme":{"music_type":"synth","tempo":126.0,"time_signature":"4/4","bars":null,"loop_track":true,"volume":0.055,"lead":null,"bass":null,"drums":null,"tracks":{},"sections":{"chorus":{"bars":8.0,"lead":"C6:4 G5:8 E5:8 G5:2 | A5:4 C6:4 B5:8 A5:8 G5:4 | A5:8 G5:8 F5:4 E5:8 F5:8 G5:4 | D5:4 G5:4 B5:4 G5:4 | E6:8 D6:8 C6:4 G5:4 E5:4 | A5:8 B5:8 C6:4 E6:4 C6:4 | F6:4 E6:8 D6:8 C6:4 A5:4 | G5:4 B5:4 C6:2","bass":"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1"},"coda":{"bars":4.0,"lead":"E5:8 D5:8 C5:4 G4:4 C5:4 | A5:4 G5:4 E5:2 | F5:4 E5:4 D5:4 B4:4 | C5:2 G4:4 C5:4","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","bass":"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1"},"verse":{"bars":8.0,"drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","bass":"C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8","lead":"C5:8 E5:8 G5:4 E5:8 C5:8 D5:4 | E5:8 G5:8 A5:4 G5:4 E5:4 | F5:8 A5:8 G5:4 E5:8 D5:8 C5:4 | D5:8 E5:8 G5:4 D5:4 C5:4 | E5:8 D5:8 C5:4 G4:4 C5:4 | A5:8 G5:8 E5:4 C5:8 E5:8 G5:4 | F5:4 E5:8 D5:8 C5:4 A4:4 | B4:8 D5:8 G5:4 D5:4 G4:4"},"pre_chorus":{"bars":4.0,"lead":"F5:4 A5:4 C6:2 | E5:8 G5:8 A5:4 B5:2 | F5:4 A5:8 C6:8 D6:4 C6:4 | B5:4 G5:4 D5:4 G5:4","harmony":"[F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1","bass":"F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","arp":"F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8"},"intro":{"bars":4.0,"lead":"C5:2 G4:4 E5:4 | A4:2 E5:2 | F5:4 E5:4 C5:2 | D5:4 G5:4 B5:2","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","bass":"C3:2 G3:2 | A2:2 E3:2 | F2:2 C3:2 | G2:2 D3:2","arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8"},"bridge":{"bars":8.0,"arp":"A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8 | C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8","harmony":"[A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1 | [C4,E4,G4]:1","bass":"A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4 | A2:4 E3:4 A2:4 E3:4 | F2:4 C3:4 F2:4 C3:4 | G2:4 D3:4 G2:4 D3:4 | C3:4 G3:4 C3:4 G3:4","drums":"kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:4 hihat:4 | kick:4 hihat:8 hihat:8 snare:8 snare:8 hihat:4","lead":"E5:4 A5:4 C6:4 B5:4 | A5:8 G5:8 F5:4 E5:4 C5:4 | D5:8 F5:8 A5:4 G5:4 F5:4 | E5:4 B4:4 E5:2 | A4:8 C5:8 E5:4 A5:2 | G5:4 F5:4 E5:4 C5:4 | D5:4 F5:8 A5:8 C6:4 A5:4 | B5:4 G5:4 D5:2"},"breakdown":{"bars":4.0,"arp":"C4:8 E4:8 G4:8 C5:8 G4:8 E4:8 G4:8 E4:8 | A3:8 C4:8 E4:8 A4:8 E4:8 C4:8 E4:8 C4:8 | F3:8 A3:8 C4:8 F4:8 C4:8 A3:8 C4:8 A3:8 | G3:8 B3:8 D4:8 G4:8 D4:8 B3:8 D4:8 B3:8","lead":"C5:1 | A4:2 E5:2 | F5:2 C5:2 | D5:4 B4:4 G4:2","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1","bass":"C3:2 G3:2 | A2:2 E3:2 | F2:2 C3:2 | G2:2 D3:2"}},"arrangement":["intro","verse","pre_chorus","chorus","verse","bridge","breakdown","chorus","coda"],"instruments":{"drums":"drums","harmony":"strings","arp":"bell","bass":"triangle","lead":"pluck"}},"marble_title":{"music_type":"synth","tempo":96.0,"time_signature":"4/4","bars":null,"loop_track":true,"volume":0.045,"lead":null,"bass":null,"drums":null,"tracks":{},"sections":{"welcome":{"bars":4.0,"bass":"C3:1 | A2:1 | F2:1 | G2:1","lead":"C5:2 G5:4 E5:4 | A5:2 E5:2 | F5:4 E5:4 C5:2 | D5:4 G4:4 C5:2","harmony":"[C4,E4,G4]:1 | [A3,C4,E4]:1 | [F3,A3,C4]:1 | [G3,B3,D4]:1"}},"arrangement":["welcome"],"instruments":{"bass":"triangle","lead":"bell","harmony":"strings"}}},
+  partitions: {}
+});
+</script><script src="../../mobile-game-rotation.js?v=1"></script></body>
+</html>

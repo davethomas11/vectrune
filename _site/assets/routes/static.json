@@ -1,0 +1,343 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "application-guide"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "eyebrow"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Nav.applications%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.StaticGuide.title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.StaticGuide.intro%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"#!RUNE\\n@App\\nname = My static site\\ntype = STATIC\\nport = 3000\\nroot = public\\n\""
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "pre",
+                      "classes": [
+                        "example-code"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "tabindex": "0"
+                      },
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "code",
+                            "classes": [
+                              "code-block",
+                              "language-rune"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{code}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h3",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Guide.syntax%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "ul",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.StaticGuide.syntax_1%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.StaticGuide.syntax_2%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.StaticGuide.syntax_3%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h3",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Guide.run_locally%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.StaticGuide.run%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "mkdir -p public\\nprintf '%s' '<h1>Hello from Vectrune</h1>' > public/index.html\\nvectrune static.rune"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "document-note"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.StaticGuide.note%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "ComponentScope": {
+            "props": {
+              "label": "{i18n.WebGuide.title}",
+              "route": "rune_web"
+            },
+            "body": {
+              "Element": {
+                "tag": "nav",
+                "classes": [
+                  "learn-next"
+                ],
+                "id": null,
+                "attrs": {
+                  "aria-label": "%i18n.LearnPaths.continue_title%"
+                },
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "Element": {
+                      "tag": "span",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.LearnPaths.continue_title%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "ComponentScope": {
+                      "props": {
+                        "label": "{label}",
+                        "route": "{route}"
+                      },
+                      "body": {
+                        "Element": {
+                          "tag": "a",
+                          "classes": [
+                            "content-link"
+                          ],
+                          "id": null,
+                          "attrs": {
+                            "data-route-link": "true",
+                            "href": "{i18n.Common.base_path}{route}/"
+                          },
+                          "events": {
+                            "click": "navigate('{route}')"
+                          },
+                          "text": "{label}",
+                          "for_each": null,
+                          "children": []
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+]

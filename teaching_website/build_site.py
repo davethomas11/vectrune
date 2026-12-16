@@ -233,7 +233,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     inventory = [route for route in requested if route != 'docs' and not route.startswith('docs/')]
     artifact_routes = [route for route in inventory if route == "artifacts" or route.startswith("artifacts/")]
     assets = destination / "assets"
-    runtime_flags = ["--runtime-dir", str(assets / "runtime"), "--runtime-url", "/assets/runtime/"]
+    runtime_flags = ["--runtime-dir", str(assets / "runtime"), "--runtime-url", f"{base}assets/runtime/"]
     chunks = assets / "routes"
     chunks.mkdir(parents=True, exist_ok=True)
     # Chunk export writes <route>.json; nested docs routes need parent folders.
@@ -261,6 +261,13 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                     command,
                     capture_output=True, text=True, encoding="utf-8", check=True,
                 )
+                if route == "home" and (
+                    f'"header":"{base}assets/runtime/vectormetal.' not in result.stdout
+                    or 'data-vectormetal-canvas' not in result.stdout
+                    or 'data-vectormetal-fallback' not in result.stdout
+                ):
+                    raise RuntimeError(f"{binary} did not compile the teaching site's VectorMetal hero. "
+                                       "Build the compiler from this checkout (omit --binary).")
                 output = destination / folder / (route if route != "home" else "")
                 output.mkdir(parents=True, exist_ok=True)
                 html, style_url = share_shell_assets(result.stdout, assets, style_url)

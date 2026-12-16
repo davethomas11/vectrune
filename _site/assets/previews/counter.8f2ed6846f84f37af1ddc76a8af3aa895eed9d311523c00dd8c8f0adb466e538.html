@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Counter</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Counter">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Counter">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+body {
+  color: #172033;
+  background: #eff6ff;
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+.counter {
+  padding: 2rem 1rem;
+  text-align: center;
+}
+.actions {
+  flex-wrap: wrap;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+button {
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  border: 0;
+  cursor: pointer;
+  background: #2563eb;
+  color: white;
+  font-size: 1rem;
+}
+</style>
+</head>
+<body>
+    <div id="app"><main class="counter"><p>A little state goes a long way.</p><h1>Count: 0.0</h1><div class="actions"><button data-on-click="decrement clicks by 1">− Decrease</button><button data-on-click="increment clicks by 1">+ Increase</button><button data-on-click="clicks = 0">Reset</button></div></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":["counter"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"A little state goes a long way.","for_each":null,"children":[]}},{"Element":{"tag":"h1","classes":[],"id":null,"attrs":{},"events":{},"text":"Count: {clicks}","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["actions"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{},"events":{"click":"decrement clicks by 1"},"text":"− Decrease","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{},"events":{"click":"increment clicks by 1"},"text":"+ Increase","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{},"events":{"click":"clicks = 0"},"text":"Reset","for_each":null,"children":[]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {},
+  compiledActions: {},
+  i18nData: {},
+  stateJson: {"clicks":0},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>

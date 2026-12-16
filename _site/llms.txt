@@ -1,0 +1,47 @@
+# Vectrune
+
+> Vectrune is a declarative structured-data language and runtime for REST/GraphQL/WebSocket APIs, Rune-Web UI apps, Pixel/3D games, ASCII animations, and CLI pipelines.
+
+This alpha reference uses stable, unversioned URLs and covers 1124 searchable entries (789 primary entries and 335 declaration fields) across 11 library chapters and 10 guides.
+
+Runtime note: Native server functions and Rune-Web frontend commands execute in separate runtimes. Check each entry's `runtime` field before using it in a handler or browser action.
+
+## Machine-Readable Documentation
+
+- [Structured Docs Index (JSON)](https://vectrune.com/docs-index.json): Complete machine-readable catalog of all 1124 entries, fields, chapters, and guides.
+- [Full Markdown Reference](https://vectrune.com/llms-full.txt): Concatenated single-fetch Markdown reference covering every chapter and guide.
+- [A–Z Dictionary](https://vectrune.com/docs/index/): Alphabetical HTML index of all entries, fields, and aliases.
+- [Coverage and Implementation](https://vectrune.com/docs/coverage/): How entries are derived from Rust, TypeScript, and CLI help sources.
+
+## Library Reference
+
+- [Language and documents](https://vectrune.com/docs/library/language/) (35 entries): Document syntax, values, control flow, imports, and script execution.
+- [Native functions](https://vectrune.com/docs/library/native/) (44 entries): Builtins dispatched by the Rust server and native execution context.
+- [Native collection methods](https://vectrune.com/docs/library/collections/) (4 entries): Collection methods available on arrays in native request contexts.
+- [Application declarations](https://vectrune.com/docs/library/declarations/) (53 entries): Named sections consumed by the app routers and Rune-Web compiler.
+- [Rune-Web commands](https://vectrune.com/docs/library/web/) (41 entries): Commands registered in the frontend command dispatcher.
+- [Frontend expressions](https://vectrune.com/docs/library/expressions/) (36 entries): Math, random, spatial, storage, and voxel expression helpers.
+- [Browser and host APIs](https://vectrune.com/docs/library/host/) (47 entries): Storage, audio, downloads, clipboard, fullscreen, and particle operations.
+- [Pixel and 3D configuration](https://vectrune.com/docs/library/games/) (33 entries): Scene, map, asset, camera, model, and control configuration.
+- [Testing](https://vectrune.com/docs/library/testing/) (7 entries): Native request tests and headless frontend logic testing.
+- [Command-line interface](https://vectrune.com/docs/library/cli/) (478 entries): Commands and flags read from the current compiler help.
+- [Runtime context and environment](https://vectrune.com/docs/library/environment/) (11 entries): Request context, shared memory, and environment configuration.
+
+## Guides
+
+- [ASCII Animator and Ascii3D — Terminal animation and first-person Ascii3D](https://vectrune.com/docs/ascii-animator/): Build terminal screensavers, graphs and games with ASCII Animator; add textured raycast worlds and depth-tested sprites with Ascii3D. Run in the terminal or export a 2D program to the browser from a source build.
+- [Quickstart — Build a REST API in Vectrune](https://vectrune.com/docs/getting-started/): Create a declarative REST API with URL parameters, JSON validation, and generated Swagger documentation in one Rune file.
+- [HTTP routing — HTTP routing reference](https://vectrune.com/docs/rest/): Define Vectrune REST routes, read path parameters, parse JSON request bodies, and return explicit HTTP responses.
+- [Rune-Web frontend — Rune-Web reference and deployment guide](https://vectrune.com/docs/rune-web/): Build a Rune-Web view from state and actions, connect a REST service, and choose a browser HTML export or a Vectrune server.
+- [Validation — Schema validation reference](https://vectrune.com/docs/validation/): Validate JSON request bodies with Vectrune schemas, required scalar fields, and explicit HTTP 400 failures.
+- [OpenAPI — OpenAPI and Swagger UI](https://vectrune.com/docs/openapi/): Generate an OpenAPI 3.0 document and interactive Swagger UI from Vectrune REST route and schema declarations.
+- [GraphQL — Build a GraphQL API in Vectrune](https://vectrune.com/docs/graphql/): Define a GraphQL greeting schema, query, and mutation with declarative Rune resolvers and test requests over HTTP.
+- [WebSockets — WebSocket API reference](https://vectrune.com/docs/websockets/): Build a Vectrune WebSocket broadcast endpoint with connection hooks, message handlers, and a browser client.
+- [Language map — Vectrune language and runtime map](https://vectrune.com/docs/runtime/): Find Vectrune documentation for language syntax, builtins, shared memory, frontend apps, CLI tools, and Pixel game runtimes.
+- [Database and event streams — Rune DB and Vect Event](https://vectrune.com/docs/storage/): Run a server-side Rune DB with a Rune-Web frontend, embed providers in existing apps, and commit documents and durable events together.
+
+## Contributing
+
+- [Build an add-on](https://vectrune.com/artifacts/authoring/): Build and test a Rune library, a native C ABI connector, or a package command, then publish it.
+- [Add-on catalog](https://vectrune.com/artifacts/): Find Rune libraries and native connectors.
+- [CONTRIBUTING.md](https://github.com/davethomas11/vectrune/blob/main/CONTRIBUTING.md): Contribution and review guidelines.

@@ -1,0 +1,199 @@
+// Standalone browser host. The compiler prepends the validated program as `config`.
+export async function mount(canvas, options = {}) {
+  if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('VectorMetal requires a canvas');
+  if (options.maxDevicePixelRatio !== undefined &&
+      (!Number.isFinite(options.maxDevicePixelRatio) || options.maxDevicePixelRatio <= 0)) {
+    throw new TypeError('maxDevicePixelRatio must be a positive number');
+  }
+  if (!navigator.gpu) throw new Error('VectorMetal requires WebGPU');
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('VectorMetal could not find a WebGPU adapter');
+  const device = await adapter.requestDevice();
+  let context;
+  try {
+    context = canvas.getContext('webgpu');
+  } catch (error) {
+    device.destroy();
+    throw error;
+  }
+  if (!context) {
+    device.destroy();
+    throw new Error('VectorMetal could not create a WebGPU canvas context');
+  }
+
+  const abort = new AbortController();
+  let stopped = false;
+  let frameId = 0;
+  const dispose = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frameId);
+    abort.abort();
+    context.unconfigure();
+    device.destroy();
+  };
+  const onError = options.onError || ((error) => console.error('VectorMetal:', error));
+  device.lost.then((info) => {
+    if (!stopped) {
+      dispose();
+      onError(new Error(`VectorMetal device lost: ${info.message || info.reason}`));
+    }
+  });
+  device.addEventListener('uncapturederror', (event) => {
+    if (!stopped) {
+      dispose();
+      onError(event.error);
+    }
+  }, { signal: abort.signal });
+
+  try {
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    device.pushErrorScope('validation');
+    const uniform = device.createBuffer({ size: 40, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const storage = config.buffers.map((buffer) => device.createBuffer({
+      size: buffer.count * buffer.stride,
+      usage: GPUBufferUsage.STORAGE,
+    }));
+    const modules = config.shaders.map((shader) => device.createShaderModule({ label: shader.name, code: shader.source }));
+    const pipelines = config.pipelines.map((spec) => {
+      const module = modules[spec.shader];
+      let pipeline;
+      if (spec.compute !== null) {
+        pipeline = device.createComputePipeline({ label: spec.name, layout: 'auto', compute: { module, entryPoint: spec.compute } });
+      } else {
+        const blends = {
+          alpha: {
+            color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+            alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+          },
+          additive: {
+            color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
+            alpha: { srcFactor: 'one', dstFactor: 'zero', operation: 'add' },
+          },
+        };
+        const target = { format };
+        if (spec.blend !== 'replace') target.blend = blends[spec.blend];
+        pipeline = device.createRenderPipeline({
+          label: spec.name, layout: 'auto',
+          vertex: { module, entryPoint: spec.vertex },
+          fragment: { module, entryPoint: spec.fragment, targets: [target] },
+          primitive: { topology: 'triangle-list' },
+        });
+      }
+      const group = spec.bindings.length ? device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: spec.bindings.map((binding) => ({
+          binding, resource: { buffer: binding === 0 ? uniform : storage[binding - 1] },
+        })),
+      }) : null;
+      return { pipeline, group };
+    });
+    const error = await device.popErrorScope();
+    if (error) throw new Error(`VectorMetal pipeline validation: ${error.message}`);
+    if (stopped) throw new Error('VectorMetal device lost during initialization');
+
+    const pointer = [0.5, 0.5];
+    let pressed = 0;
+    const listen = (target, type, callback) => target.addEventListener(type, callback, { signal: abort.signal });
+    listen(canvas, 'pointermove', (event) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer[0] = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(rect.width, 1)));
+      pointer[1] = Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(rect.height, 1)));
+    });
+    listen(canvas, 'pointerdown', (event) => { if (event.button === 0) pressed = 1; });
+    listen(window, 'pointerup', (event) => { if (event.button === 0) pressed = 0; });
+    listen(window, 'blur', () => { pressed = 0; });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const data = new ArrayBuffer(40);
+    const f32 = new Float32Array(data);
+    const u32 = new Uint32Array(data);
+    let index = 0;
+    let elapsed = 0;
+    let last = 0;
+    let previousScroll = Math.max(0, window.scrollY);
+    let scrollVelocity = 0;
+    let configured = false;
+    listen(document, 'visibilitychange', () => {
+      if (document.hidden) {
+        last = 0;
+        scrollVelocity = 0;
+      }
+    });
+
+    const render = (now) => {
+      if (stopped) return;
+      if (!reduced) frameId = requestAnimationFrame(render);
+      if (index && (document.hidden || !canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight)) {
+        last = 0;
+        previousScroll = Math.max(0, window.scrollY);
+        scrollVelocity = 0;
+        return;
+      }
+      try {
+        const dpr = Math.min(window.devicePixelRatio || 1, options.maxDevicePixelRatio || 2);
+        const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+        const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+        if (!configured || canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+          context.configure({ device, format, alphaMode: 'opaque' });
+          configured = true;
+        }
+        const delta = reduced || !last ? 0 : Math.min(Math.max((now - last) / 1000, 0), 0.1);
+        last = now;
+        elapsed += delta;
+        const scroll = Math.max(0, window.scrollY);
+        const viewportHeight = Math.max(window.innerHeight, 1);
+        const speed = delta ? (scroll - previousScroll) / viewportHeight / delta : 0;
+        const smoothing = Math.exp(-6 * delta);
+        scrollVelocity = delta ? Math.max(-10, Math.min(10, scrollVelocity * smoothing + speed * (1 - smoothing))) : 0;
+        previousScroll = scroll;
+        f32[0] = width; f32[1] = height;
+        f32[2] = elapsed; f32[3] = delta;
+        f32[4] = pointer[0]; f32[5] = pointer[1];
+        u32[6] = pressed; u32[7] = index;
+        f32[8] = scroll / viewportHeight;
+        f32[9] = scrollVelocity;
+        device.queue.writeBuffer(uniform, 0, data);
+        const encoder = device.createCommandEncoder();
+        const view = context.getCurrentTexture().createView();
+        let first = true;
+        for (const step of config.frame) {
+          if (step.Dispatch) {
+            const { pipeline, group } = pipelines[step.Dispatch.pipeline];
+            const pass = encoder.beginComputePass();
+            pass.setPipeline(pipeline);
+            if (group) pass.setBindGroup(0, group);
+            pass.dispatchWorkgroups(step.Dispatch.groups);
+            pass.end();
+          } else {
+            const spec = config.pipelines[step.Draw.pipeline];
+            const { pipeline, group } = pipelines[step.Draw.pipeline];
+            const pass = encoder.beginRenderPass({ colorAttachments: [{
+              view, loadOp: first ? 'clear' : 'load', storeOp: 'store',
+              clearValue: { r: 0, g: 0, b: 0, a: 1 },
+            }] });
+            pass.setPipeline(pipeline);
+            if (group) pass.setBindGroup(0, group);
+            pass.draw(spec.vertices, spec.instances);
+            pass.end();
+            first = false;
+          }
+        }
+        device.queue.submit([encoder.finish()]);
+        index++;
+      } catch (error) {
+        dispose();
+        onError(error);
+      }
+    };
+    if (reduced) {
+      listen(window, 'resize', () => { if (!stopped) frameId = requestAnimationFrame(render); });
+    }
+    frameId = requestAnimationFrame(render);
+    return dispose;
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}

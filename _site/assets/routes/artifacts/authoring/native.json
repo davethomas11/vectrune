@@ -1,0 +1,1243 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "artifact-authoring-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "content-link"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "{i18n.Common.base_path}artifacts/authoring/"
+                  },
+                  "events": {},
+                  "text": "%i18n.Artifacts.authoring%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_intro%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "artifact-links"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [
+                          "secondary-cta"
+                        ],
+                        "id": null,
+                        "attrs": {
+                          "download": "native-echo.zip",
+                          "href": "/artifacts/native-echo.zip"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_download%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [
+                          "content-link"
+                        ],
+                        "id": null,
+                        "attrs": {
+                          "href": "https://github.com/davethomas11/vectrune/blob/main/native/extensions/v1.h"
+                        },
+                        "events": {},
+                        "text": "native/extensions/v1.h",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "nav",
+                  "classes": [
+                    "artifact-jump"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "aria-label": "%i18n.Artifacts.guide_sections%"
+                  },
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {
+                          "href": "#abi-interface"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_manifest_title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {
+                          "href": "#rust-example"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_rust_title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {
+                          "href": "#abi-protocol"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_protocol_title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "a",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {
+                          "href": "#abi-run"
+                        },
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_build_title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": "abi-interface",
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_manifest_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_manifest%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"version = 1\\n\\n[package]\\nname = \\\"native-echo\\\"\\nversion = \\\"0.1.0\\\"\\ndescription = \\\"Echo a message from an approved native extension\\\"\\nlicense = \\\"MIT\\\"\\nreadme = \\\"README.md\\\"\\n\\n[native]\\nowner = \\\"echo\\\"\\nactions = [\\\"echo.message\\\"]\\n\\n[native.sections]\\nEcho = \\\"settings\\\"\\n\\n[native.tool]\\nentrypoint = \\\"tool.rune\\\"\\ndescription = \\\"Serve a local echo endpoint\\\"\\nsection = \\\"Echo/local\\\"\\n\\n[native.tool.options]\\nprefix = \\\"prefix\\\"\\n\"",
+                    "filename": "vectrune.toml"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "figure",
+                      "classes": [
+                        "artifact-file",
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "figcaption",
+                            "classes": [
+                              "artifact-file-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "artifact-filename"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{filename}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [
+                                    "command-copy"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-copied": "%i18n.Quickstart.command_copied%",
+                                    "data-failed": "%i18n.Quickstart.command_failed%",
+                                    "type": "button"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.copy_source%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [
+                              "artifact-install"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{filename}",
+                              "tabindex": "0"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"import \\\"pkg:echo\\\"\\n\\n@App\\ntype = REST\\nport = 3000\\n\\n@Echo/demo\\nprefix = \\\"Hello\\\"\\n\\n@Route/GET/echo\\nrun:\\n    input =  message: \\\"Vectrune\\\" \\n    result = echo.message demo input\\n    respond 200 result\\n\"",
+                    "filename": "consumer/app.rune"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "figure",
+                      "classes": [
+                        "artifact-file",
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "figcaption",
+                            "classes": [
+                              "artifact-file-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "artifact-filename"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{filename}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [
+                                    "command-copy"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-copied": "%i18n.Quickstart.command_copied%",
+                                    "data-failed": "%i18n.Quickstart.command_failed%",
+                                    "type": "button"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.copy_source%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [
+                              "artifact-install"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{filename}",
+                              "tabindex": "0"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": "rust-example",
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_rust_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_rust_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "filename": "Cargo.toml",
+                    "code": "\"[package]\\nname = \\\"vectrune-native-echo\\\"\\nversion = \\\"0.1.0\\\"\\nedition = \\\"2021\\\"\\nlicense = \\\"MIT\\\"\\npublish = false\\n\\n[lib]\\ncrate-type = [\\\"cdylib\\\"]\\n\\n[dependencies]\\nserde_json = \\\"1\\\"\\n\""
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "figure",
+                      "classes": [
+                        "artifact-file",
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "figcaption",
+                            "classes": [
+                              "artifact-file-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "artifact-filename"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{filename}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [
+                                    "command-copy"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-copied": "%i18n.Quickstart.command_copied%",
+                                    "data-failed": "%i18n.Quickstart.command_failed%",
+                                    "type": "button"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.copy_source%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [
+                              "artifact-install"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{filename}",
+                              "tabindex": "0"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"use serde_json::json, Value;\\nuse std::\\n    ffi::c_void,\\n    panic::catch_unwind, AssertUnwindSafe,\\n    ptr, slice,\\n;\\n\\n#[repr(C)]\\npub struct Buffer \\n    data: *mut u8,\\n    len: usize,\\n\\n\\nstruct Echo \\n    prefix: String,\\n\\n\\n// The exported functions follow native/extensions/v1.h. Inputs are borrowed;\\n// instances and response buffers are allocated and released by this library.\\n#[no_mangle]\\npub extern \\\"C\\\" fn vectrune_extension_abi_version() -> u32 \\n    1\\n\\n\\n#[no_mangle]\\npub unsafe extern \\\"C\\\" fn vectrune_extension_create(\\n    config: *const u8,\\n    len: usize,\\n    instance: *mut *mut c_void,\\n    out: *mut Buffer,\\n) -> i32 \\n    *instance = ptr::null_mut();\\n    let mut state = None;\\n    let status = reply(out, || \\n        let config = parse(config, len)?;\\n        let prefix = match config.get(\\\"settings\\\") \\n            None if config.as_object().is_some_and(|object| object.is_empty()) => \\\"\\\",\\n            Some(settings) => settings[\\\"prefix\\\"]\\n                .as_str()\\n                .ok_or(\\\"prefix must be a string\\\")?,\\n            None => return Err(\\\"expected settings\\\"),\\n        ;\\n        state = Some(Echo \\n            prefix: prefix.to_owned(),\\n        );\\n        Ok(json!())\\n    );\\n    if let (0, Some(state)) = (status, state) \\n        *instance = Box::into_raw(Box::new(state)).cast();\\n    \\n    status\\n\\n\\n#[no_mangle]\\npub unsafe extern \\\"C\\\" fn vectrune_extension_invoke(\\n    instance: *mut c_void,\\n    request: *const u8,\\n    len: usize,\\n    out: *mut Buffer,\\n) -> i32 \\n    reply(out, || \\n        let state = &*instance.cast::<Echo>();\\n        let request = parse(request, len)?;\\n        if request[\\\"version\\\"].as_u64() != Some(1) \\n            return Err(\\\"expected protocol version 1\\\");\\n        \\n        let input = &request[\\\"input\\\"];\\n        match request[\\\"action\\\"].as_str() \\n            Some(\\\"extension.describe\\\") if input.is_null() => Ok(json!(\\n                \\\"version\\\": 1,\\n                \\\"owner\\\": \\\"echo\\\",\\n                \\\"sections\\\": [\\\"Echo\\\"],\\n                \\\"actions\\\": [\\\"echo.message\\\"],\\n                \\\"execution\\\": 1\\n            )),\\n            Some(\\\"extension.execute\\\") if input[\\\"action\\\"] == \\\"echo.message\\\" => \\n                let Some(message) = input[\\\"input\\\"][\\\"message\\\"].as_str() else \\n                    return Ok(json!(\\\"outcome\\\": \\\"failed\\\"));\\n                ;\\n                Ok(json!(\\n                    \\\"outcome\\\": \\\"acknowledged\\\",\\n                    \\\"result\\\": \\\"text\\\": format!(\\\" message\\\", state.prefix)\\n                ))\\n            \\n            _ => Err(\\\"unsupported request\\\"),\\n        \\n    )\\n\\n\\n#[no_mangle]\\npub unsafe extern \\\"C\\\" fn vectrune_extension_free(buffer: Buffer) \\n    let bytes = ptr::slice_from_raw_parts_mut(buffer.data, buffer.len);\\n    drop(Box::from_raw(bytes));\\n\\n\\n#[no_mangle]\\npub unsafe extern \\\"C\\\" fn vectrune_extension_destroy(instance: *mut c_void) \\n    drop(Box::from_raw(instance.cast::<Echo>()));\\n\\n\\nunsafe fn parse(data: *const u8, len: usize) -> Result<Value, &'static str> \\n    serde_json::from_slice(slice::from_raw_parts(data, len)).map_err(|_| \\\"invalid JSON\\\")\\n\\n\\nunsafe fn reply(out: *mut Buffer, operation: impl FnOnce() -> Result<Value, &'static str>) -> i32 \\n    let (status, body) = match catch_unwind(AssertUnwindSafe(operation)) \\n        Ok(Ok(body)) => (0, body),\\n        Ok(Err(message)) => (1, json!(\\\"error\\\": message)),\\n        Err(_) => (1, json!(\\\"error\\\": \\\"extension panicked\\\")),\\n    ;\\n    let bytes = body.to_string().into_bytes().into_boxed_slice();\\n    let len = bytes.len();\\n    *out = Buffer \\n        data: Box::into_raw(bytes).cast(),\\n        len,\\n    ;\\n    status\\n\\n\"",
+                    "filename": "src/lib.rs"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "figure",
+                      "classes": [
+                        "artifact-file",
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "figcaption",
+                            "classes": [
+                              "artifact-file-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "artifact-filename"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{filename}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [
+                                    "command-copy"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-copied": "%i18n.Quickstart.command_copied%",
+                                    "data-failed": "%i18n.Quickstart.command_failed%",
+                                    "type": "button"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.copy_source%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [
+                              "artifact-install"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{filename}",
+                              "tabindex": "0"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": "abi-protocol",
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_protocol_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "ol",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_discover%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_create%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_invoke%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.Artifacts.abi_free%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"\\n  \\\"describe\\\": \\n    \\\"request\\\": \\\"version\\\": 1, \\\"action\\\": \\\"extension.describe\\\", \\\"input\\\": null,\\n    \\\"response\\\": \\n      \\\"version\\\": 1,\\n      \\\"owner\\\": \\\"echo\\\",\\n      \\\"sections\\\": [\\\"Echo\\\"],\\n      \\\"actions\\\": [\\\"echo.message\\\"],\\n      \\\"execution\\\": 1\\n    \\n  ,\\n  \\\"execute\\\": \\n    \\\"config\\\": \\\"settings\\\": \\\"prefix\\\": \\\"Hello\\\",\\n    \\\"request\\\": \\n      \\\"version\\\": 1,\\n      \\\"action\\\": \\\"extension.execute\\\",\\n      \\\"input\\\": \\\"action\\\": \\\"echo.message\\\", \\\"input\\\": \\\"message\\\": \\\"Vectrune\\\"\\n    ,\\n    \\\"response\\\": \\\"outcome\\\": \\\"acknowledged\\\", \\\"result\\\": \\\"text\\\": \\\"Hello Vectrune\\\"\\n  \\n\\n\"",
+                    "filename": "echo-exchange.json"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "figure",
+                      "classes": [
+                        "artifact-file",
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "figcaption",
+                            "classes": [
+                              "artifact-file-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "artifact-filename"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{filename}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [
+                                    "command-copy"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-copied": "%i18n.Quickstart.command_copied%",
+                                    "data-failed": "%i18n.Quickstart.command_failed%",
+                                    "type": "button"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.copy_source%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [
+                              "artifact-install"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{filename}",
+                              "tabindex": "0"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_outcomes%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_sources%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "artifact-authoring-section"
+            ],
+            "id": "abi-run",
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_build_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_trust%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_build%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "{\"unzip native-echo.zip\\ncd native-echo\\ncargo build\\ncd consumer\"}"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.abi_approve_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune deps install .. --library ../target/debug/libvectrune_native_echo.dylib"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune app.rune"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Artifacts.local_native_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "curl http://127.0.0.1:3000/echo"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

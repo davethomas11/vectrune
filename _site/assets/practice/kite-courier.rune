@@ -1,0 +1,139 @@
+@App
+name = Kite Courier
+type = sprite2d
+scene = sky
+resolution = [320, 180]
+tick_rate = 30
+shell = sky
+
+@Scene/sky
+logic = sky
+controls = kite
+background = "#20394e"
+overlays = {"won":"DELIVERED!"}
+layers = [
+    {"type":"sprites","state":"clouds"},
+    {"type":"sprites","state":"parcel"},
+    {"type":"sprites","state":"kite"}
+]
+
+@Controls/kite
+keys:
+    ArrowUp -> up
+    ArrowDown -> down
+
+@Sprite/cloud
+size = [38, 20]
+origin = [19, 10]
+shapes:
+    ellipse 18 12 17 5 fill=#486d82
+    circle 14 8 6 fill=#486d82
+    circle 23 7 7 fill=#486d82
+
+@Sprite/parachute
+size = [26, 30]
+origin = [13, 15]
+shapes:
+    ellipse 13 8 12 6 fill=#f4c682
+    line 4 10 13 20 stroke=#fff3ca/1
+    line 22 10 13 20 stroke=#fff3ca/1
+    rect 9 20 8 8 fill=#ff9e62
+
+@Sprite/kite/spread
+size = [30, 30]
+origin = [15, 15]
+shapes:
+    poly 2,14 15,3 28,14 15,26 fill=#fb7374 stroke=#fff1a7/2
+
+@Sprite/kite/fold
+size = [30, 30]
+origin = [15, 15]
+shapes:
+    poly 6,14 15,3 24,14 15,26 fill=#ff8e71 stroke=#fff1a7/2
+
+@Animation/kite
+frames = ["kite/spread","kite/fold"]
+fps = 6
+
+@Sound/delivered
+wave = sine
+freq = 520 -> 880
+duration = 130ms
+volume = 0.16
+
+@Logic/sky
+state:
+    glide = 2.5
+    status = "ready"
+    score = 0
+    delivery = 0
+    kite = {"x":64,"y":90,"sprite":"kite"}
+    parcel = {"x":280,"y":90,"sprite":"parachute"}
+    clouds = [{"x":174,"y":45,"sprite":"cloud"},{"x":278,"y":130,"sprite":"cloud"}]
+action start:
+    status = "playing"
+    score = 0
+    delivery = 0
+    kite.y = 90
+    call next_parcel
+action next_parcel:
+    parcel.x = 280
+    parcel.y = delivery == 0 ? 90 : 35 + (delivery * 53) % 105
+    delivery += 1
+action tick(input):
+    stop when status != "playing"
+    if input.up:
+        kite.y = max(20, kite.y - 5)
+    if input.down:
+        kite.y = min(160, kite.y + 5)
+    for cloud in clouds:
+        cloud.x = (cloud.x + 319.5) % 320
+    parcel.x -= glide
+    if abs(parcel.x - kite.x) < 18 && abs(parcel.y - kite.y) < 21:
+        score += 1
+        sound "delivered"
+        call next_parcel
+        if score == 3:
+            status = "won"
+    if parcel.x < -16:
+        call next_parcel
+
+@Page/sky
+logic = sky
+style = practice
+view:
+    main:
+        canvas data-rune-sprite2d=true width=320 height=180 tabindex=0 aria-label="Kite Courier"
+        div .controls:
+            button type=button data-sprite2d-start=true "Start"
+            button type=button data-sprite2d-input=up "↑ Up"
+            button type=button data-sprite2d-input=down "↓ Down"
+        p data-sprite2d-status=true role=status
+
+@Style/practice
+rules:
+    body:
+        margin = 0
+        padding = 12px
+        font-family = system-ui
+        background = #182635
+        color = #fff
+    canvas:
+        display = block
+        margin = auto
+        max-width = 100%
+    .controls:
+        display = flex
+        justify-content = center
+        flex-wrap = wrap
+        gap = 8px
+        margin-top = 8px
+    button:
+        min-height = 44px
+        padding = 0 12px
+        font = inherit
+        cursor = pointer
+        touch-action = none
+    p:
+        margin = 6px 0 0
+        text-align = center

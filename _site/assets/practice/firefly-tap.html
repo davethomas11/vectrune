@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Untitled</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Untitled">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Untitled">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+h1 {
+  margin: 0;
+}
+.meadow {
+  background: linear-gradient(#243950, #294b3a);
+  border-radius: 12px;
+  margin-top: 10px;
+  height: 174px;
+  position: relative;
+}
+button {
+  border-radius: 9px;
+  cursor: pointer;
+  min-height: 44px;
+  border: 0;
+  font-family: inherit;
+  padding: 0 0.85rem;
+}
+.firefly {
+  transform: translate(-50%, -50%);
+  position: absolute;
+  padding: 0;
+  width: 44px;
+  color: #192c30;
+}
+body {
+  padding: 12px;
+  font-family: system-ui;
+  color: #edf2ce;
+  background: #132528;
+  margin: 0;
+}
+</style>
+<script id="practice-settings" type="application/json">{"version":"011fdc401fc96545810a9bf8d822ddc1678bda28f18d7df3d160524aabaa5bba","fields":[{"section":"@Logic/meadow","name":"round_ticks","kind":"integer","payload":"state","path":["round_ticks"],"min":10,"max":1200,"default":100},{"section":"@Logic/meadow","name":"glow","kind":"color","payload":"state","path":["glow"],"default":"#ffdf70"}]}</script><script src="../practice-values.js?v=1"></script><link rel="license" href="../games/license.txt"></head>
+<body>
+    <div id="app"><main><h1>Firefly Tap</h1><p role="status">Catch as many fireflies as you can.</p><button type="button" data-on-click="start">New round</button><div class="meadow"></div></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":[],"id":null,"attrs":{},"events":{},"text":"Firefly Tap","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{"role":"status"},"events":{},"text":"{message}","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button"},"events":{"click":"start"},"text":"New round","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["meadow"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Conditional":{"condition":"playing","body":[{"Element":{"tag":"button","classes":["firefly"],"id":null,"attrs":{"aria-label":"Catch the firefly","style":"left: {x}%; top: {y}%; background: {glow}","type":"button"},"events":{"click":"catch"},"text":"✦","for_each":null,"children":[]}}]}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"show_clock":{"params":[],"steps":[{"Statement":"message = \"Caught \" + score + \" · \" + ceil(left / 10) + \" seconds left\""}]},"tick":{"params":[],"steps":[{"Statement":"stop when playing == false"},{"Statement":"left -= 1"},{"Conditional":{"condition":"left == 0","steps":[{"Statement":"playing = false"},{"Statement":"message = \"Round over. You caught \" + score + \".\""}],"else_steps":[{"Statement":"call show_clock"}]}}]},"start":{"params":[],"steps":[{"Statement":"score = 0"},{"Statement":"left = round_ticks"},{"Statement":"x = 30"},{"Statement":"y = 40"},{"Statement":"playing = true"},{"Statement":"call show_clock"}]},"catch":{"params":[],"steps":[{"Statement":"stop when playing == false"},{"Statement":"score += 1"},{"Statement":"x = 15 + (score * 31) % 71"},{"Statement":"y = 22 + (score * 23) % 57"},{"Statement":"sound \"twinkle\""},{"Statement":"call show_clock"}]}},
+  compiledActions: {"show_clock":function(S,L,R){S.message=(((((((("Caught ")+(S.score)))+(" · ")))+(R.f.ceil(((S.left)/(10))))))+(" seconds left"));
+R.v();},
+"start":function(S,L,R){S.score=0;
+S.left=S.round_ticks;
+S.x=30;
+S.y=40;
+S.playing=true;
+R.call("show_clock",[]);
+R.v();}},
+  i18nData: {},
+  stateJson: __RunePractice.apply("state",{"glow":"#ffdf70","left":0,"message":"Catch as many fireflies as you can.","playing":false,"round_ticks":100,"score":0,"x":30,"y":40}),
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: 'tick 100ms',
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"twinkle":{"wave":"triangle","freq_start":620.0,"freq_end":920.0,"duration":0.09,"volume":0.16,"curve":"exponential","filter":null,"notes":[],"sequence":[]}},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>

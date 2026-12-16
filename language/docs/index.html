@@ -602,6 +602,9 @@ vectrune ascii run examples/ascii/observatory.rune --plain --frames 30</code></p
         <pre><code>vectrune vectormetal check examples/vectormetal/sum.rune
 vectrune vectormetal build examples/vectormetal/sum.rune --target macos --arch arm64 -o sum</code></pre>
         <p>The experimental GPU graphics profile uses <code>@Window</code>, <code>@Buffer</code>, <code>@Shader</code>, <code>@Pipeline</code> and <code>@Pass/frame</code>. It builds a standalone wgpu/winit host through Cargo; shader bodies currently use WGSL. The starfield example has GPU particle simulation, a procedural nebula and glowing stars. See <code>knowledge/runtime/vectormetal-graphics.md</code> for platform requirements and limits.</p>
+        <p>Browser shaders can read <code>frame.scroll</code> and <code>frame.scroll_velocity</code> in viewport-height units; native windows and captures provide zero. The header example uses them to move its clouds and stars.</p>
+        <p>Rune-Web can link a graphics source with <code>@VectorMetal/name</code> and <code>source = "./scene.rune"</code>. Reference that name with <code>data-vectormetal-module</code>; the server or HTML export compiles it automatically. The page supplies any fallback.</p>
+        <p>For a local WebGPU preview without a separate shell, run <code>vectrune examples/vectormetal/graphics/header-starfield.rune -o web</code> and open <code>http://127.0.0.1:3000/</code>.</p>
         <pre><code>vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield
 ./starfield</code></pre>
 

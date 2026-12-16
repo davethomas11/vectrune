@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vectrune.com/artifacts/index-v1.schema.json",
+  "title": "Vectrune artifact catalog v1",
+  "type": "object",
+  "required": ["schema_version", "name", "packages"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "name": { "$ref": "#/$defs/text" },
+    "packages": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/package" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "https": { "type": "string", "pattern": "^https://[^/]+", "format": "uri" },
+    "version": { "type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+([+-][0-9A-Za-z.+-]+)?$" },
+    "package": {
+      "type": "object",
+      "required": ["id", "name", "summary", "kind", "git", "homepage", "default_version", "releases"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+        "name": { "$ref": "#/$defs/text" },
+        "summary": { "$ref": "#/$defs/text" },
+        "translations": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/text" }
+        },
+        "kind": { "enum": ["rune", "native"] },
+        "git": { "$ref": "#/$defs/https" },
+        "homepage": { "$ref": "#/$defs/https" },
+        "documentation": {
+          "type": "object",
+          "required": ["url", "source"],
+          "properties": {
+            "url": { "$ref": "#/$defs/https" },
+            "source": { "$ref": "#/$defs/https", "pattern": "[.]rune$" }
+          }
+        },
+        "default_version": { "$ref": "#/$defs/version" },
+        "releases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/release" } }
+      }
+    },
+    "release": {
+      "type": "object",
+      "required": ["version", "commit", "url"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "commit": { "type": "string", "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$" },
+        "tag": { "$ref": "#/$defs/text" },
+        "url": { "$ref": "#/$defs/https" }
+      }
+    }
+  }
+}

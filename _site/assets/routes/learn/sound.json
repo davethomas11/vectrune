@@ -1,0 +1,257 @@
+[
+  {
+    "Element": {
+      "tag": "article",
+      "classes": [
+        "page",
+        "application-guide",
+        "engine-lessons"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "div",
+            "classes": [
+              "section-heading"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "ComponentScope": {
+                  "props": {
+                    "label": "{i18n.LearnAudio.score_title}",
+                    "route": "learn/audio"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "a",
+                      "classes": [
+                        "content-link"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "data-route-link": "true",
+                        "href": "{i18n.Common.base_path}{route}/"
+                      },
+                      "events": {
+                        "click": "navigate('{route}')"
+                      },
+                      "text": "{label}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.LearnAudio.sound_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.LearnAudio.sound%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "engine-lesson"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "@Sound",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"@Sound/confirm\\nwave = triangle\\nfreq = 420 -> 760\\nduration = 140ms\\nattack = 12ms\\nvolume = 0.18\\n\""
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "pre",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "code",
+                            "classes": [
+                              "code-block",
+                              "language-rune"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{code}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.LearnAudio.cue%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "iframe",
+                  "classes": [
+                    "audio-preview"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "loading": "lazy",
+                    "sandbox": "allow-scripts allow-same-origin",
+                    "allow": "autoplay",
+                    "src": "/assets/previews/preview.7cfe216a02b5eec813064a8ca17d0bae733f36ee37c1b6255cf6c868fadae26d.html",
+                    "title": "%i18n.LearnAudio.preview%"
+                  },
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "@AsciiTone, @AsciiMusic",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"@AsciiTone/confirm\\nfrequency = 420\\nend_frequency = 760\\nduration = 0.14\\nwave = triangle\\nvolume = 0.18\\n\\n@AsciiMusic/theme\\ntempo = 112\\nvolume = 0.10\\nlead:\\n    C4:4 E4:4 G4:4 -:4\\n\""
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "pre",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "code",
+                            "classes": [
+                              "code-block",
+                              "language-rune"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{code}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.LearnAudio.ascii%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "content-link"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "href": "{i18n.Common.base_path}docs/ascii-animator/"
+                  },
+                  "events": {},
+                  "text": "%i18n.LearnPaths.ascii_link%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

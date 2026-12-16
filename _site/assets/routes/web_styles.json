@@ -1,0 +1,1326 @@
+[
+  {
+    "ComponentScope": {
+      "props": {
+        "intro": "{i18n.RuneWebGuide.styles_intro}",
+        "trace": "{i18n.RuneWebGuide.styles_trace}",
+        "try_it": "{i18n.RuneWebGuide.styles_try}",
+        "preview": "/assets/previews/styling.253b738b1ec45c029ea5794dbe71aadf923dcf19d62ff0cb33ef298801bf462a.html",
+        "behavior": "{i18n.RuneWebGuide.styles_behavior}",
+        "files": "[{\"code\":\"#!RUNE\\n# Inspect parts/style.rune for tokens, presets, selector rules and a fluid grid.\\nimport \\\"parts/style.rune\\\"\\n@App\\nname = Responsive reading shelf\\ntype = REST\\n@Frontend\\ntype = rune-web\\npath = %ROOT%\\npage = shelf\\n@Page/shelf\\ntitle = Responsive reading shelf\\nstyle = guide\\nview:\\n    main:\\n        h1 \\\"A little reading shelf\\\"\\n        p \\\"Resize the preview: these cards flow into the space available.\\\"\\n        div .grid:\\n            article .panel:\\n                h2 \\\"Discover\\\"\\n                p \\\"Start with a small Rune document.\\\"\\n            article .panel:\\n                h2 \\\"Build\\\"\\n                p \\\"Compose a page from reusable pieces.\\\"\\n            article .panel:\\n                h2 \\\"Share\\\"\\n                p \\\"Export your page and let someone try it.\\\"\\n\",\"path\":\"styling.rune\"},{\"code\":\"@Style/guide\\ntokens:\\n    brand = #166b73\\n    ink = #143841\\n    surface = #ffffff\\n    space = 1rem\\npresets:\\n    panel:\\n        background = surface\\n        border = 1px solid #c7e2e4\\n        border-radius = 16px\\n        padding = space\\nrules:\\n    body:\\n        margin = 0\\n        font-family = system-ui, sans-serif\\n        color = ink\\n        background = #edf7f7\\n    main:\\n        max-width = 900px\\n        margin = 0 auto\\n        padding = 1rem\\n    .grid:\\n        display = grid\\n        grid-template-columns = repeat(auto-fit, minmax(min(100%, 220px), 1fr))\\n        gap = space\\n    .panel:\\n        use = (panel)\\n        margin-bottom = 1rem\\n    .choices:\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 0.5rem\\n        margin-bottom = 1rem\\n    button:\\n        padding = 0.75rem 1rem\\n        background = brand\\n        color = white\\n        border = 0\\n        border-radius = 8px\\n        cursor = pointer\\n        font = inherit\\n    button:focus-visible:\\n        outline = 3px solid #d56c45\\n        outline-offset = 3px\\n    button.active:\\n        background = #a94022\\n    input, select:\\n        display = block\\n        box-sizing = border-box\\n        width = 100%\\n        padding = 0.75rem\\n        margin = 0.5rem 0 1rem\\n        font = inherit\\n        border = 1px solid #8baeb3\\n        border-radius = 8px\\n    .muted:\\n        color = #44646b\\n    .done:\\n        text-decoration = line-through\\n    h1:\\n        font-size = clamp(1.5rem, 5vw, 2.2rem)\\n    p, li:\\n        line-height = 1.6\\n\",\"path\":\"parts/style.rune\"}]",
+        "syntax": "{i18n.RuneWebGuide.styles_syntax}",
+        "next_route": "localization",
+        "title": "{i18n.RuneWebGuide.styles_title}",
+        "filename": "styling",
+        "edit": "{i18n.RuneWebGuide.styles_edit}",
+        "next_label": "{i18n.Localization.title}"
+      },
+      "body": {
+        "Element": {
+          "tag": "div",
+          "classes": [
+            "page",
+            "lesson-prose",
+            "application-guide"
+          ],
+          "id": null,
+          "attrs": {},
+          "events": {},
+          "text": null,
+          "for_each": null,
+          "children": [
+            {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card"
+                ],
+                "id": null,
+                "attrs": {},
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [
+                        "eyebrow"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.RuneWebGuide.group%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h1",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{title}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [
+                        "lead"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{intro}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h3",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.Guide.syntax%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{syntax}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{behavior}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.Guide.how_it_works%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{trace}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "callout",
+                        "callout-info"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "p",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{try_it}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.RestGuide.change_title%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "{edit}",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "h2",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.RuneWebGuide.local%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "ComponentScope": {
+                      "props": {
+                        "code": "vectrune examples/rune-web/guide/{filename}.rune"
+                      },
+                      "body": {
+                        "Element": {
+                          "tag": "div",
+                          "classes": [
+                            "command-block"
+                          ],
+                          "id": null,
+                          "attrs": {},
+                          "events": {},
+                          "text": null,
+                          "for_each": null,
+                          "children": [
+                            {
+                              "Element": {
+                                "tag": "button",
+                                "classes": [
+                                  "command-copy"
+                                ],
+                                "id": null,
+                                "attrs": {
+                                  "type": "button",
+                                  "data-failed": "%i18n.Quickstart.command_failed%",
+                                  "data-copied": "%i18n.Quickstart.command_copied%"
+                                },
+                                "events": {},
+                                "text": "%i18n.Quickstart.command_copy%",
+                                "for_each": null,
+                                "children": []
+                              }
+                            },
+                            {
+                              "Element": {
+                                "tag": "pre",
+                                "classes": [],
+                                "id": null,
+                                "attrs": {},
+                                "events": {},
+                                "text": null,
+                                "for_each": null,
+                                "children": [
+                                  {
+                                    "Element": {
+                                      "tag": "code",
+                                      "classes": [
+                                        "code-block",
+                                        "language-shell"
+                                      ],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": "{code}",
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "ComponentScope": {
+                      "props": {
+                        "code": "vectrune examples/rune-web/guide/{filename}.rune -o html > index.html"
+                      },
+                      "body": {
+                        "Element": {
+                          "tag": "div",
+                          "classes": [
+                            "command-block"
+                          ],
+                          "id": null,
+                          "attrs": {},
+                          "events": {},
+                          "text": null,
+                          "for_each": null,
+                          "children": [
+                            {
+                              "Element": {
+                                "tag": "button",
+                                "classes": [
+                                  "command-copy"
+                                ],
+                                "id": null,
+                                "attrs": {
+                                  "type": "button",
+                                  "data-failed": "%i18n.Quickstart.command_failed%",
+                                  "data-copied": "%i18n.Quickstart.command_copied%"
+                                },
+                                "events": {},
+                                "text": "%i18n.Quickstart.command_copy%",
+                                "for_each": null,
+                                "children": []
+                              }
+                            },
+                            {
+                              "Element": {
+                                "tag": "pre",
+                                "classes": [],
+                                "id": null,
+                                "attrs": {},
+                                "events": {},
+                                "text": null,
+                                "for_each": null,
+                                "children": [
+                                  {
+                                    "Element": {
+                                      "tag": "code",
+                                      "classes": [
+                                        "code-block",
+                                        "language-shell"
+                                      ],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": "{code}",
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "p",
+                      "classes": [
+                        "document-note"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.RuneWebGuide.shared%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "a",
+                      "classes": [
+                        "content-link"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "href": "{i18n.Common.base_path}docs/rune-web/"
+                      },
+                      "events": {},
+                      "text": "%i18n.WebGuide.reference%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "ComponentScope": {
+                "props": {
+                  "preview": "{preview}",
+                  "files": "{files}",
+                  "title": "{title}"
+                },
+                "body": {
+                  "Element": {
+                    "tag": "section",
+                    "classes": [
+                      "card",
+                      "web-example"
+                    ],
+                    "id": null,
+                    "attrs": {
+                      "data-active-tab": "game",
+                      "data-tool": "{tool ?? false}",
+                      "data-game": "{game ?? false}",
+                      "data-key": "{(game ?? false) ? preview : ''}",
+                      "data-load-state": "loading"
+                    },
+                    "events": {},
+                    "text": null,
+                    "for_each": null,
+                    "children": [
+                      {
+                        "Conditional": {
+                          "condition": "show_heading ?? true",
+                          "body": [
+                            {
+                              "Element": {
+                                "tag": "div",
+                                "classes": [
+                                  "section-heading"
+                                ],
+                                "id": null,
+                                "attrs": {},
+                                "events": {},
+                                "text": null,
+                                "for_each": null,
+                                "children": [
+                                  {
+                                    "Element": {
+                                      "tag": "span",
+                                      "classes": [
+                                        "tag",
+                                        "tag-practical"
+                                      ],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": "%i18n.Examples.live_preview%",
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  },
+                                  {
+                                    "Element": {
+                                      "tag": "h2",
+                                      "classes": [],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": "{title}",
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  },
+                                  {
+                                    "Element": {
+                                      "tag": "p",
+                                      "classes": [],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": "%i18n.Examples.web_hint%",
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "Conditional": {
+                          "condition": "game ?? false",
+                          "body": [
+                            {
+                              "Element": {
+                                "tag": "div",
+                                "classes": [
+                                  "example-tabs"
+                                ],
+                                "id": null,
+                                "attrs": {
+                                  "aria-label": "{title}",
+                                  "role": "tablist"
+                                },
+                                "events": {},
+                                "text": null,
+                                "for_each": null,
+                                "children": [
+                                  {
+                                    "Element": {
+                                      "tag": "button",
+                                      "classes": [],
+                                      "id": null,
+                                      "attrs": {
+                                        "data-example-tab": "game",
+                                        "type": "button",
+                                        "role": "tab",
+                                        "aria-selected": "true"
+                                      },
+                                      "events": {},
+                                      "text": "%i18n.Examples.game_tab%",
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  },
+                                  {
+                                    "Element": {
+                                      "tag": "button",
+                                      "classes": [],
+                                      "id": null,
+                                      "attrs": {
+                                        "tabindex": "-1",
+                                        "data-example-tab": "source",
+                                        "role": "tab",
+                                        "type": "button",
+                                        "aria-selected": "false"
+                                      },
+                                      "events": {},
+                                      "text": "%i18n.Examples.source_tab%",
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "Element": {
+                          "tag": "div",
+                          "classes": [
+                            "example-game-panel"
+                          ],
+                          "id": null,
+                          "attrs": {
+                            "aria-busy": "{game ?? false}"
+                          },
+                          "events": {},
+                          "text": null,
+                          "for_each": null,
+                          "children": [
+                            {
+                              "Conditional": {
+                                "condition": "game ?? false",
+                                "body": [
+                                  {
+                                    "Element": {
+                                      "tag": "div",
+                                      "classes": [
+                                        "game-loader"
+                                      ],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": null,
+                                      "for_each": null,
+                                      "children": [
+                                        {
+                                          "Element": {
+                                            "tag": "div",
+                                            "classes": [
+                                              "game-loader-card"
+                                            ],
+                                            "id": null,
+                                            "attrs": {},
+                                            "events": {},
+                                            "text": null,
+                                            "for_each": null,
+                                            "children": [
+                                              {
+                                                "Element": {
+                                                  "tag": "strong",
+                                                  "classes": [],
+                                                  "id": null,
+                                                  "attrs": {},
+                                                  "events": {},
+                                                  "text": "{title}",
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              },
+                                              {
+                                                "Element": {
+                                                  "tag": "p",
+                                                  "classes": [
+                                                    "game-load-status"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "data-failed": "%i18n.Examples.loading_failed%",
+                                                    "data-loading": "%i18n.Examples.loading_game%",
+                                                    "role": "status",
+                                                    "data-slow": "%i18n.Examples.loading_slow%",
+                                                    "aria-live": "polite"
+                                                  },
+                                                  "events": {},
+                                                  "text": "%i18n.Examples.loading_game%",
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              },
+                                              {
+                                                "Element": {
+                                                  "tag": "progress",
+                                                  "classes": [
+                                                    "game-load-progress"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "aria-hidden": "true"
+                                                  },
+                                                  "events": {},
+                                                  "text": null,
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              },
+                                              {
+                                                "Element": {
+                                                  "tag": "button",
+                                                  "classes": [
+                                                    "game-load-retry"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "type": "button",
+                                                    "hidden": "true"
+                                                  },
+                                                  "events": {},
+                                                  "text": "%i18n.Examples.retry_game%",
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "Element": {
+                                      "tag": "iframe",
+                                      "classes": [
+                                        "example-preview"
+                                      ],
+                                      "id": null,
+                                      "attrs": {
+                                        "title": "{title}",
+                                        "src": "{preview}",
+                                        "allow": "fullscreen; autoplay",
+                                        "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                        "tabindex": "-1",
+                                        "aria-hidden": "true",
+                                        "inert": "true",
+                                        "allowfullscreen": "true"
+                                      },
+                                      "events": {},
+                                      "text": null,
+                                      "for_each": null,
+                                      "children": []
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "Conditional": {
+                                "condition": "!(game ?? false)",
+                                "body": [
+                                  {
+                                    "Conditional": {
+                                      "condition": "tool ?? false",
+                                      "body": [
+                                        {
+                                          "Element": {
+                                            "tag": "iframe",
+                                            "classes": [
+                                              "example-preview"
+                                            ],
+                                            "id": null,
+                                            "attrs": {
+                                              "src": "{preview}",
+                                              "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                              "title": "{title}",
+                                              "allow": "fullscreen; autoplay; clipboard-write",
+                                              "allowfullscreen": "true"
+                                            },
+                                            "events": {},
+                                            "text": null,
+                                            "for_each": null,
+                                            "children": []
+                                          }
+                                        }
+                                      ],
+                                      "else_body": [
+                                        {
+                                          "Element": {
+                                            "tag": "iframe",
+                                            "classes": [
+                                              "example-preview"
+                                            ],
+                                            "id": null,
+                                            "attrs": {
+                                              "allow": "fullscreen; autoplay",
+                                              "title": "{title}",
+                                              "allowfullscreen": "true",
+                                              "sandbox": "allow-scripts allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                              "src": "{preview}"
+                                            },
+                                            "events": {},
+                                            "text": null,
+                                            "for_each": null,
+                                            "children": []
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "Element": {
+                          "tag": "div",
+                          "classes": [
+                            "example-source-panel"
+                          ],
+                          "id": null,
+                          "attrs": {},
+                          "events": {},
+                          "text": null,
+                          "for_each": null,
+                          "children": [
+                            {
+                              "Conditional": {
+                                "condition": "game ?? false",
+                                "body": [
+                                  {
+                                    "Element": {
+                                      "tag": "p",
+                                      "classes": [],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": null,
+                                      "for_each": null,
+                                      "children": [
+                                        {
+                                          "Element": {
+                                            "tag": "a",
+                                            "classes": [
+                                              "content-link"
+                                            ],
+                                            "id": null,
+                                            "attrs": {
+                                              "href": "/assets/games/license.txt"
+                                            },
+                                            "events": {},
+                                            "text": "%i18n.Examples.game_license%",
+                                            "for_each": null,
+                                            "children": []
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "Conditional": {
+                                "condition": "tool ?? false",
+                                "body": [
+                                  {
+                                    "Element": {
+                                      "tag": "details",
+                                      "classes": [
+                                        "example-source"
+                                      ],
+                                      "id": null,
+                                      "attrs": {},
+                                      "events": {},
+                                      "text": null,
+                                      "for_each": null,
+                                      "children": [
+                                        {
+                                          "Element": {
+                                            "tag": "summary",
+                                            "classes": [],
+                                            "id": null,
+                                            "attrs": {},
+                                            "events": {},
+                                            "text": "%i18n.Examples.source_label%",
+                                            "for_each": null,
+                                            "children": []
+                                          }
+                                        },
+                                        {
+                                          "Element": {
+                                            "tag": "p",
+                                            "classes": [],
+                                            "id": null,
+                                            "attrs": {},
+                                            "events": {},
+                                            "text": null,
+                                            "for_each": null,
+                                            "children": [
+                                              {
+                                                "Element": {
+                                                  "tag": "a",
+                                                  "classes": [
+                                                    "content-link"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "href": "/assets/tools/license.txt"
+                                                  },
+                                                  "events": {},
+                                                  "text": "%i18n.Examples.tool_license%",
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "Element": {
+                                            "tag": "div",
+                                            "classes": [
+                                              "source-tools"
+                                            ],
+                                            "id": null,
+                                            "attrs": {},
+                                            "events": {},
+                                            "text": null,
+                                            "for_each": null,
+                                            "children": [
+                                              {
+                                                "Element": {
+                                                  "tag": "input",
+                                                  "classes": [
+                                                    "source-filter"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "type": "search",
+                                                    "aria-label": "%i18n.Examples.filter_files%",
+                                                    "placeholder": "%i18n.Examples.filter_files%"
+                                                  },
+                                                  "events": {},
+                                                  "text": null,
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              },
+                                              {
+                                                "Element": {
+                                                  "tag": "span",
+                                                  "classes": [
+                                                    "source-count"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "role": "status",
+                                                    "aria-live": "polite"
+                                                  },
+                                                  "events": {},
+                                                  "text": null,
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "Element": {
+                                            "tag": "p",
+                                            "classes": [
+                                              "source-empty"
+                                            ],
+                                            "id": null,
+                                            "attrs": {
+                                              "hidden": "true"
+                                            },
+                                            "events": {},
+                                            "text": "%i18n.Examples.no_files%",
+                                            "for_each": null,
+                                            "children": []
+                                          }
+                                        },
+                                        {
+                                          "Loop": {
+                                            "item_name": "file",
+                                            "index_name": null,
+                                            "collection": "files",
+                                            "body": [
+                                              {
+                                                "Element": {
+                                                  "tag": "details",
+                                                  "classes": [
+                                                    "source-file"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {},
+                                                  "events": {},
+                                                  "text": null,
+                                                  "for_each": null,
+                                                  "children": [
+                                                    {
+                                                      "Element": {
+                                                        "tag": "summary",
+                                                        "classes": [],
+                                                        "id": null,
+                                                        "attrs": {},
+                                                        "events": {},
+                                                        "text": "{file.path}",
+                                                        "for_each": null,
+                                                        "children": []
+                                                      }
+                                                    },
+                                                    {
+                                                      "Element": {
+                                                        "tag": "div",
+                                                        "classes": [
+                                                          "source-actions"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {},
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "button",
+                                                              "classes": [
+                                                                "source-copy"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {
+                                                                "type": "button",
+                                                                "data-copied": "%i18n.Examples.copied%",
+                                                                "data-failed": "%i18n.Examples.copy_failed%"
+                                                              },
+                                                              "events": {},
+                                                              "text": "%i18n.Examples.copy_source%",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          },
+                                                          {
+                                                            "Element": {
+                                                              "tag": "button",
+                                                              "classes": [
+                                                                "source-download"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {
+                                                                "type": "button"
+                                                              },
+                                                              "events": {},
+                                                              "text": "%i18n.Examples.download_source%",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    {
+                                                      "ComponentScope": {
+                                                        "props": {
+                                                          "code": "{file.code}"
+                                                        },
+                                                        "body": {
+                                                          "Element": {
+                                                            "tag": "pre",
+                                                            "classes": [
+                                                              "example-code"
+                                                            ],
+                                                            "id": null,
+                                                            "attrs": {
+                                                              "tabindex": "0"
+                                                            },
+                                                            "events": {},
+                                                            "text": null,
+                                                            "for_each": null,
+                                                            "children": [
+                                                              {
+                                                                "Element": {
+                                                                  "tag": "code",
+                                                                  "classes": [
+                                                                    "code-block",
+                                                                    "language-rune"
+                                                                  ],
+                                                                  "id": null,
+                                                                  "attrs": {},
+                                                                  "events": {},
+                                                                  "text": "{code}",
+                                                                  "for_each": null,
+                                                                  "children": []
+                                                                }
+                                                              }
+                                                            ]
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "Conditional": {
+                                "condition": "!(tool ?? false)",
+                                "body": [
+                                  {
+                                    "Element": {
+                                      "tag": "details",
+                                      "classes": [
+                                        "example-source"
+                                      ],
+                                      "id": null,
+                                      "attrs": {
+                                        "open": "true"
+                                      },
+                                      "events": {},
+                                      "text": null,
+                                      "for_each": null,
+                                      "children": [
+                                        {
+                                          "Element": {
+                                            "tag": "summary",
+                                            "classes": [],
+                                            "id": null,
+                                            "attrs": {},
+                                            "events": {},
+                                            "text": "%i18n.Examples.source_label%",
+                                            "for_each": null,
+                                            "children": []
+                                          }
+                                        },
+                                        {
+                                          "Element": {
+                                            "tag": "div",
+                                            "classes": [
+                                              "source-tools"
+                                            ],
+                                            "id": null,
+                                            "attrs": {},
+                                            "events": {},
+                                            "text": null,
+                                            "for_each": null,
+                                            "children": [
+                                              {
+                                                "Element": {
+                                                  "tag": "input",
+                                                  "classes": [
+                                                    "source-filter"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "aria-label": "%i18n.Examples.filter_files%",
+                                                    "type": "search",
+                                                    "placeholder": "%i18n.Examples.filter_files%"
+                                                  },
+                                                  "events": {},
+                                                  "text": null,
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              },
+                                              {
+                                                "Element": {
+                                                  "tag": "span",
+                                                  "classes": [
+                                                    "source-count"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {
+                                                    "aria-live": "polite",
+                                                    "role": "status"
+                                                  },
+                                                  "events": {},
+                                                  "text": null,
+                                                  "for_each": null,
+                                                  "children": []
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "Element": {
+                                            "tag": "p",
+                                            "classes": [
+                                              "source-empty"
+                                            ],
+                                            "id": null,
+                                            "attrs": {
+                                              "hidden": "true"
+                                            },
+                                            "events": {},
+                                            "text": "%i18n.Examples.no_files%",
+                                            "for_each": null,
+                                            "children": []
+                                          }
+                                        },
+                                        {
+                                          "Loop": {
+                                            "item_name": "file",
+                                            "index_name": null,
+                                            "collection": "files",
+                                            "body": [
+                                              {
+                                                "Element": {
+                                                  "tag": "details",
+                                                  "classes": [
+                                                    "source-file"
+                                                  ],
+                                                  "id": null,
+                                                  "attrs": {},
+                                                  "events": {},
+                                                  "text": null,
+                                                  "for_each": null,
+                                                  "children": [
+                                                    {
+                                                      "Element": {
+                                                        "tag": "summary",
+                                                        "classes": [],
+                                                        "id": null,
+                                                        "attrs": {},
+                                                        "events": {},
+                                                        "text": "{file.path}",
+                                                        "for_each": null,
+                                                        "children": []
+                                                      }
+                                                    },
+                                                    {
+                                                      "Element": {
+                                                        "tag": "div",
+                                                        "classes": [
+                                                          "source-actions"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {},
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "button",
+                                                              "classes": [
+                                                                "source-copy"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {
+                                                                "data-failed": "%i18n.Examples.copy_failed%",
+                                                                "type": "button",
+                                                                "data-copied": "%i18n.Examples.copied%"
+                                                              },
+                                                              "events": {},
+                                                              "text": "%i18n.Examples.copy_source%",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          },
+                                                          {
+                                                            "Element": {
+                                                              "tag": "button",
+                                                              "classes": [
+                                                                "source-download"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {
+                                                                "type": "button"
+                                                              },
+                                                              "events": {},
+                                                              "text": "%i18n.Examples.download_source%",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    {
+                                                      "ComponentScope": {
+                                                        "props": {
+                                                          "code": "{file.code}"
+                                                        },
+                                                        "body": {
+                                                          "Element": {
+                                                            "tag": "pre",
+                                                            "classes": [
+                                                              "example-code"
+                                                            ],
+                                                            "id": null,
+                                                            "attrs": {
+                                                              "tabindex": "0"
+                                                            },
+                                                            "events": {},
+                                                            "text": null,
+                                                            "for_each": null,
+                                                            "children": [
+                                                              {
+                                                                "Element": {
+                                                                  "tag": "code",
+                                                                  "classes": [
+                                                                    "code-block",
+                                                                    "language-rune"
+                                                                  ],
+                                                                  "id": null,
+                                                                  "attrs": {},
+                                                                  "events": {},
+                                                                  "text": "{code}",
+                                                                  "for_each": null,
+                                                                  "children": []
+                                                                }
+                                                              }
+                                                            ]
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "ComponentScope": {
+                "props": {
+                  "route": "{next_route}",
+                  "label": "{next_label}"
+                },
+                "body": {
+                  "Element": {
+                    "tag": "nav",
+                    "classes": [
+                      "learn-next"
+                    ],
+                    "id": null,
+                    "attrs": {
+                      "aria-label": "%i18n.LearnPaths.continue_title%"
+                    },
+                    "events": {},
+                    "text": null,
+                    "for_each": null,
+                    "children": [
+                      {
+                        "Element": {
+                          "tag": "span",
+                          "classes": [],
+                          "id": null,
+                          "attrs": {},
+                          "events": {},
+                          "text": "%i18n.LearnPaths.continue_title%",
+                          "for_each": null,
+                          "children": []
+                        }
+                      },
+                      {
+                        "ComponentScope": {
+                          "props": {
+                            "label": "{label}",
+                            "route": "{route}"
+                          },
+                          "body": {
+                            "Element": {
+                              "tag": "a",
+                              "classes": [
+                                "content-link"
+                              ],
+                              "id": null,
+                              "attrs": {
+                                "data-route-link": "true",
+                                "href": "{i18n.Common.base_path}{route}/"
+                              },
+                              "events": {
+                                "click": "navigate('{route}')"
+                              },
+                              "text": "{label}",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+]

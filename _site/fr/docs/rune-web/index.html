@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rune-Web reference and deployment guide — Vectrune documentation</title><meta name="description" content="Build a Rune-Web view from state and actions, connect a REST service, and choose a browser HTML export or a Vectrune server.">
+<link rel="canonical" href="https://vectrune.com/docs/rune-web/"><link rel="stylesheet" href="/assets/docs.css?v=1">
+<link rel="icon" href="/favicon.ico"><script defer src="/assets/docs-search.js?v=1"></script></head>
+<body data-search-index="/docs/search-index.json"><a class="skip-link" href="#docs-main">Skip to content</a>
+<header class="docs-header"><a class="docs-brand" href="/docs/">Vectrune <span>documentation</span></a><span class="alpha-label">Alpha reference</span><a class="site-link" href="/">Learning site ↗</a></header>
+<div class="docs-layout"><aside class="docs-sidebar"><form class="docs-search" role="search" action="/docs/">
+<label for="reference-search">Search the reference</label><div class="search-input-row"><input id="reference-search" name="q" type="search" autocomplete="off" placeholder="Function, section, or command…" aria-controls="search-results"><button type="submit" aria-label="Search">⌕</button></div>
+<label class="filter-label" for="reference-category">Topic</label><select id="reference-category" name="topic"><option value="">All topics</option><option value="language">Language and documents</option><option value="native">Native functions</option><option value="collections">Native collection methods</option><option value="declarations">Application declarations</option><option value="web">Rune-Web commands</option><option value="expressions">Frontend expressions</option><option value="host">Browser and host APIs</option><option value="games">Pixel and 3D configuration</option><option value="testing">Testing</option><option value="cli">Command-line interface</option><option value="environment">Runtime context and environment</option></select></form>
+<noscript><p>Search needs JavaScript. <a href="/docs/index/">Browse the A–Z index</a>.</p></noscript>
+<details class="docs-menu" open><summary>Contents</summary><nav aria-label="Documentation"><a class="sidebar-home" href="/docs/">Reference manual</a><a href="/docs/index/">A–Z dictionary</a><h2>Library reference</h2><a href="/docs/library/language/">Language and documents</a><a href="/docs/library/native/">Native functions</a><a href="/docs/library/collections/">Native collection methods</a><a href="/docs/library/declarations/">Application declarations</a><a href="/docs/library/web/">Rune-Web commands</a><a href="/docs/library/expressions/">Frontend expressions</a><a href="/docs/library/host/">Browser and host APIs</a><a href="/docs/library/games/">Pixel and 3D configuration</a><a href="/docs/library/testing/">Testing</a><a href="/docs/library/cli/">Command-line interface</a><a href="/docs/library/environment/">Runtime context and environment</a><h2>Guides</h2><a href="/docs/ascii-animator/">ASCII Animator and Ascii3D</a><a href="/docs/getting-started/">Quickstart</a><a href="/docs/rest/">HTTP routing</a><a href="/docs/rune-web/">Rune-Web frontend</a><a href="/docs/validation/">Validation</a><a href="/docs/openapi/">OpenAPI</a><a href="/docs/graphql/">GraphQL</a><a href="/docs/websockets/">WebSockets</a><a href="/docs/runtime/">Language map</a><a href="/docs/storage/">Database and event streams</a><h2>About this reference</h2><a href="/docs/coverage/">Coverage and implementation</a></nav></details></aside>
+<main id="docs-main" tabindex="-1"><section id="search-panel" hidden aria-label="Search results"><h1>Search results</h1><p id="search-status" role="status" aria-live="polite"></p><button id="clear-search" type="button">Clear search</button><ol id="search-results"></ol></section>
+<article id="reference-content"><div class="breadcrumbs"><a href="/docs/">Reference</a> / Rune-Web reference and deployment guide</div><h1>Rune-Web reference and deployment guide</h1><p class="lead">Build a Rune-Web view from state and actions, connect a REST service, and choose a browser HTML export or a Vectrune server.</p><section id="the-page-its-state-and-its-actions"><h2>The page, its state, and its actions</h2><p>A native REST application can select Rune-Web in @Frontend. The page field chooses a @Page declaration. The page attaches its logic and style by name. Its indented view block describes the browser elements and the values they read.</p><p>In the counter, click=increment() calls the action in @Logic/counter. That action writes clicks. The heading contains {clicks}, so the runtime updates it after the state change. Use named actions for changes and keep view expressions focused on reading and formatting current state.</p><div class="code-example"><div class="code-caption">Rune source<button type="button" class="docs-copy">Copy</button></div><pre><code>#!RUNE
+@App
+name = Counter site
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = home
+
+@Logic/counter
+state:
+    clicks = 0
+action increment():
+    clicks = clicks + 1
+
+@Style/site
+rules:
+    .counter:
+        padding = 2rem
+        color = #285f64
+
+@Page/home
+title = My counter
+logic = counter
+style = site
+view:
+    main .counter:
+        h1 &quot;Count: {clicks}&quot;
+        button click=increment() &quot;Add one&quot;
+</code></pre></div><p><a href="/rune_web/">Run the counter and follow the Rune-Web lessons</a></p></section><section id="compose-the-view-and-handle-browser-input"><h2>Compose the view and handle browser input</h2><p>@Component declares a reusable view with named props. Supply props at each call site. A form can pass this.value from a change handler to a named action, and the action can update a draft in state. Give list records stable IDs and use those IDs when a row action changes or removes a record.</p><p>Choose semantic browser elements and keep labels and visible keyboard focus in the view and its @Style rules. @Navigator binds URL paths or fragments when a view has a destination that should support direct links and browser history. State-only switches such as the trip example do not change the URL.</p><p><a href="/web_components/">Components and props</a></p><p><a href="/web_forms/">State and forms</a></p><p><a href="/web_actions/">Actions and list updates</a></p><p><a href="/web_styles/">Responsive styling</a></p></section><section id="choose-a-deployment-mode"><h2>Choose a deployment mode</h2><p>Run the Rune file to serve the frontend with Vectrune. Use -o html when the interface can be hosted as static HTML or needs to call a separate available service. The default export embeds the browser runtime and can be opened as a local document when it uses only embedded data and assets.</p><p>For several exports, use --runtime-dir to write the shared JavaScript and --runtime-url to tell pages where to request it. Publish the referenced JavaScript and all required assets alongside the HTML. Export each public route or locale that needs its own direct static URL.</p><div class="code-example"><div class="code-caption">Command / usage<button type="button" class="docs-copy">Copy</button></div><pre><code>vectrune rune-web.rune
+vectrune rune-web.rune -o html &gt; index.html</code></pre></div><p><a href="/developer_cli/">CLI build and export options</a></p></section><section id="connect-the-browser-to-server-data"><h2>Connect the browser to server data</h2><p>Keep interaction state such as a draft or selection in the browser. If a change must survive a refresh or be visible to another user, send it to a backend that validates it and writes to shared storage. The frontend can present the response or a request failure. The server decides whether the operation is valid and authorized.</p><p>An HTML export does not contain a running HTTP server. Requests to an external service still need a reachable URL and may be subject to the browser&#x27;s cross-origin policy. When learning the complete flow, serve the Rune-Web frontend and a REST route from the same local application, then check the request and response in the browser&#x27;s network tools.</p><p><a href="/docs/rest/">HTTP routing and explicit responses</a></p><p><a href="/docs/storage/">Server-backed Rune-Web and storage</a></p><p><a href="/localization/">Localized interfaces and route exports</a></p></section></article>
+<footer class="docs-footer">Vectrune alpha reference · English · <a href="/docs/coverage/">Coverage and source information</a></footer></main></div></body></html>

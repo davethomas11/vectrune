@@ -45,7 +45,9 @@ fn resolve_preview_attribute(value: &str) -> Result<String, ParseError> {
         }
         let page = frontend_section.kv.get("page").and_then(|value| value.as_str()).unwrap_or("index");
         let locale = frontend_section.kv.get("locale").and_then(|value| value.as_str());
-        let frontend = parse_rune_web_frontend(&document, page)?;
+        let mut frontend = parse_rune_web_frontend(&document, page)?;
+        frontend.vectormetal_modules = super::prepare_vectormetal_modules(&document, None)
+            .map_err(|error| ParseError(format!("Cannot compile Rune preview: {error:#}")))?;
         if !frontend.page_views.contains_key(page) {
             return Err(ParseError(format!("Rune preview page '{}' does not exist", page)));
         }
@@ -653,6 +655,7 @@ pub fn parse_rune_web_frontend(
     #[cfg(target_arch = "wasm32")]
     let partitions = serde_json::json!({});
     Ok(RuneWebFrontend {
+        vectormetal_modules: Default::default(),
         data_sources: serde_json::Value::Object(data_sources),
         web_llm,
         midi_controller,
@@ -1238,6 +1241,14 @@ fn parse_page_section(
         .map(|s| s.to_string());
 
     let bindings = parse_bindings(section);
+    let vectormetal = match section.kv.get("vectormetal") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => return Err(ParseError(format!(
+            "@Page/{}: vectormetal must be true or false",
+            section.path[1]
+        ))),
+    };
     let static_mesh = section.kv.get("static_mesh").map(|value| {
         let page = &section.path[1];
         let name = value.as_str().ok_or_else(|| ParseError(format!("@Page/{page}: static_mesh must name an @StaticMesh section")))?;
@@ -1281,6 +1292,7 @@ fn parse_page_section(
         style_refs,
         logic_ref,
         on_mount: section.kv.get("on_mount").and_then(|v| v.as_str()).map(|s| s.to_string()),
+        vectormetal,
         static_mesh,
         state: parse_state_block(section),
         view_tree,
@@ -3792,6 +3804,27 @@ view:
         let invalid = parse_rune("@Page/demo\non_mount = missing\nview:\n    p \"Hi\"\n").unwrap();
         let error = parse_rune_web_frontend(&invalid, "demo").unwrap_err();
         assert!(error.to_string().contains("on_mount action 'missing' is not defined"));
+    }
+
+    #[test]
+    fn validates_page_vectormetal_flag() {
+        let source = "@Page/demo\nvectormetal = true\nview:\n    p \"Hi\"\n";
+        let loader = include_str!("../../../runtime/vectormetal-graphics/web-loader.js");
+        assert!(!loader.to_ascii_lowercase().contains("</script"));
+        for (setting, enabled) in [("vectormetal = true\n", true), ("vectormetal = false\n", false), ("", false)] {
+            let doc = parse_rune(&source.replace("vectormetal = true\n", setting)).unwrap();
+            let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
+            assert_eq!(frontend.page_views["demo"].vectormetal, enabled);
+            for runtime_url in [None, Some("/runtime.js")] {
+                let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, runtime_url);
+                assert_eq!(html.contains(loader), enabled);
+            }
+        }
+        for value in ["maybe", "1", "\"true\""] {
+            let doc = parse_rune(&source.replace("true", value)).unwrap();
+            let error = parse_rune_web_frontend(&doc, "demo").unwrap_err();
+            assert!(error.to_string().contains("vectormetal must be true or false"), "{error}");
+        }
     }
 
     #[test]

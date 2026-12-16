@@ -1,0 +1,1256 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "application-guide",
+        "space-invaders-page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card",
+              "showcase-intro"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "section-heading"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "span",
+                        "classes": [
+                          "tag",
+                          "tag-advanced"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "Pixel 3D",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "h1",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.GlowtideAquarium.title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [
+                          "lead"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.GlowtideAquarium.description%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "showcase-try"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.try_it%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "a",
+                  "classes": [
+                    "secondary-cta"
+                  ],
+                  "id": null,
+                  "attrs": {
+                    "target": "_blank",
+                    "rel": "noopener",
+                    "href": "/assets/games/glowtide-aquarium/index.html"
+                  },
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.standalone%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "ComponentScope": {
+            "props": {
+              "title": "{i18n.GlowtideAquarium.title}",
+              "files": "[{\"code\":\"#!RUNE\\nimport \\\"models.rune\\\"\\nimport \\\"music.rune\\\"\\nimport \\\"logic.rune\\\"\\nimport \\\"care.rune\\\"\\nimport \\\"critters.rune\\\"\\nimport \\\"upgrades.rune\\\"\\nimport \\\"shell.rune\\\"\\n\\n@App\\nname = Glowtide Aquarium\\ntype = pixel-3d\\nruntime = hybrid\\nscene = aquarium\\nresolution = [640,400]\\ntick_rate = 30\\nport = 3036\\nshell = aquarium_cabinet\\n\\n@Perspective/aquarium\\nfov = 58\\n\\n@Scene/aquarium\\nlogic = aquarium\\nmap = lagoon\\nworld = world\\ncamera = camera\\nperspective = aquarium\\nlights = lights\\nthings = [\\\"tank\\\",\\\"reef\\\",\\\"garden\\\",\\\"residents\\\",\\\"feet\\\",\\\"critter_food\\\",\\\"nets\\\",\\\"bubbles\\\",\\\"food\\\",\\\"treasure\\\",\\\"visitor\\\"]\\ncontrols = aquarium\\npersistence = \\n    \\\"key\\\": \\\"glowtide-aquarium-v1\\\",\\n    \\\"state\\\": \\\"progress\\\",\\n    \\\"interval_ticks\\\": 150,\\n    \\\"revision\\\": \\\"save_revision\\\"\\n\\nclick_to_start = false\\nmouse_look = false\\nui = ui\\ntv = aquarium\\n\\n@TV/aquarium\\ninitial_focus = toggle_menu\\nsummary = [\\\"path\\\":\\\"progress.pearls\\\",\\\"label\\\":\\\"PEARLS\\\",\\\"path\\\":\\\"alive_count\\\",\\\"label\\\":\\\"FRIENDS\\\"]\\nmodes = [\\n    \\n        \\\"id\\\": \\\"tank\\\",\\n        \\\"label\\\": \\\"TANK VIEW\\\",\\n        \\\"kind\\\": \\\"action\\\",\\n        \\\"action\\\": \\\"orbit_view\\\",\\n        \\\"bounds\\\": \\\"origin\\\":[20,30,2],\\\"extent\\\":[9,4.5,8],\\\"scale\\\":\\\"tank_scale\\\"\\n    ,\\n    \\n        \\\"id\\\": \\\"friends\\\",\\n        \\\"label\\\": \\\"FRIENDS\\\",\\n        \\\"kind\\\": \\\"cycle\\\",\\n        \\\"action\\\": \\\"inspect_resident\\\",\\n        \\\"groups\\\": [\\\"fish\\\",\\\"crabs\\\"],\\n        \\\"targets\\\": \\\"residents\\\"\\n    \\n]\\n\\n@Map/lagoon\\nsky = \\n    \\\"seed\\\": 73,\\n    \\\"zenith\\\": \\\"#080d2c\\\",\\n    \\\"horizon\\\": \\\"#123c65\\\",\\n    \\\"below\\\": \\\"#071b31\\\",\\n    \\\"cloud\\\": \\\"#245075\\\",\\n    \\\"speed\\\": 0.025\\n\\nlegend = \\\".\\\":\\ngrid:\\n    \\\"...\\\"\\n    \\\"...\\\"\\n    \\\"...\\\"\\n\\n@Page/aquarium\\nlogic = aquarium\\nview:\\n    canvas data-rune-pixel-3d=true\\n\\n@Controls/aquarium\\nkeys:\\n    ArrowLeft -> left\\n    ArrowRight -> right\\n    KeyA -> left\\n    KeyD -> right\\ncommands:\\n    Space -> feed\\n    Digit1 -> buy_fish\\n    Digit2 -> grow_reef\\n    Digit3 -> grow_tank\\n    Tab -> toggle_menu\\n    KeyC -> collect_treasure\\n    KeyL -> cycle_lights\\n    KeyP -> host.pause\\n    KeyF -> host.fullscreen\\n    KeyM -> host.mute\\ngamepad:\\n    Button0 -> \\\"command\\\":\\\"feed\\\"\\n    Button2 -> \\\"command\\\":\\\"collect_treasure\\\"\\n    Button4 -> left\\n    Button5 -> right\\n    Button9 -> \\\"command\\\":\\\"host.pause\\\"\\n    Button3 -> \\\"command\\\":\\\"toggle_menu\\\"\\n\",\"path\":\"idle_aquarium.rune\"},{\"code\":\"@Type/AquariumLife\\nstate:\\n    age = 0\\n    hunger = 0\\n    dead = false\\n    lifespan = 2700\\n    starvation = 900\\n    cause = \\\"\\\"\\n\\naction advance(seconds):\\n    stop when dead\\n    age += seconds\\n    hunger = min(starvation,hunger+seconds)\\n    if age>=lifespan || hunger>=starvation:\\n        dead = true\\n        cause = hunger>=starvation ? \\\"Hunger\\\" : \\\"Old age\\\"\\n\\naction nourish(amount):\\n    stop when dead\\n    hunger = max(0,hunger-amount)\\n\\n@Module/AquariumCare\\nexports = [\\\"restore\\\",\\\"advance\\\",\\\"nourish\\\"]\\n\\naction restore(buddy,id,starvation):\\n    buddy.care = AquariumLife(id,\\\"age\\\":buddy.age,\\\"hunger\\\":buddy.hunger,\\\"dead\\\":buddy.dead,\\\"lifespan\\\":buddy.lifespan,\\\"starvation\\\":starvation,\\\"cause\\\":buddy.cause)\\n\\naction advance(buddy):\\n    buddy.care.age = buddy.age\\n    buddy.care.hunger = buddy.hunger\\n    buddy.care.dead = buddy.dead\\n    buddy.care.lifespan = buddy.lifespan\\n    call buddy.care.advance 1\\n    call sync buddy\\n\\naction nourish(buddy,amount):\\n    buddy.care.hunger = buddy.hunger\\n    call buddy.care.nourish amount\\n    call sync buddy\\n\\naction sync(buddy):\\n    buddy.age = buddy.care.age\\n    buddy.hunger = buddy.care.hunger\\n    buddy.dead = buddy.care.dead\\n    buddy.cause = buddy.care.cause\\n\",\"path\":\"care.rune\"},{\"code\":\"@Logic/aquarium\\nstate:\\n    garden = []\\n    feet = []\\n    obstacles = []\\n    floral_models = [\\\"aqua/blossom\\\",\\\"aqua/fan\\\",\\\"aqua/lily\\\"]\\n    floral_names = [\\\"Sunburst bloom\\\",\\\"Violet sea fan\\\",\\\"Moon lily\\\"]\\n    floral_prices = [35,55,75]\\n    critter_models = [\\\"aqua/crab\\\",\\\"aqua/hermit\\\",\\\"aqua/shrimp\\\",\\\"aqua/snail\\\"]\\n    critter_names = [\\\"Sunset crab\\\",\\\"Hermit crab\\\",\\\"Cherry shrimp\\\",\\\"Moon snail\\\"]\\n    critter_prices = [45,65,55,40]\\n    walking = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]]\\n    floor_clear = false\\n    floor_slot = -1\\n    floor_x = 0\\n    floor_y = 0\\n    shop_error = \\\"\\\"\\n    critter_food = []\\n    critter_dead_count = 0\\n    critter_hungry_count = 0\\n    remaining_critters = []\\n\\naction prepare_critter(critter,index):\\n    critter.name = critter.name ? critter.name : [\\\"Pebble\\\",\\\"Shelly\\\",\\\"Cherry\\\",\\\"Moonbeam\\\"][critter.kind]+(index>0 ? \\\" \\\"+(index+1) : \\\"\\\")\\n    critter.age = critter.age ? critter.age : 0\\n    critter.hunger = critter.hunger ? critter.hunger : 0\\n    critter.lifespan = critter.lifespan ? critter.lifespan : 5400+critter.kind*1800\\n    critter.base_lifespan = critter.base_lifespan ? critter.base_lifespan : critter.lifespan\\n    if !critter.dead:\\n        critter.lifespan = floor(critter.base_lifespan*(1+progress.life_level*0.1))\\n    critter.dead = critter.dead ? true : false\\n    critter.cause = critter.cause ? critter.cause : \\\"\\\"\\n    local care_id = critter.care ? critter.care.id : \\\"critter-\\\"+progress.next_id\\n    if !critter.care:\\n        progress.next_id += 1\\n    call care.restore critter, care_id, 1800\\n\\naction update_critter_life:\\n    for critter, index in progress.critters:\\n        if !critter.dead:\\n            call care.advance critter\\n            if critter.dead:\\n                local crab = crabs[index]\\n                crab.moving = false\\n                if crab.target>=0:\\n                    local pellet = critter_food[crab.target]\\n                    pellet.owner = -1\\n                    pellet.chewing = false\\n                crab.target = -1\\n                if selected_critter==index:\\n                    keyboard_open = false\\n                notice = critter.name+\\\" has passed on. Tap to retrieve from the sand.\\\"\\n\\naction inspect_resident(index):\\n    if index<fish.length:\\n        call inspect_fish index\\n        stop when true\\n    if index>=fish.length && index<fish.length+crabs.length:\\n        call inspect_critter index-fish.length\\n        stop when true\\n    if index>=fish.length+crabs.length:\\n        call inspect_fish fish_style[index-fish.length-crabs.length].owner\\n\\naction inspect_critter(index):\\n    stop when reset_open || shop!=\\\"\\\"\\n    if index<0 || index>=crabs.length || floor(index)!=index:\\n        notice = \\\"That critter is no longer in this lagoon.\\\"\\n        call update_labels\\n        stop when true\\n    if progress.critters[index].dead:\\n        nets = [\\\"x\\\":crabs[index].x,\\\"y\\\":crabs[index].y,\\\"z\\\":crabs[index].z,\\\"model\\\":\\\"aqua/net\\\",\\\"visible\\\":true]\\n        net_ticks = 30\\n        notice = progress.critters[index].name+\\\" retrieved with the net.\\\"\\n        remaining_critters = []\\n        for critter, ci in progress.critters:\\n            if ci!=index:\\n                remaining_critters.push(critter)\\n        progress.critters = remaining_critters\\n        profile_open = false\\n        keyboard_open = false\\n        selected_critter = -1\\n        call build_critters\\n        call animate\\n        call update_labels\\n        stop when true\\n    selected_critter = index\\n    selected_fish = -1\\n    profile_open = true\\n    menu_open = false\\n    keyboard_open = false\\n    name_error = \\\"\\\"\\n    call update_labels\\n\\naction scatter_critter_food:\\n    critter_food = []\\n    for crab, index in crabs:\\n        crab.target = -1\\n        crab.munch = 0\\n        if !progress.critters[index].dead:\\n            for serving in range(0,2):\\n                local x = crab.x+cos(crab.angle)*0.4\\n                local y = crab.y+sin(crab.angle)*0.4\\n                call check_floor x, y, 0\\n                if !floor_clear:\\n                    x = crab.x\\n                    y = crab.y\\n                critter_food.push(\\\"x\\\":x,\\\"y\\\":y,\\\"z\\\":3.5+serving*0.4,\\\"model\\\":\\\"aqua/algae\\\",\\\"visible\\\":true,\\\"scale\\\":1.8,\\\"owner\\\":-1,\\\"chewing\\\":false)\\n\\naction eat_critter_food:\\n    for pellet in critter_food:\\n        if fed_ticks==0:\\n            pellet.visible = false\\n            pellet.owner = -1\\n        if pellet.visible && !pellet.chewing:\\n            pellet.z = max(2.2,pellet.z-0.012)\\n    for crab, index in crabs:\\n        if crab.target>=0:\\n            local pellet = critter_food[crab.target]\\n            if !pellet.visible || progress.critters[index].dead:\\n                crab.target = -1\\n                crab.munch = 0\\n            if pellet.visible && !progress.critters[index].dead && pellet.z<=2.25 && (pellet.x-crab.x)*(pellet.x-crab.x)+(pellet.y-crab.y)*(pellet.y-crab.y)<0.36:\\n                pellet.chewing = true\\n                crab.munch += 1\\n                pellet.scale = 1.8*(1-crab.munch/240)\\n                if crab.munch>=120:\\n                    pellet.visible = false\\n                    pellet.owner = -1\\n                    pellet.chewing = false\\n                    local critter = progress.critters[index]\\n                    save_revision += 1\\n                    call care.nourish critter, 600\\n                    crab.target = -1\\n                    crab.munch = 0\\n\\naction build_garden:\\n    progress.florals = progress.florals ? progress.florals : [\\\"kind\\\":0,\\\"slot\\\":-1]\\n    garden = []\\n    for floral in progress.florals:\\n        if floral.slot>=0:\\n            garden.push(\\\"x\\\":20+(12+(floral.slot%9)*2-20)*tank_scale,\\\"y\\\":30+(26.5+floor(floral.slot/9)*1.7-30)*tank_scale,\\\"z\\\":2,\\\"model\\\":floral_models[floral.kind],\\\"scale\\\":tank_scale)\\n    call build_obstacles\\n\\naction build_obstacles:\\n    obstacles = []\\n    for plant in reef:\\n        obstacles.push(\\\"x\\\":plant.x,\\\"y\\\":plant.y,\\\"radius\\\":0.65*(plant.scale ? plant.scale : 1)+0.5)\\n    for plant in garden:\\n        obstacles.push(\\\"x\\\":plant.x,\\\"y\\\":plant.y,\\\"radius\\\":0.9*tank_scale)\\n    obstacles.push(\\\"x\\\":24,\\\"y\\\":28.4,\\\"radius\\\":1.45)\\n\\naction check_floor(x,y,clearance):\\n    floor_clear = abs(x-20)<=7.8*tank_scale && abs(y-30)<=3.7*tank_scale\\n    for obstacle in obstacles:\\n        if (x-obstacle.x)*(x-obstacle.x)+(y-obstacle.y)*(y-obstacle.y)<(obstacle.radius+clearance)*(obstacle.radius+clearance):\\n            floor_clear = false\\n\\naction find_floor(clearance):\\n    floor_slot = -1\\n    local landing = clearance<0.4\\n    for slot in range(0,landing ? 91 : 45):\\n        local x = 20+((landing ? 12.5+(slot%13)*1.25 : 12+(slot%9)*2)-20)*tank_scale\\n        local y = 30+((landing ? 26.7+floor(slot/13)*1.05 : 26.5+floor(slot/9)*1.7)-30)*tank_scale\\n        call check_floor x, y, clearance\\n        for crab in crabs:\\n            if (x-crab.x)*(x-crab.x)+(y-crab.y)*(y-crab.y)<1.4:\\n                floor_clear = false\\n        if floor_clear:\\n            floor_slot = slot\\n            floor_x = x\\n            floor_y = y\\n            stop when true\\n\\naction build_critters:\\n    save_revision += 1\\n    residents_dirty = true\\n    progress.critters = progress.critters ? progress.critters : [\\\"kind\\\":0]\\n    crabs = []\\n    feet = []\\n    critter_food = []\\n    for critter, index in progress.critters:\\n        call prepare_critter critter, index\\n        call find_floor 0.15\\n        if floor_slot>=0:\\n            call spawn_critter critter.kind, index\\n        if floor_slot<0:\\n            notice = \\\"Some critters need more clear sand. Expand your lagoon.\\\"\\n\\naction clear_critter_paths:\\n    for crab in crabs:\\n        call check_floor crab.x, crab.y, 0.12\\n        if !floor_clear:\\n            call find_floor 0.15\\n            if floor_slot>=0:\\n                crab.x = floor_x\\n                crab.y = floor_y\\n            if floor_slot<0:\\n                notice = \\\"Some critters need more clear sand. Expand your lagoon.\\\"\\n\\naction spawn_critter(kind,index):\\n    residents_dirty = true\\n    local speed = kind==3 ? 0.009 : kind==2 ? 0.045 : 0.028\\n    crabs.push(\\\"x\\\":floor_x,\\\"y\\\":floor_y,\\\"z\\\":2.12,\\\"model\\\":critter_models[kind],\\\"kind\\\":kind,\\\"angle\\\":0,\\\"scale\\\":0.8,\\\"direction\\\":index%8,\\\"stride\\\":0,\\\"moving\\\":false,\\\"rest\\\":index*11,\\\"burst\\\":90+index*13,\\\"speed\\\":speed,\\\"target\\\":-1,\\\"munch\\\":0)\\n    for side in range(0,2):\\n        feet.push(\\\"x\\\":floor_x,\\\"y\\\":floor_y,\\\"z\\\":2.12,\\\"model\\\":kind==2 ? \\\"aqua/shrimp_feet\\\" : \\\"aqua/crab_feet\\\",\\\"scale\\\":0.8,\\\"angle\\\":0,\\\"visible\\\":kind!=3)\\n\\naction move_critters:\\n    for crab, index in crabs:\\n        crab.moving = false\\n        if crab.target>=0 && !critter_food[crab.target].visible:\\n            crab.target = -1\\n        if crab.target<0 && !progress.critters[index].dead:\\n            local nearest = 10000\\n            for pellet, pi in critter_food:\\n                if pellet.visible && pellet.owner<0 && pellet.z<=2.25:\\n                    local distance = (pellet.x-crab.x)*(pellet.x-crab.x)+(pellet.y-crab.y)*(pellet.y-crab.y)\\n                    if distance<nearest:\\n                        nearest = distance\\n                        crab.target = pi\\n            if crab.target>=0:\\n                local pellet = critter_food[crab.target]\\n                pellet.owner = index\\n        crab.rest = max(0,crab.rest-1)\\n        if !progress.critters[index].dead && (crab.rest==0 || crab.target>=0):\\n            crab.burst -= 1\\n            if crab.burst<=0 && crab.target<0:\\n                crab.rest = 30+(index*17+ticks)%90\\n                crab.burst = 60+(index*23+ticks)%120\\n                crab.direction = (crab.direction+1+index%3)%8\\n            if crab.target>=0:\\n                local pellet = critter_food[crab.target]\\n                local dx = pellet.x-crab.x\\n                local dy = pellet.y-crab.y\\n                crab.direction = dx>0.15 ? (dy>0.15 ? 1 : dy< -0.15 ? 7 : 0) : dx< -0.15 ? (dy>0.15 ? 3 : dy< -0.15 ? 5 : 4) : (dy>0 ? 2 : 6)\\n            if (crab.rest==0 || crab.target>=0) && crab.munch==0:\\n                for attempt in range(0,8):\\n                    local direction = walking[crab.direction]\\n                    local step = crab.speed/(direction[0]!=0 && direction[1]!=0 ? sqrt(2) : 1)\\n                    local x = crab.x+direction[0]*step\\n                    local y = crab.y+direction[1]*step\\n                    call check_floor x, y, 0.12\\n                    for other, oi in crabs:\\n                        if oi!=index && (x-other.x)*(x-other.x)+(y-other.y)*(y-other.y)<0.45:\\n                            floor_clear = false\\n                    if floor_clear:\\n                        crab.x = x\\n                        crab.y = y\\n                        crab.angle = crab.direction*45\\n                        crab.stride += crab.speed*150\\n                        crab.moving = true\\n                        stop when true\\n                    crab.direction = (crab.direction+1)%8\\n                if !crab.moving:\\n                    crab.rest = 15\\n\\naction count_critters:\\n    critter_dead_count = 0\\n    critter_hungry_count = 0\\n    for critter in progress.critters:\\n        if critter.dead:\\n            critter_dead_count += 1\\n        if !critter.dead && critter.hunger>=840:\\n            critter_hungry_count += 1\\n\\naction animate_feet:\\n    for crab, index in crabs:\\n        local critter = progress.critters[index]\\n        crab.model = critter.dead ? \\\"aqua/dead_critter\\\" : critter_models[crab.kind]\\n        crab.scale = 0.8*(crab.munch>0 ? 1+sin(crab.munch*18)*0.03 : 1)\\n        crab.z = 2.12+(crab.moving && crab.kind!=3 ? abs(sin(crab.stride*2))*0.025 : 0)\\n        for side in range(0,2):\\n            local leg = feet[index*2+side]\\n            leg.visible = !critter.dead && crab.kind!=3\\n            local swing = crab.moving ? sin(crab.stride+(side==0 ? 0 : 180)) : 0\\n            local offset = side==0 ? -0.12 : 0.12\\n            leg.x = crab.x-cos(crab.angle)*swing*0.065-sin(crab.angle)*offset\\n            leg.y = crab.y-sin(crab.angle)*swing*0.065+cos(crab.angle)*offset\\n            leg.z = 2.1+max(0,swing)*0.07\\n            leg.angle = crab.angle+(side==0 ? 0 : 180)\\n\\naction open_flower_shop:\\n    shop = \\\"flowers\\\"\\n    call open_shop\\n\\naction open_critter_shop:\\n    shop = \\\"critters\\\"\\n    call open_shop\\n\\naction open_shop:\\n    menu_open = false\\n    profile_open = false\\n    keyboard_open = false\\n    reset_open = false\\n    shop_index = 0\\n    shop_error = \\\"\\\"\\n    call update_labels\\n    call shop_move 0\\n\\naction close_shop:\\n    shop = \\\"\\\"\\n    call update_labels\\n\\naction shop_move(direction):\\n    stop when shop==\\\"\\\"\\n    local count = ui.grid.items.length\\n    shop_index = (shop_index+direction+count)%count\\n    for i in range(0,count):\\n        stop when !ui.grid.items[shop_index].disabled\\n        shop_index = (shop_index+(direction<0 ? count-1 : 1))%count\\n    call update_labels\\n\\naction buy_floral(kind):\\n    if kind<0 || kind>=3 || floor(kind)!=kind:\\n        notice = \\\"Choose a floral variety from the picker.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    if garden.length>=12 || progress.pearls<floral_prices[kind]:\\n        notice = garden.length>=12 ? \\\"Your floral garden has all 12 blossoms.\\\" : \\\"Save a few more pearls for this bloom.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    call find_floor 0.4\\n    if floor_slot<0:\\n        notice = \\\"No clear planting spot. Expand the tank for more room.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    progress.pearls -= floral_prices[kind]\\n    save_revision += 1\\n    progress.florals.push(\\\"kind\\\":kind,\\\"slot\\\":floor_slot)\\n    call build_garden\\n    shop = \\\"\\\"\\n    notice = floral_names[kind]+\\\" planted! Your garden stays rooted in place.\\\"\\n    call update_labels\\n\\naction buy_critter(kind):\\n    if kind<0 || kind>=4 || floor(kind)!=kind:\\n        notice = \\\"Choose a critter variety from the picker.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    if progress.critters.length>=12 || progress.pearls<critter_prices[kind]:\\n        notice = progress.critters.length>=12 ? \\\"All 12 bottom critter spaces are filled.\\\" : \\\"Save a few more pearls for this critter.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    call find_floor 0.15\\n    if floor_slot<0:\\n        notice = \\\"No clear landing spot. Expand the tank for more room.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    progress.pearls -= critter_prices[kind]\\n    save_revision += 1\\n    progress.critters.push(\\\"kind\\\":kind)\\n    call prepare_critter progress.critters[progress.critters.length-1], progress.critters.length-1\\n    call spawn_critter kind, crabs.length\\n    call animate\\n    shop = \\\"\\\"\\n    notice = critter_names[kind]+\\\" joined your sandy neighborhood!\\\"\\n    call update_labels\\n\\naction shop_labels:\\n    ui.buttons = []\\n    ui.grid = \\\"layout\\\":\\\"sidebar\\\",\\\"columns\\\":1,\\\"title\\\":shop==\\\"flowers\\\" ? \\\"Floral garden\\\" : \\\"Sandy neighbors\\\",\\n        \\\"subtitle\\\":pearl_label,\\\"footer\\\":shop_error ? shop_error : \\\"CHOOSE A VARIETY / TAP AWAY TO CLOSE\\\",\\\"width\\\":302,\\\"rowHeight\\\":40,\\\"padding\\\":12,\\\"gap\\\":8,\\\"textScale\\\":2,\\n        \\\"dismissAction\\\":\\\"close_shop\\\",\\\"moveAction\\\":\\\"shop_move\\\",\\\"closeOnActivate\\\":false,\\\"items\\\":[]\\n    if shop==\\\"flowers\\\":\\n        for kind in range(0,3):\\n            ui.grid.items.push(\\\"label\\\":floral_names[kind],\\\"sub\\\":floral_prices[kind]+\\\" pearls / \\\"+garden.length+\\\" of 12 planted\\\",\\\"action\\\":\\\"buy_floral\\\",\\\"args\\\":[kind],\\\"selected\\\":shop_index==kind,\\\"disabled\\\":garden.length>=12 || progress.pearls<floral_prices[kind])\\n    if shop==\\\"critters\\\":\\n        for kind in range(0,4):\\n            ui.grid.items.push(\\\"label\\\":critter_names[kind],\\\"sub\\\":critter_prices[kind]+\\\" pearls / \\\"+progress.critters.length+\\\" of 12 neighbors\\\",\\\"action\\\":\\\"buy_critter\\\",\\\"args\\\":[kind],\\\"selected\\\":shop_index==kind,\\\"disabled\\\":progress.critters.length>=12 || progress.pearls<critter_prices[kind])\\n    if shop==\\\"fish\\\" || shop==\\\"care\\\":\\n        call upgrade_labels\\n\",\"path\":\"critters.rune\"},{\"code\":\"@Logic/aquarium\\nmodules = \\\"care\\\":\\\"AquariumCare\\\"\\ntypes = [\\\"AquariumLife\\\"]\\nstate:\\n    save_revision = 0\\n    residents_dirty = true\\n    label_second = -1\\n    label_revision = -1\\n    label_eaten = -1\\n    label_feed = -1\\n    label_treasure = -1\\n    label_fed = false\\n    progress = \\n        \\\"pearls\\\": 30,\\n        \\\"fish\\\": 3,\\n        \\\"reef\\\": 0,\\n        \\\"earned\\\": 0,\\n        \\\"income_remainder\\\": 0,\\n        \\\"food_level\\\": 0,\\n        \\\"life_level\\\": 0,\\n        \\\"palette\\\": 0,\\n        \\\"tank\\\": 0,\\n        \\\"next_id\\\": 1,\\n        \\\"florals\\\": [\\\"kind\\\": 0, \\\"slot\\\": -1],\\n        \\\"critters\\\": [\\\"kind\\\": 0],\\n        \\\"buddies\\\": [\\n            \\n                \\\"name\\\": \\\"Sunny\\\",\\n                \\\"age\\\": 0,\\n                \\\"kind\\\": 0,\\n                \\\"hunger\\\": 0,\\n                \\\"lifespan\\\": 2700,\\n                \\\"dead\\\": false,\\n                \\\"death_age\\\": 0,\\n                \\\"death_z\\\": 6,\\n                \\\"bites\\\": 0,\\n                \\\"cause\\\": \\\"\\\"\\n            ,\\n            \\n                \\\"name\\\": \\\"Bubbles\\\",\\n                \\\"age\\\": 0,\\n                \\\"kind\\\": 1,\\n                \\\"hunger\\\": 0,\\n                \\\"lifespan\\\": 3600,\\n                \\\"dead\\\": false,\\n                \\\"death_age\\\": 0,\\n                \\\"death_z\\\": 6,\\n                \\\"bites\\\": 0,\\n                \\\"cause\\\": \\\"\\\"\\n            ,\\n            \\n                \\\"name\\\": \\\"Indigo\\\",\\n                \\\"age\\\": 0,\\n                \\\"kind\\\": 2,\\n                \\\"hunger\\\": 0,\\n                \\\"lifespan\\\": 4500,\\n                \\\"dead\\\": false,\\n                \\\"death_age\\\": 0,\\n                \\\"death_z\\\": 6,\\n                \\\"bites\\\": 0,\\n                \\\"cause\\\": \\\"\\\"\\n            \\n        ]\\n    \\n    reset_open = false\\n    shop = \\\"\\\"\\n    shop_index = 0\\n    surviving_buddies = []\\n    cleanup_index = -1\\n    alive_count = 3\\n    dead_count = 0\\n    hungry_count = 0\\n    nets = []\\n    net_ticks = 0\\n    menu_open = false\\n    menu_index = 0\\n    profile_open = false\\n    profile_hidden = true\\n    quick_hidden = false\\n    selected_fish = -1\\n    selected_critter = -1\\n    residents = []\\n    profile_name = \\\"\\\"\\n    profile_species = \\\"\\\"\\n    profile_age = \\\"\\\"\\n    name_error = \\\"\\\"\\n    name_draft = \\\"\\\"\\n    if selected_critter<0 && selected_fish==index:\\n        keyboard_open = false\\n    friend_names = [\\\"Sunny\\\", \\\"Bubbles\\\", \\\"Indigo\\\", \\\"Mochi\\\", \\\"Peaches\\\", \\\"Ripple\\\", \\\"Coral\\\", \\\"Sprout\\\"]\\n    species_names = [\\n        \\\"Clownfish\\\",\\n        \\\"Blue tang\\\",\\n        \\\"Royal gramma\\\",\\n        \\\"Pufferfish\\\",\\n        \\\"Angelfish\\\",\\n        \\\"Butterflyfish\\\",\\n        \\\"Neon tetra\\\",\\n        \\\"Lionfish\\\"\\n    ]\\n    tank_scale = 0.75\\n    tank_capacity = 18\\n    tank_cost = 600\\n    tank_locked = true\\n    tank_label = \\\"\\\"\\n    eaten = 0\\n    snack_label = \\\"\\\"\\n    status = \\\"playing\\\"\\n    ticks = 0\\n    fed_ticks = 0\\n    feed_cooldown = 0\\n    treasure_ticks = 600\\n    party = false\\n    orbit = 0\\n    orbit_target = 0\\n    world = null\\n    camera = \\\"x\\\": 20, \\\"y\\\": 3, \\\"z\\\": 12.75, \\\"angle\\\": 90, \\\"pitch\\\": -20\\n    tank = [\\\"x\\\": 20, \\\"y\\\": 30, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/tank\\\"]\\n    fish = []\\n    crabs = []\\n    reef = []\\n    bubbles = []\\n    food = []\\n    treasure = []\\n    visitor = []\\n    lights = []\\n    species = [\\n        \\\"aqua/clown\\\",\\n        \\\"aqua/tang\\\",\\n        \\\"aqua/royal\\\",\\n        \\\"aqua/puffer\\\",\\n        \\\"aqua/angel\\\",\\n        \\\"aqua/butterfly\\\",\\n        \\\"aqua/neon\\\",\\n        \\\"aqua/lion\\\"\\n    ]\\n    food_models = [\\\"aqua/food\\\", \\\"aqua/flake\\\", \\\"aqua/algae\\\"]\\n    light_colors = [\\\"#36e9ee\\\", \\\"#ff5db5\\\", \\\"#a77cff\\\"]\\n    light_names = [\\\"LAGOON GLOW\\\", \\\"CANDY SUNSET\\\", \\\"MOON JELLY\\\"]\\n    fish_cost = 45\\n    reef_cost = 30\\n    income = 1.5\\n    fish_full = false\\n    reef_full = false\\n    fish_locked = false\\n    reef_locked = false\\n    feed_locked = false\\n    feed_cost = 4\\n    treasure_locked = false\\n    pearl_label = \\\"\\\"\\n    income_label = \\\"\\\"\\n    fish_label = \\\"\\\"\\n    reef_label = \\\"\\\"\\n    feed_label = \\\"\\\"\\n    treasure_label = \\\"\\\"\\n    lighting_label = \\\"\\\"\\n    collection_label = \\\"\\\"\\n    event_label = \\\"\\\"\\n    notice = \\\"Welcome home! Your fish earn pearls just by swimming.\\\"\\n    ui = \\\"meters\\\": [], \\\"objective\\\": \\\"\\\", \\\"detail\\\": \\\"\\\", \\\"prompt\\\": \\\"\\\", \\\"notice\\\": \\\"\\\", \\\"panel\\\": null\\n\\naction initialize:\\n    music.stop\\n    music.play \\\"glowtide_drift\\\"\\n    world = voxel_world(40, 40, 24, [\\\"aqua/sand\\\"], \\\"renderDistance\\\": 48)\\n    progress.pearls = clamp(floor(progress.pearls),0,100000)\\n    # Save restoration accepts integers; the remainder is stored in half-pearl units.\\n    progress.income_remainder = progress.income_remainder==1 ? 1 : 0\\n    progress.food_level = progress.food_level ? clamp(floor(progress.food_level),0,3) : 0\\n    progress.life_level = progress.life_level ? clamp(floor(progress.life_level),0,3) : 0\\n    progress.next_id = progress.next_id ? progress.next_id : 1\\n    progress.tank = progress.tank ? clamp(floor(progress.tank),0,2) : 0\\n    tank_capacity = 18+progress.tank*6\\n    tank_scale = 0.75+progress.tank*0.25\\n    progress.fish = clamp(floor(progress.fish),0,tank_capacity)\\n    progress.buddies = progress.buddies ? progress.buddies : []\\n    progress.reef = clamp(floor(progress.reef),0,5)\\n    progress.palette = clamp(floor(progress.palette),0,2)\\n    progress.earned = max(0,floor(progress.earned))\\n    ticks = 0\\n    fed_ticks = 0\\n    feed_cooldown = 0\\n    treasure_ticks = 600\\n    party = false\\n    orbit = 0\\n    orbit_target = 0\\n    menu_open = false\\n    profile_open = false\\n    keyboard_open = false\\n    reset_open = false\\n    shop = \\\"\\\"\\n    selected_fish = -1\\n    selected_critter = -1\\n    eaten = 0\\n    food = []\\n    nets = []\\n    net_ticks = 0\\n    call build_tank\\n    call build_reef\\n    call build_fish\\n    call build_garden\\n    call build_critters\\n    bubbles = []\\n    for i in range(0,24):\\n        bubbles.push(\\n            \\n                \\\"x\\\": 20 + (-7 + (i % 3) * 7) * tank_scale,\\n                \\\"y\\\": 30 + (1.5 + (i % 2)) * tank_scale,\\n                \\\"z\\\": 2 + (i % 8) * 0.95 * tank_scale,\\n                \\\"model\\\": \\\"aqua/bubble\\\",\\n                \\\"scale\\\": 0.7 + (i % 3) * 0.3,\\n                \\\"phase\\\": i * 47\\n            \\n        )\\n    treasure = [\\n        \\\"x\\\": 24, \\\"y\\\": 28.4, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/chest\\\",\\n        \\\"x\\\": 24, \\\"y\\\": 28.4, \\\"z\\\": 3.3, \\\"model\\\": \\\"aqua/pearl\\\", \\\"visible\\\": true\\n    ]\\n    visitor = [\\\"x\\\": 20, \\\"y\\\": 31.7, \\\"z\\\": 7.5, \\\"model\\\": \\\"aqua/jelly\\\", \\\"visible\\\": progress.reef >= 3]\\n    call set_lights\\n    call animate\\n    call update_labels\\n\\naction build_tank:\\n    tank = [\\\"x\\\": 20, \\\"y\\\": 30, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/tank\\\"]\\n    tank.push(\\\"x\\\": 20, \\\"y\\\": 25.5, \\\"z\\\": 6, \\\"model\\\": \\\"aqua/glass-wide\\\", \\\"pitch\\\": 90, \\\"angle\\\": 90)\\n    tank.push(\\\"x\\\": 20, \\\"y\\\": 34.5, \\\"z\\\": 6, \\\"model\\\": \\\"aqua/glass-wide\\\", \\\"pitch\\\": 90, \\\"angle\\\": 90)\\n    tank.push(\\\"x\\\": 11, \\\"y\\\": 30, \\\"z\\\": 6, \\\"model\\\": \\\"aqua/glass-side\\\", \\\"pitch\\\": 90)\\n    tank.push(\\\"x\\\": 29, \\\"y\\\": 30, \\\"z\\\": 6, \\\"model\\\": \\\"aqua/glass-side\\\", \\\"pitch\\\": 90)\\n    for i in range(0,6):\\n        tank.push(\\\"x\\\": 11 + i * 3, \\\"y\\\": 25.5, \\\"z\\\": 10, \\\"model\\\": \\\"aqua/rail\\\")\\n        tank.push(\\\"x\\\": 11 + i * 3, \\\"y\\\": 34.5, \\\"z\\\": 10, \\\"model\\\": \\\"aqua/rail\\\")\\n        tank.push(\\\"x\\\": 12.5 + i * 3, \\\"y\\\": 34.3, \\\"z\\\": 9.8, \\\"model\\\": \\\"aqua/lamp\\\")\\n    for i in range(0,3):\\n        tank.push(\\\"x\\\": 11, \\\"y\\\": 25.5 + i * 3, \\\"z\\\": 10, \\\"model\\\": \\\"aqua/rail\\\", \\\"angle\\\": 90)\\n        tank.push(\\\"x\\\": 29, \\\"y\\\": 25.5 + i * 3, \\\"z\\\": 10, \\\"model\\\": \\\"aqua/rail\\\", \\\"angle\\\": 90)\\n    for part in tank:\\n        part.x = 20+(part.x-20)*tank_scale\\n        part.y = 30+(part.y-30)*tank_scale\\n        part.z = 2+(part.z-2)*tank_scale\\n        part.scale = tank_scale\\n\\naction start:\\n    status = \\\"playing\\\"\\n    call update_labels\\n\\naction build_fish:\\n    save_revision += 1\\n    residents_dirty = true\\n    for pellet in food:\\n        pellet.owner = -1\\n        pellet.chewing = false\\n    fish = []\\n    for i in range(0,progress.fish):\\n        if i>=progress.buddies.length:\\n            progress.buddies.push(\\n                \\n                    \\\"name\\\": friend_names[i % 8] + (i >= 8 ? \\\" \\\" + (floor(i / 8) + 1): \\\"\\\"),\\n                    \\\"age\\\": 0,\\n                    \\\"kind\\\": i % 8,\\n                    \\\"hunger\\\": 0,\\n                    \\\"lifespan\\\": 2700 + (i % 4) * 900,\\n                    \\\"dead\\\": false,\\n                    \\\"death_age\\\": 0,\\n                    \\\"death_z\\\": 6,\\n                    \\\"bites\\\": 0,\\n                    \\\"cause\\\": \\\"\\\"\\n                \\n            )\\n        local buddy = progress.buddies[i]\\n        buddy.kind = buddy.lifespan ? buddy.kind : i%8\\n        buddy.hunger = buddy.hunger ? clamp(buddy.hunger,0,900) : 0\\n        buddy.lifespan = buddy.lifespan ? buddy.lifespan : 2700+(buddy.kind%4)*900\\n        call prepare_fish_upgrades buddy\\n        buddy.dead = buddy.dead ? true : false\\n        buddy.death_age = buddy.death_age ? buddy.death_age : 0\\n        buddy.death_z = buddy.death_z ? buddy.death_z : 6\\n        buddy.bites = buddy.bites ? buddy.bites : 0\\n        buddy.cause = buddy.cause ? buddy.cause : \\\"\\\"\\n        local care_id = buddy.care ? buddy.care.id : \\\"fish-\\\"+progress.next_id\\n        if !buddy.care:\\n            progress.next_id += 1\\n        call care.restore buddy, care_id, 900\\n        local a = ticks*(0.65+(i%4)*0.14)+i*137\\n        fish.push(\\n            \\n                \\\"x\\\": 20 + sin(a) * 6.8 * tank_scale,\\n                \\\"y\\\": 30 + (-1.5 + (i % 4) * 1.25) * tank_scale,\\n                \\\"z\\\": 2 + (2 + (i % 3) * 1.65) * tank_scale,\\n                \\\"angle\\\": 0,\\n                \\\"model\\\": species[buddy.kind],\\n                \\\"phase\\\": i * 137,\\n                \\\"speed\\\": 0.65 + (i % 4) * 0.14,\\n                \\\"lane\\\": 28.5 + (i % 4) * 1.25,\\n                \\\"height\\\": 4 + (i % 3) * 1.65,\\n                \\\"scale\\\": 0.9 + (i % 3) * 0.12,\\n                \\\"base_scale\\\": 0.9 + (i % 3) * 0.12,\\n                \\\"target\\\": -1,\\n                \\\"carrion\\\": -1,\\n                \\\"carrion_ticks\\\": 0,\\n                \\\"snacking\\\": false,\\n                \\\"munch_ticks\\\": 0,\\n                \\\"munch_duration\\\": 0,\\n                \\\"snack_wait\\\": 24 + (i * 29) % 90,\\n                \\\"swim_speed\\\": 0.035 + (i % 4) * 0.009\\n            \\n        )\\n    call build_fish_style\\n\\naction build_reef:\\n    reef = [\\n        \\\"x\\\": 13.5, \\\"y\\\": 32.4, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/kelp\\\", \\\"scale\\\": 1.25,\\n        \\\"x\\\": 26.5, \\\"y\\\": 32.7, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/kelp\\\", \\\"scale\\\": 1.5,\\n        \\\"x\\\": 14.2, \\\"y\\\": 31.2, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/coral\\\",\\n        \\\"x\\\": 25.5, \\\"y\\\": 32.2, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/coral\\\", \\\"scale\\\": 1.2,\\n        \\\"x\\\": 13, \\\"y\\\": 30.5, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/rock\\\",\\n        \\\"x\\\": 26.7, \\\"y\\\": 31.5, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/rock\\\", \\\"scale\\\": 1.2,\\n        \\\"x\\\": 17.2, \\\"y\\\": 28.7, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/anemone\\\",\\n        \\\"x\\\": 21.8, \\\"y\\\": 32.8, \\\"z\\\": 2, \\\"model\\\": \\\"aqua/kelp\\\", \\\"scale\\\": 0.7\\n    ]\\n    for i in range(0,progress.reef):\\n        reef.push(\\n            \\n                \\\"x\\\": 15 + i * 2.35,\\n                \\\"y\\\": 29.7 + (i % 2) * 2,\\n                \\\"z\\\": 2,\\n                \\\"model\\\": i % 2 == 0 ? \\\"aqua/coral\\\": \\\"aqua/anemone\\\",\\n                \\\"scale\\\": 1.25 + i * 0.1\\n            \\n        )\\n    for plant in reef:\\n        plant.x = 20+(plant.x-20)*tank_scale\\n        plant.y = 30+(plant.y-30)*tank_scale\\n        plant.scale = (plant.scale ? plant.scale : 1)*tank_scale\\n    call build_obstacles\\n\\naction set_lights:\\n    lights = [\\n        \\n            \\\"x\\\": 15,\\n            \\\"y\\\": 29,\\n            \\\"z\\\": 6,\\n            \\\"color\\\": light_colors[progress.palette],\\n            \\\"radius\\\": 10,\\n            \\\"intensity\\\": 0.3\\n        ,\\n        \\n            \\\"x\\\": 25,\\n            \\\"y\\\": 30,\\n            \\\"z\\\": 7,\\n            \\\"color\\\": light_colors[(progress.palette + 1) % 3],\\n            \\\"radius\\\": 10,\\n            \\\"intensity\\\": 0.35\\n        ,\\n        \\\"x\\\": 20, \\\"y\\\": 32, \\\"z\\\": 9, \\\"color\\\": \\\"#5af5b0\\\", \\\"radius\\\": 11, \\\"intensity\\\": 0.22,\\n        \\\"x\\\": 24, \\\"y\\\": 28, \\\"z\\\": 3.4, \\\"color\\\": \\\"#ffe076\\\", \\\"radius\\\": 4, \\\"intensity\\\": 0.35\\n    ]\\n    for light in lights:\\n        light.x = 20+(light.x-20)*tank_scale\\n        light.y = 30+(light.y-30)*tank_scale\\n        light.z = 2+(light.z-2)*tank_scale\\n        light.radius *= tank_scale\\n\\naction tick(input):\\n    ticks += 1\\n    net_ticks = max(0,net_ticks-1)\\n    fed_ticks = max(0,fed_ticks-1)\\n    feed_cooldown = max(0,feed_cooldown-1)\\n    treasure_ticks = min(600,treasure_ticks+1)\\n    party = ticks%1800 >= 1350\\n    local turn = (input.right ? 1 : 0)-(input.left ? 1 : 0)\\n    orbit_target += turn*0.5\\n    orbit += (orbit_target-orbit)*0.22\\n    if abs(orbit_target-orbit)<0.01:\\n        orbit = orbit_target\\n    if ticks%30 == 0:\\n        save_revision += 1\\n        call update_life\\n        call update_critter_life\\n        call count_living\\n        income = alive_count*(1+progress.reef)*(fed_ticks>0 ? 2 : 1)*(party ? 3 : 1)/2\\n        local total_income = income+progress.income_remainder/2\\n        local payment = floor(total_income)\\n        progress.income_remainder = (total_income-payment)*2\\n        call award_pearls payment\\n        progress.earned += payment\\n    call update_feeding\\n    call update_carrion\\n    call move_critters\\n    call eat_critter_food\\n    if cleanup_index>=0:\\n        call remove_fish cleanup_index\\n    call animate\\n    if ticks%15 == 0:\\n        if label_second!=floor(ticks/30) || label_revision!=save_revision || label_eaten!=eaten || label_feed!=ceil(feed_cooldown/30) || label_treasure!=ceil((600-treasure_ticks)/30) || label_fed!=(fed_ticks>0):\\n            call update_labels\\n\\naction count_living:\\n    alive_count = 0\\n    dead_count = 0\\n    hungry_count = 0\\n    for buddy in progress.buddies:\\n        if buddy.dead:\\n            dead_count += 1\\n        if !buddy.dead:\\n            alive_count += 1\\n            if buddy.hunger>=420:\\n                hungry_count += 1\\n\\naction update_life:\\n    for buddy, index in progress.buddies:\\n        if buddy.dead:\\n            buddy.death_age += 1\\n        if !buddy.dead:\\n            call care.advance buddy\\n            if buddy.dead:\\n                buddy.death_age = 0\\n                buddy.death_z = fish[index].z\\n                local dying = fish[index]\\n                dying.snacking = false\\n                dying.carrion = -1\\n                if dying.target>=0:\\n                    local pellet = food[dying.target]\\n                    pellet.owner = -1\\n                    pellet.chewing = false\\n                dying.target = -1\\n                dying.munch_ticks = 0\\n                keyboard_open = false\\n                if selected_fish==index && shop==\\\"fish\\\":\\n                    shop = \\\"\\\"\\n                notice = buddy.name+\\\" has passed on. Tap the floating fish to retrieve with your net.\\\"\\n\\naction animate:\\n    if camera.angle!=90+orbit || camera.z!=12.75 || camera.x!=20+sin(orbit)*27 || camera.y!=30-cos(orbit)*27:\\n        camera.x = 20+sin(orbit)*27\\n        camera.y = 30-cos(orbit)*27\\n        camera.z = 12.75\\n        camera.angle = 90+orbit\\n    for net in nets:\\n        net.visible = net_ticks>0\\n    for f, index in fish:\\n        local buddy = progress.buddies[index]\\n        local a = ticks*f.speed+f.phase\\n        if buddy.dead:\\n            f.model = buddy.death_age>=120 ? \\\"aqua/decay\\\" : \\\"aqua/dead\\\"\\n            local surface = 2+8*tank_scale\\n            f.z = buddy.death_age<120 ? min(surface,buddy.death_z+buddy.death_age*0.12) : max(2.35,surface-(buddy.death_age-120)*0.045)\\n            f.angle = sin(a*0.15)*12\\n            f.scale = f.base_scale*(1-buddy.bites/8)\\n        if !buddy.dead && !f.snacking:\\n            local next_x = 20+sin(a)*6.8*tank_scale\\n            local next_y = 30+(f.lane-30+cos(a)*0.5)*tank_scale\\n            local next_z = 2+(f.height-2+sin(a*1.7)*0.32)*tank_scale\\n            f.x += clamp(next_x-f.x,-0.1,0.1)\\n            f.y += clamp(next_y-f.y,-0.08,0.08)\\n            f.z += clamp(next_z-f.z,-0.08,0.08)\\n            f.angle = cos(a)>=0 ? 0 : 180\\n    call animate_feet\\n    call animate_fish_style\\n    if residents_dirty:\\n        residents = []\\n        for f in fish:\\n            residents.push(f)\\n        for crab in crabs:\\n            residents.push(crab)\\n        for piece in fish_style:\\n            residents.push(piece)\\n        residents_dirty = false\\n    for bubble in bubbles:\\n        bubble.z = 2+(((ticks*0.035+bubble.phase*0.04)%7.3)+0.2)*tank_scale\\n        bubble.x = 20+(-7+(bubble.phase/47%3)*7+sin(ticks*1.2+bubble.phase)*0.22)*tank_scale\\n        bubble.y = 30+(1.5+(bubble.phase/47%2))*tank_scale\\n    visitor[0].visible = progress.reef>=3\\n    visitor[0].x = 20+sin(ticks*0.35)*4*tank_scale\\n    visitor[0].y = 30+1.7*tank_scale\\n    visitor[0].z = 2+(5.7+sin(ticks*0.8)*0.45)*tank_scale\\n    for gift in treasure:\\n        gift.x = 20+4*tank_scale\\n        gift.y = 30-1.6*tank_scale\\n        gift.scale = tank_scale\\n    treasure[1].visible = treasure_ticks>=600\\n    treasure[1].z = 2+(1.35+sin(ticks*2)*0.18)*tank_scale\\n    lights[0].intensity = 0.26+sin(ticks*0.7)*0.06\\n    lights[1].intensity = 0.29+sin(ticks*0.7+120)*0.06\\n    lights[2].intensity = party ? 0.4 : 0.22\\n    lights[3].intensity = treasure_ticks>=600 ? 0.35 : 0.08\\n    if party:\\n        lights[2].color = light_colors[floor(ticks/150)%3]\\n    if !party:\\n        lights[2].color = \\\"#5af5b0\\\"\\n\\naction update_feeding:\\n    for pellet in food:\\n        if pellet.visible:\\n            pellet.age += 1\\n            if !pellet.chewing:\\n                pellet.z = max(2.35,pellet.z-pellet.sink_speed)\\n                pellet.x = pellet.home_x+sin(pellet.age*(0.6+pellet.kind*0.25)+pellet.phase)*0.24\\n                pellet.y = pellet.home_y+sin(pellet.age*0.7+pellet.phase)*0.16\\n            if pellet.age>=feeding_duration || fed_ticks==0:\\n                pellet.visible = false\\n                pellet.owner = -1\\n                pellet.chewing = false\\n    for f, index in fish:\\n        f.snacking = false\\n        f.scale = f.base_scale\\n        f.snack_wait = max(0,f.snack_wait-1)\\n        if f.target>=0 && !food[f.target].visible:\\n            f.target = -1\\n            f.munch_ticks = 0\\n        if !progress.buddies[index].dead && f.carrion<0 && f.target<0 && f.snack_wait==0:\\n            local nearest = 10000\\n            for pellet, pi in food:\\n                if pellet.visible && pellet.owner<0:\\n                    local distance = (pellet.x-f.x)*(pellet.x-f.x)+(pellet.y-f.y)*(pellet.y-f.y)+(pellet.z-f.z)*(pellet.z-f.z)\\n                    if distance<nearest:\\n                        nearest = distance\\n                        f.target = pi\\n            if f.target>=0:\\n                food[f.target].owner = index\\n                f.munch_ticks = 0\\n                f.munch_duration = 48+(index%4)*18+food[f.target].kind*12\\n        if f.target>=0:\\n            local pellet = food[f.target]\\n            local dx = pellet.x-f.x\\n            local dy = pellet.y-f.y\\n            local dz = pellet.z-f.z\\n            local distance = sqrt(dx*dx+dy*dy+dz*dz)\\n            f.snacking = true\\n            if f.munch_ticks==0:\\n                f.angle = dx>=0 ? 0 : 180\\n            if distance>0.65 && f.munch_ticks==0:\\n                local step = min(f.swim_speed,distance)\\n                f.x += dx/distance*step\\n                f.y += dy/distance*step\\n                f.z += dz/distance*step\\n            if distance<=0.65 || f.munch_ticks>0:\\n                pellet.chewing = true\\n                f.munch_ticks += 1\\n                local facing = f.angle==0 ? 1 : -1\\n                f.x += clamp(pellet.x-facing*0.48*f.base_scale-f.x,-0.025,0.025)\\n                f.y += clamp(pellet.y-f.y,-0.025,0.025)\\n                f.z += clamp(pellet.z+sin(f.munch_ticks*15)*0.045-f.z,-0.025,0.025)\\n                f.scale = f.base_scale*(1+sin(f.munch_ticks*18)*0.035)\\n                pellet.scale = pellet.base_scale*(1-0.65*f.munch_ticks/f.munch_duration)\\n                if f.munch_ticks>=f.munch_duration:\\n                    pellet.visible = false\\n                    pellet.owner = -1\\n                    pellet.chewing = false\\n                    f.target = -1\\n                    f.munch_ticks = 0\\n                    f.snack_wait = 60+(index*37+ticks)%120\\n                    eaten += 1\\n                    save_revision += 1\\n                    call award_pearls 2\\n                    progress.earned += 2\\n                    call care.nourish progress.buddies[index], 300\\n\\naction update_carrion:\\n    cleanup_index = -1\\n    for f, index in fish:\\n        local buddy = progress.buddies[index]\\n        if !buddy.dead && f.target<0:\\n            if f.carrion>=0 && (!progress.buddies[f.carrion].dead || progress.buddies[f.carrion].bites>=6):\\n                f.carrion = -1\\n                f.carrion_ticks = 0\\n            if dead_count>0 && f.carrion<0 && buddy.hunger>=120 && f.snack_wait==0:\\n                local nearest = 10000\\n                for corpse, ci in fish:\\n                    if progress.buddies[ci].dead && progress.buddies[ci].death_age>=120 && progress.buddies[ci].bites<6:\\n                        local distance = (corpse.x-f.x)*(corpse.x-f.x)+(corpse.y-f.y)*(corpse.y-f.y)+(corpse.z-f.z)*(corpse.z-f.z)\\n                        if distance<nearest:\\n                            nearest = distance\\n                            f.carrion = ci\\n            if f.carrion>=0:\\n                local corpse = fish[f.carrion]\\n                local dx = corpse.x-f.x\\n                local dy = corpse.y-f.y\\n                local dz = corpse.z-f.z\\n                local distance = sqrt(dx*dx+dy*dy+dz*dz)\\n                f.snacking = true\\n                f.angle = dx>=0 ? 0 : 180\\n                if distance>0.7:\\n                    local step = min(f.swim_speed,distance)\\n                    f.x += dx/distance*step\\n                    f.y += dy/distance*step\\n                    f.z += dz/distance*step\\n                    f.carrion_ticks = 0\\n                if distance<=0.7:\\n                    f.carrion_ticks += 1\\n                    f.scale = f.base_scale*(1+sin(f.carrion_ticks*18)*0.035)\\n                    if f.carrion_ticks>=90+(index%3)*15:\\n                        progress.buddies[f.carrion].bites += 1\\n                        save_revision += 1\\n                        call care.nourish buddy, 180\\n                        f.carrion = -1\\n                        f.carrion_ticks = 0\\n                        f.snack_wait = 90\\n    for buddy, index in progress.buddies:\\n        if buddy.dead && buddy.bites>=6 && cleanup_index<0:\\n            cleanup_index = index\\n\\naction remove_fish(index):\\n    surviving_buddies = []\\n    for buddy, bi in progress.buddies:\\n        if bi!=index:\\n            surviving_buddies.push(buddy)\\n    progress.buddies = surviving_buddies\\n    progress.fish = progress.buddies.length\\n    profile_open = false\\n    keyboard_open = false\\n    selected_fish = -1\\n    if shop==\\\"fish\\\":\\n        shop = \\\"\\\"\\n    call build_fish\\n    call animate\\n    call update_labels\\n\\naction feed:\\n    menu_open = false\\n    if feed_cooldown>0:\\n        notice = \\\"Snack time is recharging. Check hunger in each fish's profile.\\\"\\n        call update_labels\\n        stop when true\\n    call count_living\\n    call count_critters\\n    feed_cost = max(1,alive_count+progress.critters.length-critter_dead_count)\\n    if progress.pearls<feed_cost:\\n        notice = \\\"Snack time costs \\\"+feed_cost+\\\" pearls, one per living friend. Save a few more pearls.\\\"\\n        call update_labels\\n        stop when true\\n    progress.pearls -= feed_cost\\n    save_revision += 1\\n    feeding_duration = 900+progress.food_level*300\\n    fed_ticks = feeding_duration\\n    feed_cooldown = feeding_duration+300\\n    call scatter_critter_food\\n    eaten = 0\\n    food = []\\n    for f, index in fish:\\n        f.target = -1\\n        f.carrion = -1\\n        f.carrion_ticks = 0\\n        f.munch_ticks = 0\\n        f.snack_wait = 24+(index*29+ticks)%90\\n    for i in range(0,max(18,progress.fish)):\\n        local phase = i*137.5+ticks*0.7\\n        local x = 20+sin(phase)*6.2*tank_scale\\n        local y = 30+cos(phase*1.7)*2.4*tank_scale\\n        local size = 1.3+(i%3)*0.3\\n        food.push(\\n            \\n                \\\"x\\\": x,\\n                \\\"y\\\": y,\\n                \\\"home_x\\\": x,\\n                \\\"home_y\\\": y,\\n                \\\"z\\\": 2 + (6.5 + (i % 4) * 0.2) * tank_scale,\\n                \\\"model\\\": food_models[i % 3],\\n                \\\"visible\\\": true,\\n                \\\"owner\\\": -1,\\n                \\\"age\\\": 0,\\n                \\\"phase\\\": phase,\\n                \\\"kind\\\": i % 3,\\n                \\\"sink_speed\\\": 0.004 + (i % 3) * 0.002,\\n                \\\"scale\\\": size,\\n                \\\"base_scale\\\": size,\\n                \\\"chewing\\\": false\\n            \\n        )\\n    notice = \\\"Snack shower / \\\"+feed_cost+\\\" pearls! Fish nibble slowly. +2 pearls per finished snack.\\\"\\n    call update_labels\\n\\naction buy_fish:\\n    menu_open = false\\n    call update_labels\\n    if fish_full:\\n        notice = progress.tank<2 ? \\\"Full house! Expand the tank for six more friends.\\\" : \\\"All 30 swimming buddies are home!\\\"\\n        call update_labels\\n        stop when true\\n    if progress.pearls<fish_cost:\\n        notice = \\\"Keep relaxing! Your fish are earning the next adoption.\\\"\\n        call update_labels\\n        stop when true\\n    progress.pearls -= fish_cost\\n    progress.fish += 1\\n    call build_fish\\n    notice = \\\"New friend adopted! More fins, more pearls.\\\"\\n    call animate\\n    call update_labels\\n\\naction grow_tank:\\n    menu_open = false\\n    call update_labels\\n    if tank_locked:\\n        notice = progress.tank>=2 ? \\\"Your grand lagoon is fully expanded!\\\" : \\\"Save a few more pearls to expand your lagoon.\\\"\\n        call update_labels\\n        stop when true\\n    progress.pearls -= tank_cost\\n    save_revision += 1\\n    progress.tank += 1\\n    tank_capacity = 18+progress.tank*6\\n    tank_scale = 0.75+progress.tank*0.25\\n    call build_tank\\n    call build_reef\\n    call build_garden\\n    call set_lights\\n    for crab in crabs:\\n        crab.x = 20+(crab.x-20)/(tank_scale-0.25)*tank_scale\\n        crab.y = 30+(crab.y-30)/(tank_scale-0.25)*tank_scale\\n    call build_obstacles\\n    call clear_critter_paths\\n    notice = \\\"Bigger ocean, bigger dreams! Six new fish spaces and more room to swim.\\\"\\n    call animate\\n    call update_labels\\n\\naction toggle_menu:\\n    shop = \\\"\\\"\\n    profile_open = false\\n    keyboard_open = false\\n    menu_open = !menu_open\\n    call update_labels\\n    if menu_open:\\n        call menu_move 0\\n\\naction close_menu:\\n    menu_open = false\\n    call update_labels\\n\\naction menu_move(direction):\\n    stop when !menu_open\\n    menu_index = (menu_index+direction+10)%10\\n    for i in range(0,10):\\n        stop when !ui.grid.items[menu_index].disabled\\n        menu_index = (menu_index+(direction<0 ? 9 : 1))%10\\n    call update_labels\\n\\naction grow_reef:\\n    menu_open = false\\n    call update_labels\\n    if reef_full:\\n        notice = \\\"Your rainbow reef is fully grown. Absolutely fin-tastic!\\\"\\n        call update_labels\\n        stop when true\\n    if progress.pearls<reef_cost:\\n        notice = \\\"The reef needs a few more pearls. No rush!\\\"\\n        call update_labels\\n        stop when true\\n    progress.pearls -= reef_cost\\n    save_revision += 1\\n    progress.reef += 1\\n    call build_reef\\n    call clear_critter_paths\\n    notice = progress.reef==3 ? \\\"A moon jelly moved in! Your reef has a glowing VIP.\\\" : \\\"Reef upgraded! Every fish earns one extra pearl per second.\\\"\\n    call animate\\n    call update_labels\\n\\naction collect_treasure:\\n    menu_open = false\\n    if treasure_ticks<600:\\n        notice = \\\"The oyster is making another gift. Check back in a moment!\\\"\\n        call update_labels\\n        stop when true\\n    local reward = 25+progress.fish*5\\n    call award_pearls reward\\n    save_revision += 1\\n    progress.earned += reward\\n    treasure_ticks = 0\\n    treasure[1].visible = false\\n    notice = \\\"Oyster treasure! +\\\"+reward+\\\" pearls. Another gift in 20 seconds.\\\"\\n    call update_labels\\n\\naction cycle_lights:\\n    menu_open = false\\n    progress.palette = (progress.palette+1)%3\\n    save_revision += 1\\n    call set_lights\\n    notice = \\\"Lighting changed. Same happy fish, brand-new mood.\\\"\\n    call update_labels\\n\\naction orbit_view(direction):\\n    menu_open = false\\n    orbit_target += direction*15\\n    call update_labels\\n\\naction drag_orbit(degrees):\\n    stop when menu_open || keyboard_open || shop!=\\\"\\\" || reset_open\\n    orbit_target += degrees\\n\\naction next_view:\\n    menu_open = false\\n    orbit_target += 90\\n    call update_labels\\n\\naction inspect_fish(index):\\n    stop when reset_open || shop!=\\\"\\\"\\n    if index<0 || index>=fish.length || floor(index)!=index:\\n        notice = \\\"That fish is no longer in this lagoon.\\\"\\n        call update_labels\\n        stop when true\\n    if progress.buddies[index].dead:\\n        nets = [\\n            \\n                \\\"x\\\": fish[index].x,\\n                \\\"y\\\": fish[index].y,\\n                \\\"z\\\": fish[index].z,\\n                \\\"model\\\": \\\"aqua/net\\\",\\n                \\\"visible\\\": true\\n            \\n        ]\\n        net_ticks = 30\\n        notice = progress.buddies[index].name+\\\" retrieved with the net. A space is ready for a new friend.\\\"\\n        call remove_fish index\\n        stop when true\\n    selected_fish = index\\n    selected_critter = -1\\n    profile_open = true\\n    keyboard_open = false\\n    menu_open = false\\n    name_error = \\\"\\\"\\n    call update_labels\\n\\naction close_profile:\\n    profile_open = false\\n    keyboard_open = false\\n    name_error = \\\"\\\"\\n    call update_labels\\n\\naction retrieve_selected:\\n    stop when !profile_open\\n    if selected_critter>=0:\\n        call inspect_critter selected_critter\\n        stop when true\\n    stop when selected_fish<0\\n    call inspect_fish selected_fish\\n\\naction rename_fish(fields):\\n    stop when !profile_open\\n    name_draft = fields.name ? fields.name : \\\"\\\"\\n    for i in range(0,name_draft.length):\\n        stop when !\\\" \\\\t\\\\r\\\\n\\\".includes(name_draft.slice(0,1))\\n        name_draft = name_draft.slice(1)\\n    for i in range(0,name_draft.length):\\n        stop when !\\\" \\\\t\\\\r\\\\n\\\".includes(name_draft.slice(name_draft.length-1))\\n        name_draft = name_draft.slice(0,name_draft.length-1)\\n    if name_draft.length==0 || name_draft.length>24:\\n        name_error = \\\"Choose a name from 1 to 24 characters.\\\"\\n        call update_labels\\n        stop when true\\n    if selected_critter>=0:\\n        progress.critters[selected_critter].name = name_draft\\n    if selected_critter<0:\\n        progress.buddies[selected_fish].name = name_draft\\n    name_error = \\\"\\\"\\n    notice = \\\"Meet \\\"+name_draft+\\\"! Your friend's name is saved.\\\"\\n    save_revision += 1\\n    keyboard_open = false\\n    call update_labels\\n\\naction open_name_keyboard:\\n    stop when !profile_open\\n    local buddy = selected_critter>=0 ? progress.critters[selected_critter] : progress.buddies[selected_fish]\\n    stop when buddy.dead\\n    keyboard_open = true\\n    name_draft = buddy.name\\n    name_error = \\\"\\\"\\n    call update_labels\\n\\naction cancel_name_keyboard:\\n    keyboard_open = false\\n    name_error = \\\"\\\"\\n    call update_labels\\n\\naction request_reset:\\n    shop = \\\"\\\"\\n    menu_open = false\\n    profile_open = false\\n    keyboard_open = false\\n    reset_open = true\\n    call update_labels\\n\\naction cancel_reset:\\n    reset_open = false\\n    call update_labels\\n\\naction reset_tank:\\n    stop when !reset_open\\n    progress = \\n        \\\"pearls\\\": 30,\\n        \\\"fish\\\": 3,\\n        \\\"reef\\\": 0,\\n        \\\"earned\\\": 0,\\n        \\\"income_remainder\\\": 0,\\n        \\\"food_level\\\": 0,\\n        \\\"life_level\\\": 0,\\n        \\\"palette\\\": 0,\\n        \\\"tank\\\": 0,\\n        \\\"next_id\\\": 1,\\n        \\\"florals\\\": [\\\"kind\\\": 0, \\\"slot\\\": -1],\\n        \\\"critters\\\": [\\\"kind\\\": 0],\\n        \\\"buddies\\\": []\\n    \\n    call initialize\\n    notice = \\\"A fresh lagoon! Three new fish, one crab and 30 pearls.\\\"\\n    call update_labels\\n\\naction update_labels:\\n    label_second = floor(ticks/30)\\n    label_revision = save_revision\\n    label_eaten = eaten\\n    label_feed = ceil(feed_cooldown/30)\\n    label_treasure = ceil((600-treasure_ticks)/30)\\n    label_fed = fed_ticks>0\\n    call count_living\\n    call count_critters\\n    profile_hidden = !profile_open\\n    quick_hidden = menu_open || profile_open || reset_open || shop!=\\\"\\\"\\n    if profile_open:\\n        local buddy = selected_critter>=0 ? progress.critters[selected_critter] : progress.buddies[selected_fish]\\n        profile_name = buddy.name\\n        profile_species = selected_critter>=0 ? critter_names[buddy.kind] : species_names[buddy.kind]\\n        profile_age = buddy.age<60 ? buddy.age+\\\" seconds\\\" : buddy.age<3600 ? floor(buddy.age/60)+\\\" minutes\\\" : buddy.age<86400 ? floor(buddy.age/3600)+\\\" hours\\\" : floor(buddy.age/86400)+\\\" days\\\"\\n    fish_cost = 18+progress.fish*progress.fish*3\\n    reef_cost = 30*(progress.reef+1)*(progress.reef+1)\\n    tank_cost = 600*(progress.tank+1)*(progress.tank+1)\\n    tank_locked = progress.tank>=2 || progress.pearls<tank_cost\\n    tank_label = progress.tank>=2 ? \\\"Grand lagoon complete\\\" : \\\"Expand tank / \\\"+tank_cost+\\\" pearls\\\"\\n    income = alive_count*(1+progress.reef)*(fed_ticks>0 ? 2 : 1)*(party ? 3 : 1)/2\\n    fish_full = progress.fish>=tank_capacity\\n    reef_full = progress.reef>=5\\n    fish_locked = fish_full || progress.pearls<fish_cost\\n    reef_locked = reef_full || progress.pearls<reef_cost\\n    feed_cost = max(1,alive_count+progress.critters.length-critter_dead_count)\\n    feed_locked = feed_cooldown>0 || progress.pearls<feed_cost\\n    treasure_locked = treasure_ticks<600\\n    pearl_label = progress.pearls+\\\" / 100000 pearls\\\"\\n    income_label = \\\"+\\\"+income+\\\" pearls / sec\\\"\\n    fish_label = fish_full ? \\\"Tank full / \\\"+tank_capacity+\\\" friends\\\" : \\\"Adopt a fish / \\\"+fish_cost+\\\" pearls\\\"\\n    reef_label = reef_full ? \\\"Rainbow reef complete\\\" : \\\"Grow reef / \\\"+reef_cost+\\\" pearls\\\"\\n    feed_label = feed_cooldown>0 ? \\\"Snacks ready in \\\"+ceil(feed_cooldown/30)+\\\"s\\\" : \\\"Feed fish and critters / \\\"+feed_cost+\\\" pearls\\\"\\n    treasure_label = treasure_locked ? \\\"Oyster gift in \\\"+ceil((600-treasure_ticks)/30)+\\\"s\\\" : \\\"Collect oyster / +\\\"+(25+progress.fish*5)\\n    lighting_label = light_names[progress.palette]+\\\" / L\\\"\\n    collection_label = alive_count+\\\" living / \\\"+dead_count+\\\" to net / \\\"+progress.fish+\\\"/\\\"+tank_capacity+\\\" spaces / Reef \\\"+progress.reef+\\\"/5\\\"\\n    snack_label = eaten+\\\" snacks eaten / +\\\"+(eaten*2)+\\\" bite pearls\\\"\\n    event_label = party ? \\\"GLOW FESTIVAL! Triple pearls until the minute ends.\\\" : \\\"Glow festival in \\\"+ceil((1350-ticks%1800)/30)+\\\"s / triple pearls!\\\"\\n    ui = \\n        \\\"style\\\": \\\"floating\\\",\\n        \\\"meters\\\": [],\\n        \\\"objective\\\": pearl_label + \\\" / \\\" + income_label,\\n        \\\"detail\\\": collection_label,\\n        \\\"prompt\\\": party ? \\\"GLOW FESTIVAL // 3X PEARLS\\\": \\\"\\\",\\n        \\\"notice\\\": dead_count > 0 ? dead_count + \\\" fish to retrieve / TAP FISH TO NET\\\": hungry_count > 0 ? hungry_count + \\\" hungry fish / FEED SOON\\\": fed_ticks > 0 ? snack_label: \\\"\\\",\\n        \\\"panel\\\": null,\\n        \\\"theme\\\": \\n            \\\"background\\\": 860723,\\n            \\\"surface\\\": 1587530,\\n            \\\"selected\\\": 2512741,\\n            \\\"border\\\": 3560808,\\n            \\\"text\\\": 15858679,\\n            \\\"muted\\\": 10665415,\\n            \\\"accent\\\": 8185036,\\n            \\\"focus\\\": 12845032,\\n            \\\"radius\\\": 7\\n        \\n    \\n    if !menu_open && !profile_open && !reset_open && shop==\\\"\\\":\\n        ui.buttons = [\\n            \\n                \\\"icon\\\": \\\"menu\\\",\\n                \\\"label\\\": \\\"Aquarium menu\\\",\\n                \\\"anchor\\\": \\\"top-right\\\",\\n                \\\"action\\\": \\\"toggle_menu\\\",\\n                \\\"size\\\": 30\\n            ,\\n            \\n                \\\"icon\\\": \\\"sound\\\",\\n                \\\"label\\\": \\\"Sound / M\\\",\\n                \\\"anchor\\\": \\\"top-right\\\",\\n                \\\"offset\\\": 38,\\n                \\\"action\\\": \\\"host.mute\\\",\\n                \\\"size\\\": 30\\n            ,\\n            \\n                \\\"icon\\\": \\\"feed\\\",\\n                \\\"label\\\": \\\"Feed fish and critters\\\",\\n                \\\"anchor\\\": \\\"bottom-left\\\",\\n                \\\"action\\\": \\\"feed\\\",\\n                \\\"disabled\\\": feed_locked,\\n                \\\"size\\\": 30\\n            ,\\n            \\n                \\\"icon\\\": \\\"fish\\\",\\n                \\\"label\\\": \\\"Adopt fish\\\",\\n                \\\"anchor\\\": \\\"bottom-left\\\",\\n                \\\"offset\\\": 38,\\n                \\\"action\\\": \\\"buy_fish\\\",\\n                \\\"disabled\\\": fish_locked,\\n                \\\"size\\\": 30\\n            ,\\n            \\n                \\\"icon\\\": \\\"flower\\\",\\n                \\\"label\\\": \\\"Floral decorations\\\",\\n                \\\"anchor\\\": \\\"bottom-left\\\",\\n                \\\"offset\\\": 76,\\n                \\\"action\\\": \\\"open_flower_shop\\\",\\n                \\\"size\\\": 30\\n            ,\\n            \\n                \\\"icon\\\": \\\"critter\\\",\\n                \\\"label\\\": \\\"Bottom critters\\\",\\n                \\\"anchor\\\": \\\"bottom-left\\\",\\n                \\\"offset\\\": 114,\\n                \\\"action\\\": \\\"open_critter_shop\\\",\\n                \\\"size\\\": 30\\n            \\n        ]\\n    if profile_open:\\n        local buddy = selected_critter>=0 ? progress.critters[selected_critter] : progress.buddies[selected_fish]\\n        local full = selected_critter>=0 ? 1200 : 600\\n        ui.callout = \\n            \\\"title\\\": profile_name,\\n            \\\"target\\\": selected_critter >= 0 ? crabs[selected_critter]: fish[selected_fish],\\n            \\\"width\\\": 238,\\n            \\\"dismissAction\\\": \\\"close_profile\\\",\\n            \\\"lines\\\": [\\n                profile_species,\\n                \\\"AGE \\\" + profile_age + \\\" / LIFE \\\" + floor(buddy.lifespan / 60) + \\\"m\\\",\\n                \\\"HUNGER \\\" + floor(min(full, buddy.hunger) * 100 / full) + \\\"% / \\\" + (buddy.dead ? buddy.cause + \\\" / TAP TO NET\\\": buddy.hunger >= full ? \\\"STARVING \\\" + ceil((full * 1.5 - buddy.hunger) / 60) + \\\"m LEFT\\\": buddy.hunger >= full * 0.7 ? \\\"HUNGRY\\\": \\\"CONTENT\\\"),\\n                name_error ? name_error: selected_critter >= 0 ? \\\"Tank care upgrades in the menu\\\": buddy.style ? \\\"Style Kit / \\\" + pattern_names[buddy.pattern]: \\\"Style Kit available / 120 pearls\\\"\\n            ],\\n            \\\"actions\\\": buddy.dead ? [\\n                \\\"label\\\": \\\"NET FRIEND\\\", \\\"action\\\": \\\"retrieve_selected\\\",\\n                \\\"label\\\": \\\"CLOSE\\\", \\\"action\\\": \\\"close_profile\\\"\\n            ]: selected_critter >= 0 ? [\\\"label\\\": \\\"RENAME\\\", \\\"action\\\": \\\"open_name_keyboard\\\", \\\"label\\\": \\\"FEED\\\", \\\"action\\\": \\\"feed\\\", \\\"label\\\": \\\"CLOSE\\\", \\\"action\\\": \\\"close_profile\\\"]: [\\\"label\\\": \\\"RENAME\\\", \\\"action\\\": \\\"open_name_keyboard\\\", \\\"label\\\": \\\"UPGRADES\\\", \\\"action\\\": \\\"open_fish_upgrades\\\", \\\"label\\\": \\\"CLOSE\\\", \\\"action\\\": \\\"close_profile\\\"]\\n        \\n    if reset_open:\\n        ui.callout = \\n            \\\"title\\\": \\\"Reset your lagoon?\\\",\\n            \\\"target\\\": \\\"x\\\": 20, \\\"y\\\": 30, \\\"z\\\": 2,\\n            \\\"width\\\": 278,\\n            \\\"dismissAction\\\": \\\"cancel_reset\\\",\\n            \\\"lines\\\": [\\n                \\\"Erase pearls, fish and all upgrades.\\\",\\n                \\\"Start with three fish and one crab.\\\",\\n                \\\"Your saved tank will be replaced.\\\",\\n                \\\"This cannot be undone.\\\"\\n            ],\\n            \\\"actions\\\": [\\n                \\\"label\\\": \\\"RESET TANK\\\", \\\"action\\\": \\\"reset_tank\\\",\\n                \\\"label\\\": \\\"CANCEL\\\", \\\"action\\\": \\\"cancel_reset\\\"\\n            ]\\n        \\n    if keyboard_open:\\n        ui.keyboard = \\n            \\\"title\\\": \\\"Name your little friend\\\",\\n            \\\"value\\\": name_draft,\\n            \\\"maxLength\\\": 24,\\n            \\\"submitAction\\\": \\\"rename_fish\\\",\\n            \\\"cancelAction\\\": \\\"cancel_name_keyboard\\\",\\n            \\\"width\\\": 480,\\n            \\\"keyHeight\\\": 28,\\n            \\\"gap\\\": 4,\\n            \\\"textScale\\\": 2\\n        \\n    if menu_open:\\n        ui.grid = \\n            \\\"layout\\\": \\\"sidebar\\\",\\n            \\\"columns\\\": 1,\\n            \\\"title\\\": \\\"Your lagoon\\\",\\n            \\\"subtitle\\\": pearl_label + \\\"  /  \\\" + income_label,\\n            \\\"footer\\\": \\\"UP/DOWN SELECT  /  OK ENTER  /  TAP AWAY CLOSE\\\",\\n            \\\"dismissAction\\\": \\\"close_menu\\\",\\n            \\\"moveAction\\\": \\\"menu_move\\\",\\n            \\\"closeOnActivate\\\": true,\\n            \\\"width\\\": 302,\\n            \\\"rowHeight\\\": 28,\\n            \\\"gap\\\": 2,\\n            \\\"padding\\\": 10,\\n            \\\"textScale\\\": 2,\\n            \\\"items\\\": [\\n                \\n                    \\\"label\\\": \\\"Snack time\\\",\\n                    \\\"sub\\\": feed_cooldown > 0 ? \\\"Ready in \\\" + ceil(feed_cooldown / 30) + \\\"s  /  Check fish hunger\\\": feed_cost + \\\" pearls  /  One per living friend\\\",\\n                    \\\"action\\\": \\\"feed\\\",\\n                    \\\"disabled\\\": feed_locked,\\n                    \\\"selected\\\": menu_index == 0\\n                ,\\n                \\n                    \\\"label\\\": \\\"Invite a friend\\\",\\n                    \\\"sub\\\": fish_full ? \\\"All spaces filled  /  \\\" + tank_capacity + \\\" friends\\\": fish_cost + \\\" pearls  /  \\\" + progress.fish + \\\" of \\\" + tank_capacity + \\\" friends\\\",\\n                    \\\"action\\\": \\\"buy_fish\\\",\\n                    \\\"disabled\\\": fish_locked,\\n                    \\\"selected\\\": menu_index == 1\\n                ,\\n                \\n                    \\\"label\\\": \\\"Plant a rainbow\\\",\\n                    \\\"sub\\\": reef_full ? \\\"Your rainbow reef is complete\\\": reef_cost + \\\" pearls  /  Reef \\\" + progress.reef + \\\" of 5\\\",\\n                    \\\"action\\\": \\\"grow_reef\\\",\\n                    \\\"disabled\\\": reef_locked,\\n                    \\\"selected\\\": menu_index == 2\\n                ,\\n                \\n                    \\\"label\\\": \\\"A bigger ocean\\\",\\n                    \\\"sub\\\": progress.tank >= 2 ? \\\"Grand lagoon  /  Fully expanded\\\": tank_cost + \\\" pearls  /  Room for six more friends\\\",\\n                    \\\"action\\\": \\\"grow_tank\\\",\\n                    \\\"disabled\\\": tank_locked,\\n                    \\\"selected\\\": menu_index == 3\\n                ,\\n                \\n                    \\\"label\\\": \\\"Oyster surprise\\\",\\n                    \\\"sub\\\": treasure_locked ? \\\"Your next gift in \\\" + ceil((600 - treasure_ticks) / 30) + \\\"s\\\": \\\"Collect \\\" + (25 + progress.fish * 5) + \\\" pearls  /  A little gift for you\\\",\\n                    \\\"action\\\": \\\"collect_treasure\\\",\\n                    \\\"disabled\\\": treasure_locked,\\n                    \\\"selected\\\": menu_index == 4\\n                ,\\n                \\n                    \\\"label\\\": \\\"Set the mood\\\",\\n                    \\\"sub\\\": light_names[progress.palette] + \\\"  /  Change lighting\\\",\\n                    \\\"action\\\": \\\"cycle_lights\\\",\\n                    \\\"selected\\\": menu_index == 5\\n                ,\\n                \\n                    \\\"label\\\": \\\"A fresh perspective\\\",\\n                    \\\"sub\\\": \\\"Take a slow look around your reef\\\",\\n                    \\\"action\\\": \\\"next_view\\\",\\n                    \\\"selected\\\": menu_index == 6\\n                ,\\n                \\n                    \\\"label\\\": \\\"Fullscreen\\\",\\n                    \\\"sub\\\": \\\"Let your little ocean fill the room\\\",\\n                    \\\"action\\\": \\\"host.fullscreen\\\",\\n                    \\\"selected\\\": menu_index == 7\\n                ,\\n                \\n                    \\\"label\\\": \\\"Reset tank\\\",\\n                    \\\"sub\\\": \\\"Start fresh  /  Confirmation required\\\",\\n                    \\\"action\\\": \\\"request_reset\\\",\\n                    \\\"selected\\\": menu_index == 8\\n                ,\\n                \\n                    \\\"label\\\": \\\"Tank care upgrades\\\",\\n                    \\\"sub\\\": \\\"Long-lasting food and longevity / 3 levels\\\",\\n                    \\\"action\\\": \\\"open_care_upgrades\\\",\\n                    \\\"selected\\\": menu_index == 9\\n                \\n            ]\\n        \\n    if shop!=\\\"\\\":\\n        call shop_labels\\n    if critter_dead_count>0 && !menu_open && shop==\\\"\\\":\\n        ui.notice = critter_dead_count+\\\" critters to retrieve / TAP TO NET\\\"\\n    if critter_hungry_count>0 && dead_count==0 && critter_dead_count==0 && !menu_open && shop==\\\"\\\":\\n        ui.notice = critter_hungry_count+\\\" hungry critters / FEED SOON\\\"\\n\",\"path\":\"logic.rune\"},{\"code\":\"@Palette/aqua\\ncolors = \\n    \\\"n\\\":\\\"#102a4b\\\", \\\"d\\\":\\\"#124c68\\\", \\\"b\\\":\\\"#167eab\\\", \\\"c\\\":\\\"#39e9ee\\\",\\n    \\\"w\\\":\\\"#eeffed\\\", \\\"s\\\":\\\"#c89e70\\\", \\\"g\\\":\\\"#ffe076\\\", \\\"o\\\":\\\"#ff9348\\\",\\n    \\\"p\\\":\\\"#ff5db5\\\", \\\"v\\\":\\\"#a77cff\\\", \\\"r\\\":\\\"#ff557c\\\", \\\"l\\\":\\\"#6cf3aa\\\",\\n    \\\"k\\\":\\\"#102039\\\", \\\"t\\\":\\\"#286e7d\\\"\\n\\n\\n@Texture/aqua/sand\\npalette = aqua\\nsize = [8,8]\\npixels:\\n    \\\"runs\\\":\\\"s*8\\\",\\\"repeat\\\":8\\n\\n@Model/aqua/tank\\npalette = aqua\\nunit = 0.5\\nblocks:\\n    \\\"from\\\":[-18,-9,-2],\\\"size\\\":[18,18,1],\\\"color\\\":\\\"n\\\"\\n    \\\"from\\\":[0,-9,-2],\\\"size\\\":[18,18,1],\\\"color\\\":\\\"n\\\"\\n    \\\"from\\\":[-18,-9,-1],\\\"size\\\":[18,18,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[0,-9,-1],\\\"size\\\":[18,18,1],\\\"color\\\":\\\"s\\\"\\n    \\\"from\\\":[-18,-9,0],\\\"size\\\":[1,1,16],\\\"color\\\":\\\"n\\\"\\n    \\\"from\\\":[17,-9,0],\\\"size\\\":[1,1,16],\\\"color\\\":\\\"n\\\"\\n    \\\"from\\\":[-18,8,0],\\\"size\\\":[1,1,16],\\\"color\\\":\\\"n\\\"\\n    \\\"from\\\":[17,8,0],\\\"size\\\":[1,1,16],\\\"color\\\":\\\"n\\\"\\n    \\\"from\\\":[-18,-9,0],\\\"size\\\":[18,1,1],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[0,-9,0],\\\"size\\\":[18,1,1],\\\"color\\\":\\\"g\\\"\\n\\n@Model/aqua/glass-wide\\npalette = aqua\\nunit = 1\\nglass = [8,18]\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[4,0,0],\\\"radius\\\":0.06,\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/glass-side\\npalette = aqua\\nunit = 1\\nglass = [8,9]\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[4,0,0],\\\"radius\\\":0.06,\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/rail\\npalette = aqua\\nunit = 0.125\\nblocks:\\n    \\\"from\\\":[0,0,0],\\\"size\\\":[24,1,1],\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/lamp\\npalette = aqua\\nunit = 1\\nemissive = \\\"c\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":0.12,\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/coral\\npalette = aqua\\nunit = 0.125\\ncontact_shadow = 0.7\\nblocks:\\n    \\\"from\\\":[-1,-1,0],\\\"size\\\":[3,3,15],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-7,-1,7],\\\"size\\\":[13,2,2],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-7,-1,7],\\\"size\\\":[2,2,7],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[4,-1,7],\\\"size\\\":[2,2,11],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-1,-1,15],\\\"size\\\":[3,3,3],\\\"color\\\":\\\"p\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,1],\\\"radius\\\":5,\\\"color\\\":\\\"v\\\"\\n\\n@Model/aqua/kelp\\npalette = aqua\\nunit = 0.125\\nblocks:\\n    \\\"from\\\":[-1,-1,0],\\\"size\\\":[2,2,30],\\\"color\\\":\\\"t\\\"\\n    \\\"from\\\":[-5,-1,5],\\\"size\\\":[5,2,3],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[0,-1,10],\\\"size\\\":[6,2,3],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-6,-1,17],\\\"size\\\":[6,2,3],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[0,-1,23],\\\"size\\\":[5,2,3],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-2,-1,29],\\\"size\\\":[3,2,4],\\\"color\\\":\\\"l\\\"\\n\\n@Model/aqua/anemone\\npalette = aqua\\nunit = 0.05\\ncontact_shadow = 0.6\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,4],\\\"radius\\\":13,\\\"color\\\":\\\"b\\\"\\nblocks:\\n    \\\"from\\\":[-12,-8,6],\\\"size\\\":[4,4,16],\\\"color\\\":\\\"v\\\"\\n    \\\"from\\\":[-2,-8,6],\\\"size\\\":[4,4,24],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[8,-8,6],\\\"size\\\":[4,4,18],\\\"color\\\":\\\"v\\\"\\n    \\\"from\\\":[-7,4,6],\\\"size\\\":[4,4,20],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[4,4,6],\\\"size\\\":[4,4,26],\\\"color\\\":\\\"v\\\"\\n\\n@Model/aqua/rock\\npalette = aqua\\nunit = 1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":0.8,\\\"color\\\":\\\"t\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0.5,0.1,0.2],\\\"radius\\\":0.5,\\\"color\\\":\\\"d\\\"\\n\\n@Model/aqua/clown\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-5,-2,-2],\\\"size\\\":[10,4,5],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[-3,-2,-2],\\\"size\\\":[2,4,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[1,-2,-2],\\\"size\\\":[2,4,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-8,-1,-3],\\\"size\\\":[3,2,7],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[-1,-1,3],\\\"size\\\":[4,2,2],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[3,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/tang\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-5,-2,-3],\\\"size\\\":[10,4,7],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[-3,-3,1],\\\"size\\\":[6,6,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-8,-1,-3],\\\"size\\\":[3,2,7],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[-2,-1,4],\\\"size\\\":[5,2,2],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[3,-3,2],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,2],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/royal\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-5,-2,-2],\\\"size\\\":[10,4,5],\\\"color\\\":\\\"v\\\"\\n    \\\"from\\\":[-8,-1,-4],\\\"size\\\":[3,2,9],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-3,-1,3],\\\"size\\\":[6,2,4],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-2,-1,-5],\\\"size\\\":[5,2,3],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[3,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/puffer\\npalette = aqua\\nunit = 0.05\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":10,\\\"color\\\":\\\"g\\\"\\nblocks:\\n    \\\"from\\\":[-16,-2,-4],\\\"size\\\":[8,4,10],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[4,-9,2],\\\"size\\\":[3,3,3],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,6,2],\\\"size\\\":[3,3,3],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-2,-2,9],\\\"size\\\":[4,4,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-2,-2,-13],\\\"size\\\":[4,4,5],\\\"color\\\":\\\"w\\\"\\n\\n@Model/aqua/angel\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-4,-2,-3],\\\"size\\\":[8,4,7],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-2,-2,-3],\\\"size\\\":[1,4,7],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[1,-2,-3],\\\"size\\\":[1,4,7],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-2,-1,4],\\\"size\\\":[3,2,8],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[-2,-1,-11],\\\"size\\\":[3,2,8],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[-8,-1,-4],\\\"size\\\":[4,2,9],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/butterfly\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-4,-2,-4],\\\"size\\\":[8,4,9],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[2,-2,-4],\\\"size\\\":[1,4,9],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-5,-3,1],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-5,2,1],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-1,-1],\\\"size\\\":[3,2,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-8,-1,-3],\\\"size\\\":[4,2,7],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[-3,-1,5],\\\"size\\\":[5,2,3],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-3,2],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,2],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/neon\\npalette = aqua\\nunit = 0.08\\nemissive = \\\"c\\\"\\nblocks:\\n    \\\"from\\\":[-7,-2,-2],\\\"size\\\":[14,4,4],\\\"color\\\":\\\"b\\\"\\n    \\\"from\\\":[-7,-3,1],\\\"size\\\":[14,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-7,2,1],\\\"size\\\":[14,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-7,-2,-2],\\\"size\\\":[7,4,2],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-11,-1,-3],\\\"size\\\":[4,2,7],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[5,-3,0],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[5,2,0],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/lion\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-5,-2,-2],\\\"size\\\":[10,4,5],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[-4,-2,-2],\\\"size\\\":[1,4,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-2,-2],\\\"size\\\":[1,4,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[2,-2,-2],\\\"size\\\":[1,4,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-6,-1,3],\\\"size\\\":[1,2,6],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-1,3],\\\"size\\\":[1,2,8],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[0,-1,3],\\\"size\\\":[1,2,6],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-7,-1],\\\"size\\\":[5,5,1],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-3,2,-1],\\\"size\\\":[5,5,1],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-9,-1,-4],\\\"size\\\":[4,2,9],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[3,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/bubble\\npalette = aqua\\nunit = 0.01\\nemissive = \\\"c\\\"\\nblocks:\\n    \\\"from\\\":[-7,-2,-10],\\\"size\\\":[4,4,20],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[5,-2,-10],\\\"size\\\":[4,4,20],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-4,-2,8],\\\"size\\\":[10,4,4],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-4,-2,-10],\\\"size\\\":[10,4,4],\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/clown-style\\npalette = aqua\\nunit = 0.1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-2,0,0],\\\"radius\\\":3,\\\"color\\\":\\\"o\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[1,0,0],\\\"radius\\\":3.5,\\\"color\\\":\\\"o\\\"\\nblocks:\\n    \\\"from\\\":[-2,-3,-2],\\\"size\\\":[1,6,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[1,-3,-2],\\\"size\\\":[1,6,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[2,-4,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-5,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[2,3,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,4,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/tang-style\\npalette = aqua\\nunit = 0.1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":4,\\\"color\\\":\\\"b\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[2,0,0],\\\"radius\\\":2.5,\\\"color\\\":\\\"b\\\"\\nblocks:\\n    \\\"from\\\":[-3,-1,4],\\\"size\\\":[5,2,2],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[2,-4,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-5,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[2,3,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,4,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/royal-style\\npalette = aqua\\nunit = 0.1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-2,0,0],\\\"radius\\\":3,\\\"color\\\":\\\"g\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[1,0,0],\\\"radius\\\":3.5,\\\"color\\\":\\\"v\\\"\\nblocks:\\n    \\\"from\\\":[-2,-1,3],\\\"size\\\":[5,2,3],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[2,-4,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-5,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[2,3,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,4,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/puffer-style\\npalette = aqua\\nunit = 0.1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":5,\\\"color\\\":\\\"g\\\"\\nblocks:\\n    \\\"from\\\":[2,-5,1],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-6,2],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[2,4,1],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,5,2],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-1,-1,5],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-1,-7],\\\"size\\\":[2,2,2],\\\"color\\\":\\\"w\\\"\\n\\n@Model/aqua/angel-style\\npalette = aqua\\nunit = 0.1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":3.5,\\\"color\\\":\\\"w\\\"\\nblocks:\\n    \\\"from\\\":[-2,-3,-2],\\\"size\\\":[1,6,5],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-1,-1,3],\\\"size\\\":[2,2,7],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[-1,-1,-9],\\\"size\\\":[2,2,6],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[2,-4,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[3,-5,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[2,3,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[3,4,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/butterfly-style\\npalette = aqua\\nunit = 0.1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-1,0,0],\\\"radius\\\":4,\\\"color\\\":\\\"g\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[3,0,0],\\\"radius\\\":2,\\\"color\\\":\\\"w\\\"\\nblocks:\\n    \\\"from\\\":[-3,-4,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-3,3,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[-2,-1,4],\\\"size\\\":[3,2,2],\\\"color\\\":\\\"w\\\"\\n\\n@Model/aqua/neon-style\\npalette = aqua\\nunit = 0.08\\nemissive = \\\"c\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-3,0,0],\\\"radius\\\":2.5,\\\"color\\\":\\\"r\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":2.5,\\\"color\\\":\\\"b\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[3,0,0],\\\"radius\\\":2.5,\\\"color\\\":\\\"b\\\"\\nblocks:\\n    \\\"from\\\":[-5,-3,0],\\\"size\\\":[10,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-5,2,0],\\\"size\\\":[10,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[3,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,2,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/lion-style\\npalette = aqua\\nunit = 0.1\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-2,0,0],\\\"radius\\\":3,\\\"color\\\":\\\"r\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[1,0,0],\\\"radius\\\":3.5,\\\"color\\\":\\\"o\\\"\\nblocks:\\n    \\\"from\\\":[-2,-3,-2],\\\"size\\\":[1,6,5],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[0,-1,3],\\\"size\\\":[1,2,6],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-3,-1,3],\\\"size\\\":[1,2,7],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[2,-4,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-5,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[2,3,1],\\\"size\\\":[2,1,2],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,4,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/style-tail\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-3,-1,-3],\\\"size\\\":[3,2,7],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[-1,-1,-2],\\\"size\\\":[2,2,5],\\\"color\\\":\\\"o\\\"\\n\\n@Model/aqua/style-fin\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-3,-2,-1],\\\"size\\\":[4,4,1],\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/candy-stripes\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-2,-4,-2],\\\"size\\\":[1,8,5],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[0,-4,-2],\\\"size\\\":[1,8,5],\\\"color\\\":\\\"v\\\"\\n\\n@Model/aqua/moon-stripes\\npalette = aqua\\nunit = 0.1\\nemissive = \\\"c\\\"\\nblocks:\\n    \\\"from\\\":[-2,-4,-2],\\\"size\\\":[1,8,5],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[0,-4,-2],\\\"size\\\":[1,8,5],\\\"color\\\":\\\"w\\\"\\n\\n@Model/aqua/dead\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-5,-2,-2],\\\"size\\\":[10,4,5],\\\"color\\\":\\\"t\\\"\\n    \\\"from\\\":[-5,-2,2],\\\"size\\\":[10,4,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-8,-1,-3],\\\"size\\\":[3,2,7],\\\"color\\\":\\\"d\\\"\\n    \\\"from\\\":[-1,-1,-4],\\\"size\\\":[4,2,2],\\\"color\\\":\\\"d\\\"\\n    \\\"from\\\":[2,-3,-1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-3,-1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,-3,0],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[2,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-3,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/decay\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-5,-2,-2],\\\"size\\\":[10,4,5],\\\"color\\\":\\\"t\\\"\\n    \\\"from\\\":[-3,-2,2],\\\"size\\\":[6,4,1],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-8,-1,-3],\\\"size\\\":[3,2,7],\\\"color\\\":\\\"d\\\"\\n    \\\"from\\\":[3,-3,0],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/crab\\npalette = aqua\\nunit = 0.08\\ncontact_shadow = 0.6\\nblocks:\\n    \\\"from\\\":[-4,-3,1],\\\"size\\\":[8,6,4],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[5,-5,2],\\\"size\\\":[4,2,3],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[5,3,2],\\\"size\\\":[4,2,3],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[8,-6,3],\\\"size\\\":[3,4,4],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[8,2,3],\\\"size\\\":[3,4,4],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[2,-2,5],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[2,1,5],\\\"size\\\":[2,1,3],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-2,7],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,1,7],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/crab_feet\\npalette = aqua\\nunit = 0.08\\nblocks:\\n    \\\"from\\\":[-5,-6,0],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-1,-7,0],\\\"size\\\":[2,7,1],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[3,-6,0],\\\"size\\\":[2,6,1],\\\"color\\\":\\\"r\\\"\\n\\n@Model/aqua/dead_critter\\npalette = aqua\\nunit = 0.08\\nblocks:\\n    \\\"from\\\":[-4,-3,0],\\\"size\\\":[8,6,4],\\\"color\\\":\\\"t\\\"\\n    \\\"from\\\":[-3,-3,4],\\\"size\\\":[6,6,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-4,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[5,-4,1],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-4,2],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,-4,3],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[5,-4,3],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n\\n@Model/aqua/hermit\\npalette = aqua\\nunit = 0.08\\ncontact_shadow = 0.6\\nblocks:\\n    \\\"from\\\":[-4,-3,1],\\\"size\\\":[8,6,4],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[4,-4,2],\\\"size\\\":[5,2,4],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[4,2,2],\\\"size\\\":[5,2,4],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[3,-2,5],\\\"size\\\":[1,1,3],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,1,5],\\\"size\\\":[1,1,3],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[3,-2,7],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[3,1,7],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-2,0,6],\\\"radius\\\":5,\\\"color\\\":\\\"v\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-3,-3,7],\\\"radius\\\":2,\\\"color\\\":\\\"p\\\"\\n\\n@Model/aqua/shrimp\\npalette = aqua\\nunit = 0.08\\nblocks:\\n    \\\"from\\\":[-6,-2,2],\\\"size\\\":[12,4,3],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-6,-1,5],\\\"size\\\":[8,2,2],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[-9,-4,1],\\\"size\\\":[3,8,2],\\\"color\\\":\\\"r\\\"\\n    \\\"from\\\":[5,-2,5],\\\"size\\\":[1,1,2],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[5,1,5],\\\"size\\\":[1,1,2],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[6,-3,5],\\\"size\\\":[6,1,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[6,2,5],\\\"size\\\":[6,1,1],\\\"color\\\":\\\"w\\\"\\n\\n@Model/aqua/shrimp_feet\\npalette = aqua\\nunit = 0.08\\nblocks:\\n    \\\"from\\\":[-4,-4,0],\\\"size\\\":[1,4,2],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-1,-4,0],\\\"size\\\":[1,4,2],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[2,-4,0],\\\"size\\\":[1,4,2],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[5,-4,0],\\\"size\\\":[1,4,2],\\\"color\\\":\\\"p\\\"\\n\\n@Model/aqua/snail\\npalette = aqua\\nunit = 0.08\\ncontact_shadow = 0.6\\nblocks:\\n    \\\"from\\\":[-7,-3,0],\\\"size\\\":[14,6,2],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[5,-2,2],\\\"size\\\":[1,1,5],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[5,1,2],\\\"size\\\":[1,1,5],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[5,-2,6],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[5,1,6],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"k\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-1,0,5],\\\"radius\\\":5,\\\"color\\\":\\\"v\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-1,-3,5],\\\"radius\\\":3,\\\"color\\\":\\\"c\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-1,-5,5],\\\"radius\\\":1,\\\"color\\\":\\\"w\\\"\\n\\n@Model/aqua/blossom\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-1,-1,0],\\\"size\\\":[2,2,16],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-5,-1,5],\\\"size\\\":[5,2,2],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[0,-1,9],\\\"size\\\":[5,2,2],\\\"color\\\":\\\"t\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-4,0,16],\\\"radius\\\":3,\\\"color\\\":\\\"o\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[4,0,16],\\\"radius\\\":3,\\\"color\\\":\\\"o\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,20],\\\"radius\\\":3,\\\"color\\\":\\\"g\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,12],\\\"radius\\\":3,\\\"color\\\":\\\"o\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,-1,16],\\\"radius\\\":2,\\\"color\\\":\\\"g\\\"\\n\\n@Model/aqua/fan\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-1,-1,0],\\\"size\\\":[2,2,22],\\\"color\\\":\\\"v\\\"\\n    \\\"from\\\":[-5,-1,8],\\\"size\\\":[10,2,2],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-5,-1,8],\\\"size\\\":[2,2,10],\\\"color\\\":\\\"v\\\"\\n    \\\"from\\\":[4,-1,8],\\\"size\\\":[2,2,10],\\\"color\\\":\\\"v\\\"\\n    \\\"from\\\":[-8,-1,13],\\\"size\\\":[16,2,2],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-8,-1,13],\\\"size\\\":[2,2,7],\\\"color\\\":\\\"v\\\"\\n    \\\"from\\\":[7,-1,13],\\\"size\\\":[2,2,7],\\\"color\\\":\\\"v\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,22],\\\"radius\\\":2,\\\"color\\\":\\\"c\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-5,0,18],\\\"radius\\\":2,\\\"color\\\":\\\"c\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[5,0,18],\\\"radius\\\":2,\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/lily\\npalette = aqua\\nunit = 0.1\\nemissive = \\\"c\\\"\\nblocks:\\n    \\\"from\\\":[-1,-1,0],\\\"size\\\":[2,2,12],\\\"color\\\":\\\"t\\\"\\n    \\\"from\\\":[-4,-1,4],\\\"size\\\":[8,2,2],\\\"color\\\":\\\"l\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[-4,0,12],\\\"radius\\\":3,\\\"color\\\":\\\"w\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[4,0,12],\\\"radius\\\":3,\\\"color\\\":\\\"w\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,-4,12],\\\"radius\\\":3,\\\"color\\\":\\\"w\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,4,12],\\\"radius\\\":3,\\\"color\\\":\\\"w\\\"\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,14],\\\"radius\\\":2,\\\"color\\\":\\\"c\\\"\\n\\n@Model/aqua/net\\npalette = aqua\\nunit = 0.1\\nblocks:\\n    \\\"from\\\":[-8,-3,-6],\\\"size\\\":[16,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-8,-3,6],\\\"size\\\":[16,1,1],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-8,-3,-6],\\\"size\\\":[1,1,13],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[7,-3,-6],\\\"size\\\":[1,1,13],\\\"color\\\":\\\"c\\\"\\n    \\\"from\\\":[-4,-3,-6],\\\"size\\\":[1,1,13],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[0,-3,-6],\\\"size\\\":[1,1,13],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[4,-3,-6],\\\"size\\\":[1,1,13],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-8,-3,-2],\\\"size\\\":[16,1,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-8,-3,2],\\\"size\\\":[16,1,1],\\\"color\\\":\\\"w\\\"\\n    \\\"from\\\":[-1,-3,7],\\\"size\\\":[2,2,14],\\\"color\\\":\\\"g\\\"\\n\\n@Model/aqua/food\\npalette = aqua\\nunit = 0.01\\nemissive = \\\"g\\\"\\nblocks:\\n    \\\"from\\\":[-6,-6,-6],\\\"size\\\":[12,12,12],\\\"color\\\":\\\"g\\\"\\n\\n@Model/aqua/flake\\npalette = aqua\\nunit = 0.01\\nblocks:\\n    \\\"from\\\":[-10,-7,-2],\\\"size\\\":[20,14,4],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[-5,-3,2],\\\"size\\\":[10,6,2],\\\"color\\\":\\\"g\\\"\\n\\n@Model/aqua/algae\\npalette = aqua\\nunit = 0.01\\nblocks:\\n    \\\"from\\\":[-7,-7,-5],\\\"size\\\":[14,14,10],\\\"color\\\":\\\"l\\\"\\n    \\\"from\\\":[-4,-4,5],\\\"size\\\":[8,8,3],\\\"color\\\":\\\"t\\\"\\n\\n@Model/aqua/chest\\npalette = aqua\\nunit = 0.05\\nblocks:\\n    \\\"from\\\":[-13,-8,0],\\\"size\\\":[26,16,13],\\\"color\\\":\\\"o\\\"\\n    \\\"from\\\":[-14,-9,13],\\\"size\\\":[28,18,4],\\\"color\\\":\\\"g\\\"\\n    \\\"from\\\":[-3,-10,5],\\\"size\\\":[6,2,8],\\\"color\\\":\\\"g\\\"\\n\\n@Model/aqua/pearl\\npalette = aqua\\nunit = 1\\nemissive = \\\"w\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":0.3,\\\"color\\\":\\\"w\\\"\\n\\n@Model/aqua/jelly\\npalette = aqua\\nunit = 0.05\\nemissive = \\\"vp\\\"\\nshapes:\\n    \\\"type\\\":\\\"sphere\\\",\\\"center\\\":[0,0,0],\\\"radius\\\":14,\\\"color\\\":\\\"v\\\"\\nblocks:\\n    \\\"from\\\":[-10,-8,-22],\\\"size\\\":[3,3,20],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[8,-8,-26],\\\"size\\\":[3,3,24],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-8,6,-24],\\\"size\\\":[3,3,22],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[6,6,-20],\\\"size\\\":[3,3,18],\\\"color\\\":\\\"p\\\"\\n    \\\"from\\\":[-6,-13,-1],\\\"size\\\":[3,2,3],\\\"color\\\":\\\"k\\\"\\n    \\\"from\\\":[4,-13,-1],\\\"size\\\":[3,2,3],\\\"color\\\":\\\"k\\\"\\n\",\"path\":\"models.rune\"},{\"code\":\"@Music/glowtide_drift\\ntype = synth\\ntempo = 64\\ntime_signature = 4/4\\nloop = true\\nvolume = 0.055\\ninstruments = \\\"harmony\\\":\\\"strings\\\",\\\"bass\\\":\\\"sine\\\",\\\"sparkle\\\":\\\"bell\\\"\\neffects = \\n    \\\"reverb\\\":\\\"decay\\\":3.6,\\\"wet\\\":0.38,\\\"pre_delay\\\":0.035,\\\"filter\\\":2400,\\n    \\\"delay\\\":\\\"time\\\":0.9375,\\\"feedback\\\":0.22,\\\"wet\\\":0.12,\\\"damping\\\":1800,\\n    \\\"filter\\\":\\\"type\\\":\\\"lowpass\\\",\\\"cutoff\\\":2200,\\\"q\\\":0.5,\\n    \\\"chorus\\\":\\\"rate\\\":0.18,\\\"depth\\\":0.003,\\\"wet\\\":0.22\\n\\ntrack_effects = \\n    \\\"harmony\\\":\\\"reverb\\\":0.8,\\\"delay\\\":0.1,\\\"chorus\\\":0.65,\\n    \\\"bass\\\":\\\"reverb\\\":0.12,\\\"delay\\\":0,\\\"chorus\\\":0,\\n    \\\"sparkle\\\":\\\"reverb\\\":0.7,\\\"delay\\\":0.55,\\\"chorus\\\":0.1\\n\\nsections = \\n    \\\"lagoon\\\":\\n        \\\"bars\\\":8,\\n        \\\"harmony\\\":\\\"[C3,E3,G3,B3]:1 | [C3,E3,G3,D4]:1 | [A2,C3,E3,G3]:1 | [A2,C3,E3,B3]:1 | [F2,A2,C3,E3]:1 | [F2,A2,C3,G3]:1 | [G2,B2,D3,A3]:1 | [G2,B2,E3,A3]:1\\\",\\n        \\\"bass\\\":\\\"C2:1 | C2:1 | A1:1 | A1:1 | F2:1 | F2:1 | G1:1 | G1:1\\\",\\n        \\\"sparkle\\\":\\\"-:2 G4:4 -:4 | -:2 E4:2 | -:1 | -:2 B4:4 -:4 | -:2 A4:2 | -:1 | -:2 D4:4 -:4 | -:2 E4:2\\\"\\n    ,\\n    \\\"moonlight\\\":\\n        \\\"bars\\\":8,\\n        \\\"harmony\\\":\\\"[C3,E3,G3,D4]:1 | [C3,E3,A3,B3]:1 | [E3,G3,B3,D4]:1 | [E3,G3,A3,D4]:1 | [F2,A2,C3,G3]:1 | [F2,A2,D3,E3]:1 | [G2,B2,D3,A3]:1 | [G2,C3,D3,E3]:1\\\",\\n        \\\"bass\\\":\\\"C2:1 | C2:1 | E2:1 | E2:1 | F2:1 | F2:1 | G1:1 | G1:1\\\",\\n        \\\"sparkle\\\":\\\"-:1 | -:2 G4:2 | -:2 B4:4 -:4 | -:1 | -:2 E4:2 | -:2 D4:4 -:4 | -:1 | -:2 G4:2\\\"\\n    \\n\\narrangement = [\\\"lagoon\\\",\\\"moonlight\\\"]\\n\",\"path\":\"music.rune\"},{\"code\":\"@Page/aquarium_cabinet\\ntitle = Glowtide Aquarium - A Little Ocean of Happy\\nlogic = aquarium_cabinet\\nstyle = aquarium_cabinet\\nview:\\n    main .aquarium-app:\\n        header .masthead:\\n            div:\\n                p .eyebrow \\\"A LITTLE OCEAN OF HAPPY\\\"\\n                h1 \\\"Glowtide Aquarium\\\"\\n                p .subtitle \\\"Small fish. Big feelings. A little care goes a long way.\\\"\\n            div .wallet:\\n                strong data-pixel-text=pearl_label \\\"30 / 100000 pearls\\\"\\n                span data-pixel-text=income_label \\\"+1.5 pearls / sec\\\"\\n        section .tank-card:\\n            div .toolbar:\\n                span .collection data-pixel-text=collection_label \\\"3/18 friends / Reef 0/5\\\"\\n                div .tools:\\n                    button data-pixel-action=toggle_menu \\\"Aquarium menu / TAB\\\"\\n                    button data-pixel-action=orbit_view data-pixel-args=\\\"[-1]\\\" aria-label=\\\"View tank from the left\\\" \\\"Left\\\"\\n                    button data-pixel-action=orbit_view data-pixel-args=\\\"[1]\\\" aria-label=\\\"View tank from the right\\\" \\\"Right\\\"\\n                    button data-pixel-action=cycle_lights data-pixel-text=lighting_label \\\"LAGOON GLOW / L\\\"\\n                    select data-pixel-lighting=true aria-label=\\\"Lighting quality\\\":\\n                        option value=enhanced selected=true \\\"Enhanced glow\\\"\\n                        option value=standard \\\"Standard glow\\\"\\n                    label .gpu-option:\\n                        input type=checkbox data-pixel-gpu=true\\n                        span \\\"GPU lighting\\\"\\n                    button data-pixel-pause=true \\\"Pause / P\\\"\\n                    button data-pixel-mute=true aria-label=\\\"Toggle aquarium sound\\\" \\\"Sound / M\\\"\\n                    button data-pixel-fullscreen=true \\\"Fullscreen / F\\\"\\n            div .game-surface:\\n                canvas data-rune-pixel-3d=true data-pixel-drag-action=drag_orbit data-pixel-pick=residents data-pixel-pick-action=inspect_resident tabindex=0 aria-label=\\\"A glowing 3D aquarium. Drag to smoothly rotate. Tap a fish or critter to meet it, or a dead friend to retrieve with your net. Left and right arrows orbit the tank. Space feeds fish and critters.\\\"\\n                div .pause-overlay data-pixel-paused=true hidden=true role=group aria-label=\\\"Aquarium paused\\\":\\n                    strong role=status \\\"Paused\\\"\\n                    button type=button data-pixel-pause=true aria-label=\\\"Resume game\\\" \\\"Resume / P\\\"\\n            p .festival data-pixel-text=event_label \\\"A glow festival is on its way!\\\"\\n        section .actions aria-label=\\\"Aquarium care and upgrades\\\":\\n            button .snack data-pixel-action=feed data-pixel-disabled=feed_locked:\\n                span .action-title \\\"SNACK PARTY\\\"\\n                span data-pixel-text=feed_label \\\"Feed fish and critters / 4 pearls\\\"\\n                small \\\"Double income during feeding / SPACE\\\"\\n            button .adopt data-pixel-action=buy_fish data-pixel-disabled=fish_locked:\\n                span .action-title \\\"MAKE A FRIEND\\\"\\n                span data-pixel-text=fish_label \\\"Adopt a fish / 45 pearls\\\"\\n                small \\\"Eight varieties, from clownfish to glowing neon tetras / 1\\\"\\n            button .grow data-pixel-action=grow_reef data-pixel-disabled=reef_locked:\\n                span .action-title \\\"BUILD A RAINBOW\\\"\\n                span data-pixel-text=reef_label \\\"Grow reef / 30 pearls\\\"\\n                small \\\"+0.5 pearl per fish per second / 2\\\"\\n            button .gift data-pixel-action=collect_treasure data-pixel-disabled=treasure_locked:\\n                span .action-title \\\"OYSTER SURPRISE\\\"\\n                span data-pixel-text=treasure_label \\\"Collect oyster / +40\\\"\\n                small \\\"A little gift every 20 seconds / C\\\"\\n            button .expand data-pixel-action=grow_tank data-pixel-disabled=tank_locked:\\n                span .action-title \\\"A BIGGER LITTLE OCEAN\\\"\\n                span data-pixel-text=tank_label \\\"Expand tank / 600 pearls\\\"\\n                small \\\"More swimming room and six extra fish spaces / 3\\\"\\n            button data-pixel-action=request_reset:\\n                span .action-title \\\"FRESH START\\\"\\n                span \\\"Reset tank\\\"\\n                small \\\"Erase pearls and upgrades / Confirmation required\\\"\\n            button data-pixel-action=open_flower_shop:\\n                span .action-title \\\"FLORAL GARDEN\\\"\\n                span \\\"Choose a bloom\\\"\\n                small \\\"Sunburst, violet sea fan and moon lily / From 35 pearls\\\"\\n            button data-pixel-action=open_critter_shop:\\n                span .action-title \\\"SANDY NEIGHBORS\\\"\\n                span \\\"Choose a critter\\\"\\n                small \\\"Crabs, hermits, shrimp and snails / From 40 pearls\\\"\\n            button data-pixel-action=open_care_upgrades:\\n                span .action-title \\\"TANK CARE\\\"\\n                span \\\"Food and longevity upgrades\\\"\\n                small \\\"Three levels each / From 150 pearls\\\"\\n        p .notice data-pixel-text=notice role=status aria-live=polite \\\"Welcome home! Your fish earn pearls just by swimming.\\\"\\n        p .notice data-pixel-text=snack_label \\\"0 snacks eaten / +0 bite pearls\\\"\\n        section .aquarium-guide aria-label=\\\"Aquarium guide\\\":\\n            h2 \\\"Your aquarium guide\\\"\\n            p \\\"A little help when you need it. Open a topic to learn more.\\\"\\n            details:\\n                summary \\\"Controls and exploring\\\"\\n                p \\\"Drag with a finger or mouse to rotate the tank; tap a resident to see its profile. Left and right arrows or A and D also rotate. The tank grows with each expansion.\\\"\\n                p \\\"Use the in-game menu for care and upgrades, or the snack and fish icons for quick care. The menu works in fullscreen: tap away or X to close, use Up and Down to select, and Enter to confirm. Rename friends with the on-screen keyboard, physical keys, or a controller: D-pad moves, A selects and B cancels.\\\"\\n            details:\\n                summary \\\"Feeding and caring for friends\\\"\\n                p \\\"Feed scatters pellets, flakes and algae. Each finished snack earns 2 pearls. Feeding costs one pearl per living fish or critter, with a minimum of one; if you cannot afford it, no food or cooldown is spent.\\\"\\n                p \\\"Fish hunger fills in 10 running minutes, with 5 more before starvation. Fish live 45-90 running minutes. Critter hunger fills in 20 minutes, with 10 more before starvation; critters live 90-180 running minutes. Snacks reduce hunger.\\\"\\n                p \\\"Tap a dead friend to retrieve it with a net and free its space. Unretrieved fish decay and sink after 2 minutes and can be eaten by hungry fish; dead critters remain on the sand until retrieved.\\\"\\n            details:\\n                summary \\\"Growing your tank\\\"\\n                p \\\"Adopt eight varieties of fish, expand twice for up to 30 friends, and add up to 12 floral decorations and 12 bottom neighbors. Grow reef level 3 to welcome a moon jelly. Every minute ends with a 15-second glow festival.\\\"\\n                p \\\"Each living fish earns 0.5 pearl per second before reef and event bonuses; fractions carry forward. The wallet holds up to 100,000 pearls, including snacks and oyster rewards. Spend pearls to make room; lifetime earnings are not capped.\\\"\\n                p \\\"Select a fish and open UPGRADES for its 120-pearl Style Kit or 80-pearl Candy and Moon stripes. Owned patterns switch free. Tank care offers food upgrades (150 / 350 / 700 pearls) and longevity (200 / 500 / 1000). Each food level adds 10 seconds to future showers and cooldowns, up to 60 / 70 seconds. Each longevity level adds 10% base lifespan, up to 30%; it does not revive friends or prevent hunger.\\\"\\n            details:\\n                summary \\\"Saving and starting over\\\"\\n                p \\\"Progress and care save automatically in this browser. There are no offline earnings or aging, and pause stops the simulation. Choose Resume on the tank or press P to continue. New and reset tanks start with 30 pearls, three fish and one crab; reset requires confirmation.\\\"\\n            details:\\n                summary \\\"Music and lighting\\\"\\n                p \\\"Moonlit Drift is an original lo-fi loop that starts on your first interaction. Sound / M mutes it; Pause quiets the aquarium.\\\"\\n                p \\\"GPU lighting is optional. If WebGL is unavailable or its context is lost, lighting falls back to the CPU. Picking and care stay the same; performance depends on the browser and hardware.\\\"\\n\\n@Logic/aquarium_cabinet\\nstate:\\n    name = \\\"Glowtide Aquarium\\\"\\n\\n@Style/aquarium_cabinet\\nrules:\\n    :root:\\n        color-scheme = dark\\n    *:\\n        box-sizing = border-box\\n    body:\\n        margin = 0\\n        background = radial-gradient(ellipse at top, #153d57, #080f24 75%)\\n        color = #eafffa\\n        font-family = system-ui, -apple-system, sans-serif\\n    .aquarium-app:\\n        max-width = 1160px\\n        margin = auto\\n        padding = clamp(12px, 3vw, 32px)\\n    .masthead:\\n        display = flex\\n        justify-content = space-between\\n        align-items = center\\n        flex-wrap = wrap\\n        gap = 16px\\n        margin-bottom = 20px\\n    .eyebrow:\\n        color = #6cf3cf\\n        letter-spacing = 3px\\n        font-size = 11px\\n        font-weight = 800\\n    h1:\\n        margin = 0\\n        font-size = clamp(26px, 5vw, 44px)\\n        letter-spacing = -1px\\n        color = #eafffa\\n    .subtitle:\\n        color = #a2c6d6\\n        margin-bottom = 0\\n    .wallet:\\n        display = grid\\n        gap = 4px\\n        background = #183948\\n        border = 1px solid #47766d\\n        border-radius = 18px\\n        padding = 14px 24px\\n        color = #ffe59c\\n        min-width = 190px\\n    .wallet strong:\\n        font-size = 26px\\n        font-variant-numeric = tabular-nums\\n    .wallet span:\\n        color = #6cf3cf\\n        font-size = 13px\\n    .tank-card:\\n        overflow = hidden\\n        border = 1px solid #39718c\\n        border-radius = 20px\\n        background = #0d243c\\n        box-shadow = 0 0 60px #28c6d51a\\n    .toolbar:\\n        display = flex\\n        flex-wrap = wrap\\n        justify-content = space-between\\n        align-items = center\\n        gap = 10px\\n        padding = 10px 14px\\n    .collection:\\n        color = #a4e7e2\\n        font-size = 13px\\n        font-weight = 700\\n    .tools:\\n        display = flex\\n        flex-wrap = wrap\\n        gap = 6px\\n    .gpu-option:\\n        display = flex\\n        align-items = center\\n        gap = 6px\\n        padding = 8px\\n        font-size = 12px\\n    button, select:\\n        font = inherit\\n        color = #eafffa\\n        background = #183c54\\n        border = 1px solid #3e7188\\n        border-radius = 10px\\n        padding = 10px\\n        min-height = 44px\\n        cursor = pointer\\n        font-size = 12px\\n    button:hover:not(:disabled):\\n        background = #26536b\\n        border-color = #6cf3cf\\n    button:focus-visible, select:focus-visible, canvas:focus-visible:\\n        outline = 3px solid #ffe076\\n        outline-offset = 3px\\n    button:disabled:\\n        cursor = default\\n        opacity = 0.58\\n    .game-surface:\\n        position = relative\\n        background = #08182d\\n    .pause-overlay:\\n        position = absolute\\n        top = clamp(8px, 3%, 24px)\\n        left = 50%\\n        transform = translateX(-50%)\\n        display = flex\\n        align-items = center\\n        gap = 14px\\n        padding = 8px 12px\\n        border = 1px solid #47766d\\n        border-radius = 14px\\n        background = #10283d\\n        box-shadow = 0 4px 18px #080f24b3\\n        pointer-events = none\\n    .pause-overlay strong:\\n        color = #eafffa\\n        font-size = 16px\\n    .pause-overlay button:\\n        color = #6cf3cf\\n        font-weight = 700\\n        white-space = nowrap\\n        pointer-events = auto\\n    [hidden]:\\n        display = none !important\\n    canvas:\\n        display = block\\n        width = 100%\\n        height = auto\\n        aspect-ratio = 8 / 5\\n        image-rendering = pixelated\\n        touch-action = none\\n    .festival:\\n        margin = 0\\n        padding = 12px\\n        text-align = center\\n        color = #ffd587\\n        font-size = 13px\\n        background = #1d2849\\n    .actions:\\n        display = grid\\n        grid-template-columns = repeat(auto-fit, minmax(230px, 1fr))\\n        gap = 10px\\n        margin-top = 16px\\n    .actions button:\\n        display = grid\\n        gap = 10px\\n        text-align = left\\n        padding = 18px\\n        background = #142c42\\n        border-top = 3px solid #6cf3aa\\n    .actions .adopt:\\n        border-top-color = #ff9348\\n    .actions .grow:\\n        border-top-color = #ff5db5\\n    .actions .gift:\\n        border-top-color = #ffe076\\n    .action-title:\\n        letter-spacing = 2px\\n        font-size = 11px\\n        font-weight = 800\\n        color = #a4e7e2\\n    .actions button > span:nth-child(2):\\n        font-size = 16px\\n        font-weight = 700\\n    small:\\n        color = #b2c4d9\\n        font-size = 11px\\n        line-height = 1.5\\n    .notice:\\n        min-height = 48px\\n        padding = 14px\\n        border-radius = 12px\\n        background = #16374a\\n        color = #f8dfaf\\n        text-align = center\\n        font-size = 14px\\n    .aquarium-guide:\\n        margin-top = 24px\\n        padding = clamp(16px, 3vw, 24px)\\n        border = 1px solid #39718c\\n        border-radius = 18px\\n        background = #10283d\\n        color = #9db5ca\\n        font-size = 14px\\n        line-height = 1.6\\n    .aquarium-guide h2:\\n        margin = 0\\n        color = #eafffa\\n        font-size = 20px\\n    .aquarium-guide > p:\\n        margin = 6px 0 16px\\n    .aquarium-guide details:\\n        border-top = 1px solid #31566a\\n    .aquarium-guide summary:\\n        min-height = 44px\\n        padding = 12px 0\\n        color = #a4e7e2\\n        font-weight = 700\\n        cursor = pointer\\n    .aquarium-guide summary:focus-visible:\\n        outline = 3px solid #ffe076\\n        outline-offset = 3px\\n    .aquarium-guide details p:\\n        margin = 0 0 12px\\n\",\"path\":\"shell.rune\"},{\"code\":\"@Logic/aquarium\\nstate:\\n    feeding_duration = 900\\n    fish_style = []\\n    styled_species = [\\\"aqua/clown-style\\\",\\\"aqua/tang-style\\\",\\\"aqua/royal-style\\\",\\\"aqua/puffer-style\\\",\\\"aqua/angel-style\\\",\\\"aqua/butterfly-style\\\",\\\"aqua/neon-style\\\",\\\"aqua/lion-style\\\"]\\n    pattern_names = [\\\"Original colors\\\",\\\"Candy stripes\\\",\\\"Moon stripes\\\"]\\n    food_prices = [150,350,700]\\n    life_prices = [200,500,1000]\\n\\naction award_pearls(amount):\\n    progress.pearls = min(100000,progress.pearls+amount)\\n\\naction prepare_fish_upgrades(buddy):\\n    buddy.style = buddy.style ? true : false\\n    buddy.candy = buddy.candy ? true : false\\n    buddy.moon = buddy.moon ? true : false\\n    buddy.pattern = buddy.pattern==1 && buddy.candy ? 1 : buddy.pattern==2 && buddy.moon ? 2 : 0\\n    buddy.base_lifespan = buddy.base_lifespan ? buddy.base_lifespan : buddy.lifespan\\n    if !buddy.dead:\\n        buddy.lifespan = floor(buddy.base_lifespan*(1+progress.life_level*0.1))\\n\\naction build_fish_style:\\n    residents_dirty = true\\n    fish_style = []\\n    for f, index in fish:\\n        local buddy = progress.buddies[index]\\n        if buddy.style:\\n            for part in range(0,4):\\n                fish_style.push(\\\"x\\\":f.x,\\\"y\\\":f.y,\\\"z\\\":f.z,\\\"model\\\":part==0 ? \\\"aqua/style-tail\\\" : part==3 ? \\\"aqua/candy-stripes\\\" : \\\"aqua/style-fin\\\",\\\"owner\\\":index,\\\"part\\\":part,\\\"visible\\\":false,\\\"scale\\\":f.base_scale)\\n    call animate_fish_style\\n\\naction animate_fish_style:\\n    for f, index in fish:\\n        local buddy = progress.buddies[index]\\n        if !buddy.dead:\\n            f.model = buddy.style ? styled_species[buddy.kind] : species[buddy.kind]\\n    for piece in fish_style:\\n        local f = fish[piece.owner]\\n        local buddy = progress.buddies[piece.owner]\\n        piece.visible = buddy.style && !buddy.dead && (piece.part!=3 || buddy.pattern>0)\\n        local side = piece.part==1 ? -0.25 : piece.part==2 ? 0.25 : 0\\n        local back = piece.part==0 ? -0.55 : 0\\n        piece.x = f.x+(cos(f.angle)*back-sin(f.angle)*side)*f.scale\\n        piece.y = f.y+(sin(f.angle)*back+cos(f.angle)*side)*f.scale\\n        piece.z = f.z\\n        piece.scale = f.scale\\n        piece.angle = f.angle+(piece.part==0 ? sin(ticks*12+f.phase)*22 : piece.part==3 ? 0 : sin(ticks*10+f.phase)*18)\\n        if piece.part==3:\\n            piece.model = buddy.pattern==1 ? \\\"aqua/candy-stripes\\\" : \\\"aqua/moon-stripes\\\"\\n\\naction open_fish_upgrades:\\n    if selected_fish<0 || selected_fish>=fish.length || selected_critter>=0:\\n        notice = \\\"Tap a living fish to choose its upgrades.\\\"\\n        call update_labels\\n        stop when true\\n    if progress.buddies[selected_fish].dead:\\n        notice = \\\"Retrieve this friend with the net; dead fish cannot be upgraded.\\\"\\n        call update_labels\\n        stop when true\\n    profile_open = false\\n    keyboard_open = false\\n    menu_open = false\\n    shop = \\\"fish\\\"\\n    shop_index = 0\\n    shop_error = \\\"\\\"\\n    call update_labels\\n\\naction open_care_upgrades:\\n    profile_open = false\\n    keyboard_open = false\\n    menu_open = false\\n    shop = \\\"care\\\"\\n    shop_index = 0\\n    shop_error = \\\"\\\"\\n    call update_labels\\n\\naction buy_fish_upgrade(kind):\\n    if selected_fish<0 || selected_fish>=fish.length || selected_critter>=0 || kind<0 || kind>3 || floor(kind)!=kind:\\n        notice = \\\"Choose a living fish and an upgrade from its picker.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    local buddy = progress.buddies[selected_fish]\\n    if buddy.dead || (kind>0 && !buddy.style):\\n        notice = buddy.dead ? \\\"Dead fish cannot be upgraded.\\\" : \\\"Buy the Style Kit before choosing a color pattern.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    if kind==0 && buddy.style:\\n        notice = \\\"This fish already owns the Style Kit.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    local price = kind==0 ? 120 : kind==1 && !buddy.candy ? 80 : kind==2 && !buddy.moon ? 80 : 0\\n    if progress.pearls<price:\\n        notice = \\\"Save \\\"+price+\\\" pearls for this fish's upgrade.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    progress.pearls -= price\\n    if kind==0:\\n        buddy.style = true\\n    if kind==1:\\n        buddy.candy = true\\n        buddy.pattern = 1\\n    if kind==2:\\n        buddy.moon = true\\n        buddy.pattern = 2\\n    if kind==3:\\n        buddy.pattern = 0\\n    shop_index = kind\\n    save_revision += 1\\n    shop_error = \\\"\\\"\\n    notice = buddy.name+\\\" / \\\"+(kind==0 ? \\\"Rounded body and animated fins!\\\" : pattern_names[buddy.pattern])\\n    call build_fish_style\\n    call animate\\n    call update_labels\\n\\naction buy_care_upgrade(kind):\\n    if kind!=0 && kind!=1:\\n        notice = \\\"Choose food or longevity from the tank care picker.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    local level = kind==0 ? progress.food_level : progress.life_level\\n    if level>=3:\\n        notice = \\\"This tank care upgrade is already at level 3.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    local price = kind==0 ? food_prices[level] : life_prices[level]\\n    if progress.pearls<price:\\n        notice = \\\"Save \\\"+price+\\\" pearls for the next tank care level.\\\"\\n        shop_error = notice\\n        call update_labels\\n        stop when true\\n    progress.pearls -= price\\n    if kind==0:\\n        progress.food_level += 1\\n    if kind==1:\\n        progress.life_level += 1\\n        for buddy in progress.buddies:\\n            call prepare_fish_upgrades buddy\\n            buddy.care.lifespan = buddy.lifespan\\n        for critter in progress.critters:\\n            if !critter.dead:\\n                critter.lifespan = floor(critter.base_lifespan*(1+progress.life_level*0.1))\\n                critter.care.lifespan = critter.lifespan\\n    save_revision += 1\\n    shop_error = \\\"\\\"\\n    notice = kind==0 ? \\\"Next feeding lasts 10 seconds longer. Cooldown also grows by 10 seconds.\\\" : \\\"Living friends gain 10% base lifespan. No revival or hunger protection.\\\"\\n    call update_labels\\n\\naction upgrade_labels:\\n    ui.grid.title = shop==\\\"care\\\" ? \\\"Tank care upgrades\\\" : progress.buddies[selected_fish].name+\\\" / Upgrades\\\"\\n    ui.grid.footer = shop_error ? shop_error : \\\"PURCHASE OR SWITCH / TAP AWAY CLOSE\\\"\\n    if shop==\\\"fish\\\":\\n        local buddy = progress.buddies[selected_fish]\\n        ui.grid.items = [\\n            \\\"label\\\":\\\"Style Kit\\\",\\\"sub\\\":buddy.style ? \\\"Owned / Rounded body and moving fins\\\" : \\\"120 pearls / Rounded body and moving fins\\\",\\\"action\\\":\\\"buy_fish_upgrade\\\",\\\"args\\\":[0],\\\"disabled\\\":buddy.dead || buddy.style || progress.pearls<120,\\\"selected\\\":shop_index==0,\\n            \\\"label\\\":\\\"Candy stripes\\\",\\\"sub\\\":buddy.pattern==1 ? \\\"Active on this fish / Owned\\\" : buddy.candy ? \\\"Owned by this fish / Switch free\\\" : \\\"80 pearls for this fish / Requires Style Kit\\\",\\\"action\\\":\\\"buy_fish_upgrade\\\",\\\"args\\\":[1],\\\"disabled\\\":buddy.dead || !buddy.style || (!buddy.candy && progress.pearls<80),\\\"selected\\\":shop_index==1,\\n            \\\"label\\\":\\\"Moon stripes\\\",\\\"sub\\\":buddy.pattern==2 ? \\\"Active on this fish / Owned\\\" : buddy.moon ? \\\"Owned by this fish / Switch free\\\" : \\\"80 pearls for this fish / Requires Style Kit\\\",\\\"action\\\":\\\"buy_fish_upgrade\\\",\\\"args\\\":[2],\\\"disabled\\\":buddy.dead || !buddy.style || (!buddy.moon && progress.pearls<80),\\\"selected\\\":shop_index==2,\\n            \\\"label\\\":\\\"Original colors\\\",\\\"sub\\\":buddy.style && buddy.pattern==0 ? \\\"Active on this fish / Free\\\" : \\\"Free / Keep your Style Kit\\\",\\\"action\\\":\\\"buy_fish_upgrade\\\",\\\"args\\\":[3],\\\"disabled\\\":buddy.dead || !buddy.style,\\\"selected\\\":shop_index==3\\n        ]\\n    if shop==\\\"care\\\":\\n        ui.grid.items = [\\n            \\\"label\\\":\\\"Long-lasting food\\\",\\\"sub\\\":progress.food_level>=3 ? \\\"Level 3 / Maximum 60-second shower\\\" : food_prices[progress.food_level]+\\\" pearls / Next shower \\\"+(40+progress.food_level*10)+\\\"s\\\",\\\"action\\\":\\\"buy_care_upgrade\\\",\\\"args\\\":[0],\\\"disabled\\\":progress.food_level>=3 || progress.pearls<food_prices[progress.food_level],\\\"selected\\\":shop_index==0,\\n            \\\"label\\\":\\\"Longevity\\\",\\\"sub\\\":progress.life_level>=3 ? \\\"Level 3 / Maximum +30% lifespan\\\" : life_prices[progress.life_level]+\\\" pearls / Next +\\\"+((progress.life_level+1)*10)+\\\"% base lifespan\\\",\\\"action\\\":\\\"buy_care_upgrade\\\",\\\"args\\\":[1],\\\"disabled\\\":progress.life_level>=3 || progress.pearls<life_prices[progress.life_level],\\\"selected\\\":shop_index==1\\n        ]\\n\",\"path\":\"upgrades.rune\"}]",
+              "show_heading": "false",
+              "preview": "/assets/games/glowtide-aquarium/index.html",
+              "game": "true"
+            },
+            "body": {
+              "Element": {
+                "tag": "section",
+                "classes": [
+                  "card",
+                  "web-example"
+                ],
+                "id": null,
+                "attrs": {
+                  "data-active-tab": "game",
+                  "data-tool": "{tool ?? false}",
+                  "data-game": "{game ?? false}",
+                  "data-key": "{(game ?? false) ? preview : ''}",
+                  "data-load-state": "loading"
+                },
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "Conditional": {
+                      "condition": "show_heading ?? true",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "section-heading"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "span",
+                                  "classes": [
+                                    "tag",
+                                    "tag-practical"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.live_preview%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "h2",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{title}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "%i18n.Examples.web_hint%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Conditional": {
+                      "condition": "game ?? false",
+                      "body": [
+                        {
+                          "Element": {
+                            "tag": "div",
+                            "classes": [
+                              "example-tabs"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "aria-label": "{title}",
+                              "role": "tablist"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "data-example-tab": "game",
+                                    "type": "button",
+                                    "role": "tab",
+                                    "aria-selected": "true"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.game_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "button",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {
+                                    "tabindex": "-1",
+                                    "data-example-tab": "source",
+                                    "role": "tab",
+                                    "type": "button",
+                                    "aria-selected": "false"
+                                  },
+                                  "events": {},
+                                  "text": "%i18n.Examples.source_tab%",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-game-panel"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "aria-busy": "{game ?? false}"
+                      },
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "div",
+                                  "classes": [
+                                    "game-loader"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "game-loader-card"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "strong",
+                                              "classes": [],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": "{title}",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "p",
+                                              "classes": [
+                                                "game-load-status"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "data-failed": "%i18n.Examples.loading_failed%",
+                                                "data-loading": "%i18n.Examples.loading_game%",
+                                                "role": "status",
+                                                "data-slow": "%i18n.Examples.loading_slow%",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.loading_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "progress",
+                                              "classes": [
+                                                "game-load-progress"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "button",
+                                              "classes": [
+                                                "game-load-retry"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "button",
+                                                "hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.retry_game%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "iframe",
+                                  "classes": [
+                                    "example-preview"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "title": "{title}",
+                                    "src": "{preview}",
+                                    "allow": "fullscreen; autoplay",
+                                    "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                    "tabindex": "-1",
+                                    "aria-hidden": "true",
+                                    "inert": "true",
+                                    "allowfullscreen": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(game ?? false)",
+                            "body": [
+                              {
+                                "Conditional": {
+                                  "condition": "tool ?? false",
+                                  "body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "src": "{preview}",
+                                          "sandbox": "allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "title": "{title}",
+                                          "allow": "fullscreen; autoplay; clipboard-write",
+                                          "allowfullscreen": "true"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ],
+                                  "else_body": [
+                                    {
+                                      "Element": {
+                                        "tag": "iframe",
+                                        "classes": [
+                                          "example-preview"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "allow": "fullscreen; autoplay",
+                                          "title": "{title}",
+                                          "allowfullscreen": "true",
+                                          "sandbox": "allow-scripts allow-downloads allow-modals allow-pointer-lock allow-orientation-lock",
+                                          "src": "{preview}"
+                                        },
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "example-source-panel"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Conditional": {
+                            "condition": "game ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "p",
+                                  "classes": [],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "a",
+                                        "classes": [
+                                          "content-link"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "href": "/assets/games/license.txt"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.game_license%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "tool ?? false",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "a",
+                                              "classes": [
+                                                "content-link"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "href": "/assets/tools/license.txt"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Examples.tool_license%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "type": "search",
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "role": "status",
+                                                "aria-live": "polite"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%",
+                                                            "data-failed": "%i18n.Examples.copy_failed%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Conditional": {
+                            "condition": "!(tool ?? false)",
+                            "body": [
+                              {
+                                "Element": {
+                                  "tag": "details",
+                                  "classes": [
+                                    "example-source"
+                                  ],
+                                  "id": null,
+                                  "attrs": {
+                                    "open": "true"
+                                  },
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "summary",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.source_label%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "source-tools"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "input",
+                                              "classes": [
+                                                "source-filter"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-label": "%i18n.Examples.filter_files%",
+                                                "type": "search",
+                                                "placeholder": "%i18n.Examples.filter_files%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "span",
+                                              "classes": [
+                                                "source-count"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "aria-live": "polite",
+                                                "role": "status"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "source-empty"
+                                        ],
+                                        "id": null,
+                                        "attrs": {
+                                          "hidden": "true"
+                                        },
+                                        "events": {},
+                                        "text": "%i18n.Examples.no_files%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Loop": {
+                                        "item_name": "file",
+                                        "index_name": null,
+                                        "collection": "files",
+                                        "body": [
+                                          {
+                                            "Element": {
+                                              "tag": "details",
+                                              "classes": [
+                                                "source-file"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "summary",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": "{file.path}",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "source-actions"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-copy"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "data-failed": "%i18n.Examples.copy_failed%",
+                                                            "type": "button",
+                                                            "data-copied": "%i18n.Examples.copied%"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.copy_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "button",
+                                                          "classes": [
+                                                            "source-download"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "type": "button"
+                                                          },
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.download_source%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "ComponentScope": {
+                                                    "props": {
+                                                      "code": "{file.code}"
+                                                    },
+                                                    "body": {
+                                                      "Element": {
+                                                        "tag": "pre",
+                                                        "classes": [
+                                                          "example-code"
+                                                        ],
+                                                        "id": null,
+                                                        "attrs": {
+                                                          "tabindex": "0"
+                                                        },
+                                                        "events": {},
+                                                        "text": null,
+                                                        "for_each": null,
+                                                        "children": [
+                                                          {
+                                                            "Element": {
+                                                              "tag": "code",
+                                                              "classes": [
+                                                                "code-block",
+                                                                "language-rune"
+                                                              ],
+                                                              "id": null,
+                                                              "attrs": {},
+                                                              "events": {},
+                                                              "text": "{code}",
+                                                              "for_each": null,
+                                                              "children": []
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h2",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.care_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.care%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.controls%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.save%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.language%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "details",
+            "classes": [
+              "card",
+              "showcase-notes"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "summary",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.source_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.GlowtideAquarium.source_text%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune examples/games/idle_aquarium/idle_aquarium.rune"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "vectrune test examples/games/idle_aquarium --type logic"
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "div",
+                      "classes": [
+                        "command-block"
+                      ],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "button",
+                            "classes": [
+                              "command-copy"
+                            ],
+                            "id": null,
+                            "attrs": {
+                              "type": "button",
+                              "data-failed": "%i18n.Quickstart.command_failed%",
+                              "data-copied": "%i18n.Quickstart.command_copied%"
+                            },
+                            "events": {},
+                            "text": "%i18n.Quickstart.command_copy%",
+                            "for_each": null,
+                            "children": []
+                          }
+                        },
+                        {
+                          "Element": {
+                            "tag": "pre",
+                            "classes": [],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "code",
+                                  "classes": [
+                                    "code-block",
+                                    "language-shell"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": "{code}",
+                                  "for_each": null,
+                                  "children": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

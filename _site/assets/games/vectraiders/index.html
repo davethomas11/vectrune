@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VectRaiders</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="VectRaiders">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="VectRaiders">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <style>
+:root {
+  --neon_green: #00ff88;
+  --text_muted: #8892b0;
+  --arena_bg: #04060d;
+  --card_bg: #0d1124;
+  --grid_border: #233554;
+  --neon_yellow: #ffd000;
+  --cabinet_bg: #0a0d1a;
+  --neon_pink: #ff2a85;
+  --btn_bg: #1a233a;
+  --neon_cyan: #00e5ff;
+}
+.arena-viewport {
+  width: 100%;
+  aspect-ratio: 480 / 460;
+  overflow: hidden;
+  container-type: inline-size;
+  display: block;
+  margin: 0 auto;
+  position: relative;
+  height: auto;
+}
+.particle {
+  pointer-events: none;
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+  border-radius: 50%;
+  z-index: 15;
+}
+.start-btn {
+  transition: all 0.1s ease;
+  font-weight: bold;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  position: relative;
+  touch-action: manipulation;
+  padding: 0.85rem 2.25rem;
+  letter-spacing: 2px;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--neon_green) 60%, transparent);
+  border: none;
+  color: var(--arena_bg);
+  background: var(--neon_green);
+  font-size: 1.15rem;
+}
+.start-btn:active {
+  transform: scale(0.97);
+}
+.start-btn:hover {
+  background: #33ffa3;
+  box-shadow: 0 0 30px color-mix(in srgb, var(--neon_green) 90%, transparent);
+  transform: scale(1.05);
+}
+.alien.type-1 {
+  background: var(--neon_pink);
+  color: #ffffff;
+  box-shadow: 0 0 10px var(--neon_pink);
+}
+body {
+  background: var(--cabinet_bg);
+  margin: 0;
+  padding: 8px;
+  box-sizing: border-box;
+}
+.player {
+  background: var(--neon_green);
+  position: absolute;
+  pointer-events: none;
+  bottom: 3.478261%;
+  width: 7.5%;
+  height: 4.347826%;
+  border-radius: 4px 4px 1px 1px;
+  box-shadow: 0 0 15px var(--neon_green);
+  transition: left 0.04s ease-out;
+}
+.ctrl-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.1s ease;
+  touch-action: manipulation;
+  user-select: none;
+  font-weight: bold;
+  pointer-events: auto;
+  color: var(--neon_green);
+  flex: 1;
+  border: 2px solid var(--grid_border);
+  padding: 0.75rem 0.5rem;
+  font-size: 1.05rem;
+  min-height: 54px;
+  border-radius: 8px;
+  background: var(--btn_bg);
+}
+.ctrl-btn.fire-btn {
+  box-shadow: 0 0 15px color-mix(in srgb, var(--neon_pink) 40%, transparent);
+  background: var(--neon_pink);
+  font-size: 1.2rem;
+  color: #ffffff;
+  border-color: var(--neon_pink);
+  flex: 1.4;
+}
+.ctrl-btn.fire-btn:active {
+  background: #ff1a75;
+  transform: scale(0.95);
+}
+.ctrl-btn.fire-btn:hover {
+  box-shadow: 0 0 25px color-mix(in srgb, var(--neon_pink) 70%, transparent);
+  background: #ff4d99;
+}
+.ctrl-btn:active {
+  color: var(--arena_bg);
+  transform: scale(0.95);
+  background: var(--neon_green);
+}
+.ctrl-btn:hover {
+  border-color: var(--neon_green);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--neon_green) 30%, transparent);
+}
+.controls-hint {
+  font-size: 0.8rem;
+  color: #64748b;
+  letter-spacing: 1px;
+  margin-top: 0.75rem;
+  text-align: center;
+}
+.overlay {
+  pointer-events: auto;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--arena_bg) 88%, transparent);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+.alien.type-2 {
+  background: var(--neon_cyan);
+  color: var(--arena_bg);
+  box-shadow: 0 0 10px var(--neon_cyan);
+}
+.bullet {
+  box-shadow: 0 0 8px var(--neon_cyan), 0 0 14px #ffffff;
+  background: #ffffff;
+  pointer-events: none;
+  position: absolute;
+  width: 0.833333%;
+  height: 2.608696%;
+  border-radius: 2px;
+}
+.stat-label {
+  color: var(--text_muted);
+}
+.cabinet-title {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.75rem;
+  font-weight: 900;
+  text-shadow: 0 0 10px var(--neon_green), 0 0 20px var(--neon_green);
+  color: var(--neon_green);
+  letter-spacing: 4px;
+}
+.alien.type-3 {
+  background: var(--neon_yellow);
+  box-shadow: 0 0 10px var(--neon_yellow);
+  color: var(--arena_bg);
+}
+.player-canon {
+  background: #ffffff;
+  position: absolute;
+  border-radius: 2px;
+  left: 41.666667%;
+  top: -30%;
+  width: 16.666667%;
+  height: 40%;
+}
+.alien {
+  transition: top 100ms linear, left 40ms linear;
+  font-size: clamp(6px, 2.916667cqw, 14px);
+  width: 5.833333%;
+  height: 4.782609%;
+  position: absolute;
+  pointer-events: none;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+.cabinet-header {
+  border-bottom: 2px solid color-mix(in srgb, var(--neon_green) 30%, transparent);
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.75rem;
+  text-align: center;
+}
+.arcade-controls {
+  position: relative;
+  gap: 0.75rem;
+  justify-content: space-between;
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 100%;
+  z-index: 100;
+  display: flex;
+  margin-top: 1.1rem;
+}
+.overlay-title {
+  margin-bottom: 1rem;
+  padding: 0 1rem;
+  font-size: 1.6rem;
+  font-weight: 900;
+  text-align: center;
+  text-shadow: 0 0 15px var(--neon_yellow);
+  color: var(--neon_yellow);
+  letter-spacing: 3px;
+}
+.alien-bullet {
+  box-shadow: 0 0 8px var(--neon_pink);
+  background: var(--neon_pink);
+  border-radius: 2px;
+  pointer-events: none;
+  position: absolute;
+  width: 0.833333%;
+  height: 2.173913%;
+}
+.arcade-cabinet {
+  box-shadow: 0 0 35px color-mix(in srgb, var(--neon_green) 25%, transparent), inset 0 0 20px rgba(0, 0, 0, 0.8);
+  color: #ffffff;
+  background: var(--card_bg);
+  font-family: "Courier New", monospace, sans-serif;
+  padding: 0.75rem;
+  user-select: none;
+  width: 100%;
+  max-width: min(540px, calc((100svh - 272px) * 480 / 460 + 32px));
+  border-radius: 16px;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  margin: 0 auto;
+  border: 3px solid var(--neon_green);
+}
+.rune-embedded-game .arcade-cabinet {
+  max-width: 540px;
+}
+.projectiles {
+  position: absolute;
+  inset: 0;
+}
+.arena-grid {
+  pointer-events: none;
+  position: absolute;
+  background-size: 5% 5.217391%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: linear-gradient(color-mix(in srgb, var(--neon_green) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--neon_green) 4%, transparent) 1px, transparent 1px);
+}
+.stats-bar {
+  font-size: 0.95rem;
+  font-weight: bold;
+  justify-content: space-between;
+  letter-spacing: 2px;
+  color: var(--neon_cyan);
+  display: flex;
+}
+.game-arena {
+  background: var(--arena_bg);
+  border: 2px solid var(--grid_border);
+  box-sizing: border-box;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 8px;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9);
+}
+@media (max-width: 520px) {
+.ctrl-btn.fire-btn {
+  font-size: 1.15rem;
+  flex: 1.3;
+}
+.arcade-cabinet {
+  border-width: 2px;
+  padding: 0.5rem;
+  border-radius: 12px;
+  margin: 0 auto;
+}
+.arcade-controls {
+  margin-top: 0.6rem;
+  z-index: 100;
+  gap: 0.4rem;
+  position: relative;
+}
+.controls-hint {
+  font-size: 0.7rem;
+}
+.stats-bar {
+  letter-spacing: 1px;
+  font-size: 0.8rem;
+}
+.cabinet-title {
+  letter-spacing: 2px;
+  font-size: 1.35rem;
+}
+.ctrl-btn {
+  padding: 0.75rem 0.25rem;
+  min-height: 54px;
+  font-size: 1rem;
+}
+}
+@media (max-height: 480px) {
+.ctrl-btn.fire-btn {
+  font-size: 0.75rem;
+}
+.cabinet-header {
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+.stats-bar {
+  letter-spacing: 0;
+  font-size: 0.65rem;
+}
+.arcade-cabinet {
+  max-width: min(420px, calc((100svh - 175px) * 480 / 460 + 24px));
+  padding: 0.5rem;
+}
+.arcade-controls {
+  margin-top: 0.5rem;
+  gap: 0.25rem;
+}
+.ctrl-btn {
+  padding: 0.5rem 0.1rem;
+  font-size: 0.7rem;
+  min-height: 44px;
+}
+.controls-hint {
+  display: none;
+}
+.cabinet-title {
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+}
+</style>
+<link rel="icon" type="image/png" href="../../rune-logo-small.png">
+<link rel="license" href="../license.txt">
+<link rel="stylesheet" href="../../game-controls.css?v=2"></head>
+<body>
+    <div id="app"><main class="arcade-cabinet"><header class="cabinet-header"><h1 class="cabinet-title">VECTRAIDERS</h1><div class="stats-bar"><span>SCORE: 0.0</span><span>LIVES: 3.0</span><span>ALIENS: 18.0</span></div></header><div class="arena-viewport"><div class="game-arena"><div class="arena-grid"></div><!-- Player Cannon --><div class="player" style="left: calc(220 * 100% / 480);"><div class="player-canon"></div></div><!-- Keep growing and shrinking laser lists separate from the fleet. --><div class="projectiles"></div><!-- Invader Grid --><!-- Explosions & Particles --><!-- Game State Overlay --><div class="overlay"><h2 class="overlay-title">VECTRAIDERS</h2><button class="start-btn" data-on-click="start" data-on-pointerdown="start">PLAY NOW</button></div></div></div><!-- Arcade Controls for Touch and Mouse --><div class="arcade-controls"><button class="ctrl-btn" data-on-pointerup="stopMove" data-on-click="moveLeft" data-on-pointerleave="stopMove" data-on-pointerdown="startLeft">◀ LEFT</button><button class="ctrl-btn fire-btn" data-on-click="fire" data-on-pointerdown="fire">⚡ FIRE</button><button class="ctrl-btn" data-on-pointerup="stopMove" data-on-pointerleave="stopMove" data-on-click="moveRight" data-on-pointerdown="startRight">RIGHT ▶</button></div><p class="controls-hint">KEYBOARD: [A / ◀] LEFT  •  [D / ▶] RIGHT  •  [SPACE] FIRE</p></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":["arcade-cabinet"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"header","classes":["cabinet-header"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":["cabinet-title"],"id":null,"attrs":{},"events":{},"text":"VECTRAIDERS","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["stats-bar"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"SCORE: {score}","for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"LIVES: {lives}","for_each":null,"children":[]}},{"Element":{"tag":"span","classes":[],"id":null,"attrs":{},"events":{},"text":"ALIENS: {alien_count}","for_each":null,"children":[]}}]}}]}},{"Element":{"tag":"div","classes":["arena-viewport"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["game-arena"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["arena-grid"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[]}},{"Comment":"Player Cannon"},{"Element":{"tag":"div","classes":["player"],"id":null,"attrs":{"style":"left: calc({player.x} * 100% / 480);"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["player-canon"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[]}}]}},{"Comment":"Keep growing and shrinking laser lists separate from the fleet."},{"Element":{"tag":"div","classes":["projectiles"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"div","classes":["bullet"],"id":null,"attrs":{"style":"left: calc({bullet.x} * 100% / 480); top: calc({bullet.y} * 100% / 460);"},"events":{},"text":null,"for_each":{"item_name":"bullet","index_name":null,"collection":"bullets"},"children":[]}},{"Element":{"tag":"div","classes":["alien-bullet"],"id":null,"attrs":{"style":"left: calc({ab.x} * 100% / 480); top: calc({ab.y} * 100% / 460);"},"events":{},"text":null,"for_each":{"item_name":"ab","index_name":null,"collection":"alien_bullets"},"children":[]}}]}},{"Comment":"Invader Grid"},{"Element":{"tag":"div","classes":["alien","type-{alien.type}"],"id":null,"attrs":{"style":"left: calc({alien.x} * 100% / 480); top: calc({alien.y} * 100% / 460); display: {alien.alive ? 'flex' : 'none'};"},"events":{},"text":null,"for_each":{"item_name":"alien","index_name":null,"collection":"aliens"},"children":[{"Text":"👾"}]}},{"Comment":"Explosions & Particles"},{"Element":{"tag":"div","classes":["particle"],"id":null,"attrs":{"style":"left: calc({p.x} * 100% / 480); top: calc({p.y} * 100% / 460); opacity: calc({p.life} / {p.max_life}); width: {p.size}px; height: {p.size}px; background: {p.color};"},"events":{},"text":null,"for_each":{"item_name":"p","index_name":null,"collection":"particles"},"children":[]}},{"Comment":"Game State Overlay"},{"Conditional":{"condition":"status != \"playing\"","body":[{"Element":{"tag":"div","classes":["overlay"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":["overlay-title"],"id":null,"attrs":{},"events":{},"text":"{game_message}","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["start-btn"],"id":null,"attrs":{},"events":{"click":"start","pointerdown":"start"},"text":"PLAY NOW","for_each":null,"children":[]}}]}}]}}]}}]}},{"Comment":"Arcade Controls for Touch and Mouse"},{"Element":{"tag":"div","classes":["arcade-controls"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["ctrl-btn"],"id":null,"attrs":{},"events":{"pointerup":"stopMove","click":"moveLeft","pointerleave":"stopMove","pointerdown":"startLeft"},"text":"◀ LEFT","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["ctrl-btn","fire-btn"],"id":null,"attrs":{},"events":{"click":"fire","pointerdown":"fire"},"text":"⚡ FIRE","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["ctrl-btn"],"id":null,"attrs":{},"events":{"pointerup":"stopMove","pointerleave":"stopMove","click":"moveRight","pointerdown":"startRight"},"text":"RIGHT ▶","for_each":null,"children":[]}}]}},{"Element":{"tag":"p","classes":["controls-hint"],"id":null,"attrs":{},"events":{},"text":"KEYBOARD: [A / ◀] LEFT  •  [D / ▶] RIGHT  •  [SPACE] FIRE","for_each":null,"children":[]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"startLeft":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"move_dir = -1"},{"Statement":"player.x = clamp(player.x - 18, 10, 434)"}]},"stopMove":{"params":[],"steps":[{"Statement":"move_dir = 0"}]},"tick":{"params":[],"steps":[{"Statement":"particles.step()"},{"Statement":"stop when status != \"playing\""},{"Statement":"# Smooth continuous movement when on-screen buttons are pressed"},{"Conditional":{"condition":"move_dir < 0","steps":[{"Statement":"player.x = clamp(player.x - 12, 10, 434)"}]}},{"Conditional":{"condition":"move_dir > 0","steps":[{"Statement":"player.x = clamp(player.x + 12, 10, 434)"}]}},{"Statement":"# 1. Update player bullets"},{"ForLoop":{"item_name":"b","index_name":null,"collection":"bullets","steps":[{"Statement":"b.y -= 12"}]}},{"Statement":"bullets = bullets.filter it.y > 0 and it.alive"},{"Statement":"# 2. Update alien bullets"},{"ForLoop":{"item_name":"ab","index_name":null,"collection":"alien_bullets","steps":[{"Statement":"ab.y += 7"}]}},{"Statement":"alien_bullets = alien_bullets.filter it.y < 460 and it.alive"},{"Statement":"# 3. Check alien bullet collision with player"},{"ForLoop":{"item_name":"ab","index_name":null,"collection":"alien_bullets","steps":[{"Conditional":{"condition":"collide(ab, player, 20, 16)","steps":[{"Statement":"ab.alive = false"},{"Statement":"lives -= 1"},{"Statement":"sound \"hit\""},{"Statement":"particles.burst(player.x + 16, player.y + 10, 14, \"#00e5ff\", 8)"},{"Conditional":{"condition":"lives <= 0","steps":[{"Statement":"sound \"gameover\""},{"Statement":"music.stop"},{"Statement":"status = \"game_over\""},{"Statement":"game_message = \"GAME OVER\""},{"Statement":"stop"}]}}]}}]}},{"Statement":"# 4. Move aliens and detect boundary reversal"},{"Statement":"change_dir = false"},{"ForLoop":{"item_name":"a","index_name":null,"collection":"aliens","steps":[{"Conditional":{"condition":"a.alive","steps":[{"Statement":"a.x += alien_dir * alien_speed"},{"Conditional":{"condition":"a.x > 430 or a.x < 20","steps":[{"Statement":"change_dir = true"}]}},{"Conditional":{"condition":"a.y > 400","steps":[{"Statement":"sound \"gameover\""},{"Statement":"music.stop"},{"Statement":"status = \"game_over\""},{"Statement":"game_message = \"GRID BREACHED! GAME OVER\""},{"Statement":"stop"}]}}]}}]}},{"Conditional":{"condition":"change_dir","steps":[{"Statement":"alien_dir = -alien_dir"},{"Statement":"sound \"step\""},{"ForLoop":{"item_name":"a","index_name":null,"collection":"aliens","steps":[{"Statement":"a.y += 16"}]}}]}},{"Statement":"# 5. Check player bullet collisions with aliens"},{"ForLoop":{"item_name":"b","index_name":null,"collection":"bullets","steps":[{"ForLoop":{"item_name":"a","index_name":null,"collection":"aliens","steps":[{"Conditional":{"condition":"a.alive and b.alive","steps":[{"Conditional":{"condition":"collide(b, a, 22, 18)","steps":[{"Statement":"a.alive = false"},{"Statement":"b.alive = false"},{"Statement":"score += 20"},{"Statement":"alien_count -= 1"},{"Statement":"sound \"explosion\""},{"Statement":"particles.burst(a.x + 12, a.y + 10, 10, \"#ff2a85\", 7)"}]}}]}}]}}]}},{"Statement":"# 6. Occasional alien return fire"},{"Conditional":{"condition":"random(1, 22) == 1","steps":[{"ForLoop":{"item_name":"a","index_name":null,"collection":"aliens","steps":[{"Conditional":{"condition":"a.alive and random(1, 5) == 1","steps":[{"Statement":"alien_bullets.push({ \"x\": a.x + 12, \"y\": a.y + 16, \"alive\": true })"},{"Statement":"stop"}]}}]}}]}},{"Statement":"# 7. Check victory condition"},{"Conditional":{"condition":"alien_count <= 0","steps":[{"Statement":"sound \"victory\""},{"Statement":"music.stop"},{"Statement":"status = \"victory\""},{"Statement":"game_message = \"VECTOR GRID SAVED! YOU WIN!\""},{"Statement":"stop"}]}}]},"fire":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"stop when bullets.length >= 3"},{"Statement":"bullets.push({ \"x\": player.x + 16, \"y\": 405, \"alive\": true })"},{"Statement":"sound \"laser\""}]},"moveLeft":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"player.x = clamp(player.x - 20, 10, 434)"}]},"startRight":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"move_dir = 1"},{"Statement":"player.x = clamp(player.x + 18, 10, 434)"}]},"moveRight":{"params":[],"steps":[{"Statement":"stop when status != \"playing\""},{"Statement":"player.x = clamp(player.x + 20, 10, 434)"}]},"start":{"params":[],"steps":[{"Statement":"score = 0"},{"Statement":"lives = 3"},{"Statement":"alien_count = 18"},{"Statement":"alien_dir = 1"},{"Statement":"move_dir = 0"},{"Statement":"player.x = 220"},{"Statement":"bullets = []"},{"Statement":"alien_bullets = []"},{"Statement":"particles = []"},{"Statement":"restore aliens"},{"Statement":"status = \"playing\""},{"Statement":"game_message = \"\""},{"Statement":"music.play \"vectraiders\""}]}},
+  compiledActions: {"moveLeft":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.player.x=R.f.clamp(((S.player?.x)-(20)),10,434);
+R.v();},
+"moveRight":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.player.x=R.f.clamp(((S.player?.x)+(20)),10,434);
+R.v();},
+"startLeft":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.move_dir=(-(1));
+S.player.x=R.f.clamp(((S.player?.x)-(18)),10,434);
+R.v();},
+"startRight":function(S,L,R){if((!R.eq(S.status,"playing")))return;
+S.move_dir=1;
+S.player.x=R.f.clamp(((S.player?.x)+(18)),10,434);
+R.v();},
+"stopMove":function(S,L,R){S.move_dir=0;
+R.v();}},
+  i18nData: {},
+  stateJson: {"alien_bullets":[],"alien_count":18,"alien_dir":1,"alien_speed":3,"aliens":[{"alive":true,"start_x":50,"start_y":40,"type":1,"x":50,"y":40},{"alive":true,"start_x":115,"start_y":40,"type":1,"x":115,"y":40},{"alive":true,"start_x":180,"start_y":40,"type":1,"x":180,"y":40},{"alive":true,"start_x":245,"start_y":40,"type":1,"x":245,"y":40},{"alive":true,"start_x":310,"start_y":40,"type":1,"x":310,"y":40},{"alive":true,"start_x":375,"start_y":40,"type":1,"x":375,"y":40},{"alive":true,"start_x":50,"start_y":80,"type":2,"x":50,"y":80},{"alive":true,"start_x":115,"start_y":80,"type":2,"x":115,"y":80},{"alive":true,"start_x":180,"start_y":80,"type":2,"x":180,"y":80},{"alive":true,"start_x":245,"start_y":80,"type":2,"x":245,"y":80},{"alive":true,"start_x":310,"start_y":80,"type":2,"x":310,"y":80},{"alive":true,"start_x":375,"start_y":80,"type":2,"x":375,"y":80},{"alive":true,"start_x":50,"start_y":120,"type":3,"x":50,"y":120},{"alive":true,"start_x":115,"start_y":120,"type":3,"x":115,"y":120},{"alive":true,"start_x":180,"start_y":120,"type":3,"x":180,"y":120},{"alive":true,"start_x":245,"start_y":120,"type":3,"x":245,"y":120},{"alive":true,"start_x":310,"start_y":120,"type":3,"x":310,"y":120},{"alive":true,"start_x":375,"start_y":120,"type":3,"x":375,"y":120}],"bullets":[],"game_message":"VECTRAIDERS","lives":3,"move_dir":0,"particles":[],"player":{"x":220,"y":420},"score":0,"status":"ready"},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: 'tick 40ms',
+  keys: {"KeyA":"moveLeft","KeyD":"moveRight","Space":"fire","ArrowRight":"moveRight","ArrowLeft":"moveLeft"},
+  navigator: null,
+  emitters: {"particles":{"friction":0.92,"life":14,"size":[3,5]}},
+  seo: null,
+  optimizer: null,
+  sounds: {"victory":{"wave":"triangle","freq_start":null,"freq_end":null,"duration":0.6,"volume":0.3,"curve":"exponential","filter":null,"notes":[],"sequence":[[523.2511306011972,0.12],[659.2551138257398,0.12],[783.9908719634985,0.12],[1046.5022612023945,0.24]]},"hit":{"wave":"square","freq_start":180.0,"freq_end":40.0,"duration":0.09,"volume":0.35,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"explosion":{"wave":"noise","freq_start":null,"freq_end":null,"duration":0.35,"volume":0.45,"curve":"exponential","filter":{"filter_type":"lowpass","start_freq":800.0,"end_freq":60.0},"notes":[],"sequence":[]},"laser":{"wave":"sawtooth","freq_start":880.0,"freq_end":110.0,"duration":0.12,"volume":0.25,"curve":"exponential","filter":null,"notes":[],"sequence":[]},"gameover":{"wave":"sawtooth","freq_start":null,"freq_end":null,"duration":0.6,"volume":0.3,"curve":"exponential","filter":null,"notes":[],"sequence":[[329.6275569128699,0.15],[293.6647679174076,0.15],[261.6255653005986,0.25],[195.99771799087463,0.45]]},"step":{"wave":"square","freq_start":null,"freq_end":null,"duration":0.08,"volume":0.2,"curve":"exponential","filter":null,"notes":[110.0,98.0,87.0,82.0],"sequence":[]}},
+  music: {"vectraiders":{"music_type":"8bit","tempo":144.0,"time_signature":null,"bars":null,"loop_track":true,"volume":0.18,"lead":"E4:8 D#4:8 E4:8 B3:8 D4:8 C4:8 A3:4 | E4:8 D#4:8 E4:8 B3:8 D4:8 C4:8 A3:4 | C4:8 D4:8 E4:8 G4:8 A4:4 G4:4 | E4:8 D4:8 C4:8 B3:8 A3:2","bass":"A2:4 E2:4 A2:4 E2:4 | A2:4 E2:4 A2:4 E2:4 | C3:4 G2:4 C3:4 G2:4 | F2:4 C2:4 E2:4 G#2:4","drums":"kick:4 snare:4 kick:4 snare:4 | kick:4 snare:4 kick:4 snare:4 | kick:8 hihat:8 snare:4 kick:8 hihat:8 snare:4 | kick:4 snare:4 kick:4 snare:4","tracks":{}}},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>

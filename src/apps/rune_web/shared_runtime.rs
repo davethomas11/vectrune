@@ -14,6 +14,26 @@ use sha2::{Digest, Sha256};
 
 use super::html_escape;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn publish_module(directory: &Path, url_prefix: &str, source: &str) -> Result<String> {
+    validate_url_prefix(url_prefix)?;
+    let digest = format!("{:x}", Sha256::digest(source.as_bytes()));
+    let filename = format!("vectormetal.{digest}.js");
+    write_asset(&directory.join(&filename), source.as_bytes())?;
+    Ok(format!("{}/{filename}", url_prefix.trim_end_matches('/')))
+}
+
+fn validate_url_prefix(url_prefix: &str) -> Result<()> {
+    ensure!(
+        !url_prefix.is_empty()
+            && !url_prefix.starts_with("//")
+            && !url_prefix.contains(['\\', ':', '?', '#'])
+            && !url_prefix.chars().any(|c| c.is_control() || c.is_whitespace()),
+        "--runtime-url requires a root-relative or page-relative URL directory"
+    );
+    Ok(())
+}
+
 pub(crate) struct RuntimeBundle {
     name: &'static str,
     pub(crate) source: &'static str,
@@ -59,15 +79,7 @@ impl SharedRuntime {
         _directory: &Path,
         url_prefix: &str,
     ) -> Result<Self> {
-        ensure!(
-            !url_prefix.is_empty()
-                && !url_prefix.starts_with("//")
-                && !url_prefix.contains(['\\', ':', '?', '#'])
-                && !url_prefix
-                    .chars()
-                    .any(|c| c.is_control() || c.is_whitespace()),
-            "--runtime-url requires a root-relative or page-relative URL directory"
-        );
+        validate_url_prefix(url_prefix)?;
         #[cfg(not(target_arch = "wasm32"))]
         let (bytes, digest) = {
             let bytes = bundle.source.as_bytes();
@@ -94,52 +106,49 @@ impl SharedRuntime {
 
     pub(super) fn export(self) -> Result<String> {
         #[cfg(not(target_arch = "wasm32"))]
-        self.write_asset()
+        write_asset(&self.path, self.bytes)
             .with_context(|| format!("Cannot export browser runtime to {}", self.path.display()))?;
         Ok(self.url)
     }
+}
 
-    #[cfg(not(target_arch = "wasm32"))]
-    fn write_asset(&self) -> Result<()> {
-        let bytes = self.bytes;
-        match fs::read(&self.path) {
-            Ok(existing) => {
-                ensure!(
-                    existing == bytes,
-                    "Existing runtime asset has different contents"
-                );
-                return Ok(());
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
+#[cfg(not(target_arch = "wasm32"))]
+fn write_asset(path: &Path, bytes: &[u8]) -> Result<()> {
+    match fs::read(path) {
+        Ok(existing) => {
+            ensure!(
+                existing == bytes,
+                "Existing runtime asset has different contents"
+            );
+            return Ok(());
         }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
 
-        let directory = self
-            .path
-            .parent()
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        fs::create_dir_all(directory)?;
-        #[cfg(unix)]
-        let mut file = {
-            use std::os::unix::fs::PermissionsExt;
-            tempfile::Builder::new()
-                .permissions(fs::Permissions::from_mode(0o666))
-                .tempfile_in(directory)?
-        };
-        #[cfg(not(unix))]
-        let mut file = tempfile::NamedTempFile::new_in(directory)?;
-        file.write_all(bytes)?;
-        match file.persist_noclobber(&self.path) {
-            Ok(_) => Ok(()),
-            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
-                ensure!(
-                    fs::read(&self.path)? == bytes,
-                    "Existing runtime asset has different contents"
-                );
-                Ok(())
-            }
-            Err(error) => Err(error.error.into()),
+    let directory = path.parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(directory)?;
+    #[cfg(unix)]
+    let mut file = {
+        use std::os::unix::fs::PermissionsExt;
+        tempfile::Builder::new()
+            .permissions(fs::Permissions::from_mode(0o666))
+            .tempfile_in(directory)?
+    };
+    #[cfg(not(unix))]
+    let mut file = tempfile::NamedTempFile::new_in(directory)?;
+    file.write_all(bytes)?;
+    match file.persist_noclobber(path) {
+        Ok(_) => Ok(()),
+        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
+            ensure!(
+                fs::read(path)? == bytes,
+                "Existing runtime asset has different contents"
+            );
+            Ok(())
         }
+        Err(error) => Err(error.error.into()),
     }
 }

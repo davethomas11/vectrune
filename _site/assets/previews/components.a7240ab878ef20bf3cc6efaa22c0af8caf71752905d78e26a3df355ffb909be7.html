@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workshop cards</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Workshop cards">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Workshop cards">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+:root {
+  --ink: #143841;
+  --surface: #ffffff;
+  --brand: #166b73;
+  --space: 1rem;
+}
+.grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  display: grid;
+  gap: var(--space);
+}
+main {
+  margin: 0 auto;
+  padding: 1rem;
+  max-width: 900px;
+}
+.muted {
+  color: #44646b;
+}
+button.active {
+  background: #a94022;
+}
+h1 {
+  font-size: clamp(1.5rem, 5vw, 2.2rem);
+}
+button {
+  border: 0;
+  color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 0.75rem 1rem;
+  background: var(--brand);
+  font-family: inherit;
+}
+.choices {
+  margin-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+p, li {
+  line-height: 1.6;
+}
+.done {
+  text-decoration: line-through;
+}
+.panel {
+  margin-bottom: 1rem;
+  background: var(--surface);
+  border-radius: 16px;
+  border: 1px solid #c7e2e4;
+  padding: var(--space);
+}
+body {
+  margin: 0;
+  background: #edf7f7;
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+input, select {
+  margin: 0.5rem 0 1rem;
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #8baeb3;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  font-family: inherit;
+}
+button:focus-visible {
+  outline-offset: 3px;
+  outline: 3px solid #d56c45;
+}
+</style>
+</head>
+<body>
+    <div id="app"><main><h1>Make something together</h1><div class="grid"><article class="panel"><h2>First Rune app</h2><p>Level: Beginner</p><p class="muted">Bring your curiosity.</p></article><article class="panel"><h2>Interface studio</h2><p>Level: Intermediate</p><p class="muted">Bring a small project.</p></article></div></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":[],"id":null,"attrs":{},"events":{},"text":"Make something together","for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["grid"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"ComponentScope":{"props":{"level":"Beginner","title":"First Rune app"},"body":{"Element":{"tag":"article","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"{title}","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Level: {level}","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":["muted"],"id":null,"attrs":{},"events":{},"text":"{note ?? 'Bring your curiosity.'}","for_each":null,"children":[]}}]}}}},{"ComponentScope":{"props":{"note":"Bring a small project.","title":"Interface studio","level":"Intermediate"},"body":{"Element":{"tag":"article","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"{title}","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Level: {level}","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":["muted"],"id":null,"attrs":{},"events":{},"text":"{note ?? 'Bring your curiosity.'}","for_each":null,"children":[]}}]}}}}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {},
+  compiledActions: {},
+  i18nData: {},
+  stateJson: {},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>

@@ -1,0 +1,456 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page",
+        "application-guide"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "eyebrow"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.eyebrow%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "lead"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.intro%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "ComponentScope": {
+                  "props": {
+                    "code": "\"#!RUNE\\n\\n# Save a page: /?generation=cafe-v1\\n# Fresh preview: /?cache=off (does not change saved pages)\\n\\n@App\\nname = The Little Rune Cafe\\ntype = dynamic-ai-web\\nengine = ollama\\nmodel = phi4\\nresponse_target_seconds = 30\\ntimeout_seconds = 180\\ncache_seconds = 60\\nmax_concurrent = 2\\n\\n@Site\\ntitle = The Little Rune Cafe\\ndescription = A welcoming neighborhood cafe where good coffee meets little ideas.\\nstyle = Professional responsive design, deep teal, coral accents, soft gradients and a little glass shine. Use inline CSS and no remote assets.\\ntone = Warm, concise, honest and helpful.\\nnavigation:\\n    Home at /\\n    Our menu at /menu\\n\\n@Content/Story\\nheadline = Small cups. Big ideas.\\nabout = We are a fictional cafe made from a descriptive Rune document. All menu information is supplied below.\\nlocation = 42 Example Lane\\nhours = Monday to Saturday, 8am to 5pm\\n\\n@Data/Menu\\n+ id = espresso\\n  name = Espresso\\n  price = 3\\n  description = A small, bold coffee.\\n  vegan = true\\n\\n+ id = oat-latte\\n  name = Oat Latte\\n  price = 5\\n  description = Espresso with smooth oat milk.\\n  vegan = true\\n\\n+ id = cocoa\\n  name = Hot Cocoa\\n  price = 4\\n  description = A warm chocolate drink with dairy milk.\\n  vegan = false\\n\\n@Page/home\\npath = /\\ndescription = Create a complete, beautiful cafe homepage using Content/Story and Data/Menu. Include navigation to /menu and a small recommendation form that POSTs JSON preferences to /api/recommend and displays the result. Explain that this is an AI-generated demo, not a real ordering service.\\n\\n@Page/menu\\npath = /menu\\ndescription = Show every item from Data/Menu as readable menu cards with exact names, prices, descriptions and vegan labels. Include navigation back to /. Do not invent menu items.\\n\\n@Route/GET /api/menu\\nresponse = json\\ndescription = Return a JSON object with an items array containing all the exact menu records in Data/Menu. Do not invent records.\\n\\n@Route/POST /api/recommend\\nresponse = json\\ndescription = Read preferences from the JSON request body. Choose one suitable item from Data/Menu and return item_id, name and reason as a JSON object. If preferences mention vegan or dairy-free, choose a vegan item. This suggests an item only; it does not place an order or persist changes.\\n\""
+                  },
+                  "body": {
+                    "Element": {
+                      "tag": "pre",
+                      "classes": [
+                        "example-code"
+                      ],
+                      "id": null,
+                      "attrs": {
+                        "tabindex": "0"
+                      },
+                      "events": {},
+                      "text": null,
+                      "for_each": null,
+                      "children": [
+                        {
+                          "Element": {
+                            "tag": "code",
+                            "classes": [
+                              "code-block",
+                              "language-rune"
+                            ],
+                            "id": null,
+                            "attrs": {},
+                            "events": {},
+                            "text": "{code}",
+                            "for_each": null,
+                            "children": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h3",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Guide.syntax%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "ul",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.DynamicAi.syntax_1%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.DynamicAi.syntax_2%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "li",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.DynamicAi.syntax_3%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "callout",
+                    "callout-info"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "strong",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.DynamicAi.native_title%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "p",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "%i18n.DynamicAi.native_body%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "section",
+            "classes": [
+              "card"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "h3",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.engines_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.engines_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h3",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Guide.run_locally%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "pre",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "code",
+                        "classes": [
+                          "code-block",
+                          "language-bash"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "cargo run -- examples/rune-web/dynamic_ai_web.rune --watch\\n# http://127.0.0.1:3000/",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.behavior%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.progress%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.saved%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.timing%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h3",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.demos_title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.DynamicAi.demos_body%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "pre",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "code",
+                        "classes": [
+                          "code-block",
+                          "language-bash"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": "cargo run -- examples/rune-web/dynamic_ai_web_codex.rune --watch\\n# or\\ncargo run -- examples/rune-web/dynamic_ai_web_copilot.rune --watch",
+                        "for_each": null,
+                        "children": []
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "ComponentScope": {
+            "props": {
+              "route": "rest",
+              "label": "{i18n.RestGuide.title}"
+            },
+            "body": {
+              "Element": {
+                "tag": "nav",
+                "classes": [
+                  "learn-next"
+                ],
+                "id": null,
+                "attrs": {
+                  "aria-label": "%i18n.LearnPaths.continue_title%"
+                },
+                "events": {},
+                "text": null,
+                "for_each": null,
+                "children": [
+                  {
+                    "Element": {
+                      "tag": "span",
+                      "classes": [],
+                      "id": null,
+                      "attrs": {},
+                      "events": {},
+                      "text": "%i18n.LearnPaths.continue_title%",
+                      "for_each": null,
+                      "children": []
+                    }
+                  },
+                  {
+                    "ComponentScope": {
+                      "props": {
+                        "label": "{label}",
+                        "route": "{route}"
+                      },
+                      "body": {
+                        "Element": {
+                          "tag": "a",
+                          "classes": [
+                            "content-link"
+                          ],
+                          "id": null,
+                          "attrs": {
+                            "data-route-link": "true",
+                            "href": "{i18n.Common.base_path}{route}/"
+                          },
+                          "events": {
+                            "click": "navigate('{route}')"
+                          },
+                          "text": "{label}",
+                          "for_each": null,
+                          "children": []
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+]

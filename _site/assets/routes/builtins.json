@@ -1,0 +1,1169 @@
+[
+  {
+    "Element": {
+      "tag": "div",
+      "classes": [
+        "page"
+      ],
+      "id": null,
+      "attrs": {},
+      "events": {},
+      "text": null,
+      "for_each": null,
+      "children": [
+        {
+          "Element": {
+            "tag": "div",
+            "classes": [
+              "section-heading"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "eyebrow"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Reference.eyebrow%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "h1",
+                  "classes": [],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Reference.title%",
+                  "for_each": null,
+                  "children": []
+                }
+              },
+              {
+                "Element": {
+                  "tag": "p",
+                  "classes": [
+                    "section-copy"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": "%i18n.Reference.intro%",
+                  "for_each": null,
+                  "children": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Element": {
+            "tag": "div",
+            "classes": [
+              "reference-shell"
+            ],
+            "id": null,
+            "attrs": {},
+            "events": {},
+            "text": null,
+            "for_each": null,
+            "children": [
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "reference-controls"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "label",
+                        "classes": [],
+                        "id": null,
+                        "attrs": {
+                          "for": "builtin-search"
+                        },
+                        "events": {},
+                        "text": "%i18n.Reference.search_label%",
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "input",
+                        "classes": [
+                          "search-input"
+                        ],
+                        "id": "builtin-search",
+                        "attrs": {
+                          "placeholder": "%i18n.Reference.search%",
+                          "type": "search"
+                        },
+                        "events": {
+                          "input": "filterBuiltins()"
+                        },
+                        "text": null,
+                        "for_each": null,
+                        "children": []
+                      }
+                    },
+                    {
+                      "Element": {
+                        "tag": "div",
+                        "classes": [
+                          "category-pills"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill",
+                                "active"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('all', this)"
+                              },
+                              "text": "%i18n.Reference.all%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('diagnostics', this)"
+                              },
+                              "text": "%i18n.Reference.diagnostics%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('http', this)"
+                              },
+                              "text": "%i18n.Reference.http%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('data', this)"
+                              },
+                              "text": "%i18n.Reference.data%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('schema', this)"
+                              },
+                              "text": "%i18n.Reference.schema%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('memory', this)"
+                              },
+                              "text": "%i18n.Reference.memory%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('io', this)"
+                              },
+                              "text": "%i18n.Reference.io%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('context', this)"
+                              },
+                              "text": "%i18n.Reference.context%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "button",
+                              "classes": [
+                                "pill"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {
+                                "click": "selectCategory('websocket', this)"
+                              },
+                              "text": "%i18n.Reference.websocket%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "builtin-cards-grid"
+                  ],
+                  "id": "builtin-list",
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Comment": "Builtin cards dynamically populated & filterable via builtin-reference.js"
+                    }
+                  ]
+                }
+              },
+              {
+                "Element": {
+                  "tag": "div",
+                  "classes": [
+                    "interactive-reference-sandbox"
+                  ],
+                  "id": null,
+                  "attrs": {},
+                  "events": {},
+                  "text": null,
+                  "for_each": null,
+                  "children": [
+                    {
+                      "Element": {
+                        "tag": "div",
+                        "classes": [
+                          "section-heading"
+                        ],
+                        "id": null,
+                        "attrs": {},
+                        "events": {},
+                        "text": null,
+                        "for_each": null,
+                        "children": [
+                          {
+                            "Element": {
+                              "tag": "p",
+                              "classes": [
+                                "eyebrow"
+                              ],
+                              "id": null,
+                              "attrs": {},
+                              "events": {},
+                              "text": "%i18n.Reference.playground%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "h3",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {},
+                              "events": {},
+                              "text": "%i18n.Reference.try_title%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          },
+                          {
+                            "Element": {
+                              "tag": "p",
+                              "classes": [],
+                              "id": null,
+                              "attrs": {},
+                              "events": {},
+                              "text": "%i18n.Reference.try_body%",
+                              "for_each": null,
+                              "children": []
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ComponentScope": {
+                        "props": {
+                          "code": "\"@App\\nname = Builtin Reference Playground\\ntype = REST\\n\\n@Schema/Item\\nname = string\\nprice = number\\n\\n@Route/GET /demo\\nrun:\\n    log \\\"1. Diagnostics: Running builtin demo...\\\"\\n    \\n    # Context & Collections\\n    items = [\\n         name: \\\"Skateboard Deck\\\", price: 55 ,\\n         name: \\\"Urethane Wheels\\\", price: 30 \\n    ]\\n    is_valid = is-set items\\n    log \\\"Context check: items is set = is_valid\\\"\\n    \\n    # Memory Operations\\n    set-memory active_session \\\"session_98234\\\"\\n    retrieved = get-memory active_session\\n    log \\\"Memory storage test: retrieved\\\"\\n    \\n    # JSON Parsing & Validation\\n    sample_json = \\\"\\\\\\\"name\\\\\\\": \\\\\\\"Grip Tape\\\\\\\", \\\\\\\"price\\\\\\\": 12\\\"\\n    parsed_item = parse-json sample_json\\n    validate parsed_item #Item\\n    log \\\"Validated item: parsed_item.name ($parsed_item.price)\\\"\\n    \\n    # Response\\n    respond 200 \\n        status: \\\"success\\\",\\n        memory: retrieved,\\n        item: parsed_item,\\n        inventory: items\\n    \\n\"",
+                          "show_output": "true"
+                        },
+                        "body": {
+                          "Element": {
+                            "tag": "section",
+                            "classes": [
+                              "card"
+                            ],
+                            "id": "sandbox",
+                            "attrs": {
+                              "data-sandbox-mode": "{mode ?? 'api'}",
+                              "data-show-output": "{show_output ?? false}"
+                            },
+                            "events": {},
+                            "text": null,
+                            "for_each": null,
+                            "children": [
+                              {
+                                "Element": {
+                                  "tag": "div",
+                                  "classes": [
+                                    "section-heading"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [
+                                          "eyebrow"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Sandbox.interactive%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "h2",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.sandbox_title%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Examples.sandbox_hint%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "div",
+                                  "classes": [
+                                    "sandbox-container"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "editor-pane"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "h3",
+                                              "classes": [],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": "%i18n.Sandbox.code%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "code-editor"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "pre",
+                                                    "classes": [
+                                                      "editor-highlight"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {
+                                                      "aria-hidden": "true"
+                                                    },
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "code",
+                                                          "classes": [
+                                                            "code-block",
+                                                            "language-rune"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "textarea",
+                                                    "classes": [
+                                                      "syntax-editor"
+                                                    ],
+                                                    "id": "sandbox-editor",
+                                                    "attrs": {
+                                                      "spellcheck": "false",
+                                                      "wrap": "off",
+                                                      "placeholder": "%i18n.Sandbox.placeholder%",
+                                                      "aria-label": "%i18n.Sandbox.source_label%"
+                                                    },
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Text": "{code}"
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "editor-actions"
+                                              ],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "button",
+                                                    "classes": [
+                                                      "cta"
+                                                    ],
+                                                    "id": "run-button",
+                                                    "attrs": {
+                                                      "data-run-label": "%i18n.Sandbox.run%",
+                                                      "data-changes-label": "%i18n.Sandbox.run_changes%"
+                                                    },
+                                                    "events": {
+                                                      "click": "runSandbox(this)"
+                                                    },
+                                                    "text": "%i18n.Sandbox.run%",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "button",
+                                                    "classes": [
+                                                      "secondary-cta",
+                                                      "sandbox-reset"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {
+                                                      "type": "button"
+                                                    },
+                                                    "events": {
+                                                      "click": "resetSandbox(this)"
+                                                    },
+                                                    "text": "%i18n.Sandbox.reset%",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Conditional": {
+                                                    "condition": "show_output ?? false",
+                                                    "body": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "details",
+                                                          "classes": [
+                                                            "sandbox-advanced"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "summary",
+                                                                "classes": [],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": "%i18n.Sandbox.advanced%",
+                                                                "for_each": null,
+                                                                "children": []
+                                                              }
+                                                            },
+                                                            {
+                                                              "Element": {
+                                                                "tag": "div",
+                                                                "classes": [
+                                                                  "editor-actions"
+                                                                ],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": null,
+                                                                "for_each": null,
+                                                                "children": [
+                                                                  {
+                                                                    "Element": {
+                                                                      "tag": "select",
+                                                                      "classes": [],
+                                                                      "id": "ast-format",
+                                                                      "attrs": {
+                                                                        "aria-label": "%i18n.Sandbox.format%",
+                                                                        "style": "padding:0.5rem; border-radius:4px; border:1px solid #d8e1ee;"
+                                                                      },
+                                                                      "events": {},
+                                                                      "text": null,
+                                                                      "for_each": null,
+                                                                      "children": [
+                                                                        {
+                                                                          "Element": {
+                                                                            "tag": "option",
+                                                                            "classes": [],
+                                                                            "id": null,
+                                                                            "attrs": {
+                                                                              "value": "json"
+                                                                            },
+                                                                            "events": {},
+                                                                            "text": "JSON",
+                                                                            "for_each": null,
+                                                                            "children": []
+                                                                          }
+                                                                        },
+                                                                        {
+                                                                          "Element": {
+                                                                            "tag": "option",
+                                                                            "classes": [],
+                                                                            "id": null,
+                                                                            "attrs": {
+                                                                              "value": "yaml"
+                                                                            },
+                                                                            "events": {},
+                                                                            "text": "YAML",
+                                                                            "for_each": null,
+                                                                            "children": []
+                                                                          }
+                                                                        },
+                                                                        {
+                                                                          "Element": {
+                                                                            "tag": "option",
+                                                                            "classes": [],
+                                                                            "id": null,
+                                                                            "attrs": {
+                                                                              "value": "xml"
+                                                                            },
+                                                                            "events": {},
+                                                                            "text": "XML",
+                                                                            "for_each": null,
+                                                                            "children": []
+                                                                          }
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  },
+                                                                  {
+                                                                    "Element": {
+                                                                      "tag": "button",
+                                                                      "classes": [
+                                                                        "secondary-cta"
+                                                                      ],
+                                                                      "id": "show-doc-button",
+                                                                      "attrs": {},
+                                                                      "events": {
+                                                                        "click": "showDoc(this)"
+                                                                      },
+                                                                      "text": "%i18n.Sandbox.show_document%",
+                                                                      "for_each": null,
+                                                                      "children": []
+                                                                    }
+                                                                  },
+                                                                  {
+                                                                    "Element": {
+                                                                      "tag": "button",
+                                                                      "classes": [
+                                                                        "secondary-cta"
+                                                                      ],
+                                                                      "id": "show-ast-button",
+                                                                      "attrs": {},
+                                                                      "events": {
+                                                                        "click": "showAst(this)"
+                                                                      },
+                                                                      "text": "%i18n.Sandbox.show_ast%",
+                                                                      "for_each": null,
+                                                                      "children": []
+                                                                    }
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "p",
+                                              "classes": [
+                                                "sandbox-edit-status"
+                                              ],
+                                              "id": "sandbox-edit-status",
+                                              "attrs": {
+                                                "role": "status",
+                                                "aria-live": "polite",
+                                                "hidden": "true"
+                                              },
+                                              "events": {},
+                                              "text": "%i18n.Sandbox.pending_changes%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "Element": {
+                                        "tag": "div",
+                                        "classes": [
+                                          "output-pane"
+                                        ],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": null,
+                                        "for_each": null,
+                                        "children": [
+                                          {
+                                            "Element": {
+                                              "tag": "h3",
+                                              "classes": [],
+                                              "id": null,
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": "%i18n.Sandbox.output%",
+                                              "for_each": null,
+                                              "children": []
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "graphql-console"
+                                              ],
+                                              "id": null,
+                                              "attrs": {
+                                                "hidden": "true",
+                                                "data-ready": "%i18n.Examples.graphql_ready%"
+                                              },
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Element": {
+                                                    "tag": "label",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {
+                                                      "for": "graphql-preset"
+                                                    },
+                                                    "events": {},
+                                                    "text": "%i18n.Examples.graphql_examples%",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "select",
+                                                    "classes": [
+                                                      "graphql-preset",
+                                                      "search-input"
+                                                    ],
+                                                    "id": "graphql-preset",
+                                                    "attrs": {
+                                                      "aria-label": "%i18n.Examples.graphql_examples%"
+                                                    },
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "label",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {
+                                                      "for": "graphql-query"
+                                                    },
+                                                    "events": {},
+                                                    "text": "%i18n.Examples.graphql_query%",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "code-editor",
+                                                      "query-editor"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "pre",
+                                                          "classes": [
+                                                            "editor-highlight"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "aria-hidden": "true"
+                                                          },
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "code",
+                                                                "classes": [
+                                                                  "code-block",
+                                                                  "language-graphql"
+                                                                ],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": null,
+                                                                "for_each": null,
+                                                                "children": []
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "textarea",
+                                                          "classes": [
+                                                            "syntax-editor",
+                                                            "graphql-query"
+                                                          ],
+                                                          "id": "graphql-query",
+                                                          "attrs": {
+                                                            "wrap": "off",
+                                                            "spellcheck": "false",
+                                                            "aria-label": "%i18n.Examples.graphql_query%"
+                                                          },
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "label",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {
+                                                      "for": "graphql-variables"
+                                                    },
+                                                    "events": {},
+                                                    "text": "%i18n.Examples.graphql_variables%",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "div",
+                                                    "classes": [
+                                                      "code-editor",
+                                                      "variables-editor"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "pre",
+                                                          "classes": [
+                                                            "editor-highlight"
+                                                          ],
+                                                          "id": null,
+                                                          "attrs": {
+                                                            "aria-hidden": "true"
+                                                          },
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "code",
+                                                                "classes": [
+                                                                  "code-block",
+                                                                  "language-json"
+                                                                ],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": null,
+                                                                "for_each": null,
+                                                                "children": []
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "textarea",
+                                                          "classes": [
+                                                            "syntax-editor",
+                                                            "graphql-variables"
+                                                          ],
+                                                          "id": "graphql-variables",
+                                                          "attrs": {
+                                                            "spellcheck": "false",
+                                                            "wrap": "off",
+                                                            "aria-label": "%i18n.Examples.graphql_variables%"
+                                                          },
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "label",
+                                                    "classes": [],
+                                                    "id": null,
+                                                    "attrs": {
+                                                      "for": "graphql-operation-name"
+                                                    },
+                                                    "events": {},
+                                                    "text": "%i18n.Examples.graphql_operation_name%",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "input",
+                                                    "classes": [
+                                                      "graphql-operation-name",
+                                                      "search-input"
+                                                    ],
+                                                    "id": "graphql-operation-name",
+                                                    "attrs": {
+                                                      "aria-label": "%i18n.Examples.graphql_operation_name%",
+                                                      "autocomplete": "off"
+                                                    },
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "button",
+                                                    "classes": [
+                                                      "cta",
+                                                      "graphql-execute"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {
+                                                      "click": "executeGraphql(this)"
+                                                    },
+                                                    "text": "%i18n.Examples.graphql_execute%",
+                                                    "for_each": null,
+                                                    "children": []
+                                                  }
+                                                },
+                                                {
+                                                  "Element": {
+                                                    "tag": "details",
+                                                    "classes": [
+                                                      "graphql-schema"
+                                                    ],
+                                                    "id": null,
+                                                    "attrs": {},
+                                                    "events": {},
+                                                    "text": null,
+                                                    "for_each": null,
+                                                    "children": [
+                                                      {
+                                                        "Element": {
+                                                          "tag": "summary",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": "%i18n.Examples.graphql_schema%",
+                                                          "for_each": null,
+                                                          "children": []
+                                                        }
+                                                      },
+                                                      {
+                                                        "Element": {
+                                                          "tag": "pre",
+                                                          "classes": [],
+                                                          "id": null,
+                                                          "attrs": {},
+                                                          "events": {},
+                                                          "text": null,
+                                                          "for_each": null,
+                                                          "children": [
+                                                            {
+                                                              "Element": {
+                                                                "tag": "code",
+                                                                "classes": [
+                                                                  "code-block",
+                                                                  "language-graphql"
+                                                                ],
+                                                                "id": null,
+                                                                "attrs": {},
+                                                                "events": {},
+                                                                "text": null,
+                                                                "for_each": null,
+                                                                "children": []
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "Element": {
+                                              "tag": "div",
+                                              "classes": [
+                                                "terminal"
+                                              ],
+                                              "id": "sandbox-output",
+                                              "attrs": {},
+                                              "events": {},
+                                              "text": null,
+                                              "for_each": null,
+                                              "children": [
+                                                {
+                                                  "Text": "%i18n.Sandbox.idle%"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "Element": {
+                                  "tag": "div",
+                                  "classes": [
+                                    "sandbox-hints"
+                                  ],
+                                  "id": null,
+                                  "attrs": {},
+                                  "events": {},
+                                  "text": null,
+                                  "for_each": null,
+                                  "children": [
+                                    {
+                                      "Element": {
+                                        "tag": "p",
+                                        "classes": [],
+                                        "id": null,
+                                        "attrs": {},
+                                        "events": {},
+                                        "text": "%i18n.Sandbox.edit_hint%",
+                                        "for_each": null,
+                                        "children": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

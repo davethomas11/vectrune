@@ -21,6 +21,8 @@ struct Frame {
     pointer: [f32; 2],
     pressed: u32,
     index: u32,
+    scroll: f32,
+    scroll_velocity: f32,
 }
 
 enum Pipeline {
@@ -76,7 +78,7 @@ impl Gpu {
         let errors = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("frame"),
-            size: 32,
+            size: std::mem::size_of::<Frame>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -361,6 +363,8 @@ impl Host {
                         pointer: self.pointer,
                         pressed: self.pressed,
                         index: self.frame,
+                        scroll: 0.0,
+                        scroll_velocity: 0.0,
                     },
                 );
                 self.previous = now;
@@ -464,6 +468,8 @@ async fn capture(config: Config, output: PathBuf, frames: u32) -> Result<()> {
                 pointer: [0.5, 0.5],
                 pressed: 0,
                 index,
+                scroll: 0.0,
+                scroll_velocity: 0.0,
             },
         );
     }

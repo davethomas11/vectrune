@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Untitled</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Untitled">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Untitled">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+button {
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: none;
+  font-family: inherit;
+  padding: 0 12px;
+}
+.controls {
+  flex-wrap: wrap;
+  gap: 8px;
+  display: flex;
+  margin-top: 8px;
+  justify-content: center;
+}
+body {
+  color: #fff;
+  font-family: system-ui;
+  padding: 12px;
+  background: #182635;
+  margin: 0;
+}
+p {
+  margin: 6px 0 0;
+  text-align: center;
+}
+canvas {
+  display: block;
+  max-width: 100%;
+  margin: auto;
+}
+</style>
+<script id="practice-settings" type="application/json">{"version":"5810275661ca1c402978e5987e2f8dd97a1bc7ff0ea7820b8b041c6a25e1ee1d","fields":[{"section":"@Logic/sky","name":"glide","kind":"number","payload":"state","path":["glide"],"min":0.25,"max":12,"default":2.5},{"section":"@Animation/kite","name":"fps","kind":"integer","payload":"renderer","path":["animations","kite","fps"],"min":1,"max":30,"default":6}]}</script><script src="../practice-values.js?v=1"></script><link rel="license" href="../games/license.txt"></head>
+<body>
+    <div id="app"><main><canvas width="320" data-rune-sprite2d="true" tabindex="0" height="180" aria-label="Kite Courier"></canvas><div class="controls"><button type="button" data-sprite2d-start="true">Start</button><button type="button" data-sprite2d-input="up">↑ Up</button><button type="button" data-sprite2d-input="down">↓ Down</button></div><p data-sprite2d-status="true" role="status"></p></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"canvas","classes":[],"id":null,"attrs":{"width":"320","data-rune-sprite2d":"true","tabindex":"0","height":"180","aria-label":"Kite Courier"},"events":{},"text":null,"for_each":null,"children":[]}},{"Element":{"tag":"div","classes":["controls"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button","data-sprite2d-start":"true"},"events":{},"text":"Start","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button","data-sprite2d-input":"up"},"events":{},"text":"↑ Up","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":[],"id":null,"attrs":{"type":"button","data-sprite2d-input":"down"},"events":{},"text":"↓ Down","for_each":null,"children":[]}}]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{"data-sprite2d-status":"true","role":"status"},"events":{},"text":null,"for_each":null,"children":[]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"start":{"params":[],"steps":[{"Statement":"status = \"playing\""},{"Statement":"score = 0"},{"Statement":"delivery = 0"},{"Statement":"kite.y = 90"},{"Statement":"call next_parcel"}]},"tick":{"params":["input"],"steps":[{"Statement":"stop when status != \"playing\""},{"Conditional":{"condition":"input.up","steps":[{"Statement":"kite.y = max(20, kite.y - 5)"}]}},{"Conditional":{"condition":"input.down","steps":[{"Statement":"kite.y = min(160, kite.y + 5)"}]}},{"ForLoop":{"item_name":"cloud","index_name":null,"collection":"clouds","steps":[{"Statement":"cloud.x = (cloud.x + 319.5) % 320"}]}},{"Statement":"parcel.x -= glide"},{"Conditional":{"condition":"abs(parcel.x - kite.x) < 18 && abs(parcel.y - kite.y) < 21","steps":[{"Statement":"score += 1"},{"Statement":"sound \"delivered\""},{"Statement":"call next_parcel"},{"Conditional":{"condition":"score == 3","steps":[{"Statement":"status = \"won\""}]}}]}},{"Conditional":{"condition":"parcel.x < -16","steps":[{"Statement":"call next_parcel"}]}}]},"next_parcel":{"params":[],"steps":[{"Statement":"parcel.x = 280"},{"Statement":"parcel.y = delivery == 0 ? 90 : 35 + (delivery * 53) % 105"},{"Statement":"delivery += 1"}]}},
+  compiledActions: {"start":function(S,L,R){S.status="playing";
+S.score=0;
+S.delivery=0;
+S.kite.y=90;
+R.call("next_parcel",[]);
+R.v();}},
+  i18nData: {},
+  stateJson: __RunePractice.apply("state",{"clouds":[{"sprite":"cloud","x":174,"y":45},{"sprite":"cloud","x":278,"y":130}],"delivery":0,"glide":2.5,"kite":{"sprite":"kite","x":64,"y":90},"parcel":{"sprite":"parachute","x":280,"y":90},"score":0,"status":"ready"}),
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"delivered":{"wave":"sine","freq_start":520.0,"freq_end":880.0,"duration":0.13,"volume":0.16,"curve":"exponential","filter":null,"notes":[],"sequence":[]}},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+<script src="/assets/runtime/rune-sprite2d.1ba3b5ad1b77031cc732bed767bd20be0885fbdf1998466a07eec3c21721f4e6.js"></script>
+<script>
+
+
+__RuneSprite2DRuntime.configure(__RunePractice.apply("renderer",{"animations":{"kite":{"fps":6.0,"frames":["kite/spread","kite/fold"],"loop":true}},"atlases":{},"background":"#20394e","camera":null,"commands":{},"controls":{"commands":{},"gamepad":{},"keys":{"ArrowDown":"down","ArrowUp":"up"},"mouse":{},"name":"kite","version":1},"cutscene":null,"cutscenes":{},"height":180,"keys":{"ArrowDown":"down","ArrowUp":"up"},"layers":[{"state":"clouds","type":"sprites"},{"state":"parcel","type":"sprites"},{"state":"kite","type":"sprites"}],"overlays":{"won":"DELIVERED!"},"persistence":null,"sprites":{"cloud":{"defs":{},"height":20.0,"origin":[19.0,10.0],"shapes":[{"cx":18.0,"cy":12.0,"fill":"#486d82","kind":"ellipse","rx":17.0,"ry":5.0},{"cx":14.0,"cy":8.0,"fill":"#486d82","kind":"circle","r":6.0},{"cx":23.0,"cy":7.0,"fill":"#486d82","kind":"circle","r":7.0}],"type":"svg","width":38.0},"kite/fold":{"defs":{},"height":30.0,"origin":[15.0,15.0],"shapes":[{"fill":"#ff8e71","kind":"poly","points":[[6.0,14.0],[15.0,3.0],[24.0,14.0],[15.0,26.0]],"stroke":"#fff1a7","strokeWidth":2.0}],"type":"svg","width":30.0},"kite/spread":{"defs":{},"height":30.0,"origin":[15.0,15.0],"shapes":[{"fill":"#fb7374","kind":"poly","points":[[2.0,14.0],[15.0,3.0],[28.0,14.0],[15.0,26.0]],"stroke":"#fff1a7","strokeWidth":2.0}],"type":"svg","width":30.0},"parachute":{"defs":{},"height":30.0,"origin":[13.0,15.0],"shapes":[{"cx":13.0,"cy":8.0,"fill":"#f4c682","kind":"ellipse","rx":12.0,"ry":6.0},{"kind":"line","stroke":"#fff3ca","strokeWidth":1.0,"x1":4.0,"x2":13.0,"y1":10.0,"y2":20.0},{"kind":"line","stroke":"#fff3ca","strokeWidth":1.0,"x1":22.0,"x2":13.0,"y1":10.0,"y2":20.0},{"fill":"#ff9e62","h":8.0,"kind":"rect","w":8.0,"x":9.0,"y":20.0}],"type":"svg","width":26.0}},"tickRate":30.0,"width":320}));
+__RuneSprite2DRuntime.boot({
+  pageTree: {"Comment":"sprite2d"},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {"next_parcel":{"params":[],"steps":[{"Statement":"parcel.x = 280"},{"Statement":"parcel.y = delivery == 0 ? 90 : 35 + (delivery * 53) % 105"},{"Statement":"delivery += 1"}]},"start":{"params":[],"steps":[{"Statement":"status = \"playing\""},{"Statement":"score = 0"},{"Statement":"delivery = 0"},{"Statement":"kite.y = 90"},{"Statement":"call next_parcel"}]},"tick":{"params":["input"],"steps":[{"Statement":"stop when status != \"playing\""},{"Conditional":{"condition":"input.up","steps":[{"Statement":"kite.y = max(20, kite.y - 5)"}]}},{"Conditional":{"condition":"input.down","steps":[{"Statement":"kite.y = min(160, kite.y + 5)"}]}},{"ForLoop":{"item_name":"cloud","index_name":null,"collection":"clouds","steps":[{"Statement":"cloud.x = (cloud.x + 319.5) % 320"}]}},{"Statement":"parcel.x -= glide"},{"Conditional":{"condition":"abs(parcel.x - kite.x) < 18 && abs(parcel.y - kite.y) < 21","steps":[{"Statement":"score += 1"},{"Statement":"sound \"delivered\""},{"Statement":"call next_parcel"},{"Conditional":{"condition":"score == 3","steps":[{"Statement":"status = \"won\""}]}}]}},{"Conditional":{"condition":"parcel.x < -16","steps":[{"Statement":"call next_parcel"}]}}]}},
+  compiledActions: {"start":function(S,L,R){S.status="playing";
+S.score=0;
+S.delivery=0;
+S.kite.y=90;
+R.call("next_parcel",[]);
+R.v();}},
+  i18nData: {},
+  stateJson: __RunePractice.apply("state",{"clouds":[{"sprite":"cloud","x":174,"y":45},{"sprite":"cloud","x":278,"y":130}],"delivery":0,"glide":2.5,"kite":{"sprite":"kite","x":64,"y":90},"parcel":{"sprite":"parachute","x":280,"y":90},"score":0,"status":"ready"}),
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {"delivered":{"wave":"sine","freq_start":520.0,"freq_end":880.0,"duration":0.13,"volume":0.16,"curve":"exponential","filter":null,"notes":[],"sequence":[]}},
+  music: {},
+  partitions: {}
+});
+</script></body>
+</html>

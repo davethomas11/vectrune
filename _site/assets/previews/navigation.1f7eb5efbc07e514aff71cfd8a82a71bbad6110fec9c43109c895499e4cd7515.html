@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trip planner</title>
+    <meta name="description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+
+    <!-- OpenGraph / Social Media Link Previews -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Trip planner">
+    <meta property="og:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta property="og:image" content="/assets/rune-logo.png">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Trip planner">
+    <meta name="twitter:description" content="Vectrune — Declarative Full-Stack Language and Reactive Web Framework">
+    <meta name="twitter:image" content="/assets/rune-logo.png">
+
+    <!-- Favicon & Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166b73'/%3E%3Cpath d='m8 8 8 16 8-16h-5l-3 7-3-7z' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+:root {
+  --ink: #143841;
+  --space: 1rem;
+  --surface: #ffffff;
+  --brand: #166b73;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  gap: 0.5rem;
+}
+button.active {
+  background: #a94022;
+}
+p, li {
+  line-height: 1.6;
+}
+body {
+  color: var(--ink);
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #edf7f7;
+}
+.done {
+  text-decoration: line-through;
+}
+.grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space);
+  display: grid;
+}
+button:focus-visible {
+  outline: 3px solid #d56c45;
+  outline-offset: 3px;
+}
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+input, select {
+  border-radius: 8px;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  width: 100%;
+  margin: 0.5rem 0 1rem;
+  font-family: inherit;
+  border: 1px solid #8baeb3;
+  display: block;
+}
+button {
+  background: var(--brand);
+  color: white;
+  padding: 0.75rem 1rem;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  border-radius: 8px;
+}
+.muted {
+  color: #44646b;
+}
+h1 {
+  font-size: clamp(1.5rem, 5vw, 2.2rem);
+}
+.panel {
+  margin-bottom: 1rem;
+  padding: var(--space);
+  background: var(--surface);
+  border-radius: 16px;
+  border: 1px solid #c7e2e4;
+}
+</style>
+</head>
+<body>
+    <div id="app"><main><h1>Plan a small adventure</h1><nav class="choices" aria-label="Trip sections"><button class="active" data-on-click="tab = &#39;summary&#39;">Summary</button><button data-on-click="tab = &#39;schedule&#39;">Schedule</button></nav><section class="panel"><h2>A weekend by the coast</h2><p>Walk the shore, visit the market, and leave time for coffee.</p></section></main></div>
+    <script src="/assets/runtime/rune-web.85a7cddfcb53850f9324a1b7d9c49d4c63cf2d8842333e36f82ca35a9d523c2b.js"></script>
+<script>
+
+
+
+__RuneWeb.boot({
+  pageTree: {"Element":{"tag":"main","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h1","classes":[],"id":null,"attrs":{},"events":{},"text":"Plan a small adventure","for_each":null,"children":[]}},{"Element":{"tag":"nav","classes":["choices"],"id":null,"attrs":{"aria-label":"Trip sections"},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"button","classes":["{tab == 'summary' ? 'active' : ''}"],"id":null,"attrs":{},"events":{"click":"tab = 'summary'"},"text":"Summary","for_each":null,"children":[]}},{"Element":{"tag":"button","classes":["{tab == 'schedule' ? 'active' : ''}"],"id":null,"attrs":{},"events":{"click":"tab = 'schedule'"},"text":"Schedule","for_each":null,"children":[]}}]}},{"Match":{"expression":"tab","cases":[{"matcher":"\"summary\"","body":[{"Element":{"tag":"section","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"A weekend by the coast","for_each":null,"children":[]}},{"Element":{"tag":"p","classes":[],"id":null,"attrs":{},"events":{},"text":"Walk the shore, visit the market, and leave time for coffee.","for_each":null,"children":[]}}]}}]},{"matcher":"\"schedule\"","body":[{"Element":{"tag":"section","classes":["panel"],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"h2","classes":[],"id":null,"attrs":{},"events":{},"text":"A simple itinerary","for_each":null,"children":[]}},{"Element":{"tag":"ul","classes":[],"id":null,"attrs":{},"events":{},"text":null,"for_each":null,"children":[{"Element":{"tag":"li","classes":[],"id":null,"attrs":{},"events":{},"text":"Saturday: harbor walk and market","for_each":null,"children":[]}},{"Element":{"tag":"li","classes":[],"id":null,"attrs":{},"events":{},"text":"Sunday: lighthouse trail and lunch","for_each":null,"children":[]}}]}}]}}]}]}}]}},
+  derivedDefinitions: {},
+  computedDefinitions: [],
+  watcherDefinitions: [],
+  helperDefinitions: {},
+  actionDefinitions: {},
+  compiledActions: {},
+  i18nData: {},
+  stateJson: {"tab":"summary"},
+  dataSources: {},
+  webLlm: null,
+  midiController: null,
+  onMount: null,
+  wsEndpoint: null,
+  timer: null,
+  keys: {},
+  navigator: null,
+  emitters: {},
+  seo: null,
+  optimizer: null,
+  sounds: {},
+  music: {},
+  partitions: {}
+});
+</script>
+    
+</body>
+</html>
