@@ -11,6 +11,7 @@ RUN npm ci
 
 COPY runtime/rune-web/ ./
 COPY runtime/rune-emulator/src /src/runtime/rune-emulator/src
+COPY runtime/shared /src/runtime/shared
 RUN npm run build
 
 # ---------------------------------------------------------------------------
