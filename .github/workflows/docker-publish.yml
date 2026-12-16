@@ -169,6 +169,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.image.outputs.name }}
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
             type=raw,value=slim,enable=${{ !contains(github.ref_name, '-') }}
@@ -185,6 +187,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.image.outputs.name }}
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=full,enable=${{ !contains(github.ref_name, '-') }}
             type=semver,pattern={{version}}-full,value=${{ inputs.release_tag || github.ref_name }}
