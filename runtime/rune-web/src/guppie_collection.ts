@@ -10,14 +10,14 @@ export function guardGuppieCollections(state: Record<string, unknown>, names: st
           if (key === '__isProxy') return true;
           if (key === '__raw') return proxy;
           if (key === 'push') return (item: Record<string, unknown>) => {
-            if (target.length >= 32) throw new GuppieCollectionError(`${name} exceeds capacity 32`);
+            if (target.length >= 1024) throw new GuppieCollectionError(`${name} exceeds capacity 1024`);
             return target.push({ z: 0, angle: 0, pitch: 0, scale: 1, visible: true, ...item });
           };
           if (key === 'splice') return (index: number, count: number) => {
             check(index, target.length);
             return target.splice(index, count);
           };
-          if (typeof key === 'string' && key !== '' && !Number.isNaN(Number(key))) {
+          if (typeof key === 'string' && key !== '' && (!Number.isNaN(Number(key)) || key === 'NaN')) {
             check(Number(key), target.length);
           }
           return Reflect.get(target, key, receiver);

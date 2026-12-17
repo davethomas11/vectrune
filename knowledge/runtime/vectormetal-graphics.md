@@ -290,9 +290,10 @@ The [Guppie Pong example](../../examples/games/guppie/pong/README.md) uses
 CPU-side game logic with a VectorMetal renderer. For in-process testing,
 run `vectrune examples/games/guppie/pong/pong.rune`; this uses the Rune
 interpreter and does not invoke Cargo or create a game executable. It requires
-the default `guppie-preview` feature and a compatible GPU. Fixed-instance 3D
-scenes also work, for example `vectrune examples/games/guppie/model_gallery/gallery.rune`.
-Preview rejects dynamic model collections; use a standalone build for those.
+the default `guppie-preview` feature and a compatible GPU. 3D scenes support
+fixed and bounded dynamic model collections, for example
+`vectrune examples/games/guppie/dynamic_gallery/gallery.rune`. The same
+same live scene limits and checked index rules apply in preview and standalone builds.
 Build with
 `vectrune build examples/games/guppie/pong/pong.rune -o pong` or
 `vectrune guppie build examples/games/guppie/pong/pong.rune -o pong`.
@@ -389,12 +390,12 @@ requirements and defaults as fixed instances. Dynamic model names can change,
 but must name a declared model when the snapshot is validated. Other
 collection operations and fields are rejected.
 
-Each dynamic collection has a maximum of 32 instances; exceeding it faults
-the action. The renderer reserves all 32 slots, and counts 32 times the
-largest declared model's part count against the scene's 8192-part budget.
-Each dynamic collection also counts as 32 instances against the scene's
-1024-instance limit. Thus a scene can exceed a limit even while its dynamic
-collections are empty. All declared models are compiled when a dynamic
+Each dynamic collection can hold up to 1024 instances; exceeding that limit
+faults the action. At snapshot time, all fixed and dynamic instances together
+must fit within 1024 instances and 8192 model parts. The parts budget counts
+each live instance's selected model, including invisible instances. The host
+packs instances in `things` order, grows GPU storage as needed, and draws only
+the current instances. All declared models are compiled when a dynamic
 collection is present. Invalid model names and transforms fail before upload.
 
 Camera `x`, `y`, and `angle` are required. Angle zero faces +x and positive

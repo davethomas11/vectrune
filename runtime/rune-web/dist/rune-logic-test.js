@@ -3349,14 +3349,14 @@ var __RuneWeb = (() => {
             if (key2 === "__isProxy") return true;
             if (key2 === "__raw") return proxy;
             if (key2 === "push") return (item) => {
-              if (target.length >= 32) throw new GuppieCollectionError(`${name2} exceeds capacity 32`);
+              if (target.length >= 1024) throw new GuppieCollectionError(`${name2} exceeds capacity 1024`);
               return target.push({ z: 0, angle: 0, pitch: 0, scale: 1, visible: true, ...item });
             };
             if (key2 === "splice") return (index2, count) => {
               check2(index2, target.length);
               return target.splice(index2, count);
             };
-            if (typeof key2 === "string" && key2 !== "" && !Number.isNaN(Number(key2))) {
+            if (typeof key2 === "string" && key2 !== "" && (!Number.isNaN(Number(key2)) || key2 === "NaN")) {
               check2(Number(key2), target.length);
             }
             return Reflect.get(target, key2, receiver);

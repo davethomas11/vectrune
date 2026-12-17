@@ -24,6 +24,12 @@ pub trait Snapshot {
     fn validate(&self) -> Result<(), String> {
         Ok(())
     }
+    fn storage_requirements(&self) -> Vec<(&'static str, u32)> {
+        Vec::new()
+    }
+    fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {
+        Vec::new()
+    }
     fn upload<E>(
         &self,
         upload: impl FnMut(&str, u64, &[u8]) -> Result<(), E>,
@@ -55,6 +61,9 @@ pub struct Host<G> {
 }
 
 impl<G: Game + Snapshot> Host<G> {
+    pub fn render_requirements(&self) -> (Vec<(&'static str, u32)>, Vec<(&'static str, u32, u32)>) {
+        (self.game.storage_requirements(), self.game.draw_counts())
+    }
     pub fn start(
         mut game: G,
         tick_rate: u32,

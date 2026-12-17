@@ -5,7 +5,7 @@ app_types:
     summary: Experimental native games with compiled CPU logic and a VectorMetal GPU window.
     behavior:
       - "vectrune build SOURCE and vectrune guppie build SOURCE generate a standalone native executable; Rust/Cargo and target SDK required."
-      - "vectrune SOURCE previews 2D and fixed-instance 3D Guppie in process with interpreted logic and a GPU window, without invoking Cargo. Preview rejects dynamic model collections."
+      - "vectrune SOURCE previews 2D and 3D Guppie in process with interpreted logic and a GPU window, without invoking Cargo. Dynamic model collections use the bounded native profile."
       - "The initial profile supports keyboard controls, restricted compiled actions, GPU state bindings and styled ASCII text; shaders implement the declared contain camera."
       - "Declared sounds and music use native PCM; looping tracks continue until stopped or paused, and can be resumed."
       - "An experimental native 3D scene binds a state camera and fixed or bounded dynamic model arrays through @Scene camera and things; it supports opaque Pixel 3D blocks, sphere/cylinder/ramp shapes, and ordered overlapping surfaces with GPU perspective and depth."

@@ -305,7 +305,8 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
             selected.insert(asset.path.clone());
         }
         (
-            graphics::compile(&compiled.shader).context("compiling 3D model shader")?,
+            graphics::compile_with_growable_buffers(&compiled.shader, &["objects"])
+                .context("compiling 3D model shader")?,
             compiled.bindings,
         )
     } else {

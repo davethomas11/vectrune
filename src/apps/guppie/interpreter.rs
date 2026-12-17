@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     apps::rune_web::{
-        ast::ViewNode,
+        ast::{ActionStep, ViewNode},
         jscodegen::JsCodegen,
         parser::{attach_action_sections, parse_logic_section},
     },
@@ -23,6 +23,52 @@ use std::{
 
 const EXECUTION_BUDGET: Duration = Duration::from_millis(250);
 
+fn normalize_collection_calls(steps: &mut [ActionStep], collections: &BTreeSet<String>) {
+    for step in steps {
+        match step {
+            ActionStep::Statement(statement) => {
+                if let Some(args) = statement
+                    .trim()
+                    .strip_prefix("array.push(")
+                    .and_then(|s| s.strip_suffix(')'))
+                {
+                    if let Some((name, value)) = args.split_once(',') {
+                        if collections.contains(name.trim()) {
+                            *statement = format!("{}.push({})", name.trim(), value.trim());
+                        }
+                    }
+                }
+                if let Some((target, op, value)) = native_logic::assignment(statement) {
+                    if let Some((root, _)) = target.split_once('[') {
+                        if collections.contains(root) && op != "=" {
+                            let operator = &op[..1];
+                            *statement = format!("{target} = {target} {operator} ({value})");
+                        }
+                    }
+                }
+            }
+            ActionStep::Conditional {
+                steps,
+                else_branches,
+                else_steps,
+                ..
+            } => {
+                normalize_collection_calls(steps, collections);
+                for branch in else_branches {
+                    normalize_collection_calls(&mut branch.steps, collections);
+                }
+                normalize_collection_calls(else_steps, collections);
+            }
+            ActionStep::ForLoop { steps, .. } => normalize_collection_calls(steps, collections),
+            ActionStep::Match { cases, .. } => {
+                for case in cases {
+                    normalize_collection_calls(&mut case.steps, collections);
+                }
+            }
+        }
+    }
+}
+
 /// A separate QuickJS context executes Rune-Web's action interpreter, not AOT
 /// JavaScript or generated native code. GPU and audio remain host concerns.
 pub struct Interpreter {
@@ -34,6 +80,7 @@ pub struct Interpreter {
     schema: BTreeMap<String, Type>,
     inputs: Vec<String>,
     collections: BTreeSet<String>,
+    fault: Option<String>,
 }
 
 impl Interpreter {
@@ -53,6 +100,9 @@ impl Interpreter {
             .remove(name)
             .with_context(|| format!("missing @Logic/{name}"))?;
         logic.aot_disabled = true;
+        for action in logic.actions.values_mut() {
+            normalize_collection_calls(&mut action.steps, &metadata.dynamic_collections);
+        }
         let page = ViewNode::Element {
             tag: "div".into(),
             classes: Vec::new(),
@@ -105,6 +155,7 @@ impl Interpreter {
             schema: metadata.state.clone(),
             inputs: metadata.inputs.iter().cloned().collect(),
             collections: metadata.dynamic_collections.clone(),
+            fault: None,
         };
         interpreter.refresh()?;
         Ok((interpreter, metadata))
@@ -147,7 +198,7 @@ impl Interpreter {
                 .get(name)
                 .and_then(Value::as_array)
                 .with_context(|| format!("invalid collection {name}"))?;
-            ensure!(items.len() <= 32, "{name} exceeds capacity 32");
+            ensure!(items.len() <= 1024, "{name} exceeds capacity 1024");
             for item in items {
                 for (field, ty) in [
                     ("x", Type::Number),
@@ -192,10 +243,18 @@ impl Interpreter {
     }
 
     pub fn invoke(&mut self, action: &str, args: &[Value]) -> Result<()> {
+        if let Some(error) = &self.fault {
+            anyhow::bail!("interpreter faulted: {error}");
+        }
         let action = serde_json::to_string(action)?;
         let args = serde_json::to_string(args)?;
-        self.eval_string(&format!("(__RuneWeb.invoke({action}, {args}), 'ok')"))?;
-        self.refresh()
+        let result = self
+            .eval_string(&format!("(__RuneWeb.invoke({action}, {args}), 'ok')"))
+            .and_then(|_| self.refresh());
+        if let Err(error) = &result {
+            self.fault = Some(format!("{error:#}"));
+        }
+        result
     }
 
     pub fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<()> {

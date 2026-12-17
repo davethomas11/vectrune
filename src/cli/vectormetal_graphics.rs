@@ -8,13 +8,20 @@ use config::{Buffer, Config, Pipeline, Shader, Step, Window};
 
 fn write_web_output(output: &std::path::Path, body: &str) -> Result<()> {
     use std::io::Write;
-    let parent = output.parent().filter(|p| !p.as_os_str().is_empty())
+    let parent = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
     let mut file = tempfile::NamedTempFile::new_in(parent)
         .with_context(|| format!("preparing {}", output.display()))?;
-    file.write_all(body.as_bytes()).with_context(|| format!("writing {}", output.display()))?;
-    file.persist_noclobber(output)
-        .with_context(|| format!("publishing {} (output must not already exist)", output.display()))?;
+    file.write_all(body.as_bytes())
+        .with_context(|| format!("writing {}", output.display()))?;
+    file.persist_noclobber(output).with_context(|| {
+        format!(
+            "publishing {} (output must not already exist)",
+            output.display()
+        )
+    })?;
     Ok(())
 }
 
@@ -25,12 +32,19 @@ pub(super) fn build_web(config: &Config, args: &ArgMatches) -> Result<()> {
 
 pub(super) fn web_module(config: &Config) -> Result<String> {
     let json = serde_json::to_string(config)?;
-    Ok(format!("const config = {};\n{}", json, include_str!("../../runtime/vectormetal-graphics/web.js")))
+    Ok(format!(
+        "const config = {};\n{}",
+        json,
+        include_str!("../../runtime/vectormetal-graphics/web.js")
+    ))
 }
 
 pub(super) fn build_web_loader(args: &ArgMatches) -> Result<()> {
     let output = args.get_one::<PathBuf>("output").expect("output required");
-    write_web_output(output, include_str!("../../runtime/vectormetal-graphics/web-loader.js"))
+    write_web_output(
+        output,
+        include_str!("../../runtime/vectormetal-graphics/web-loader.js"),
+    )
 }
 
 struct Section {
@@ -134,6 +148,11 @@ fn named<'a>(path: &'a str, prefix: &str) -> Result<&'a str> {
 }
 
 pub fn compile(source: &str) -> Result<Config> {
+    compile_with_growable_buffers(source, &[])
+}
+
+/// Compile with runtime-sized storage arrays for host-managed growable buffers.
+pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<Config> {
     let sections = sections(source)?;
     let mut names = std::collections::HashSet::new();
     for s in &sections {
@@ -221,7 +240,12 @@ pub fn compile(source: &str) -> Result<Config> {
         for (field, ty) in &buffer.fields {
             prelude.push_str(&format!("{field}: {ty},\n"));
         }
-        prelude.push_str(&format!("}}\nconst {}_count: u32 = {}u;\n@group(0) @binding({}) var<storage, read_write> {}: array<VM_{}, {}>;\n", buffer.name, buffer.count, index + 1, buffer.name, buffer.name, buffer.count));
+        let array = if growable.contains(&buffer.name.as_str()) {
+            format!("array<VM_{}>", buffer.name)
+        } else {
+            format!("array<VM_{}, {}>", buffer.name, buffer.count)
+        };
+        prelude.push_str(&format!("}}\nconst {}_count: u32 = {}u;\n@group(0) @binding({}) var<storage, read_write> {}: {};\n", buffer.name, buffer.count, index + 1, buffer.name, array));
     }
     // Render shaders use read-only storage; compute shaders use the writable declaration.
     for s in sections.iter().filter(|s| s.path.starts_with("Shader/")) {
@@ -318,9 +342,16 @@ pub fn compile(source: &str) -> Result<Config> {
         };
         if compute.is_some() {
             ensure!(
-                ["vertex", "fragment", "blend", "depth", "vertices", "instances"]
-                    .iter()
-                    .all(|key| !s.values.contains_key(*key)),
+                [
+                    "vertex",
+                    "fragment",
+                    "blend",
+                    "depth",
+                    "vertices",
+                    "instances"
+                ]
+                .iter()
+                .all(|key| !s.values.contains_key(*key)),
                 "compute pipeline cannot have render options"
             );
         }
@@ -454,7 +485,9 @@ pub(super) fn build(
 }
 
 pub(crate) fn build_guppie(config: &Config, args: &ArgMatches, program: &str) -> Result<()> {
-    let source = args.get_one::<PathBuf>("source").context("source required")?;
+    let source = args
+        .get_one::<PathBuf>("source")
+        .context("source required")?;
     let progress = super::BuildProgress::new(source)?;
     build_with_program(config, args, &progress, Some(program))
 }
@@ -500,7 +533,10 @@ fn build_with_program(
         fs::write(workspace.path().join("main.rs"), program)?;
         fs::write(workspace.path().join("graphics.rs"), graphics)?;
         for (name, contents) in [
-            ("lifecycle.rs", include_str!("../../runtime/guppie/native.rs")),
+            (
+                "lifecycle.rs",
+                include_str!("../../runtime/guppie/native.rs"),
+            ),
             ("host.rs", include_str!("../../runtime/guppie/host.rs")),
             ("audio.rs", include_str!("../../runtime/guppie/audio.rs")),
             ("tone.rs", include_str!("../../src/apps/pixel/tone.rs")),
@@ -615,7 +651,10 @@ mod tests {
         );
         let config = compile(&unused).unwrap();
         assert_eq!(config.pipelines[0].bindings, [0]);
-        let depth = compile(include_str!("../../examples/vectormetal/graphics/depth.rune")).unwrap();
+        let depth = compile(include_str!(
+            "../../examples/vectormetal/graphics/depth.rune"
+        ))
+        .unwrap();
         assert!(depth.pipelines[0].depth && !depth.pipelines[1].depth && depth.pipelines[2].depth);
         assert!(triangle.pipelines.iter().all(|pipeline| !pipeline.depth));
     }

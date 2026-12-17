@@ -28,29 +28,10 @@ fn pong_interpreter_runs_actions_and_queues_audio() {
     assert!(game.invoke("unknown", &[]).is_err());
 }
 
-#[test]
-fn unsupported_dynamic_collections_fail_explicitly() {
-    let doc = load_rune_document_from_path(Path::new(
-        "examples/games/guppie/dynamic_gallery/gallery.rune",
-    ))
-    .unwrap();
-    let error = match Interpreter::new(&doc, "gallery") {
-        Ok(_) => panic!("dynamic collections must not silently change semantics"),
-        Err(error) => error,
-    };
-    assert!(error.to_string().contains("dynamic model collections"));
-}
-
 #[cfg(feature = "guppie-preview")]
 #[test]
 fn cli_rejects_unsupported_preview_modes() {
     let exe = assert_cmd::cargo::cargo_bin!("vectrune");
-    let output = Command::new(exe)
-        .arg("examples/games/guppie/dynamic_gallery/gallery.rune")
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("dynamic model collections"));
     let output = Command::new(exe)
         .args([
             "examples/games/guppie/pong/pong.rune",

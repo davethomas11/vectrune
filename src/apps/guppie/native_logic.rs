@@ -429,7 +429,7 @@ fn compile_expression(
     Ok(result)
 }
 
-fn assignment(statement: &str) -> Option<(&str, &str, &str)> {
+pub(super) fn assignment(statement: &str) -> Option<(&str, &str, &str)> {
     for (index, ch) in statement.char_indices() {
         if ch != '=' {
             continue;
@@ -588,8 +588,8 @@ fn dynamic_statement(
         }
         ensure!(fields.is_empty(), "unsupported model instance property");
         return Ok(Some(format!(
-            "if self.f_{root}.len() >= 32 {{ return Err({:?}.into()); }}\nlet item = GuppieModelInstance {{ {} }};\nself.f_{root}.push(item);\n",
-            format!("{root} exceeds capacity 32"), values.join(", ")
+            "if self.f_{root}.len() >= 1024 {{ return Err({:?}.into()); }}\nlet item = GuppieModelInstance {{ {} }};\nself.f_{root}.push(item);\n",
+            format!("{root} exceeds capacity 1024"), values.join(", ")
         )));
     }
     if let Some(target) = statement.strip_prefix("delete ") {
@@ -1048,7 +1048,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                 dynamic_collections.insert(name.clone());
                 state.insert(format!("@dynamic:{name}"), Type::Bool);
                 state.insert(format!("{name}.length"), Type::Number);
-                for index in 0..32 {
+                for index in 0..1 {
                     for (field, ty) in [
                         ("x", Type::Number),
                         ("y", Type::Number),

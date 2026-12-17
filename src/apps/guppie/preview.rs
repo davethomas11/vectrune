@@ -59,6 +59,27 @@ impl lifecycle::Game for Game {
 }
 
 impl host::Snapshot for Game {
+    fn storage_requirements(&self) -> Vec<(&'static str, u32)> {
+        self.scene_3d.as_ref().map_or_else(Vec::new, |scene| {
+            let count = scene
+                .encode(self.interpreter.state())
+                .expect("validated 3D snapshot")
+                .len()
+                - 1;
+            vec![("objects", count as u32)]
+        })
+    }
+
+    fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {
+        self.scene_3d.as_ref().map_or_else(Vec::new, |scene| {
+            let count = scene
+                .encode(self.interpreter.state())
+                .expect("validated 3D snapshot")
+                .len()
+                - 1;
+            vec![("Models", count as u32 * 36, 1)]
+        })
+    }
     fn validate(&self) -> Result<(), String> {
         if let Some(scene) = &self.scene_3d {
             scene
@@ -211,6 +232,45 @@ styles:
     }
 
     #[test]
+    fn dynamic_collection_length_updates_ui() {
+        let doc = parse_rune(
+            r#"
+@Scene/demo
+logic = game
+things = ["items"]
+@Logic/game
+state:
+    items = []
+action add():
+    items.push({"x":0,"y":0,"model":"red"})
+@UI/hud
+layout = top
+bindings:
+    count = items.length
+styles:
+    count = [0, 0, 1, 1, 1, 1, 1]
+"#,
+        )
+        .unwrap();
+        let (interpreter, logic) = Interpreter::new(&doc, "game").unwrap();
+        let ui = doc
+            .sections
+            .iter()
+            .find(|s| s.path == ["UI", "hud"])
+            .unwrap();
+        native_ui::compile(ui, &logic).unwrap();
+        let mut game = Game {
+            interpreter,
+            bindings: Vec::new(),
+            scene_3d: None,
+            ui: vec![("count".into(), "items.length".into())],
+        };
+        assert_eq!(game.display(), [("count".into(), "0".into())]);
+        game.interpreter.invoke("add", &[]).unwrap();
+        assert_eq!(game.display(), [("count".into(), "1".into())]);
+    }
+
+    #[test]
     #[ignore = "requires a native GPU"]
     fn interpreted_3d_upload_renders_depth_and_movement() -> anyhow::Result<()> {
         let doc = parse_rune(
@@ -228,14 +288,22 @@ unit = 0.25
 blocks:
     {"from":[-2,-2,0],"size":[4,4,4],"color":"g"}
 @Scene/demo
+logic = demo
 camera = player
-things = ["objects"]
+things = ["objects", "more"]
 @Logic/demo
 state:
     player = {"x":0,"y":0,"height":0.5,"angle":0,"pitch":0}
     objects = [{"x":2,"y":0,"model":"red"},{"x":4,"y":0,"model":"green"}]
+    more = []
 action tick(input):
     objects[0].y += 2
+action add():
+    more.push({"x":2,"y":0,"model":"red"})
+action remove():
+    delete more[0]
+action clear():
+    more = []
 "##,
         )?;
         let (interpreter, logic) = Interpreter::new(&doc, "demo")?;
@@ -245,17 +313,22 @@ action tick(input):
             .find(|s| s.path == ["Scene", "demo"])
             .unwrap();
         let scene = native_3d::compile(&doc, section, &logic, [128., 128.])?;
-        let config =
-            serde_json::from_value(serde_json::to_value(compiler::compile(&scene.shader)?)?)?;
+        let config = serde_json::from_value(serde_json::to_value(
+            compiler::compile_with_growable_buffers(&scene.shader, &["objects"])?,
+        )?)?;
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let (gpu, format) = pollster::block_on(graphics::Gpu::new(&instance, None, config))?;
+        let (mut gpu, format) = pollster::block_on(graphics::Gpu::new(&instance, None, config))?;
         let mut game = Game {
             interpreter,
             bindings: Vec::new(),
             scene_3d: Some(scene.plan),
             ui: Vec::new(),
         };
-        let render = |game: &Game| -> anyhow::Result<Vec<u8>> {
+        let mut render = |game: &Game| -> anyhow::Result<Vec<u8>> {
+            game.validate().map_err(anyhow::Error::msg)?;
+            for (name, count) in game.storage_requirements() {
+                gpu.grow_storage(name, count)?;
+            }
             game.upload(|name, offset, data| gpu.upload_storage(name, offset, data))?;
             let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: None,
@@ -271,7 +344,7 @@ action tick(input):
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
             });
-            gpu.render(
+            gpu.render_with_draw_counts(
                 &texture.create_view(&Default::default()),
                 graphics::Frame {
                     resolution: [128., 128.],
@@ -283,7 +356,8 @@ action tick(input):
                     scroll: 0.,
                     scroll_velocity: 0.,
                 },
-            );
+                &game.draw_counts(),
+            )?;
             let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
                 label: None,
                 size: 128 * 128 * 4,
@@ -329,6 +403,27 @@ action tick(input):
         assert!(
             after[center + 1] > 150 && after[center] < 5,
             "moving red must reveal green"
+        );
+        game.interpreter.invoke("add", &[])?;
+        let added = render(&game)?;
+        assert!(
+            added[center] > 150 && added[center + 1] < 5,
+            "dynamic red must occlude green"
+        );
+        game.interpreter.invoke("remove", &[])?;
+        let removed = render(&game)?;
+        assert_eq!(removed, after, "removed dynamic slots must be cleared");
+        for _ in 0..40 {
+            game.interpreter.invoke("add", &[])?;
+        }
+        assert_eq!(game.draw_counts(), [("Models", 42 * 36, 1)]);
+        let many = render(&game)?;
+        assert!(many[center] > 150 && many[center + 1] < 5);
+        game.interpreter.invoke("clear", &[])?;
+        assert_eq!(
+            render(&game)?,
+            after,
+            "shrinking draw must hide stale instances"
         );
         Ok(())
     }

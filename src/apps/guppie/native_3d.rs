@@ -20,12 +20,13 @@ pub struct Scene3d {
 pub struct Plan {
     camera: String,
     instances: Vec<Instance>,
-    dynamic: Vec<(String, usize)>,
+    dynamic: Vec<String>,
+    order: Vec<(bool, usize)>,
     model_ids: BTreeMap<String, usize>,
+    model_parts: BTreeMap<String, usize>,
 }
 
 struct Instance {
-    slot: usize,
     path: String,
     model: String,
     id: usize,
@@ -106,26 +107,15 @@ impl Plan {
                 0.0,
             ]),
         )];
-        for instance in &self.instances {
-            let item = state_value(state, &instance.path)?;
-            ensure!(
-                item.get("model").and_then(Json::as_str) == Some(instance.model.as_str()),
-                "{}.model cannot change in this profile",
-                instance.path
-            );
-            writes.push((
-                "objects".to_owned(),
-                instance.slot as u64 * 32,
-                object(item, &instance.path, instance.id)?,
-            ));
-        }
-        for (path, start) in &self.dynamic {
-            let items = state_value(state, path)?
-                .as_array()
-                .with_context(|| format!("{path} must be an array"))?;
-            ensure!(items.len() <= 32, "{path} exceeds capacity 32");
-            for index in 0..32 {
-                let data = if let Some(item) = items.get(index) {
+        let mut total_parts = 0usize;
+        let mut slot = 0usize;
+        for &(dynamic, index) in &self.order {
+            if dynamic {
+                let path = &self.dynamic[index];
+                let items = state_value(state, path)?
+                    .as_array()
+                    .with_context(|| format!("{path} must be an array"))?;
+                for item in items {
                     let model = item
                         .get("model")
                         .and_then(Json::as_str)
@@ -134,12 +124,40 @@ impl Plan {
                         .model_ids
                         .get(model)
                         .with_context(|| format!("unknown model {model}"))?;
-                    object(item, path, *id)?
-                } else {
-                    bytes([0., 0., 0., 0., 0., 1., 0., 0.])
-                };
-                writes.push(("objects".to_owned(), ((start + index) * 32) as u64, data));
+                    total_parts += self.model_parts[model];
+                    ensure!(slot < 1024, "3D scene supports at most 1024 instances");
+                    ensure!(
+                        total_parts <= 8192,
+                        "3D scene supports at most 8192 model blocks"
+                    );
+                    writes.push((
+                        "objects".to_owned(),
+                        slot as u64 * 32,
+                        object(item, path, *id)?,
+                    ));
+                    slot += 1;
+                }
+                continue;
             }
+            let instance = &self.instances[index];
+            let item = state_value(state, &instance.path)?;
+            ensure!(
+                item.get("model").and_then(Json::as_str) == Some(instance.model.as_str()),
+                "{}.model cannot change in this profile",
+                instance.path
+            );
+            writes.push((
+                "objects".to_owned(),
+                slot as u64 * 32,
+                object(item, &instance.path, instance.id)?,
+            ));
+            slot += 1;
+            total_parts += self.model_parts[&instance.model];
+            ensure!(slot <= 1024, "3D scene supports at most 1024 instances");
+            ensure!(
+                total_parts <= 8192,
+                "3D scene supports at most 8192 model blocks"
+            );
         }
         Ok(writes)
     }
@@ -304,6 +322,7 @@ pub fn compile(
     let mut total_blocks = 0usize;
     let mut slot_count = 0usize;
     let mut dynamic = Vec::new();
+    let mut order = Vec::new();
     for path in paths {
         ensure!(
             seen.insert(path.clone()),
@@ -314,19 +333,9 @@ pub fn compile(
             .with_context(|| format!("{path} must be an array"))?;
         if logic.dynamic_collections.contains(&path) {
             ensure!(
-                slot_count + 32 <= 1024,
-                "3D scene supports at most 1024 instances"
+                !models.is_empty(),
+                "dynamic 3D collections require at least one model"
             );
-            let max_blocks = models
-                .values()
-                .map(|model| model.blocks.len())
-                .max()
-                .context("dynamic 3D collections require at least one model")?;
-            ensure!(
-                total_blocks + max_blocks * 32 <= 8192,
-                "3D scene supports at most 8192 model blocks"
-            );
-            total_blocks += max_blocks * 32;
             for (name, model) in &models {
                 register_model(
                     name,
@@ -337,8 +346,8 @@ pub fn compile(
                     &mut block_count,
                 )?;
             }
-            dynamic.push((path.clone(), slot_count));
-            slot_count += 32;
+            order.push((true, dynamic.len()));
+            dynamic.push(path.clone());
             continue;
         }
         for (index, item) in array.iter().enumerate() {
@@ -386,12 +395,13 @@ pub fn compile(
                 &mut bounds,
                 &mut block_count,
             )?;
+            order.push((false, instances.len()));
             instances.push((slot_count, base, model_name.to_owned(), values, id));
             slot_count += 1;
         }
     }
     ensure!(
-        slot_count > 0 && slot_count <= 1024,
+        (slot_count > 0 || !dynamic.is_empty()) && slot_count <= 1024,
         "3D scene requires 1..=1024 instances"
     );
     ensure!(
@@ -406,7 +416,39 @@ pub fn compile(
         "write(\"camera\", 0, &[{}, {}, {}, {}, {}, 0.0, 0.0, 0.0])?;\n",
         camera_values[0], camera_values[1], camera_values[2], camera_values[3], camera_values[4]
     );
-    for (index, base, model, values, model_id) in &instances {
+    let match_ids = model_ids
+        .iter()
+        .map(|(name, id)| format!("{name:?} => {id}_f64,"))
+        .collect::<String>();
+    let match_parts = models
+        .iter()
+        .map(|(name, model)| format!("{name:?} => {},", model.blocks.len()))
+        .collect::<String>();
+    validation.push_str(&format!("let mut instance_count: usize = {slot_count}; let mut part_count: usize = {total_blocks};\n"));
+    writes.push_str("let mut offset = 0_u64;\n");
+    for &(is_dynamic, index) in &order {
+        if is_dynamic {
+            let path = &dynamic[index];
+            validation.push_str(&format!(
+                r#"instance_count += self.f_{path}.len();
+for item in &self.f_{path} {{
+    part_count += match item.f_model.as_str() {{ {match_parts} _ => return Err(format!("unknown model {{}}", item.f_model)) }};
+    let values = [item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale];
+    if values.iter().any(|n| !n.is_finite() || n.abs() > 1e6) || item.f_scale <= 0.0 || item.f_scale as f32 == 0.0 {{
+        return Err({invalid:?}.into());
+    }}
+}}
+"#, invalid = format!("invalid {path} transform")));
+            writes.push_str(&format!(
+                r#"for item in &self.f_{path} {{
+    let model = match item.f_model.as_str() {{ {match_ids} _ => return Err(host::SnapshotError::Invalid(format!("unknown model {{}}", item.f_model))) }};
+    write("objects", offset, &[item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale, if item.f_visible {{ 1.0 }} else {{ 0.0 }}, model])?;
+    offset += 32;
+}}
+"#));
+            continue;
+        }
+        let (_, base, model, values, model_id) = &instances[index];
         let model_field = field(&format!("{base}.model"));
         validation.push_str(&format!(
             "if {model_field} != {model:?} {{ return Err({:?}.into()); }}\n",
@@ -418,45 +460,21 @@ pub fn compile(
         ));
         writes.push_str(&format!(
             "write(\"objects\", {}, &[{}, {}, {}, {}, {}, {}, if {} {{ 1.0 }} else {{ 0.0 }}, {}_f64])?;\n",
-            index * 32, values[0], values[1], values[2], values[3], values[4], values[5], values[6], model_id
+            "offset", values[0], values[1], values[2], values[3], values[4], values[5], values[6], model_id
         ));
+        writes.push_str("offset += 32;\n");
     }
-    let match_ids = model_ids
-        .iter()
-        .map(|(name, id)| format!("{name:?} => {id}_f64,"))
-        .collect::<String>();
-    for (path, start) in &dynamic {
-        validation.push_str(&format!(
-            r#"if self.f_{path}.len() > 32 {{ return Err({capacity:?}.into()); }}
-for item in &self.f_{path} {{
-    if !matches!(item.f_model.as_str(), {names}) {{ return Err(format!("unknown model {{}}", item.f_model)); }}
-    let values = [item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale];
-    if values.iter().any(|n| !n.is_finite() || n.abs() > 1e6) || item.f_scale <= 0.0 || item.f_scale as f32 == 0.0 {{
-        return Err({invalid:?}.into());
-    }}
-}}
-"#,
-            capacity = format!("{path} exceeds capacity 32"),
-            names = model_ids.keys().map(|name| format!("{name:?}")).collect::<Vec<_>>().join(" | "),
-            invalid = format!("invalid {path} transform"),
-        ));
-        writes.push_str(&format!(
-            r#"for index in 0..32 {{
-    let offset = ({start} + index) as u64 * 32;
-    if let Some(item) = self.f_{path}.get(index) {{
-        let model = match item.f_model.as_str() {{ {match_ids} _ => return Err(host::SnapshotError::Invalid(format!("unknown model {{}}", item.f_model))) }};
-        write("objects", offset, &[item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale, if item.f_visible {{ 1.0 }} else {{ 0.0 }}, model])?;
-    }} else {{
-        write("objects", offset, &[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0])?;
-    }}
-}}
-"#
-        ));
-    }
+    validation.push_str("if instance_count > 1024 { return Err(\"3D scene supports at most 1024 instances\".into()); }\nif part_count > 8192 { return Err(\"3D scene supports at most 8192 model blocks\".into()); }\n");
     let bindings = format!(
         r#"
 impl host::Snapshot for State {{
     fn validate(&self) -> Result<(), String> {{ {validation} Ok(()) }}
+    fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {{
+        vec![("Models", ({slot_count} {dynamic_count}) as u32 * 36, 1)]
+    }}
+    fn storage_requirements(&self) -> Vec<(&'static str, u32)> {{
+        vec![("objects", ({slot_count} {dynamic_count}) as u32)]
+    }}
     fn upload<E>(&self, mut upload: impl FnMut(&str, u64, &[u8]) -> Result<(), E>) -> Result<(), host::SnapshotError<E>> {{
         self.validate().map_err(host::SnapshotError::Invalid)?;
         let mut write = |name, offset, values: &[f64; 8]| {{
@@ -470,7 +488,11 @@ impl host::Snapshot for State {{
         Ok(())
     }}
 }}
-"#
+"#,
+        dynamic_count = dynamic
+            .iter()
+            .map(|name| format!("+ self.f_{name}.len()"))
+            .collect::<String>()
     );
     let fov_scale = (fov.to_radians() / 2.0).tan();
     let shader = format!(
@@ -655,8 +677,8 @@ vertices = {vertices}
 run:
     draw Models
 "#,
-        instance_count = slot_count,
-        vertices = slot_count * 36,
+        instance_count = slot_count.max(1),
+        vertices = slot_count.max(1) * 36,
         base_width = size[0],
         base_height = size[1]
     );
@@ -664,14 +686,14 @@ run:
         camera: camera_path.to_owned(),
         instances: instances
             .into_iter()
-            .map(|(slot, path, model, _, id)| Instance {
-                slot,
-                path,
-                model,
-                id,
-            })
+            .map(|(_, path, model, _, id)| Instance { path, model, id })
             .collect(),
         dynamic,
+        order,
+        model_parts: models
+            .iter()
+            .map(|(name, model)| (name.clone(), model.blocks.len()))
+            .collect(),
         model_ids,
     };
     Ok(Scene3d {

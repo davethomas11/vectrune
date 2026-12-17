@@ -76,18 +76,20 @@ explicit error.
 vectrune examples/games/guppie/pong/pong.rune
 # Preview a 3D model scene:
 vectrune examples/games/guppie/model_gallery/gallery.rune
+# Preview dynamic model collections:
+vectrune examples/games/guppie/dynamic_gallery/gallery.rune
 # Or build a standalone game:
 vectrune build examples/games/guppie/pong/pong.rune -o pong
 # Equivalent: vectrune guppie build examples/games/guppie/pong/pong.rune -o pong
 ./pong
 ```
 
-The direct command runs the experimental 2D and fixed-instance 3D Guppie profiles in process using
+The direct command runs the experimental 2D and 3D Guppie profiles in process using
 interpreted logic and the native GPU/audio host; it does not invoke Cargo or
 write a game executable. It requires a compatible GPU and a Vectrune binary
-built with the default `guppie-preview` feature. Preview rejects dynamic model
-collections; use a standalone build for those. Preview
-accepts one file, not stdin or `--watch`.
+built with the default `guppie-preview` feature. Dynamic 3D collections use the
+same bounded native profile as standalone builds. Preview accepts one file,
+not stdin or `--watch`.
 
 Both commands default to the host OS/architecture and source path without its
 extension. `--target linux|macos` and `--arch x86_64|arm64` select other

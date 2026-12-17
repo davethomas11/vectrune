@@ -116,7 +116,7 @@ where
                     return Ok(());
                 }
                 let surface = self.surface.as_ref().context("missing surface")?;
-                let gpu = self.gpu.as_ref().context("missing GPU")?;
+                let gpu = self.gpu.as_mut().context("missing GPU")?;
                 let texture = match surface.get_current_texture() {
                     wgpu::CurrentSurfaceTexture::Success(texture)
                     | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
@@ -145,14 +145,23 @@ where
                     }
                 };
                 let now = Instant::now();
+                let mut writes = Vec::new();
                 self.game
                     .frame(now.duration_since(self.start), |name, offset, bytes| {
-                        gpu.upload_storage(name, offset, bytes)
+                        writes.push((name.to_owned(), offset, bytes.to_vec()));
+                        Ok::<(), anyhow::Error>(())
                     })
                     .map_err(|e| anyhow::anyhow!("game frame: {e:?}"))?;
+                let (buffers, draws) = self.game.render_requirements();
+                for (name, count) in buffers {
+                    gpu.grow_storage(name, count)?;
+                }
+                for (name, offset, bytes) in writes {
+                    gpu.upload_storage(&name, offset, &bytes)?;
+                }
                 dispatch_audio(&mut self.game, &self.audio)?;
                 let view = texture.texture.create_view(&Default::default());
-                gpu.render(
+                gpu.render_with_draw_counts(
                     &view,
                     graphics::Frame {
                         resolution: [size.width as f32, size.height as f32],
@@ -166,7 +175,8 @@ where
                         scroll: 0.0,
                         scroll_velocity: 0.0,
                     },
-                );
+                    &draws,
+                )?;
                 let display = self.game.display();
                 let items = gpu_ui::layout(
                     &display,

@@ -339,6 +339,13 @@ fn dynamic_collections_render_mutations_and_clear_stale_slots() {
         game.a_clear();
         let cleared = render(&game)?;
         assert_eq!(empty, cleared, "cleared slots must not retain old geometry");
+        for _ in 0..40 {{ game.a_add(); }}
+        assert_eq!(game.f_objects.len(), 80);
+        assert_eq!(game.draw_counts(), [("Models", 2880, 1)]);
+        let many = render(&game)?;
+        assert!(many[center] > 150 && many[center + 1] < 5, "grown buffer must render instances");
+        game.a_clear();
+        assert_eq!(render(&game)?, empty, "shrinking the draw must hide all stale data");
 "#,
         ),
     );
@@ -514,7 +521,10 @@ fn capture_with_checks(source: &str, extra: &str, checks: Option<&str>) {
         .find(|s| s.path == ["Scene", "demo"])
         .unwrap();
     let adapter = native_scene::compile(&doc, scene_section, &logic).unwrap();
-    let config = serde_json::to_string(&graphics::compile(&scene.shader).unwrap()).unwrap();
+    let config = serde_json::to_string(
+        &graphics::compile_with_growable_buffers(&scene.shader, &["objects"]).unwrap(),
+    )
+    .unwrap();
     let workspace = tempfile::tempdir().unwrap();
     for (name, contents) in [
         (
@@ -559,18 +569,18 @@ mod test_3d {{
     fn capture_models() -> anyhow::Result<()> {{
         let config: graphics::config::Config = serde_json::from_str({config:?})?;
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let (gpu, format) = pollster::block_on(graphics::Gpu::new(&instance, None, config))?;
+        let (mut gpu, format) = pollster::block_on(graphics::Gpu::new(&instance, None, config))?;
         let mut game = State::default();
-        let capture = || -> anyhow::Result<Vec<u8>> {{
+        let capture = |gpu: &graphics::Gpu, draws: &[(&str, u32, u32)]| -> anyhow::Result<Vec<u8>> {{
             let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {{
                 label: None, size: wgpu::Extent3d {{ width: 128, height: 128, depth_or_array_layers: 1 }},
                 mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
                 format, usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC, view_formats: &[],
             }});
-            gpu.render(&texture.create_view(&Default::default()), graphics::Frame {{
+            gpu.render_with_draw_counts(&texture.create_view(&Default::default()), graphics::Frame {{
                 resolution: [128.0, 128.0], time: 0.0, delta: 0.0, pointer: [0.0; 2],
                 pressed: 0, index: 0, scroll: 0.0, scroll_velocity: 0.0,
-            }});
+            }}, draws)?;
             let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {{
                 label: None, size: 128 * 128 * 4, usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false,
             }});
@@ -585,17 +595,18 @@ mod test_3d {{
             rx.recv()??;
             Ok(buffer.slice(..).get_mapped_range().to_vec())
         }};
-        let render = |game: &State| -> anyhow::Result<Vec<u8>> {{
+        let render = |game: &State, gpu: &mut graphics::Gpu| -> anyhow::Result<Vec<u8>> {{
             game.validate().map_err(anyhow::Error::msg)?;
+            for (name, count) in game.storage_requirements() {{ gpu.grow_storage(name, count)?; }}
             game.upload(|name, offset, data| gpu.upload_storage(name, offset, data))?;
-            capture()
+            capture(gpu, &game.draw_counts())
         }};
         let mut host = host::Host::start(State::default(), 60,
             [("KeyA".to_owned(), "left".to_owned())].into_iter().collect(), std::collections::BTreeMap::new()).unwrap();
         host.frame(std::time::Duration::ZERO, |name, offset, data| gpu.upload_storage(name, offset, data)).unwrap();
-        let first = capture()?;
+        let first = capture(&gpu, &host.render_requirements().1)?;
         host.frame(std::time::Duration::from_millis(17), |name, offset, data| gpu.upload_storage(name, offset, data)).unwrap();
-        let second = capture()?;
+        let second = capture(&gpu, &host.render_requirements().1)?;
         assert_ne!(first, second, "compiled scene lifecycle must update rendered model state");
         game.a_initialize();
         let before = render(&game)?;
@@ -611,7 +622,7 @@ mod test_3d {{
                 gpu.upload_storage(name, offset, data)
             }}
         }})?;
-        let changed_model_id = capture()?;
+        let changed_model_id = capture(&gpu, &game.draw_counts())?;
         assert!(changed_model_id[center + 1] > 150 && changed_model_id[center] < 5,
             "GPU model selection must use the uploaded catalog ID");
         game.f_objects.0.f_visible = false;
@@ -683,6 +694,7 @@ mod test_3d {{
     } else {
         program
     };
+    let program = program.replace("render(&game)?", "render(&game, &mut gpu)?");
     fs::write(
         workspace.path().join("main.rs"),
         format!(
