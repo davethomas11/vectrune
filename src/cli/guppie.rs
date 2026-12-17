@@ -75,6 +75,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     };
     let mut display = Vec::new();
     let mut styles = Vec::new();
+    let mut panels = Vec::new();
     if let Some(ui_name) = scene.kv.get("ui") {
         let ui = section(
             doc,
@@ -112,10 +113,16 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
                 [values[3], values[4], values[5], values[6]],
             ));
         }
+        let names = display.iter().map(|(name, _)| name.clone()).collect();
+        panels = native_ui::parse_panels(ui, &names)?;
     }
     let style_refs = styles
         .iter()
         .map(|(name, position, size, color)| (name.as_str(), *position, *size, *color))
+        .collect::<Vec<_>>();
+    let panel_refs = panels
+        .iter()
+        .map(|(name, rect, color)| (name.as_str(), *rect, *color))
         .collect::<Vec<_>>();
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
@@ -134,6 +141,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
         scene_code.keys,
         scene_code.commands,
         &style_refs,
+        &panel_refs,
         glyphs,
         &audio,
     )
@@ -293,7 +301,7 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         native_ui::compile(ui, &logic)?
     } else {
         ensure!(is_3d, "native 2D scene requires ui");
-        "impl host::Display for State { fn display(&self) -> Vec<(String, String)> { Vec::new() } }\nimpl State { pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> { Vec::new() } }\n".to_owned()
+        "impl host::Display for State { fn display(&self) -> Vec<(String, String)> { Vec::new() } }\nimpl State { pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> { Vec::new() } pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> { Vec::new() } }\n".to_owned()
     };
     let (mut config, binding_code) = if is_3d {
         let compiled = native_3d::compile(doc, scene, &logic, size)?;
@@ -427,7 +435,7 @@ fn main() -> anyhow::Result<()> {{
     let config = serde_json::from_str(include_str!("app.json"))?;
     window::run(config, State::default(), {tick_rate},
         [{keys}].into_iter().collect(), [{commands}].into_iter().collect(),
-        State::ui_styles(), {glyphs:?}, {audio_assets:?})
+        State::ui_styles(), State::ui_panels(), {glyphs:?}, {audio_assets:?})
 }}
 "#,
         logic = logic.source,

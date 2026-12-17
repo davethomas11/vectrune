@@ -126,7 +126,7 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
         );
     }
     let mut dispatch = String::new();
-    let check = if logic.dynamic_collections.is_empty() {
+    let check = if logic.dynamic_collections.is_empty() && logic.checked_arrays.is_empty() {
         "Ok(())"
     } else {
         "self.f_collection_error.clone().map_or(Ok(()), Err)"

@@ -8,12 +8,12 @@ use std::collections::BTreeSet;
 pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
     ensure!(
         section.kv.keys().all(|key| key == "layout")
-            && section
-                .series
-                .keys()
-                .all(|key| key == "bindings" || key == "styles")
+            && section.series.keys().all(|key| key == "bindings"
+                || key == "styles"
+                || key == "panels"
+                || key == "cards")
             && section.records.is_empty(),
-        "native UI supports only layout, bindings and styles"
+        "native UI supports only layout, bindings, styles, panels and cards"
     );
     ensure!(
         section.kv.get("layout").and_then(|value| value.as_str()) == Some("top"),
@@ -106,10 +106,112 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
                 values[0], values[1], values[2], values[3], values[4], values[5], values[6]));
     }
     ensure!(styled == names, "every UI binding requires a style");
+    let panels = parse_panels(section, &names)?;
+    let panel_source = panels
+        .iter()
+        .map(|(name, rect, color)| format!("({name:?}, {rect:?}, {color:?}),\n"))
+        .collect::<String>();
     Ok(format!(
         "impl host::Display for State {{ fn display(&self) -> Vec<(String, String)> {{ vec![\n{output}] }} }}\n\
-         impl State {{ pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> {{ vec![\n{styles}] }} }}\n"
+         impl State {{ pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> {{ vec![\n{styles}] }} \
+         pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> {{ vec![\n{panel_source}] }} }}\n"
     ))
+}
+
+pub type Panel = (String, [f32; 4], [f32; 4]);
+
+pub fn parse_panels(section: &Section, names: &BTreeSet<String>) -> Result<Vec<Panel>> {
+    let mut result = Vec::new();
+    for row in section.series.get("panels").into_iter().flatten() {
+        let row = row.as_str().context("UI panel must be text")?;
+        let (name, value) = row
+            .split_once('=')
+            .context("UI panel requires name = [x, y, width, height, r, g, b, a]")?;
+        let name = name.trim();
+        ensure!(
+            names.contains(name),
+            "UI panel names unknown binding {name}"
+        );
+        let value = value
+            .trim()
+            .strip_prefix('[')
+            .and_then(|v| v.strip_suffix(']'))
+            .context("UI panel requires [x, y, width, height, r, g, b, a]")?;
+        let values = value
+            .split(',')
+            .map(|v| v.trim().parse::<f32>())
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .context("UI panel values must be numbers")?;
+        ensure!(
+            values.len() == 8 && values.iter().all(|v| v.is_finite()),
+            "UI panel requires eight finite numbers"
+        );
+        ensure!(
+            values[2] > 0.0 && values[3] > 0.0,
+            "UI panel dimensions must be positive"
+        );
+        ensure!(
+            values[4..].iter().all(|v| (0.0..=1.0).contains(v)),
+            "UI panel color components must be in 0..=1"
+        );
+        ensure!(result.len() < 1024, "UI supports at most 1024 panels");
+        result.push((
+            name.to_owned(),
+            [values[0], values[1], values[2], values[3]],
+            [values[4], values[5], values[6], values[7]],
+        ));
+    }
+    for row in section.series.get("cards").into_iter().flatten() {
+        let row = row.as_str().context("UI card must be text")?;
+        let (name, value) = row.split_once('=').context("UI card requires name = selected_binding, [x, y, width, height, base RGBA, accent RGBA]")?;
+        let name = name.trim();
+        let (selected, value) = value
+            .split_once(',')
+            .context("UI card requires a selected binding and rectangle")?;
+        let selected = selected.trim();
+        ensure!(names.contains(name), "UI card names unknown binding {name}");
+        ensure!(
+            names.contains(selected),
+            "UI card names unknown selection binding {selected}"
+        );
+        let value = value
+            .trim()
+            .strip_prefix('[')
+            .and_then(|v| v.strip_suffix(']'))
+            .context("UI card requires twelve numbers")?;
+        let values = value
+            .split(',')
+            .map(|v| v.trim().parse::<f32>())
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .context("UI card values must be numbers")?;
+        ensure!(
+            values.len() == 12 && values.iter().all(|v| v.is_finite()),
+            "UI card requires twelve finite numbers"
+        );
+        ensure!(
+            values[2] > 0.0 && values[3] > 0.0,
+            "UI card dimensions must be positive"
+        );
+        ensure!(
+            values[4..].iter().all(|v| (0.0..=1.0).contains(v)),
+            "UI card color components must be in 0..=1"
+        );
+        ensure!(
+            result.len() <= 1021,
+            "UI supports at most 1024 panels including cards"
+        );
+        let rect = [values[0], values[1], values[2], values[3]];
+        let base = [values[4], values[5], values[6], values[7]];
+        let accent = [values[8], values[9], values[10], values[11]];
+        result.push((name.to_owned(), rect, base));
+        result.push((selected.to_owned(), rect, accent));
+        result.push((
+            selected.to_owned(),
+            [rect[0], rect[1], rect[2], rect[3].min(3.0)],
+            [accent[0], accent[1], accent[2], 1.0],
+        ));
+    }
+    Ok(result)
 }
 
 fn valid_name(name: &str) -> bool {

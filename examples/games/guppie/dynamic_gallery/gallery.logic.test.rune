@@ -16,8 +16,11 @@ run:
     invoke spawn
     assert state.exhibits.length == 2
     assert state.exhibits[1].model == "gallery/green"
+    invoke tick {}
+    assert state.exhibits[0].angle == 2
+    assert state.exhibits[1].angle == 1
     invoke remove
     assert state.exhibits.length == 1
     assert state.exhibits[0].model == "gallery/green"
     invoke tick {}
-    assert state.exhibits[0].angle == 1
+    assert state.exhibits[0].angle == 2

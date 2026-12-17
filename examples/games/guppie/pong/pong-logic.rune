@@ -6,22 +6,140 @@ run:
 run:
     music.stop
     status = "ready"
-    message = "Press Enter to play. W/S or arrows move. Space pauses. R restarts."
+    message = "PRESS ENTER TO PLAY"
+    title = "GUPPIE PONG"
+    subtitle = "NEON ARCADE // POWER MATCH"
+    help = "MOVE: W/S OR UP/DOWN\nPAUSE: SPACE   TITLE: R"
+    difficulty_selector = "SELECT CPU DIFFICULTY"
+    easy_card = "1 EASY"
+    normal_card = "2 NORMAL"
+    hard_card = "3 HARD"
+    menu_hint = "LEFT/RIGHT OR 1-3 TO SELECT"
+    player_label = ""
+    cpu_label = ""
+    power_label = ""
+    left_display = ""
+    right_display = ""
+    title_mode = 1
+    music_started = 0
     left_score = 0
     right_score = 0
     left_y = 281.25
     right_y = 281.25
     serve_direction = 1
+    goal_ticks = 0
+    goal_flash = 0
+    goal_label = ""
+    result_mode = 0
+    result_label = ""
+    result_caption = ""
+    collect_flash = 0
+    call update_difficulty_selector
+    call update_match_setting
     call serve
-    music.play "pong_theme"
+
+@Action/match/update_match_setting
+run:
+    match_setting = "Q/E  MATCH POINTS: 7"
+    if match_points == 3:
+        match_setting = "Q/E  MATCH POINTS: 3"
+    if match_points == 5:
+        match_setting = "Q/E  MATCH POINTS: 5"
+    if match_points == 11:
+        match_setting = "Q/E  MATCH POINTS: 11"
+
+@Action/match/fewer_match_points
+run:
+    if status == "ready":
+        if match_points == 11:
+            match_points = 7
+        else:
+            if match_points == 7:
+                match_points = 5
+            else:
+                match_points = 3
+        call update_match_setting
+
+@Action/match/more_match_points
+run:
+    if status == "ready":
+        if match_points == 3:
+            match_points = 5
+        else:
+            if match_points == 5:
+                match_points = 7
+            else:
+                match_points = 11
+        call update_match_setting
+
+@Action/match/show_match_message
+run:
+    message = "FIRST TO 7 // SPACE: PAUSE // R: TITLE"
+    if match_points == 3:
+        message = "FIRST TO 3 // SPACE: PAUSE // R: TITLE"
+    if match_points == 5:
+        message = "FIRST TO 5 // SPACE: PAUSE // R: TITLE"
+    if match_points == 11:
+        message = "FIRST TO 11 // SPACE: PAUSE // R: TITLE"
+
+@Action/match/update_difficulty_selector
+run:
+    easy_mark = ""
+    normal_mark = ""
+    hard_mark = ""
+    if cpu_speed == 2.5:
+        normal_mark = "SELECTED"
+    if cpu_speed == 1.5:
+        easy_mark = "SELECTED"
+    if cpu_speed == 3.5:
+        hard_mark = "SELECTED"
+
+@Action/match/easy
+run:
+    if status == "ready":
+        cpu_speed = 1.5
+        difficulty_label = "CPU: EASY"
+        call update_difficulty_selector
+
+@Action/match/normal
+run:
+    if status == "ready":
+        cpu_speed = 2.5
+        difficulty_label = "CPU: NORMAL"
+        call update_difficulty_selector
+
+@Action/match/hard
+run:
+    if status == "ready":
+        cpu_speed = 3.5
+        difficulty_label = "CPU: HARD"
+        call update_difficulty_selector
+
+@Action/match/previous_difficulty
+run:
+    if status == "ready":
+        if cpu_speed == 3.5:
+            call normal
+        else:
+            call easy
+
+@Action/match/next_difficulty
+run:
+    if status == "ready":
+        if cpu_speed == 1.5:
+            call normal
+        else:
+            call hard
 
 @Action/match/serve
 run:
+    call clear_balls
     ball_x = 500
     ball_y = 281.25
     ball_vx = serve_direction * 6
     ball_vy = 3
     serve_ticks = 60
+    serve_return = 1
     trail_x1 = ball_x
     trail_y1 = ball_y
     trail_x2 = ball_x
@@ -30,34 +148,231 @@ run:
     trail_y3 = ball_y
     trail_ticks = 0
     impact_flash = 0
+    for pickup in pickups:
+        pickup.kind = 0
+        pickup.age = 0
+        pickup.lifetime = 0
+    pickup_count = 0
+    pickup_timer = 120
+    call clear_effects
+    last_hit = 1
+    if serve_direction < 0:
+        last_hit = 2
+
+@Action/match/clear_effects
+run:
+    spread_active = 0
+    left_size = 60
+    right_size = 60
+    left_power_ticks = 0
+    right_power_ticks = 0
+    boost_ticks = 0
+    freeze_charge = 0
+    freeze_owner = 0
+    left_freeze = 0
+    right_freeze = 0
+    left_freeze_label = ""
+    right_freeze_label = ""
+    left_burn = 0
+    right_burn = 0
+    left_vines = 0
+    right_vines = 0
+    left_burn_label = ""
+    right_burn_label = ""
+    left_vine_label = ""
+    right_vine_label = ""
+    left_display = ""
+    right_display = ""
+    power_label = ""
+
+@Action/match/show_ball_power
+run:
+    power_label = ""
+    if spread_active == 1:
+        power_label = "SPREAD SHOT!"
+    if boost_ticks > 0:
+        power_label = "HYPER BALL!"
+    if freeze_charge == 1:
+        power_label = "FREEZE BALL READY"
 
 @Action/match/start
 run:
+    if status == "finished":
+        call reset
+        stop
     if status == "ready":
         status = "playing"
-        message = "First to 7. Space pauses."
+        title_mode = 0
+        title = ""
+        subtitle = ""
+        help = ""
+        difficulty_selector = ""
+        easy_card = ""
+        normal_card = ""
+        hard_card = ""
+        easy_mark = ""
+        normal_mark = ""
+        hard_mark = ""
+        menu_hint = ""
+        match_setting = ""
+        player_label = "PLAYER"
+        cpu_label = "CPU"
+        call show_match_message
+        music.stop
+        music.play "pong_theme"
+        music_started = 1
 
 @Action/match/pause
 run:
     if status == "playing":
         status = "paused"
-        message = "Paused. Press Space to resume."
+        message = "PAUSED // SPACE: RESUME // R: TITLE"
         music.pause
     else:
         if status == "paused":
             status = "playing"
-            message = "First to 7. Space pauses."
+            call show_match_message
             music.resume
 
 @Action/match/tick
 params = [input]
 run:
+    if status == "ready" or status == "playing":
+        pickup_random = (pickup_random * 73 + 41) % 65521
+        if input.up:
+            pickup_random = (pickup_random + 17) % 65521
+        if input.down:
+            pickup_random = (pickup_random + 31) % 65521
+    if status == "ready" and music_started == 0:
+        music.play "pong_title"
+        music_started = 1
+    if status == "playing" or status == "finished":
+        if goal_ticks > 0:
+            goal_ticks -= 1
+            goal_flash = goal_ticks / 90
+            if goal_ticks == 0:
+                goal_label = ""
     stop when status != "playing"
     impact_flash = clamp(impact_flash - 0.06, 0, 1)
+    collect_flash = clamp(collect_flash - 0.025, 0, 1)
+    if left_power_ticks > 0:
+        left_power_ticks -= 1
+        if left_power_ticks == 0:
+            left_size = 60
+            left_display = ""
+    if right_power_ticks > 0:
+        right_power_ticks -= 1
+        if right_power_ticks == 0:
+            right_size = 60
+            right_display = ""
+    if boost_ticks > 0:
+        boost_ticks -= 1
+        if boost_ticks == 0:
+            if ball_vx < 0:
+                ball_vx = -6.5
+            else:
+                ball_vx = 6.5
+            for ball in balls:
+                if ball.active > 0:
+                    if ball.vx < 0:
+                        ball.vx = -6.5
+                    else:
+                        ball.vx = 6.5
+            call show_ball_power
+    pickup_count = 0
+    pickup_clear = 0
+    for pickup in pickups:
+        if pickup.kind > 0:
+            pickup.age = clamp(pickup.age + 1, 0, 20)
+            pickup.lifetime -= 1
+            if pickup.lifetime <= 0:
+                pickup.kind = 0
+                pickup_clear = 1
+            else:
+                pickup_count += 1
+    if pickup_clear == 1:
+        call show_ball_power
+    if pickup_count < 3:
+        pickup_timer -= 1
+        if pickup_timer <= 0:
+            pickup_random = (pickup_random * 73 + 41) % 65521
+            pickup_candidate_x = 150 + pickup_random % 701
+            pickup_random = (pickup_random * 73 + 41) % 65521
+            pickup_candidate_y = 80 + pickup_random % 403
+            pickup_clear = 1
+            pickup_slot = -1
+            for i in range(3):
+                if pickups[i].kind == 0 and pickup_slot == -1:
+                    pickup_slot = i
+                if pickups[i].kind > 0 and abs(pickups[i].x - pickup_candidate_x) < 100 and abs(pickups[i].y - pickup_candidate_y) < 100:
+                    pickup_clear = 0
+            if pickup_clear == 1 and pickup_slot >= 0:
+                pickup_random = (pickup_random * 73 + 41) % 65521
+                pickups[pickup_slot].x = pickup_candidate_x
+                pickups[pickup_slot].y = pickup_candidate_y
+                pickups[pickup_slot].kind = pickup_random % 7 + 1
+                pickups[pickup_slot].age = 0
+                pickups[pickup_slot].lifetime = 600
+                pickup_count += 1
+                pickup_timer = 120
+                power_label = "GREEN ORB // WIDE PADDLE"
+                if pickups[pickup_slot].kind == 2:
+                    power_label = "GOLD ORB // HYPER BALL"
+                if pickups[pickup_slot].kind == 3:
+                    power_label = "BLUE ORB // FREEZE BALL"
+                if pickups[pickup_slot].kind == 4:
+                    power_label = "PINK ORB // SHRINK RIVAL"
+                if pickups[pickup_slot].kind == 5:
+                    power_label = "RED ORB // BURN RIVAL"
+                if pickups[pickup_slot].kind == 6:
+                    power_label = "LIME ORB // VINE RIVAL"
+                if pickups[pickup_slot].kind == 7:
+                    power_label = "PURPLE ORB // SPREAD SHOT"
     move = (input.down ? 1 : 0) - (input.up ? 1 : 0)
-    left_y = clamp(left_y + move * 8, 91, 471.5)
-    right_y += clamp(ball_y - right_y, -5, 5)
-    right_y = clamp(right_y, 91, 471.5)
+    left_speed = 8
+    right_speed = cpu_speed
+    if serve_return == 1:
+        right_speed = 4.5
+    if left_vines > 0:
+        left_speed = 4
+    if right_vines > 0:
+        right_speed = right_speed * 0.5
+    if left_freeze == 0:
+        left_y = clamp(left_y + move * left_speed, 31 + left_size, 531.5 - left_size)
+    cpu_target_x = 0
+    cpu_target_y = 281.25
+    if ball_vx > 0 and ball_x >= 500:
+        cpu_target_x = ball_x
+        cpu_target_y = ball_y
+    for ball in balls:
+        if ball.active > 0 and ball.vx > 0 and ball.x >= 500 and ball.x > cpu_target_x:
+            cpu_target_x = ball.x
+            cpu_target_y = ball.y
+    if right_freeze == 0:
+        if serve_ticks == 0 and cpu_target_x > 0:
+            right_y += clamp(cpu_target_y - right_y, -right_speed, right_speed)
+        else:
+            if right_vines > 0:
+                right_y += clamp(281.25 - right_y, -0.5, 0.5)
+            else:
+                right_y += clamp(281.25 - right_y, -1, 1)
+    right_y = clamp(right_y, 31 + right_size, 531.5 - right_size)
+    if left_freeze > 0:
+        left_freeze -= 1
+        if left_freeze == 0:
+            left_freeze_label = ""
+    if right_freeze > 0:
+        right_freeze -= 1
+        if right_freeze == 0:
+            right_freeze_label = ""
+    if left_vines > 0:
+        left_vines -= 1
+        if left_vines == 0:
+            left_vine_label = ""
+    if right_vines > 0:
+        right_vines -= 1
+        if right_vines == 0:
+            right_vine_label = ""
     if serve_ticks > 0:
         serve_ticks -= 1
         stop
@@ -70,9 +385,56 @@ run:
         trail_y2 = trail_y1
         trail_x1 = ball_x
         trail_y1 = ball_y
+    for ball in balls:
+        if ball.active == 2:
+            ball.active = 1
+    rally_scored = 0
+    processing_extra = 0
+    call move_ball
+    stop when rally_scored == 1
+    primary_x = ball_x
+    primary_y = ball_y
+    primary_vx = ball_vx
+    primary_vy = ball_vy
+    primary_owner = last_hit
+    processing_extra = 1
+    for i in range(23):
+        stop when rally_scored == 1
+        if i < balls.length:
+            if balls[i].active == 1:
+                ball_x = balls[i].x
+                ball_y = balls[i].y
+                ball_vx = balls[i].vx
+                ball_vy = balls[i].vy
+                last_hit = balls[i].owner
+                call move_ball
+                if rally_scored == 0:
+                    balls[i].x = ball_x
+                    balls[i].y = ball_y
+                    balls[i].vx = ball_vx
+                    balls[i].vy = ball_vy
+                    balls[i].owner = last_hit
+    stop when rally_scored == 1
+    ball_x = primary_x
+    ball_y = primary_y
+    ball_vx = primary_vx
+    ball_vy = primary_vy
+    last_hit = primary_owner
+    processing_extra = 0
+
+@Action/match/move_ball
+run:
     previous_x = ball_x
     ball_x += ball_vx
     ball_y += ball_vy
+    for i in range(3):
+        if pickups[i].kind > 0 and pickups[i].age >= 20 and abs(ball_x - pickups[i].x) <= 42 and abs(ball_y - pickups[i].y) <= 42:
+            pickup_kind = pickups[i].kind
+            collect_x = pickups[i].x
+            collect_y = pickups[i].y
+            pickups[i].kind = 0
+            pickup_count -= 1
+            call collect_power
     if ball_y <= 33:
         ball_y = 33
         ball_vy = abs(ball_vy)
@@ -83,16 +445,54 @@ run:
         ball_vy = -abs(ball_vy)
         call impact
         sound.play "pong_wall"
-    if ball_vx < 0 and previous_x >= 63 and ball_x <= 63 and abs(ball_y - left_y) <= 68:
+    if left_burn >= 0 and ball_vx < 0 and previous_x >= 63 and ball_x <= 63 and abs(ball_y - left_y) <= left_size + 8:
         ball_x = 63
+        serve_return = 0
+        if freeze_charge == 1 and freeze_owner == 2:
+            left_freeze = 180
+            left_freeze_label = "FROZEN!"
+            freeze_charge = 0
+            call show_ball_power
+            sound.play "pong_freeze"
+        if left_burn > 0:
+            left_burn -= 1
+            left_burn_label = "BURN: 1 HIT"
+            if left_burn == 0:
+                left_burn = -1
+                left_burn_label = "BROKEN!"
+                sound.play "pong_break"
         ball_vx = 6.5
+        if boost_ticks > 0:
+            ball_vx = 9.5
         ball_vy = clamp((ball_y - left_y) * 0.10, -5, 5)
+        last_hit = 1
+        if spread_active == 1:
+            call spread
         call impact
         sound.play "pong_paddle"
-    if ball_vx > 0 and previous_x <= 937 and ball_x >= 937 and abs(ball_y - right_y) <= 68:
+    if right_burn >= 0 and ball_vx > 0 and previous_x <= 937 and ball_x >= 937 and abs(ball_y - right_y) <= right_size + 8:
         ball_x = 937
+        serve_return = 0
+        if freeze_charge == 1 and freeze_owner == 1:
+            right_freeze = 180
+            right_freeze_label = "FROZEN!"
+            freeze_charge = 0
+            call show_ball_power
+            sound.play "pong_freeze"
+        if right_burn > 0:
+            right_burn -= 1
+            right_burn_label = "BURN: 1 HIT"
+            if right_burn == 0:
+                right_burn = -1
+                right_burn_label = "BROKEN!"
+                sound.play "pong_break"
         ball_vx = -6.5
+        if boost_ticks > 0:
+            ball_vx = -9.5
         ball_vy = clamp((ball_y - right_y) * 0.10, -5, 5)
+        last_hit = 2
+        if spread_active == 1:
+            call spread
         call impact
         sound.play "pong_paddle"
     if ball_x < -8:
@@ -109,19 +509,123 @@ run:
     impact_x = ball_x
     impact_y = ball_y
     impact_flash = 1
+
+@Action/match/collect_power
+run:
+    collect_flash = 1
+    call show_ball_power
+    call impact
+    sound.play "pong_power"
+    if pickup_kind == 1:
+        if last_hit == 1:
+            left_size = 100
+            left_power_ticks = 480
+            left_display = "WIDE PADDLE"
+        else:
+            right_size = 100
+            right_power_ticks = 480
+            right_display = "WIDE PADDLE"
+    if pickup_kind == 2:
+        boost_ticks = 480
+        power_label = "HYPER BALL!"
+        if ball_vx < 0:
+            ball_vx = -9.5
+        else:
+            ball_vx = 9.5
+        if processing_extra == 1:
+            if primary_vx < 0:
+                primary_vx = -9.5
+            else:
+                primary_vx = 9.5
+        for ball in balls:
+            if ball.active > 0:
+                if ball.vx < 0:
+                    ball.vx = -9.5
+                else:
+                    ball.vx = 9.5
+    if pickup_kind == 3:
+        freeze_charge = 1
+        freeze_owner = last_hit
+        power_label = "FREEZE BALL READY"
+    if pickup_kind == 4:
+        if last_hit == 1:
+            right_size = 35
+            right_power_ticks = 480
+            right_display = "SHRUNK"
+        else:
+            left_size = 35
+            left_power_ticks = 480
+            left_display = "SHRUNK"
+    if pickup_kind == 5:
+        if last_hit == 1:
+            if right_burn >= 0:
+                right_burn = 2
+                right_burn_label = "BURN: 2 HITS"
+        else:
+            if left_burn >= 0:
+                left_burn = 2
+                left_burn_label = "BURN: 2 HITS"
+    if pickup_kind == 6:
+        if last_hit == 1:
+            right_vines = 300
+            right_vine_label = "VINES!"
+        else:
+            left_vines = 300
+            left_vine_label = "VINES!"
+    if pickup_kind == 7:
+        spread_active = 1
+        power_label = "SPREAD SHOT!"
+
+@Action/match/spread
+run:
+    if balls.length < 23:
+        balls.push({
+            "x":ball_x,"y":ball_y,"vx":ball_vx,"vy":clamp(ball_vy - 3, -8, 8),
+            "owner":last_hit,"active":2
+        })
+    if balls.length < 23:
+        balls.push({
+            "x":ball_x,"y":ball_y,"vx":ball_vx,"vy":clamp(ball_vy + 3, -8, 8),
+            "owner":last_hit,"active":2
+        })
+
+@Action/match/clear_balls
+run:
+    balls = []
+
 @Action/match/point
 run:
-    if left_score >= 7:
+    rally_scored = 1
+    call clear_balls
+    for pickup in pickups:
+        pickup.kind = 0
+    pickup_count = 0
+    call clear_effects
+    collect_flash = 0
+    goal_ticks = 90
+    goal_flash = 1
+    goal_label = "CPU GOAL!"
+    if serve_direction == 1:
+        goal_label = "GOAL!"
+    sound.play "pong_point"
+    if left_score >= match_points:
         status = "finished"
-        message = "You win! Press R to restart."
+        result_mode = 1
+        result_label = "VICTORY!"
+        result_caption = "YOU RULE THE COURT"
+        goal_label = ""
+        message = "ENTER: TITLE // R: TITLE"
         music.stop
         sound.play "pong_win"
     else:
-        if right_score >= 7:
+        if right_score >= match_points:
             status = "finished"
-            message = "CPU wins. Press R to restart."
+            result_mode = -1
+            result_label = "DEFEAT"
+            result_caption = "THE CPU TAKES THE MATCH"
+            goal_label = ""
+            message = "ENTER: TITLE // R: TITLE"
             music.stop
             sound.play "pong_lose"
         else:
-            sound.play "pong_point"
             call serve

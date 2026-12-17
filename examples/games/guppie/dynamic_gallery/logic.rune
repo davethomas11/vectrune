@@ -6,11 +6,11 @@ action initialize():
     exhibits = []
     exhibits.push({"x":3,"y":0,"model":"gallery/red","angle":0})
 action tick(input):
-    stop when exhibits.length == 0
-    exhibits[0].angle += 1
+    for exhibit in exhibits:
+        exhibit.angle += 1
 action spawn():
     stop when exhibits.length >= 8
     exhibits.push({"x":3 + exhibits.length,"y":0,"model":"gallery/green","angle":0})
 action remove():
     stop when exhibits.length == 0
-    delete exhibits[0]
+    exhibits = remove_at(exhibits, 0)

@@ -42,9 +42,19 @@ action tick(input):
 action add():
     objects.push({"x":2 + count,"y":0,"model":"red","visible":true})
     array.push(objects, {"x":4,"y":0,"model":"green"})
-    count = objects.length
+    count = len(objects)
 action remove():
     delete objects[0]
+action remove_at_index():
+    objects = remove_at(objects, index)
+action remove_at_literal():
+    objects = remove_at(objects, 0)
+action fraction_index():
+    index = 1.8
+action far_index():
+    index = 99
+action negative_fraction_index():
+    index = -0.5
 action hide():
     objects[0].visible = false
     objects = objects.filter(item => item.visible == true)
@@ -58,7 +68,309 @@ action makebad():
     index = -1
 action unknown():
     objects.push({"x":1,"y":0,"model":"missing"})
+action iterate():
+    count = 0
+    for item, i in objects:
+        item.y = item.x + i
+        count += item.y
+        i = 99
+        item.x += 1
+action stop_loop():
+    count = 0
+    for item, i in objects:
+        stop when i == 1
+        count += item.x
 "##;
+
+const GENERIC_SOURCE: &str = r#"
+@Logic/game
+state:
+    balls = []
+    speed = 3
+    total = 0
+    selected = 0
+action add():
+    balls.push({"x":speed,"name":"one","live":true})
+    array.push(balls, {"x":speed + 1,"name":"two","live":false})
+    if balls.length < 3:
+        selected = 1
+action move():
+    for ball, i in balls:
+        ball.x += i
+        total += ball.x
+        i = 99
+action selected_move():
+    selected = 0
+    balls[selected].x += 2
+action remove():
+    balls = remove_at(balls, selected)
+action delete_first():
+    delete balls[0]
+action clear():
+    balls = []
+action invalid():
+    selected = 99
+    total = balls[selected].x
+action overflow():
+    for i in range(0, 513):
+        balls.push({"x":1,"name":"extra","live":true})
+        balls.push({"x":2,"name":"extra","live":false})
+"#;
+
+#[test]
+fn generic_dynamic_object_arrays_match_preview_and_compiled() {
+    let doc = parse_rune(GENERIC_SOURCE).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.invoke("move", &[]).unwrap();
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("move", &[]).unwrap();
+    preview.invoke("selected_move", &[]).unwrap();
+    assert_eq!(preview.state()["total"], 8);
+    assert_eq!(preview.state()["balls"], serde_json::json!([
+        {"x":5,"name":"one","live":true},
+        {"x":5,"name":"two","live":false}
+    ]));
+    preview.invoke("remove", &[]).unwrap();
+    assert_eq!(preview.state()["balls"][0]["name"], "two");
+    preview.invoke("delete_first", &[]).unwrap();
+    assert_eq!(preview.state()["balls"].as_array().unwrap().len(), 0);
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("clear", &[]).unwrap();
+    assert_eq!(preview.state()["balls"].as_array().unwrap().len(), 0);
+    let (mut invalid, _) = Interpreter::new(&doc, "game").unwrap();
+    assert!(invalid.invoke("invalid", &[]).is_err());
+    let (mut overflow, _) = Interpreter::new(&doc, "game").unwrap();
+    assert!(format!("{:#}", overflow.invoke("overflow", &[]).unwrap_err()).contains("capacity 1024"));
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_move();
+    game.a_add();
+    game.a_move();
+    game.a_selected_move();
+    assert_eq!(game.f_total, 8.0);
+    assert_eq!(game.f_balls[0].f_x, 5.0);
+    assert_eq!(game.f_balls[1].f_x, 5.0);
+    game.a_remove();
+    assert_eq!(game.f_balls[0].f_name, "two");
+    game.a_delete_first();
+    assert!(game.f_balls.is_empty());
+    game.a_add();
+    game.a_clear();
+    assert!(game.f_balls.is_empty());
+    game.a_invalid();
+    assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index"));
+    let mut full = State::default();
+    full.a_overflow();
+    assert_eq!(full.f_balls.len(), 1024);
+    assert!(full.f_collection_error.as_ref().unwrap().contains("capacity 1024"));
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("generic.rs");
+    let binary = dir.path().join("generic");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
+fn generic_dynamic_object_arrays_reject_invalid_shapes() {
+    for replacement in [
+        r#"{"x":"wrong","name":"two","live":false}"#,
+        r#"{"x":4,"name":"two"}"#,
+        r#"{"x":4,"name":"two","live":false,"extra":1}"#,
+    ] {
+        let doc = parse_rune(&GENERIC_SOURCE.replace(
+            r#"{"x":speed + 1,"name":"two","live":false}"#,
+            replacement,
+        )).unwrap();
+        assert!(native_logic::compile(&doc, "game").is_err(), "{replacement}");
+    }
+    let doc = parse_rune("@Logic/game\nstate:\n    balls = []\n").unwrap();
+    assert!(native_logic::compile(&doc, "game").is_err());
+    for body in [
+        r#"balls.push({"x":1,"name":"one","live":true})"#,
+        "call add",
+        "balls = []",
+    ] {
+        let source = GENERIC_SOURCE.replace("        ball.x += i", &format!("        {body}"));
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "game").is_err(), "{body}");
+    }
+}
+
+#[test]
+fn dynamic_ball_example_runs_in_guppie_preview() {
+    let source = fs::read_to_string("examples/games/guppie/pong/dynamic-balls.logic.test.rune")
+        .unwrap();
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, _) = Interpreter::new(&doc, "dynamic_balls").unwrap();
+    preview.invoke("spawn", &[]).unwrap();
+    preview.invoke("advance", &[]).unwrap();
+    assert_eq!(preview.state()["total"], 10);
+    preview.invoke("remove_first", &[]).unwrap();
+    assert_eq!(preview.state()["balls"], serde_json::json!([{"x":7,"vx":-3}]));
+}
+
+#[test]
+fn generic_collection_ui_allows_length_but_not_elements() {
+    let doc = parse_rune(GENERIC_SOURCE).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    for (state, valid) in [("balls.length", true), ("balls[0].name", false)] {
+        let ui = parse_rune(&format!(
+            "@UI/hud\nlayout = top\nbindings:\n    text = {state}\nstyles:\n    text = [0,0,1,1,1,1,1]\n"
+        )).unwrap();
+        assert_eq!(native_ui::compile(&ui.sections[0], &logic).is_ok(), valid);
+    }
+}
+
+#[test]
+fn dynamic_remove_at_matches_rune_web_and_compiled_logic() {
+    let doc = parse_rune(SOURCE).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("remove_at_index", &[]).unwrap();
+    assert_eq!(preview.state()["objects"].as_array().unwrap().len(), 0);
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("far_index", &[]).unwrap();
+    preview.invoke("remove_at_index", &[]).unwrap();
+    assert_eq!(preview.state()["objects"].as_array().unwrap().len(), 2);
+    preview.invoke("fraction_index", &[]).unwrap();
+    preview.invoke("remove_at_index", &[]).unwrap();
+    assert_eq!(preview.state()["objects"].as_array().unwrap().len(), 1);
+    assert_eq!(preview.state()["objects"][0]["model"], "red");
+    preview.invoke("makebad", &[]).unwrap();
+    preview.invoke("remove_at_index", &[]).unwrap();
+    assert_eq!(preview.state()["objects"].as_array().unwrap().len(), 1);
+    preview.invoke("negative_fraction_index", &[]).unwrap();
+    preview.invoke("remove_at_index", &[]).unwrap();
+    assert_eq!(preview.state()["objects"].as_array().unwrap().len(), 0);
+
+    let source = format!(
+        r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_remove_at_index();
+    assert!(game.f_objects.is_empty());
+    game.a_add();
+    for index in [99.0, -1.0, f64::NAN, f64::INFINITY] {{
+        game.f_index = index;
+        game.a_remove_at_index();
+        assert_eq!(game.f_objects.len(), 2);
+        assert!(game.f_collection_error.is_none());
+    }}
+    game.a_fraction_index();
+    game.a_remove_at_index();
+    assert_eq!(game.f_objects.len(), 1);
+    assert_eq!(game.f_objects[0].f_model, "red");
+    game.a_negative_fraction_index();
+    game.a_remove_at_index();
+    assert!(game.f_objects.is_empty());
+    game.a_add();
+    game.a_remove_at_literal();
+    assert_eq!(game.f_objects.len(), 1);
+    assert_eq!(game.f_objects[0].f_model, "green");
+}}
+"#,
+        logic.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("remove_at.rs");
+    let binary = dir.path().join("remove_at");
+    fs::write(&path, source).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
+fn dynamic_iteration_matches_preview_and_compiled_logic() {
+    let doc = parse_rune(SOURCE).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("iterate", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 0);
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("iterate", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 7);
+    assert_eq!(preview.state()["objects"][0]["x"], 3);
+    assert_eq!(preview.state()["objects"][0]["y"], 2);
+    assert_eq!(preview.state()["objects"][1]["x"], 5);
+    assert_eq!(preview.state()["objects"][1]["y"], 5);
+    preview.invoke("stop_loop", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 3);
+
+    let harness = format!(
+        r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_iterate();
+    assert_eq!(game.f_count, 0.0);
+    game.a_add();
+    game.a_iterate();
+    assert_eq!(game.f_count, 7.0);
+    assert_eq!((game.f_objects[0].f_x, game.f_objects[0].f_y), (3.0, 2.0));
+    assert_eq!((game.f_objects[1].f_x, game.f_objects[1].f_y), (5.0, 5.0));
+    game.a_stop_loop();
+    assert_eq!(game.f_count, 3.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#,
+        logic.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("iterate.rs");
+    let binary = dir.path().join("iterate");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
+fn dynamic_iteration_rejects_resizing_calls_and_nested_loops() {
+    for body in [
+        "array.push( objects, {\"x\":0,\"y\":0,\"model\":\"red\"})",
+        "objects .push({\"x\":0,\"y\":0,\"model\":\"red\"})",
+        "delete objects[0]",
+        "objects = remove_at(objects, i)",
+        "objects = []",
+        "call add",
+        "for x in objects:\n            count += x.x",
+    ] {
+        let source = SOURCE.replace(
+            "    for item, i in objects:\n        item.y = item.x + i",
+            &format!("    for item, i in objects:\n        {body}\n        item.y = item.x + i"),
+        );
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "demo").is_err(), "{body}");
+    }
+}
 
 #[test]
 fn interpreter_dynamic_collections_match_native_operations() {
@@ -176,9 +488,9 @@ fn interpreter_dynamic_gpu_writes_match_compiled() {
 fn main() {{
     use host::Snapshot;
     let mut game = State::default();
-    for step in 0..5 {{
-        match step {{ 0 => game.a_initialize(), 1 => game.a_add(), 2 => game.a_move_selected(),
-            3 => game.a_remove(), _ => game.a_hide() }}
+    for step in 0..6 {{
+        match step {{ 0 => game.a_initialize(), 1 => game.a_add(), 2 => game.a_iterate(),
+            3 => game.a_move_selected(), 4 => game.a_remove(), _ => game.a_hide() }}
         let mut writes = Vec::new();
         game.upload(|name, offset, bytes| {{ writes.push((name.to_owned(), offset, bytes.to_vec())); Ok::<(), ()>(()) }}).unwrap();
         for (name, offset, bytes) in writes {{ println!("{{name}} {{offset}} {{bytes:?}}"); }}
@@ -208,7 +520,14 @@ fn main() {{
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).unwrap();
     let mut lines = text.lines();
-    for action in ["initialize", "add", "move_selected", "remove", "hide"] {
+    for action in [
+        "initialize",
+        "add",
+        "iterate",
+        "move_selected",
+        "remove",
+        "hide",
+    ] {
         game.invoke(action, &[]).unwrap();
         for (name, offset, bytes) in scene.plan.encode(game.state()).unwrap() {
             assert_eq!(

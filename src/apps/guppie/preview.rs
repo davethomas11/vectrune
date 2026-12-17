@@ -86,6 +86,9 @@ impl host::Snapshot for Game {
                 .encode(self.interpreter.state())
                 .map_err(|e| format!("{e:#}"))?;
         }
+        for binding in &self.bindings {
+            binding.encode_writes(self.interpreter.state()).map_err(|e| format!("{e:#}"))?;
+        }
         Ok(())
     }
 
@@ -107,12 +110,14 @@ impl host::Snapshot for Game {
             .iter()
             .map(|binding| {
                 binding
-                    .encode(self.interpreter.state())
+                    .encode_writes(self.interpreter.state())
                     .map_err(|error| host::SnapshotError::Invalid(format!("{error:#}")))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        for (binding, bytes) in self.bindings.iter().zip(encoded) {
-            write(&binding.buffer, binding.offset, &bytes).map_err(host::SnapshotError::Upload)?;
+        for (binding, writes) in self.bindings.iter().zip(encoded) {
+            for (offset, bytes) in writes {
+                write(&binding.buffer, offset, &bytes).map_err(host::SnapshotError::Upload)?;
+            }
         }
         Ok(())
     }
@@ -153,6 +158,7 @@ pub fn run(
     keys: BTreeMap<String, String>,
     commands: BTreeMap<String, String>,
     styles: &[(&str, [f32; 2], f32, [f32; 4])],
+    panels: &[(&str, [f32; 4], [f32; 4])],
     glyphs: [[u8; 8]; 128],
     audio: &str,
 ) -> anyhow::Result<()> {
@@ -164,6 +170,7 @@ pub fn run(
         keys,
         commands,
         styles.to_vec(),
+        panels.to_vec(),
         glyphs,
         audio,
     )
@@ -268,6 +275,53 @@ styles:
         assert_eq!(game.display(), [("count".into(), "0".into())]);
         game.interpreter.invoke("add", &[]).unwrap();
         assert_eq!(game.display(), [("count".into(), "1".into())]);
+    }
+
+    #[test]
+    fn dynamic_collection_binding_uploads_and_clears_slots() {
+        let doc = parse_rune(r#"
+@Logic/game
+state:
+    balls = []
+action add():
+    balls.push({"x":3,"y":4})
+action clear():
+    balls = []
+"#).unwrap();
+        let (interpreter, logic) = Interpreter::new(&doc, "game").unwrap();
+        let buffers = [super::super::native_bindings::Buffer {
+            name: "items".into(), count: 2, stride: 8,
+            fields: vec![("position".into(), "vec2f".into())],
+        }];
+        let bindings = super::super::native_bindings::plan(
+            &logic, &buffers, &["items[].position = [balls[].x, balls[].y]".into()]
+        ).unwrap();
+        let mut game = Game { interpreter, bindings, scene_3d: None, ui: Vec::new() };
+        game.interpreter.invoke("add", &[]).unwrap();
+        let mut writes = Vec::new();
+        game.upload(|name, offset, bytes| {
+            writes.push((name.to_owned(), offset, bytes.to_vec()));
+            Ok::<(), String>(())
+        }).unwrap();
+        assert_eq!(writes.len(), 2);
+        assert_eq!(writes[0].2, [3.0_f32, 4.0].iter().flat_map(|v| v.to_ne_bytes()).collect::<Vec<_>>());
+        assert_eq!(writes[1].2, vec![0; 8]);
+        game.interpreter.invoke("clear", &[]).unwrap();
+        writes.clear();
+        game.upload(|name, offset, bytes| {
+            writes.push((name.to_owned(), offset, bytes.to_vec()));
+            Ok::<(), String>(())
+        }).unwrap();
+        assert_eq!(writes[0].2, vec![0; 8]);
+        game.interpreter.invoke("add", &[]).unwrap();
+        game.interpreter.invoke("add", &[]).unwrap();
+        game.interpreter.invoke("add", &[]).unwrap();
+        writes.clear();
+        assert!(game.upload(|name, offset, bytes| {
+            writes.push((name.to_owned(), offset, bytes.to_vec()));
+            Ok::<(), String>(())
+        }).is_err());
+        assert!(writes.is_empty());
     }
 
     #[test]

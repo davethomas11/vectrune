@@ -1,4 +1,6 @@
 # Experimental native Guppie example. See README.md.
+import "pong-state.rune"
+import "pong-ui.rune"
 import "pong-logic.rune"
 import "pong-music.rune"
 import "pong-sounds.rune"
@@ -37,6 +39,13 @@ commands:
     Enter -> start
     Space -> pause
     KeyR -> reset
+    Digit1 -> easy
+    Digit2 -> normal
+    Digit3 -> hard
+    ArrowLeft -> previous_difficulty
+    ArrowRight -> next_difficulty
+    KeyQ -> fewer_match_points
+    KeyE -> more_match_points
 
 # The source is resolved relative to this declaration.
 @Render/neon_court
@@ -46,50 +55,11 @@ bindings:
     court[0].trail_a = [trail_x1, trail_y1, trail_x2, trail_y2]
     court[0].trail_b = [trail_x3, trail_y3, impact_x, impact_y]
     court[0].impact = [impact_flash]
-
-@UI/scoreboard
-bindings:
-    left_score = left_score
-    right_score = right_score
-    message = message
-    title = title
-    player_label = player_label
-    cpu_label = cpu_label
-layout = top
-styles:
-    left_score = [405, 28, 4, 0.05, 0.8, 1, 1]
-    right_score = [835, 28, 4, 1, 0.2, 0.35, 1]
-    message = [180, 680, 1, 0.8, 0.9, 1, 1]
-    title = [536, 30, 2, 0.65, 0.85, 1, 1]
-    player_label = [390, 68, 1, 0.15, 0.75, 1, 1]
-    cpu_label = [830, 68, 1, 1, 0.3, 0.48, 1]
-
-@Logic/match
-state:
-    status = "ready"
-    message = "Press Enter to play. W/S or arrows move. Space pauses. R restarts."
-    title = "NEON // PONG"
-    player_label = "PLAYER"
-    cpu_label = "CPU"
-    left_score = 0
-    right_score = 0
-    left_y = 281.25
-    right_y = 281.25
-    ball_x = 500
-    ball_y = 281.25
-    ball_vx = 0
-    ball_vy = 0
-    serve_direction = 1
-    serve_ticks = 0
-    move = 0
-    previous_x = 0
-    trail_x1 = 500
-    trail_y1 = 281.25
-    trail_x2 = 500
-    trail_y2 = 281.25
-    trail_x3 = 500
-    trail_y3 = 281.25
-    trail_ticks = 0
-    impact_x = 500
-    impact_y = 281.25
-    impact_flash = 0
+    court[0].pickup = [collect_x, collect_y, collect_flash, pickup_kind]
+    court[0].effects = [left_size, right_size, boost_ticks, title_mode]
+    court[0].power_fx = [collect_flash, collect_x, collect_y, collect_flash]
+    court[0].status_fx = [freeze_charge, left_freeze, right_freeze, goal_flash]
+    court[0].hazards = [left_burn, right_burn, left_vines, right_vines]
+    court[0].finale = [result_mode, result_mode, result_mode, result_mode]
+    powerups[].position = [pickups[].x, pickups[].y, pickups[].kind, pickups[].age]
+    extra_balls[].position = [balls[].x, balls[].y, balls[].active, balls[].active]

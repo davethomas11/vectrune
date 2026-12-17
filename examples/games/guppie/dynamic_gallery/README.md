@@ -1,7 +1,8 @@
 # Dynamic Gallery
 
-Press Space to add a green model behind the rotating red model; Backspace
-removes the nearest model. Escape exits. The example limits itself to eight
+Press Space to add a rotating green model behind the rotating red model; Backspace
+removes the nearest model. The Rune tick loops over all current exhibits.
+Removal uses `remove_at` to create the updated collection. Escape exits. The example limits itself to eight
 models; Guppie itself supports up to 1024 live scene instances and 8192 live
 model parts, with storage growing as needed.
 

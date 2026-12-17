@@ -25,6 +25,61 @@ pub struct Text<'a> {
 }
 
 pub type Style<'a> = (&'a str, [f32; 2], f32, [f32; 4]);
+pub type PanelStyle<'a> = (&'a str, [f32; 4], [f32; 4]);
+
+pub struct Panel {
+    pub rect: [f32; 4],
+    pub color: [f32; 4],
+}
+
+pub fn layout_panels(
+    display: &[(String, String)],
+    styles: &[PanelStyle<'_>],
+    canvas: [u32; 2],
+    viewport: [u32; 2],
+) -> Result<Vec<Panel>> {
+    ensure!(
+        canvas[0] > 0 && canvas[1] > 0 && viewport[0] > 0 && viewport[1] > 0,
+        "UI canvas and viewport must be nonzero"
+    );
+    ensure!(styles.len() <= 1024, "UI supports at most 1024 panels");
+    let scale = (viewport[0] as f32 / canvas[0] as f32).min(viewport[1] as f32 / canvas[1] as f32);
+    let origin = [
+        (viewport[0] as f32 - canvas[0] as f32 * scale) / 2.0,
+        (viewport[1] as f32 - canvas[1] as f32 * scale) / 2.0,
+    ];
+    let mut result = Vec::new();
+    for (name, rect, color) in styles {
+        ensure!(
+            rect.iter().all(|n| n.is_finite()) && rect[2] > 0.0 && rect[3] > 0.0,
+            "UI panel rectangle must be finite with positive dimensions"
+        );
+        ensure!(
+            color
+                .iter()
+                .all(|n| n.is_finite() && (0.0..=1.0).contains(n)),
+            "UI panel color components must be in 0..=1"
+        );
+        let mut matches = display.iter().filter(|(key, _)| key == name);
+        let value = &matches
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("UI panel {name} has no display binding"))?
+            .1;
+        ensure!(matches.next().is_none(), "duplicate UI binding {name}");
+        if !value.is_empty() {
+            result.push(Panel {
+                rect: [
+                    origin[0] + rect[0] * scale,
+                    origin[1] + rect[1] * scale,
+                    rect[2] * scale,
+                    rect[3] * scale,
+                ],
+                color: *color,
+            });
+        }
+    }
+    Ok(result)
+}
 
 /// Place application-authored styles in a centered, aspect-preserving canvas.
 pub fn layout<'a>(
@@ -215,7 +270,55 @@ struct VertexOutput {
         text: &[Text<'_>],
         glyphs: &[[u8; 8]; 128],
     ) -> Result<()> {
-        let vertices = vertices(size, text, glyphs)?;
+        self.render_with_panels(device, queue, target, size, &[], text, glyphs)
+    }
+
+    pub fn render_with_panels(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &wgpu::TextureView,
+        size: [u32; 2],
+        panels: &[Panel],
+        text: &[Text<'_>],
+        glyphs: &[[u8; 8]; 128],
+    ) -> Result<()> {
+        let text_vertices = vertices(size, text, glyphs)?;
+        ensure!(panels.len() <= 1024, "UI supports at most 1024 panels");
+        let mut vertices = Vec::with_capacity(panels.len() * 6 + text_vertices.len());
+        for panel in panels {
+            let [x, y, width, height] = panel.rect;
+            ensure!(
+                [x, y, width, height, x + width, y + height]
+                    .iter()
+                    .all(|n| n.is_finite())
+                    && width > 0.0
+                    && height > 0.0,
+                "invalid UI panel rectangle"
+            );
+            ensure!(
+                panel
+                    .color
+                    .iter()
+                    .all(|n| n.is_finite() && (0.0..=1.0).contains(n)),
+                "invalid UI panel color"
+            );
+            let point = |px: f32, py: f32| Vertex {
+                position: [
+                    px / size[0] as f32 * 2.0 - 1.0,
+                    1.0 - py / size[1] as f32 * 2.0,
+                ],
+                color: panel.color,
+            };
+            let (a, b, c, d) = (
+                point(x, y),
+                point(x + width, y),
+                point(x, y + height),
+                point(x + width, y + height),
+            );
+            vertices.extend_from_slice(&[a, c, b, b, c, d]);
+        }
+        vertices.extend(text_vertices);
         if vertices.is_empty() {
             return Ok(());
         }

@@ -17,6 +17,7 @@ struct WindowHost<'a, G> {
     game: host::Host<G>,
     audio: audio::Host,
     styles: Vec<gpu_ui::Style<'a>>,
+    panels: Vec<gpu_ui::PanelStyle<'a>>,
     glyphs: [[u8; 8]; 128],
     instance: wgpu::Instance,
     window: Option<Arc<Window>>,
@@ -184,14 +185,21 @@ where
                     [self.config.window.width, self.config.window.height],
                     [size.width, size.height],
                 )?;
+                let panels = gpu_ui::layout_panels(
+                    &display,
+                    &self.panels,
+                    [self.config.window.width, self.config.window.height],
+                    [size.width, size.height],
+                )?;
                 self.overlay
                     .as_ref()
                     .context("missing UI renderer")?
-                    .render(
+                    .render_with_panels(
                         &gpu.device,
                         &gpu.queue,
                         &view,
                         [size.width, size.height],
+                        &panels,
                         &items,
                         &self.glyphs,
                     )?;
@@ -289,6 +297,7 @@ pub fn run<G>(
     keys: BTreeMap<String, String>,
     commands: BTreeMap<String, String>,
     styles: Vec<gpu_ui::Style<'_>>,
+    panels: Vec<gpu_ui::PanelStyle<'_>>,
     glyphs: [[u8; 8]; 128],
     audio_assets: &str,
 ) -> Result<()>
@@ -307,6 +316,7 @@ where
         game,
         audio,
         styles,
+        panels,
         glyphs,
         instance: wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(Box::new(
             event_loop.owned_display_handle(),

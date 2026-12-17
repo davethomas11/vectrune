@@ -315,10 +315,50 @@ Guppie action blocks can trigger declared `@Sound` and `@Music` assets with
 `sound.play`, `music.play`, `music.stop`, `music.pause`, and `music.resume`.
 These actions use the shared Rune-Web synthesizer and native PCM output; if no
 audio device is available, the game logs a warning and continues silently.
-Pong demonstrates paddle, wall, point, and match-result effects with a
-16-bar looping theme using three custom `@Voice` instruments in its separate
-`pong-music.rune` source file. Its Rune state tracks recent ball positions and
-impacts for the animated neon arena shader. The native
+Pong demonstrates an ambient title loop with a wordless synthesized choir that
+begins on the first focused tick, a separate match theme, and paddle, wall,
+pickup, point, and match-result effects. Its
+Rune state tracks ball trails, impacts, and timed power-ups for the neon arena
+shader. Green orbs widen the last hitter's paddle, gold orbs speed the ball,
+blue orbs charge a freeze ball that freezes the opposing paddle for three seconds
+after its return, and pink orbs shrink the opponent's paddle. Red orbs ignite
+the opponent's paddle: its second return still bounces the ball, then the paddle
+breaks and cannot return another shot until the next point. Lime orbs halve
+opponent movement for five seconds. Purple orbs enable Spread Shot for the
+rest of the rally: each paddle return adds two balls up to a total of 24.
+New balls start moving on the next tick. Any ball can collect an orb or consume
+the shared freeze charge; hyper changes all balls' horizontal speeds. The first
+goal clears all balls and scores once. Balls crossing in the same tick are
+checked in deterministic order (original ball first, then extra-ball creation order).
+Size and speed effects last eight seconds;
+a freeze charge lasts until the opposing return.
+All clear at a point. Different effects can coexist; size effects replace each
+other on a paddle and timed effects can be refreshed. Pong selects pickup types
+and positions pseudorandomly, influenced by title timing and movement. A pickup
+can spawn every two seconds up to three at once; the timer pauses when full,
+and placement retries when an existing pickup is too close. Each expires after
+ten seconds. Pickups materialize and burst on collection; goals trigger
+a fanfare and banner. Winning the match adds animated fireworks and a victory
+banner; losing darkens the arena with animated rain and a defeat banner. Each
+result has its own sound and remains until Enter or R returns to the title.
+During play or pause, R quits the match to the title; Escape closes the game.
+Each pickup has its own rotating symbol and color,
+including branching balls for Spread Shot, inside a square and a rotating
+3D-style diamond. Pong's upper-right FPS display
+estimates render FPS from the most recent `frame.delta`, not the fixed logic
+tick rate. It displays `---` without a sample, caps the value at 999, and shows
+`<=10` when the window's 0.1-second delta clamp prevents an exact lower reading.
+The
+title screen lets players choose CPU difficulty using Left/Right or 1 (Easy),
+2 (Normal, the default), or 3 (Hard). The highlighted card shows the choice,
+which remains selected when resetting a match. Q/E selects the match target:
+first to 3, 5, 7 (the default), or 11 points. The target also remains selected
+on return to the title and cannot be changed during a match. Both settings
+are in memory only and reset to defaults when the game closes.
+The CPU tracks the rightmost incoming ball on its half at a difficulty-dependent speed,
+with a temporary speed boost until the first paddle hit of a serve. The
+[example README](../../examples/games/guppie/pong/README.md) lists controls
+and pickup timing. The native
 audio scheduler continues pumping declared `loop = true` tracks until stopped
 or paused; resume continues playback. `music.play`
 currently accepts a declared track name only;
@@ -333,13 +373,134 @@ UI styles use `[x, y, glyph_scale, r, g, b, a]` in game window coordinates;
 they scale to a centered contain canvas. Camera declarations are restricted to
 `fit = contain`, `origin = top-left`, and the game aspect ratio; shaders must
 implement their own coordinate transform, as the host does not apply the camera.
+An optional `panels:` block on `@UI` draws colored rectangles behind all text.
+Each row names an existing text binding and has
+`[x, y, width, height, r, g, b, a]` in the same contain-scaled coordinates:
+
+```rune
+@UI/hud
+layout = top
+bindings:
+    prompt = prompt
+styles:
+    prompt = [420, 400, 2, 1, 1, 1, 1]
+panels:
+    prompt = [400, 380, 300, 70, 0.05, 0.15, 0.2, 0.9]
+```
+
+Panels appear only while their binding's displayed text is nonempty, and are
+drawn in declaration order. Multiple panels may share one binding; a maximum
+of 1024 panels is supported. Dimensions must be positive, values finite, and
+colors linear RGBA in 0–1. To hide a panel, bind it to a string state set to
+`""`; numeric and boolean bindings are displayed as text and remain visible.
+Panels are presentation only: applications implement selection and keyboard
+actions in Rune. An optional `cards:` block adds a selection card using two
+existing text bindings, for the label and selection marker:
+
+```rune
+cards:
+    normal = normal_selected, [530, 338, 220, 82, 0.04, 0.09, 0.15, 0.95, 0.12, 0.45, 0.44, 0.65]
+```
+
+The array is `[x, y, width, height, base RGBA, accent RGBA]`. The base is
+visible when the label binding is nonempty; the accent and top stripe are
+visible when the selection binding is nonempty. Clear both strings to hide a
+card. Cards draw after panels and before text, in declaration order; each card
+counts as three panels toward the 1024-panel limit. Their label and marker
+positions still use ordinary `styles:`. Pong implements selection and keyboard
+navigation in Rune.
 State can also contain JSON-literal objects and nonempty fixed-size arrays.
 Actions may read and assign scalar properties using literal indices, for example
-`things[0].x += 1`. These fixed arrays do not support adding or removing
-elements or dynamic indices. Whole-object assignment, null, and empty arrays
+`things[0].x += 1`, and read their size with `things.length` or `len(things)`.
+Top-level fixed arrays also support computed numeric indices, for example
+`things[selected].x = things[selected - 1].x` or `values[selected] = 3`.
+The accessed scalar or object property must exist with the same type in every
+element. Indices must be finite integers within bounds; otherwise the action
+faults in preview and standalone builds. Literal out-of-bounds indices are
+rejected at compile time. These fixed arrays do not support adding or removing
+elements. Whole-object assignment, null, and empty arrays
 are not supported there; the 3D collection profile below is an exception. Object keys
 must be identifiers; nesting is limited to 16, arrays to 1024 elements, and
 state to 4096 scalar leaves.
+
+Actions can iterate a top-level fixed array of scalar values or objects with
+Rune-Web's loop syntax, including an optional zero-based index:
+
+```rune
+for ball, i in balls:
+    ball.x = ball.x + ball.speed
+    total += balls[i].x
+```
+
+`for i in range(0, balls.length)` is also supported with one to three
+arguments; bounds and step must be numeric literals or fixed-array lengths.
+These loops are statically expanded in native builds, with a limit of 4096
+expanded iterations per action. An object loop variable refers to its array
+element; assigning a scalar loop variable, range value, or index changes only
+its local copy, not the array or the next iteration:
+
+```rune
+for ball, i in balls:
+    i = balls.length - 1 - i
+    ball.x = balls[i].x
+```
+
+An assigned index used to access a fixed array must meet the computed-index
+rules above. `stop` exits the innermost loop. Computed indices for nested arrays
+remain unsupported.
+
+An empty top-level array not bound to `@Scene things` can hold a dynamic
+collection of flat objects with scalar number, boolean, or string fields:
+
+```rune
+state:
+    balls = []
+    speed = 3
+action spawn():
+    balls.push({"x":0,"vx":speed})
+action advance():
+    for ball in balls:
+        ball.x += ball.vx
+```
+
+The compiler infers the object's field types from an object-literal push whose
+field expressions use literals or ordinary scalar state. Every push must provide
+exactly the same fields and types. Nested objects, scalar elements, untyped empty
+arrays without a push, and inference from input or another collection are not
+supported. A collection holds at most 1024 objects; exceeding capacity faults
+the action. The supported operations are `.length`, `len`, checked indexed field
+reads and writes, `items.push({...})`, `array.push(items, {...})`,
+`delete items[index]`, `items = remove_at(items, index)`, and `items = []`.
+`remove_at` truncates its index toward zero and leaves out-of-range or
+non-finite indices unchanged, unlike checked `delete`.
+
+Dynamic object loops have the same restrictions as dynamic model loops below:
+no nested loops, action calls, or resizing any dynamic collection inside a loop.
+UI can bind their length, but not individual elements. See the runnable
+[`dynamic-balls.logic.test.rune`](../../examples/games/guppie/pong/dynamic-balls.logic.test.rune)
+for an example. Pong uses a dynamic extra-ball array and a bounded indexed
+range loop for action calls.
+
+In 2D Guppie, a render binding can map a fixed or dynamic object array to all
+elements of a GPU buffer field:
+
+```rune
+bindings:
+    particles[].position = [balls[].x, balls[].y, balls[].active, balls[].active]
+    info[0].count = [balls.length]
+```
+
+Declare `particles` as an `@Buffer` with a `vec4f` field `position`; the list
+must match the field's component count. All components must name numeric,
+flat fields of the same state array. They are packed as `f32` in buffer element
+order, respecting the buffer's stride and field alignment. Unused slots of
+the bound field are zeroed every snapshot; other buffer fields are unchanged.
+The array length may be bound to a scalar `f32` field for shaders that need the
+live count. A fixed array must fit at build time; a dynamic array exceeding the
+declared buffer count faults the snapshot instead of truncating. Individual
+dynamic indices cannot be bound directly. Overlapping wildcard and indexed
+bindings to the same buffer field are rejected. This mapping works in preview
+and standalone builds; Pong uses it for its dynamic extra-ball array.
 
 <a id="pixel-3d-box-models-in-guppie"></a>
 
@@ -366,8 +527,8 @@ In this 3D profile, `@Scene` binds `camera` to an object in logic state and
 `things` to a list of state paths naming arrays of model instances. It does
 not use the 2D `@Camera` or `@Render` declarations. `@Controls` and the
 `initialize()` and `tick(input)` actions remain required; `@UI` is optional.
-Nonempty initial arrays are fixed-size and actions address their elements with
-literal indices. Each instance requires numeric `x`, `y`, and a `model` name. Optional
+Nonempty initial arrays are fixed-size and actions may address their elements
+with literal or computed indices. Each instance requires numeric `x`, `y`, and a `model` name. Optional
 `z`, `angle`, `pitch`, `scale`, and `visible` default to 0, 0, 0, 1, and true.
 Declare an optional property in the initial object if logic needs to update it.
 Angles are degrees; yaw rotates local +x toward +y, pitch rotates about local
@@ -378,17 +539,28 @@ A top-level state array initialized to `[]` and named in its logic-bound
 scene's `things` is a dynamic model collection. The
 [dynamic gallery](../../examples/games/guppie/dynamic_gallery/README.md)
 shows insertion, rotation, and removal. Actions can use `items.push({...})` or
-`array.push(items, {...})`, `delete items[index]`, `items = []`, and
+`array.push(items, {...})`, `delete items[index]`,
+`items = remove_at(items, index)`, `items = []`, and
 `items = items.filter(item => item.visible)` (also `item.visible == true`).
-They can read `items.length` and read or assign an instance field with an
+They can read `items.length` or `len(items)` and read or assign an instance field with an
 integer index expression. Length is read-only. Indices must be finite,
 nonnegative integers within the current collection, or the action faults.
 UI may bind collection length, but not individual dynamic elements. Deletion
-shifts following entries down. The supported fields are `x`, `y`,
+shifts following entries down. Unlike `delete`, `remove_at` follows Rune-Web:
+it truncates a fractional index toward zero and leaves the array unchanged for
+an out-of-range or non-finite index. The assignment must use the same
+collection as its first argument. The supported fields are `x`, `y`,
 `z`, `model`, `angle`, `pitch`, `scale`, and `visible`, with the same
 requirements and defaults as fixed instances. Dynamic model names can change,
 but must name a declared model when the snapshot is validated. Other
 collection operations and fields are rejected.
+
+Dynamic model collections also support `for item, i in items:` in preview and
+compiled logic. The item refers to the current model instance and `i` is a
+zero-based local copy; `stop` ends the loop. To keep execution bounded and
+preserve that reference, dynamic collection loops cannot be nested, resize
+any dynamic collection, or call another action. They may update model fields
+and other scalar state.
 
 Each dynamic collection can hold up to 1024 instances; exceeding that limit
 faults the action. At snapshot time, all fixed and dynamic instances together

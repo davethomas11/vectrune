@@ -1,0 +1,38 @@
+# Standalone dynamic object collection example.
+@Page/dynamic_balls_test
+logic = dynamic_balls
+view:
+    p "Dynamic ball collection"
+
+@Logic/dynamic_balls
+state:
+    balls = []
+    speed = 3
+    total = 0
+
+action spawn():
+    balls.push({"x":0,"vx":speed})
+    balls.push({"x":10,"vx":-speed})
+
+action advance():
+    for ball in balls:
+        ball.x += ball.vx
+        total += ball.x
+
+action remove_first():
+    balls = remove_at(balls, 0)
+
+@Test/DynamicBalls/Collection
+type = logic
+page = dynamic_balls_test
+run:
+    assert state.balls.length == 0
+    invoke spawn
+    assert state.balls.length == 2
+    invoke advance
+    assert state.balls[0].x == 3
+    assert state.balls[1].x == 7
+    assert state.total == 10
+    invoke remove_first
+    assert state.balls.length == 1
+    assert state.balls[0].x == 7

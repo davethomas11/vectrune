@@ -5,6 +5,8 @@ fn fixture(dir: &Path) -> std::path::PathBuf {
     let base = Path::new("examples/games/guppie/pong");
     for file in [
         "pong.rune",
+        "pong-state.rune",
+        "pong-ui.rune",
         "pong-logic.rune",
         "pong-music.rune",
         "pong-sounds.rune",

@@ -80,6 +80,7 @@ pub struct Interpreter {
     schema: BTreeMap<String, Type>,
     inputs: Vec<String>,
     collections: BTreeSet<String>,
+    generic_collections: BTreeMap<String, BTreeMap<String, Type>>,
     fault: Option<String>,
 }
 
@@ -100,8 +101,13 @@ impl Interpreter {
             .remove(name)
             .with_context(|| format!("missing @Logic/{name}"))?;
         logic.aot_disabled = true;
+        let guarded_arrays = metadata
+            .dynamic_collections
+            .union(&metadata.checked_arrays)
+            .cloned()
+            .collect();
         for action in logic.actions.values_mut() {
-            normalize_collection_calls(&mut action.steps, &metadata.dynamic_collections);
+            normalize_collection_calls(&mut action.steps, &guarded_arrays);
         }
         let page = ViewNode::Element {
             tag: "div".into(),
@@ -141,8 +147,18 @@ impl Interpreter {
         })?;
         if !metadata.dynamic_collections.is_empty() {
             let names = serde_json::to_string(&metadata.dynamic_collections)?;
+            let generic_names = serde_json::to_string(
+                &metadata.generic_collections.keys().collect::<Vec<_>>(),
+            )?;
             context.with(|ctx| {
-                ctx.eval::<(), _>(format!("__RuneWeb.guppieCollections({names})"))
+                ctx.eval::<(), _>(format!("__RuneWeb.guppieCollections({names}, {generic_names})"))
+                    .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
+            })?;
+        }
+        if !metadata.checked_arrays.is_empty() {
+            let names = serde_json::to_string(&metadata.checked_arrays)?;
+            context.with(|ctx| {
+                ctx.eval::<(), _>(format!("__RuneWeb.guppieFixedArrays({names})"))
                     .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
             })?;
         }
@@ -155,6 +171,7 @@ impl Interpreter {
             schema: metadata.state.clone(),
             inputs: metadata.inputs.iter().cloned().collect(),
             collections: metadata.dynamic_collections.clone(),
+            generic_collections: metadata.generic_collections.clone(),
             fault: None,
         };
         interpreter.refresh()?;
@@ -199,17 +216,35 @@ impl Interpreter {
                 .and_then(Value::as_array)
                 .with_context(|| format!("invalid collection {name}"))?;
             ensure!(items.len() <= 1024, "{name} exceeds capacity 1024");
+            let model_schema = [
+                ("x", Type::Number),
+                ("y", Type::Number),
+                ("z", Type::Number),
+                ("angle", Type::Number),
+                ("pitch", Type::Number),
+                ("scale", Type::Number),
+                ("visible", Type::Bool),
+                ("model", Type::String),
+            ];
+            let schema = self.generic_collections.get(name);
             for item in items {
-                for (field, ty) in [
-                    ("x", Type::Number),
-                    ("y", Type::Number),
-                    ("z", Type::Number),
-                    ("angle", Type::Number),
-                    ("pitch", Type::Number),
-                    ("scale", Type::Number),
-                    ("visible", Type::Bool),
-                    ("model", Type::String),
-                ] {
+                let fields: Vec<(&str, Type)> = match schema {
+                    Some(schema) => {
+                        let object = item
+                            .as_object()
+                            .with_context(|| format!("invalid {name} item"))?;
+                        ensure!(
+                            object.len() == schema.len(),
+                            "invalid properties in {name} item"
+                        );
+                        schema
+                            .iter()
+                            .map(|(field, ty)| (field.as_str(), *ty))
+                            .collect()
+                    }
+                    None => model_schema.to_vec(),
+                };
+                for (field, ty) in fields {
                     let value = item
                         .get(field)
                         .with_context(|| format!("missing {name}.{field}"))?;

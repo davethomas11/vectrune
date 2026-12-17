@@ -12,6 +12,11 @@ state:
     title = "NEON // PONG"
     player_label = "PLAYER"
     cpu_label = "CPU"
+    subtitle = ""
+    help = ""
+    power_label = ""
+    left_display = ""
+    right_display = ""
     left_score = 0
     right_score = 0
     left_y = 281.25
@@ -20,8 +25,20 @@ state:
     ball_y = 281.25
     ball_vx = 0
     ball_vy = 0
+    balls = []
+    primary_x = 0
+    primary_y = 0
+    primary_vx = 0
+    primary_vy = 0
+    primary_owner = 0
+    rally_scored = 0
+    spread_active = 0
+    cpu_target_x = 0
+    cpu_target_y = 0
+    processing_extra = 0
     serve_direction = 1
     serve_ticks = 0
+    serve_return = 0
     move = 0
     previous_x = 0
     trail_x1 = 500
@@ -34,6 +51,60 @@ state:
     impact_x = 500
     impact_y = 281.25
     impact_flash = 0
+    title_mode = 1
+    music_started = 0
+    pickups = [{"x":0,"y":0,"kind":0,"age":0,"lifetime":0},{"x":0,"y":0,"kind":0,"age":0,"lifetime":0},{"x":0,"y":0,"kind":0,"age":0,"lifetime":0}]
+    pickup_count = 0
+    pickup_slot = 0
+    pickup_candidate_x = 0
+    pickup_candidate_y = 0
+    pickup_clear = 0
+    pickup_kind = 1
+    pickup_timer = 300
+    pickup_random = 1
+    collect_x = 500
+    collect_y = 281.25
+    collect_flash = 0
+    freeze_charge = 0
+    freeze_owner = 0
+    left_freeze = 0
+    right_freeze = 0
+    goal_flash = 0
+    goal_ticks = 0
+    goal_label = ""
+    result_mode = 0
+    result_label = ""
+    result_caption = ""
+    match_points = 7
+    match_setting = "Q/E  MATCH POINTS: 7"
+    left_freeze_label = ""
+    right_freeze_label = ""
+    left_burn = 0
+    right_burn = 0
+    left_vines = 0
+    right_vines = 0
+    left_burn_label = ""
+    right_burn_label = ""
+    left_vine_label = ""
+    right_vine_label = ""
+    left_speed = 8
+    right_speed = 0
+    last_hit = 0
+    left_size = 60
+    right_size = 60
+    left_power_ticks = 0
+    right_power_ticks = 0
+    boost_ticks = 0
+    cpu_speed = 2.5
+    difficulty_label = "CPU: NORMAL"
+    difficulty_selector = "SELECT CPU DIFFICULTY"
+    easy_card = "1 EASY"
+    normal_card = "2 NORMAL"
+    hard_card = "3 HARD"
+    easy_mark = ""
+    normal_mark = "SELECTED"
+    hard_mark = ""
+    menu_hint = "LEFT/RIGHT OR 1-3 TO SELECT"
 
 @Action/match/prepare_trail_test
 run:
@@ -62,6 +133,308 @@ run:
     ball_vx = 6
     ball_vy = 0
 
+@Action/match/prepare_cpu_score_test
+run:
+    serve_ticks = 0
+    ball_x = -7
+    ball_vx = -6
+    ball_vy = 0
+
+@Action/match/prepare_match_score_test
+run:
+    serve_ticks = 0
+    call prepare_score_test
+
+@Action/match/prepare_selected_match_point
+run:
+    left_score = match_points - 1
+    call prepare_match_score_test
+
+@Action/match/prepare_selected_cpu_match_point
+run:
+    right_score = match_points - 1
+    call prepare_cpu_score_test
+
+@Action/match/prepare_wide_test
+run:
+    status = "playing"
+    serve_ticks = 0
+    ball_x = 494
+    ball_y = 190
+    ball_vx = 6
+    ball_vy = 0
+    pickups[0].x = 500
+    pickups[0].y = 190
+    pickups[0].age = 20
+    pickups[0].lifetime = 100
+    pickups[0].kind = 1
+    last_hit = 1
+
+@Action/match/prepare_boost_test
+run:
+    ball_x = 506
+    ball_y = 372
+    ball_vx = -6
+    ball_vy = 0
+    pickups[0].x = 500
+    pickups[0].y = 372
+    pickups[0].age = 20
+    pickups[0].lifetime = 100
+    pickups[0].kind = 2
+    last_hit = 2
+
+@Action/match/expire_powers
+run:
+    left_power_ticks = 1
+    boost_ticks = 1
+
+@Action/match/prepare_spawn_test
+run:
+    status = "playing"
+    serve_ticks = 0
+    ball_x = 200
+    ball_y = 281
+    ball_vx = 6
+    ball_vy = 0
+    pickups[0].kind = 0
+    pickup_timer = 1
+    pickup_random = 1
+
+@Action/match/expire_pickup
+run:
+    pickups[0].lifetime = 1
+
+@Action/match/prepare_cpu_wide
+run:
+    call prepare_wide_test
+    last_hit = 2
+
+@Action/match/spawn_next_pickup
+run:
+    pickup_timer = 1
+
+@Action/match/prepare_three_pickups
+run:
+    call prepare_wide_test
+    pickups[1].x = 700
+    pickups[1].y = 190
+    pickups[1].kind = 3
+    pickups[1].age = 10
+    pickups[1].lifetime = 100
+    pickups[2].x = 800
+    pickups[2].y = 400
+    pickups[2].kind = 7
+    pickups[2].age = 20
+    pickups[2].lifetime = 2
+    pickup_timer = 1
+
+@Action/match/prepare_second_pickup_hit
+run:
+    ball_x = 694
+    ball_y = 190
+    ball_vx = 6
+    ball_vy = 0
+    pickups[1].age = 20
+    pickups[2].lifetime = 100
+
+@Action/match/prepare_third_pickup_hit
+run:
+    ball_x = 794
+    ball_y = 400
+    ball_vx = 6
+    ball_vy = 0
+
+@Action/match/prepare_match_point
+run:
+    left_score = 6
+    ball_x = 1007
+    ball_vx = 6
+    ball_vy = 0
+
+@Action/match/prepare_cpu_tracking
+run:
+    status = "playing"
+    serve_ticks = 0
+    serve_return = 0
+    right_y = 281.25
+    ball_x = 600
+    ball_y = 400
+    ball_vx = 6.5
+    ball_vy = 0
+
+@Action/match/prepare_cpu_return
+run:
+    ball_x = 400
+    ball_vx = -6.5
+
+@Action/match/prepare_serve_return
+run:
+    call prepare_cpu_tracking
+    serve_return = 1
+
+@Action/match/prepare_freeze_pickup
+run:
+    call prepare_wide_test
+    pickups[0].kind = 3
+    ball_y = 229
+
+@Action/match/prepare_cpu_bounce
+run:
+    ball_x = 934
+    ball_y = right_y
+    ball_vx = 6.5
+    ball_vy = 0
+
+@Action/match/prepare_player_bounce
+run:
+    ball_x = 66
+    ball_y = left_y
+    ball_vx = -6.5
+    ball_vy = 0
+
+@Action/match/prepare_shrink_pickup
+run:
+    call prepare_wide_test
+    pickups[0].kind = 4
+
+@Action/match/prepare_cpu_freeze_pickup
+run:
+    call prepare_freeze_pickup
+    last_hit = 2
+
+@Action/match/prepare_cpu_shrink_pickup
+run:
+    call prepare_shrink_pickup
+    last_hit = 2
+
+@Action/match/prepare_burn_pickup
+run:
+    call prepare_wide_test
+    pickups[0].kind = 5
+
+@Action/match/prepare_cpu_burn_pickup
+run:
+    call prepare_burn_pickup
+    last_hit = 2
+
+@Action/match/prepare_vine_pickup
+run:
+    call prepare_wide_test
+    pickups[0].kind = 6
+
+@Action/match/prepare_cpu_vine_pickup
+run:
+    call prepare_vine_pickup
+    last_hit = 2
+
+@Action/match/prepare_spread_pickup
+run:
+    call prepare_wide_test
+    pickups[0].kind = 7
+
+@Action/match/prepare_extra_bounce
+run:
+    balls[0].x = 934
+    balls[0].y = right_y
+    balls[0].vx = 6.5
+    balls[0].vy = 0
+    balls[0].owner = 1
+
+@Action/match/prepare_spread_cap
+run:
+    balls = []
+    for i in range(22):
+        balls.push({"x":500,"y":281,"vx":6,"vy":0,"owner":1,"active":1})
+    call prepare_player_bounce
+
+@Action/match/prepare_full_spread_bounce
+run:
+    call prepare_player_bounce
+
+@Action/match/prepare_extra_goals
+run:
+    balls[0].active = 1
+    balls[0].x = 1007
+    balls[0].y = 200
+    balls[0].vx = 6
+    balls[0].vy = 0
+    balls[1].active = 1
+    balls[1].x = -7
+    balls[1].y = 200
+    balls[1].vx = -6
+    balls[1].vy = 0
+    ball_x = 500
+    ball_y = 281
+    ball_vx = 6
+    ball_vy = 0
+
+@Action/match/prepare_extra_hyper
+run:
+    ball_x = 200
+    ball_y = 150
+    ball_vx = 6.5
+    balls[0].active = 1
+    balls[0].x = 494
+    balls[0].y = 190
+    balls[0].vx = 6.5
+    balls[0].vy = 0
+    balls[0].owner = 1
+    pickups[0].x = 500
+    pickups[0].y = 190
+    pickups[0].age = 20
+    pickups[0].lifetime = 100
+    pickups[0].kind = 2
+
+@Action/match/prepare_extra_freeze
+run:
+    freeze_charge = 1
+    freeze_owner = 1
+    right_freeze = 0
+    call prepare_extra_bounce
+
+@Action/match/prepare_cpu_multi_target
+run:
+    right_y = 281.25
+    ball_x = 600
+    ball_y = 100
+    ball_vx = 6.5
+    balls[0].active = 1
+    balls[0].x = 800
+    balls[0].y = 400
+    balls[0].vx = 6.5
+    balls[0].vy = 0
+
+@Action/match/prepare_extra_match_point
+run:
+    call prepare_extra_goals
+    left_score = 6
+
+@Action/match/expire_vines
+run:
+    left_vines = 1
+    right_vines = 1
+
+@Action/match/prepare_pickup_outside
+run:
+    call prepare_freeze_pickup
+    ball_y = 233
+
+@Action/match/prepare_immature_pickup
+run:
+    call prepare_freeze_pickup
+    pickups[0].age = 0
+
+@Action/match/expire_status
+run:
+    left_freeze = 1
+    right_freeze = 1
+    left_power_ticks = 1
+    right_power_ticks = 1
+
+@Action/match/expire_goal
+run:
+    goal_ticks = 1
+
 @Test/Pong/StartPauseReset
 type = logic
 page = pong_test
@@ -70,9 +443,12 @@ run:
     assert state.status == "ready"
     assert state.ball_x == 500
     assert state.serve_ticks == 60
-    assert mock.audio contains {"operation":"music.play","args":["pong_theme"]}
+    invoke tick {}
+    assert mock.audio contains {"operation":"music.play","args":["pong_title"]}
     invoke start
     assert state.status == "playing"
+    assert state.title_mode == 0
+    assert mock.audio contains {"operation":"music.play","args":["pong_theme"]}
     invoke tick {"down":true}
     assert state.left_y == 289.25
     assert state.serve_ticks == 59
@@ -134,6 +510,7 @@ run:
     invoke tick {}
     assert state.ball_x == 63
     assert state.ball_vx == 6.5
+    assert state.serve_return == 0
     assert state.impact_x == 63
     assert state.impact_flash == 1
     assert mock.audio contains {"operation":"sound.play","args":["pong_paddle",null]}
@@ -145,3 +522,570 @@ run:
     assert state.trail_x1 == 500
     assert state.impact_flash == 0
     assert mock.audio contains {"operation":"sound.play","args":["pong_point",null]}
+    assert state.goal_label == "GOAL!"
+    assert state.goal_flash == 1
+    invoke pause
+    invoke tick {}
+    assert state.goal_ticks == 90
+    invoke pause
+    invoke expire_goal
+    invoke tick {}
+    assert state.goal_label == ""
+    assert state.goal_flash == 0
+
+@Test/Pong/PowerUps
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    assert state.balls.length == 0
+    invoke start
+    invoke prepare_wide_test
+    invoke tick {}
+    assert state.pickups[0].kind == 0
+
+    assert state.left_size == 100
+    assert state.left_power_ticks == 480
+    assert state.left_display == "WIDE PADDLE"
+    assert mock.audio contains {"operation":"sound.play","args":["pong_power",null]}
+    invoke prepare_boost_test
+    invoke tick {}
+    assert state.ball_vx == -9.5
+    assert state.boost_ticks == 480
+    invoke pause
+    invoke tick {}
+    assert state.boost_ticks == 480
+    invoke pause
+    invoke expire_powers
+    invoke tick {}
+    assert state.left_size == 60
+    assert state.ball_vx == -6.5
+    assert state.power_label == ""
+    invoke prepare_wide_test
+    invoke tick {}
+    invoke prepare_score_test
+    invoke tick {}
+    assert state.left_size == 60
+    assert state.pickup_count == 0
+
+@Test/Pong/PickupLifecycle
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke start
+    invoke prepare_spawn_test
+    invoke tick {}
+    assert state.pickup_count == 1
+    assert state.pickups[0].kind >= 1
+    assert state.pickups[0].kind <= 7
+    assert state.pickups[0].x >= 150
+    assert state.pickups[0].x <= 850
+    assert state.pickups[0].y >= 80
+    assert state.pickups[0].y <= 482
+    invoke expire_pickup
+    invoke tick {}
+    assert state.pickup_count == 0
+    invoke spawn_next_pickup
+    invoke tick {}
+    assert state.pickup_count == 1
+    assert state.pickups[0].kind >= 1
+    assert state.pickups[0].kind <= 7
+    assert state.pickups[0].x >= 150
+    assert state.pickups[0].x <= 850
+    assert state.pickups[0].y >= 80
+    assert state.pickups[0].y <= 482
+    invoke prepare_cpu_wide
+    invoke tick {}
+    assert state.right_size == 100
+    assert state.right_display == "WIDE PADDLE"
+    invoke serve
+    assert state.right_size == 60
+    assert state.right_display == ""
+    invoke prepare_cpu_wide
+    invoke tick {}
+    invoke prepare_match_point
+    invoke tick {}
+    assert state.status == "finished"
+    assert state.right_size == 60
+    assert state.right_display == ""
+    assert state.goal_label == ""
+    assert state.result_mode == 1
+    assert state.result_label == "VICTORY!"
+    assert mock.audio contains {"operation":"sound.play","args":["pong_point",null]}
+    assert mock.audio contains {"operation":"sound.play","args":["pong_win",null]}
+
+@Test/Pong/SpreadShot
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke start
+    invoke prepare_spread_pickup
+    invoke tick {}
+    assert state.spread_active == 1
+    assert state.power_label == "SPREAD SHOT!"
+    invoke prepare_player_bounce
+    invoke tick {}
+    assert state.balls[0].active == 2
+    assert state.balls[1].active == 2
+    assert state.balls.length == 2
+    assert state.balls[0].vx == 6.5
+    assert state.balls[0].vy == -3
+    assert state.balls[1].vy == 3
+    invoke pause
+    invoke tick {}
+    assert state.balls[0].active == 2
+    invoke pause
+    invoke tick {}
+    assert state.balls[0].active == 1
+    assert state.balls[0].x == 69.5
+    invoke prepare_extra_bounce
+    invoke tick {}
+    assert state.balls[0].vx == -6.5
+    assert state.balls[0].owner == 2
+    assert state.balls[2].active == 2
+    assert state.balls[3].active == 2
+    assert state.balls[2].owner == 2
+    invoke prepare_spread_cap
+    invoke tick {}
+    assert state.balls.length == 23
+    assert state.balls[22].active == 2
+    invoke prepare_full_spread_bounce
+    invoke tick {}
+    assert state.balls.length == 23
+    invoke prepare_extra_goals
+    invoke tick {}
+    assert state.left_score == 1
+    assert state.right_score == 0
+    assert state.spread_active == 0
+    assert state.balls.length == 0
+    assert state.serve_ticks == 60
+
+@Test/Pong/MultiplePickups
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke start
+    invoke prepare_three_pickups
+    invoke pause
+    invoke tick {}
+    assert state.pickups[0].kind == 1
+    assert state.pickups[1].age == 10
+    assert state.pickups[2].lifetime == 2
+    invoke pause
+    invoke tick {}
+    assert state.pickups[0].kind == 0
+    assert state.left_size == 100
+    assert state.pickups[1].kind == 3
+    assert state.pickups[1].age == 11
+    assert state.pickups[2].kind == 7
+    assert state.pickup_count == 2
+    assert state.pickup_timer == 1
+    invoke prepare_second_pickup_hit
+    invoke tick {}
+    assert state.pickups[1].kind == 0
+    assert state.freeze_charge == 1
+    assert state.pickups[2].kind == 7
+    invoke prepare_third_pickup_hit
+    invoke tick {}
+    assert state.pickups[2].kind == 0
+    assert state.spread_active == 1
+    assert state.freeze_charge == 1
+    invoke serve
+    assert state.pickup_count == 0
+    assert state.pickups[0].kind == 0
+    assert state.pickups[1].kind == 0
+    assert state.pickups[2].kind == 0
+    invoke prepare_three_pickups
+    invoke prepare_score_test
+    invoke tick {}
+    assert state.left_score == 1
+    assert state.pickup_count == 0
+    assert state.pickups[0].kind == 0
+    assert state.pickups[1].kind == 0
+    assert state.pickups[2].kind == 0
+
+@Test/Pong/SpreadInteractions
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke start
+    invoke prepare_spread_pickup
+    invoke tick {}
+    invoke prepare_player_bounce
+    invoke tick {}
+    invoke prepare_extra_hyper
+    invoke tick {}
+    assert state.boost_ticks == 480
+    assert state.spread_active == 1
+    assert state.ball_vx == 9.5
+    assert state.balls[0].vx == 9.5
+    assert state.balls[1].vx == 9.5
+    invoke prepare_extra_freeze
+    invoke tick {}
+    assert state.right_freeze == 180
+    assert state.freeze_charge == 0
+    assert state.balls[0].vx == -9.5
+    assert state.balls[2].active == 2
+    invoke serve
+    invoke prepare_spread_pickup
+    invoke tick {}
+    invoke prepare_player_bounce
+    invoke tick {}
+    invoke prepare_cpu_multi_target
+    invoke tick {}
+    assert state.right_y == 283.75
+    invoke prepare_extra_match_point
+    invoke tick {}
+    assert state.status == "finished"
+    assert state.left_score == 7
+    assert state.right_score == 0
+    assert state.balls.length == 0
+    assert state.spread_active == 0
+
+@Test/Pong/FreezeAndShrink
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke start
+    invoke prepare_pickup_outside
+    invoke tick {}
+    assert state.pickups[0].kind == 3
+    assert state.freeze_charge == 0
+    invoke prepare_immature_pickup
+    invoke tick {}
+    assert state.pickups[0].kind == 3
+    assert state.pickups[0].age == 1
+    assert state.freeze_charge == 0
+    invoke prepare_freeze_pickup
+    invoke tick {}
+    assert state.pickups[0].kind == 0
+    assert state.freeze_charge == 1
+    assert state.freeze_owner == 1
+    assert state.collect_flash == 1
+    assert state.collect_y == 190
+    invoke pause
+    invoke tick {}
+    assert state.collect_flash == 1
+    invoke pause
+    invoke prepare_cpu_bounce
+    invoke tick {}
+    assert state.freeze_charge == 0
+    assert state.right_freeze == 180
+    assert state.right_freeze_label == "FROZEN!"
+    assert mock.audio contains {"operation":"sound.play","args":["pong_freeze",null]}
+    invoke prepare_cpu_tracking
+    invoke tick {}
+    assert state.right_y == 281.25
+    assert state.right_freeze == 179
+    invoke pause
+    invoke tick {}
+    assert state.right_freeze == 179
+    invoke pause
+    invoke prepare_freeze_pickup
+    invoke tick {}
+    invoke prepare_player_bounce
+    invoke tick {}
+    assert state.freeze_charge == 1
+    assert state.left_freeze == 0
+    invoke prepare_cpu_freeze_pickup
+    invoke tick {}
+    invoke prepare_player_bounce
+    invoke tick {}
+    assert state.left_freeze == 180
+    assert state.left_freeze_label == "FROZEN!"
+    invoke tick {"down":true}
+    assert state.left_y == 281.25
+    invoke prepare_shrink_pickup
+    invoke tick {}
+    assert state.right_size == 35
+    assert state.right_display == "SHRUNK"
+    invoke expire_status
+    invoke tick {}
+    assert state.right_size == 60
+    assert state.right_freeze == 0
+    assert state.right_freeze_label == ""
+    invoke prepare_cpu_tracking
+    invoke tick {}
+    assert state.right_y == 283.75
+    invoke prepare_cpu_shrink_pickup
+    invoke tick {}
+    assert state.left_size == 35
+    assert state.left_display == "SHRUNK"
+    invoke serve
+    assert state.left_size == 60
+    assert state.freeze_charge == 0
+    assert state.left_freeze == 0
+    assert state.right_freeze == 0
+
+@Test/Pong/BurnAndVines
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke start
+    invoke prepare_burn_pickup
+    invoke tick {}
+    assert state.right_burn == 2
+    assert state.left_burn == 0
+    assert state.right_burn_label == "BURN: 2 HITS"
+    invoke prepare_wall_test
+    invoke tick {}
+    assert state.right_burn == 2
+    invoke prepare_cpu_bounce
+    invoke tick {}
+    assert state.right_burn == 1
+    assert state.right_burn_label == "BURN: 1 HIT"
+    assert state.ball_vx < 0
+    invoke prepare_cpu_bounce
+    invoke tick {}
+    assert state.right_burn == -1
+    assert state.right_burn_label == "BROKEN!"
+    assert state.ball_vx < 0
+    assert mock.audio contains {"operation":"sound.play","args":["pong_break",null]}
+    invoke prepare_burn_pickup
+    invoke tick {}
+    assert state.right_burn == -1
+    invoke prepare_cpu_bounce
+    invoke tick {}
+    assert state.ball_vx > 0
+    assert state.ball_x > 937
+    invoke prepare_score_test
+    invoke tick {}
+    assert state.left_score == 1
+    assert state.right_burn == 0
+    assert state.right_burn_label == ""
+    invoke prepare_cpu_burn_pickup
+    invoke tick {}
+    assert state.left_burn == 2
+    invoke prepare_player_bounce
+    invoke tick {}
+    assert state.left_burn == 1
+    invoke prepare_player_bounce
+    invoke tick {}
+    assert state.left_burn == -1
+    assert state.ball_vx > 0
+    invoke prepare_player_bounce
+    invoke tick {}
+    assert state.ball_vx < 0
+    invoke serve
+    assert state.left_burn == 0
+    invoke prepare_vine_pickup
+    invoke tick {}
+    assert state.right_vines == 300
+    assert state.right_vine_label == "VINES!"
+    invoke prepare_cpu_tracking
+    invoke tick {}
+    assert state.right_y == 282.5
+    assert state.right_vines == 299
+    invoke prepare_serve_return
+    invoke tick {}
+    assert state.right_y == 283.5
+    invoke pause
+    invoke tick {}
+    assert state.right_vines == 298
+    invoke pause
+    invoke prepare_cpu_vine_pickup
+    invoke tick {}
+    assert state.left_vines == 300
+    invoke tick {"down":true}
+    assert state.left_y == 285.25
+    assert state.left_vines == 299
+    invoke expire_vines
+    invoke tick {"down":true}
+    assert state.left_y == 289.25
+    assert state.left_vines == 0
+    assert state.right_vines == 0
+    assert state.left_vine_label == ""
+    assert state.right_vine_label == ""
+    invoke tick {"down":true}
+    assert state.left_y == 297.25
+    invoke prepare_vine_pickup
+    invoke tick {}
+    invoke prepare_score_test
+    invoke tick {}
+    assert state.right_vines == 0
+    assert state.right_vine_label == ""
+
+@Test/Pong/Difficulty
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    assert state.cpu_speed == 2.5
+    assert state.difficulty_label == "CPU: NORMAL"
+    assert state.normal_mark == "SELECTED"
+    assert state.easy_mark == ""
+    invoke previous_difficulty
+    assert state.cpu_speed == 1.5
+    assert state.easy_mark == "SELECTED"
+    assert state.normal_mark == ""
+    invoke previous_difficulty
+    assert state.cpu_speed == 1.5
+    invoke next_difficulty
+    assert state.cpu_speed == 2.5
+    invoke next_difficulty
+    assert state.cpu_speed == 3.5
+    assert state.difficulty_label == "CPU: HARD"
+    assert state.hard_mark == "SELECTED"
+    assert state.easy_mark == ""
+    invoke next_difficulty
+    assert state.cpu_speed == 3.5
+    invoke reset
+    assert state.cpu_speed == 3.5
+    assert state.difficulty_label == "CPU: HARD"
+    assert state.hard_mark == "SELECTED"
+    invoke start
+    assert state.difficulty_selector == ""
+    assert state.hard_mark == ""
+    assert state.easy_card == ""
+    invoke easy
+    invoke previous_difficulty
+    assert state.cpu_speed == 3.5
+    assert state.difficulty_selector == ""
+    invoke prepare_cpu_tracking
+    invoke tick {}
+    assert state.right_y == 284.75
+    invoke prepare_cpu_return
+    invoke tick {}
+    assert state.right_y == 283.75
+    invoke pause
+    invoke normal
+    assert state.cpu_speed == 3.5
+    invoke reset
+    invoke easy
+    invoke prepare_cpu_tracking
+    invoke tick {}
+    assert state.right_y == 282.75
+    invoke prepare_serve_return
+    invoke tick {}
+    assert state.right_y == 285.75
+    invoke serve
+    assert state.serve_return == 1
+
+@Test/Pong/MatchPointsAndResults
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    assert state.match_points == 7
+    assert state.match_setting == "Q/E  MATCH POINTS: 7"
+    invoke fewer_match_points
+    assert state.match_points == 5
+    invoke fewer_match_points
+    invoke fewer_match_points
+    assert state.match_points == 3
+    assert state.match_setting == "Q/E  MATCH POINTS: 3"
+    invoke reset
+    assert state.match_points == 3
+    assert state.match_setting == "Q/E  MATCH POINTS: 3"
+    invoke start
+    assert state.match_setting == ""
+    assert state.message == "FIRST TO 3 // SPACE: PAUSE // R: TITLE"
+    invoke hard
+    assert state.cpu_speed == 2.5
+    invoke more_match_points
+    assert state.match_points == 3
+    invoke pause
+    assert state.message == "PAUSED // SPACE: RESUME // R: TITLE"
+    invoke more_match_points
+    assert state.match_points == 3
+    invoke pause
+    assert state.message == "FIRST TO 3 // SPACE: PAUSE // R: TITLE"
+    invoke prepare_match_score_test
+    invoke tick {}
+    invoke prepare_match_score_test
+    invoke tick {}
+    assert state.status == "playing"
+    assert state.left_score == 2
+    invoke prepare_match_score_test
+    invoke tick {}
+    assert state.status == "finished"
+    assert state.left_score == 3
+    assert state.result_mode == 1
+    assert state.result_label == "VICTORY!"
+    assert state.result_caption == "YOU RULE THE COURT"
+    assert state.message == "ENTER: TITLE // R: TITLE"
+    assert mock.audio contains {"operation":"sound.play","args":["pong_win",null]}
+    invoke tick {}
+    assert state.result_mode == 1
+    invoke more_match_points
+    assert state.match_points == 3
+    invoke start
+    assert state.status == "ready"
+    assert state.left_score == 0
+    assert state.right_score == 0
+    assert state.title_mode == 1
+    assert state.result_mode == 0
+    assert state.result_label == ""
+    assert state.result_caption == ""
+    assert state.match_points == 3
+    invoke start
+    invoke prepare_cpu_score_test
+    invoke tick {}
+    invoke prepare_cpu_score_test
+    invoke tick {}
+    assert state.status == "playing"
+    invoke prepare_cpu_score_test
+    invoke tick {}
+    assert state.status == "finished"
+    assert state.right_score == 3
+    assert state.result_mode == -1
+    assert state.result_label == "DEFEAT"
+    assert state.message == "ENTER: TITLE // R: TITLE"
+    assert mock.audio contains {"operation":"sound.play","args":["pong_lose",null]}
+    invoke start
+    assert state.status == "ready"
+    assert state.right_score == 0
+    invoke more_match_points
+    invoke more_match_points
+    invoke more_match_points
+    invoke more_match_points
+    assert state.match_points == 11
+    assert state.match_setting == "Q/E  MATCH POINTS: 11"
+    invoke start
+    assert state.message == "FIRST TO 11 // SPACE: PAUSE // R: TITLE"
+    invoke prepare_selected_match_point
+    invoke tick {}
+    assert state.left_score == 11
+    assert state.result_mode == 1
+    invoke reset
+    invoke fewer_match_points
+    invoke fewer_match_points
+    assert state.match_points == 5
+    invoke start
+    assert state.message == "FIRST TO 5 // SPACE: PAUSE // R: TITLE"
+    invoke prepare_selected_cpu_match_point
+    invoke tick {}
+    assert state.right_score == 5
+    assert state.result_mode == -1
+
+@Test/Pong/QuitToTitle
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke hard
+    invoke fewer_match_points
+    invoke start
+    invoke prepare_match_score_test
+    invoke tick {}
+    assert state.left_score == 1
+    invoke reset
+    assert state.status == "ready"
+    assert state.left_score == 0
+    assert state.cpu_speed == 3.5
+    assert state.match_points == 5
+    invoke tick {}
+    assert mock.audio contains {"operation":"music.play","args":["pong_title"]}
+    invoke start
+    invoke pause
+    invoke reset
+    assert state.status == "ready"
+    assert state.title_mode == 1
+    assert state.match_points == 5
+    assert state.cpu_speed == 3.5

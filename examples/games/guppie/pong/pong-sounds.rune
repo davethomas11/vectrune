@@ -10,17 +10,33 @@ freq = 520 -> 300
 duration = 75ms
 volume = 0.12
 
+@Sound/pong_power
+wave = triangle
+sequence = C5:55ms, G5:55ms, C6:120ms
+volume = 0.10
+
 @Sound/pong_point
 wave = triangle
-sequence = C5:80ms, E5:80ms, G5:120ms
-volume = 0.12
+sequence = C5:70ms, E5:70ms, G5:70ms, C6:180ms, G5:80ms, C6:260ms
+volume = 0.17
+
+@Sound/pong_freeze
+wave = sine
+sequence = E6:70ms, B5:80ms, E5:160ms
+volume = 0.14
+
+@Sound/pong_break
+wave = sawtooth
+freq = 380 -> 90
+duration = 260ms
+volume = 0.14
 
 @Sound/pong_win
 wave = triangle
-sequence = C5:80ms, E5:80ms, G5:80ms, C6:180ms
-volume = 0.15
+sequence = C5:100ms, E5:100ms, G5:100ms, C6:250ms, G5:100ms, C6:120ms, E6:120ms, G6:400ms
+volume = 0.16
 
 @Sound/pong_lose
-wave = sawtooth
-sequence = G4:100ms, E4:100ms, C4:180ms
-volume = 0.12
+wave = triangle
+sequence = G4:200ms, F4:200ms, D4:250ms, C4:500ms
+volume = 0.14
