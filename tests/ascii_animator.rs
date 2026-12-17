@@ -45,6 +45,15 @@ action right:
 "#;
 
 #[test]
+fn standalone_actions_work_in_ascii_animator() {
+    let source = SIMPLE.replace("action tick:\n    ticks += 1", "")
+        + "\n@Action/test/tick\nrun:\n    ticks += 1\n";
+    let mut game = engine(&source);
+    game.step().unwrap();
+    assert_eq!(game.snapshot().unwrap()["state"]["ticks"], 1);
+}
+
+#[test]
 fn named_tones_validate_and_headless_events_are_drained_once() {
     let source = format!(
         "{}\n@AsciiTone/beep\nfrequency = 440\n",

@@ -38,7 +38,7 @@ pub fn format_source(
             logic = line[1..]
                 .split('/')
                 .next()
-                .is_some_and(|part| part.trim() == "Logic");
+                .is_some_and(|part| matches!(part.trim(), "Logic" | "Action"));
             named_view = line[1..]
                 .split('/')
                 .next()
@@ -416,7 +416,7 @@ fn normalize_logic_layout(doc: &mut crate::rune_ast::RuneDocument) {
         for record in &mut section.records {
             record.kv.values_mut().for_each(canonical_array);
         }
-        if section.path.first().is_some_and(|part| part == "Logic") {
+        if section.path.first().is_some_and(|part| part == "Logic" || part == "Action") {
             for items in section.series.values_mut() {
                 items.iter_mut().for_each(normalize);
             }

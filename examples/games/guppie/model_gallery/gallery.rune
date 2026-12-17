@@ -1,0 +1,38 @@
+# Standalone game example; see README.md for its license.
+import "../../pixel-3d/rune_crypt/models.rune"
+import "gallery-logic.rune"
+
+@Palette/crypt
+colors = {".":"transparent","a":"#d79158","b":"#43536d","c":"#7fbcc4","d":"#302c3c","g":"#6e8660","k":"#161620","l":"#786b75","m":"#3c5141","r":"#9d3b50","s":"#514958","w":"#d7ceb4","y":"#f2d58a"}
+
+@Model/gallery/primitives
+palette = crypt
+unit = 0.125
+shapes:
+    {"type":"ramp","from":[-4,-4,0],"size":[8,8,2],"color":"g"}
+    {"type":"cylinder","center":[0,0,4],"radius":2,"height":4,"color":"c"}
+    {"type":"sphere","center":[0,0,7],"radius":2,"color":"y","order":1}
+
+@App
+name = Model Gallery
+type = guppie
+renderer = vectormetal
+game = gallery
+
+@Game/gallery
+scene = gallery
+title = Model Gallery
+size = [960, 540]
+tick_rate = 60
+
+@Scene/gallery
+logic = gallery
+controls = gallery
+camera = player
+things = ["exhibits"]
+fov = 66
+
+@Controls/gallery
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right

@@ -97,7 +97,9 @@ def help_entries(binary):
         output = subprocess.run([str(Path(binary).resolve()), *command, '--help'], capture_output=True, text=True, encoding='utf-8', check=True).stdout
         usage = re.search(r'^Usage: (.+)$', output, re.M)
         name = 'vectrune' + (' ' + ' '.join(command) if command else '')
-        entries.append(dict(id='-'.join(command) or 'vectrune', category='cli', name=name,
+        # Preserve the existing "build" ID for the top-level --build option.
+        command_id = 'command-build' if command == ('build',) else '-'.join(command) or 'vectrune'
+        entries.append(dict(id=command_id, category='cli', name=name,
                             signature=usage[1] if usage else name, summary=summary,
                             sources=['src/main.rs'], help=output,
                             notes=['Usage and options are read from the compiler used to build this site.']))

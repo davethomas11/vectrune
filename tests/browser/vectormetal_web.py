@@ -29,6 +29,21 @@ def main():
         (output / 'index.html').write_bytes(html)
         header_html = subprocess.check_output([str(BINARY), str(EXAMPLES / 'header-preview.rune'), '-o', 'html'])
         (output / 'header.html').write_bytes(header_html)
+        depth_source = (EXAMPLES / 'depth.rune').read_text()
+        for name, source in (
+            ('depth', depth_source),
+            ('no-depth', depth_source.replace('depth = less', 'depth = none')),
+        ):
+            rune = output / f'{name}.rune'
+            rune.write_text(source)
+            subprocess.check_call([str(BINARY), 'vectormetal', 'web', str(rune), '-o', str(output / f'{name}.js')])
+            (output / f'{name}.html').write_text(f'''<!doctype html>
+<canvas style="width:128px;height:128px"></canvas>
+<script type="module">
+import {{mount}} from "./{name}.js";
+mount(document.querySelector("canvas"), {{onError: error => window.depthError = String(error)}})
+  .then(() => window.depthReady = true).catch(error => window.depthError = String(error));
+</script>''')
         default = subprocess.check_output([str(BINARY), str(ROOT / 'examples/beginner/counter.rune'), '-o', 'html'])
         assert b'const mounted = new Map()' not in default
         assert not (output / 'vectormetal-loader.js').exists()
@@ -144,6 +159,29 @@ view:
                 browser = playwright.chromium.launch(args=[
                     '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
                 ])
+                for name, expected in (('depth', [255, 0, 0]), ('no-depth', [0, 255, 0])):
+                    page = browser.new_page(viewport={'width': 300, 'height': 300})
+                    page.goto(f'http://127.0.0.1:{server.server_port}/{name}.html')
+                    page.wait_for_function('window.depthReady || window.depthError')
+                    assert not page.evaluate('window.depthError'), page.evaluate('window.depthError')
+                    for size in (128, 160):
+                        page.locator('canvas').evaluate(
+                            '(canvas, size) => { canvas.style.width = `${size}px`; canvas.style.height = `${size}px`; }', size)
+                        page.wait_for_function('(size) => document.querySelector("canvas").width === size', arg=size)
+                        page.wait_for_timeout(100)
+                        png = base64.b64encode(page.locator('canvas').screenshot()).decode()
+                        color = page.evaluate('''async (encoded) => {
+                          const image = new Image();
+                          image.src = `data:image/png;base64,${encoded}`;
+                          await image.decode();
+                          const canvas = document.createElement('canvas');
+                          canvas.width = image.width; canvas.height = image.height;
+                          const ctx = canvas.getContext('2d');
+                          ctx.drawImage(image, 0, 0);
+                          return Array.from(ctx.getImageData(image.width / 2, image.height / 2, 1, 1).data).slice(0, 3);
+                        }''', png)
+                        assert color == expected, (name, size, color)
+                    page.close()
                 page = browser.new_page(viewport={'width': 800, 'height': 600})
                 errors = []
                 page.on('pageerror', lambda error: errors.append(str(error)))

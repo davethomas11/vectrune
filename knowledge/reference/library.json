@@ -102,7 +102,23 @@
       "example": "vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield",
       "parameters": [],
       "aliases": [],
-      "notes": ["Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
+      "notes": ["vectrune build SOURCE detects VectorMetal or experimental Guppie and defaults to the host target and source path without extension.", "Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "Render pipelines can opt into a shared per-frame depth buffer with depth = less; the default is depth = none.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
+      "fields": []
+    },
+    {
+      "id": "guppie-native",
+      "category": "declarations",
+      "name": "Guppie native games",
+      "signature": "@App type = guppie; @Game/name; @Scene/name; @Controls/name; @Logic/name; 2D: @Camera/name, @Render/name, @UI/name; 3D: camera = state path, things = [state paths]",
+      "summary": "Build an experimental native game with compiled CPU logic and a VectorMetal GPU window.",
+      "runtime": "Experimental native wgpu/winit host; builds require Cargo and a platform SDK/linker.",
+      "sources": ["src/cli/guppie.rs", "src/apps/guppie/native_logic.rs", "src/apps/guppie/native_3d.rs", "runtime/guppie/window.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/pong/pong.rune", "examples/games/guppie/model_gallery/gallery.rune", "examples/games/guppie/crystal_run/game.rune"],
+      "returns": "A standalone native executable with compiled game logic, shader and font.",
+      "errors": "Unsupported declarations, unbound inputs, invalid shaders, missing toolchains, GPU errors and unsupported UI text fail explicitly.",
+      "example": "vectrune build examples/games/guppie/pong/pong.rune -o pong",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["vectrune SOURCE previews 2D and fixed-instance 3D Guppie in process without Cargo; dynamic model collections require a standalone build. The default guppie-preview feature and a GPU are required.", "vectrune guppie build is the explicit build equivalent. Both build commands default to the host target and source path without extension and never overwrite existing output.", "Keyboard input, restricted actions and printable ASCII/newline text are supported. In 2D, shaders implement camera coordinates. Pong demonstrates animated arena lighting, a state-driven ball trail and impact rings.", "Declared sounds and music use native PCM. Looping music continues until stopped or paused; resume continues playback. Guppie music.play accepts a declared track name only. Pong's 16-bar theme uses three custom voices.", "The native 3D profile binds a Pixel-style camera and fixed or bounded dynamic model arrays through @Scene camera and things. Opaque blocks, spheres, cylinders and ramps use perspective, GPU depth and Pixel 3D surface order; unsupported assets, properties and sections fail explicitly. GPU precision is 32-bit.", "Empty scene-bound arrays support up to 32 model instances, indexed updates, push, delete, clear and a restricted visible filter. Crystal Run uses fixed instance slots.", "Interactive gameplay and platforms beyond Apple Metal need further validation."],
       "fields": []
     },
     {
@@ -136,7 +152,7 @@
       "example": "vectrune vectormetal build examples/vectormetal/sum.rune --arch x86_64 -o sum",
       "parameters": [],
       "aliases": [],
-      "notes": ["Lowers to optimized C, not direct assembly; no register or general Rune runtime access.", "Variables are unsigned 64-bit; structured if/else and while, labels, arithmetic and bitwise instructions are supported.", "Linux is the default; pass --target macos for a macOS build with Clang and the macOS SDK."],
+      "notes": ["Lowers to optimized C, not direct assembly; no register or general Rune runtime access.", "Variables are unsigned 64-bit; structured if/else and while, labels, arithmetic and bitwise instructions are supported.", "The vectormetal build subcommand defaults to Linux; vectrune build SOURCE detects VectorMetal and defaults to the host target and source path without extension."],
       "fields": []
     },
     {
@@ -800,6 +816,30 @@
         "Browser shell buttons can use data-sprite2d-action=<action> to invoke a scene logic action, immediately persist configured save state and return focus to the canvas. Use the game action for confirmation before destructive operations.",
         "An optional onPlayClick(x, y) scene action receives canvas mouse clicks or taps in scene coordinates while status is playing.",
         "For status = map with onKey, shell touch directions navigate with arrow keys, sword confirms with Enter, and interact/dodge sends E to cancel rather than automatically confirming the selection."
+      ],
+      "fields": []
+    },
+    {
+      "id": "logic-action-section",
+      "category": "declarations",
+      "name": "@Action",
+      "signature": "@Action/<name> with logic = <name>; or @Action/<logic>/<name>",
+      "summary": "Declare a shared logic action separately from its @Logic section.",
+      "runtime": "Rune-Web, Pixel, Pixel-3D, Sprite2D, ASCII Animator and logic tests",
+      "sources": [
+        "src/apps/rune_web/parser.rs",
+        "src/apps/ascii_animator.rs",
+        "examples/beginner/action_sections.rune",
+        "knowledge/language/core-language.md"
+      ],
+      "returns": "The named action is attached to its target @Logic.",
+      "errors": "Missing logic or run, invalid parameters, unknown fields, and duplicate action names fail validation.",
+      "example": "@Action/add\nlogic = counter\nparams = [a, b]\nrun:\n    count += a + b",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Inline actions remain supported. The qualified path can omit logic; if supplied, it must match.",
+        "params accepts optional unique ASCII identifiers, quoted or unquoted. Standalone actions target @Logic, not @Module or @Type."
       ],
       "fields": []
     },

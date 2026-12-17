@@ -24,11 +24,13 @@ export async function mount(canvas, options = {}) {
   const abort = new AbortController();
   let stopped = false;
   let frameId = 0;
+  let depthTexture;
   const dispose = () => {
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(frameId);
     abort.abort();
+    if (depthTexture) depthTexture.destroy();
     context.unconfigure();
     device.destroy();
   };
@@ -73,12 +75,16 @@ export async function mount(canvas, options = {}) {
         };
         const target = { format };
         if (spec.blend !== 'replace') target.blend = blends[spec.blend];
-        pipeline = device.createRenderPipeline({
+        const descriptor = {
           label: spec.name, layout: 'auto',
           vertex: { module, entryPoint: spec.vertex },
           fragment: { module, entryPoint: spec.fragment, targets: [target] },
           primitive: { topology: 'triangle-list' },
-        });
+        };
+        if (spec.depth) descriptor.depthStencil = {
+          format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less',
+        };
+        pipeline = device.createRenderPipeline(descriptor);
       }
       const group = spec.bindings.length ? device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
@@ -137,6 +143,13 @@ export async function mount(canvas, options = {}) {
           canvas.width = width;
           canvas.height = height;
           context.configure({ device, format, alphaMode: 'opaque' });
+          if (depthTexture) depthTexture.destroy();
+          if (config.pipelines.some((pipeline) => pipeline.depth)) {
+            depthTexture = device.createTexture({
+              size: [width, height], format: 'depth32float',
+              usage: GPUTextureUsage.RENDER_ATTACHMENT,
+            });
+          }
           configured = true;
         }
         const delta = reduced || !last ? 0 : Math.min(Math.max((now - last) / 1000, 0), 0.1);
@@ -158,6 +171,7 @@ export async function mount(canvas, options = {}) {
         const encoder = device.createCommandEncoder();
         const view = context.getCurrentTexture().createView();
         let first = true;
+        let firstDepth = true;
         for (const step of config.frame) {
           if (step.Dispatch) {
             const { pipeline, group } = pipelines[step.Dispatch.pipeline];
@@ -169,15 +183,21 @@ export async function mount(canvas, options = {}) {
           } else {
             const spec = config.pipelines[step.Draw.pipeline];
             const { pipeline, group } = pipelines[step.Draw.pipeline];
-            const pass = encoder.beginRenderPass({ colorAttachments: [{
+            const descriptor = { colorAttachments: [{
               view, loadOp: first ? 'clear' : 'load', storeOp: 'store',
               clearValue: { r: 0, g: 0, b: 0, a: 1 },
-            }] });
+            }] };
+            if (spec.depth) descriptor.depthStencilAttachment = {
+              view: depthTexture.createView(), depthLoadOp: firstDepth ? 'clear' : 'load',
+              depthStoreOp: 'store', depthClearValue: 1,
+            };
+            const pass = encoder.beginRenderPass(descriptor);
             pass.setPipeline(pipeline);
             if (group) pass.setBindGroup(0, group);
             pass.draw(spec.vertices, spec.instances);
             pass.end();
             first = false;
+            if (spec.depth) firstDepth = false;
           }
         }
         device.queue.submit([encoder.finish()]);

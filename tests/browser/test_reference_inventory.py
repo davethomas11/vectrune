@@ -20,6 +20,12 @@ from build_api_docs import build_docs
 
 
 class ReferenceInventoryTests(unittest.TestCase):
+    def test_build_command_and_mobile_build_flag_have_distinct_ids(self):
+        entries = inventory(BINARY)['entries']
+        ids = {entry['name']: entry['id'] for entry in entries if entry['category'] == 'cli'}
+        self.assertEqual(ids['vectrune build'], 'command-build')
+        self.assertEqual(ids['vectrune --build'], 'build')
+
     def test_modeled_voice_fields_and_walkthrough_reach_generated_docs(self):
         with tempfile.TemporaryDirectory() as folder:
             with patch('reference_inventory.help_entries', return_value=[]):

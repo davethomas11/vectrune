@@ -8,7 +8,7 @@ use anyhow::{bail, ensure, Context, Result};
 use clap::{value_parser, Arg, ArgMatches, Command};
 
 #[path = "vectormetal_graphics.rs"]
-mod graphics;
+pub mod graphics;
 
 pub(crate) fn compile_web_module(source: &str) -> Result<String> {
     ensure!(graphics::is_graphics(source), "web target requires a VectorMetal graphics program with @Window");
@@ -187,6 +187,11 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
     let output = args.get_one::<PathBuf>("output").expect("output required");
     let default_cc = if target == "macos" {
         "clang"
+    } else if cfg!(target_os = "linux")
+        && ((arch == "x86_64" && cfg!(target_arch = "x86_64"))
+            || (arch == "arm64" && cfg!(target_arch = "aarch64")))
+    {
+        "cc"
     } else if arch == "x86_64" {
         "x86_64-linux-gnu-gcc"
     } else {

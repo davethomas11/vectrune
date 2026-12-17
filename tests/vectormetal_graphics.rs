@@ -62,7 +62,7 @@ fn web_export_validates_and_preserves_existing_files() {
 
 #[test]
 fn checks_graphics_examples_without_a_gpu() {
-    for name in ["triangle", "starfield", "header-starfield"] {
+    for name in ["triangle", "starfield", "header-starfield", "depth"] {
         Command::cargo_bin("vectrune")
             .unwrap()
             .args(["vectormetal", "check"])
@@ -85,6 +85,42 @@ fn checks_graphics_examples_without_a_gpu() {
         .arg(source)
         .assert()
         .failure();
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+#[cfg(all(
+    any(target_os = "macos", target_os = "linux"),
+    any(target_arch = "aarch64", target_arch = "x86_64")
+))]
+fn native_depth_testing_occludes_later_fragments_and_clears_each_frame() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fs::read_to_string("examples/vectormetal/graphics/depth.rune").unwrap();
+    let target = if cfg!(target_os = "macos") { "macos" } else { "linux" };
+    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x86_64" };
+    for (name, text, expected) in [
+        ("depth", source.clone(), [255, 0, 0]),
+        ("no-depth", source.replace("depth = less", "depth = none"), [0, 255, 0]),
+    ] {
+        let file = dir.path().join(format!("{name}.rune"));
+        let binary = dir.path().join(name);
+        fs::write(&file, text).unwrap();
+        Command::cargo_bin("vectrune").unwrap()
+            .args(["vectormetal", "build"]).arg(&file)
+            .args(["--target", target, "--arch", arch, "-o"]).arg(&binary)
+            .assert().success();
+        for frames in ["1", "2"] {
+            let image = dir.path().join(format!("{name}-{frames}.ppm"));
+            let output = std::process::Command::new(&binary)
+                .arg("--capture").arg(&image).args(["--frames", frames]).output().unwrap();
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+            let data = fs::read(image).unwrap();
+            let header = b"P6\n128 128\n255\n";
+            assert!(data.starts_with(header));
+            let center = header.len() + (64 * 128 + 64) * 3;
+            assert_eq!(&data[center..center + 3], &expected);
+        }
+    }
 }
 
 #[test]
@@ -129,6 +165,28 @@ fn graphics_build_reports_progress_and_preserves_compiler_errors() {
     }
     assert!(!stderr.contains("Publishing"));
     assert!(!stderr.contains('\u{1b}'));
+    assert!(!output.exists());
+}
+
+#[test]
+#[cfg(all(unix, any(target_os = "linux", target_os = "macos"), any(target_arch = "aarch64", target_arch = "x86_64")))]
+fn generic_build_routes_graphics_to_cargo() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let cargo = dir.path().join("cargo");
+    fs::write(&cargo, "#!/bin/sh\nprintf 'graphics cargo invoked\\n' >&2\nexit 1\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let output = dir.path().join("program");
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
+        .env("PATH", dir.path())
+        .args(["build", "examples/vectormetal/graphics/triangle.rune", "-o"])
+        .arg(&output)
+        .assert()
+        .failure();
+    let stderr = String::from_utf8_lossy(&result.get_output().stderr);
+    assert!(stderr.contains("graphics cargo invoked"), "{stderr}");
     assert!(!output.exists());
 }
 

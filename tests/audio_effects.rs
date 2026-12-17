@@ -153,7 +153,12 @@ fn native_filter_lfo_alternates_cutoff_in_rendered_pcm() {
     let runtime = rquickjs::Runtime::new().unwrap();
     let context = rquickjs::Context::full(&runtime).unwrap();
     let (mut mixer, bridge) = Mixer::new(48000);
-    bridge.install(&context).unwrap();
+    bridge
+        .install(
+            &context,
+            include_str!("../runtime/rune-web/dist/rune-native-audio.js"),
+        )
+        .unwrap();
     context.with(|ctx| {
         ctx.eval::<(), _>(
             r#"
@@ -228,7 +233,12 @@ lead = B5:1
     let runtime = rquickjs::Runtime::new().unwrap();
     let context = rquickjs::Context::full(&runtime).unwrap();
     let (mut mixer, bridge) = Mixer::new(48000);
-    bridge.install(&context).unwrap();
+    bridge
+        .install(
+            &context,
+            include_str!("../runtime/rune-web/dist/rune-native-audio.js"),
+        )
+        .unwrap();
     context.with(|ctx| {
         ctx.eval::<(), _>(include_str!("../runtime/rune-web/dist/rune-ascii-audio.js"))
             .unwrap();

@@ -63,9 +63,49 @@ preview HTML. Paths in the map are relative to the JSON file unless absolute.
 
 ## VectorMetal
 
+`vectrune build examples/vectormetal/sum.rune` detects the VectorMetal app type
+and builds for the current host OS and architecture. The output defaults to
+the source path without its extension; use `-o PATH`, `--target`, or `--arch`
+to select another output or target. Existing output is never overwritten.
+VectorMetal and experimental Guppie are supported; other app types produce an
+explicit error.
+
+## Guppie
+
+```sh
+vectrune examples/games/guppie/pong/pong.rune
+# Preview a 3D model scene:
+vectrune examples/games/guppie/model_gallery/gallery.rune
+# Or build a standalone game:
+vectrune build examples/games/guppie/pong/pong.rune -o pong
+# Equivalent: vectrune guppie build examples/games/guppie/pong/pong.rune -o pong
+./pong
+```
+
+The direct command runs the experimental 2D and fixed-instance 3D Guppie profiles in process using
+interpreted logic and the native GPU/audio host; it does not invoke Cargo or
+write a game executable. It requires a compatible GPU and a Vectrune binary
+built with the default `guppie-preview` feature. Preview rejects dynamic model
+collections; use a standalone build for those. Preview
+accepts one file, not stdin or `--watch`.
+
+Both commands default to the host OS/architecture and source path without its
+extension. `--target linux|macos` and `--arch x86_64|arm64` select other
+targets, subject to the installed Rust target, linker and platform SDK. They
+never overwrite an existing output. The executable contains ahead-of-time
+compiled game logic and a wgpu/winit window; its audio uses QuickJS. Run
+`./pong --licenses` for the embedded font notice. The native profile and its
+limitations are described in [GPU graphics](vectormetal-graphics.md#guppie-experimental).
+The native [3D model gallery](../../examples/games/guppie/model_gallery/README.md)
+uses the same build command; its state-bound camera and Pixel 3D model
+subset are documented in the [3D profile](vectormetal-graphics.md#pixel-3d-models-in-guppie).
+For a playable example, build
+`examples/games/guppie/crystal_run/game.rune`; its README documents controls and
+the current fixed-instance limitation.
+
 `vectrune vectormetal check app.rune` validates the experimental portable
 integer instruction profile. `vectrune vectormetal build app.rune --arch
-x86_64 -o app` compiles a Linux executable using an external cross C compiler.
+x86_64 -o app` compiles a Linux executable using an external C compiler.
 Use `--target macos` to build a macOS executable with Clang and the macOS SDK.
 For either target, `--arch arm64` selects ARM64; `--arch x86_64` selects Intel.
 Linux remains the default target. See [VectorMetal](vectormetal.md) for

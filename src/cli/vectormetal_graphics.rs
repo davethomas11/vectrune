@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs, path::PathBuf, process::Command};
 use anyhow::{bail, ensure, Context, Result};
 use clap::ArgMatches;
 #[path = "../../runtime/vectormetal-graphics/config.rs"]
-mod config;
+pub(crate) mod config;
 use config::{Buffer, Config, Pipeline, Shader, Step, Window};
 
 fn write_web_output(output: &std::path::Path, body: &str) -> Result<()> {
@@ -279,6 +279,7 @@ pub fn compile(source: &str) -> Result<Config> {
                 "vertex",
                 "fragment",
                 "blend",
+                "depth",
                 "vertices",
                 "instances",
             ],
@@ -310,9 +311,14 @@ pub fn compile(source: &str) -> Result<Config> {
             ["replace", "alpha", "additive"].contains(&blend.as_str()),
             "unsupported blend mode {blend}"
         );
+        let depth = match s.values.get("depth").map(String::as_str).unwrap_or("none") {
+            "none" => false,
+            "less" => true,
+            other => bail!("unsupported depth mode {other}"),
+        };
         if compute.is_some() {
             ensure!(
-                ["vertex", "fragment", "blend", "vertices", "instances"]
+                ["vertex", "fragment", "blend", "depth", "vertices", "instances"]
                     .iter()
                     .all(|key| !s.values.contains_key(*key)),
                 "compute pipeline cannot have render options"
@@ -378,6 +384,7 @@ pub fn compile(source: &str) -> Result<Config> {
             vertex,
             fragment,
             blend,
+            depth,
             vertices: number(s, "vertices", 3, 1_000_000)?,
             instances: number(s, "instances", 1, 1_000_000)?,
             bindings: bindings.into_iter().collect(),
@@ -443,6 +450,21 @@ pub(super) fn build(
     args: &ArgMatches,
     progress: &super::BuildProgress,
 ) -> Result<()> {
+    build_with_program(config, args, progress, None)
+}
+
+pub(crate) fn build_guppie(config: &Config, args: &ArgMatches, program: &str) -> Result<()> {
+    let source = args.get_one::<PathBuf>("source").context("source required")?;
+    let progress = super::BuildProgress::new(source)?;
+    build_with_program(config, args, &progress, Some(program))
+}
+
+fn build_with_program(
+    config: &Config,
+    args: &ArgMatches,
+    progress: &super::BuildProgress,
+    program: Option<&str>,
+) -> Result<()> {
     let target = args.get_one::<String>("target").unwrap();
     let arch = args.get_one::<String>("arch").unwrap();
     let triple = match (target.as_str(), arch.as_str()) {
@@ -473,13 +495,50 @@ pub(super) fn build(
         workspace.path().join("Cargo.lock"),
         include_str!("../../runtime/vectormetal-graphics/Cargo.lock"),
     )?;
-    fs::write(
-        workspace.path().join("main.rs"),
-        include_str!("../../runtime/vectormetal-graphics/main.rs"),
-    )?;
+    let graphics = include_str!("../../runtime/vectormetal-graphics/main.rs");
+    if let Some(program) = program {
+        fs::write(workspace.path().join("main.rs"), program)?;
+        fs::write(workspace.path().join("graphics.rs"), graphics)?;
+        for (name, contents) in [
+            ("lifecycle.rs", include_str!("../../runtime/guppie/native.rs")),
+            ("host.rs", include_str!("../../runtime/guppie/host.rs")),
+            ("audio.rs", include_str!("../../runtime/guppie/audio.rs")),
+            ("tone.rs", include_str!("../../src/apps/pixel/tone.rs")),
+            (
+                "native_audio.rs",
+                include_str!("../../src/apps/pixel/native_audio.rs"),
+            ),
+            (
+                "native_audio/output.rs",
+                include_str!("../../src/apps/pixel/native_audio/output.rs"),
+            ),
+            (
+                "rune-native-audio.js",
+                include_str!("../../runtime/rune-web/dist/rune-native-audio.js"),
+            ),
+            (
+                "rune-guppie-audio.js",
+                include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js"),
+            ),
+            ("gpu_ui.rs", include_str!("../../runtime/guppie/gpu_ui.rs")),
+            ("window.rs", include_str!("../../runtime/guppie/window.rs")),
+        ] {
+            let path = workspace.path().join(name);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(path, contents)?;
+        }
+    } else {
+        fs::write(workspace.path().join("main.rs"), graphics)?;
+    }
     fs::write(
         workspace.path().join("config.rs"),
         include_str!("../../runtime/vectormetal-graphics/config.rs"),
+    )?;
+    fs::write(
+        workspace.path().join("upload.rs"),
+        include_str!("../../runtime/vectormetal-graphics/upload.rs"),
     )?;
     fs::write(
         workspace.path().join("app.json"),
@@ -510,6 +569,9 @@ pub(super) fn build(
         ])
         .arg(workspace.path().join("Cargo.toml"))
         .env("CARGO_TARGET_DIR", &cache);
+    if program.is_some() {
+        compiler.args(["--features", "native-audio"]);
+    }
     let status = progress.run_compiler(&mut compiler).context(
         "starting Cargo; graphics builds require Rust, the target toolchain and platform SDK",
     )?;
@@ -553,6 +615,9 @@ mod tests {
         );
         let config = compile(&unused).unwrap();
         assert_eq!(config.pipelines[0].bindings, [0]);
+        let depth = compile(include_str!("../../examples/vectormetal/graphics/depth.rune")).unwrap();
+        assert!(depth.pipelines[0].depth && !depth.pipelines[1].depth && depth.pipelines[2].depth);
+        assert!(triangle.pipelines.iter().all(|pipeline| !pipeline.depth));
     }
 
     #[test]
@@ -565,6 +630,7 @@ mod tests {
             TRIANGLE.replace("shader = Triangle", "shader = Missing"),
             TRIANGLE.replace("vertices = 3", "vertices = 0"),
             TRIANGLE.replace("vertices = 3", "blend = magic"),
+            TRIANGLE.replace("vertices = 3", "depth = magic"),
             TRIANGLE.replace("draw Triangle", "dispatch Triangle 1"),
             TRIANGLE.replace("draw Triangle", "draw Missing"),
             TRIANGLE.replace("draw Triangle", ""),
@@ -581,6 +647,7 @@ mod tests {
             STARS.replace("dispatch Update 375", "dispatch Update 65536"),
             STARS.replace("dispatch Update 375", "draw Update"),
             STARS.replace("compute = update", "compute = missing"),
+            STARS.replace("compute = update", "compute = update\ndepth = less"),
         ] {
             assert!(
                 compile(&source).is_err(),

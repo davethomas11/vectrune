@@ -501,7 +501,10 @@ pub fn run(game: &Game3D, fullscreen: bool, frame_limit: Option<u64>) -> Result<
         &context,
         std::env::current_dir()?.join(".vectrune/saves"),
     )?;
-    audio.bridge.install(&context)?;
+    audio.bridge.install(
+        &context,
+        include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
+    )?;
 
     context.with(|ctx| {
         ctx.eval::<(), _>(game.script.as_str())

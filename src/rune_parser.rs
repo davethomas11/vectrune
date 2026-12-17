@@ -574,7 +574,7 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
         if multiline_key.is_none()
             && current_section
             .as_ref()
-            .is_some_and(|section| section.path.first().is_some_and(|p| p == "Logic"))
+            .is_some_and(|section| section.path.first().is_some_and(|p| p == "Logic" || p == "Action"))
             && series_stack.iter().any(|(indent, _)| {
                 raw.chars().take_while(|c| c.is_whitespace()).count() > *indent
             })

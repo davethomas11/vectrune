@@ -1,0 +1,103 @@
+# VectorMetal shader used by the experimental native Guppie build.
+@App
+type = vectormetal
+
+@Window
+title = Guppie Pong - shader draft
+width = 1280
+height = 720
+
+@Buffer/court
+count = 1
+fields:
+    positions = vec4f
+    trail_a = vec4f
+    trail_b = vec4f
+    impact = f32
+
+@Shader/Court
+code:
+    struct Vertex {
+        @builtin(position) position: vec4f,
+        @location(0) uv: vec2f,
+    }
+    @vertex fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
+        let points = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+        var result: Vertex;
+        result.position = vec4f(points[index], 0.0, 1.0);
+        result.uv = points[index];
+        return result;
+    }
+    fn box_distance(p: vec2f, center: vec2f, half_size: vec2f) -> f32 {
+        let q = abs(p - center) - half_size;
+        return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
+    }
+    fn glow(distance: f32, radius: f32) -> f32 {
+        return exp(-max(distance, 0.0) / radius);
+    }
+    fn segment(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+        let ab = b - a;
+        let t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0);
+        return length(p - (a + ab * t));
+    }
+    fn hash(p: vec2f) -> f32 {
+        return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+    }
+    @fragment fn fs_main(vertex: Vertex) -> @location(0) vec4f {
+        let screen = vec2f(vertex.uv.x, -vertex.uv.y);
+        let aspect = frame.resolution.x / frame.resolution.y;
+        let scale = min(aspect / 1000.0, 1.0 / 562.5);
+        let p = vec2f(screen.x * aspect, screen.y) / (2.0 * scale) + vec2f(500.0, 281.25);
+        let inside = select(0.0, 1.0, p.x >= 0.0 && p.x <= 1000.0 && p.y >= 0.0 && p.y <= 562.5);
+        let center = vec2f(500.0, 281.25);
+        let t = frame.time;
+        let vignette = clamp(1.15 - length((p - center) / vec2f(720.0, 460.0)), 0.18, 1.0);
+        let blue_nebula = exp(-length((p - vec2f(190.0 + 30.0 * sin(t * 0.11), 230.0)) / vec2f(270.0, 230.0)) * 2.0);
+        let pink_nebula = exp(-length((p - vec2f(820.0, 330.0 + 25.0 * cos(t * 0.13))) / vec2f(300.0, 220.0)) * 2.0);
+        var color = vec3f(0.005, 0.009, 0.028) + blue_nebula * vec3f(0.015, 0.11, 0.19) + pink_nebula * vec3f(0.15, 0.018, 0.10);
+        let cell = floor(p / 34.0);
+        let star_pos = (cell + vec2f(hash(cell), hash(cell + 17.0))) * 34.0;
+        let star = select(0.0, 1.0, hash(cell + 61.0) > 0.86);
+        let twinkle = 0.55 + 0.45 * sin(t * 1.5 + hash(cell + 31.0) * 6.28);
+        color += vec3f(0.30, 0.55, 0.8) * star * twinkle * glow(length(p - star_pos), 0.8);
+        let grid_x = abs(fract(p.x / 62.5 + 0.5) - 0.5) * 62.5;
+        let grid_y = abs(fract(p.y / 62.5 + 0.5) - 0.5) * 62.5;
+        color += vec3f(0.012, 0.035, 0.065) * glow(min(grid_x, grid_y), 0.65);
+        let edge = abs(box_distance(p, center, vec2f(480.0, 256.25)));
+        color += vec3f(0.04, 0.30, 0.43) * (glow(edge, 8.0) * 0.35 + glow(edge, 1.1));
+        let dash = select(0.0, 1.0, fract(p.y / 36.0) < 0.45);
+        color += vec3f(0.06, 0.20, 0.30) * glow(abs(p.x - 500.0), 1.5) * dash;
+        let ring = abs(length(p - center) - 85.0);
+        color += vec3f(0.025, 0.08, 0.13) * glow(ring, 1.0);
+        let state = court[0].positions;
+        let trail_a = court[0].trail_a;
+        let trail_b = court[0].trail_b;
+        let trail1 = segment(p, state.zw, trail_a.xy);
+        let trail2 = segment(p, trail_a.xy, trail_a.zw);
+        let trail3 = segment(p, trail_a.zw, trail_b.xy);
+        let moving1 = select(0.0, 1.0, distance(state.zw, trail_a.xy) > 0.5);
+        let moving2 = select(0.0, 1.0, distance(trail_a.xy, trail_a.zw) > 0.5);
+        let moving3 = select(0.0, 1.0, distance(trail_a.zw, trail_b.xy) > 0.5);
+        let streak = moving1 * glow(trail1, 8.0) + moving2 * glow(trail2, 6.0) * 0.65 + moving3 * glow(trail3, 4.0) * 0.35;
+        color += streak * vec3f(0.10, 0.44, 0.95);
+        let pulse = court[0].impact;
+        let shock = abs(length(p - trail_b.zw) - (1.0 - pulse) * 58.0);
+        color += pulse * vec3f(0.30, 0.65, 1.0) * (glow(shock, 2.0) * 0.7 + glow(length(p - trail_b.zw), 35.0) * 0.5);
+        let left = box_distance(p, vec2f(50.0, state.x), vec2f(5.0, 60.0));
+        let right = box_distance(p, vec2f(950.0, state.y), vec2f(5.0, 60.0));
+        let ball = length(p - state.zw) - 8.0;
+        color *= vignette;
+        color += vec3f(0.04, 0.65, 1.0) * (glow(left, 23.0) * 0.35 + glow(left, 2.0) * 0.7);
+        color += vec3f(1.0, 0.08, 0.35) * (glow(right, 23.0) * 0.35 + glow(right, 2.0) * 0.7);
+        color += vec3f(0.65, 0.90, 1.0) * (glow(ball, 30.0) * 0.35 + glow(ball, 2.0));
+        color += vec3f(0.6, 0.8, 1.0) * glow(abs(p.x - state.z), 1.0) * glow(abs(p.y - state.w), 38.0) * 0.15;
+        return vec4f(color * inside, 1.0);
+    }
+
+@Pipeline/Court
+shader = Court
+vertices = 3
+
+@Pass/frame
+run:
+    draw Court

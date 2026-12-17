@@ -1,8 +1,15 @@
-mod config;
+pub(crate) mod config;
+mod upload;
 
 use anyhow::{bail, ensure, Context, Result};
 use config::{Config, Step};
-use std::{fs, io::Write, path::PathBuf, sync::Arc, time::Instant};
+use std::{
+    fs,
+    io::Write,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Instant,
+};
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
@@ -14,15 +21,15 @@ use winit::{
 
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
-struct Frame {
-    resolution: [f32; 2],
-    time: f32,
-    delta: f32,
-    pointer: [f32; 2],
-    pressed: u32,
-    index: u32,
-    scroll: f32,
-    scroll_velocity: f32,
+pub(crate) struct Frame {
+    pub(crate) resolution: [f32; 2],
+    pub(crate) time: f32,
+    pub(crate) delta: f32,
+    pub(crate) pointer: [f32; 2],
+    pub(crate) pressed: u32,
+    pub(crate) index: u32,
+    pub(crate) scroll: f32,
+    pub(crate) scroll_velocity: f32,
 }
 
 enum Pipeline {
@@ -30,16 +37,18 @@ enum Pipeline {
     Render(wgpu::RenderPipeline, Option<wgpu::BindGroup>),
 }
 
-struct Gpu {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+pub(crate) struct Gpu {
+    pub(crate) device: wgpu::Device,
+    pub(crate) queue: wgpu::Queue,
     uniform: wgpu::Buffer,
+    storage: Vec<wgpu::Buffer>,
     pipelines: Vec<Pipeline>,
     config: Config,
+    depth: Mutex<Option<(u32, u32, wgpu::TextureView)>>,
 }
 
 impl Gpu {
-    async fn new(
+    pub(crate) async fn new(
         instance: &wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
         config: Config,
@@ -89,7 +98,13 @@ impl Gpu {
                 let buffer = device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some(&b.name),
                     size: u64::from(b.count) * u64::from(b.stride),
-                    usage: wgpu::BufferUsages::STORAGE,
+                    usage: wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::COPY_DST
+                        | if cfg!(test) {
+                            wgpu::BufferUsages::COPY_SRC
+                        } else {
+                            wgpu::BufferUsages::empty()
+                        },
                     mapped_at_creation: true,
                 });
                 buffer
@@ -172,7 +187,13 @@ impl Gpu {
                         buffers: &[],
                     },
                     primitive: Default::default(),
-                    depth_stencil: None,
+                    depth_stencil: pipeline.depth.then_some(wgpu::DepthStencilState {
+                        format: wgpu::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
                     multisample: Default::default(),
                     fragment: Some(wgpu::FragmentState {
                         module,
@@ -206,18 +227,56 @@ impl Gpu {
                 device,
                 queue,
                 uniform,
+                storage,
                 pipelines,
                 config,
+                depth: Mutex::new(None),
             },
             format,
         ))
     }
 
-    fn render(&self, view: &wgpu::TextureView, frame: Frame) {
+    #[allow(dead_code)]
+    pub(crate) fn upload_storage(&self, name: &str, offset: u64, bytes: &[u8]) -> Result<()> {
+        let index = upload::validate(&self.config.buffers, name, offset, bytes.len())?;
+        self.queue.write_buffer(&self.storage[index], offset, bytes);
+        Ok(())
+    }
+
+    pub(crate) fn render(&self, view: &wgpu::TextureView, frame: Frame) {
         self.queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&frame));
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let mut first = true;
+        let mut depth = self.depth.lock().expect("depth texture lock poisoned");
+        if self.config.pipelines.iter().any(|pipeline| pipeline.depth) {
+            let width = (frame.resolution[0] as u32).max(1);
+            let height = (frame.resolution[1] as u32).max(1);
+            if depth
+                .as_ref()
+                .is_none_or(|(w, h, _)| *w != width || *h != height)
+            {
+                let view = self
+                    .device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some("VectorMetal depth"),
+                        size: wgpu::Extent3d {
+                            width,
+                            height,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::Depth32Float,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                        view_formats: &[],
+                    })
+                    .create_view(&Default::default());
+                *depth = Some((width, height, view));
+            }
+        }
+        let mut first_depth = true;
         for step in &self.config.frame {
             match *step {
                 Step::Dispatch { pipeline, groups } => {
@@ -237,6 +296,25 @@ impl Gpu {
                     let Pipeline::Render(ref pipeline, ref group) = self.pipelines[pipeline] else {
                         unreachable!()
                     };
+                    let depth_attachment = if description.depth {
+                        Some(wgpu::RenderPassDepthStencilAttachment {
+                            view: &depth
+                                .as_ref()
+                                .expect("depth-enabled pipeline requires depth texture")
+                                .2,
+                            depth_ops: Some(wgpu::Operations {
+                                load: if first_depth {
+                                    wgpu::LoadOp::Clear(1.0)
+                                } else {
+                                    wgpu::LoadOp::Load
+                                },
+                                store: wgpu::StoreOp::Store,
+                            }),
+                            stencil_ops: None,
+                        })
+                    } else {
+                        None
+                    };
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                             view,
@@ -251,6 +329,7 @@ impl Gpu {
                                 store: wgpu::StoreOp::Store,
                             },
                         })],
+                        depth_stencil_attachment: depth_attachment,
                         ..Default::default()
                     });
                     pass.set_pipeline(pipeline);
@@ -259,6 +338,9 @@ impl Gpu {
                     }
                     pass.draw(0..description.vertices, 0..description.instances);
                     first = false;
+                    if description.depth {
+                        first_depth = false;
+                    }
                 }
             }
         }
@@ -522,6 +604,7 @@ async fn capture(config: Config, output: PathBuf, frames: u32) -> Result<()> {
     Ok(())
 }
 
+#[cfg(not(feature = "guppie-preview"))]
 fn main() -> Result<()> {
     let config: Config = serde_json::from_str(include_str!("app.json"))?;
     let mut args = std::env::args().skip(1);
@@ -534,6 +617,7 @@ fn main() -> Result<()> {
                     args.next().context("--capture requires a PPM path")?,
                 ))
             }
+
             "--frames" => {
                 let n: u32 = args
                     .next()
@@ -576,4 +660,55 @@ fn main() -> Result<()> {
         return Err(error);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_upload_reaches_gpu() -> Result<()> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let config = Config {
+            window: config::Window {
+                title: "test".into(),
+                width: 1,
+                height: 1,
+            },
+            buffers: vec![config::Buffer {
+                name: "values".into(),
+                count: 1,
+                stride: 16,
+                fields: vec![("value".into(), "vec4f".into())],
+            }],
+            shaders: vec![],
+            pipelines: vec![],
+            frame: vec![],
+        };
+        let (gpu, _) = pollster::block_on(Gpu::new(&instance, None, config))?;
+        let values = [1.0_f32, 2.0, 3.0, 4.0];
+        gpu.upload_storage("values", 0, bytemuck::cast_slice(&values))?;
+        assert!(gpu.upload_storage("unknown", 0, &[0; 4]).is_err());
+        assert!(gpu.upload_storage("values", 12, &[0; 8]).is_err());
+        let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("upload test readback"),
+            size: 16,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        encoder.copy_buffer_to_buffer(&gpu.storage[0], 0, &readback, 0, 16);
+        gpu.queue.submit([encoder.finish()]);
+        let (tx, rx) = std::sync::mpsc::channel();
+        readback
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, move |result| {
+                let _ = tx.send(result);
+            });
+        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+        rx.recv().context("GPU upload readback channel closed")??;
+        let mapped = readback.slice(..).get_mapped_range();
+        assert_eq!(&*mapped, bytemuck::cast_slice::<f32, u8>(&values));
+        Ok(())
+    }
 }

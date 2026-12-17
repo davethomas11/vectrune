@@ -1,0 +1,164 @@
+//! Native fixed-step and keyboard lifecycle for compiled Guppie applications.
+//!
+//! The presentation host owns the clock and forwards physical key events. Any
+//! callback error faults the lifecycle; it must not be resumed after a partial
+//! game action.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
+
+const TICKS_PER_SECOND: u128 = 1_000_000_000;
+const MAX_STEPS: u32 = 5;
+
+pub trait Game {
+    type Error;
+
+    fn initialize(&mut self) -> Result<(), Self::Error>;
+    fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<(), Self::Error>;
+    fn command(&mut self, name: &str) -> Result<(), Self::Error>;
+    fn drain_audio_events(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error<E> {
+    InvalidTickRate,
+    InvalidBinding(String),
+    ClockMovedBackwards,
+    Faulted,
+    Game(E),
+}
+
+pub struct Lifecycle {
+    rate: u32,
+    keys: BTreeMap<String, String>,
+    commands: BTreeMap<String, String>,
+    held: BTreeSet<String>,
+    previous: Option<Duration>,
+    accumulated: u128,
+    faulted: bool,
+}
+
+fn identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+impl Lifecycle {
+    pub fn start<G: Game>(
+        rate: u32,
+        keys: BTreeMap<String, String>,
+        commands: BTreeMap<String, String>,
+        game: &mut G,
+    ) -> Result<Self, Error<G::Error>> {
+        if !(1..=120).contains(&rate) {
+            return Err(Error::InvalidTickRate);
+        }
+        for (code, target) in keys.iter().chain(commands.iter()) {
+            if code.is_empty()
+                || !identifier(target)
+                || keys.contains_key(code) && commands.contains_key(code)
+            {
+                return Err(Error::InvalidBinding(code.clone()));
+            }
+        }
+        game.initialize().map_err(Error::Game)?;
+        Ok(Self {
+            rate,
+            keys,
+            commands,
+            held: BTreeSet::new(),
+            previous: None,
+            accumulated: 0,
+            faulted: false,
+        })
+    }
+
+    fn check<E>(&self) -> Result<(), Error<E>> {
+        if self.faulted {
+            Err(Error::Faulted)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn key_down<G: Game>(
+        &mut self,
+        code: &str,
+        repeat: bool,
+        game: &mut G,
+    ) -> Result<(), Error<G::Error>> {
+        self.check()?;
+        if repeat || self.held.contains(code) {
+            return Ok(());
+        }
+        if self.keys.contains_key(code) || self.commands.contains_key(code) {
+            self.held.insert(code.to_owned());
+        }
+        if let Some(command) = self.commands.get(code) {
+            if let Err(error) = game.command(command) {
+                self.faulted = true;
+                return Err(Error::Game(error));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn key_up<E>(&mut self, code: &str) -> Result<(), Error<E>> {
+        self.check()?;
+        self.held.remove(code);
+        Ok(())
+    }
+
+    /// Call on focus loss or suspension; the host must stop advancing until resumed.
+    pub fn suspend<E>(&mut self) -> Result<(), Error<E>> {
+        self.check()?;
+        self.held.clear();
+        self.previous = None;
+        self.accumulated = 0;
+        Ok(())
+    }
+
+    /// Advance using a monotonic timestamp; rendering is the host's responsibility.
+    pub fn advance<G: Game>(
+        &mut self,
+        now: Duration,
+        game: &mut G,
+    ) -> Result<u32, Error<G::Error>> {
+        self.check()?;
+        if let Some(previous) = self.previous {
+            let elapsed = now
+                .checked_sub(previous)
+                .ok_or(Error::ClockMovedBackwards)?;
+            self.accumulated += elapsed.as_nanos() * u128::from(self.rate);
+        }
+        self.previous = Some(now);
+        let mut steps = 0;
+        while self.accumulated >= TICKS_PER_SECOND && steps < MAX_STEPS {
+            let mut input: BTreeMap<String, bool> = self
+                .keys
+                .values()
+                .map(|name| (name.clone(), false))
+                .collect();
+            for code in &self.held {
+                if let Some(name) = self.keys.get(code) {
+                    input.insert(name.clone(), true);
+                }
+            }
+            if let Err(error) = game.tick(&input) {
+                self.faulted = true;
+                return Err(Error::Game(error));
+            }
+            self.accumulated -= TICKS_PER_SECOND;
+            steps += 1;
+        }
+        if steps == MAX_STEPS {
+            self.accumulated %= TICKS_PER_SECOND;
+        }
+        Ok(steps)
+    }
+}

@@ -1648,6 +1648,7 @@ var __RuneWeb = (() => {
   var index_exports = {};
   __export(index_exports, {
     boot: () => boot,
+    guppieCollections: () => guppieCollections,
     invoke: () => invoke,
     snapshot: () => snapshot,
     takeAudio: () => takeAudio
@@ -3333,6 +3334,52 @@ var __RuneWeb = (() => {
       };
     } catch {
       return null;
+    }
+  }
+
+  // src/guppie_collection.ts
+  var GuppieCollectionError = class extends Error {
+  };
+  function guardGuppieCollections(state, names) {
+    for (const name2 of names) {
+      let collection;
+      const wrap = (items) => {
+        const proxy = new Proxy(items, {
+          get(target, key2, receiver) {
+            if (key2 === "__isProxy") return true;
+            if (key2 === "__raw") return proxy;
+            if (key2 === "push") return (item) => {
+              if (target.length >= 32) throw new GuppieCollectionError(`${name2} exceeds capacity 32`);
+              return target.push({ z: 0, angle: 0, pitch: 0, scale: 1, visible: true, ...item });
+            };
+            if (key2 === "splice") return (index2, count) => {
+              check2(index2, target.length);
+              return target.splice(index2, count);
+            };
+            if (typeof key2 === "string" && key2 !== "" && !Number.isNaN(Number(key2))) {
+              check2(Number(key2), target.length);
+            }
+            return Reflect.get(target, key2, receiver);
+          }
+        });
+        return proxy;
+      };
+      const check2 = (index2, length) => {
+        if (!Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= length) {
+          throw new GuppieCollectionError(`invalid index for ${name2}`);
+        }
+      };
+      collection = wrap(state[name2]);
+      Object.defineProperty(state, name2, {
+        enumerable: true,
+        configurable: true,
+        get: () => collection,
+        set: (value) => {
+          if (value === collection) return;
+          if (!Array.isArray(value)) throw new GuppieCollectionError(`invalid collection ${name2}`);
+          collection = wrap(value);
+        }
+      });
     }
   }
 
@@ -13847,6 +13894,7 @@ self.onmessage = (message) => handler.onmessage(message);
         const vals = keys.map((k) => scope[k]);
         return new Function(...keys, `return (${trimmed});`)(...vals);
       } catch (_err) {
+        if (_err instanceof GuppieCollectionError) throw _err;
         return void 0;
       }
     }
@@ -14957,6 +15005,9 @@ self.onmessage = (message) => handler.onmessage(message);
   function takeAudio() {
     flush();
     return JSON.stringify(mock.audio.splice(0));
+  }
+  function guppieCollections(names) {
+    guardGuppieCollections(app.state.__raw, names);
   }
   return __toCommonJS(index_exports);
 })();

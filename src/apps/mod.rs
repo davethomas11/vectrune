@@ -1,6 +1,8 @@
 #[cfg(feature = "pixel-desktop")]
 pub mod native_controls;
 pub mod game_controls;
+#[allow(dead_code)]
+pub mod guppie;
 pub mod ascii_animator;
 pub mod pixel;
 pub mod pixel3d;

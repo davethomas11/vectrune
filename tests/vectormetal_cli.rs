@@ -2,6 +2,53 @@ use assert_cmd::Command;
 use std::fs;
 
 #[test]
+#[cfg(all(
+    any(target_os = "linux", target_os = "macos"),
+    any(target_arch = "aarch64", target_arch = "x86_64")
+))]
+fn generic_build_detects_vectormetal_and_defaults_to_native_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("sum.rune");
+    fs::copy("examples/vectormetal/sum.rune", &source).unwrap();
+    let binary = dir.path().join("sum");
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg("build")
+        .arg(&source)
+        .assert()
+        .success();
+    let result = std::process::Command::new(&binary).output().unwrap();
+    assert!(result.status.success());
+    assert_eq!(result.stdout, b"55\n");
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg("build")
+        .arg(&source)
+        .assert()
+        .failure();
+    assert_eq!(std::process::Command::new(&binary).output().unwrap().stdout, b"55\n");
+}
+
+#[test]
+fn generic_build_rejects_unimplemented_app_types() {
+    let dir = tempfile::tempdir().unwrap();
+    for kind in ["REST"] {
+        let source = dir.path().join(format!("{kind}.rune"));
+        let output = dir.path().join(kind);
+        fs::write(&source, format!("@App\ntype = {kind}\n")).unwrap();
+        let result = Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg("build")
+            .arg(&source)
+            .assert()
+            .failure();
+        assert!(String::from_utf8_lossy(&result.get_output().stderr)
+            .contains("native build is not implemented"));
+        assert!(!output.exists());
+    }
+}
+
+#[test]
 fn check_example_and_invalid_program() {
     Command::cargo_bin("vectrune")
         .unwrap()

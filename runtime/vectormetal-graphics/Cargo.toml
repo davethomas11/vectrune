@@ -10,12 +10,19 @@ path = "main.rs"
 
 [dependencies]
 anyhow = "1"
+cpal = { version = "0.18.2", optional = true }
+crossbeam-queue = { version = "0.3", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rquickjs = { version = "0.14.0", optional = true }
 wgpu = "29.0.4"
 winit = "0.30.13"
 pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
+
+[features]
+native-audio = ["dep:cpal", "dep:crossbeam-queue", "dep:rquickjs"]
+guppie-preview = []
 
 [profile.release]
 lto = "thin"

@@ -1,0 +1,127 @@
+@Action/match/initialize
+run:
+    call reset
+
+@Action/match/reset
+run:
+    music.stop
+    status = "ready"
+    message = "Press Enter to play. W/S or arrows move. Space pauses. R restarts."
+    left_score = 0
+    right_score = 0
+    left_y = 281.25
+    right_y = 281.25
+    serve_direction = 1
+    call serve
+    music.play "pong_theme"
+
+@Action/match/serve
+run:
+    ball_x = 500
+    ball_y = 281.25
+    ball_vx = serve_direction * 6
+    ball_vy = 3
+    serve_ticks = 60
+    trail_x1 = ball_x
+    trail_y1 = ball_y
+    trail_x2 = ball_x
+    trail_y2 = ball_y
+    trail_x3 = ball_x
+    trail_y3 = ball_y
+    trail_ticks = 0
+    impact_flash = 0
+
+@Action/match/start
+run:
+    if status == "ready":
+        status = "playing"
+        message = "First to 7. Space pauses."
+
+@Action/match/pause
+run:
+    if status == "playing":
+        status = "paused"
+        message = "Paused. Press Space to resume."
+        music.pause
+    else:
+        if status == "paused":
+            status = "playing"
+            message = "First to 7. Space pauses."
+            music.resume
+
+@Action/match/tick
+params = [input]
+run:
+    stop when status != "playing"
+    impact_flash = clamp(impact_flash - 0.06, 0, 1)
+    move = (input.down ? 1 : 0) - (input.up ? 1 : 0)
+    left_y = clamp(left_y + move * 8, 91, 471.5)
+    right_y += clamp(ball_y - right_y, -5, 5)
+    right_y = clamp(right_y, 91, 471.5)
+    if serve_ticks > 0:
+        serve_ticks -= 1
+        stop
+    trail_ticks += 1
+    if trail_ticks >= 3:
+        trail_ticks = 0
+        trail_x3 = trail_x2
+        trail_y3 = trail_y2
+        trail_x2 = trail_x1
+        trail_y2 = trail_y1
+        trail_x1 = ball_x
+        trail_y1 = ball_y
+    previous_x = ball_x
+    ball_x += ball_vx
+    ball_y += ball_vy
+    if ball_y <= 33:
+        ball_y = 33
+        ball_vy = abs(ball_vy)
+        call impact
+        sound.play "pong_wall"
+    if ball_y >= 529.5:
+        ball_y = 529.5
+        ball_vy = -abs(ball_vy)
+        call impact
+        sound.play "pong_wall"
+    if ball_vx < 0 and previous_x >= 63 and ball_x <= 63 and abs(ball_y - left_y) <= 68:
+        ball_x = 63
+        ball_vx = 6.5
+        ball_vy = clamp((ball_y - left_y) * 0.10, -5, 5)
+        call impact
+        sound.play "pong_paddle"
+    if ball_vx > 0 and previous_x <= 937 and ball_x >= 937 and abs(ball_y - right_y) <= 68:
+        ball_x = 937
+        ball_vx = -6.5
+        ball_vy = clamp((ball_y - right_y) * 0.10, -5, 5)
+        call impact
+        sound.play "pong_paddle"
+    if ball_x < -8:
+        right_score += 1
+        serve_direction = -1
+        call point
+    if ball_x > 1008:
+        left_score += 1
+        serve_direction = 1
+        call point
+
+@Action/match/impact
+run:
+    impact_x = ball_x
+    impact_y = ball_y
+    impact_flash = 1
+@Action/match/point
+run:
+    if left_score >= 7:
+        status = "finished"
+        message = "You win! Press R to restart."
+        music.stop
+        sound.play "pong_win"
+    else:
+        if right_score >= 7:
+            status = "finished"
+            message = "CPU wins. Press R to restart."
+            music.stop
+            sound.play "pong_lose"
+        else:
+            sound.play "pong_point"
+            call serve

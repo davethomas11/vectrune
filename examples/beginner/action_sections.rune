@@ -1,0 +1,27 @@
+@App
+name = Action sections
+type = REST
+
+@Frontend
+type = rune-web
+page = counter
+
+@Page/counter
+logic = counter
+view:
+    main:
+        p "Count: {count}"
+        button click="add(2, 3)" "Add five"
+        button click="reset()" "Reset"
+
+@Logic/counter
+state:
+    count = 0
+action reset:
+    count = 0
+
+@Action/add
+logic = counter
+params = [a, b]
+run:
+    count += a + b

@@ -1,0 +1,147 @@
+import "pong-logic.rune"
+
+@Page/pong_test
+logic = match
+view:
+    p "Pong logic test"
+
+@Logic/match
+state:
+    status = "ready"
+    message = ""
+    title = "NEON // PONG"
+    player_label = "PLAYER"
+    cpu_label = "CPU"
+    left_score = 0
+    right_score = 0
+    left_y = 281.25
+    right_y = 281.25
+    ball_x = 500
+    ball_y = 281.25
+    ball_vx = 0
+    ball_vy = 0
+    serve_direction = 1
+    serve_ticks = 0
+    move = 0
+    previous_x = 0
+    trail_x1 = 500
+    trail_y1 = 281.25
+    trail_x2 = 500
+    trail_y2 = 281.25
+    trail_x3 = 500
+    trail_y3 = 281.25
+    trail_ticks = 0
+    impact_x = 500
+    impact_y = 281.25
+    impact_flash = 0
+
+@Action/match/prepare_trail_test
+run:
+    status = "playing"
+    serve_ticks = 0
+    ball_x = 500
+    ball_y = 281.25
+    ball_vx = 6
+    ball_vy = 3
+
+@Action/match/prepare_wall_test
+run:
+    ball_y = 34
+    ball_vy = -3
+
+@Action/match/prepare_paddle_test
+run:
+    ball_x = 66
+    ball_y = left_y
+    ball_vx = -6
+    ball_vy = 0
+
+@Action/match/prepare_score_test
+run:
+    ball_x = 1007
+    ball_vx = 6
+    ball_vy = 0
+
+@Test/Pong/StartPauseReset
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    assert state.status == "ready"
+    assert state.ball_x == 500
+    assert state.serve_ticks == 60
+    assert mock.audio contains {"operation":"music.play","args":["pong_theme"]}
+    invoke start
+    assert state.status == "playing"
+    invoke tick {"down":true}
+    assert state.left_y == 289.25
+    assert state.serve_ticks == 59
+    invoke pause
+    assert state.status == "paused"
+    assert mock.audio contains {"operation":"music.pause","args":[]}
+    invoke tick {"down":true}
+    assert state.left_y == 289.25
+    invoke pause
+    assert state.status == "playing"
+    assert mock.audio contains {"operation":"music.resume","args":[]}
+    invoke reset
+    assert state.status == "ready"
+    assert state.left_y == 281.25
+    assert mock.audio contains {"operation":"music.stop","args":[]}
+
+@Test/Pong/TrailAndImpact
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke prepare_trail_test
+    invoke tick {}
+    assert state.ball_x == 506
+    assert state.trail_x1 == 500
+    invoke tick {}
+    assert state.ball_x == 512
+    assert state.trail_x1 == 500
+    assert state.trail_x2 == 500
+    invoke tick {}
+    assert state.ball_x == 518
+    assert state.trail_x1 == 512
+    invoke prepare_wall_test
+    invoke tick {}
+    assert state.ball_y == 33
+    assert state.ball_vy == 3
+    assert state.impact_y == 33
+    assert state.impact_flash == 1
+    invoke pause
+    invoke tick {}
+    assert state.impact_flash == 1
+    invoke pause
+    invoke tick {}
+    assert state.impact_flash < 1
+    invoke serve
+    assert state.trail_x1 == 500
+    assert state.trail_x2 == 500
+    assert state.trail_x3 == 500
+    assert state.trail_ticks == 0
+    assert state.impact_flash == 0
+
+@Test/Pong/PaddleAndScore
+type = logic
+page = pong_test
+run:
+    invoke initialize
+    invoke prepare_trail_test
+    invoke prepare_paddle_test
+    invoke tick {}
+    assert state.ball_x == 63
+    assert state.ball_vx == 6.5
+    assert state.impact_x == 63
+    assert state.impact_flash == 1
+    assert mock.audio contains {"operation":"sound.play","args":["pong_paddle",null]}
+    invoke prepare_score_test
+    invoke tick {}
+    assert state.left_score == 1
+    assert state.ball_x == 500
+    assert state.serve_ticks == 60
+    assert state.trail_x1 == 500
+    assert state.impact_flash == 0
+    assert mock.audio contains {"operation":"sound.play","args":["pong_point",null]}

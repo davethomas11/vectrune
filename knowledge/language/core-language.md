@@ -102,6 +102,44 @@ job at runtime rather than producing an HTTP response.
 
 Frontend-oriented documents may also use `@Page`, `@Component`, `@Style`, and `@Logic` sections when `@Frontend type = rune-web` is configured. This is currently treated as a frontend mode layered onto app routing, not as a separate `@App type`.
 
+## Standalone logic actions
+
+Actions may be declared inside `@Logic` as before, or in a separate section
+targeting an existing `@Logic`. Both forms produce the same action and can
+coexist in a document:
+
+```rune
+@Logic/counter
+state:
+    count = 0
+action reset:
+    count = 0
+
+@Action/add
+logic = counter
+params = [a, b]
+run:
+    count += a + b
+
+@Action/counter/increment
+run:
+    count += 1
+```
+
+In `@Action/name`, `logic` is required. `@Action/logic/name` encodes the
+target in the path; `logic` is optional there and must match if supplied.
+Names and parameters are ASCII identifiers. `params` is optional and accepts
+a list of names, quoted or unquoted; `run:` is required. Actions from imports
+attach to the same target as local actions. A missing target, duplicate action
+(including an inline action with the same name), invalid parameters, or unknown
+field is an error. Reuse an action name in different logic sections with
+distinct targets.
+
+Rune-Web, Pixel, Pixel-3D, Sprite2D, ASCII Animator, and logic tests use the
+same normalized action definition. This syntax targets `@Logic`, not `@Module`
+or `@Type`. The API emulator does not execute frontend actions. See the
+runnable `examples/beginner/action_sections.rune` and its logic test.
+
 ## Named Rune-Web views
 
 A page can attach a named view instead of declaring its own `view:` block:
@@ -800,7 +838,7 @@ Nested conditionals can go as deep as needed; proper indentation is critical for
 
 ### Multiline `@Logic` expressions
 
-Inside `@Logic` series, assignments and `if` conditions may continue on lines
+Inside `@Logic` series and `@Action` bodies, assignments and `if` conditions may continue on lines
 indented further than the first line. `=`, ternary `?` and `:`, and boolean
 `||` and `&&` may end a line; ternary and boolean operators may also begin the
 next line:
@@ -823,7 +861,7 @@ action update:
 The `if` header ends at its block colon; the body remains indented beneath the
 original `if`. Do not put blank lines or comments between continued parts.
 Existing balanced object, array, and call continuations remain supported. This
-operator-continuation syntax is specific to `@Logic`; the separate API emulator
+operator-continuation syntax is specific to frontend logic; the separate API emulator
 does not parse or execute `@Logic` actions.
 
 Use `vectrune check path/to/file.rune --json` for load diagnostics, including

@@ -80,6 +80,8 @@ fn cli_command() -> Command {
         .subcommand(cli::tvos::command())
         .subcommand(cli::tiny_rune::command())
         .subcommand(cli::vectormetal::command())
+        .subcommand(cli::guppie::command())
+        .subcommand(cli::build::command())
         .subcommand(Command::new("tiny-rune-plan").hide(true))
         .arg(
             Arg::new("env-file")
@@ -484,6 +486,14 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         return cli::vectormetal::run(args);
     }
 
+    if let Some(("guppie", args)) = matches.subcommand() {
+        return cli::guppie::run(args);
+    }
+
+    if let Some(("build", args)) = matches.subcommand() {
+        return cli::build::run(args);
+    }
+
     if let Some(("ascii", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);
         crate::util::set_log_stderr();
@@ -838,6 +848,30 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         }
 
         let app_type = get_app_type(&doc);
+        if output_format.is_none()
+            && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("guppie"))
+        {
+            anyhow::ensure!(
+                script_paths.len() == 1 && script_paths[0] != "-" && !matches.get_flag("watch"),
+                "Guppie preview requires one source file and does not support --watch"
+            );
+            anyhow::ensure!(
+                matches.get_one::<String>("target").is_none()
+                    && matches.get_one::<String>("transport").is_none()
+                    && !matches.get_flag("desktop")
+                    && !matches.get_flag("mute")
+                    && shared_runtime.is_none()
+                    && preview_map.is_none(),
+                "Guppie preview does not support --target, --transport, --desktop, --mute, or web runtime options"
+            );
+            #[cfg(feature = "guppie-preview")]
+            {
+                cli::guppie::preview(&doc, std::path::Path::new(script_paths[0]))?;
+                break;
+            }
+            #[cfg(not(feature = "guppie-preview"))]
+            anyhow::bail!("Guppie preview is unavailable in this build; use vectrune build");
+        }
         let is_rune_web = matches!(get_frontend_type(&doc), Some("rune-web" | "rune-mobile-web"));
         if output_format == Some("web") && !is_rune_web {
             anyhow::ensure!(

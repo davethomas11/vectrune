@@ -1,0 +1,26 @@
+@Sound/pong_wall
+wave = sine
+freq = 740
+duration = 45ms
+volume = 0.1
+
+@Sound/pong_paddle
+wave = square
+freq = 520 -> 300
+duration = 75ms
+volume = 0.12
+
+@Sound/pong_point
+wave = triangle
+sequence = C5:80ms, E5:80ms, G5:120ms
+volume = 0.12
+
+@Sound/pong_win
+wave = triangle
+sequence = C5:80ms, E5:80ms, G5:80ms, C6:180ms
+volume = 0.15
+
+@Sound/pong_lose
+wave = sawtooth
+sequence = G4:100ms, E4:100ms, C4:180ms
+volume = 0.12

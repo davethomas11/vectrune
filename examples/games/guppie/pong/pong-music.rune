@@ -1,0 +1,70 @@
+# Original 16-bar neon arcade theme.
+@Voice/pong/laser
+volume = 0.28
+envelope = {"attack":0.008,"decay":0.11,"sustain":0.55,"release":0.12}
+layers:
+    oscillator square level=0.55 ratio=1
+    oscillator triangle level=0.38 ratio=2
+    oscillator sine level=0.18 ratio=1 detune=7
+
+@Voice/pong/bass
+volume = 0.30
+envelope = {"attack":0.004,"decay":0.12,"sustain":0.48,"release":0.09}
+layers:
+    oscillator triangle level=0.75 ratio=1
+    oscillator sine level=0.30 ratio=0.5
+
+@Voice/pong/glass
+volume = 0.18
+envelope = {"attack":0.04,"decay":0.25,"sustain":0.35,"release":0.30}
+layers:
+    oscillator triangle level=0.55 ratio=1
+    oscillator sine level=0.25 ratio=2
+
+@Music/pong_theme
+type = synth
+tempo = 120
+time_signature = 4/4
+bars = 16
+loop = true
+volume = 0.10
+instruments = {"lead":"voice:pong/laser","bass":"voice:pong/bass","chords":"voice:pong/glass"}
+lead:
+    A4:8 C5:8 E5:8 A5:8 G5:8 E5:8 C5:8 E5:8
+    F4:8 A4:8 C5:8 F5:8 E5:8 C5:8 A4:8 C5:8
+    C5:8 E5:8 G5:8 C6:8 B5:8 G5:8 E5:8 G5:8
+    G4:8 B4:8 D5:8 G5:8 F5:8 D5:8 B4:8 D5:8
+    A4:8 C5:8 E5:8 G5:8 A5:4 E5:8 C5:8
+    F5:8 E5:8 C5:8 A4:8 C5:4 E5:8 F5:8
+    G5:8 E5:8 D5:8 C5:8 E5:8 G5:8 A5:8 G5:8
+    D5:8 B4:8 G4:8 B4:8 D5:4 E5:8 G5:8
+    A5:8 G5:8 E5:8 C5:8 A4:8 C5:8 E5:8 G5:8
+    F5:8 A5:8 G5:8 E5:8 C5:8 A4:8 C5:8 E5:8
+    G5:8 C6:8 B5:8 G5:8 E5:8 G5:8 A5:8 G5:8
+    D5:8 G5:8 F5:8 D5:8 B4:8 D5:8 E5:8 G5:8
+    A5:4 E5:8 C5:8 A4:8 C5:8 E5:8 A5:8
+    F5:4 C5:8 A4:8 F4:8 A4:8 C5:8 F5:8
+    G5:8 E5:8 C5:8 E5:8 G5:8 A5:8 B5:8 G5:8
+    E5:8 D5:8 B4:8 G4:8 B4:8 D5:8 E5:8 G5:8
+bass:
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+chords:
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1

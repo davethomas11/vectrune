@@ -12,12 +12,13 @@ name = "vectrune"
 path = "src/main.rs"
 
 [features]
-default = ["native-audio"]
+default = ["native-audio", "guppie-preview"]
 # Native audio output via cpal; disable with --no-default-features for headless/container builds.
 native-audio = ["dep:cpal"]
 browser-compiler = []
 # Native window adapter is opt-in while the pixel engine is being developed.
 pixel-desktop = ["dep:pixels", "dep:winit", "dep:gilrs"]
+guppie-preview = ["dep:wgpu", "dep:winit", "dep:pollster", "dep:bytemuck"]
 
 [dependencies]
 indicatif = "0.17"
@@ -74,6 +75,9 @@ crossbeam-queue = "0.3"
 redb = "5.0"
 rmp-serde = "1.3.1"
 pixels = { version = "0.17", optional = true }
+wgpu = { version = "29.0.4", optional = true }
+pollster = { version = "0.4", optional = true }
+bytemuck = { version = "1", features = ["derive"], optional = true }
 winit = { version = "0.30", optional = true }
 gilrs = { version = "0.11.2", optional = true }
 cpal = { version = "0.18.2", optional = true }

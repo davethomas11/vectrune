@@ -14,6 +14,10 @@ vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target
 ./starfield
 ```
 
+For the current host, `vectrune build examples/vectormetal/graphics/starfield.rune`
+selects VectorMetal from `@App` and writes the executable next to the source
+without the `.rune` extension. Use `-o PATH` to choose another output.
+
 To run a VectorMetal graphics program directly in a browser without writing a
 shell or compiling a separate module:
 
@@ -240,6 +244,13 @@ run:
 (default 3) and `instances` (default 1), each count 1..1,000,000.
 It draws a triangle list without vertex buffers; use WGSL vertex/instance
 builtins. Blend is `replace` (default), `alpha`, or `additive`.
+Render pipelines can also set `depth = less` to test and write a shared
+32-bit floating-point depth buffer; the default is `depth = none`. Depth uses
+the WebGPU clip-space range 0..1. It is cleared to 1 at the first depth-tested
+draw each frame and preserved across later depth-tested draws. Draws with
+`depth = none` neither test nor update it. Equal-depth fragments do not pass.
+Depth testing does not sort transparent objects. See the MIT-licensed
+`examples/vectormetal/graphics/depth.rune` for overlapping triangles.
 
 `@Pass/frame run:` lists ordered `dispatch PIPELINE GROUPS` and
 `draw PIPELINE` commands. Dispatch is one-dimensional (1..65535 workgroups);
@@ -265,10 +276,157 @@ cargo test --no-default-features --test vectormetal_graphics -- --include-ignore
 The opt-in native test builds and runs graphics binaries, checks animation and
 visible star pixels, and compares against the same app without compute dispatch
 to verify that GPU particles actually contribute. Normal checks do not require
-a GPU. This milestone has no textures, depth targets, HDR render targets,
+a GPU. This milestone has no textures, HDR render targets,
 full bloom postprocessing, custom host controls, or Rune-native shader syntax.
 The starfield's halos and nebula are authored in its shaders, not the host.
 
 Sources: `src/cli/vectormetal_graphics.rs`, `runtime/vectormetal-graphics/web.js`,
 `runtime/vectormetal-graphics/`, `examples/vectormetal/graphics/`,
 `tests/vectormetal_graphics.rs`.
+
+## Guppie (experimental)
+
+The [Guppie Pong example](../../examples/games/guppie/pong/README.md) uses
+CPU-side game logic with a VectorMetal renderer. For in-process testing,
+run `vectrune examples/games/guppie/pong/pong.rune`; this uses the Rune
+interpreter and does not invoke Cargo or create a game executable. It requires
+the default `guppie-preview` feature and a compatible GPU. Fixed-instance 3D
+scenes also work, for example `vectrune examples/games/guppie/model_gallery/gallery.rune`.
+Preview rejects dynamic model collections; use a standalone build for those.
+Build with
+`vectrune build examples/games/guppie/pong/pong.rune -o pong` or
+`vectrune guppie build examples/games/guppie/pong/pong.rune -o pong`.
+An internal JavaScript fixed-step and keyboard-input prototype for the web lives
+in `runtime/guppie/lifecycle.js`; it is not connected to a Guppie compiler or
+host. An experimental native lifecycle core is in `runtime/guppie/native.rs`;
+`src/apps/guppie/native_logic.rs` generates Rust for a restricted action profile.
+The experimental native scene compiler maps keyboard controls to compiled
+actions and generates validated CPU-to-GPU state bindings. A presentation-neutral
+host drives that scene and calls the native VectorMetal buffer upload primitive;
+a GPU integration test renders the Pong shader after a simulated keypress.
+The `runtime/guppie/window.rs` adapter connects these components to a native
+window. Standalone game actions compile to machine code; the direct preview
+interprets them in QuickJS. The GPU text overlay draws application-authored positions,
+scales, linear RGBA colors and bound state. Text supports printable ASCII and
+newlines only; unsupported characters fail explicitly.
+
+Guppie action blocks can trigger declared `@Sound` and `@Music` assets with
+`sound.play`, `music.play`, `music.stop`, `music.pause`, and `music.resume`.
+These actions use the shared Rune-Web synthesizer and native PCM output; if no
+audio device is available, the game logs a warning and continues silently.
+Pong demonstrates paddle, wall, point, and match-result effects with a
+16-bar looping theme using three custom `@Voice` instruments in its separate
+`pong-music.rune` source file. Its Rune state tracks recent ball positions and
+impacts for the animated neon arena shader. The native
+audio scheduler continues pumping declared `loop = true` tracks until stopped
+or paused; resume continues playback. `music.play`
+currently accepts a declared track name only;
+runtime scheduling controls such as tempo changes and fades are not part of the
+native Guppie profile.
+
+The initial 2D profile requires one game, scene, keyboard controls, logic, camera,
+render source and text UI. Tick rate is 1–120 Hz; actions and expressions are
+restricted to the subset in `src/apps/guppie/native_logic.rs`. Render sources
+are VectorMetal graphics documents, resolved relative to their declaration.
+UI styles use `[x, y, glyph_scale, r, g, b, a]` in game window coordinates;
+they scale to a centered contain canvas. Camera declarations are restricted to
+`fit = contain`, `origin = top-left`, and the game aspect ratio; shaders must
+implement their own coordinate transform, as the host does not apply the camera.
+State can also contain JSON-literal objects and nonempty fixed-size arrays.
+Actions may read and assign scalar properties using literal indices, for example
+`things[0].x += 1`. These fixed arrays do not support adding or removing
+elements or dynamic indices. Whole-object assignment, null, and empty arrays
+are not supported there; the 3D collection profile below is an exception. Object keys
+must be identifiers; nesting is limited to 16, arrays to 1024 elements, and
+state to 4096 scalar leaves.
+
+<a id="pixel-3d-box-models-in-guppie"></a>
+
+### Pixel 3D models in Guppie
+
+The [model gallery](../../examples/games/guppie/model_gallery/README.md)
+imports Rune Crypt's unchanged `@Model/world/stairs` and rotates an instance
+in Rune logic. The playable [Crystal Run](../../examples/games/guppie/crystal_run/README.md)
+demonstrates moving models, lane-based catching, sound, and a native HUD.
+Build and run either example with:
+
+```sh
+vectrune build examples/games/guppie/model_gallery/gallery.rune -o model-gallery
+./model-gallery
+vectrune build examples/games/guppie/crystal_run/game.rune -o crystal-run
+./crystal-run
+```
+
+In Crystal Run, press Enter to start, A/D or the arrow keys to move, Space to
+pause, and R to restart. Its fixed instance slots are repositioned when a
+crystal is caught or missed; this is not dynamic collection support.
+
+In this 3D profile, `@Scene` binds `camera` to an object in logic state and
+`things` to a list of state paths naming arrays of model instances. It does
+not use the 2D `@Camera` or `@Render` declarations. `@Controls` and the
+`initialize()` and `tick(input)` actions remain required; `@UI` is optional.
+Nonempty initial arrays are fixed-size and actions address their elements with
+literal indices. Each instance requires numeric `x`, `y`, and a `model` name. Optional
+`z`, `angle`, `pitch`, `scale`, and `visible` default to 0, 0, 0, 1, and true.
+Declare an optional property in the initial object if logic needs to update it.
+Angles are degrees; yaw rotates local +x toward +y, pitch rotates about local
+y, and scale is uniform. `z` is world height. The initial model name cannot
+change in a fixed array; attempting to change it reports an error.
+
+A top-level state array initialized to `[]` and named in its logic-bound
+scene's `things` is a dynamic model collection. The
+[dynamic gallery](../../examples/games/guppie/dynamic_gallery/README.md)
+shows insertion, rotation, and removal. Actions can use `items.push({...})` or
+`array.push(items, {...})`, `delete items[index]`, `items = []`, and
+`items = items.filter(item => item.visible)` (also `item.visible == true`).
+They can read `items.length` and read or assign an instance field with an
+integer index expression. Length is read-only. Indices must be finite,
+nonnegative integers within the current collection, or the action faults.
+UI may bind collection length, but not individual dynamic elements. Deletion
+shifts following entries down. The supported fields are `x`, `y`,
+`z`, `model`, `angle`, `pitch`, `scale`, and `visible`, with the same
+requirements and defaults as fixed instances. Dynamic model names can change,
+but must name a declared model when the snapshot is validated. Other
+collection operations and fields are rejected.
+
+Each dynamic collection has a maximum of 32 instances; exceeding it faults
+the action. The renderer reserves all 32 slots, and counts 32 times the
+largest declared model's part count against the scene's 8192-part budget.
+Each dynamic collection also counts as 32 instances against the scene's
+1024-instance limit. Thus a scene can exceed a limit even while its dynamic
+collections are empty. All declared models are compiled when a dynamic
+collection is present. Invalid model names and transforms fail before upload.
+
+Camera `x`, `y`, and `angle` are required. Angle zero faces +x and positive
+angles turn toward +y. `height` is the absolute eye height above the floor,
+default 0.5, and must be positive. `pitch` defaults to zero, is limited to
+-85..85 degrees, and positive pitch looks upward. `@Scene fov` is a horizontal
+field of view in degrees, default 66 and strictly between 0 and 180. Resizing
+preserves the original vertical field of view, as in Pixel 3D. Camera and
+transform numbers must be finite and have absolute value at most 1,000,000;
+scale must be positive. Include `height` or `pitch` in initial state to update
+them from logic. Invalid state fails before GPU upload.
+
+The shared Pixel 3D asset compiler supplies palette colors, `blocks`, and
+`shapes` (`sphere`, `cylinder`, and `ramp`). Surfaces use Pixel 3D's ascending
+`order` and stable load order, including its same-model depth tolerance for
+overlapping faces. Separate instances use strict depth testing. The gallery
+demonstrates all three shapes; its stairs remain an unchanged imported model.
+Intersections and depth use GPU 32-bit floats rather than Pixel 3D's native
+64-bit calculations, so precision-sensitive results can differ. The near
+plane is 0.001 world units, and distant geometry is subject to depth precision.
+Geometry whose bounds collapse in 32-bit GPU coordinates and scales that
+underflow to zero are rejected rather than silently disappearing.
+Each covered fragment intersects the model's parts; large models and scenes can
+be expensive. Emissive materials, `glass`, and contact shadows are rejected.
+The scene has a
+black background and no map, sky, lights, sprites, animations, dissolve,
+collision, or voxel world. Unsupported sections and instance properties fail
+explicitly. Scenes support at most 1024 instances and 8192 total blocks and shapes.
+This is a native-only profile; Guppie's web lifecycle is still a prototype.
+Escape quits; app-defined keys drive game actions. Focus loss and occlusion
+clear held keys and suspend the update clock.
+
+The generated window has been launched on Apple Metal; complete interactive
+gameplay and other GPU/OS combinations still need validation. The separate web
+lifecycle remains a prototype and is not connected to this build path.

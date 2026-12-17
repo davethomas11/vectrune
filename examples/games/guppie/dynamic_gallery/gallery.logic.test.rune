@@ -1,0 +1,23 @@
+import "logic.rune"
+
+@Page/gallery_test
+logic = gallery
+view:
+    p "Dynamic gallery logic test"
+
+@Test/Gallery/Collections
+type = logic
+page = gallery_test
+run:
+    invoke initialize
+    assert state.exhibits.length == 1
+    invoke tick {}
+    assert state.exhibits[0].angle == 1
+    invoke spawn
+    assert state.exhibits.length == 2
+    assert state.exhibits[1].model == "gallery/green"
+    invoke remove
+    assert state.exhibits.length == 1
+    assert state.exhibits[0].model == "gallery/green"
+    invoke tick {}
+    assert state.exhibits[0].angle == 1

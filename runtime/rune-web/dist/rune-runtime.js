@@ -12850,6 +12850,10 @@ var __RuneWeb = (() => {
     }
   }
 
+  // src/guppie_collection.ts
+  var GuppieCollectionError = class extends Error {
+  };
+
   // ../rune-emulator/src/parser/lexer.ts
   var SECTION_RE = /^@([A-Za-z][A-Za-z0-9_/-]*)(.*)$/;
   var SHEBANG_RE = /^#!RUNE\s*$/;
@@ -25964,6 +25968,7 @@ self.onmessage = (message) => handler.onmessage(message);
         const vals = keys.map((k) => scope[k]);
         return new Function(...keys, `return (${trimmed});`)(...vals);
       } catch (_err) {
+        if (_err instanceof GuppieCollectionError) throw _err;
         return void 0;
       }
     }

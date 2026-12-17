@@ -5,6 +5,7 @@ import { PartitionManager, partitionManager } from '../partitions';
 import { makeReactive } from '../scope';
 import { installHost, mock } from './host';
 import type { RuneApp, RuneWebConfig } from '../types';
+import { guardGuppieCollections } from '../guppie_collection';
 
 let app: RuneApp;
 let config: RuneWebConfig;
@@ -51,4 +52,8 @@ export function snapshot(): string {
 export function takeAudio(): string {
   flush();
   return JSON.stringify(mock.audio.splice(0));
+}
+
+export function guppieCollections(names: string[]): void {
+  guardGuppieCollections(app.state.__raw as Record<string, unknown>, names);
 }

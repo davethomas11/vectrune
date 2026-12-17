@@ -1,0 +1,110 @@
+# Standalone game; see README.md for its license.
+import "logic.rune"
+
+@App
+name = Crystal Run
+type = guppie
+renderer = vectormetal
+game = crystal_run
+
+@Game/crystal_run
+scene = run
+title = Crystal Run
+size = [960, 540]
+tick_rate = 60
+
+@Scene/run
+logic = run
+controls = run
+camera = player
+things = ["crystals", "track"]
+ui = hud
+fov = 70
+
+@Controls/run
+keys:
+    ArrowLeft -> left
+    KeyA -> left
+    ArrowRight -> right
+    KeyD -> right
+commands:
+    Enter -> start
+    Space -> pause
+    KeyR -> reset
+
+@UI/hud
+layout = top
+bindings:
+    heading = heading
+    score_label = score_label
+    score = score
+    lives_label = lives_label
+    lives = lives
+    message = message
+    crosshair = crosshair
+styles:
+    heading = [32, 24, 2, 0.35, 0.9, 1, 1]
+    score_label = [32, 58, 2, 0.8, 0.9, 1, 1]
+    score = [150, 58, 2, 1, 0.85, 0.25, 1]
+    lives_label = [710, 58, 2, 0.8, 0.9, 1, 1]
+    lives = [850, 58, 2, 1, 0.4, 0.4, 1]
+    message = [32, 490, 1.4, 0.9, 0.95, 1, 1]
+    crosshair = [474, 264, 1.5, 1, 1, 1, 1]
+
+@Palette/run
+colors = {"c":"#39cbe5","g":"#53e29a","y":"#ffcf50","p":"#ba80f9","s":"#374b66","w":"#d4ebff"}
+
+@Model/run/crystal
+palette = run
+unit = 0.125
+shapes:
+    {"type":"sphere","center":[0,0,6],"radius":3,"color":"c"}
+    {"type":"cylinder","center":[0,0,6],"radius":1,"height":7,"color":"w","order":1}
+
+@Model/run/amber
+palette = run
+unit = 0.125
+shapes:
+    {"type":"sphere","center":[0,0,6],"radius":3,"color":"y"}
+    {"type":"cylinder","center":[0,0,6],"radius":1,"height":7,"color":"w","order":1}
+
+@Model/run/violet
+palette = run
+unit = 0.125
+shapes:
+    {"type":"sphere","center":[0,0,6],"radius":3,"color":"p"}
+    {"type":"cylinder","center":[0,0,6],"radius":1,"height":7,"color":"w","order":1}
+
+@Model/run/rail
+palette = run
+unit = 0.125
+blocks:
+    {"from":[0,-1,0],"size":[32,2,1],"color":"s"}
+
+@Model/run/beacon
+palette = run
+unit = 0.125
+shapes:
+    {"type":"cylinder","center":[0,0,3],"radius":1,"height":6,"color":"g"}
+    {"type":"sphere","center":[0,0,7],"radius":2,"color":"g"}
+
+@Sound/crystal_catch
+wave = triangle
+sequence = C5:45ms, G5:80ms
+volume = 0.12
+
+@Sound/crystal_miss
+wave = square
+freq = 240 -> 120
+duration = 100ms
+volume = 0.08
+
+@Sound/crystal_win
+wave = triangle
+sequence = C5:80ms, E5:80ms, G5:80ms, C6:180ms
+volume = 0.12
+
+@Sound/crystal_lose
+wave = triangle
+sequence = G4:100ms, E4:100ms, C4:180ms
+volume = 0.12

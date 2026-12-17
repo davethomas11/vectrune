@@ -4,7 +4,7 @@ use crate::{
     apps::rune_web::{
         ast::{ActionStep, LogicDefinition, ViewNode},
         jscodegen::JsCodegen,
-        parser::parse_logic_section,
+        parser::{attach_action_sections, parse_logic_section},
     },
     rune_ast::{RuneDocument, Value},
 };
@@ -410,7 +410,16 @@ fn compile_with_runtime(doc: &RuneDocument, runtime: &str) -> Result<Animation> 
         .iter()
         .find(|s| s.path == ["Logic", logic_name])
         .with_context(|| format!("Unknown @Logic/{logic_name}"))?;
-    let logic = parse_logic_section(logic_section).map_err(|e| anyhow!(e.to_string()))?;
+    let logic = if doc.sections.iter().any(|s| s.path.first().is_some_and(|kind| kind == "Action")) {
+        let mut logics = HashMap::new();
+        for item in doc.sections.iter().filter(|s| s.path.len() == 2 && s.path[0] == "Logic") {
+            logics.insert(item.path[1].clone(), parse_logic_section(item).map_err(|e| anyhow!(e.to_string()))?);
+        }
+        attach_action_sections(doc, &mut logics).map_err(|e| anyhow!(e.to_string()))?;
+        logics.remove(logic_name).expect("logic section was found")
+    } else {
+        parse_logic_section(logic_section).map_err(|e| anyhow!(e.to_string()))?
+    };
     let command = section
         .kv
         .get("command")
@@ -674,7 +683,10 @@ impl Engine {
         };
         engine.eval::<()>(&engine.animation.source)?;
         if !engine.animation.music.is_empty() {
-            engine.audio.install(&engine.context)?;
+            engine.audio.install(
+                &engine.context,
+                include_str!("../../runtime/rune-web/dist/rune-native-audio.js"),
+            )?;
             engine.eval::<()>(include_str!(
                 "../../runtime/rune-web/dist/rune-ascii-audio.js"
             ))?;

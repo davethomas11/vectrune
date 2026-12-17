@@ -1,0 +1,38 @@
+# Standalone game example; see README.md for its license.
+import "logic.rune"
+
+@Palette/gallery
+colors = {"r":"#f05050","g":"#50e080"}
+
+@Model/gallery/red
+palette = gallery
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,8],"color":"r"}
+
+@Model/gallery/green
+palette = gallery
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,8],"color":"g"}
+
+@App
+name = Dynamic Gallery
+type = guppie
+renderer = vectormetal
+game = gallery
+
+@Game/gallery
+scene = gallery
+title = Dynamic Gallery
+size = [960, 540]
+tick_rate = 60
+
+@Scene/gallery
+logic = gallery
+controls = gallery
+camera = player
+things = ["exhibits"]
+
+@Controls/gallery
+commands:
+    Space -> spawn
+    Backspace -> remove

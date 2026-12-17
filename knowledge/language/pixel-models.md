@@ -61,6 +61,11 @@ all dimensions (default one, finite and positive). `visible = false` hides it.
 A thing cannot declare both `model` and `sprite`. Model names and transforms
 are validated by the shared runtime, including the native host.
 
+Experimental native Guppie also accepts opaque blocks and sphere, cylinder,
+and ramp shapes, including surface `order`, from these assets
+through fixed arrays or bounded dynamic model collections and `@Scene things`; see its
+[3D profile and explicit restrictions](../runtime/vectormetal-graphics.md#pixel-3d-models-in-guppie).
+
 ### Pixel dissolve
 
 Optional instance `dissolve` is a finite number from 0 to 1: zero (default)
