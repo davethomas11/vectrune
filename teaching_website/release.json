@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.4.0",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-18",
+      "github_tag": true,
+      "published_on": "2026-12-18",
       "summary": "Vectrune 0.4 introduces Guppie, native and browser game workflows, and a playable Pong showcase with alternate renderers.",
       "highlights": [
         {
