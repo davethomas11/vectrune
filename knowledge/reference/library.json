@@ -102,7 +102,23 @@
       "example": "vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield",
       "parameters": [],
       "aliases": [],
-      "notes": ["Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
+      "notes": ["vectrune build SOURCE detects VectorMetal or experimental Guppie and defaults to the host target and source path without extension.", "Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "Render pipelines can opt into a shared per-frame depth buffer with depth = less; the default is depth = none.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
+      "fields": []
+    },
+    {
+      "id": "guppie-native",
+      "category": "declarations",
+      "name": "Guppie native games",
+      "signature": "@App type = guppie; @Game/name; @Scene/name; @Controls/name; @Logic/name; 2D: @Camera/name, @Render/name, @UI/name; 3D: camera = state path, things = [state paths]",
+      "summary": "Build an experimental native game or preview a 2D game with WebGPU in a browser.",
+      "runtime": "Experimental native wgpu/winit host and 2D browser WebGPU host; native builds require Cargo and a platform SDK/linker.",
+      "sources": ["src/cli/guppie.rs", "src/apps/guppie/native_logic.rs", "src/apps/guppie/native_3d.rs", "runtime/guppie/window.rs", "runtime/guppie/web.js", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/pong/pong.rune", "examples/games/guppie/model_gallery/gallery.rune", "examples/games/guppie/crystal_run/game.rune"],
+      "returns": "A standalone native executable with compiled game logic, shader and font.",
+      "errors": "Unsupported declarations, unbound inputs, invalid shaders, missing toolchains, GPU errors and unsupported UI text fail explicitly. WebGPU errors permit manual switching only when an application-authored Canvas 2D fallback is included.",
+      "example": "vectrune build examples/games/guppie/pong/pong.rune -o pong",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["vectrune SOURCE previews 2D and 3D Guppie in process without Cargo, including bounded dynamic model collections. The default guppie-preview feature and a GPU are required.", "A 2D @Render can declare web_fallback for an application-authored @Canvas2D file and alternate_render as a named map of ASCII Animator, Pixel, Pixel 3D, or guppie-render GPU files. Browser output exposes them only with --show-web-fallback and --show-alternate-renders respectively. Switching preserves game state; alternate @Render profiles can override keyboard and gamepad bindings by string-valued game state.", "vectrune guppie build is the explicit build equivalent. Both build commands default to the host target and source path without extension and never overwrite existing output.", "Native Guppie supports keyboard input; browser Guppie also supports boolean gamepad and touch bindings from @Controls. Native ignores those browser-only mappings. Mouse and analog Guppie inputs are not supported. @UI panels and selection cards are state-bound colored rectangles drawn behind text; game logic owns selection. In 2D, shaders implement camera coordinates.", "Declared sounds and music use native PCM. Looping music continues until stopped or paused; resume continues playback. Guppie music.play accepts a declared track name only. Pong's 16-bar theme uses three custom voices.", "The native 3D profile binds a Pixel-style camera and fixed or bounded dynamic model arrays through @Scene camera and things. Opaque blocks, spheres, cylinders and ramps use perspective, GPU depth and Pixel 3D surface order; unsupported assets, properties and sections fail explicitly. GPU precision is 32-bit.", "Fixed state arrays and dynamic collections support .length and len(array). Top-level fixed arrays support checked computed indices and bounded for iteration; scalar values, range values, and loop indices are mutable local copies. Empty arrays can hold flat scalar-field objects inferred from a push; scene-bound arrays instead hold model instances. Both support indexed field updates, push, delete, remove_at, clear, and non-nested for loops without resizing or action calls. Only model arrays support the restricted visible filter. GPU array bindings map flat numeric fields and dynamic lengths to fixed-capacity buffers, zero unused field slots, and reject over-capacity snapshots. Individual dynamic elements cannot be UI bound; scalar dynamic arrays remain unsupported. Each collection holds up to 1024 elements. Scenes support up to 1024 live instances and 8192 live model parts.", "Interactive gameplay and platforms beyond Apple Metal need further validation."],
       "fields": []
     },
     {
@@ -136,7 +152,7 @@
       "example": "vectrune vectormetal build examples/vectormetal/sum.rune --arch x86_64 -o sum",
       "parameters": [],
       "aliases": [],
-      "notes": ["Lowers to optimized C, not direct assembly; no register or general Rune runtime access.", "Variables are unsigned 64-bit; structured if/else and while, labels, arithmetic and bitwise instructions are supported.", "Linux is the default; pass --target macos for a macOS build with Clang and the macOS SDK."],
+      "notes": ["Lowers to optimized C, not direct assembly; no register or general Rune runtime access.", "Variables are unsigned 64-bit; structured if/else and while, labels, arithmetic and bitwise instructions are supported.", "The vectormetal build subcommand defaults to Linux; vectrune build SOURCE detects VectorMetal and defaults to the host target and source path without extension."],
       "fields": []
     },
     {
@@ -348,7 +364,7 @@
       "name": "Shared browser runtimes for HTML exports",
       "signature": "vectrune SOURCE -o html --runtime-dir DIRECTORY --runtime-url URL_PATH",
       "summary": "Reuse content-hashed browser runtimes across Rune-Web and game HTML exports.",
-      "runtime": "CLI / Rune-Web, Rune Mobile Web, Sprite2D, Pixel, Pixel 3D, and ASCII Animator HTML export",
+      "runtime": "CLI / Rune-Web, Rune Mobile Web, Sprite2D, Pixel, Pixel 3D, ASCII Animator, and Guppie HTML export",
       "sources": ["src/main.rs", "src/apps/rune_web/shared_runtime.rs"],
       "returns": "Writes HTML to stdout and makes the referenced runtime bundles available in DIRECTORY.",
       "errors": "Supply both options with a supported HTML export. Asset write failures stop the export.",
@@ -358,7 +374,7 @@
         {"name": "runtime-url", "description": "Root-relative or page-relative browser URL directory for the JavaScript."}
       ],
       "aliases": [],
-      "notes": ["Ordinary -o html embeds the runtime. Deploy the generated JavaScript with shared-runtime HTML.", "--preview-map JSON_FILE supplies optional source-to-URL mappings for compiled iframe previews in HTML and route chunks."],
+      "notes": ["Ordinary -o html embeds the runtime. Deploy every referenced JavaScript asset with shared-runtime HTML.", "Guppie shares its host, worker, audio and selected renderer engines. VectorMetal program modules share an engine across Guppie and Rune-Web exports.", "--preview-map JSON_FILE supplies optional source-to-URL mappings for compiled iframe previews in HTML and route chunks."],
       "fields": []
     },
     {
@@ -800,6 +816,30 @@
         "Browser shell buttons can use data-sprite2d-action=<action> to invoke a scene logic action, immediately persist configured save state and return focus to the canvas. Use the game action for confirmation before destructive operations.",
         "An optional onPlayClick(x, y) scene action receives canvas mouse clicks or taps in scene coordinates while status is playing.",
         "For status = map with onKey, shell touch directions navigate with arrow keys, sword confirms with Enter, and interact/dodge sends E to cancel rather than automatically confirming the selection."
+      ],
+      "fields": []
+    },
+    {
+      "id": "logic-action-section",
+      "category": "declarations",
+      "name": "@Action",
+      "signature": "@Action/<name> with logic = <name>; or @Action/<logic>/<name>",
+      "summary": "Declare a shared logic action separately from its @Logic section.",
+      "runtime": "Rune-Web, Pixel, Pixel-3D, Sprite2D, ASCII Animator and logic tests",
+      "sources": [
+        "src/apps/rune_web/parser.rs",
+        "src/apps/ascii_animator.rs",
+        "examples/beginner/action_sections.rune",
+        "knowledge/language/core-language.md"
+      ],
+      "returns": "The named action is attached to its target @Logic.",
+      "errors": "Missing logic or run, invalid parameters, unknown fields, and duplicate action names fail validation.",
+      "example": "@Action/add\nlogic = counter\nparams = [a, b]\nrun:\n    count += a + b",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Inline actions remain supported. The qualified path can omit logic; if supplied, it must match.",
+        "params accepts optional unique ASCII identifiers, quoted or unquoted. Standalone actions target @Logic, not @Module or @Type."
       ],
       "fields": []
     },

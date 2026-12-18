@@ -50,6 +50,14 @@ pub type PreviewUrls = HashMap<PathBuf, String>;
 pub fn compile_vectormetal_modules(
     doc: &crate::rune_ast::RuneDocument,
 ) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    compile_vectormetal_modules_with_runtime(doc, None)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn compile_vectormetal_modules_with_runtime(
+    doc: &crate::rune_ast::RuneDocument,
+    runtime: Option<&str>,
+) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
     use anyhow::{ensure, Context};
     let mut modules = std::collections::BTreeMap::new();
     let mut names = std::collections::HashSet::new();
@@ -75,7 +83,12 @@ pub fn compile_vectormetal_modules(
         let path = Path::new(owner).parent().unwrap_or_else(|| Path::new(".")).join(source);
         let text = std::fs::read_to_string(&path)
             .with_context(|| format!("@VectorMetal/{name}: reading {}", path.display()))?;
-        let js = crate::cli::vectormetal::compile_web_module(&text)
+        let js = if let Some(url) = runtime {
+            crate::cli::vectormetal::graphics::compile(&text)
+                .and_then(|config| crate::cli::vectormetal::graphics::shared_web_module(&config, url))
+        } else {
+            crate::cli::vectormetal::compile_web_module(&text)
+        }
             .with_context(|| format!("@VectorMetal/{name}: compiling {}", path.display()))?;
         modules.insert(name.clone(), js);
     }
@@ -87,6 +100,14 @@ fn prepare_vectormetal_modules(
     _runtime: Option<(&Path, &str)>,
 ) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
     use base64::Engine;
+    #[cfg(not(target_arch = "wasm32"))]
+    let runtime_url = _runtime.filter(|_| doc.sections.iter().any(|section|
+        section.path.first().is_some_and(|kind| kind == "VectorMetal")))
+        .map(|(directory, prefix)|
+        shared_runtime::VECTORMETAL_RUNTIME.publish(directory, prefix)).transpose()?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut modules = compile_vectormetal_modules_with_runtime(doc, runtime_url.as_deref())?;
+    #[cfg(target_arch = "wasm32")]
     let mut modules = compile_vectormetal_modules(doc)?;
     for source in modules.values_mut() {
         #[cfg(not(target_arch = "wasm32"))]

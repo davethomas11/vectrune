@@ -59,7 +59,7 @@ function attach(host) {
       if (status) status.textContent = '';
       const url = host.dataset.vectormetalModule;
       if (!url) throw new Error('VectorMetal module URL is empty');
-      const moduleUrl = Object.hasOwn(declaredModules, url) ? declaredModules[url] : new URL(url, document.baseURI).href;
+      const moduleUrl = new URL(Object.hasOwn(declaredModules, url) ? declaredModules[url] : url, document.baseURI).href;
       const module = await import(moduleUrl);
       if (state.disposed) return;
       if (typeof module.mount !== 'function') throw new TypeError('VectorMetal module must export mount(canvas, options)');

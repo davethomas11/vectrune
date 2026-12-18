@@ -3,18 +3,25 @@ use std::{collections::BTreeMap, fs, path::PathBuf, process::Command};
 use anyhow::{bail, ensure, Context, Result};
 use clap::ArgMatches;
 #[path = "../../runtime/vectormetal-graphics/config.rs"]
-mod config;
+pub(crate) mod config;
 use config::{Buffer, Config, Pipeline, Shader, Step, Window};
 
 fn write_web_output(output: &std::path::Path, body: &str) -> Result<()> {
     use std::io::Write;
-    let parent = output.parent().filter(|p| !p.as_os_str().is_empty())
+    let parent = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
     let mut file = tempfile::NamedTempFile::new_in(parent)
         .with_context(|| format!("preparing {}", output.display()))?;
-    file.write_all(body.as_bytes()).with_context(|| format!("writing {}", output.display()))?;
-    file.persist_noclobber(output)
-        .with_context(|| format!("publishing {} (output must not already exist)", output.display()))?;
+    file.write_all(body.as_bytes())
+        .with_context(|| format!("writing {}", output.display()))?;
+    file.persist_noclobber(output).with_context(|| {
+        format!(
+            "publishing {} (output must not already exist)",
+            output.display()
+        )
+    })?;
     Ok(())
 }
 
@@ -23,14 +30,28 @@ pub(super) fn build_web(config: &Config, args: &ArgMatches) -> Result<()> {
     write_web_output(output, &web_module(config)?)
 }
 
-pub(super) fn web_module(config: &Config) -> Result<String> {
+pub(crate) fn web_module(config: &Config) -> Result<String> {
     let json = serde_json::to_string(config)?;
-    Ok(format!("const config = {};\n{}", json, include_str!("../../runtime/vectormetal-graphics/web.js")))
+    Ok(format!(
+        "const config = {};\n{}\nexport function mount(canvas, options) {{ return mountProgram(canvas, config, options); }}",
+        json,
+        include_str!("../../runtime/vectormetal-graphics/web.js")
+    ))
+}
+
+pub(crate) fn shared_web_module(config: &Config, runtime_url: &str) -> Result<String> {
+    let json = serde_json::to_string(config)?.replace('<', "\\u003c");
+    let filename = runtime_url.rsplit('/').next().context("missing VectorMetal runtime filename")?;
+    let url = serde_json::to_string(&format!("./{filename}"))?.replace('<', "\\u003c");
+    Ok(format!("import {{ mountProgram }} from {url};\nconst config = {json};\nexport function mount(canvas, options) {{ return mountProgram(canvas, config, options); }}\n"))
 }
 
 pub(super) fn build_web_loader(args: &ArgMatches) -> Result<()> {
     let output = args.get_one::<PathBuf>("output").expect("output required");
-    write_web_output(output, include_str!("../../runtime/vectormetal-graphics/web-loader.js"))
+    write_web_output(
+        output,
+        include_str!("../../runtime/vectormetal-graphics/web-loader.js"),
+    )
 }
 
 struct Section {
@@ -134,6 +155,11 @@ fn named<'a>(path: &'a str, prefix: &str) -> Result<&'a str> {
 }
 
 pub fn compile(source: &str) -> Result<Config> {
+    compile_with_growable_buffers(source, &[])
+}
+
+/// Compile with runtime-sized storage arrays for host-managed growable buffers.
+pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<Config> {
     let sections = sections(source)?;
     let mut names = std::collections::HashSet::new();
     for s in &sections {
@@ -221,7 +247,12 @@ pub fn compile(source: &str) -> Result<Config> {
         for (field, ty) in &buffer.fields {
             prelude.push_str(&format!("{field}: {ty},\n"));
         }
-        prelude.push_str(&format!("}}\nconst {}_count: u32 = {}u;\n@group(0) @binding({}) var<storage, read_write> {}: array<VM_{}, {}>;\n", buffer.name, buffer.count, index + 1, buffer.name, buffer.name, buffer.count));
+        let array = if growable.contains(&buffer.name.as_str()) {
+            format!("array<VM_{}>", buffer.name)
+        } else {
+            format!("array<VM_{}, {}>", buffer.name, buffer.count)
+        };
+        prelude.push_str(&format!("}}\nconst {}_count: u32 = {}u;\n@group(0) @binding({}) var<storage, read_write> {}: {};\n", buffer.name, buffer.count, index + 1, buffer.name, array));
     }
     // Render shaders use read-only storage; compute shaders use the writable declaration.
     for s in sections.iter().filter(|s| s.path.starts_with("Shader/")) {
@@ -279,6 +310,7 @@ pub fn compile(source: &str) -> Result<Config> {
                 "vertex",
                 "fragment",
                 "blend",
+                "depth",
                 "vertices",
                 "instances",
             ],
@@ -310,11 +342,23 @@ pub fn compile(source: &str) -> Result<Config> {
             ["replace", "alpha", "additive"].contains(&blend.as_str()),
             "unsupported blend mode {blend}"
         );
+        let depth = match s.values.get("depth").map(String::as_str).unwrap_or("none") {
+            "none" => false,
+            "less" => true,
+            other => bail!("unsupported depth mode {other}"),
+        };
         if compute.is_some() {
             ensure!(
-                ["vertex", "fragment", "blend", "vertices", "instances"]
-                    .iter()
-                    .all(|key| !s.values.contains_key(*key)),
+                [
+                    "vertex",
+                    "fragment",
+                    "blend",
+                    "depth",
+                    "vertices",
+                    "instances"
+                ]
+                .iter()
+                .all(|key| !s.values.contains_key(*key)),
                 "compute pipeline cannot have render options"
             );
         }
@@ -378,6 +422,7 @@ pub fn compile(source: &str) -> Result<Config> {
             vertex,
             fragment,
             blend,
+            depth,
             vertices: number(s, "vertices", 3, 1_000_000)?,
             instances: number(s, "instances", 1, 1_000_000)?,
             bindings: bindings.into_iter().collect(),
@@ -443,6 +488,23 @@ pub(super) fn build(
     args: &ArgMatches,
     progress: &super::BuildProgress,
 ) -> Result<()> {
+    build_with_program(config, args, progress, None)
+}
+
+pub(crate) fn build_guppie(config: &Config, args: &ArgMatches, program: &str) -> Result<()> {
+    let source = args
+        .get_one::<PathBuf>("source")
+        .context("source required")?;
+    let progress = super::BuildProgress::new(source)?;
+    build_with_program(config, args, &progress, Some(program))
+}
+
+fn build_with_program(
+    config: &Config,
+    args: &ArgMatches,
+    progress: &super::BuildProgress,
+    program: Option<&str>,
+) -> Result<()> {
     let target = args.get_one::<String>("target").unwrap();
     let arch = args.get_one::<String>("arch").unwrap();
     let triple = match (target.as_str(), arch.as_str()) {
@@ -473,13 +535,53 @@ pub(super) fn build(
         workspace.path().join("Cargo.lock"),
         include_str!("../../runtime/vectormetal-graphics/Cargo.lock"),
     )?;
-    fs::write(
-        workspace.path().join("main.rs"),
-        include_str!("../../runtime/vectormetal-graphics/main.rs"),
-    )?;
+    let graphics = include_str!("../../runtime/vectormetal-graphics/main.rs");
+    if let Some(program) = program {
+        fs::write(workspace.path().join("main.rs"), program)?;
+        fs::write(workspace.path().join("graphics.rs"), graphics)?;
+        for (name, contents) in [
+            (
+                "lifecycle.rs",
+                include_str!("../../runtime/guppie/native.rs"),
+            ),
+            ("host.rs", include_str!("../../runtime/guppie/host.rs")),
+            ("audio.rs", include_str!("../../runtime/guppie/audio.rs")),
+            ("tone.rs", include_str!("../../src/apps/pixel/tone.rs")),
+            (
+                "native_audio.rs",
+                include_str!("../../src/apps/pixel/native_audio.rs"),
+            ),
+            (
+                "native_audio/output.rs",
+                include_str!("../../src/apps/pixel/native_audio/output.rs"),
+            ),
+            (
+                "rune-native-audio.js",
+                include_str!("../../runtime/rune-web/dist/rune-native-audio.js"),
+            ),
+            (
+                "rune-guppie-audio.js",
+                include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js"),
+            ),
+            ("gpu_ui.rs", include_str!("../../runtime/guppie/gpu_ui.rs")),
+            ("window.rs", include_str!("../../runtime/guppie/window.rs")),
+        ] {
+            let path = workspace.path().join(name);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(path, contents)?;
+        }
+    } else {
+        fs::write(workspace.path().join("main.rs"), graphics)?;
+    }
     fs::write(
         workspace.path().join("config.rs"),
         include_str!("../../runtime/vectormetal-graphics/config.rs"),
+    )?;
+    fs::write(
+        workspace.path().join("upload.rs"),
+        include_str!("../../runtime/vectormetal-graphics/upload.rs"),
     )?;
     fs::write(
         workspace.path().join("app.json"),
@@ -510,6 +612,9 @@ pub(super) fn build(
         ])
         .arg(workspace.path().join("Cargo.toml"))
         .env("CARGO_TARGET_DIR", &cache);
+    if program.is_some() {
+        compiler.args(["--features", "native-audio"]);
+    }
     let status = progress.run_compiler(&mut compiler).context(
         "starting Cargo; graphics builds require Rust, the target toolchain and platform SDK",
     )?;
@@ -553,6 +658,12 @@ mod tests {
         );
         let config = compile(&unused).unwrap();
         assert_eq!(config.pipelines[0].bindings, [0]);
+        let depth = compile(include_str!(
+            "../../examples/vectormetal/graphics/depth.rune"
+        ))
+        .unwrap();
+        assert!(depth.pipelines[0].depth && !depth.pipelines[1].depth && depth.pipelines[2].depth);
+        assert!(triangle.pipelines.iter().all(|pipeline| !pipeline.depth));
     }
 
     #[test]
@@ -565,6 +676,7 @@ mod tests {
             TRIANGLE.replace("shader = Triangle", "shader = Missing"),
             TRIANGLE.replace("vertices = 3", "vertices = 0"),
             TRIANGLE.replace("vertices = 3", "blend = magic"),
+            TRIANGLE.replace("vertices = 3", "depth = magic"),
             TRIANGLE.replace("draw Triangle", "dispatch Triangle 1"),
             TRIANGLE.replace("draw Triangle", "draw Missing"),
             TRIANGLE.replace("draw Triangle", ""),
@@ -581,6 +693,7 @@ mod tests {
             STARS.replace("dispatch Update 375", "dispatch Update 65536"),
             STARS.replace("dispatch Update 375", "draw Update"),
             STARS.replace("compute = update", "compute = missing"),
+            STARS.replace("compute = update", "compute = update\ndepth = less"),
         ] {
             assert!(
                 compile(&source).is_err(),

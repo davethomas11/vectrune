@@ -29,6 +29,21 @@ def main():
         (output / 'index.html').write_bytes(html)
         header_html = subprocess.check_output([str(BINARY), str(EXAMPLES / 'header-preview.rune'), '-o', 'html'])
         (output / 'header.html').write_bytes(header_html)
+        depth_source = (EXAMPLES / 'depth.rune').read_text()
+        for name, source in (
+            ('depth', depth_source),
+            ('no-depth', depth_source.replace('depth = less', 'depth = none')),
+        ):
+            rune = output / f'{name}.rune'
+            rune.write_text(source)
+            subprocess.check_call([str(BINARY), 'vectormetal', 'web', str(rune), '-o', str(output / f'{name}.js')])
+            (output / f'{name}.html').write_text(f'''<!doctype html>
+<canvas style="width:128px;height:128px"></canvas>
+<script type="module">
+import {{mount}} from "./{name}.js";
+mount(document.querySelector("canvas"), {{onError: error => window.depthError = String(error)}})
+  .then(() => window.depthReady = true).catch(error => window.depthError = String(error));
+</script>''')
         default = subprocess.check_output([str(BINARY), str(ROOT / 'examples/beginner/counter.rune'), '-o', 'html'])
         assert b'const mounted = new Map()' not in default
         assert not (output / 'vectormetal-loader.js').exists()
@@ -40,7 +55,10 @@ def main():
         assert b'data:text/javascript;base64,' not in external
         modules = list(assets.glob('vectormetal.*.js'))
         assert len(modules) == 1 and modules[0].name.encode() in external
-        assert b'export async function mount' in modules[0].read_bytes()
+        engine, = assets.glob('vectormetal-runtime.*.js')
+        assert b'export async function mountProgram' in engine.read_bytes()
+        assert f'./{engine.name}'.encode() in modules[0].read_bytes()
+        assert b'export function mount(' in modules[0].read_bytes()
         (output / 'external.html').write_bytes(external)
         again = subprocess.check_output([
             str(BINARY), str(EXAMPLES / 'web-preview.rune'), '-o', 'html',
@@ -48,6 +66,13 @@ def main():
         ])
         assert modules[0].name.encode() in again
         assert list(assets.glob('vectormetal.*.js')) == modules
+        nested = output / 'nested'
+        nested.mkdir()
+        relative = subprocess.check_output([
+            str(BINARY), str(EXAMPLES / 'web-preview.rune'), '-o', 'html',
+            '--runtime-dir', str(nested / 'assets'), '--runtime-url', 'assets',
+        ])
+        (nested / 'index.html').write_bytes(relative)
         invalid = output / 'invalid.rune'
         invalid.write_text("""@App
 type = REST
@@ -66,8 +91,9 @@ view:
         malformed = output / 'bad-graphics.rune'
         malformed.write_text('@App\ntype = vectormetal\n@Window\nwidth = nope\n')
         invalid.write_text(invalid.read_text().replace('missing.rune', 'bad-graphics.rune'))
-        result = subprocess.run([str(BINARY), str(invalid), '-o', 'html'], capture_output=True)
-        assert result.returncode != 0 and b'@VectorMetal/broken' in result.stderr
+        for extra in ([], ['--runtime-dir', str(assets), '--runtime-url', '/assets']):
+            result = subprocess.run([str(BINARY), str(invalid), '-o', 'html', *extra], capture_output=True)
+            assert result.returncode != 0 and b'@VectorMetal/broken' in result.stderr
         invalid.write_text(invalid.read_text().replace(
             '@Page/demo', '@VectorMetal/broken\nsource = "./bad-graphics.rune"\n@Page/demo'))
         result = subprocess.run([str(BINARY), str(invalid), '-o', 'html'], capture_output=True)
@@ -98,7 +124,11 @@ view:
         scene = imported / 'scene.rune'
         scene.write_text(scene.read_text().replace('width = 1280', 'width = 1024'))
         second_export = subprocess.check_output(args)
-        assert len(list(imported_assets.glob('vectormetal.*.js'))) == 2
+        imported_modules = list(imported_assets.glob('vectormetal.*.js'))
+        assert len(imported_modules) == 2
+        imported_engine, = imported_assets.glob('vectormetal-runtime.*.js')
+        assert imported_engine.name == engine.name
+        assert all(f'./{engine.name}' in module.read_text() for module in imported_modules)
         assert first_module.name.encode() not in second_export
         first_module.write_text('unexpected contents')
         scene.write_text(scene.read_text().replace('width = 1024', 'width = 1280'))
@@ -144,6 +174,29 @@ view:
                 browser = playwright.chromium.launch(args=[
                     '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
                 ])
+                for name, expected in (('depth', [255, 0, 0]), ('no-depth', [0, 255, 0])):
+                    page = browser.new_page(viewport={'width': 300, 'height': 300})
+                    page.goto(f'http://127.0.0.1:{server.server_port}/{name}.html')
+                    page.wait_for_function('window.depthReady || window.depthError')
+                    assert not page.evaluate('window.depthError'), page.evaluate('window.depthError')
+                    for size in (128, 160):
+                        page.locator('canvas').evaluate(
+                            '(canvas, size) => { canvas.style.width = `${size}px`; canvas.style.height = `${size}px`; }', size)
+                        page.wait_for_function('(size) => document.querySelector("canvas").width === size', arg=size)
+                        page.wait_for_timeout(100)
+                        png = base64.b64encode(page.locator('canvas').screenshot()).decode()
+                        color = page.evaluate('''async (encoded) => {
+                          const image = new Image();
+                          image.src = `data:image/png;base64,${encoded}`;
+                          await image.decode();
+                          const canvas = document.createElement('canvas');
+                          canvas.width = image.width; canvas.height = image.height;
+                          const ctx = canvas.getContext('2d');
+                          ctx.drawImage(image, 0, 0);
+                          return Array.from(ctx.getImageData(image.width / 2, image.height / 2, 1, 1).data).slice(0, 3);
+                        }''', png)
+                        assert color == expected, (name, size, color)
+                    page.close()
                 page = browser.new_page(viewport={'width': 800, 'height': 600})
                 errors = []
                 page.on('pageerror', lambda error: errors.append(str(error)))
@@ -157,6 +210,11 @@ view:
                 page.close()
                 page = browser.new_page(viewport={'width': 800, 'height': 600})
                 page.goto(f'http://127.0.0.1:{server.server_port}/external.html')
+                page.wait_for_function("document.querySelector('canvas').width > 300")
+                assert page.locator('[data-vectormetal-fallback]').is_hidden()
+                page.close()
+                page = browser.new_page(viewport={'width': 800, 'height': 600})
+                page.goto(f'http://127.0.0.1:{server.server_port}/nested/index.html')
                 page.wait_for_function("document.querySelector('canvas').width > 300")
                 assert page.locator('[data-vectormetal-fallback]').is_hidden()
                 page.close()

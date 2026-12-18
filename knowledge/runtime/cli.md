@@ -46,12 +46,29 @@ content-hashed runtime file and reference it from each exported page. See the
 for a runnable example and subpath hosting instructions.
 Rune-Web `@VectorMetal/name` sources are compiled at server startup or HTML
 export. Their generated modules are embedded by default, or written as
-content-hashed assets alongside the shared runtime when these flags are set.
+content-hashed program modules importing a shared VectorMetal engine when these
+flags are set.
 
-Sprite2D, Pixel, Pixel 3D, and ASCII Animator exports use the same flags. For example,
+Sprite2D, Pixel, Pixel 3D, ASCII Animator, and Guppie exports use the same flags. For example,
 `vectrune examples/games/sprite2d/evergreen/evergreen.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/evergreen.html`
 writes Evergreen's HTML and the shared Sprite2D and Rune-Web bundles. Create
 `_site` before redirecting the HTML into it.
+
+For Guppie Pong, include the fallback and alternate renderer switches:
+
+```sh
+mkdir -p _site
+vectrune examples/games/guppie/pong/pong.rune -o html \
+  --show-web-fallback --show-alternate-renders \
+  --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/pong.html
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
+```
+
+Deploy every referenced runtime asset at the matching URL. Shared Guppie
+exports separate the host, worker, audio, shared input adapter when used, and selected renderer engines from
+game-specific logic and configuration. VectorMetal program modules share the
+same engine as Rune-Web exports. Without the paired flags, HTML remains
+self-contained.
 
 `--preview-map JSON_FILE` maps preview source paths to prebuilt, root-relative
 URLs in Rune-Web HTML and exported route chunks. Omit the flag to embed the
@@ -63,9 +80,68 @@ preview HTML. Paths in the map are relative to the JSON file unless absolute.
 
 ## VectorMetal
 
+`vectrune build examples/vectormetal/sum.rune` detects the VectorMetal app type
+and builds for the current host OS and architecture. The output defaults to
+the source path without its extension; use `-o PATH`, `--target`, or `--arch`
+to select another output or target. Existing output is never overwritten.
+VectorMetal and experimental Guppie are supported; other app types produce an
+explicit error.
+
+## Guppie
+
+```sh
+vectrune examples/games/guppie/pong/pong.rune
+# Browser preview or self-contained 2D HTML:
+vectrune examples/games/guppie/pong/pong.rune -o web
+vectrune examples/games/guppie/pong/pong.rune -o web --show-web-fallback --show-alternate-renders
+vectrune examples/games/guppie/pong/pong.rune -o html > pong.html
+vectrune examples/games/guppie/pong/pong.rune -o html --show-web-fallback > pong-with-fallback.html
+# Preview a 3D model scene:
+vectrune examples/games/guppie/model_gallery/gallery.rune
+# Preview dynamic model collections:
+vectrune examples/games/guppie/dynamic_gallery/gallery.rune
+# Or build a standalone game:
+vectrune build examples/games/guppie/pong/pong.rune -o pong
+# Equivalent: vectrune guppie build examples/games/guppie/pong/pong.rune -o pong
+./pong
+```
+
+Browser output defaults to WebGPU in a secure context. Both web preview and
+HTML export require `--show-web-fallback` to expose the declared Canvas 2D
+fallback, or `--show-alternate-renders` to expose named alternate renderers.
+Alternates may supply state-dependent keyboard and gamepad overrides; the Pixel
+3D Pong view maps Left/Right and the horizontal stick to paddle movement while
+playing. Browser Guppie also supports touch; native remains keyboard-only.
+The GPU 3D alternate also requires WebGPU; ASCII and Pixel alternatives can
+be selected manually if it is unavailable.
+It supports 2D scenes only; `--watch`
+and native runtime/target options are not supported. Audio starts after a user
+gesture. See [GPU graphics](vectormetal-graphics.md#guppie-experimental).
+
+The direct command runs the experimental 2D and 3D Guppie profiles in process using
+interpreted logic and the native GPU/audio host; it does not invoke Cargo or
+write a game executable. It requires a compatible GPU and a Vectrune binary
+built with the default `guppie-preview` feature. Dynamic 3D collections use the
+same bounded native profile as standalone builds. Preview accepts one file,
+not stdin or `--watch`.
+
+Both commands default to the host OS/architecture and source path without its
+extension. `--target linux|macos` and `--arch x86_64|arm64` select other
+targets, subject to the installed Rust target, linker and platform SDK. They
+never overwrite an existing output. The executable contains ahead-of-time
+compiled game logic and a wgpu/winit window; its audio uses QuickJS. Run
+`./pong --licenses` for the embedded font notice. The native profile and its
+limitations are described in [GPU graphics](vectormetal-graphics.md#guppie-experimental).
+The native [3D model gallery](../../examples/games/guppie/model_gallery/README.md)
+uses the same build command; its state-bound camera and Pixel 3D model
+subset are documented in the [3D profile](vectormetal-graphics.md#pixel-3d-models-in-guppie).
+For a playable example, build
+`examples/games/guppie/crystal_run/game.rune`; its README documents controls and
+the current fixed-instance limitation.
+
 `vectrune vectormetal check app.rune` validates the experimental portable
 integer instruction profile. `vectrune vectormetal build app.rune --arch
-x86_64 -o app` compiles a Linux executable using an external cross C compiler.
+x86_64 -o app` compiles a Linux executable using an external C compiler.
 Use `--target macos` to build a macOS executable with Clang and the macOS SDK.
 For either target, `--arch arm64` selects ARM64; `--arch x86_64` selects Intel.
 Linux remains the default target. See [VectorMetal](vectormetal.md) for

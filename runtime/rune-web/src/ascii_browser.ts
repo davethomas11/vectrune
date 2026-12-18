@@ -35,7 +35,7 @@ function printable(text: string, max: number): string {
   return text;
 }
 
-function renderer(config: Config, canvas: HTMLCanvasElement) {
+export function renderer(config: Config, canvas: HTMLCanvasElement) {
   const { width, height, sprites, fps } = config;
   const cellWidth = 12;
   const cellHeight = 20;

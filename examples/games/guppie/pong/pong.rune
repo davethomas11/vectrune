@@ -1,0 +1,93 @@
+# Experimental native Guppie example. See README.md.
+import "pong-state.rune"
+import "pong-ui.rune"
+import "pong-logic.rune"
+import "pong-music.rune"
+import "pong-sounds.rune"
+
+@App
+name = Guppie Pong
+type = guppie
+renderer = vectormetal
+game = pong
+
+@Game/pong
+scene = match
+title = Guppie Pong
+size = [1280, 720]
+tick_rate = 60
+
+@Scene/match
+logic = match
+controls = match
+camera = court
+render = neon_court
+ui = scoreboard
+
+@Camera/court
+size = [1000, 562.5]
+fit = contain
+origin = top-left
+
+@Controls/match
+keys:
+    KeyW -> up
+    ArrowUp -> up
+    KeyS -> down
+    ArrowDown -> down
+commands:
+    Enter -> start
+    Space -> pause
+    KeyR -> reset
+    Digit1 -> easy
+    Digit2 -> normal
+    Digit3 -> hard
+    ArrowLeft -> previous_difficulty
+    ArrowRight -> next_difficulty
+    KeyQ -> fewer_match_points
+    KeyE -> more_match_points
+gamepad:
+    Axis1- -> up
+    Axis1+ -> down
+    Button12 -> up
+    Button13 -> down
+    Button0 -> {"command":"start"}
+    Button9 -> {"command":"pause"}
+    Button8 -> {"command":"reset"}
+    Button14 -> {"command":"previous_difficulty"}
+    Button15 -> {"command":"next_difficulty"}
+    Button4 -> {"command":"fewer_match_points"}
+    Button5 -> {"command":"more_match_points"}
+touch = {
+    "style":"compact",
+    "buttons":[
+        {"id":"up","input":"up","icon":"up","aria_label":"Move up","visible":"touch_game","anchor":"bottom-left","offset":[10,72],"hit_size":60},
+        {"id":"down","input":"down","icon":"down","aria_label":"Move down","visible":"touch_game","anchor":"bottom-left","offset":[10,8],"hit_size":60},
+        {"id":"start","command":"start","label":"START","aria_label":"Start match","visible":"touch_menu","anchor":"top-right","offset":[8,8],"hit_size":48},
+        {"id":"pause","command":"pause","icon":"pause","aria_label":"Pause or resume","visible":"touch_game","anchor":"top-right","offset":[8,8],"hit_size":48},
+        {"id":"reset","command":"reset","label":"TITLE","aria_label":"Return to title","visible":"touch_game","anchor":"top-right","offset":[60,8],"hit_size":48},
+        {"id":"easier","command":"previous_difficulty","label":"EASY","aria_label":"Previous difficulty","visible":"touch_menu","anchor":"top-left","offset":[8,8],"hit_size":48},
+        {"id":"harder","command":"next_difficulty","label":"HARD","aria_label":"Next difficulty","visible":"touch_menu","anchor":"top-left","offset":[60,8],"hit_size":48},
+        {"id":"shorter","command":"fewer_match_points","label":"-PTS","aria_label":"Fewer match points","visible":"touch_menu","anchor":"top-left","offset":[8,60],"hit_size":48},
+        {"id":"longer","command":"more_match_points","label":"+PTS","aria_label":"More match points","visible":"touch_menu","anchor":"top-left","offset":[60,60],"hit_size":48}
+    ]
+}
+
+# The source is resolved relative to this declaration.
+@Render/neon_court
+source = "./pong-metal.rune"
+web_fallback = "./pong-canvas2d.rune"
+alternate_render = {"ascii": "./pong-ascii.rune", "gpu3d": "./pong-gpu3d.rune", "pixel": "./pong-pixel.rune", "pixel3d": "./pong-pixel3d.rune"}
+bindings:
+    court[0].positions = [left_y, right_y, ball_x, ball_y]
+    court[0].trail_a = [trail_x1, trail_y1, trail_x2, trail_y2]
+    court[0].trail_b = [trail_x3, trail_y3, impact_x, impact_y]
+    court[0].impact = [impact_flash]
+    court[0].pickup = [collect_x, collect_y, collect_flash, pickup_kind]
+    court[0].effects = [left_size, right_size, boost_ticks, title_mode]
+    court[0].power_fx = [collect_flash, collect_x, collect_y, collect_flash]
+    court[0].status_fx = [freeze_charge, left_freeze, right_freeze, goal_flash]
+    court[0].hazards = [left_burn, right_burn, left_vines, right_vines]
+    court[0].finale = [result_mode, result_mode, result_mode, result_mode]
+    powerups[].position = [pickups[].x, pickups[].y, pickups[].kind, pickups[].age]
+    extra_balls[].position = [balls[].x, balls[].y, balls[].active, balls[].active]

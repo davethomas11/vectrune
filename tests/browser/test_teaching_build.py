@@ -91,6 +91,50 @@ class TeachingBuildTests(unittest.TestCase):
                     self.assertEqual(b'<script src="/guide/assets/runtime/rune-web.' in shared, shell)
             self.assertEqual(len(list(directory.glob('*.js'))), 4)
 
+    def test_guppie_shares_engines_and_keeps_standalone_export(self):
+        root = Path(__file__).resolve().parents[2]
+        binary = Path(os.environ.get(
+            'VECTRUNE_BINARY',
+            str(root / 'target/debug' / ('vectrune.exe' if os.name == 'nt' else 'vectrune')),
+        )).resolve()
+        if not binary.is_file():
+            self.skipTest('Build Vectrune to check Guppie HTML exports')
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / 'runtime'
+            flags = ['--runtime-dir', str(directory), '--runtime-url', '/assets/runtime/']
+            command = [str(binary), str(root / 'examples/games/guppie/pong/pong.rune'), '-o', 'html',
+                       '--show-web-fallback', '--show-alternate-renders']
+            standalone = subprocess.check_output(command)
+            self.assertFalse(directory.exists())
+            shared = subprocess.check_output([*command, *flags])
+            assets = {asset.name for asset in directory.glob('*.js')}
+            subprocess.check_output([*command, *flags])
+            self.assertEqual(assets, {asset.name for asset in directory.glob('*.js')})
+            self.assertLess(len(shared), len(standalone))
+            for name in ('rune-guppie', 'rune-guppie-worker', 'rune-guppie-audio', 'rune-shared-input',
+                         'rune-logic-test', 'rune-ascii-browser', 'rune-pixel',
+                         'rune-pixel-3d', 'vectormetal-runtime'):
+                asset, = directory.glob(f'{name}.*.js')
+                self.assertEqual(asset.name, f'{name}.{sha256(asset.read_bytes()).hexdigest()}.js')
+                self.assertNotIn(asset.read_bytes(), shared)
+            engine, = directory.glob('vectormetal-runtime.*.js')
+            modules = list(directory.glob('vectormetal.*.js'))
+            self.assertEqual(len(modules), 2)
+            for module in modules:
+                self.assertIn(f'./{engine.name}', module.read_text())
+                self.assertIn(module.name.encode(), shared)
+            pixel = [str(binary), str(root / 'examples/games/pixel/monster_city/site_shell.rune'),
+                     '-o', 'html', *flags]
+            pixel_html = subprocess.check_output(pixel)
+            pixel_asset, = directory.glob('rune-pixel.*.js')
+            self.assertIn(pixel_asset.name.encode(), pixel_html)
+            self.assertIn(pixel_asset.name.encode(), shared)
+            host, = directory.glob('rune-guppie.*.js')
+            host.write_text('unexpected contents')
+            failed = subprocess.run([*command, *flags], capture_output=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn(b'Existing runtime asset has different contents', failed.stderr)
+
     def test_addon_seo_uses_the_public_origin_and_hosting_prefix(self):
         route = "artifacts/authoring/native"
         origin = "https://docs.example.org"
@@ -261,6 +305,7 @@ class TeachingBuildTests(unittest.TestCase):
                 for engine, links in zip(groups[::2], groups[1::2], strict=True)
             ],
             [
+                ('Guppie', ['guppie-pong']),
                 ('Rune-Web', ['games', 'vectworms']),
                 ('Pixel 2D', ['monster-city', 'jetpack-post', 'tin-can-rodeo', 'tidepool-chef']),
                 ('Pixel 3D', [

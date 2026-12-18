@@ -906,14 +906,19 @@ def check_release_archive(base):
 
 
 def check_game_previews(base):
-    games = ['glowtide-aquarium', 'neon-circuit', 'dog-walker', 'games', 'vectworms', 'monster-city', 'vect-breach',
-             'rune-crypt', 'skybound-2', 'starfall', 'marble-run']
+    games = ['guppie-pong', 'glowtide-aquarium', 'neon-circuit', 'dog-walker', 'games', 'vectworms',
+             'monster-city', 'jetpack-post', 'tin-can-rodeo', 'tidepool-chef', 'vect-breach',
+             'rune-crypt', 'skybound-2', 'starfall', 'marble-run', 'star-viper', 'evergreen']
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         desktop = browser.new_page(viewport={'width': 1440, 'height': 900})
         desktop.goto(base + '/')
         desktop.locator('[data-menu-category="games"] summary').click()
         preview = desktop.locator('.menu-panel-games .game-preview')
+        menu_routes = desktop.locator('.menu-panel-games .nav-link').evaluate_all(
+            "(links) => links.map(link => new URL(link.href).pathname.split('/').filter(Boolean).pop())"
+        )
+        assert set(menu_routes) == set(games)
         count = preview.locator('.game-preview-count')
         expect(count).to_have_text(f'2 / {len(games)}', timeout=9000)
         preview.get_by_role('button', name='Pause slideshow').click()
@@ -922,6 +927,16 @@ def check_game_previews(base):
         expect(count).to_have_text(f'1 / {len(games)}')
         preview.get_by_role('button', name='Previous game').click()
         expect(count).to_have_text(f'{len(games)} / {len(games)}')
+        desktop.locator('.menu-panel-games .nav-link[href$="guppie-pong"]').click()
+        expect(desktop.locator('main')).to_have_attribute('data-route', 'guppie-pong')
+        desktop.locator('[data-menu-category="games"] summary').click()
+        expect(count).to_have_text(f'{len(games)} / {len(games)}')
+        preview.get_by_role('button', name='Next game').click()
+        expect(count).to_have_text(f'1 / {len(games)}')
+        expect(preview.get_by_role('button', name='Play slideshow')).to_be_visible()
+        preview.get_by_role('button', name='Play slideshow').click()
+        desktop.mouse.move(0, 0)
+        expect(count).to_have_text(f'2 / {len(games)}', timeout=9000)
 
         phone = browser.new_page(
             viewport={'width': 390, 'height': 844}, has_touch=True, reduced_motion='reduce',
@@ -944,7 +959,7 @@ def check_game_previews(base):
             if index < len(games) - 1:
                 preview.get_by_role('button', name='Juego siguiente').tap()
         visible.tap()
-        expect(phone.locator('main')).to_have_attribute('data-route', 'marble-run')
+        expect(phone.locator('main')).to_have_attribute('data-route', 'evergreen')
         browser.close()
     print('Game previews rotate automatically and support pause, wrapping, reduced motion and localized game links', flush=True)
 

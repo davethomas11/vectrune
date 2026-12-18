@@ -360,7 +360,10 @@ pub fn run(game: &Game, fullscreen: bool, frame_limit: Option<u64>) -> Result<()
     *deadline.lock().unwrap() = Instant::now() + Duration::from_secs(2);
     let context = Context::full(&runtime)?;
     super::persistence::install(&context, std::env::current_dir()?.join(".vectrune/saves"))?;
-    audio.bridge.install(&context)?;
+    audio.bridge.install(
+        &context,
+        include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
+    )?;
     context.with(|ctx| {
         ctx.eval::<(), _>(game.script.as_str())
             .map_err(|error| anyhow!(CaughtError::from_error(&ctx, error).to_string()))

@@ -44,9 +44,9 @@ view:
                         a .showcase-tile href="{i18n.Common.base_path}dog-walker" data-route-link=true click="navigate('dog-walker')":
                             img src=/assets/dog-walker-cover.png width=640 height=400 alt="" decoding=async loading=lazy
                             strong "%i18n.DogWalker.play%"
-                        a .showcase-tile href="{i18n.Common.base_path}marble-run" data-route-link=true click="navigate('marble-run')":
-                            img src=/assets/marble-run-cover.png width=640 height=400 alt="" decoding=async loading=lazy
-                            strong "%i18n.MarbleRun.play%"
+                        a .showcase-tile href="{i18n.Common.base_path}guppie-pong" data-route-link=true click="navigate('guppie-pong')":
+                            img src=/assets/guppie-pong-cover.png width=640 height=400 alt="" decoding=async loading=lazy
+                            strong "%i18n.GuppiePong.play%"
                 QuickstartSection
                 SandboxSection code="{raw ../../../examples/beginner/app.rune}"
                 section .card .developer-callout:

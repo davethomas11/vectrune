@@ -1,4 +1,5 @@
 import { compileCoreExpression } from './core_expression';
+import { GuppieCollectionError } from './guppie_collection';
 import { strictEqual } from './equality';
 import './emulator';
 // ============================================================================
@@ -95,6 +96,7 @@ export function tryParseLiteral(expr: string, scope?: Scope): unknown {
       const vals = keys.map((k) => scope![k]);
       return new Function(...keys, `return (${trimmed});`)(...vals);
     } catch (_err) {
+      if (_err instanceof GuppieCollectionError) throw _err;
       return undefined;
     }
   }

@@ -338,6 +338,7 @@ pub fn parse_rune_web_frontend(
             }
         }
     }
+    attach_action_sections(doc, &mut logic_definitions)?;
 
     // Extract @I18N sections
     for section in &doc.sections {
@@ -605,6 +606,50 @@ pub fn parse_rune_web_frontend(
         }
     }
 
+    let (sounds, music) = parse_audio_definitions(doc)?;
+
+    let data_sources = doc.sections.iter().filter(|s| s.path.len() == 2 && matches!(s.path[0].as_str(), "DataSource" | "Datasource"))
+        .filter(|s| s.kv.get("type").and_then(Value::as_str).is_some_and(|v| matches!(v, "rune-db" | "vect-event")))
+        .map(|s| {
+            let config = ["type", "mode", "database", "endpoint", "store"].into_iter().filter_map(|key| s.kv.get(key).map(|v| (key.to_string(), v.to_json()))).collect::<serde_json::Map<_, _>>();
+            (s.path[1].clone(), serde_json::Value::Object(config))
+        }).collect::<serde_json::Map<_, _>>();
+    let web_llm = parse_web_llm(doc)?;
+    let midi_controller = parse_midi_controller(doc)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let partitions = crate::partitions::partitions_manifest_json(doc)
+        .map_err(|e| ParseError(e.to_string()))?;
+    #[cfg(target_arch = "wasm32")]
+    let partitions = serde_json::json!({});
+    Ok(RuneWebFrontend {
+        vectormetal_modules: Default::default(),
+        data_sources: serde_json::Value::Object(data_sources),
+        web_llm,
+        midi_controller,
+        partitions,
+        page_views,
+        component_definitions: resolved_components,
+        style_definitions,
+        logic_definitions,
+        i18n_sections,
+        navigator,
+        seo,
+        optimizer,
+        sounds,
+        music,
+    })
+}
+
+/// Parse portable sound and music declarations without requiring a Rune-Web page.
+pub fn parse_audio_definitions(
+    doc: &RuneDocument,
+) -> Result<
+    (
+        HashMap<String, SoundDefinition>,
+        HashMap<String, MusicDefinition>,
+    ),
+    ParseError,
+> {
     // Extract @Sound sections (@Sound/<name> or @Sound with name = ...)
     let mut sounds = HashMap::new();
     for section in &doc.sections {
@@ -640,37 +685,7 @@ pub fn parse_rune_web_frontend(
             music.insert(music_name, definition);
         }
     }
-
-    let data_sources = doc.sections.iter().filter(|s| s.path.len() == 2 && matches!(s.path[0].as_str(), "DataSource" | "Datasource"))
-        .filter(|s| s.kv.get("type").and_then(Value::as_str).is_some_and(|v| matches!(v, "rune-db" | "vect-event")))
-        .map(|s| {
-            let config = ["type", "mode", "database", "endpoint", "store"].into_iter().filter_map(|key| s.kv.get(key).map(|v| (key.to_string(), v.to_json()))).collect::<serde_json::Map<_, _>>();
-            (s.path[1].clone(), serde_json::Value::Object(config))
-        }).collect::<serde_json::Map<_, _>>();
-    let web_llm = parse_web_llm(doc)?;
-    let midi_controller = parse_midi_controller(doc)?;
-    #[cfg(not(target_arch = "wasm32"))]
-    let partitions = crate::partitions::partitions_manifest_json(doc)
-        .map_err(|e| ParseError(e.to_string()))?;
-    #[cfg(target_arch = "wasm32")]
-    let partitions = serde_json::json!({});
-    Ok(RuneWebFrontend {
-        vectormetal_modules: Default::default(),
-        data_sources: serde_json::Value::Object(data_sources),
-        web_llm,
-        midi_controller,
-        partitions,
-        page_views,
-        component_definitions: resolved_components,
-        style_definitions,
-        logic_definitions,
-        i18n_sections,
-        navigator,
-        seo,
-        optimizer,
-        sounds,
-        music,
-    })
+    Ok((sounds, music))
 }
 
 /// Parse the optional `@WebLLM` section into browser-safe settings.
@@ -2792,6 +2807,107 @@ fn parse_style_properties(body: &Value) -> Result<HashMap<String, String>, Parse
     Ok(props)
 }
 
+fn action_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !matches!(name, "__proto__" | "prototype" | "constructor")
+}
+
+/// Attach standalone actions to existing logic definitions before host validation.
+pub(crate) fn attach_action_sections(
+    doc: &RuneDocument,
+    logics: &mut HashMap<String, LogicDefinition>,
+) -> Result<(), ParseError> {
+    for section in doc.sections.iter().filter(|section| {
+        section.path.first().is_some_and(|kind| kind == "Action")
+    }) {
+        let label = format!("@{}", section.path.join("/"));
+        let configured = match section.kv.get("logic") {
+            None => None,
+            Some(Value::String(name)) if action_identifier(name) => Some(name.as_str()),
+            Some(_) => return Err(ParseError(format!("{label}: logic must be a name"))),
+        };
+        let (logic_name, action_name) = match section.path.as_slice() {
+            [_, name] => (
+                configured.ok_or_else(|| ParseError(format!("{label}: logic is required")))?,
+                name.as_str(),
+            ),
+            [_, logic, name] => {
+                if configured.is_some_and(|value| value != logic) {
+                    return Err(ParseError(format!("{label}: logic does not match the qualified name")));
+                }
+                (logic.as_str(), name.as_str())
+            }
+            _ => return Err(ParseError(format!(
+                "{label}: expected @Action/name or @Action/logic/name"
+            ))),
+        };
+        if !action_identifier(logic_name) || !action_identifier(action_name) {
+            return Err(ParseError(format!("{label}: logic and action names must be identifiers")));
+        }
+        for key in section.kv.keys() {
+            if !matches!(key.as_str(), "logic" | "params") {
+                return Err(ParseError(format!("{label}: unknown field {key}")));
+            }
+        }
+        for key in section.series.keys() {
+            if key != "run" {
+                return Err(ParseError(format!("{label}: unknown block {key}")));
+            }
+        }
+        if !section.records.is_empty() {
+            return Err(ParseError(format!("{label}: records are not supported")));
+        }
+        let params = match section.kv.get("params") {
+            None => Vec::new(),
+            Some(Value::List(values)) => values
+                .iter()
+                .map(|value| {
+                    value.as_str().map(str::to_string).ok_or_else(|| {
+                        ParseError(format!("{label}: params must be a list of names"))
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(Value::String(value)) if value.starts_with('[') && value.ends_with(']') => {
+                let inner = &value[1..value.len() - 1];
+                if inner.trim().is_empty() {
+                    Vec::new()
+                } else {
+                    inner
+                        .split(',')
+                        .map(|name| {
+                            let name = name.trim();
+                            name.strip_prefix('"')
+                                .and_then(|name| name.strip_suffix('"'))
+                                .unwrap_or(name)
+                                .to_string()
+                        })
+                        .collect()
+                }
+            }
+            Some(_) => return Err(ParseError(format!("{label}: params must be a list of names"))),
+        };
+        let mut unique = std::collections::HashSet::new();
+        if params.iter().any(|name| !action_identifier(name) || !unique.insert(name)) {
+            return Err(ParseError(format!("{label}: params must be unique identifiers")));
+        }
+        let items = section.series.get("run")
+            .ok_or_else(|| ParseError(format!("{label}: run: is required")))?;
+        let steps = parse_action_steps(items)?;
+        let logic = logics.get_mut(logic_name)
+            .ok_or_else(|| ParseError(format!("{label}: unknown @Logic/{logic_name}")))?;
+        if logic.actions.contains_key(action_name) {
+            return Err(ParseError(format!("{label}: duplicate action {action_name} in @Logic/{logic_name}")));
+        }
+        logic.actions.insert(
+            action_name.to_string(),
+            ActionDefinition { params, steps, ..Default::default() },
+        );
+    }
+    Ok(())
+}
+
 /// Parse a `@Logic/<name>` section.
 pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<LogicDefinition, ParseError> {
     let mut state = HashMap::new();
@@ -3305,6 +3421,45 @@ fn parse_callable_signature(sig: &str, prefix: &str) -> Option<(String, Vec<Stri
 mod tests {
     use super::*;
     use crate::rune_parser::parse_rune;
+
+    #[test]
+    fn standalone_actions_accept_both_forms_and_reject_conflicts() {
+        let base = "@Page/demo\nlogic = game\nview:\n    p \"Hello\"\n@Logic/game\nstate:\n    n = 0\naction reset:\n    n = 0\n";
+        let actions = "@Action/add\nlogic = game\nparams = [a,b]\nrun:\n    n += a + b\n@Action/game/pause\nrun:\n    n = 1\n";
+        let doc = parse_rune(&format!("{base}{actions}")).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
+        let actions = &frontend.logic_definitions["game"].actions;
+        assert_eq!(actions["add"].params, ["a", "b"]);
+        assert!(actions.contains_key("reset"));
+        assert!(actions.contains_key("pause"));
+        for invalid in [
+            "@Action/reset\nlogic = game\nrun:\n    n = 1\n",
+            "@Action/game/reset\nrun:\n    n = 1\n",
+            "@Action/game/other\nlogic = missing\nrun:\n    n = 1\n",
+            "@Action/other\nlogic = missing\nrun:\n    n = 1\n",
+            "@Action/other\nlogic = game\nparams = [a,a]\nrun:\n    n = 1\n",
+            "@Action/other\nlogic = game\nparams = [a,,b]\nrun:\n    n = 1\n",
+            "@Action/other\nlogic = game\n",
+            "@Action/other\nlogic = game\nextra = 1\nrun:\n    n = 1\n",
+        ] {
+            let doc = parse_rune(&format!("{base}{invalid}")).unwrap();
+            assert!(parse_rune_web_frontend(&doc, "demo").is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn standalone_action_body_matches_inline_nested_and_multiline_logic() {
+        let body = "    if a > 0 &&\n        b > 0:\n        n += a + b\n    else:\n        n = 0\n";
+        let prefix = "@Page/demo\nlogic = game\nview:\n    p \"Hello\"\n@Logic/game\nstate:\n    n = 0\n";
+        let inline = parse_rune(&format!("{prefix}action add(a,b):\n{body}")).unwrap();
+        let standalone = parse_rune(&format!("{prefix}@Action/game/add\nparams = [\"a\", \"b\"]\nrun:\n{body}")).unwrap();
+        let inline = parse_rune_web_frontend(&inline, "demo").unwrap();
+        let standalone = parse_rune_web_frontend(&standalone, "demo").unwrap();
+        assert_eq!(
+            serde_json::to_value(&inline.logic_definitions["game"].actions["add"]).unwrap(),
+            serde_json::to_value(&standalone.logic_definitions["game"].actions["add"]).unwrap()
+        );
+    }
 
     #[test]
     fn brace_view_root_can_have_an_interpolated_class() {

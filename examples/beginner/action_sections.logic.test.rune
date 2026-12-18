@@ -1,0 +1,10 @@
+import "action_sections.rune"
+
+@Test/ActionSections/Counter
+type = logic
+page = counter
+run:
+    invoke add [2, 3]
+    assert state.count == 5
+    invoke reset
+    assert state.count == 0

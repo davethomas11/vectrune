@@ -13,7 +13,7 @@ view:
 
         section .card .game-gallery:
             h2 "%i18n.GamePreview.more_games%"
-            GamePreview
+            GamePreview instance=gallery
 
         details .card .showcase-notes:
             summary "%i18n.Guide.how_it_works%"

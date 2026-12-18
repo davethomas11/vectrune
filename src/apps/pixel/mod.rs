@@ -6,6 +6,12 @@ use std::collections::HashMap;
 
 #[cfg(feature = "pixel-desktop")]
 pub mod desktop;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[allow(dead_code)]
+#[path = "../../../runtime/guppie/audio.rs"]
+mod guppie_audio_test;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod guppie_audio_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native_audio;
 pub(crate) mod tone;
@@ -226,7 +232,7 @@ pub fn compile(doc: &RuneDocument) -> Result<Game> {
     compile_with_runtime(doc, BROWSER_RUNTIME.source)
 }
 
-fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game> {
+pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game> {
     use crate::apps::rune_web::{jscodegen::JsCodegen, parser::parse_rune_web_frontend};
     let app = doc.get_section("App").context("Pixel game needs @App")?;
     let scene_name = text(app, "scene").context("Pixel @App needs scene = <name>")?;

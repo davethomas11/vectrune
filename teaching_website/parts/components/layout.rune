@@ -21,6 +21,7 @@ view:
                     "home"            -> HomeContent
                     "learn"           -> LearnHomePage
                     "game-engines"    -> GameEnginesGuide
+                    "game-engines/guppie" -> GuppieGuide
                     "game-engines/rune-web/systems" -> WebSystems
                     "game-engines/rune-web/practice" -> WebPractice
                     "game-engines/pixel-2d/systems" -> PixelSystems
@@ -85,6 +86,7 @@ view:
                     "rest"            -> RestOverviewPage
                     "static"          -> StaticOverviewPage
                     "games"           -> SpaceInvadersPage
+                    "guppie-pong"     -> GuppiePongPage
                     "vectraiders"     -> SpaceInvadersPage
                     "space_invaders"  -> SpaceInvadersPage
                     "vectworms"       -> VectWormsPage

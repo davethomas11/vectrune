@@ -284,6 +284,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     for pattern in ["*.js", "*.css", "*.png", "*.ico"]:
         for asset in SITE.glob(pattern):
             shutil.copyfile(asset, assets / asset.name)
+    shutil.copyfile(SITE / "guppie-pie.svg", assets / "guppie-pie.svg")
     for name in ["favicon.ico", "favicon.png"]:
         if (SITE / name).exists():
             shutil.copyfile(SITE / name, destination / name)
@@ -293,7 +294,8 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     games.mkdir(parents=True, exist_ok=True)
     game_runtime_flags = ["--runtime-dir", str(assets / "runtime"), "--runtime-url", f"{base}assets/runtime/"]
     shutil.copyfile(SITE.parent / "examples/games/LICENSE.txt", games / "license.txt")
-    for slug, entry in [("vectraiders", "rune-web/space_invaders/space_invaders.rune"),
+    for slug, entry in [("guppie-pong", "guppie/pong/pong.rune"),
+                        ("vectraiders", "rune-web/space_invaders/space_invaders.rune"),
                         ("vectworms", "rune-web/vectworms/vectworms.rune"),
                         ("tic-tac-toe", "rune-web/tic_tac_toe/tic_tac_toe.rune"),
                         ("monster-city", "pixel/monster_city/site_shell.rune"),
@@ -312,11 +314,15 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                         ("evergreen", "sprite2d/evergreen/evergreen.rune")]:
         game = games / slug
         game.mkdir(parents=True, exist_ok=True)
+        options = ([*game_runtime_flags, "--show-web-fallback", "--show-alternate-renders"]
+                   if slug == "guppie-pong" else game_runtime_flags)
         result = subprocess.run(
-            [binary, str(SITE.parent / "examples/games" / entry), "-o", "html", *game_runtime_flags],
+            [binary, str(SITE.parent / "examples/games" / entry), "-o", "html", *options],
             capture_output=True, text=True, encoding="utf-8", check=True,
         )
-        if slug not in {"vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
+        if slug == "guppie-pong" and not all(f"Use {name}" in result.stdout for name in ("Canvas 2D", "ascii", "gpu3d", "pixel", "pixel3d")):
+            raise RuntimeError(f"{binary} did not compile Guppie Pong's renderer switches.")
+        if slug not in {"guppie-pong", "vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
             raise RuntimeError(f"{binary} did not compile {slug}'s @Controls profile. "
                                "Build the compiler from this checkout (omit --binary).")
         html = starfall_web_app(result.stdout, game) if slug == 'starfall' else result.stdout

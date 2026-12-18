@@ -1,0 +1,112 @@
+# Original neon arcade themes.
+@Voice/pong/laser
+volume = 0.28
+envelope = {"attack":0.008,"decay":0.11,"sustain":0.55,"release":0.12}
+layers:
+    oscillator square level=0.55 ratio=1
+    oscillator triangle level=0.38 ratio=2
+    oscillator sine level=0.18 ratio=1 detune=7
+
+@Voice/pong/bass
+volume = 0.30
+envelope = {"attack":0.004,"decay":0.12,"sustain":0.48,"release":0.09}
+layers:
+    oscillator triangle level=0.75 ratio=1
+    oscillator sine level=0.30 ratio=0.5
+
+@Voice/pong/glass
+volume = 0.18
+envelope = {"attack":0.04,"decay":0.25,"sustain":0.35,"release":0.30}
+layers:
+    oscillator triangle level=0.55 ratio=1
+    oscillator sine level=0.25 ratio=2
+
+@Voice/pong/choir
+volume = 0.19
+envelope = {"attack":0.45,"decay":0.4,"sustain":0.8,"release":0.7}
+filter = {"type":"lowpass","cutoff":3700,"q":0.7}
+vibrato = {"rate":4.9,"depth":8,"delay":0.3,"attack":0.5}
+layers:
+    oscillator sawtooth level=0.42 ratio=1 detune=-9 filter=bandpass cutoff=740 q=1.5
+    oscillator sawtooth level=0.38 ratio=1 detune=9 filter=bandpass cutoff=1170 q=2
+    oscillator triangle level=0.2 ratio=1 filter=lowpass cutoff=900 q=0.7
+
+@Voice/pong/ambient_pad
+volume = 0.13
+envelope = {"attack":0.55,"decay":0.6,"sustain":0.7,"release":0.9}
+layers:
+    oscillator sine level=0.65 ratio=1
+    oscillator triangle level=0.18 ratio=2 detune=5
+
+@Voice/pong/ambient_bell
+volume = 0.11
+envelope = {"attack":0.025,"decay":0.8,"sustain":0.15,"release":0.8}
+layers:
+    oscillator sine level=0.65 ratio=1
+    oscillator sine level=0.12 ratio=2
+
+@Music/pong_title
+type = synth
+tempo = 64
+time_signature = 4/4
+bars = 8
+loop = true
+volume = 0.10
+instruments = {"choir":"voice:pong/choir","pad":"voice:pong/ambient_pad","bells":"voice:pong/ambient_bell"}
+choir:
+    E4:2 G4:2 | A4:1 | G4:2 E4:2 | D4:1
+    F4:2 A4:2 | G4:1 | E4:2 D4:2 | C4:1
+pad:
+    [C3,G3]:1 | [A2,E3]:1 | [F3,C4]:1 | [G2,D3]:1
+    [F3,C4]:1 | [C3,G3]:1 | [G2,D3]:1 | [C3,G3]:1
+bells:
+    R:2 G5:4 R:4 | R:1 | R:2 C6:4 R:4 | R:1
+    R:2 A5:4 R:4 | R:1 | R:2 D5:4 R:4 | R:1
+
+@Music/pong_theme
+type = synth
+tempo = 120
+time_signature = 4/4
+bars = 16
+loop = true
+volume = 0.10
+instruments = {"lead":"voice:pong/laser","bass":"voice:pong/bass","chords":"voice:pong/glass"}
+lead:
+    A4:8 C5:8 E5:8 A5:8 G5:8 E5:8 C5:8 E5:8
+    F4:8 A4:8 C5:8 F5:8 E5:8 C5:8 A4:8 C5:8
+    C5:8 E5:8 G5:8 C6:8 B5:8 G5:8 E5:8 G5:8
+    G4:8 B4:8 D5:8 G5:8 F5:8 D5:8 B4:8 D5:8
+    A4:8 C5:8 E5:8 G5:8 A5:4 E5:8 C5:8
+    F5:8 E5:8 C5:8 A4:8 C5:4 E5:8 F5:8
+    G5:8 E5:8 D5:8 C5:8 E5:8 G5:8 A5:8 G5:8
+    D5:8 B4:8 G4:8 B4:8 D5:4 E5:8 G5:8
+    A5:8 G5:8 E5:8 C5:8 A4:8 C5:8 E5:8 G5:8
+    F5:8 A5:8 G5:8 E5:8 C5:8 A4:8 C5:8 E5:8
+    G5:8 C6:8 B5:8 G5:8 E5:8 G5:8 A5:8 G5:8
+    D5:8 G5:8 F5:8 D5:8 B4:8 D5:8 E5:8 G5:8
+    A5:4 E5:8 C5:8 A4:8 C5:8 E5:8 A5:8
+    F5:4 C5:8 A4:8 F4:8 A4:8 C5:8 F5:8
+    G5:8 E5:8 C5:8 E5:8 G5:8 A5:8 B5:8 G5:8
+    E5:8 D5:8 B4:8 G4:8 B4:8 D5:8 E5:8 G5:8
+bass:
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+    A2:8 A2:8 E3:8 A2:8 C3:8 A2:8 E3:8 A2:8
+    F2:8 F2:8 C3:8 F2:8 A2:8 F2:8 C3:8 F2:8
+    C3:8 C3:8 G3:8 C3:8 E3:8 C3:8 G3:8 C3:8
+    G2:8 G2:8 D3:8 G2:8 B2:8 G2:8 D3:8 G2:8
+chords:
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1
+    [A3,C4,E4]:1 | [F3,A3,C4]:1 | [C4,E4,G4]:1 | [G3,B3,D4]:1

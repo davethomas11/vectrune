@@ -355,6 +355,10 @@ impl RuneDocument {
 
         self.declarations.extend(other.declarations);
         for other_section in other.sections {
+            if other_section.path.first().is_some_and(|kind| kind == "Action") {
+                self.sections.push(other_section);
+                continue;
+            }
             if let Some(existing_section) = self
                 .sections
                 .iter_mut()

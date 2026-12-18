@@ -1,0 +1,62 @@
+import "pong-ascii.rune"
+
+@Page/artwork_test
+logic = artwork
+view:
+    canvas
+
+@Test/Ascii/Pickups
+type = logic
+page = artwork_test
+run:
+    invoke paint {"status":"playing","left_y":100,"right_y":200,"left_size":20,"right_size":10,"ball_x":500,"ball_y":250,"trail_x1":450,"trail_y1":240,"trail_x2":400,"trail_y2":230,"trail_x3":350,"trail_y3":220,"balls":[],"pickups":[{"x":100,"y":100,"kind":1},{"x":200,"y":100,"kind":2},{"x":300,"y":100,"kind":3},{"x":400,"y":100,"kind":4},{"x":500,"y":100,"kind":5},{"x":600,"y":100,"kind":6},{"x":700,"y":100,"kind":7}]}
+    assert state.phase == 1
+    assert state.canvas.length == 27
+    assert state.canvas[14].text == "."
+    assert state.canvas[16].text == "*"
+    assert state.canvas[20].text == "[+]"
+    assert state.canvas[21].text == "[Z]"
+    assert state.canvas[22].text == "[*]"
+    assert state.canvas[23].text == "[-]"
+    assert state.canvas[24].text == "[^]"
+    assert state.canvas[25].text == "[~]"
+    assert state.canvas[26].text == "[Y]"
+    invoke paint {"status":"paused","left_y":100,"right_y":200,"left_size":20,"right_size":10,"ball_x":500,"ball_y":250,"balls":[],"pickups":[]}
+    assert state.phase == 1
+    assert state.canvas.length == 20
+    invoke paint {"status":"playing","left_size":0,"right_size":0,"balls":[],"pickups":[{"x":100,"y":100,"kind":1}]}
+    invoke paint {"status":"playing","left_size":0,"right_size":0,"balls":[],"pickups":[{"x":100,"y":100,"kind":1}]}
+    invoke paint {"status":"playing","left_size":0,"right_size":0,"balls":[],"pickups":[{"x":100,"y":100,"kind":1}]}
+    invoke paint {"status":"playing","left_size":0,"right_size":0,"balls":[],"pickups":[{"x":100,"y":100,"kind":1}]}
+    invoke paint {"status":"playing","left_size":0,"right_size":0,"balls":[],"pickups":[{"x":100,"y":100,"kind":1}]}
+    assert state.phase == 6
+    assert state.canvas[20].text == "<+>"
+
+@Test/Ascii/Effects
+type = logic
+page = artwork_test
+run:
+    invoke paint {"status":"playing","left_y":100,"right_y":200,"left_size":20,"right_size":10,"left_burn":-1,"right_burn":2,"left_freeze":60,"right_freeze":70,"left_vines":80,"right_vines":90,"ball_x":500,"ball_y":250,"trail_x1":450,"trail_y1":240,"trail_x2":400,"trail_y2":230,"trail_x3":350,"trail_y3":220,"boost_ticks":20,"freeze_charge":1,"spread_active":1,"impact_flash":1,"impact_x":300,"impact_y":100,"collect_flash":0.5,"collect_x":700,"collect_y":300,"balls":[],"pickups":[]}
+    assert state.canvas[16].color == "red"
+    assert state.canvas[17].text == "X"
+    assert state.canvas[19].color == "red"
+    assert state.canvas[20].color == "blue"
+    assert state.canvas[22].color == "green"
+    assert state.canvas[24].text == "*+*"
+    assert state.canvas[25].text == "* + *"
+    assert state.canvas[26].color == "yellow"
+    assert state.canvas[27].color == "blue"
+    assert state.canvas[28].color == "magenta"
+
+@Test/Ascii/GoalsAndResults
+type = logic
+page = artwork_test
+run:
+    invoke paint {"status":"finished","left_y":100,"right_y":200,"left_size":20,"right_size":10,"ball_x":500,"ball_y":250,"goal_flash":1,"serve_direction":-1,"result_mode":1,"balls":[],"pickups":[]}
+    assert state.canvas[19].type == "line"
+    assert state.canvas[19].x == 1
+    assert state.canvas[21].color == "yellow"
+    assert state.canvas[22].color == "magenta"
+    invoke paint {"status":"finished","left_y":100,"right_y":200,"left_size":20,"right_size":10,"ball_x":500,"ball_y":250,"goal_flash":1,"serve_direction":1,"result_mode":-1,"balls":[],"pickups":[]}
+    assert state.canvas[19].x == 78
+    assert state.canvas[21].color == "blue"

@@ -1,0 +1,22 @@
+import "gallery-logic.rune"
+
+@Page/gallery_test
+logic = gallery
+view:
+    p "Model gallery logic test"
+
+@Test/Gallery/Move
+type = logic
+page = gallery_test
+run:
+    invoke initialize
+    assert state.exhibits[0].angle == 0
+    invoke tick {"left":true}
+    assert state.exhibits[0].angle == 1
+    assert state.exhibits[1].angle == 180
+    assert state.exhibits[2].angle == -1
+    assert state.player.angle == -2
+    invoke tick {"right":true}
+    assert state.exhibits[0].angle == 2
+    assert state.exhibits[2].angle == -2
+    assert state.player.angle == 0

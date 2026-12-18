@@ -1,0 +1,272 @@
+@App
+type = pixel
+name = Pong Pixel
+scene = court
+resolution = [320, 180]
+tick_rate = 30
+
+@Palette/pong
+colors = {".":"transparent","c":"#54efff","b":"#1c718d","p":"#ff66cd","d":"#873575","w":"#ffffff","y":"#ffdc62","r":"#ff6040","g":"#8cff72","i":"#88bbff","v":"#c88cff","s":"#728aa3"}
+
+@Sprite/left
+palette = pong
+size = [4, 4]
+origin = [0, 0]
+pixels:
+    "bccc"
+    "cwwc"
+    "cwwc"
+    "bccc"
+
+@Sprite/right
+palette = pong
+size = [4, 4]
+origin = [0, 0]
+pixels:
+    "pppd"
+    "pwwp"
+    "pwwp"
+    "pppd"
+
+@Sprite/ball
+palette = pong
+size = [5, 5]
+origin = [2, 2]
+pixels:
+    ".ccc."
+    "cwwwc"
+    "cwwwc"
+    "cwwwc"
+    ".ccc."
+
+@Sprite/wide
+palette = pong
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "...g..."
+    "...g..."
+    "...w..."
+    "ggwwwgg"
+    "...w..."
+    "...g..."
+    "...g..."
+
+@Sprite/hyper
+palette = pong
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "....yy."
+    "...yy.."
+    "..yy..."
+    "..www.."
+    "...yy.."
+    "..yy..."
+    ".yy...."
+
+@Sprite/ice
+palette = pong
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "i..i..i"
+    ".i.i.i."
+    "..iii.."
+    "iiiwiii"
+    "..iii.."
+    ".i.i.i."
+    "i..i..i"
+
+@Sprite/shrink
+palette = pong
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "......."
+    "p.....p"
+    ".p...p."
+    "ppp.ppp"
+    ".p...p."
+    "p.....p"
+    "......."
+
+@Sprite/fire
+palette = pong
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "...r..."
+    "..rr.r."
+    ".rryry."
+    ".ryyyrr"
+    ".rywyrr"
+    "..yyy.."
+    "...r..."
+
+@Sprite/vines
+palette = pong
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    ".....g."
+    ".g..gg."
+    ".gg.g.."
+    "..gwg.."
+    "..g.gg."
+    ".gg..g."
+    ".g....."
+
+@Sprite/spread
+palette = pong
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    ".vv.vv."
+    "vvvvvvv"
+    ".vvvvv."
+    "...w..."
+    "..vvv.."
+    ".vvvvv."
+    "..vvv.."
+
+@Sprite/aura
+palette = pong
+size = [11, 11]
+origin = [5, 5]
+pixels:
+    ".....w....."
+    "..c.....c.."
+    ".c.......c."
+    "..........."
+    "..........."
+    "w.........w"
+    "..........."
+    "..........."
+    ".c.......c."
+    "..c.....c.."
+    ".....w....."
+
+@Sprite/spark
+palette = pong
+size = [5, 5]
+origin = [2, 2]
+pixels:
+    "..y.."
+    "..w.."
+    "ywwwy"
+    "..w.."
+    "..y.."
+
+@Sprite/broken
+palette = pong
+size = [5, 5]
+origin = [2, 2]
+pixels:
+    "s...s"
+    ".s.s."
+    "..s.."
+    ".s.s."
+    "s...s"
+
+@Scene/court
+logic = artwork
+background = "#071325"
+layers = ["pieces"]
+rects = [
+    {"x":0,"y":0,"width":320,"height":3,"color":"#27748d"},
+    {"x":0,"y":177,"width":320,"height":3,"color":"#873575"},
+    {"x":159,"y":0,"width":2,"height":180,"color":"#20354e"}
+]
+
+@Page/court
+logic = artwork
+view:
+    canvas data-rune-pixel=true
+
+@Logic/artwork
+state:
+    pieces = []
+    phase = 0
+action start:
+    pieces = []
+    phase = 0
+action tick(input):
+    pieces = []
+action paint(game):
+    if game.status != "paused":
+        phase = (phase + 1) % 120
+    pieces = []
+    pieces.push({"sprite":"spark","x":game.trail_x2 * 0.32,"y":game.trail_y2 * 0.32})
+    pieces.push({"sprite":"spark","x":game.trail_x1 * 0.32,"y":game.trail_y1 * 0.32})
+    for i in range(50):
+        if i * 4 < game.left_size * 0.64:
+            if game.left_burn != -1:
+                pieces.push({"sprite":"left","x":14,"y":(game.left_y - game.left_size) * 0.32 + i * 4})
+        if i * 4 < game.right_size * 0.64:
+            if game.right_burn != -1:
+                pieces.push({"sprite":"right","x":302,"y":(game.right_y - game.right_size) * 0.32 + i * 4})
+    if game.left_burn == -1:
+        pieces.push({"sprite":"broken","x":16,"y":game.left_y * 0.32})
+    if game.right_burn == -1:
+        pieces.push({"sprite":"broken","x":304,"y":game.right_y * 0.32})
+    if game.left_burn > 0:
+        pieces.push({"sprite":"fire","x":20 + phase % 4,"y":game.left_y * 0.32})
+    if game.right_burn > 0:
+        pieces.push({"sprite":"fire","x":300 - phase % 4,"y":game.right_y * 0.32})
+    if game.left_freeze > 0:
+        pieces.push({"sprite":"ice","x":20,"y":game.left_y * 0.32 - 7 + phase % 4})
+    if game.right_freeze > 0:
+        pieces.push({"sprite":"ice","x":300,"y":game.right_y * 0.32 - 7 + phase % 4})
+    if game.left_vines > 0:
+        pieces.push({"sprite":"vines","x":20,"y":game.left_y * 0.32 + 7 - phase % 4})
+    if game.right_vines > 0:
+        pieces.push({"sprite":"vines","x":300,"y":game.right_y * 0.32 + 7 - phase % 4})
+    if game.boost_ticks > 0:
+        pieces.push({"sprite":"fire","x":game.trail_x1 * 0.32,"y":game.trail_y1 * 0.32})
+    if game.freeze_charge > 0:
+        pieces.push({"sprite":"ice","x":game.ball_x * 0.32,"y":game.ball_y * 0.32})
+    if game.spread_active > 0:
+        pieces.push({"sprite":"spread","x":game.ball_x * 0.32,"y":game.ball_y * 0.32})
+    pieces.push({"sprite":"aura","x":game.ball_x * 0.32,"y":game.ball_y * 0.32,"scale":phase % 12 < 6 ? 1 : 2})
+    pieces.push({"sprite":"ball","x":game.ball_x * 0.32,"y":game.ball_y * 0.32})
+    for ball in game.balls:
+        if ball.active > 0:
+            if game.boost_ticks > 0:
+                pieces.push({"sprite":"fire","x":ball.x * 0.32,"y":ball.y * 0.32})
+            if game.freeze_charge > 0:
+                pieces.push({"sprite":"ice","x":ball.x * 0.32,"y":ball.y * 0.32})
+            if game.spread_active > 0:
+                pieces.push({"sprite":"spread","x":ball.x * 0.32,"y":ball.y * 0.32})
+            pieces.push({"sprite":"ball","x":ball.x * 0.32,"y":ball.y * 0.32})
+    for power in game.pickups:
+        if power.kind > 0:
+            sprite = "wide"
+            if power.kind == 2:
+                sprite = "hyper"
+            if power.kind == 3:
+                sprite = "ice"
+            if power.kind == 4:
+                sprite = "shrink"
+            if power.kind == 5:
+                sprite = "fire"
+            if power.kind == 6:
+                sprite = "vines"
+            if power.kind == 7:
+                sprite = "spread"
+            pieces.push({"sprite":"aura","x":power.x * 0.32,"y":power.y * 0.32,"scale":phase % 12 < 6 ? 1 : 2})
+            pieces.push({"sprite":sprite,"x":power.x * 0.32,"y":power.y * 0.32})
+            pieces.push({"sprite":"spark","x":power.x * 0.32 + (phase % 12 < 6 ? 7 : -7),"y":power.y * 0.32 + (phase % 12 < 6 ? -5 : 5)})
+    if game.impact_flash > 0:
+        pieces.push({"sprite":"spark","x":game.impact_x * 0.32,"y":game.impact_y * 0.32,"scale":game.impact_flash > 0.5 ? 2 : 1})
+    if game.collect_flash > 0:
+        pieces.push({"sprite":"spark","x":game.collect_x * 0.32,"y":game.collect_y * 0.32,"scale":game.collect_flash > 0.5 ? 2 : 1})
+    if game.goal_flash > 0:
+        for i in range(5):
+            pieces.push({"sprite":"spark","x":game.serve_direction > 0 ? 315 : 4,"y":20 + i * 35 + phase % 8,"scale":phase % 8 < 4 ? 1 : 2})
+    if game.result_mode == 1:
+        for i in range(6):
+            pieces.push({"sprite":"spark","x":50 + i * 43,"y":20 + (phase * 2 + i * 13) % 35,"scale":phase % 12 < 6 ? 1 : 2})
+    if game.result_mode == -1:
+        for i in range(12):
+            pieces.push({"sprite":"ice","x":15 + i * 25,"y":(phase * 4 + i * 23) % 180})

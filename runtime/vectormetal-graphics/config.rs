@@ -38,6 +38,8 @@ pub struct Pipeline {
     pub vertex: String,
     pub fragment: String,
     pub blend: String,
+    #[serde(default)]
+    pub depth: bool,
     pub vertices: u32,
     pub instances: u32,
     pub bindings: Vec<u32>,

@@ -15,6 +15,7 @@ use crate::{rune_ast::RuneDocument, util::{json_to_xml, log, LogLevel}};
 pub async fn serve(
     doc: RuneDocument,
     module: Option<String>,
+    html_override: Option<String>,
     host: Option<&str>,
     port: Option<u16>,
     watcher: Option<&mpsc::Receiver<()>>,
@@ -23,10 +24,10 @@ pub async fn serve(
     let json = serde_json::to_string_pretty(&data)?;
     let xml = json_to_xml(&data, "root");
     let yaml = serde_yaml::to_string(&data)?;
-    let html = match module {
+    let html = html_override.unwrap_or_else(|| match module {
         Some(module) => graphics_html(&module),
         None => document_html(&json),
-    };
+    });
     let app = Router::new().route("/", get(move |Query(query): Query<HashMap<String, String>>| {
         let response = match query.get("format").map(String::as_str) {
             None => (StatusCode::OK, "text/html; charset=utf-8", html.clone()),

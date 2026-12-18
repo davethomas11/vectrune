@@ -1,5 +1,5 @@
-// Standalone browser host. The compiler prepends the validated program as `config`.
-export async function mount(canvas, options = {}) {
+// Shared host; callers supply a validated VectorMetal program.
+export async function mountProgram(canvas, config, options = {}) {
   if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('VectorMetal requires a canvas');
   if (options.maxDevicePixelRatio !== undefined &&
       (!Number.isFinite(options.maxDevicePixelRatio) || options.maxDevicePixelRatio <= 0)) {
@@ -24,11 +24,13 @@ export async function mount(canvas, options = {}) {
   const abort = new AbortController();
   let stopped = false;
   let frameId = 0;
+  let depthTexture;
   const dispose = () => {
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(frameId);
     abort.abort();
+    if (depthTexture) depthTexture.destroy();
     context.unconfigure();
     device.destroy();
   };
@@ -52,7 +54,7 @@ export async function mount(canvas, options = {}) {
     const uniform = device.createBuffer({ size: 40, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const storage = config.buffers.map((buffer) => device.createBuffer({
       size: buffer.count * buffer.stride,
-      usage: GPUBufferUsage.STORAGE,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     }));
     const modules = config.shaders.map((shader) => device.createShaderModule({ label: shader.name, code: shader.source }));
     const pipelines = config.pipelines.map((spec) => {
@@ -73,12 +75,16 @@ export async function mount(canvas, options = {}) {
         };
         const target = { format };
         if (spec.blend !== 'replace') target.blend = blends[spec.blend];
-        pipeline = device.createRenderPipeline({
+        const descriptor = {
           label: spec.name, layout: 'auto',
           vertex: { module, entryPoint: spec.vertex },
           fragment: { module, entryPoint: spec.fragment, targets: [target] },
           primitive: { topology: 'triangle-list' },
-        });
+        };
+        if (spec.depth) descriptor.depthStencil = {
+          format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less',
+        };
+        pipeline = device.createRenderPipeline(descriptor);
       }
       const group = spec.bindings.length ? device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
@@ -103,7 +109,7 @@ export async function mount(canvas, options = {}) {
     listen(canvas, 'pointerdown', (event) => { if (event.button === 0) pressed = 1; });
     listen(window, 'pointerup', (event) => { if (event.button === 0) pressed = 0; });
     listen(window, 'blur', () => { pressed = 0; });
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = !options.continuous && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const data = new ArrayBuffer(40);
     const f32 = new Float32Array(data);
     const u32 = new Uint32Array(data);
@@ -123,7 +129,8 @@ export async function mount(canvas, options = {}) {
     const render = (now) => {
       if (stopped) return;
       if (!reduced) frameId = requestAnimationFrame(render);
-      if (index && (document.hidden || !canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight)) {
+      if (index && (document.hidden || (options.isActive && !options.isActive()) ||
+          !canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight)) {
         last = 0;
         previousScroll = Math.max(0, window.scrollY);
         scrollVelocity = 0;
@@ -137,6 +144,13 @@ export async function mount(canvas, options = {}) {
           canvas.width = width;
           canvas.height = height;
           context.configure({ device, format, alphaMode: 'opaque' });
+          if (depthTexture) depthTexture.destroy();
+          if (config.pipelines.some((pipeline) => pipeline.depth)) {
+            depthTexture = device.createTexture({
+              size: [width, height], format: 'depth32float',
+              usage: GPUTextureUsage.RENDER_ATTACHMENT,
+            });
+          }
           configured = true;
         }
         const delta = reduced || !last ? 0 : Math.min(Math.max((now - last) / 1000, 0), 0.1);
@@ -154,10 +168,12 @@ export async function mount(canvas, options = {}) {
         u32[6] = pressed; u32[7] = index;
         f32[8] = scroll / viewportHeight;
         f32[9] = scrollVelocity;
+        if (options.beforeFrame) options.beforeFrame({ device, storage, width, height, now, delta });
         device.queue.writeBuffer(uniform, 0, data);
         const encoder = device.createCommandEncoder();
         const view = context.getCurrentTexture().createView();
         let first = true;
+        let firstDepth = true;
         for (const step of config.frame) {
           if (step.Dispatch) {
             const { pipeline, group } = pipelines[step.Dispatch.pipeline];
@@ -169,15 +185,21 @@ export async function mount(canvas, options = {}) {
           } else {
             const spec = config.pipelines[step.Draw.pipeline];
             const { pipeline, group } = pipelines[step.Draw.pipeline];
-            const pass = encoder.beginRenderPass({ colorAttachments: [{
+            const descriptor = { colorAttachments: [{
               view, loadOp: first ? 'clear' : 'load', storeOp: 'store',
               clearValue: { r: 0, g: 0, b: 0, a: 1 },
-            }] });
+            }] };
+            if (spec.depth) descriptor.depthStencilAttachment = {
+              view: depthTexture.createView(), depthLoadOp: firstDepth ? 'clear' : 'load',
+              depthStoreOp: 'store', depthClearValue: 1,
+            };
+            const pass = encoder.beginRenderPass(descriptor);
             pass.setPipeline(pipeline);
             if (group) pass.setBindGroup(0, group);
             pass.draw(spec.vertices, spec.instances);
             pass.end();
             first = false;
+            if (spec.depth) firstDepth = false;
           }
         }
         device.queue.submit([encoder.finish()]);

@@ -1,0 +1,99 @@
+@Logic/run
+state:
+    status = "ready"
+    heading = "CRYSTAL RUN"
+    score_label = "SCORE"
+    score = 0
+    lives_label = "LIVES"
+    lives = 3
+    message = "ENTER: START   A/D OR ARROWS: MOVE   SPACE: PAUSE   R: RESTART"
+    crosshair = "+"
+    player = {"x":0,"y":0,"height":0.75,"angle":0,"pitch":0}
+    crystals = [{"x":4,"y":-1.5,"model":"run/crystal","angle":0},{"x":6,"y":0,"model":"run/amber","angle":0},{"x":8,"y":1.5,"model":"run/violet","angle":0}]
+    track = [{"x":1,"y":-2.25,"model":"run/rail"},{"x":5,"y":-2.25,"model":"run/rail"},{"x":1,"y":2.25,"model":"run/rail"},{"x":5,"y":2.25,"model":"run/rail"},{"x":8,"y":-2.25,"model":"run/beacon"},{"x":8,"y":2.25,"model":"run/beacon"}]
+
+@Action/run/initialize
+run:
+    call reset
+
+@Action/run/reset
+run:
+    status = "ready"
+    score = 0
+    lives = 3
+    player.y = 0
+    crystals[0].x = 4
+    crystals[1].x = 6
+    crystals[2].x = 8
+    crystals[0].angle = 0
+    crystals[1].angle = 0
+    crystals[2].angle = 0
+    message = "ENTER: START   A/D OR ARROWS: MOVE   SPACE: PAUSE   R: RESTART"
+
+@Action/run/start
+run:
+    if status == "ready":
+        status = "playing"
+        message = "CATCH 10 CRYSTALS. MISS 3 AND THE RUN ENDS."
+
+@Action/run/pause
+run:
+    if status == "playing":
+        status = "paused"
+        message = "PAUSED. PRESS SPACE TO RESUME."
+    else:
+        if status == "paused":
+            status = "playing"
+            message = "CATCH 10 CRYSTALS. MISS 3 AND THE RUN ENDS."
+
+@Action/run/catch
+run:
+    score += 1
+    if score >= 10:
+        status = "won"
+        message = "ALL 10 CRYSTALS CAUGHT! PRESS R TO RESTART."
+        sound.play "crystal_win"
+    else:
+        sound.play "crystal_catch"
+
+@Action/run/miss
+run:
+    lives -= 1
+    if lives <= 0:
+        status = "lost"
+        message = "RUN OVER. PRESS R TO TRY AGAIN."
+        sound.play "crystal_lose"
+    else:
+        sound.play "crystal_miss"
+
+@Action/run/tick
+params = [input]
+run:
+    stop when status != "playing"
+    player.y = clamp(player.y + ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 0.06, -1.5, 1.5)
+    crystals[0].x -= 0.025
+    crystals[1].x -= 0.025
+    crystals[2].x -= 0.025
+    crystals[0].angle += 2
+    crystals[1].angle += 2
+    crystals[2].angle += 2
+    if crystals[0].x <= 1.25:
+        crystals[0].x = 8
+        if abs(player.y - crystals[0].y) <= 0.5:
+            call catch
+        else:
+            call miss
+        stop when status != "playing"
+    if crystals[1].x <= 1.25:
+        crystals[1].x = 8
+        if abs(player.y - crystals[1].y) <= 0.5:
+            call catch
+        else:
+            call miss
+        stop when status != "playing"
+    if crystals[2].x <= 1.25:
+        crystals[2].x = 8
+        if abs(player.y - crystals[2].y) <= 0.5:
+            call catch
+        else:
+            call miss

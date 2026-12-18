@@ -1,0 +1,209 @@
+@App
+type = pixel-3d
+name = Pong Pixel 3D
+scene = court
+resolution = [640, 360]
+tick_rate = 30
+
+@Palette/pong
+colors = {"c":"#53eaff","p":"#fa5bcf","w":"#f5ffff","y":"#ffd55a","b":"#112b43","l":"#285974","g":"#7aff80","i":"#65cfff","r":"#ff613d","v":"#b9ff37","u":"#d78bff","d":"#566675"}
+
+@Model/pong/floor
+palette = pong
+unit = 0.3125
+blocks:
+    {"from":[0,0,-1],"size":[32,18,1],"color":"b"}
+    {"from":[15,0,0],"size":[1,18,1],"color":"l"}
+    {"from":[0,0,0],"size":[32,1,1],"color":"c"}
+    {"from":[0,17,0],"size":[32,1,1],"color":"p"}
+
+@Model/pong/left
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-1,-1,0],"size":[2,2,4],"color":"c"}
+
+@Model/pong/right
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-1,-1,0],"size":[2,2,4],"color":"p"}
+
+@Model/pong/ball
+palette = pong
+unit = 1
+shapes:
+    {"type":"sphere","center":[0,0,0],"radius":0.16,"color":"w"}
+
+@Model/pong/wide
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-3,-1,-1],"size":[6,2,2],"color":"g"}
+    {"from":[-1,-3,-1],"size":[2,6,2],"color":"g"}
+
+@Model/pong/hyper
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-2,0,-2],"size":[3,2,4],"color":"y"}
+    {"from":[0,-2,0],"size":[3,2,4],"color":"y"}
+
+@Model/pong/ice
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-3,-1,-1],"size":[6,2,2],"color":"i"}
+    {"from":[-1,-3,-1],"size":[2,6,2],"color":"i"}
+    {"from":[-1,-1,-3],"size":[2,2,6],"color":"w"}
+
+@Model/pong/shrink
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-3,-2,-1],"size":[2,4,2],"color":"p"}
+    {"from":[1,-2,-1],"size":[2,4,2],"color":"p"}
+    {"from":[-1,-1,-1],"size":[2,2,2],"color":"w"}
+
+@Model/pong/fire
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-2,-2,-2],"size":[4,4,3],"color":"r"}
+    {"from":[-1,-1,1],"size":[2,2,3],"color":"y"}
+
+@Model/pong/vines
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-2,-1,-2],"size":[2,2,4],"color":"v"}
+    {"from":[0,-1,0],"size":[2,2,4],"color":"g"}
+    {"from":[-2,-2,1],"size":[4,4,1],"color":"v"}
+
+@Model/pong/spread
+palette = pong
+unit = 1
+shapes:
+    {"type":"sphere","center":[0,0,0],"radius":0.16,"color":"u"}
+    {"type":"sphere","center":[-0.27,0.2,0],"radius":0.12,"color":"u"}
+    {"type":"sphere","center":[0.27,0.2,0],"radius":0.12,"color":"u"}
+
+@Model/pong/frame
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-4,-4,-1],"size":[8,1,1],"color":"w"}
+    {"from":[-4,3,-1],"size":[8,1,1],"color":"w"}
+    {"from":[-4,-3,-1],"size":[1,6,1],"color":"w"}
+    {"from":[3,-3,-1],"size":[1,6,1],"color":"w"}
+
+@Model/pong/broken
+palette = pong
+unit = 0.1
+blocks:
+    {"from":[-2,-2,0],"size":[4,4,2],"color":"d"}
+
+@Model/pong/spark
+palette = pong
+unit = 1
+shapes:
+    {"type":"sphere","center":[0,0,0],"radius":0.12,"color":"y"}
+
+@Scene/court
+logic = artwork
+map = empty
+camera = camera
+things = ["pieces"]
+
+@Render/court
+controls = {"state":"status","cases":{"playing":"pong_3d"},"hints":{"playing":"MOVE: LEFT / RIGHT OR W / S"}}
+
+@Controls/pong_3d
+keys:
+    ArrowLeft -> up
+    ArrowRight -> down
+gamepad:
+    Axis0- -> up
+    Axis0+ -> down
+
+@Map/empty
+sky = {"seed":73,"zenith":"#081126","horizon":"#203b55","cloud":"#253e5a","below":"#07111d"}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."
+
+@Page/court
+logic = artwork
+view:
+    canvas data-rune-pixel-3d=true
+
+@Logic/artwork
+state:
+    camera = {"x":-2.5,"y":-3.3,"height":11,"angle":35,"pitch":-48}
+    pieces = []
+action start:
+    pieces = []
+action tick(input):
+    pieces = []
+action paint(game):
+    pieces = [{"model":"pong/floor","x":0,"y":0,"z":0}]
+    for i in range(20):
+        if i * 20 < game.left_size * 2:
+            if game.left_burn != -1:
+                pieces.push({"model":"pong/left","x":0.5,"y":(game.left_y - game.left_size + i * 20) / 100,"z":0})
+        if i * 20 < game.right_size * 2:
+            if game.right_burn != -1:
+                pieces.push({"model":"pong/right","x":9.5,"y":(game.right_y - game.right_size + i * 20) / 100,"z":0})
+    if game.left_burn == -1:
+        pieces.push({"model":"pong/broken","x":0.5,"y":game.left_y / 100,"z":0})
+    if game.right_burn == -1:
+        pieces.push({"model":"pong/broken","x":9.5,"y":game.right_y / 100,"z":0})
+    if game.left_burn > 0:
+        pieces.push({"model":"pong/fire","x":0.5,"y":game.left_y / 100,"z":0.65,"angle":game.left_burn * 30})
+    if game.right_burn > 0:
+        pieces.push({"model":"pong/fire","x":9.5,"y":game.right_y / 100,"z":0.65,"angle":game.right_burn * 30})
+    if game.left_freeze > 0:
+        pieces.push({"model":"pong/ice","x":0.5,"y":game.left_y / 100,"z":0.7,"angle":game.left_freeze * 3})
+    if game.right_freeze > 0:
+        pieces.push({"model":"pong/ice","x":9.5,"y":game.right_y / 100,"z":0.7,"angle":game.right_freeze * 3})
+    if game.left_vines > 0:
+        pieces.push({"model":"pong/vines","x":0.5,"y":game.left_y / 100,"z":0.45,"angle":game.left_vines * 2})
+    if game.right_vines > 0:
+        pieces.push({"model":"pong/vines","x":9.5,"y":game.right_y / 100,"z":0.45,"angle":game.right_vines * 2})
+    pieces.push({"model":"pong/ball","x":game.ball_x / 100,"y":game.ball_y / 100,"z":0.25})
+    if game.boost_ticks > 0:
+        pieces.push({"model":"pong/hyper","x":game.trail_x1 / 100,"y":game.trail_y1 / 100,"z":0.25,"angle":game.boost_ticks * 4})
+    if game.freeze_charge > 0:
+        pieces.push({"model":"pong/ice","x":game.ball_x / 100 - 0.22,"y":game.ball_y / 100,"z":0.65,"angle":game.ball_x})
+    if game.spread_active > 0:
+        pieces.push({"model":"pong/spread","x":game.ball_x / 100 + 0.22,"y":game.ball_y / 100,"z":0.65,"angle":game.ball_x})
+    for ball in game.balls:
+        if ball.active > 0:
+            pieces.push({"model":"pong/ball","x":ball.x / 100,"y":ball.y / 100,"z":0.25})
+            if game.boost_ticks > 0:
+                pieces.push({"model":"pong/hyper","x":ball.x / 100,"y":ball.y / 100,"z":0.6})
+            if game.freeze_charge > 0:
+                pieces.push({"model":"pong/ice","x":ball.x / 100 - 0.22,"y":ball.y / 100,"z":0.85})
+            if game.spread_active > 0:
+                pieces.push({"model":"pong/spread","x":ball.x / 100 + 0.22,"y":ball.y / 100,"z":0.85})
+    for power in game.pickups:
+        if power.kind > 0:
+            pieces.push({"model":"pong/frame","x":power.x / 100,"y":power.y / 100,"z":0.35,"angle":power.age * 3})
+            if power.kind == 1:
+                pieces.push({"model":"pong/wide","x":power.x / 100,"y":power.y / 100,"z":0.55})
+            if power.kind == 2:
+                pieces.push({"model":"pong/hyper","x":power.x / 100,"y":power.y / 100,"z":0.55})
+            if power.kind == 3:
+                pieces.push({"model":"pong/ice","x":power.x / 100,"y":power.y / 100,"z":0.55})
+            if power.kind == 4:
+                pieces.push({"model":"pong/shrink","x":power.x / 100,"y":power.y / 100,"z":0.55})
+            if power.kind == 5:
+                pieces.push({"model":"pong/fire","x":power.x / 100,"y":power.y / 100,"z":0.55})
+            if power.kind == 6:
+                pieces.push({"model":"pong/vines","x":power.x / 100,"y":power.y / 100,"z":0.55})
+            if power.kind == 7:
+                pieces.push({"model":"pong/spread","x":power.x / 100,"y":power.y / 100,"z":0.55})
+    if game.collect_flash > 0:
+        pieces.push({"model":"pong/spark","x":game.collect_x / 100,"y":game.collect_y / 100,"z":0.65,"scale":1 + game.collect_flash * 3})

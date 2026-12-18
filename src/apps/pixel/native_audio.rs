@@ -303,7 +303,7 @@ impl Bridge {
         }
         Ok(())
     }
-    pub fn install(&self, context: &rquickjs::Context) -> Result<()> {
+    pub fn install(&self, context: &rquickjs::Context, runtime: &str) -> Result<()> {
         context
             .with(|ctx| -> Result<()> {
                 let clock = self.clone();
@@ -354,10 +354,7 @@ impl Bridge {
                         },
                     )?,
                 )?;
-                ctx.eval::<(), _>(include_str!(
-                    "../../../runtime/rune-web/dist/rune-native-audio.js"
-                ))
-                .map_err(|e| {
+                ctx.eval::<(), _>(runtime).map_err(|e| {
                     anyhow::anyhow!(rquickjs::CaughtError::from_error(&ctx, e).to_string())
                 })?;
                 ctx.eval::<(), _>("__RuneNativeAudio.install()")?;
@@ -649,7 +646,12 @@ mod tests {
     }
 
     fn game(context: &rquickjs::Context, bridge: &Bridge) {
-        bridge.install(context).unwrap();
+        bridge
+            .install(
+                context,
+                include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
+            )
+            .unwrap();
         let doc = load_rune_document_from_path(Path::new(
             "examples/games/pixel/monster_city/monster_city.rune",
         ))
@@ -722,7 +724,12 @@ mod tests {
         let runtime = rquickjs::Runtime::new().unwrap();
         let context = rquickjs::Context::full(&runtime).unwrap();
         let (mut mixer, bridge) = Mixer::new(48000);
-        bridge.install(&context).unwrap();
+        bridge
+            .install(
+                &context,
+                include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
+            )
+            .unwrap();
         let doc = load_rune_document_from_path(Path::new(
             "examples/games/pixel/monster_city/monster_city.rune",
         ))

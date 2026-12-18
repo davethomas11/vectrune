@@ -4417,6 +4417,7 @@ dependencies = [
  "aws_lambda_events",
  "axum",
  "base64 0.22.1",
+ "bytemuck",
  "chrono",
  "clap",
  "cpal",
@@ -4443,6 +4444,7 @@ dependencies = [
  "notify",
  "once_cell",
  "pixels",
+ "pollster",
  "quick-xml 0.39.4",
  "redb",
  "regex",
@@ -4469,6 +4471,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "wgpu",
  "winit",
  "zip",
 ]

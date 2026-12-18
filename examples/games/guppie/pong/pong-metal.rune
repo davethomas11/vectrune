@@ -1,0 +1,341 @@
+# VectorMetal shader used by the experimental native Guppie build.
+@App
+type = vectormetal
+
+@Window
+title = Guppie Pong - shader draft
+width = 1280
+height = 720
+
+@Buffer/court
+count = 1
+fields:
+    positions = vec4f
+    trail_a = vec4f
+    trail_b = vec4f
+    impact = f32
+    pickup = vec4f
+    effects = vec4f
+    power_fx = vec4f
+    status_fx = vec4f
+    hazards = vec4f
+    finale = vec4f
+
+@Buffer/extra_balls
+count = 23
+fields:
+    position = vec4f
+
+@Buffer/powerups
+count = 3
+fields:
+    position = vec4f
+
+@Shader/Court
+code:
+    struct Vertex {
+        @builtin(position) position: vec4f,
+        @location(0) uv: vec2f,
+    }
+    @vertex fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
+        let points = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+        var result: Vertex;
+        result.position = vec4f(points[index], 0.0, 1.0);
+        result.uv = points[index];
+        return result;
+    }
+    fn box_distance(p: vec2f, center: vec2f, half_size: vec2f) -> f32 {
+        let q = abs(p - center) - half_size;
+        return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
+    }
+    fn glow(distance: f32, radius: f32) -> f32 {
+        return exp(-max(distance, 0.0) / radius);
+    }
+    fn segment(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+        let ab = b - a;
+        let t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0);
+        return length(p - (a + ab * t));
+    }
+    fn hash(p: vec2f) -> f32 {
+        return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+    }
+    fn icon_distance(p: vec2f, kind: f32) -> f32 {
+        var d = 100.0;
+        if kind < 1.5 {
+            d = min(segment(p, vec2f(-16.0, 0.0), vec2f(16.0, 0.0)), box_distance(p, vec2f(0.0), vec2f(2.0, 11.0)));
+            d = min(d, segment(p, vec2f(-16.0, 0.0), vec2f(-10.0, -6.0)));
+            d = min(d, segment(p, vec2f(-16.0, 0.0), vec2f(-10.0, 6.0)));
+            d = min(d, segment(p, vec2f(16.0, 0.0), vec2f(10.0, -6.0)));
+            d = min(d, segment(p, vec2f(16.0, 0.0), vec2f(10.0, 6.0)));
+        } else if kind < 2.5 {
+            d = segment(p, vec2f(4.0, -15.0), vec2f(-6.0, 1.0));
+            d = min(d, segment(p, vec2f(-6.0, 1.0), vec2f(3.0, 1.0)));
+            d = min(d, segment(p, vec2f(3.0, 1.0), vec2f(-4.0, 15.0)));
+        } else if kind < 3.5 {
+            d = segment(p, vec2f(-15.0, 0.0), vec2f(15.0, 0.0));
+            d = min(d, segment(p, vec2f(-8.0, -13.0), vec2f(8.0, 13.0)));
+            d = min(d, segment(p, vec2f(-8.0, 13.0), vec2f(8.0, -13.0)));
+        } else if kind < 4.5 {
+            d = box_distance(p, vec2f(0.0), vec2f(2.0, 8.0));
+            d = min(d, segment(p, vec2f(-16.0, 0.0), vec2f(-6.0, 0.0)));
+            d = min(d, segment(p, vec2f(-6.0, 0.0), vec2f(-11.0, -5.0)));
+            d = min(d, segment(p, vec2f(-6.0, 0.0), vec2f(-11.0, 5.0)));
+            d = min(d, segment(p, vec2f(16.0, 0.0), vec2f(6.0, 0.0)));
+            d = min(d, segment(p, vec2f(6.0, 0.0), vec2f(11.0, -5.0)));
+            d = min(d, segment(p, vec2f(6.0, 0.0), vec2f(11.0, 5.0)));
+        } else if kind < 5.5 {
+            d = segment(p, vec2f(0.0, -16.0), vec2f(-10.0, 3.0));
+            d = min(d, segment(p, vec2f(-10.0, 3.0), vec2f(-7.0, 12.0)));
+            d = min(d, segment(p, vec2f(-7.0, 12.0), vec2f(7.0, 12.0)));
+            d = min(d, segment(p, vec2f(7.0, 12.0), vec2f(11.0, 3.0)));
+            d = min(d, segment(p, vec2f(11.0, 3.0), vec2f(4.0, -5.0)));
+            d = min(d, segment(p, vec2f(4.0, -5.0), vec2f(0.0, 2.0)));
+        } else if kind < 6.5 {
+            d = segment(p, vec2f(-4.0, 15.0), vec2f(4.0, -15.0));
+            d = min(d, segment(p, vec2f(0.0, 0.0), vec2f(-12.0, -8.0)));
+            d = min(d, segment(p, vec2f(-12.0, -8.0), vec2f(-11.0, 0.0)));
+            d = min(d, segment(p, vec2f(0.0, 0.0), vec2f(-11.0, 0.0)));
+            d = min(d, segment(p, vec2f(-2.0, 7.0), vec2f(12.0, 0.0)));
+            d = min(d, segment(p, vec2f(12.0, 0.0), vec2f(10.0, 8.0)));
+            d = min(d, segment(p, vec2f(-2.0, 7.0), vec2f(10.0, 8.0)));
+        } else {
+            d = segment(p, vec2f(-12.0, 12.0), vec2f(0.0, 0.0));
+            d = min(d, segment(p, vec2f(0.0, 0.0), vec2f(-12.0, -12.0)));
+            d = min(d, segment(p, vec2f(0.0, 0.0), vec2f(14.0, 0.0)));
+            d = min(d, abs(length(p - vec2f(-12.0, -12.0)) - 3.0));
+            d = min(d, abs(length(p - vec2f(-12.0, 12.0)) - 3.0));
+            d = min(d, abs(length(p - vec2f(14.0, 0.0)) - 3.0));
+        }
+        return d;
+    }
+    fn digit_mask(digit: u32) -> u32 {
+        switch digit {
+            case 0u: { return 0x7b6fu; }
+            case 1u: { return 0x2c97u; }
+            case 2u: { return 0x73e7u; }
+            case 3u: { return 0x73cfu; }
+            case 4u: { return 0x5bc9u; }
+            case 5u: { return 0x79cfu; }
+            case 6u: { return 0x79efu; }
+            case 7u: { return 0x7249u; }
+            case 8u: { return 0x7befu; }
+            default: { return 0x7bcfu; }
+        }
+    }
+    fn glyph(p: vec2f, origin: vec2f, mask: u32) -> f32 {
+        let cell = floor((p - origin) / 2.5);
+        if cell.x < 0.0 || cell.x >= 3.0 || cell.y < 0.0 || cell.y >= 5.0 {
+            return 0.0;
+        }
+        let bit = 14u - (u32(cell.y) * 3u + u32(cell.x));
+        return f32((mask >> bit) & 1u);
+    }
+    fn power_color(kind: f32) -> vec3f {
+        var color = vec3f(0.2, 1.0, 0.7);
+        if kind > 1.5 { color = vec3f(1.0, 0.65, 0.1); }
+        if kind > 2.5 { color = vec3f(0.3, 0.75, 1.0); }
+        if kind > 3.5 { color = vec3f(1.0, 0.25, 0.65); }
+        if kind > 4.5 { color = vec3f(1.0, 0.25, 0.04); }
+        if kind > 5.5 { color = vec3f(0.5, 1.0, 0.08); }
+        if kind > 6.5 { color = vec3f(0.75, 0.4, 1.0); }
+        return color;
+    }
+    fn project_diamond(point: vec3f, angle: f32) -> vec2f {
+        let cy = cos(angle);
+        let sy = sin(angle);
+        let rotated = vec3f(cy * point.x + sy * point.z, point.y, -sy * point.x + cy * point.z);
+        let tilted = vec3f(rotated.x, rotated.y * 0.87 - rotated.z * 0.5, rotated.y * 0.5 + rotated.z * 0.87);
+        return tilted.xy * (120.0 / (120.0 - tilted.z));
+    }
+    fn fireworks(p: vec2f, time: f32) -> vec3f {
+        var result = vec3f(0.0);
+        for (var burst = 0u; burst < 5u; burst += 1u) {
+            let id = f32(burst);
+            let clock = time * 0.6 + id * 0.31;
+            let cycle = floor(clock);
+            let age = fract(clock);
+            let seed = vec2f(id * 19.0, cycle * 13.0);
+            let center = vec2f(100.0 + hash(seed) * 800.0, 65.0 + hash(seed + 9.0) * 350.0);
+            let radius = 30.0 + hash(seed + 22.0) * 55.0;
+            let delta = p - center;
+            if length(delta) < radius + 65.0 {
+                let tint = 0.5 + 0.5 * cos(vec3f(0.0, 2.1, 4.2) + id * 2.7 + cycle);
+                let fade = (1.0 - age) * (1.0 - age);
+                let flash = (1.0 - smoothstep(0.0, 0.18, age)) * glow(length(delta), 24.0);
+                result += tint * flash * 1.4;
+                for (var spark = 0u; spark < 12u; spark += 1u) {
+                    let angle = f32(spark) * 0.523599 + hash(seed + 5.0) * 6.28;
+                    let direction = vec2f(cos(angle), sin(angle));
+                    let travel = radius * (1.0 - (1.0 - age) * (1.0 - age));
+                    let fall = vec2f(0.0, age * age * 22.0);
+                    let tip = direction * travel + fall;
+                    let tail = direction * max(0.0, travel - 20.0 * (1.0 - age)) + fall;
+                    let trail = segment(delta, tail, tip);
+                    result += tint * fade * (glow(trail, 1.3) + glow(length(delta - tip), 4.0) * 0.6);
+                }
+            }
+        }
+        return result;
+    }
+    @fragment fn fs_main(vertex: Vertex) -> @location(0) vec4f {
+        let screen = vec2f(vertex.uv.x, -vertex.uv.y);
+        let aspect = frame.resolution.x / frame.resolution.y;
+        let scale = min(aspect / 1000.0, 1.0 / 562.5);
+        let p = vec2f(screen.x * aspect, screen.y) / (2.0 * scale) + vec2f(500.0, 281.25);
+        let inside = select(0.0, 1.0, p.x >= 0.0 && p.x <= 1000.0 && p.y >= 0.0 && p.y <= 562.5);
+        let center = vec2f(500.0, 281.25);
+        let t = frame.time;
+        let vignette = clamp(1.15 - length((p - center) / vec2f(720.0, 460.0)), 0.18, 1.0);
+        let blue_nebula = exp(-length((p - vec2f(190.0 + 30.0 * sin(t * 0.11), 230.0)) / vec2f(270.0, 230.0)) * 2.0);
+        let pink_nebula = exp(-length((p - vec2f(820.0, 330.0 + 25.0 * cos(t * 0.13))) / vec2f(300.0, 220.0)) * 2.0);
+        var color = vec3f(0.005, 0.009, 0.028) + blue_nebula * vec3f(0.015, 0.11, 0.19) + pink_nebula * vec3f(0.15, 0.018, 0.10);
+        let cell = floor(p / 34.0);
+        let star_pos = (cell + vec2f(hash(cell), hash(cell + 17.0))) * 34.0;
+        let star = select(0.0, 1.0, hash(cell + 61.0) > 0.86);
+        let twinkle = 0.55 + 0.45 * sin(t * 1.5 + hash(cell + 31.0) * 6.28);
+        color += vec3f(0.30, 0.55, 0.8) * star * twinkle * glow(length(p - star_pos), 0.8);
+        let grid_x = abs(fract(p.x / 62.5 + 0.5) - 0.5) * 62.5;
+        let grid_y = abs(fract(p.y / 62.5 + 0.5) - 0.5) * 62.5;
+        color += vec3f(0.012, 0.035, 0.065) * glow(min(grid_x, grid_y), 0.65);
+        let edge = abs(box_distance(p, center, vec2f(480.0, 256.25)));
+        color += vec3f(0.04, 0.30, 0.43) * (glow(edge, 8.0) * 0.35 + glow(edge, 1.1));
+        let dash = select(0.0, 1.0, fract(p.y / 36.0) < 0.45);
+        color += vec3f(0.06, 0.20, 0.30) * glow(abs(p.x - 500.0), 1.5) * dash;
+        let ring = abs(length(p - center) - 85.0);
+        color += vec3f(0.025, 0.08, 0.13) * glow(ring, 1.0);
+        let orbit = abs(length((p - center) * vec2f(1.0, 1.4)) - (150.0 + 8.0 * sin(t)));
+        color += vec3f(0.05, 0.20, 0.34) * glow(orbit, 1.0) * (0.5 + 0.5 * sin(atan2(p.y - center.y, p.x - center.x) * 8.0 + t));
+        let sweep = abs(p.y - (281.25 + 220.0 * sin(t * 0.3)));
+        color += vec3f(0.02, 0.08, 0.13) * glow(sweep, 2.0);
+        let state = court[0].positions;
+        let trail_a = court[0].trail_a;
+        let trail_b = court[0].trail_b;
+        let trail1 = segment(p, state.zw, trail_a.xy);
+        let trail2 = segment(p, trail_a.xy, trail_a.zw);
+        let trail3 = segment(p, trail_a.zw, trail_b.xy);
+        let moving1 = select(0.0, 1.0, distance(state.zw, trail_a.xy) > 0.5);
+        let moving2 = select(0.0, 1.0, distance(trail_a.xy, trail_a.zw) > 0.5);
+        let moving3 = select(0.0, 1.0, distance(trail_a.zw, trail_b.xy) > 0.5);
+        let streak = moving1 * glow(trail1, 8.0) + moving2 * glow(trail2, 6.0) * 0.65 + moving3 * glow(trail3, 4.0) * 0.35;
+        color += streak * vec3f(0.10, 0.44, 0.95);
+        let pulse = court[0].impact;
+        let shock = abs(length(p - trail_b.zw) - (1.0 - pulse) * 58.0);
+        color += pulse * vec3f(0.30, 0.65, 1.0) * (glow(shock, 2.0) * 0.7 + glow(length(p - trail_b.zw), 35.0) * 0.5);
+        let effects = court[0].effects;
+        let pickup = court[0].pickup;
+        let power_fx = court[0].power_fx;
+        let status_fx = court[0].status_fx;
+        let hazards = court[0].hazards;
+        let left = box_distance(p, vec2f(50.0, state.x), vec2f(5.0, effects.x));
+        let right = box_distance(p, vec2f(950.0, state.y), vec2f(5.0, effects.y));
+        let ball = length(p - state.zw) - 8.0;
+        color *= vignette;
+        let left_present = select(0.0, 1.0, hazards.x >= 0.0);
+        let right_present = select(0.0, 1.0, hazards.y >= 0.0);
+        color += left_present * vec3f(0.04, 0.65, 1.0) * (glow(left, 23.0) * 0.35 + glow(left, 2.0) * 0.7);
+        color += right_present * vec3f(1.0, 0.08, 0.35) * (glow(right, 23.0) * 0.35 + glow(right, 2.0) * 0.7);
+        color += vec3f(0.65, 0.90, 1.0) * (glow(ball, 30.0) * 0.35 + glow(ball, 2.0));
+        color += vec3f(0.6, 0.8, 1.0) * glow(abs(p.x - state.z), 1.0) * glow(abs(p.y - state.w), 38.0) * 0.15;
+        for (var i = 0u; i < 23u; i += 1u) {
+            let extra = extra_balls[i].position;
+            if extra.z > 0.5 {
+                let extra_ball = length(p - extra.xy) - 8.0;
+                color += vec3f(0.6, 0.45, 1.0) * (glow(extra_ball, 24.0) * 0.3 + glow(extra_ball, 2.0));
+            }
+        }
+        for (var i = 0u; i < 3u; i += 1u) {
+            let orb = powerups[i].position;
+            let power_pos = p - orb.xy;
+            let spawn = clamp(orb.w / 20.0, 0.0, 1.0);
+            if orb.z > 0.5 && spawn > 0.0 && length(power_pos) < 100.0 {
+                let local = power_pos / spawn;
+                let tint = power_color(orb.z);
+                let square = abs(box_distance(local, vec2f(0.0), vec2f(22.0)));
+                let top = project_diamond(vec3f(0.0, -42.0, 0.0), t);
+                let bottom = project_diamond(vec3f(0.0, 42.0, 0.0), t);
+                let a = project_diamond(vec3f(38.0, 0.0, 0.0), t);
+                let b = project_diamond(vec3f(0.0, 0.0, 38.0), t);
+                let c = project_diamond(vec3f(-38.0, 0.0, 0.0), t);
+                let d = project_diamond(vec3f(0.0, 0.0, -38.0), t);
+                var diamond = min(segment(local, top, a), segment(local, bottom, a));
+                diamond = min(diamond, min(segment(local, top, b), segment(local, bottom, b)));
+                diamond = min(diamond, min(segment(local, top, c), segment(local, bottom, c)));
+                diamond = min(diamond, min(segment(local, top, d), segment(local, bottom, d)));
+                color += spawn * tint * (glow(square, 1.5) + glow(diamond, 1.2) * 0.65 + glow(length(local), 27.0) * 0.4);
+                if length(local) < 21.0 {
+                    let angle = t * 1.1;
+                    let icon_pos = vec2f(cos(angle) * local.x + sin(angle) * local.y, -sin(angle) * local.x + cos(angle) * local.y);
+                    color += spawn * vec3f(0.9, 0.95, 1.0) * glow(icon_distance(icon_pos, orb.z), 1.1);
+                }
+            }
+        }
+        let burst_pos = p - power_fx.yz;
+        let burst_ring = abs(length(burst_pos) - (1.0 - power_fx.w) * 120.0);
+        color += power_fx.w * power_color(pickup.w) * (glow(burst_ring, 3.5) + glow(length(burst_pos), 45.0) * 0.8);
+        color += select(0.0, 1.0, status_fx.x > 0.0) * vec3f(0.15, 0.65, 1.0) * glow(ball, 38.0);
+        color += left_present * select(0.0, 1.0, status_fx.y > 0.0) * vec3f(0.3, 0.8, 1.0) * (glow(left, 15.0) + glow(abs(left - 8.0), 2.0));
+        color += right_present * select(0.0, 1.0, status_fx.z > 0.0) * vec3f(0.3, 0.8, 1.0) * (glow(right, 15.0) + glow(abs(right - 8.0), 2.0));
+        let flicker = 0.6 + 0.4 * sin(t * 11.0 + p.y * 0.14);
+        let flame_left = max(abs(p.x - 50.0) - 6.0 - 11.0 * flicker, abs(p.y - state.x) - effects.x);
+        let flame_right = max(abs(p.x - 950.0) - 6.0 - 11.0 * flicker, abs(p.y - state.y) - effects.y);
+        color += select(0.0, 1.0, hazards.x > 0.0) * vec3f(1.0, 0.23, 0.02) * (glow(left, 18.0) * flicker + glow(flame_left, 3.0) * 0.8);
+        color += select(0.0, 1.0, hazards.y > 0.0) * vec3f(1.0, 0.23, 0.02) * (glow(right, 18.0) * flicker + glow(flame_right, 3.0) * 0.8);
+        let left_shard = min(box_distance(p, vec2f(42.0, state.x - 30.0), vec2f(3.0, 12.0)), box_distance(p, vec2f(58.0, state.x + 30.0), vec2f(3.0, 12.0)));
+        let right_shard = min(box_distance(p, vec2f(942.0, state.y - 30.0), vec2f(3.0, 12.0)), box_distance(p, vec2f(958.0, state.y + 30.0), vec2f(3.0, 12.0)));
+        color += select(0.0, 1.0, hazards.x < 0.0) * vec3f(0.3, 0.4, 0.45) * glow(left_shard, 2.0);
+        color += select(0.0, 1.0, hazards.y < 0.0) * vec3f(0.45, 0.25, 0.2) * glow(right_shard, 2.0);
+        let vine_left = abs(p.x - 50.0 - 8.0 * sin((p.y - state.x) * 0.10 + t * 2.0));
+        let vine_right = abs(p.x - 950.0 - 8.0 * sin((p.y - state.y) * 0.10 + t * 2.0));
+        color += left_present * select(0.0, 1.0, hazards.z > 0.0 && abs(p.y - state.x) < effects.x + 8.0) * vec3f(0.3, 1.0, 0.08) * glow(vine_left, 3.0);
+        color += right_present * select(0.0, 1.0, hazards.w > 0.0 && abs(p.y - state.y) < effects.y + 8.0) * vec3f(0.3, 1.0, 0.08) * glow(vine_right, 3.0);
+        color += status_fx.w * vec3f(0.12, 0.08, 0.025) * (0.5 + 0.5 * sin(p.x * 0.05 + p.y * 0.03 - t * 8.0));
+        color += select(0.0, 1.0, effects.z > 0.0) * vec3f(1.0, 0.28, 0.04) * glow(ball, 35.0) * 0.65;
+        let title_frame = abs(box_distance(p, center, vec2f(350.0, 150.0)));
+        color += effects.w * vec3f(0.08, 0.40, 0.55) * (glow(title_frame, 2.0) + glow(title_frame, 18.0) * 0.25);
+        color *= 1.0 - effects.w * 0.35;
+        if court[0].finale.x > 0.5 {
+            color = color * 0.45 + vec3f(0.02, 0.025, 0.045);
+            color += fireworks(p, t);
+        } else if court[0].finale.x < -0.5 {
+            color = color * vec3f(0.18, 0.22, 0.34) + vec3f(0.012, 0.016, 0.04);
+            let rain_cell = floor(vec2f(p.x / 16.0, (p.y - t * 70.0) / 65.0));
+            let rain_x = (rain_cell.x + hash(rain_cell) * 0.8) * 16.0;
+            let rain_y = (rain_cell.y + hash(rain_cell + 14.0)) * 65.0 + t * 70.0;
+            let rain = segment(p, vec2f(rain_x, rain_y), vec2f(rain_x - 2.0, rain_y + 10.0));
+            color += vec3f(0.08, 0.14, 0.22) * glow(rain, 1.1) * 0.5;
+            let gloom = clamp(length((p - center) / vec2f(600.0, 360.0)), 0.0, 1.0);
+            color *= 1.0 - gloom * 0.4;
+        }
+        let fps_origin = vec2f(850.0, 39.0);
+        if p.x >= fps_origin.x - 6.0 && p.x < fps_origin.x + 82.0 && p.y >= fps_origin.y - 5.0 && p.y < fps_origin.y + 18.0 {
+            color = color * 0.25 + vec3f(0.005, 0.015, 0.025);
+            var text = glyph(p, fps_origin, 0x79a4u);
+            text += glyph(p, fps_origin + vec2f(10.0, 0.0), 0x6ba4u);
+            text += glyph(p, fps_origin + vec2f(20.0, 0.0), 0x79cfu);
+            if frame.delta <= 0.0 {
+                text += glyph(p, fps_origin + vec2f(40.0, 0.0), 0x01c0u);
+                text += glyph(p, fps_origin + vec2f(50.0, 0.0), 0x01c0u);
+                text += glyph(p, fps_origin + vec2f(60.0, 0.0), 0x01c0u);
+            } else if frame.delta >= 0.1 {
+                text += glyph(p, fps_origin + vec2f(40.0, 0.0), 0x1511u);
+                text += glyph(p, fps_origin + vec2f(50.0, 0.0), 0x0e38u);
+                text += glyph(p, fps_origin + vec2f(60.0, 0.0), digit_mask(1u));
+                text += glyph(p, fps_origin + vec2f(70.0, 0.0), digit_mask(0u));
+            } else {
+                let fps = u32(clamp(round(1.0 / frame.delta), 0.0, 999.0));
+                if fps >= 100u { text += glyph(p, fps_origin + vec2f(50.0, 0.0), digit_mask(fps / 100u)); }
+                if fps >= 10u { text += glyph(p, fps_origin + vec2f(60.0, 0.0), digit_mask((fps / 10u) % 10u)); }
+                text += glyph(p, fps_origin + vec2f(70.0, 0.0), digit_mask(fps % 10u));
+            }
+            color += vec3f(0.5, 0.9, 1.0) * text;
+        }
+        return vec4f(color * inside, 1.0);
+    }
+
+@Pipeline/Court
+shader = Court
+vertices = 3
+
+@Pass/frame
+run:
+    draw Court

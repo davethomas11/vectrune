@@ -38,8 +38,9 @@ diagnostics remain visible, and stdout retains the final `Built OUTPUT` line.
 
 The last command targets Linux (the default) and runs on a compatible Linux
 x86-64 machine with the C runtime required by the cross-compiler. Use
-`--arch arm64` for Linux ARM64. The default Linux
-compiler is `x86_64-linux-gnu-gcc` or `aarch64-linux-gnu-gcc`, respectively.
+`--arch arm64` for Linux ARM64. On a matching Linux host the default compiler
+is `cc`; for cross-compilation it is `x86_64-linux-gnu-gcc` or
+`aarch64-linux-gnu-gcc`, respectively.
 Install a suitable cross-compiler and Linux C library/sysroot separately, or
 select a compatible compiler executable with `--cc PATH`. It must accept
 `-std=c11 -O2 SOURCE -o OUTPUT` without additional arguments.

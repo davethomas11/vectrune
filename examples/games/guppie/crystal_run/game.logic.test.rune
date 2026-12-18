@@ -1,0 +1,79 @@
+import "logic.rune"
+
+@Page/crystal_test
+logic = run
+view:
+    p "Crystal Run logic test"
+
+@Test/CrystalRun/ControlsAndScoring
+type = logic
+page = crystal_test
+run:
+    invoke initialize
+    assert state.status == "ready"
+    assert state.score == 0
+    assert state.lives == 3
+    invoke tick {"right":true}
+    assert state.player.y == 0
+    invoke start
+    assert state.status == "playing"
+    invoke tick {"right":true}
+    assert state.player.y == 0.06
+    assert state.crystals[0].angle == 2
+    invoke pause
+    assert state.status == "paused"
+    invoke tick {"right":true}
+    assert state.player.y == 0.06
+    assert state.crystals[0].angle == 2
+    invoke pause
+    assert state.status == "playing"
+    invoke catch
+    assert state.score == 1
+    assert mock.audio contains {"operation":"sound.play","args":["crystal_catch",null]}
+    invoke miss
+    assert state.lives == 2
+    assert mock.audio contains {"operation":"sound.play","args":["crystal_miss",null]}
+    invoke reset
+    assert state.status == "ready"
+    assert state.lives == 3
+    assert state.score == 0
+    assert state.player.y == 0
+    assert state.crystals[0].x == 4
+
+@Test/CrystalRun/Win
+type = logic
+page = crystal_test
+run:
+    invoke initialize
+    invoke start
+    invoke catch
+    invoke catch
+    invoke catch
+    invoke catch
+    invoke catch
+    invoke catch
+    invoke catch
+    invoke catch
+    invoke catch
+    invoke catch
+    assert state.score == 10
+    assert state.status == "won"
+    assert mock.audio contains {"operation":"sound.play","args":["crystal_win",null]}
+    invoke tick {"right":true}
+    assert state.player.y == 0
+
+@Test/CrystalRun/Lose
+type = logic
+page = crystal_test
+run:
+    invoke initialize
+    invoke start
+    invoke miss
+    invoke miss
+    invoke miss
+    assert state.lives == 0
+    assert state.status == "lost"
+    assert mock.audio contains {"operation":"sound.play","args":["crystal_lose",null]}
+    invoke reset
+    assert state.status == "ready"
+    assert state.lives == 3

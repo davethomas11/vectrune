@@ -1,0 +1,95 @@
+@App
+type = ascii-animator
+name = ASCII Animator
+scene = pong
+
+@AsciiAnimator/pong
+size = [80, 27]
+fps = 30
+logic = artwork
+
+@Logic/artwork
+state:
+    canvas = []
+    phase = 0
+action initialize:
+    canvas = []
+    phase = 0
+action tick:
+    canvas = []
+action paint(game):
+    if game.status != "paused":
+        phase = (phase + 1) % 120
+    canvas = [
+        {"type":"box","x":0,"y":0,"width":80,"height":27,"color":"cyan"},
+        {"type":"line","x":40,"y":1,"x2":40,"y2":25,"glyph":":","color":"blue"}
+    ]
+    for i in range(12):
+        canvas.push({"type":"text","x":8 + (i * 19 + phase) % 64,"y":2 + (i * 7) % 23,"text":i % 3 == 0 ? "+" : ".","color":"blue"})
+    canvas.push({"type":"text","x":game.trail_x3 * 79 / 1000,"y":game.trail_y3 * 26 / 562.5,"text":".","color":"blue"})
+    canvas.push({"type":"text","x":game.trail_x2 * 79 / 1000,"y":game.trail_y2 * 26 / 562.5,"text":":","color":"cyan"})
+    canvas.push({"type":"text","x":game.trail_x1 * 79 / 1000,"y":game.trail_y1 * 26 / 562.5,"text":"*","color":game.boost_ticks > 0 ? "red" : "cyan"})
+    if game.left_burn != -1:
+        canvas.push({"type":"line","x":4,"y":max(1, (game.left_y - game.left_size) * 26 / 562.5),"x2":4,"y2":min(25, (game.left_y + game.left_size) * 26 / 562.5),"glyph":phase % 8 < 4 ? "#" : "=","color":"cyan"})
+    else:
+        canvas.push({"type":"text","x":4,"y":game.left_y * 26 / 562.5,"text":"X","color":"gray"})
+    if game.right_burn != -1:
+        canvas.push({"type":"line","x":75,"y":max(1, (game.right_y - game.right_size) * 26 / 562.5),"x2":75,"y2":min(25, (game.right_y + game.right_size) * 26 / 562.5),"glyph":phase % 8 < 4 ? "#" : "=","color":"magenta"})
+    else:
+        canvas.push({"type":"text","x":75,"y":game.right_y * 26 / 562.5,"text":"X","color":"gray"})
+    if game.left_burn > 0:
+        canvas.push({"type":"text","x":5,"y":game.left_y * 26 / 562.5,"text":phase % 8 < 4 ? "^^" : "**","color":"red"})
+    if game.right_burn > 0:
+        canvas.push({"type":"text","x":73,"y":game.right_y * 26 / 562.5,"text":phase % 8 < 4 ? "^^" : "**","color":"red"})
+    if game.left_freeze > 0:
+        canvas.push({"type":"text","x":5,"y":game.left_y * 26 / 562.5 - 1,"text":"*","color":"blue"})
+    if game.right_freeze > 0:
+        canvas.push({"type":"text","x":74,"y":game.right_y * 26 / 562.5 - 1,"text":"*","color":"blue"})
+    if game.left_vines > 0:
+        canvas.push({"type":"text","x":5,"y":game.left_y * 26 / 562.5 + 1,"text":"~","color":"green"})
+    if game.right_vines > 0:
+        canvas.push({"type":"text","x":74,"y":game.right_y * 26 / 562.5 + 1,"text":"~","color":"green"})
+    if game.impact_flash > 0:
+        canvas.push({"type":"text","x":game.impact_x * 79 / 1000 - 1,"y":game.impact_y * 26 / 562.5,"text":"*+*","color":"white"})
+    if game.collect_flash > 0:
+        canvas.push({"type":"text","x":game.collect_x * 79 / 1000 - 2,"y":game.collect_y * 26 / 562.5 - 1,"text":"* + *","color":"yellow"})
+    if game.goal_flash > 0:
+        canvas.push({"type":"line","x":game.serve_direction > 0 ? 78 : 1,"y":1,"x2":game.serve_direction > 0 ? 78 : 1,"y2":25,"glyph":phase % 8 < 4 ? "*" : "+","color":"yellow"})
+    canvas.push({"type":"text","x":game.ball_x * 79 / 1000,"y":game.ball_y * 26 / 562.5,"text":phase % 8 < 4 ? "O" : "@","color":game.boost_ticks > 0 ? "yellow" : "white"})
+    if game.freeze_charge > 0:
+        canvas.push({"type":"text","x":game.ball_x * 79 / 1000 + 1,"y":game.ball_y * 26 / 562.5 - 1,"text":"*","color":"blue"})
+    if game.spread_active > 0:
+        canvas.push({"type":"text","x":game.ball_x * 79 / 1000 + 1,"y":game.ball_y * 26 / 562.5 + 1,"text":"+","color":"magenta"})
+    for ball in game.balls:
+        if ball.active > 0:
+            canvas.push({"type":"text","x":ball.x * 79 / 1000,"y":ball.y * 26 / 562.5,"text":phase % 8 < 4 ? "o" : "O","color":game.boost_ticks > 0 ? "yellow" : "magenta"})
+            if game.freeze_charge > 0:
+                canvas.push({"type":"text","x":ball.x * 79 / 1000 + 1,"y":ball.y * 26 / 562.5 - 1,"text":"*","color":"blue"})
+    for power in game.pickups:
+        if power.kind > 0:
+            symbol = "+"
+            color = "green"
+            if power.kind == 2:
+                symbol = "Z"
+                color = "yellow"
+            if power.kind == 3:
+                symbol = "*"
+                color = "blue"
+            if power.kind == 4:
+                symbol = "-"
+                color = "magenta"
+            if power.kind == 5:
+                symbol = "^"
+                color = "red"
+            if power.kind == 6:
+                symbol = "~"
+                color = "green"
+            if power.kind == 7:
+                symbol = "Y"
+                color = "magenta"
+            canvas.push({"type":"text","x":power.x * 79 / 1000 - 1,"y":power.y * 26 / 562.5,"text":(phase % 12 < 6 ? "[" : "<") + symbol + (phase % 12 < 6 ? "]" : ">"),"color":color})
+    if game.result_mode == 1:
+        canvas.push({"type":"text","x":15,"y":4,"text":phase % 12 < 6 ? "* . *  FIREWORKS  * . *" : ". * .  FIREWORKS  . * .","color":"yellow"})
+        canvas.push({"type":"text","x":47,"y":5,"text":phase % 12 < 6 ? "*  .  *  .  *" : ".  *  .  *  .","color":"magenta"})
+    if game.result_mode == -1:
+        canvas.push({"type":"text","x":15 + phase % 2,"y":4 + phase % 3,"text":"/ / / / / / / / / / / / / / / / / / / / / / /","color":"blue"})
