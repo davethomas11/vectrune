@@ -1,0 +1,48 @@
+# Simplified neon court for browsers without WebGPU.
+@Canvas2D
+size = [1000, 562.5]
+draw:
+    {"type":"rect","x":500,"y":281.25,"width":1000,"height":562.5,"color":"#060b20"}
+    {"type":"rect","x":500,"y":281.25,"width":960,"height":512.5,"color":"#16475b","stroke":true,"line_width":2,"glow":12}
+    {"type":"line","x":500,"y":26,"x2":500,"y2":536,"color":"#26536d","line_width":2}
+    {"type":"circle","x":500,"y":281.25,"radius":85,"color":"#23485c","stroke":true,"line_width":2}
+    {"type":"circle","x":500,"y":281.25,"radius":150,"color":"#122c45","stroke":true,"line_width":1}
+    {"type":"line","x":"ball_x","y":"ball_y","x2":"trail_x1","y2":"trail_y1","color":"#48aaff","line_width":7,"glow":20}
+    {"type":"line","x":"trail_x1","y":"trail_y1","x2":"trail_x2","y2":"trail_y2","color":"#286aaa","line_width":4,"glow":12}
+    {"type":"rect","x":50,"y":"left_y","width":10,"height":"left_size","height_scale":2,"color":"#48dfff","glow":22,"when":"left_burn","not_equals":-1}
+    {"type":"rect","x":950,"y":"right_y","width":10,"height":"right_size","height_scale":2,"color":"#ff407c","glow":22,"when":"right_burn","not_equals":-1}
+    {"type":"rect","x":50,"y":"left_y","width":26,"height":"left_size","height_scale":2,"color":"#ff751c","stroke":true,"glow":20,"when":"left_burn"}
+    {"type":"rect","x":950,"y":"right_y","width":26,"height":"right_size","height_scale":2,"color":"#ff751c","stroke":true,"glow":20,"when":"right_burn"}
+    {"type":"rect","x":50,"y":"left_y","width":24,"height":"left_size","height_scale":2,"color":"#8affff","stroke":true,"glow":18,"when":"left_freeze"}
+    {"type":"rect","x":950,"y":"right_y","width":24,"height":"right_size","height_scale":2,"color":"#8affff","stroke":true,"glow":18,"when":"right_freeze"}
+    {"type":"rect","x":50,"y":"left_y","width":20,"height":"left_size","height_scale":2,"color":"#b3ff4c","stroke":true,"glow":12,"when":"left_vines"}
+    {"type":"rect","x":950,"y":"right_y","width":20,"height":"right_size","height_scale":2,"color":"#b3ff4c","stroke":true,"glow":12,"when":"right_vines"}
+    {"type":"text","x":50,"y":"left_y","text":"X","font_size":26,"color":"#85909a","when":"left_burn","equals":-1}
+    {"type":"text","x":950,"y":"right_y","text":"X","font_size":26,"color":"#99858c","when":"right_burn","equals":-1}
+    {"type":"circle","x":"ball_x","y":"ball_y","radius":8,"color":"#e6faff","glow":25}
+    {"type":"circle","x":"item.x","y":"item.y","radius":8,"color":"#c899ff","glow":18,"for_each":"balls","when":"item.active"}
+    {"type":"diamond","x":"item.x","y":"item.y","radius":34,"color":"#7aff80","stroke":true,"line_width":3,"glow":15,"rotation":1,"for_each":"pickups","when":"item.kind","equals":1}
+    {"type":"diamond","x":"item.x","y":"item.y","radius":34,"color":"#ffe050","stroke":true,"line_width":3,"glow":15,"rotation":1,"for_each":"pickups","when":"item.kind","equals":2}
+    {"type":"diamond","x":"item.x","y":"item.y","radius":34,"color":"#65cfff","stroke":true,"line_width":3,"glow":15,"rotation":1,"for_each":"pickups","when":"item.kind","equals":3}
+    {"type":"diamond","x":"item.x","y":"item.y","radius":34,"color":"#ff75ca","stroke":true,"line_width":3,"glow":15,"rotation":1,"for_each":"pickups","when":"item.kind","equals":4}
+    {"type":"diamond","x":"item.x","y":"item.y","radius":34,"color":"#ff613d","stroke":true,"line_width":3,"glow":15,"rotation":1,"for_each":"pickups","when":"item.kind","equals":5}
+    {"type":"diamond","x":"item.x","y":"item.y","radius":34,"color":"#b9ff37","stroke":true,"line_width":3,"glow":15,"rotation":1,"for_each":"pickups","when":"item.kind","equals":6}
+    {"type":"diamond","x":"item.x","y":"item.y","radius":34,"color":"#d78bff","stroke":true,"line_width":3,"glow":15,"rotation":1,"for_each":"pickups","when":"item.kind","equals":7}
+    {"type":"rect","x":"item.x","y":"item.y","width":26,"height":26,"color":"#ffffff","stroke":true,"line_width":2,"for_each":"pickups","when":"item.kind"}
+    {"type":"text","x":"item.x","y":"item.y","text":"+","font_size":19,"color":"#ffffff","for_each":"pickups","when":"item.kind","equals":1}
+    {"type":"text","x":"item.x","y":"item.y","text":"Z","font_size":19,"color":"#ffffff","for_each":"pickups","when":"item.kind","equals":2}
+    {"type":"text","x":"item.x","y":"item.y","text":"*","font_size":20,"color":"#ffffff","for_each":"pickups","when":"item.kind","equals":3}
+    {"type":"text","x":"item.x","y":"item.y","text":"><","font_size":16,"color":"#ffffff","for_each":"pickups","when":"item.kind","equals":4}
+    {"type":"text","x":"item.x","y":"item.y","text":"^","font_size":20,"color":"#ffffff","for_each":"pickups","when":"item.kind","equals":5}
+    {"type":"text","x":"item.x","y":"item.y","text":"~","font_size":20,"color":"#ffffff","for_each":"pickups","when":"item.kind","equals":6}
+    {"type":"text","x":"item.x","y":"item.y","text":"...","font_size":16,"color":"#ffffff","for_each":"pickups","when":"item.kind","equals":7}
+    {"type":"circle","x":"impact_x","y":"impact_y","radius":28,"color":"#bdeeff","stroke":true,"line_width":3,"glow":20,"when":"impact_flash"}
+    {"type":"rect","x":500,"y":281.25,"width":700,"height":300,"color":"#205b76","stroke":true,"line_width":3,"glow":18,"when":"title_mode"}
+    {"type":"circle","x":230,"y":120,"radius":42,"color":"#ffdf67","stroke":true,"line_width":4,"glow":25,"when":"result_mode","equals":1}
+    {"type":"circle","x":770,"y":125,"radius":55,"color":"#ff60c9","stroke":true,"line_width":4,"glow":25,"when":"result_mode","equals":1}
+    {"type":"line","x":230,"y":120,"x2":285,"y2":120,"color":"#ffdf67","line_width":4,"glow":16,"rotation":1.1,"when":"result_mode","equals":1}
+    {"type":"line","x":230,"y":120,"x2":230,"y2":175,"color":"#ffdf67","line_width":4,"glow":16,"rotation":1.1,"when":"result_mode","equals":1}
+    {"type":"line","x":770,"y":125,"x2":840,"y2":125,"color":"#ff60c9","line_width":4,"glow":16,"rotation":-0.8,"when":"result_mode","equals":1}
+    {"type":"line","x":770,"y":125,"x2":770,"y2":195,"color":"#ff60c9","line_width":4,"glow":16,"rotation":-0.8,"when":"result_mode","equals":1}
+    {"type":"rect","x":500,"y":281.25,"width":1000,"height":562.5,"color":"#07102baa","when":"result_mode","equals":-1}
+    {"type":"fps","x":894,"y":47,"font_size":14,"color":"#a9efff"}

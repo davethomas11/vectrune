@@ -13,7 +13,7 @@ use crate::apps::rune_web::{
 };
 use crate::rune_ast::RuneDocument;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum Type {
     Number,
     Bool,

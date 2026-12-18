@@ -1,0 +1,459 @@
+const canvas = document.querySelector('[data-guppie-canvas]');
+const fallbackCanvas = document.querySelector('[data-guppie-fallback-canvas]');
+const asciiCanvas = document.querySelector('[data-guppie-ascii-canvas]');
+const switchButton = document.querySelector('[data-guppie-switch]');
+const alternateButtons = [...document.querySelectorAll('[data-guppie-alternate]')];
+const overlay = document.querySelector('[data-guppie-ui]');
+const errorBox = document.querySelector('[data-guppie-error]');
+const status = document.querySelector('[data-guppie-status]');
+const controlHint = document.querySelector('[data-guppie-control-hint]');
+const fps = document.querySelector('[data-guppie-fps]');
+let worker;
+let dispose;
+let stopped = false;
+let latest = null;
+let dirty = false;
+let framePending = false;
+let musicPlaying = false;
+let renderer = 'gpu';
+let generation = 0;
+let fallbackFrame = 0;
+let asciiWorker;
+let asciiDeadline = 0;
+let currentControls = null;
+let gpuMount = Promise.resolve();
+
+function updateControlHint() {
+  const name = currentControls && latest ? stateValue(latest, currentControls.state) : null;
+  const hint = name !== null && Object.hasOwn(currentControls.cases, name) ? currentControls.cases[name].hint : null;
+  controlHint.textContent = hint || '';
+  controlHint.hidden = !hint;
+}
+
+function setRendererControls(controls) {
+  currentControls = controls;
+  worker.postMessage({ type: 'controls', controls });
+  updateControlHint();
+}
+
+function stopAscii() {
+  clearTimeout(asciiDeadline);
+  if (asciiWorker) asciiWorker.terminate();
+  asciiWorker = null;
+}
+
+function updateButtons() {
+  if (switchButton) switchButton.textContent = renderer === 'fallback' ? 'Use WebGPU' : 'Use Canvas 2D';
+  alternateButtons.forEach((button, index) => {
+    button.textContent = renderer === `ascii-${index}` ? 'Use WebGPU' : `Use ${GAME.alternates[index][0]}`;
+  });
+}
+
+const active = () => !document.hidden && document.hasFocus();
+
+function fail(error) {
+  if (stopped) return;
+  stopped = true;
+  generation++;
+  cancelAnimationFrame(fallbackFrame);
+  stopAscii();
+  if (worker) worker.terminate();
+  if (dispose) dispose();
+  if (globalThis.__RuneGuppieAudio) __RuneGuppieAudio.stopMusic();
+  canvas.hidden = true;
+  fallbackCanvas.hidden = true;
+  asciiCanvas.hidden = true;
+  fps.hidden = true;
+  controlHint.hidden = true;
+  overlay.hidden = true;
+  if (switchButton) switchButton.hidden = true;
+  alternateButtons.forEach(button => { button.hidden = true; });
+  errorBox.hidden = false;
+  status.textContent = String(error && (error.message || error) || 'Unknown error');
+}
+
+function decodeBase64(value) {
+  const raw = atob(value);
+  return Uint8Array.from(raw, char => char.charCodeAt(0));
+}
+
+function stateValue(state, path) {
+  let value = state;
+  for (const part of path.replace(/\[(\d+)\]/g, '.$1').split('.')) {
+    if (value == null || !(part in Object(value))) throw new Error(`Missing Guppie state ${path}`);
+    value = value[part];
+  }
+  return value;
+}
+
+function encodeWrites(state, bindings = GAME.bindings) {
+  const writes = [];
+  for (const binding of bindings) {
+    if (binding.collection) {
+      const spec = binding.collection;
+      const items = stateValue(state, spec.root);
+      if (!Array.isArray(items) || items.length > spec.capacity ||
+          (!spec.dynamic && items.length !== spec.fixed_len)) {
+        throw new Error(`Invalid Guppie GPU collection ${spec.root}`);
+      }
+      for (let index = 0; index < spec.capacity; index++) {
+        const values = spec.fields.map(field => index < items.length ? items[index][field] : 0);
+        writes.push([binding.buffer, binding.offset + index * spec.stride, values]);
+      }
+    } else {
+      writes.push([binding.buffer, binding.offset, binding.state.map(path => stateValue(state, path))]);
+    }
+  }
+  for (const [name, offset, values] of writes) {
+    if (!values.every(value => typeof value === 'number' && Number.isFinite(Math.fround(value)))) {
+      throw new Error(`Invalid Guppie GPU data for ${name} at ${offset}`);
+    }
+  }
+  return writes;
+}
+
+function updateUI(state, width, height) {
+  const scale = Math.min(width / GAME.width, height / GAME.height);
+  overlay.style.width = `${GAME.width}px`;
+  overlay.style.height = `${GAME.height}px`;
+  overlay.style.left = `${(width - GAME.width * scale) / 2}px`;
+  overlay.style.top = `${(height - GAME.height * scale) / 2}px`;
+  overlay.style.transform = `scale(${scale})`;
+  const display = Object.fromEntries(GAME.ui.map(([name, path]) => [name, String(stateValue(state, path))]));
+  for (const element of overlay.children) {
+    const value = display[element.dataset.binding];
+    element.hidden = value === '';
+    if (element.dataset.text === 'true') {
+      if (!/^[\x20-\x7e\n]*$/.test(value)) throw new Error('Guppie UI supports printable ASCII and newlines only');
+      element.textContent = value;
+    }
+  }
+}
+
+function color(values) {
+  const srgb = value => value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
+  return `rgba(${values.slice(0, 3).map(value => Math.round(srgb(value) * 255)).join(',')},${values[3]})`;
+}
+
+function buildUI() {
+  for (const [name, rect, tint] of GAME.panels) {
+    const node = document.createElement('div');
+    node.dataset.binding = name;
+    Object.assign(node.style, {
+      position: 'absolute', left: `${rect[0]}px`, top: `${rect[1]}px`,
+      width: `${rect[2]}px`, height: `${rect[3]}px`, background: color(tint),
+    });
+    overlay.append(node);
+  }
+  for (const [name, values] of GAME.styles) {
+    const node = document.createElement('div');
+    node.dataset.binding = name;
+    node.dataset.text = 'true';
+    Object.assign(node.style, {
+      position: 'absolute', left: `${values[0]}px`, top: `${values[1]}px`,
+      font: `${values[2] * 8}px/1.25 monospace`, letterSpacing: `${values[2] * 3.2}px`,
+      whiteSpace: 'pre', color: color(values.slice(3)),
+    });
+    overlay.append(node);
+  }
+}
+
+function audioEvents(events) {
+  for (const { operation, args } of events) {
+    switch (operation) {
+      case 'sound.play': __RuneGuppieAudio.playSound(args[0]); break;
+      case 'music.play':
+        musicPlaying = true;
+        __RuneGuppieAudio.playMusic(args[0]);
+        if (!active()) __RuneGuppieAudio.pauseMusic();
+        break;
+      case 'music.stop': musicPlaying = false; __RuneGuppieAudio.stopMusic(); break;
+      case 'music.pause': musicPlaying = false; __RuneGuppieAudio.pauseMusic(); break;
+      case 'music.resume':
+        musicPlaying = true;
+        if (active()) __RuneGuppieAudio.resumeMusic();
+        break;
+      default: throw new Error(`Unsupported Guppie audio event ${operation}`);
+    }
+  }
+}
+
+async function start() {
+  buildUI();
+  __RuneGuppieAudio.install(GAME.audio, true);
+  const url = URL.createObjectURL(new Blob([decodeBase64(WORKER)], { type: 'text/javascript' }));
+  worker = new Worker(url);
+  URL.revokeObjectURL(url);
+  worker.onerror = event => fail(new Error(event.message));
+  worker.onmessageerror = () => fail(new Error('Invalid Guppie worker message'));
+  worker.onmessage = ({ data }) => {
+    try {
+      if (data.type === 'error') throw new Error(data.message);
+      if (data.type === 'frame') framePending = false;
+      latest = data.state;
+      dirty = true;
+      audioEvents(data.audio);
+      updateControlHint();
+    } catch (error) { fail(error); }
+  };
+  worker.postMessage({ type: 'boot', ...GAME.worker });
+  const keys = new Set([...Object.keys(GAME.worker.keys), ...Object.keys(GAME.worker.commands)]);
+  for (const [, alternate] of GAME.alternates) {
+    for (const profile of Object.values(alternate.controls?.cases || {})) {
+      for (const key of [...Object.keys(profile.keys), ...Object.keys(profile.commands)]) keys.add(key);
+    }
+  }
+  const unlockAudio = () => {
+    __RuneGuppieAudio.unlockAudio();
+    if (!musicPlaying || !active()) __RuneGuppieAudio.pauseMusic();
+  };
+  window.addEventListener('keydown', event => {
+    if (stopped) return;
+    if (event.target instanceof Element && event.target.closest('[data-guppie-controls]')) return;
+    if (keys.has(event.code)) {
+      event.preventDefault();
+      unlockAudio();
+      worker.postMessage({ type: 'down', code: event.code, repeat: event.repeat });
+    }
+  });
+  window.addEventListener('keyup', event => {
+    if (keys.has(event.code) && !stopped) worker.postMessage({ type: 'up', code: event.code });
+  });
+  window.addEventListener('pointerdown', () => { if (!stopped) unlockAudio(); });
+  const suspend = () => {
+    if (!stopped) {
+      worker.postMessage({ type: 'suspend' });
+      __RuneGuppieAudio.pauseMusic();
+    }
+  };
+  window.addEventListener('blur', suspend);
+  window.addEventListener('focus', () => { if (!stopped && active() && musicPlaying) __RuneGuppieAudio.resumeMusic(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) suspend();
+    else if (!stopped && active() && musicPlaying) __RuneGuppieAudio.resumeMusic();
+  });
+  function advance(now) {
+      if (active() && !framePending) {
+        framePending = true;
+        worker.postMessage({ type: 'frame', now });
+      }
+  }
+  function gpuError(error, id) {
+    if (stopped || id !== generation) return;
+    if (dispose) { dispose(); dispose = null; }
+    canvas.hidden = true;
+    fps.hidden = true;
+    overlay.hidden = true;
+    errorBox.hidden = false;
+    status.textContent = String(error && (error.message || error) || 'Unknown GPU error');
+    updateButtons();
+  }
+  async function mountGpu(index = null) {
+    const config = index === null ? null : GAME.alternates[index][1];
+    renderer = index === null ? 'gpu' : `ascii-${index}`;
+    setRendererControls(config?.controls || null);
+    const id = ++generation;
+    cancelAnimationFrame(fallbackFrame);
+    stopAscii();
+    if (dispose) { dispose(); dispose = null; }
+    fallbackCanvas.hidden = true;
+    asciiCanvas.hidden = true;
+    canvas.hidden = false;
+    fps.hidden = !config;
+    fps.textContent = 'FPS ---';
+    delete canvas.dataset.renderer;
+    overlay.hidden = false;
+    errorBox.hidden = true;
+    updateButtons();
+    const previousMount = gpuMount;
+    let releaseMount;
+    gpuMount = new Promise(resolve => { releaseMount = resolve; });
+    try {
+      await previousMount;
+      if (id !== generation || stopped) return;
+      if (!navigator.gpu) throw new Error('Guppie requires WebGPU and a secure context');
+      const module = await import(config ? `data:text/javascript;base64,${config.module}` : MODULE);
+      if (id !== generation || stopped) return;
+      let written = false;
+      const unmount = await module.mount(canvas, {
+        continuous: true,
+        onError: error => gpuError(error, id),
+        isActive: active,
+        beforeFrame({ device, storage, now, delta }) {
+          if (stopped || id !== generation) return;
+          advance(now);
+          if (!latest) return;
+          if (dirty || !written) {
+            const writes = encodeWrites(latest, config?.bindings || GAME.bindings);
+            for (const [name, offset, values] of writes) {
+              const bufferIndex = (config?.buffers || GAME.buffers).indexOf(name);
+              if (bufferIndex < 0) throw new Error(`Unknown Guppie buffer ${name}`);
+              device.queue.writeBuffer(storage[bufferIndex], offset, new Float32Array(values));
+            }
+            dirty = false;
+            written = true;
+          }
+          const bounds = canvas.getBoundingClientRect();
+          updateUI(latest, bounds.width, bounds.height);
+          if (config) fps.textContent = `FPS ${!delta ? '---' : delta >= 0.1 ? '<=10' : Math.min(999, Math.round(1 / delta))}`;
+          canvas.dataset.renderer = index === null ? 'gpu' : GAME.alternates[index][0];
+        },
+      });
+      if (stopped || id !== generation) unmount(); else dispose = unmount;
+    } catch (error) {
+      gpuError(error, id);
+    } finally {
+      releaseMount();
+    }
+  }
+  function mountFallback() {
+    generation++;
+    renderer = 'fallback';
+    setRendererControls(null);
+    stopAscii();
+    cancelAnimationFrame(fallbackFrame);
+    if (dispose) { dispose(); dispose = null; }
+    canvas.hidden = true;
+    fps.hidden = true;
+    asciiCanvas.hidden = true;
+    fallbackCanvas.hidden = false;
+    overlay.hidden = false;
+    errorBox.hidden = true;
+    updateButtons();
+    const context = fallbackCanvas.getContext('2d');
+    if (!context) throw new Error('Canvas 2D is unavailable');
+    let last = 0;
+    const draw = now => {
+      if (stopped || renderer !== 'fallback') return;
+      fallbackFrame = requestAnimationFrame(draw);
+      if (!active()) { last = 0; return; }
+      try {
+        advance(now);
+        if (latest) {
+          const delta = last ? Math.min((now - last) / 1000, 0.1) : 0;
+          last = now;
+          renderCanvas2D(context, fallbackCanvas, GAME.fallback, latest, now / 1000, delta);
+          const bounds = fallbackCanvas.getBoundingClientRect();
+          updateUI(latest, bounds.width, bounds.height);
+        }
+      } catch (error) {
+        fail(error);
+      }
+    };
+    fallbackFrame = requestAnimationFrame(draw);
+  }
+  function mountAscii(index) {
+    generation++;
+    renderer = `ascii-${index}`;
+    setRendererControls(GAME.alternates[index][1].controls || null);
+    stopAscii();
+    cancelAnimationFrame(fallbackFrame);
+    if (dispose) { dispose(); dispose = null; }
+    canvas.hidden = true;
+    fps.hidden = true;
+    fallbackCanvas.hidden = true;
+    asciiCanvas.hidden = false;
+    overlay.hidden = false;
+    errorBox.hidden = true;
+    updateButtons();
+    const config = GAME.alternates[index][1];
+    delete asciiCanvas.dataset.tick;
+    let draw;
+    let source;
+    if (config.kind === 'ascii') {
+      asciiCanvas.style.imageRendering = '';
+      draw = __RuneAsciiBrowser.renderer(config, asciiCanvas);
+      source = `${config.program}
+self.onmessage = ({ data }) => {
+  try {
+    __RuneWeb.invoke('paint', [data.state]);
+    const result = JSON.parse(__RuneWeb.snapshot());
+    self.postMessage({ drawings: result.state[${JSON.stringify(config.canvas)}], ticks: data.ticks });
+  } catch (error) {
+    self.postMessage({ error: String(error && (error.stack || error.message) || error) });
+  }
+};`;
+    } else {
+      asciiCanvas.width = config.width;
+      asciiCanvas.height = config.height;
+      asciiCanvas.style.imageRendering = 'pixelated';
+      const context = asciiCanvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Alternate renderer requires Canvas 2D');
+      draw = data => {
+        context.putImageData(new ImageData(new Uint8ClampedArray(data.pixels), config.width, config.height), 0, 0);
+        asciiCanvas.dataset.tick = String(data.ticks);
+      };
+      source = `${config.program}
+self.onmessage = ({ data }) => {
+  try {
+    const game = ${config.kind === 'pixel' ? '__RunePixel' : '__RunePixel3D'};
+    game.invoke('paint', [data.state]);
+    game.ticks = data.ticks;
+    const pixels = game.frame().buffer.slice(0);
+    self.postMessage({ pixels, ticks: data.ticks }, [pixels]);
+  } catch (error) {
+    self.postMessage({ error: String(error && (error.stack || error.message) || error) });
+  }
+};`;
+    }
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    try { asciiWorker = new Worker(url); } finally { URL.revokeObjectURL(url); }
+    const current = asciiWorker;
+    let pending = false;
+    let last = 0;
+    let ticks = 0;
+    current.onerror = event => { if (asciiWorker === current) fail(new Error(event.message)); };
+    current.onmessageerror = () => { if (asciiWorker === current) fail(new Error('Invalid alternate renderer message')); };
+    current.onmessage = ({ data }) => {
+      if (asciiWorker !== current) return;
+      clearTimeout(asciiDeadline);
+      pending = false;
+      try {
+        if (data.error) throw new Error(data.error);
+        draw(data);
+      } catch (error) { fail(error); }
+    };
+    const frame = now => {
+      if (stopped || asciiWorker !== current) return;
+      fallbackFrame = requestAnimationFrame(frame);
+      if (!active()) { last = 0; return; }
+      try {
+        advance(now);
+        if (!latest) return;
+        if (!pending && (!last || now - last >= 1000 / config.fps)) {
+          last = now;
+          pending = true;
+          current.postMessage({ state: latest, ticks: ticks++ });
+          asciiDeadline = setTimeout(() => {
+            if (asciiWorker === current) fail(new Error('Alternate renderer timed out'));
+          }, 2000);
+        }
+        const bounds = asciiCanvas.getBoundingClientRect();
+        updateUI(latest, bounds.width, bounds.height);
+      } catch (error) { fail(error); }
+    };
+    fallbackFrame = requestAnimationFrame(frame);
+  }
+  if (switchButton) switchButton.addEventListener('click', () => {
+    if (stopped) return;
+    worker.postMessage({ type: 'suspend' });
+    try {
+      if (renderer !== 'fallback') mountFallback();
+      else { dirty = true; mountGpu(); }
+    } catch (error) { fail(error); }
+    switchButton.blur();
+  });
+  alternateButtons.forEach((button, index) => button.addEventListener('click', () => {
+    if (stopped) return;
+    worker.postMessage({ type: 'suspend' });
+    try {
+      if (renderer === `ascii-${index}`) { dirty = true; mountGpu(); }
+      else if (GAME.alternates[index][1].kind === 'guppie-render') mountGpu(index);
+      else mountAscii(index);
+    } catch (error) { fail(error); }
+    button.blur();
+  }));
+  await mountGpu();
+}
+
+start().catch(fail);

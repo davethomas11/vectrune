@@ -50,6 +50,8 @@ commands:
 # The source is resolved relative to this declaration.
 @Render/neon_court
 source = "./pong-metal.rune"
+web_fallback = "./pong-canvas2d.rune"
+alternate_render = {"ascii": "./pong-ascii.rune", "gpu3d": "./pong-gpu3d.rune", "pixel": "./pong-pixel.rune", "pixel3d": "./pong-pixel3d.rune"}
 bindings:
     court[0].positions = [left_y, right_y, ball_x, ball_y]
     court[0].trail_a = [trail_x1, trail_y1, trail_x2, trail_y2]

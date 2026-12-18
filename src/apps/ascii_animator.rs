@@ -363,6 +363,41 @@ pub fn compile(doc: &RuneDocument) -> Result<Animation> {
     compile_with_runtime(doc, LOGIC_RUNTIME)
 }
 
+/// Compile an ASCII scene for a host that supplies game state to paint(state).
+pub fn compile_alternate(doc: &RuneDocument) -> Result<serde_json::Value> {
+    let animation = compile(doc)?;
+    ensure!(animation.scenes.is_empty() && animation.command.is_none()
+        && animation.tones.is_empty() && animation.music.is_empty(),
+        "ASCII alternate render does not support 3D, commands, or audio");
+    ensure!(animation.keys.is_empty(), "ASCII alternate render must not declare keys");
+    let app = doc.get_section("App").context("ASCII Animator needs @App")?;
+    let scene = text(app, "scene")?;
+    let section = doc.sections.iter().find(|s| s.path == ["AsciiAnimator", scene]).context("missing ASCII scene")?;
+    let name = text(section, "logic")?;
+    let mut definitions = HashMap::new();
+    for item in doc.sections.iter().filter(|s| s.path.len() == 2 && s.path[0] == "Logic") {
+        definitions.insert(item.path[1].clone(), parse_logic_section(item).map_err(|e| anyhow!(e.to_string()))?);
+    }
+    attach_action_sections(doc, &mut definitions).map_err(|e| anyhow!(e.to_string()))?;
+    let logic = definitions.get_mut(name).context("missing ASCII logic")?;
+    let paint = logic.actions.get("paint").context("ASCII alternate render requires action paint(state)")?;
+    ensure!(paint.params.len() == 1, "ASCII alternate render paint must take one state argument");
+    logic.aot_disabled = true;
+    let program = JsCodegen::new(
+        ViewNode::Text(String::new()), logic.clone(), "{}".into(), None, HashMap::new(),
+        None, None, None, HashMap::new(), HashMap::new(),
+    ).generate_logic_test();
+    let sprites: serde_json::Map<_, _> = animation.sprites.iter().map(|(name, sprite)| {
+        (name.clone(), serde_json::json!({
+            "frames": sprite.frames, "fps": sprite.fps, "masks": sprite.masks, "delays": sprite.delays,
+        }))
+    }).collect();
+    Ok(serde_json::json!({
+        "width": animation.width, "height": animation.height, "fps": animation.fps,
+        "sprites": sprites, "canvas": animation.canvas, "program": program,
+    }))
+}
+
 fn compile_with_runtime(doc: &RuneDocument, runtime: &str) -> Result<Animation> {
     let app = doc
         .get_section("App")

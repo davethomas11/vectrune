@@ -74,6 +74,11 @@ explicit error.
 
 ```sh
 vectrune examples/games/guppie/pong/pong.rune
+# Browser preview or self-contained 2D HTML:
+vectrune examples/games/guppie/pong/pong.rune -o web
+vectrune examples/games/guppie/pong/pong.rune -o web --show-web-fallback --show-alternate-renders
+vectrune examples/games/guppie/pong/pong.rune -o html > pong.html
+vectrune examples/games/guppie/pong/pong.rune -o html --show-web-fallback > pong-with-fallback.html
 # Preview a 3D model scene:
 vectrune examples/games/guppie/model_gallery/gallery.rune
 # Preview dynamic model collections:
@@ -83,6 +88,17 @@ vectrune build examples/games/guppie/pong/pong.rune -o pong
 # Equivalent: vectrune guppie build examples/games/guppie/pong/pong.rune -o pong
 ./pong
 ```
+
+Browser output defaults to WebGPU in a secure context. Both web preview and
+HTML export require `--show-web-fallback` to expose the declared Canvas 2D
+fallback, or `--show-alternate-renders` to expose named alternate renderers.
+Alternates may supply state-dependent keyboard overrides; the Pixel 3D Pong
+view maps Left/Right to paddle movement while playing.
+The GPU 3D alternate also requires WebGPU; ASCII and Pixel alternatives can
+be selected manually if it is unavailable.
+It supports 2D scenes only; `--watch`
+and native runtime/target options are not supported. Audio starts after a user
+gesture. See [GPU graphics](vectormetal-graphics.md#guppie-experimental).
 
 The direct command runs the experimental 2D and 3D Guppie profiles in process using
 interpreted logic and the native GPU/audio host; it does not invoke Cargo or

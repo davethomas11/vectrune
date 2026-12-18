@@ -14,6 +14,12 @@ pub struct Scene {
     pub commands: BTreeMap<String, String>,
 }
 
+pub fn supported_key(code: &str) -> bool {
+    matches!(code, "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Space" | "Enter" | "Tab" | "Backspace")
+        || code.strip_prefix("Key").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
+        || code.strip_prefix("Digit").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_digit())
+}
+
 pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Result<Scene> {
     for (name, params) in [
         ("initialize", Vec::<String>::new()),
@@ -99,23 +105,7 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
             "Escape is reserved for the presentation host"
         );
         // winit's physical KeyCode Debug names follow the web codes for these keys.
-        let valid = matches!(
-            code.as_str(),
-            "ArrowUp"
-                | "ArrowDown"
-                | "ArrowLeft"
-                | "ArrowRight"
-                | "Space"
-                | "Enter"
-                | "Tab"
-                | "Backspace"
-        ) || code
-            .strip_prefix("Key")
-            .is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
-            || code
-                .strip_prefix("Digit")
-                .is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_digit());
-        if !valid {
+        if !supported_key(code) {
             bail!("unsupported native physical key {code}");
         }
     }

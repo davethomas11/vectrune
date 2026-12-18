@@ -1,0 +1,333 @@
+@App
+type = vectormetal
+
+@Window
+title = Guppie Pong 3D
+width = 1280
+height = 720
+
+@Buffer/court
+count = 1
+fields:
+    positions = vec4f
+    effects = vec4f
+    hazards = vec4f
+    status = vec4f
+    impact = vec4f
+    trail = vec4f
+    trail_collect = vec4f
+    goal = f32
+    goal_side = f32
+
+@Buffer/balls
+count = 23
+fields:
+    position = vec4f
+
+@Buffer/pickups
+count = 3
+fields:
+    position = vec4f
+
+@Shader/Arena
+code:
+    struct Vertex {
+        @builtin(position) position: vec4f,
+        @location(0) uv: vec2f,
+    }
+    @vertex fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
+        let points = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+        var result: Vertex;
+        result.position = vec4f(points[index], 0.0, 1.0);
+        result.uv = points[index];
+        return result;
+    }
+    fn sphere(ro: vec3f, rd: vec3f, center: vec3f, radius: f32) -> f32 {
+        let oc = ro - center;
+        let b = dot(oc, rd);
+        let h = b * b - dot(oc, oc) + radius * radius;
+        if h < 0.0 { return 10000.0; }
+        let t = -b - sqrt(h);
+        return select(10000.0, t, t > 0.0);
+    }
+    fn box_hit(ro: vec3f, rd: vec3f, center: vec3f, size: vec3f) -> vec2f {
+        let inv = 1.0 / rd;
+        let a = (center - size - ro) * inv;
+        let b = (center + size - ro) * inv;
+        let lo = min(a, b);
+        let hi = max(a, b);
+        let near = max(max(lo.x, lo.y), lo.z);
+        let far = min(min(hi.x, hi.y), hi.z);
+        if far < max(near, 0.0) { return vec2f(10000.0); }
+        let axis = select(select(2.0, 1.0, lo.y > lo.z), 0.0, lo.x > lo.y && lo.x > lo.z);
+        return vec2f(near, axis);
+    }
+    fn color_for(kind: f32) -> vec3f {
+        if kind < 1.5 { return vec3f(0.25, 1.0, 0.5); }
+        if kind < 2.5 { return vec3f(1.0, 0.72, 0.08); }
+        if kind < 3.5 { return vec3f(0.20, 0.8, 1.0); }
+        if kind < 4.5 { return vec3f(1.0, 0.2, 0.65); }
+        if kind < 5.5 { return vec3f(1.0, 0.15, 0.025); }
+        if kind < 6.5 { return vec3f(0.55, 1.0, 0.05); }
+        return vec3f(0.65, 0.25, 1.0);
+    }
+    fn glow(d: f32, radius: f32) -> f32 {
+        return exp(-max(d, 0.0) / radius);
+    }
+    fn hash(p: vec2f) -> f32 {
+        return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+    }
+    fn noise(p: vec2f) -> f32 {
+        let cell = floor(p);
+        let f = fract(p);
+        let s = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(cell), hash(cell + vec2f(1.0, 0.0)), s.x),
+                   mix(hash(cell + vec2f(0.0, 1.0)), hash(cell + vec2f(1.0, 1.0)), s.x), s.y);
+    }
+    fn nebula(uv: vec2f, time: f32) -> vec3f {
+        let flow = uv * 2.0 + vec2f(time * 0.85, -time * 0.32);
+        let warp = vec2f(noise(flow * 0.6), noise(flow * 0.6 + vec2f(9.2, 4.7))) - 0.5;
+        let clouds = noise(flow + warp * 1.3) * 0.6 + noise(flow * 2.1 - warp) * 0.3
+            + noise(flow * 4.2) * 0.1;
+        let ribbons = pow(clamp(1.0 - abs(clouds - 0.53) * 3.2, 0.0, 1.0), 3.0);
+        let tint = mix(vec3f(0.02, 0.22, 0.48), vec3f(0.45, 0.035, 0.32), noise(flow * 0.5 + vec2f(5.0)));
+        let star_uv = uv * vec2f(27.0, 18.0) + vec2f(time * 7.0, -time * 2.0);
+        let star_id = floor(star_uv);
+        let star_p = fract(star_uv) - 0.5;
+        let stars = select(0.0, 1.0, hash(star_id) > 0.975)
+            * glow(length(star_p * vec2f(0.35, 2.0)), 0.09);
+        return vec3f(0.006, 0.009, 0.035) + tint * (clouds * clouds * 0.75 + ribbons * 0.45)
+            + vec3f(0.4, 0.75, 1.0) * stars * 1.5;
+    }
+    fn court_pos(p: vec2f) -> vec2f {
+        return vec2f(p.x - 500.0, 281.25 - p.y) / 100.0;
+    }
+    fn segment(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+        let ab = b - a;
+        return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
+    }
+    fn icon(p: vec2f, kind: f32) -> f32 {
+        var d = 10.0;
+        if kind < 1.5 {
+            d = min(segment(p, vec2f(-0.15, 0.0), vec2f(0.15, 0.0)), segment(p, vec2f(0.0, -0.15), vec2f(0.0, 0.15)));
+        } else if kind < 2.5 {
+            d = min(segment(p, vec2f(0.07, 0.16), vec2f(-0.06, 0.0)), segment(p, vec2f(-0.06, 0.0), vec2f(0.05, 0.0)));
+            d = min(d, segment(p, vec2f(0.05, 0.0), vec2f(-0.07, -0.16)));
+        } else if kind < 3.5 {
+            d = min(segment(p, vec2f(-0.16, 0.0), vec2f(0.16, 0.0)), segment(p, vec2f(-0.08, -0.14), vec2f(0.08, 0.14)));
+            d = min(d, segment(p, vec2f(-0.08, 0.14), vec2f(0.08, -0.14)));
+        } else if kind < 4.5 {
+            d = min(segment(p, vec2f(-0.16, 0.0), vec2f(-0.04, 0.0)), segment(p, vec2f(0.04, 0.0), vec2f(0.16, 0.0)));
+            d = min(d, segment(p, vec2f(-0.08, -0.07), vec2f(-0.02, 0.0)));
+            d = min(d, segment(p, vec2f(0.08, 0.07), vec2f(0.02, 0.0)));
+        } else if kind < 5.5 {
+            d = min(segment(p, vec2f(-0.12, -0.1), vec2f(0.0, 0.16)), segment(p, vec2f(0.0, 0.16), vec2f(0.12, -0.1)));
+            d = min(d, segment(p, vec2f(-0.12, -0.1), vec2f(0.12, -0.1)));
+        } else if kind < 6.5 {
+            d = min(segment(p, vec2f(-0.08, -0.15), vec2f(0.08, 0.15)), segment(p, vec2f(0.0, 0.0), vec2f(-0.13, 0.07)));
+            d = min(d, segment(p, vec2f(0.02, 0.03), vec2f(0.14, -0.03)));
+        } else {
+            d = min(segment(p, vec2f(-0.12, -0.1), vec2f(0.0, 0.0)), segment(p, vec2f(-0.12, 0.1), vec2f(0.0, 0.0)));
+            d = min(d, segment(p, vec2f(0.0, 0.0), vec2f(0.14, 0.0)));
+        }
+        return d;
+    }
+    @fragment fn fs_main(vertex: Vertex) -> @location(0) vec4f {
+        let uv = vertex.uv * vec2f(frame.resolution.x / frame.resolution.y, 1.0);
+        let time = frame.time;
+        let ro = vec3f(0.0, -8.7, 8.6);
+        let forward = normalize(vec3f(0.0, 0.86, -0.75));
+        let right = vec3f(1.0, 0.0, 0.0);
+        let up = normalize(cross(right, forward));
+        let rd = normalize(forward + uv.x * right * 0.43 + uv.y * up * 0.43);
+        let tplane = -ro.z / rd.z;
+        let p = ro + rd * tplane;
+        let field = abs(p.xy);
+        let on_court = select(0.0, 1.0, tplane > 0.0 && field.x < 5.0 && field.y < 2.8125);
+        var color = nebula(uv, time);
+        let horizon = glow(abs(rd.z + 0.02), 0.06);
+        color += horizon * vec3f(0.09, 0.025, 0.16);
+        var depth = 10000.0;
+        if tplane > 0.0 {
+            depth = tplane;
+            let grid = abs(fract(p.xy * 2.0 + 0.5) - 0.5);
+            let lines = glow(min(grid.x, grid.y), 0.027);
+            let border = min(abs(field.x - 4.9), abs(field.y - 2.72));
+            let center = glow(abs(p.x), 0.025) * select(0.0, 1.0, fract(p.y * 1.8 + 0.5) < 0.55);
+            let circle = glow(abs(length(p.xy) - 0.9), 0.035);
+            let sweep = glow(abs(fract(p.y * 0.25 - time * 0.1) - 0.5), 0.04);
+            let floor = vec3f(0.022, 0.055, 0.10) + vec3f(0.05, 0.22, 0.30) * lines * 0.45
+                + vec3f(0.08, 0.6, 0.85) * (glow(border, 0.035) + 0.28 * glow(border, 0.16))
+                + vec3f(0.01, 0.08, 0.11) * sweep
+                + vec3f(0.05, 0.32, 0.46) * (center + circle);
+            color = mix(color, floor, on_court);
+            let ball_pos = court_pos(court[0].positions.zw);
+            color += on_court * vec3f(0.16, 0.45, 0.8) * glow(length(p.xy - ball_pos), 0.35);
+            let trail1 = court_pos(court[0].trail.xy);
+            let trail2 = court_pos(court[0].trail.zw);
+            let trail3 = court_pos(court[0].trail_collect.xy);
+            let trail_glow = glow(segment(p.xy, ball_pos, trail1 + vec2f(0.0001, 0.0)), 0.13)
+                + glow(segment(p.xy, trail1, trail2 + vec2f(0.0001, 0.0)), 0.1) * 0.65
+                + glow(segment(p.xy, trail2, trail3 + vec2f(0.0001, 0.0)), 0.08) * 0.35;
+            let trail_tint = select(vec3f(0.05, 0.55, 1.0), vec3f(1.0, 0.25, 0.02), court[0].effects.z > 0.0);
+            color += on_court * trail_tint * trail_glow * 0.6;
+            let impact_pos = court_pos(court[0].impact.xy);
+            let impact_delta = p.xy - impact_pos;
+            let shock = abs(length(impact_delta) - (1.0 - court[0].impact.z) * 0.65);
+            let sparks = pow(abs(cos(atan2(impact_delta.y, impact_delta.x) * 8.0)), 12.0);
+            color += on_court * vec3f(0.2, 0.8, 1.0) * court[0].impact.z
+                * (glow(shock, 0.06) * (1.8 + sparks * 2.0) + glow(length(impact_delta), 0.3) * 2.0);
+            let collect_pos = court_pos(court[0].trail_collect.zw);
+            let collect_delta = p.xy - collect_pos;
+            let collect_radius = (1.0 - court[0].impact.w) * 1.2;
+            let collect_ring = glow(abs(length(collect_delta) - collect_radius), 0.08);
+            let collect_rays = pow(abs(cos(atan2(collect_delta.y, collect_delta.x) * 6.0 + time * 8.0)), 10.0);
+            color += on_court * vec3f(1.0, 0.45, 0.12) * collect_ring * (0.7 + collect_rays * 2.0) * court[0].impact.w * 2.0;
+            let goal_side = select(-1.0, 1.0, court[0].goal_side > 0.0);
+            let goal_wave = 0.55 + 0.45 * sin(time * 22.0 - p.y * 3.0);
+            let goal_edge = glow(abs(p.x - goal_side * 4.9), 0.2) * select(0.0, 1.0, abs(p.y) < 2.9);
+            color += vec3f(0.5, 0.85, 1.0) * goal_edge * goal_wave * court[0].goal * 2.5;
+            for (var side = 0u; side < 2u; side += 1u) {
+                let left = side == 0u;
+                let y = select(court[0].positions.y, court[0].positions.x, left);
+                let size = select(court[0].effects.y, court[0].effects.x, left);
+                let paddle = vec2f(select(4.5, -4.5, left), (281.25 - y) / 100.0);
+                let distance = length((p.xy - paddle) / vec2f(0.35, size / 100.0 + 0.25));
+                let tint = select(vec3f(1.0, 0.03, 0.3), vec3f(0.02, 0.65, 1.0), left);
+                let intact = select(1.0, 0.0, select(court[0].hazards.y, court[0].hazards.x, left) < 0.0);
+                color += on_court * tint * glow(distance, 0.55) * 0.65 * intact;
+            }
+            for (var i = 0u; i < 3u; i += 1u) {
+                let pickup = pickups[i].position;
+                if pickup.z > 0.0 {
+                    let delta = p.xy - court_pos(pickup.xy);
+                    let ring = abs(length(delta) - (0.32 + 0.05 * sin(time * 4.0)));
+                    let pulse = 0.75 + 0.25 * sin(time * 7.0 + f32(i));
+                    color += on_court * color_for(pickup.z) * (glow(ring, 0.07) * 1.3 + glow(length(delta), 0.5) * 0.7) * pulse;
+                }
+            }
+            for (var i = 0u; i < 4u; i += 1u) {
+                let x = select(-5.3, 5.3, (i % 2u) == 1u);
+                let y = select(-3.1, 3.1, i >= 2u);
+                let tower = box_hit(ro, rd, vec3f(x, y, 0.7), vec3f(0.13, 0.13, 0.7));
+                if tower.x < depth {
+                    depth = tower.x;
+                    let z = (ro + rd * depth).z;
+                    let stripe = select(0.2, 1.0, fract(z * 3.0 - time * 0.4) < 0.27);
+                    let scored_here = select(0.0, 1.0, x * court[0].goal_side > 0.0);
+                    let flash = court[0].goal * scored_here * (0.55 + 0.45 * sin(time * 22.0 - z * 5.0));
+                    color = select(vec3f(0.05, 0.7, 1.0), vec3f(1.0, 0.08, 0.5), x > 0.0) * stripe
+                        + vec3f(1.4, 2.0, 2.6) * flash;
+                }
+            }
+        }
+        for (var side = 0u; side < 2u; side += 1u) {
+            let left = side == 0u;
+            let y = select(court[0].positions.y, court[0].positions.x, left);
+            let size = select(court[0].effects.y, court[0].effects.x, left);
+            let burn = select(court[0].hazards.y, court[0].hazards.x, left);
+            let frozen = select(court[0].status.y, court[0].status.x, left);
+            let vines = select(court[0].hazards.w, court[0].hazards.z, left);
+            let center = vec3f(select(4.5, -4.5, left), (281.25 - y) / 100.0, 0.25);
+            let hit = box_hit(ro, rd, center, vec3f(0.11, size / 100.0, 0.25));
+            if hit.x < depth && burn > -0.5 {
+                depth = hit.x;
+                let point = ro + rd * depth - center;
+                var tint = select(vec3f(1.0, 0.08, 0.42), vec3f(0.04, 0.8, 1.0), left);
+                if burn > 0.0 { tint = vec3f(1.0, 0.19 + 0.12 * sin(time * 12.0), 0.02); }
+                if frozen > 0.0 { tint += vec3f(0.25, 0.65, 0.9); }
+                if vines > 0.0 { tint += vec3f(0.25, 0.65, 0.03) * (0.5 + 0.5 * sin(point.y * 30.0 + time * 5.0)); }
+                let edge = glow(abs(abs(point.y) - size / 100.0), 0.055);
+                let stripe = pow(max(0.0, cos(point.y * 18.0 - time * 7.0)), 18.0);
+                let core = glow(abs(point.y), 0.15) * (0.6 + 0.4 * sin(time * 6.0));
+                let metal = select(0.4, 0.75, hit.y == 2.0);
+                color = tint * (metal + stripe * 0.6 + core * 0.8) + vec3f(0.45, 0.8, 1.0) * edge * 1.2;
+            }
+        }
+        for (var i = 0u; i < 24u; i += 1u) {
+            var ball = vec4f(court[0].positions.zw, 1.0, 1.0);
+            if i > 0u { ball = balls[i - 1u].position; }
+            if ball.z > 0.0 {
+                let center = vec3f(court_pos(ball.xy), 0.23);
+                let hit = sphere(ro, rd, center, 0.15);
+                if hit < depth {
+                    depth = hit;
+                    let normal = normalize(ro + rd * hit - center);
+                    var tint = vec3f(0.25, 0.8, 1.0);
+                    if court[0].effects.z > 0.0 { tint = vec3f(1.0, 0.48, 0.07); }
+                    if court[0].effects.w > 0.0 { tint += vec3f(0.1, 0.45, 0.8); }
+                    if court[0].status.z > 0.0 { tint += vec3f(0.4, 0.1, 0.7); }
+                    let light = max(dot(normal, normalize(vec3f(-0.4, -0.6, 1.0))), 0.0);
+                    let bands = pow(abs(sin(normal.y * 10.0 + normal.x * 5.0 - time * 9.0)), 18.0);
+                    let rim = pow(1.0 - abs(dot(normal, rd)), 2.0);
+                    color = tint * (0.5 + light + bands * 1.3 + rim) + vec3f(1.0) * pow(light, 16.0);
+                }
+            }
+        }
+        for (var i = 0u; i < 3u; i += 1u) {
+            let item = pickups[i].position;
+            if item.z > 0.0 {
+                let center = vec3f(court_pos(item.xy), 0.65 + 0.1 * sin(time * 3.0 + f32(i)));
+                let halo_t = (center.z + 0.03 - ro.z) / rd.z;
+                let halo = (ro + rd * halo_t).xy - center.xy;
+                let angle = item.w * 0.035;
+                let rotated = vec2f(halo.x * cos(angle) - halo.y * sin(angle), halo.x * sin(angle) + halo.y * cos(angle));
+                let frame_edge = abs(max(abs(rotated.x), abs(rotated.y)) - 0.38);
+                if halo_t > 0.0 && halo_t < depth && frame_edge < 0.035 {
+                    depth = halo_t;
+                    color = color_for(item.z) * (2.0 + 0.6 * sin(time * 8.0)) + vec3f(0.6);
+                }
+                let hit = sphere(ro, rd, center, 0.27);
+                if hit < depth {
+                    depth = hit;
+                    let normal = normalize(ro + rd * hit - center);
+                    let light = max(dot(normal, normalize(vec3f(-0.4, -0.6, 1.0))), 0.0);
+                    let facets = pow(abs(sin(normal.x * 9.0 + normal.y * 7.0 + time * 5.0)), 8.0);
+                    let rim = pow(1.0 - abs(dot(normal, rd)), 2.0);
+                    color = color_for(item.z) * (0.5 + light + facets * 0.75 + rim) + vec3f(1.0) * pow(light, 14.0);
+                }
+                let orbit_t = (center.z + 0.15 - ro.z) / rd.z;
+                let orbit_p = (ro + rd * orbit_t).xy - center.xy;
+                let orbit_angle = time * 3.0 + f32(i) * 2.0;
+                let satellite = vec2f(cos(orbit_angle), sin(orbit_angle)) * 0.48;
+                if orbit_t > 0.0 && orbit_t < depth && length(orbit_p - satellite) < 0.075 {
+                    depth = orbit_t;
+                    color = color_for(item.z) * 2.0 + vec3f(1.0);
+                }
+                let icon_t = (center.z + 0.275 - ro.z) / rd.z;
+                let icon_p = (ro + rd * icon_t).xy - center.xy;
+                if icon_t > 0.0 && icon_t < depth && icon(icon_p, item.z) < 0.025 {
+                    depth = icon_t;
+                    color = vec3f(2.0);
+                }
+            }
+        }
+        if court[0].status.w > 0.5 {
+            for (var i = 0u; i < 5u; i += 1u) {
+                let id = f32(i);
+                let cycle = floor(time * 0.7 + id * 0.3);
+                let age = fract(time * 0.7 + id * 0.3);
+                let origin = vec2f(hash(vec2f(id, cycle)) * 1.5 - 0.75, hash(vec2f(id + 7.0, cycle)) * 0.7 + 0.1);
+                let delta = vertex.uv - origin;
+                let radius = age * 0.25;
+                let rays = pow(abs(cos(atan2(delta.y, delta.x) * 8.0 + id)), 16.0);
+                color += (0.5 + 0.5 * cos(vec3f(0.0, 2.1, 4.2) + id)) * glow(abs(length(delta) - radius), 0.008) * rays * (1.0 - age) * 2.0;
+            }
+        }
+        if court[0].status.w < -0.5 {
+            let rain = abs(fract(vertex.uv.x * 36.0 + vertex.uv.y * 7.0 + time * 2.0) - 0.5);
+            color = color * vec3f(0.40, 0.5, 0.7) + vec3f(0.08, 0.16, 0.25) * glow(rain, 0.015) * 0.45;
+        }
+        color += vec3f(0.12, 0.23, 0.32) * court[0].goal * (0.65 + 0.35 * sin(time * 16.0));
+        let vignette = clamp(1.3 - dot(vertex.uv, vertex.uv) * 0.2, 0.45, 1.0);
+        color = vec3f(1.0) - exp(-color * vignette);
+        return vec4f(color, 1.0);
+    }
+
+@Pipeline/Arena
+shader = Arena
+vertices = 3
+
+@Pass/frame
+run:
+    draw Arena

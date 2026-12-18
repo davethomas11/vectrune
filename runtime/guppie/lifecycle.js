@@ -24,7 +24,7 @@ globalThis.GuppieLifecycle = Object.freeze({
     keys = Object.freeze({ ...keys });
     commands = Object.freeze({ ...commands });
     const held = new Set();
-    const inputs = [...new Set(Object.values(keys))];
+    const inputs = new Set(Object.values(keys));
     const step = 1000 / tickRate;
     let previous = null;
     let accumulated = 0;
@@ -40,6 +40,22 @@ globalThis.GuppieLifecycle = Object.freeze({
     }
     return Object.freeze({
       start,
+      setControls(nextKeys, nextCommands) {
+        requireStarted();
+        for (const [name, value] of Object.entries({ keys: nextKeys, commands: nextCommands })) {
+          if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`Guppie ${name} must be a key mapping`);
+          for (const [code, target] of Object.entries(value)) {
+            if (!code || typeof target !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(target)) throw new TypeError(`Invalid Guppie ${name} binding: ${code}`);
+          }
+        }
+        for (const code of Object.keys(nextKeys)) {
+          if (Object.hasOwn(nextCommands, code)) throw new Error(`Conflicting Guppie key binding: ${code}`);
+        }
+        keys = Object.freeze({ ...nextKeys });
+        commands = Object.freeze({ ...nextCommands });
+        for (const input of Object.values(keys)) inputs.add(input);
+        held.clear();
+      },
       keyDown(code, repeat = false) {
         requireStarted();
         if (held.has(code) || repeat) return;
@@ -66,7 +82,7 @@ globalThis.GuppieLifecycle = Object.freeze({
         previous = now;
         let steps = 0;
         while (accumulated + 1e-9 >= step && steps < 5) {
-          const input = Object.fromEntries(inputs.map(name => [name, false]));
+          const input = Object.fromEntries([...inputs].map(name => [name, false]));
           for (const code of held) if (Object.hasOwn(keys, code)) input[keys[code]] = true;
           tick(input);
           accumulated -= step;

@@ -69,6 +69,55 @@ fn normalize_collection_calls(steps: &mut [ActionStep], collections: &BTreeSet<S
     }
 }
 
+/// Build the interpreted action program used by Guppie hosts.
+pub fn logic_script(doc: &RuneDocument, name: &str, metadata: &CompiledLogic) -> Result<String> {
+    let mut definitions = HashMap::new();
+    for section in doc.sections.iter().filter(|section| {
+        section.path.len() == 2 && section.path.first().is_some_and(|kind| kind == "Logic")
+    }) {
+        definitions.insert(
+            section.path[1].clone(),
+            parse_logic_section(section).map_err(|error| anyhow!("{error}"))?,
+        );
+    }
+    attach_action_sections(doc, &mut definitions).map_err(|error| anyhow!("{error}"))?;
+    let mut logic = definitions
+        .remove(name)
+        .with_context(|| format!("missing @Logic/{name}"))?;
+    logic.aot_disabled = true;
+    let guarded_arrays = metadata
+        .dynamic_collections
+        .union(&metadata.checked_arrays)
+        .cloned()
+        .collect();
+    for action in logic.actions.values_mut() {
+        normalize_collection_calls(&mut action.steps, &guarded_arrays);
+    }
+    let page = ViewNode::Element {
+        tag: "div".into(),
+        classes: Vec::new(),
+        id: None,
+        attrs: HashMap::new(),
+        events: HashMap::new(),
+        text: None,
+        for_each: None,
+        children: Vec::new(),
+    };
+    Ok(JsCodegen::new(
+        page,
+        logic,
+        "{}".into(),
+        None,
+        HashMap::new(),
+        None,
+        None,
+        None,
+        HashMap::new(),
+        HashMap::new(),
+    )
+    .generate_logic_test())
+}
+
 /// A separate QuickJS context executes Rune-Web's action interpreter, not AOT
 /// JavaScript or generated native code. GPU and audio remain host concerns.
 pub struct Interpreter {
@@ -87,51 +136,7 @@ pub struct Interpreter {
 impl Interpreter {
     pub fn new(doc: &RuneDocument, name: &str) -> Result<(Self, CompiledLogic)> {
         let metadata = native_logic::compile_metadata(doc, name)?;
-        let mut definitions = HashMap::new();
-        for section in doc.sections.iter().filter(|section| {
-            section.path.len() == 2 && section.path.first().is_some_and(|kind| kind == "Logic")
-        }) {
-            definitions.insert(
-                section.path[1].clone(),
-                parse_logic_section(section).map_err(|error| anyhow!("{error}"))?,
-            );
-        }
-        attach_action_sections(doc, &mut definitions).map_err(|error| anyhow!("{error}"))?;
-        let mut logic = definitions
-            .remove(name)
-            .with_context(|| format!("missing @Logic/{name}"))?;
-        logic.aot_disabled = true;
-        let guarded_arrays = metadata
-            .dynamic_collections
-            .union(&metadata.checked_arrays)
-            .cloned()
-            .collect();
-        for action in logic.actions.values_mut() {
-            normalize_collection_calls(&mut action.steps, &guarded_arrays);
-        }
-        let page = ViewNode::Element {
-            tag: "div".into(),
-            classes: Vec::new(),
-            id: None,
-            attrs: HashMap::new(),
-            events: HashMap::new(),
-            text: None,
-            for_each: None,
-            children: Vec::new(),
-        };
-        let script = JsCodegen::new(
-            page,
-            logic,
-            "{}".into(),
-            None,
-            HashMap::new(),
-            None,
-            None,
-            None,
-            HashMap::new(),
-            HashMap::new(),
-        )
-        .generate_logic_test();
+        let script = logic_script(doc, name, &metadata)?;
         let runtime = Runtime::new()?;
         runtime.set_memory_limit(64 * 1024 * 1024);
         runtime.set_max_stack_size(512 * 1024);

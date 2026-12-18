@@ -54,7 +54,7 @@ export async function mount(canvas, options = {}) {
     const uniform = device.createBuffer({ size: 40, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const storage = config.buffers.map((buffer) => device.createBuffer({
       size: buffer.count * buffer.stride,
-      usage: GPUBufferUsage.STORAGE,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     }));
     const modules = config.shaders.map((shader) => device.createShaderModule({ label: shader.name, code: shader.source }));
     const pipelines = config.pipelines.map((spec) => {
@@ -109,7 +109,7 @@ export async function mount(canvas, options = {}) {
     listen(canvas, 'pointerdown', (event) => { if (event.button === 0) pressed = 1; });
     listen(window, 'pointerup', (event) => { if (event.button === 0) pressed = 0; });
     listen(window, 'blur', () => { pressed = 0; });
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = !options.continuous && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const data = new ArrayBuffer(40);
     const f32 = new Float32Array(data);
     const u32 = new Uint32Array(data);
@@ -129,7 +129,8 @@ export async function mount(canvas, options = {}) {
     const render = (now) => {
       if (stopped) return;
       if (!reduced) frameId = requestAnimationFrame(render);
-      if (index && (document.hidden || !canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight)) {
+      if (index && (document.hidden || (options.isActive && !options.isActive()) ||
+          !canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight)) {
         last = 0;
         previousScroll = Math.max(0, window.scrollY);
         scrollVelocity = 0;
@@ -167,6 +168,7 @@ export async function mount(canvas, options = {}) {
         u32[6] = pressed; u32[7] = index;
         f32[8] = scroll / viewportHeight;
         f32[9] = scrollVelocity;
+        if (options.beforeFrame) options.beforeFrame({ device, storage, width, height, now, delta });
         device.queue.writeBuffer(uniform, 0, data);
         const encoder = device.createCommandEncoder();
         const view = context.getCurrentTexture().createView();

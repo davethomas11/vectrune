@@ -130,6 +130,12 @@ fn cli_command() -> Command {
                 .value_name("output_format")
                 .value_parser(["text", "json", "rune", "xml", "yaml", "curl", "html", "web"]),
         )
+        .arg(Arg::new("show-web-fallback").long("show-web-fallback")
+            .action(clap::ArgAction::SetTrue).requires("output")
+            .help("Show the declared Guppie Canvas 2D switch in browser output"))
+        .arg(Arg::new("show-alternate-renders").long("show-alternate-renders")
+            .action(clap::ArgAction::SetTrue).requires("output")
+            .help("Show declared Guppie alternate renderers in browser output"))
         .arg(Arg::new("target").long("target").conflicts_with("output").value_parser(["web", "desktop"]).help("Pixel presentation host (default: web)"))
         .arg(Arg::new("desktop").long("desktop").requires("SCRIPT").conflicts_with_all(["target", "output", "watch", "secondary-app"]).action(clap::ArgAction::SetTrue).help("Render an ASCII Animator app with original GIF sprites in a window"))
         .arg(Arg::new("pixel-frames").long("pixel-frames").hide(true).value_parser(clap::value_parser!(u64).range(1..)).requires("target"))
@@ -848,6 +854,43 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         }
 
         let app_type = get_app_type(&doc);
+        if matches!(output_format, Some("web" | "html"))
+            && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("guppie"))
+        {
+            anyhow::ensure!(
+                script_paths.len() == 1 && script_paths[0] != "-" && !matches.get_flag("watch"),
+                "Guppie browser output requires one source file and does not support --watch"
+            );
+            anyhow::ensure!(
+                shared_runtime.is_none() && preview_map.is_none() && matches.get_one::<String>("params").is_none()
+                    && matches.get_one::<String>("target").is_none()
+                    && matches.get_one::<String>("transport").is_none()
+                    && !matches.get_flag("desktop") && !matches.get_flag("mute")
+                    && lan_invites.is_none()
+                    && matches.value_source("path") != Some(clap::parser::ValueSource::CommandLine),
+                "Guppie browser output does not support runtime, target, transport, mute, params, or path options"
+            );
+            anyhow::ensure!(
+                output_format != Some("html")
+                    || (calc_expr.is_none() && transform_spec.is_none() && merge_spec.is_none()
+                        && filter_path.is_none() && matches.get_one::<String>("chunks-dir").is_none()
+                        && matches.get_one::<String>("partials-dir").is_none()
+                        && matches.value_source("host") != Some(clap::parser::ValueSource::CommandLine)
+                        && matches.value_source("port") != Some(clap::parser::ValueSource::CommandLine)),
+                "Guppie HTML export does not support calculation, transformation, filtering, export directories, host, or port options"
+            );
+            let html = cli::guppie::web_html(&doc, std::path::Path::new(script_paths[0]),
+                matches.get_flag("show-web-fallback"), matches.get_flag("show-alternate-renders"))?;
+            if output_format == Some("html") {
+                crate::util::set_log_stderr();
+                println!("{html}");
+            } else {
+                cli::web::serve(doc, None, Some(html), host_override, port_override, None).await?;
+            }
+            break;
+        }
+        anyhow::ensure!(!matches.get_flag("show-web-fallback") && !matches.get_flag("show-alternate-renders"),
+            "--show-web-fallback and --show-alternate-renders require Guppie -o web or -o html");
         if output_format.is_none()
             && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("guppie"))
         {
@@ -888,7 +931,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             } else {
                 None
             };
-            if cli::web::serve(doc, module, host_override, port_override, watch_rx.as_ref()).await? {
+            if cli::web::serve(doc, module, None, host_override, port_override, watch_rx.as_ref()).await? {
                 log(LogLevel::Info, "File change detected. Restarting server...");
                 if let Some(rx) = &watch_rx { while rx.try_recv().is_ok() {} }
                 continue;

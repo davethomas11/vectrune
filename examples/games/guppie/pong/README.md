@@ -1,11 +1,18 @@
 # Guppie Pong (experimental)
 
 Guppie means **Games with Unified Processing, Presentation, Input & Events**.
-This one-player Pong example builds as a standalone native executable with
-compiled CPU game logic and a VectorMetal GPU window:
+This one-player Pong example runs in a native GPU window or a WebGPU browser,
+and can also build as a standalone native executable:
 
 ```sh
 vectrune examples/games/guppie/pong/pong.rune
+# Browser preview, or a self-contained HTML page:
+vectrune examples/games/guppie/pong/pong.rune -o web
+# Enable both optional renderer switches:
+vectrune examples/games/guppie/pong/pong.rune -o web --show-web-fallback --show-alternate-renders
+vectrune examples/games/guppie/pong/pong.rune -o html > pong.html
+# Include the optional Canvas 2D switch in exported HTML:
+vectrune examples/games/guppie/pong/pong.rune -o html --show-web-fallback > pong-with-fallback.html
 # Or build a standalone executable:
 vectrune build examples/games/guppie/pong/pong.rune -o pong
 # Equivalent: vectrune guppie build examples/games/guppie/pong/pong.rune -o pong
@@ -16,7 +23,7 @@ The title screen's quiet music starts on the first focused game tick; it pauses
 when the window loses focus. Press Enter to start. W/S or the arrow keys move
 the left paddle, Space pauses, and R quits the match to the title and resets
 the score. After a match, Enter or R returns to the title; Escape closes the
-game. The opponent is computer-controlled.
+native game, while browser players can close the tab. The opponent is computer-controlled.
 On the title screen, use Left/Right or **1 Easy**, **2 Normal**, or **3 Hard**
 to choose a difficulty. The highlighted card shows the current choice; Normal is the
 default. Use **Q/E** to choose first to **3, 5, 7, or 11** points; the default
@@ -71,7 +78,7 @@ The upper-right FPS display estimates the rendered frame rate from the most
 recent frame interval, rather than the fixed logic tick rate. It can fluctuate
 from frame to frame and is limited to 999; `---` means no interval is available.
 Because the host clamps frame intervals at 0.1 seconds, `<=10` indicates 10 FPS
-or less rather than an exact value. Window focus loss pauses rendering.
+or less rather than an exact value. Window focus loss pauses updates and rendering.
 
 Logic advances at 60 fixed ticks per second. Paddle, wall, power-up,
 point and win/loss cues live in [`pong-sounds.rune`](pong-sounds.rune). The
@@ -82,8 +89,9 @@ animated stars, orbital rings and color, a ball trail, glowing pickups, and
 impact rings on paddle and wall hits. The game logic
 triggers them through `sound.play` and
 `music.play`/`music.pause`/`music.resume`/`music.stop`. Audio uses the shared
-native PCM synthesizer and gracefully falls back to silence if no output device
-is available. The example's Rune files define the rules, controls, audio,
+native PCM synthesizer or browser Web Audio; browsers require a keyboard or
+pointer gesture before audio can play. The native host gracefully falls back to
+silence if no output device is available. The example's Rune files define the rules, controls, audio,
 GPU state bindings and text styles.
 The declarations are split between [`pong-state.rune`](pong-state.rune),
 [`pong-ui.rune`](pong-ui.rune), and the action, audio, and shader files.
@@ -101,11 +109,36 @@ prints the font license. Its GPU UI currently supports printable ASCII and
 newlines. Camera coordinates and letterboxing are implemented by the example
 shader; the host does not transform shader coordinates.
 
-This is an experimental, restricted native profile, not a general Guppie
+Browser preview starts with WebGPU in a secure context. `--show-web-fallback`
+adds a button for the simplified, Rune-authored Canvas 2D fallback.
+`--show-alternate-renders` adds buttons for ASCII Animator, GPU 3D, Pixel, and
+Pixel 3D renditions. GPU 3D uses WebGPU; the other alternates render in an
+isolated worker.
+GPU 3D shows a perspective neon court against a fast-moving nebula, with
+animated paddle lighting, a glowing ball, orbiting power-ups, trails and impact
+sparks. The posts and goal line at the scored-on end flash for either player,
+including on the winning point. Fireworks or rain follow the match, and an FPS
+estimate appears in the corner. W/Up moves the paddle toward the top of the
+screen and S/Down moves it toward the bottom. It needs WebGPU and
+does not switch automatically if WebGPU is unavailable.
+In Pixel 3D, Left/Right also move the paddle during play; W/S and Up/Down
+still work. On the title screen Left/Right continue to choose difficulty.
+The ASCII and Pixel views animate all seven distinct pickup symbols, ball
+trails, active powers, impacts, collection bursts and goal effects. They also
+show broken paddles and animated victory or defeat effects; their decorative
+animation pauses with the match. The Pixel 3D view renders a 640×360 court, with distinct rotating-framed
+pickups and markers for active ball and paddle powers. Wide and shrunk paddles
+change size; broken paddles and pickup bursts are visible too. The result banner
+remains in the shared overlay; Pixel 3D does not recreate fireworks or rain.
+Both flags work with `-o web` and `-o html`, and both are off by default.
+They remain usable when WebGPU is unavailable; switching preserves the match.
+The UI is an HTML overlay.
+Browser export currently supports 2D scenes only and does not support `--watch`.
+
+This is an experimental, restricted profile, not a general Guppie
 implementation. The native window has been launched on Apple Metal, while
 complete interactive gameplay and other GPU/OS combinations need further
-validation. The separate JavaScript lifecycle is a web prototype, not part of
-the native executable. See
+validation. See
 [`knowledge/runtime/vectormetal-graphics.md`](../../../../knowledge/runtime/vectormetal-graphics.md#guppie-experimental)
 for the supported profile.
 
@@ -114,6 +147,8 @@ The game logic can also be exercised with:
 ```sh
 vectrune test examples/games/guppie/pong/pong.logic.test.rune --type logic
 vectrune test examples/games/guppie/pong/dynamic-balls.logic.test.rune --type logic
+vectrune test examples/games/guppie/pong/pong-ascii.logic.test.rune --type logic
+vectrune test examples/games/guppie/pong/pong-pixel.logic.test.rune --type logic
 ```
 
 Native builds bundle the Rune audio runtime. The runtime can be rebuilt with

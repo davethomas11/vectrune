@@ -286,6 +286,155 @@ Sources: `src/cli/vectormetal_graphics.rs`, `runtime/vectormetal-graphics/web.js
 
 ## Guppie (experimental)
 
+Experimental 2D Guppie games can also run in a WebGPU browser:
+
+```sh
+vectrune examples/games/guppie/pong/pong.rune -o web
+vectrune examples/games/guppie/pong/pong.rune -o html > pong.html
+```
+
+The first command serves a local preview; the second writes a self-contained
+page with the game, shaders, logic and audio. WebGPU requires a secure context
+(localhost, HTTPS, or a supported local file context). By default the game
+scene uses WebGPU; state-bound text and
+panels use a positioned HTML overlay, so fonts can differ from native preview.
+The browser host runs interpreted logic in a worker, pauses updates on focus
+loss, and unlocks audio on a keyboard or pointer gesture. Browser export is 2D
+only; 3D scenes, `--watch`, and native runtime/target options fail explicitly.
+
+An optional `web_fallback = "./scene-canvas2d.rune"` on `@Render` refers to
+an application-authored fallback relative to the declaring file. When present,
+`--show-web-fallback` enables a **Use Canvas 2D** button for `-o web` or
+`-o html`, including if WebGPU fails. It never switches automatically.
+Clicking the button switches renderers without resetting game state. Without
+the flag the browser output omits the switch and fallback data:
+
+```sh
+vectrune examples/games/guppie/pong/pong.rune -o web --show-web-fallback
+vectrune examples/games/guppie/pong/pong.rune -o html --show-web-fallback > pong.html
+```
+
+For alternate styles, `@Render` may declare a named map:
+
+```rune
+alternate_render = {"ascii": "./pong-ascii.rune", "gpu3d": "./pong-gpu3d.rune", "pixel": "./pong-pixel.rune", "pixel3d": "./pong-pixel3d.rune"}
+```
+
+Paths are relative to the declaring file. `--show-alternate-renders` includes a
+button for each entry, in name order, in either `-o web` or `-o html`. The
+buttons are absent by default; this flag is independent of
+`--show-web-fallback`. Switching keeps the same Guppie game state and audio;
+an alternate can choose keyboard overrides as described below. Switching does
+not occur automatically on GPU failure. Both flags can be
+combined. ASCII Animator alternates declare
+`@App type = ascii-animator`, an `@AsciiAnimator` scene, and `@Logic` with
+`initialize`, `tick`, a canvas array, and `action paint(game)` accepting one
+snapshot argument. The host calls `paint` at the scene's FPS in an isolated
+worker and renders its canvas records with the existing ASCII Animator browser
+renderer. Use the `game` parameter to read Guppie state; assignments affect
+only the snapshot, not the game. The existing Guppie UI remains overlaid.
+Pong's ASCII and Pixel alternates animate seven pickup types, trails, active
+powers, impact and collection bursts, goal flashes and match results. Their
+decoration phase advances during play and results and freezes while paused;
+effects and power states come from the match snapshot.
+Pixel and Pixel 3D alternates use their normal scene, assets, and `@Logic`,
+including `start` and `tick` actions, plus a one-argument `paint(game)` action.
+The engine runs `initialize` once when present; the host invokes `paint` for
+each snapshot without invoking `start` or `tick`, then renders the authored
+layers or 3D things with the corresponding Pixel engine in an isolated worker.
+Ordinary Pixel scene controls, commands, persistence, audio, menus and
+presentation UI, and logic keys and timers, are not
+supported; the Guppie overlay remains in charge of the UI. Resolution must be
+32–1024 pixels per axis and `tick_rate` must be 1–60. Only the selected
+alternate's worker runs, and switches do not restart the match.
+ASCII alternate scenes do not support keys, audio, commands, or ASCII 3D. Missing
+files and unsupported app types fail explicitly when enabled. Up to 16 named
+entries are supported; names use letters, digits, underscores, or hyphens.
+See [`pong-ascii.rune`](../../examples/games/guppie/pong/pong-ascii.rune).
+Pong's [`pong-pixel3d.rune`](../../examples/games/guppie/pong/pong-pixel3d.rune)
+renders a 640×360 court with rotating pickup frames and distinct models for all
+seven powers. Ball trails and markers show hyper, freeze charge and Spread Shot;
+paddle markers show burn, freeze and vines, with broken paddles and a
+collection spark. Paddle length reflects wide and shrink effects. Multiple
+active effects can appear together.
+Native builds ignore alternate renderers.
+
+For a GPU alternate, declare a `guppie-render` document with a `@Render` whose
+name matches `scene`. Its `source` names a VectorMetal graphics file relative
+to the declaration, and `bindings` use the same validated Guppie state-to-buffer
+syntax as the main renderer:
+
+```rune
+@App
+type = guppie-render
+scene = court
+
+@Render/court
+source = "./arena.rune"
+bindings:
+    court[0].position = [ball_x, ball_y]
+```
+
+The shader and its own buffer layout are compiled and embedded in web and HTML
+output when alternates are enabled. Its optional `controls` map follows the
+same profile rules below. Selecting it manually requires WebGPU; failure is
+displayed and does not automatically select another renderer. GPU alternates
+run only while selected and show an FPS estimate. See Pong's
+[`pong-gpu3d.rune`](../../examples/games/guppie/pong/pong-gpu3d.rune) and
+[`pong-gpu3d-shader.rune`](../../examples/games/guppie/pong/pong-gpu3d-shader.rune)
+for a perspective 3D arena with a fast-moving nebula, animated paddle and ball
+lighting, orbiting pickups, state-driven trails and power effects. The goal
+posts and line at the scored-on end flash for either player, including the
+winning point. Its projection maps decreasing game Y to upward screen movement
+for paddles, balls and pickups.
+
+An alternate may select keyboard overrides according to a string field in the
+Guppie game state. Declare `@Render/<scene>` using the alternate's scene name,
+and define the referenced `@Controls` profiles in the alternate file:
+
+```rune
+@Render/court
+controls = {"state":"status","cases":{"playing":"pong_3d"},"hints":{"playing":"MOVE: LEFT / RIGHT OR W / S"}}
+
+@Controls/pong_3d
+keys:
+    ArrowLeft -> up
+    ArrowRight -> down
+```
+
+Each case starts with the Guppie scene's keyboard mappings. An override replaces
+the inherited input or command for the same key; `null` unbinds it. Override
+profiles may use `extends` to inherit other profiles in the alternate document.
+Inputs must be used by the game and commands must name parameterless game
+actions. The host supports keyboard bindings only, using the same physical key
+codes as Guppie's native controls. The `state` must name a non-array string
+state path; there may be 1–16 cases. Unmatched states use the original controls.
+Optional `hints` map case names to ASCII text of at most 120 characters.
+Changing renderer or effective case clears held keys; the game, audio and clock
+continue. GPU and Canvas 2D views use the original scene controls. Pong's Pixel
+3D view uses Left/Right for movement while playing, but retains those keys for
+difficulty selection on the title screen.
+
+The fallback file has one `@Canvas2D` section with `size = [width, height]`
+(the same aspect ratio as the game)
+and an ordered `draw:` list of JSON objects. Supported `type` values are
+`rect`, `circle`, `diamond`, `line`, `text`, and `fps`. Every shape has
+center `x`, `y` and hex `color` (`#RRGGBB` or `#RRGGBBAA`). Rectangles
+require `width` and `height`, circles and diamonds require `radius`, lines
+require `x2` and `y2`, and text requires printable ASCII `text`. Geometry
+values may be numeric literals or strings naming numeric game-state paths.
+`for_each` repeats a shape for an object array and `item.field` refers to the
+current item. `when` names a numeric path: positive values show the shape, or
+`equals` selects an exact numeric value or `not_equals` excludes one. Optional `stroke`, `line_width`,
+`glow`, `rotation` (radians per second), `height_scale`, and `font_size` style
+the shape. `fps` displays the render-frame estimate, clamped to 999 and shown
+as `<=10` when the frame interval reaches the 0.1-second clamp. Colors are CSS
+sRGB. Up to 512 shapes and 1024 collection items are supported. Invalid
+declarations fail export; invalid runtime values display an error. This is a
+simplified renderer, not a WGSL translator. See
+[`pong-canvas2d.rune`](../../examples/games/guppie/pong/pong-canvas2d.rune).
+Native builds ignore the browser fallback.
+
 The [Guppie Pong example](../../examples/games/guppie/pong/README.md) uses
 CPU-side game logic with a VectorMetal renderer. For in-process testing,
 run `vectrune examples/games/guppie/pong/pong.rune`; this uses the Rune
@@ -297,9 +446,8 @@ same live scene limits and checked index rules apply in preview and standalone b
 Build with
 `vectrune build examples/games/guppie/pong/pong.rune -o pong` or
 `vectrune guppie build examples/games/guppie/pong/pong.rune -o pong`.
-An internal JavaScript fixed-step and keyboard-input prototype for the web lives
-in `runtime/guppie/lifecycle.js`; it is not connected to a Guppie compiler or
-host. An experimental native lifecycle core is in `runtime/guppie/native.rs`;
+The browser host uses the fixed-step and keyboard lifecycle in
+`runtime/guppie/lifecycle.js`. An experimental native lifecycle core is in `runtime/guppie/native.rs`;
 `src/apps/guppie/native_logic.rs` generates Rust for a restricted action profile.
 The experimental native scene compiler maps keyboard controls to compiled
 actions and generates validated CPU-to-GPU state bindings. A presentation-neutral
@@ -313,8 +461,9 @@ newlines only; unsupported characters fail explicitly.
 
 Guppie action blocks can trigger declared `@Sound` and `@Music` assets with
 `sound.play`, `music.play`, `music.stop`, `music.pause`, and `music.resume`.
-These actions use the shared Rune-Web synthesizer and native PCM output; if no
-audio device is available, the game logs a warning and continues silently.
+These actions use the shared Rune-Web synthesizer with Web Audio in the browser
+and native PCM output in native games; if no native audio device is available,
+the game logs a warning and continues silently.
 Pong demonstrates an ambient title loop with a wordless synthesized choir that
 begins on the first focused tick, a separate match theme, and paddle, wall,
 pickup, point, and match-result effects. Its
@@ -596,10 +745,9 @@ The scene has a
 black background and no map, sky, lights, sprites, animations, dissolve,
 collision, or voxel world. Unsupported sections and instance properties fail
 explicitly. Scenes support at most 1024 instances and 8192 total blocks and shapes.
-This is a native-only profile; Guppie's web lifecycle is still a prototype.
+This 3D profile is native-only.
 Escape quits; app-defined keys drive game actions. Focus loss and occlusion
 clear held keys and suspend the update clock.
 
 The generated window has been launched on Apple Metal; complete interactive
-gameplay and other GPU/OS combinations still need validation. The separate web
-lifecycle remains a prototype and is not connected to this build path.
+gameplay and other GPU/OS combinations still need validation.

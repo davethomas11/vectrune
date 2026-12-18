@@ -7,8 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 PONG = ROOT / "examples/games/guppie/pong"
 with tempfile.TemporaryDirectory(prefix="guppie-lifecycle-") as folder, sync_playwright() as pw:
-    source = (PONG / "pong.rune").read_text()
-    logic = source[source.index("@Logic/match"):]
+    logic = (PONG / "pong-state.rune").read_text()
     app = Path(folder) / "pong.rune"
     app.write_text('''@App
 type = REST
@@ -44,6 +43,21 @@ view:
       return events;
     }""")
     assert result == ["init", "start", True, False], result
+    result = page.evaluate("""() => {
+      const inputs = [];
+      const game = GuppieLifecycle.create({
+        tickRate: 60, keys: {KeyW:'up'}, commands: {ArrowLeft:'menu'},
+        initialize: () => {}, tick: input => inputs.push(input), command: () => {}, render: () => {},
+      });
+      game.start(); game.keyDown('KeyW');
+      game.setControls({KeyW:'up', ArrowLeft:'down'}, {});
+      game.advance(0); game.advance(20);
+      game.keyDown('ArrowLeft'); game.advance(40);
+      game.setControls({KeyW:'up'}, {ArrowLeft:'menu'});
+      game.advance(60);
+      return inputs;
+    }""")
+    assert result == [{"up": False, "down": False}, {"up": False, "down": True}, {"up": False, "down": False}], result
     result = page.evaluate("""() => {
       const game = GuppieLifecycle.create({
         tickRate: 60, keys: {KeyS: 'down'}, commands: {Enter: 'start'},

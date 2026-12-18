@@ -12,7 +12,7 @@ pub struct Buffer {
     pub fields: Vec<(String, String)>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Binding {
     pub buffer: String,
     pub offset: u64,
@@ -20,7 +20,7 @@ pub struct Binding {
     pub collection: Option<CollectionBinding>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct CollectionBinding {
     pub root: String,
     pub fields: Vec<String>,

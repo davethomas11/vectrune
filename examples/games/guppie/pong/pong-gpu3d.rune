@@ -1,0 +1,18 @@
+@App
+type = guppie-render
+scene = court
+
+@Render/court
+source = "./pong-gpu3d-shader.rune"
+bindings:
+    court[0].positions = [left_y, right_y, ball_x, ball_y]
+    court[0].effects = [left_size, right_size, boost_ticks, freeze_charge]
+    court[0].hazards = [left_burn, right_burn, left_vines, right_vines]
+    court[0].status = [left_freeze, right_freeze, spread_active, result_mode]
+    court[0].impact = [impact_x, impact_y, impact_flash, collect_flash]
+    court[0].trail = [trail_x1, trail_y1, trail_x2, trail_y2]
+    court[0].trail_collect = [trail_x3, trail_y3, collect_x, collect_y]
+    court[0].goal = [goal_flash]
+    court[0].goal_side = [serve_direction]
+    balls[].position = [balls[].x, balls[].y, balls[].active, balls[].active]
+    pickups[].position = [pickups[].x, pickups[].y, pickups[].kind, pickups[].age]

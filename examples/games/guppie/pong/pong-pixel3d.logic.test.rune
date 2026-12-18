@@ -1,0 +1,64 @@
+import "pong-pixel3d.rune"
+
+@Test/Pixel3D/Snapshot
+type = logic
+page = court
+run:
+    invoke paint {"left_y":100,"right_y":200,"left_size":20,"right_size":10,"left_burn":0,"right_burn":0,"left_freeze":0,"right_freeze":0,"left_vines":0,"right_vines":0,"ball_x":500,"ball_y":250,"boost_ticks":0,"freeze_charge":0,"spread_active":0,"collect_flash":0,"balls":[{"x":300,"y":100,"active":1},{"x":0,"y":0,"active":0}],"pickups":[{"x":700,"y":300,"kind":2,"age":10},{"x":0,"y":0,"kind":0}]}
+    assert state.pieces.length == 8
+    assert state.pieces[0].model == "pong/floor"
+    assert state.pieces[1].model == "pong/left"
+    assert state.pieces[1].y == 0.8
+    assert state.pieces[4].model == "pong/ball"
+    assert state.pieces[4].x == 5
+    assert state.pieces[5].x == 3
+    assert state.pieces[6].model == "pong/frame"
+    assert state.pieces[6].angle == 30
+    assert state.pieces[7].model == "pong/hyper"
+    invoke paint {"left_y":200,"right_y":200,"left_size":20,"right_size":10,"left_burn":0,"right_burn":0,"ball_x":100,"ball_y":250,"balls":[],"pickups":[]}
+    assert state.pieces.length == 5
+    assert state.pieces[1].y == 1.8
+
+@Test/Pixel3D/Pickups
+type = logic
+page = court
+run:
+    invoke paint {"left_y":100,"right_y":200,"left_size":0,"right_size":0,"left_burn":0,"right_burn":0,"ball_x":500,"ball_y":250,"balls":[],"pickups":[{"x":100,"y":100,"kind":1,"age":1},{"x":200,"y":100,"kind":2,"age":2},{"x":300,"y":100,"kind":3,"age":3},{"x":400,"y":100,"kind":4,"age":4},{"x":500,"y":100,"kind":5,"age":5},{"x":600,"y":100,"kind":6,"age":6},{"x":700,"y":100,"kind":7,"age":7}]}
+    assert state.pieces.length == 16
+    assert state.pieces[3].model == "pong/wide"
+    assert state.pieces[5].model == "pong/hyper"
+    assert state.pieces[7].model == "pong/ice"
+    assert state.pieces[9].model == "pong/shrink"
+    assert state.pieces[11].model == "pong/fire"
+    assert state.pieces[13].model == "pong/vines"
+    assert state.pieces[15].model == "pong/spread"
+
+@Test/Pixel3D/ActivePowers
+type = logic
+page = court
+run:
+    invoke paint {"left_y":100,"right_y":200,"left_size":20,"right_size":10,"left_burn":-1,"right_burn":2,"left_freeze":60,"right_freeze":70,"left_vines":80,"right_vines":90,"ball_x":500,"ball_y":250,"trail_x1":450,"trail_y1":240,"boost_ticks":20,"freeze_charge":1,"spread_active":1,"collect_flash":0.5,"collect_x":700,"collect_y":300,"balls":[{"x":300,"y":100,"active":1}],"pickups":[]}
+    assert state.pieces.length == 17
+    assert state.pieces[1].model == "pong/right"
+    assert state.pieces[2].model == "pong/broken"
+    assert state.pieces[3].model == "pong/fire"
+    assert state.pieces[4].model == "pong/ice"
+    assert state.pieces[5].model == "pong/ice"
+    assert state.pieces[6].model == "pong/vines"
+    assert state.pieces[7].model == "pong/vines"
+    assert state.pieces[9].model == "pong/hyper"
+    assert state.pieces[9].x == 4.5
+    assert state.pieces[10].model == "pong/ice"
+    assert state.pieces[11].model == "pong/spread"
+    assert state.pieces[13].model == "pong/hyper"
+    assert state.pieces[14].model == "pong/ice"
+    assert state.pieces[15].model == "pong/spread"
+    assert state.pieces[16].model == "pong/spark"
+    assert state.pieces[16].scale == 2.5
+    invoke paint {"left_y":100,"right_y":200,"left_size":100,"right_size":35,"left_burn":1,"right_burn":-1,"left_freeze":0,"right_freeze":0,"left_vines":0,"right_vines":0,"ball_x":100,"ball_y":250,"boost_ticks":0,"freeze_charge":0,"spread_active":0,"collect_flash":0,"balls":[],"pickups":[]}
+    assert state.pieces.length == 14
+    assert state.pieces[10].model == "pong/left"
+    assert state.pieces[11].model == "pong/broken"
+    assert state.pieces[11].x == 9.5
+    assert state.pieces[12].model == "pong/fire"
+    assert state.pieces[12].x == 0.5

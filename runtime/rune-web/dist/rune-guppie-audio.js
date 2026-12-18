@@ -696,6 +696,14 @@
     pendingMusic = null;
     audioSync.configure({ getAudioContext: () => audioCtx, syncPage: syncPageAudio });
   }
+  function unlockAudio() {
+    playbackUnlocked = true;
+    const context = getAudioContext();
+    const track = pendingMusic;
+    pendingMusic = null;
+    if (track) playMusic(track.track, track.beat);
+    return context;
+  }
   var sfxMasterGain = null;
   function sfxOutput(ctx) {
     if (!sfxMasterGain) {
@@ -1790,8 +1798,8 @@
   // src/guppie_audio.ts
   Object.assign(globalThis, {
     __RuneGuppieAudio: {
-      install(assets) {
-        configureAudioHost({ syncPage: false });
+      install(assets, deferPlayback = false) {
+        configureAudioHost({ syncPage: false, deferPlayback });
         registerSounds(assets.sounds);
         registerMusic(assets.music);
       },
@@ -1803,7 +1811,8 @@
       },
       stopMusic,
       pauseMusic,
-      resumeMusic
+      resumeMusic,
+      unlockAudio
     }
   });
 })();

@@ -30,7 +30,7 @@ pub(super) fn build_web(config: &Config, args: &ArgMatches) -> Result<()> {
     write_web_output(output, &web_module(config)?)
 }
 
-pub(super) fn web_module(config: &Config) -> Result<String> {
+pub(crate) fn web_module(config: &Config) -> Result<String> {
     let json = serde_json::to_string(config)?;
     Ok(format!(
         "const config = {};\n{}",

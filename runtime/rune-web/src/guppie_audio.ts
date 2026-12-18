@@ -7,6 +7,7 @@ import {
   registerSounds,
   resumeMusic,
   stopMusic,
+  unlockAudio,
 } from './audio';
 import type { MusicDefinition, SoundDefinition } from './types';
 
@@ -17,8 +18,8 @@ type AudioAssets = {
 
 Object.assign(globalThis, {
   __RuneGuppieAudio: {
-    install(assets: AudioAssets): void {
-      configureAudioHost({ syncPage: false });
+    install(assets: AudioAssets, deferPlayback = false): void {
+      configureAudioHost({ syncPage: false, deferPlayback });
       registerSounds(assets.sounds);
       registerMusic(assets.music);
     },
@@ -31,5 +32,6 @@ Object.assign(globalThis, {
     stopMusic,
     pauseMusic,
     resumeMusic,
+    unlockAudio,
   },
 });

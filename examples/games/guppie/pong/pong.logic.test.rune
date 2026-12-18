@@ -524,6 +524,7 @@ run:
     assert mock.audio contains {"operation":"sound.play","args":["pong_point",null]}
     assert state.goal_label == "GOAL!"
     assert state.goal_flash == 1
+    assert state.serve_direction == 1
     invoke pause
     invoke tick {}
     assert state.goal_ticks == 90
@@ -1035,6 +1036,8 @@ run:
     assert state.status == "finished"
     assert state.right_score == 3
     assert state.result_mode == -1
+    assert state.goal_flash == 1
+    assert state.serve_direction == -1
     assert state.result_label == "DEFEAT"
     assert state.message == "ENTER: TITLE // R: TITLE"
     assert mock.audio contains {"operation":"sound.play","args":["pong_lose",null]}
