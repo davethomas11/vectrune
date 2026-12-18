@@ -232,7 +232,7 @@ pub fn compile(doc: &RuneDocument) -> Result<Game> {
     compile_with_runtime(doc, BROWSER_RUNTIME.source)
 }
 
-fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game> {
+pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game> {
     use crate::apps::rune_web::{jscodegen::JsCodegen, parser::parse_rune_web_frontend};
     let app = doc.get_section("App").context("Pixel game needs @App")?;
     let scene_name = text(app, "scene").context("Pixel @App needs scene = <name>")?;

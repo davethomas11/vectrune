@@ -16,6 +16,36 @@ use crate::{
 
 mod canvas2d;
 
+use crate::apps::rune_web::shared_runtime::RuntimeBundle;
+
+const GUPPIE_HOST: RuntimeBundle = RuntimeBundle::new("rune-guppie", concat!(
+    "export function boot(GAME, MODULE, WORKER) {\n",
+    include_str!("../../runtime/guppie/canvas2d.js"), "\n",
+    include_str!("../../runtime/guppie/web.js"), "\n}\n",
+));
+const GUPPIE_WORKER: RuntimeBundle = RuntimeBundle::new("rune-guppie-worker", concat!(
+    include_str!("../../runtime/rune-web/dist/rune-logic-test.js"), "\n",
+    include_str!("../../runtime/guppie/lifecycle.js"), "\n",
+    include_str!("../../runtime/guppie/web-worker.js"),
+));
+const GUPPIE_AUDIO: RuntimeBundle = RuntimeBundle::new("rune-guppie-audio", include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js"));
+const SHARED_INPUT: RuntimeBundle = RuntimeBundle::new("rune-shared-input", include_str!("../../runtime/rune-web/dist/rune-shared-input.js"));
+const ASCII_BROWSER: RuntimeBundle = RuntimeBundle::new("rune-ascii-browser", include_str!("../../runtime/rune-web/dist/rune-ascii-browser.js"));
+const ASCII_LOGIC: RuntimeBundle = RuntimeBundle::new("rune-logic-test", include_str!("../../runtime/rune-web/dist/rune-logic-test.js"));
+const PIXEL_RUNTIME: RuntimeBundle = RuntimeBundle::new("rune-pixel", include_str!("../../runtime/rune-web/dist/rune-pixel.js"));
+const PIXEL3D_RUNTIME: RuntimeBundle = RuntimeBundle::new("rune-pixel-3d", include_str!("../../runtime/rune-web/dist/rune-pixel-3d.js"));
+
+fn module_url(config: &graphics::config::Config, runtime: Option<(&Path, &str)>) -> Result<String> {
+    use base64::Engine;
+    if let Some((directory, prefix)) = runtime {
+        let engine = crate::apps::rune_web::shared_runtime::VECTORMETAL_RUNTIME.publish(directory, prefix)?;
+        let module = graphics::shared_web_module(config, &engine)?;
+        crate::apps::rune_web::shared_runtime::publish_module(directory, prefix, &module)
+    } else {
+        Ok(format!("data:text/javascript;base64,{}", base64::engine::general_purpose::STANDARD.encode(graphics::web_module(config)?)))
+    }
+}
+
 pub fn command() -> Command {
     Command::new("guppie")
         .about("Compile experimental native Guppie games")
@@ -36,7 +66,7 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
     super::build::run(args)
 }
 
-pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alternates: bool) -> Result<String> {
+pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alternates: bool, runtime: Option<(&Path, &str)>) -> Result<String> {
     use base64::Engine;
     use crate::apps::guppie::interpreter;
 
@@ -75,7 +105,7 @@ pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alt
             let path = declaring.parent().unwrap_or(Path::new(".")).join(path);
             let alternate_doc = crate::rune_parser::load_rune_document_from_path(&path)
                 .with_context(|| format!("loading alternate render {}", path.display()))?;
-            let compiled = compile_alternate(&alternate_doc, &path, &scene_code, &logic)
+            let compiled = compile_alternate(&alternate_doc, &path, &scene_code, &logic, runtime)
                 .with_context(|| format!("compiling alternate render {}", path.display()))?;
             alternates.push((name.clone(), compiled));
         }
@@ -104,21 +134,33 @@ pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alt
     let panels = native_ui::parse_panels(ui, &names)?;
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
-    let worker_program = format!("{}\n{}\n{}",
-        interpreter::logic_script(doc, logic_name, &logic)?,
-        include_str!("../../runtime/guppie/lifecycle.js"),
-        include_str!("../../runtime/guppie/web-worker.js"));
+    let worker_program = if runtime.is_some() {
+        interpreter::logic_script_with_runtime(doc, logic_name, &logic, "")?
+    } else {
+        format!("{}\n{}\n{}",
+            interpreter::logic_script(doc, logic_name, &logic)?,
+            include_str!("../../runtime/guppie/lifecycle.js"),
+            include_str!("../../runtime/guppie/web-worker.js"))
+    };
     let base64 = base64::engine::general_purpose::STANDARD;
-    let module = graphics::web_module(&config)?;
+    let module = module_url(&config, runtime)?;
+    let worker_runtime = runtime.map(|(directory, prefix)| GUPPIE_WORKER.publish(directory, prefix)).transpose()?;
+    let browser_controls = &scene_code.browser_controls;
+    let has_browser_controls = !browser_controls["gamepad"].as_object().is_none_or(|map| map.is_empty())
+        || browser_controls.get("touch").is_some_and(|touch| !touch.is_null())
+        || alternates.iter().any(|(_, alternate)| alternate["controls"]["cases"].as_object().is_some_and(|cases|
+            cases.values().any(|case| !case["browserControls"]["gamepad"].as_object().is_none_or(|map| map.is_empty()))));
     let data = serde_json::json!({
         "width": config.window.width, "height": config.window.height,
         "buffers": config.buffers.iter().map(|b| &b.name).collect::<Vec<_>>(),
         "bindings": bindings, "ui": display, "styles": styles, "panels": panels, "fallback": fallback,
         "alternates": alternates,
         "audio": {"sounds": sounds, "music": music},
+        "workerRuntime": worker_runtime,
         "worker": {
             "tickRate": number(game, "tick_rate", 1, 120)?,
             "keys": scene_code.keys, "commands": scene_code.commands,
+            "browserControls": if has_browser_controls { Some(browser_controls) } else { None },
             "collections": &logic.dynamic_collections,
             "genericCollections": logic.generic_collections.keys().collect::<Vec<_>>(),
             "fixedArrays": &logic.checked_arrays,
@@ -127,19 +169,33 @@ pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alt
         }
     }).to_string().replace('<', "\\u003c");
     let title = crate::apps::rune_web::html_escape(&config.window.title);
+    let script_url = |bundle: &RuntimeBundle| -> Result<String> {
+        if let Some((directory, prefix)) = runtime {
+            Ok(crate::apps::rune_web::html_escape(&bundle.publish(directory, prefix)?))
+        } else {
+            Ok(format!("data:text/javascript;base64,{}", base64.encode(bundle.source.as_bytes())))
+        }
+    };
+    let host = if let Some((directory, prefix)) = runtime {
+        let host_url = serde_json::to_string(&GUPPIE_HOST.publish(directory, prefix)?)?.replace('<', "\\u003c");
+        format!("import(new URL({host_url}, location.href)).then(({{boot}}) => boot(GAME, MODULE, WORKER)).catch(error => {{ document.querySelector('[data-guppie-error]').hidden = false; document.querySelector('[data-guppie-status]').textContent = String(error); document.documentElement.dataset.runeGameState = 'ready'; if (window.parent !== window) window.parent.postMessage({{ type: 'rune-game-ready' }}, '*'); }});")
+    } else {
+        format!("{}\n{}", include_str!("../../runtime/guppie/canvas2d.js"), include_str!("../../runtime/guppie/web.js"))
+    };
     Ok(format!(r#"<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title><style>html,body{{margin:0;width:100%;height:100%;background:#040e11;color:#e6f4f2;font:16px system-ui}}main{{position:relative;width:100%;height:100%;overflow:hidden}}canvas{{display:block;width:100%;height:100%}}[data-guppie-ui]{{position:absolute;transform-origin:top left;pointer-events:none}}[hidden]{{display:none!important}}[data-guppie-error]{{padding:1rem}}[data-guppie-fps]{{position:absolute;right:1rem;top:1rem;color:#a9efff;font:12px monospace;pointer-events:none}}[data-guppie-control-hint]{{position:absolute;left:1rem;bottom:1rem;z-index:2;padding:.4rem;background:#102936;color:white;border-radius:.3rem;font-size:.8rem;pointer-events:none}}[data-guppie-controls]{{position:absolute;right:1rem;bottom:1rem;z-index:2;display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}}[data-guppie-controls] button{{padding:.55rem .8rem;background:#102936;color:white;border:1px solid #50dfff;border-radius:.4rem;cursor:pointer}}</style></head>
-<body><main><canvas data-guppie-canvas aria-label="{title}"></canvas><canvas data-guppie-fallback-canvas aria-label="{title}" hidden></canvas><canvas data-guppie-ascii-canvas aria-label="{title} alternate display" hidden></canvas><div data-guppie-ui></div><div data-guppie-fps hidden></div><div data-guppie-control-hint hidden></div><div data-guppie-error hidden role="alert">Unable to start Guppie.<p data-guppie-status></p></div>{controls}</main>
-<script src="data:text/javascript;base64,{audio}"></script>
+<html lang="en" data-rune-game-state="loading"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title><style>html,body{{margin:0;width:100%;height:100%;background:#040e11;color:#e6f4f2;font:16px system-ui}}main{{position:relative;width:100%;height:100%;overflow:hidden}}canvas{{display:block;width:100%;height:100%}}[data-guppie-ui]{{position:absolute;transform-origin:top left;pointer-events:none}}[hidden]{{display:none!important}}[data-guppie-error]{{padding:1rem}}[data-guppie-fps]{{position:absolute;right:1rem;top:1rem;color:#a9efff;font:12px monospace;pointer-events:none}}[data-guppie-control-hint]{{position:absolute;left:1rem;bottom:1rem;z-index:2;padding:.4rem;background:#102936;color:white;border-radius:.3rem;font-size:.8rem;pointer-events:none}}[data-guppie-controls]{{position:absolute;right:1rem;bottom:1rem;z-index:2;display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}}[data-guppie-controls] button{{padding:.55rem .8rem;background:#102936;color:white;border:1px solid #50dfff;border-radius:.4rem;cursor:pointer}}@media(pointer:coarse),(hover:none){{[data-guppie-controls]{{max-width:calc(100% - 96px);flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;touch-action:pan-x}}[data-guppie-controls] button{{flex:none;white-space:nowrap}}}}</style></head>
+<body><main><canvas data-guppie-canvas aria-label="{title}"></canvas><canvas data-guppie-fallback-canvas aria-label="{title}" hidden></canvas><canvas data-guppie-ascii-canvas aria-label="{title} alternate display" hidden></canvas><canvas data-guppie-input tabindex="-1" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none"></canvas><div data-guppie-ui></div><div data-guppie-fps hidden></div><div data-guppie-control-hint hidden></div><div data-guppie-error hidden role="alert">Unable to start Guppie.<p data-guppie-status></p></div>{controls}</main>
+<script src="{audio}"></script>
+{input}
 {ascii}
-<script type="module">const GAME={data}; const MODULE="data:text/javascript;base64,{module}"; const WORKER="{worker}";
+<script type="module">const GAME={data}; const MODULE={module}; const WORKER="{worker}";
 {host}
 </script></body></html>"#,
-        audio = base64.encode(include_bytes!("../../runtime/rune-web/dist/rune-guppie-audio.js")),
-        module = base64.encode(module.as_bytes()), worker = base64.encode(worker_program.as_bytes()),
-        host = format!("{}\n{}", include_str!("../../runtime/guppie/canvas2d.js"), include_str!("../../runtime/guppie/web.js")),
-        ascii = if alternates.iter().any(|(_, config)| config["kind"] == "ascii") { format!("<script src=\"data:text/javascript;base64,{}\"></script>", base64.encode(include_bytes!("../../runtime/rune-web/dist/rune-ascii-browser.js"))) } else { String::new() },
+        audio = script_url(&GUPPIE_AUDIO)?,
+        input = if has_browser_controls { format!("<script src=\"{}\"></script>", script_url(&SHARED_INPUT)?) } else { String::new() },
+        module = serde_json::to_string(&module)?.replace('<', "\\u003c"), worker = base64.encode(worker_program.as_bytes()),
+        ascii = if alternates.iter().any(|(_, config)| config["kind"] == "ascii") { format!("<script src=\"{}\"></script>", script_url(&ASCII_BROWSER)?) } else { String::new() },
         controls = if show_fallback || !alternates.is_empty() {
             let mut buttons = String::new();
             if show_fallback { buttons.push_str("<button data-guppie-switch type=\"button\">Use Canvas 2D</button>"); }
@@ -150,8 +206,7 @@ pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alt
         } else { String::new() }))
 }
 
-fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Scene, game_logic: &native_logic::CompiledLogic) -> Result<serde_json::Value> {
-    use base64::Engine;
+fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Scene, game_logic: &native_logic::CompiledLogic, runtime: Option<(&Path, &str)>) -> Result<serde_json::Value> {
     let app = section(doc, "App", None)?;
     let kind = text(app, "type")?;
     ensure!(kind.eq_ignore_ascii_case("ascii-animator") || kind == "pixel" || kind == "pixel-3d" || kind == "guppie-render",
@@ -172,10 +227,10 @@ fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Sce
             .iter().map(|v| v.as_str().map(str::to_owned).context("GPU binding must be text"))
             .collect::<Result<Vec<_>>>()?;
         let bindings = native_bindings::plan(game_logic, &buffers, &rows)?;
-        let module = graphics::web_module(&config)?;
+        let module = module_url(&config, runtime)?;
         return Ok(serde_json::json!({
             "kind": "guppie-render",
-            "module": base64::engine::general_purpose::STANDARD.encode(module),
+            "module": module,
             "buffers": config.buffers.iter().map(|b| &b.name).collect::<Vec<_>>(),
             "bindings": bindings,
             "controls": compile_alternate_controls(doc, render, base, game_logic)?,
@@ -192,7 +247,14 @@ fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Sce
         None => serde_json::Value::Null,
     };
     if kind.eq_ignore_ascii_case("ascii-animator") {
-        let mut result = crate::apps::ascii_animator::compile_alternate(doc)?;
+        let mut result = if runtime.is_some() {
+            crate::apps::ascii_animator::compile_alternate_with_runtime(doc, "")?
+        } else {
+            crate::apps::ascii_animator::compile_alternate(doc)?
+        };
+        if let Some((directory, prefix)) = runtime {
+            result["runtime"] = serde_json::json!(ASCII_LOGIC.publish(directory, prefix)?);
+        }
         result["kind"] = serde_json::json!("ascii");
         result["controls"] = controls;
         return Ok(result);
@@ -211,10 +273,10 @@ fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Sce
     let paint = logic.actions.get("paint").context("alternate render requires action paint(state)")?;
     ensure!(paint.params.len() == 1, "alternate render paint must take one state argument");
     let (width, height, script) = if kind == "pixel" {
-        let game = crate::apps::pixel::compile(doc)?;
+        let game = if runtime.is_some() { crate::apps::pixel::compile_with_runtime(doc, "")? } else { crate::apps::pixel::compile(doc)? };
         (game.width, game.height, game.script)
     } else {
-        let game = crate::apps::pixel3d::compile(doc)?;
+        let game = if runtime.is_some() { crate::apps::pixel3d::compile_with_runtime(doc, "")? } else { crate::apps::pixel3d::compile(doc)? };
         (game.width, game.height, game.script)
     };
     ensure!((32..=1024).contains(&width) && (32..=1024).contains(&height),
@@ -222,7 +284,11 @@ fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Sce
     let fps = app.kv.get("tick_rate").map(|v| v.to_json()).unwrap_or(serde_json::json!(30));
     ensure!(fps.as_f64().is_some_and(|n| (1.0..=60.0).contains(&n) && n.fract() == 0.0),
         "alternate render tick_rate must be 1-60");
-    Ok(serde_json::json!({"kind": kind, "width": width, "height": height, "fps": fps, "program": script, "controls": controls}))
+    let runtime_url = runtime.map(|(directory, prefix)| {
+        if kind == "pixel" { PIXEL_RUNTIME.publish(directory, prefix) }
+        else { PIXEL3D_RUNTIME.publish(directory, prefix) }
+    }).transpose()?;
+    Ok(serde_json::json!({"kind": kind, "width": width, "height": height, "fps": fps, "program": script, "controls": controls, "runtime": runtime_url}))
 }
 
 fn compile_alternate_controls(doc: &RuneDocument, scene: &Section, base: &native_scene::Scene, logic: &native_logic::CompiledLogic) -> Result<serde_json::Value> {
@@ -251,9 +317,7 @@ fn compile_alternate_controls(doc: &RuneDocument, scene: &Section, base: &native
         profile_scene.series.clear();
         profile_scene.kv.insert("controls".into(), Value::String(name.into()));
         let profile = crate::apps::game_controls::compile(doc, &profile_scene)?.context("missing alternate controls")?;
-        for device in ["mouse", "gamepad"] {
-            ensure!(profile[device].as_object().is_some_and(|m| m.is_empty()), "alternate controls support keyboard only");
-        }
+        ensure!(profile["mouse"].as_object().is_some_and(|m| m.is_empty()), "alternate controls do not support mouse");
         ensure!(profile.get("touch").is_none_or(serde_json::Value::is_null), "alternate controls do not support touch");
         let mut keys = base.keys.clone();
         let mut commands = base.commands.clone();
@@ -281,7 +345,13 @@ fn compile_alternate_controls(doc: &RuneDocument, scene: &Section, base: &native
                 commands.insert(code.clone(), target.to_owned());
             }
         }
-        compiled.insert(case.clone(), serde_json::json!({"keys": keys, "commands": commands, "hint": hints.get(case)}));
+        let mut browser_controls = base.browser_controls.clone();
+        let gamepad = browser_controls["gamepad"].as_object_mut().context("missing gamepad mappings")?;
+        for (code, binding) in profile["gamepad"].as_object().context("invalid alternate gamepad")? {
+            if binding.is_null() { gamepad.remove(code); } else { gamepad.insert(code.clone(), binding.clone()); }
+        }
+        native_scene::validate_browser_controls(&browser_controls, logic)?;
+        compiled.insert(case.clone(), serde_json::json!({"keys": keys, "commands": commands, "hint": hints.get(case), "browserControls": browser_controls}));
     }
     Ok(serde_json::json!({"state": state, "cases": compiled}))
 }
@@ -534,7 +604,7 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
     )?;
     let logic_name = text(scene, "logic")?;
     let controls = section(doc, "Controls", Some(text(scene, "controls")?))?;
-    fields(controls, &[], &["keys", "commands"])?;
+    fields(controls, &["touch", "gamepad"], &["keys", "commands", "gamepad"])?;
     let logic = native_logic::compile_metadata(doc, logic_name)?;
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;

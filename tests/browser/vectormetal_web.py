@@ -55,7 +55,10 @@ mount(document.querySelector("canvas"), {{onError: error => window.depthError = 
         assert b'data:text/javascript;base64,' not in external
         modules = list(assets.glob('vectormetal.*.js'))
         assert len(modules) == 1 and modules[0].name.encode() in external
-        assert b'export async function mount' in modules[0].read_bytes()
+        engine, = assets.glob('vectormetal-runtime.*.js')
+        assert b'export async function mountProgram' in engine.read_bytes()
+        assert f'./{engine.name}'.encode() in modules[0].read_bytes()
+        assert b'export function mount(' in modules[0].read_bytes()
         (output / 'external.html').write_bytes(external)
         again = subprocess.check_output([
             str(BINARY), str(EXAMPLES / 'web-preview.rune'), '-o', 'html',
@@ -63,6 +66,13 @@ mount(document.querySelector("canvas"), {{onError: error => window.depthError = 
         ])
         assert modules[0].name.encode() in again
         assert list(assets.glob('vectormetal.*.js')) == modules
+        nested = output / 'nested'
+        nested.mkdir()
+        relative = subprocess.check_output([
+            str(BINARY), str(EXAMPLES / 'web-preview.rune'), '-o', 'html',
+            '--runtime-dir', str(nested / 'assets'), '--runtime-url', 'assets',
+        ])
+        (nested / 'index.html').write_bytes(relative)
         invalid = output / 'invalid.rune'
         invalid.write_text("""@App
 type = REST
@@ -81,8 +91,9 @@ view:
         malformed = output / 'bad-graphics.rune'
         malformed.write_text('@App\ntype = vectormetal\n@Window\nwidth = nope\n')
         invalid.write_text(invalid.read_text().replace('missing.rune', 'bad-graphics.rune'))
-        result = subprocess.run([str(BINARY), str(invalid), '-o', 'html'], capture_output=True)
-        assert result.returncode != 0 and b'@VectorMetal/broken' in result.stderr
+        for extra in ([], ['--runtime-dir', str(assets), '--runtime-url', '/assets']):
+            result = subprocess.run([str(BINARY), str(invalid), '-o', 'html', *extra], capture_output=True)
+            assert result.returncode != 0 and b'@VectorMetal/broken' in result.stderr
         invalid.write_text(invalid.read_text().replace(
             '@Page/demo', '@VectorMetal/broken\nsource = "./bad-graphics.rune"\n@Page/demo'))
         result = subprocess.run([str(BINARY), str(invalid), '-o', 'html'], capture_output=True)
@@ -113,7 +124,11 @@ view:
         scene = imported / 'scene.rune'
         scene.write_text(scene.read_text().replace('width = 1280', 'width = 1024'))
         second_export = subprocess.check_output(args)
-        assert len(list(imported_assets.glob('vectormetal.*.js'))) == 2
+        imported_modules = list(imported_assets.glob('vectormetal.*.js'))
+        assert len(imported_modules) == 2
+        imported_engine, = imported_assets.glob('vectormetal-runtime.*.js')
+        assert imported_engine.name == engine.name
+        assert all(f'./{engine.name}' in module.read_text() for module in imported_modules)
         assert first_module.name.encode() not in second_export
         first_module.write_text('unexpected contents')
         scene.write_text(scene.read_text().replace('width = 1024', 'width = 1280'))
@@ -195,6 +210,11 @@ view:
                 page.close()
                 page = browser.new_page(viewport={'width': 800, 'height': 600})
                 page.goto(f'http://127.0.0.1:{server.server_port}/external.html')
+                page.wait_for_function("document.querySelector('canvas').width > 300")
+                assert page.locator('[data-vectormetal-fallback]').is_hidden()
+                page.close()
+                page = browser.new_page(viewport={'width': 800, 'height': 600})
+                page.goto(f'http://127.0.0.1:{server.server_port}/nested/index.html')
                 page.wait_for_function("document.querySelector('canvas').width > 300")
                 assert page.locator('[data-vectormetal-fallback]').is_hidden()
                 page.close()

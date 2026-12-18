@@ -365,6 +365,10 @@ pub fn compile(doc: &RuneDocument) -> Result<Animation> {
 
 /// Compile an ASCII scene for a host that supplies game state to paint(state).
 pub fn compile_alternate(doc: &RuneDocument) -> Result<serde_json::Value> {
+    compile_alternate_with_runtime(doc, LOGIC_RUNTIME)
+}
+
+pub(crate) fn compile_alternate_with_runtime(doc: &RuneDocument, runtime: &str) -> Result<serde_json::Value> {
     let animation = compile(doc)?;
     ensure!(animation.scenes.is_empty() && animation.command.is_none()
         && animation.tones.is_empty() && animation.music.is_empty(),
@@ -386,7 +390,7 @@ pub fn compile_alternate(doc: &RuneDocument) -> Result<serde_json::Value> {
     let program = JsCodegen::new(
         ViewNode::Text(String::new()), logic.clone(), "{}".into(), None, HashMap::new(),
         None, None, None, HashMap::new(), HashMap::new(),
-    ).generate_logic_test();
+    ).generate_with_runtime(runtime);
     let sprites: serde_json::Map<_, _> = animation.sprites.iter().map(|(name, sprite)| {
         (name.clone(), serde_json::json!({
             "frames": sprite.frames, "fps": sprite.fps, "masks": sprite.masks, "delays": sprite.delays,

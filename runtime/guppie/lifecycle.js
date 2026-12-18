@@ -24,6 +24,8 @@ globalThis.GuppieLifecycle = Object.freeze({
     keys = Object.freeze({ ...keys });
     commands = Object.freeze({ ...commands });
     const held = new Set();
+    let external = Object.create(null);
+    const externalPending = new Set();
     const inputs = new Set(Object.values(keys));
     const step = 1000 / tickRate;
     let previous = null;
@@ -55,6 +57,23 @@ globalThis.GuppieLifecycle = Object.freeze({
         commands = Object.freeze({ ...nextCommands });
         for (const input of Object.values(keys)) inputs.add(input);
         held.clear();
+        external = Object.create(null);
+        externalPending.clear();
+      },
+      setExternalInputs(values) {
+        requireStarted();
+        if (!values || typeof values !== 'object' || Array.isArray(values)) throw new TypeError('Invalid Guppie inputs');
+        const next = Object.create(null);
+        for (const [name, value] of Object.entries(values)) {
+          if (!inputs.has(name) || typeof value !== 'boolean') throw new TypeError(`Invalid Guppie input: ${name}`);
+          if (value && !external[name]) externalPending.add(name);
+          next[name] = value;
+        }
+        external = next;
+      },
+      runCommand(name) {
+        requireStarted();
+        command(name);
       },
       keyDown(code, repeat = false) {
         requireStarted();
@@ -69,6 +88,8 @@ globalThis.GuppieLifecycle = Object.freeze({
       suspend() {
         requireStarted();
         held.clear();
+        external = Object.create(null);
+        externalPending.clear();
         previous = null;
         accumulated = 0;
       },
@@ -84,6 +105,9 @@ globalThis.GuppieLifecycle = Object.freeze({
         while (accumulated + 1e-9 >= step && steps < 5) {
           const input = Object.fromEntries([...inputs].map(name => [name, false]));
           for (const code of held) if (Object.hasOwn(keys, code)) input[keys[code]] = true;
+          for (const [name, value] of Object.entries(external)) input[name] ||= value;
+          for (const name of externalPending) input[name] = true;
+          externalPending.clear();
           tick(input);
           accumulated -= step;
           steps += 1;

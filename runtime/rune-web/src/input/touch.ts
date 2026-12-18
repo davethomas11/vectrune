@@ -1,9 +1,14 @@
-import type { GameControls } from './game';
+import type { ControlEvent } from './types';
 import { renderTouchIcon } from './icons';
 import type { TouchControls } from './types';
 
+export interface TouchInput {
+  event(event: ControlEvent): string | undefined;
+  command(command: string): string | undefined;
+}
+
 /** Profile-authored buttons, thumbstick, and canvas tap controls; each pointer owns an independent input source. */
-export function mountControlTouch(canvas: HTMLCanvasElement, controls: GameControls, profile: TouchControls, options: {
+export function mountControlTouch(canvas: HTMLCanvasElement, controls: TouchInput, profile: TouchControls, options: {
   state?(): Record<string, unknown>;
   playing(): boolean; paused(): boolean; resume(): void; advance(): void; interact(): void; fullscreen(): void; expanded?(): boolean; tapToAdvance?: boolean;
 }) {

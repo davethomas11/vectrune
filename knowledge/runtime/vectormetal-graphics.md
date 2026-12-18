@@ -88,8 +88,10 @@ module scripts and `data:` script imports for this mode.
 With `--watch`, changes trigger a restart only when the referenced source is
 within a directory the server already watches.
 
-To publish separate content-addressed modules, use the existing shared-runtime
-options and serve that directory at the matching URL:
+To publish separate content-addressed program modules that import a shared
+VectorMetal engine, use the existing shared-runtime options and serve all
+generated assets at the matching URL. The engine is also reused by shared
+Guppie exports:
 
 ```sh
 vectrune examples/vectormetal/graphics/web-preview.rune -o html \
@@ -286,6 +288,14 @@ Sources: `src/cli/vectormetal_graphics.rs`, `runtime/vectormetal-graphics/web.js
 
 ## Guppie (experimental)
 
+Guppie is **Graphics Unit Processing PIE**, also known as the **Game Unified
+Pew PewIe Engine**. It is Vectrune's experimental GPU-focused game engine:
+Rune-authored game logic and controls can drive GPU presentation while
+alternative views reuse existing ASCII Animator, Pixel and Pixel 3D engines.
+Pong demonstrates switching these views without restarting the match.
+The teaching site's Guppie engine guide connects this profile to VectorMetal,
+native preview and compilation, browser export, and the playable Pong example.
+
 Experimental 2D Guppie games can also run in a WebGPU browser:
 
 ```sh
@@ -301,6 +311,29 @@ panels use a positioned HTML overlay, so fonts can differ from native preview.
 The browser host runs interpreted logic in a worker, pauses updates on focus
 loss, and unlocks audio on a keyboard or pointer gesture. Browser export is 2D
 only; 3D scenes, `--watch`, and native runtime/target options fail explicitly.
+
+Browser Guppie reuses the shared `@Controls` gamepad and touch adapters.
+Guppie accepts boolean gamepad inputs (buttons or directional axes), digital
+touch joystick directions, touch buttons and taps; commands must name
+parameterless game actions. Mouse, analog input channels, touch look and drag
+are not supported. Touch visibility paths must name boolean game state.
+Native Guppie uses the profile's keyboard mappings and ignores its gamepad and
+touch mappings. Browser audio still needs a keyboard or pointer gesture.
+
+Pong declares its browser controls in
+[`pong.rune`](../../examples/games/guppie/pong/pong.rune): the left stick or
+D-pad moves, A starts, Start pauses, Back returns to the title, left/right
+change difficulty and the shoulder buttons change match length. Touch buttons
+provide the same workflows. The shared input ledger combines devices and
+releases them on focus loss or disconnect; a brief press is retained until a
+logic tick. Renderer or effective control-case changes clear held controls,
+and gamepad controls held through that transition must be released before use.
+The host-neutral `InputBridge` and browser `mountSharedInput` adapter live in
+[`runtime/rune-web/src/input/`](../../runtime/rune-web/src/input/). Hosts
+provide state and command callbacks, sample inputs on their own clock, and
+clear or dispose the adapter when focus or ownership changes. The adapter
+reuses the existing input ledger and touch controls rather than owning the
+game's state or renderer.
 
 An optional `web_fallback = "./scene-canvas2d.rune"` on `@Render` refers to
 an application-authored fallback relative to the declaring file. When present,
@@ -324,7 +357,7 @@ Paths are relative to the declaring file. `--show-alternate-renders` includes a
 button for each entry, in name order, in either `-o web` or `-o html`. The
 buttons are absent by default; this flag is independent of
 `--show-web-fallback`. Switching keeps the same Guppie game state and audio;
-an alternate can choose keyboard overrides as described below. Switching does
+an alternate can choose keyboard and gamepad overrides as described below. Switching does
 not occur automatically on GPU failure. Both flags can be
 combined. ASCII Animator alternates declare
 `@App type = ascii-animator`, an `@AsciiAnimator` scene, and `@Logic` with
@@ -333,6 +366,9 @@ snapshot argument. The host calls `paint` at the scene's FPS in an isolated
 worker and renders its canvas records with the existing ASCII Animator browser
 renderer. Use the `game` parameter to read Guppie state; assignments affect
 only the snapshot, not the game. The existing Guppie UI remains overlaid.
+The teaching site's Guppie Pong showcase exports the same game with both
+`--show-web-fallback` and `--show-alternate-renders`, so its embedded and
+standalone views offer the same manually selected renderers.
 Pong's ASCII and Pixel alternates animate seven pickup types, trails, active
 powers, impact and collection bursts, goal flashes and match results. Their
 decoration phase advances during play and results and freezes while paused;
@@ -388,7 +424,7 @@ posts and line at the scored-on end flash for either player, including the
 winning point. Its projection maps decreasing game Y to upward screen movement
 for paddles, balls and pickups.
 
-An alternate may select keyboard overrides according to a string field in the
+An alternate may select keyboard and gamepad overrides according to a string field in the
 Guppie game state. Declare `@Render/<scene>` using the alternate's scene name,
 and define the referenced `@Controls` profiles in the alternate file:
 
@@ -400,20 +436,24 @@ controls = {"state":"status","cases":{"playing":"pong_3d"},"hints":{"playing":"M
 keys:
     ArrowLeft -> up
     ArrowRight -> down
+gamepad:
+    Axis0- -> up
+    Axis0+ -> down
 ```
 
-Each case starts with the Guppie scene's keyboard mappings. An override replaces
+Each case starts with the Guppie scene's keyboard and gamepad mappings. An override replaces
 the inherited input or command for the same key; `null` unbinds it. Override
 profiles may use `extends` to inherit other profiles in the alternate document.
 Inputs must be used by the game and commands must name parameterless game
-actions. The host supports keyboard bindings only, using the same physical key
-codes as Guppie's native controls. The `state` must name a non-array string
+actions. Gamepad mappings use the same `@Controls` syntax as other engines;
+touch remains inherited from the base profile. The `state` must name a non-array string
 state path; there may be 1–16 cases. Unmatched states use the original controls.
 Optional `hints` map case names to ASCII text of at most 120 characters.
 Changing renderer or effective case clears held keys; the game, audio and clock
 continue. GPU and Canvas 2D views use the original scene controls. Pong's Pixel
-3D view uses Left/Right for movement while playing, but retains those keys for
-difficulty selection on the title screen.
+3D view uses Left/Right and the horizontal gamepad stick for movement while
+playing, but retains the keyboard keys for difficulty selection on the title
+screen.
 
 The fallback file has one `@Canvas2D` section with `size = [width, height]`
 (the same aspect ratio as the game)

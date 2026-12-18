@@ -1,6 +1,8 @@
 @Logic/match
 state:
     status = "ready"
+    touch_menu = true
+    touch_game = false
     message = "PRESS ENTER TO PLAY"
     title = "GUPPIE PONG"
     subtitle = "NEON ARCADE // POWER MATCH"

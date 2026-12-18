@@ -1,5 +1,5 @@
-// Standalone browser host. The compiler prepends the validated program as `config`.
-export async function mount(canvas, options = {}) {
+// Shared host; callers supply a validated VectorMetal program.
+export async function mountProgram(canvas, config, options = {}) {
   if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('VectorMetal requires a canvas');
   if (options.maxDevicePixelRatio !== undefined &&
       (!Number.isFinite(options.maxDevicePixelRatio) || options.maxDevicePixelRatio <= 0)) {

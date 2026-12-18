@@ -6,6 +6,8 @@ run:
 run:
     music.stop
     status = "ready"
+    touch_menu = true
+    touch_game = false
     message = "PRESS ENTER TO PLAY"
     title = "GUPPIE PONG"
     subtitle = "NEON ARCADE // POWER MATCH"
@@ -202,6 +204,8 @@ run:
         stop
     if status == "ready":
         status = "playing"
+        touch_menu = false
+        touch_game = true
         title_mode = 0
         title = ""
         subtitle = ""

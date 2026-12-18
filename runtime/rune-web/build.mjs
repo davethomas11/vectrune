@@ -82,6 +82,12 @@ await build({
 console.log('Built dist/rune-guppie-audio.js');
 
 await build({
+  entryPoints: ['src/input/shared.ts'], bundle: true, minify: false,
+  format: 'iife', globalName: '__RuneSharedInput', outfile: 'dist/rune-shared-input.js', target: ['es2020'],
+});
+console.log('Built dist/rune-shared-input.js');
+
+await build({
   entryPoints: ['src/ascii_audio.ts'], bundle: true, minify: false,
   format: 'iife', globalName: '__RuneAsciiAudio', outfile: 'dist/rune-ascii-audio.js', target: ['es2020'],
 });

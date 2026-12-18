@@ -2,10 +2,10 @@
 
 Rune-Web compiles pages, reusable views, state, actions and styles from Rune into HTML and a reactive browser runtime. The teaching site's **Rune-Web guide** group sits below REST API tutorials. It extends the application-type overview; the existing counter page remains available.
 
-The teaching site's Games menu orders examples by increasing implementation
-complexity: VectRaiders, VectWorms, Monster City, Vect Breach, then Rune Crypt.
-This progresses from Rune-Web arcade games to the pixel engine, first-person
-Pixel 3D, and a dungeon RPG. The shared
+The teaching site's Games menu groups Guppie Pong separately from examples
+ordered by increasing implementation complexity: VectRaiders, VectWorms,
+Monster City, Vect Breach, then Rune Crypt. This progresses from Rune-Web
+arcade games to the pixel engine, first-person Pixel 3D, and a dungeon RPG. The shared
 [`SidebarLayout`](../../teaching_website/parts/components/layout.rune) preserves
 this order across locales and mobile navigation; routes remain unchanged.
 
@@ -31,11 +31,14 @@ HTML. Vectrune reuses an existing bundle with the same SHA-256 filename, so
 pages and locales can share it and hosts can cache that URL across releases.
 Page state, compiled actions, and HTML still come from each page's export.
 
-The flags apply to `rune-web`, `rune-mobile-web`, Sprite2D, Pixel, and Pixel 3D
-HTML exports. Games share one bundle per engine. A game with a Rune-Web shell
-uses the same Rune-Web bundle as a regular page. The compiled game configuration
-and actions remain in the game HTML. Running a server or exporting a standalone
-HTML file uses the embedded runtime by default.
+The flags apply to `rune-web`, `rune-mobile-web`, Sprite2D, Pixel, Pixel 3D,
+ASCII Animator, and Guppie HTML exports. Games share bundles per engine. A
+game with a Rune-Web shell uses the same Rune-Web bundle as a regular page.
+Guppie exports share their host, worker and audio, plus the selected alternate
+renderer engines; VectorMetal program modules share their engine with Rune-Web
+`@VectorMetal` exports. Deploy every generated asset referenced by the HTML.
+The compiled game configuration and actions remain in the game HTML. Running
+a server or exporting a standalone HTML file uses the embedded runtime by default.
 
 Pass `--preview-map previews.json` when exporting HTML to link selected
 `{preview ...}` references to prebuilt pages. The JSON object maps source file
@@ -408,7 +411,11 @@ Starfall keeps its larger Home Screen icon in its web app manifest.
 
 The guide and instructions are localized in English, Spanish and French. Canonical example code and its small demo UI remain in English so the displayed source matches the runnable files exactly.
 
-The teaching site's shared `WebExample` takes a single source bundle prop, for example `files="{sources ../../../examples/rune-web/tools/studio/rune_studio.rune}"`. The build-time `sources` directive follows the compiler's imports, including recursive directory imports, and embeds an array of `{path, code}` records. The entry file appears first, followed by imported files in path order. Paths resolve relative to the declaring Rune file. Missing files and import cycles fail the build with loader diagnostics. Only loaded Rune files are included; unrelated sibling files are excluded.
+The teaching site's shared `WebExample` takes a single source bundle prop, for example `files="{sources ../../../examples/rune-web/tools/studio/rune_studio.rune}"`. The build-time `sources` directive follows the compiler's imports, including recursive directory imports, and embeds an array of `{path, code}` records. The entry file appears first, followed by imported files in path order. A directory entry includes its non-test Rune files recursively, allowing the Guppie Pong source tab to show the independently referenced renderer and shader files as well as the game. Paths resolve relative to the declaring Rune file. Missing files and import cycles fail the build with loader diagnostics. Only loaded Rune files are included; unrelated sibling files are excluded from file-entry bundles.
+
+The Games menu and Vectraiders page share a slideshow of the games in the
+site's Games menu. Its controls support pausing and reduced motion, and the
+menu slideshow retains its position when navigating within the site.
 
 The source explorer provides filename filtering, file counts, copy and download controls, and native keyboard-accessible disclosures. The first file opens automatically, with one file expanded at a time. Source content preserves its newlines, indentation, quotes, backslashes and literal template braces through both server and browser rendering. Run `python3 tests/browser/source_explorer.py` to verify all source files for the games and Rune Studio, controls, Example Lab, three locales and mobile widths.
 

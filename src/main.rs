@@ -862,13 +862,13 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 "Guppie browser output requires one source file and does not support --watch"
             );
             anyhow::ensure!(
-                shared_runtime.is_none() && preview_map.is_none() && matches.get_one::<String>("params").is_none()
+                preview_map.is_none() && matches.get_one::<String>("params").is_none()
                     && matches.get_one::<String>("target").is_none()
                     && matches.get_one::<String>("transport").is_none()
                     && !matches.get_flag("desktop") && !matches.get_flag("mute")
                     && lan_invites.is_none()
                     && matches.value_source("path") != Some(clap::parser::ValueSource::CommandLine),
-                "Guppie browser output does not support runtime, target, transport, mute, params, or path options"
+                "Guppie browser output does not support preview map, target, transport, mute, params, or path options"
             );
             anyhow::ensure!(
                 output_format != Some("html")
@@ -880,7 +880,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 "Guppie HTML export does not support calculation, transformation, filtering, export directories, host, or port options"
             );
             let html = cli::guppie::web_html(&doc, std::path::Path::new(script_paths[0]),
-                matches.get_flag("show-web-fallback"), matches.get_flag("show-alternate-renders"))?;
+                matches.get_flag("show-web-fallback"), matches.get_flag("show-alternate-renders"), shared_runtime)?;
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
                 println!("{html}");

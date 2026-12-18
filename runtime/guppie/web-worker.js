@@ -5,6 +5,16 @@ let collectionSchemas;
 let baseControls;
 let rendererControls = null;
 let controlCase = null;
+let browserCommands = new Set();
+
+function addBrowserCommands(profile) {
+  if (!profile) return;
+  for (const binding of Object.values(profile.gamepad)) {
+    if (binding && typeof binding === 'object' && binding.command) browserCommands.add(binding.command);
+  }
+  if (profile.touch?.tap?.command) browserCommands.add(profile.touch.tap.command);
+  for (const button of profile.touch?.buttons || []) if (button.command) browserCommands.add(button.command);
+}
 
 function syncControls() {
   if (!rendererControls) return;
@@ -60,6 +70,7 @@ self.onmessage = ({ data }) => {
       collections = data.collections;
       collectionSchemas = data.collectionSchemas;
       baseControls = { keys: data.keys, commands: data.commands };
+      addBrowserCommands(data.browserControls);
       __RuneWeb.guppieCollections(data.collections, data.genericCollections);
       __RuneWeb.guppieFixedArrays(data.fixedArrays);
       const invoke = (name, args = []) => __RuneWeb.invoke(name, args);
@@ -73,6 +84,7 @@ self.onmessage = ({ data }) => {
       game.start();
     } else if (data.type === 'controls') {
       rendererControls = data.controls;
+      for (const profile of Object.values(rendererControls?.cases || {})) addBrowserCommands(profile.browserControls);
       controlCase = null;
       game.setControls(baseControls.keys, baseControls.commands);
       syncControls();
@@ -82,6 +94,11 @@ self.onmessage = ({ data }) => {
       game.keyDown(data.code, data.repeat);
     } else if (data.type === 'up') {
       game.keyUp(data.code);
+    } else if (data.type === 'input') {
+      game.setExternalInputs(data.values);
+    } else if (data.type === 'command') {
+      if (!browserCommands.has(data.name)) throw new Error(`Unknown Guppie browser command: ${data.name}`);
+      game.runCommand(data.name);
     } else if (data.type === 'suspend') {
       game.suspend();
     } else {

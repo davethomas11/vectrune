@@ -12,12 +12,73 @@ pub struct Scene {
     pub source: String,
     pub keys: BTreeMap<String, String>,
     pub commands: BTreeMap<String, String>,
+    pub browser_controls: serde_json::Value,
 }
 
 pub fn supported_key(code: &str) -> bool {
     matches!(code, "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Space" | "Enter" | "Tab" | "Backspace")
         || code.strip_prefix("Key").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
         || code.strip_prefix("Digit").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_digit())
+}
+
+pub fn validate_browser_controls(profile: &serde_json::Value, logic: &CompiledLogic) -> Result<()> {
+    ensure!(
+        profile["mouse"].as_object().is_some_and(|map| map.is_empty()),
+        "Guppie does not support mouse bindings"
+    );
+    let check_input = |name: &str| -> Result<()> {
+        ensure!(logic.inputs.contains(name), "unknown Guppie input {name}");
+        Ok(())
+    };
+    let check_command = |name: &str| -> Result<()> {
+        ensure!(logic.actions.get(name).is_some_and(Vec::is_empty),
+            "Guppie command {name} must name an action with no parameters");
+        Ok(())
+    };
+    let check_visible = |value: &serde_json::Value| -> Result<()> {
+        if let Some(path) = value.get("visible").and_then(|v| v.as_str()) {
+            ensure!(logic.state.get(path) == Some(&super::native_logic::Type::Bool),
+                "Guppie touch visibility must name a boolean state path: {path}");
+        }
+        Ok(())
+    };
+    for (code, binding) in profile["gamepad"].as_object().context("missing gamepad mappings")? {
+        if binding.is_null() { continue; }
+        if let Some(command) = binding.get("command").and_then(|v| v.as_str()) {
+            check_command(command)?;
+        } else {
+            let name = binding.as_str().or_else(|| binding.get("input").and_then(|v| v.as_str()))
+                .context("gamepad binding must name an input or command")?;
+            let mode = binding.get("mode").and_then(|v| v.as_str());
+            ensure!(mode.is_none_or(|mode| mode == "button")
+                && (!code.starts_with("Axis") || code.ends_with(['+', '-']) || mode == Some("button")),
+                "Guppie gamepad inputs must be boolean buttons");
+            check_input(name)?;
+        }
+    }
+    if let Some(touch) = profile.get("touch").filter(|v| !v.is_null()) {
+        check_visible(touch)?;
+        ensure!(touch.get("look").is_none(), "Guppie does not support touch look");
+        if let Some(stick) = touch.get("joystick") {
+            check_visible(stick)?;
+            ensure!(stick.get("x").is_none() && stick.get("y").is_none(),
+                "Guppie touch joystick requires digital directions");
+            for direction in ["up", "down", "left", "right"] {
+                if let Some(name) = stick.get(direction).and_then(|v| v.as_str()) { check_input(name)?; }
+            }
+        }
+        if let Some(tap) = touch.get("tap") {
+            if let Some(name) = tap.get("input").and_then(|v| v.as_str()) { check_input(name)?; }
+            if let Some(name) = tap.get("command").and_then(|v| v.as_str()) { check_command(name)?; }
+        }
+        for button in touch["buttons"].as_array().into_iter().flatten() {
+            check_visible(button)?;
+            ensure!(button.get("drag_x").is_none(), "Guppie does not support touch drag");
+            if let Some(name) = button.get("input").and_then(|v| v.as_str()) { check_input(name)?; }
+            if let Some(name) = button.get("command").and_then(|v| v.as_str()) { check_command(name)?; }
+        }
+    }
+    Ok(())
 }
 
 pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Result<Scene> {
@@ -59,18 +120,7 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
     }
     let profile =
         game_controls::compile(doc, scene)?.context("native scene requires a controls profile")?;
-    for device in ["mouse", "gamepad"] {
-        ensure!(
-            profile[device]
-                .as_object()
-                .is_some_and(|map| map.is_empty()),
-            "native Guppie currently supports keyboard controls only"
-        );
-    }
-    ensure!(
-        profile.get("touch").is_none_or(serde_json::Value::is_null),
-        "native Guppie does not support touch controls yet"
-    );
+    validate_browser_controls(&profile, logic)?;
     let mut keys = BTreeMap::new();
     let mut commands = BTreeMap::new();
     for (code, value) in profile["keys"]
@@ -147,5 +197,6 @@ impl lifecycle::Game for State {{
         source,
         keys,
         commands,
+        browser_controls: profile,
     })
 }

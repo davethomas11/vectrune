@@ -122,6 +122,9 @@ controls = {"state":"status","cases":{"playing":"pong_3d"},"hints":{"playing":"M
 keys:
     ArrowLeft -> up
     ArrowRight -> down
+gamepad:
+    Axis0- -> up
+    Axis0+ -> down
 
 @Map/empty
 sky = {"seed":73,"zenith":"#081126","horizon":"#203b55","cloud":"#253e5a","below":"#07111d"}

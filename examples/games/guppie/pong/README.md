@@ -1,6 +1,7 @@
 # Guppie Pong (experimental)
 
-Guppie means **Games with Unified Processing, Presentation, Input & Events**.
+Guppie is **Graphics Unit Processing PIE**, also known as the
+**Game Unified Pew PewIe Engine**.
 This one-player Pong example runs in a native GPU window or a WebGPU browser,
 and can also build as a standalone native executable:
 
@@ -24,6 +25,13 @@ when the window loses focus. Press Enter to start. W/S or the arrow keys move
 the left paddle, Space pauses, and R quits the match to the title and resets
 the score. After a match, Enter or R returns to the title; Escape closes the
 native game, while browser players can close the tab. The opponent is computer-controlled.
+In the browser, touch players can use the on-screen controls. A gamepad uses
+the left stick or D-pad up/down to move, A to start, Start to pause, Back to
+return to the title, D-pad left/right for difficulty, and shoulder buttons for
+match length. Pixel 3D also maps left/right on the left stick to movement
+during play. Touch or click the game to unlock browser audio if required.
+Native Guppie currently uses keyboard controls; it ignores the browser
+gamepad and touch mappings in the shared profile.
 On the title screen, use Left/Right or **1 Easy**, **2 Normal**, or **3 Hard**
 to choose a difficulty. The highlighted card shows the current choice; Normal is the
 default. Use **Q/E** to choose first to **3, 5, 7, or 11** points; the default

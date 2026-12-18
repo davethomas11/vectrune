@@ -46,6 +46,32 @@ commands:
     ArrowRight -> next_difficulty
     KeyQ -> fewer_match_points
     KeyE -> more_match_points
+gamepad:
+    Axis1- -> up
+    Axis1+ -> down
+    Button12 -> up
+    Button13 -> down
+    Button0 -> {"command":"start"}
+    Button9 -> {"command":"pause"}
+    Button8 -> {"command":"reset"}
+    Button14 -> {"command":"previous_difficulty"}
+    Button15 -> {"command":"next_difficulty"}
+    Button4 -> {"command":"fewer_match_points"}
+    Button5 -> {"command":"more_match_points"}
+touch = {
+    "style":"compact",
+    "buttons":[
+        {"id":"up","input":"up","icon":"up","aria_label":"Move up","visible":"touch_game","anchor":"bottom-left","offset":[10,72],"hit_size":60},
+        {"id":"down","input":"down","icon":"down","aria_label":"Move down","visible":"touch_game","anchor":"bottom-left","offset":[10,8],"hit_size":60},
+        {"id":"start","command":"start","label":"START","aria_label":"Start match","visible":"touch_menu","anchor":"top-right","offset":[8,8],"hit_size":48},
+        {"id":"pause","command":"pause","icon":"pause","aria_label":"Pause or resume","visible":"touch_game","anchor":"top-right","offset":[8,8],"hit_size":48},
+        {"id":"reset","command":"reset","label":"TITLE","aria_label":"Return to title","visible":"touch_game","anchor":"top-right","offset":[60,8],"hit_size":48},
+        {"id":"easier","command":"previous_difficulty","label":"EASY","aria_label":"Previous difficulty","visible":"touch_menu","anchor":"top-left","offset":[8,8],"hit_size":48},
+        {"id":"harder","command":"next_difficulty","label":"HARD","aria_label":"Next difficulty","visible":"touch_menu","anchor":"top-left","offset":[60,8],"hit_size":48},
+        {"id":"shorter","command":"fewer_match_points","label":"-PTS","aria_label":"Fewer match points","visible":"touch_menu","anchor":"top-left","offset":[8,60],"hit_size":48},
+        {"id":"longer","command":"more_match_points","label":"+PTS","aria_label":"More match points","visible":"touch_menu","anchor":"top-left","offset":[60,60],"hit_size":48}
+    ]
+}
 
 # The source is resolved relative to this declaration.
 @Render/neon_court

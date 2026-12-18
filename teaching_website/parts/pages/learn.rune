@@ -62,12 +62,17 @@ view:
             h1 "%i18n.LearnPaths.engines_title%"
             p .lead "%i18n.LearnPaths.engines_intro%"
             nav .document-toc aria-label="%i18n.EngineLessons.contents%":
+                a .secondary-cta href="#guppie" "Guppie"
                 a .secondary-cta href="#rune-web" "Rune-Web"
                 a .secondary-cta href="#pixel-2d" "Pixel 2D"
                 a .secondary-cta href="#sprite2d" "Sprite2D"
                 a .secondary-cta href="#pixel-3d" "Pixel 3D"
                 a .secondary-cta href="#ascii-animator" "ASCII Animator"
                 a .secondary-cta href="#ascii3d" "Ascii3D"
+        section #guppie .card .engine-lesson:
+            h2 "Guppie"
+            p "%i18n.GuppieGuide.intro%"
+            LearnLink route=game-engines/guppie label="{i18n.GuppieGuide.guide_link}"
         EngineLesson anchor=rune-web docs="docs/library/declarations/#frontend" title="Rune-Web" intro="{i18n.EngineTutorials.web_overview}"
         EngineLesson anchor=pixel-2d docs="docs/library/games/#scene" title="Pixel 2D" intro="{i18n.EngineTutorials.pixel_overview}"
         EngineLesson anchor=sprite2d docs="docs/library/games/#sprite2d-app-type" title="Sprite2D" intro="{i18n.EngineTutorials.sprite_overview}"
@@ -100,6 +105,7 @@ view:
             CommandBlock code="vectrune vectormetal check examples/vectormetal/sum.rune"
             CommandBlock code="vectrune vectormetal check examples/vectormetal/graphics/triangle.rune"
             div .learn-path-links:
+                LearnLink route=game-engines/guppie label="{i18n.GuppieGuide.guide_link}"
                 a .content-link href=https://github.com/davethomas11/vectrune/blob/main/knowledge/runtime/vectormetal.md "%i18n.LearnPaths.vectormetal_link%"
                 a .content-link href=https://github.com/davethomas11/vectrune/blob/main/knowledge/runtime/vectormetal-graphics.md "%i18n.ExperimentGuide.graphics_doc%"
         section #tiny-rune .card .engine-lesson:

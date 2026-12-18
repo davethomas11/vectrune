@@ -21,17 +21,32 @@ let fallbackFrame = 0;
 let asciiWorker;
 let asciiDeadline = 0;
 let currentControls = null;
+let currentControlCase = null;
+let sharedInput;
+let inputProfile;
 let gpuMount = Promise.resolve();
 
 function updateControlHint() {
   const name = currentControls && latest ? stateValue(latest, currentControls.state) : null;
-  const hint = name !== null && Object.hasOwn(currentControls.cases, name) ? currentControls.cases[name].hint : null;
+  const selected = name !== null && Object.hasOwn(currentControls.cases, name) ? name : null;
+  if (selected !== currentControlCase) {
+    currentControlCase = selected;
+    sharedInput?.clear();
+  }
+  const profile = selected === null ? GAME.worker.browserControls : currentControls.cases[selected].browserControls;
+  if (sharedInput && profile && profile !== inputProfile) {
+    sharedInput.setProfile(profile);
+    inputProfile = profile;
+  }
+  const hint = selected !== null ? currentControls.cases[selected].hint : null;
   controlHint.textContent = hint || '';
   controlHint.hidden = !hint;
 }
 
 function setRendererControls(controls) {
+  sharedInput?.clear();
   currentControls = controls;
+  currentControlCase = null;
   worker.postMessage({ type: 'controls', controls });
   updateControlHint();
 }
@@ -51,6 +66,11 @@ function updateButtons() {
 
 const active = () => !document.hidden && document.hasFocus();
 
+function revealGame() {
+  document.documentElement.dataset.runeGameState = 'ready';
+  if (window.parent !== window) window.parent.postMessage({ type: 'rune-game-ready' }, '*');
+}
+
 function fail(error) {
   if (stopped) return;
   stopped = true;
@@ -58,6 +78,7 @@ function fail(error) {
   cancelAnimationFrame(fallbackFrame);
   stopAscii();
   if (worker) worker.terminate();
+  sharedInput?.dispose();
   if (dispose) dispose();
   if (globalThis.__RuneGuppieAudio) __RuneGuppieAudio.stopMusic();
   canvas.hidden = true;
@@ -70,6 +91,7 @@ function fail(error) {
   alternateButtons.forEach(button => { button.hidden = true; });
   errorBox.hidden = false;
   status.textContent = String(error && (error.message || error) || 'Unknown error');
+  revealGame();
 }
 
 function decodeBase64(value) {
@@ -181,7 +203,10 @@ function audioEvents(events) {
 async function start() {
   buildUI();
   __RuneGuppieAudio.install(GAME.audio, true);
-  const url = URL.createObjectURL(new Blob([decodeBase64(WORKER)], { type: 'text/javascript' }));
+  const prefix = GAME.workerRuntime
+    ? `importScripts(${JSON.stringify(new URL(GAME.workerRuntime, location.href).href)});\n`
+    : '';
+  const url = URL.createObjectURL(new Blob([prefix, decodeBase64(WORKER)], { type: 'text/javascript' }));
   worker = new Worker(url);
   URL.revokeObjectURL(url);
   worker.onerror = event => fail(new Error(event.message));
@@ -194,6 +219,25 @@ async function start() {
       dirty = true;
       audioEvents(data.audio);
       updateControlHint();
+      if (data.type === 'boot') {
+        if (GAME.worker.browserControls) {
+          sharedInput = __RuneSharedInput.mountSharedInput(
+            document.querySelector('[data-guppie-input]'), GAME.worker.browserControls, {
+              active, state: () => latest,
+              interact: unlockAudio,
+              command: name => worker.postMessage({ type: 'command', name }),
+              playing: () => true, paused: () => false,
+              resume: () => { throw new Error('Guppie does not use host resume'); },
+              advance: () => { throw new Error('Guppie does not use host advance'); },
+              fullscreen: () => { throw new Error('Guppie does not support host fullscreen'); },
+              tapToAdvance: false,
+            },
+          );
+          inputProfile = GAME.worker.browserControls;
+          updateControlHint();
+        }
+        revealGame();
+      }
     } catch (error) { fail(error); }
   };
   worker.postMessage({ type: 'boot', ...GAME.worker });
@@ -222,6 +266,7 @@ async function start() {
   window.addEventListener('pointerdown', () => { if (!stopped) unlockAudio(); });
   const suspend = () => {
     if (!stopped) {
+      sharedInput?.clear();
       worker.postMessage({ type: 'suspend' });
       __RuneGuppieAudio.pauseMusic();
     }
@@ -235,6 +280,7 @@ async function start() {
   function advance(now) {
       if (active() && !framePending) {
         framePending = true;
+        if (sharedInput) worker.postMessage({ type: 'input', values: sharedInput.sample(1 / GAME.worker.tickRate) });
         worker.postMessage({ type: 'frame', now });
       }
   }
@@ -272,7 +318,7 @@ async function start() {
       await previousMount;
       if (id !== generation || stopped) return;
       if (!navigator.gpu) throw new Error('Guppie requires WebGPU and a secure context');
-      const module = await import(config ? `data:text/javascript;base64,${config.module}` : MODULE);
+      const module = await import(new URL(config ? config.module : MODULE, location.href).href);
       if (id !== generation || stopped) return;
       let written = false;
       const unmount = await module.mount(canvas, {
@@ -395,6 +441,9 @@ self.onmessage = ({ data }) => {
     self.postMessage({ error: String(error && (error.stack || error.message) || error) });
   }
 };`;
+    }
+    if (config.runtime) {
+      source = `importScripts(${JSON.stringify(new URL(config.runtime, location.href).href)});\n${source}`;
     }
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
     try { asciiWorker = new Worker(url); } finally { URL.revokeObjectURL(url); }

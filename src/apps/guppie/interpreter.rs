@@ -71,6 +71,10 @@ fn normalize_collection_calls(steps: &mut [ActionStep], collections: &BTreeSet<S
 
 /// Build the interpreted action program used by Guppie hosts.
 pub fn logic_script(doc: &RuneDocument, name: &str, metadata: &CompiledLogic) -> Result<String> {
+    logic_script_with_runtime(doc, name, metadata, include_str!("../../../runtime/rune-web/dist/rune-logic-test.js"))
+}
+
+pub(crate) fn logic_script_with_runtime(doc: &RuneDocument, name: &str, metadata: &CompiledLogic, runtime: &str) -> Result<String> {
     let mut definitions = HashMap::new();
     for section in doc.sections.iter().filter(|section| {
         section.path.len() == 2 && section.path.first().is_some_and(|kind| kind == "Logic")
@@ -115,7 +119,7 @@ pub fn logic_script(doc: &RuneDocument, name: &str, metadata: &CompiledLogic) ->
         HashMap::new(),
         HashMap::new(),
     )
-    .generate_logic_test())
+    .generate_with_runtime(runtime))
 }
 
 /// A separate QuickJS context executes Rune-Web's action interpreter, not AOT

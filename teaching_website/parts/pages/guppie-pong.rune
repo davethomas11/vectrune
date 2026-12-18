@@ -1,0 +1,37 @@
+@Component/GuppiePongPage
+view:
+    div .page .application-guide .space-invaders-page:
+        section .card .showcase-intro:
+            div .section-heading:
+                span .tag .tag-advanced "Guppie"
+                h1 "%i18n.GuppiePong.title%"
+                p .lead "%i18n.GuppiePong.description%"
+            p .showcase-try "%i18n.GuppiePong.try_it%"
+            a .secondary-cta href="/assets/games/guppie-pong/index.html" target=_blank rel=noopener "%i18n.GuppiePong.standalone%"
+
+        WebExample game=true title="{i18n.GuppiePong.title}" preview="/assets/games/guppie-pong/index.html" files="{sources ../../../examples/games/guppie/pong}" show_heading=false
+
+        section .card .guppie-introduction:
+            img .guppie-pie src="/assets/guppie-pie.svg" width=144 height=144 alt=""
+            div:
+                span .tag .tag-advanced "%i18n.GuppiePong.engine_tag%"
+                h2 "%i18n.GuppiePong.engine_title%"
+                p .guppie-name "%i18n.GuppiePong.engine_name%"
+                p "%i18n.GuppiePong.engine_story%"
+                p "%i18n.GuppiePong.engine_connections%"
+                p .guppie-experimental "%i18n.GuppiePong.engine_status%"
+                LearnLink route=game-engines/guppie label="{i18n.GuppieGuide.guide_link}"
+
+        section .card:
+            h2 "%i18n.GuppiePong.renderers_title%"
+            p "%i18n.GuppiePong.renderers%"
+            p "%i18n.GuppiePong.controls%"
+            p "%i18n.GuppiePong.requirements%"
+            a .content-link href="/assets/games/license.txt" "%i18n.GuppiePong.license%"
+
+        details .card .showcase-notes:
+            summary "%i18n.GuppiePong.source_title%"
+            p "%i18n.GuppiePong.source_text%"
+            a .content-link href="https://github.com/davethomas11/vectrune/tree/main/examples/games/guppie/pong" "%i18n.GuppiePong.renderer_source%"
+            CommandBlock code="vectrune examples/games/guppie/pong/pong.rune -o web --show-web-fallback --show-alternate-renders"
+            CommandBlock code="vectrune examples/games/guppie/pong/pong.rune -o html --show-web-fallback --show-alternate-renders > pong.html"

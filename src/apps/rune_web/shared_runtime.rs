@@ -15,7 +15,13 @@ use sha2::{Digest, Sha256};
 use super::html_escape;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn publish_module(directory: &Path, url_prefix: &str, source: &str) -> Result<String> {
+pub(crate) const VECTORMETAL_RUNTIME: RuntimeBundle = RuntimeBundle::new(
+    "vectormetal-runtime",
+    include_str!("../../../runtime/vectormetal-graphics/web.js"),
+);
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn publish_module(directory: &Path, url_prefix: &str, source: &str) -> Result<String> {
     validate_url_prefix(url_prefix)?;
     let digest = format!("{:x}", Sha256::digest(source.as_bytes()));
     let filename = format!("vectormetal.{digest}.js");

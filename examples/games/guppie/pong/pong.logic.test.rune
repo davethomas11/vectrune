@@ -441,12 +441,16 @@ page = pong_test
 run:
     invoke initialize
     assert state.status == "ready"
+    assert state.touch_menu == true
+    assert state.touch_game == false
     assert state.ball_x == 500
     assert state.serve_ticks == 60
     invoke tick {}
     assert mock.audio contains {"operation":"music.play","args":["pong_title"]}
     invoke start
     assert state.status == "playing"
+    assert state.touch_menu == false
+    assert state.touch_game == true
     assert state.title_mode == 0
     assert mock.audio contains {"operation":"music.play","args":["pong_theme"]}
     invoke tick {"down":true}
@@ -462,6 +466,8 @@ run:
     assert mock.audio contains {"operation":"music.resume","args":[]}
     invoke reset
     assert state.status == "ready"
+    assert state.touch_menu == true
+    assert state.touch_game == false
     assert state.left_y == 281.25
     assert mock.audio contains {"operation":"music.stop","args":[]}
 

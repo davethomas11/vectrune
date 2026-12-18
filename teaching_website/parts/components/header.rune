@@ -71,6 +71,7 @@ view:
                                 summary "%i18n.LearnPaths.engines_title%"
                                 div .nav-disclosure-links:
                                     a .nav-link href="{i18n.Common.base_path}game-engines" data-route-link=true aria-current="{activePage == 'game-engines' ? 'page' : 'false'}" click="navigate('game-engines')" "%i18n.Nav.overview%"
+                                    a .nav-link href="{i18n.Common.base_path}game-engines/guppie" data-route-link=true aria-current="{activePage == 'game-engines/guppie' ? 'page' : 'false'}" click="navigate('game-engines/guppie')" "Guppie"
                                     EngineMenu engine=rune-web label="Rune-Web" docs="docs/library/declarations/#frontend"
                                     EngineMenu engine=pixel-2d label="Pixel 2D" docs="docs/library/games/#scene"
                                     EngineMenu engine=sprite2d label="Sprite2D" docs="docs/library/games/#sprite2d-app-type"
@@ -116,6 +117,8 @@ view:
                 div .menu-panel:
                     div .menu-panel-inner .menu-panel-games:
                         div .nav-group:
+                            h3 "Guppie"
+                            a .nav-link href="{i18n.Common.base_path}guppie-pong" data-route-link=true aria-current="{activePage == 'guppie-pong' ? 'page' : 'false'}" click="navigate('guppie-pong')" "%i18n.GuppiePong.title%"
                             h3 "Rune-Web"
                             a .nav-link href="{i18n.Common.base_path}games" data-route-link=true aria-current="{activePage == 'games' or activePage == 'vectraiders' or activePage == 'space_invaders' ? 'page' : 'false'}" click="navigate('games')" "%i18n.Nav.vectraiders%"
                             a .nav-link href="{i18n.Common.base_path}vectworms" data-route-link=true aria-current="{activePage == 'vectworms' ? 'page' : 'false'}" click="navigate('vectworms')" "%i18n.Nav.vectworms%"
@@ -136,7 +139,7 @@ view:
                             h3 "Sprite 2D"
                             a .nav-link href="{i18n.Common.base_path}star-viper" data-route-link=true aria-current="{activePage == 'star-viper' ? 'page' : 'false'}" click="navigate('star-viper')" "%i18n.StarViper.title%"
                             a .nav-link href="{i18n.Common.base_path}evergreen" data-route-link=true aria-current="{activePage == 'evergreen' ? 'page' : 'false'}" click="navigate('evergreen')" "%i18n.Evergreen.title%"
-                        GamePreview
+                        GamePreview instance=menu
             details .menu-category data-menu-category=tools name=site-sections:
                 summary .menu-category-label "%i18n.SiteMenu.tools%"
                 div .menu-panel:

@@ -1,18 +1,25 @@
 @Component/GamePreview
+props: [instance]
 view:
-    div .game-preview data-game-preview=true role=region aria-label="%i18n.GamePreview.label%":
+    div .game-preview id="game-preview-{instance}" data-rune-memo="{i18n.Common.base_path}" data-game-preview=true role=region aria-label="%i18n.GamePreview.label%":
         div .game-preview-track:
+            GamePreviewSlide route=guppie-pong title="{i18n.GuppiePong.title}" image=/assets/guppie-pong-cover.png
             GamePreviewSlide route=glowtide-aquarium title="{i18n.GlowtideAquarium.title}" image=/assets/glowtide-aquarium-cover.png
             GamePreviewSlide route=neon-circuit title="{i18n.NeonCircuit.title}" image=/assets/neon-circuit-cover.png
             GamePreviewSlide route=dog-walker title="{i18n.DogWalker.title}" image=/assets/dog-walker-cover.png
             GamePreviewSlide route=games title="{i18n.Nav.vectraiders}" image=/assets/vectraiders-cover.png
             GamePreviewSlide route=vectworms title="{i18n.Nav.vectworms}" image=/assets/vectworms-cover.png
             GamePreviewSlide route=monster-city title="{i18n.Nav.monster_city}" image=/assets/monster-city-cover.png
+            GamePreviewSlide route=jetpack-post title="{i18n.JetpackPost.title}" image=/assets/jetpack-post-cover.png
+            GamePreviewSlide route=tin-can-rodeo title="{i18n.TinCanRodeo.title}" image=/assets/tin-can-rodeo-cover.png
+            GamePreviewSlide route=tidepool-chef title="{i18n.TidepoolChef.title}" image=/assets/tidepool-chef-cover.png
             GamePreviewSlide route=vect-breach title="{i18n.Nav.vect_breach}" image=/assets/vect-breach-cover.png
             GamePreviewSlide route=rune-crypt title="{i18n.RuneCrypt.title}" image=/assets/rune-crypt-cover.png
             GamePreviewSlide route=skybound-2 title="{i18n.SkyboundTwo.title}" image=/assets/skybound-2-cover.png
             GamePreviewSlide route=starfall title="{i18n.Starfall.title}" image=/assets/starfall-cover.png
             GamePreviewSlide route=marble-run title="{i18n.MarbleRun.title}" image=/assets/marble-run-cover.png
+            GamePreviewSlide route=star-viper title="{i18n.StarViper.title}" image=/assets/star-viper-cover.png
+            GamePreviewSlide route=evergreen title="{i18n.Evergreen.title}" image=/assets/evergreen-cover.png
         div .game-preview-controls hidden=true:
             button .game-preview-step type=button data-preview-step=-1 aria-label="%i18n.GamePreview.previous%" "‹"
             span .game-preview-count aria-hidden=true

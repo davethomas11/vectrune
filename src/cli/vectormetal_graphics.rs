@@ -33,10 +33,17 @@ pub(super) fn build_web(config: &Config, args: &ArgMatches) -> Result<()> {
 pub(crate) fn web_module(config: &Config) -> Result<String> {
     let json = serde_json::to_string(config)?;
     Ok(format!(
-        "const config = {};\n{}",
+        "const config = {};\n{}\nexport function mount(canvas, options) {{ return mountProgram(canvas, config, options); }}",
         json,
         include_str!("../../runtime/vectormetal-graphics/web.js")
     ))
+}
+
+pub(crate) fn shared_web_module(config: &Config, runtime_url: &str) -> Result<String> {
+    let json = serde_json::to_string(config)?.replace('<', "\\u003c");
+    let filename = runtime_url.rsplit('/').next().context("missing VectorMetal runtime filename")?;
+    let url = serde_json::to_string(&format!("./{filename}"))?.replace('<', "\\u003c");
+    Ok(format!("import {{ mountProgram }} from {url};\nconst config = {json};\nexport function mount(canvas, options) {{ return mountProgram(canvas, config, options); }}\n"))
 }
 
 pub(super) fn build_web_loader(args: &ArgMatches) -> Result<()> {

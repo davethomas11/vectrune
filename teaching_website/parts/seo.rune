@@ -23,6 +23,11 @@ title = %i18n.LearnPaths.engines_title% — Vectrune
 description = %i18n.LearnPaths.engines_intro%
 image = /assets/rune-logo.png
 
+@SEO/game-engines/guppie
+title = Guppie — Vectrune
+description = %i18n.GuppieGuide.intro%
+image = /assets/guppie-pong-cover.png
+
 @SEO/experimental
 title = %i18n.LearnPaths.experimental_title% — Vectrune
 description = %i18n.LearnPaths.experimental_intro%
@@ -71,6 +76,11 @@ image = /assets/rune-logo.png
 @SEO/games
 title = VectRaiders Arcade — Built with Vectrune & Rune-Web
 description = Defend the vector grid in pure retro arcade action built entirely with declarative Rune-Web — featuring a 25fps game loop ticker, 2D collisions, real-time sound synthesizer, and touch controls.
+image = /assets/rune-logo.png
+
+@SEO/guppie-pong
+title = %i18n.GuppiePong.title% — Vectrune
+description = %i18n.GuppiePong.description%
 image = /assets/rune-logo.png
 
 @SEO/vectraiders

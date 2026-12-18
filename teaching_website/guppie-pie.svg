@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="crust" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ffe294"/>
+      <stop offset="1" stop-color="#e78b5f"/>
+    </linearGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#255a78"/>
+      <stop offset="1" stop-color="#101c40"/>
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="80" r="73" fill="#13243a"/>
+  <circle cx="80" cy="80" r="64" fill="url(#crust)" stroke="#ffedba" stroke-width="3"/>
+  <circle cx="80" cy="80" r="52" fill="#efb87a" stroke="#ad5d50" stroke-width="3"/>
+  <g stroke="#c27a5c" stroke-width="5" stroke-linecap="round" opacity=".8">
+    <path d="M37 69l32 50M49 45l47 73M76 37l42 65"/>
+    <path d="M42 99l64-45M57 117l62-44"/>
+  </g>
+  <g stroke="#62f5ed" stroke-width="5" stroke-linecap="round">
+    <path d="M57 48V38m14 10V38m18 10V38m14 10V38M57 112v10m14-10v10m18-10v10m14-10v10M48 57H38m10 14H38m10 18H38m10 14H38m74-46h10m-10 14h10m-10 18h10m-10 14h10"/>
+  </g>
+  <rect x="48" y="48" width="64" height="64" rx="12" fill="url(#chip)" stroke="#93fff7" stroke-width="3"/>
+  <rect x="59" y="59" width="42" height="42" rx="7" fill="#11253e" stroke="#477991" stroke-width="2"/>
+  <path d="M72 73h16M72 80h16M72 87h11" stroke="#76fff0" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="121" cy="33" r="4" fill="#fff3bc"/>
+  <path d="M28 117l3 5 5 3-5 3-3 5-3-5-5-3 5-3z" fill="#74f6e5"/>
+</svg>

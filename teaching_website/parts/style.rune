@@ -138,6 +138,30 @@ rules:
 
     .showcase-intro .lead:
         margin = 0.75rem 0
+
+    .guppie-introduction:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 1.5rem
+
+    .guppie-introduction > div:
+        flex = 1 1 22rem
+        min-width = 0
+
+    .guppie-introduction h2:
+        margin = 0.55rem 0
+
+    .guppie-pie:
+        width = 144px
+        height = 144px
+        flex = 0 0 144px
+
+    .guppie-name:
+        font-weight = 700
+
+    .guppie-experimental:
+        font-size = 0.9rem
     .rotate-to-play:
         display = none
 

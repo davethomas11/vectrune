@@ -1,0 +1,35 @@
+@Component/GuppieGuide
+view:
+    article .page .application-guide .engine-lessons:
+        div .section-heading:
+            LearnLink route=game-engines label="{i18n.LearnPaths.engines_title}"
+            h1 "Guppie"
+            p .lead "%i18n.GuppieGuide.intro%"
+        section .card .guppie-introduction:
+            img .guppie-pie src="/assets/guppie-pie.svg" width=144 height=144 alt=""
+            div:
+                h2 "%i18n.GuppieGuide.identity_title%"
+                p .guppie-name "%i18n.GuppiePong.engine_name%"
+                p "%i18n.GuppieGuide.identity%"
+        section .card .engine-lesson:
+            h2 "%i18n.GuppieGuide.metal_title%"
+            p "%i18n.GuppieGuide.metal%"
+            p "%i18n.GuppieGuide.alternates%"
+            div .learn-path-links:
+                a .content-link href="{i18n.Common.base_path}experimental/#vectormetal" "%i18n.GuppieGuide.metal_link%"
+                LearnLink route=guppie-pong label="{i18n.GuppieGuide.pong_link}"
+        section .card .engine-lesson:
+            h2 "%i18n.GuppieGuide.run_title%"
+            p "%i18n.GuppieGuide.run%"
+            CommandBlock code="vectrune examples/games/guppie/pong/pong.rune"
+            h3 "%i18n.GuppieGuide.build_title%"
+            p "%i18n.GuppieGuide.build%"
+            CommandBlock code="vectrune build examples/games/guppie/pong/pong.rune -o pong"
+        section .card .engine-lesson:
+            h2 "%i18n.GuppieGuide.web_title%"
+            p "%i18n.GuppieGuide.web%"
+            CommandBlock code="vectrune examples/games/guppie/pong/pong.rune -o web --show-web-fallback --show-alternate-renders"
+            CommandBlock code="vectrune examples/games/guppie/pong/pong.rune -o html --show-web-fallback --show-alternate-renders > pong.html"
+            p "%i18n.GuppieGuide.web_limits%"
+            p "%i18n.GuppieGuide.shared%"
+            a .content-link href="https://github.com/davethomas11/vectrune/blob/main/knowledge/runtime/vectormetal-graphics.md#guppie-experimental" "%i18n.GuppieGuide.reference%"

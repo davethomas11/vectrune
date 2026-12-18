@@ -51,6 +51,26 @@ fn guppie_html_export_and_unsupported_3d() {
 }
 
 #[test]
+fn browser_controls_reject_invalid_bindings() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fixture(dir.path());
+    let original = fs::read_to_string(&source).unwrap();
+    for (from, to, expected) in [
+        ("Axis1- -> up", "Axis1- -> missing_input", "unknown Guppie input"),
+        ("Axis1- -> up", "Axis1 -> up", "mixes boolean and numeric"),
+        (r#"Button0 -> {"command":"start"}"#, r#"Button0 -> {"command":"missing_action"}"#, "must name an action"),
+        (r#""id":"up","input":"up""#, r#""id":"up","input":"missing_input""#, "unknown Guppie input"),
+        (r#""style":"compact""#, r#""visible":"status","style":"compact""#, "visibility must name a boolean"),
+    ] {
+        fs::write(&source, original.replace(from, to)).unwrap();
+        let output = Command::cargo_bin("vectrune").unwrap().arg(&source)
+            .args(["-o", "html"]).assert().failure();
+        assert!(String::from_utf8_lossy(&output.get_output().stderr).contains(expected),
+            "expected {expected:?} for {to:?}: {}", String::from_utf8_lossy(&output.get_output().stderr));
+    }
+}
+
+#[test]
 fn canvas2d_fallback_rejects_missing_and_invalid_declarations() {
     let dir = tempfile::tempdir().unwrap();
     let source = fixture(dir.path());
@@ -143,6 +163,7 @@ fn renderer_controls_validate_state_profiles_and_bindings() {
         ("ArrowLeft -> up", "ArrowLeft -> nonexistent", "unknown alternate input"),
         ("ArrowLeft -> up", "Escape -> up", "Escape"),
         ("ArrowLeft -> up", "F1 -> up", "unsupported alternate physical key"),
+        ("Axis0- -> up", "Axis0- -> nonexistent", "unknown Guppie input"),
         (r#""playing":"MOVE: LEFT / RIGHT OR W / S""#, r#""other":"NOPE""#, "hints must be ASCII"),
     ] {
         fs::write(&file, original.replace(from, to)).unwrap();

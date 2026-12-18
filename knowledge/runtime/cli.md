@@ -46,12 +46,29 @@ content-hashed runtime file and reference it from each exported page. See the
 for a runnable example and subpath hosting instructions.
 Rune-Web `@VectorMetal/name` sources are compiled at server startup or HTML
 export. Their generated modules are embedded by default, or written as
-content-hashed assets alongside the shared runtime when these flags are set.
+content-hashed program modules importing a shared VectorMetal engine when these
+flags are set.
 
-Sprite2D, Pixel, Pixel 3D, and ASCII Animator exports use the same flags. For example,
+Sprite2D, Pixel, Pixel 3D, ASCII Animator, and Guppie exports use the same flags. For example,
 `vectrune examples/games/sprite2d/evergreen/evergreen.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/evergreen.html`
 writes Evergreen's HTML and the shared Sprite2D and Rune-Web bundles. Create
 `_site` before redirecting the HTML into it.
+
+For Guppie Pong, include the fallback and alternate renderer switches:
+
+```sh
+mkdir -p _site
+vectrune examples/games/guppie/pong/pong.rune -o html \
+  --show-web-fallback --show-alternate-renders \
+  --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ > _site/pong.html
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
+```
+
+Deploy every referenced runtime asset at the matching URL. Shared Guppie
+exports separate the host, worker, audio, shared input adapter when used, and selected renderer engines from
+game-specific logic and configuration. VectorMetal program modules share the
+same engine as Rune-Web exports. Without the paired flags, HTML remains
+self-contained.
 
 `--preview-map JSON_FILE` maps preview source paths to prebuilt, root-relative
 URLs in Rune-Web HTML and exported route chunks. Omit the flag to embed the
@@ -92,8 +109,9 @@ vectrune build examples/games/guppie/pong/pong.rune -o pong
 Browser output defaults to WebGPU in a secure context. Both web preview and
 HTML export require `--show-web-fallback` to expose the declared Canvas 2D
 fallback, or `--show-alternate-renders` to expose named alternate renderers.
-Alternates may supply state-dependent keyboard overrides; the Pixel 3D Pong
-view maps Left/Right to paddle movement while playing.
+Alternates may supply state-dependent keyboard and gamepad overrides; the Pixel
+3D Pong view maps Left/Right and the horizontal stick to paddle movement while
+playing. Browser Guppie also supports touch; native remains keyboard-only.
 The GPU 3D alternate also requires WebGPU; ASCII and Pixel alternatives can
 be selected manually if it is unavailable.
 It supports 2D scenes only; `--watch`
