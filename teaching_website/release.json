@@ -1,89 +1,119 @@
 {
-  "version": "0.3.20",
+  "version": "0.4.0",
   "locales": {
     "en_us": {
-      "intro": "Bring VectorMetal graphics to the web, map backend data in Rune, and explore three new games.",
-      "summary": "Vectrune adds WebGPU exports and Rune-Web integration for VectorMetal, backend mappers and loops, environment profiles, and three Pixel 2D games.",
+      "intro": "Meet Guppie, Vectrune’s experimental GPU-focused game engine.",
+      "summary": "Vectrune 0.4 introduces Guppie, native and browser game workflows, and a playable Pong showcase with alternate renderers.",
       "highlights": [
         {
-          "title": "VectorMetal on the web",
+          "title": "Introducing Guppie",
           "items": [
-            "Export WebGPU modules or link VectorMetal source directly from a Rune-Web page. Run a graphics scene locally with -o web.",
-            "The teaching site's animated starfield uses VectorMetal, with an application-supplied Canvas 2D fallback."
+            "Author game logic, controls, sound and presentation in Rune, powered by VectorMetal graphics.",
+            "Preview supported 2D and 3D scenes natively, or compile a standalone game. Guppie is an experimental, restricted profile."
           ]
         },
         {
-          "title": "Backend data and configuration",
+          "title": "One Pong match, many views",
           "items": [
-            "Construct objects with @Mapper, iterate in backend run blocks, and project fields with list.map.",
-            "Select dotenv files and inline settings using @Environment profiles, --env, and --env-file."
+            "Play Guppie Pong and switch between WebGPU, Canvas 2D, ASCII, Pixel, Pixel 3D and GPU 3D without restarting.",
+            "Try seven power-ups, difficulty settings, touch and gamepad controls in the browser."
           ]
         },
         {
-          "title": "New games and mobile controls",
+          "title": "Build for the web",
           "items": [
-            "Play Jetpack Post, Tin Can Rodeo, and Tidepool Chef in the showcase.",
-            "Compact touch controls and embedded fullscreen improvements make games easier to play on mobile."
+            "Preview or export 2D Guppie games for WebGPU, with optional manually selected fallback and alternate renderers.",
+            "Share content-hashed engine runtimes across HTML exports, or keep the default self-contained output."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Lleva gráficos VectorMetal a la web, transforma datos en el servidor con Rune y descubre tres juegos nuevos.",
-      "summary": "Vectrune incorpora exportaciones WebGPU e integración Rune-Web para VectorMetal, mapeadores y bucles de servidor, perfiles de entorno y tres juegos Pixel 2D.",
+      "intro": "Conoce Guppie, el motor experimental de Vectrune enfocado en la GPU.",
+      "summary": "Vectrune 0.4 presenta Guppie, flujos de juegos nativos y web, y una demostración de Pong con renderizados alternativos.",
       "highlights": [
         {
-          "title": "VectorMetal en la web",
+          "title": "Presentamos Guppie",
           "items": [
-            "Exporta módulos WebGPU o vincula código VectorMetal desde una página Rune-Web. Ejecuta una escena local con -o web.",
-            "El cielo animado del sitio usa VectorMetal, con una alternativa Canvas 2D proporcionada por la aplicación."
+            "Escribe la lógica, los controles, el sonido y la presentación en Rune, con gráficos VectorMetal.",
+            "Previsualiza escenas 2D y 3D compatibles de forma nativa o compila un juego autónomo. Guppie es un perfil experimental limitado."
           ]
         },
         {
-          "title": "Datos y configuración del servidor",
+          "title": "Una partida de Pong, muchas vistas",
           "items": [
-            "Construye objetos con @Mapper, itera en bloques run y proyecta campos con list.map.",
-            "Selecciona archivos dotenv y ajustes con perfiles @Environment, --env y --env-file."
+            "Juega a Guppie Pong y cambia entre WebGPU, Canvas 2D, ASCII, Pixel, Pixel 3D y GPU 3D sin reiniciar.",
+            "Prueba siete poderes, niveles de dificultad y controles táctiles o de mando en el navegador."
           ]
         },
         {
-          "title": "Nuevos juegos y controles móviles",
+          "title": "Crea para la web",
           "items": [
-            "Juega a Jetpack Post, Tin Can Rodeo y Tidepool Chef en la galería.",
-            "Los controles táctiles compactos y las mejoras de pantalla completa facilitan el juego en móviles."
+            "Previsualiza o exporta juegos Guppie 2D con WebGPU y vistas alternativas opcionales seleccionadas manualmente.",
+            "Comparte recursos de ejecución con hash entre exportaciones HTML o conserva la salida autónoma predeterminada."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Publiez des graphismes VectorMetal sur le web, transformez des données côté serveur avec Rune et découvrez trois nouveaux jeux.",
-      "summary": "Vectrune ajoute l’export WebGPU et l’intégration Rune-Web pour VectorMetal, des mappeurs et boucles serveur, des profils d’environnement et trois jeux Pixel 2D.",
+      "intro": "Découvrez Guppie, le moteur expérimental de Vectrune axé sur le GPU.",
+      "summary": "Vectrune 0.4 présente Guppie, des outils de jeu natifs et web, et une démo Pong aux rendus alternatifs.",
       "highlights": [
         {
-          "title": "VectorMetal sur le web",
+          "title": "Voici Guppie",
           "items": [
-            "Exportez des modules WebGPU ou liez une source VectorMetal depuis une page Rune-Web. Lancez une scène locale avec -o web.",
-            "Le ciel animé du site utilise VectorMetal, avec une solution Canvas 2D fournie par l’application."
+            "Écrivez la logique, les commandes, le son et la présentation en Rune, avec les graphiques VectorMetal.",
+            "Prévisualisez des scènes 2D et 3D compatibles en natif ou compilez un jeu autonome. Guppie est un profil expérimental restreint."
           ]
         },
         {
-          "title": "Données et configuration serveur",
+          "title": "Une partie de Pong, plusieurs vues",
           "items": [
-            "Construisez des objets avec @Mapper, parcourez des données dans les blocs run et projetez des champs avec list.map.",
-            "Sélectionnez des fichiers dotenv et des paramètres avec les profils @Environment, --env et --env-file."
+            "Jouez à Guppie Pong et passez de WebGPU à Canvas 2D, ASCII, Pixel, Pixel 3D ou GPU 3D sans recommencer.",
+            "Essayez sept bonus, les niveaux de difficulté et les commandes tactiles ou à la manette dans le navigateur."
           ]
         },
         {
-          "title": "Nouveaux jeux et commandes mobiles",
+          "title": "Créer pour le web",
           "items": [
-            "Jouez à Jetpack Post, Tin Can Rodeo et Tidepool Chef dans la vitrine.",
-            "Les commandes tactiles compactes et le plein écran intégré facilitent le jeu sur mobile."
+            "Prévisualisez ou exportez des jeux Guppie 2D avec WebGPU et des rendus facultatifs sélectionnés manuellement.",
+            "Partagez les moteurs aux noms basés sur leur contenu entre exports HTML ou gardez la sortie autonome par défaut."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.4.0",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune 0.4 introduces Guppie, native and browser game workflows, and a playable Pong showcase with alternate renderers.",
+      "highlights": [
+        {
+          "title": "Introducing Guppie",
+          "items": [
+            "Author game logic, controls, sound and presentation in Rune, powered by VectorMetal graphics.",
+            "Preview supported 2D and 3D scenes natively, or compile a standalone game. Guppie is an experimental, restricted profile."
+          ]
+        },
+        {
+          "title": "One Pong match, many views",
+          "items": [
+            "Play Guppie Pong and switch between WebGPU, Canvas 2D, ASCII, Pixel, Pixel 3D and GPU 3D without restarting.",
+            "Try seven power-ups, difficulty settings, touch and gamepad controls in the browser."
+          ]
+        },
+        {
+          "title": "Build for the web",
+          "items": [
+            "Preview or export 2D Guppie games for WebGPU, with optional manually selected fallback and alternate renderers.",
+            "Share content-hashed engine runtimes across HTML exports, or keep the default self-contained output."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.3.20",
       "tagged_on": "2026-12-16",

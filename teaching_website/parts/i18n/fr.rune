@@ -15,7 +15,7 @@ GuppieGuide {
     build = "Compilez un exécutable autonome avec une logique de jeu compilée à l’avance. Il faut Rust/Cargo, la chaîne d’outils cible et le SDK de la plateforme ; les profils 2D et 3D pris en charge ont des limites précises."
     web_title = "Aperçu et export web"
     web = "Servez un aperçu dans le navigateur ou exportez une page HTML autonome. Ces exemples incluent les boutons facultatifs de secours et de rendus alternatifs ; sans les options, ils sont absents."
-    web_limits = "Dans le navigateur, Guppie prend actuellement en charge les scènes 2D. WebGPU exige un navigateur compatible et un contexte sécurisé ; Canvas 2D et les rendus sans GPU se sélectionnent manuellement. Le navigateur accepte les commandes tactiles et les manettes ; en natif, seul le clavier est pris en charge. Le son du navigateur nécessite un geste de l’utilisateur."
+    web_limits = "Dans le navigateur, Guppie prend actuellement en charge les scènes de jeu 2D ; la vue GPU 3D de Pong est une présentation alternative de son jeu 2D. WebGPU exige un navigateur compatible et un contexte sécurisé ; Canvas 2D et les rendus sans GPU se sélectionnent manuellement. Le navigateur accepte les commandes tactiles et les manettes ; en natif, seul le clavier est pris en charge. Le son du navigateur nécessite un geste de l’utilisateur."
     shared = "Pour plusieurs exports, les options --runtime-dir et --runtime-url permettent de partager les ressources d’exécution au lieu de les intégrer à chaque page. Publiez aussi les ressources référencées."
     reference = "Consulter le profil et les limites de Guppie"
 }

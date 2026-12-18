@@ -15,7 +15,7 @@ GuppieGuide {
     build = "Build a standalone executable with ahead-of-time compiled game logic. The build requires Rust/Cargo, the target toolchain and platform SDK; supported 2D and 3D profiles have specific limits."
     web_title = "Preview and export for the web"
     web = "Serve a browser preview or export a self-contained HTML page. These examples include the optional fallback and alternate-renderer buttons; without the flags they are omitted."
-    web_limits = "Browser Guppie currently supports 2D game scenes. WebGPU requires a compatible browser and secure context; the Canvas 2D and non-GPU alternates are selected manually, not automatically. Browser touch and gamepad are supported; native input is keyboard-only. Browser audio starts after a user gesture."
+    web_limits = "Browser Guppie currently supports 2D game scenes; Pong's GPU 3D view is an alternate presentation of its 2D game. WebGPU requires a compatible browser and secure context; the Canvas 2D and non-GPU alternates are selected manually, not automatically. Browser touch and gamepad are supported; native input is keyboard-only. Browser audio starts after a user gesture."
     shared = "For multiple exports, optional --runtime-dir and --runtime-url flags can share runtime assets instead of embedding them in every page. Deploy the referenced assets alongside the exports."
     reference = "Read the Guppie profile and limitations"
 }

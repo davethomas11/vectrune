@@ -937,6 +937,16 @@ def check_game_previews(base):
         preview.get_by_role('button', name='Play slideshow').click()
         desktop.mouse.move(0, 0)
         expect(count).to_have_text(f'2 / {len(games)}', timeout=9000)
+        desktop.locator('.menu-panel-games .nav-link[href$="games"]').click()
+        expect(desktop.locator('main')).to_have_attribute('data-route', 'games')
+        gallery = desktop.locator('main .game-preview')
+        expect(gallery.locator('.game-preview-count')).to_have_text(f'1 / {len(games)}')
+        gallery.get_by_role('button', name='Next game').click()
+        expect(gallery.locator('.game-preview-count')).to_have_text(f'2 / {len(games)}')
+        desktop.locator('[data-menu-category="games"] summary').click()
+        expect(preview.get_by_role('button', name='Pause slideshow')).to_be_visible()
+        preview.get_by_role('button', name='Next game').click()
+        expect(count).to_have_text(f'3 / {len(games)}')
 
         phone = browser.new_page(
             viewport={'width': 390, 'height': 844}, has_touch=True, reduced_motion='reduce',
