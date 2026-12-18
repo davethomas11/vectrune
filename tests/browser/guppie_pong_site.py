@@ -45,10 +45,10 @@ with preview(Path(args.site_dir), prefix=prefix) as base, sync_playwright() as p
     page = browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    for locale, source_label, introduction in [
-        ("", "Source code", "Introducing Guppie"),
-        ("es/", "Código fuente", "Presentamos Guppie"),
-        ("fr/", "Code source", "Voici Guppie"),
+    for locale, source_label, introduction, play_label in [
+        ("", "Source code", "Introducing Guppie", "Play Guppie Pong"),
+        ("es/", "Código fuente", "Presentamos Guppie", "Jugar a Guppie Pong"),
+        ("fr/", "Code source", "Voici Guppie", "Jouer à Guppie Pong"),
     ]:
         page.goto(f"{base}/{locale}guppie-pong/")
         expect(page.locator("h1")).to_have_text("Guppie Pong")
@@ -87,7 +87,8 @@ with preview(Path(args.site_dir), prefix=prefix) as base, sync_playwright() as p
             assert file.locator("code").text_content() == sources[name], name
         files.first.evaluate("(file) => { file.open = true; }")
         expect(files.first.locator("code")).to_be_visible()
-        page.goto(f"{base}/{locale}game-engines/guppie/")
+        intro.locator("a").click()
+        expect(page.locator("main")).to_have_attribute("data-route", "game-engines/guppie")
         expect(page.locator("main h1")).to_have_text("Guppie")
         assert "%i18n." not in page.locator("main").inner_text()
         assert "Guppie" in page.title()
@@ -98,9 +99,16 @@ with preview(Path(args.site_dir), prefix=prefix) as base, sync_playwright() as p
         assert page.locator(f'header a[href="{locale_prefix}game-engines/guppie"]').count() >= 1
         expect(page.locator(f'main a[href="{locale_prefix}experimental/#vectormetal"]')).to_have_count(1)
         page.goto(f"{base}/{locale}experimental/")
-        expect(page.locator(f'#vectormetal a[href="{locale_prefix}game-engines/guppie/"]')).to_have_count(1)
+        metal_link = page.locator(f'#vectormetal a[href="{locale_prefix}game-engines/guppie/"]')
+        expect(metal_link).to_have_count(1)
+        metal_link.click()
+        expect(page.locator("main")).to_have_attribute("data-route", "game-engines/guppie")
         page.goto(f"{base}/{locale}game-engines/")
         expect(page.locator(f'#guppie a[href="{locale_prefix}game-engines/guppie/"]')).to_have_count(1)
+        page.goto(f"{base}/{locale}")
+        tile = page.locator('.home-showcase .showcase-tile[href$="guppie-pong"]')
+        expect(tile).to_have_attribute("href", locale_prefix + "guppie-pong")
+        expect(tile).to_contain_text(play_label)
 
     page.goto(base + "/guppie-pong/")
     frame = page.locator(".example-preview").element_handle().content_frame()
