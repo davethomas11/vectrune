@@ -170,6 +170,7 @@ state:
         "prompt": "P RESUME | T STAGE SELECT",
         "panel": null
     }
+    pause_ui_cache = {"ready": false, "title": "", "weapon": "", "health": 0, "max_health": 0, "lives": 0, "defeated": 0, "selected": 0}
     touch_ready = false
     touch_dash_ready = false
     touch_turn_ready = false
@@ -197,18 +198,8 @@ action build_weapon_wheel:
         "active": wheel_open == true || wheel_ticks > 0
     }
 
-action refresh_ui:
-    mobile_stage_selected = [selected_stage == 0, selected_stage == 1, selected_stage == 2, selected_stage == 3, selected_stage == 4, selected_stage == 5, selected_stage == 6, selected_stage == 7, selected_stage == 8, selected_stage == 9, selected_stage == 10, selected_stage == 11]
-    mobile_title_hidden = status != "title"
-    mobile_continue_hidden = status != "title" || !has_progress || title_confirm
-    mobile_new_hidden = status != "title" || title_confirm
-    mobile_confirm_hidden = status != "title" || !title_confirm
-    mobile_select_hidden = status != "select"
-    touch_ready = status == "playing"
-    touch_dash_ready = status == "playing" && (campaign.weapons.volt == true || (escape_active && current_stage == 0 && volt_dash_ready))
-    touch_turn_ready = status == "playing" && (escape_first_person || (master_active && master_first))
-    progress_label = "CLEARED " + defeated_count + "/12"
-    weapon_label = active_weapon == "volt" ? "VOLT SURGE" : (active_weapon == "cryo" ? "CRYO LANCE" : (active_weapon == "mag" ? "MAG CLAW" : (active_weapon == "nova" ? "NOVA BREAKER" : (active_weapon == "phase" ? "PHASE BEAM" : (active_weapon == "saw" ? "HYPER SAW" : "PULSE BUSTER")))))
+action refresh_pause_ui:
+    stop when pause_ui_cache.ready && pause_ui_cache.title == selected_title && pause_ui_cache.weapon == weapon_label && pause_ui_cache.health == health && pause_ui_cache.max_health == max_health && pause_ui_cache.lives == lives && pause_ui_cache.defeated == defeated_count && pause_ui_cache.selected == pause_selected
     pause_ui = {
         "style": "floating",
         "heading": "",
@@ -238,6 +229,21 @@ action refresh_ui:
             "footer": "UP/DOWN + ENTER OR CLICK OPTION"
         }
     }
+    pause_ui_cache = {"ready": true, "title": selected_title, "weapon": weapon_label, "health": health, "max_health": max_health, "lives": lives, "defeated": defeated_count, "selected": pause_selected}
+
+action refresh_ui:
+    mobile_stage_selected = [selected_stage == 0, selected_stage == 1, selected_stage == 2, selected_stage == 3, selected_stage == 4, selected_stage == 5, selected_stage == 6, selected_stage == 7, selected_stage == 8, selected_stage == 9, selected_stage == 10, selected_stage == 11]
+    mobile_title_hidden = status != "title"
+    mobile_continue_hidden = status != "title" || !has_progress || title_confirm
+    mobile_new_hidden = status != "title" || title_confirm
+    mobile_confirm_hidden = status != "title" || !title_confirm
+    mobile_select_hidden = status != "select"
+    touch_ready = status == "playing"
+    touch_dash_ready = status == "playing" && (campaign.weapons.volt == true || (escape_active && current_stage == 0 && volt_dash_ready))
+    touch_turn_ready = status == "playing" && (escape_first_person || (master_active && master_first))
+    progress_label = "CLEARED " + defeated_count + "/12"
+    weapon_label = active_weapon == "volt" ? "VOLT SURGE" : (active_weapon == "cryo" ? "CRYO LANCE" : (active_weapon == "mag" ? "MAG CLAW" : (active_weapon == "nova" ? "NOVA BREAKER" : (active_weapon == "phase" ? "PHASE BEAM" : (active_weapon == "saw" ? "HYPER SAW" : "PULSE BUSTER")))))
+    call refresh_pause_ui
     if status == "playing":
         call build_weapon_wheel
     if status == "playing" && master_active:

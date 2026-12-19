@@ -131,6 +131,11 @@ pub struct Interpreter {
     state: Value,
     audio: Vec<String>,
     schema: BTreeMap<String, Type>,
+    map_types: BTreeMap<String, Type>,
+    fixed_arrays: BTreeMap<String, usize>,
+    nullable_records: BTreeMap<String, BTreeMap<String, Type>>,
+    record_fields: BTreeMap<String, BTreeSet<String>>,
+    record_model_arrays: BTreeSet<String>,
     inputs: Vec<String>,
     collections: BTreeSet<String>,
     generic_collections: BTreeMap<String, BTreeMap<String, Type>>,
@@ -159,8 +164,9 @@ impl Interpreter {
             let generic_names = serde_json::to_string(
                 &metadata.generic_collections.keys().collect::<Vec<_>>(),
             )?;
+            let shared_names = serde_json::to_string(&metadata.shared_collections)?;
             context.with(|ctx| {
-                ctx.eval::<(), _>(format!("__RuneWeb.guppieCollections({names}, {generic_names})"))
+                ctx.eval::<(), _>(format!("__RuneWeb.guppieCollections({names}, {generic_names}, {shared_names})"))
                     .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
             })?;
         }
@@ -178,6 +184,11 @@ impl Interpreter {
             state: Value::Null,
             audio: Vec::new(),
             schema: metadata.state.clone(),
+            map_types: metadata.map_types.clone(),
+            fixed_arrays: metadata.fixed_arrays.clone(),
+            nullable_records: metadata.nullable_records.clone(),
+            record_fields: metadata.record_fields.clone(),
+            record_model_arrays: metadata.record_model_arrays.clone(),
             inputs: metadata.inputs.iter().cloned().collect(),
             collections: metadata.dynamic_collections.clone(),
             generic_collections: metadata.generic_collections.clone(),
@@ -201,7 +212,70 @@ impl Interpreter {
         let state = snapshot
             .get("state")
             .context("interpreter snapshot has no state")?;
+        let absent_parent = |path: &str| -> Result<bool> {
+            for root in self.nullable_records.keys() {
+                if (path.starts_with(&format!("{root}.")) || path.starts_with(&format!("{root}[")))
+                    && state_value(state, root)?.is_null()
+                {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+        for (path, fields) in &self.record_fields {
+            if absent_parent(path)? {
+                continue;
+            }
+            let value = state_value(state, path)?;
+            if self.nullable_records.contains_key(path) && value.is_null() {
+                continue;
+            }
+            let object = value.as_object().with_context(|| format!("invalid state record {path}"))?;
+            ensure!(
+                object.len() == fields.len() && fields.iter().all(|field| object.contains_key(field)),
+                "record {path} requires exactly its initial fields"
+            );
+        }
+        for (path, length) in &self.fixed_arrays {
+            if absent_parent(path)? {
+                continue;
+            }
+            let items = state_value(state, path)?
+                .as_array()
+                .with_context(|| format!("invalid fixed state array {path}"))?;
+            ensure!(
+                items.len() == *length,
+                "fixed state array {path} requires {length} elements"
+            );
+        }
+        for path in &self.record_model_arrays {
+            if absent_parent(path)? {
+                continue;
+            }
+            let items = state_value(state, path)?.as_array()
+                .with_context(|| format!("invalid model array {path}"))?;
+            ensure!(items.len() <= 1024, "{path} exceeds capacity 1024");
+            for item in items {
+                let object = item.as_object().with_context(|| format!("invalid model in {path}"))?;
+                for (field, ty) in [
+                    ("x", Type::Number), ("y", Type::Number), ("model", Type::String),
+                ] {
+                    ensure!(object.get(field).is_some_and(|value| ty.accepts(value)),
+                        "invalid model field {path}.{field}");
+                }
+                for (field, ty) in [
+                    ("z", Type::Number), ("angle", Type::Number), ("pitch", Type::Number),
+                    ("scale", Type::Number), ("visible", Type::Bool),
+                ] {
+                    ensure!(object.get(field).is_none_or(|value| ty.accepts(value)),
+                        "invalid model field {path}.{field}");
+                }
+            }
+        }
         for (path, ty) in &self.schema {
+            if absent_parent(path)? {
+                continue;
+            }
             if self.collections.iter().any(|name| {
                 path == &format!("@dynamic:{name}")
                     || path == &format!("{name}.length")
@@ -211,12 +285,17 @@ impl Interpreter {
             }
             let value = state_value(state, path)?;
             ensure!(
-                match ty {
-                    Type::Number => value.as_f64().is_some_and(f64::is_finite),
-                    Type::Bool => value.is_boolean(),
-                    Type::String => value.is_string(),
-                },
+                ty.accepts(value),
                 "invalid interpreter state {path}"
+            );
+        }
+        for (path, ty) in &self.map_types {
+            let values = state_value(state, path)?
+                .as_object()
+                .with_context(|| format!("invalid native map {path}"))?;
+            ensure!(
+                values.values().all(|value| ty.accepts(value)),
+                "invalid value in native map {path}: {values:?}"
             );
         }
         for name in &self.collections {
@@ -258,11 +337,7 @@ impl Interpreter {
                         .get(field)
                         .with_context(|| format!("missing {name}.{field}"))?;
                     ensure!(
-                        match ty {
-                            Type::Number => value.as_f64().is_some_and(f64::is_finite),
-                            Type::Bool => value.is_boolean(),
-                            Type::String => value.is_string(),
-                        },
+                        ty.accepts(value),
                         "invalid interpreter state {name}.{field}"
                     );
                 }

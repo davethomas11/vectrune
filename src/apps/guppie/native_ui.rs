@@ -40,6 +40,12 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
             .state
             .get(state)
             .with_context(|| format!("unknown UI state {state}"))?;
+        ensure!(
+            !logic.nullable_records.keys().any(|root|
+                state == root || state.starts_with(&format!("{root}."))
+            ),
+            "native UI cannot bind nullable records or their fields"
+        );
         let access = if let Some(root) = state.strip_suffix(".length") {
             if logic.dynamic_collections.contains(root) {
                 format!("self.f_{root}.len()")
@@ -58,6 +64,11 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
         };
         let value = match ty {
             Type::String => format!("{access}.clone()"),
+            Type::OptionalBool | Type::OptionalNumber | Type::OptionalString => {
+                format!("{access}.as_ref().map(|value| value.to_string()).unwrap_or_else(|| String::from(\"null\"))")
+            }
+            Type::Null => "String::from(\"null\")".to_owned(),
+            Type::OptionalRecord => unreachable!("nullable record UI bindings rejected"),
             Type::Number | Type::Bool => format!("{access}.to_string()"),
         };
         output.push_str(&format!("({label:?}.to_owned(), {value}),\n"));

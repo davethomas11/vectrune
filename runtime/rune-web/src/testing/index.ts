@@ -54,8 +54,8 @@ export function takeAudio(): string {
   return JSON.stringify(mock.audio.splice(0));
 }
 
-export function guppieCollections(names: string[], genericNames: string[] = []): void {
-  guardGuppieCollections(app.state.__raw as Record<string, unknown>, names, genericNames);
+export function guppieCollections(names: string[], genericNames: string[] = [], sharedNames: string[] = []): void {
+  guardGuppieCollections(app.state.__raw as Record<string, unknown>, names, genericNames, sharedNames);
 }
 
 export function guppieFixedArrays(names: string[]): void {

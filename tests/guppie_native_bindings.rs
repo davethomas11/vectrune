@@ -48,6 +48,63 @@ fn pong_binding_is_generated_from_shader_layout_and_numeric_state() {
 }
 
 #[test]
+fn shared_collection_gpu_binding_observes_mutations_from_other_collection() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    physics = []
+    render = []
+action initialize():
+    physics.push({"x":1,"y":2})
+    render.push(physics[0])
+action move():
+    physics[0].x = 7
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let buffers = [native_bindings::Buffer {
+        name: "items".into(),
+        count: 2,
+        stride: 8,
+        fields: vec![("position".into(), "vec2f".into())],
+    }];
+    let bindings = ["items[].position = [render[].x, render[].y]".into()];
+    let binding = native_bindings::compile(&logic, &buffers, &bindings).unwrap();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{binding}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_initialize();
+    game.a_move();
+    let mut writes = Vec::new();
+    game.upload(|name, offset, bytes| {{
+        writes.push((name.to_owned(), offset, bytes.to_vec()));
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(writes.len(), 2);
+    assert_eq!((&writes[0].0[..], writes[0].1), ("items", 0));
+    assert_eq!(f32::from_ne_bytes(writes[0].2[0..4].try_into().unwrap()), 7.0);
+    assert_eq!(f32::from_ne_bytes(writes[0].2[4..8].try_into().unwrap()), 2.0);
+    assert_eq!(writes[1].2, vec![0; 8]);
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("shared_binding.rs");
+    let binary = dir.path().join("shared_binding");
+    fs::write(&source, program).unwrap();
+    let output = std::process::Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&source).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = std::process::Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
 fn bindings_reject_unknown_invalid_and_out_of_bounds_targets() {
     let (logic, buffers, _) = pong();
     for binding in [
@@ -577,6 +634,108 @@ fn native_ui_validates_reusable_panels() {
             "{row}"
         );
     }
+}
+
+#[test]
+fn nullable_record_fields_are_rejected_by_gpu_and_ui_bindings() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    weapon = null
+action tick(input):
+    weapon = {"x":58}
+@UI/hud
+layout = top
+bindings:
+    value = weapon.x
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#,
+    ).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    let error = native_bindings::compile(&logic, &buffers, &[String::from("items[0].x = [weapon.x]")])
+        .unwrap_err();
+    assert!(error.to_string().contains("nullable record state"), "{error:#}");
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    assert!(native_ui::compile(ui, &logic).unwrap_err().to_string().contains("nullable records"));
+}
+
+#[test]
+fn native_scene_propagates_map_lookup_faults() {
+    let doc = parse_rune(
+        r#"
+@Scene/demo
+logic = game
+controls = demo
+@Controls/demo
+commands:
+    Enter -> start
+@Logic/game
+state:
+    values = {"01":1}
+    result = 0
+action initialize():
+    result = values["missing"]
+action start():
+    result = values["missing"]
+action tick(input):
+    result = values["missing"]
+"#,
+    )
+    .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let compiled = native_scene::compile(&doc, scene, &logic).unwrap();
+    let source = format!(
+        r#"
+{}
+mod lifecycle {{
+    pub trait Game {{
+        type Error;
+        fn initialize(&mut self) -> Result<(), Self::Error>;
+        fn tick(&mut self, input: &std::collections::BTreeMap<String, bool>) -> Result<(), Self::Error>;
+        fn command(&mut self, name: &str) -> Result<(), Self::Error>;
+        fn drain_audio_events(&mut self) -> Vec<String>;
+    }}
+}}
+{}
+fn main() {{
+    use lifecycle::Game;
+    assert!(State::default().initialize().unwrap_err().contains("missing key"));
+    assert!(State::default().tick(&std::collections::BTreeMap::new()).unwrap_err().contains("missing key"));
+    assert!(State::default().command("start").unwrap_err().contains("missing key"));
+}}
+"#,
+        logic.source, compiled.source,
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("map_fault.rs");
+    let binary = dir.path().join("map_fault");
+    fs::write(&path, source).unwrap();
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(std::process::Command::new(binary).status().unwrap().success());
 }
 
 #[test]

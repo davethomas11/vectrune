@@ -163,6 +163,7 @@ pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alt
             "browserControls": if has_browser_controls { Some(browser_controls) } else { None },
             "collections": &logic.dynamic_collections,
             "genericCollections": logic.generic_collections.keys().collect::<Vec<_>>(),
+            "sharedCollections": &logic.shared_collections,
             "fixedArrays": &logic.checked_arrays,
             "schema": &logic.state,
             "collectionSchemas": &logic.generic_collections,
@@ -562,6 +563,11 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
             .first()
             .is_some_and(|kind| kind != "Action")
         {
+            if declaration.path.first().is_some_and(|kind| kind == "Logic")
+                && declaration.path.len() == 2
+            {
+                continue;
+            }
             ensure!(
                 declarations.insert(declaration.path.clone()),
                 "duplicate native Guppie section @{}",

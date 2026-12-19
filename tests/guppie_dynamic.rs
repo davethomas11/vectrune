@@ -80,6 +80,35 @@ action stop_loop():
     for item, i in objects:
         stop when i == 1
         count += item.x
+action range_loop():
+    count = 0
+    for i, index in range(0, objects.length):
+        local value = objects[i].x
+        objects[i].y = value + index
+        count += value
+        i = 99
+        index = 99
+action range_stop():
+    count = 0
+    for i in range(len(objects)):
+        stop when i == 1
+        count += objects[i].x
+action alias_selected():
+    local selected = objects[index]
+    local alias_peer = selected
+    index = 0
+    alias_peer.x += 3
+    selected.y = objects[0].x
+    objects[1].angle = 45
+    count = selected.x
+action alias_loop():
+    for i in range(objects.length):
+        local selected = objects[i]
+        selected.x += 1
+        selected.visible = false
+action alias_invalid():
+    local selected = objects[index]
+    count = selected.x
 "##;
 
 const GENERIC_SOURCE: &str = r#"
@@ -116,6 +145,1903 @@ action overflow():
         balls.push({"x":1,"name":"extra","live":true})
         balls.push({"x":2,"name":"extra","live":false})
 "#;
+
+#[test]
+fn shared_state_collection_elements_preserve_identity_across_actions() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    primary = []
+    secondary = []
+    third = []
+    result = 0
+    label = ""
+action initialize():
+    primary.push({"x":1,"name":"initial"})
+    secondary.push(primary[0])
+    third.push(secondary[0])
+    primary.push(primary[0])
+action change(item):
+    item.x += 3
+    item.name = "changed"
+action mutate():
+    call change secondary[0]
+    primary[1].x += third[0].x
+    result = primary[0].x
+    label = third[0].name
+action remove_original():
+    primary = []
+    secondary = []
+    third[0].x += 2
+    result = third[0].x
+action invalid():
+    secondary.push(third[9])
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.invoke("initialize", &[]).unwrap();
+    preview.invoke("mutate", &[]).unwrap();
+    assert_eq!(preview.state()["result"], 8);
+    assert_eq!(preview.state()["label"], "changed");
+    preview.invoke("remove_original", &[]).unwrap();
+    assert_eq!(preview.state()["result"], 10);
+    assert!(preview.invoke("invalid", &[]).is_err());
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_initialize();
+    assert!(std::rc::Rc::ptr_eq(&game.f_primary[0], &game.f_secondary[0]));
+    assert!(std::rc::Rc::ptr_eq(&game.f_primary[0], &game.f_third[0]));
+    game.a_mutate();
+    assert_eq!(game.f_result, 8.0);
+    assert_eq!(game.f_label, "changed");
+    game.a_remove_original();
+    assert_eq!(game.f_result, 10.0);
+    game.a_invalid();
+    assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index"));
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shared_collections.rs");
+    let binary = dir.path().join("shared_collections");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn shared_collection_shapes_must_match() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    first = []
+    second = []
+action tick(input):
+    first.push({"x":1})
+    second.push({"y":2})
+    second.push(first[0])
+"#).unwrap();
+    assert!(native_logic::compile(&doc, "game").is_err());
+}
+
+#[test]
+fn shared_collection_loop_transfers_keep_identity() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    source = []
+    target = []
+    total = 0
+action initialize():
+    source.push({"x":1})
+    source.push({"x":2})
+    for item in source:
+        target.push(item)
+action update():
+    target[0].x += 5
+    source[1].x += 10
+    total = source[0].x + target[1].x
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.invoke("initialize", &[]).unwrap();
+    preview.invoke("update", &[]).unwrap();
+    assert_eq!(preview.state()["total"], 18);
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_initialize();
+    assert!(std::rc::Rc::ptr_eq(&game.f_source[0], &game.f_target[0]));
+    assert!(std::rc::Rc::ptr_eq(&game.f_source[1], &game.f_target[1]));
+    game.a_update();
+    assert_eq!(game.f_total, 18.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shared_loop.rs");
+    let binary = dir.path().join("shared_loop");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn shared_collection_loops_reject_unsafe_resizing() {
+    for statement in [
+        "source.push(item)",
+        "target.push({\"x\":3})",
+        "target = []",
+        "delete target[0]",
+    ] {
+        let doc = parse_rune(&format!(r#"
+@Logic/game
+state:
+    source = []
+    target = []
+action tick(input):
+    source.push({{"x":1}})
+    target.push(source[0])
+    for item in source:
+        {statement}
+"#)).unwrap();
+        assert!(native_logic::compile(&doc, "game").is_err(), "{statement}");
+    }
+}
+
+#[test]
+fn shared_collection_transfer_does_not_allocate_per_reference() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    source = []
+    target = []
+action initialize():
+    source.push({"x":1})
+    target.push({"x":0})
+    target = []
+action transfer():
+    target.push(source[0])
+    target[0].x += 1
+"#).unwrap();
+    let logic = native_logic::compile(&doc, "game").unwrap();
+    let harness = format!(r#"
+use std::alloc::{{GlobalAlloc, Layout, System}};
+use std::sync::atomic::{{AtomicUsize, Ordering}};
+struct Counting;
+static ALLOCS: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Counting {{
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.alloc(layout)
+    }}
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {{ System.dealloc(ptr, layout) }}
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.realloc(ptr, layout, size)
+    }}
+}}
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+{logic}
+fn main() {{
+    let mut game = State::default();
+    game.a_initialize();
+    ALLOCS.store(0, Ordering::Relaxed);
+    game.a_transfer();
+    let allocations = ALLOCS.load(Ordering::Relaxed);
+    assert_eq!(allocations, 0);
+    assert_eq!(game.f_source[0].borrow().f_x, 2.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shared_allocations.rs");
+    let binary = dir.path().join("shared_allocations");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_collections_preserve_missing_scalar_fields() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    missing = false
+    was_false = false
+    count = 0
+    result = ""
+action tick(input):
+    local pieces = []
+    pieces.push({"x":1,"real":true,"label":"core","score":0})
+    pieces.push({"x":2})
+    pieces.push({"x":3,"real":false,"label":"echo","score":2})
+    for piece in pieces:
+        if !piece.real:
+            count += 1
+    missing = pieces[1].real == null && pieces[1].label == null && pieces[1].score == null
+    was_false = pieces[2].real == false && pieces[0].score == 0
+    pieces[1].real = false
+    pieces[1].label = "set"
+    pieces[1].score = 0
+    local selected = pieces[1]
+    if selected.real == false && selected.label == "set" && selected.score == 0:
+        result = "updated"
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.tick(&std::collections::BTreeMap::new()).unwrap();
+    assert_eq!(preview.state()["count"], 2);
+    assert_eq!(preview.state()["missing"], true);
+    assert_eq!(preview.state()["was_false"], true);
+    assert_eq!(preview.state()["result"], "updated");
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert_eq!(game.f_count, 2.0);
+    assert!(game.f_missing);
+    assert!(game.f_was_false);
+    assert_eq!(game.f_result, "updated");
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_optional_fields.rs");
+    let binary = dir.path().join("local_optional_fields");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_collection_literal_replacement_matches_preview() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    count = 0
+    result = ""
+action tick(input):
+    local pieces = []
+    pieces.push({"x":8,"label":"old"})
+    match input.alt:
+        true:
+            pieces = [{"x":2,"label":"first"}, {"x":3}]
+        false:
+            pieces = [{"x":pieces[0].x}, {"x":5,"label":"second"}]
+    if pieces[0].label == null:
+        pieces[0].label = pieces[1].label
+    count = pieces.length
+    if pieces[0].x == 8:
+        count += 1
+    if pieces[0].label == "second":
+        result = "second"
+    if pieces[0].label == "first":
+        result = "first"
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.tick(&std::collections::BTreeMap::new()).unwrap();
+    assert_eq!(preview.state()["count"], 3);
+    assert_eq!(preview.state()["result"], "second");
+    preview.tick(&std::collections::BTreeMap::from([(String::from("alt"), true)])).unwrap();
+    assert_eq!(preview.state()["result"], "first");
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert_eq!(game.f_count, 3.0);
+    assert_eq!(game.f_result, "second");
+    assert!(game.f_collection_error.is_none());
+    game.a_tick(&std::collections::BTreeMap::from([(String::from("alt"), true)]));
+    assert_eq!(game.f_result, "first");
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_literal_replacement.rs");
+    let binary = dir.path().join("local_literal_replacement");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_collection_fields_added_after_construction_match_preview() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    missing = false
+    result = 0
+    note = ""
+action tick(input):
+    local pieces = []
+    pieces.push({"x":1})
+    pieces.push({"x":2})
+    missing = pieces[0].visible == null && pieces[1].angle == null && pieces[0].label == null
+    for piece in pieces:
+        piece.visible = false
+        piece.angle = 90
+    local first = pieces[0]
+    first.label = "ready"
+    pieces[1].label = "other"
+    if first.visible == false && first.angle == 90 && first.label == "ready":
+        result = 1
+    if pieces[1].visible == false && pieces[1].angle == 90 && pieces[1].label == "other":
+        result += 2
+    if pieces[0].label == "ready":
+        note = "shared alias"
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.tick(&std::collections::BTreeMap::new()).unwrap();
+    assert_eq!(preview.state()["missing"], true);
+    assert_eq!(preview.state()["result"], 3);
+    assert_eq!(preview.state()["note"], "shared alias");
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert!(game.f_missing);
+    assert_eq!(game.f_result, 3.0);
+    assert_eq!(game.f_note, "shared alias");
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_late_fields.rs");
+    let binary = dir.path().join("local_late_fields");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_collection_late_scalar_fields_use_inline_storage() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    result = 0
+action tick(input):
+    local pieces = []
+    pieces.push({"x":1})
+    pieces.push({"x":2})
+    for piece in pieces:
+        piece.visible = true
+        piece.angle = 90
+    if pieces[1].visible && pieces[1].angle == 90:
+        result = 1
+"#).unwrap();
+    let logic = native_logic::compile(&doc, "game").unwrap();
+    let harness = format!(r#"
+use std::alloc::{{GlobalAlloc, Layout, System}};
+use std::sync::atomic::{{AtomicUsize, Ordering}};
+struct Counting;
+static ALLOCS: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Counting {{
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.alloc(layout)
+    }}
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {{ System.dealloc(ptr, layout) }}
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.realloc(ptr, layout, size)
+    }}
+}}
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+{}
+fn main() {{
+    let mut game = State::default();
+    let input = std::collections::BTreeMap::new();
+    ALLOCS.store(0, Ordering::Relaxed);
+    game.a_tick(&input);
+    let allocations = ALLOCS.load(Ordering::Relaxed);
+    assert_eq!(game.f_result, 1.0);
+    assert!(game.f_collection_error.is_none());
+    assert!(allocations <= 2, "unexpected allocations: {{allocations}}");
+}}
+"#, logic);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_late_fields_allocations.rs");
+    let binary = dir.path().join("local_late_fields_allocations");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_object_collections_build_and_iterate_without_escaping() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    count = 0
+    result = 0
+action tick(input):
+    local deck = 2
+    local pieces = []
+    match input.alt:
+        true:
+            pieces.push({"x": deck, "visible": true})
+        false:
+            for i in range(0, 3):
+                pieces.push({"x": deck + i, "visible": true})
+    for piece in pieces:
+        piece.x += 1
+    pieces[1].visible = false
+    local selected = pieces[1]
+    selected.x += 2
+    count = pieces.length
+    result = selected.x
+action remove_and_clear():
+    local pieces = []
+    pieces.push({"x":1})
+    pieces.push({"x":2})
+    pieces.push({"x":3})
+    pieces = remove_at(pieces, 1)
+    delete pieces[0]
+    for i in range(pieces.length):
+        result = pieces[i].x
+    pieces = []
+    count = len(pieces)
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.tick(&std::collections::BTreeMap::new()).unwrap();
+    assert_eq!(preview.state()["count"], 3);
+    assert_eq!(preview.state()["result"], 6);
+    preview.invoke("remove_and_clear", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 0);
+    assert_eq!(preview.state()["result"], 3);
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert_eq!(game.f_count, 3.0);
+    assert_eq!(game.f_result, 6.0);
+    assert!(game.f_collection_error.is_none());
+    game.a_remove_and_clear();
+    assert_eq!(game.f_count, 0.0);
+    assert_eq!(game.f_result, 3.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_collection.rs");
+    let binary = dir.path().join("local_collection");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_object_collection_indices_fault_and_work_is_bounded() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    count = 0
+action bad():
+    local pieces = []
+    pieces.push({"x":1})
+    count = pieces[4].x
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    assert!(preview.invoke("bad", &[]).is_err());
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_bad();
+    assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index"));
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_collection_fault.rs");
+    let binary = dir.path().join("local_collection_fault");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    count = 0
+action tick(input):
+    local pieces = []
+    for i in range(0, 513):
+        pieces.push({"x":i})
+"#).unwrap();
+    let error = native_logic::compile(&doc, "game").unwrap_err();
+    assert!(format!("{error:#}").contains("local collection construction exceeds 1024"), "{error:#}");
+
+    let items = vec!["{\"x\":1}"; 1025].join(",");
+    let doc = parse_rune(&format!(
+        "@Logic/game\nstate:\n    count = 0\naction tick(input):\n    local pieces = []\n    pieces = [{items}]\n"
+    )).unwrap();
+    let error = native_logic::compile(&doc, "game").unwrap_err();
+    assert!(format!("{error:#}").contains("exceeds capacity 1024"), "{error:#}");
+}
+
+#[test]
+fn local_object_collections_reject_escaping_and_unsafe_shapes() {
+    for body in [
+        "pieces.push({\"x\":1})\n    pieces.push({\"x\":\"bad\"})",
+        "pieces.push({\"x\":null})",
+        "pieces.push({\"x\":1})\n    pieces = [{\"x\":\"bad\"}]",
+        "pieces.push({\"x\":1})\n    pieces = [{\"x\":2,\"nested\":{\"a\":1}}]",
+        "pieces.push({\"x\":1})\n    pieces.push({})",
+        "pieces.push({\"x\":1})\n    pieces.push({\"x\":2,\"extra\":3})\n    pieces[0].extra += 1",
+        "pieces.push({\"x\":1})\n    pieces[0].added = 1\n    pieces[0].added = \"bad\"",
+        "pieces.push({\"x\":1})\n    pieces[0].added = null",
+        "pieces.push({\"x\":1})\n    pieces[0].added = 1\n    pieces[0].added += 1",
+        "pieces.push({\"x\":1})\n    local alias = pieces",
+        "pieces.push({\"x\":1})\n    items.push(pieces[0])",
+        "pieces.push({\"x\":1})\n    for piece in pieces:\n        pieces.push({\"x\":2})",
+        "pieces.push({\"x\":1})\n    local chosen = pieces[0]\n    pieces = []",
+        "pieces.push({\"x\":1})\n    local chosen = pieces[0]\n    pieces = [{\"x\":2}]",
+        "pieces.push({\"x\":1})\n    call change pieces[0]",
+        "pieces.push({\"x\":1})\n    call bad_scope items[0]",
+    ] {
+        let bad_scope = if body.contains("call bad_scope") {
+            "action bad_scope(item):\n    item.x = pieces.length\n"
+        } else {
+            ""
+        };
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    items = []\naction add():\n    items.push({{\"x\":1}})\naction change(item):\n    item.x = 2\n{bad_scope}action tick(input):\n    local pieces = []\n    {body}\n    call change items[0]\n"
+        )).unwrap();
+        assert!(native_logic::compile(&doc, "game").is_err(), "{body}");
+    }
+}
+
+#[test]
+fn state_collections_still_require_the_same_fields() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    pieces = []
+action tick(input):
+    pieces.push({"x":1,"visible":true})
+    pieces.push({"x":2})
+"#).unwrap();
+    assert!(native_logic::compile(&doc, "game").is_err());
+}
+
+#[test]
+fn dynamic_record_arguments_capture_index_and_share_mutations() {
+    let source = format!(r#"{GENERIC_SOURCE}
+action affect(item):
+    selected = 0
+    item.x += 2
+    call forward item
+action forward(target):
+    target.x += 3
+    target.live = false
+action test_selected():
+    call affect balls[selected]
+action test_loop():
+    for ball in balls:
+        call affect ball
+action test_alias():
+    selected = 1
+    local chosen = balls[selected]
+    call affect chosen
+action test_range():
+    for i in range(balls.length):
+        call affect balls[i]
+action invalid_argument():
+    call affect balls[99]
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.invoke("add", &[]).unwrap();
+    for action in ["test_selected", "test_loop", "test_alias", "test_range"] {
+        preview.invoke(action, &[]).unwrap();
+    }
+    assert_eq!(preview.state()["balls"][0]["x"], 13);
+    assert_eq!(preview.state()["balls"][1]["x"], 24);
+    assert_eq!(preview.state()["balls"][0]["live"], false);
+    assert_eq!(preview.state()["selected"], 0);
+    assert!(preview.invoke("invalid_argument", &[]).is_err());
+    let harness = format!(r#"
+use std::alloc::{{GlobalAlloc, Layout, System}};
+use std::sync::atomic::{{AtomicUsize, Ordering}};
+struct Counting;
+static ALLOCS: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Counting {{
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.alloc(layout)
+    }}
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {{ System.dealloc(ptr, layout) }}
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.realloc(ptr, layout, size)
+    }}
+}}
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_add();
+    ALLOCS.store(0, Ordering::Relaxed);
+    game.a_test_selected();
+    game.a_test_loop();
+    game.a_test_alias();
+    game.a_test_range();
+    assert_eq!(ALLOCS.load(Ordering::Relaxed), 0);
+    assert_eq!(game.f_balls[0].f_x, 13.0);
+    assert_eq!(game.f_balls[1].f_x, 24.0);
+    assert!(!game.f_balls[0].f_live);
+    assert_eq!(game.f_selected, 0.0);
+    assert!(game.f_collection_error.is_none());
+    game.a_invalid_argument();
+    assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index"));
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("dynamic_record_arguments.rs");
+    let binary = dir.path().join("dynamic_record_arguments");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn dynamic_record_arguments_reject_reference_invalidation() {
+    for body in [
+        "item = {\"x\":0,\"name\":\"new\",\"live\":true}",
+        "balls = []",
+        "delete balls[0]",
+        "call clear",
+        "call indirect item",
+    ] {
+        let indirect = if body == "call indirect item" {
+            "action indirect(target):\n    balls = []\n"
+        } else {
+            ""
+        };
+        let source = format!(r#"{GENERIC_SOURCE}
+{indirect}
+action touch(item):
+    {body}
+action test():
+    call touch balls[selected]
+"#);
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "game").is_err(), "{body}");
+    }
+}
+
+#[test]
+fn dynamic_iteration_and_aliases_allow_safe_calls() {
+    let source = format!(r#"{GENERIC_SOURCE}
+action note():
+    total += 1
+    balls[0].x += 1
+action nested():
+    call note
+action visit():
+    for ball, i in balls:
+        call nested
+        ball.x += 2
+action visit_range():
+    for i in range(balls.length):
+        call nested
+        balls[i].x += 1
+action visit_alias():
+    local chosen = balls[selected]
+    call nested
+    chosen.x += 3
+action fault():
+    balls[99].x = 0
+action visit_fault():
+    for ball in balls:
+        call fault
+        ball.x = 100
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.invoke("add", &[]).unwrap();
+    for action in ["visit", "visit_range", "visit_alias"] {
+        preview.invoke(action, &[]).unwrap();
+    }
+    assert_eq!(preview.state()["balls"][0]["x"], 11);
+    assert_eq!(preview.state()["balls"][1]["x"], 10);
+    assert_eq!(preview.state()["total"], 5);
+    assert!(preview.invoke("visit_fault", &[]).is_err());
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_add();
+    game.a_visit();
+    game.a_visit_range();
+    game.a_visit_alias();
+    assert_eq!(game.f_balls[0].f_x, 11.0);
+    assert_eq!(game.f_balls[1].f_x, 10.0);
+    assert_eq!(game.f_total, 5.0);
+    assert!(game.f_collection_error.is_none());
+    game.a_visit_fault();
+    assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index"));
+    assert_eq!(game.f_balls[0].f_x, 11.0);
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("dynamic_calls.rs");
+    let binary = dir.path().join("dynamic_calls");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn dynamic_calls_reject_transitive_resizing_and_shadowing() {
+    for body in [
+        "balls = []",
+        "balls = remove_at(balls, 0)",
+        "delete balls[0]",
+        "balls.push({\"x\":1,\"name\":\"new\",\"live\":true})",
+        "if true:\n        balls = []",
+        "for i in range(0, 1):\n        balls = []",
+    ] {
+        let source = format!(r#"{GENERIC_SOURCE}
+action unsafe_change():
+    {body}
+action indirect():
+    call unsafe_change
+action test():
+    for ball in balls:
+        call indirect
+"#);
+        let doc = parse_rune(&source).unwrap();
+        let error = native_logic::compile(&doc, "game").unwrap_err();
+        assert!(format!("{error:#}").contains("cannot resize"), "{body}: {error:#}");
+    }
+    for (loop_header, call) in [
+        ("for total in balls:", "call helper"),
+        ("for i, total in balls:", "call helper"),
+        ("for total in range(balls.length):", "call helper"),
+    ] {
+        let source = format!(r#"{GENERIC_SOURCE}
+action helper():
+    total = 4
+action test():
+    {loop_header}
+        {call}
+"#);
+        let doc = parse_rune(&source).unwrap();
+        let error = native_logic::compile(&doc, "game").unwrap_err();
+        assert!(format!("{error:#}").contains("shadows state"), "{loop_header}: {error:#}");
+    }
+}
+
+#[test]
+fn dynamic_model_loop_calls_update_rendered_instances() {
+    let source = format!(r#"{SOURCE}
+action adjust_model():
+    objects[0].angle = 45
+action move_model(instance):
+    instance.x += 1
+action visit_models():
+    for model in objects:
+        call adjust_model
+        call move_model model
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("visit_models", &[]).unwrap();
+    assert_eq!(preview.state()["objects"][0]["angle"], 45);
+    assert_eq!(preview.state()["objects"][0]["x"], 3);
+    assert_eq!(preview.state()["objects"][1]["x"], 5);
+    let scene = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let plan = native_3d::compile(&doc, scene, &logic, [128., 128.]).unwrap().plan;
+    assert!(plan.encode(preview.state()).is_ok());
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_add();
+    game.a_visit_models();
+    assert_eq!(game.f_objects[0].f_angle, 45.0);
+    assert_eq!(game.f_objects[0].f_x, 3.0);
+    assert_eq!(game.f_objects[1].f_x, 5.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model_calls.rs");
+    let binary = dir.path().join("model_calls");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn shared_3d_models_preserve_identity_in_preview_and_native_snapshots() {
+    let source = SOURCE
+        .replace("things = [\"objects\"]", "things = [\"objects\", \"mirrors\"]")
+        .replace("    objects = []\n    count = 0", "    objects = []\n    mirrors = []\n    count = 0");
+    let source = format!(r#"{source}
+action share_models():
+    for model in objects:
+        mirrors.push(model)
+action move_shared(model):
+    model.x += 7
+action update_shared():
+    call move_shared mirrors[0]
+    objects[1].angle = 45
+action remove_shared_source():
+    objects = []
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("share_models", &[]).unwrap();
+    preview.invoke("update_shared", &[]).unwrap();
+    assert_eq!(preview.state()["objects"][0]["x"], 9);
+    assert_eq!(preview.state()["mirrors"][1]["angle"], 45);
+    let scene_section = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, scene_section, &logic, [128., 128.]).unwrap();
+    let writes = scene.plan.encode(preview.state()).unwrap();
+    let objects = writes.iter().filter(|(name, _, _)| name == "objects").collect::<Vec<_>>();
+    assert_eq!(objects.len(), 4);
+    assert_eq!(objects[0].2, objects[2].2);
+    assert_eq!(objects[1].2, objects[3].2);
+    preview.invoke("hide", &[]).unwrap();
+    assert_eq!(preview.state()["objects"].as_array().unwrap().len(), 1);
+    assert_eq!(preview.state()["mirrors"][0]["visible"], false);
+    preview.invoke("remove_shared_source", &[]).unwrap();
+    assert_eq!(preview.state()["mirrors"][0]["x"], 9);
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_add();
+    game.a_share_models();
+    assert!(std::rc::Rc::ptr_eq(&game.f_objects[0], &game.f_mirrors[0]));
+    game.a_update_shared();
+    assert_eq!(game.f_objects[0].borrow().f_x, 9.0);
+    assert_eq!(game.f_mirrors[1].borrow().f_angle, 45.0);
+    let mut writes = Vec::new();
+    game.upload(|name, offset, bytes| {{
+        if name == "objects" {{ writes.push((offset, bytes.to_vec())); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(writes.len(), 4);
+    assert_eq!(writes[0].1, writes[2].1);
+    assert_eq!(writes[1].1, writes[3].1);
+    game.a_hide();
+    assert_eq!(game.f_objects.len(), 1);
+    assert!(!game.f_mirrors[0].borrow().f_visible);
+    game.a_remove_shared_source();
+    assert_eq!(game.f_mirrors[0].borrow().f_x, 9.0);
+    assert!(game.f_collection_error.is_none());
+    game.f_mirrors[0].borrow_mut().f_model = "missing".to_owned();
+    assert!(game.validate().unwrap_err().contains("unknown model"));
+}}
+"#, logic.source, scene.bindings);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shared_models.rs");
+    let binary = dir.path().join("shared_models");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn shared_3d_models_reject_incompatible_collection_transfers() {
+    let source = SOURCE
+        .replace("    objects = []\n    count = 0", "    objects = []\n    generic = []\n    count = 0");
+    let source = format!(r#"{source}
+action share_bad():
+    generic.push({{"x":1}})
+    generic.push(objects[0])
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let error = native_logic::compile(&doc, "demo").unwrap_err();
+    assert!(format!("{error:#}").contains("sharing between generic and 3D model collections"), "{error:#}");
+}
+
+#[test]
+fn local_models_share_identity_with_scene_collections() {
+    let source = format!(r#"{SOURCE}
+action build_local_models():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}})
+    pieces = [{{"x":3,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}}, {{"x":4,"y":2,"z":0,"model":"green","angle":0,"pitch":0,"scale":1,"visible":true}}]
+    for piece in pieces:
+        objects.push(piece)
+    pieces[0].x += 5
+    objects[1].angle = 45
+    count = pieces[1].angle
+    pieces = []
+action update_local_models():
+    objects[0].x += 1
+action invalid_local_model():
+    local parts = []
+    parts.push({{"x":1,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}})
+    objects.push(parts[9])
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_local_models", &[]).unwrap();
+    assert_eq!(preview.state()["objects"][0]["x"], 8);
+    assert_eq!(preview.state()["count"], 45);
+    preview.invoke("update_local_models", &[]).unwrap();
+    assert_eq!(preview.state()["objects"][0]["x"], 9);
+    assert!(preview.invoke("invalid_local_model", &[]).is_err());
+    let section = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let preview_writes = scene.plan.encode(preview.state()).unwrap();
+    let preview_first = preview_writes.iter().find(|(name, _, _)| name == "objects").unwrap().2.clone();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_build_local_models();
+    assert_eq!(game.f_objects[0].borrow().f_x, 8.0);
+    assert_eq!(game.f_count, 45.0);
+    game.a_update_local_models();
+    let mut first = None;
+    game.upload(|name, offset, bytes| {{
+        if name == "objects" && offset == 0 {{ first = Some(bytes.to_vec()); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(first.unwrap(), {:?});
+    assert!(game.f_collection_error.is_none());
+    game.a_invalid_local_model();
+    assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index"));
+}}
+"#, logic.source, scene.bindings, preview_first);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_shared_models.rs");
+    let binary = dir.path().join("local_shared_models");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_shared_models_reject_invalid_fields() {
+    for object in [
+        r#"{"x":1,"model":"red"}"#,
+        r#"{"x":1,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true,"extra":1}"#,
+        r#"{"x":1,"y":2,"model":"red","visible":0}"#,
+    ] {
+        let source = format!(r#"{SOURCE}
+action build_local_models():
+    local pieces = []
+    pieces.push({object})
+    objects.push(pieces[0])
+"#);
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "demo").is_err(), "{object}");
+    }
+}
+
+#[test]
+fn local_shared_model_defaults_preserve_missing_values_until_transfer() {
+    let source = format!(r#"{SOURCE}
+action build_local_models():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"model":"red"}})
+    pieces.push({{"x":2,"y":2,"model":"green","visible":false,"z":0}})
+    if pieces[0].visible == null && pieces[0].z == null:
+        count += 1
+    if pieces[1].visible == false && pieces[1].z == 0:
+        count += 2
+    if true:
+        local first = pieces[0]
+        first.z = pieces[1].x
+    if pieces[0].z == 2:
+        count += 4
+    for piece in pieces:
+        objects.push(piece)
+    if pieces[0].visible == true && pieces[1].visible == false && pieces[1].angle == 0:
+        count += 8
+    objects[0].z = 4
+    if pieces[0].z == 4:
+        count += 16
+    pieces = [{{"x":5,"y":2,"model":"red","visible":false}}]
+    if pieces[0].z == null && pieces[0].visible == false:
+        count += 32
+    objects.push(pieces[0])
+    if pieces[0].z == 0 && pieces[0].visible == false:
+        count += 64
+action add_filler():
+    objects.push({{"x":0,"y":0,"model":"red"}})
+action rejected_transfer():
+    local parts = []
+    parts.push({{"x":1,"y":2,"model":"red"}})
+    objects.push(parts[0])
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_local_models", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 127);
+    let (mut full, _) = Interpreter::new(&doc, "demo").unwrap();
+    for _ in 0..1024 {
+        full.invoke("add_filler", &[]).unwrap();
+    }
+    assert!(format!("{:#}", full.invoke("rejected_transfer", &[]).unwrap_err()).contains("capacity 1024"));
+    let section = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let preview_writes = scene.plan.encode(preview.state()).unwrap();
+    let first = preview_writes.iter().find(|(name, _, _)| name == "objects").unwrap().2.clone();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_build_local_models();
+    assert_eq!(game.f_count, 127.0);
+    let mut first = None;
+    game.upload(|name, offset, bytes| {{
+        if name == "objects" && offset == 0 {{ first = Some(bytes.to_vec()); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(first.unwrap(), {:?});
+    assert!(game.f_collection_error.is_none());
+    let mut full = State::default();
+    for _ in 0..1024 {{ full.a_add_filler(); }}
+    full.a_rejected_transfer();
+    assert_eq!(full.f_objects.len(), 1024);
+    assert!(full.f_collection_error.unwrap().contains("capacity 1024"));
+}}
+"#, logic.source, scene.bindings, first);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("partial_local_models.rs");
+    let binary = dir.path().join("partial_local_models");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn optional_local_shared_model_fields_reject_unsafe_writes() {
+    for statement in ["pieces[0].z += 1", "pieces[0].z = null", "pieces[0].z = \"bad\""] {
+        let source = format!(r#"{SOURCE}
+action build_local_models():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"model":"red"}})
+    {statement}
+    objects.push(pieces[0])
+"#);
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "demo").is_err(), "{statement}");
+    }
+}
+
+#[test]
+fn local_model_array_aliases_preserve_identity_and_rebinding() {
+    let source = format!(r#"{SOURCE}
+action build_local_models():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"model":"red"}})
+    local alias = pieces
+    alias.push({{"x":2,"y":2,"model":"green","visible":false}})
+    if pieces.length == 2:
+        count += 1
+    alias[0].x = pieces[1].x
+    for piece in alias:
+        objects.push(piece)
+    alias = remove_at(alias, 0)
+    if pieces.length == 2 && alias.length == 1:
+        count += 2
+    alias[0].x = 5
+    if pieces[1].x == 5 && objects[1].x == 5:
+        count += 4
+    delete pieces[0]
+    if pieces.length == 1 && alias.length == 1:
+        count += 8
+    pieces = []
+    if pieces.length == 0 && alias.length == 1:
+        count += 16
+    pieces = [{{"x":9,"y":2,"model":"red"}}]
+    if alias[0].x == 5 && pieces[0].x == 9:
+        count += 32
+    alias = pieces
+    alias[0].x = 10
+    if pieces[0].x == 10:
+        count += 64
+action build_indexed():
+    local pieces = []
+    pieces.push({{"x":3,"y":2,"model":"red"}})
+    local saved = pieces
+    objects.push(saved[0])
+    pieces = []
+    saved[0].visible = false
+    if objects[0].visible == false && saved[0].angle == 0 && saved[0].model == "red":
+        count = 99
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_local_models", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 127);
+    let (mut indexed, _) = Interpreter::new(&doc, "demo").unwrap();
+    indexed.invoke("build_indexed", &[]).unwrap();
+    assert_eq!(indexed.state()["count"], 99);
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_build_local_models();
+    assert_eq!(game.f_count, 127.0);
+    assert_eq!(game.f_objects[0].borrow().f_x, 2.0);
+    assert_eq!(game.f_objects[1].borrow().f_x, 5.0);
+    assert!(game.f_collection_error.is_none());
+    let mut indexed = State::default();
+    indexed.a_build_indexed();
+    assert_eq!(indexed.f_count, 99.0);
+    assert!(!indexed.f_objects[0].borrow().f_visible);
+    assert!(indexed.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model_array_alias.rs");
+    let binary = dir.path().join("model_array_alias");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_model_array_aliases_reject_resizing_during_iteration() {
+    let source = format!(r#"{SOURCE}
+action build_local_models():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"model":"red"}})
+    local alias = pieces
+    objects.push(pieces[0])
+    for piece in pieces:
+        alias.push(piece)
+"#);
+    let doc = parse_rune(&source).unwrap();
+    assert!(native_logic::compile(&doc, "demo").is_err());
+
+    let source = format!(r#"{SOURCE}
+action build_local_models():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"model":"red"}})
+    pieces.push({{"x":2,"y":2,"model":"red"}})
+    objects.push(pieces[0])
+    local chosen = pieces[0]
+    local alias = pieces
+    delete alias[0]
+    count = chosen.x
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let error = native_logic::compile(&doc, "demo").unwrap_err();
+    assert!(format!("{error:#}").contains("cannot resize"), "{error:#}");
+}
+
+#[test]
+fn nullable_record_holds_shared_model_array_across_actions() {
+    let source = SOURCE.replace("    count = 0\n    index = 1", "    count = 0\n    challenge = null\n    index = 1");
+    let source = format!(r#"{source}
+action build_challenge():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"model":"red"}})
+    challenge = {{"pieces":pieces,"age":0}}
+    if pieces[0].visible == null:
+        count = 5
+    pieces.push({{"x":2,"y":2,"model":"green"}})
+    for piece in pieces:
+        objects.push(piece)
+    pieces = []
+action build_other():
+    local parts = []
+    parts.push({{"x":6,"y":2,"model":"red"}})
+    challenge = {{"pieces":parts,"age":1}}
+    objects.push(parts[0])
+action update_challenge():
+    local record = challenge
+    local pieces = record.pieces
+    for piece in pieces:
+        piece.x += 3
+    count = len(pieces)
+action change_challenge(record):
+    local pieces = record.pieces
+    pieces[0].visible = false
+    pieces.push({{"x":9,"y":2,"model":"red"}})
+action call_challenge():
+    call change_challenge challenge
+action detach_challenge():
+    local pieces = challenge.pieces
+    local kept = pieces
+    pieces = remove_at(pieces, 0)
+    if pieces.length == 2 && kept.length == 3:
+        count = 10
+    challenge = null
+    kept[0].x = 12
+    count += pieces[0].x
+action invalid_challenge():
+    local pieces = challenge.pieces
+    count = pieces[99].x
+action missing_challenge():
+    local pieces = challenge.pieces
+    count = len(pieces)
+action missing_unused():
+    local pieces = challenge.pieces
+    count = 42
+action reset_missing():
+    local pieces = challenge.pieces
+    pieces = remove_at(pieces, 0)
+    count = len(pieces)
+action loop_missing():
+    local pieces = challenge.pieces
+    if pieces.length == null:
+        count += 1
+    for piece in pieces:
+        count += piece.x
+    count += 1
+action push_missing():
+    local pieces = challenge.pieces
+    pieces.push({{"x":3,"y":2,"model":"red"}})
+    count = 7
+action assign_missing():
+    local pieces = challenge.pieces
+    pieces[0].x = 8
+    count = 8
+action add_challenge_piece():
+    local pieces = challenge.pieces
+    pieces.push({{"x":0,"y":0,"model":"red"}})
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    assert!(logic.record_model_arrays.contains("challenge.pieces"));
+    preview.invoke("build_challenge", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 5);
+    preview.invoke("update_challenge", &[]).unwrap();
+    preview.invoke("call_challenge", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 2);
+    assert_eq!(preview.state()["challenge"]["pieces"].as_array().unwrap().len(), 3);
+    assert_eq!(preview.state()["objects"][0]["x"], 4);
+    assert_eq!(preview.state()["objects"][0]["visible"], false);
+    preview.invoke("detach_challenge", &[]).unwrap();
+    assert!(preview.state()["challenge"].is_null());
+    assert_eq!(preview.state()["count"], 15);
+    assert_eq!(preview.state()["objects"][0]["x"], 12);
+    let (mut other, _) = Interpreter::new(&doc, "demo").unwrap();
+    other.invoke("build_other", &[]).unwrap();
+    other.invoke("update_challenge", &[]).unwrap();
+    assert_eq!(other.state()["objects"][0]["x"], 9);
+    assert!(other.invoke("invalid_challenge", &[]).is_err());
+    let (mut empty, _) = Interpreter::new(&doc, "demo").unwrap();
+    assert!(empty.invoke("missing_challenge", &[]).is_err());
+    let (mut empty, _) = Interpreter::new(&doc, "demo").unwrap();
+    empty.invoke("missing_unused", &[]).unwrap();
+    assert_eq!(empty.state()["count"], 42);
+    empty.invoke("reset_missing", &[]).unwrap();
+    assert_eq!(empty.state()["count"], 0);
+    empty.invoke("loop_missing", &[]).unwrap();
+    assert_eq!(empty.state()["count"], 2);
+    empty.invoke("push_missing", &[]).unwrap();
+    assert_eq!(empty.state()["count"], 7);
+    assert!(empty.invoke("assign_missing", &[]).is_err());
+    let (mut full, _) = Interpreter::new(&doc, "demo").unwrap();
+    full.invoke("build_other", &[]).unwrap();
+    for _ in 0..1023 {
+        full.invoke("add_challenge_piece", &[]).unwrap();
+    }
+    assert_eq!(full.state()["challenge"]["pieces"].as_array().unwrap().len(), 1024);
+    let error = full.invoke("add_challenge_piece", &[]).unwrap_err();
+    assert!(format!("{error:#}").contains("capacity 1024"), "{error:#}");
+    let section = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let preview_writes = scene.plan.encode(preview.state()).unwrap();
+    let first = preview_writes.iter().find(|(name, _, _)| name == "objects").unwrap().2.clone();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_build_challenge();
+    assert_eq!(game.f_count, 5.0);
+    game.a_update_challenge();
+    game.a_call_challenge();
+    assert_eq!(game.f_count, 2.0);
+    assert_eq!(game.f_challenge.as_ref().unwrap().f_pieces.borrow().len(), 3);
+    assert_eq!(game.f_objects[0].borrow().f_x, 4.0);
+    assert!(!game.f_objects[0].borrow().f_visible);
+    game.a_detach_challenge();
+    assert!(game.f_challenge.is_none());
+    assert_eq!(game.f_count, 15.0);
+    assert_eq!(game.f_objects[0].borrow().f_x, 12.0);
+    let mut first = None;
+    game.upload(|name, offset, bytes| {{
+        if name == "objects" && offset == 0 {{ first = Some(bytes.to_vec()); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(first.unwrap(), {:?});
+    assert!(game.f_collection_error.is_none());
+    let mut other = State::default();
+    other.a_build_other();
+    other.a_update_challenge();
+    assert_eq!(other.f_objects[0].borrow().f_x, 9.0);
+    other.a_invalid_challenge();
+    assert!(other.f_collection_error.unwrap().contains("invalid index"));
+    let mut empty = State::default();
+    empty.a_missing_challenge();
+    assert!(empty.f_collection_error.unwrap().contains("null model array pieces"));
+    let mut empty = State::default();
+    empty.a_missing_unused();
+    assert_eq!(empty.f_count, 42.0);
+    empty.a_reset_missing();
+    assert_eq!(empty.f_count, 0.0);
+    empty.a_loop_missing();
+    assert_eq!(empty.f_count, 2.0);
+    empty.a_push_missing();
+    assert_eq!(empty.f_count, 7.0);
+    assert!(empty.f_collection_error.is_none());
+    empty.a_assign_missing();
+    assert!(empty.f_collection_error.unwrap().contains("null model array pieces"));
+    let mut full = State::default();
+    full.a_build_other();
+    for _ in 0..1023 {{ full.a_add_challenge_piece(); }}
+    full.a_add_challenge_piece();
+    assert!(full.f_collection_error.unwrap().contains("capacity 1024"));
+}}
+"#, logic.source, scene.bindings, first);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("record_model_array.rs");
+    let binary = dir.path().join("record_model_array");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn record_model_arrays_reject_nested_references() {
+    let source = SOURCE.replace("    count = 0\n    index = 1", "    count = 0\n    challenge = null\n    index = 1");
+    let source = format!(r#"{source}
+action build_challenge():
+    local pieces = []
+    local base = {{"x":1,"y":2,"model":"red"}}
+    objects.push(base)
+    pieces.push({{"x":2,"y":2,"model":"red","base":base}})
+    challenge = {{"pieces":pieces}}
+    objects.push(pieces[0])
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let error = native_logic::compile(&doc, "demo").unwrap_err();
+    assert!(format!("{error:#}").contains("record model arrays with nested references are not supported"), "{error:#}");
+}
+
+#[test]
+fn local_models_link_multiple_scene_collections_by_index() {
+    let source = SOURCE
+        .replace("things = [\"objects\"]", "things = [\"objects\", \"mirrors\"]")
+        .replace("    objects = []\n    count = 0", "    objects = []\n    mirrors = []\n    count = 0");
+    let source = format!(r#"{source}
+action build_local_models():
+    local pieces = []
+    pieces.push({{"x":1,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}})
+    objects.push(pieces[0])
+    mirrors.push(pieces[0])
+    mirrors[0].x = 7
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_local_models", &[]).unwrap();
+    assert_eq!(preview.state()["objects"][0]["x"], 7);
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_build_local_models();
+    assert!(std::rc::Rc::ptr_eq(&game.f_objects[0], &game.f_mirrors[0]));
+    assert_eq!(game.f_objects[0].borrow().f_x, 7.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_model_links.rs");
+    let binary = dir.path().join("local_model_links");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn local_model_records_share_identity_with_scene() {
+    let source = SOURCE
+        .replace("things = [\"objects\"]", "things = [\"objects\", \"mirrors\"]")
+        .replace("    objects = []\n    count = 0", "    objects = []\n    mirrors = []\n    count = 0");
+    let source = format!(r#"{source}
+action change_local(item):
+    item.x += 1
+action build_local_record():
+    local base = {{"x":1,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}}
+    base.x = base.x + 1
+    objects.push(base)
+    mirrors.push(base)
+    base.x += objects[0].x
+    call change_local base
+    local alias = base
+    alias.y = 6
+    count = mirrors[0].x + objects[0].y
+action update_local_record():
+    objects[0].x += 2
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_local_record", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 11);
+    preview.invoke("update_local_record", &[]).unwrap();
+    assert_eq!(preview.state()["mirrors"][0]["x"], 7);
+    let section = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let preview_writes = scene.plan.encode(preview.state()).unwrap();
+    let preview_first = preview_writes.iter().find(|(name, _, _)| name == "objects").unwrap().2.clone();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_build_local_record();
+    assert_eq!(game.f_count, 11.0);
+    assert!(std::rc::Rc::ptr_eq(&game.f_objects[0], &game.f_mirrors[0]));
+    game.a_update_local_record();
+    let mut first = None;
+    game.upload(|name, offset, bytes| {{
+        if name == "objects" && offset == 0 {{ first = Some(bytes.to_vec()); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(first.unwrap(), {:?});
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source, scene.bindings, preview_first);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_shared_record.rs");
+    let binary = dir.path().join("local_shared_record");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn shared_local_model_record_rejects_missing_or_extra_fields() {
+    for fields in [
+        r#"{"x":1,"model":"red"}"#,
+        r#"{"x":1,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true,"extra":1}"#,
+    ] {
+        let source = format!(r#"{SOURCE}
+action build_local_record():
+    local base = {fields}
+    objects.push(base)
+"#);
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "demo").is_err(), "{fields}");
+    }
+}
+
+#[test]
+fn shared_local_model_record_preserves_missing_fields_until_inserted() {
+    let source = format!(r#"{SOURCE}
+action prepare_base(item):
+    item.pitch = 12
+action build_local_record():
+    local base = {{"x":1,"y":2,"model":"red"}}
+    if base.z == null && base.angle == null && base.visible == null:
+        count = 1
+    local alias = base
+    alias.visible = false
+    if base.visible == false:
+        count += 2
+    call prepare_base base
+    objects.push(base)
+    if base.z == 0 && base.angle == 0 && base.visible == false && base.pitch == 12:
+        count += 4
+    alias.z = 3
+    if objects[0].z == 3:
+        count += 8
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_local_record", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 15);
+    assert_eq!(preview.state()["objects"][0]["z"], 3);
+    assert_eq!(preview.state()["objects"][0]["visible"], false);
+    let section = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let preview_writes = scene.plan.encode(preview.state()).unwrap();
+    let preview_first = preview_writes.iter().find(|(name, _, _)| name == "objects").unwrap().2.clone();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_build_local_record();
+    assert_eq!(game.f_count, 15.0);
+    let mut first = None;
+    game.upload(|name, offset, bytes| {{
+        if name == "objects" && offset == 0 {{ first = Some(bytes.to_vec()); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(first.unwrap(), {:?});
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source, scene.bindings, preview_first);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("partial_shared_record.rs");
+    let binary = dir.path().join("partial_shared_record");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn optional_shared_local_model_fields_reject_unsafe_writes() {
+    for statement in ["base.z += 1", "base.z = null", "base.z = \"bad\""] {
+        let source = format!(r#"{SOURCE}
+action build_local_record():
+    local base = {{"x":1,"y":2,"model":"red"}}
+    {statement}
+    objects.push(base)
+"#);
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "demo").is_err(), "{statement}");
+    }
+}
+
+#[test]
+fn shared_local_model_records_work_in_construction_loops() {
+    let source = format!(r#"{SOURCE}
+action build_local_record():
+    for i in range(0, 2):
+        local base = {{"x":i,"y":2,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}}
+        objects.push(base)
+        base.x += 3
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_local_record", &[]).unwrap();
+    assert_eq!(preview.state()["objects"][0]["x"], 3);
+    assert_eq!(preview.state()["objects"][1]["x"], 4);
+    let harness = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_build_local_record();
+    assert_eq!(game.f_objects[0].borrow().f_x, 3.0);
+    assert_eq!(game.f_objects[1].borrow().f_x, 4.0);
+    assert!(!std::rc::Rc::ptr_eq(&game.f_objects[0], &game.f_objects[1]));
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_shared_record_loop.rs");
+    let binary = dir.path().join("local_shared_record_loop");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn nested_local_model_references_share_scene_identity() {
+    let source = format!(r#"{SOURCE}
+action build_nested_models():
+    local pieces = []
+    local saved = pieces
+    for i in range(0, 2):
+        local base = {{"x":i,"y":2,"z":0,"model":"red"}}
+        pieces.push({{"x":i,"y":2,"z":3,"model":"green","angle":0,"pitch":0,"scale":1,"visible":true,"base":base}})
+        if saved[i].base.visible == null:
+            count += 1
+        objects.push(base)
+        if saved[i].base.visible == true:
+            count += 1
+    for piece in saved:
+        objects.push(piece)
+        piece.base.x += 5
+        piece.base.model = "green"
+    count += saved[1].base.x
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("build_nested_models", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 10);
+    assert_eq!(preview.state()["objects"][0]["x"], 5);
+    assert_eq!(preview.state()["objects"][1]["model"], "green");
+    let section = doc.sections.iter().find(|section| section.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let preview_writes = scene.plan.encode(preview.state()).unwrap();
+    let first = preview_writes.iter().find(|(name, _, _)| name == "objects").unwrap().2.clone();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_build_nested_models();
+    assert_eq!(game.f_count, 10.0);
+    assert_eq!(game.f_objects[0].borrow().f_x, 5.0);
+    assert_eq!(game.f_objects[1].borrow().f_model, "green");
+    let mut first = None;
+    game.upload(|name, offset, bytes| {{
+        if name == "objects" && offset == 0 {{ first = Some(bytes.to_vec()); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(first.unwrap(), {:?});
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source, scene.bindings, first);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("nested_model_reference.rs");
+    let binary = dir.path().join("nested_model_reference");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn missing_nested_model_reference_is_rejected() {
+    let source = format!(r#"{SOURCE}
+action build_nested_models():
+    local pieces = []
+    local base = {{"x":1,"y":2,"model":"red"}}
+    objects.push(base)
+    pieces.push({{"x":0,"y":0,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}})
+    pieces.push({{"x":1,"y":0,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true,"base":base}})
+    for piece in pieces:
+        objects.push(piece)
+    pieces[0].base.model = "green"
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let error = native_logic::compile(&doc, "demo").unwrap_err();
+    assert!(format!("{error:#}").contains("must be present in every local object"), "{error:#}");
+}
+
+#[test]
+fn dynamic_element_aliases_share_mutations_and_capture_index() {
+    let doc = parse_rune(SOURCE).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("alias_selected", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 7);
+    assert_eq!(preview.state()["objects"][1]["y"], 2);
+    assert_eq!(preview.state()["objects"][1]["angle"], 45);
+    preview.invoke("alias_loop", &[]).unwrap();
+    assert_eq!(preview.state()["objects"][0]["x"], 3);
+    assert_eq!(preview.state()["objects"][1]["x"], 8);
+    assert_eq!(preview.state()["objects"][1]["visible"], false);
+    let source = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_add();
+    game.a_alias_selected();
+    assert_eq!(game.f_count, 7.0);
+    assert_eq!(game.f_objects[1].f_y, 2.0);
+    assert_eq!(game.f_objects[1].f_angle, 45.0);
+    game.a_alias_loop();
+    assert_eq!(game.f_objects[0].f_x, 3.0);
+    assert_eq!(game.f_objects[1].f_x, 8.0);
+    assert!(!game.f_objects[1].f_visible);
+    assert!(game.f_collection_error.is_none());
+    let mut empty = State::default();
+    empty.a_alias_invalid();
+    assert!(empty.f_collection_error.as_ref().unwrap().contains("invalid index"));
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("collection_alias.rs");
+    let binary = dir.path().join("collection_alias");
+    fs::write(&path, source).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let (mut invalid, _) = Interpreter::new(&doc, "demo").unwrap();
+    assert!(invalid.invoke("alias_invalid", &[]).is_err());
+}
+
+#[test]
+fn dynamic_element_aliases_reject_invalidation() {
+    for body in [
+        "objects = []",
+        "objects.push({\"x\":0,\"y\":0,\"model\":\"red\"})",
+        "delete objects[0]",
+        "call add",
+        "selected = objects[0]",
+        "if true:\n        objects = []",
+        "for j in range(0, 1):\n        count += j",
+    ] {
+        let source = SOURCE.replace(
+            "    local selected = objects[index]\n    local alias_peer = selected",
+            &format!("    local selected = objects[index]\n    {body}\n    local alias_peer = selected"),
+        );
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "demo").is_err(), "{body}");
+    }
+}
+
+#[test]
+fn generic_dynamic_element_alias_matches_preview() {
+    let source = format!(r#"{GENERIC_SOURCE}
+action alias():
+    local item = balls[selected]
+    selected = 0
+    item.x += 4
+    item.name = "changed"
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("alias", &[]).unwrap();
+    assert_eq!(preview.state()["balls"][1]["x"], 8);
+    assert_eq!(preview.state()["balls"][1]["name"], "changed");
+    let source = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_add();
+    game.a_alias();
+    assert_eq!(game.f_balls[1].f_x, 8.0);
+    assert_eq!(game.f_balls[1].f_name, "changed");
+    assert_eq!(game.f_balls[0].f_x, 3.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("generic_alias.rs");
+    let binary = dir.path().join("generic_alias");
+    fs::write(&path, source).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn dynamic_range_matches_preview_and_compiled() {
+    let doc = parse_rune(SOURCE).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("range_loop", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 0);
+    preview.invoke("add", &[]).unwrap();
+    preview.invoke("range_loop", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 6);
+    assert_eq!(preview.state()["objects"][0]["y"], 2);
+    assert_eq!(preview.state()["objects"][1]["y"], 5);
+    preview.invoke("range_stop", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 2);
+    let source = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_range_loop();
+    assert_eq!(game.f_count, 0.0);
+    game.a_add();
+    game.a_range_loop();
+    assert_eq!(game.f_count, 6.0);
+    assert_eq!(game.f_objects[0].f_y, 2.0);
+    assert_eq!(game.f_objects[1].f_y, 5.0);
+    game.a_range_stop();
+    assert_eq!(game.f_count, 2.0);
+    assert!(game.f_collection_error.is_none());
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("dynamic_range.rs");
+    let binary = dir.path().join("dynamic_range");
+    fs::write(&path, source).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
 
 #[test]
 fn generic_dynamic_object_arrays_match_preview_and_compiled() {
@@ -362,10 +2288,29 @@ fn dynamic_iteration_rejects_resizing_calls_and_nested_loops() {
         "objects = []",
         "call add",
         "for x in objects:\n            count += x.x",
+        "match i:\n            0:\n                objects = []",
+        "match i:\n            0:\n                call add",
+        "match i:\n            0:\n                for x in objects:\n                    count += x.x",
     ] {
         let source = SOURCE.replace(
             "    for item, i in objects:\n        item.y = item.x + i",
             &format!("    for item, i in objects:\n        {body}\n        item.y = item.x + i"),
+        );
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile(&doc, "demo").is_err(), "{body}");
+    }
+}
+
+#[test]
+fn dynamic_range_rejects_unsafe_loop_bodies() {
+    for body in [
+        "objects = []",
+        "call add",
+        "for j in range(0, 1):\n            count += j",
+    ] {
+        let source = SOURCE.replace(
+            "    for i, index in range(0, objects.length):\n        local value = objects[i].x",
+            &format!("    for i, index in range(0, objects.length):\n        {body}\n        local value = objects[i].x"),
         );
         let doc = parse_rune(&source).unwrap();
         assert!(native_logic::compile(&doc, "demo").is_err(), "{body}");

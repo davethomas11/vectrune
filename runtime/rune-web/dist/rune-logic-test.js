@@ -3345,18 +3345,19 @@ var __RuneWeb = (() => {
     for (const name2 of names) {
       const items = state[name2];
       if (!Array.isArray(items)) throw new GuppieCollectionError(`invalid array ${name2}`);
+      const length = items.length;
       const check2 = (key2) => {
         if (typeof key2 === "string" && key2 !== "" && (!Number.isNaN(Number(key2)) || key2 === "NaN")) {
           const index2 = Number(key2);
-          if (!Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= items.length) {
+          if (!Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= length) {
             throw new GuppieCollectionError(`invalid index for ${name2}`);
           }
         }
       };
-      const proxy = new Proxy(items, {
+      const wrap = (values) => new Proxy(values, {
         get(target, key2, receiver) {
           if (key2 === "__isProxy") return true;
-          if (key2 === "__raw") return proxy;
+          if (key2 === "__raw") return receiver;
           check2(key2);
           return Reflect.get(target, key2, receiver);
         },
@@ -3365,18 +3366,24 @@ var __RuneWeb = (() => {
           return Reflect.set(target, key2, value, receiver);
         }
       });
+      let proxy = wrap(items);
       Object.defineProperty(state, name2, {
         enumerable: true,
         configurable: true,
         get: () => proxy,
         set: (value) => {
-          if (value !== proxy) throw new GuppieCollectionError(`fixed array ${name2} cannot be replaced`);
+          if (value === proxy) return;
+          if (!Array.isArray(value) || value.length !== length) {
+            throw new GuppieCollectionError(`fixed array ${name2} requires ${length} elements`);
+          }
+          proxy = wrap(value);
         }
       });
     }
   }
-  function guardGuppieCollections(state, names, genericNames = []) {
+  function guardGuppieCollections(state, names, genericNames = [], sharedNames = []) {
     const generic = new Set(genericNames);
+    const shared = new Set(sharedNames);
     for (const name2 of names) {
       let collection;
       const wrap = (items) => {
@@ -3386,7 +3393,13 @@ var __RuneWeb = (() => {
             if (key2 === "__raw") return proxy;
             if (key2 === "push") return (item) => {
               if (target.length >= 1024) throw new GuppieCollectionError(`${name2} exceeds capacity 1024`);
-              return target.push(generic.has(name2) ? item : { z: 0, angle: 0, pitch: 0, scale: 1, visible: true, ...item });
+              if (generic.has(name2)) return target.push(item);
+              const defaults = { z: 0, angle: 0, pitch: 0, scale: 1, visible: true };
+              if (!shared.has(name2)) return target.push({ ...defaults, ...item });
+              for (const [field2, value] of Object.entries(defaults)) {
+                if (!Object.prototype.hasOwnProperty.call(item, field2)) item[field2] = value;
+              }
+              return target.push(item);
             };
             if (key2 === "splice") return (index2, count) => {
               check2(index2, target.length);
@@ -6993,40 +7006,62 @@ var __RuneWeb = (() => {
     const str = raw.indexOf("[]") >= 0 ? raw.replace(/\[\]([a-zA-Z_$][\w$]*)/g, "[].(it.$1 == $1)") : raw;
     const segments = [];
     let current = "";
-    let inBrackets = false;
+    let bracketDepth = 0;
+    let inBracketString = false;
+    let escaped = false;
     let inParens = 0;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
-      if (ch === "(") inParens++;
-      if (ch === ")") inParens = Math.max(0, inParens - 1);
-      if (inParens > 0 && !(ch === "(" && str.slice(i - 3, i + 1) === "[].(")) {
+      if (bracketDepth > 0 && inBracketString) {
+        current += ch;
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inBracketString = false;
+        continue;
+      }
+      if (bracketDepth > 0 && ch === '"') {
+        inBracketString = true;
         current += ch;
         continue;
       }
-      if (ch === "." && !inBrackets) {
+      if (ch === "(") inParens++;
+      if (ch === ")") inParens = Math.max(0, inParens - 1);
+      if (inParens > 0 && !(ch === "(" && str.slice(i - 3, i + 1) === "[].(")) {
+        if (bracketDepth > 0 && ch === "[") bracketDepth++;
+        if (bracketDepth > 0 && ch === "]") bracketDepth--;
+        current += ch;
+        continue;
+      }
+      if (ch === "." && bracketDepth === 0) {
         if (current.trim()) segments.push(current.trim());
         current = "";
         continue;
       }
       if (ch === "[") {
-        if (str.slice(i, i + 4) === "[].(") {
+        if (bracketDepth === 0 && str.slice(i, i + 4) === "[].(") {
           if (current.trim()) segments.push(current.trim());
           current = "[].(";
           i += 3;
           inParens++;
           continue;
         }
-        if (current.trim()) segments.push(current.trim());
-        current = "[";
-        inBrackets = true;
+        if (bracketDepth === 0) {
+          if (current.trim()) segments.push(current.trim());
+          current = "[";
+        } else {
+          current += "[";
+        }
+        bracketDepth++;
         continue;
       }
       if (ch === "]") {
-        if (inBrackets) {
+        if (bracketDepth > 0) {
+          bracketDepth--;
           current += "]";
-          segments.push(current.trim());
-          current = "";
-          inBrackets = false;
+          if (bracketDepth === 0) {
+            segments.push(current.trim());
+            current = "";
+          }
           continue;
         }
       }
@@ -15042,8 +15077,8 @@ self.onmessage = (message) => handler.onmessage(message);
     flush();
     return JSON.stringify(mock.audio.splice(0));
   }
-  function guppieCollections(names, genericNames = []) {
-    guardGuppieCollections(app.state.__raw, names, genericNames);
+  function guppieCollections(names, genericNames = [], sharedNames = []) {
+    guardGuppieCollections(app.state.__raw, names, genericNames, sharedNames);
   }
   function guppieFixedArrays(names) {
     guardGuppieFixedArrays(app.state.__raw, names);

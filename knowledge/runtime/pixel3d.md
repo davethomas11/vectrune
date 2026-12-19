@@ -607,6 +607,10 @@ exit saves the campaign clear and starts a dawn credits roll with its own
 theme and the credit “Game by Dave Thomas.” The finale stays available
 for replays.
 
+Neon Circuit's `refresh_pause_ui` caches the pause panel until its title,
+weapon label, health, maximum health, lives, defeated count, or selection
+changes. This avoids rebuilding its text and choices on every gameplay tick.
+
 The shared CPU voxel renderer uses a flat render buffer for chunked worlds
 up to 131,072 cells. For scenes with up to 1,024 occupied chunks, it can
 project their solid bounds into screen tiles and skip rays in open space.

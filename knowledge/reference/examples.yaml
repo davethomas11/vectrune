@@ -249,6 +249,27 @@ examples:
       - Available at /neon-circuit/ in English, Spanish and French; the game itself is English.
       - Embedded and standalone play share /assets/games/neon-circuit/index.html and its local save.
       - Saved campaign progress is local to the browser origin, not a cloud account.
+  - id: example.game.neon-circuit-guppie
+    title: Neon Circuit for Guppie
+    summary: Experimental Guppie presentation that imports Neon Circuit's existing campaign, combat, stage, audio, and model sources.
+    source_path: examples/games/guppie/neon_circuit/neon_circuit.rune
+    app_type: guppie
+    concepts:
+      - composing game logic and assets across examples
+      - Guppie 3D model rendering
+    builtins: []
+    runtime_context: []
+    cli_workflows:
+      - vectrune test examples/games/pixel-3d/neon_circuit/neon_circuit.logic.test.rune
+    test_refs:
+      - examples/games/pixel-3d/neon_circuit/neon_circuit.logic.test.rune
+    related_knowledge:
+      - runtime.vectormetal-graphics
+      - runtime.pixel3d
+    status: experimental
+    notes:
+      - Composition target for a full Guppie port; not runnable until native Guppie supports the game's state and voxel-world logic.
+      - Guppie browser preview currently supports 2D scenes only.
   - id: example.storage.core
     title: Rune DB and Vect Event Workshop
     summary: Server-side Rune DB with a Rune-Web frontend, atomic checkout and resumable event replay, standalone hosts and browser-local persistence.

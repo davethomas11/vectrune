@@ -71,7 +71,7 @@ self.onmessage = ({ data }) => {
       collectionSchemas = data.collectionSchemas;
       baseControls = { keys: data.keys, commands: data.commands };
       addBrowserCommands(data.browserControls);
-      __RuneWeb.guppieCollections(data.collections, data.genericCollections);
+      __RuneWeb.guppieCollections(data.collections, data.genericCollections, data.sharedCollections);
       __RuneWeb.guppieFixedArrays(data.fixedArrays);
       const invoke = (name, args = []) => __RuneWeb.invoke(name, args);
       game = GuppieLifecycle.create({

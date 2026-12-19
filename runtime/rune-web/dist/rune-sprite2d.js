@@ -9342,40 +9342,62 @@ var __RuneSprite2DRuntime = (() => {
     const str = raw.indexOf("[]") >= 0 ? raw.replace(/\[\]([a-zA-Z_$][\w$]*)/g, "[].(it.$1 == $1)") : raw;
     const segments = [];
     let current = "";
-    let inBrackets = false;
+    let bracketDepth = 0;
+    let inBracketString = false;
+    let escaped = false;
     let inParens = 0;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
-      if (ch === "(") inParens++;
-      if (ch === ")") inParens = Math.max(0, inParens - 1);
-      if (inParens > 0 && !(ch === "(" && str.slice(i - 3, i + 1) === "[].(")) {
+      if (bracketDepth > 0 && inBracketString) {
+        current += ch;
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inBracketString = false;
+        continue;
+      }
+      if (bracketDepth > 0 && ch === '"') {
+        inBracketString = true;
         current += ch;
         continue;
       }
-      if (ch === "." && !inBrackets) {
+      if (ch === "(") inParens++;
+      if (ch === ")") inParens = Math.max(0, inParens - 1);
+      if (inParens > 0 && !(ch === "(" && str.slice(i - 3, i + 1) === "[].(")) {
+        if (bracketDepth > 0 && ch === "[") bracketDepth++;
+        if (bracketDepth > 0 && ch === "]") bracketDepth--;
+        current += ch;
+        continue;
+      }
+      if (ch === "." && bracketDepth === 0) {
         if (current.trim()) segments.push(current.trim());
         current = "";
         continue;
       }
       if (ch === "[") {
-        if (str.slice(i, i + 4) === "[].(") {
+        if (bracketDepth === 0 && str.slice(i, i + 4) === "[].(") {
           if (current.trim()) segments.push(current.trim());
           current = "[].(";
           i += 3;
           inParens++;
           continue;
         }
-        if (current.trim()) segments.push(current.trim());
-        current = "[";
-        inBrackets = true;
+        if (bracketDepth === 0) {
+          if (current.trim()) segments.push(current.trim());
+          current = "[";
+        } else {
+          current += "[";
+        }
+        bracketDepth++;
         continue;
       }
       if (ch === "]") {
-        if (inBrackets) {
+        if (bracketDepth > 0) {
+          bracketDepth--;
           current += "]";
-          segments.push(current.trim());
-          current = "";
-          inBrackets = false;
+          if (bracketDepth === 0) {
+            segments.push(current.trim());
+            current = "";
+          }
           continue;
         }
       }

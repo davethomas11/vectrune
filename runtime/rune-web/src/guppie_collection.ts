@@ -5,18 +5,19 @@ export function guardGuppieFixedArrays(state: Record<string, unknown>, names: st
   for (const name of names) {
     const items = state[name];
     if (!Array.isArray(items)) throw new GuppieCollectionError(`invalid array ${name}`);
+    const length = items.length;
     const check = (key: string | symbol): void => {
       if (typeof key === 'string' && key !== '' && (!Number.isNaN(Number(key)) || key === 'NaN')) {
         const index = Number(key);
-        if (!Number.isFinite(index) || !Number.isInteger(index) || index < 0 || index >= items.length) {
+        if (!Number.isFinite(index) || !Number.isInteger(index) || index < 0 || index >= length) {
           throw new GuppieCollectionError(`invalid index for ${name}`);
         }
       }
     };
-    const proxy = new Proxy(items, {
+    const wrap = (values: unknown[]): unknown[] => new Proxy(values, {
       get(target, key, receiver) {
         if (key === '__isProxy') return true;
-        if (key === '__raw') return proxy;
+        if (key === '__raw') return receiver;
         check(key);
         return Reflect.get(target, key, receiver);
       },
@@ -25,19 +26,25 @@ export function guardGuppieFixedArrays(state: Record<string, unknown>, names: st
         return Reflect.set(target, key, value, receiver);
       },
     });
+    let proxy = wrap(items);
     Object.defineProperty(state, name, {
       enumerable: true,
       configurable: true,
       get: () => proxy,
       set: value => {
-        if (value !== proxy) throw new GuppieCollectionError(`fixed array ${name} cannot be replaced`);
+        if (value === proxy) return;
+        if (!Array.isArray(value) || value.length !== length) {
+          throw new GuppieCollectionError(`fixed array ${name} requires ${length} elements`);
+        }
+        proxy = wrap(value);
       },
     });
   }
 }
 
-export function guardGuppieCollections(state: Record<string, unknown>, names: string[], genericNames: string[] = []): void {
+export function guardGuppieCollections(state: Record<string, unknown>, names: string[], genericNames: string[] = [], sharedNames: string[] = []): void {
   const generic = new Set(genericNames);
+  const shared = new Set(sharedNames);
   for (const name of names) {
     let collection: unknown[];
     const wrap = (items: unknown[]): unknown[] => {
@@ -47,7 +54,13 @@ export function guardGuppieCollections(state: Record<string, unknown>, names: st
           if (key === '__raw') return proxy;
           if (key === 'push') return (item: Record<string, unknown>) => {
             if (target.length >= 1024) throw new GuppieCollectionError(`${name} exceeds capacity 1024`);
-            return target.push(generic.has(name) ? item : { z: 0, angle: 0, pitch: 0, scale: 1, visible: true, ...item });
+            if (generic.has(name)) return target.push(item);
+            const defaults = { z: 0, angle: 0, pitch: 0, scale: 1, visible: true };
+            if (!shared.has(name)) return target.push({ ...defaults, ...item });
+            for (const [field, value] of Object.entries(defaults)) {
+              if (!Object.prototype.hasOwnProperty.call(item, field)) item[field] = value;
+            }
+            return target.push(item);
           };
           if (key === 'splice') return (index: number, count: number) => {
             check(index, target.length);

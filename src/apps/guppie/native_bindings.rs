@@ -233,6 +233,14 @@ pub fn plan(
             values.len() == components,
             "GPU binding {target} requires {components} state values"
         );
+        for value in &values {
+            ensure!(
+                !logic.nullable_records.keys().any(|root|
+                    value.starts_with(&format!("{root}."))
+                ),
+                "GPU binding {target} cannot address nullable record state"
+            );
+        }
         if wildcard {
             let mut root = None;
             let mut fields = Vec::new();
@@ -344,7 +352,11 @@ pub fn compile(logic: &CompiledLogic, buffers: &[Buffer], bindings: &[String]) -
             let values = collection
                 .fields
                 .iter()
-                .map(|field| format!("item.f_{field} as f32"))
+                .map(|field| if logic.shared_collections.contains(root) {
+                    format!("item.borrow().f_{field} as f32")
+                } else {
+                    format!("item.f_{field} as f32")
+                })
                 .collect::<Vec<_>>()
                 .join(", ");
             let components = collection.fields.len();

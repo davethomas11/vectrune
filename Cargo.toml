@@ -103,6 +103,7 @@ crate-type = ["cdylib", "rlib"]
 sha2 = "0.10"
 
 [dev-dependencies]
+ryu-js = "1"
 tower = { version = "0.5.3", features = ["util"] }
 http = "1"
 uuid = { version = "1", features = ["v4", "js"] }

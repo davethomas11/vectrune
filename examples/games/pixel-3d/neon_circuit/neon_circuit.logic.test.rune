@@ -64,6 +64,42 @@ run:
     assert state.barriers.length > 0
     assert state.hazards.length > 0
 
+@Test/NeonCircuit/PauseHudCacheTracksEveryInput
+type = logic
+page = neon_circuit
+setup:
+    invoke initialize
+run:
+    assert state.pause_ui.panel.title == "SYSTEM PAUSED // 01 VOLT VIPER"
+    invoke mark_pause_hud_for_test
+    invoke refresh_pause_ui
+    assert state.pause_ui.panel.body == "CACHE MARKER"
+    invoke update_pause_hud_input_for_test "title"
+    assert state.pause_ui.panel.title == "SYSTEM PAUSED // TEST STAGE"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "weapon"
+    assert state.pause_ui.detail == "ACTIVE GUN: TEST GUN // LIVES: 3"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "health"
+    assert state.pause_ui.panel.body == "ACTIVE WEAPON: TEST GUN // HP: 4/8 // LIVES: 3|PROGRESS: 0/12 ROGUE ROBOTS DISMANTLED"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "max_health"
+    assert state.pause_ui.panel.body == "ACTIVE WEAPON: TEST GUN // HP: 4/10 // LIVES: 3|PROGRESS: 0/12 ROGUE ROBOTS DISMANTLED"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "lives"
+    assert state.pause_ui.detail == "ACTIVE GUN: TEST GUN // LIVES: 2"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "defeated"
+    assert state.pause_ui.objective == "CLEARED 5/12 ROBOTS"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "selected"
+    assert state.pause_ui.panel.selected == 2
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+
 @Test/NeonCircuit/BossDeathAnimationAndVictoryCeremony
 type = logic
 page = neon_circuit
@@ -633,6 +669,26 @@ run:
     assert state.active_weapon == "volt"
 
 @Logic/neon_circuit
+action mark_pause_hud_for_test:
+    pause_ui.panel.body = "CACHE MARKER"
+
+action update_pause_hud_input_for_test(field):
+    if field == "title":
+        selected_title = "TEST STAGE"
+    if field == "weapon":
+        weapon_label = "TEST GUN"
+    if field == "health":
+        health = 4
+    if field == "max_health":
+        max_health = 10
+    if field == "lives":
+        lives = 2
+    if field == "defeated":
+        defeated_count = 5
+    if field == "selected":
+        pause_selected = 2
+    call refresh_pause_ui
+
 action unlock_volt_for_test:
     campaign.weapons.volt = true
 

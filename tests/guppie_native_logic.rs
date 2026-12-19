@@ -5,6 +5,682 @@ use rune_runtime::{
 use std::{fs, path::Path, process::Command};
 
 #[test]
+fn literal_loops_reject_unsupported_values_and_shadowed_calls() {
+    for body in [
+        "for item in []:\n        count += 1",
+        "for item in [null]:\n        count += 1",
+        "for item in [{\"x\":1}]:\n        count += 1",
+        "for item in [count]:\n        count += 1",
+        "for count in [1]:\n        call update",
+        "for item, count in [1]:\n        call update",
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    count = 0\naction update():\n    count += 1\naction tick(input):\n    {body}\n"
+        )).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{body}");
+    }
+}
+
+#[test]
+fn local_record_arguments_reject_escaping_and_implicit_caller_access() {
+    for (body, expected) in [
+        ("item = {\"x\":2}", "cannot be reassigned"),
+        ("record.x = 2", "cannot access caller local"),
+        ("if record.x > 0:\n        item.x = 2", "cannot access caller local"),
+        ("call noop", "calls inside actions receiving a local record"),
+        ("item.x = missing", "unknown name"),
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    count = 0\naction noop():\n    count = 1\naction change(item):\n    {body}\naction tick(input):\n    local record = {{\"x\":1}}\n    local missing = 2\n    call change record\n"
+        )).unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(format!("{error:#}").contains(expected), "{body}: {error:#}");
+    }
+}
+
+#[test]
+fn record_argument_calls_reject_unsafe_forms() {
+    for (body, call) in [
+        ("item = {\"x\":2}", "call update player"),
+        ("player = {\"x\":2}", "call update player"),
+        ("item.x = 2", "call update"),
+        ("item.x = 2", "call update player, player"),
+        ("item.x = 2", "call update 3"),
+        ("item.x = missing", "call update player"),
+        ("item.x = 2", "call update missing"),
+        ("if true:\n        item = {\"x\":2}", "call update player"),
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    player = {{\"x\":1}}\naction noop():\n    player.x = 2\naction update(item):\n    {body}\naction tick(input):\n    local missing = 1\n    {call}\n"
+        )).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{body}: {call}");
+    }
+    let doc = parse_rune(
+        "@Logic/game\nstate:\n    player = {\"x\":1}\naction update(item):\n    item.x = 2\naction tick(input):\n    player.x = 0\n",
+    ).unwrap();
+    assert!(native_logic::compile_metadata(&doc, "game").is_err());
+}
+
+#[test]
+fn nested_record_calls_reject_invalid_reference_lifetimes_and_recursion() {
+    for (actions, expected) in [
+        ("action inner():\n    player = {\"x\":0}\naction update(item):\n    call inner", "may replace"),
+        ("action inner(target):\n    target = {\"x\":0}\naction update(item):\n    call inner item", "cannot be reassigned"),
+        ("action inner(target):\n    call update target\naction update(item):\n    call inner item", "may replace"),
+        ("action inner():\n    call update player\naction update(item):\n    call inner", "may replace"),
+        ("action inner(target):\n    target.x = item.x\naction update(item):\n    call inner item", "unknown name"),
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    player = {{\"x\":1}}\n{actions}\naction tick(input):\n    call update player\n"
+        )).unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(format!("{error:#}").contains(expected), "{actions}: {error:#}");
+    }
+    let doc = parse_rune(
+        "@Logic/game\nstate:\n    player = {\"x\":1}\n    enemy = {\"x\":2}\naction read():\n    player.x = 3\naction update(player):\n    call read\naction tick(input):\n    call update enemy\n",
+    ).unwrap();
+    let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+    assert!(format!("{error:#}").contains("cannot shadow state"), "{error:#}");
+}
+
+#[test]
+fn record_aliases_reject_rebinding_replacement_and_calls() {
+    for (body, expected) in [
+        ("alias = {\"x\":2}", "cannot be reassigned"),
+        ("player = {\"x\":2}", "cannot be replaced"),
+        ("if input.alt:\n        player = {\"x\":2}", "cannot be replaced"),
+        ("if input.alt:\n        alias = {\"x\":2}", "cannot be reassigned"),
+        ("call reset", "action call may replace record"),
+        ("if input.alt:\n        call reset", "action call may replace record"),
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    player = {{\"x\":1}}\naction reset():\n    player = {{\"x\":0}}\naction tick(input):\n    local alias = player\n    {body}\n"
+        )).unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(format!("{error:#}").contains(expected), "{body}: {error:#}");
+    }
+}
+
+#[test]
+fn record_alias_rejects_transitive_or_conditional_replacement() {
+    for (replacement, call) in [
+        ("player = {\"x\":0}", "call indirect"),
+        ("if true:\n        player = {\"x\":0}", "call indirect"),
+        ("match count:\n        0:\n            player = {\"x\":0}", "call indirect"),
+        ("for i in range(0, 1):\n        player = {\"x\":0}", "call indirect"),
+        ("player = {\"x\":0}", "if true:\n        call indirect"),
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    player = {{\"x\":1}}\n    count = 0\naction reset():\n    {replacement}\naction indirect():\n    call reset\naction tick(input):\n    local alias = player\n    {call}\n    count = alias.x\n"
+        )).unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(format!("{error:#}").contains("action call may replace record"), "{replacement}: {error:#}");
+    }
+    let doc = parse_rune(
+        "@Logic/game\nstate:\n    challenge = null\naction initialize():\n    challenge = {\"x\":1}\naction clear():\n    challenge = null\naction tick(input):\n    local alias = challenge\n    call clear\n",
+    ).unwrap();
+    let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+    assert!(format!("{error:#}").contains("action call may replace record"), "{error:#}");
+}
+
+#[test]
+fn native_scalar_locals_reject_unsupported_scope_and_types() {
+    for statement in [
+        "local count = 2",
+        "local items = 2",
+        "local box = 2",
+        "local values = []",
+        "local values = {\"nested\":{\"x\":1}}",
+        "local values = {\"x\":1}\n    values.missing = 2",
+        "local values = {\"x\":1}\n    values = {\"x\":2}",
+        "local missing = null",
+        "local label = \"ok\"\n    label = 1",
+        "if true:\n        local count2 = 2\n    count = count2",
+        "for i in range(0, 1):\n        local count2 = 2\n    count = count2",
+        "local count2 = 2\n    if true:\n        local count2 = 3",
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    count = 1\n    items = [1]\n    box = {{\"items\":[]}}\naction tick(input):\n    {statement}\n"
+        )).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+    }
+}
+
+#[test]
+fn local_record_alias_rejects_rebinding_and_implicit_call_scope() {
+    for (body, expected) in [
+        ("alias = {\"x\":2}", "cannot be reassigned"),
+        ("record = {\"x\":2}", "cannot be replaced"),
+        ("if input.alt:\n        record = {\"x\":2}", "cannot be replaced"),
+        ("if input.alt:\n        alias = {\"x\":2}", "cannot be reassigned"),
+        ("for i in range(0, 1):\n        record = {\"x\":2}", "cannot be replaced"),
+        ("local second = alias\n    second = {\"x\":2}", "cannot be reassigned"),
+        ("local second = alias\n    alias = {\"x\":2}", "cannot be reassigned"),
+        ("local second = alias\n    record = {\"x\":2}", "cannot be replaced"),
+        ("local alias = {\"x\":2}", "cannot shadow"),
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    count = 0\naction noop():\n    count = 1\naction tick(input):\n    local record = {{\"x\":1}}\n    local alias = record\n    {body}\n"
+        )).unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(format!("{error:#}").contains(expected), "{body}: {error:#}");
+    }
+    let doc = parse_rune(
+        "@Logic/game\nstate:\n    count = 0\naction read():\n    count = alias.x\naction tick(input):\n    local record = {\"x\":1}\n    local alias = record\n    call read\n",
+    ).unwrap();
+    assert!(native_logic::compile_metadata(&doc, "game").is_err());
+}
+
+#[test]
+fn numeric_local_record_aliases_do_not_allocate() {
+    let doc = parse_rune(
+        "@Logic/game\nstate:\n    count = 0\naction increment(item):\n    item.x += 3\naction tick(input):\n    local record = {\"x\":1}\n    local first = record\n    local second = first\n    first.x += 2\n    call increment second\n    count = record.x\n",
+    ).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let source = format!(r#"
+use std::alloc::{{GlobalAlloc, Layout, System}};
+use std::sync::atomic::{{AtomicUsize, Ordering}};
+struct Counting;
+static ALLOCS: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Counting {{
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.alloc(layout)
+    }}
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {{ System.dealloc(ptr, layout) }}
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.realloc(ptr, layout, size)
+    }}
+}}
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+{}
+fn main() {{
+    let mut game = State::default();
+    let input = std::collections::BTreeMap::new();
+    ALLOCS.store(0, Ordering::Relaxed);
+    game.a_tick(&input);
+    assert_eq!(ALLOCS.load(Ordering::Relaxed), 0);
+    assert_eq!(game.f_count, 6.0);
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local_alias_alloc.rs");
+    let binary = dir.path().join("local_alias_alloc");
+    fs::write(&path, source).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&path).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn native_match_rejects_mixed_and_nullable_cases() {
+    for statement in [
+        "match count:\n        \"1\":\n            count = 2",
+        "match null:\n        null:\n            count = 2",
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    count = 1\naction tick(input):\n    {statement}\n"
+        )).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+    }
+}
+
+#[test]
+fn string_concatenation_borrows_literals_and_scalar_state() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    title = "VOLT"
+    result = ""
+action tick(input):
+    result = "A deliberately long fixed prefix for a HUD panel: " + title + " / " + title + " / END"
+action repeat():
+    result = result + "!"
+"#,
+    )
+    .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let source = format!(
+        r#"
+use std::alloc::{{GlobalAlloc, Layout, System}};
+use std::sync::atomic::{{AtomicUsize, Ordering}};
+struct Counting;
+static ALLOCS: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Counting {{
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.alloc(layout)
+    }}
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {{ System.dealloc(ptr, layout) }}
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {{
+        ALLOCS.fetch_add(1, Ordering::Relaxed);
+        System.realloc(ptr, layout, size)
+    }}
+}}
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+{}
+fn main() {{
+    let mut game = State::default();
+    let input = std::collections::BTreeMap::new();
+    ALLOCS.store(0, Ordering::Relaxed);
+    game.a_tick(&input);
+    let allocations = ALLOCS.load(Ordering::Relaxed);
+    assert_eq!(game.f_result, "A deliberately long fixed prefix for a HUD panel: VOLT / VOLT / END");
+    assert!(allocations <= 2, "HUD string used {{allocations}} allocations");
+    ALLOCS.store(0, Ordering::Relaxed);
+    let mut previous = String::from("A deliberately long fixed prefix for a HUD panel: ");
+    previous.push_str(&(game.f_title.clone()));
+    previous.push_str(&(String::from(" / ")));
+    previous.push_str(&(game.f_title.clone()));
+    previous.push_str(&(String::from(" / END")));
+    let previous_allocations = ALLOCS.load(Ordering::Relaxed);
+    assert_eq!(previous, game.f_result);
+    assert!(previous_allocations >= allocations + 4, "old: {{previous_allocations}}, new: {{allocations}}");
+    game.a_repeat();
+    assert_eq!(game.f_result, "A deliberately long fixed prefix for a HUD panel: VOLT / VOLT / END!");
+}}
+"#,
+        logic.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("string_allocations.rs");
+    let binary = dir.path().join("string_allocations");
+    fs::write(&path, source).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn split_logic_sections_merge_unique_state_and_actions() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    count = 0
+@Logic/game
+action initialize():
+    count = 1
+@Logic/game
+action tick(input):
+    count += 1
+"#,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    assert!(compiled.actions.contains_key("initialize"));
+    assert!(compiled.actions.contains_key("tick"));
+    assert!(compiled.source.contains("f_count"));
+}
+
+#[test]
+fn split_logic_sections_reject_duplicate_declarations() {
+    for source in [
+        r#"
+@Logic/game
+state:
+    count = 0
+@Logic/game
+state:
+    count = 1
+"#,
+        r#"
+@Logic/game
+state:
+    count = 0
+action tick(input):
+    count += 1
+@Logic/game
+action tick(input):
+    count += 2
+"#,
+    ] {
+        let doc = parse_rune(source).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err());
+    }
+}
+
+#[test]
+fn nested_nullable_inference_identifies_unsupported_field() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    hud = {"panel":null}
+action tick(input):
+    hud = {"panel":{"body":"COUNT " + null}}
+"#,
+    )
+    .unwrap();
+    let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+    let message = format!("{error:#}");
+    assert!(message.contains("hud.panel.body"), "{message}");
+    assert!(message.contains("native string concatenation supports only strings, booleans, and numbers"), "{message}");
+}
+
+#[test]
+fn nullable_state_inference_identifies_unsupported_field() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    panel = null
+action tick(input):
+    panel = {"body":"COUNT " + null}
+"#,
+    )
+    .unwrap();
+    let message = format!("{:#}", native_logic::compile_metadata(&doc, "game").err().unwrap());
+    assert!(message.contains("field panel.body"), "{message}");
+    assert!(message.contains("native string concatenation supports only strings, booleans, and numbers"), "{message}");
+}
+
+#[test]
+fn nullable_structured_records_reject_shape_changes() {
+    for replacement in [
+        r#"{"choices":["one"],"actions":[{"action":"resume"},{"action":"quit"}]}"#,
+        r#"{"choices":["one","two"],"actions":[{"action":"resume"},{"wrong":"quit"}]}"#,
+        r#"{"choices":["one",2],"actions":[{"action":"resume"},{"action":"quit"}]}"#,
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    panel = null\naction initialize():\n    panel = {{\"choices\":[\"one\",\"two\"],\"actions\":[{{\"action\":\"resume\"}},{{\"action\":\"quit\"}}]}}\naction tick(input):\n    panel = {replacement}\n"
+        )).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{replacement}");
+    }
+}
+
+#[test]
+fn nested_nullable_records_reject_incompatible_shapes() {
+    for statement in [
+        r#"hud.panel = {"title":"wrong","count":"bad"}"#,
+        r#"hud.panel = {"title":"wrong"}"#,
+        r#"hud = {"panel":{"title":"wrong","count":1,"extra":false}}"#,
+        r#"hud.panel = {"title":"wrong","count":1,"list":[]}"#,
+    ] {
+        let doc = parse_rune(&format!(r#"
+@Logic/game
+state:
+    hud = {{"panel":null}}
+action initialize():
+    hud.panel = {{"title":"ready","count":1}}
+action tick(input):
+    {statement}
+"#))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
+    }
+}
+
+#[test]
+fn record_replacements_reject_invalid_fields_types_and_array_shapes() {
+    for statement in [
+        r#"hud = {"title":"new"}"#,
+        r#"hud = {"title":"new","rows":[{"x":1}],"extra":true}"#,
+        r#"hud = {"title":2,"rows":[{"x":1}]}"#,
+        r#"hud = {"title":"new","rows":[]}"#,
+        r#"hud = {"title":"new","rows":[{"x":1},{"x":2}]}"#,
+        r#"hud = {"title":"new","rows":[{"y":1}]}"#,
+        r#"hud = {"title":"new","rows":[{"x":"bad"}]}"#,
+        "hud = hud",
+        "hud = null",
+        r#"hud += {"title":"new","rows":[{"x":1}]}"#,
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    hud = {{\"title\":\"old\",\"rows\":[{{\"x\":1}}]}}\naction tick(input):\n    {statement}\n"
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
+    }
+}
+
+#[test]
+fn nullable_records_reject_inconsistent_fields_and_unsupported_operations() {
+    for statement in [
+        r#"weapon = {"x":"wrong","sprite":"buster"}"#,
+        r#"weapon = {"x":2}"#,
+        r#"weapon = {"x":2,"sprite":"buster","extra":true}"#,
+        r#"weapon = {"x":[],"sprite":"buster"}"#,
+        r#"weapon += {"x":2,"sprite":"buster"}"#,
+        "weapon = 1",
+        "weapon = weapon",
+        "total = weapon == weapon",
+        "weapon.missing = 1",
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    weapon = null\n    total = 0\naction initialize():\n    weapon = {{\"x\":1,\"sprite\":\"buster\"}}\naction tick(input):\n    {statement}\n",
+        )).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+    }
+}
+
+#[test]
+fn nested_fixed_arrays_reject_invalid_indices_shapes_and_lengths() {
+    for statement in [
+        "total = hud.meters[0]",
+        "total = items[index]",
+        "hud.meters = [1]",
+        "hud.meters += []",
+        "hud.meters.length = 1",
+        "hud.values.length = 1",
+        "total = len(hud.values[2])",
+        "total = len(hud.values[-1])",
+    ] {
+        let doc = parse_rune(&format!(
+            "@Logic/game\nstate:\n    hud = {{\"meters\":[],\"values\":[1,2]}}\n    items = [[],[]]\n    index = 0\n    total = 0\naction tick(input):\n    {statement}\n"
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
+    }
+}
+
+#[test]
+fn nullable_scalar_state_compiles_to_native_options() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    flag = null
+    score = null
+    label = null
+    checks = 0
+action initialize():
+    if flag == null && score == null && label == null:
+        checks += 1
+    if flag != false && score != 0 && (label != "" || flag == true):
+        checks += 1
+    flag = false
+    score = 12
+    label = "ready"
+action tick(input):
+    if flag == false && score == 12 && "ready" == label:
+        checks += 1
+    if !flag:
+        checks += 1
+    flag = input.reset ? null : true
+    score = input.reset ? null : 24
+    label = input.reset ? null : "done"
+action reset():
+    flag = null
+    score = null
+    label = null
+@UI/hud
+layout = top
+bindings:
+    flag = flag
+    score = score
+    label = label
+styles:
+    flag = [0, 0, 1, 1, 1, 1, 1]
+    score = [0, 20, 1, 1, 1, 1, 1]
+    label = [0, 40, 1, 1, 1, 1, 1]
+"#,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = rune_runtime::apps::guppie::native_ui::compile(
+        doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap(),
+        &compiled,
+    ).unwrap();
+    let harness = format!(
+        r#"
+{}
+mod host {{ pub trait Display {{ fn display(&self) -> Vec<(String, String)>; }} }}
+{}
+fn main() {{
+    let mut game = State::default();
+    assert_eq!(game.f_flag, None);
+    assert!(host::Display::display(&game).iter().all(|(_, value)| value == "null"));
+    game.a_initialize();
+    assert_eq!(game.f_checks, 2.0);
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert_eq!(game.f_checks, 4.0);
+    assert_eq!(game.f_flag, Some(true));
+    assert_eq!(game.f_score, Some(24.0));
+    assert_eq!(game.f_label.as_deref(), Some("done"));
+    assert_eq!(host::Display::display(&game), vec![
+        (String::from("flag"), String::from("true")),
+        (String::from("score"), String::from("24")),
+        (String::from("label"), String::from("done")),
+    ]);
+    game.a_tick(&std::collections::BTreeMap::from([(String::from("reset"), true)]));
+    assert_eq!(game.f_flag, None);
+    assert_eq!(game.f_score, None);
+    assert_eq!(game.f_label, None);
+    game.a_initialize();
+    game.a_reset();
+    assert_eq!(game.f_flag, None);
+    assert_eq!(game.f_score, None);
+    assert_eq!(game.f_label, None);
+}}
+"#,
+        compiled.source,
+        ui
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("nullable.rs");
+    let binary = dir.path().join("nullable");
+    fs::write(&source, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(source)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
+fn nullable_state_rejects_mixed_types_and_untyped_host_objects() {
+    for actions in [
+        "action tick(input):\n    value = 1\n    value = \"mixed\"\n",
+        "action tick(input):\n    value = null\n",
+        "action tick(input):\n    value = {\"x\":unknown}\n",
+    ] {
+        let doc = parse_rune(&format!("@Logic/game\nstate:\n    value = null\n{actions}")).unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(
+            error.to_string().contains("nullable state value"),
+            "{error:#}"
+        );
+    }
+}
+
+#[test]
+fn nullable_numbers_reject_compound_assignment() {
+    let doc = parse_rune(
+        "@Logic/game\nstate:\n    value = null\naction tick(input):\n    value = 1\n    value += 2\n",
+    )
+    .unwrap();
+    let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+    assert!(format!("{error:#}").contains("compound assignment requires a number"));
+}
+
+#[test]
+fn string_keyed_maps_support_dynamic_lookup_and_assignment() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    campaign = {"defeated":{"01":false,"02":false,"12":false}}
+    stages = [{"code":"02"}]
+    matches_false = 0
+action tick(input):
+    if campaign.defeated[stages[0].code] == false:
+        matches_false += 1
+    if campaign.defeated[stages[0].code] != true:
+        campaign.defeated[stages[0].code] = true
+action set_missing():
+    stages[0].code = "99"
+"#,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    let harness = format!(
+        r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    assert_eq!(game.f_campaign.f_defeated.get("01"), Some(&false));
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert_eq!(game.f_campaign.f_defeated.get("02"), Some(&true));
+    assert_eq!(game.f_campaign.f_defeated.get("12"), Some(&false));
+    assert_eq!(game.f_matches_false, 1.0);
+    game.a_set_missing();
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert_eq!(game.f_matches_false, 1.0);
+    assert_eq!(game.f_campaign.f_defeated.get("99"), Some(&true));
+}}
+"#,
+        compiled.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("string_maps.rs");
+    let binary = dir.path().join("string_maps");
+    fs::write(&source, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&source)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
 fn structured_state_supports_fixed_instance_and_camera_updates() {
     let doc = parse_rune(
         r#"
@@ -408,7 +1084,7 @@ fn native_compiler_rejects_unsupported_and_invalid_logic() {
         ("state:\n    x = 0\ncomputed:\n    y = x\n", "unsupported"),
         (
             "state:\n    x = 0\naction tick(another):\n    x = 1\n",
-            "optional input",
+            "must be called with a supported record argument",
         ),
         (
             "state:\n    abs = 0\naction tick(input):\n    abs = 1\n",

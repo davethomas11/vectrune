@@ -429,9 +429,15 @@ pub fn compile(
     for &(is_dynamic, index) in &order {
         if is_dynamic {
             let path = &dynamic[index];
+            let borrow = if logic.shared_collections.contains(path) {
+                "let item = item.borrow();"
+            } else {
+                ""
+            };
             validation.push_str(&format!(
                 r#"instance_count += self.f_{path}.len();
 for item in &self.f_{path} {{
+    {borrow}
     part_count += match item.f_model.as_str() {{ {match_parts} _ => return Err(format!("unknown model {{}}", item.f_model)) }};
     let values = [item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale];
     if values.iter().any(|n| !n.is_finite() || n.abs() > 1e6) || item.f_scale <= 0.0 || item.f_scale as f32 == 0.0 {{
@@ -441,6 +447,7 @@ for item in &self.f_{path} {{
 "#, invalid = format!("invalid {path} transform")));
             writes.push_str(&format!(
                 r#"for item in &self.f_{path} {{
+    {borrow}
     let model = match item.f_model.as_str() {{ {match_ids} _ => return Err(host::SnapshotError::Invalid(format!("unknown model {{}}", item.f_model))) }};
     write("objects", offset, &[item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale, if item.f_visible {{ 1.0 }} else {{ 0.0 }}, model])?;
     offset += 32;
