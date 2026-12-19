@@ -1,0 +1,35 @@
+{
+  "width": 9,
+  "height": 2,
+  "plane_y": 7,
+  "spawn": {"x": 0.5, "y": 7, "z": 1, "angle": 0, "pitch": 0, "vz": 0},
+  "scenery": [
+    {"x": 1.5, "y": 7, "z": 1, "model": "ladder", "scale": 1, "angle": 0},
+    {"x": 8.5, "y": 2.5, "z": 1.25, "model": "arch", "scale": 1.5, "angle": 45},
+    {"x": 2.5, "y": 7, "z": 0, "model": "door", "scale": 1, "angle": 0},
+    {"x": 1.5, "y": 2.5, "z": 1, "model": "tower", "scale": 2, "angle": 0}
+  ],
+  "entities": [
+    {"x": 5.5, "y": 7, "z": 1, "home_x": 5.5, "home_z": 1, "kind": "drone", "model": "drone-model", "hp": 4, "max_hp": 4, "dir": -1, "cd": 20, "alive": true, "visible": true}
+  ],
+  "barriers": [
+    {"x": 2, "z": 1, "y_start": 5, "y_span": 4, "kind": "gate", "voxel": 3, "open": false, "model": "gate-model", "tag": "blue"}
+  ],
+  "hazards": [{"x": 3, "z": 1, "kind": "fire", "frozen": false, "model": "fire-model"}],
+  "ladders": [{"x": 1.5, "y": 7, "z": 1}],
+  "boss_doors": [{"x": 2, "z": 0, "y_start": 5, "y_span": 4, "voxel": 4}],
+  "checkpoints": [{"x": 4.5, "y": 7, "z": 0, "active": false, "model": "checkpoint"}],
+  "pickups": [
+    {"x": 4.5, "y": 7, "z": 1.35, "base": 1.35, "kind": "health", "model": "health-model", "visible": true},
+    {"x": 5.5, "y": 7, "z": 0.35, "base": 0.35, "kind": "energy", "model": "", "visible": true}
+  ],
+  "boss": {"x": 6.5, "y": 7, "z": 1, "home_x": 6.5, "home_z": 1, "kind": "boss", "model": "boss-model", "hp": 22, "max_hp": 22, "dir": -1, "cd": 20, "alive": true, "visible": true},
+  "chunks": {
+    "0": [[3, 3], [7, 3]],
+    "1": [[0, 3], [1, 3], [4, 3], [5, 3]],
+    "3": [[4, 1], [5, 1], [8, 2], [9, 2], [12, 2], [13, 2], [22, 3], [26, 3], [30, 3]],
+    "4": [[6, 1], [7, 1], [10, 2], [11, 2], [14, 2], [15, 2]],
+    "6": [[0, 1], [1, 1], [18, 3]],
+    "7": [[2, 1], [3, 1]]
+  }
+}

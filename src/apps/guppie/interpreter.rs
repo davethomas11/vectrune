@@ -3,6 +3,7 @@
 use super::{
     native_bindings::state_value,
     native_logic::{self, CompiledLogic, Type},
+    native_sidemaps,
 };
 use crate::{
     apps::rune_web::{
@@ -71,10 +72,20 @@ fn normalize_collection_calls(steps: &mut [ActionStep], collections: &BTreeSet<S
 
 /// Build the interpreted action program used by Guppie hosts.
 pub fn logic_script(doc: &RuneDocument, name: &str, metadata: &CompiledLogic) -> Result<String> {
-    logic_script_with_runtime(doc, name, metadata, include_str!("../../../runtime/rune-web/dist/rune-logic-test.js"))
+    logic_script_with_runtime(
+        doc,
+        name,
+        metadata,
+        include_str!("../../../runtime/rune-web/dist/rune-logic-test.js"),
+    )
 }
 
-pub(crate) fn logic_script_with_runtime(doc: &RuneDocument, name: &str, metadata: &CompiledLogic, runtime: &str) -> Result<String> {
+pub(crate) fn logic_script_with_runtime(
+    doc: &RuneDocument,
+    name: &str,
+    metadata: &CompiledLogic,
+    runtime: &str,
+) -> Result<String> {
     let mut definitions = HashMap::new();
     for section in doc.sections.iter().filter(|section| {
         section.path.len() == 2 && section.path.first().is_some_and(|kind| kind == "Logic")
@@ -146,6 +157,7 @@ impl Interpreter {
     pub fn new(doc: &RuneDocument, name: &str) -> Result<(Self, CompiledLogic)> {
         let metadata = native_logic::compile_metadata(doc, name)?;
         let script = logic_script(doc, name, &metadata)?;
+        let side_maps = serde_json::to_string(&native_sidemaps::compile_values(doc)?)?;
         let runtime = Runtime::new()?;
         runtime.set_memory_limit(64 * 1024 * 1024);
         runtime.set_max_stack_size(512 * 1024);
@@ -156,18 +168,21 @@ impl Interpreter {
         })));
         let context = JsContext::full(&runtime)?;
         context.with(|ctx| {
+            ctx.eval::<(), _>(format!("globalThis.__RuneSideMaps = {side_maps}"))
+                .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))?;
             ctx.eval::<(), _>(script)
                 .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
         })?;
         if !metadata.dynamic_collections.is_empty() {
             let names = serde_json::to_string(&metadata.dynamic_collections)?;
-            let generic_names = serde_json::to_string(
-                &metadata.generic_collections.keys().collect::<Vec<_>>(),
-            )?;
+            let generic_names =
+                serde_json::to_string(&metadata.generic_collections.keys().collect::<Vec<_>>())?;
             let shared_names = serde_json::to_string(&metadata.shared_collections)?;
             context.with(|ctx| {
-                ctx.eval::<(), _>(format!("__RuneWeb.guppieCollections({names}, {generic_names}, {shared_names})"))
-                    .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
+                ctx.eval::<(), _>(format!(
+                    "__RuneWeb.guppieCollections({names}, {generic_names}, {shared_names})"
+                ))
+                .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
             })?;
         }
         if !metadata.checked_arrays.is_empty() {
@@ -230,9 +245,12 @@ impl Interpreter {
             if self.nullable_records.contains_key(path) && value.is_null() {
                 continue;
             }
-            let object = value.as_object().with_context(|| format!("invalid state record {path}"))?;
+            let object = value
+                .as_object()
+                .with_context(|| format!("invalid state record {path}"))?;
             ensure!(
-                object.len() == fields.len() && fields.iter().all(|field| object.contains_key(field)),
+                object.len() == fields.len()
+                    && fields.iter().all(|field| object.contains_key(field)),
                 "record {path} requires exactly its initial fields"
             );
         }
@@ -252,23 +270,35 @@ impl Interpreter {
             if absent_parent(path)? {
                 continue;
             }
-            let items = state_value(state, path)?.as_array()
+            let items = state_value(state, path)?
+                .as_array()
                 .with_context(|| format!("invalid model array {path}"))?;
             ensure!(items.len() <= 1024, "{path} exceeds capacity 1024");
             for item in items {
-                let object = item.as_object().with_context(|| format!("invalid model in {path}"))?;
+                let object = item
+                    .as_object()
+                    .with_context(|| format!("invalid model in {path}"))?;
                 for (field, ty) in [
-                    ("x", Type::Number), ("y", Type::Number), ("model", Type::String),
+                    ("x", Type::Number),
+                    ("y", Type::Number),
+                    ("model", Type::String),
                 ] {
-                    ensure!(object.get(field).is_some_and(|value| ty.accepts(value)),
-                        "invalid model field {path}.{field}");
+                    ensure!(
+                        object.get(field).is_some_and(|value| ty.accepts(value)),
+                        "invalid model field {path}.{field}"
+                    );
                 }
                 for (field, ty) in [
-                    ("z", Type::Number), ("angle", Type::Number), ("pitch", Type::Number),
-                    ("scale", Type::Number), ("visible", Type::Bool),
+                    ("z", Type::Number),
+                    ("angle", Type::Number),
+                    ("pitch", Type::Number),
+                    ("scale", Type::Number),
+                    ("visible", Type::Bool),
                 ] {
-                    ensure!(object.get(field).is_none_or(|value| ty.accepts(value)),
-                        "invalid model field {path}.{field}");
+                    ensure!(
+                        object.get(field).is_none_or(|value| ty.accepts(value)),
+                        "invalid model field {path}.{field}"
+                    );
                 }
             }
         }
@@ -284,10 +314,7 @@ impl Interpreter {
                 continue;
             }
             let value = state_value(state, path)?;
-            ensure!(
-                ty.accepts(value),
-                "invalid interpreter state {path}"
-            );
+            ensure!(ty.accepts(value), "invalid interpreter state {path}");
         }
         for (path, ty) in &self.map_types {
             let values = state_value(state, path)?
@@ -392,5 +419,44 @@ impl Interpreter {
 
     pub fn take_audio(&mut self) -> Vec<String> {
         std::mem::take(&mut self.audio)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rune_parser::parse_rune;
+
+    #[test]
+    fn interpreter_installs_named_sidemaps_from_the_document() {
+        let doc = parse_rune(
+            r###"
+@SideMap/maps/first
+materials = ["stone"]
+legend = {"#":{"voxel":1}}
+grid:
+    "##"
+@Logic/game
+state:
+    count = 0
+action tick(input):
+    count += 1
+"###,
+        )
+        .unwrap();
+        let (interpreter, _) = Interpreter::new(&doc, "game").unwrap();
+
+        assert_eq!(
+            interpreter
+                .eval_string("globalThis.__RuneSideMaps['maps/first'].rows[0]")
+                .unwrap(),
+            "##"
+        );
+        assert_eq!(
+            interpreter
+                .eval_string("globalThis.__RuneSideMaps['maps/first'].materials[0]")
+                .unwrap(),
+            "stone"
+        );
     }
 }

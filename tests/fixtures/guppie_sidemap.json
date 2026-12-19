@@ -1,0 +1,36 @@
+{
+  "foreground": {
+    "width": 9,
+    "height": 2,
+    "planeY": 7,
+    "depthY": 10,
+    "materials": ["edge", "lane", "other", "door"],
+    "rows": ["PLVFHdX.A", "##D.C+##."],
+    "legend": {
+      ".": {},
+      "#": {"voxel": 1, "center_voxel": 2, "depth": [5, 4]},
+      "P": {"spawn": true},
+      "L": {"ladder": true, "model": "ladder"},
+      "V": {"voxel": 3, "depth": [5, 4], "barrier": "gate", "tag": "blue", "model": "gate-model"},
+      "F": {"hazard": "fire", "model": "fire-model"},
+      "H": {"pickup": "health", "model": "health-model"},
+      "d": {"entity": "drone", "hp": 4, "model": "drone-model"},
+      "X": {"entity": "boss", "role": "boss", "hp": 22, "model": "boss-model"},
+      "A": {"model": "arch", "y": 2.5, "zOffset": 0.25, "scale": 1.5, "angle": 45},
+      "D": {"boss_door": true, "model": "door"},
+      "C": {"checkpoint": true, "model": "checkpoint"},
+      "+": {"pickup": "energy"}
+    }
+  },
+  "background": {
+    "width": 3,
+    "height": 2,
+    "planeY": 2.5,
+    "rows": ["T..", ".W."],
+    "legend": {
+      "T": {"model": "tower", "scale": 2},
+      "W": {"voxel": 3, "depth": [0, 2]}
+    }
+  },
+  "options": {"margin_z": 4}
+}

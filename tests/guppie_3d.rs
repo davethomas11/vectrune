@@ -118,6 +118,43 @@ fn interpreted_3d_snapshot_updates_and_rejects_invalid_state() {
 }
 
 #[test]
+fn native_camera_accepts_pixel3d_z_as_eye_height() {
+    let source = SCENE.replace("\"height\":0.5", "\"z\":2.25");
+    let (mut preview, logic) = Interpreter::new(&parse_rune(&source).unwrap(), "demo").unwrap();
+    let doc = parse_rune(&source).unwrap();
+    let section = doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["Scene", "demo"])
+        .unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let writes = scene.plan.encode(preview.state()).unwrap();
+    let values = writes[0]
+        .2
+        .chunks_exact(4)
+        .map(|p| f32::from_ne_bytes(p.try_into().unwrap()))
+        .collect::<Vec<_>>();
+    assert_eq!(values[2], 2.25);
+    graphics::compile(&scene.shader).unwrap();
+    preview.tick(&Default::default()).unwrap();
+    let moved = scene.plan.encode(preview.state()).unwrap();
+    let moved_values = moved[0]
+        .2
+        .chunks_exact(4)
+        .map(|p| f32::from_ne_bytes(p.try_into().unwrap()))
+        .collect::<Vec<_>>();
+    assert_eq!(moved_values[2], 2.25);
+    let invalid_doc = parse_rune(&source.replace("\"z\":2.25", "\"z\":2.25,\"height\":1")).unwrap();
+    let invalid_logic = native_logic::compile_metadata(&invalid_doc, "demo").unwrap();
+    let invalid_scene = invalid_doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["Scene", "demo"])
+        .unwrap();
+    assert!(native_3d::compile(&invalid_doc, invalid_scene, &invalid_logic, [128., 128.]).is_err());
+}
+
+#[test]
 fn interpreted_and_compiled_3d_uploads_match() {
     let doc = parse_rune(SCENE).unwrap();
     let (mut game, logic) = Interpreter::new(&doc, "demo").unwrap();
@@ -185,6 +222,258 @@ fn main() {{
             .collect();
         assert_eq!(actual, expected, "snapshot {step}");
     }
+}
+
+fn lit_scene() -> String {
+    SCENE.replace("camera = player\n", "camera = player\nlights = lights\n")
+        .replace("    objects = [", "    lights = []\n    objects = [")
+        .replace(
+            "    objects[0].angle = 0",
+            "    lights.push({\"x\":1.5,\"y\":0,\"z\":0.5,\"radius\":2,\"intensity\":0.75,\"color\":\"#20e9ff\"})\n    objects[0].angle = 0",
+        )
+        .replace("    objects[0].y += 2", "    lights[0].intensity = 0.5 + 0.25 * cos(60)\n    lights[0].y = sin(30)\n    objects[0].y += 2")
+}
+
+#[test]
+fn point_light_snapshots_match_compiled_execution_and_reject_invalid_values() {
+    let source = lit_scene();
+    let doc = parse_rune(&source).unwrap();
+    let (mut game, logic) = Interpreter::new(&doc, "demo").unwrap();
+    let section = doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["Scene", "demo"])
+        .unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    graphics::compile(&scene.shader).unwrap();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(
+        r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{logic}
+{bindings}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_initialize();
+    for step in 0..2 {{
+        if step == 1 {{ game.a_tick(&Default::default()); }}
+        let mut bytes = Vec::new();
+        game.upload(|_, _, data| {{ bytes.extend_from_slice(data); Ok::<(), ()>(()) }}).unwrap();
+        println!("{{bytes:?}}");
+    }}
+    game.f_lights[0].f_radius = 0.0;
+    let mut called = false;
+    assert!(game.upload(|_, _, _| {{ called = true; Ok::<(), ()>(()) }}).is_err());
+    assert!(!called);
+}}
+"#,
+        logic = logic.source,
+        bindings = scene.bindings
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("parity.rs");
+    let executable = dir.path().join("parity");
+    fs::write(&file, program).unwrap();
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&executable)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let output = std::process::Command::new(executable).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    game.invoke("initialize", &[]).unwrap();
+    for (step, line) in String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .enumerate()
+    {
+        if step == 1 {
+            game.tick(&Default::default()).unwrap();
+        }
+        let expected: Vec<u8> = serde_json::from_str(line).unwrap();
+        let writes = scene.plan.encode(game.state()).unwrap();
+        assert_eq!(
+            writes
+                .iter()
+                .filter(|(name, _, _)| name == "lights")
+                .count(),
+            8
+        );
+        let actual: Vec<u8> = writes.into_iter().flat_map(|(_, _, bytes)| bytes).collect();
+        assert_eq!(actual, expected);
+    }
+    for (field, invalid) in [
+        ("radius", serde_json::json!(0)),
+        ("radius", serde_json::json!(65)),
+        ("intensity", serde_json::json!(1.1)),
+        ("color", serde_json::json!("#123")),
+        ("color", serde_json::json!(-1)),
+        ("x", serde_json::json!(1e100)),
+    ] {
+        let mut state = game.state().clone();
+        state["lights"][0][field] = invalid;
+        assert!(scene.plan.encode(&state).is_err(), "{field}");
+    }
+    let mut state = game.state().clone();
+    let light = state["lights"][0].clone();
+    state["lights"] = serde_json::json!(vec![light; 9]);
+    assert!(scene.plan.encode(&state).is_err());
+}
+
+#[test]
+fn point_light_numeric_colors_and_invalid_schemas() {
+    let numeric = lit_scene().replace("\"#20e9ff\"", "2157055");
+    let doc = parse_rune(&numeric).unwrap();
+    let (mut game, logic) = Interpreter::new(&doc, "demo").unwrap();
+    let section = doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["Scene", "demo"])
+        .unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    game.invoke("initialize", &[]).unwrap();
+    let writes = scene.plan.encode(game.state()).unwrap();
+    let light = &writes
+        .iter()
+        .find(|(name, _, _)| name == "lights")
+        .unwrap()
+        .2;
+    let values = light
+        .chunks_exact(4)
+        .map(|p| f32::from_ne_bytes(p.try_into().unwrap()))
+        .collect::<Vec<_>>();
+    assert_eq!(values, [1.5, 0., 0.5, 2., 32., 233., 255., 0.75]);
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(
+        r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{logic}
+{bindings}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_initialize();
+    let mut light = Vec::new();
+    game.upload(|name, offset, data| {{
+        if name == "lights" && offset == 0 {{ light.extend_from_slice(data); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    println!("{{light:?}}");
+    game.f_lights[0].f_color = 0.5;
+    assert!(game.validate().is_err());
+}}
+"#,
+        logic = logic.source,
+        bindings = scene.bindings
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("numeric.rs");
+    let executable = dir.path().join("numeric");
+    fs::write(&file, program).unwrap();
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&executable)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let output = std::process::Command::new(executable).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        serde_json::from_slice::<Vec<u8>>(&output.stdout).unwrap(),
+        *light
+    );
+    let mut invalid = game.state().clone();
+    invalid["lights"][0]["color"] = serde_json::json!(0.5);
+    assert!(scene.plan.encode(&invalid).is_err());
+    invalid["lights"][0]["color"] = serde_json::json!(16777216);
+    assert!(scene.plan.encode(&invalid).is_err());
+
+    for (from, to) in [
+        ("lights = lights", "lights = missing"),
+        ("\"radius\":2,", ""),
+        ("\"intensity\":0.75", "\"intensity\":true"),
+        ("sin(30)", "sin(\"bad\")"),
+        ("cos(60)", "cos(1, 2)"),
+    ] {
+        assert!(compile(&lit_scene().replace(from, to)).is_err(), "{from}");
+    }
+}
+
+#[test]
+fn lighting_probe_runs_language_actions() {
+    let doc =
+        load_rune_document_from_path(Path::new("examples/guppie/lighting-probe.rune")).unwrap();
+    let (mut game, logic) = Interpreter::new(&doc, "lighting_probe").unwrap();
+    let section = doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["Scene", "lighting_probe"])
+        .unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [960., 540.]).unwrap();
+    graphics::compile(&scene.shader).unwrap();
+    game.invoke("initialize", &[]).unwrap();
+    assert_eq!(game.state()["lamps"][0]["color"], "#20e9ff");
+    game.invoke("change_color", &[]).unwrap();
+    assert_eq!(game.state()["lamps"][0]["color"], "#ff2ba6");
+    game.tick(&Default::default()).unwrap();
+    assert_ne!(game.state()["lamps"][0]["intensity"], 0.8);
+    assert!(scene.plan.encode(game.state()).is_ok());
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn dynamic_point_lights_illuminate_models_and_clear() {
+    capture_with_checks(
+        &lit_scene(),
+        "",
+        Some(
+            r#"
+        game.a_initialize();
+        let lit = render(&game)?;
+        let center = (64 * 128 + 64) * 4;
+        assert!(lit[center] > 150 && lit[center + 1] > 100 && lit[center + 2] > 100,
+            "cyan light must illuminate the red model: {:?}", &lit[center..center+4]);
+        for (actual, expected) in lit[center..center+3].iter().zip([227i32, 174, 191]) {
+            assert!((*actual as i32 - expected).abs() <= 3,
+                "native GPU pixel differs from the Rune-Web reference: {:?}", &lit[center..center+4]);
+        }
+        game.f_lights[0].f_intensity = 0.0;
+        let unlit = render(&game)?;
+        assert!(unlit[center] > 150 && unlit[center + 1] < 5 && unlit[center + 2] < 5);
+        game.f_lights.clear();
+        assert_eq!(render(&game)?, unlit, "removed lights must not remain in GPU storage");
+        game.f_objects.0.f_visible = false;
+        let background = render(&game)?;
+        assert!(background[0] < 5 && background[1] < 5 && background[2] < 5);
+"#,
+        ),
+    );
 }
 
 #[test]

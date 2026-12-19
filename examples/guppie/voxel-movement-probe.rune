@@ -1,0 +1,66 @@
+# Focused teaching example; licensed under the repository root MIT license.
+# Models show the player and one obstacle; voxel terrain is not rendered.
+@App
+name = Voxel Movement Probe
+type = guppie
+renderer = vectormetal
+game = voxel_movement_probe
+
+@Game/voxel_movement_probe
+scene = voxel_movement_probe
+title = Voxel Movement Probe
+size = [960, 540]
+tick_rate = 60
+
+@Scene/voxel_movement_probe
+logic = voxel_movement_probe
+controls = voxel_movement_probe
+camera = camera
+things = ["objects"]
+
+@Controls/voxel_movement_probe
+keys:
+    ArrowLeft -> left
+    ArrowRight -> right
+commands:
+    Space -> jump
+
+@Palette/voxel_movement_probe
+colors = {"p":"#20e9ff","w":"#ff2ba6"}
+
+@Model/voxel_movement_probe/player
+palette = voxel_movement_probe
+blocks:
+    {"from":[-2,-2,0],"size":[4,4,12],"color":"p"}
+
+@Model/voxel_movement_probe/wall
+palette = voxel_movement_probe
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,8],"color":"w"}
+
+@Logic/voxel_movement_probe
+state:
+    camera = {"x":0,"y":1.5,"height":3,"angle":20}
+    player = {"x":3.5,"y":3.5,"z":2,"angle":0,"pitch":0,"vz":0}
+    world = null
+    objects = []
+    jump_pressed = false
+    dx = 0
+action initialize():
+    world = voxel_world(8, 8, 8, ["stone"])
+    world = voxel_fill(world, [0, 0, 0], [8, 8, 2], 1)
+    world = voxel_fill(world, [5, 3, 2], [1, 1, 1], 1)
+    objects.push({"x":3.5,"y":3.5,"z":2,"model":"voxel_movement_probe/player"})
+    objects.push({"x":5.5,"y":3.5,"z":2,"model":"voxel_movement_probe/wall"})
+action tick(input):
+    dx = 0
+    if input.left:
+        dx -= 0.1
+    if input.right:
+        dx += 0.1
+    player = voxel_move(world, player, dx, 0, jump_pressed, {"gravity":0.042,"jumpSpeed":0.54,"autoStep":false})
+    jump_pressed = false
+    objects[0].x = player.x
+    objects[0].z = player.z
+action jump():
+    jump_pressed = true

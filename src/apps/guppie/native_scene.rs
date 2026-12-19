@@ -166,14 +166,10 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
         );
     }
     let mut dispatch = String::new();
-    let check = if logic.dynamic_collections.is_empty()
-        && logic.checked_arrays.is_empty()
-        && logic.map_types.is_empty()
-        && logic.nullable_records.is_empty()
-    {
-        "Ok(())"
-    } else {
+    let check = if logic.checked {
         "self.f_collection_error.clone().map_or(Ok(()), Err)"
+    } else {
+        "Ok(())"
     };
     let unique: std::collections::BTreeSet<_> = commands.values().collect();
     for name in unique {

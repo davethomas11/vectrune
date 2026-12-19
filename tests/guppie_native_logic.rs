@@ -785,7 +785,6 @@ fn fixed_loops_reject_unsupported_or_excessive_work() {
         "for item in items:\n        total += item.missing",
         "for i in range(0, 5000):\n        total += i",
         "for i in range(0, 1, 0):\n        total += i",
-        "for i in range(0, total):\n        total += i",
         "for i in range(0, 0):\n        missing = 1",
     ] {
         let doc = parse_rune(&format!(
@@ -797,6 +796,114 @@ fn fixed_loops_reject_unsupported_or_excessive_work() {
             "{loop_source}"
         );
     }
+}
+
+#[test]
+fn runtime_range_bounds_are_checked_and_evaluated_once() {
+    let doc = parse_rune(
+        r#"
+@Scene/demo
+logic = game
+controls = demo
+@Controls/demo
+@Logic/game
+state:
+    start = 0
+    end = 4
+    step = 1
+    total = 0
+    visits = 0
+action initialize():
+    total = 0
+action tick(input):
+    for value, index in range(start, end, step):
+        total += value + index
+        visits += 1
+        end = 0
+"#,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    assert!(compiled.checked);
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let adapter = rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled).unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(
+        r#"
+#[path = {lifecycle:?}] mod lifecycle;
+{logic}
+{adapter}
+fn main() {{
+    let input = std::collections::BTreeMap::new();
+    let mut game = State::default();
+    game.a_tick(&input);
+    assert_eq!(game.f_total, 12.0);
+    assert_eq!(game.f_visits, 4.0);
+    assert!(game.f_collection_error.is_none());
+
+    let mut descending = State::default();
+    descending.f_start = 3.0;
+    descending.f_end = 0.0;
+    descending.f_step = -1.0;
+    descending.a_tick(&input);
+    assert_eq!(descending.f_total, 9.0);
+    assert_eq!(descending.f_visits, 3.0);
+    assert!(descending.f_collection_error.is_none());
+
+    let mut fractional = State::default();
+    fractional.f_end = 1.0;
+    fractional.f_step = 0.1;
+    fractional.a_tick(&input);
+    assert_eq!(fractional.f_visits, 10.0);
+    assert!((fractional.f_total - 49.5).abs() < 0.0000001);
+    assert!(fractional.f_collection_error.is_none());
+
+    for step in [0.0, f64::NAN, f64::INFINITY] {{
+        let mut invalid = State::default();
+        invalid.f_step = step;
+        invalid.a_tick(&input);
+        assert_eq!(invalid.f_visits, 0.0);
+        assert_eq!(invalid.f_collection_error.as_deref(), Some("invalid or excessive dynamic range"));
+    }}
+    for (end, error, visits) in [(4096.0, false, 4096.0), (4097.0, true, 0.0)] {{
+        let mut bounded = State::default();
+        bounded.f_end = end;
+        bounded.a_tick(&input);
+        assert_eq!(bounded.f_visits, visits);
+        assert_eq!(bounded.f_collection_error.is_some(), error);
+    }}
+    let mut host = State::default();
+    host.f_step = 0.0;
+    assert_eq!(
+        lifecycle::Game::tick(&mut host, &input).unwrap_err(),
+        "invalid or excessive dynamic range"
+    );
+}}
+"#,
+        logic = compiled.source,
+        adapter = adapter.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("range.rs");
+    let binary = dir.path().join("range");
+    fs::write(&source, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(source)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(binary).status().unwrap().success());
 }
 
 #[test]

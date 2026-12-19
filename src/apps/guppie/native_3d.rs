@@ -3,7 +3,7 @@
 use super::{
     native_bindings::state_value,
     native_logic::{field, CompiledLogic, Type},
-    native_models,
+    native_models, point_lights,
 };
 use crate::apps::pixel3d::model::{BlockModel, ModelShape};
 use crate::rune_ast::{RuneDocument, Section, Value};
@@ -24,6 +24,7 @@ pub struct Plan {
     order: Vec<(bool, usize)>,
     model_ids: BTreeMap<String, usize>,
     model_parts: BTreeMap<String, usize>,
+    lights: Option<(String, Type)>,
 }
 
 struct Instance {
@@ -78,10 +79,19 @@ impl Plan {
             ]))
         }
         let camera = state_value(state, &self.camera)?;
+        ensure!(
+            !(camera.get("height").is_some() && camera.get("z").is_some()),
+            "3D camera cannot declare both height and z"
+        );
+        let camera_height = match camera.get("height").or_else(|| camera.get("z")) {
+            Some(value) => value.as_f64().context("invalid camera height")?,
+            None => 0.5,
+        };
+        ensure!(camera_height.is_finite(), "invalid 3D camera height");
         let camera_values = [
             number(camera, "x", None)?,
             number(camera, "y", None)?,
-            number(camera, "height", Some(0.5))?,
+            camera_height,
             number(camera, "angle", None)?,
             number(camera, "pitch", Some(0.0))?,
         ];
@@ -107,6 +117,42 @@ impl Plan {
                 0.0,
             ]),
         )];
+        if let Some((path, color_type)) = &self.lights {
+            let lights = state_value(state, path)?
+                .as_array()
+                .with_context(|| format!("{path} must be an array"))?;
+            ensure!(
+                lights.len() <= point_lights::LIMIT,
+                "3D lights needs an array of up to 8 point lights"
+            );
+            for index in 0..point_lights::LIMIT {
+                let values = if let Some(light) = lights.get(index) {
+                    let color = light.get("color").context("missing color")?;
+                    let rgb = match color_type {
+                        Type::String => {
+                            point_lights::color_string(color.as_str().context("invalid color")?)
+                        }
+                        Type::Number => {
+                            point_lights::color_number(color.as_f64().context("invalid color")?)
+                        }
+                        _ => unreachable!("light color schema validated during compilation"),
+                    };
+                    let rgb = rgb.map_err(anyhow::Error::msg)?;
+                    point_lights::pack(
+                        number(light, "x", None)?,
+                        number(light, "y", None)?,
+                        number(light, "z", None)?,
+                        number(light, "radius", None)?,
+                        number(light, "intensity", None)?,
+                        rgb,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                } else {
+                    [0.0; 8]
+                };
+                writes.push(("lights".into(), index as u64 * 32, bytes(values)));
+            }
+        }
         let mut total_parts = 0usize;
         let mut slot = 0usize;
         for &(dynamic, index) in &self.order {
@@ -268,9 +314,18 @@ pub fn compile(
     ensure!(
         camera_object
             .keys()
-            .all(|key| ["x", "y", "height", "angle", "pitch"].contains(&key.as_str())),
+            .all(|key| ["x", "y", "height", "z", "angle", "pitch"].contains(&key.as_str())),
         "unsupported 3D camera property"
     );
+    ensure!(
+        !(camera.get("height").is_some() && camera.get("z").is_some()),
+        "3D camera cannot declare both height and z"
+    );
+    let vertical = if camera.get("z").is_some() {
+        "z"
+    } else {
+        "height"
+    };
     let camera_values = [
         property(logic, camera_path, camera, "x", Type::Number, None)?,
         property(logic, camera_path, camera, "y", Type::Number, None)?,
@@ -278,7 +333,7 @@ pub fn compile(
             logic,
             camera_path,
             camera,
-            "height",
+            vertical,
             Type::Number,
             Some("0.5_f64"),
         )?,
@@ -305,6 +360,30 @@ pub fn compile(
             serde_json::from_str::<Vec<String>>(raw).context("things must be state path strings")?
         }
         _ => bail!("things must be state path strings"),
+    };
+    let lights = match scene.kv.get("lights") {
+        None => None,
+        Some(value) => {
+            let path = value
+                .as_str()
+                .context("3D lights must name a dynamic state array")?;
+            let schema = logic
+                .generic_collections
+                .get(path)
+                .context("3D lights must name a dynamic flat-object state array")?;
+            for name in ["x", "y", "z", "radius", "intensity"] {
+                ensure!(
+                    schema.get(name) == Some(&Type::Number),
+                    "3D light {name} must be a required number"
+                );
+            }
+            let color = *schema.get("color").context("3D light color is required")?;
+            ensure!(
+                matches!(color, Type::String | Type::Number),
+                "3D light color must be a required string or number"
+            );
+            Some((path.to_owned(), color))
+        }
     };
     ensure!(!paths.is_empty(), "3D scene things must not be empty");
     let fov = match scene.kv.get("fov") {
@@ -416,6 +495,37 @@ pub fn compile(
         "write(\"camera\", 0, &[{}, {}, {}, {}, {}, 0.0, 0.0, 0.0])?;\n",
         camera_values[0], camera_values[1], camera_values[2], camera_values[3], camera_values[4]
     );
+    if let Some((path, color_type)) = &lights {
+        let borrow = if logic.shared_collections.contains(path) {
+            "let item = item.borrow();"
+        } else {
+            ""
+        };
+        let color = if *color_type == Type::String {
+            "guppie_point_lights::color_string(&item.f_color)?"
+        } else {
+            "guppie_point_lights::color_number(item.f_color)?"
+        };
+        validation.push_str(&format!(r#"
+if self.f_{path}.len() > guppie_point_lights::LIMIT {{ return Err("3D lights needs an array of up to 8 point lights".into()); }}
+for item in &self.f_{path} {{
+    {borrow}
+    let color = {color};
+    guppie_point_lights::pack(item.f_x, item.f_y, item.f_z, item.f_radius, item.f_intensity, color)?;
+}}
+"#));
+        let upload_color = color.replace('?', ".map_err(host::SnapshotError::Invalid)?");
+        writes.push_str(&format!(r#"
+for index in 0..guppie_point_lights::LIMIT {{
+    let values = if let Some(item) = self.f_{path}.get(index) {{
+        {borrow}
+        let color = {upload_color};
+        guppie_point_lights::pack(item.f_x, item.f_y, item.f_z, item.f_radius, item.f_intensity, color).map_err(host::SnapshotError::Invalid)?
+    }} else {{ [0.0; 8] }};
+    write("lights", index as u64 * 32, &values)?;
+}}
+"#));
+    }
     let match_ids = model_ids
         .iter()
         .map(|(name, id)| format!("{name:?} => {id}_f64,"))
@@ -474,6 +584,7 @@ for item in &self.f_{path} {{
     validation.push_str("if instance_count > 1024 { return Err(\"3D scene supports at most 1024 instances\".into()); }\nif part_count > 8192 { return Err(\"3D scene supports at most 8192 model blocks\".into()); }\n");
     let bindings = format!(
         r#"
+{light_module}
 impl host::Snapshot for State {{
     fn validate(&self) -> Result<(), String> {{ {validation} Ok(()) }}
     fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {{
@@ -496,12 +607,46 @@ impl host::Snapshot for State {{
     }}
 }}
 "#,
+        light_module = if lights.is_some() {
+            format!(
+                "mod guppie_point_lights {{\n{}\n}}",
+                include_str!("../../../runtime/guppie/point_lights.rs")
+            )
+        } else {
+            String::new()
+        },
         dynamic_count = dynamic
             .iter()
             .map(|name| format!("+ self.f_{name}.len()"))
             .collect::<String>()
     );
     let fov_scale = (fov.to_radians() / 2.0).tan();
+    let light_buffer = if lights.is_some() {
+        "@Buffer/lights\ncount = 8\nfields:\n    position = vec4f\n    color = vec4f\n"
+    } else {
+        ""
+    };
+    let lighting = if lights.is_some() {
+        r#"
+        let world_hit = eye.xyz + vec3f(rx, ry, sin(p) + cos(p) * v) * closest;
+        var lit = result_srgb * 255.0;
+        for (var i = 0u; i < 8u; i++) {
+            let light = lights[i];
+            let delta = world_hit - light.position.xyz;
+            let radius_squared = light.position.w * light.position.w;
+            if light.color.w > 0.0 && radius_squared > 0.0 {
+                let distance_squared = dot(delta, delta);
+                if distance_squared < radius_squared {
+                    let edge = 1.0 - distance_squared / radius_squared;
+                    lit = floor(min(vec3f(255.0), lit + light.color.rgb * light.color.w * edge * edge));
+                }
+            }
+        }
+        result_srgb = lit / 255.0;
+"#
+    } else {
+        ""
+    };
     let shader = format!(
         r#"
 @App
@@ -519,6 +664,7 @@ count = {instance_count}
 fields:
     position = vec4f
     settings = vec4f
+{light_buffer}
 @Shader/Models
 code:
     struct Output {{
@@ -591,7 +737,7 @@ code:
         let dz = (sin(p) + cos(p) * v) / obj.settings.y;
         let ray = vec3f(dx * cos(tilt) - dz * sin(tilt), dy, dx * sin(tilt) + dz * cos(tilt));
         var closest = 1e30;
-        var result_color = vec3f(0.0);
+        var result_srgb = vec3f(0.0);
         var written = false;
         for (var index = input.start; index < input.end; index++) {{
             var origin = vec3f(0.0);
@@ -666,11 +812,12 @@ code:
                 var shade = select(select(0.65, 0.8, face == 0u), 1.0, face == 2u);
                 if face == 3u {{ shade = 0.9; }}
                 if shape == 1u || shape == 2u {{ shade = curved; }}
-                let srgb = floor(color * 255.0 * shade) / 255.0;
-                result_color = select(pow((srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), srgb / 12.92, srgb <= vec3f(0.04045));
+                result_srgb = floor(color * 255.0 * shade) / 255.0;
             }}
         }}
         if !written {{ discard; }}
+{lighting}
+        let result_color = select(pow((result_srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), result_srgb / 12.92, result_srgb <= vec3f(0.04045));
         var result: Fragment;
         result.color = vec4f(result_color, 1.0);
         result.depth = 1.0 - 0.001 / closest;
@@ -702,6 +849,7 @@ run:
             .map(|(name, model)| (name.clone(), model.blocks.len()))
             .collect(),
         model_ids,
+        lights,
     };
     Ok(Scene3d {
         shader,

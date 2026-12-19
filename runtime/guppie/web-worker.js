@@ -39,6 +39,7 @@ function stateValue(state, path) {
 function checkType(value, type, path) {
   const valid = type === 'Number' ? typeof value === 'number' && Number.isFinite(value)
     : type === 'Bool' ? typeof value === 'boolean'
+    : type === 'OptionalVoxelWorld' ? value === null || (typeof value === 'object' && !Array.isArray(value))
     : type === 'String' && typeof value === 'string';
   if (!valid) throw new Error(`Invalid Guppie state ${path}`);
 }

@@ -1,12 +1,164 @@
 use rune_runtime::{
-    apps::guppie::interpreter::Interpreter,
+    apps::guppie::{interpreter::Interpreter, native_logic},
     rune_parser::{load_rune_document_from_path, parse_rune},
 };
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
 #[test]
+fn side_level_loads_named_maps_in_interpreted_and_compiled_profiles() {
+    let doc = parse_rune(
+        r##"
+@SideMap/fg
+materials = ["stone"]
+legend = {"P":{"spawn":true},"D":{"barrier":"door"}}
+grid:
+    "PD"
+@Logic/game
+state:
+    width = 0
+    spawn_x = 0
+    door_count = 0
+    barrier_x = 0
+    world = null
+    barriers = []
+    barrier_count = 0
+action tick(input):
+    local built = side_level("fg", "", {"margin_z":2})
+    width = built.width
+    spawn_x = built.spawn.x
+    door_count = built.boss_doors.length
+    barrier_x = built.barriers[0].x
+    world = built.world
+    barriers = built.barriers
+    barrier_count = barriers.length
+"##,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    assert!(compiled.source.contains("fn guppie_side_level("));
+    assert!(compiled.source.contains("guppie_sidemap::side_level_named"));
+    let (mut preview, _) = Interpreter::new(&doc, "game").unwrap();
+    preview.tick(&BTreeMap::new()).unwrap();
+    assert_eq!(preview.state()["width"], 2);
+    assert_eq!(preview.state()["spawn_x"], 0.5);
+    assert_eq!(preview.state()["door_count"], 0);
+    assert_eq!(preview.state()["barrier_x"], 1);
+    assert_eq!(preview.state()["world"]["width"], 2);
+    assert_eq!(preview.state()["barrier_count"], 1);
+    assert_eq!(preview.state()["barriers"][0]["kind"], "door");
+    assert_eq!(preview.state()["barriers"][0]["y_span"], 4.0);
+}
+
+#[test]
+fn side_level_scenery_transfers_to_native_model_collections() {
+    let doc = parse_rune(
+        r##"
+@SideMap/fg
+materials = ["stone"]
+legend = {
+    "T":{"model":"tree"},
+    "C":{"checkpoint":true,"model":"checkpoint"},
+    "P":{"pickup":"energy","model":"pickup"}
+}
+grid:
+    "TCP"
+@Scene/demo
+logic = game
+things = ["scenery","checkpoints","pickups"]
+@Logic/game
+state:
+    scenery = []
+    checkpoints = []
+    pickups = []
+action tick(input):
+    local built = side_level("fg", "")
+    scenery = built.scenery
+    checkpoints = built.checkpoints
+    pickups = built.pickups
+"##,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    assert!(compiled.source.contains("fn guppie_model_from_json("));
+}
+
+#[test]
+fn side_level_entities_transfer_with_mutable_gameplay_fields() {
+    let doc = parse_rune(
+        r##"
+@SideMap/fg
+materials = ["stone"]
+legend = {
+    "D":{"entity":"drone","model":"drone","hp":3},
+    "B":{"entity":"boss","role":"boss","model":"boss","hp":9}
+}
+grid:
+    "DB"
+@Scene/demo
+logic = game
+things = ["enemies"]
+@Logic/game
+state:
+    enemies = []
+    boss_x = 0
+    boss_kind = ""
+action tick(input):
+    local built = side_level("fg", "")
+    enemies = built.entities
+    for enemy in enemies:
+        enemy.hp -= 1
+        enemy.cd += 2
+        enemy.shield = enemy.max_hp
+    if built.boss != null:
+        boss_x = built.boss.x
+        boss_kind = built.boss.kind
+"##,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    let source = format!(
+        r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_tick(&std::collections::BTreeMap::new());
+    assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
+    assert_eq!(game.f_enemies.len(), 1);
+    let enemy = &game.f_enemies[0];
+    assert_eq!(enemy.f_model, "drone");
+    assert_eq!(enemy.f_extra["hp"], serde_json::json!(2.0));
+    assert_eq!(enemy.f_extra["cd"], serde_json::json!(22.0));
+    assert_eq!(enemy.f_extra["shield"], serde_json::json!(3.0));
+    assert_eq!(game.f_boss_x, 1.5);
+    assert_eq!(game.f_boss_kind, "boss");
+}}
+"#,
+        compiled.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("src/main.rs"), source).unwrap();
+    fs::write(
+        dir.path().join("Cargo.toml"),
+        "[package]\nname = \"guppie-sidelevel-entities-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nryu-js = \"1\"\nserde = { version = \"1\", features = [\"derive\"] }\nserde_json = \"1\"\n",
+    )
+    .unwrap();
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
 fn scalar_literal_loops_match_preview_and_compiled() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     sum = 0
@@ -30,13 +182,16 @@ action tick(input):
     for value in [1, 2, 3]:
         stop when value == 2
         sum += value
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
     preview.tick(&BTreeMap::new()).unwrap();
     assert_eq!(preview.state()["sum"], 4);
     assert_eq!(preview.state()["visits"], 3);
     assert_eq!(preview.state()["text"], "b");
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -45,21 +200,37 @@ fn main() {{
     assert_eq!(game.f_visits, 3.0);
     assert_eq!(game.f_text, "b");
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("literal_loop.rs");
     let binary = dir.path().join("literal_loop");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn local_record_arguments_share_mutations_without_escaping() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     result = 0
@@ -78,12 +249,15 @@ action tick(input):
     call change_same record
     result = record.x
     label = alias.name
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
     preview.tick(&BTreeMap::new()).unwrap();
     assert_eq!(preview.state()["result"], 6);
     assert_eq!(preview.state()["label"], "updated");
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -91,21 +265,37 @@ fn main() {{
     assert_eq!(game.f_result, 6.0);
     assert_eq!(game.f_label, "updated");
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("local_record_arg.rs");
     let binary = dir.path().join("local_record_arg");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn record_arguments_share_state_and_return_to_caller() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     player = {"x":1,"active":true}
@@ -129,7 +319,9 @@ action tick(input):
     call bump hero
     result = hero.x
     call bump optional
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("initialize", &[]).unwrap();
     preview.tick(&BTreeMap::new()).unwrap();
@@ -137,7 +329,8 @@ action tick(input):
     assert_eq!(preview.state()["player"]["x"], 2);
     assert_eq!(preview.state()["optional"]["x"], 2);
     assert_eq!(preview.state()["calls"], 2);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -149,21 +342,37 @@ fn main() {{
     assert_eq!(game.f_calls, 2.0);
     assert!(game.f_collection_error.is_none());
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("record_arguments.rs");
     let binary = dir.path().join("record_arguments");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn nested_record_calls_propagate_checked_errors() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     record = null
@@ -178,10 +387,13 @@ action outer(item):
 action tick(input):
     call outer record
     result = 2
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
     assert!(preview.tick(&BTreeMap::new()).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -195,21 +407,37 @@ fn main() {{
     assert_eq!(initialized.f_result, 2.0);
     assert_eq!(initialized.f_record.as_ref().unwrap().f_x, 2.0);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("nested_record_errors.rs");
     let binary = dir.path().join("nested_record_errors");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn record_arguments_work_without_checked_state() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     player = {"x":1}
@@ -228,12 +456,15 @@ action tick(input):
     for i in range(0, 2):
         call bump player
         count += 1
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
     preview.tick(&BTreeMap::new()).unwrap();
     assert_eq!(preview.state()["count"], 22);
     assert_eq!(preview.state()["player"]["x"], 7);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 use std::alloc::{{GlobalAlloc, Layout, System}};
 use std::sync::atomic::{{AtomicUsize, Ordering}};
 struct Counting;
@@ -261,16 +492,31 @@ fn main() {{
     assert_eq!(game.f_count, 22.0);
     assert_eq!(game.f_player.f_x, 7.0);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("record_args_unchecked.rs");
     let binary = dir.path().join("record_args_unchecked");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -311,10 +557,13 @@ action record():
     assert_eq!(preview.state()["count"], 7);
     assert_eq!(preview.state()["result"], "updated");
     assert_eq!(preview.state()["called"], 1);
-    preview.tick(&BTreeMap::from([(String::from("alt"), true)])).unwrap();
+    preview
+        .tick(&BTreeMap::from([(String::from("alt"), true)]))
+        .unwrap();
     assert_eq!(preview.state()["count"], 11);
     assert_eq!(preview.state()["result"], "updated");
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -326,16 +575,31 @@ fn main() {{
     assert_eq!(game.f_count, 11.0);
     assert_eq!(game.f_result, "updated");
 }}
-"#, metadata.source);
+"#,
+        metadata.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("local_record_alias.rs");
     let binary = dir.path().join("local_record_alias");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -385,7 +649,9 @@ action check_absent():
     preview.tick(&BTreeMap::new()).unwrap();
     assert_eq!(preview.state()["player"]["health"], 10);
     assert_eq!(preview.state()["result"], true);
-    preview.tick(&BTreeMap::from([(String::from("alt"), true)])).unwrap();
+    preview
+        .tick(&BTreeMap::from([(String::from("alt"), true)]))
+        .unwrap();
     assert_eq!(preview.state()["player"]["health"], 17);
     assert_eq!(preview.state()["challenge"]["age"], 9);
     assert_eq!(preview.state()["challenge"]["shield"], false);
@@ -393,7 +659,8 @@ action check_absent():
     preview.invoke("clear", &[]).unwrap();
     preview.invoke("check_absent", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -411,16 +678,31 @@ fn main() {{
     assert!(game.f_absent);
     assert!(game.f_collection_error.is_none());
 }}
-"#, metadata.source);
+"#,
+        metadata.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("record_alias.rs");
     let binary = dir.path().join("record_alias");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -474,7 +756,9 @@ fn main() {{
     assert_eq!(preview.state()["result"], "BASE!");
     assert_eq!(preview.state()["panel"]["title"], "BASE");
     assert_eq!(preview.state()["optional_total"], 5.0);
-    preview.tick(&BTreeMap::from([(String::from("alt"), true)])).unwrap();
+    preview
+        .tick(&BTreeMap::from([(String::from("alt"), true)]))
+        .unwrap();
     assert_eq!(preview.state()["total"], 8.0);
     assert_eq!(preview.state()["result"], "ALT!");
     assert_eq!(preview.state()["panel"]["count"], 8.0);
@@ -485,10 +769,22 @@ fn main() {{
     fs::write(&path, source).unwrap();
     let output = Command::new("rustc")
         .args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -550,7 +846,9 @@ action tick(input):
     preview.tick(&BTreeMap::new()).unwrap();
     assert_eq!(preview.state()["total"], 53);
     assert_eq!(preview.state()["result"], "BASE");
-    preview.tick(&BTreeMap::from([(String::from("alt"), true)])).unwrap();
+    preview
+        .tick(&BTreeMap::from([(String::from("alt"), true)]))
+        .unwrap();
     assert_eq!(preview.state()["total"], 47);
     assert_eq!(preview.state()["result"], "YES");
     let source = format!(
@@ -576,10 +874,22 @@ fn main() {{
     fs::write(&path, source).unwrap();
     let output = Command::new("rustc")
         .args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -651,10 +961,22 @@ fn main() {{
     fs::write(&path, source).unwrap();
     let output = Command::new("rustc")
         .args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -713,7 +1035,11 @@ fn numeric_string_concatenation_matches_preview() {
         .current_dir(dir.path())
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -734,9 +1060,17 @@ action tick(input):
     .unwrap();
     let (mut preview, metadata) = Interpreter::new(&doc, "game").unwrap();
     preview.tick(&BTreeMap::new()).unwrap();
-    assert_eq!(preview.state()["result"], "PAUSED // VOLT! NO false / falseVOLT / 1VOLT");
-    preview.tick(&BTreeMap::from([(String::from("alt"), true)])).unwrap();
-    assert_eq!(preview.state()["result"], "PAUSED // VOLT! YES true / trueVOLT / 1VOLT");
+    assert_eq!(
+        preview.state()["result"],
+        "PAUSED // VOLT! NO false / falseVOLT / 1VOLT"
+    );
+    preview
+        .tick(&BTreeMap::from([(String::from("alt"), true)]))
+        .unwrap();
+    assert_eq!(
+        preview.state()["result"],
+        "PAUSED // VOLT! YES true / trueVOLT / 1VOLT"
+    );
     let source = format!(
         r#"
 {}
@@ -792,10 +1126,14 @@ action clear():
     preview.tick(&BTreeMap::new()).unwrap();
     assert_eq!(preview.state()["checks"], 1);
     assert_eq!(preview.state()["screen"]["settings"]["active"], true);
-    assert_eq!(preview.state()["hud"]["panel"]["actions"][0]["action"], "continue");
+    assert_eq!(
+        preview.state()["hud"]["panel"]["actions"][0]["action"],
+        "continue"
+    );
     preview.invoke("clear", &[]).unwrap();
     assert!(preview.state()["hud"]["panel"].is_null());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -808,14 +1146,25 @@ fn main() {{
     game.a_clear();
     assert!(game.f_hud.f_panel.is_none());
 }}
-"#, metadata.source);
+"#,
+        metadata.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("nullable_structured.rs");
     let binary = dir.path().join("nullable_structured");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(Command::new(binary).status().unwrap().success());
 }
 
@@ -1644,7 +1993,10 @@ run:
     preview.invoke("fewer_match_points", &[]).unwrap();
     assert_eq!(preview.state()["match_points"], 3);
     preview.invoke("start", &[]).unwrap();
-    assert_eq!(preview.state()["message"], "FIRST TO 3 // SPACE: PAUSE // R: TITLE");
+    assert_eq!(
+        preview.state()["message"],
+        "FIRST TO 3 // SPACE: PAUSE // R: TITLE"
+    );
     preview.invoke("more_match_points", &[]).unwrap();
     assert_eq!(preview.state()["match_points"], 3);
     preview.invoke("test_match_point", &[]).unwrap();

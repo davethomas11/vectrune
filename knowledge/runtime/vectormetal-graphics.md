@@ -871,7 +871,10 @@ with a limit of 4096 expanded iterations per action. For a dynamic collection,
 unrolling. They follow the same restrictions as dynamic collection loops:
 no nested loops or resizing a dynamic collection in the body, and only calls
 proven not to resize collections.
-Other dynamic bounds or steps are not yet supported.
+Native Guppie also accepts runtime numeric bounds and steps for non-nested
+range loops. Bounds are evaluated once, must be finite, and the step must be
+nonzero. A range exceeding 4096 iterations faults before its body runs; the
+native host reports the error. This native limit is smaller than Rune-Web's.
 An object loop variable refers to its array
 element; assigning a scalar loop variable, range value, or index changes only
 its local copy, not the array or the next iteration:
@@ -1033,6 +1036,41 @@ In this 3D profile, `@Scene` binds `camera` to an object in logic state and
 `things` to a list of state paths naming arrays of model instances. It does
 not use the 2D `@Camera` or `@Render` declarations. `@Controls` and the
 `initialize()` and `tick(input)` actions remain required; `@UI` is optional.
+The camera accepts numeric `x`, `y`, `angle`, optional `pitch`, and either
+`height` or Pixel 3D's `z` field for eye height; declaring both vertical
+fields is rejected.
+
+An optional `lights = lights` scene binding names a top-level dynamic
+flat-object state array. Each light has numeric `x`, `y`, `z`, `radius`, and
+`intensity` fields and a `color` field containing either `"#rrggbb"` strings
+or RGB integers (one color type per array). Declare it empty and populate it
+with `push` in game logic. Up to eight lights are accepted; radius must be
+greater than zero and at most 64, intensity must be from 0 to 1, and all
+coordinates must be finite and representable on the GPU. Invalid values fault
+the snapshot. Point lights add colored illumination to visible model surfaces
+with distance falloff, and updates and removals are reflected on the next
+snapshot in native builds and interpreted preview. For example:
+
+```rune
+@Scene/demo
+camera = camera
+things = ["models"]
+lights = lamps
+
+@Logic/demo
+state:
+    lamps = []
+action initialize:
+    lamps.push({"x":2,"y":1,"z":2,"radius":5,"intensity":0.8,"color":"#20e9ff"})
+```
+
+This is a scene/logic excerpt; the runnable
+[`lighting-probe.rune`](../../examples/guppie/lighting-probe.rune) pulses a
+light and changes its color with Space. Point lighting does not yet light voxel terrain, render
+emission or bloom, or implement Pixel 3D's enhanced lighting pipeline. Guppie
+browser 3D and cinematic title-scene light selection remain unsupported.
+Native Guppie logic also supports numeric `sin(degrees)` and `cos(degrees)`,
+using the same degree-based convention as Rune-Web.
 Nonempty initial arrays are fixed-size and actions may address their elements
 with literal or computed indices. Each instance requires numeric `x`, `y`, and a `model` name. Optional
 `z`, `angle`, `pitch`, `scale`, and `visible` default to 0, 0, 0, 1, and true.
@@ -1111,7 +1149,8 @@ rejected. Only aliased or record-stored local model arrays incur an additional
 reference-counted array allocation.
 
 A nullable top-level state record can store a local model array that is also
-transferred to a scene. Retrieve it through a local alias in later actions:
+transferred to a scene. Access its elements directly or through a local alias
+in later actions:
 
 ```rune
 # state: challenge = null
@@ -1121,21 +1160,26 @@ challenge = {"pieces": pieces, "age": 0}
 scene_objects.push(pieces[0])
 
 # In a later action:
-local saved = challenge.pieces
-for piece in saved:
+for piece in challenge.pieces:
     piece.x += 1
+challenge.pieces[0].visible = false
 ```
 
 The record and local alias share the array and its model objects; rebinding an
-alias does not replace the record's array. A record argument can use the same
-local-alias form. For a null record, the alias is null: iteration and `push`
+alias does not replace the record's array. Record aliases and supported record
+arguments can also use direct indexed access, `length`, `len`, range loops,
+iteration, and method-style `push`. Direct indexed and loop elements may be
+transferred to a compatible scene collection without copying them. Resizing an
+array or replacing its parent record while a loop or checked element alias is
+live is rejected, including through record aliases and called actions.
+For a null record, the array is null: iteration and `push`
 do nothing, and `remove_at` returns an empty array. Its `.length` is nullable
-to the native type checker; `len(saved)` requires a non-null array. Indexed
+to the native type checker; `len` requires a non-null array. Indexed
 access faults if the array is null or the index is invalid. The array can hold
 the renderer fields above, but not nested model references or extra fields.
-Direct iteration and indexed access through `challenge.pieces`, record-field
-array replacement, and passing the array itself as an action argument remain
-unsupported.
+Direct `delete`, record-field array replacement, and passing the array itself
+as an action argument remain unsupported; use a local array alias for `delete`
+or `remove_at`.
 
 A local object declared directly from a literal can also be shared with a model collection:
 

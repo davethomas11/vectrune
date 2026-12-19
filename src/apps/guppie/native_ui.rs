@@ -2,7 +2,7 @@
 
 use super::native_logic::{field, CompiledLogic, Type};
 use crate::rune_ast::Section;
-use anyhow::{ensure, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use std::collections::BTreeSet;
 
 pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
@@ -41,10 +41,15 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
             .get(state)
             .with_context(|| format!("unknown UI state {state}"))?;
         ensure!(
-            !logic.nullable_records.keys().any(|root|
-                state == root || state.starts_with(&format!("{root}."))
-            ),
+            !logic
+                .nullable_records
+                .keys()
+                .any(|root| state == root || state.starts_with(&format!("{root}."))),
             "native UI cannot bind nullable records or their fields"
+        );
+        ensure!(
+            ty != &Type::OptionalVoxelWorld,
+            "native UI cannot bind voxel worlds"
         );
         let access = if let Some(root) = state.strip_suffix(".length") {
             if logic.dynamic_collections.contains(root) {
@@ -69,6 +74,14 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
             }
             Type::Null => "String::from(\"null\")".to_owned(),
             Type::OptionalRecord => unreachable!("nullable record UI bindings rejected"),
+            Type::OptionalVoxelWorld => unreachable!("voxel world UI bindings rejected"),
+            Type::SideLevel => unreachable!("local SideLevel values cannot be UI bindings"),
+            Type::SideLevelCollection => {
+                unreachable!("local SideLevel collections cannot be UI bindings")
+            }
+            Type::StringArray2 | Type::StringList => {
+                bail!("native UI cannot bind array-valued fields")
+            }
             Type::Number | Type::Bool => format!("{access}.to_string()"),
         };
         output.push_str(&format!("({label:?}.to_owned(), {value}),\n"));

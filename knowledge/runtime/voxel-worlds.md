@@ -102,6 +102,57 @@ invalid dimensions, IDs, seeds and arguments report errors.
 These functions are Rune **game-logic expressions**, shared by browser and
 QuickJS desktop hosts; they are not server run-block builtins.
 
+Experimental Guppie logic supports restricted `voxel_world`, `voxel_fill`,
+`voxel_get`, and `voxel_move` expressions in native builds, interpreted
+preview, and browser logic workers. Declare the
+world as `null` state and assign it from the four-argument `voxel_world` form;
+materials must be an inline string array. `voxel_fill` requires inline
+three-element origin and size arrays. Worlds and their local or state aliases
+share mutations; `width`, `height`, and `depth` reads are nullable numbers.
+Invalid input faults the action. The
+[voxel logic probe](../../examples/guppie/voxel-probe.rune) displays a model
+whose visibility follows one voxel: Space carves it and R restores it.
+Native Guppie also supports numeric `floor(value)`, useful when turning
+player coordinates into voxel indices.
+
+For movement, assign `voxel_move` back to the same top-level fixed player state
+record with exactly numeric `x`, `y`, `z`, `angle`, `pitch`, and `vz` fields.
+The optional movement settings must be an inline object containing only
+`jumpSpeed`, `gravity`, and `autoStep`; jump is boolean. Four-, five-, and
+six-argument calls use the same defaults and collision rules as Pixel 3D.
+Invalid movement faults the action without replacing the player. The
+[movement probe](../../examples/guppie/voxel-movement-probe.rune) uses arrow
+keys and Space to move and jump; models mark the player and obstacle while
+the voxel floor itself remains invisible.
+
+The shared native component
+[`runtime/guppie/voxel.rs`](../../runtime/guppie/voxel.rs) also implements
+swept movement. Native and interpreted Guppie support a limited `side_level`
+binding backed by named `@SideMap` declarations in the same Rune document.
+The native compiler embeds and validates those maps. The returned local result
+supports `width`, `height`, `plane_y`, `spawn.x/y/z/angle/pitch/vz`, and `world`;
+its `barriers`, `hazards`, `ladders`, and `boss_doors` arrays can be assigned to
+generic state collections with fixed scalar record shapes. Their lengths and
+literal-index scalar fields are available from the local result. `scenery`,
+`entities`, `checkpoints`, and `pickups` can transfer into scene-bound model
+collections. Entity gameplay fields are preserved as scalar model properties;
+native logic can read and update these fields, including numeric compound
+assignments. The optional `boss` result exposes its entity scalar fields after
+a null check. Common renderer fields and checkpoint/pickup metadata are also
+preserved.
+Options currently support `plane_y`, `depth_y`, `margin_z`, and `materials`.
+Seed, biome and render-distance metadata are not yet preserved by the native
+SideLevel world.
+
+The [SideMap logic probe](../../examples/guppie/sidemap-probe.rune) builds a
+native executable and exercises named-map loading, spawn/dimension access,
+voxel reads, barrier transfer, and model-backed scenery, checkpoints, and
+pickups. Entity collections can transfer to native models, but assigning the
+optional boss object to a state record is not yet supported. The complete Neon
+Circuit Guppie entry remains experimental: other game-state shapes and
+rendering parity are still in progress. Neither native nor browser Guppie
+renders voxel terrain; use Pixel 3D for complete voxel-game rendering.
+
 | Expression | Result and behavior |
 |---|---|
 | `voxel_get(world, x, y, z)` | Reads an integer block ID; coordinates must be in bounds. |
