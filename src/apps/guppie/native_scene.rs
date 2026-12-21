@@ -1,6 +1,6 @@
-//! Compile a scene's lifecycle and keyboard mappings to a native game adapter.
+//! Compile a scene's control profile and keyboard projection for native input.
 
-use super::native_logic::CompiledLogic;
+use super::native_logic::{CompiledLogic, ExternalActionParameter, Type};
 use crate::{
     apps::game_controls,
     rune_ast::{RuneDocument, Section},
@@ -16,24 +16,35 @@ pub struct Scene {
 }
 
 pub fn supported_key(code: &str) -> bool {
-    matches!(code, "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Space" | "Enter" | "Tab" | "Backspace")
+    matches!(code, "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Space" | "Enter" | "Escape" | "Tab" | "Backspace" | "ShiftLeft" | "ShiftRight")
         || code.strip_prefix("Key").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
         || code.strip_prefix("Digit").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_digit())
 }
 
-pub fn validate_browser_controls(profile: &serde_json::Value, logic: &CompiledLogic) -> Result<()> {
-    ensure!(
-        profile["mouse"].as_object().is_some_and(|map| map.is_empty()),
-        "Guppie does not support mouse bindings"
-    );
+pub fn validate_controls_profile(profile: &serde_json::Value, logic: &CompiledLogic) -> Result<()> {
     let check_input = |name: &str| -> Result<()> {
         ensure!(logic.inputs.contains(name), "unknown Guppie input {name}");
         Ok(())
     };
-    let check_command = |name: &str| -> Result<()> {
-        ensure!(logic.actions.get(name).is_some_and(Vec::is_empty),
-            "Guppie command {name} must name an action with no parameters");
+    let check_action = |name: &str| -> Result<()> {
+        if name.starts_with("host.") {
+            if name == "host.advance" {
+                ensure!(logic.actions.contains_key("advance"),
+                    "host.advance needs a game action named advance");
+            }
+            return Ok(());
+        }
+        ensure!(
+            logic.actions.get(name).is_some_and(Vec::is_empty),
+            "native command {name} must name an action with no parameters"
+        );
         Ok(())
+    };
+    let check_command = |name: &str| -> Result<()> {
+        if !logic.actions.contains_key(name) && logic.inputs.contains(name) {
+            return Ok(());
+        }
+        check_action(name)
     };
     let check_visible = |value: &serde_json::Value| -> Result<()> {
         if let Some(path) = value.get("visible").and_then(|v| v.as_str()) {
@@ -42,40 +53,50 @@ pub fn validate_browser_controls(profile: &serde_json::Value, logic: &CompiledLo
         }
         Ok(())
     };
-    for (code, binding) in profile["gamepad"].as_object().context("missing gamepad mappings")? {
-        if binding.is_null() { continue; }
-        if let Some(command) = binding.get("command").and_then(|v| v.as_str()) {
-            check_command(command)?;
-        } else {
-            let name = binding.as_str().or_else(|| binding.get("input").and_then(|v| v.as_str()))
-                .context("gamepad binding must name an input or command")?;
-            let mode = binding.get("mode").and_then(|v| v.as_str());
-            ensure!(mode.is_none_or(|mode| mode == "button")
-                && (!code.starts_with("Axis") || code.ends_with(['+', '-']) || mode == Some("button")),
-                "Guppie gamepad inputs must be boolean buttons");
-            check_input(name)?;
+    for device in ["keys", "mouse", "gamepad"] {
+        for binding in profile[device].as_object().context(format!("missing {device} mappings"))?.values() {
+            if binding.is_null() {
+                continue;
+            }
+            if let Some(name) = binding.as_str().or_else(|| binding.get("input").and_then(|v| v.as_str())) {
+                check_input(name)?;
+            }
+        }
+    }
+    for target in profile["commands"].as_object().context("missing command mappings")?.values() {
+        if let Some(name) = target.as_str() {
+            check_command(name)?;
+        }
+    }
+    for device in ["keys", "mouse", "gamepad"] {
+        for binding in profile[device].as_object().context(format!("missing {device} mappings"))?.values() {
+            if let Some(name) = binding.get("command").and_then(|v| v.as_str()) {
+                check_action(name)?;
+            }
         }
     }
     if let Some(touch) = profile.get("touch").filter(|v| !v.is_null()) {
         check_visible(touch)?;
-        ensure!(touch.get("look").is_none(), "Guppie does not support touch look");
         if let Some(stick) = touch.get("joystick") {
             check_visible(stick)?;
-            ensure!(stick.get("x").is_none() && stick.get("y").is_none(),
-                "Guppie touch joystick requires digital directions");
-            for direction in ["up", "down", "left", "right"] {
+            for direction in ["x", "y", "up", "down", "left", "right"] {
                 if let Some(name) = stick.get(direction).and_then(|v| v.as_str()) { check_input(name)?; }
+            }
+        }
+        if let Some(look) = touch.get("look") {
+            for axis in ["x", "y"] {
+                if let Some(name) = look.get(axis).and_then(|v| v.as_str()) { check_input(name)?; }
             }
         }
         if let Some(tap) = touch.get("tap") {
             if let Some(name) = tap.get("input").and_then(|v| v.as_str()) { check_input(name)?; }
-            if let Some(name) = tap.get("command").and_then(|v| v.as_str()) { check_command(name)?; }
+            if let Some(name) = tap.get("command").and_then(|v| v.as_str()) { check_action(name)?; }
         }
         for button in touch["buttons"].as_array().into_iter().flatten() {
             check_visible(button)?;
-            ensure!(button.get("drag_x").is_none(), "Guppie does not support touch drag");
             if let Some(name) = button.get("input").and_then(|v| v.as_str()) { check_input(name)?; }
-            if let Some(name) = button.get("command").and_then(|v| v.as_str()) { check_command(name)?; }
+            if let Some(name) = button.get("drag_x").and_then(|v| v.as_str()) { check_input(name)?; }
+            if let Some(name) = button.get("command").and_then(|v| v.as_str()) { check_action(name)?; }
         }
     }
     Ok(())
@@ -118,9 +139,9 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
             }
         }
     }
-    let profile =
-        game_controls::compile(doc, scene)?.context("native scene requires a controls profile")?;
-    validate_browser_controls(&profile, logic)?;
+    let profile = game_controls::compile_with_escape_binding(doc, scene)?
+        .context("native scene requires a controls profile")?;
+    validate_controls_profile(&profile, logic)?;
     let mut keys = BTreeMap::new();
     let mut commands = BTreeMap::new();
     for (code, value) in profile["keys"]
@@ -136,34 +157,40 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
         .as_object()
         .context("missing command mappings")?
     {
-        let action = value
+        let target = value
             .as_str()
             .context("native Guppie commands must name actions")?;
+        if target.starts_with("host.") {
+            // Host commands remain in the full profile; native dispatch handles game actions only.
+            continue;
+        }
+        if logic.inputs.contains(target) {
+            ensure!(
+                !logic.actions.contains_key(target),
+                "native command target {target} is ambiguous between an input and an action"
+            );
+            ensure!(
+                !keys.contains_key(code),
+                "key {code} cannot be both an input and a command"
+            );
+            keys.insert(code.clone(), target.to_owned());
+            continue;
+        }
         ensure!(
-            logic.actions.get(action).is_some_and(Vec::is_empty),
-            "command {action} must name an action with no parameters"
+            logic.actions.get(target).is_some_and(Vec::is_empty),
+            "command {target} must name an action with no parameters"
         );
         ensure!(
             !keys.contains_key(code),
             "key {code} cannot be both an input and a command"
         );
-        commands.insert(code.clone(), action.to_owned());
+        commands.insert(code.clone(), target.to_owned());
     }
     for code in keys.keys().chain(commands.keys()) {
-        ensure!(
-            code != "Escape",
-            "Escape is reserved for the presentation host"
-        );
         // winit's physical KeyCode Debug names follow the web codes for these keys.
         if !supported_key(code) {
             bail!("unsupported native physical key {code}");
         }
-    }
-    for input in &logic.inputs {
-        ensure!(
-            keys.values().any(|target| target == input),
-            "native input {input} has no keyboard binding"
-        );
     }
     let mut dispatch = String::new();
     let check = if logic.checked {
@@ -175,6 +202,73 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
     for name in unique {
         dispatch.push_str(&format!("{name:?} => {{ self.a_{name}(); {check} }},\n"));
     }
+    let mut argument_dispatch = String::new();
+    for (name, parameters) in &logic.external_action_parameters {
+        let mut conversions = String::new();
+        let mut arguments = Vec::new();
+        for (index, parameter) in parameters.iter().enumerate() {
+            match parameter {
+                ExternalActionParameter::Scalar(ty) => {
+                    let conversion = match ty {
+                        Type::Number => format!(
+                            "let arg_{index} = match &args[{index}] {{ lifecycle::ActionArgument::Number(value) if value.is_finite() => *value, _ => return Err(format!(\"action {{name}} argument {index} must be a finite number\")), }};\n"
+                        ),
+                        Type::Bool => format!(
+                            "let arg_{index} = match &args[{index}] {{ lifecycle::ActionArgument::Bool(value) => *value, _ => return Err(format!(\"action {{name}} argument {index} must be a boolean\")), }};\n"
+                        ),
+                        Type::String => format!(
+                            "let arg_{index} = match &args[{index}] {{ lifecycle::ActionArgument::String(value) => value.clone(), _ => return Err(format!(\"action {{name}} argument {index} must be a string\")), }};\n"
+                        ),
+                        _ => unreachable!("external scalar actions only expose bool, number, and string"),
+                    };
+                    conversions.push_str(&conversion);
+                }
+                ExternalActionParameter::FlatRecord(fields) => {
+                    let param = &logic.actions[name][index];
+                    let record_type = format!("GuppieExternalAction_{name}_{param}");
+                    let allowed_fields = fields
+                        .keys()
+                        .map(|field| format!("{field:?}"))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    conversions.push_str(&format!(
+                        "let values_{index} = match &args[{index}] {{ lifecycle::ActionArgument::Record(values) => values, _ => return Err(format!(\"action {{name}} argument {index} must be a flat record\")), }};\n"
+                    ));
+                    conversions.push_str(&format!(
+                        "if values_{index}.keys().any(|key| ![{allowed_fields}].contains(&key.as_str())) {{ return Err(format!(\"action {{name}} argument {index} has an unknown field\")); }}\n"
+                    ));
+                    let field_initializers = fields
+                        .iter()
+                        .map(|(field, ty)| {
+                            let conversion = match ty {
+                                Type::OptionalBool => format!(
+                                    "match values_{index}.get({field:?}) {{ None | Some(lifecycle::ActionValue::Null) => None, Some(lifecycle::ActionValue::Bool(value)) => Some(*value), _ => return Err(format!(\"action {{name}} argument {index}.{field} must be boolean or null\")), }}"
+                                ),
+                                Type::OptionalNumber => format!(
+                                    "match values_{index}.get({field:?}) {{ None | Some(lifecycle::ActionValue::Null) => None, Some(lifecycle::ActionValue::Number(value)) if value.is_finite() => Some(*value), _ => return Err(format!(\"action {{name}} argument {index}.{field} must be a finite number or null\")), }}"
+                                ),
+                                Type::OptionalString => format!(
+                                    "match values_{index}.get({field:?}) {{ None | Some(lifecycle::ActionValue::Null) => None, Some(lifecycle::ActionValue::String(value)) => Some(value.clone()), _ => return Err(format!(\"action {{name}} argument {index}.{field} must be a string or null\")), }}"
+                                ),
+                                _ => unreachable!("external record fields are nullable scalars"),
+                            };
+                            format!("f_{field}: {conversion},\n")
+                        })
+                        .collect::<String>();
+                    conversions.push_str(&format!(
+                        "let arg_{index} = {record_type} {{\n{field_initializers}}};\n"
+                    ));
+                }
+            }
+            arguments.push(format!("arg_{index}"));
+        }
+        argument_dispatch.push_str(&format!(
+            "{name:?} => {{ if args.len() != {} {{ return Err(format!(\"action {{name}} expects {} arguments, got {{}}\", args.len())); }} {conversions} self.a_{name}({}); {check} }},\n",
+            parameters.len(),
+            parameters.len(),
+            arguments.join(", ")
+        ));
+    }
     let source = format!(
         r#"
 impl lifecycle::Game for State {{
@@ -185,6 +279,13 @@ impl lifecycle::Game for State {{
         match name {{
             {dispatch}
             _ => Err(format!("unknown game command {{name}}")),
+        }}
+    }}
+    fn command_with_args(&mut self, name: &str, args: &[lifecycle::ActionArgument]) -> Result<(), Self::Error> {{
+        match name {{
+            {argument_dispatch}
+            _ if args.is_empty() => self.command(name),
+            _ => Err(format!("unknown parameterized game command {{name}}")),
         }}
     }}
     fn drain_audio_events(&mut self) -> Vec<String> {{

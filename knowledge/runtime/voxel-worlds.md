@@ -105,8 +105,22 @@ QuickJS desktop hosts; they are not server run-block builtins.
 Experimental Guppie logic supports restricted `voxel_world`, `voxel_fill`,
 `voxel_get`, and `voxel_move` expressions in native builds, interpreted
 preview, and browser logic workers. Declare the
-world as `null` state and assign it from the four-argument `voxel_world` form;
-materials must be an inline string array. `voxel_fill` requires inline
+world as `null` state and assign it from the four-argument `voxel_world` form.
+Materials may be an inline string array, a nonempty action-local string-array
+literal, or a conditional selection of string-array literals used directly as
+the materials argument:
+
+```rune
+local materials = ["miners/stone", "miners/grass"]
+world = voxel_world(16, 16, 8, materials)
+```
+
+In the Guppie native profile, local material arrays cannot be mutated, rebound,
+indexed, aliased, or passed to other actions; an empty standalone local literal
+is not supported. Conditional branches can be empty, but selecting an empty
+materials array faults when `voxel_world` is called. String expressions in the
+selected literal are evaluated when the local is created, and `voxel_world`
+copies the materials. `voxel_fill` requires inline
 three-element origin and size arrays. Worlds and their local or state aliases
 share mutations; `width`, `height`, and `depth` reads are nullable numbers.
 Invalid input faults the action. The
@@ -138,17 +152,88 @@ literal-index scalar fields are available from the local result. `scenery`,
 collections. Entity gameplay fields are preserved as scalar model properties;
 native logic can read and update these fields, including numeric compound
 assignments. The optional `boss` result exposes its entity scalar fields after
-a null check. Common renderer fields and checkpoint/pickup metadata are also
-preserved.
+a null check. Within the action, a local alias of `built.boss` refers to the
+same object: writes through either name are visible through the other. The
+supported fields are those produced for SideLevel entities; numeric fields
+also support compound assignment. A null boss cannot be mutated. Aliases and
+their SideLevel result cannot be rebound while the alias is in scope. Common
+renderer fields and checkpoint/pickup metadata are also preserved.
+
+Guppie also supports filtering a local SideLevel's scenery into a declared
+model collection:
+
+```rune
+local built = side_level("level_fg")
+world = built.world
+for item in built.scenery:
+    if item.y < 4:
+        scenery.push(item)
+```
+
+The loop must be at the same scope as the SideLevel local, with no index or
+nested loop. Its entire body must be one `if` without `else`, containing only
+one push of the loop item. The condition may read the scenery item's `x`,
+`y`, `z`, `model`, `scale`, and `angle`. The SideLevel local may otherwise
+only be used to assign its `world`; it cannot be aliased, rebound, or used
+again to access its collections. The destination must be a declared model
+collection, with the usual 1024-item limit. Later sharing of selected models
+between compatible model collections preserves identity. This is a restricted
+Guppie profile, not a general SideLevel collection iterator.
+
+A top-level state field initially declared as `null` or a flat scalar object
+can retain the optional boss object and share it with another state field.
+Mutations are visible through all references, including the original SideLevel
+result. Reassigning a field to `null` or a new scalar object literal leaves
+other references pointing to the previous object. Additional scalar fields can
+be added when their types can be inferred from state-field or object-literal
+assignments; reads of missing fields are nullable, and writes to a null record
+fault. Native storage distinguishes missing fields from fields containing null.
+A state reference may be passed to a record-parameter action under the existing
+record-alias restrictions. This support is currently limited to flat scalar
+fields; nested objects and scene bindings are not supported. Nullable field
+reads cannot yet be copied directly into host records. Numeric arithmetic
+treats explicit null as zero and missing fields as `NaN`; native host-record
+writes reject non-finite values. Interpreted snapshots serialize non-finite
+numbers as null, so those writes do not yet have full parity.
+Nullable scalar reads may be copied into matching renderer fields in new model
+literals, with a native construction-time check for null or missing values; see
+the [3D model collection guidance](vectormetal-graphics.md).
+An action can also receive the read-only `built.spawn` record together with
+scalars or a read-only fixed two-string array argument; the same guide describes
+the call restrictions.
 Options currently support `plane_y`, `depth_y`, `margin_z`, and `materials`.
 Seed, biome and render-distance metadata are not yet preserved by the native
 SideLevel world.
 
+```rune
+local built = side_level("level_fg")
+local boss = built.boss
+if boss != null:
+    boss.hp -= 1
+```
+
+This action excerpt requires an `@SideMap/level_fg` declaration.
+
+```rune
+state:
+    selected = {"hp":0,"visible":false}
+    saved = null
+action load():
+    local built = side_level("level_fg")
+    selected = built.boss
+    saved = selected
+    if selected != null:
+        selected.extra = 3
+```
+
+This excerpt requires an appropriate `@SideMap/level_fg`. Both state fields
+reference the same object when a boss is present.
+
 The [SideMap logic probe](../../examples/guppie/sidemap-probe.rune) builds a
 native executable and exercises named-map loading, spawn/dimension access,
 voxel reads, barrier transfer, and model-backed scenery, checkpoints, and
-pickups. Entity collections can transfer to native models, but assigning the
-optional boss object to a state record is not yet supported. The complete Neon
+pickups. Entity collections can transfer to native models, but a shared host
+record cannot yet bind to a 3D scene. The complete Neon
 Circuit Guppie entry remains experimental: other game-state shapes and
 rendering parity are still in progress. Neither native nor browser Guppie
 renders voxel terrain; use Pixel 3D for complete voxel-game rendering.

@@ -55,6 +55,30 @@ action bad_options():
 "#;
 
 #[test]
+fn voxel_render_buffer_packs_sparse_chunks_and_texture_ids() {
+    let mut world = VoxelWorld::new(
+        5.0,
+        4.0,
+        3.0,
+        vec!["stone".into(), "wall".into()],
+    )
+    .unwrap();
+    world.fill([3.0, 1.0, 1.0], [1.0, 1.0, 1.0], 2.0).unwrap();
+    let ids = BTreeMap::from([("stone".to_owned(), 4), ("wall".to_owned(), 9)]);
+    let packed = world.render_buffer(&ids).unwrap();
+    assert_eq!(packed[0], [5, 4, 3, 1]);
+    assert_eq!(packed[1], [2, 0, 0, 0]);
+    assert_eq!(packed[2], [1, 0, 0, 0]);
+    let cell = ((1 % 4) * 4 + 1 % 4) * 4 + 3 % 4;
+    let group = cell / 8;
+    let lane = (cell % 8) / 2;
+    let shift = (cell % 2) * 16;
+    assert_eq!((packed[3 + group][lane] >> shift) & 0xffff, 2);
+    assert_eq!(packed.last().unwrap(), &[9, 0, 0, 0]);
+    assert!(world.render_buffer(&BTreeMap::new()).is_err());
+}
+
+#[test]
 fn voxel_movement_matches_interpreted_logic_and_propagates_faults() {
     use rune_runtime::{apps::guppie::interpreter::Interpreter, rune_parser::parse_rune};
     use std::{fs, process::Command};
@@ -321,6 +345,118 @@ fn main() {{
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
+}
+
+#[test]
+fn voxel_local_materials_match_preview_and_validate_names() {
+    use rune_runtime::{apps::guppie::interpreter::Interpreter, rune_parser::parse_rune};
+    use std::{fs, process::Command};
+
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    world = null
+    material = "wall"
+    count = 0
+action initialize():
+    local materials = ["stone", material]
+    world = voxel_world(2, 2, 2, materials)
+    material = "changed"
+    world = voxel_fill(world, [0, 0, 0], [1, 1, 1], 2)
+    count = voxel_get(world, 0, 0, 0)
+action empty_name():
+    local materials = [""]
+    world = voxel_world(2, 2, 2, materials)
+action empty_array():
+    world = voxel_world(2, 2, 2, [])
+action conditional():
+    local materials = material == "wall" ? ["stone", material] : ["other"]
+    world = voxel_world(2, 2, 2, materials)
+action conditional_empty():
+    local materials = material == "wall" ? ["stone"] : []
+    world = voxel_world(2, 2, 2, materials)
+"#,
+    )
+    .unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    preview.invoke("initialize", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 2);
+    assert_eq!(preview.state()["world"]["materials"], serde_json::json!(["stone", "wall"]));
+    preview.invoke("conditional", &[]).unwrap();
+    assert_eq!(preview.state()["world"]["materials"], serde_json::json!(["other"]));
+    let (mut empty, _) = Interpreter::new(&doc, "game").unwrap();
+    empty.invoke("initialize", &[]).unwrap();
+    assert!(empty.invoke("conditional_empty", &[]).is_err());
+    assert!(preview.invoke("empty_name", &[]).is_err());
+    assert!(preview.invoke("empty_array", &[]).is_err());
+    let source = format!(
+        r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_initialize();
+    assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
+    assert_eq!(game.f_count, 2.0);
+    assert_eq!(game.f_world.as_ref().unwrap().borrow().materials(), &["stone", "wall"]);
+    game.a_conditional();
+    assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
+    assert_eq!(game.f_world.as_ref().unwrap().borrow().materials(), &["other"]);
+    game.a_conditional_empty();
+    assert!(game.f_collection_error.is_some());
+    game.f_collection_error = None;
+    game.a_empty_name();
+    assert!(game.f_collection_error.is_some());
+    let mut empty = State::default();
+    empty.a_empty_array();
+    assert!(empty.f_collection_error.is_some());
+}}
+"#,
+        logic.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("materials.rs");
+    let binary = dir.path().join("materials");
+    fs::write(&file, source).unwrap();
+    let result = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    let result = Command::new(binary).output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn voxel_local_materials_reject_mutation_and_escaping() {
+    use rune_runtime::{apps::guppie::native_logic, rune_parser::parse_rune};
+    for statement in [
+        "materials = [\"other\"]",
+        "materials[0] = \"other\"",
+        "materials.push(\"other\")",
+        "array.push(materials, \"other\")",
+        "local alias = materials",
+        "call use_materials(materials)",
+        "local item = materials[0]",
+        "local materials = [\"other\"]",
+        "if true:\n        materials[0] = \"other\"",
+    ] {
+        let source = format!(
+            "@Logic/game\nstate:\n    world = null\naction run():\n    local materials = [\"stone\"]\n    world = voxel_world(2, 2, 2, materials)\n    {statement}\naction use_materials(value):\n    stop\n"
+        );
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+    }
+    for array in ["[]", "[ ]", "[1]", "[\"stone\", 1]"] {
+        let source = format!(
+            "@Logic/game\nstate:\n    world = null\naction run():\n    local materials = {array}\n    world = voxel_world(2, 2, 2, materials)\n"
+        );
+        let doc = parse_rune(&source).unwrap();
+        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{array}");
+    }
 }
 
 #[test]

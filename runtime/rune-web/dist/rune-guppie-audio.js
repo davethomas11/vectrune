@@ -701,7 +701,10 @@
     const context = getAudioContext();
     const track = pendingMusic;
     pendingMusic = null;
-    if (track) playMusic(track.track, track.beat);
+    if (track) {
+      playMusic(track.track, track.beat, track.fade);
+      if (track.tempo !== void 0) setMusicTempo(track.tempo);
+    }
     return context;
   }
   var sfxMasterGain = null;
@@ -1072,7 +1075,7 @@
   }
   function playMusic(trackName, startBeat = 0, fadeSeconds = 0) {
     if (!playbackUnlocked) {
-      pendingMusic = { track: trackName, beat: startBeat };
+      pendingMusic = { track: trackName, beat: startBeat, fade: fadeSeconds };
       return;
     }
     const ctx = getAudioContext();
@@ -1561,6 +1564,17 @@
     isMusicPaused = false;
     startMusicAtBeat(ctx, activeMusicTrackName, musicPausedBeat);
   }
+  function setMusicTempo(bpm) {
+    if (!(bpm > 20 && bpm < 400)) return;
+    if (pendingMusic) pendingMusic.tempo = bpm;
+    if (bpm === musicTempoBpm) return;
+    musicTempoBpm = bpm;
+    if (audioCtx && activeMusicTrackName && !isMusicPaused) {
+      const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;
+      const mark = musicClock?.changeAfter(bpm, scheduledUntil);
+      musicRouting?.syncFilterTempo(scheduledUntil, mark);
+    }
+  }
   function scheduleMusicTicks() {
     const ctx = getAudioContext();
     const clock = musicClock;
@@ -1806,9 +1820,10 @@
       playSound(name) {
         playSound(name);
       },
-      playMusic(name) {
-        playMusic(name);
+      playMusic(name, startBeat = 0, fadeSeconds = 0) {
+        playMusic(name, startBeat, fadeSeconds);
       },
+      setMusicTempo,
       stopMusic,
       pauseMusic,
       resumeMusic,

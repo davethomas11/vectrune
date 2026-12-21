@@ -66,6 +66,22 @@ fn native_level_matches_web_fixture() {
 }
 
 #[test]
+fn host_record_remains_shared_after_level_is_dropped() {
+    let (fg, bg) = fixture();
+    let level = side_level("fg", &fg, Some(&bg), &SideLevelOptions::default()).unwrap();
+    let record = level.boss.as_ref().unwrap().clone();
+    let alias = record.clone();
+    alias.set("new_field", json!(12)).unwrap();
+    assert_eq!(
+        level.boss.as_ref().unwrap().get("new_field"),
+        Some(json!(12))
+    );
+    drop(level);
+    record.set("new_field", json!(13)).unwrap();
+    assert_eq!(alias.get("new_field"), Some(json!(13)));
+}
+
+#[test]
 fn invalid_maps_and_terrain_report_errors() {
     let (mut fg, bg) = fixture();
     fg.rows[0].pop();
@@ -238,7 +254,7 @@ fn all_neon_circuit_side_maps_construct_from_real_sections() {
             "counts":[level.scenery.len(),level.entities.len(),level.barriers.len(),level.hazards.len(),
                 level.ladders.len(),level.boss_doors.len(),level.checkpoints.len(),level.pickups.len()],
             "chunks":level.world.resident_chunks(),"totals":totals,"spawn_z":level.spawn.z,
-            "boss":boss["model"],"hp":boss["hp"]
+            "boss":boss.get("model"),"hp":boss.get("hp")
         });
         assert_json(&actual, &expected[format!("{:02}", number + 1)]);
     }

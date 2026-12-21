@@ -72,8 +72,41 @@ fn gallery_reuses_existing_models_and_compiles_perspective_shader() {
     // has its own range selected by the uploaded model ID.
     assert_eq!(compiled.shader.matches("origin = vec3f(").count(), 12);
     assert!(compiled.shader.contains("switch u32(obj.settings.w)"));
-    assert_eq!(compiled.bindings.matches("else { 0.0 }, 0_f64]").count(), 2);
-    assert_eq!(compiled.bindings.matches("else { 0.0 }, 1_f64]").count(), 1);
+    assert_eq!(compiled.bindings.matches("else { 0.0 }, 0_f64,").count(), 2);
+    assert_eq!(compiled.bindings.matches("else { 0.0 }, 1_f64,").count(), 1);
+}
+
+#[test]
+fn host_record_scene_bindings_are_rejected() {
+    let source = format!(
+        r##"{SCENE}
+@SideMap/host_map
+materials = ["stone"]
+legend = {{"B":{{"entity":"boss","model":"red"}}}}
+grid:
+    "B"
+@Logic/demo
+state:
+    selected = {{"visible":false}}
+action load():
+    local built = side_level("host_map")
+    selected = built.boss
+"##
+    )
+    .replace("things = [\"objects\"]", "things = [\"selected\"]");
+    let doc = parse_rune(&source).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "demo").unwrap();
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let error = native_3d::compile(&doc, scene, &logic, [128., 128.])
+        .err()
+        .unwrap();
+    assert!(error
+        .to_string()
+        .contains("3D things cannot bind a shared host record"));
 }
 
 #[test]
@@ -98,12 +131,18 @@ fn interpreted_3d_snapshot_updates_and_rejects_invalid_state() {
     assert_eq!(writes.len(), 3);
     assert_eq!(writes[0].0, "camera");
     assert_eq!(floats(&writes[0].2), [0., 0., 0.5, 0., 0., 0., 0., 0.]);
-    assert_eq!(floats(&writes[1].2), [2., 0., 0., 0., 0., 1., 1., 0.]);
-    assert_eq!(writes[2].1, 32);
+    assert_eq!(
+        floats(&writes[1].2),
+        [2., 0., 0., 0., 0., 1., 1., 0., 0., 0., 0., 0.]
+    );
+    assert_eq!(writes[2].1, 48);
     assert_eq!(floats(&writes[2].2)[7], 1.);
     game.tick(&Default::default()).unwrap();
     let moved = plan.encode(game.state()).unwrap();
-    assert_eq!(floats(&moved[1].2), [2., 2., 0.2, 20., 15., 0.8, 1., 0.]);
+    assert_eq!(
+        floats(&moved[1].2),
+        [2., 2., 0.2, 20., 15., 0.8, 1., 0., 0., 0., 0., 0.]
+    );
     for (path, value) in [
         ("/player/height", serde_json::json!(0)),
         ("/player/pitch", serde_json::json!(86)),
@@ -115,6 +154,99 @@ fn interpreted_3d_snapshot_updates_and_rejects_invalid_state() {
         *state.pointer_mut(path).unwrap() = value;
         assert!(plan.encode(&state).is_err(), "{path}");
     }
+}
+
+#[test]
+fn fixed_model_dissolve_is_packed_and_validated() {
+    let source = SCENE.replace("\"model\":\"red\"", "\"model\":\"red\",\"dissolve\":0.5");
+    let doc = parse_rune(&source).unwrap();
+    let (game, logic) = Interpreter::new(&doc, "demo").unwrap();
+    let section = doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["Scene", "demo"])
+        .unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    graphics::compile(&scene.shader).unwrap();
+    for (value, expected) in [(0.0, 0.0_f32), (0.5, 0.5), (1.0, 1.0)] {
+        let mut state = game.state().clone();
+        state["objects"][0]["dissolve"] = serde_json::json!(value);
+        let bytes = &scene.plan.encode(&state).unwrap()[1].2;
+        assert_eq!(
+            f32::from_ne_bytes(bytes[32..36].try_into().unwrap()),
+            expected
+        );
+    }
+    for value in [
+        serde_json::json!(-0.1),
+        serde_json::json!(1.1),
+        serde_json::json!("bad"),
+        serde_json::Value::Null,
+    ] {
+        let mut state = game.state().clone();
+        state["objects"][0]["dissolve"] = value;
+        assert!(scene.plan.encode(&state).is_err());
+    }
+}
+
+#[test]
+fn shared_state_camera_uploads_current_values() {
+    let source = SCENE
+        .replace(
+            "    player = {\"x\":0,\"y\":0,\"height\":0.5,\"angle\":0,\"pitch\":0}",
+            "    player = {\"x\":0,\"y\":0,\"height\":0.5,\"angle\":0,\"pitch\":0}\n    target = {\"x\":1,\"y\":2,\"height\":0.5,\"angle\":0,\"pitch\":0}",
+        )
+        .replace(
+            "action initialize():\n    objects[0].angle = 0",
+            "action initialize():\n    player = target\n    target.x = 3",
+        );
+    let (logic, scene) = compile(&source).unwrap();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(
+        r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{logic}
+{bindings}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    game.a_initialize();
+    let mut camera = Vec::new();
+    game.upload(|name, _, bytes| {{
+        if name == "camera" {{ camera.extend_from_slice(bytes); }}
+        Ok::<(), ()>(())
+    }}).unwrap();
+    assert_eq!(f32::from_ne_bytes(camera[0..4].try_into().unwrap()), 3.0);
+    assert_eq!(f32::from_ne_bytes(camera[4..8].try_into().unwrap()), 2.0);
+}}
+"#,
+        logic = logic.source,
+        bindings = scene.bindings
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("shared_camera.rs");
+    let executable = dir.path().join("shared_camera");
+    fs::write(&file, program).unwrap();
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&executable)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let output = std::process::Command::new(executable).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -512,7 +644,10 @@ fn rejects_unsupported_3d_values_and_missing_state() {
         ("\"height\":0.5", "\"height\":\"high\""),
         ("\"height\":0.5", "\"height\":0.5,\"z\":1"),
         ("\"model\":\"red\"", "\"model\":\"missing\""),
-        ("\"model\":\"red\"", "\"model\":\"red\",\"dissolve\":0.5"),
+        (
+            "\"model\":\"red\"",
+            "\"model\":\"red\",\"dissolve\":\"invalid\"",
+        ),
         (
             "{\"from\":[-2,-2,0],\"size\":[4,4,4],\"color\":\"r\"}",
             "{\"from\":[-2,-2,0],\"size\":[4,4,4],\"color\":\"r\",\"order\":1001}",
@@ -564,8 +699,8 @@ fn cli_rejects_unsupported_3d_declarations() {
         ),
         (
             "\"model\":\"red\"",
-            "\"model\":\"red\",\"dissolve\":0.5",
-            "unsupported instance property",
+            "\"model\":\"red\",\"dissolve\":\"invalid\"",
+            "invalid type",
         ),
         (
             "palette = colors\nunit",
@@ -589,6 +724,52 @@ fn cli_rejects_unsupported_3d_declarations() {
 #[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
 fn native_3d_renders_depth_camera_and_language_updates() {
     capture_scenario(SCENE, "");
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn dissolve_discards_fragments_without_occluding_far_models() {
+    let source = SCENE.replace("\"model\":\"red\"", "\"model\":\"red\",\"dissolve\":0");
+    capture_with_checks(
+        &source,
+        "",
+        Some(
+            r#"
+        game.a_initialize();
+        let solid = render(&game)?;
+        game.f_objects.0.f_visible = false;
+        let background = render(&game)?;
+        game.f_objects.0.f_visible = true;
+        game.f_objects.0.f_dissolve = 1.0;
+        assert_eq!(render(&game)?, background, "full dissolve must not occlude");
+        game.f_objects.0.f_dissolve = 0.5;
+        let partial = render(&game)?;
+        let mut holes = 0;
+        let mut retained = 0;
+        for y in 0..128usize {{
+            for x in 0..128usize {{
+                let i = (y * 128 + x) * 4;
+                if solid[i] > 150 && solid[i + 1] < 5 && background[i + 1] > 150 {{
+                    let hash = ((x as u32 / 2).wrapping_mul(73856093)) ^ ((y as u32 / 2).wrapping_mul(19349663));
+                    let noise = (hash ^ (hash >> 13)).wrapping_mul(1274126177) as f64 / 4294967296.0;
+                    if noise < 0.5 {{
+                        assert_eq!(&partial[i..i+4], &background[i..i+4]);
+                        holes += 1;
+                    }} else {{
+                        assert_eq!(&partial[i..i+4], &solid[i..i+4]);
+                        retained += 1;
+                    }}
+                }}
+            }}
+        }}
+        assert!(holes > 20 && retained > 20);
+        for invalid in [-0.1, 1.1, f64::NAN, f64::INFINITY] {{
+            game.f_objects.0.f_dissolve = invalid;
+            assert!(game.validate().is_err());
+        }}
+"#,
+        ),
+    );
 }
 
 #[test]

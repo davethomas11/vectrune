@@ -225,11 +225,6 @@ fn guppie_rejects_bad_declarations_and_wrong_app_type() {
             "duplicate keys control",
         ),
         (
-            "KeyS -> down\n    ArrowDown -> down",
-            "KeyS -> up\n    ArrowDown -> up",
-            "input down has no keyboard binding",
-        ),
-        (
             "court[0].positions",
             "missing[0].positions",
             "unknown GPU buffer",

@@ -217,7 +217,7 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
                 "f32" | "u32" | "i32" => (4, 4),
                 "vec2f" => (8, 8),
                 "vec3f" => (16, 12),
-                "vec4f" => (16, 16),
+                "vec4f" | "vec4u" => (16, 16),
                 _ => bail!("unsupported GPU field type {ty}"),
             };
             alignment = alignment.max(align);

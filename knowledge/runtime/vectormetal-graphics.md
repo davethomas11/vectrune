@@ -317,8 +317,14 @@ Guppie accepts boolean gamepad inputs (buttons or directional axes), digital
 touch joystick directions, touch buttons and taps; commands must name
 parameterless game actions. Mouse, analog input channels, touch look and drag
 are not supported. Touch visibility paths must name boolean game state.
-Native Guppie uses the profile's keyboard mappings and ignores its gamepad and
-touch mappings. Browser audio still needs a keyboard or pointer gesture.
+Native Guppie projects the profile's keyboard mappings, including physical
+`ShiftLeft` and `ShiftRight` keys. It retains the full mouse, gamepad, and touch
+profile for browser use and future native device adapters, but the current
+native runtime does not dispatch those device inputs or host commands. Inputs
+mapped only to those devices need no keyboard binding and remain inactive in
+native. A logic input may also be intentionally unbound; do not add a keyboard
+alias just to satisfy native compilation. Browser audio still needs a keyboard
+or pointer gesture.
 
 Pong declares its browser controls in
 [`pong.rune`](../../examples/games/guppie/pong/pong.rune): the left stick or
@@ -501,6 +507,23 @@ newlines only; unsupported characters fail explicitly.
 
 Guppie action blocks can trigger declared `@Sound` and `@Music` assets with
 `sound.play`, `music.play`, `music.stop`, `music.pause`, and `music.resume`.
+`sound.play` accepts one non-null string expression, so a local, state field,
+action parameter, or conditional can select a sound:
+
+```rune
+local cue = urgent ? "alarm_fast" : "alarm"
+sound.play cue
+```
+
+Sound names resolve case-insensitively against declared `@Sound` assets.
+Unknown literal names fail compilation; unknown computed names fault the
+running action before subsequent statements execute. A second sound argument
+is not supported in Guppie.
+`music.play("theme", 4, 0.45)` starts at beat 4 and crossfades for 0.45
+seconds; the beat and fade are optional numeric expressions. Fades are clamped
+to 0–5 seconds, and non-finite beat or fade values become zero. Assign
+`music.tempo = 140` to change the running tempo at a scheduled beat; values
+outside 20–400 BPM (including the endpoints) and non-finite values are ignored.
 These actions use the shared Rune-Web synthesizer with Web Audio in the browser
 and native PCM output in native games; if no native audio device is available,
 the game logs a warning and continues silently.
@@ -549,24 +572,30 @@ with a temporary speed boost until the first paddle hit of a serve. The
 [example README](../../examples/games/guppie/pong/README.md) lists controls
 and pickup timing. The native
 audio scheduler continues pumping declared `loop = true` tracks until stopped
-or paused; resume continues playback. `music.play`
-currently accepts a declared track name only;
-runtime scheduling controls such as tempo changes and fades are not part of the
-native Guppie profile.
+or paused; resume continues playback.
 
 The initial 2D profile requires one game, scene, keyboard controls, logic, camera,
 render source and text UI. Tick rate is 1–120 Hz; actions and expressions are
 restricted to the subset in `src/apps/guppie/native_logic.rs`. Render sources
 are VectorMetal graphics documents, resolved relative to their declaration.
 Structured native state supports homogeneous scalar maps when an object
-contains keys that are not Rune/Rust identifiers. Keys remain strings, so
+contains keys that are not Rune/Rust identifiers, or when an action indexes a
+top-level or dotted state object with brackets. In the latter case its initial
+values must all have the same scalar type, even if its keys are identifiers.
+Keys remain strings, so
 numeric-looking keys such as `"01"` are accessed as `campaign.defeated[code]`
 where `code` is a string. Reads and assignments support a string key
-expression. A missing boolean key does not compare equal to either boolean
+expression, including a field of an indexed record such as
+`campaign.weapons[stages[selected].unlocks] = true`. Identifier keys can
+also be accessed using dotted paths such as `campaign.weapons.volt`. A
+missing boolean key does not compare equal to either boolean
 value, and evaluates to false in a boolean condition. Assigning a missing key
 creates it; missing numeric or string keys fault the action. Map values must
 all be booleans, numbers, or strings of one type. Nested objects
-inside these maps and mixed value types are not supported. The native compiler
+inside these maps and mixed value types are not supported. Maps may be replaced
+with a same-typed object literal, including an empty literal, either directly
+or inside a replacement of their containing record. Map aliasing, compound
+updates and objects nested inside arrays as maps are not supported. The native compiler
 uses an ordered map, so lookup is logarithmic in the number of keys; small
 campaign maps do not require linear scans. Map lookup faults propagate through
 native initialization, ticks, and commands to the presentation host.
@@ -578,7 +607,80 @@ Assignment, `==`/`!=`, and nullable ternary branches preserve null without
 substituting zero, false, or an empty string. A nullable boolean is false in a
 condition when absent. Text UI displays absent scalar state as `"null"`.
 Logical operators accept both `and`/`or` and `&&`/`||`, with short-circuit
-evaluation. Optional numbers do not support arithmetic or compound assignment.
+evaluation. Numeric arithmetic, ordered comparisons, and supported math
+functions accept optional numbers, except nullable fields in generic local
+collections. Explicit `null` coerces to zero; a missing field or a field read
+from a null record produces `NaN`. For example:
+
+```rune
+state:
+    value = null
+    result = 0
+action update():
+    result = value + 2
+    value = 3
+```
+
+`result` is 2. Numeric compound assignment to an optional scalar remains
+unsupported. Native shared host-record fields reject non-finite writes; the
+interpreted snapshot serializes non-finite numbers as null, so this edge case
+does not yet have full native/preview parity.
+
+An undeclared numeric state variable assigned in multiple actions can also be
+inferred when an action reads and reassigns it, for example:
+
+```rune
+action reset():
+    counter = 0
+action tick():
+    counter = min(30, counter + 1)
+```
+
+The compiler can also infer an undeclared numeric state variable from a direct
+assignment of another numeric state variable, including another inferred
+number. This copies the value at assignment time; later changes to the source
+do not change the copy:
+
+```rune
+action setup():
+    counter = 30
+    maximum = counter
+```
+
+Copies and their sources remain absent until assigned. Copying an absent
+inferred number preserves an absent value; dependencies can be inferred even
+when the copy's name sorts before its source.
+
+The variable remains absent until assigned; an absent read compares equal to
+`null` and numeric arithmetic produces `NaN`. A direct local copy retains
+this absent behavior. Assignments require numbers or another supported implicit
+number; explicit null and compound assignments are unsupported. Initialize
+the variable before arithmetic: non-finite values do not have full native and
+preview snapshot parity. Direct UI, GPU and 3D bindings to implicit numeric
+state are unsupported; after initialization, assign a numeric expression such
+as `display_counter = counter + 0` to declared state for presentation.
+An inferred number or its direct local copy can also be assigned to a
+non-null top-level numeric state field or fixed record field, for example
+`camera.angle = heading`. If the source is absent, native and Guppie preview
+fault before updating the destination. This direct assignment does not yet
+cover dynamic array elements, local record fields, shared host records, or
+explicitly nullable numeric state as destinations. A direct numeric field of a
+nullable SideLevel host record can also be copied into a non-null top-level
+numeric state field or fixed record field, for example `player.z = boss.z`.
+The assignment faults before the destination is changed if the host record or
+field is missing or null. Arithmetic on nullable fields follows the separate
+nullable numeric rules rather than this checked-copy behavior.
+
+Guppie supports `distance(ax, ay, bx, by)` for numeric expressions and
+`distance(a, b)` for supported record paths with present numeric `x` and `y`
+fields. Both forms use two-dimensional Euclidean distance; `z` is ignored.
+Record paths can include collection elements with a literal or simple numeric
+variable index, including loop variables. An absent implicit model state point
+returns zero as in Rune-Web; when either point is such a model state, neither
+point may be indexed. Other nullable records, missing or nullable coordinates,
+computed index expressions, and nonnumeric coercions are not supported in
+the native profile. Array bounds remain checked. As with other numeric
+expressions, non-finite results do not have full native/preview snapshot parity.
 The `+` operator concatenates strings with strings, booleans, or numbers in
 either operand order. Numbers use ECMAScript text formatting, including
 exponents and non-finite results. Concatenation with nullable values is not yet
@@ -590,6 +692,13 @@ cached value in app state and rebuild it when any of its inputs changes; take
 care to include all dependencies so the display does not become stale.
 Nested nullable scalar fields and voxel-world host objects are not yet
 supported; these still block the experimental Neon Circuit native entry.
+
+String expressions can also be selected directly from a nonempty string-array
+literal, for example `local color = ["red", "blue"][choice]`. All elements
+are evaluated before the numeric index. In the Guppie profile, a non-finite,
+fractional, negative, or out-of-range index faults the action in both preview
+and native builds; unlike ordinary Rune-Web, it does not yield an undefined
+value. Numeric and mixed-type indexed literals are not supported.
 
 Actions can declare mutable `local` or `let` scalar values using non-null
 numbers, booleans, or strings. Locals declared at the action top level can be
@@ -625,9 +734,49 @@ Both names refer to the same stack-backed record. Neither the alias nor its
 source can be reassigned while the alias is in scope. A flat local record or its
 alias can also be passed by reference to a one-record-parameter action as
 described below. Called actions cannot otherwise access caller locals. Local
-objects cannot be copied, stored, or reassigned as a whole; nested objects,
-arrays, and nullable fields are not supported. Nullable locals and locals
-used to infer nullable fields nested inside another record are also unsupported.
+objects cannot be copied. A local record with an inferred compatible nullable
+state-record shape can be transferred into that state record, including inside
+a whole-record literal. This is an ownership move, not a copy: the local must
+have no aliases, must not be used after the transfer, and before the transfer
+may only be reassigned with compatible record literals. The transfer must occur
+in the local's own scope. The destination must already have an inferred shape;
+nullable fields and shared nested arrays are not supported for this transfer.
+Flat local records otherwise cannot be reassigned as a whole; nested objects
+and nullable fields are not supported. Nullable locals and locals used to
+infer nullable fields nested inside another record are also unsupported.
+
+A local record may instead contain literal string arrays or literal arrays of
+flat scalar records. Each array needs a nonempty initializer to infer its item
+type and can hold at most 1024 items. Record-array items must all have the
+same fields and non-null scalar types. Such a record can be replaced with
+another matching literal record, and its arrays can be replaced with literal
+arrays or read using `.length` and `len`. Array indexing, element mutation,
+and array aliases are not supported. The record itself can be aliased subject
+to the lifetime restrictions above, or moved into a compatible nullable record
+when the exclusive-transfer restrictions hold.
+
+```rune
+local menu = {"choices":["START"],"actions":[{"action":"start"}]}
+if ready:
+    menu = {"choices":["START","BACK"],"actions":[{"action":"start"},{"action":"back"}]}
+count = menu.choices.length
+```
+
+For example, the following transfers a local after its last use:
+
+```rune
+@Logic/game
+state:
+    panel = null
+    ready = false
+action template():
+    panel = {"title":"READY","choices":["START"]}
+action show():
+    local menu = {"title":"READY","choices":["START"]}
+    if ready:
+        menu = {"title":"PAUSED","choices":["START"]}
+    panel = menu
+```
 
 For a top-level fixed-shape state record, a local can instead alias the state
 record without copying it, including when the state record is nullable:
@@ -645,6 +794,178 @@ updates remain visible through the alias. Calls that may replace the record are
 rejected, even in a conditional branch. State-record aliases cannot yet refer
 to nested records or be stored.
 Nullable record reads and writes have the same behavior as direct state access.
+
+Two top-level state records with the same nonempty, flat scalar fields can also
+share an object by assignment:
+
+```rune
+state:
+    source = {"x": 1, "label": "ready"}
+    selected = {"x": 0, "label": ""}
+action select():
+    selected = source
+    source.x = 2
+```
+
+After `select`, `selected.x` is 2. Replacing either state record with a new
+literal does not replace the object held by the other. Native UI, GPU bindings,
+and 3D cameras read the current shared value. This support requires identical
+field names and scalar types; nullable, nested, and model-shaped records are
+not supported by this mechanism. A separate restricted path supports nullable
+SideLevel host records; see [voxel worlds](voxel-worlds.md).
+
+Native Guppie supports a restricted implicit model state record when an
+undeclared name is assigned a model object literal, used by another action,
+and directly pushed into a scene-bound dynamic model collection:
+
+```rune
+action create():
+    marker = {"x": 1, "y": 2, "model": "crate"}
+    models.push(marker)
+action move():
+    marker.x += 1
+```
+
+The state record and collection share the same model. Reassigning `marker` to
+another model literal leaves the existing scene object unchanged. Before its
+first assignment, native access faults. Objects require `x`, `y`, and `model`
+and may contain the renderer fields above; other fields, null assignment,
+record aliases, and indirect model-record discovery through implicit arrays
+are not supported by this path. Missing optional fields become the renderer
+defaults when pushed to the scene; a native read or compound update before
+that faults.
+
+A separately declared, unshared top-level model-shaped record can infer a
+missing renderer field from a direct field assignment:
+
+```rune
+@Logic/game
+state:
+    actor = {"x":1,"y":2,"model":"hero"}
+action tilt():
+    actor.pitch = 30
+action reset():
+    actor = {"x":1,"y":2,"model":"hero"}
+```
+
+The inferred field is absent until assigned and becomes absent again if a
+whole-record replacement omits it. Supported inferred fields are `x`, `y`,
+`z`, `model`, `angle`, `pitch`, `scale`, `visible`, and `dissolve`, with their
+usual non-null scalar types. Null assignments, compound updates, and UI/GPU
+bindings to the potentially absent field are unsupported.
+Numeric expressions use NaN for an absent inferred numeric field; as with
+implicit numeric state, non-finite snapshot behavior is not fully equivalent
+between native and preview. This facility does not infer arbitrary custom
+fields from direct assignment.
+
+An implicit model array can also be shared across actions when its model
+objects are linked to a scene-bound dynamic collection:
+
+```rune
+action create():
+    pending = []
+    local marker = {"x": 1, "y": 2, "model": "crate", "lane": 0}
+    pending.push(marker)
+    models.push(marker)
+action move():
+    for marker in pending:
+        marker.lane += 1
+```
+
+The local record or a collection-element transfer must establish the link to
+the scene collection. Model objects share identity, including custom scalar
+fields; `pending = []` replaces the array without changing models already in
+the scene. Before initialization, iteration and pushes do nothing, while
+indexed access faults in a native build. Omitted renderer fields receive defaults
+when the object is inserted into a scene collection, not into the implicit
+array. Arrays support indexing, bounded iteration, and pushes, but only `[]`
+replacement is supported. Array aliases, `delete`, `remove_at`, `slice`, null
+assignment, GPU/UI bindings, and passing the array itself as an action
+argument are not supported. Model fields follow the local-model restrictions below, including
+non-null `x`, `y`, and `model` and a 1024-element capacity. Other implicit
+structured state, including arrays without a scene-model link, remains
+unsupported, except for the fixed-shape flat records and arrays below.
+
+An implicitly created flat scalar record can be captured in one action and
+used by another:
+
+```rune
+action capture():
+    saved = {"x": camera.x, "y": camera.y}
+action move():
+    camera.x = saved.x + 1
+```
+
+The compiler infers a fixed, nonempty shape of numeric, boolean, or string
+fields. Subsequent replacements must be object literals with the same fields
+and types. Before the first assignment the property is absent; reads follow
+nullable-record semantics and writes to its fields fault. Local aliases and
+supported record-action arguments can mutate the same record, but replacing the
+record while such an alias is in use is rejected. Escaping or persisting an
+alias, null assignment, nested fields, and model-shaped records are not
+supported by this path, except for the implicit-array fields described below.
+See `tests/guppie_interpreter.rs` for preview and native examples.
+
+An implicit array can also hold flat records constructed with object literals:
+
+```rune
+action capture():
+    saved = []
+    for model in models:
+        saved.push({"x": model.x, "visible": model.visible})
+action reset():
+    saved = [{"x": camera.x, "visible": true}]
+action move():
+    for item in saved:
+        item.x += 1
+```
+
+An implicit array can also be created and used within one action; it remains
+state after the action returns. The compiler gathers record constructions
+across actions and infers a compatible shape. Scalar fields omitted by some
+records are optional: absence is distinct from `false`, zero, and an empty
+string. Explicit null and nullable values cannot be assigned to these
+optional fields. Non-null scalar fields may also be read from supported scene
+models and SideLevel entities. Inference follows supported loop indices, collection
+element aliases, and scalar locals, including when a source collection is
+inferred later. A field may also be a literal string array, for example
+`{"label": "Buster", "args": ["buster"]}`, or a literal numeric array such as
+`{"label": stage.name, "args": [i]}` inside a supported loop. Numeric arrays
+require finite values and hold at most 1024 items. Such fields currently support
+only `.length` reads; indexing, mutation, passing or storing their array
+references are rejected. Array-valued fields cannot be omitted from individual
+records.
+
+The outer array can be indexed
+and iterated across actions, and its elements can be mutated through a
+short-lived local alias or supported record-action argument. Before the
+assignment, pushes and loops do nothing and indexed access faults. A literal
+array of matching object literals or `[]` can replace the array; the literal
+items are evaluated before replacement. Array aliases, transferring object
+references into other collections, `delete`, `remove_at`, `slice`, null
+assignment, GPU/UI bindings, and passing the array itself as an action
+argument are unsupported. The capacity is 1024 records.
+
+An implicit array can be stored in a field of an implicit record or an
+initially null top-level record:
+
+```rune
+action build_menu():
+    entries = [{"label": "START", "args": ["play"]}]
+    menu = {"title": "MENU", "items": entries}
+action add_entry():
+    entries.push({"label": "QUIT", "args": ["quit"]})
+action replace_entries():
+    entries = []
+```
+
+The field shares the original array: pushes and element changes are visible
+through the record, and replacing `entries` does not replace the array stored
+in `menu`. The source must have been initialized before capture. The record
+field currently supports only `.length` reads; direct indexing, mutation,
+array aliases, nested records, and capturing a different array source in that
+field are not supported. Replacing the record must use a literal referring to
+the same source. The retained array cannot be bound directly to GPU or UI.
 
 A parameterized action can receive one flat local record, top-level state
 record, or top-level dynamic collection element, including an alias or a
@@ -670,12 +991,63 @@ call parameterless actions or forward the record to another supported
 record-parameter action, provided none can replace the source. Recursion is
 rejected; record-parameter action expansion is limited to 128 nested calls and
 4096 expansions per compiled action. The parameter cannot shadow state, and
-neither it nor its source can be reassigned. Arguments to these actions cannot
-be fixed-array elements, nested records, or scalars; actions with multiple
-parameters are not supported. An action receiving a local record cannot call
+neither it nor its source can be reassigned. These record-reference actions
+cannot receive fixed-array elements, nested records, or additional scalar
+arguments, except for the SideLevel spawn form below. An action receiving a local record cannot call
 other actions or access the caller's record by its original name unless that
 name is also its parameter. Each such action must have a supported
-call site. Parameterized actions are not host commands.
+call site. Record-parameter actions are not host commands.
+
+The native host also exposes `command_with_args` for external actions with up
+to six parameters whose types are uniquely inferred as booleans, numbers, or
+strings. It checks the argument count and each argument's type, and rejects
+non-finite numbers. These scalar actions are not keyboard or browser commands:
+`@Controls` command bindings still require parameterless actions. Record
+actions can also expose one flat record parameter with up to six uniquely
+inferred optional boolean, number, or string fields. The host accepts a
+`BTreeMap<String, ActionValue>` for that parameter, treats omitted and null
+fields as absent, rejects unknown fields and mismatched types, and rejects
+non-finite numbers. Record fields are not nested; these actions are not
+keyboard or browser commands.
+
+```rust
+host.command_with_args(
+    "select_stage",
+    &[lifecycle::ActionArgument::Number(3.0)],
+)?;
+```
+
+A call can also pass a SideLevel result's `spawn` record alongside scalar
+arguments and fixed two-string array fields:
+
+```rune
+action describe(origin, colors):
+    marker_x = origin.x
+    marker_color = colors[0]
+action load():
+    local level = side_level("level_fg")
+    local style = styles[0]
+    call describe level.spawn, style.colors
+```
+
+In this form the host record is read-only. Array arguments are copied at the
+call site and are read-only; the callee cannot access their original
+collections or shared aliases directly. The callee cannot call other actions
+or refer to the caller's SideLevel local by name. These restrictions also
+apply to fixed two-string array arguments in scalar-only calls. Other nested
+record arguments and mutable array arguments are not supported.
+
+A scalar action argument can also be a direct numeric field of a nullable
+SideLevel host record, for example `call show_boss boss.x, 2`. The value is
+captured at the call site and can be forwarded to another scalar action or
+compared with `null`. Copying it into fixed numeric state or a non-null
+model field faults when it is missing or null. Arithmetic or ordered
+comparisons on the nullable parameter are rejected because a missing field
+and an explicit null have different numeric behavior. Compute arithmetic
+directly on the host field before passing the result when needed; that
+expression follows the host-record arithmetic rules. As with other nullable
+model fields, preview validates collection snapshots after an action, while
+native model construction checks immediately.
 
 An element argument is checked and its index captured once before the action
 runs. Field updates through the parameter affect the original element even if
@@ -706,7 +1078,8 @@ first matching case runs. Mixed-type and nullable matches are rejected.
 State initialized to `null`, including a field within a non-nullable record,
 can also infer a fixed-shape record from object-literal assignments, including
 ternary branches and replacements of its containing record. Every replacement
-must have exactly the same fields and fixed array lengths. Fields may be
+must have exactly the same fields and fixed array lengths, except for the
+restricted variable arrays described below. Fields may be
 non-null boolean, numeric, or string values, fixed arrays, or nested
 non-nullable records. Their types must be inferable from a record assignment
 using expressions supported by the native profile.
@@ -716,8 +1089,11 @@ literal replacement, clearing to null, and individual scalar-field updates.
 A field read from an absent record produces an absent scalar; writing a field
 of an absent record faults the native host. Guard updates with `!= null`.
 Whole-record copying, record equality, nullable fields inside nullable
-records, array-length access inside nullable records, and nullable-record UI
-or GPU bindings are not supported yet.
+records, and nullable-record UI or GPU bindings are not supported yet.
+Conditional object or array fields can supply the inferred shape when all
+branches have the same fixed shape; only the selected branch is evaluated.
+For a supported array inside a nullable record, `.length` is absent when the
+record is null, while `len(path)` faults if the record is null.
 
 ```rune
 @Logic/game
@@ -727,7 +1103,39 @@ action tick(input):
     hud = {"panel":input.hide ? null : {"title":"PAUSED","selected":0,"choices":["RESUME","QUIT"]}}
     if hud.panel != null:
         hud.panel.selected += 1
+        if hud.panel.choices.length == 2:
+            hud.panel.selected = 0
 ```
+
+An inferred nullable record can also contain a variable-length array of
+strings or flat records with matching non-null boolean, numeric, and string
+fields. Inference recognizes literal replacements across actions and branches with
+different lengths, including empty arrays, and conditional literals with
+different lengths. It can also promote a literal-inferred field when a
+later assignment uses a read-only conditional local array. At least one branch
+must provide the element type. Replacements accept array literals, conditional
+array literals, or compatible read-only local arrays; each is limited to 1024
+items. Local transfers copy the array and record fields. Array aliases,
+indexed access and mutation, and other element types are not supported;
+`.length`, `len(path)`, and whole-array replacement are supported. These
+restrictions prevent observing differences in array or record identity.
+
+```rune
+@Logic/game
+state:
+    panel = null
+    ready = false
+action update():
+    local choices = ready ? ["ENTER", "BACK"] : ["BACK"]
+    panel = {"choices":choices}
+action template():
+    panel = {"choices":["BACK"]}
+action longer():
+    panel = {"choices":["ENTER","BACK","QUIT"]}
+```
+
+In this example, the literal assignment supplies the record shape and the
+conditional local array identifies `choices` as variable-length.
 
 Fixed arrays may be nested in records or other arrays. Literal-index reads
 and writes work at any supported nesting level; `.length` and `len(path)`
@@ -735,19 +1143,173 @@ also work for nested arrays, with literal indices in `len` paths.
 Each fixed array keeps its initial length, including zero, and each has at
 most 1024 elements within the existing nesting and total-state limits.
 Nested empty arrays use a zero-sized Rust tuple: assigning `[]` is allowed,
-but adding elements, indexing them, and assigning array lengths are rejected.
-These arrays introduce no heap allocation. Top-level empty arrays retain
+unless an array directly inside an unshared top-level record is inferred as a
+variable record array as described below. Otherwise, adding elements,
+indexing them, and assigning array lengths are rejected. Fixed arrays
+introduce no heap allocation. Top-level empty arrays retain
 their existing dynamic collection inference; computed nested indices remain
 unsupported.
 
+An initially empty array directly inside an unshared top-level record can
+infer a variable-length array of flat scalar records from literal
+replacements. The compiler merges their boolean, number, and string fields;
+fields omitted by some elements remain absent. A field initialized from an
+inferred numeric state value is also absent when that value has not yet been
+assigned. Every supplied value must have a consistent type, and explicit
+`null`, nested values, indexed access, element mutation, and aliasing are
+unsupported. Arrays support whole-array literal replacement, including
+conditional literals, and length reads, up to 1024 elements. These
+restrictions preserve field presence; UI and GPU bindings to these arrays are
+not supported. Such a field may also capture one implicit generic array by
+reference, either directly or in a whole-record replacement. Mutations of the
+source array remain visible; rebinding it does not change the captured array.
+Capturing before the array is initialized faults. The field may subsequently
+be replaced with a supported literal array, whose record shape is inferred
+independently. Other array sources and nested array aliases remain unsupported.
+
+```rune
+@Logic/game
+state:
+    hud = {"rows":[]}
+action show():
+    hud = {"rows":[{"label":"HP","value":8,"icon":"full"},
+                   {"label":"ENERGY","value":3}]}
+action clear():
+    hud.rows = []
+```
+
+```rune
+@Logic/game
+state:
+    hud = {"rows":[]}
+    count = 0
+action build():
+    entries = [{"label":"HP"}]
+    hud = {"rows":entries}
+action append():
+    entries.push({"label":"ENERGY"})
+    count = hud.rows.length
+```
+
 Non-nullable records and fixed arrays accept whole literal replacements,
 including ternary branches and nested literal-index targets. Replacements must
-preserve every record field, scalar type, and fixed array length. Numeric and
-boolean values and fixed-array storage remain inline; new string values still
-allocate their string contents. The compiler builds a replacement before
-assigning it, so a failed checked read leaves the target unchanged rather than
-partially updating its fields. Whole-record/array copying and map replacement
-are not supported. Preview snapshots validate record fields and array lengths.
+preserve record field types and fixed array lengths. For an unshared top-level
+record, replacements may omit scalar fields declared in its initial value or
+introduce boolean, number, and string fields that were initially absent. Added
+fields must have one consistent, non-null scalar type across the literal
+replacements used for inference. Fields remain absent until assigned and may
+be omitted again in a later replacement. They support null comparisons and
+direct scalar writes; newly added fields cannot be assigned `null` or copied
+from a nullable scalar. Potentially absent numeric fields do not support
+arithmetic or ordered comparisons, and potentially absent fields cannot be
+bound to native UI or GPU. Inference follows supported action and branch-local
+scalar variables and numeric loop indices at each replacement; locals do not
+escape their scope. Omitting initially declared structured fields is
+not supported by this facility:
+
+```rune
+@Logic/game
+state:
+    hud = {"title":"ready","active":true}
+action hide_title():
+    hud = {"active":true}
+    if hud.title == null:
+        hud.title = "paused"
+action show_indicator():
+    hud = {"title":"ready","active":true,"indicator":true}
+action show_countdown():
+    local remaining = 30
+    hud = {"title":"ready","active":true,"countdown":remaining / 30}
+```
+
+An unshared top-level record may also gain an array field when all supplied
+values for it are empty array literals. The field stays absent until supplied,
+and omitting it in a later whole-record replacement removes it. For example:
+
+```rune
+@Logic/game
+state:
+    hud = {"title":"ready"}
+action show():
+    hud = {"title":"open","slots":[]}
+action hide():
+    hud = {"title":"ready"}
+```
+
+`hud.slots.length` is absent before `show` and after `hide`; when present it is
+zero. `len(hud.slots)` faults when the field is absent. Direct replacement
+with `[]` is supported, but nonempty arrays, null, indexed access, mutation,
+array aliases, direct iteration, and UI/GPU bindings are not supported. An
+empty-only field does not infer a future element type.
+
+Numeric and boolean values and fixed-array storage remain inline; new string values still
+allocate their string contents. Record literal fields are evaluated in source
+order, including in nullable and nested records. The compiler builds a
+replacement before assigning it, so a failed checked read leaves the target
+unchanged rather than partially updating its fields. Whole-record/array copying
+and map replacement are not supported. Preview snapshots validate record fields
+and array lengths.
+
+An unshared top-level record can also gain a new optional record field through
+a direct object-literal assignment or whole-record literal replacements. Each
+supplied value must be a nonempty object with compatible boolean, number,
+string, string-array, or supported shared model-array fields. Scalar
+fields may be omitted in some replacements; string arrays must appear in every
+replacement and have at most 1024 elements. Differing string-array lengths are
+inferred as variable-length arrays, with whole-array replacement and length
+reads only. The added record and omitted scalar fields remain absent until
+supplied. They support null comparisons and scalar writes, but cannot be
+explicitly assigned `null` or copied from nullable scalar values. Potentially
+absent numeric fields do not support arithmetic or ordered comparisons. The
+record cannot be aliased or bound to native UI or GPU bindings. Nested objects,
+literal arrays of records, and omitted array fields are not supported by this
+inference. For fixed-length arrays the existing fixed-array restrictions apply.
+An array field may instead capture one implicit generic record array by
+reference, provided every supplied version of the added record names the same
+initialized array source. Changes to the source array remain visible; rebinding
+the source does not replace the captured array. The captured field permits
+length reads only, not indexing, mutation, aliases, or UI/GPU binding. Omitting
+the added record in a replacement removes it.
+
+```rune
+@Logic/game
+state:
+    hud = {"title":"ready"}
+action show():
+    hud = {"title":"paused","overlay":{"lines":["PAUSED"],"scale":2}}
+action transition():
+    hud = {"title":"loading","overlay":{"lines":[]}}
+action hide():
+    hud = {"title":"ready"}
+```
+
+For example, `entries = [{"label":"START"}]` followed by
+`hud = {"title":"menu","grid":{"items":entries}}` retains `entries` in
+`hud.grid.items`; later pushes to `entries` are visible through the grid.
+
+An added field of an unshared top-level record may instead capture one implicit
+record by reference in whole-record literal replacements. Every supplied value
+for that field must name the same implicit record. The implicit record may
+contain a supported shared implicit array. Capturing an uninitialized record
+leaves the field absent; otherwise, changes through the source record or its
+shared array remain visible through the captured object. Rebinding the source
+does not change the captured object. Omitting the field from a later
+replacement removes it. Direct field replacement, nested access through the
+captured field, aliases, and UI or GPU bindings to the captured record are not
+supported; access the source using its existing supported operations.
+
+```rune
+@Logic/game
+state:
+    hud = {"title":"ready"}
+action build():
+    entries = [{"label":"one"}]
+    panel = {"title":"menu","items":entries}
+action show():
+    hud = {"title":"open","panel":panel}
+action hide():
+    hud = {"title":"ready"}
+```
 
 ```rune
 @Logic/game
@@ -910,9 +1472,18 @@ objects, scalar elements, untyped empty arrays without an inferable object
 push, and inference from input are not supported. A collection holds at most 1024 objects; exceeding capacity faults
 the action. The supported operations are `.length`, `len`, checked indexed field
 reads and writes, `items.push({...})`, `array.push(items, {...})`,
-`delete items[index]`, `items = remove_at(items, index)`, and `items = []`.
+`delete items[index]`, `items = remove_at(items, index)`,
+`items = items.slice(start, end)`, and `items = []`.
 `remove_at` truncates its index toward zero and leaves out-of-range or
 non-finite indices unchanged, unlike checked `delete`.
+Slice assignment accepts zero, one, or two numeric indices; the end is
+exclusive. Indices truncate toward zero, negative indices count from the end,
+and bounds are clamped to the collection length. The result is a new array
+containing the same objects, so shared objects retain their identity. Only
+assignment back to the same collection is supported; nullable model-array
+aliases and direct replacement of record model arrays are excluded. As with
+other collection replacements, slicing a collection in use by an active loop
+or element alias is rejected.
 
 Compatible top-level generic collections can share objects by pushing a checked
 indexed element, or by pushing the current element of a collection loop:
@@ -962,7 +1533,9 @@ state or locals, and numeric range variables. Each field needs an inferable
 boolean, number, or string type; fields added after construction are nullable.
 Fields omitted from some objects become nullable; missing values compare equal
 to `null`, and missing boolean values are false in boolean expressions.
-Nullable scalar arithmetic and compound writes are unsupported. Supported operations include
+Nullable numeric arithmetic and ordered comparisons, and nullable scalar
+compound writes, in these generic local collections remain unsupported.
+Supported operations include
 method-style `push`, `length`, `len`, checked element field access, iteration,
 `delete`, `remove_at`, replacement with object array literals, and clearing
 with `[]`. Construction is conservatively
@@ -974,9 +1547,64 @@ string fields can allocate.
 These generic objects cannot be copied or shared into state, other collections,
 or action arguments, and generic local collections cannot be aliased or passed. A
 restricted local model collection can share with a scene collection as
-described below. Generic nested fields and scalar elements are not yet supported.
+described below. Nested fields and scalar elements in these generic object
+collections are not yet supported.
 Neon Circuit's `return_challenge.pieces` also needs variable model shapes and
 other operations beyond these subsets.
+
+An initially empty, action-local string array supports method-style `push`,
+checked numeric indexing, `length`, `join`, and `slice(...).join(...)`:
+
+```rune
+local labels = []
+labels.push("KEY")
+labels.push("LOCKED")
+notice = labels.slice(0, 2).join(" / ")
+notice = labels[0]
+```
+
+Pushes must be string expressions. Slice bounds are numeric and follow
+Rune-Web's truncation and clamping rules, including negative indices; the
+join separator is a string and defaults to a comma. Indices must be finite,
+nonnegative integers within the current array length; invalid or missing
+indices fault in both native and preview execution. The array cannot escape
+its action, and indexed writes, iteration, replacement, and other mutations
+are not yet supported. Unlike local object collections, these string arrays
+have no separate element cap; storage grows as items are pushed.
+
+A read-only local string array can also be selected by a conditional:
+
+```rune
+local options = ready ? ["ENTER", "BACK"] : ["BACK"]
+notice = options.join(" / ")
+```
+
+Both branches must be string-array literals (which may be empty) or nested
+conditionals of the same form, with at most 1024 strings per branch; only the
+selected branch is evaluated. Such arrays support checked numeric indexing,
+`length`, `join`, and
+`slice(...).join(...)`, and can be passed
+directly as `voxel_world` materials or copied into compatible restricted
+variable-length record fields, but cannot be mutated, rebound,
+aliased, or passed to actions. `voxel_world` still rejects empty materials.
+Nonempty read-only literal local string arrays also support checked numeric
+indexing.
+
+Read-only local arrays of flat records can also use conditional literals:
+
+```rune
+local options = ready ? [{"action": "start"}, {"action": "back"}] : [{"action": "back"}]
+notice = options[0].action
+```
+
+All records in both branches must have the same nonempty set of boolean,
+number, or string fields; empty branches are allowed if another branch
+provides a schema. Each branch is limited to 1024 records and all branches
+together to 4096. Only the selected branch is evaluated, in source order.
+The array supports `length` and checked indexed field reads. It cannot be
+mutated, rebound, aliased, iterated, or passed to actions. It can be copied
+into compatible restricted variable-length record fields as described above;
+other state-array transfers remain unsupported.
 
 Dynamic object loops have the same restrictions as dynamic model loops below:
 no nested loops or resizing any dynamic collection inside a loop.
@@ -1073,18 +1701,24 @@ Native Guppie logic also supports numeric `sin(degrees)` and `cos(degrees)`,
 using the same degree-based convention as Rune-Web.
 Nonempty initial arrays are fixed-size and actions may address their elements
 with literal or computed indices. Each instance requires numeric `x`, `y`, and a `model` name. Optional
-`z`, `angle`, `pitch`, `scale`, and `visible` default to 0, 0, 0, 1, and true.
+`z`, `angle`, `pitch`, `scale`, `visible`, and `dissolve` default to 0, 0, 0, 1, true, and 0.
 Declare an optional property in the initial object if logic needs to update it.
 Angles are degrees; yaw rotates local +x toward +y, pitch rotates about local
 y, and scale is uniform. `z` is world height. The initial model name cannot
 change in a fixed array; attempting to change it reports an error.
+`dissolve` must be finite and between 0 and 1 inclusive. It uses Pixel 3D's
+deterministic 2-by-2 screen-space noise to discard fragments before depth is
+written: 0 is solid and 1 removes the model completely. For example, declare
+`"dissolve":0` in a fixed instance, then set `objects[0].dissolve = 0.5`
+in an action. Invalid values fail snapshot validation.
 
 A top-level state array initialized to `[]` and named in its logic-bound
 scene's `things` is a dynamic model collection. The
 [dynamic gallery](../../examples/games/guppie/dynamic_gallery/README.md)
 shows insertion, rotation, and removal. Actions can use `items.push({...})` or
 `array.push(items, {...})`, `delete items[index]`,
-`items = remove_at(items, index)`, `items = []`, and
+`items = remove_at(items, index)`, `items = items.slice(start, end)`,
+`items = []`, and
 `items = items.filter(item => item.visible)` (also `item.visible == true`).
 They can read `items.length` or `len(items)` and read or assign an instance field with an
 integer index expression. Length is read-only. Indices must be finite,
@@ -1094,10 +1728,33 @@ shifts following entries down. Unlike `delete`, `remove_at` follows Rune-Web:
 it truncates a fractional index toward zero and leaves the array unchanged for
 an out-of-range or non-finite index. The assignment must use the same
 collection as its first argument. The supported fields are `x`, `y`,
-`z`, `model`, `angle`, `pitch`, `scale`, and `visible`, with the same
+`z`, `model`, `angle`, `pitch`, `scale`, `visible`, and `dissolve`, with the same
 requirements and defaults as fixed instances. Dynamic model names can change,
-but must name a declared model when the snapshot is validated. Other
-collection operations and fields are rejected.
+but must name a declared model when the snapshot is validated. Other collection
+operations are rejected.
+
+Scene-bound dynamic model objects can also carry custom numeric, boolean, and
+string fields for logic, for example
+`items.push({"x":0,"y":0,"model":"crate","speed":3})` followed by
+`items[0].speed += 1`. The native compiler must be able to infer each field's
+scalar type from supported assignments or object literals; expressions using
+only action parameters or locals may need another inferable assignment. Shared
+model collections use compatible field types and expose mutations through
+either collection. Objects need not all contain every custom field, but reading
+or applying a compound assignment to a missing field faults natively. Nullable
+custom fields, nested values, and missing-field truthiness are not supported.
+Local model arrays have the more restricted shape described below.
+
+Model literals and top-level generic collection object literals constructed in
+actions can copy nullable number, boolean, or string values into matching
+non-null fields, for example
+`models.push({"x":selected.x,"y":0,"model":"crate"})`. Native Guppie checks
+the value when constructing the object and faults if it is null or missing;
+it does not coerce it to a default. A failed push or literal-array replacement
+does not modify the destination collection. Unlike native Guppie, the
+interpreter can temporarily retain a null or missing field and repair it within
+the same action before snapshot validation. Nullable model extra gameplay
+fields and copying nullable values into existing model fields remain unsupported.
 
 Two dynamic model collections can share an instance using
 `mirrors.push(items[index])`, or `mirrors.push(item)` inside a loop over
@@ -1109,6 +1766,22 @@ The host resolves model names and packs instance values into render snapshots;
 the snapshot does not replace the game objects. Shared instances allocate
 reference-counted storage on creation; adding a reference allocates only if
 the destination vector grows. Unshared collections continue to store instances by value.
+
+An action-local model array can also collect existing scene objects by index or
+by iterating over a scene collection. It retains references to the original
+objects, even if the scene array is subsequently rebound:
+
+```rune
+local selected = []
+for item in scene_objects:
+    if item.x < 4:
+        selected.push(item)
+selected[0].y = 7
+```
+
+These local record arrays hold at most 1024 objects; exceeding the limit
+faults before the push. They follow the same model-field, alias, and lifetime
+restrictions described below.
 
 An action-local collection can also transfer objects to a model collection by
 index or by looping over it:
@@ -1124,7 +1797,7 @@ pieces[0].x += 1
 ```
 
 Each local object requires `x`, `y`, and `model`, and can omit `z`, `angle`,
-`pitch`, `scale`, and `visible`. Omitted fields compare equal to `null` until
+`pitch`, `scale`, `visible`, and `dissolve`. Omitted fields compare equal to `null` until
 the object enters a top-level dynamic model collection, where the model guard
 adds the usual defaults in place. If any constructor omits a field, that field
 is nullable to the native type checker; assigning it requires a non-null
@@ -1165,6 +1838,25 @@ for piece in challenge.pieces:
 challenge.pieces[0].visible = false
 ```
 
+An added optional record on an unshared top-level record can likewise capture
+a compatible scene-linked local model array, including one populated from
+existing scene objects:
+
+```rune
+# state: camera = {"x": 1}
+local selected = []
+for item in scene_objects:
+    if item.x < 4:
+        selected.push(item)
+camera.backdrop = {"x": camera.x, "things": selected}
+```
+
+The added record is absent until assigned and becomes absent again if a
+replacement of its parent omits it. Explicit null and direct replacement of
+the stored array are unsupported. Each supplied version of the record must
+provide a compatible scene-linked local array. The shared array and objects survive rebinding of
+the local or scene array. This is logic-state support, not backdrop rendering.
+
 The record and local alias share the array and its model objects; rebinding an
 alias does not replace the record's array. Record aliases and supported record
 arguments can also use direct indexed access, `length`, `len`, range loops,
@@ -1176,7 +1868,8 @@ For a null record, the array is null: iteration and `push`
 do nothing, and `remove_at` returns an empty array. Its `.length` is nullable
 to the native type checker; `len` requires a non-null array. Indexed
 access faults if the array is null or the index is invalid. The array can hold
-the renderer fields above, but not nested model references or extra fields.
+the renderer fields above and the restricted nested model references described
+below, but not extra scalar fields.
 Direct `delete`, record-field array replacement, and passing the array itself
 as an action argument remain unsupported; use a local array alias for `delete`
 or `remove_at`.
@@ -1184,25 +1877,29 @@ or `remove_at`.
 A local object declared directly from a literal can also be shared with a model collection:
 
 ```rune
-local base = {"x": 1, "y": 2, "z": 0, "model": "crate"}
+local base = {"x": 1, "y": 2, "z": 0, "model": "crate", "lane": 2}
 scene_objects.push(base)
-base.x += 1
+base.lane += 1
 ```
 
 The local record requires `x`, `y`, and `model`, and can omit `z`, `angle`,
-`pitch`, `scale`, and `visible`. Omitted fields compare equal to `null` until
+`pitch`, `scale`, `visible`, and `dissolve`. Omitted fields compare equal to `null` until
 the model is inserted in a scene collection, at which point the Guppie model
 guard fills in the usual defaults. Assigning an omitted field a non-null
 scalar before insertion preserves that value. Such fields remain nullable to
 the native type checker; compound writes and assigning `null` to them are not
-supported. Other fields are rejected. The record remains shared with each
-destination and can be passed to a supported local-record action. Shared local
+supported. Shared local model records can also carry inferred numeric, boolean,
+or string custom fields, with the same missing-field and type restrictions as
+scene models. Types can be inferred from literals, state, scalar locals, and
+range-loop values; expressions that cannot be inferred may require another
+inferable assignment. The record remains shared with each destination and can
+be passed to a supported local-record action. Shared local
 collection elements cannot yet be passed as action arguments, stored in
 nullable record fields, or shared with generic collections. Browser Guppie's
 3D renderer remains unsupported.
 
 A local model collection can include a named reference to a compatible shared
-local model record in every object. The referenced record must itself be
+local model record in some or all objects. The referenced record must itself be
 inserted into a compatible model collection, and the parent collection must be
 shared with a model collection. Accessing or updating a referenced scalar
 field changes the same object seen by the scene:
@@ -1220,19 +1917,41 @@ for piece in pieces:
 
 Referenced optional renderer fields are nullable to the type checker;
 assignment requires a non-null scalar and compound assignment is unsupported.
-References must be present in every parent object; variable reference shapes,
-reference replacement, deeper references, and arbitrary nested records are not
-supported. A parent with references allocates storage for its reference map;
-the reference points to the existing model rather than copying it.
+The collection can be captured in a supported nullable or added record and
+accessed in later actions, retaining the referenced object. Accessing or
+updating a nested field when the reference is absent faults the action; it
+does not create a replacement object. Explicit null, reference replacement,
+deeper references, and arbitrary nested records are not supported. A parent
+with references allocates storage for its reference map; the reference points
+to the existing model rather than copying it.
+
+When a supported nullable or added record captures a scene-linked local model
+array, its object literals can also supply custom boolean, numeric, or string
+fields in only some elements. At least one value must be inferable from a
+literal or available state, and all supplied values must have compatible types.
+Omitted fields remain absent, compare equal to `null`, and an absent boolean
+is false in conditions and under `!`. For example:
+
+```rune
+pieces.push({"x": 1, "y": 2, "model": "crate", "real": true})
+pieces.push({"x": 3, "y": 2, "model": "crate"})
+challenge = {"pieces": pieces}
+```
+
+The captured array and its aliases retain the same objects as the scene.
+Assignments to these optional custom fields require a non-null scalar;
+explicit null, nullable assignments and compound assignments are unsupported.
+This inference does not apply to arbitrary uncaptured local model arrays.
 
 Dynamic model collections also support `for item, i in items:` in preview and
 compiled logic. The item refers to the current model instance and `i` is a
-zero-based local copy; `stop` ends the loop. To keep execution bounded and
-preserve that reference, dynamic collection loops cannot be nested or resize
-any dynamic collection, except for transferring the current item to another
-compatible shared collection as described above. They may call actions with no arguments or one record
-argument when the compiler can prove those actions and their callees do not
-resize any dynamic collection:
+zero-based local copy; `stop` ends the loop. Native model loops can nest up to
+eight levels and resize collections other than the one currently iterated. If a
+nested action can resize the active model collection, native code iterates a
+snapshot of its shared model references; generic dynamic arrays still cannot
+resize the active array. These rules also apply to called actions and their
+callees, except for transferring the current item to another compatible shared
+collection as described above:
 
 ```rune
 action note_move(item):
@@ -1278,12 +1997,17 @@ underflow to zero are rejected rather than silently disappearing.
 Each covered fragment intersects the model's parts; large models and scenes can
 be expensive. Emissive materials, `glass`, and contact shadows are rejected.
 The scene has a
-black background and no map, sky, lights, sprites, animations, dissolve,
+black background and no map, sky, sprites, animations,
 collision, or voxel world. Unsupported sections and instance properties fail
 explicitly. Scenes support at most 1024 instances and 8192 total blocks and shapes.
 This 3D profile is native-only.
-Escape quits; app-defined keys drive game actions. Focus loss and occlusion
-clear held keys and suspend the update clock.
+For native Guppie controls, a command target that names a logic input and not
+an action is treated as a held keyboard input; command targets naming actions
+still require parameterless actions. This supports profiles that list inputs
+under `commands` without changing the source profile.
+Escape quits when it is not mapped. If mapped in `@Controls`, Escape dispatches
+the app's command or held input instead; other app-defined keys work the same
+way. Focus loss and occlusion clear held keys and suspend the update clock.
 
 The generated window has been launched on Apple Metal; complete interactive
 gameplay and other GPU/OS combinations still need validation.

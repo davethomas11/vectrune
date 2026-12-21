@@ -1,6 +1,6 @@
 //! Compile named state-to-buffer bindings into direct native writes.
 
-use super::native_logic::{field as state_field, CompiledLogic, Type};
+use super::native_logic::{CompiledLogic, Type};
 use anyhow::{bail, ensure, Context, Result};
 use std::collections::BTreeSet;
 
@@ -235,9 +235,24 @@ pub fn plan(
         );
         for value in &values {
             ensure!(
-                !logic.nullable_records.keys().any(|root|
-                    value.starts_with(&format!("{root}."))
-                ),
+                !value.strip_suffix(".length").is_some_and(|root| logic.omitted_empty_arrays.contains(root)),
+                "GPU binding {target} cannot address potentially absent array fields"
+            );
+            ensure!(
+                !logic
+                    .implicit_model_collections
+                    .iter()
+                    .chain(&logic.implicit_generic_collections)
+                    .any(|root| {
+                        *value == format!("{root}.length") || value.starts_with(&format!("{root}["))
+                    }),
+                "GPU binding {target} cannot address implicit collections"
+            );
+            ensure!(
+                !logic
+                    .nullable_records
+                    .keys()
+                    .any(|root| value.starts_with(&format!("{root}."))),
                 "GPU binding {target} cannot address nullable record state"
             );
         }
@@ -352,10 +367,12 @@ pub fn compile(logic: &CompiledLogic, buffers: &[Buffer], bindings: &[String]) -
             let values = collection
                 .fields
                 .iter()
-                .map(|field| if logic.shared_collections.contains(root) {
-                    format!("item.borrow().f_{field} as f32")
-                } else {
-                    format!("item.f_{field} as f32")
+                .map(|field| {
+                    if logic.shared_collections.contains(root) {
+                        format!("item.borrow().f_{field} as f32")
+                    } else {
+                        format!("item.f_{field} as f32")
+                    }
                 })
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -400,7 +417,7 @@ pub fn compile(logic: &CompiledLogic, buffers: &[Buffer], bindings: &[String]) -
                         return format!("{} as f32", items.len());
                     }
                 }
-                format!("{} as f32", state_field(name))
+                format!("{} as f32", logic.state_field(name))
             })
             .collect::<Vec<_>>()
             .join(", ");

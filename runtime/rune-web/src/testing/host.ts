@@ -11,7 +11,18 @@ export function downloadText(filename: string, content: string): void {
 }
 export function copyText(text: string): void { mock.clipboard.push(text); }
 const record = (operation: string, args: unknown[]) => { mock.audio.push({ operation, args }); };
-export const playSound = (...args: unknown[]) => record('sound.play', args);
+let guppieSounds: Set<string> | undefined;
+export function guardGuppieSounds(names: string[]): void {
+  guppieSounds = new Set(names);
+}
+export const playSound = (...args: unknown[]) => {
+  if (guppieSounds) {
+    const name = String(args[0]).trim().toLowerCase();
+    if (!guppieSounds.has(name)) throw new Error(`unknown sound asset ${name}`);
+    args[0] = name;
+  }
+  record('sound.play', args);
+};
 export const auditionMusicNote = (...args: unknown[]) => record('music.audition', args);
 export const setMusicEffects = (...args: unknown[]) => record('music.effects', args);
 export const setTrackMute = (...args: unknown[]) => record('music.mute', args);
@@ -28,6 +39,7 @@ export const unregisterSounds = (..._args: unknown[]) => {};
 export const unregisterMusic = (...args: unknown[]) => record('music.unregister', args);
 
 export function installHost(): () => void {
+  guppieSounds = undefined;
   const storage = new Map<string, string>();
   let frames: FrameRequestCallback[] = [];
   const unsupported = () => { throw new Error('This browser API is not supported by logic tests'); };

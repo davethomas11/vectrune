@@ -1,5 +1,6 @@
 let game;
 let schema;
+let implicitNumbers = [];
 let collections;
 let collectionSchemas;
 let baseControls;
@@ -47,6 +48,11 @@ function checkType(value, type, path) {
 function validateState(state) {
   for (const [path, type] of Object.entries(schema)) {
     if (collections.some(name => path === `@dynamic:${name}` || path === `${name}.length` || path.startsWith(`${name}[`))) continue;
+    if (implicitNumbers.includes(path)) {
+      if (!Object.hasOwn(state, path)) continue;
+      checkType(state[path], 'Number', path);
+      continue;
+    }
     checkType(stateValue(state, path), type, path);
   }
   for (const name of collections) {
@@ -68,12 +74,16 @@ self.onmessage = ({ data }) => {
   try {
     if (data.type === 'boot') {
       schema = data.schema;
+      implicitNumbers = data.implicitNumbers || [];
       collections = data.collections;
       collectionSchemas = data.collectionSchemas;
       baseControls = { keys: data.keys, commands: data.commands };
       addBrowserCommands(data.browserControls);
       __RuneWeb.guppieCollections(data.collections, data.genericCollections, data.sharedCollections);
       __RuneWeb.guppieFixedArrays(data.fixedArrays);
+      __RuneWeb.guppieSoundAssets(data.soundNames || []);
+      __RuneWeb.guppieModelReferenceArrays(data.modelReferenceArrays || {});
+      __RuneWeb.guppieImplicitNumbers(implicitNumbers, Object.keys(schema).filter(path => schema[path] === 'Number'));
       const invoke = (name, args = []) => __RuneWeb.invoke(name, args);
       game = GuppieLifecycle.create({
         tickRate: data.tickRate, keys: data.keys, commands: data.commands,

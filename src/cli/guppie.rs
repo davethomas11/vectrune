@@ -273,10 +273,13 @@ pub fn web_html(
             "keys": scene_code.keys, "commands": scene_code.commands,
             "browserControls": if has_browser_controls { Some(browser_controls) } else { None },
             "collections": &logic.dynamic_collections,
+            "soundNames": &logic.sound_names,
+            "modelReferenceArrays": &logic.model_reference_arrays,
             "genericCollections": logic.generic_collections.keys().collect::<Vec<_>>(),
             "sharedCollections": &logic.shared_collections,
             "fixedArrays": &logic.checked_arrays,
             "schema": &logic.state,
+            "implicitNumbers": &logic.implicit_numbers,
             "collectionSchemas": &logic.generic_collections,
         }
     }).to_string().replace('<', "\\u003c");
@@ -666,7 +669,7 @@ fn compile_alternate_controls(
                 gamepad.insert(code.clone(), binding.clone());
             }
         }
-        native_scene::validate_browser_controls(&browser_controls, logic)?;
+        native_scene::validate_controls_profile(&browser_controls, logic)?;
         compiled.insert(case.clone(), serde_json::json!({"keys": keys, "commands": commands, "hint": hints.get(case), "browserControls": browser_controls}));
     }
     Ok(serde_json::json!({"state": state, "cases": compiled}))
@@ -929,8 +932,8 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
     let controls = section(doc, "Controls", Some(text(scene, "controls")?))?;
     fields(
         controls,
-        &["touch", "gamepad"],
-        &["keys", "commands", "gamepad"],
+        &["extends", "touch", "gamepad", "mouse"],
+        &["keys", "commands", "gamepad", "mouse"],
     )?;
     let logic = native_logic::compile_metadata(doc, logic_name)?;
     let (sounds, music) =

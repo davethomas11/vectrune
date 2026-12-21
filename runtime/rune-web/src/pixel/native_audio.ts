@@ -166,6 +166,11 @@ export function install(): void {
       timers.set(id,{callback,at:host().__runeAudioNow()+Math.max(1,ms)/1000,interval:Math.max(1,ms)/1000}); return id;
     },
     clearInterval(id:number) { timers.delete(id); },
+    setTimeout(callback:() => void,ms:number) {
+      const id = nextTimer++;
+      timers.set(id,{callback,at:host().__runeAudioNow()+Math.max(0,ms)/1000,interval:0}); return id;
+    },
+    clearTimeout(id:number) { timers.delete(id); },
     requestAnimationFrame(callback:FrameRequestCallback) { const id = nextTimer++; frames.set(id,callback); return id; },
     cancelAnimationFrame(id:number) { frames.delete(id); },
   });
@@ -175,7 +180,8 @@ export function pump(): void {
   const now = host().__runeAudioNow();
   for (const [id,timer] of Array.from(timers)) {
     if (!timers.has(id) || timer.at > now) continue;
-    timer.at = now + timer.interval;
+    if (timer.interval === 0) timers.delete(id);
+    else timer.at = now + timer.interval;
     timer.callback();
   }
   const current = frames; frames = new Map();

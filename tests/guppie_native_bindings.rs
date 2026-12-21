@@ -48,8 +48,100 @@ fn pong_binding_is_generated_from_shader_layout_and_numeric_state() {
 }
 
 #[test]
+fn shared_state_records_update_gpu_and_ui_bindings() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    source = {"x":1,"y":2,"label":"start"}
+    view = {"x":0,"y":0,"label":"empty"}
+action update():
+    view = source
+    source.x = 7
+    source.label = "shared"
+@UI/hud
+layout = top
+bindings:
+    name = view.label
+    position = view.x
+styles:
+    name = [0, 0, 1, 1, 1, 1, 1]
+    position = [0, 20, 1, 1, 1, 1, 1]
+"#,
+    )
+    .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let buffers = [native_bindings::Buffer {
+        name: "items".into(),
+        count: 1,
+        stride: 8,
+        fields: vec![("position".into(), "vec2f".into())],
+    }];
+    let binding = native_bindings::compile(
+        &logic,
+        &buffers,
+        &["items[0].position = [view.x, view.y]".into()],
+    )
+    .unwrap();
+    let ui = doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["UI", "hud"])
+        .unwrap();
+    let ui = native_ui::compile(ui, &logic).unwrap();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(
+        r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{}
+{binding}
+{ui}
+fn main() {{
+    use host::{{Display, Snapshot}};
+    let mut game = State::default();
+    game.a_update();
+    assert_eq!(game.display(), vec![
+        ("name".to_owned(), "shared".to_owned()),
+        ("position".to_owned(), "7".to_owned()),
+    ]);
+    let mut values = Vec::new();
+    game.upload(|_, _, bytes| {{ values.extend_from_slice(bytes); Ok::<(), ()>(()) }}).unwrap();
+    assert_eq!(f32::from_ne_bytes(values[0..4].try_into().unwrap()), 7.0);
+    assert_eq!(f32::from_ne_bytes(values[4..8].try_into().unwrap()), 2.0);
+}}
+"#,
+        logic.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("shared_record_bindings.rs");
+    let binary = dir.path().join("shared_record_bindings");
+    fs::write(&source, program).unwrap();
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&source)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let output = std::process::Command::new(binary).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
 fn shared_collection_gpu_binding_observes_mutations_from_other_collection() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     physics = []
@@ -59,7 +151,9 @@ action initialize():
     render.push(physics[0])
 action move():
     physics[0].x = 7
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
     let buffers = [native_bindings::Buffer {
         name: "items".into(),
@@ -71,7 +165,8 @@ action move():
     let binding = native_bindings::compile(&logic, &buffers, &bindings).unwrap();
     let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
     let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
-    let program = format!(r#"
+    let program = format!(
+        r#"
 #[path = {host:?}] mod host;
 #[path = {lifecycle:?}] mod lifecycle;
 {}
@@ -92,16 +187,31 @@ fn main() {{
     assert_eq!(f32::from_ne_bytes(writes[0].2[4..8].try_into().unwrap()), 2.0);
     assert_eq!(writes[1].2, vec![0; 8]);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("shared_binding.rs");
     let binary = dir.path().join("shared_binding");
     fs::write(&source, program).unwrap();
-    let output = std::process::Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&source).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&source)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = std::process::Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -167,7 +277,10 @@ fn pong_bindings_produce_runtime_plan_in_declaration_order() {
         ["left_burn", "right_burn", "left_vines", "right_vines"]
     );
     assert_eq!(plan[9].offset, 144);
-    assert_eq!(plan[9].state, ["result_mode", "result_mode", "result_mode", "result_mode"]);
+    assert_eq!(
+        plan[9].state,
+        ["result_mode", "result_mode", "result_mode", "result_mode"]
+    );
     let powerups = plan[10].collection.as_ref().unwrap();
     assert_eq!((powerups.capacity, powerups.fixed_len), (3, 3));
     assert_eq!(powerups.fields, ["x", "y", "kind", "age"]);
@@ -220,9 +333,25 @@ styles:
     };
     let rows = ["items[0].x = [things[0].x]".into()];
     let plan = native_bindings::plan(&logic, std::slice::from_ref(&buffer), &rows).unwrap();
-    let length_plan = native_bindings::plan(&logic, std::slice::from_ref(&buffer), &["items[0].x = [things.length]".into()]).unwrap();
-    assert_eq!(length_plan[0].encode(&serde_json::json!({"things":[{"x":3.5}]})).unwrap(), 1.0_f32.to_ne_bytes());
-    assert!(native_bindings::compile(&logic, std::slice::from_ref(&buffer), &["items[0].x = [things.length]".into()]).unwrap().contains("1 as f32"));
+    let length_plan = native_bindings::plan(
+        &logic,
+        std::slice::from_ref(&buffer),
+        &["items[0].x = [things.length]".into()],
+    )
+    .unwrap();
+    assert_eq!(
+        length_plan[0]
+            .encode(&serde_json::json!({"things":[{"x":3.5}]}))
+            .unwrap(),
+        1.0_f32.to_ne_bytes()
+    );
+    assert!(native_bindings::compile(
+        &logic,
+        std::slice::from_ref(&buffer),
+        &["items[0].x = [things.length]".into()]
+    )
+    .unwrap()
+    .contains("1 as f32"));
     assert_eq!(
         plan[0]
             .encode(&serde_json::json!({"things":[{"x":3.5}]}))
@@ -308,10 +437,19 @@ action spawn():
             &[format!("items[0].x = [{path}]")],
         )
         .unwrap_err();
-        assert!(format!("{error:#}").contains("dynamic collection"), "{path}: {error:#}");
+        assert!(
+            format!("{error:#}").contains("dynamic collection"),
+            "{path}: {error:#}"
+        );
     }
-    let binding = native_bindings::plan(&logic, &[buffer], &["items[0].x = [balls.length]".into()]).unwrap();
-    assert_eq!(binding[0].encode(&serde_json::json!({"balls":[{}, {}]})).unwrap(), 2.0_f32.to_ne_bytes());
+    let binding =
+        native_bindings::plan(&logic, &[buffer], &["items[0].x = [balls.length]".into()]).unwrap();
+    assert_eq!(
+        binding[0]
+            .encode(&serde_json::json!({"balls":[{}, {}]}))
+            .unwrap(),
+        2.0_f32.to_ne_bytes()
+    );
 }
 
 #[test]
@@ -334,27 +472,40 @@ action overflow():
     .unwrap();
     let (mut preview, logic) =
         rune_runtime::apps::guppie::interpreter::Interpreter::new(&doc, "game").unwrap();
-    let buffers = vec![native_bindings::Buffer {
-        name: "items".into(),
-        count: 3,
-        stride: 32,
-        fields: vec![("other".into(), "vec4f".into()), ("position".into(), "vec4f".into())],
-    }, native_bindings::Buffer {
-        name: "meta".into(),
-        count: 1,
-        stride: 4,
-        fields: vec![("count".into(), "f32".into())],
-    }];
+    let buffers = vec![
+        native_bindings::Buffer {
+            name: "items".into(),
+            count: 3,
+            stride: 32,
+            fields: vec![
+                ("other".into(), "vec4f".into()),
+                ("position".into(), "vec4f".into()),
+            ],
+        },
+        native_bindings::Buffer {
+            name: "meta".into(),
+            count: 1,
+            stride: 4,
+            fields: vec![("count".into(), "f32".into())],
+        },
+    ];
     let rows = vec![
         "items[].position = [balls[].x, balls[].y, balls[].active, balls[].active]".into(),
         "meta[0].count = [balls.length]".into(),
     ];
     let plan = native_bindings::plan(&logic, &buffers, &rows).unwrap();
-    let floats = |bytes: &[u8]| bytes.chunks_exact(4)
-        .map(|part| f32::from_ne_bytes(part.try_into().unwrap())).collect::<Vec<_>>();
+    let floats = |bytes: &[u8]| {
+        bytes
+            .chunks_exact(4)
+            .map(|part| f32::from_ne_bytes(part.try_into().unwrap()))
+            .collect::<Vec<_>>()
+    };
     preview.invoke("add", &[]).unwrap();
     let writes = plan[0].encode_writes(preview.state()).unwrap();
-    assert_eq!(writes.iter().map(|(offset, _)| *offset).collect::<Vec<_>>(), [16, 48, 80]);
+    assert_eq!(
+        writes.iter().map(|(offset, _)| *offset).collect::<Vec<_>>(),
+        [16, 48, 80]
+    );
     assert_eq!(floats(&writes[0].1), [2.0, 3.0, 1.0, 1.0]);
     assert_eq!(floats(&writes[1].1), [4.0, 5.0, 1.0, 1.0]);
     assert_eq!(floats(&writes[2].1), [0.0, 0.0, 0.0, 0.0]);
@@ -365,12 +516,17 @@ action overflow():
     assert_eq!(floats(&writes[1].1), [0.0; 4]);
     preview.invoke("overflow", &[]).unwrap();
     preview.invoke("overflow", &[]).unwrap();
-    assert!(plan[0].encode_writes(preview.state()).unwrap_err().to_string().contains("exceeds GPU buffer"));
+    assert!(plan[0]
+        .encode_writes(preview.state())
+        .unwrap_err()
+        .to_string()
+        .contains("exceeds GPU buffer"));
 
     let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
     let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
     let bindings = native_bindings::compile(&logic, &buffers, &rows).unwrap();
-    let program = format!(r#"
+    let program = format!(
+        r#"
 #[path = {host:?}] mod host;
 #[path = {lifecycle:?}] mod lifecycle;
 {}
@@ -401,15 +557,29 @@ fn main() {{
     assert!(matches!(result, Err(host::SnapshotError::Invalid(_))));
     assert_eq!(uploads, 0);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("collection.rs");
     let binary = dir.path().join("collection");
     fs::write(&path, program).unwrap();
-    let output = std::process::Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    assert!(std::process::Command::new(binary).status().unwrap().success());
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(std::process::Command::new(binary)
+        .status()
+        .unwrap()
+        .success());
 
     for bad in [
         "items[].position = [balls[].x, balls[].y, balls[].active, balls[].missing]",
@@ -417,11 +587,22 @@ fn main() {{
         "items[].position = [balls[0].x, balls[].y, balls[].active, balls[].active]",
         "items[].position = [balls[].x]",
     ] {
-        assert!(native_bindings::plan(&logic, &buffers, &[bad.into()]).is_err(), "{bad}");
+        assert!(
+            native_bindings::plan(&logic, &buffers, &[bad.into()]).is_err(),
+            "{bad}"
+        );
     }
-    let duplicate = [rows[0].clone(), "items[1].position = [balls.length, balls.length, balls.length, balls.length]".into()];
+    let duplicate = [
+        rows[0].clone(),
+        "items[1].position = [balls.length, balls.length, balls.length, balls.length]".into(),
+    ];
     assert!(native_bindings::plan(&logic, &buffers, &duplicate).is_err());
-    assert!(native_bindings::plan(&logic, &buffers, &[duplicate[1].clone(), duplicate[0].clone()]).is_err());
+    assert!(native_bindings::plan(
+        &logic,
+        &buffers,
+        &[duplicate[1].clone(), duplicate[0].clone()]
+    )
+    .is_err());
 }
 
 #[test]
@@ -637,6 +818,199 @@ fn native_ui_validates_reusable_panels() {
 }
 
 #[test]
+fn inferred_nested_record_arrays_reject_ui_and_gpu_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    hud = {"rows":[]}
+action show():
+    hud = {"rows":[{"value":1},{"value":2,"label":"two"}]}
+@UI/hud
+layout = top
+bindings:
+    value = hud.rows.length
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    assert!(native_ui::compile(ui, &logic).is_err());
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(), count: 1, stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    assert!(native_bindings::compile(
+        &logic, &buffers, &[String::from("items[0].x = [hud.rows.length]")],
+    ).is_err());
+}
+
+#[test]
+fn shared_nested_record_arrays_reject_ui_and_gpu_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    hud = {"rows":[]}
+    count = 0
+action build():
+    entries = [{"value":1}]
+    hud = {"rows":entries}
+action read():
+    count = entries.length
+@UI/hud
+layout = top
+bindings:
+    value = hud.rows.length
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    assert!(native_ui::compile(ui, &logic).is_err());
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(), count: 1, stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    assert!(native_bindings::compile(
+        &logic, &buffers, &[String::from("items[0].x = [hud.rows.length]")],
+    ).is_err());
+}
+
+#[test]
+fn inferred_model_fields_reject_ui_and_gpu_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    actor = {"x":0,"y":0,"model":"red"}
+action move():
+    actor.pitch = 30
+@UI/hud
+layout = top
+bindings:
+    value = actor.pitch
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    assert!(native_ui::compile(ui, &logic).is_err());
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(), count: 1, stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    assert!(native_bindings::compile(
+        &logic, &buffers, &[String::from("items[0].x = [actor.pitch]")],
+    ).is_err());
+}
+
+#[test]
+fn added_empty_array_rejects_ui_and_gpu_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    hud = {"title":"ready"}
+action show():
+    hud = {"title":"open","slots":[]}
+@UI/hud
+layout = top
+bindings:
+    value = hud.slots.length
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    let error = native_ui::compile(ui, &logic).unwrap_err();
+    assert!(error.to_string().contains("potentially absent array"));
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(), count: 1, stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    let error = native_bindings::compile(
+        &logic, &buffers, &[String::from("items[0].x = [hud.slots.length]")],
+    ).unwrap_err();
+    assert!(error.to_string().contains("potentially absent array"));
+}
+
+#[test]
+fn added_record_shared_arrays_reject_ui_and_gpu_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    hud = {"title":"ready"}
+action build():
+    entries = [{"value":1}]
+    hud = {"title":"open","grid":{"items":entries}}
+@UI/hud
+layout = top
+bindings:
+    value = hud.grid.items.length
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    assert!(native_ui::compile(ui, &logic).is_err());
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(), count: 1, stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    assert!(native_bindings::compile(
+        &logic, &buffers, &[String::from("items[0].x = [hud.grid.items.length]")],
+    ).is_err());
+}
+
+#[test]
+fn omitted_record_fields_are_rejected_by_ui_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    record = {"title":"ready","active":true}
+action omit():
+    record = {"active":true}
+@UI/hud
+layout = top
+bindings:
+    title = record.title
+styles:
+    title = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    assert!(native_ui::compile(ui, &logic).unwrap_err().to_string()
+        .contains("potentially absent record fields"));
+}
+
+#[test]
+fn newly_added_scalar_fields_are_rejected_by_ui_and_gpu_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    record = {"title":"ready"}
+action show():
+    record = {"title":"active","count":1}
+@UI/hud
+layout = top
+bindings:
+    value = record.count
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    assert!(native_ui::compile(ui, &logic).unwrap_err().to_string()
+        .contains("potentially absent record fields"));
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    assert!(native_bindings::compile(
+        &logic, &buffers, &[String::from("items[0].x = [record.count]")],
+    ).is_err());
+}
+
+#[test]
 fn nullable_record_fields_are_rejected_by_gpu_and_ui_bindings() {
     let doc = parse_rune(
         r#"
@@ -652,7 +1026,8 @@ bindings:
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
 "#,
-    ).unwrap();
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
     let buffers = vec![native_bindings::Buffer {
         name: "items".to_owned(),
@@ -660,11 +1035,54 @@ styles:
         stride: 4,
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
-    let error = native_bindings::compile(&logic, &buffers, &[String::from("items[0].x = [weapon.x]")])
-        .unwrap_err();
+    let error =
+        native_bindings::compile(&logic, &buffers, &[String::from("items[0].x = [weapon.x]")])
+            .unwrap_err();
+    assert!(
+        error.to_string().contains("nullable record state"),
+        "{error:#}"
+    );
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
+    assert!(native_ui::compile(ui, &logic)
+        .unwrap_err()
+        .to_string()
+        .contains("nullable records"));
+}
+
+#[test]
+fn newly_added_record_variant_fields_reject_gpu_and_ui_bindings() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    hud = {"title":"ready"}
+action short():
+    hud = {"title":"ready","overlay":{"lines":[]}}
+action long():
+    hud = {"title":"ready","overlay":{"lines":["one"],"scale":1}}
+@UI/hud
+layout = top
+bindings:
+    value = hud.overlay.scale
+styles:
+    value = [0, 0, 1, 1, 1, 1, 1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let buffers = vec![native_bindings::Buffer {
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
+        fields: vec![("x".to_owned(), "f32".to_owned())],
+    }];
+    let error = native_bindings::compile(
+        &logic, &buffers, &[String::from("items[0].x = [hud.overlay.scale]")],
+    ).unwrap_err();
     assert!(error.to_string().contains("nullable record state"), "{error:#}");
     let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
-    assert!(native_ui::compile(ui, &logic).unwrap_err().to_string().contains("nullable records"));
+    assert!(native_ui::compile(ui, &logic).is_err());
 }
 
 #[test]
@@ -701,11 +1119,13 @@ action tick(input):
         r#"
 {}
 mod lifecycle {{
+    pub enum ActionArgument {{}}
     pub trait Game {{
         type Error;
         fn initialize(&mut self) -> Result<(), Self::Error>;
         fn tick(&mut self, input: &std::collections::BTreeMap<String, bool>) -> Result<(), Self::Error>;
         fn command(&mut self, name: &str) -> Result<(), Self::Error>;
+        fn command_with_args(&mut self, name: &str, args: &[ActionArgument]) -> Result<(), Self::Error>;
         fn drain_audio_events(&mut self) -> Vec<String>;
     }}
 }}
@@ -735,7 +1155,10 @@ fn main() {{
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(std::process::Command::new(binary).status().unwrap().success());
+    assert!(std::process::Command::new(binary)
+        .status()
+        .unwrap()
+        .success());
 }
 
 #[test]
@@ -749,7 +1172,7 @@ fn native_scene_rejects_unsupported_controls_and_wrong_actions() {
         ("commands:\n    Enter -> tick\n", "no parameters"),
         ("commands:\n    Enter -> missing\n", "no parameters"),
         ("keys:\n    F1 -> up\n", "unsupported native physical key"),
-        ("gamepad:\n    Button0 -> up\n", "keyboard controls only"),
+        ("gamepad:\n    Button0 -> missing_input\n", "unknown Guppie input"),
     ] {
         let doc = parse_rune(&format!(
             "@Scene/demo\ncontrols = demo\n@Controls/demo\n{controls}"
@@ -763,6 +1186,98 @@ fn native_scene_rejects_unsupported_controls_and_wrong_actions() {
         let error = native_scene::compile(&doc, scene, &logic).err().unwrap();
         assert!(format!("{error:#}").contains(expected), "{error:#}");
     }
+
+}
+
+#[test]
+fn native_scene_accepts_shift_keys() {
+    let (logic, _, _) = pong();
+    let doc = parse_rune(
+        "@Scene/demo\ncontrols = demo\n@Controls/demo\nkeys:\n    ShiftLeft -> up\n    ShiftRight -> down\n",
+    )
+    .unwrap();
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let compiled = native_scene::compile(&doc, scene, &logic).unwrap();
+    assert_eq!(compiled.keys.get("ShiftLeft").map(String::as_str), Some("up"));
+    assert_eq!(
+        compiled.keys.get("ShiftRight").map(String::as_str),
+        Some("down")
+    );
+}
+
+#[test]
+fn native_scene_preserves_non_keyboard_controls_without_binding_them_natively() {
+    let doc = parse_rune(
+        r#"
+@Scene/demo
+logic = game
+controls = demo
+@Controls/demo
+keys:
+    KeyW -> aim_up
+    KeyS -> duck
+gamepad:
+    Axis0 -> {"input":"move_x","deadzone":0.18}
+mouse:
+    Left -> fire
+touch = {"joystick":{"up":"aim_up","down":"duck"}}
+@Logic/game
+action initialize():
+action tick(input):
+    local vertical = input.aim_up || input.up || input.duck || input.down || input.move_x || input.fire
+"#,
+    )
+    .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let compiled = native_scene::compile(&doc, scene, &logic).unwrap();
+    assert_eq!(compiled.keys.get("KeyW").map(String::as_str), Some("aim_up"));
+    assert_eq!(compiled.keys.get("KeyS").map(String::as_str), Some("duck"));
+    assert_eq!(compiled.browser_controls["gamepad"]["Axis0"]["input"], "move_x");
+    assert_eq!(compiled.browser_controls["mouse"]["Left"], "fire");
+    assert_eq!(compiled.browser_controls["touch"]["joystick"]["down"], "duck");
+}
+
+#[test]
+fn native_scene_allows_mapped_escape_input() {
+    let doc = parse_rune(
+        r#"
+@Scene/demo
+logic = game
+controls = demo
+@Controls/demo
+commands:
+    Escape -> start
+    KeyQ -> back
+@Logic/game
+state:
+    returned = false
+action initialize():
+action tick(input):
+    if input.back:
+        returned = true
+action start():
+    returned = true
+"#,
+    )
+    .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let scene = native_scene::compile(&doc, scene, &logic).unwrap();
+    assert_eq!(scene.commands.get("Escape").map(String::as_str), Some("start"));
+    assert_eq!(scene.keys.get("KeyQ").map(String::as_str), Some("back"));
 }
 
 #[test]
@@ -803,14 +1318,16 @@ fn compiled_pong_scene_uploads_to_native_gpu() {
         .replace("let t = frame.time;", "let t = 0.0;")
         .replace("let cy = cos(angle);", "let cy = cos(frame.time);")
         .replace("let sy = sin(angle);", "let sy = sin(frame.time);");
-    let diamond_config = serde_json::to_string(&graphics::compile(&diamond_shader).unwrap()).unwrap();
+    let diamond_config =
+        serde_json::to_string(&graphics::compile(&diamond_shader).unwrap()).unwrap();
     let finale_shader = shader
         .replace("let t = frame.time;", "let t = 0.0;")
         .replace("fireworks(p, t)", "fireworks(p, frame.time)")
         .replace("p.y - t * 70.0", "p.y - frame.time * 70.0")
         .replace("+ t * 70.0;", "+ frame.time * 70.0;");
     let finale_config = serde_json::to_string(&graphics::compile(&finale_shader).unwrap()).unwrap();
-    let dynamic_doc = parse_rune(r#"
+    let dynamic_doc = parse_rune(
+        r#"
 @Logic/dynamic
 state:
     balls = []
@@ -818,13 +1335,19 @@ action add():
     balls.push({"x":300,"y":180,"active":1})
 action clear():
     balls = []
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let dynamic_logic = native_logic::compile_metadata(&dynamic_doc, "dynamic").unwrap();
     let dynamic_bindings = native_bindings::compile(
         &dynamic_logic,
         &buffers,
-        &["extra_balls[].position = [balls[].x, balls[].y, balls[].active, balls[].active]".into()],
-    ).unwrap();
+        &[
+            "extra_balls[].position = [balls[].x, balls[].y, balls[].active, balls[].active]"
+                .into(),
+        ],
+    )
+    .unwrap();
     let keys = scene
         .keys
         .iter()

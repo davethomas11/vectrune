@@ -3,12 +3,15 @@
 use super::{
     native_bindings::state_value,
     native_logic::{field, CompiledLogic, Type},
-    native_models, point_lights,
+    native_models, point_lights, voxel::VoxelWorld,
 };
-use crate::apps::pixel3d::model::{BlockModel, ModelShape};
+use crate::apps::pixel3d::{
+    model::{BlockModel, ModelShape},
+    raster::Texture,
+};
 use crate::rune_ast::{RuneDocument, Section, Value};
 use anyhow::{bail, ensure, Context, Result};
-use serde_json::Value as Json;
+use serde_json::{json, Value as Json};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub struct Scene3d {
@@ -25,12 +28,155 @@ pub struct Plan {
     model_ids: BTreeMap<String, usize>,
     model_parts: BTreeMap<String, usize>,
     lights: Option<(String, Type)>,
+    voxel_world: Option<String>,
+    texture_ids: BTreeMap<String, u32>,
 }
 
 struct Instance {
     path: String,
     model: String,
     id: usize,
+}
+
+fn compile_voxel_textures(doc: &RuneDocument) -> Result<BTreeMap<String, Texture>> {
+    let sections = doc
+        .sections
+        .iter()
+        .filter(|section| {
+            section
+                .path
+                .first()
+                .is_some_and(|kind| matches!(kind.as_str(), "Palette" | "Texture"))
+        })
+        .cloned()
+        .collect();
+    let assets = crate::apps::pixel3d::compile_assets(&RuneDocument::new(sections))?;
+    let textures = assets["textures"]
+        .as_object()
+        .context("missing compiled textures")?;
+    textures
+        .iter()
+        .map(|(name, value)| {
+            let texture = serde_json::from_value(value.clone())
+                .with_context(|| format!("invalid voxel material texture {name}"))?;
+            Ok((name.clone(), texture))
+        })
+        .collect()
+}
+
+fn voxel_texture_shader(textures: &BTreeMap<String, Texture>) -> Result<(String, BTreeMap<String, u32>)> {
+    ensure!(!textures.is_empty(), "voxel terrain requires @Texture material assets");
+    ensure!(textures.len() <= 256, "voxel terrain supports at most 256 textures");
+    let mut ids = BTreeMap::new();
+    let mut functions = String::new();
+    for (index, (name, texture)) in textures.iter().enumerate() {
+        ensure!(
+            texture.width > 0
+                && texture.width == texture.height
+                && texture.width.is_power_of_two()
+                && texture.width <= 256
+                && texture.pixels.len() == texture.width * texture.height,
+            "invalid voxel material texture {name}"
+        );
+        ids.insert(name.clone(), index as u32);
+        let pixels = texture
+            .pixels
+            .iter()
+            .map(|pixel| format!("0x{pixel:08x}u"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        functions.push_str(&format!(
+            "    case {index}u: {{ let pixels = array<u32, {}>({pixels}); let x = u32(floor(fract(uv.x) * {}.0)) & {}u; let y = u32(floor(fract(uv.y) * {}.0)) & {}u; let pixel = pixels[y * {}u + x]; return vec3f(f32(pixel & 255u), f32((pixel >> 8u) & 255u), f32((pixel >> 16u) & 255u)) / 255.0; }}\n",
+            texture.pixels.len(),
+            texture.width,
+            texture.width - 1,
+            texture.height,
+            texture.height - 1,
+            texture.width
+        ));
+    }
+    Ok((
+        format!(
+            "fn terrain_texture(id: u32, uv: vec2f) -> vec3f {{ switch id {{\n{functions}    default: {{ return vec3f(1.0, 0.0, 1.0); }}\n}} }}\n"
+        ),
+        ids,
+    ))
+}
+
+fn voxel_trace_shader() -> &'static str {
+    r#"
+fn terrain_block(cell: vec3i) -> u32 {
+    let header = terrain_data[0].data;
+    let dimensions = vec3i(header.xyz);
+    if any(cell < vec3i(0)) || any(cell >= dimensions) { return 0u; }
+    let chunks_x = (header.x + 3u) / 4u;
+    let chunks_y = (header.y + 3u) / 4u;
+    let chunk_id = (u32(cell.z) / 4u * chunks_y + u32(cell.y) / 4u) * chunks_x + u32(cell.x) / 4u;
+    var low = 0u;
+    var high = header.w;
+    while low < high {
+        let middle = low + (high - low) / 2u;
+        let id = terrain_data[2u + middle * 9u].data.x;
+        if id < chunk_id { low = middle + 1u; } else { high = middle; }
+    }
+    if low >= header.w || terrain_data[2u + low * 9u].data.x != chunk_id { return 0u; }
+    let local = (u32(cell.z) % 4u * 4u + u32(cell.y) % 4u) * 4u + u32(cell.x) % 4u;
+    let packed = terrain_data[3u + low * 9u + local / 8u].data[(local % 8u) / 2u];
+    return (packed >> ((local % 2u) * 16u)) & 65535u;
+}
+
+fn terrain_trace(origin: vec3f, ray: vec3f) -> vec3f {
+    let header = terrain_data[0].data;
+    let dimensions = vec3f(header.xyz);
+    if any(dimensions <= vec3f(0.0)) || header.w == 0u { return vec3f(-1.0, 0.0, 0.0); }
+    var enter = -1e30;
+    var exit = 1e30;
+    var entering_face = 2u;
+    for (var axis = 0u; axis < 3u; axis++) {
+        if abs(ray[axis]) < 1e-12 {
+            if origin[axis] < 0.0 || origin[axis] >= dimensions[axis] { return vec3f(-1.0, 0.0, 0.0); }
+        } else {
+            let first = (0.0 - origin[axis]) / ray[axis];
+            let second = (dimensions[axis] - origin[axis]) / ray[axis];
+            let near = min(first, second);
+            let far = max(first, second);
+            if near > enter { enter = near; entering_face = axis; }
+            exit = min(exit, far);
+        }
+    }
+    let distance = max(enter, 0.001);
+    if exit < distance { return vec3f(-1.0, 0.0, 0.0); }
+    var cell = vec3i(floor(origin + ray * distance));
+    if any(cell < vec3i(0)) || any(cell >= vec3i(header.xyz)) { return vec3f(-1.0, 0.0, 0.0); }
+    var step = vec3i(1, 1, 1);
+    for (var axis = 0u; axis < 3u; axis++) { if ray[axis] < 0.0 { step[axis] = -1; } }
+    var next = array<f32, 3>(1e30, 1e30, 1e30);
+    var delta = array<f32, 3>(1e30, 1e30, 1e30);
+    for (var axis = 0u; axis < 3u; axis++) {
+        if abs(ray[axis]) >= 1e-12 {
+            let boundary = f32(cell[axis] + select(0, 1, ray[axis] > 0.0));
+            next[axis] = distance + (boundary - (origin[axis] + ray[axis] * distance)) / ray[axis];
+            delta[axis] = abs(1.0 / ray[axis]);
+        }
+    }
+    var face = entering_face;
+    var traveled = distance;
+    for (var iteration = 0u; iteration < 16384u; iteration++) {
+        if traveled > exit { break; }
+        let block = terrain_block(cell);
+        if block != 0u { return vec3f(traveled, f32(block), f32(face)); }
+        var axis = 0u;
+        if next.y < next.x && next.y < next.z { axis = 1u; }
+        else if next.z < next.x && next.z < next.y { axis = 2u; }
+        traveled = next[axis];
+        next[axis] += delta[axis];
+        cell[axis] += step[axis];
+        face = axis;
+        if any(cell < vec3i(0)) || any(cell >= vec3i(header.xyz)) { break; }
+    }
+    return vec3f(-1.0, 0.0, 0.0);
+}
+"#
 }
 
 impl Plan {
@@ -42,7 +188,7 @@ impl Plan {
                 None => default.with_context(|| format!("missing {name}")),
             }
         }
-        fn bytes(values: [f64; 8]) -> Vec<u8> {
+        fn bytes<const N: usize>(values: [f64; N]) -> Vec<u8> {
             values
                 .into_iter()
                 .flat_map(|value| (value as f32).to_ne_bytes())
@@ -67,6 +213,11 @@ impl Plan {
                 Some(value) => value.as_bool().context("invalid visible")?,
                 None => true,
             };
+            let dissolve = number(item, "dissolve", Some(0.0))?;
+            ensure!(
+                dissolve.is_finite() && (0.0..=1.0).contains(&dissolve),
+                "invalid {path} dissolve"
+            );
             Ok(bytes([
                 values[0],
                 values[1],
@@ -76,6 +227,10 @@ impl Plan {
                 values[5],
                 if visible { 1.0 } else { 0.0 },
                 id as f64,
+                dissolve,
+                0.0,
+                0.0,
+                0.0,
             ]))
         }
         let camera = state_value(state, &self.camera)?;
@@ -103,6 +258,25 @@ impl Plan {
                 && camera_values[4].abs() <= 85.0,
             "invalid 3D camera"
         );
+        let voxel = self
+            .voxel_world
+            .as_ref()
+            .map(|path| state_value(state, path))
+            .transpose()?
+            .filter(|value| !value.is_null())
+            .map(VoxelWorld::from_snapshot)
+            .transpose()
+            .map_err(anyhow::Error::msg)?;
+        let voxel_dimensions = voxel
+            .as_ref()
+            .map(|world| world.dimensions())
+            .unwrap_or([0; 3]);
+        let terrain_records = voxel
+            .as_ref()
+            .map(|world| world.render_buffer(&self.texture_ids))
+            .transpose()
+            .map_err(anyhow::Error::msg)?
+            .unwrap_or_else(|| vec![[0; 4]; 2]);
         let mut writes = vec![(
             "camera".to_owned(),
             0,
@@ -112,9 +286,9 @@ impl Plan {
                 camera_values[2],
                 camera_values[3],
                 camera_values[4],
-                0.0,
-                0.0,
-                0.0,
+                voxel_dimensions[0] as f64,
+                voxel_dimensions[1] as f64,
+                voxel_dimensions[2] as f64,
             ]),
         )];
         if let Some((path, color_type)) = &self.lights {
@@ -178,7 +352,7 @@ impl Plan {
                     );
                     writes.push((
                         "objects".to_owned(),
-                        slot as u64 * 32,
+                        slot as u64 * 48,
                         object(item, path, *id)?,
                     ));
                     slot += 1;
@@ -194,7 +368,7 @@ impl Plan {
             );
             writes.push((
                 "objects".to_owned(),
-                slot as u64 * 32,
+                slot as u64 * 48,
                 object(item, &instance.path, instance.id)?,
             ));
             slot += 1;
@@ -204,6 +378,18 @@ impl Plan {
                 total_parts <= 8192,
                 "3D scene supports at most 8192 model blocks"
             );
+        }
+        if self.voxel_world.is_some() {
+            writes.extend(terrain_records.into_iter().enumerate().map(|(index, record)| {
+                (
+                    "terrain_data".to_owned(),
+                    index as u64 * 16,
+                    record
+                        .into_iter()
+                        .flat_map(u32::to_ne_bytes)
+                        .collect(),
+                )
+            }));
         }
         Ok(writes)
     }
@@ -238,7 +424,7 @@ fn property(
             logic.state.get(&path) == Some(&ty),
             "{path} has invalid type"
         );
-        Ok(field(&path))
+        Ok(logic.state_field(&path))
     } else {
         default
             .map(str::to_owned)
@@ -302,11 +488,41 @@ pub fn compile(
     logic: &CompiledLogic,
     size: [f64; 2],
 ) -> Result<Scene3d> {
+    let voxel_world = scene
+        .kv
+        .get("world")
+        .map(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .context("3D world must name voxel-world state")
+        })
+        .transpose()?;
+    let (voxel_textures, texture_ids) = if voxel_world.is_some() {
+        let textures = compile_voxel_textures(doc)?;
+        voxel_texture_shader(&textures)?
+    } else {
+        (String::new(), BTreeMap::new())
+    };
+    if let Some(path) = &voxel_world {
+        ensure!(
+            logic.state.get(path) == Some(&Type::OptionalVoxelWorld),
+            "3D world {path} must name nullable voxel-world state"
+        );
+        ensure!(
+            !logic.host_records.contains(path),
+            "3D world cannot bind a shared host record"
+        );
+    }
     let camera_path = scene
         .kv
         .get("camera")
         .and_then(Value::as_str)
         .context("3D scene requires camera state path")?;
+    ensure!(
+        !logic.host_records.contains(camera_path),
+        "3D camera cannot bind a shared host record"
+    );
     let camera = resolve(logic, camera_path)?;
     let camera_object = camera
         .as_object()
@@ -407,6 +623,10 @@ pub fn compile(
             seen.insert(path.clone()),
             "duplicate things state path {path}"
         );
+        ensure!(
+            !logic.host_records.contains(&path),
+            "3D things cannot bind a shared host record: {path}"
+        );
         let array = resolve(logic, &path)?
             .as_array()
             .with_context(|| format!("{path} must be an array"))?;
@@ -436,7 +656,7 @@ pub fn compile(
                 .with_context(|| format!("{base} must be an object"))?;
             ensure!(
                 object.keys().all(|key| [
-                    "x", "y", "z", "model", "angle", "pitch", "scale", "visible"
+                    "x", "y", "z", "model", "angle", "pitch", "scale", "visible", "dissolve"
                 ]
                 .contains(&key.as_str())),
                 "unsupported instance property in {base}"
@@ -465,6 +685,14 @@ pub fn compile(
                 property(logic, &base, item, "pitch", Type::Number, Some("0.0_f64"))?,
                 property(logic, &base, item, "scale", Type::Number, Some("1.0_f64"))?,
                 property(logic, &base, item, "visible", Type::Bool, Some("true"))?,
+                property(
+                    logic,
+                    &base,
+                    item,
+                    "dissolve",
+                    Type::Number,
+                    Some("0.0_f64"),
+                )?,
             ];
             let id = register_model(
                 model_name,
@@ -553,14 +781,17 @@ for item in &self.f_{path} {{
     if values.iter().any(|n| !n.is_finite() || n.abs() > 1e6) || item.f_scale <= 0.0 || item.f_scale as f32 == 0.0 {{
         return Err({invalid:?}.into());
     }}
+    if !item.f_dissolve.is_finite() || !(0.0..=1.0).contains(&item.f_dissolve) {{
+        return Err({invalid_dissolve:?}.into());
+    }}
 }}
-"#, invalid = format!("invalid {path} transform")));
+"#, invalid = format!("invalid {path} transform"), invalid_dissolve = format!("invalid {path} dissolve")));
             writes.push_str(&format!(
                 r#"for item in &self.f_{path} {{
     {borrow}
     let model = match item.f_model.as_str() {{ {match_ids} _ => return Err(host::SnapshotError::Invalid(format!("unknown model {{}}", item.f_model))) }};
-    write("objects", offset, &[item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale, if item.f_visible {{ 1.0 }} else {{ 0.0 }}, model])?;
-    offset += 32;
+    write("objects", offset, &[item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale, if item.f_visible {{ 1.0 }} else {{ 0.0 }}, model, item.f_dissolve, 0.0, 0.0, 0.0])?;
+    offset += 48;
 }}
 "#));
             continue;
@@ -575,11 +806,15 @@ for item in &self.f_{path} {{
             "let item = [{}, {}, {}, {}, {}, {}];\nif item.iter().any(|n: &f64| !n.is_finite() || n.abs() > 1e6) || item[5] <= 0.0 || item[5] as f32 == 0.0 {{ return Err({:?}.into()); }}\n",
             values[0], values[1], values[2], values[3], values[4], values[5], format!("invalid {base} transform")
         ));
-        writes.push_str(&format!(
-            "write(\"objects\", {}, &[{}, {}, {}, {}, {}, {}, if {} {{ 1.0 }} else {{ 0.0 }}, {}_f64])?;\n",
-            "offset", values[0], values[1], values[2], values[3], values[4], values[5], values[6], model_id
+        validation.push_str(&format!(
+            "let dissolve = {};\nif !dissolve.is_finite() || !(0.0..=1.0).contains(&dissolve) {{ return Err({:?}.into()); }}\n",
+            values[7], format!("invalid {base} dissolve")
         ));
-        writes.push_str("offset += 32;\n");
+        writes.push_str(&format!(
+            "write(\"objects\", {}, &[{}, {}, {}, {}, {}, {}, if {} {{ 1.0 }} else {{ 0.0 }}, {}_f64, {}, 0.0, 0.0, 0.0])?;\n",
+            "offset", values[0], values[1], values[2], values[3], values[4], values[5], values[6], model_id, values[7]
+        ));
+        writes.push_str("offset += 48;\n");
     }
     validation.push_str("if instance_count > 1024 { return Err(\"3D scene supports at most 1024 instances\".into()); }\nif part_count > 8192 { return Err(\"3D scene supports at most 8192 model blocks\".into()); }\n");
     let bindings = format!(
@@ -595,12 +830,12 @@ impl host::Snapshot for State {{
     }}
     fn upload<E>(&self, mut upload: impl FnMut(&str, u64, &[u8]) -> Result<(), E>) -> Result<(), host::SnapshotError<E>> {{
         self.validate().map_err(host::SnapshotError::Invalid)?;
-        let mut write = |name, offset, values: &[f64; 8]| {{
-            let mut bytes = [0u8; 32];
+        let mut write = |name, offset, values: &[f64]| {{
+            let mut bytes = [0u8; 48];
             for (slot, value) in bytes.chunks_exact_mut(4).zip(values) {{
                 slot.copy_from_slice(&(*value as f32).to_ne_bytes());
             }}
-            upload(name, offset, &bytes).map_err(host::SnapshotError::Upload)
+            upload(name, offset, &bytes[..values.len() * 4]).map_err(host::SnapshotError::Upload)
         }};
         {writes}
         Ok(())
@@ -626,6 +861,11 @@ impl host::Snapshot for State {{
     } else {
         ""
     };
+    let terrain_buffer = if voxel_world.is_some() {
+        "@Buffer/terrain_data\ncount = 2\nfields:\n    data = vec4u\n"
+    } else {
+        ""
+    };
     let lighting = if lights.is_some() {
         r#"
         let world_hit = eye.xyz + vec3f(rx, ry, sin(p) + cos(p) * v) * closest;
@@ -647,6 +887,27 @@ impl host::Snapshot for State {{
     } else {
         ""
     };
+    let terrain_fragment = if voxel_world.is_some() {
+        r#"
+        let terrain_hit = terrain_trace(eye.xyz, vec3f(rx, ry, sin(p) + cos(p) * v));
+        if terrain_hit.y > 0.0 && terrain_hit.x < closest {
+            let block = u32(terrain_hit.y);
+            if block <= terrain_data[1].data.x {
+                let material_base = 2u + terrain_data[0].data.w * 9u;
+                let texture_id = terrain_data[material_base + block - 1u].data.x;
+                let hit_point = eye.xyz + vec3f(rx, ry, sin(p) + cos(p) * v) * terrain_hit.x;
+                let face = u32(terrain_hit.z);
+                let uv = select(select(hit_point.xy, hit_point.xz, face == 1u), hit_point.yz, face == 0u);
+                let shade = select(select(0.65, 0.8, face == 0u), 1.0, face == 2u);
+                result_srgb = floor(terrain_texture(texture_id, uv) * (255.0 * shade)) / 255.0;
+                closest = terrain_hit.x;
+                written = true;
+            }
+        }
+"#
+    } else {
+        ""
+    };
     let shader = format!(
         r#"
 @App
@@ -664,9 +925,13 @@ count = {instance_count}
 fields:
     position = vec4f
     settings = vec4f
+    effects = vec4f
 {light_buffer}
+{terrain_buffer}
 @Shader/Models
 code:
+{voxel_textures}
+{voxel_trace}
     struct Output {{
         @builtin(position) position: vec4f,
         @location(0) @interpolate(flat) object_index: u32,
@@ -717,6 +982,13 @@ code:
     @fragment
     fn fs_main(input: Output) -> Fragment {{
         let obj = objects[input.object_index];
+        if obj.effects.x >= 1.0 {{ discard; }}
+        if obj.effects.x > 0.0 {{
+            let pixel = vec2u(input.position.xy) / 2u;
+            let hash = pixel.x * 73856093u ^ pixel.y * 19349663u;
+            let noise = f32((hash ^ (hash >> 13u)) * 1274126177u) / 4294967296.0;
+            if noise < obj.effects.x {{ discard; }}
+        }}
         let eye = camera[0].position;
         let yaw = radians(obj.position.w);
         let tilt = radians(obj.settings.x);
@@ -815,6 +1087,7 @@ code:
                 result_srgb = floor(color * 255.0 * shade) / 255.0;
             }}
         }}
+{terrain_fragment}
         if !written {{ discard; }}
 {lighting}
         let result_color = select(pow((result_srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), result_srgb / 12.92, result_srgb <= vec3f(0.04045));
@@ -831,6 +1104,14 @@ vertices = {vertices}
 run:
     draw Models
 "#,
+        terrain_buffer = terrain_buffer,
+        voxel_textures = voxel_textures,
+        voxel_trace = if voxel_world.is_some() {
+            voxel_trace_shader()
+        } else {
+            ""
+        },
+        terrain_fragment = terrain_fragment,
         instance_count = slot_count.max(1),
         vertices = slot_count.max(1) * 36,
         base_width = size[0],
@@ -850,6 +1131,8 @@ run:
             .collect(),
         model_ids,
         lights,
+        voxel_world,
+        texture_ids,
     };
     Ok(Scene3d {
         shader,

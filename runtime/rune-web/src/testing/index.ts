@@ -1,9 +1,9 @@
-import { initContext } from '../context';
+import { ctx, initContext } from '../context';
 import { StateHistory } from '../history';
 import { createLogicApp } from '../logic';
 import { PartitionManager, partitionManager } from '../partitions';
 import { makeReactive } from '../scope';
-import { installHost, mock } from './host';
+import { guardGuppieSounds, installHost, mock } from './host';
 import type { RuneApp, RuneWebConfig } from '../types';
 import { guardGuppieCollections, guardGuppieFixedArrays } from '../guppie_collection';
 
@@ -54,10 +54,27 @@ export function takeAudio(): string {
   return JSON.stringify(mock.audio.splice(0));
 }
 
-export function guppieCollections(names: string[], genericNames: string[] = [], sharedNames: string[] = []): void {
-  guardGuppieCollections(app.state.__raw as Record<string, unknown>, names, genericNames, sharedNames);
+export function guppieCollections(names: string[], genericNames: string[] = [], sharedNames: string[] = [], implicitNames: string[] = []): void {
+  guardGuppieCollections(app.state.__raw as Record<string, unknown>, names, genericNames, sharedNames, implicitNames);
 }
 
 export function guppieFixedArrays(names: string[]): void {
+  ctx().guppieCheckedLiteralArrays = true;
+  ctx().guppieLocalArrays = new WeakSet();
   guardGuppieFixedArrays(app.state.__raw as Record<string, unknown>, names);
+}
+
+export function guppieSoundAssets(names: string[]): void {
+  guardGuppieSounds(names);
+}
+
+export function guppieModelReferenceArrays(names: Record<string, Record<string, string[]>>): void {
+  ctx().guppieModelReferenceArrays = names;
+  ctx().guppieModelArrayFields = new WeakMap();
+  ctx().guppieModelReferences = new WeakMap();
+}
+
+export function guppieImplicitNumbers(names: string[], numericState: string[] = []): void {
+  ctx().guppieImplicitNumbers = new Set(names);
+  ctx().guppieNumericState = new Set(numericState);
 }

@@ -110,15 +110,15 @@
       "category": "declarations",
       "name": "Guppie native games",
       "signature": "@App type = guppie; @Game/name; @Scene/name; @Controls/name; @Logic/name; 2D: @Camera/name, @Render/name, @UI/name; 3D: camera = state path, things = [state paths]",
-      "summary": "Build an experimental native game with typed scalar state and locals, shared objects across compatible top-level generic collections or across dynamic 3D model collections, action-local model records and collections with optional renderer fields, local model-array aliases and direct access to restricted model arrays in nullable records, consistently present shared model references, flat local records and non-escaping object collections with optional scalar fields (including fields added later) and literal replacement, restricted record and dynamic-element aliases and action arguments, scalar match and literal-list loops, nullable scalar/record state, dynamic-length range loops, and checked record/array updates, or preview a 2D game with WebGPU in a browser.",
-      "runtime": "Experimental native wgpu/winit host and 2D browser WebGPU host; native builds require Cargo and a platform SDK/linker.",
+      "summary": "Build an experimental native game with typed scalar state and locals, shared flat scalar state records, shared objects across compatible top-level generic collections or across dynamic 3D model collections, action-local model records with inferred custom scalar fields and model collections with optional renderer fields, local model-array aliases and direct access to restricted model arrays in nullable records, optional shared model references and optional custom scalars in captured local model arrays, flat local records and non-escaping object collections with optional scalar fields (including fields added later) and literal replacement, restricted record and dynamic-element aliases and action arguments, scalar match and literal-list loops, nullable scalar/record state, dynamic-length range loops, and checked record/array updates, or preview a 2D game with WebGPU in a browser. Unshared top-level records can omit initially declared scalar fields, gain optional scalar fields, or gain optional records with omitted scalar fields and restricted string arrays in whole-record replacements, subject to the Guppie guide's restrictions. Nullable records can infer restricted variable-length string or flat scalar-record arrays from conditional literals or read-only conditional locals; only whole-array replacement and length reads are supported. Fixed arrays within nullable records support .length and len(path), with distinct null behavior. Conditional structured fields can infer matching fixed shapes. Initially empty local string arrays support push, length, join and slice(...).join(...); read-only local string arrays and fixed-shape flat-record arrays can be initialized with conditional array literals. Homogeneous scalar state objects support computed string keys and dotted access. SideLevel host-record numeric fields can be passed through scalar actions, but arithmetic on those nullable parameters is unsupported. Assigning an inferred number or a SideLevel host-record numeric field to fixed numeric state faults if the source is absent or null.",
+      "runtime": "Experimental native wgpu/winit host and 2D browser WebGPU host; native builds require Cargo and a platform SDK/linker. Action-local model arrays can collect scene objects by index or iteration, preserving identity across scene-array rebinding. An added optional record on an unshared top-level record can capture a compatible scene-linked local model array by reference; see the Guppie guide for restrictions. sound.play accepts a string expression selecting a declared sound; unknown computed names fault the action, while unknown literals fail compilation. Nullable records can infer variable-length string and flat-record arrays from compatible literal replacements across actions and branches. Exclusively owned local records may move into compatible nullable state records without copying, subject to the Guppie guide's scope and alias restrictions. Local records can contain restricted literal string and flat-record arrays, with whole-literal replacement and length reads. Added scalar fields of unshared records can be inferred from supported scoped locals and numeric loop indices. Declared unshared model-shaped records can infer missing renderer fields from direct assignments, preserving absence until supplied. An unshared top-level record may gain an optional empty-only array field, with length reads and empty literal replacement. Added record fields can capture the same implicit record by reference across replacements, including its supported shared array. An added optional record may also capture one implicit generic record array by reference in a field, with length-only access. Initially empty arrays in unshared records can infer variable-length flat records with omitted fields from literals or capture one implicit generic array by reference. Local string arrays support checked numeric indexing; see the Guppie guide for restrictions.",
       "sources": ["src/cli/guppie.rs", "src/apps/guppie/native_logic.rs", "src/apps/guppie/native_3d.rs", "runtime/guppie/window.rs", "runtime/guppie/web.js", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/pong/pong.rune", "examples/games/guppie/model_gallery/gallery.rune", "examples/games/guppie/crystal_run/game.rune"],
       "returns": "A standalone native executable with compiled game logic, shader and font.",
-      "errors": "Unsupported declarations, unbound inputs, invalid shaders, missing toolchains, GPU errors and unsupported UI text fail explicitly. Null-initialized records require inferable fixed shapes; nullable fields inside nullable records and host objects remain unsupported. Mutating a null record faults the native host. WebGPU errors permit manual switching only when an application-authored Canvas 2D fallback is included.",
+      "errors": "Unsupported declarations, unbound inputs, invalid shaders, missing toolchains, GPU errors and unsupported UI text fail explicitly. Numeric implicit state assigned across actions can be self-updated, but explicit null and compound assignment are unsupported; absent numeric reads produce NaN in arithmetic, and non-finite values do not have full native/preview snapshot parity. Null-initialized fixed records require inferable shapes; nullable fields inside nullable fixed records remain unsupported. Shared SideLevel host records support flat scalar fields but not scene bindings. Mutating a null record or writing a non-finite host-record field faults the native host. Restricted implicit flat scalar records, implicit record arrays, implicit model state records and scene-linked implicit model arrays support cross-action use, subject to the Guppie guide's shape and assignment restrictions; implicit record arrays can be initialized or replaced with compatible object literals and persist when used only in their creating action. Scalar fields omitted in some records are optional, but cannot be assigned null or nullable values. Their fields may contain literal string or finite numeric arrays with length-only access; numeric arrays have a capacity of 1024. Collection field inference follows supported loop indices, element aliases and scalar locals. Implicit records and initially null top-level records can retain an implicit array by reference across rebinding, with length-only access through the record; other implicit structured state remains unsupported. Scene-bound dynamic model objects and shared local model records support inferred custom scalar fields, but native reads or compound updates of missing fields fault; nullable custom fields remain unsupported. New model and generic collection objects may copy matching nullable scalars into non-null fields, but native construction faults on null or missing values rather than allowing a later repair. Dynamic collections support assignment from their own slice with up to two numeric bounds; implicit arrays, nullable local model-array aliases and direct record-array replacement are excluded. Calls can pass read-only SideLevel spawn records alongside scalar and read-only fixed two-string array arguments, subject to the documented restrictions. WebGPU errors permit manual switching only when an application-authored Canvas 2D fallback is included.",
       "example": "vectrune build examples/games/guppie/pong/pong.rune -o pong",
       "parameters": [],
       "aliases": [],
-      "notes": ["vectrune SOURCE previews 2D and 3D Guppie in process without Cargo, including bounded dynamic model collections. The default guppie-preview feature and a GPU are required.", "A 2D @Render can declare web_fallback for an application-authored @Canvas2D file and alternate_render as a named map of ASCII Animator, Pixel, Pixel 3D, or guppie-render GPU files. Browser output exposes them only with --show-web-fallback and --show-alternate-renders respectively. Switching preserves game state; alternate @Render profiles can override keyboard and gamepad bindings by string-valued game state.", "vectrune guppie build is the explicit build equivalent. Both build commands default to the host target and source path without extension and never overwrite existing output.", "Native Guppie supports keyboard input; browser Guppie also supports boolean gamepad and touch bindings from @Controls. Native ignores those browser-only mappings. Mouse and analog Guppie inputs are not supported. @UI panels and selection cards are state-bound colored rectangles drawn behind text; game logic owns selection. In 2D, shaders implement camera coordinates.", "Declared sounds and music use native PCM. Looping music continues until stopped or paused; resume continues playback. Guppie music.play accepts a declared track name only. Pong's 16-bar theme uses three custom voices.", "The native 3D profile binds a Pixel-style camera and fixed or bounded dynamic model arrays through @Scene camera and things. Opaque blocks, spheres, cylinders and ramps use perspective, GPU depth and Pixel 3D surface order; unsupported assets, properties and sections fail explicitly. GPU precision is 32-bit.", "Fixed state arrays and dynamic collections support .length and len(array). Top-level fixed arrays support checked computed indices and bounded for iteration; scalar values, range values, and loop indices are mutable local copies. Empty arrays can hold flat scalar-field objects inferred from a push; scene-bound arrays instead hold model instances. Both support indexed field updates, push, delete, remove_at, and clear. Dynamic collection loops can nest up to eight levels, and may resize collections other than those currently being iterated. Scalar-only action calls can be inlined with multiple arguments; calls that may resize the iterated collection remain rejected. Only model arrays support the restricted visible filter. GPU array bindings map flat numeric fields and dynamic lengths to fixed-capacity buffers, zero unused field slots, and reject over-capacity snapshots. Individual dynamic elements cannot be UI bound; scalar dynamic arrays remain unsupported. Each collection holds up to 1024 elements. Scenes support up to 1024 live instances and 8192 live model parts.", "Interactive gameplay and platforms beyond Apple Metal need further validation."],
+      "notes": ["vectrune SOURCE previews 2D and 3D Guppie in process without Cargo, including bounded dynamic model collections. The default guppie-preview feature and a GPU are required.", "A 2D @Render can declare web_fallback for an application-authored @Canvas2D file and alternate_render as a named map of ASCII Animator, Pixel, Pixel 3D, or guppie-render GPU files. Browser output exposes them only with --show-web-fallback and --show-alternate-renders respectively. Switching preserves game state; alternate @Render profiles can override keyboard and gamepad bindings by string-valued game state.", "vectrune guppie build is the explicit build equivalent. Both build commands default to the host target and source path without extension and never overwrite existing output.", "Native Guppie supports keyboard input, including ShiftLeft and ShiftRight; when aim_up or duck is keyboard-bound, the corresponding up or down fallback may remain unbound. Browser Guppie also supports boolean gamepad and touch bindings from @Controls, which native ignores. Mouse and analog Guppie inputs are not supported. @UI panels and selection cards are state-bound colored rectangles drawn behind text; game logic owns selection. In 2D, shaders implement camera coordinates.", "Declared sounds and music use native PCM. Looping music continues until stopped or paused; resume continues playback. Guppie music.play accepts optional start beat and crossfade duration, and music.tempo changes the running tempo. Pong's 16-bar theme uses three custom voices.", "The native 3D profile binds a Pixel-style camera and fixed or bounded dynamic model arrays through @Scene camera and things. Opaque blocks, spheres, cylinders and ramps use perspective, GPU depth and Pixel 3D surface order; unsupported assets, properties and sections fail explicitly. GPU precision is 32-bit.", "Fixed state arrays and dynamic collections support .length and len(array). Top-level fixed arrays support checked computed indices and bounded for iteration; scalar values, range values, and loop indices are mutable local copies. Empty arrays can hold flat scalar-field objects inferred from a push; scene-bound arrays instead hold model instances. Both support indexed field updates, push, delete, remove_at, and clear. Dynamic collection loops can nest up to eight levels and may resize collections other than those currently being iterated. Native model loops snapshot shared model references when a nested action resizes the active model collection; resizing an active generic collection remains rejected. Scalar-only action calls can be inlined with multiple arguments. Only model arrays support the restricted visible filter. GPU array bindings map flat numeric fields and dynamic lengths to fixed-capacity buffers, zero unused field slots, and reject over-capacity snapshots. Individual dynamic elements cannot be UI bound; scalar dynamic arrays remain unsupported. Each collection holds up to 1024 elements. Scenes support up to 1024 live instances and 8192 live model parts.", "Implicit numeric state can copy another numeric state value, including an inferred number; the copy does not track later source changes and remains absent before assignment.", "Nonempty string-array literals support direct numeric indexing; invalid indices fault in native and Guppie preview. Empty, numeric, and mixed-type indexed literals are unsupported.", "Interactive gameplay and platforms beyond Apple Metal need further validation.", "Native command_with_args dispatch validates up to six uniquely inferred scalar parameters or one flat record parameter with up to six optional boolean, number, or string fields. Missing and null record fields are accepted as absent; unknown fields, wrong types, and non-finite numbers are rejected. These actions are not keyboard or browser commands."],
       "fields": []
     },
     {
@@ -1950,18 +1950,13 @@
       "name": "datasource",
       "signature": "[result =] datasource <action> <Schema> <operation arguments...>",
       "summary": "Dispatch a schema-based database operation through a configured native MySQL or PostgreSQL source.",
-      "sources": [
-        "src/builtins/builtin/data_source.rs"
-      ],
+      "sources": ["src/builtins/builtin/data_source.rs"],
       "returns": "Operation-dependent result or side effect. Supported actions: create_table, fetch_all, fetch, insert, update, delete.",
       "errors": "Unknown source, missing connection/type, invalid SQL identifier or record ID, unsupported connection type, and database/query failures.",
       "example": "datasource create_table User in Users\ndatasource fetch_all User from Users into data",
       "parameters": [],
       "aliases": [],
-      "notes": [
-        "Requires a native build and a reachable configured database. This entrypoint is a schema-operation dispatcher, not an arbitrary SQL query builtin.",
-        "Table and column identifiers must use ASCII letters, digits, or underscores and start with a letter or underscore; table names may be dot-qualified. Record IDs in path.params.id or body.id must be strings containing signed 32-bit integers. Integer values outside the signed 64-bit range are rejected. Values are bound as SQL parameters."
-      ],
+      "notes": ["Requires a native build and a reachable configured database. This entrypoint is a schema-operation dispatcher, not an arbitrary SQL query builtin.", "Table and column identifiers must use ASCII letters, digits, or underscores and start with a letter or underscore; table names may be dot-qualified. Record IDs in path.params.id or body.id must be strings containing signed 32-bit integers. Integer values outside the signed 64-bit range are rejected. Values are bound as SQL parameters."],
       "fields": []
     },
     {
@@ -4785,17 +4780,13 @@
       "name": "distance",
       "signature": "distance(a, b) | distance(ax, ay, bx, by)",
       "summary": "Compute Euclidean distance between points.",
-      "sources": [
-        "runtime/rune-web/src/expression.ts"
-      ],
+      "sources": ["runtime/rune-web/src/expression.ts", "src/apps/guppie/native_logic/expression.rs", "tests/guppie_interpreter.rs"],
       "returns": "Number.",
       "errors": "",
       "example": "range = distance(player, enemy)",
       "parameters": [],
       "aliases": [],
-      "notes": [
-        "Rune-Web expression helper. Availability is not implied for native REST run blocks."
-      ],
+      "notes": ["Computes 2D distance from x and y; z is ignored. Guppie supports numeric coordinates and restricted record paths with numeric x and y. An absent implicit model state point returns zero; indexed points cannot be combined with implicit model state. See the Guppie guide for restrictions. Availability is not implied for native REST run blocks."],
       "fields": []
     },
     {
@@ -5170,20 +5161,13 @@
       "name": "music.play",
       "signature": "music.play([name[, start_beat[, fade_seconds]]])",
       "summary": "Start a declared or composed music track.",
-      "sources": [
-        "runtime/rune-web/src/statement.ts"
-      ],
+      "sources": ["runtime/rune-web/src/statement.ts"],
       "returns": "Audio playback side effect.",
       "errors": "",
       "example": "music.play(\"theme\", 4, 0.45)",
       "parameters": [],
-      "aliases": [
-        "play_music"
-      ],
-      "notes": [
-        "The optional fade duration is in seconds, up to five seconds. The next track fades in while already scheduled notes and effects from the current track fade out.",
-        "Rune-Web host/runtime API. Browser permission, user-gesture, storage, or audio capabilities may constrain the operation."
-      ],
+      "aliases": ["play_music"],
+      "notes": ["The optional fade duration is in seconds, up to five seconds. The next track fades in while already scheduled notes and effects from the current track fade out.", "Guppie supports declared track names and optional numeric start beat and fade expressions in native and browser hosts.", "Rune-Web host/runtime API. Browser permission, user-gesture, storage, or audio capabilities may constrain the operation."],
       "fields": []
     },
     {
@@ -5243,15 +5227,13 @@
       "name": "music.tempo",
       "signature": "music.tempo = bpm",
       "summary": "Set current music tempo.",
-      "sources": [
-        "runtime/rune-web/src/statement.ts"
-      ],
+      "sources": ["runtime/rune-web/src/statement.ts"],
       "returns": "Queues a tempo change on a whole beat beyond the Web Audio scheduling window.",
       "errors": "",
       "example": "music.tempo = 140",
       "parameters": [],
       "aliases": [],
-      "notes": [],
+      "notes": ["Guppie supports numeric tempo assignments in native and browser hosts; values outside the exclusive range 20–400 BPM and non-finite values are ignored."],
       "fields": []
     },
     {
@@ -6145,9 +6127,7 @@
       "name": "model instance",
       "signature": "model instance/<name>",
       "summary": "Place a compiled model through a scene thing record.",
-      "sources": [
-        "runtime/rune-web/src/pixel3d/model.ts"
-      ],
+      "sources": ["runtime/rune-web/src/pixel3d/model.ts"],
       "returns": "",
       "errors": "",
       "example": "",
@@ -6189,7 +6169,7 @@
           "name": "dissolve",
           "type": "number",
           "default": "0",
-          "description": "Deterministic fragment discard from 0 to 1; discarded pixels do not write depth."
+          "description": "Deterministic fragment discard from 0 to 1; discarded pixels do not write depth. Native Guppie 3D model instances also support this field."
         },
         {
           "name": "animation",
@@ -6330,22 +6310,13 @@
       "name": "@SideMap",
       "signature": "@SideMap/<name>",
       "summary": "Build side-view voxel terrain and scenery from a row-based map with side_level.",
-      "sources": [
-        "runtime/rune-web/src/pixel3d/sidemap.ts",
-        "runtime/guppie/sidemap.rs",
-        "src/apps/guppie/native_logic.rs",
-        "examples/games/pixel-3d/neon_circuit/levels/01_volt.rune",
-        "examples/guppie/sidemap-probe.rune",
-        "tests/guppie_interpreter.rs"
-      ],
+      "sources": ["runtime/rune-web/src/pixel3d/sidemap.ts", "runtime/guppie/sidemap.rs", "src/apps/guppie/native_logic.rs", "examples/games/pixel-3d/neon_circuit/levels/01_volt.rune", "examples/guppie/sidemap-probe.rune", "tests/guppie_interpreter.rs"],
       "returns": "",
       "errors": "",
       "example": "legend = {\"#\": {\"voxel\": 1, \"depth\": [5, 4], \"center_voxel\": 2}}",
       "parameters": [],
       "aliases": [],
-      "notes": [
-        "Experimental native and interpreted Guppie supports side_level with named @SideMap declarations, dimensions, spawn coordinates, world, and generic barriers, hazards, ladders, and boss_doors collections. Lengths and literal-index scalar fields are supported on the local result. Model-backed scenery, checkpoints, and pickups can transfer to scene-bound model collections; entity records, the boss result, and voxel terrain rendering are not yet supported."
-      ],
+      "notes": ["Experimental native and interpreted Guppie supports side_level with named @SideMap declarations, dimensions, spawn coordinates, world, and generic barriers, hazards, ladders, and boss_doors collections. Lengths and literal-index scalar fields are supported on the local result. Scenery, entities, checkpoints, and pickups can transfer to scene-bound model collections. A restricted conditional loop can filter local scenery into a declared model collection; see the voxel guide for exclusive-access and loop-body restrictions. The optional boss's scalar fields can be read and updated through local aliases or stored in initially null or flat-object state fields that share identity. Nullable numeric reads support arithmetic; non-finite host-record writes fault natively. Host records cannot bind to scenes, and voxel terrain rendering is unsupported."],
       "fields": [
         {
           "name": "legend.center_voxel",
@@ -6440,19 +6411,13 @@
       "name": "@Controls",
       "signature": "@Controls/<name>",
       "summary": "Declare portable keyboard, pointer, touch, and gamepad controls.",
-      "sources": [
-        "src/apps/game_controls.rs",
-        "runtime/rune-web/src/input/browser.ts",
-        "runtime/rune-web/src/pixel3d/index.ts"
-      ],
+      "sources": ["src/apps/game_controls.rs", "runtime/rune-web/src/input/browser.ts", "runtime/rune-web/src/pixel3d/index.ts"],
       "returns": "",
       "errors": "",
       "example": "@Controls/game\nkeys:\n    Space -> fire\ncommands:\n    KeyP -> host.pause",
       "parameters": [],
       "aliases": [],
-      "notes": [
-        "In mapped browser Pixel 3D games with mouse look enabled, click the canvas to capture the pointer. If browser capture is unavailable or denied, movement over the focused canvas still feeds the mapped MoveX and MoveY inputs."
-      ],
+      "notes": ["In mapped browser Pixel 3D games with mouse look enabled, click the canvas to capture the pointer. If browser capture is unavailable or denied, movement over the focused canvas still feeds the mapped MoveX and MoveY inputs.", "Native Guppie projects keyboard inputs and parameterless game actions while retaining the complete controls profile for browser use and future native device adapters. Mouse, gamepad, touch, and host-command mappings are not dispatched by the current native runtime; inputs without keyboard mappings remain inactive instead of requiring fabricated keys. A mapped Escape is sent to the game, while an unmapped Escape quits."],
       "fields": [
         {
           "name": "extends",
@@ -7112,13 +7077,8 @@
       "signature": "voxel_world(width, height, depth, materials[, options])",
       "summary": "Create a sparse chunked voxel world.",
       "returns": "Mutable voxel world state object.",
-      "sources": [
-        "runtime/rune-web/src/pixel3d/voxel.ts",
-        "src/apps/guppie/native_logic.rs"
-      ],
-      "notes": [
-        "Guppie supports the four-argument form with an inline material array and nullable world state; world options, SideMap loading and terrain rendering are not yet supported."
-      ]
+      "sources": ["runtime/rune-web/src/pixel3d/voxel.ts", "src/apps/guppie/native_logic.rs"],
+      "notes": ["Guppie supports the four-argument form with nullable world state and an inline material array or a read-only, nonempty local string-array literal. Local arrays cannot be mutated, rebound, indexed, aliased, or passed to actions. World options and terrain rendering are not yet supported."]
     },
     {
       "id": "voxel-generate",

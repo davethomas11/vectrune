@@ -1,6 +1,6 @@
 //! Presentation-independent adapter between compiled game logic and a GPU host.
 
-use super::lifecycle::{Game, Lifecycle};
+use super::lifecycle::{ActionArgument, Game, Lifecycle};
 use std::{collections::BTreeMap, time::Duration};
 
 #[derive(Debug)]
@@ -61,6 +61,10 @@ pub struct Host<G> {
 }
 
 impl<G: Game + Snapshot> Host<G> {
+    pub fn has_key_binding(&self, code: &str) -> bool {
+        self.lifecycle.has_binding(code)
+    }
+
     pub fn render_requirements(&self) -> (Vec<(&'static str, u32)>, Vec<(&'static str, u32, u32)>) {
         (self.game.storage_requirements(), self.game.draw_counts())
     }
@@ -103,6 +107,22 @@ impl<G: Game + Snapshot> Host<G> {
 
     pub fn drain_audio_events(&mut self) -> Vec<String> {
         self.game.drain_audio_events()
+    }
+
+    /// Run a generated parameterized action and fault the lifecycle on failure.
+    pub fn command_with_args(
+        &mut self,
+        name: &str,
+        args: &[ActionArgument],
+    ) -> Result<(), super::lifecycle::Error<G::Error>>
+    where
+        G::Error: From<String>,
+    {
+        if self.faulted {
+            return Err(super::lifecycle::Error::Faulted);
+        }
+        self.lifecycle
+            .command_with_args(name, args, &mut self.game)
     }
 
     /// Upload the current snapshot before rendering. The first call initializes

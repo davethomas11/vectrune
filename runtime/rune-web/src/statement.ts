@@ -25,6 +25,7 @@ import { NO_ACTION, STOP } from './builtins/command';
 import { drawPixel3DView, type Pixel3DScene } from './pixel3d_view';
 import { entityMoved, entitiesChanged } from './pixel3d/entities';
 import { callableName, moduleState } from './modular';
+import { checkGuppieModelReference, GuppieCollectionError, trackGuppieModelArray, trackGuppieModelItem } from './guppie_collection';
 
 const previews = new WeakMap<RuneApp, AudioPreview>();
 
@@ -134,6 +135,10 @@ export function assignPath(
   const segments = splitPathSegments(pathExpr);
   if (!segments.length) return;
   const baseKey = segments[0];
+  if (value == null && ctx().guppieNumericState?.has(pathExpr)
+      && !Object.prototype.hasOwnProperty.call(locals, baseKey)) {
+    throw new Error(`cannot assign missing value to ${pathExpr}`);
+  }
   if (!ctx().logicState && moduleState(baseKey)) throw new Error(`Module state is read-only outside its actions: ${baseKey}`);
 
   let current: unknown;
@@ -192,6 +197,7 @@ export function assignPath(
       current = (current as Record<string, unknown>)[key as string];
     } else {
       const key = segment;
+      checkGuppieModelReference(current, key);
       if ((current as Record<string, unknown>)[key] === undefined) {
         (current as Record<string, unknown>)[key] = {};
       }
@@ -438,7 +444,7 @@ export function executeStatement(
       resumeMusic();
       return true;
     }
-    if (trimmed.startsWith('music.tempo =') || trimmed.startsWith('music.tempo=')) {
+    if (/^music\.tempo\s*=/.test(trimmed)) {
       const expr = trimmed.slice(trimmed.indexOf('=') + 1).trim();
       const val = Number(evaluateExpression(expr, buildScope(locals, trimmed)));
       if (!isNaN(val)) setMusicTempo(val);
@@ -1194,6 +1200,11 @@ function syncMusicState(state: any): void {
     return true;
   }
 
+  if (/^music\.tempo\s*=/.test(trimmed)) {
+    handleBuiltin(trimmed, locals);
+    return true;
+  }
+
   // Assignment handling – placed before builtin processing so RHS can be a builtin expression
   // Exclude push syntax which is handled separately
   if (trimmed.includes('=') && !trimmed.match(/^.+?\.push\(/)) {
@@ -1235,8 +1246,17 @@ function syncMusicState(state: any): void {
         return true;
       }
       const value = builtinVal !== undefined ? builtinVal : evaluateExpression(right, buildScope(locals, trimmed));
-      if (left !== rawLeft) locals[left] = value;
-      else assignPath(left, value, locals);
+      if (left !== rawLeft) {
+        if (Array.isArray(value)) ctx().guppieLocalArrays?.add(value);
+        trackGuppieModelArray(left, value);
+        locals[left] = value;
+      } else {
+        if (Object.prototype.hasOwnProperty.call(locals, left) && Array.isArray(value)) {
+          ctx().guppieLocalArrays?.add(value);
+          trackGuppieModelArray(left, value);
+        }
+        assignPath(left, value, locals);
+      }
       return true;
     }
   }
@@ -1258,6 +1278,12 @@ function syncMusicState(state: any): void {
     const collection = evaluateExpression(path, buildScope(locals, trimmed));
     if (Array.isArray(collection)) {
       const val = evaluateExpression(arg, buildScope(locals, trimmed));
+      if (ctx().guppieLocalArrays?.has(collection)
+          && val !== null && typeof val === 'object' && !Array.isArray(val)
+          && collection.length >= 1024) {
+        throw new GuppieCollectionError(`${path} exceeds capacity 1024`);
+      }
+      trackGuppieModelItem(collection, val);
       collection.push(val);
       assignPath(path, collection, locals);
     }
@@ -1317,6 +1343,10 @@ export interface ReturnBox {
   value: unknown;
 }
 
+interface LoopControl {
+  continued: boolean;
+}
+
 export function executeHelperSteps(
   steps: ActionStep[],
   locals: Record<string, unknown>,
@@ -1331,11 +1361,17 @@ export function executeSteps(
   locals: Record<string, unknown>,
   nested = false,
   returnBox?: ReturnBox,
+  loopControl?: LoopControl,
 ): boolean {
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     if (Object.prototype.hasOwnProperty.call(step, 'Statement')) {
       const stmt = String(step.Statement || '').trim();
+      if (stmt === 'continue') {
+        if (!loopControl) throw new Error('continue requires a loop');
+        loopControl.continued = true;
+        return false;
+      }
       if (returnBox && (stmt === 'return' || stmt.startsWith('return '))) {
         returnBox.returned = true;
         returnBox.value = stmt === 'return'
@@ -1380,18 +1416,18 @@ export function executeSteps(
           ),
         )
       ) {
-        if (!executeSteps(conditional.steps || [], locals, true, returnBox)) return false;
+        if (!executeSteps(conditional.steps || [], locals, true, returnBox, loopControl)) return false;
       } else {
         let branchTaken = false;
         for (const branch of conditional.else_branches || []) {
           if (Boolean(evaluateExpression(branch.condition, buildScope(locals, branch.condition)))) {
             branchTaken = true;
-            if (!executeSteps(branch.steps || [], locals, true, returnBox)) return false;
+            if (!executeSteps(branch.steps || [], locals, true, returnBox, loopControl)) return false;
             break;
           }
         }
         if (!branchTaken && conditional.else_steps && conditional.else_steps.length > 0) {
-          if (!executeSteps(conditional.else_steps, locals, true, returnBox)) return false;
+          if (!executeSteps(conditional.else_steps, locals, true, returnBox, loopControl)) return false;
         }
       }
     }
@@ -1428,7 +1464,7 @@ export function executeSteps(
           }
         }
         if (matched) {
-          if (!executeSteps(c.steps || [], locals, true, returnBox)) return false;
+          if (!executeSteps(c.steps || [], locals, true, returnBox, loopControl)) return false;
           break;
         }
       }
@@ -1451,7 +1487,8 @@ export function executeSteps(
           if (loop.index_name) {
             childLocals[loop.index_name] = i;
           }
-          const cont = executeSteps(loop.steps || [], childLocals, true, returnBox);
+          const loopControl: LoopControl = { continued: false };
+          const cont = executeSteps(loop.steps || [], childLocals, true, returnBox, loopControl);
           for (const key of Object.keys(locals)) {
             if (key !== loop.item_name && key !== loop.index_name) {
               locals[key] = childLocals[key];
@@ -1459,6 +1496,7 @@ export function executeSteps(
           }
           if (!cont) {
             if (returnBox?.returned) return false;
+            if (loopControl.continued) continue;
             break;
           }
         }

@@ -79,10 +79,13 @@ where
             }
             WindowEvent::KeyboardInput { event, .. } if self.focused && !self.occluded => {
                 if let PhysicalKey::Code(code) = event.physical_key {
-                    if code == KeyCode::Escape && event.state == ElementState::Pressed {
+                    let name = format!("{code:?}");
+                    if code == KeyCode::Escape
+                        && event.state == ElementState::Pressed
+                        && !self.game.has_key_binding(&name)
+                    {
                         event_loop.exit();
                     } else {
-                        let name = format!("{code:?}");
                         match event.state {
                             ElementState::Pressed => {
                                 self.game.key_down::<anyhow::Error>(&name, event.repeat)

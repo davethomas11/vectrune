@@ -251,6 +251,14 @@ var __RuneNativeAudio = (() => {
       clearInterval(id) {
         timers.delete(id);
       },
+      setTimeout(callback, ms) {
+        const id = nextTimer++;
+        timers.set(id, { callback, at: host().__runeAudioNow() + Math.max(0, ms) / 1e3, interval: 0 });
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
       requestAnimationFrame(callback) {
         const id = nextTimer++;
         frames.set(id, callback);
@@ -265,7 +273,8 @@ var __RuneNativeAudio = (() => {
     const now = host().__runeAudioNow();
     for (const [id, timer] of Array.from(timers)) {
       if (!timers.has(id) || timer.at > now) continue;
-      timer.at = now + timer.interval;
+      if (timer.interval === 0) timers.delete(id);
+      else timer.at = now + timer.interval;
       timer.callback();
     }
     const current = frames;

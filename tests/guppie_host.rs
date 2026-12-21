@@ -144,3 +144,76 @@ fn invalid_snapshots_are_reported_before_upload_and_fault_the_host() {
         Err(host::Error::Faulted)
     ));
 }
+
+#[test]
+fn host_dispatches_argument_bearing_commands_and_faults_on_errors() {
+    struct Parameterized {
+        value: u8,
+    }
+    impl lifecycle::Game for Parameterized {
+        type Error = String;
+        fn initialize(&mut self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+        fn tick(&mut self, _: &BTreeMap<String, bool>) -> Result<(), Self::Error> {
+            Ok(())
+        }
+        fn command(&mut self, name: &str) -> Result<(), Self::Error> {
+            Err(format!("unknown command {name}"))
+        }
+        fn command_with_args(
+            &mut self,
+            name: &str,
+            args: &[lifecycle::ActionArgument],
+        ) -> Result<(), Self::Error> {
+            if name != "select" || args.len() != 1 {
+                return Err("invalid command arguments".into());
+            }
+            self.value = match &args[0] {
+                lifecycle::ActionArgument::Number(value)
+                    if value.is_finite() && (0.0..=u8::MAX as f64).contains(value) =>
+                {
+                    *value as u8
+                }
+                _ => return Err("invalid selection".into()),
+            };
+            Ok(())
+        }
+    }
+    impl host::Snapshot for Parameterized {
+        fn upload<E>(
+            &self,
+            mut write: impl FnMut(&str, u64, &[u8]) -> Result<(), E>,
+        ) -> Result<(), host::SnapshotError<E>> {
+            write("state", 0, &[self.value]).map_err(host::SnapshotError::Upload)
+        }
+    }
+
+    let mut host = host::Host::start(
+        Parameterized { value: 0 },
+        60,
+        BTreeMap::new(),
+        BTreeMap::from([("Escape".to_owned(), "back".to_owned())]),
+    )
+    .unwrap();
+    assert!(host.has_key_binding("Escape"));
+    assert!(!host.has_key_binding("Enter"));
+    host.command_with_args("select", &[lifecycle::ActionArgument::Number(7.0)])
+        .unwrap();
+    host.frame(Duration::ZERO, |_, _, bytes| {
+        assert_eq!(bytes, [7]);
+        Ok::<(), &str>(())
+    })
+    .unwrap();
+    assert!(matches!(
+        host.command_with_args(
+            "select",
+            &[lifecycle::ActionArgument::String("bad".to_owned())]
+        ),
+        Err(lifecycle::Error::Game(error)) if error == "invalid selection"
+    ));
+    assert!(matches!(
+        host.command_with_args("select", &[lifecycle::ActionArgument::Number(1.0)]),
+        Err(lifecycle::Error::Faulted)
+    ));
+}

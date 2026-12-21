@@ -144,8 +144,19 @@ pub struct Interpreter {
     schema: BTreeMap<String, Type>,
     map_types: BTreeMap<String, Type>,
     fixed_arrays: BTreeMap<String, usize>,
+    nested_string_arrays: BTreeSet<String>,
+    nested_record_arrays: BTreeMap<String, BTreeMap<String, Type>>,
+    nested_record_sources: BTreeMap<String, String>,
     nullable_records: BTreeMap<String, BTreeMap<String, Type>>,
+    host_records: BTreeSet<String>,
+    implicit_model_states: BTreeSet<String>,
+    implicit_collections: BTreeSet<String>,
+    implicit_flat_records: BTreeSet<String>,
+    implicit_numbers: BTreeSet<String>,
     record_fields: BTreeMap<String, BTreeSet<String>>,
+    omitted_scalar_fields: BTreeSet<String>,
+    omitted_record_fields: BTreeSet<String>,
+    omitted_empty_arrays: BTreeSet<String>,
     record_model_arrays: BTreeSet<String>,
     inputs: Vec<String>,
     collections: BTreeSet<String>,
@@ -178,20 +189,36 @@ impl Interpreter {
             let generic_names =
                 serde_json::to_string(&metadata.generic_collections.keys().collect::<Vec<_>>())?;
             let shared_names = serde_json::to_string(&metadata.shared_collections)?;
+            let implicit_names = serde_json::to_string(
+                &metadata
+                    .implicit_model_collections
+                    .union(&metadata.implicit_generic_collections)
+                    .cloned()
+                    .collect::<BTreeSet<_>>(),
+            )?;
             context.with(|ctx| {
                 ctx.eval::<(), _>(format!(
-                    "__RuneWeb.guppieCollections({names}, {generic_names}, {shared_names})"
+                    "__RuneWeb.guppieCollections({names}, {generic_names}, {shared_names}, {implicit_names})"
                 ))
                 .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
             })?;
         }
-        if !metadata.checked_arrays.is_empty() {
-            let names = serde_json::to_string(&metadata.checked_arrays)?;
-            context.with(|ctx| {
-                ctx.eval::<(), _>(format!("__RuneWeb.guppieFixedArrays({names})"))
-                    .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
-            })?;
-        }
+        let names = serde_json::to_string(&metadata.checked_arrays)?;
+        let implicit_numbers = serde_json::to_string(&metadata.implicit_numbers)?;
+        let sound_names = serde_json::to_string(&metadata.sound_names)?;
+        let model_reference_arrays = serde_json::to_string(&metadata.model_reference_arrays)?;
+        let numeric_state = serde_json::to_string(
+            &metadata.state.iter()
+                .filter_map(|(path, ty)| (*ty == Type::Number).then_some(path))
+                .collect::<Vec<_>>(),
+        )?;
+        context.with(|ctx| {
+            ctx.eval::<(), _>(format!("__RuneWeb.guppieFixedArrays({names})"))
+                .and_then(|_| ctx.eval::<(), _>(format!("__RuneWeb.guppieSoundAssets({sound_names})")))
+                .and_then(|_| ctx.eval::<(), _>(format!("__RuneWeb.guppieModelReferenceArrays({model_reference_arrays})")))
+                .and_then(|_| ctx.eval::<(), _>(format!("__RuneWeb.guppieImplicitNumbers({implicit_numbers}, {numeric_state})")))
+                .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
+        })?;
         let mut interpreter = Self {
             context,
             _runtime: runtime,
@@ -201,8 +228,23 @@ impl Interpreter {
             schema: metadata.state.clone(),
             map_types: metadata.map_types.clone(),
             fixed_arrays: metadata.fixed_arrays.clone(),
+            nested_string_arrays: metadata.nested_string_arrays.clone(),
+            nested_record_arrays: metadata.nested_record_arrays.clone(),
+            nested_record_sources: metadata.nested_record_sources.clone(),
             nullable_records: metadata.nullable_records.clone(),
+            host_records: metadata.host_records.clone(),
+            implicit_model_states: metadata.implicit_model_states.clone(),
+            implicit_collections: metadata
+                .implicit_model_collections
+                .union(&metadata.implicit_generic_collections)
+                .cloned()
+                .collect(),
+            implicit_flat_records: metadata.implicit_flat_records.clone(),
+            implicit_numbers: metadata.implicit_numbers.clone(),
             record_fields: metadata.record_fields.clone(),
+            omitted_scalar_fields: metadata.omitted_scalar_fields.clone(),
+            omitted_record_fields: metadata.omitted_record_fields.clone(),
+            omitted_empty_arrays: metadata.omitted_empty_arrays.clone(),
             record_model_arrays: metadata.record_model_arrays.clone(),
             inputs: metadata.inputs.iter().cloned().collect(),
             collections: metadata.dynamic_collections.clone(),
@@ -227,10 +269,21 @@ impl Interpreter {
         let state = snapshot
             .get("state")
             .context("interpreter snapshot has no state")?;
+        let omitted_record = |path: &str| -> Result<bool> {
+            if !self.omitted_record_fields.contains(path) {
+                return Ok(false);
+            }
+            let (parent, member) = path.rsplit_once('.').context("invalid optional record path")?;
+            let object = state_value(state, parent)?.as_object()
+                .with_context(|| format!("invalid state record {parent}"))?;
+            Ok(!object.contains_key(member))
+        };
         let absent_parent = |path: &str| -> Result<bool> {
             for root in self.nullable_records.keys() {
                 if (path.starts_with(&format!("{root}.")) || path.starts_with(&format!("{root}[")))
-                    && state_value(state, root)?.is_null()
+                    && (omitted_record(root)?
+                        || self.implicit_flat_records.contains(root) && state.get(root).is_none()
+                        || state_value(state, root)?.is_null())
                 {
                     return Ok(true);
                 }
@@ -238,6 +291,12 @@ impl Interpreter {
             Ok(false)
         };
         for (path, fields) in &self.record_fields {
+            if omitted_record(path)? {
+                continue;
+            }
+            if self.implicit_flat_records.contains(path) && state.get(path).is_none() {
+                continue;
+            }
             if absent_parent(path)? {
                 continue;
             }
@@ -249,14 +308,26 @@ impl Interpreter {
                 .as_object()
                 .with_context(|| format!("invalid state record {path}"))?;
             ensure!(
-                object.len() == fields.len()
-                    && fields.iter().all(|field| object.contains_key(field)),
+                object.keys().all(|field| fields.contains(field))
+                    && fields.iter().all(|field| object.contains_key(field)
+                        || self.omitted_scalar_fields.contains(&format!("{path}.{field}"))
+                        || self.omitted_record_fields.contains(&format!("{path}.{field}"))
+                        || self.omitted_empty_arrays.contains(&format!("{path}.{field}"))),
                 "record {path} requires exactly its initial fields"
             );
         }
         for (path, length) in &self.fixed_arrays {
             if absent_parent(path)? {
                 continue;
+            }
+            if self.omitted_empty_arrays.contains(path) {
+                let (parent, member) = path.rsplit_once('.').context("invalid optional array path")?;
+                if !state_value(state, parent)?.as_object()
+                    .with_context(|| format!("invalid state record {parent}"))?
+                    .contains_key(member)
+                {
+                    continue;
+                }
             }
             let items = state_value(state, path)?
                 .as_array()
@@ -265,6 +336,50 @@ impl Interpreter {
                 items.len() == *length,
                 "fixed state array {path} requires {length} elements"
             );
+        }
+        for path in &self.nested_string_arrays {
+            if absent_parent(path)? {
+                continue;
+            }
+            let items = state_value(state, path)?
+                .as_array()
+                .with_context(|| format!("invalid variable string array {path}"))?;
+            ensure!(items.len() <= 1024, "variable string array {path} exceeds capacity 1024");
+            ensure!(items.iter().all(Value::is_string), "invalid string in variable array {path}");
+        }
+        for (path, fields) in &self.nested_record_arrays {
+            if absent_parent(path)? {
+                continue;
+            }
+            let items = state_value(state, path)?
+                .as_array()
+                .with_context(|| format!("invalid variable record array {path}"))?;
+            ensure!(items.len() <= 1024, "variable record array {path} exceeds capacity 1024");
+            let shared_fields = self.nested_record_sources.get(path)
+                .and_then(|source| self.generic_collections.get(source));
+            for item in items {
+                let object = item.as_object().with_context(|| format!("invalid record in {path}"))?;
+                let matches_literal =
+                    !fields.is_empty() && object.keys().all(|field| fields.contains_key(field))
+                        && fields.iter().all(|(field, ty)| {
+                            let optional = self.omitted_scalar_fields.contains(&format!("{path}[0].{field}"));
+                            match object.get(field) {
+                                None => optional,
+                                Some(value) => (!optional || !value.is_null()) && ty.accepts(value),
+                            }
+                        });
+                let matches_shared = shared_fields.is_some_and(|schema| {
+                    object.keys().all(|field| schema.contains_key(field))
+                        && schema.iter().all(|(field, ty)| {
+                            let optional = matches!(ty, Type::OptionalBool | Type::OptionalNumber | Type::OptionalString);
+                            match object.get(field) {
+                                None => optional,
+                                Some(value) => (!optional || !value.is_null()) && ty.accepts(value),
+                            }
+                        })
+                });
+                ensure!(matches_literal || matches_shared, "invalid record fields in variable array {path}");
+            }
         }
         for path in &self.record_model_arrays {
             if absent_parent(path)? {
@@ -294,6 +409,7 @@ impl Interpreter {
                     ("pitch", Type::Number),
                     ("scale", Type::Number),
                     ("visible", Type::Bool),
+                    ("dissolve", Type::Number),
                 ] {
                     ensure!(
                         object.get(field).is_none_or(|value| ty.accepts(value)),
@@ -303,8 +419,39 @@ impl Interpreter {
             }
         }
         for (path, ty) in &self.schema {
+            if self.implicit_numbers.contains(path) && state.get(path).is_none() {
+                continue;
+            }
+            let root = path.split('.').next().unwrap_or(path);
+            if self.implicit_flat_records.contains(root) && state.get(root).is_none() {
+                continue;
+            }
+            if self.implicit_model_states.contains(root)
+                && (state.get(root).is_none()
+                    || (path != root
+                        && state
+                            .get(root)
+                            .and_then(|value| value.get(&path[root.len() + 1..]))
+                            .is_none()))
+            {
+                continue;
+            }
             if absent_parent(path)? {
                 continue;
+            }
+            if self.omitted_scalar_fields.contains(path) || self.omitted_record_fields.contains(path) {
+                if let Some((parent, member)) = path.rsplit_once('.') {
+                    if state_value(state, parent)?.as_object().is_some_and(|object| !object.contains_key(member)) {
+                        continue;
+                    }
+                }
+            }
+            if let Some((root, member)) = path.split_once('.') {
+                if self.host_records.contains(root)
+                    && state.get(root).and_then(|value| value.get(member)).is_none()
+                {
+                    continue;
+                }
             }
             if self.collections.iter().any(|name| {
                 path == &format!("@dynamic:{name}")
@@ -326,6 +473,9 @@ impl Interpreter {
             );
         }
         for name in &self.collections {
+            if self.implicit_collections.contains(name) && state.get(name).is_none() {
+                continue;
+            }
             let items = state
                 .get(name)
                 .and_then(Value::as_array)
@@ -339,6 +489,7 @@ impl Interpreter {
                 ("pitch", Type::Number),
                 ("scale", Type::Number),
                 ("visible", Type::Bool),
+                ("dissolve", Type::Number),
                 ("model", Type::String),
             ];
             let schema = self.generic_collections.get(name);
@@ -349,7 +500,7 @@ impl Interpreter {
                             .as_object()
                             .with_context(|| format!("invalid {name} item"))?;
                         ensure!(
-                            object.len() == schema.len(),
+                            object.keys().all(|field| schema.contains_key(field)),
                             "invalid properties in {name} item"
                         );
                         schema
@@ -360,6 +511,25 @@ impl Interpreter {
                     None => model_schema.to_vec(),
                 };
                 for (field, ty) in fields {
+                    if schema.is_some()
+                        && self.implicit_collections.contains(name)
+                        && matches!(ty, Type::OptionalBool | Type::OptionalNumber | Type::OptionalString)
+                    {
+                        if let Some(value) = item.get(field) {
+                            ensure!(
+                                !value.is_null() && ty.accepts(value),
+                                "invalid interpreter state {name}.{field}"
+                            );
+                        }
+                        continue;
+                    }
+                    if schema.is_none()
+                        && self.implicit_collections.contains(name)
+                        && !matches!(field, "x" | "y" | "model")
+                        && item.get(field).is_none()
+                    {
+                        continue;
+                    }
                     let value = item
                         .get(field)
                         .with_context(|| format!("missing {name}.{field}"))?;
@@ -376,14 +546,33 @@ impl Interpreter {
             let operation = event["operation"]
                 .as_str()
                 .context("invalid interpreter audio event")?;
-            let name = match operation {
-                "sound.play" | "music.play" => event["args"][0]
-                    .as_str()
-                    .context("audio event requires an asset name")?,
-                "music.stop" | "music.pause" | "music.resume" => "",
+            let args = event["args"].as_array().context("invalid interpreter audio arguments")?;
+            match operation {
+                "sound.play" | "music.play" => {
+                    let name = args.first().and_then(Value::as_str)
+                        .context("audio event requires an asset name")?;
+                    if operation == "music.play" && args.len() > 1 {
+                        let number = |index: usize| -> Result<f64> {
+                            match args.get(index) {
+                                None | Some(Value::Null) => Ok(0.0),
+                                Some(value) => value.as_f64().context("invalid interpreter music option"),
+                            }
+                        };
+                        self.audio.push(format!("{operation}\0{name}\0{}\0{}", number(1)?, number(2)?));
+                    } else {
+                        self.audio.push(format!("{operation}\0{name}"));
+                    }
+                }
+                "music.tempo" => {
+                    if let Some(tempo) = args.first().and_then(Value::as_f64) {
+                        self.audio.push(format!("{operation}\0{tempo}"));
+                    }
+                }
+                "music.stop" | "music.pause" | "music.resume" => {
+                    self.audio.push(format!("{operation}\0"));
+                }
                 _ => anyhow::bail!("unsupported interpreter audio event {operation}"),
-            };
-            self.audio.push(format!("{operation}\0{name}"));
+            }
         }
         Ok(())
     }

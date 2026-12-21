@@ -153,8 +153,132 @@ impl VoxelWorld {
         Ok(world)
     }
 
+    pub fn from_snapshot(value: &serde_json::Value) -> Result<Self, String> {
+        let number = |name: &str| {
+            value
+                .get(name)
+                .and_then(serde_json::Value::as_f64)
+                .ok_or_else(|| format!("Voxel snapshot needs numeric {name}"))
+        };
+        let materials = value
+            .get("materials")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| "Voxel snapshot needs material names".to_owned())?
+            .iter()
+            .map(|material| {
+                material
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "Voxel material names must be strings".to_owned())
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if let Some(chunks) = value.get("chunks").and_then(serde_json::Value::as_object) {
+            let mut parsed = BTreeMap::new();
+            for (id, cells) in chunks {
+                let id = id
+                    .parse::<usize>()
+                    .map_err(|_| "Invalid voxel chunk index".to_owned())?;
+                let cells = cells
+                    .as_array()
+                    .filter(|cells| cells.len() == 64)
+                    .ok_or_else(|| "Voxel chunks must contain 64 cells".to_owned())?;
+                let mut parsed_cells = [0; 64];
+                for (target, value) in parsed_cells.iter_mut().zip(cells) {
+                    let value = value
+                        .as_u64()
+                        .filter(|value| *value <= u64::from(u16::MAX))
+                        .ok_or_else(|| "Invalid voxel block ID".to_owned())?;
+                    *target = value as u16;
+                }
+                parsed.insert(id, parsed_cells);
+            }
+            return Self::from_chunks(
+                number("width")?,
+                number("height")?,
+                number("depth")?,
+                materials,
+                parsed,
+            );
+        }
+        let mut world = Self::new(
+            number("width")?,
+            number("height")?,
+            number("depth")?,
+            materials,
+        )?;
+        let cells = value
+            .get("cells")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| "Voxel snapshot needs cells or chunks".to_owned())?;
+        let volume = world.dimensions.iter().product::<usize>();
+        if cells.len() != volume {
+            return Err("Voxel snapshot cell count does not match its dimensions".into());
+        }
+        let [width, height, _] = world.dimensions;
+        let [cw, ch, _] = world.chunk_dimensions;
+        for (index, cell) in cells.iter().enumerate() {
+            let block = cell
+                .as_u64()
+                .filter(|block| *block <= world.materials.len() as u64)
+                .ok_or_else(|| "Invalid voxel block ID".to_owned())? as u16;
+            if block == 0 {
+                continue;
+            }
+            let x = index % width;
+            let y = (index / width) % height;
+            let z = index / (width * height);
+            let chunk_id = ((z / 4) * ch + y / 4) * cw + x / 4;
+            let local = ((z % 4) * 4 + y % 4) * 4 + x % 4;
+            let chunk = world.chunks.entry(chunk_id).or_insert_with(|| Chunk {
+                cells: [0; 64],
+                population: 0,
+            });
+            chunk.cells[local] = block;
+            chunk.population += 1;
+        }
+        Ok(world)
+    }
+
     pub fn chunks(&self) -> impl Iterator<Item = (usize, &[u16; 64])> {
         self.chunks.iter().map(|(&id, chunk)| (id, &chunk.cells))
+    }
+
+    /// Pack sparse chunks and their material texture IDs into vec4u records
+    /// consumed by the native terrain shader.
+    pub fn render_buffer(
+        &self,
+        texture_ids: &BTreeMap<String, u32>,
+    ) -> Result<Vec<[u32; 4]>, String> {
+        let chunk_count = self.chunks.len();
+        let mut records = Vec::with_capacity(2 + chunk_count * 9 + self.materials.len());
+        records.push([
+            self.dimensions[0] as u32,
+            self.dimensions[1] as u32,
+            self.dimensions[2] as u32,
+            chunk_count as u32,
+        ]);
+        records.push([self.materials.len() as u32, 0, 0, 0]);
+        for (&id, chunk) in &self.chunks {
+            records.push([id as u32, 0, 0, 0]);
+            for group in 0..8 {
+                let first = group * 8;
+                let mut packed = [0; 4];
+                for (lane, value) in packed.iter_mut().enumerate() {
+                    let low = u32::from(chunk.cells[first + lane * 2]);
+                    let high = u32::from(chunk.cells[first + lane * 2 + 1]);
+                    *value = low | (high << 16);
+                }
+                records.push(packed);
+            }
+        }
+        for material in &self.materials {
+            let texture = texture_ids
+                .get(material)
+                .copied()
+                .ok_or_else(|| format!("Unknown voxel material texture: {material}"))?;
+            records.push([texture, 0, 0, 0]);
+        }
+        Ok(records)
     }
 
     fn location(&self, x: usize, y: usize, z: usize) -> (usize, usize) {

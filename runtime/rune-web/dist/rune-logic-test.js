@@ -1650,6 +1650,9 @@ var __RuneWeb = (() => {
     boot: () => boot,
     guppieCollections: () => guppieCollections,
     guppieFixedArrays: () => guppieFixedArrays,
+    guppieImplicitNumbers: () => guppieImplicitNumbers,
+    guppieModelReferenceArrays: () => guppieModelReferenceArrays,
+    guppieSoundAssets: () => guppieSoundAssets,
     invoke: () => invoke,
     snapshot: () => snapshot,
     takeAudio: () => takeAudio
@@ -2791,6 +2794,145 @@ var __RuneWeb = (() => {
     return { sections };
   }
 
+  // src/guppie_collection.ts
+  var GuppieCollectionError = class extends Error {
+  };
+  function guppieRawObject(value) {
+    const record2 = value;
+    const raw = record2.__isProxy ? record2.__raw : void 0;
+    return raw !== null && typeof raw === "object" ? raw : value;
+  }
+  function trackGuppieModelArray(name2, value) {
+    const context = currentContext();
+    const fields2 = context?.guppieAction && context.guppieModelReferenceArrays?.[context.guppieAction]?.[name2];
+    if (!fields2 || !Array.isArray(value)) return;
+    const raw = guppieRawObject(value);
+    const existing = context?.guppieModelArrayFields?.get(raw);
+    context?.guppieModelArrayFields?.set(raw, /* @__PURE__ */ new Set([...existing || [], ...fields2]));
+    for (const item of value) trackGuppieModelItem(value, item);
+  }
+  function trackGuppieModelItem(array, item) {
+    const context = currentContext();
+    const fields2 = context?.guppieModelArrayFields?.get(guppieRawObject(array));
+    if (!fields2 || item === null || typeof item !== "object" || Array.isArray(item)) return;
+    const raw = guppieRawObject(item);
+    const existing = context?.guppieModelReferences?.get(raw);
+    context?.guppieModelReferences?.set(raw, /* @__PURE__ */ new Set([...existing || [], ...fields2]));
+  }
+  function checkGuppieModelReference(target, key2) {
+    if (typeof key2 !== "string" || target === null || typeof target !== "object" || !currentContext()?.guppieModelReferences?.get(guppieRawObject(target))?.has(key2)) return;
+    const record2 = target;
+    if (record2[key2] == null) {
+      throw new GuppieCollectionError(`missing nested model reference ${key2}`);
+    }
+  }
+  function guardGuppieFixedArrays(state, names) {
+    for (const name2 of names) {
+      const items = state[name2];
+      if (!Array.isArray(items)) throw new GuppieCollectionError(`invalid array ${name2}`);
+      const length = items.length;
+      const check2 = (key2) => {
+        if (typeof key2 === "string" && key2 !== "" && (!Number.isNaN(Number(key2)) || key2 === "NaN")) {
+          const index2 = Number(key2);
+          if (!Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= length) {
+            throw new GuppieCollectionError(`invalid index for ${name2}`);
+          }
+        }
+      };
+      const wrap = (values) => new Proxy(values, {
+        get(target, key2, receiver) {
+          if (key2 === "__isProxy") return true;
+          if (key2 === "__raw") return receiver;
+          check2(key2);
+          return Reflect.get(target, key2, receiver);
+        },
+        set(target, key2, value, receiver) {
+          check2(key2);
+          return Reflect.set(target, key2, value, receiver);
+        }
+      });
+      let proxy = wrap(items);
+      Object.defineProperty(state, name2, {
+        enumerable: true,
+        configurable: true,
+        get: () => proxy,
+        set: (value) => {
+          if (value === proxy) return;
+          if (!Array.isArray(value) || value.length !== length) {
+            throw new GuppieCollectionError(`fixed array ${name2} requires ${length} elements`);
+          }
+          proxy = wrap(value);
+        }
+      });
+    }
+  }
+  function guardGuppieCollections(state, names, genericNames = [], sharedNames = [], implicitNames = []) {
+    const generic = new Set(genericNames);
+    const shared = new Set(sharedNames);
+    const implicit = new Set(implicitNames);
+    for (const name2 of names) {
+      let collection;
+      const defaults = { z: 0, angle: 0, pitch: 0, scale: 1, visible: true, dissolve: 0 };
+      const fillDefaults = (item) => {
+        for (const [field2, value] of Object.entries(defaults)) {
+          if (!Object.prototype.hasOwnProperty.call(item, field2)) item[field2] = value;
+        }
+      };
+      const wrap = (items) => {
+        if (!generic.has(name2) && !implicit.has(name2)) {
+          for (const item of items) {
+            if (item !== null && typeof item === "object" && !Array.isArray(item)) {
+              fillDefaults(item);
+            }
+          }
+        }
+        const proxy = new Proxy(items, {
+          get(target, key2, receiver) {
+            if (key2 === "__isProxy") return true;
+            if (key2 === "__raw") return proxy;
+            if (key2 === "push") return (item) => {
+              if (target.length >= 1024) throw new GuppieCollectionError(`${name2} exceeds capacity 1024`);
+              if (generic.has(name2) || implicit.has(name2)) return target.push(item);
+              if (!shared.has(name2)) return target.push({ ...defaults, ...item });
+              fillDefaults(item);
+              return target.push(item);
+            };
+            if (key2 === "splice") return (index2, count) => {
+              check2(index2, target.length);
+              return target.splice(index2, count);
+            };
+            if (typeof key2 === "string" && key2 !== "" && (!Number.isNaN(Number(key2)) || key2 === "NaN")) {
+              check2(Number(key2), target.length);
+            }
+            return Reflect.get(target, key2, receiver);
+          }
+        });
+        return proxy;
+      };
+      const check2 = (index2, length) => {
+        if (!Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= length) {
+          throw new GuppieCollectionError(`invalid index for ${name2}`);
+        }
+      };
+      if (implicit.has(name2) && state[name2] === void 0) {
+        collection = void 0;
+      } else {
+        if (!Array.isArray(state[name2])) throw new GuppieCollectionError(`invalid collection ${name2}`);
+        collection = wrap(state[name2]);
+      }
+      Object.defineProperty(state, name2, {
+        enumerable: true,
+        configurable: true,
+        get: () => collection,
+        set: (value) => {
+          if (value === collection) return;
+          if (!Array.isArray(value)) throw new GuppieCollectionError(`invalid collection ${name2}`);
+          collection = wrap(value);
+        }
+      });
+    }
+  }
+
   // src/core_expression.ts
   var precedence = {
     "??": 1,
@@ -3053,7 +3195,7 @@ var __RuneWeb = (() => {
           } else {
             const key2 = expression();
             expect("]");
-            left = { kind: "member", items: [left, key2] };
+            left = { kind: "member", items: [left, key2], computed: true };
           }
           continue;
         }
@@ -3128,8 +3270,8 @@ var __RuneWeb = (() => {
     }
     return void 0;
   }
-  function evaluateCoreExpression(e, scope, functions = coreFunctions) {
-    const ev = (n) => evaluateCoreExpression(n, scope, functions);
+  function evaluateCoreExpression(e, scope, functions = coreFunctions, checkLiteralIndex, receiver = false) {
+    const ev = (n) => evaluateCoreExpression(n, scope, functions, checkLiteralIndex);
     switch (e.kind) {
       case "literal":
         return e.value;
@@ -3158,8 +3300,14 @@ var __RuneWeb = (() => {
         }
         return obj;
       }
-      case "member":
-        return ev(e.items[0])?.[safeKey(ev(e.items[1]))];
+      case "member": {
+        const target = evaluateCoreExpression(e.items[0], scope, functions, checkLiteralIndex, true);
+        if (target == null) return void 0;
+        const key2 = ev(e.items[1]);
+        if (e.computed && Array.isArray(target)) checkLiteralIndex?.(key2, target, e.items[0].kind === "array");
+        if (receiver) checkGuppieModelReference(target, key2);
+        return target[safeKey(key2)];
+      }
       case "lookup": {
         const source = ev(e.items[0]);
         if (scope[e.value] === void 0) return void 0;
@@ -3175,9 +3323,9 @@ var __RuneWeb = (() => {
         const step = finiteNumber(ev(e.items[2]));
         return Array.from({ length: count }, (_, i) => {
           const local2 = { ...scope, i };
-          const item = cloneData(evaluateCoreExpression(e.items[0], local2, functions));
+          const item = cloneData(evaluateCoreExpression(e.items[0], local2, functions, checkLiteralIndex));
           for (const prop of e.props) if (typeof item[prop] === "number") item[prop] += i * step;
-          return overlay(item, evaluateCoreExpression(e.items[3], local2, functions));
+          return overlay(item, evaluateCoreExpression(e.items[3], local2, functions, checkLiteralIndex));
         });
       }
       case "grid": {
@@ -3187,7 +3335,7 @@ var __RuneWeb = (() => {
         return Array.from({ length: count }, (_, i) => {
           const col = i % cols, row = Math.floor(i / cols);
           const item = { x: x + col * dx, y: y + row * dy, start_x: x + col * dx, start_y: y + row * dy, col, row };
-          return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions));
+          return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions, checkLiteralIndex));
         });
       }
       case "unary": {
@@ -3197,19 +3345,19 @@ var __RuneWeb = (() => {
       case "ternary":
         return ev(e.items[0]) ? ev(e.items[1]) : ev(e.items[2]);
       case "lambda":
-        return (value) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions);
+        return (value) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions, checkLiteralIndex);
       case "call": {
         const a = e.items[0];
         const name2 = callName(a);
         const args = e.items.slice(1).map(ev);
         if (name2 && Object.prototype.hasOwnProperty.call(functions, name2)) return functions[name2](...args);
         if (a.kind === "member") {
-          const receiver = ev(a.items[0]), key2 = safeKey(ev(a.items[1]));
+          const receiver2 = ev(a.items[0]), key2 = safeKey(ev(a.items[1]));
           const arrays = ["push", "pop", "join", "slice", "concat", "map", "filter", "find", "findIndex", "some", "every", "includes", "indexOf"];
           const strings = ["join", "slice", "includes", "indexOf", "split", "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart"];
-          if (Array.isArray(receiver) && arrays.includes(key2) || typeof receiver === "string" && strings.includes(key2)) {
-            const result = receiver[key2](...args);
-            if (key2 === "push" || key2 === "pop") entitiesChanged(receiver);
+          if (Array.isArray(receiver2) && arrays.includes(key2) || typeof receiver2 === "string" && strings.includes(key2)) {
+            const result = receiver2[key2](...args);
+            if (key2 === "push" || key2 === "pop") entitiesChanged(receiver2);
             return result;
           }
         }
@@ -3304,7 +3452,7 @@ var __RuneWeb = (() => {
   function containsLookup(e) {
     return e.kind === "lookup" || e.kind === "member" && containsLookup(e.items[0]);
   }
-  function compileCoreExpression(source, resolveFunction) {
+  function compileCoreExpression(source, resolveFunction, checkLiteralIndex) {
     try {
       let supported2 = function(e) {
         if (e.kind === "call" && !Object.prototype.hasOwnProperty.call(coreFunctions, callName(e.items[0]) || "")) {
@@ -3327,108 +3475,14 @@ var __RuneWeb = (() => {
       const ast = parseCoreExpression(source);
       const extensions = /* @__PURE__ */ new Map();
       if (!supported2(ast)) return null;
-      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope);
+      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope, coreFunctions, checkLiteralIndex);
       return (scope) => {
         const functions = { ...coreFunctions };
         for (const [name2, invoke2] of extensions) functions[name2] = (...args) => invoke2(scope, args);
-        return evaluateCoreExpression(ast, scope, functions);
+        return evaluateCoreExpression(ast, scope, functions, checkLiteralIndex);
       };
     } catch {
       return null;
-    }
-  }
-
-  // src/guppie_collection.ts
-  var GuppieCollectionError = class extends Error {
-  };
-  function guardGuppieFixedArrays(state, names) {
-    for (const name2 of names) {
-      const items = state[name2];
-      if (!Array.isArray(items)) throw new GuppieCollectionError(`invalid array ${name2}`);
-      const length = items.length;
-      const check2 = (key2) => {
-        if (typeof key2 === "string" && key2 !== "" && (!Number.isNaN(Number(key2)) || key2 === "NaN")) {
-          const index2 = Number(key2);
-          if (!Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= length) {
-            throw new GuppieCollectionError(`invalid index for ${name2}`);
-          }
-        }
-      };
-      const wrap = (values) => new Proxy(values, {
-        get(target, key2, receiver) {
-          if (key2 === "__isProxy") return true;
-          if (key2 === "__raw") return receiver;
-          check2(key2);
-          return Reflect.get(target, key2, receiver);
-        },
-        set(target, key2, value, receiver) {
-          check2(key2);
-          return Reflect.set(target, key2, value, receiver);
-        }
-      });
-      let proxy = wrap(items);
-      Object.defineProperty(state, name2, {
-        enumerable: true,
-        configurable: true,
-        get: () => proxy,
-        set: (value) => {
-          if (value === proxy) return;
-          if (!Array.isArray(value) || value.length !== length) {
-            throw new GuppieCollectionError(`fixed array ${name2} requires ${length} elements`);
-          }
-          proxy = wrap(value);
-        }
-      });
-    }
-  }
-  function guardGuppieCollections(state, names, genericNames = [], sharedNames = []) {
-    const generic = new Set(genericNames);
-    const shared = new Set(sharedNames);
-    for (const name2 of names) {
-      let collection;
-      const wrap = (items) => {
-        const proxy = new Proxy(items, {
-          get(target, key2, receiver) {
-            if (key2 === "__isProxy") return true;
-            if (key2 === "__raw") return proxy;
-            if (key2 === "push") return (item) => {
-              if (target.length >= 1024) throw new GuppieCollectionError(`${name2} exceeds capacity 1024`);
-              if (generic.has(name2)) return target.push(item);
-              const defaults = { z: 0, angle: 0, pitch: 0, scale: 1, visible: true };
-              if (!shared.has(name2)) return target.push({ ...defaults, ...item });
-              for (const [field2, value] of Object.entries(defaults)) {
-                if (!Object.prototype.hasOwnProperty.call(item, field2)) item[field2] = value;
-              }
-              return target.push(item);
-            };
-            if (key2 === "splice") return (index2, count) => {
-              check2(index2, target.length);
-              return target.splice(index2, count);
-            };
-            if (typeof key2 === "string" && key2 !== "" && (!Number.isNaN(Number(key2)) || key2 === "NaN")) {
-              check2(Number(key2), target.length);
-            }
-            return Reflect.get(target, key2, receiver);
-          }
-        });
-        return proxy;
-      };
-      const check2 = (index2, length) => {
-        if (!Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= length) {
-          throw new GuppieCollectionError(`invalid index for ${name2}`);
-        }
-      };
-      collection = wrap(state[name2]);
-      Object.defineProperty(state, name2, {
-        enumerable: true,
-        configurable: true,
-        get: () => collection,
-        set: (value) => {
-          if (value === collection) return;
-          if (!Array.isArray(value)) throw new GuppieCollectionError(`invalid collection ${name2}`);
-          collection = wrap(value);
-        }
-      });
     }
   }
 
@@ -7251,7 +7305,18 @@ var __RuneWeb = (() => {
   var record = (operation, args) => {
     mock.audio.push({ operation, args });
   };
-  var playSound = (...args) => record("sound.play", args);
+  var guppieSounds;
+  function guardGuppieSounds(names) {
+    guppieSounds = new Set(names);
+  }
+  var playSound = (...args) => {
+    if (guppieSounds) {
+      const name2 = String(args[0]).trim().toLowerCase();
+      if (!guppieSounds.has(name2)) throw new Error(`unknown sound asset ${name2}`);
+      args[0] = name2;
+    }
+    record("sound.play", args);
+  };
   var auditionMusicNote = (...args) => record("music.audition", args);
   var setMusicEffects = (...args) => record("music.effects", args);
   var setTrackMute = (...args) => record("music.mute", args);
@@ -7269,6 +7334,7 @@ var __RuneWeb = (() => {
   };
   var unregisterMusic = (...args) => record("music.unregister", args);
   function installHost() {
+    guppieSounds = void 0;
     const storage = /* @__PURE__ */ new Map();
     let frames = [];
     const unsupported = () => {
@@ -12236,6 +12302,9 @@ self.onmessage = (message) => handler.onmessage(message);
     const segments = splitPathSegments2(pathExpr);
     if (!segments.length) return;
     const baseKey = segments[0];
+    if (value == null && ctx().guppieNumericState?.has(pathExpr) && !Object.prototype.hasOwnProperty.call(locals, baseKey)) {
+      throw new Error(`cannot assign missing value to ${pathExpr}`);
+    }
     if (!ctx().logicState && moduleState(baseKey)) throw new Error(`Module state is read-only outside its actions: ${baseKey}`);
     let current;
     if (locals && Object.prototype.hasOwnProperty.call(locals, baseKey)) {
@@ -12282,6 +12351,7 @@ self.onmessage = (message) => handler.onmessage(message);
         current = current[key2];
       } else {
         const key2 = segment;
+        checkGuppieModelReference(current, key2);
         if (current[key2] === void 0) {
           current[key2] = {};
         }
@@ -12470,7 +12540,7 @@ self.onmessage = (message) => handler.onmessage(message);
         resumeMusic();
         return true;
       }
-      if (trimmed.startsWith("music.tempo =") || trimmed.startsWith("music.tempo=")) {
+      if (/^music\.tempo\s*=/.test(trimmed)) {
         const expr = trimmed.slice(trimmed.indexOf("=") + 1).trim();
         const val = Number(evaluateExpression2(expr, buildScope(locals, trimmed)));
         if (!isNaN(val)) setMusicTempo(val);
@@ -13110,6 +13180,10 @@ self.onmessage = (message) => handler.onmessage(message);
       context.stateVersion = (context.stateVersion || 0) + 1;
       return true;
     }
+    if (/^music\.tempo\s*=/.test(trimmed)) {
+      handleBuiltin(trimmed, locals);
+      return true;
+    }
     if (trimmed.includes("=") && !trimmed.match(/^.+?\.push\(/)) {
       const assignmentMatch = trimmed.match(/^(.*?)(?<![!<>=])=(?!=)([\s\S]*)$/);
       if (assignmentMatch) {
@@ -13143,8 +13217,17 @@ self.onmessage = (message) => handler.onmessage(message);
           return true;
         }
         const value = builtinVal !== void 0 ? builtinVal : evaluateExpression2(right, buildScope(locals, trimmed));
-        if (left !== rawLeft) locals[left] = value;
-        else assignPath2(left, value, locals);
+        if (left !== rawLeft) {
+          if (Array.isArray(value)) ctx().guppieLocalArrays?.add(value);
+          trackGuppieModelArray(left, value);
+          locals[left] = value;
+        } else {
+          if (Object.prototype.hasOwnProperty.call(locals, left) && Array.isArray(value)) {
+            ctx().guppieLocalArrays?.add(value);
+            trackGuppieModelArray(left, value);
+          }
+          assignPath2(left, value, locals);
+        }
         return true;
       }
     }
@@ -13162,6 +13245,10 @@ self.onmessage = (message) => handler.onmessage(message);
       const collection = evaluateExpression2(path, buildScope(locals, trimmed));
       if (Array.isArray(collection)) {
         const val = evaluateExpression2(arg, buildScope(locals, trimmed));
+        if (ctx().guppieLocalArrays?.has(collection) && val !== null && typeof val === "object" && !Array.isArray(val) && collection.length >= 1024) {
+          throw new GuppieCollectionError(`${path} exceeds capacity 1024`);
+        }
+        trackGuppieModelItem(collection, val);
         collection.push(val);
         assignPath2(path, collection, locals);
       }
@@ -13204,11 +13291,16 @@ self.onmessage = (message) => handler.onmessage(message);
     executeSteps2(steps, locals, true, box);
     return box.value;
   }
-  function executeSteps2(steps, locals, nested = false, returnBox) {
+  function executeSteps2(steps, locals, nested = false, returnBox, loopControl) {
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
       if (Object.prototype.hasOwnProperty.call(step, "Statement")) {
         const stmt = String(step.Statement || "").trim();
+        if (stmt === "continue") {
+          if (!loopControl) throw new Error("continue requires a loop");
+          loopControl.continued = true;
+          return false;
+        }
         if (returnBox && (stmt === "return" || stmt.startsWith("return "))) {
           returnBox.returned = true;
           returnBox.value = stmt === "return" ? void 0 : evaluateExpression2(stmt.slice(7).trim(), buildScope(locals, stmt));
@@ -13252,18 +13344,18 @@ self.onmessage = (message) => handler.onmessage(message);
             buildScope(locals, conditional.condition)
           )
         )) {
-          if (!executeSteps2(conditional.steps || [], locals, true, returnBox)) return false;
+          if (!executeSteps2(conditional.steps || [], locals, true, returnBox, loopControl)) return false;
         } else {
           let branchTaken = false;
           for (const branch of conditional.else_branches || []) {
             if (Boolean(evaluateExpression2(branch.condition, buildScope(locals, branch.condition)))) {
               branchTaken = true;
-              if (!executeSteps2(branch.steps || [], locals, true, returnBox)) return false;
+              if (!executeSteps2(branch.steps || [], locals, true, returnBox, loopControl)) return false;
               break;
             }
           }
           if (!branchTaken && conditional.else_steps && conditional.else_steps.length > 0) {
-            if (!executeSteps2(conditional.else_steps, locals, true, returnBox)) return false;
+            if (!executeSteps2(conditional.else_steps, locals, true, returnBox, loopControl)) return false;
           }
         }
       }
@@ -13295,7 +13387,7 @@ self.onmessage = (message) => handler.onmessage(message);
             }
           }
           if (matched) {
-            if (!executeSteps2(c.steps || [], locals, true, returnBox)) return false;
+            if (!executeSteps2(c.steps || [], locals, true, returnBox, loopControl)) return false;
             break;
           }
         }
@@ -13317,7 +13409,8 @@ self.onmessage = (message) => handler.onmessage(message);
             if (loop.index_name) {
               childLocals[loop.index_name] = i2;
             }
-            const cont = executeSteps2(loop.steps || [], childLocals, true, returnBox);
+            const loopControl2 = { continued: false };
+            const cont = executeSteps2(loop.steps || [], childLocals, true, returnBox, loopControl2);
             for (const key2 of Object.keys(locals)) {
               if (key2 !== loop.item_name && key2 !== loop.index_name) {
                 locals[key2] = childLocals[key2];
@@ -13325,6 +13418,7 @@ self.onmessage = (message) => handler.onmessage(message);
             }
             if (!cont) {
               if (returnBox?.returned) return false;
+              if (loopControl2.continued) continue;
               break;
             }
           }
@@ -14149,6 +14243,7 @@ self.onmessage = (message) => handler.onmessage(message);
       }
       return (scope) => {
         const o0 = scope?.[k0];
+        checkGuppieModelReference(o0, k1);
         const o1 = o0?.[k1];
         return o1?.[k2];
       };
@@ -14172,6 +14267,9 @@ self.onmessage = (message) => handler.onmessage(message);
         return (current, scope) => {
           if (current === null || current === void 0) return void 0;
           const lookup = inner(scope);
+          if (Array.isArray(current) && currentContext()?.guppieLocalArrays?.has(current) && (typeof lookup !== "number" || !Number.isFinite(lookup) || !Number.isInteger(lookup) || lookup < 0 || lookup >= current.length)) {
+            throw new GuppieCollectionError("invalid index for local array");
+          }
           return current[valueToString2(lookup)];
         };
       }
@@ -14184,6 +14282,9 @@ self.onmessage = (message) => handler.onmessage(message);
       let current = scope;
       for (let i = 0; i < compiledSteps.length; i++) {
         if (current === null || current === void 0) return void 0;
+        if (i < compiledSteps.length - 1 && !segments[i].startsWith("[")) {
+          checkGuppieModelReference(current, segments[i]);
+        }
         current = compiledSteps[i](current, scope);
       }
       return current;
@@ -14228,6 +14329,7 @@ self.onmessage = (message) => handler.onmessage(message);
         const fallback = normalizeLiteral2(trimmed);
         return (scope) => {
           const val = pathFn(scope);
+          if (val === void 0 && (currentContext()?.guppieImplicitNumbers?.has(trimmed) || currentContext()?.guppieNumericState && Object.prototype.hasOwnProperty.call(scope, trimmed))) return void 0;
           return val !== void 0 ? val : fallback;
         };
       }
@@ -14241,6 +14343,10 @@ self.onmessage = (message) => handler.onmessage(message);
       const helper = callableName(name2, "helper");
       if (!context.helperDefinitions[helper]) return void 0;
       return (scope, args) => callHelper(helper, args, scope, nextDepth);
+    }, (index2, target, literal) => {
+      if (context?.guppieCheckedLiteralArrays && (literal || context.guppieLocalArrays?.has(target)) && (typeof index2 !== "number" || !Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= target.length)) {
+        throw new GuppieCollectionError(`invalid index for ${literal ? "array literal" : "local array"}`);
+      }
     });
     if (core) return core;
     if (trimmed.startsWith('"')) {
@@ -14979,6 +15085,8 @@ self.onmessage = (message) => handler.onmessage(message);
           scopedLocals[param] = args[index2];
         });
         const depth = context.actionDepth || 0;
+        const previousGuppieAction = context.guppieAction;
+        context.guppieAction = name2;
         if (depth === 0 && context.watcherDefinitions && context.watcherDefinitions.length > 0 && !context.watcherSnapshots) {
           snapshotWatchers();
         }
@@ -15017,6 +15125,7 @@ self.onmessage = (message) => handler.onmessage(message);
           });
         } finally {
           context.actionDepth = depth;
+          context.guppieAction = previousGuppieAction;
         }
         if (depth === 0) {
           this.computeDerived();
@@ -15077,11 +15186,25 @@ self.onmessage = (message) => handler.onmessage(message);
     flush();
     return JSON.stringify(mock.audio.splice(0));
   }
-  function guppieCollections(names, genericNames = [], sharedNames = []) {
-    guardGuppieCollections(app.state.__raw, names, genericNames, sharedNames);
+  function guppieCollections(names, genericNames = [], sharedNames = [], implicitNames = []) {
+    guardGuppieCollections(app.state.__raw, names, genericNames, sharedNames, implicitNames);
   }
   function guppieFixedArrays(names) {
+    ctx().guppieCheckedLiteralArrays = true;
+    ctx().guppieLocalArrays = /* @__PURE__ */ new WeakSet();
     guardGuppieFixedArrays(app.state.__raw, names);
+  }
+  function guppieSoundAssets(names) {
+    guardGuppieSounds(names);
+  }
+  function guppieModelReferenceArrays(names) {
+    ctx().guppieModelReferenceArrays = names;
+    ctx().guppieModelArrayFields = /* @__PURE__ */ new WeakMap();
+    ctx().guppieModelReferences = /* @__PURE__ */ new WeakMap();
+  }
+  function guppieImplicitNumbers(names, numericState = []) {
+    ctx().guppieImplicitNumbers = new Set(names);
+    ctx().guppieNumericState = new Set(numericState);
   }
   return __toCommonJS(index_exports);
 })();

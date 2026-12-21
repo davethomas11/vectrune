@@ -16,9 +16,42 @@ pub trait Game {
     fn initialize(&mut self) -> Result<(), Self::Error>;
     fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<(), Self::Error>;
     fn command(&mut self, name: &str) -> Result<(), Self::Error>;
+    /// Dispatch an externally supplied parameterized action; implementations validate arguments.
+    fn command_with_args(
+        &mut self,
+        name: &str,
+        args: &[ActionArgument],
+    ) -> Result<(), Self::Error>
+    where
+        Self::Error: From<String>,
+    {
+        if args.is_empty() {
+            self.command(name)
+        } else {
+            Err(format!("command {name} does not accept arguments").into())
+        }
+    }
     fn drain_audio_events(&mut self) -> Vec<String> {
         Vec::new()
     }
+}
+
+/// A checked value accepted by native parameterized actions.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ActionArgument {
+    Bool(bool),
+    Number(f64),
+    String(String),
+    Record(BTreeMap<String, ActionValue>),
+}
+
+/// A scalar or null field value supplied to a flat-record action parameter.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ActionValue {
+    Null,
+    Bool(bool),
+    Number(f64),
+    String(String),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -86,6 +119,10 @@ impl Lifecycle {
         }
     }
 
+    pub fn has_binding(&self, code: &str) -> bool {
+        self.keys.contains_key(code) || self.commands.contains_key(code)
+    }
+
     pub fn key_down<G: Game>(
         &mut self,
         code: &str,
@@ -111,6 +148,23 @@ impl Lifecycle {
     pub fn key_up<E>(&mut self, code: &str) -> Result<(), Error<E>> {
         self.check()?;
         self.held.remove(code);
+        Ok(())
+    }
+
+    pub fn command_with_args<G: Game>(
+        &mut self,
+        name: &str,
+        args: &[ActionArgument],
+        game: &mut G,
+    ) -> Result<(), Error<G::Error>>
+    where
+        G::Error: From<String>,
+    {
+        self.check()?;
+        if let Err(error) = game.command_with_args(name, args) {
+            self.faulted = true;
+            return Err(Error::Game(error));
+        }
         Ok(())
     }
 

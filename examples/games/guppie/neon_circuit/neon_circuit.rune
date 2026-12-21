@@ -12,6 +12,7 @@ import "../../pixel-3d/neon_circuit/return_challenges.rune"
 import "../../pixel-3d/neon_circuit/return_challenge_models.rune"
 import "../../pixel-3d/neon_circuit/master.rune"
 import "../../pixel-3d/neon_circuit/lighting.rune"
+import "../../pixel-3d/neon_circuit/controls.rune"
 import "../../pixel-3d/neon_circuit/logic.rune"
 
 @App
@@ -33,27 +34,7 @@ camera = camera
 things = ["scenery", "title_scenery", "lamps", "barriers_fx", "hazards_fx", "checkpoints", "pickups", "enemies", "boss_satellites", "shots", "enemy_shots", "effects", "escape_floor", "master_props", "volt_return_props", "sector_return_props"]
 
 @Controls/neon_circuit_guppie
-keys:
-    KeyA -> left
-    ArrowLeft -> left
-    KeyD -> right
-    ArrowRight -> right
-    Space -> jump
-    KeyX -> fire
-    KeyJ -> fire
-    KeyW -> aim_up
-    ArrowUp -> aim_up
-    KeyS -> duck
-    ArrowDown -> duck
+extends = neon_circuit
 commands:
     Enter -> start
     Escape -> back
-    KeyQ -> prev_weapon
-    KeyE -> next_weapon
-    Digit1 -> equip_1
-    Digit2 -> equip_2
-    Digit3 -> equip_3
-    Digit4 -> equip_4
-    Digit5 -> equip_5
-    Digit6 -> equip_6
-    Digit7 -> equip_7

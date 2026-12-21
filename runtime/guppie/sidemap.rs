@@ -2,6 +2,7 @@
 //!
 //! The Guppie language compiler does not yet expose this component.
 
+use super::shared_record::SharedRecord;
 use super::voxel::{VoxelPlayer, VoxelWorld};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -67,7 +68,7 @@ pub struct SideLevel {
     pub boss_doors: Vec<Value>,
     pub checkpoints: Vec<Value>,
     pub pickups: Vec<Value>,
-    pub boss: Option<Value>,
+    pub boss: Option<SharedRecord>,
 }
 
 pub fn side_level_named(
@@ -310,7 +311,7 @@ pub fn side_level(
                     "home_x":x+0.5,"home_z":z,"kind":kind,"model":model,
                     "hp":hp,"max_hp":hp,"dir":-1,"cd":20,"alive":true,"visible":true});
                 if entry.role.as_deref() == Some("boss") || kind == "boss" {
-                    level.boss = Some(item);
+                    level.boss = Some(SharedRecord::from_json(item)?);
                 } else {
                     level.entities.push(item);
                 }

@@ -1,6 +1,6 @@
 //! Compile simple text UI bindings to direct native state reads.
 
-use super::native_logic::{field, CompiledLogic, Type};
+use super::native_logic::{CompiledLogic, Type};
 use crate::rune_ast::Section;
 use anyhow::{bail, ensure, Context, Result};
 use std::collections::BTreeSet;
@@ -31,6 +31,28 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
             .split_once('=')
             .context("UI binding requires name = state")?;
         let (label, state) = (label.trim(), state.trim());
+        ensure!(
+            !logic.implicit_numbers.contains(state),
+            "native UI cannot bind implicit numeric state"
+        );
+        ensure!(
+            !logic.omitted_scalar_fields.contains(state),
+            "native UI cannot bind potentially absent record fields"
+        );
+        ensure!(
+            !state.strip_suffix(".length").is_some_and(|root| logic.omitted_empty_arrays.contains(root)),
+            "native UI cannot bind potentially absent array fields"
+        );
+        ensure!(
+            !logic
+                .implicit_model_collections
+                .iter()
+                .chain(&logic.implicit_generic_collections)
+                .any(|root| {
+                    state == format!("{root}.length") || state.starts_with(&format!("{root}["))
+                }),
+            "native UI cannot bind implicit collections"
+        );
         ensure!(valid_name(label), "invalid UI binding name {label}");
         ensure!(
             names.insert(label.to_owned()),
@@ -55,7 +77,7 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
             if logic.dynamic_collections.contains(root) {
                 format!("self.f_{root}.len()")
             } else {
-                field(state)
+                logic.state_field(state)
             }
         } else {
             ensure!(
@@ -65,7 +87,7 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
                     .any(|name| state.starts_with(&format!("{name}["))),
                 "native UI cannot bind individual dynamic collection elements"
             );
-            field(state)
+            logic.state_field(state)
         };
         let value = match ty {
             Type::String => format!("{access}.clone()"),
@@ -79,7 +101,7 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
             Type::SideLevelCollection => {
                 unreachable!("local SideLevel collections cannot be UI bindings")
             }
-            Type::StringArray2 | Type::StringList => {
+            Type::StringArray2 | Type::StringList | Type::NumberList => {
                 bail!("native UI cannot bind array-valued fields")
             }
             Type::Number | Type::Bool => format!("{access}.to_string()"),

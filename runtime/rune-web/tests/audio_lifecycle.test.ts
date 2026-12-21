@@ -46,6 +46,32 @@ beforeEach(async () => {
 afterEach(() => { audio.stopMusic(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('shared audio lifecycle', () => {
+  it('retains the requested start beat and fade while playback is locked', () => {
+    audio.configureAudioHost({syncPage:false});
+    audio.playMusic('march');
+    const context = Context.instances[0], outgoing = context.gains[0];
+    audio.configureAudioHost({syncPage:false, deferPlayback:true});
+    audio.playMusic('march', 1, 0.45);
+    const before = context.gains.length;
+    audio.unlockAudio();
+    expect(outgoing.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 0.5);
+    expect(context.gains[before].gain.setValueAtTime).toHaveBeenCalledWith(0, 0.05);
+    expect(context.gains[before].gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.1, 0.5);
+    expect(sync.audioSync.getSnapshot().track).toBe('march');
+    expect(sync.audioSync.getSnapshot().currentBeat).toBeGreaterThanOrEqual(1);
+  });
+
+  it('applies tempo changes requested after a deferred music start', () => {
+    audio.configureAudioHost({syncPage:false, deferPlayback:true});
+    audio.playMusic('march');
+    audio.setMusicTempo(240);
+    audio.unlockAudio();
+    const context = Context.instances[0];
+    context.currentTime = 0.8;
+    vi.advanceTimersByTime(800);
+    expect(sync.audioSync.getSnapshot().tempo).toBe(240);
+    expect(sync.audioSync.getSnapshot().currentBeat).toBeGreaterThan(1.5);
+  });
   it('keeps a modeled voice release after the unchanged final musical gate', () => {
     audio.configureAudioHost({syncPage:false});
     audio.registerMusic({flute_song:{tempo:120,bars:1,loop_track:false,lead:'D5:1',

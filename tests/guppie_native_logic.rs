@@ -5,6 +5,77 @@ use rune_runtime::{
 use std::{fs, path::Path, process::Command};
 
 #[test]
+fn implicit_structured_state_is_not_treated_as_scalar_or_local() {
+    for (value, use_value) in [
+        (r#"{"x":1,"model":"cube"}"#, "result = item.x"),
+        (r#"{"x":1,"model":"cube"}"#, "item.x = 2"),
+        ("[]", "result = item.length"),
+    ] {
+        let doc = parse_rune(&format!(
+            r#"@Logic/game
+state:
+    result = 0
+action create():
+    item = {value}
+action read():
+    {use_value}
+"#
+        ))
+        .unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(
+            format!("{error:#}")
+                .contains("implicit structured state item shared across actions is not supported"),
+            "{error:#}"
+        );
+    }
+
+    let doc = parse_rune(
+        r#"@Logic/game
+state:
+    result = 0
+action run():
+    local item = {"x":1,"model":"cube"}
+    result = item.x
+"#,
+    )
+    .unwrap();
+    native_logic::compile_metadata(&doc, "game").unwrap();
+}
+
+#[test]
+fn implicit_flat_records_reject_unsafe_shapes_and_aliases() {
+    for (create, use_value) in [
+        (r#"{"x":1}"#, r#"snapshot = {"x":"wrong"}"#),
+        (r#"{"x":1}"#, r#"snapshot = {"x":1,"y":2}"#),
+        (r#"{"x":1}"#, "snapshot = null"),
+        (
+            r#"{"x":1}"#,
+            "local old = snapshot\n    snapshot = {\"x\":2}\n    result = old.x",
+        ),
+        (r#"{"x":1}"#, "other = snapshot\n    result = other.x"),
+        (r#"{"x":{"y":1}}"#, "result = snapshot.x.y"),
+        (r#"{"x":[1]}"#, "result = snapshot.x[0]"),
+    ] {
+        let doc = parse_rune(&format!(
+            r#"@Logic/game
+state:
+    result = 0
+action create():
+    snapshot = {create}
+action update():
+    {use_value}
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{create}: {use_value}"
+        );
+    }
+}
+
+#[test]
 fn literal_loops_reject_unsupported_values_and_shadowed_calls() {
     for body in [
         "for item in []:\n        count += 1",
@@ -17,7 +88,10 @@ fn literal_loops_reject_unsupported_values_and_shadowed_calls() {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    count = 0\naction update():\n    count += 1\naction tick(input):\n    {body}\n"
         )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{body}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{body}"
+        );
     }
 }
 
@@ -26,13 +100,64 @@ fn local_record_arguments_reject_escaping_and_implicit_caller_access() {
     for (body, expected) in [
         ("item = {\"x\":2}", "cannot be reassigned"),
         ("record.x = 2", "cannot access caller local"),
-        ("if record.x > 0:\n        item.x = 2", "cannot access caller local"),
+        (
+            "if record.x > 0:\n        item.x = 2",
+            "cannot access caller local",
+        ),
         ("call noop", "calls inside actions receiving a local record"),
         ("item.x = missing", "unknown name"),
     ] {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    count = 0\naction noop():\n    count = 1\naction change(item):\n    {body}\naction tick(input):\n    local record = {{\"x\":1}}\n    local missing = 2\n    call change record\n"
         )).unwrap();
+        let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
+        assert!(format!("{error:#}").contains(expected), "{body}: {error:#}");
+    }
+}
+
+#[test]
+fn nested_host_record_arguments_reject_unsafe_mutations_and_calls() {
+    for (body, expected) in [
+        (
+            "origin.x = 2",
+            "nested host record parameter origin is read-only",
+        ),
+        (
+            "if true:\n        origin = 2",
+            "nested host record parameter origin is read-only",
+        ),
+        ("colors[0] = \"red\"", "array argument colors is read-only"),
+        (
+            "result = palettes.length",
+            "array argument source palettes cannot be accessed",
+        ),
+        ("result = level.spawn.x", "cannot access caller local level"),
+        ("call noop", "cannot call other actions"),
+    ] {
+        let doc = parse_rune(&format!(
+            r##"
+@SideMap/map
+materials = ["stone"]
+legend = {{"P":{{"spawn":true}}}}
+grid:
+    "P"
+@Logic/game
+state:
+    palettes = []
+    result = 0
+action setup():
+    palettes = [{{"colors":["cyan","pink"]}}]
+action noop():
+    result = 1
+action apply(origin, colors):
+    {body}
+action run():
+    local level = side_level("map")
+    local palette = palettes[0]
+    call apply level.spawn, palette.colors
+"##
+        ))
+        .unwrap();
         let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
         assert!(format!("{error:#}").contains(expected), "{body}: {error:#}");
     }
@@ -53,7 +178,10 @@ fn record_argument_calls_reject_unsafe_forms() {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    player = {{\"x\":1}}\naction noop():\n    player.x = 2\naction update(item):\n    {body}\naction tick(input):\n    local missing = 1\n    {call}\n"
         )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{body}: {call}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{body}: {call}"
+        );
     }
     let doc = parse_rune(
         "@Logic/game\nstate:\n    player = {\"x\":1}\naction update(item):\n    item.x = 2\naction tick(input):\n    player.x = 0\n",
@@ -80,7 +208,10 @@ fn nested_record_calls_reject_invalid_reference_lifetimes_and_recursion() {
         "@Logic/game\nstate:\n    player = {\"x\":1}\n    enemy = {\"x\":2}\naction read():\n    player.x = 3\naction update(player):\n    call read\naction tick(input):\n    call update enemy\n",
     ).unwrap();
     let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
-    assert!(format!("{error:#}").contains("cannot shadow state"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("cannot shadow state"),
+        "{error:#}"
+    );
 }
 
 #[test]
@@ -88,10 +219,19 @@ fn record_aliases_reject_rebinding_replacement_and_calls() {
     for (body, expected) in [
         ("alias = {\"x\":2}", "cannot be reassigned"),
         ("player = {\"x\":2}", "cannot be replaced"),
-        ("if input.alt:\n        player = {\"x\":2}", "cannot be replaced"),
-        ("if input.alt:\n        alias = {\"x\":2}", "cannot be reassigned"),
+        (
+            "if input.alt:\n        player = {\"x\":2}",
+            "cannot be replaced",
+        ),
+        (
+            "if input.alt:\n        alias = {\"x\":2}",
+            "cannot be reassigned",
+        ),
         ("call reset", "action call may replace record"),
-        ("if input.alt:\n        call reset", "action call may replace record"),
+        (
+            "if input.alt:\n        call reset",
+            "action call may replace record",
+        ),
     ] {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    player = {{\"x\":1}}\naction reset():\n    player = {{\"x\":0}}\naction tick(input):\n    local alias = player\n    {body}\n"
@@ -106,21 +246,33 @@ fn record_alias_rejects_transitive_or_conditional_replacement() {
     for (replacement, call) in [
         ("player = {\"x\":0}", "call indirect"),
         ("if true:\n        player = {\"x\":0}", "call indirect"),
-        ("match count:\n        0:\n            player = {\"x\":0}", "call indirect"),
-        ("for i in range(0, 1):\n        player = {\"x\":0}", "call indirect"),
+        (
+            "match count:\n        0:\n            player = {\"x\":0}",
+            "call indirect",
+        ),
+        (
+            "for i in range(0, 1):\n        player = {\"x\":0}",
+            "call indirect",
+        ),
         ("player = {\"x\":0}", "if true:\n        call indirect"),
     ] {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    player = {{\"x\":1}}\n    count = 0\naction reset():\n    {replacement}\naction indirect():\n    call reset\naction tick(input):\n    local alias = player\n    {call}\n    count = alias.x\n"
         )).unwrap();
         let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
-        assert!(format!("{error:#}").contains("action call may replace record"), "{replacement}: {error:#}");
+        assert!(
+            format!("{error:#}").contains("action call may replace record"),
+            "{replacement}: {error:#}"
+        );
     }
     let doc = parse_rune(
         "@Logic/game\nstate:\n    challenge = null\naction initialize():\n    challenge = {\"x\":1}\naction clear():\n    challenge = null\naction tick(input):\n    local alias = challenge\n    call clear\n",
     ).unwrap();
     let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
-    assert!(format!("{error:#}").contains("action call may replace record"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("action call may replace record"),
+        "{error:#}"
+    );
 }
 
 #[test]
@@ -142,7 +294,10 @@ fn native_scalar_locals_reject_unsupported_scope_and_types() {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    count = 1\n    items = [1]\n    box = {{\"items\":[]}}\naction tick(input):\n    {statement}\n"
         )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
 }
 
@@ -151,12 +306,30 @@ fn local_record_alias_rejects_rebinding_and_implicit_call_scope() {
     for (body, expected) in [
         ("alias = {\"x\":2}", "cannot be reassigned"),
         ("record = {\"x\":2}", "cannot be replaced"),
-        ("if input.alt:\n        record = {\"x\":2}", "cannot be replaced"),
-        ("if input.alt:\n        alias = {\"x\":2}", "cannot be reassigned"),
-        ("for i in range(0, 1):\n        record = {\"x\":2}", "cannot be replaced"),
-        ("local second = alias\n    second = {\"x\":2}", "cannot be reassigned"),
-        ("local second = alias\n    alias = {\"x\":2}", "cannot be reassigned"),
-        ("local second = alias\n    record = {\"x\":2}", "cannot be replaced"),
+        (
+            "if input.alt:\n        record = {\"x\":2}",
+            "cannot be replaced",
+        ),
+        (
+            "if input.alt:\n        alias = {\"x\":2}",
+            "cannot be reassigned",
+        ),
+        (
+            "for i in range(0, 1):\n        record = {\"x\":2}",
+            "cannot be replaced",
+        ),
+        (
+            "local second = alias\n    second = {\"x\":2}",
+            "cannot be reassigned",
+        ),
+        (
+            "local second = alias\n    alias = {\"x\":2}",
+            "cannot be reassigned",
+        ),
+        (
+            "local second = alias\n    record = {\"x\":2}",
+            "cannot be replaced",
+        ),
         ("local alias = {\"x\":2}", "cannot shadow"),
     ] {
         let doc = parse_rune(&format!(
@@ -177,7 +350,8 @@ fn numeric_local_record_aliases_do_not_allocate() {
         "@Logic/game\nstate:\n    count = 0\naction increment(item):\n    item.x += 3\naction tick(input):\n    local record = {\"x\":1}\n    local first = record\n    local second = first\n    first.x += 2\n    call increment second\n    count = record.x\n",
     ).unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let source = format!(r#"
+    let source = format!(
+        r#"
 use std::alloc::{{GlobalAlloc, Layout, System}};
 use std::sync::atomic::{{AtomicUsize, Ordering}};
 struct Counting;
@@ -204,16 +378,31 @@ fn main() {{
     assert_eq!(ALLOCS.load(Ordering::Relaxed), 0);
     assert_eq!(game.f_count, 6.0);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("local_alias_alloc.rs");
     let binary = dir.path().join("local_alias_alloc");
     fs::write(&path, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&path).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -224,8 +413,12 @@ fn native_match_rejects_mixed_and_nullable_cases() {
     ] {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    count = 1\naction tick(input):\n    {statement}\n"
-        )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
 }
 
@@ -299,9 +492,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -368,7 +569,11 @@ action tick(input):
     let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
     let message = format!("{error:#}");
     assert!(message.contains("hud.panel.body"), "{message}");
-    assert!(message.contains("native string concatenation supports only strings, booleans, and numbers"), "{message}");
+    assert!(
+        message
+            .contains("native string concatenation supports only strings, booleans, and numbers"),
+        "{message}"
+    );
 }
 
 #[test]
@@ -383,22 +588,31 @@ action tick(input):
 "#,
     )
     .unwrap();
-    let message = format!("{:#}", native_logic::compile_metadata(&doc, "game").err().unwrap());
+    let message = format!(
+        "{:#}",
+        native_logic::compile_metadata(&doc, "game").err().unwrap()
+    );
     assert!(message.contains("field panel.body"), "{message}");
-    assert!(message.contains("native string concatenation supports only strings, booleans, and numbers"), "{message}");
+    assert!(
+        message
+            .contains("native string concatenation supports only strings, booleans, and numbers"),
+        "{message}"
+    );
 }
 
 #[test]
 fn nullable_structured_records_reject_shape_changes() {
     for replacement in [
-        r#"{"choices":["one"],"actions":[{"action":"resume"},{"action":"quit"}]}"#,
         r#"{"choices":["one","two"],"actions":[{"action":"resume"},{"wrong":"quit"}]}"#,
         r#"{"choices":["one",2],"actions":[{"action":"resume"},{"action":"quit"}]}"#,
     ] {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    panel = null\naction initialize():\n    panel = {{\"choices\":[\"one\",\"two\"],\"actions\":[{{\"action\":\"resume\"}},{{\"action\":\"quit\"}}]}}\naction tick(input):\n    panel = {replacement}\n"
         )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{replacement}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{replacement}"
+        );
     }
 }
 
@@ -410,7 +624,8 @@ fn nested_nullable_records_reject_incompatible_shapes() {
         r#"hud = {"panel":{"title":"wrong","count":1,"extra":false}}"#,
         r#"hud.panel = {"title":"wrong","count":1,"list":[]}"#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"panel":null}}
@@ -418,7 +633,8 @@ action initialize():
     hud.panel = {{"title":"ready","count":1}}
 action tick(input):
     {statement}
-"#))
+"#
+        ))
         .unwrap();
         assert!(
             native_logic::compile_metadata(&doc, "game").is_err(),
@@ -431,7 +647,7 @@ action tick(input):
 fn record_replacements_reject_invalid_fields_types_and_array_shapes() {
     for statement in [
         r#"hud = {"title":"new"}"#,
-        r#"hud = {"title":"new","rows":[{"x":1}],"extra":true}"#,
+        r#"hud = {"title":"new","rows":[{"x":1}],"extra":[true]}"#,
         r#"hud = {"title":2,"rows":[{"x":1}]}"#,
         r#"hud = {"title":"new","rows":[]}"#,
         r#"hud = {"title":"new","rows":[{"x":1},{"x":2}]}"#,
@@ -468,7 +684,10 @@ fn nullable_records_reject_inconsistent_fields_and_unsupported_operations() {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    weapon = null\n    total = 0\naction initialize():\n    weapon = {{\"x\":1,\"sprite\":\"buster\"}}\naction tick(input):\n    {statement}\n",
         )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
 }
 
@@ -540,9 +759,13 @@ styles:
     .unwrap();
     let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
     let ui = rune_runtime::apps::guppie::native_ui::compile(
-        doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap(),
+        doc.sections
+            .iter()
+            .find(|section| section.path == ["UI", "hud"])
+            .unwrap(),
         &compiled,
-    ).unwrap();
+    )
+    .unwrap();
     let harness = format!(
         r#"
 {}
@@ -575,12 +798,164 @@ fn main() {{
     assert_eq!(game.f_label, None);
 }}
 "#,
-        compiled.source,
-        ui
+        compiled.source, ui
     );
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("nullable.rs");
     let binary = dir.path().join("nullable");
+    fs::write(&source, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(source)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
+fn native_host_dispatches_flat_optional_record_actions_with_checked_fields() {
+    let doc = parse_rune(
+        r#"
+@Scene/demo
+logic = game
+controls = demo
+@Controls/demo
+@Logic/game
+state:
+    accepted = false
+action initialize():
+action tick(input):
+action redeem_super_code(fields):
+    if fields.code == null || fields.code.split(" ").join("").toUpperCase() != "SUPERCODE":
+        accepted = false
+        stop when true
+    accepted = true
+"#,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    assert_eq!(
+        compiled.external_action_parameters["redeem_super_code"],
+        [native_logic::ExternalActionParameter::FlatRecord(
+            [(
+                "code".to_owned(),
+                native_logic::Type::OptionalString
+            )]
+            .into_iter()
+            .collect()
+        )]
+    );
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let adapter = rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled)
+        .unwrap();
+    assert!(adapter
+        .source
+        .contains("argument 0.code must be a string or null"));
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(
+        r#"
+#[path = {lifecycle:?}]
+mod lifecycle;
+{}
+{}
+use lifecycle::{{ActionArgument, ActionValue, Game}};
+use std::collections::BTreeMap;
+fn record(code: Option<ActionValue>) -> ActionArgument {{
+    ActionArgument::Record(code.into_iter().map(|value| ("code".to_owned(), value)).collect())
+}}
+fn main() {{
+    let mut game = State::default();
+    game.command_with_args("redeem_super_code", &[record(Some(ActionValue::String("Super Code".to_owned())))]).unwrap();
+    assert!(game.f_accepted);
+    game.command_with_args("redeem_super_code", &[record(None)]).unwrap();
+    assert!(!game.f_accepted);
+    game.command_with_args("redeem_super_code", &[record(Some(ActionValue::Null))]).unwrap();
+    assert!(!game.f_accepted);
+    game.command_with_args("redeem_super_code", &[record(Some(ActionValue::String("wrong".to_owned())))]).unwrap();
+    assert!(!game.f_accepted);
+    assert!(game.command_with_args("redeem_super_code", &[record(Some(ActionValue::Bool(true)))]).is_err());
+    let mut unknown = BTreeMap::new();
+    unknown.insert("extra".to_owned(), ActionValue::Null);
+    assert!(game.command_with_args("redeem_super_code", &[ActionArgument::Record(unknown)]).is_err());
+}}
+"#,
+        compiled.source, adapter.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("record.rs");
+    let binary = dir.path().join("record");
+    fs::write(&source, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(source)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
+fn nested_actions_can_resize_model_collections_during_snapshot_iteration() {
+    let doc = parse_rune(
+        r#"
+@Scene/demo
+logic = game
+controls = demo
+things = ["things"]
+@Controls/demo
+@Logic/game
+state:
+    things = []
+    visits = 0
+action initialize():
+    things = [{"x": 0, "y": 0, "model": "cube"}]
+action tick(input):
+    for thing in things:
+        call clear_things
+        visits += 1
+action clear_things():
+    things = []
+"#,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(
+        r#"
+#[path = {lifecycle:?}]
+mod lifecycle;
+{}
+use std::collections::BTreeMap;
+fn main() {{
+    let mut game = State::default();
+    game.a_initialize();
+    game.a_tick(&BTreeMap::new());
+    assert_eq!(game.f_things.len(), 0);
+    assert_eq!(game.f_visits, 1.0);
+}}
+"#,
+        compiled.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("snapshot.rs");
+    let binary = dir.path().join("snapshot");
     fs::write(&source, harness).unwrap();
     let output = Command::new("rustc")
         .args(["--edition=2021", "-Awarnings"])
@@ -830,7 +1205,8 @@ action tick(input):
         .iter()
         .find(|section| section.path == ["Scene", "demo"])
         .unwrap();
-    let adapter = rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled).unwrap();
+    let adapter =
+        rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled).unwrap();
     let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
     let harness = format!(
         r#"
@@ -904,6 +1280,110 @@ fn main() {{
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(Command::new(binary).status().unwrap().success());
+}
+
+#[test]
+fn native_host_exposes_inferable_scalar_actions_with_checked_arguments() {
+    let doc = parse_rune(
+        r#"
+@Scene/demo
+logic = game
+controls = demo
+@Controls/demo
+@Logic/game
+state:
+    selected = 0
+    enabled = false
+    title = ""
+action initialize():
+action tick(input):
+action select_stage(index):
+    selected = index
+action set_enabled(value):
+    enabled = value
+action set_title(label):
+    title = label
+"#,
+    )
+    .unwrap();
+    let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
+    assert_eq!(
+        compiled.external_action_parameters["select_stage"],
+        [native_logic::ExternalActionParameter::Scalar(
+            native_logic::Type::Number
+        )]
+    );
+    assert_eq!(
+        compiled.external_action_parameters["set_enabled"],
+        [native_logic::ExternalActionParameter::Scalar(
+            native_logic::Type::Bool
+        )]
+    );
+    assert_eq!(
+        compiled.external_action_parameters["set_title"],
+        [native_logic::ExternalActionParameter::Scalar(
+            native_logic::Type::String
+        )]
+    );
+    assert!(compiled
+        .source
+        .contains("pub fn a_select_stage(&mut self, arg_0: f64)"));
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "demo"])
+        .unwrap();
+    let adapter = rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled)
+        .unwrap();
+    assert!(adapter.source.contains("fn command_with_args"));
+    assert!(adapter.source.contains("\"select_stage\""));
+    assert!(adapter
+        .source
+        .contains("argument 0 must be a finite number"));
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let harness = format!(
+        r#"
+#[path = {lifecycle:?}]
+mod lifecycle;
+{}
+{}
+use lifecycle::{{ActionArgument, Game}};
+fn main() {{
+    let mut game = State::default();
+    game.command_with_args("select_stage", &[ActionArgument::Number(4.0)]).unwrap();
+    assert_eq!(game.f_selected, 4.0);
+    game.command_with_args("set_enabled", &[ActionArgument::Bool(true)]).unwrap();
+    assert!(game.f_enabled);
+    game.command_with_args("set_title", &[ActionArgument::String("Ready".to_owned())]).unwrap();
+    assert_eq!(game.f_title, "Ready");
+    assert!(game.command_with_args("select_stage", &[ActionArgument::String("bad".to_owned())]).is_err());
+    assert!(game.command_with_args("select_stage", &[]).is_err());
+}}
+"#,
+        compiled.source, adapter.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("parameterized_action.rs");
+    let binary = dir.path().join("parameterized_action");
+    fs::write(&path, harness).unwrap();
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&path)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let output = Command::new(binary).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1191,7 +1671,7 @@ fn native_compiler_rejects_unsupported_and_invalid_logic() {
         ("state:\n    x = 0\ncomputed:\n    y = x\n", "unsupported"),
         (
             "state:\n    x = 0\naction tick(another):\n    x = 1\n",
-            "must be called with a supported record argument",
+            "must be called with supported arguments",
         ),
         (
             "state:\n    abs = 0\naction tick(input):\n    abs = 1\n",

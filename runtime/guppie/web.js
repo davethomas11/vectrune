@@ -186,10 +186,11 @@ function audioEvents(events) {
       case 'sound.play': __RuneGuppieAudio.playSound(args[0]); break;
       case 'music.play':
         musicPlaying = true;
-        __RuneGuppieAudio.playMusic(args[0]);
+        __RuneGuppieAudio.playMusic(args[0], args[1], args[2]);
         if (!active()) __RuneGuppieAudio.pauseMusic();
         break;
       case 'music.stop': musicPlaying = false; __RuneGuppieAudio.stopMusic(); break;
+      case 'music.tempo': __RuneGuppieAudio.setMusicTempo(args[0]); break;
       case 'music.pause': musicPlaying = false; __RuneGuppieAudio.pauseMusic(); break;
       case 'music.resume':
         musicPlaying = true;
