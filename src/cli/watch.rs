@@ -1,8 +1,8 @@
+use crate::util::{log, LogLevel};
 use notify::Watcher;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Duration;
-use crate::util::{log, LogLevel};
 
 /// Start watching for file changes and return a receiver channel
 pub fn start_file_watcher(script_paths: Vec<&str>) -> anyhow::Result<mpsc::Receiver<()>> {
@@ -15,9 +15,17 @@ pub fn start_file_watcher(script_paths: Vec<&str>) -> anyhow::Result<mpsc::Recei
                     if event.paths.iter().any(|p| {
                         p.extension()
                             .and_then(|ext| ext.to_str())
-                            .map(|ext| ext == "rune" || ext == "json" || ext == "yaml" || ext == "vect" || ext == "vectrune")
+                            .map(|ext| {
+                                ext == "rune"
+                                    || ext == "json"
+                                    || ext == "yaml"
+                                    || ext == "vect"
+                                    || ext == "vectrune"
+                            })
                             .unwrap_or(false)
-                            || p.file_name().is_some_and(|name| name == "vectrune.toml" || name == "vectrune.lock")
+                            || p.file_name().is_some_and(|name| {
+                                name == "vectrune.toml" || name == "vectrune.lock"
+                            })
                     }) {
                         // Debounce a bit
                         let _ = tx.send(());
@@ -59,12 +67,3 @@ pub fn start_file_watcher(script_paths: Vec<&str>) -> anyhow::Result<mpsc::Recei
 
     Ok(rx)
 }
-
-
-
-
-
-
-
-
-

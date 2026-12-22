@@ -10,7 +10,7 @@ use font8x8::{UnicodeFonts, BASIC_FONTS};
 
 use super::vectormetal::graphics;
 use crate::{
-    apps::guppie::{native_3d, native_bindings, native_logic, native_scene, native_ui},
+    apps::guppie::{native_3d, native_bindings, native_logic, native_persistence, native_scene, native_ui},
     rune_ast::{RuneDocument, Section, Value},
 };
 
@@ -23,6 +23,8 @@ const GUPPIE_HOST: RuntimeBundle = RuntimeBundle::new(
     concat!(
         "export function boot(GAME, MODULE, WORKER) {\n",
         include_str!("../../runtime/guppie/canvas2d.js"),
+        "\n",
+        include_str!("../../runtime/guppie/web-3d.js"),
         "\n",
         include_str!("../../runtime/guppie/web.js"),
         "\n}\n",
@@ -104,29 +106,34 @@ pub fn web_html(
     show_fallback: bool,
     show_alternates: bool,
     runtime: Option<(&Path, &str)>,
+    report_progress: bool,
 ) -> Result<String> {
     use crate::apps::guppie::interpreter;
     use base64::Engine;
 
+    let progress = report_progress
+        .then(|| super::vectormetal::BuildProgress::guppie(source))
+        .transpose()?;
     let app = section(doc, "App", None)?;
     let game = section(doc, "Game", Some(text(app, "game")?))?;
     let scene = section(doc, "Scene", Some(text(game, "scene")?))?;
-    ensure!(
-        !scene.kv.contains_key("things"),
-        "Guppie browser preview currently supports 2D scenes only"
-    );
-    let (config, _) = compile(doc, source)?;
+    let is_3d = scene.kv.contains_key("things");
+    let (config, _, logic) = compile(doc, source, progress.as_ref())?;
+    let persistence = native_persistence::compile(doc, scene, &logic)?;
     let logic_name = text(scene, "logic")?;
-    let logic = native_logic::compile_metadata(doc, logic_name)?;
     let scene_code = native_scene::compile(doc, scene, &logic)?;
-    let render = section(doc, "Render", Some(text(scene, "render")?))?;
+    let render = if is_3d {
+        None
+    } else {
+        Some(section(doc, "Render", Some(text(scene, "render")?))?)
+    };
     ensure!(
-        !show_fallback || render.kv.contains_key("web_fallback"),
+        !show_fallback || render.is_some_and(|render| render.kv.contains_key("web_fallback")),
         "--show-web-fallback requires @Render web_fallback"
     );
-    let fallback = if show_fallback && render.kv.contains_key("web_fallback") {
+    let fallback = if show_fallback {
         Some(canvas2d::compile(
-            render,
+            render.expect("fallback validated"),
             source,
             &logic,
             [config.window.width, config.window.height],
@@ -136,6 +143,7 @@ pub fn web_html(
     };
     let mut alternates = Vec::new();
     if show_alternates {
+        let render = render.context("--show-alternate-renders requires a 2D @Render")?;
         let value = render
             .kv
             .get("alternate_render")
@@ -181,22 +189,23 @@ pub fn web_html(
             fields: b.fields.clone(),
         })
         .collect::<Vec<_>>();
-    let rows = render
-        .series
-        .get("bindings")
-        .context("@Render requires bindings")?
-        .iter()
-        .map(|v| {
-            v.as_str()
-                .map(str::to_owned)
-                .context("GPU binding must be text")
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let bindings = native_bindings::plan(&logic, &buffers, &rows)?;
-    let ui = section(doc, "UI", Some(text(scene, "ui")?))?;
-    native_ui::compile(ui, &logic)?;
-    let display = ui.series["bindings"]
-        .iter()
+    let bindings = if let Some(render) = render {
+        let rows = render.series.get("bindings").context("@Render requires bindings")?
+            .iter().map(|v| v.as_str().map(str::to_owned).context("GPU binding must be text"))
+            .collect::<Result<Vec<_>>>()?;
+        native_bindings::plan(&logic, &buffers, &rows)?
+    } else {
+        Vec::new()
+    };
+    let scene_3d = if is_3d {
+        if let Some(progress) = &progress {
+            progress.step("Preparing browser 3D scene plan");
+        }
+        Some(native_3d::compile(doc, scene, &logic, pair(game, "size")?)?.plan)
+    } else { None };
+    let ui = scene.kv.get("ui").map(|_| section(doc, "UI", Some(text(scene, "ui")?))).transpose()?;
+    if let Some(ui) = ui { native_ui::compile(ui, &logic)?; }
+    let display = ui.into_iter().flat_map(|ui| ui.series["bindings"].iter())
         .map(|row| {
             let (name, path) = row
                 .as_str()
@@ -206,8 +215,7 @@ pub fn web_html(
             Ok((name.trim().to_owned(), path.trim().to_owned()))
         })
         .collect::<Result<Vec<_>>>()?;
-    let styles = ui.series["styles"]
-        .iter()
+    let styles = ui.into_iter().flat_map(|ui| ui.series["styles"].iter())
         .map(|row| {
             let (name, raw) = row
                 .as_str()
@@ -225,9 +233,12 @@ pub fn web_html(
         })
         .collect::<Result<Vec<_>>>()?;
     let names = display.iter().map(|(name, _)| name.clone()).collect();
-    let panels = native_ui::parse_panels(ui, &names)?;
+    let panels = ui.map(|ui| native_ui::parse_panels(ui, &names)).transpose()?.unwrap_or_default();
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
+    if let Some(progress) = &progress {
+        progress.step("Preparing browser game logic and worker");
+    }
     let worker_program = if runtime.is_some() {
         interpreter::logic_script_with_runtime(doc, logic_name, &logic, "")?
     } else {
@@ -239,6 +250,9 @@ pub fn web_html(
         )
     };
     let base64 = base64::engine::general_purpose::STANDARD;
+    if let Some(progress) = &progress {
+        progress.step("Packaging browser renderer and assets");
+    }
     let module = module_url(&config, runtime)?;
     let worker_runtime = runtime
         .map(|(directory, prefix)| GUPPIE_WORKER.publish(directory, prefix))
@@ -261,13 +275,27 @@ pub fn web_html(
                     })
                 })
         });
+    let validation = serde_json::json!({
+        "omittedEmptyArrays": &logic.omitted_empty_arrays,
+        "recordFields": &logic.record_fields,
+        "fixedArrayLengths": &logic.fixed_arrays,
+        "nestedStringArrays": &logic.nested_string_arrays,
+        "nestedRecordArrays": &logic.nested_record_arrays,
+        "nestedRecordSources": &logic.nested_record_sources,
+        "recordModelArrays": &logic.record_model_arrays,
+        "mapTypes": &logic.map_types,
+    });
     let data = serde_json::json!({
         "width": config.window.width, "height": config.window.height,
         "buffers": config.buffers.iter().map(|b| &b.name).collect::<Vec<_>>(),
         "bindings": bindings, "ui": display, "styles": styles, "panels": panels, "fallback": fallback,
+        "scene3d": scene_3d,
         "alternates": alternates,
         "audio": {"sounds": sounds, "music": music},
         "workerRuntime": worker_runtime,
+        "persistence": persistence.as_ref().map(|p| serde_json::json!({
+            "key": p.key, "state": p.state, "maps": logic.map_types,
+        })),
         "worker": {
             "tickRate": number(game, "tick_rate", 1, 120)?,
             "keys": scene_code.keys, "commands": scene_code.commands,
@@ -277,10 +305,22 @@ pub fn web_html(
             "modelReferenceArrays": &logic.model_reference_arrays,
             "genericCollections": logic.generic_collections.keys().collect::<Vec<_>>(),
             "sharedCollections": &logic.shared_collections,
+            "implicitCollections": logic.implicit_model_collections.union(&logic.implicit_generic_collections).collect::<Vec<_>>(),
             "fixedArrays": &logic.checked_arrays,
             "schema": &logic.state,
             "implicitNumbers": &logic.implicit_numbers,
+            "implicitScalars": &logic.implicit_scalar_defaults,
             "collectionSchemas": &logic.generic_collections,
+            "implicitModelStates": &logic.implicit_model_states,
+            "implicitFlatRecords": &logic.implicit_flat_records,
+            "openModelRecords": &logic.open_model_records,
+            "omittedScalarFields": &logic.omitted_scalar_fields,
+            "omittedRecordFields": &logic.omitted_record_fields,
+            "hostRecords": &logic.host_records,
+            "nullableRecords": &logic.nullable_records,
+            "validation": validation,
+            "sideMaps": crate::apps::guppie::native_sidemaps::compile_values(doc)?,
+            "is3d": is_3d,
         }
     }).to_string().replace('<', "\\u003c");
     let title = crate::apps::rune_web::html_escape(&config.window.title);
@@ -302,12 +342,13 @@ pub fn web_html(
         format!("import(new URL({host_url}, location.href)).then(({{boot}}) => boot(GAME, MODULE, WORKER)).catch(error => {{ document.querySelector('[data-guppie-error]').hidden = false; document.querySelector('[data-guppie-status]').textContent = String(error); document.documentElement.dataset.runeGameState = 'ready'; if (window.parent !== window) window.parent.postMessage({{ type: 'rune-game-ready' }}, '*'); }});")
     } else {
         format!(
-            "{}\n{}",
+            "{}\n{}\n{}",
             include_str!("../../runtime/guppie/canvas2d.js"),
+            include_str!("../../runtime/guppie/web-3d.js"),
             include_str!("../../runtime/guppie/web.js")
         )
     };
-    Ok(format!(
+    let html = format!(
         r#"<!doctype html>
 <html lang="en" data-rune-game-state="loading"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>html,body{{margin:0;width:100%;height:100%;background:#040e11;color:#e6f4f2;font:16px system-ui}}main{{position:relative;width:100%;height:100%;overflow:hidden}}canvas{{display:block;width:100%;height:100%}}[data-guppie-ui]{{position:absolute;transform-origin:top left;pointer-events:none}}[hidden]{{display:none!important}}[data-guppie-error]{{padding:1rem}}[data-guppie-fps]{{position:absolute;right:1rem;top:1rem;color:#a9efff;font:12px monospace;pointer-events:none}}[data-guppie-control-hint]{{position:absolute;left:1rem;bottom:1rem;z-index:2;padding:.4rem;background:#102936;color:white;border-radius:.3rem;font-size:.8rem;pointer-events:none}}[data-guppie-controls]{{position:absolute;right:1rem;bottom:1rem;z-index:2;display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}}[data-guppie-controls] button{{padding:.55rem .8rem;background:#102936;color:white;border:1px solid #50dfff;border-radius:.4rem;cursor:pointer}}@media(pointer:coarse),(hover:none){{[data-guppie-controls]{{max-width:calc(100% - 96px);flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;touch-action:pan-x}}[data-guppie-controls] button{{flex:none;white-space:nowrap}}}}</style></head>
@@ -350,7 +391,11 @@ pub fn web_html(
         } else {
             String::new()
         }
-    ))
+    );
+    if let Some(progress) = &progress {
+        progress.step("Starting browser preview server");
+    }
+    Ok(html)
 }
 
 fn compile_alternate(
@@ -679,13 +724,20 @@ fn compile_alternate_controls(
 pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     use crate::apps::guppie::{interpreter::Interpreter, preview};
 
+    let progress = super::vectormetal::BuildProgress::guppie(source)?;
     let app = section(doc, "App", None)?;
     let game = section(doc, "Game", Some(text(app, "game")?))?;
     let scene = section(doc, "Scene", Some(text(game, "scene")?))?;
-    let (config, _) = compile(doc, source)?;
+    let (config, _, logic) = compile(doc, source, Some(&progress))?;
     let logic_name = text(scene, "logic")?;
-    let (interpreter, logic) = Interpreter::new(doc, logic_name)?;
+    progress.step("Preparing interpreted game state");
+    let mut interpreter = Interpreter::with_metadata(doc, logic_name, &logic)?;
+    let persistence = native_persistence::compile(doc, scene, &logic)?;
+    if let Some(config) = &persistence {
+        interpreter.configure_persistence(config, &logic)?;
+    }
     let scene_code = native_scene::compile(doc, scene, &logic)?;
+    progress.step("Preparing preview scene and UI");
     let (bindings, scene_3d) = if scene.kv.contains_key("things") {
         (
             Vec::new(),
@@ -770,6 +822,8 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     let audio = serde_json::json!({"sounds": sounds, "music": music}).to_string();
     let glyphs =
         std::array::from_fn(|index| BASIC_FONTS.get(char::from(index as u8)).unwrap_or([0; 8]));
+    progress.step("Opening native preview window");
+    progress.finish();
     preview::run(
         &serde_json::to_string(&config)?,
         preview::Game {
@@ -785,6 +839,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
         &panel_refs,
         glyphs,
         &audio,
+        persistence.as_ref().map(|p| (p.folder.as_str(), p.key.as_str())),
     )
 }
 
@@ -873,7 +928,14 @@ fn pair(s: &Section, key: &str) -> Result<[f64; 2]> {
     Ok(result)
 }
 
-fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Config, String)> {
+fn compile(
+    doc: &RuneDocument,
+    source: &Path,
+    progress: Option<&super::vectormetal::BuildProgress>,
+) -> Result<(graphics::config::Config, String, native_logic::CompiledLogic)> {
+    if let Some(progress) = progress {
+        progress.step("Validating application and scene declarations");
+    }
     let mut declarations = BTreeSet::new();
     for declaration in &doc.declarations {
         if declaration
@@ -921,10 +983,10 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         scene,
         if is_3d {
             &[
-                "logic", "controls", "camera", "things", "lights", "fov", "ui",
+                "logic", "controls", "camera", "things", "lights", "fov", "ui", "world", "map", "persistence",
             ]
         } else {
-            &["logic", "controls", "camera", "render", "ui"]
+            &["logic", "controls", "camera", "render", "ui", "persistence"]
         },
         &[],
     )?;
@@ -935,7 +997,13 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         &["extends", "touch", "gamepad", "mouse"],
         &["keys", "commands", "gamepad", "mouse"],
     )?;
+    if let Some(progress) = progress {
+        progress.step(format!("Compiling game logic @{logic_name}"));
+    }
     let logic = native_logic::compile_metadata(doc, logic_name)?;
+    if let Some(progress) = progress {
+        progress.step("Compiling audio and input controls");
+    }
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
     let audio_assets = serde_json::to_string(&serde_json::json!({
@@ -943,10 +1011,23 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         "music": music,
     }))?;
     let scene_code = native_scene::compile(doc, scene, &logic)?;
+    let persistence = native_persistence::compile(doc, scene, &logic)?;
     let mut selected: BTreeSet<Vec<String>> = [app, game, scene, controls]
         .iter()
         .map(|s| s.path.clone())
         .collect();
+    if persistence.is_some() {
+        selected.insert(vec!["System".to_owned()]);
+    }
+    let mut profile = controls;
+    while let Some(parent) = profile.kv.get("extends") {
+        let name = parent.as_str().context("Controls extends needs a profile name")?;
+        profile = section(doc, "Controls", Some(name))?;
+        ensure!(
+            selected.insert(profile.path.clone()),
+            "Controls inheritance cycle at @Controls/{name}"
+        );
+    }
     if logic.uses_side_levels {
         selected.extend(
             doc.sections
@@ -956,6 +1037,9 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         );
     }
     let ui_code = if scene.kv.contains_key("ui") {
+        if let Some(progress) = progress {
+            progress.step("Compiling UI bindings");
+        }
         let ui = section(doc, "UI", Some(text(scene, "ui")?))?;
         selected.insert(ui.path.clone());
         native_ui::compile(ui, &logic)?
@@ -964,20 +1048,26 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         "impl host::Display for State { fn display(&self) -> Vec<(String, String)> { Vec::new() } }\nimpl State { pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> { Vec::new() } pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> { Vec::new() } }\n".to_owned()
     };
     let (mut config, binding_code) = if is_3d {
+        if let Some(progress) = progress {
+            progress.step("Compiling 3D assets, scene bindings, and GPU shaders");
+        }
         let compiled = native_3d::compile(doc, scene, &logic, size)?;
         for asset in doc.sections.iter().filter(|s| {
             s.path
                 .first()
-                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Palette"))
+                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Palette" | "Texture" | "Sprite" | "Map"))
         }) {
             selected.insert(asset.path.clone());
         }
         (
-            graphics::compile_with_growable_buffers(&compiled.shader, &["objects"])
+            graphics::compile_with_growable_buffers(&compiled.shader, &["objects", "terrain_data"])
                 .context("compiling 3D model shader")?,
             compiled.bindings,
         )
     } else {
+        if let Some(progress) = progress {
+            progress.step("Compiling 2D scene bindings and GPU shaders");
+        }
         let camera = section(doc, "Camera", Some(text(scene, "camera")?))?;
         fields(camera, &["size", "fit", "origin"], &[])?;
         let camera_size = pair(camera, "size")?;
@@ -1070,11 +1160,15 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
     let glyphs: Vec<_> = (0..128)
         .map(|n| BASIC_FONTS.get(char::from(n as u8)).unwrap_or([0; 8]))
         .collect();
+    if let Some(progress) = progress {
+        progress.step("Generating game program");
+    }
     let program = format!(
         r#"
 #![allow(dead_code, unused_parens)]
 mod lifecycle;
 mod host;
+mod persistence;
 mod audio;
 mod tone;
 mod native_audio;
@@ -1102,15 +1196,16 @@ fn main() -> anyhow::Result<()> {{
     let config = serde_json::from_str(include_str!("app.json"))?;
     window::run(config, State::default(), {tick_rate},
         [{keys}].into_iter().collect(), [{commands}].into_iter().collect(),
-        State::ui_styles(), State::ui_panels(), {glyphs:?}, {audio_assets:?})
+        State::ui_styles(), State::ui_panels(), {glyphs:?}, {audio_assets:?}, {persistence_config})
 }}
 "#,
         logic = logic.source,
         adapter = scene_code.source,
+        persistence_config = persistence.as_ref().map_or_else(|| "None".to_owned(), |p| format!("Some(({:?}, {:?}))", p.folder, p.key)),
         audio_assets = audio_assets,
         font_license = include_str!("../../runtime/guppie/font8x8-LICENSE.txt")
     );
-    Ok((config, program))
+    Ok((config, program, logic))
 }
 
 pub(super) fn build(doc: &RuneDocument, source: &Path, args: &ArgMatches) -> Result<()> {
@@ -1118,6 +1213,11 @@ pub(super) fn build(doc: &RuneDocument, source: &Path, args: &ArgMatches) -> Res
         !args.contains_id("cc") || args.get_one::<PathBuf>("cc").is_none(),
         "--cc applies only to VectorMetal console builds"
     );
-    let (config, program) = compile(doc, source)?;
-    graphics::build_guppie(&config, args, &program)
+    let output = args
+        .get_one::<PathBuf>("output")
+        .context("output required")?;
+    super::vectormetal::check_output(source, output, args.get_flag("force"))?;
+    let progress = super::vectormetal::BuildProgress::guppie(source)?;
+    let (config, program, _) = compile(doc, source, Some(&progress))?;
+    graphics::build_guppie(&config, args, &program, &progress)
 }

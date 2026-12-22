@@ -1,29 +1,29 @@
 // src/main.rs
 #![cfg(not(target_arch = "wasm32"))]
 mod apps;
-mod cache;
 mod arithmetic;
+mod background_jobs;
 mod builtins;
+mod cache;
 mod cli;
 mod core;
-mod equality;
 mod crud_web_fe;
-mod execution;
 mod environment;
+mod equality;
+mod execution;
 mod lambda_main;
+mod lan_invites;
 mod memory;
 #[allow(dead_code)]
 mod native;
 mod object_syntax;
 mod packages;
 mod partitions;
-mod background_jobs;
-mod service_supervisor;
-mod lan_invites;
-mod storage;
 mod rune_ast;
 mod rune_parser;
+mod service_supervisor;
 mod source_syntax;
+mod storage;
 mod util;
 mod vectrune;
 
@@ -55,7 +55,9 @@ fn run_cli() -> anyhow::Result<()> {
                 .long("port")
                 .value_parser(clap::value_parser!(u16))
         })
-        .mut_arg("host", |_| Arg::new("host").long("host").visible_alias("bind"));
+        .mut_arg("host", |_| {
+            Arg::new("host").long("host").visible_alias("bind")
+        });
     if let Ok(matches) = preflight.try_get_matches() {
         environment::configure(&matches)?;
     }
@@ -676,13 +678,24 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
     };
 
     if let Some(secondary) = matches.get_many::<String>("secondary-app") {
-        anyhow::ensure!(script_paths.len() == 1 && script_paths[0] != "-", "--secondary-app requires exactly one primary Rune app path");
-        let paths: Vec<_> = std::iter::once(script_paths[0]).chain(secondary.map(String::as_str)).map(std::path::PathBuf::from).collect();
+        anyhow::ensure!(
+            script_paths.len() == 1 && script_paths[0] != "-",
+            "--secondary-app requires exactly one primary Rune app path"
+        );
+        let paths: Vec<_> = std::iter::once(script_paths[0])
+            .chain(secondary.map(String::as_str))
+            .map(std::path::PathBuf::from)
+            .collect();
         return cli::serve::run(&paths, port_override, host_override, watch_files).await;
     }
-    if let Some(target) = matches.get_one::<String>("build").or_else(|| matches.get_one::<String>("export")) {
-        anyhow::ensure!(script_paths.len() == 1 && script_paths[0] != "-",
-            "--build/--export requires exactly one Rune file or directory");
+    if let Some(target) = matches
+        .get_one::<String>("build")
+        .or_else(|| matches.get_one::<String>("export"))
+    {
+        anyhow::ensure!(
+            script_paths.len() == 1 && script_paths[0] != "-",
+            "--build/--export requires exactly one Rune file or directory"
+        );
         let mode = if matches.contains_id("export") {
             cli::mobile_web::Mode::Export
         } else if matches.get_flag("prepare-only") {
@@ -693,9 +706,12 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         cli::mobile_web::build(
             std::path::Path::new(script_paths[0]),
             target,
-            matches.get_one::<String>("build-dir").map(std::path::Path::new),
+            matches
+                .get_one::<String>("build-dir")
+                .map(std::path::Path::new),
             mode,
-        ).await?;
+        )
+        .await?;
         return Ok(());
     }
 
@@ -750,7 +766,10 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
     }
 
     let watch_rx = if watch_files {
-        log(LogLevel::Info, "Watch mode enabled (-w). Changes will trigger server restart.");
+        log(
+            LogLevel::Info,
+            "Watch mode enabled (-w). Changes will trigger server restart.",
+        );
         let watcher_paths: Vec<&str> = script_paths.iter().map(|s| s.as_ref()).collect();
         Some(cli::start_file_watcher(watcher_paths)?)
     } else {
@@ -765,13 +784,15 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             if *path_str == "-" {
                 use std::io::Read;
                 let mut buf = String::new();
-                std::io::stdin().read_to_string(&mut buf).unwrap_or_else(|err| {
-                    log(
-                        LogLevel::Error,
-                        &format!("Error reading script from STDIN: {}", err),
-                    );
-                    process::exit(1);
-                });
+                std::io::stdin()
+                    .read_to_string(&mut buf)
+                    .unwrap_or_else(|err| {
+                        log(
+                            LogLevel::Error,
+                            &format!("Error reading script from STDIN: {}", err),
+                        );
+                        process::exit(1);
+                    });
                 if output_format == Some("web") && script_paths.len() == 1 {
                     web_source = Some(buf.clone());
                 }
@@ -783,11 +804,14 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 }
             } else {
                 let path = std::path::Path::new(path_str);
-                if matches!(input_format, None | Some("rune")) && (path.is_dir() || path.extension().and_then(|s| s.to_str()) == Some("rune")) {
+                if matches!(input_format, None | Some("rune"))
+                    && (path.is_dir() || path.extension().and_then(|s| s.to_str()) == Some("rune"))
+                {
                     if output_format == Some("web") && script_paths.len() == 1 && path.is_file() {
                         web_source = Some(fs::read_to_string(path)?);
                     }
-                    let file_doc = load_rune_document_from_path(path).map_err(|e| anyhow::anyhow!(e))?;
+                    let file_doc =
+                        load_rune_document_from_path(path).map_err(|e| anyhow::anyhow!(e))?;
                     if let Some(ref mut d) = doc {
                         d.merge(file_doc);
                     } else {
@@ -795,7 +819,10 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                     }
                 } else {
                     let content = fs::read_to_string(path).unwrap_or_else(|err| {
-                        log(LogLevel::Error, &format!("Error reading script {}: {}", path_str, err));
+                        log(
+                            LogLevel::Error,
+                            &format!("Error reading script {}: {}", path_str, err),
+                        );
                         process::exit(1);
                     });
                     if output_format == Some("web") && script_paths.len() == 1 {
@@ -855,7 +882,9 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
         let app_type = get_app_type(&doc);
         if matches!(output_format, Some("web" | "html"))
-            && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("guppie"))
+            && app_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("guppie"))
         {
             anyhow::ensure!(
                 script_paths.len() == 1 && script_paths[0] != "-" && !matches.get_flag("watch"),
@@ -879,8 +908,14 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                         && matches.value_source("port") != Some(clap::parser::ValueSource::CommandLine)),
                 "Guppie HTML export does not support calculation, transformation, filtering, export directories, host, or port options"
             );
-            let html = cli::guppie::web_html(&doc, std::path::Path::new(script_paths[0]),
-                matches.get_flag("show-web-fallback"), matches.get_flag("show-alternate-renders"), shared_runtime)?;
+            let html = cli::guppie::web_html(
+                &doc,
+                std::path::Path::new(script_paths[0]),
+                matches.get_flag("show-web-fallback"),
+                matches.get_flag("show-alternate-renders"),
+                shared_runtime,
+                output_format == Some("web"),
+            )?;
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
                 println!("{html}");
@@ -889,10 +924,14 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             }
             break;
         }
-        anyhow::ensure!(!matches.get_flag("show-web-fallback") && !matches.get_flag("show-alternate-renders"),
-            "--show-web-fallback and --show-alternate-renders require Guppie -o web or -o html");
+        anyhow::ensure!(
+            !matches.get_flag("show-web-fallback") && !matches.get_flag("show-alternate-renders"),
+            "--show-web-fallback and --show-alternate-renders require Guppie -o web or -o html"
+        );
         if output_format.is_none()
-            && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("guppie"))
+            && app_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("guppie"))
         {
             anyhow::ensure!(
                 script_paths.len() == 1 && script_paths[0] != "-" && !matches.get_flag("watch"),
@@ -915,34 +954,63 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             #[cfg(not(feature = "guppie-preview"))]
             anyhow::bail!("Guppie preview is unavailable in this build; use vectrune build");
         }
-        let is_rune_web = matches!(get_frontend_type(&doc), Some("rune-web" | "rune-mobile-web"));
+        let is_rune_web = matches!(
+            get_frontend_type(&doc),
+            Some("rune-web" | "rune-mobile-web")
+        );
         if output_format == Some("web") && !is_rune_web {
             anyhow::ensure!(
                 matches.get_one::<String>("params").is_none() && lan_invites.is_none()
                     && matches.value_source("path") != Some(clap::parser::ValueSource::CommandLine),
                 "Document and VectorMetal web previews do not support --params, --lan-invites, or --path"
             );
-            let module = if app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("vectormetal")) {
-                anyhow::ensure!(matches!(input_format, None | Some("rune")), "VectorMetal web preview requires Rune source");
-                let source = web_source.as_deref().ok_or_else(|| anyhow::anyhow!(
-                    "VectorMetal web preview requires one source file or stdin"
-                ))?;
+            let module = if app_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("vectormetal"))
+            {
+                anyhow::ensure!(
+                    matches!(input_format, None | Some("rune")),
+                    "VectorMetal web preview requires Rune source"
+                );
+                let source = web_source.as_deref().ok_or_else(|| {
+                    anyhow::anyhow!("VectorMetal web preview requires one source file or stdin")
+                })?;
                 Some(cli::vectormetal::compile_web_module(source)?)
             } else {
                 None
             };
-            if cli::web::serve(doc, module, None, host_override, port_override, watch_rx.as_ref()).await? {
+            if cli::web::serve(
+                doc,
+                module,
+                None,
+                host_override,
+                port_override,
+                watch_rx.as_ref(),
+            )
+            .await?
+            {
                 log(LogLevel::Info, "File change detected. Restarting server...");
-                if let Some(rx) = &watch_rx { while rx.try_recv().is_ok() {} }
+                if let Some(rx) = &watch_rx {
+                    while rx.try_recv().is_ok() {}
+                }
                 continue;
             }
             break;
         }
-        let output_format = if output_format == Some("web") && is_rune_web { None } else { output_format };
+        let output_format = if output_format == Some("web") && is_rune_web {
+            None
+        } else {
+            output_format
+        };
         if shared_runtime.is_some() || preview_map.is_some() {
-            let web_frontend = matches!(get_frontend_type(&doc), Some("rune-web" | "rune-mobile-web"));
+            let web_frontend = matches!(
+                get_frontend_type(&doc),
+                Some("rune-web" | "rune-mobile-web")
+            );
             let game = app_type.as_deref().is_some_and(|kind| {
-                ["pixel", "pixel-3d", "sprite2d", "ascii-animator"].iter().any(|game| kind.eq_ignore_ascii_case(game))
+                ["pixel", "pixel-3d", "sprite2d", "ascii-animator"]
+                    .iter()
+                    .any(|game| kind.eq_ignore_ascii_case(game))
             });
             anyhow::ensure!(
                 shared_runtime.is_none() || web_frontend || game,
@@ -954,82 +1022,154 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             );
         }
         if output_format.is_none()
-            && app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("vectormetal"))
+            && app_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("vectormetal"))
         {
-            anyhow::bail!("VectorMetal programs must be compiled with `vectrune vectormetal build`");
+            anyhow::bail!(
+                "VectorMetal programs must be compiled with `vectrune vectormetal build`"
+            );
         }
         if output_format.is_none() && !doc.native_imports.is_empty() {
             anyhow::ensure!(
-                app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("REST"))
+                app_type
+                    .as_deref()
+                    .is_some_and(|kind| kind.eq_ignore_ascii_case("REST"))
                     && !script_paths.contains(&"-"),
                 "Native packages require a file-backed REST application"
             );
         }
         if output_format.is_none()
-            && doc.sections.iter().any(|section| section.path.first().is_some_and(|p| p == "BackgroundJob"))
+            && doc
+                .sections
+                .iter()
+                .any(|section| section.path.first().is_some_and(|p| p == "BackgroundJob"))
         {
             anyhow::ensure!(
-                app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("REST") || kind.eq_ignore_ascii_case("GRAPHQL") || kind.eq_ignore_ascii_case("MCP")),
+                app_type
+                    .as_deref()
+                    .is_some_and(|kind| kind.eq_ignore_ascii_case("REST")
+                        || kind.eq_ignore_ascii_case("GRAPHQL")
+                        || kind.eq_ignore_ascii_case("MCP")),
                 "@BackgroundJob requires a REST, GraphQL, or MCP app"
             );
         }
 
         if matches.get_one::<String>("transport").is_some() {
             anyhow::ensure!(
-                app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("MCP")),
+                app_type
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case("MCP")),
                 "--transport is only supported for @App type = MCP"
             );
         }
 
         anyhow::ensure!(
             !matches.get_flag("mute")
-                || app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("ascii-animator")),
+                || app_type
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case("ascii-animator")),
             "--mute is only supported for ASCII Animator apps"
         );
-        anyhow::ensure!(!matches.get_flag("desktop") || app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("ascii-animator")), "--desktop is only supported for ASCII Animator apps");
+        anyhow::ensure!(
+            !matches.get_flag("desktop")
+                || app_type
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case("ascii-animator")),
+            "--desktop is only supported for ASCII Animator apps"
+        );
 
-        if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("ascii-animator")) && output_format.is_none() {
-            anyhow::ensure!(!matches.get_flag("watch") && matches.get_one::<String>("target").is_none(), "ASCII Animator does not support --watch or --target");
+        if app_type
+            .as_deref()
+            .is_some_and(|t| t.eq_ignore_ascii_case("ascii-animator"))
+            && output_format.is_none()
+        {
+            anyhow::ensure!(
+                !matches.get_flag("watch") && matches.get_one::<String>("target").is_none(),
+                "ASCII Animator does not support --watch or --target"
+            );
             if matches.get_flag("desktop") {
                 #[cfg(feature = "pixel-desktop")]
-                apps::ascii_animator::desktop::run(apps::ascii_animator::compile(&doc)?, matches.get_flag("mute"), None)?;
+                apps::ascii_animator::desktop::run(
+                    apps::ascii_animator::compile(&doc)?,
+                    matches.get_flag("mute"),
+                    None,
+                )?;
                 #[cfg(not(feature = "pixel-desktop"))]
                 anyhow::bail!("ASCII desktop requires cargo run --features pixel-desktop -- <file.rune> --desktop");
             } else {
-                apps::ascii_animator::run(apps::ascii_animator::compile(&doc)?, None, false, &[], matches.get_flag("mute"), &[])?;
+                apps::ascii_animator::run(
+                    apps::ascii_animator::compile(&doc)?,
+                    None,
+                    false,
+                    &[],
+                    matches.get_flag("mute"),
+                    &[],
+                )?;
             }
             break;
         }
 
         if matches.get_one::<String>("target").is_some() {
             anyhow::ensure!(
-                app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("pixel") || t.eq_ignore_ascii_case("pixel-3d") || t.eq_ignore_ascii_case("sprite2d")),
+                app_type
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case("pixel")
+                        || t.eq_ignore_ascii_case("pixel-3d")
+                        || t.eq_ignore_ascii_case("sprite2d")),
                 "--target is only supported for @App type = pixel, pixel-3d, or sprite2d"
             );
         }
         if matches.get_flag("fullscreen") || matches.get_one::<u64>("pixel-frames").is_some() {
-            anyhow::ensure!(matches.get_one::<String>("target").is_some_and(|t| t == "desktop"), "--fullscreen and --pixel-frames require --target desktop");
+            anyhow::ensure!(
+                matches
+                    .get_one::<String>("target")
+                    .is_some_and(|t| t == "desktop"),
+                "--fullscreen and --pixel-frames require --target desktop"
+            );
         }
-        if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("pixel")) {
+        if app_type
+            .as_deref()
+            .is_some_and(|t| t.eq_ignore_ascii_case("pixel"))
+        {
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
                 println!("{}", apps::pixel::export_html(&doc, shared_runtime).await?);
                 break;
             }
-            if matches.get_one::<String>("target").is_some_and(|s| s == "desktop") {
+            if matches
+                .get_one::<String>("target")
+                .is_some_and(|s| s == "desktop")
+            {
                 #[cfg(feature = "pixel-desktop")]
-                { apps::pixel::desktop::run(&apps::pixel::compile(&doc)?, matches.get_flag("fullscreen"), matches.get_one::<u64>("pixel-frames").copied())?; break; }
+                {
+                    apps::pixel::desktop::run(
+                        &apps::pixel::compile(&doc)?,
+                        matches.get_flag("fullscreen"),
+                        matches.get_one::<u64>("pixel-frames").copied(),
+                    )?;
+                    break;
+                }
                 #[cfg(not(feature = "pixel-desktop"))]
                 anyhow::bail!("Desktop pixel host requires cargo run --features pixel-desktop -- <game.rune> --target desktop; web and HTML export work in all builds");
             }
         }
-        if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("pixel-3d")) {
+        if app_type
+            .as_deref()
+            .is_some_and(|t| t.eq_ignore_ascii_case("pixel-3d"))
+        {
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
-                println!("{}", apps::pixel3d::export_html(&doc, shared_runtime).await?);
+                println!(
+                    "{}",
+                    apps::pixel3d::export_html(&doc, shared_runtime).await?
+                );
                 break;
             }
-            if matches.get_one::<String>("target").is_some_and(|s| s == "desktop") {
+            if matches
+                .get_one::<String>("target")
+                .is_some_and(|s| s == "desktop")
+            {
                 #[cfg(feature = "pixel-desktop")]
                 {
                     apps::pixel3d::desktop::run(
@@ -1043,7 +1183,10 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 anyhow::bail!("Desktop pixel host requires cargo run --features pixel-desktop -- <game.rune> --target desktop; web and HTML export work in all builds");
             }
         }
-        if app_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("sprite2d")) {
+        if app_type
+            .as_deref()
+            .is_some_and(|t| t.eq_ignore_ascii_case("sprite2d"))
+        {
             if output_format == Some("html") {
                 crate::util::set_log_stderr();
                 if let Some(dir) = matches
@@ -1052,25 +1195,41 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 {
                     crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
                 }
-                println!("{}", apps::sprite2d::export_html(&doc, shared_runtime).await?);
+                println!(
+                    "{}",
+                    apps::sprite2d::export_html(&doc, shared_runtime).await?
+                );
                 break;
             }
-            if matches.get_one::<String>("target").is_some_and(|s| s == "desktop") {
+            if matches
+                .get_one::<String>("target")
+                .is_some_and(|s| s == "desktop")
+            {
                 anyhow::bail!("Desktop sprite2d GPU host is planned for the next milestone; web server and --output html work today");
             }
         }
 
         if output_format == Some("html") {
-            if app_type.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("ascii-animator")) {
+            if app_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("ascii-animator"))
+            {
                 crate::util::set_log_stderr();
-                println!("{}", apps::ascii_animator::export_html(&doc, shared_runtime)?);
+                println!(
+                    "{}",
+                    apps::ascii_animator::export_html(&doc, shared_runtime)?
+                );
                 break;
             }
             let chunks_dir = matches.get_one::<String>("chunks-dir").map(|s| s.as_str());
-            let partials_dir = matches.get_one::<String>("partials-dir").map(|s| s.as_str());
+            let partials_dir = matches
+                .get_one::<String>("partials-dir")
+                .map(|s| s.as_str());
             match get_frontend_type(&doc) {
                 Some("rune-web" | "rune-mobile-web") => {
-                    let preview_urls = preview_map.map(|path| apps::rune_web::load_preview_urls(path)).transpose()?;
+                    let preview_urls = preview_map
+                        .map(|path| apps::rune_web::load_preview_urls(path))
+                        .transpose()?;
                     if let Some(dir) = chunks_dir {
                         let page_name = doc
                             .sections
@@ -1079,14 +1238,23 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                             .and_then(|s| s.kv.get("page"))
                             .and_then(|v| v.as_str())
                             .unwrap_or("index");
-                        apps::rune_web::export_optimizer_chunks(&doc, page_name, std::path::Path::new(dir), preview_urls.as_ref())?;
+                        apps::rune_web::export_optimizer_chunks(
+                            &doc,
+                            page_name,
+                            std::path::Path::new(dir),
+                            preview_urls.as_ref(),
+                        )?;
                     }
                     if let Some(dir) = partials_dir {
                         crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
                     }
                     let html = apps::rune_web::export_static_html(
-                        &doc, render_path, shared_runtime, preview_urls.as_ref(),
-                    ).await?;
+                        &doc,
+                        render_path,
+                        shared_runtime,
+                        preview_urls.as_ref(),
+                    )
+                    .await?;
                     println!("{}", html);
                     break;
                 }
@@ -1148,7 +1316,9 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 .and_then(|sec| sec.kv.get("host"))
                 .and_then(|val| val.as_str());
             let effective_host = host_override.or(doc_host).unwrap_or("127.0.0.1");
-            let lan_page_path = lan_invites.map(|_| lan_invites::frontend_path(&doc, effective_host)).transpose()?;
+            let lan_page_path = lan_invites
+                .map(|_| lan_invites::frontend_path(&doc, effective_host))
+                .transpose()?;
             let doc_port = doc
                 .get_section("App")
                 .and_then(|sec| sec.kv.get("port"))
@@ -1199,18 +1369,35 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                     jobs,
                     runtime,
                 };
-                let restart = background_jobs::run_with_router(vec![prepared], watch_rx.as_ref(), |listener, router| {
-                    lan_invites::configure(listener, router, lan_invites.zip(lan_page_path))
-                }).await?;
+                let restart = background_jobs::run_with_router(
+                    vec![prepared],
+                    watch_rx.as_ref(),
+                    |listener, router| {
+                        lan_invites::configure(listener, router, lan_invites.zip(lan_page_path))
+                    },
+                )
+                .await?;
                 if restart {
                     log(LogLevel::Info, "File change detected. Restarting server...");
-                    if let Some(rx) = &watch_rx { while rx.try_recv().is_ok() {} }
+                    if let Some(rx) = &watch_rx {
+                        while rx.try_recv().is_ok() {}
+                    }
                     continue;
                 }
                 break;
             }
-            if app_type.as_deref().is_some_and(|v| v.eq_ignore_ascii_case("rune-db") || v.eq_ignore_ascii_case("vect-event")) {
-                storage::server::validate(&crate::core::AppState { doc: std::sync::Arc::new(doc.clone()), schemas: schemas.clone(), data_sources: data_sources.clone(), path: rune_dir.clone() }, effective_host)?;
+            if app_type.as_deref().is_some_and(|v| {
+                v.eq_ignore_ascii_case("rune-db") || v.eq_ignore_ascii_case("vect-event")
+            }) {
+                storage::server::validate(
+                    &crate::core::AppState {
+                        doc: std::sync::Arc::new(doc.clone()),
+                        schemas: schemas.clone(),
+                        data_sources: data_sources.clone(),
+                        path: rune_dir.clone(),
+                    },
+                    effective_host,
+                )?;
             }
             let app = apps::build_vectrune_router(
                 std::sync::Arc::new(doc.clone()),
@@ -1293,12 +1480,16 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                                 }) {
                                     let mut first = true;
                                     for (field, typ) in &schema_section.kv {
-                                        if !first { obj_body.push_str(",\n"); } else { first = false; }
+                                        if !first {
+                                            obj_body.push_str(",\n");
+                                        } else {
+                                            first = false;
+                                        }
                                         let example = match typ.as_str().unwrap_or("") {
                                             "string" => format!("  \"{}\": \"example\"", field),
                                             "number" => format!("  \"{}\": 123", field),
-                                            "bool"   => format!("  \"{}\": true", field),
-                                            _        => format!("  \"{}\": null", field),
+                                            "bool" => format!("  \"{}\": true", field),
+                                            _ => format!("  \"{}\": null", field),
                                         };
                                         obj_body.push_str(&example);
                                     }
@@ -1309,14 +1500,24 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                             println!("curl -X POST   http://{}/{} \\", host_port, collection_path);
                             println!("     -H 'Content-Type: application/json' \\");
                             println!("     -d '{}'", obj_body.replace('\'', "\\'"));
-                            println!("curl -X GET    http://{}/{}/123", host_port, collection_path);
-                            println!("curl -X PUT    http://{}/{}/123 \\", host_port, collection_path);
+                            println!(
+                                "curl -X GET    http://{}/{}/123",
+                                host_port, collection_path
+                            );
+                            println!(
+                                "curl -X PUT    http://{}/{}/123 \\",
+                                host_port, collection_path
+                            );
                             println!("     -H 'Content-Type: application/json' \\");
                             println!("     -d '{}'", obj_body.replace('\'', "\\'"));
-                            println!("curl -X DELETE http://{}/{}/123", host_port, collection_path);
+                            println!(
+                                "curl -X DELETE http://{}/{}/123",
+                                host_port, collection_path
+                            );
                             continue;
                         }
-                        let mut curl_cmd = format!("curl -X {} http://{}/{}", method, host_port, path);
+                        let mut curl_cmd =
+                            format!("curl -X {} http://{}/{}", method, host_port, path);
                         if let Some(Value::String(desc)) = route.kv.get("description") {
                             curl_cmd.push_str(&format!("  # {}", desc));
                         }
@@ -1338,7 +1539,10 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 Some("json") => {
                     let json_output =
                         serde_json::to_string_pretty(&doc.to_json()).unwrap_or_else(|err| {
-                            log(LogLevel::Error, &format!("Error converting to JSON: {}", err));
+                            log(
+                                LogLevel::Error,
+                                &format!("Error converting to JSON: {}", err),
+                            );
                             process::exit(1);
                         });
                     println!("{}", json_output);
@@ -1424,9 +1628,10 @@ fn apply_filter(doc: &RuneDocument, filter: &str) -> RuneDocument {
         .filter(|section| {
             // Check if the section path starts with the filter parts
             if section.path.len() >= filter_parts.len() {
-                filter_parts.iter().enumerate().all(|(i, &part)| {
-                    section.path[i] == part
-                })
+                filter_parts
+                    .iter()
+                    .enumerate()
+                    .all(|(i, &part)| section.path[i] == part)
             } else {
                 false
             }
@@ -1489,13 +1694,14 @@ fn render_static_html_for_path(
             .unwrap_or("."),
     );
 
-    let candidate = resolve_static_html_candidate(&static_root, &relative_request).ok_or_else(|| {
-        anyhow::anyhow!(
-            "No static HTML file found for path '{}' under '{}'",
-            normalize_cli_path(request_path),
-            static_root.display()
-        )
-    })?;
+    let candidate =
+        resolve_static_html_candidate(&static_root, &relative_request).ok_or_else(|| {
+            anyhow::anyhow!(
+                "No static HTML file found for path '{}' under '{}'",
+                normalize_cli_path(request_path),
+                static_root.display()
+            )
+        })?;
 
     let extension = candidate
         .extension()

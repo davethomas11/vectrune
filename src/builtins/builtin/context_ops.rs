@@ -87,7 +87,11 @@ fn delete_path(ctx: &mut Context, ident: &str) {
     }
 }
 
-pub fn builtin_is_set(args: &[String], ctx: &mut Context, assign_to: Option<&str>) -> BuiltinResult {
+pub fn builtin_is_set(
+    args: &[String],
+    ctx: &mut Context,
+    assign_to: Option<&str>,
+) -> BuiltinResult {
     if args.is_empty() {
         return BuiltinResult::Error("is-set: missing variable name".to_string());
     }
@@ -105,11 +109,3 @@ pub fn builtin_is_set(args: &[String], ctx: &mut Context, assign_to: Option<&str
 
     BuiltinResult::Ok
 }
-
-
-
-
-
-
-
-

@@ -2,9 +2,9 @@
 use wasm_bindgen::prelude::*;
 
 #[cfg(target_arch = "wasm32")]
-use crate::rune_parser::load_rune_document_from_str_with_base;
-#[cfg(target_arch = "wasm32")]
 use crate::core::AppState;
+#[cfg(target_arch = "wasm32")]
+use crate::rune_parser::load_rune_document_from_str_with_base;
 #[cfg(target_arch = "wasm32")]
 use std::collections::HashMap;
 #[cfg(target_arch = "wasm32")]

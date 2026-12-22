@@ -4,6 +4,7 @@ pub mod interpreter;
 pub mod native_3d;
 pub mod native_bindings;
 pub mod native_logic;
+pub(crate) mod native_persistence;
 pub mod native_models;
 pub mod native_scene;
 pub mod native_sidemaps;

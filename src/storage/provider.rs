@@ -187,7 +187,15 @@ impl Provider {
 
 pub async fn remote(endpoint: &str, token: Option<&str>, request: &Request) -> Result<Value> {
     let url = reqwest::Url::parse(endpoint)?;
-    ensure!(matches!(url.scheme(), "http" | "https") && url.host_str().is_some() && url.username().is_empty() && url.password().is_none() && url.query().is_none() && url.fragment().is_none(), "endpoint must be an HTTP(S) URL without credentials, query or fragment");
+    ensure!(
+        matches!(url.scheme(), "http" | "https")
+            && url.host_str().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none(),
+        "endpoint must be an HTTP(S) URL without credentials, query or fragment"
+    );
     let packet = rmp_serde::to_vec_named(request)?;
     ensure!(packet.len() <= MAX_PACKET, "packet exceeds 8 MiB");
     let mut call = CLIENT

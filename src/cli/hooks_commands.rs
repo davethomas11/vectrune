@@ -4,7 +4,6 @@
 /// memory hooks in Rune documents.
 
 #[allow(dead_code)]
-
 use crate::memory::parse_hooks_from_document;
 use crate::rune_ast::RuneDocument;
 use crate::util::{log, LogLevel};
@@ -29,10 +28,13 @@ pub async fn cmd_hooks(args: &[String]) -> Result<(), String> {
 async fn cmd_hooks_list(args: &[String]) -> Result<(), String> {
     let file_path = args.get(1).ok_or("Missing file argument")?;
 
-    log(LogLevel::Info, &format!("Loading hooks from: {}", file_path));
+    log(
+        LogLevel::Info,
+        &format!("Loading hooks from: {}", file_path),
+    );
 
-    let content = fs::read_to_string(file_path)
-        .map_err(|e| format!("Failed to read file: {}", e))?;
+    let content =
+        fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {}", e))?;
 
     let doc = RuneDocument::from_str(&content)
         .map_err(|e| format!("Failed to parse Rune file: {}", e))?;
@@ -70,10 +72,13 @@ async fn cmd_hooks_list(args: &[String]) -> Result<(), String> {
 async fn cmd_hooks_validate(args: &[String]) -> Result<(), String> {
     let file_path = args.get(1).ok_or("Missing file argument")?;
 
-    log(LogLevel::Info, &format!("Validating hooks in: {}", file_path));
+    log(
+        LogLevel::Info,
+        &format!("Validating hooks in: {}", file_path),
+    );
 
-    let content = fs::read_to_string(file_path)
-        .map_err(|e| format!("Failed to read file: {}", e))?;
+    let content =
+        fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {}", e))?;
 
     let doc = RuneDocument::from_str(&content)
         .map_err(|e| format!("Failed to parse Rune file: {}", e))?;
@@ -139,8 +144,8 @@ async fn cmd_hooks_debug(args: &[String]) -> Result<(), String> {
         &format!("Debug info for hook '{}' in: {}", hook_id, file_path),
     );
 
-    let content = fs::read_to_string(file_path)
-        .map_err(|e| format!("Failed to read file: {}", e))?;
+    let content =
+        fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {}", e))?;
 
     let doc = RuneDocument::from_str(&content)
         .map_err(|e| format!("Failed to parse Rune file: {}", e))?;
@@ -161,7 +166,14 @@ async fn cmd_hooks_debug(args: &[String]) -> Result<(), String> {
         println!("    • {} = {}", k, v);
     }
     println!();
-    println!("  Custom Logic:     {}", if hook.custom_logic.is_some() { "Yes" } else { "No" });
+    println!(
+        "  Custom Logic:     {}",
+        if hook.custom_logic.is_some() {
+            "Yes"
+        } else {
+            "No"
+        }
+    );
 
     if let Some(logic) = &hook.custom_logic {
         println!("\n  Logic Preview:");
@@ -181,8 +193,8 @@ async fn cmd_hooks_info(args: &[String]) -> Result<(), String> {
 
     log(LogLevel::Info, &format!("Hook info for: {}", file_path));
 
-    let content = fs::read_to_string(file_path)
-        .map_err(|e| format!("Failed to read file: {}", e))?;
+    let content =
+        fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {}", e))?;
 
     let doc = RuneDocument::from_str(&content)
         .map_err(|e| format!("Failed to parse Rune file: {}", e))?;
@@ -263,7 +275,3 @@ mod tests {
         assert!(result.is_err());
     }
 }
-
-
-
-

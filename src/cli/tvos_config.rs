@@ -52,8 +52,12 @@ pub fn parse(text: &str, base: &Path) -> Result<TvConfig> {
 }
 
 fn load_file(file: &Path) -> Result<TvConfig> {
-    let text = std::fs::read_to_string(file).with_context(|| format!("Cannot read {}", file.display()))?;
-    let base = file.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let text =
+        std::fs::read_to_string(file).with_context(|| format!("Cannot read {}", file.display()))?;
+    let base = file
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     let mut config = parse(&text, base).with_context(|| format!("In {}", file.display()))?;
     config.path = Some(file.to_path_buf());
     Ok(config)
@@ -81,7 +85,11 @@ mod tests {
 
     #[test]
     fn paths_are_relative_to_the_config_and_unknown_keys_fail() {
-        let config = parse("game = \"a.rune\"\nteam = \"ABCDE12345\"\nbuild_dir = \"out\"\n", Path::new("/g")).unwrap();
+        let config = parse(
+            "game = \"a.rune\"\nteam = \"ABCDE12345\"\nbuild_dir = \"out\"\n",
+            Path::new("/g"),
+        )
+        .unwrap();
         assert_eq!(config.game.unwrap(), Path::new("/g/a.rune"));
         assert_eq!(config.build_dir.unwrap(), Path::new("/g/out"));
         assert_eq!(config.team.as_deref(), Some("ABCDE12345"));

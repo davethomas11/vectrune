@@ -153,74 +153,25 @@ impl VoxelWorld {
         Ok(world)
     }
 
-    pub fn from_snapshot(value: &serde_json::Value) -> Result<Self, String> {
-        let number = |name: &str| {
-            value
-                .get(name)
-                .and_then(serde_json::Value::as_f64)
-                .ok_or_else(|| format!("Voxel snapshot needs numeric {name}"))
-        };
-        let materials = value
-            .get("materials")
-            .and_then(serde_json::Value::as_array)
-            .ok_or_else(|| "Voxel snapshot needs material names".to_owned())?
-            .iter()
-            .map(|material| {
-                material
-                    .as_str()
-                    .map(str::to_owned)
-                    .ok_or_else(|| "Voxel material names must be strings".to_owned())
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        if let Some(chunks) = value.get("chunks").and_then(serde_json::Value::as_object) {
-            let mut parsed = BTreeMap::new();
-            for (id, cells) in chunks {
-                let id = id
-                    .parse::<usize>()
-                    .map_err(|_| "Invalid voxel chunk index".to_owned())?;
-                let cells = cells
-                    .as_array()
-                    .filter(|cells| cells.len() == 64)
-                    .ok_or_else(|| "Voxel chunks must contain 64 cells".to_owned())?;
-                let mut parsed_cells = [0; 64];
-                for (target, value) in parsed_cells.iter_mut().zip(cells) {
-                    let value = value
-                        .as_u64()
-                        .filter(|value| *value <= u64::from(u16::MAX))
-                        .ok_or_else(|| "Invalid voxel block ID".to_owned())?;
-                    *target = value as u16;
-                }
-                parsed.insert(id, parsed_cells);
-            }
-            return Self::from_chunks(
-                number("width")?,
-                number("height")?,
-                number("depth")?,
-                materials,
-                parsed,
-            );
-        }
-        let mut world = Self::new(
-            number("width")?,
-            number("height")?,
-            number("depth")?,
-            materials,
-        )?;
-        let cells = value
-            .get("cells")
-            .and_then(serde_json::Value::as_array)
-            .ok_or_else(|| "Voxel snapshot needs cells or chunks".to_owned())?;
+    pub fn from_cells(
+        width: f64,
+        height: f64,
+        depth: f64,
+        materials: Vec<String>,
+        cells: Vec<u16>,
+    ) -> Result<Self, String> {
+        let world = Self::new(width, height, depth, materials)?;
         let volume = world.dimensions.iter().product::<usize>();
         if cells.len() != volume {
             return Err("Voxel snapshot cell count does not match its dimensions".into());
         }
         let [width, height, _] = world.dimensions;
         let [cw, ch, _] = world.chunk_dimensions;
-        for (index, cell) in cells.iter().enumerate() {
-            let block = cell
-                .as_u64()
-                .filter(|block| *block <= world.materials.len() as u64)
-                .ok_or_else(|| "Invalid voxel block ID".to_owned())? as u16;
+        let mut chunks = BTreeMap::<usize, [u16; 64]>::new();
+        for (index, block) in cells.into_iter().enumerate() {
+            if block as usize > world.materials.len() {
+                return Err("Invalid voxel block ID".into());
+            }
             if block == 0 {
                 continue;
             }
@@ -229,14 +180,18 @@ impl VoxelWorld {
             let z = index / (width * height);
             let chunk_id = ((z / 4) * ch + y / 4) * cw + x / 4;
             let local = ((z % 4) * 4 + y % 4) * 4 + x % 4;
-            let chunk = world.chunks.entry(chunk_id).or_insert_with(|| Chunk {
-                cells: [0; 64],
-                population: 0,
-            });
-            chunk.cells[local] = block;
-            chunk.population += 1;
+            if !chunks.contains_key(&chunk_id) && chunks.len() == MAX_CHUNKS {
+                return Err("Chunked world exceeds resident chunk budget".into());
+            }
+            chunks.entry(chunk_id).or_insert([0; 64])[local] = block;
         }
-        Ok(world)
+        Self::from_chunks(
+            width as f64,
+            height as f64,
+            world.dimensions[2] as f64,
+            world.materials,
+            chunks,
+        )
     }
 
     pub fn chunks(&self) -> impl Iterator<Item = (usize, &[u16; 64])> {

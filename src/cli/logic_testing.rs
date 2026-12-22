@@ -71,7 +71,10 @@ fn source(doc: &RuneDocument, test: &Section) -> Result<String> {
     let scene_map = doc
         .sections
         .iter()
-        .find(|s| s.path.first().map(String::as_str) == Some("Scene") && s.path.get(1) == Some(&page_name.to_string()))
+        .find(|s| {
+            s.path.first().map(String::as_str) == Some("Scene")
+                && s.path.get(1) == Some(&page_name.to_string())
+        })
         .and_then(|s| s.kv.get("map"))
         .and_then(|v| v.as_str());
 
@@ -88,13 +91,21 @@ fn source(doc: &RuneDocument, test: &Section) -> Result<String> {
         if section.path.first().map(String::as_str) == Some("Map") {
             let name = section.path[1..].join("/");
             maps.insert(name, crate::apps::pixel3d::parse_map_simple(section)?);
-        } else if section.path.first().map(String::as_str) == Some("SideMap") && section.path.len() >= 2 {
+        } else if section.path.first().map(String::as_str) == Some("SideMap")
+            && section.path.len() >= 2
+        {
             let name = section.path[1..].join("/");
             side_maps.insert(name, crate::apps::pixel3d::parse_side_map(section)?);
         }
     }
-    script.push_str(&format!("\nglobalThis.__RuneSpatialMaps = {};\n", Value::Object(maps)));
-    script.push_str(&format!("globalThis.__RuneSideMaps = {};\n", Value::Object(side_maps)));
+    script.push_str(&format!(
+        "\nglobalThis.__RuneSpatialMaps = {};\n",
+        Value::Object(maps)
+    ));
+    script.push_str(&format!(
+        "globalThis.__RuneSideMaps = {};\n",
+        Value::Object(side_maps)
+    ));
 
     if let Some(map_name) = target_map {
         if let Some(map_section) = doc.sections.iter().find(|s| s.path == ["Map", map_name]) {
@@ -187,19 +198,20 @@ pub(super) fn run(doc: &RuneDocument, test: &Section, timeout: Duration) -> Test
         let doc_for_partitions = doc.clone();
         let target_logic = crate::partitions::infer_target_logic_name(doc);
         context.with(|ctx| -> Result<()> {
-            let loader = rquickjs::Function::new(
-                ctx.clone(),
-                move |name: String| -> String {
-                    match crate::partitions::compile_partial(
-                        &doc_for_partitions,
-                        &name,
-                        target_logic.as_deref(),
-                    ) {
-                        Ok(partial) => serde_json::json!({ "ok": true, "partial": partial }).to_string(),
-                        Err(err) => serde_json::json!({ "ok": false, "error": err.to_string() }).to_string(),
+            let loader = rquickjs::Function::new(ctx.clone(), move |name: String| -> String {
+                match crate::partitions::compile_partial(
+                    &doc_for_partitions,
+                    &name,
+                    target_logic.as_deref(),
+                ) {
+                    Ok(partial) => {
+                        serde_json::json!({ "ok": true, "partial": partial }).to_string()
                     }
-                },
-            )
+                    Err(err) => {
+                        serde_json::json!({ "ok": false, "error": err.to_string() }).to_string()
+                    }
+                }
+            })
             .map_err(|e| anyhow!(e.to_string()))?;
             ctx.globals()
                 .set("__RuneLoadPartition", loader)

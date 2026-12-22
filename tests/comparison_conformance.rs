@@ -96,10 +96,15 @@ async fn strict_equality_agrees_on_every_path() {
     let mut wrong = Vec::new();
     for row in rows() {
         for (a, b) in [(&row["a"], &row["b"]), (&row["b"], &row["a"])] {
-            for (op, expected) in [("===", row["strict"].as_bool().unwrap()), ("!==", !row["strict"].as_bool().unwrap())] {
+            for (op, expected) in [
+                ("===", row["strict"].as_bool().unwrap()),
+                ("!==", !row["strict"].as_bool().unwrap()),
+            ] {
                 for (path, value) in observe(op, a, b).await.as_object().unwrap() {
                     if *value != json!(expected) {
-                        wrong.push(format!("{a} {op} {b} on `{path}`: expected {expected}, got {value}"));
+                        wrong.push(format!(
+                            "{a} {op} {b} on `{path}`: expected {expected}, got {value}"
+                        ));
                     }
                 }
             }
@@ -123,7 +128,8 @@ async fn strict_operators_inside_text_are_text() {
 
 #[tokio::test]
 async fn server_rendered_dotted_keys_are_literal_in_component_scope() {
-    let document = parse_rune(r#"
+    let document = parse_rune(
+        r#"
 @App
 name = SSR
 type = REST
@@ -153,12 +159,22 @@ view:
 title = SSR
 view:
     Editor title=other
-"#).unwrap();
-    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/").await.unwrap();
+"#,
+    )
+    .unwrap();
+    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/")
+        .await
+        .unwrap();
     let body = html.split("<script").next().unwrap();
-    assert!(body.contains("<summary>Edit Rune source</summary>"), "{body}");
+    assert!(
+        body.contains("<summary>Edit Rune source</summary>"),
+        "{body}"
+    );
     assert!(body.contains("aria-label=\"Edit Rune source\""), "{body}");
-    assert!(body.contains("<p>Other label</p><p>Edit Rune source</p>"), "{body}");
+    assert!(
+        body.contains("<p>Other label</p><p>Edit Rune source</p>"),
+        "{body}"
+    );
 }
 
 /// Server-rendered pages have their own condition evaluator.
@@ -168,11 +184,16 @@ async fn strict_equality_works_in_server_rendered_views() {
         "@App\nname = SSR\ntype = REST\n\n@Frontend\ntype = rune-web\npath = %ROOT%\npage = home\n\n@Logic/home\nstate:\n    text = \"7\"\n    number = 7\n\n@Page/home\ntitle = SSR\nlogic = home\nview:\n    main:\n        if text === number:\n            p \"WRONG\"\n        if text !== number:\n            p \"DIFFERENT\"\n        if number === 7:\n            p \"SAME\"\n        if text == number:\n            p \"LOOSE_MATCH\"\n        if text != number:\n            p \"LOOSE_MISMATCH\"\n",
     )
     .unwrap();
-    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/").await.unwrap();
+    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/")
+        .await
+        .unwrap();
     let body = html.split("<script").next().unwrap();
     assert!(!body.contains("WRONG"), "{body}");
     assert!(!body.contains("LOOSE_MISMATCH"), "{body}");
-    assert!(body.contains("DIFFERENT") && body.contains("SAME") && body.contains("LOOSE_MATCH"), "{body}");
+    assert!(
+        body.contains("DIFFERENT") && body.contains("SAME") && body.contains("LOOSE_MATCH"),
+        "{body}"
+    );
 }
 
 /// Server-rendered loose `==` / `!=` must agree with the browser evaluator across the conformance matrix.
@@ -191,7 +212,9 @@ async fn loose_equality_in_server_rendered_views_matches_browser() {
             "@App\nname = SSR\ntype = REST\n\n@Frontend\ntype = rune-web\npath = %ROOT%\npage = home\n\n@Logic/home\nstate:\n    a = {a}\n    b = {b}\n\n@Page/home\ntitle = SSR\nlogic = home\nview:\n    main:\n        if a == b:\n            p \"EQ_YES\"\n        if a != b:\n            p \"NE_YES\"\n"
         );
         let document = parse_rune(&source).unwrap();
-        let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/").await.unwrap();
+        let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/")
+            .await
+            .unwrap();
         let body = html.split("<script").next().unwrap();
         let eq_yes = body.contains("EQ_YES");
         let ne_yes = body.contains("NE_YES");
@@ -240,8 +263,13 @@ async fn fields_named_like_operators_are_fields() {
         ("a.or == 1 and a.and == 99", false),
         ("a.or", true),
     ] {
-        let steps = format!("    if {condition}:\n        respond 200 \"yes\"\n    respond 200 \"no\"\n");
-        assert_eq!(native(&steps, &a, &Value::Null).await, json!(expected), "{condition}");
+        let steps =
+            format!("    if {condition}:\n        respond 200 \"yes\"\n    respond 200 \"no\"\n");
+        assert_eq!(
+            native(&steps, &a, &Value::Null).await,
+            json!(expected),
+            "{condition}"
+        );
     }
 }
 
@@ -252,7 +280,9 @@ async fn null_page_state_is_null_in_server_rendered_views() {
         "@App\nname = SSR\ntype = REST\n\n@Frontend\ntype = rune-web\npath = %ROOT%\npage = home\n\n@Logic/home\nstate:\n    text = \"null\"\n    empty = null\n\n@Page/home\ntitle = SSR\nlogic = home\nview:\n    main:\n        if text === empty:\n            p \"WRONG-STRICT\"\n        if empty:\n            p \"WRONG-TRUTHY\"\n        if text !== empty:\n            p \"DIFFERENT\"\n",
     )
     .unwrap();
-    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/").await.unwrap();
+    let html = rune_runtime::apps::rune_web::render_html_for_path(&document, "/")
+        .await
+        .unwrap();
     let body = html.split("<script").next().unwrap();
     assert!(!body.contains("WRONG"), "{body}");
     assert!(body.contains("DIFFERENT"), "{body}");

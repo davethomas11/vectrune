@@ -1,6 +1,6 @@
 //! Native window adapter for compiled games using the VectorMetal renderer.
 
-use super::{audio, gpu_ui, graphics, host, lifecycle, GUPPIE_AUDIO_RUNTIME, NATIVE_AUDIO_RUNTIME};
+use super::{audio, gpu_ui, graphics, host, lifecycle, persistence, GUPPIE_AUDIO_RUNTIME, NATIVE_AUDIO_RUNTIME};
 use anyhow::{bail, Context, Result};
 use std::{collections::BTreeMap, sync::Arc, time::Instant};
 use winit::{
@@ -31,6 +31,7 @@ struct WindowHost<'a, G> {
     focused: bool,
     occluded: bool,
     error: Option<anyhow::Error>,
+    store: Option<persistence::Store>,
 }
 
 fn dispatch_audio<G>(game: &mut host::Host<G>, audio: &audio::Host) -> Result<()>
@@ -47,6 +48,14 @@ impl<G> WindowHost<'_, G>
 where
     G: lifecycle::Game<Error = String> + host::Snapshot + host::Display,
 {
+    fn save(&mut self) -> Result<()> {
+        if let Some(store) = &mut self.store {
+            let snapshot = self.game.persistence_snapshot().map_err(anyhow::Error::msg)?;
+            store.save(&snapshot).context("saving game")?;
+        }
+        Ok(())
+    }
+
     fn suspend(&mut self) -> Result<()> {
         self.game
             .suspend::<anyhow::Error>()
@@ -58,7 +67,10 @@ where
 
     fn event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) -> Result<()> {
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                self.save()?;
+                event_loop.exit();
+            }
             WindowEvent::Focused(focused) => {
                 self.focused = focused;
                 if !focused {
@@ -93,6 +105,7 @@ where
                             ElementState::Released => self.game.key_up::<anyhow::Error>(&name),
                         }
                         .map_err(|e| anyhow::anyhow!("game input: {e:?}"))?;
+                        self.save()?;
                         dispatch_audio(&mut self.game, &self.audio)?;
                     }
                 }
@@ -120,13 +133,12 @@ where
                     return Ok(());
                 }
                 let surface = self.surface.as_ref().context("missing surface")?;
-                let gpu = self.gpu.as_mut().context("missing GPU")?;
                 let texture = match surface.get_current_texture() {
                     wgpu::CurrentSurfaceTexture::Success(texture)
                     | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
                     wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                         surface.configure(
-                            &gpu.device,
+                            &self.gpu.as_ref().context("missing GPU")?.device,
                             self.surface_config
                                 .as_ref()
                                 .context("missing surface configuration")?,
@@ -150,12 +162,16 @@ where
                 };
                 let now = Instant::now();
                 let mut writes = Vec::new();
-                self.game
+                let steps = self.game
                     .frame(now.duration_since(self.start), |name, offset, bytes| {
                         writes.push((name.to_owned(), offset, bytes.to_vec()));
                         Ok::<(), anyhow::Error>(())
                     })
                     .map_err(|e| anyhow::anyhow!("game frame: {e:?}"))?;
+                if steps > 0 {
+                    self.save()?;
+                }
+                let gpu = self.gpu.as_mut().context("missing GPU")?;
                 let (buffers, draws) = self.game.render_requirements();
                 for (name, count) in buffers {
                     gpu.grow_storage(name, count)?;
@@ -295,7 +311,7 @@ where
 
 pub fn run<G>(
     config: graphics::config::Config,
-    game: G,
+    mut game: G,
     tick_rate: u32,
     keys: BTreeMap<String, String>,
     commands: BTreeMap<String, String>,
@@ -303,10 +319,20 @@ pub fn run<G>(
     panels: Vec<gpu_ui::PanelStyle<'_>>,
     glyphs: [[u8; 8]; 128],
     audio_assets: &str,
+    persistence_config: Option<(&str, &str)>,
 ) -> Result<()>
 where
     G: lifecycle::Game<Error = String> + host::Snapshot + host::Display,
 {
+    let mut store = persistence_config
+        .map(|(folder, key)| persistence::Store::open(folder, key))
+        .transpose()?;
+    if let Some(store) = &mut store {
+        if let Some(data) = store.load()? {
+            game.persistence_restore(&data)
+                .map_err(|error| anyhow::anyhow!("restoring game save: {error}"))?;
+        }
+    }
     let audio = audio::Host::new(audio_assets, NATIVE_AUDIO_RUNTIME, GUPPIE_AUDIO_RUNTIME)?;
     let mut game = host::Host::start(game, tick_rate, keys, commands)
         .map_err(|e| anyhow::anyhow!("initializing game: {e:?}"))?;
@@ -335,10 +361,13 @@ where
         focused: false,
         occluded: false,
         error: None,
+        store,
     };
+    host.save()?;
     event_loop.run_app(&mut host)?;
     if let Some(error) = host.error {
         return Err(error);
     }
+    host.save()?;
     Ok(())
 }

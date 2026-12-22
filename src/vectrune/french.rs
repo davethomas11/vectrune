@@ -14,7 +14,8 @@ impl LanguageEngine for FrenchEngine {
         if normalized.contains("année de naissance")
             && normalized.contains("poids")
             && (normalized.contains("graphique") || normalized.contains("tracer"))
-            && (normalized.contains("au fil du temps") || normalized.contains("tout au long de sa vie"))
+            && (normalized.contains("au fil du temps")
+                || normalized.contains("tout au long de sa vie"))
         {
             return Ok(Intent::WeightTimelineSurvey {
                 title: "Poids au fil du temps".to_string(),
@@ -23,7 +24,9 @@ impl LanguageEngine for FrenchEngine {
             });
         }
 
-        if normalized.contains("accueil") || (normalized.contains("bienvenue") && normalized.contains("étapes")) {
+        if normalized.contains("accueil")
+            || (normalized.contains("bienvenue") && normalized.contains("étapes"))
+        {
             return Ok(Intent::Onboarding {
                 welcome_message: "Bienvenue sur Vectrune !".to_string(),
                 steps: vec![

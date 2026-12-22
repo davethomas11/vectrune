@@ -49,6 +49,15 @@ export function snapshot(): string {
   return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
 }
 
+export function restoreGuppieState(name: string, value: unknown): void {
+  if (!Object.prototype.hasOwnProperty.call(app.state, name)) {
+    throw new Error(`Unknown Guppie persistence state: ${name}`);
+  }
+  app.state[name] = value;
+  app.computeDerived();
+  flush();
+}
+
 export function takeAudio(): string {
   flush();
   return JSON.stringify(mock.audio.splice(0));
@@ -77,4 +86,11 @@ export function guppieModelReferenceArrays(names: Record<string, Record<string, 
 export function guppieImplicitNumbers(names: string[], numericState: string[] = []): void {
   ctx().guppieImplicitNumbers = new Set(names);
   ctx().guppieNumericState = new Set(numericState);
+}
+
+export function guppieImplicitScalars(defaults: Record<string, boolean | number | string | null>): void {
+  const state = app.state.__raw as Record<string, unknown>;
+  for (const [name, value] of Object.entries(defaults)) {
+    if (!Object.prototype.hasOwnProperty.call(state, name)) state[name] = value;
+  }
 }

@@ -1,4 +1,4 @@
-use rune_runtime::builtins::{Context};
+use rune_runtime::builtins::Context;
 use rune_runtime::core::execute_steps_inner;
 use rune_runtime::core::AppState;
 use rune_runtime::rune_ast;
@@ -68,11 +68,16 @@ async fn test_parse_json_command_is_not_treated_as_subtraction() {
     let steps = [Value::String("parse-json".to_string())];
 
     let result = execute_steps_inner(app_state, &steps, &mut ctx).await;
-    assert_eq!(result, Some((200, r#"{"id":1,"name":"Alice"}"#.to_string())));
-    assert_eq!(ctx.get("body"), Some(&serde_json::json!({ "id": 1, "name": "Alice" })));
+    assert_eq!(
+        result,
+        Some((200, r#"{"id":1,"name":"Alice"}"#.to_string()))
+    );
+    assert_eq!(
+        ctx.get("body"),
+        Some(&serde_json::json!({ "id": 1, "name": "Alice" }))
+    );
     assert_eq!(
         ctx.get(rune_runtime::builtins::LAST_EXEC_RESULT),
         Some(&serde_json::json!({ "id": 1, "name": "Alice" }))
     );
 }
-

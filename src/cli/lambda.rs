@@ -96,8 +96,12 @@ fn package_lambda_with_limit(config: PackageConfig, size_limit: u64) -> Result<(
     if config.rune_path.is_file() {
         anyhow::ensure!(
             !crate::rune_parser::is_test_source(&config.rune_path)
-                && !config.rune_path.canonicalize().is_ok_and(|path| crate::rune_parser::is_test_source(&path)),
-            "Test source {} cannot be packaged for deployment", config.rune_path.display()
+                && !config
+                    .rune_path
+                    .canonicalize()
+                    .is_ok_and(|path| crate::rune_parser::is_test_source(&path)),
+            "Test source {} cannot be packaged for deployment",
+            config.rune_path.display()
         );
     }
     if let Some(ref cfg) = config.config_path {
@@ -236,7 +240,9 @@ fn copy_source(
     if source.is_file() {
         anyhow::ensure!(
             !crate::rune_parser::is_test_source(source)
-                && !source.canonicalize().is_ok_and(|path| crate::rune_parser::is_test_source(&path)),
+                && !source
+                    .canonicalize()
+                    .is_ok_and(|path| crate::rune_parser::is_test_source(&path)),
             "Test source {} cannot be packaged for deployment",
             source.display()
         );
@@ -263,7 +269,10 @@ fn copy_source(
                 continue;
             }
             if crate::rune_parser::is_test_source(path)
-                || path.canonicalize().is_ok_and(|path| crate::rune_parser::is_test_source(&path)) {
+                || path
+                    .canonicalize()
+                    .is_ok_and(|path| crate::rune_parser::is_test_source(&path))
+            {
                 continue;
             }
             let relative = path.strip_prefix(source).unwrap();
@@ -447,10 +456,18 @@ mod tests {
         let binary = temp.path().join("vectrune");
         fs::write(&binary, b"fake-binary").unwrap();
         let output = temp.path().join("bundle.zip");
-        package_lambda_with_limit(PackageConfig {
-            rune_path: source, config_path: None, binary_path: binary,
-            output_path: output.clone(), mode: PackageMode::Zip, image_name: None,
-        }, 1024 * 1024).unwrap();
+        package_lambda_with_limit(
+            PackageConfig {
+                rune_path: source,
+                config_path: None,
+                binary_path: binary,
+                output_path: output.clone(),
+                mode: PackageMode::Zip,
+                image_name: None,
+            },
+            1024 * 1024,
+        )
+        .unwrap();
         let mut archive = zip::ZipArchive::new(fs::File::open(output).unwrap()).unwrap();
         assert!(archive.by_name("rune/app.rune").is_ok());
         assert!(archive.by_name("rune/parts/model.rune").is_ok());
@@ -458,9 +475,18 @@ mod tests {
             .file_names()
             .map(|name| name.unwrap().into_owned())
             .collect::<Vec<_>>();
-        assert!(names.iter().all(|name| !name.to_ascii_lowercase().ends_with(".test.rune")), "{names:?}");
+        assert!(
+            names
+                .iter()
+                .all(|name| !name.to_ascii_lowercase().ends_with(".test.rune")),
+            "{names:?}"
+        );
         let mut manifest = String::new();
-        archive.by_name("manifest.json").unwrap().read_to_string(&mut manifest).unwrap();
+        archive
+            .by_name("manifest.json")
+            .unwrap()
+            .read_to_string(&mut manifest)
+            .unwrap();
         assert!(!manifest.contains("api.test.rune") && !manifest.contains("helper.TEST.rune"));
     }
 
@@ -471,10 +497,18 @@ mod tests {
         fs::write(&source, "@Test/Only\n").unwrap();
         let binary = temp.path().join("vectrune");
         fs::write(&binary, b"fake-binary").unwrap();
-        let error = package_lambda_with_limit(PackageConfig {
-            rune_path: source, config_path: None, binary_path: binary,
-            output_path: temp.path().join("bundle.zip"), mode: PackageMode::Zip, image_name: None,
-        }, 1024 * 1024).unwrap_err();
+        let error = package_lambda_with_limit(
+            PackageConfig {
+                rune_path: source,
+                config_path: None,
+                binary_path: binary,
+                output_path: temp.path().join("bundle.zip"),
+                mode: PackageMode::Zip,
+                image_name: None,
+            },
+            1024 * 1024,
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("cannot be packaged"), "{error}");
     }
 

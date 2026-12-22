@@ -2,8 +2,7 @@
 ///
 /// This module provides utilities for integrating the HookRegistry into the
 /// request execution context, enabling automatic hook dispatch on memory changes.
-
-use crate::memory::{HookRegistry, MemorySignal, parse_hooks_from_document, register_hooks};
+use crate::memory::{parse_hooks_from_document, register_hooks, HookRegistry, MemorySignal};
 use crate::rune_ast::RuneDocument;
 use crate::util::{log, LogLevel};
 use std::sync::Arc;
@@ -26,7 +25,10 @@ impl HookContextManager {
     }
 
     /// Initialize hooks from a Rune document
-    pub async fn initialize_from_document(&mut self, doc: &RuneDocument) -> Result<(), Vec<String>> {
+    pub async fn initialize_from_document(
+        &mut self,
+        doc: &RuneDocument,
+    ) -> Result<(), Vec<String>> {
         log(LogLevel::Debug, "Initializing hooks from document");
 
         // Parse all @Hook declarations
@@ -100,7 +102,10 @@ mod tests {
     fn create_test_document_with_hook() -> RuneDocument {
         let mut kv = HashMap::new();
         kv.insert("target".to_string(), Value::String("test_key".to_string()));
-        kv.insert("observer".to_string(), Value::String("websocket".to_string()));
+        kv.insert(
+            "observer".to_string(),
+            Value::String("websocket".to_string()),
+        );
 
         let section = Section {
             path: vec!["Hook".to_string(), "test_hook".to_string()],
@@ -152,5 +157,3 @@ mod tests {
         assert!(result.is_ok());
     }
 }
-
-

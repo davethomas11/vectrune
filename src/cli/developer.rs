@@ -84,7 +84,16 @@ pub fn discover_files(path: &Path) -> Result<Vec<PathBuf>> {
                 || !entry.file_type().is_dir()
                 || !matches!(
                     entry.file_name().to_str(),
-                    Some("target" | "node_modules" | ".git" | ".venv" | ".vectrune" | "_site" | "dist" | "build")
+                    Some(
+                        "target"
+                            | "node_modules"
+                            | ".git"
+                            | ".venv"
+                            | ".vectrune"
+                            | "_site"
+                            | "dist"
+                            | "build"
+                    )
                 )
         })
     {
@@ -138,11 +147,22 @@ fn contains_step_command(step: &crate::rune_ast::Value, name: &str) -> bool {
 }
 
 pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
-    let has_verify = doc.sections.iter().flat_map(|section| section.series.values())
-        .flatten().any(|step| contains_step_command(step, "verify"));
-    let has_validate = doc.sections.iter().flat_map(|section| section.series.values())
-        .flatten().any(|step| contains_step_command(step, "validate"));
-    let has_mapper = doc.sections.iter().any(|section| section.path.first().is_some_and(|kind| kind == "Mapper"));
+    let has_verify = doc
+        .sections
+        .iter()
+        .flat_map(|section| section.series.values())
+        .flatten()
+        .any(|step| contains_step_command(step, "verify"));
+    let has_validate = doc
+        .sections
+        .iter()
+        .flat_map(|section| section.series.values())
+        .flatten()
+        .any(|step| contains_step_command(step, "validate"));
+    let has_mapper = doc
+        .sections
+        .iter()
+        .any(|section| section.path.first().is_some_and(|kind| kind == "Mapper"));
     let mapper_state = has_mapper.then(|| crate::core::AppState {
         doc: std::sync::Arc::new(doc.clone()),
         schemas: std::sync::Arc::new(crate::core::extract_schemas(doc)),
@@ -170,8 +190,20 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
         };
         if kind == "App" {
             if let Some(value) = section.kv.get("type").and_then(|v| v.as_str()) {
-                if !["REST", "GRAPHQL", "MCP", "STATIC", "DYNAMIC-AI-WEB", "PIXEL", "PIXEL-3D", "SPRITE2D", "RUNE-DB", "VECT-EVENT", "ASCII-ANIMATOR"]
-                    .contains(&value.to_uppercase().as_str())
+                if ![
+                    "REST",
+                    "GRAPHQL",
+                    "MCP",
+                    "STATIC",
+                    "DYNAMIC-AI-WEB",
+                    "PIXEL",
+                    "PIXEL-3D",
+                    "SPRITE2D",
+                    "RUNE-DB",
+                    "VECT-EVENT",
+                    "ASCII-ANIMATOR",
+                ]
+                .contains(&value.to_uppercase().as_str())
                 {
                     report(
                         "error",
@@ -202,7 +234,18 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
                 let normalized = auth_type.trim().to_ascii_lowercase().replace('-', "_");
                 if !matches!(
                     normalized.as_str(),
-                    "jwt" | "oauth2" | "oauth" | "oidc" | "api_key" | "apikey" | "basic" | "bearer" | "hmac" | "webhook" | "cookie" | "session"
+                    "jwt"
+                        | "oauth2"
+                        | "oauth"
+                        | "oidc"
+                        | "api_key"
+                        | "apikey"
+                        | "basic"
+                        | "bearer"
+                        | "hmac"
+                        | "webhook"
+                        | "cookie"
+                        | "session"
                 ) {
                     report(
                         "error",
@@ -216,7 +259,10 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
             for (key, target) in [("data_source", "DataSource"), ("schema", "Schema")] {
                 if let Some(reference) = section.kv.get(key).and_then(|v| v.as_str()) {
                     let reference = reference.trim_start_matches('#');
-                    if !doc.sections.iter().any(|s| s.path == [target, reference] || (target == "DataSource" && s.path == ["Datasource", reference])) {
+                    if !doc.sections.iter().any(|s| {
+                        s.path == [target, reference]
+                            || (target == "DataSource" && s.path == ["Datasource", reference])
+                    }) {
                         report(
                             "error",
                             "route-reference",
@@ -290,7 +336,11 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
         if matches!(kind, "Test" | "TestSuite" | "TestFixture") {
             let engine = super::testing::test_type(section);
             if section.kv.get("type").is_some_and(|v| v.as_str().is_none()) {
-                report("error", "test-type", "Test type must be native or logic".into());
+                report(
+                    "error",
+                    "test-type",
+                    "Test type must be native or logic".into(),
+                );
             } else if !matches!(engine, "native" | "logic") {
                 report("error", "test-type", format!("Unsupported test type: {engine}; expected native or logic (browser tests are not implemented yet)"));
             }
@@ -329,7 +379,11 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
             for (field, value) in &section.kv {
                 let verify_type = value.as_str().is_some_and(|typ| {
                     let typ = typ.trim();
-                    let typ = typ.strip_prefix('[').and_then(|s| s.strip_suffix(']')).unwrap_or(typ).trim();
+                    let typ = typ
+                        .strip_prefix('[')
+                        .and_then(|s| s.strip_suffix(']'))
+                        .unwrap_or(typ)
+                        .trim();
                     matches!(typ, "string" | "number" | "bool")
                         || doc.sections.iter().any(|s| s.path == ["Schema", typ])
                 });
@@ -342,9 +396,16 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
         }
         if kind == "Mapper" {
             match crate::builtins::builtin::mapper::header(section) {
-                Err(_) => report("error", "mapper-name", "Expected @Mapper/<name> or @Mapper/<name>(<parent> & ...)".into()),
+                Err(_) => report(
+                    "error",
+                    "mapper-name",
+                    "Expected @Mapper/<name> or @Mapper/<name>(<parent> & ...)".into(),
+                ),
                 Ok((name, _)) => {
-                    if let Err(error) = crate::builtins::builtin::mapper::check_definition(name, mapper_state.as_ref().expect("mapper state")) {
+                    if let Err(error) = crate::builtins::builtin::mapper::check_definition(
+                        name,
+                        mapper_state.as_ref().expect("mapper state"),
+                    ) {
                         report("error", "mapper-definition", error);
                     }
                 }
@@ -352,14 +413,29 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
             if let Some(config) = &section.mapper_config {
                 for key in config.keys() {
                     if !matches!(key.as_str(), "extends" | "input" | "output") {
-                        report("error", "mapper-config", format!("Unknown mapper config `{key}`"));
+                        report(
+                            "error",
+                            "mapper-config",
+                            format!("Unknown mapper config `{key}`"),
+                        );
                     }
                 }
             }
             for key in ["input", "output"] {
-                if let Some(schema) = section.mapper_config.as_ref().and_then(|config| config.get(key)) {
-                    if !schema.as_str().is_some_and(|name| doc.sections.iter().any(|s| s.path == ["Schema", name])) {
-                        report("error", "mapper-schema", format!("Unknown or invalid {key} schema"));
+                if let Some(schema) = section
+                    .mapper_config
+                    .as_ref()
+                    .and_then(|config| config.get(key))
+                {
+                    if !schema
+                        .as_str()
+                        .is_some_and(|name| doc.sections.iter().any(|s| s.path == ["Schema", name]))
+                    {
+                        report(
+                            "error",
+                            "mapper-schema",
+                            format!("Unknown or invalid {key} schema"),
+                        );
                     }
                 }
             }
@@ -370,8 +446,13 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
                     "Test" | "TestSuite" | "TestFixture" => {
                         matches!(key.as_str(), "run" | "setup" | "teardown")
                     }
-                    "Websocket" => matches!(key.as_str(), "on_connect" | "on_disconnect" | "on_message"),
-                    "GraphQL" => section.path.get(1).is_some_and(|part| matches!(part.as_str(), "Query" | "Mutation")),
+                    "Websocket" => {
+                        matches!(key.as_str(), "on_connect" | "on_disconnect" | "on_message")
+                    }
+                    "GraphQL" => section
+                        .path
+                        .get(1)
+                        .is_some_and(|part| matches!(part.as_str(), "Query" | "Mutation")),
                     _ => false,
                 };
                 check_steps(steps, doc, executable, &mut report);
@@ -405,33 +486,88 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
     }
     if crate::core::get_app_type(doc).is_some_and(|t| t.eq_ignore_ascii_case("ascii-animator")) {
         if let Err(error) = crate::apps::ascii_animator::compile(doc) {
-            diagnostics.push(Diagnostic { severity: "error", code: "ascii-animator", file: None, section: "@App".into(), message: error.to_string(), location: None, suggestion: None });
+            diagnostics.push(Diagnostic {
+                severity: "error",
+                code: "ascii-animator",
+                file: None,
+                section: "@App".into(),
+                message: error.to_string(),
+                location: None,
+                suggestion: None,
+            });
         }
     }
     if crate::core::get_app_type(doc).is_some_and(|t| t.eq_ignore_ascii_case("pixel")) {
         if let Err(error) = crate::apps::pixel::compile(doc) {
-            diagnostics.push(Diagnostic { severity: "error", code: "pixel", file: None, section: "@App".into(), message: error.to_string(), location: None, suggestion: None });
+            diagnostics.push(Diagnostic {
+                severity: "error",
+                code: "pixel",
+                file: None,
+                section: "@App".into(),
+                message: error.to_string(),
+                location: None,
+                suggestion: None,
+            });
         }
     }
     if crate::core::get_app_type(doc).is_some_and(|t| t.eq_ignore_ascii_case("pixel-3d")) {
         if let Err(error) = crate::apps::pixel3d::compile(doc) {
-            diagnostics.push(Diagnostic { severity: "error", code: "pixel-3d", file: None, section: "@App".into(), message: error.to_string(), location: None, suggestion: None });
+            diagnostics.push(Diagnostic {
+                severity: "error",
+                code: "pixel-3d",
+                file: None,
+                section: "@App".into(),
+                message: error.to_string(),
+                location: None,
+                suggestion: None,
+            });
         }
     }
     if crate::core::get_app_type(doc).is_some_and(|t| t.eq_ignore_ascii_case("sprite2d")) {
         if let Err(error) = crate::apps::sprite2d::compile(doc) {
-            diagnostics.push(Diagnostic { severity: "error", code: "sprite2d", file: None, section: "@App".into(), message: error.to_string(), location: None, suggestion: None });
+            diagnostics.push(Diagnostic {
+                severity: "error",
+                code: "sprite2d",
+                file: None,
+                section: "@App".into(),
+                message: error.to_string(),
+                location: None,
+                suggestion: None,
+            });
         }
     }
     if crate::core::get_app_type(doc).is_some_and(|t| t.eq_ignore_ascii_case("mcp")) {
         if let Err(error) = crate::apps::mcp::compile(doc) {
-            diagnostics.push(Diagnostic { severity: "error", code: "mcp", file: None, section: "@App".into(), message: error.to_string(), location: None, suggestion: None });
+            diagnostics.push(Diagnostic {
+                severity: "error",
+                code: "mcp",
+                file: None,
+                section: "@App".into(),
+                message: error.to_string(),
+                location: None,
+                suggestion: None,
+            });
         }
     }
-    if !crate::core::get_app_type(doc).is_some_and(|t| t.eq_ignore_ascii_case("pixel") || t.eq_ignore_ascii_case("pixel-3d") || t.eq_ignore_ascii_case("sprite2d"))
-        && doc.sections.iter().any(|s| s.path.first().map(String::as_str) == Some("Sprite")) {
+    if !crate::core::get_app_type(doc).is_some_and(|t| {
+        t.eq_ignore_ascii_case("pixel")
+            || t.eq_ignore_ascii_case("pixel-3d")
+            || t.eq_ignore_ascii_case("sprite2d")
+    }) && doc
+        .sections
+        .iter()
+        .any(|s| s.path.first().map(String::as_str) == Some("Sprite"))
+    {
         if let Err(error) = crate::apps::pixel::assets(doc) {
-            diagnostics.push(Diagnostic { severity: "error", code: "pixel", file: None, section: "@Sprite".into(), message: error.to_string(), location: None, suggestion: None });
+            diagnostics.push(Diagnostic {
+                severity: "error",
+                code: "pixel",
+                file: None,
+                section: "@Sprite".into(),
+                message: error.to_string(),
+                location: None,
+                suggestion: None,
+            });
         }
     }
     for result in [
@@ -440,8 +576,13 @@ pub fn check(doc: &RuneDocument) -> Vec<Diagnostic> {
     ] {
         if let Err(error) = result {
             diagnostics.push(Diagnostic {
-                severity: "error", code: "runtime-config", file: None, section: "@App".into(),
-                message: format!("{error:#}"), location: None, suggestion: None,
+                severity: "error",
+                code: "runtime-config",
+                file: None,
+                section: "@App".into(),
+                message: format!("{error:#}"),
+                location: None,
+                suggestion: None,
             });
         }
     }
@@ -477,11 +618,15 @@ fn check_steps(
         match step {
             Value::String(line) => {
                 let words: Vec<_> = line.split_whitespace().collect();
-                if let Some(index) = crate::core::find_assignment_equals(line).filter(|_| executable) {
+                if let Some(index) =
+                    crate::core::find_assignment_equals(line).filter(|_| executable)
+                {
                     let command = line[index + 1..].trim();
                     if command == "map" || command.starts_with("map ") {
                         let spec = command.strip_prefix("map").unwrap().trim_start();
-                        if let Err(error) = crate::builtins::builtin::mapper::check_invocation(spec, doc) {
+                        if let Err(error) =
+                            crate::builtins::builtin::mapper::check_invocation(spec, doc)
+                        {
                             report("error", "mapper-reference", error);
                         }
                     }
@@ -565,7 +710,13 @@ pub async fn run_once(name: &str, args: &ArgMatches, path: &Path) -> Result<bool
     }
     let (doc, diagnostics) = project_diagnostics(path);
     if name == "check" {
-        return print_check(name, path, &diagnostics, json, args.get_flag("deny-warnings"));
+        return print_check(
+            name,
+            path,
+            &diagnostics,
+            json,
+            args.get_flag("deny-warnings"),
+        );
     }
     let Some(doc) = doc.filter(|_| !diagnostics.iter().any(|d| d.severity == "error")) else {
         return print_check(name, path, &diagnostics, json, false);
@@ -579,15 +730,20 @@ fn project_diagnostics(path: &Path) -> (Option<RuneDocument>, Vec<Diagnostic>) {
             let diagnostics = check(&doc);
             (Some(doc), diagnostics)
         }
-        Err(error) => (None, vec![Diagnostic {
-            severity: "error",
-            code: "load",
-            file: Some(path.display().to_string()),
-            section: String::new(),
-            message: error.to_string(),
-            location: None,
-            suggestion: Some("Check source syntax and import paths relative to the importing file".into()),
-        }]),
+        Err(error) => (
+            None,
+            vec![Diagnostic {
+                severity: "error",
+                code: "load",
+                file: Some(path.display().to_string()),
+                section: String::new(),
+                message: error.to_string(),
+                location: None,
+                suggestion: Some(
+                    "Check source syntax and import paths relative to the importing file".into(),
+                ),
+            }],
+        ),
     }
 }
 
@@ -770,7 +926,16 @@ fn command_diagnostics(doc: &RuneDocument) -> Vec<Diagnostic> {
     for section in &doc.sections {
         if !matches!(
             section.path.first().map(String::as_str),
-            Some("App" | "Route" | "Test" | "TestSuite" | "TestFixture" | "GraphQL" | "MCP" | "BackgroundJob")
+            Some(
+                "App"
+                    | "Route"
+                    | "Test"
+                    | "TestSuite"
+                    | "TestFixture"
+                    | "GraphQL"
+                    | "MCP"
+                    | "BackgroundJob"
+            )
         ) {
             continue;
         }
@@ -822,7 +987,16 @@ fn command_diagnostics(doc: &RuneDocument) -> Vec<Diagnostic> {
     for section in &doc.sections {
         if !matches!(
             section.path.first().map(String::as_str),
-            Some("App" | "Route" | "Test" | "TestSuite" | "TestFixture" | "GraphQL" | "MCP" | "BackgroundJob")
+            Some(
+                "App"
+                    | "Route"
+                    | "Test"
+                    | "TestSuite"
+                    | "TestFixture"
+                    | "GraphQL"
+                    | "MCP"
+                    | "BackgroundJob"
+            )
         ) {
             continue;
         }
@@ -868,7 +1042,17 @@ fn command_diagnostics(doc: &RuneDocument) -> Vec<Diagnostic> {
                 || command.split_whitespace().any(|w| {
                     matches!(
                         w,
-                        "+" | "-" | "*" | "/" | "===" | "!==" | "==" | "!=" | ">" | "<" | ">=" | "<="
+                        "+" | "-"
+                            | "*"
+                            | "/"
+                            | "==="
+                            | "!=="
+                            | "=="
+                            | "!="
+                            | ">"
+                            | "<"
+                            | ">="
+                            | "<="
                     )
                 })
             {

@@ -1,22 +1,22 @@
 //! Action compilation for native Guppie logic.
 
 use super::{
-    array_length, assignment, audio_asset_argument, boolean_expression,
-    call_parts, collection_access, collection_access_mut, collect_action_names, compile_expression, compile_generic_item,
-    compile_model_item, compile_record_expression, compile_shape_expression,
-    compile_side_level_scenery_loop, constant_loop_number,
-    contains_action_call, convert_expression, dynamic_statement, expression_list, field,
-    find_collection_items, find_local_array_aliases, find_local_collection_writes,
-    fixed_array_paths, identifier, loop_local_written, may_replace_record, model_optional_bit,
-    model_builtin_field, mutates_name, object_fields, optional_record_parent, push_arguments,
-    range_loop_names, references_name, shape_type,
-    shared_collection_type, side_level_collection_schema, state_access, state_identifier,
-    substitute_loop_names, validate_copied_array_argument, validate_dynamic_alias_scope,
-    validate_dynamic_loop, validate_dynamic_loop_transfer,
+    array_length, assignment, audio_asset_argument, call_parts,
+    collect_action_names, collection_access, collection_access_mut, compile_expression,
+    compile_generic_item, compile_model_item, compile_record_expression, compile_shape_expression,
+    compile_side_level_scenery_loop, constant_loop_number, contains_action_call,
+    convert_expression, dynamic_statement, expression_list, field, find_collection_items,
+    find_local_array_aliases, find_local_collection_writes, fixed_array_paths, identifier,
+    loop_local_written, may_replace_record, model_builtin_field, model_optional_bit, mutates_name,
+    object_fields, optional_record_parent, push_arguments, range_loop_names, references_name,
+    shape_type, shared_collection_type, side_level_collection_schema, state_access,
+    state_identifier, substitute_loop_names, validate_copied_array_argument,
+    validate_dynamic_alias_scope, validate_dynamic_loop, validate_dynamic_loop_transfer,
     validate_dynamic_loop_transfer_for_snapshot, validate_record_array_lifetimes,
-    validate_side_level_scenery_loop,
-    ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap, Result, Type,
+    validate_side_level_scenery_loop, ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap,
+    Result, Type,
 };
+use super::expression::compile_condition;
 use anyhow::{bail, ensure, Context};
 
 mod calls;
@@ -175,9 +175,8 @@ pub(super) fn compile_steps(
                         result.push_str("return;\n");
                     }
                 } else if let Some(condition) = statement.strip_prefix("stop when ") {
-                    let (ty, expr) = compile_expression(condition, state, input, input_names)?;
-                    let expr =
-                        boolean_expression(ty, &expr).context("stop when requires a boolean")?;
+                    let expr = compile_condition(condition, state, input, input_names)
+                        .context("stop when requires a boolean")?;
                     let stop = if in_loop {
                         state
                             .keys()
@@ -188,9 +187,7 @@ pub(super) fn compile_steps(
                     } else {
                         "return;".to_owned()
                     };
-                    result.push_str(&format!(
-                        "if {expr} {{ {stop} }}\n"
-                    ));
+                    result.push_str(&format!("if {expr} {{ {stop} }}\n"));
                 } else if let Some(call) = statement.strip_prefix("call ") {
                     compile_call(
                         call,
@@ -213,8 +210,8 @@ pub(super) fn compile_steps(
                     result.push_str("self.f_audio_events.push(\"music.pause\\0\".to_owned());\n");
                 } else if statement == "music.resume" || statement == "music.resume()" {
                     result.push_str("self.f_audio_events.push(\"music.resume\\0\".to_owned());\n");
-                } else if let Some((target, op, expression)) = assignment(statement)
-                    .filter(|(target, _, _)| *target == "music.tempo")
+                } else if let Some((target, op, expression)) =
+                    assignment(statement).filter(|(target, _, _)| *target == "music.tempo")
                 {
                     ensure!(op == "=", "{target} requires simple assignment");
                     let (ty, value) = compile_expression(expression, state, input, input_names)?;
@@ -228,8 +225,10 @@ pub(super) fn compile_steps(
                     let argument = audio_asset_argument(statement, "sound.play")?
                         .context("invalid sound.play call")?;
                     let args = expression_list(argument)?;
-                    ensure!(args.len() == 1 && !args[0].trim().is_empty(),
-                        "sound.play requires one sound name");
+                    ensure!(
+                        args.len() == 1 && !args[0].trim().is_empty(),
+                        "sound.play requires one sound name"
+                    );
                     if let Ok(name) = serde_json::from_str::<String>(args[0].trim()) {
                         ensure!(!name.trim().is_empty(), "audio asset name cannot be empty");
                         let name = name.to_lowercase();
@@ -239,12 +238,21 @@ pub(super) fn compile_steps(
                             format!("sound.play\0{name}")
                         ));
                     } else {
-                        let (ty, expression) = compile_expression(args[0], state, input, input_names)?;
-                        ensure!(ty == Type::String, "sound.play requires a string asset name");
-                        let arms = sounds.iter().map(|name| {
-                            let event = format!("sound.play\0{name}");
-                            format!("{name:?} => self.f_audio_events.push({event:?}.to_owned()),")
-                        }).collect::<String>();
+                        let (ty, expression) =
+                            compile_expression(args[0], state, input, input_names)?;
+                        ensure!(
+                            ty == Type::String,
+                            "sound.play requires a string asset name"
+                        );
+                        let arms = sounds
+                            .iter()
+                            .map(|name| {
+                                let event = format!("sound.play\0{name}");
+                                format!(
+                                    "{name:?} => self.f_audio_events.push({event:?}.to_owned()),"
+                                )
+                            })
+                            .collect::<String>();
                         result.push_str(&format!(
                             "{{ let audio_name = {expression}; let audio_name = audio_name.trim(); let audio_name = if audio_name.len() >= 2 && ((audio_name.starts_with('\"') && audio_name.ends_with('\"')) || (audio_name.starts_with('\\'') && audio_name.ends_with('\\''))) {{ &audio_name[1..audio_name.len()-1] }} else {{ audio_name }}; let audio_name = audio_name.trim().to_lowercase(); match audio_name.as_str() {{ {arms} _ => return Err(format!(\"unknown sound asset {{}}\", audio_name)), }} }}\n"
                         ));
@@ -256,14 +264,18 @@ pub(super) fn compile_steps(
                         .context("invalid music.play call")?;
                     let args = expression_list(argument)?;
                     ensure!(
-                        (1..=3).contains(&args.len()) && args.iter().all(|arg| !arg.trim().is_empty()),
+                        (1..=3).contains(&args.len())
+                            && args.iter().all(|arg| !arg.trim().is_empty()),
                         "music.play requires a track and optional start beat and fade"
                     );
                     let argument = args[0].trim();
                     let mut numeric = Vec::new();
                     for arg in &args[1..] {
                         let (ty, value) = compile_expression(arg, state, input, input_names)?;
-                        ensure!(ty == Type::Number, "music.play start beat and fade must be numbers");
+                        ensure!(
+                            ty == Type::Number,
+                            "music.play start beat and fade must be numbers"
+                        );
                         numeric.push(value);
                     }
                     let options = if numeric.is_empty() {
@@ -278,7 +290,9 @@ pub(super) fn compile_steps(
                         ensure!(music.contains(&name), "unknown music {name}");
                         let event = format!("music.play\0{name}");
                         if numeric.is_empty() {
-                            result.push_str(&format!("self.f_audio_events.push({event:?}.to_owned());\n"));
+                            result.push_str(&format!(
+                                "self.f_audio_events.push({event:?}.to_owned());\n"
+                            ));
                         } else {
                             result.push_str(&format!("{{ {options} self.f_audio_events.push(format!(\"{{}}\\0{{}}\\0{{}}\", {event:?}, beat, fade)); }}\n"));
                         }
@@ -309,9 +323,15 @@ pub(super) fn compile_steps(
                 } else if let Some((root, value)) = push_arguments(statement)?
                     .filter(|(root, _)| state.contains_key(&format!("@localstringlist:{root}")))
                 {
-                    ensure!(!statement.starts_with("array.push("), "local string arrays require method-style push");
+                    ensure!(
+                        !statement.starts_with("array.push("),
+                        "local string arrays require method-style push"
+                    );
                     let (ty, value) = compile_expression(value, state, input, input_names)?;
-                    ensure!(ty == Type::String, "local string array {root} requires string values");
+                    ensure!(
+                        ty == Type::String,
+                        "local string array {root} requires string values"
+                    );
                     result.push_str(&format!("local_{root}.push({value});\n"));
                 } else if let Some(compiled) =
                     dynamic_statement(statement, state, input, input_names)?
@@ -336,8 +356,12 @@ pub(super) fn compile_steps(
                     if let Some((root, member)) = target.rsplit_once('.') {
                         if let Some(expected) = state.get(&format!("@map:{root}")) {
                             ensure!(identifier(member), "invalid native map property");
-                            ensure!(op == "=", "native map assignment does not support compound operators");
-                            let (ty, value) = compile_expression(expression, state, input, input_names)?;
+                            ensure!(
+                                op == "=",
+                                "native map assignment does not support compound operators"
+                            );
+                            let (ty, value) =
+                                compile_expression(expression, state, input, input_names)?;
                             ensure!(ty == *expected, "type mismatch assigning {target}");
                             let access = state_access(root, state, true);
                             result.push_str(&format!(
@@ -462,7 +486,9 @@ pub(super) fn compile_steps(
                             input_names,
                             0,
                         )?;
-                        let expression = if state.contains_key(&format!("@sharedimplicitrecord:{target}")) {
+                        let expression = if state
+                            .contains_key(&format!("@sharedimplicitrecord:{target}"))
+                        {
                             format!("({expression}).map(|value| std::rc::Rc::new(std::cell::RefCell::new(value)))")
                         } else {
                             expression
@@ -515,7 +541,9 @@ pub(super) fn compile_steps(
                     if shape_type(target, state).is_some()
                         || state.contains_key(&format!("@map:{target}"))
                         || state.contains_key(&format!("@nestedstrings:{target}"))
-                        || state.keys().any(|key| key.starts_with(&format!("@nestedrecords:{target}:")))
+                        || state
+                            .keys()
+                            .any(|key| key.starts_with(&format!("@nestedrecords:{target}:")))
                         || state
                             .keys()
                             .any(|key| key.starts_with(&format!("@fixed:{target}:")))
@@ -583,12 +611,13 @@ pub(super) fn compile_steps(
                         if state.contains_key(&format!("@implicitcollection:{target}")) {
                             ensure!(op == "=", "invalid implicit collection assignment");
                             if expression.trim() == "[]" {
-                                let value =
-                                    if state.contains_key(&format!("@implicitsharedarray:{target}")) {
-                                        "std::rc::Rc::new(std::cell::RefCell::new(Vec::new()))"
-                                    } else {
-                                        "Vec::new()"
-                                    };
+                                let value = if state
+                                    .contains_key(&format!("@implicitsharedarray:{target}"))
+                                {
+                                    "std::rc::Rc::new(std::cell::RefCell::new(Vec::new()))"
+                                } else {
+                                    "Vec::new()"
+                                };
                                 result.push_str(&format!("self.f_{target} = Some({value});\n"));
                                 continue;
                             }
@@ -795,14 +824,12 @@ pub(super) fn compile_steps(
                                 let fields = target_schema
                                     .iter()
                                     .map(|(field, ty)| {
-                                        let value = if matches!(
-                                            ty,
-                                            Type::String | Type::OptionalString
-                                        ) {
-                                            format!("item.f_{field}.clone()")
-                                        } else {
-                                            format!("item.f_{field}")
-                                        };
+                                        let value =
+                                            if matches!(ty, Type::String | Type::OptionalString) {
+                                                format!("item.f_{field}.clone()")
+                                            } else {
+                                                format!("item.f_{field}")
+                                            };
                                         format!("f_{field}: {value}")
                                     })
                                     .collect::<Vec<_>>()
@@ -875,7 +902,10 @@ pub(super) fn compile_steps(
                                 continue;
                             }
                         }
-                        if state.contains_key(&format!("@localmodel:{expression}")) {
+                        if state.contains_key(&format!("@localmodel:{expression}"))
+                            && !(shared_array
+                                && state.contains_key(&format!("@sharedarray:{expression}")))
+                        {
                             ensure!(
                                 shared_collection_type(target, state).is_some()
                                     && shared_collection_type(target, state)
@@ -888,8 +918,9 @@ pub(super) fn compile_steps(
                                 "assigning a shared or optional model array to a collection is not supported"
                             );
                             let collection = collection_access_mut(target, state);
+                            let source = collection_access(expression, state);
                             result.push_str(&format!(
-                                "{{ if local_{expression}.len() > 1024 {{ return Err(format!(\"{{}} exceeds capacity 1024\", {target:?})); }} {collection} = local_{expression}.clone(); }}\n"
+                                "{{ let items = {source}.clone(); if items.len() > 1024 {{ return Err(format!(\"{{}} exceeds capacity 1024\", {target:?})); }} {collection} = items; }}\n"
                             ));
                             continue;
                         }
@@ -1042,7 +1073,9 @@ pub(super) fn compile_steps(
                     if let Some((root, suffix)) = target.split_once('[') {
                         ensure!(
                             !state.contains_key(&format!("@nestedstrings:{root}"))
-                                && !state.keys().any(|key| key.starts_with(&format!("@nestedrecords:{root}:"))),
+                                && !state
+                                    .keys()
+                                    .any(|key| key.starts_with(&format!("@nestedrecords:{root}:"))),
                             "indexed writes to variable arrays inside records are not supported"
                         );
                         if let Some(expected) = state.get(&format!("@map:{root}")) {
@@ -1146,7 +1179,9 @@ pub(super) fn compile_steps(
                                     } else {
                                         unreachable!("compound model extras are numeric")
                                     };
-                                    let item = if state.contains_key(&format!("@sharedarray:{root}")) {
+                                    let item = if state
+                                        .contains_key(&format!("@sharedarray:{root}"))
+                                    {
                                         format!("let object = {collection}[index].clone(); let item = object.borrow();")
                                     } else if shared_collection_type(root, state).is_some() {
                                         format!("let item = {collection}[index].borrow();")
@@ -1172,7 +1207,9 @@ pub(super) fn compile_steps(
                                 ));
                                 continue;
                             }
-                            if state.contains_key(&format!("@localmodel:{root}"))
+                            if (state.contains_key(&format!("@localmodel:{root}"))
+                                || (shared_collection_type(root, state).is_some()
+                                    && !state.contains_key(&format!("@generic:{root}"))))
                                 && expected.optional() == Some(expected)
                             {
                                 let bit = model_optional_bit(member)
@@ -1374,9 +1411,12 @@ pub(super) fn compile_steps(
                         }
                     }
                     if state.contains_key(&format!("@addedrecordscalar:{target}"))
-                        || state.contains_key(&format!("@addedscalar:{target}")) {
-                        ensure!(ty != Type::Null && ty.optional() != Some(ty),
-                            "optional record field {target} requires a non-null scalar value");
+                        || state.contains_key(&format!("@addedscalar:{target}"))
+                    {
+                        ensure!(
+                            ty != Type::Null && ty.optional() != Some(ty),
+                            "optional record field {target} requires a non-null scalar value"
+                        );
                     }
                     let expr = convert_expression(expected, ty, expr)
                         .with_context(|| format!("type mismatch assigning {target}"))?;
@@ -1404,8 +1444,8 @@ pub(super) fn compile_steps(
                 else_steps,
             } => {
                 let condition = substitute_loop_names(condition, bindings);
-                let (ty, expr) = compile_expression(&condition, state, input, input_names)?;
-                let expr = boolean_expression(ty, &expr).context("if requires a boolean")?;
+                let expr = compile_condition(&condition, state, input, input_names)
+                    .context("if requires a boolean")?;
                 result.push_str(&format!(
                     "if {expr} {{\n{}",
                     compile_steps(
@@ -1424,9 +1464,8 @@ pub(super) fn compile_steps(
                 ));
                 for branch in else_branches {
                     let condition = substitute_loop_names(&branch.condition, bindings);
-                    let (ty, expr) = compile_expression(&condition, state, input, input_names)?;
-                    let expr =
-                        boolean_expression(ty, &expr).context("else if requires a boolean")?;
+                    let expr = compile_condition(&condition, state, input, input_names)
+                        .context("else if requires a boolean")?;
                     result.push_str(&format!(
                         "}} else if {expr} {{\n{}",
                         compile_steps(
@@ -1584,7 +1623,8 @@ pub(super) fn compile_steps(
                         inner_bindings.insert(item_name.clone(), local.clone());
                         loop_state.insert(local.clone(), ty);
                         loop_state.insert(format!("@local:{local}"), ty);
-                        result.push_str(&format!("'{label}: {{ let mut local_{local} = {value};\n"));
+                        result
+                            .push_str(&format!("'{label}: {{ let mut local_{local} = {value};\n"));
                         if let Some(name) = index_name {
                             let mut local = format!("guppie_literal_index_{}", *budget);
                             while loop_state.contains_key(&local) || bindings.contains_key(&local) {
@@ -1701,7 +1741,8 @@ pub(super) fn compile_steps(
                             && dynamic_end.is_some_and(|end| end.ends_with(".length"))
                         {
                             if state.contains_key(&format!("@recordarray:{root}")) {
-                                let (parent, member) = optional_record_parent(root, state).expect("record array path");
+                                let (parent, member) =
+                                    optional_record_parent(root, state).expect("record array path");
                                 format!("{}.as_ref().map(|record| record{}.borrow().len()).unwrap_or(0)",
                                     field(parent), field(member).trim_start_matches("self"))
                             } else if state.contains_key(&format!("@optionalarray:{root}")) {
@@ -1745,9 +1786,8 @@ pub(super) fn compile_steps(
                             "dynamic range loops cannot be nested in this loop"
                         );
                         let creates_budget = parent_budget.is_none();
-                        let budget_name = parent_budget.unwrap_or_else(|| {
-                            format!("guppie_dynamic_range_budget_{}", *budget)
-                        });
+                        let budget_name = parent_budget
+                            .unwrap_or_else(|| format!("guppie_dynamic_range_budget_{}", *budget));
                         let expressions = parts
                             .iter()
                             .map(|part| {
@@ -1767,10 +1807,7 @@ pub(super) fn compile_steps(
                         let mut inner = bindings.clone();
                         let mut loop_state = state.clone();
                         clear_continue_label(&mut loop_state);
-                        loop_state.insert(
-                            format!("@nestedrangebudget:{budget_name}"),
-                            Type::Bool,
-                        );
+                        loop_state.insert(format!("@nestedrangebudget:{budget_name}"), Type::Bool);
                         let mut item_local = format!("guppie_dynamic_range_item_{}", *budget);
                         while loop_state.contains_key(&item_local) {
                             item_local.push('_');
@@ -1921,15 +1958,18 @@ pub(super) fn compile_steps(
                 if state.contains_key(&format!("@dynamic:{collection}"))
                     || state.contains_key(&format!("@sidelevelgeneric:{collection}"))
                 {
-                    ensure!(!state.contains_key(&format!("@readonlycollection:{collection}")),
-                        "read-only local record arrays do not support iteration");
+                    ensure!(
+                        !state.contains_key(&format!("@readonlycollection:{collection}")),
+                        "read-only local record arrays do not support iteration"
+                    );
                     if state.contains_key(&format!("@recordarray:{collection}"))
                         || state.contains_key(&format!("@optionalarray:{collection}"))
                     {
                         validate_record_array_lifetimes(steps, state, actions, bindings)?;
                     }
                     if state.contains_key(&format!("@recordarray:{collection}")) {
-                        let (parent, _) = optional_record_parent(&collection, state).expect("record array path");
+                        let (parent, _) =
+                            optional_record_parent(&collection, state).expect("record array path");
                         ensure!(
                             !may_replace_record(
                                 steps,
@@ -2003,9 +2043,7 @@ pub(super) fn compile_steps(
                             }
                         }
                         let source = collection_access(&collection, state);
-                        result.push_str(&format!(
-                            "let mut local_{snapshot} = {source}.clone();\n"
-                        ));
+                        result.push_str(&format!("let mut local_{snapshot} = {source}.clone();\n"));
                         snapshot
                     } else {
                         collection.clone()
@@ -2035,15 +2073,20 @@ pub(super) fn compile_steps(
                     let access = collection_access(&iteration_collection, &loop_state);
                     let length = if snapshot_collection {
                         format!("{access}.len()")
-                    } else if state.contains_key(&format!("@implicitsharedarray:{collection}"))
-                    {
-                        format!("self.f_{collection}.as_ref().map_or(0, |array| array.borrow().len())")
+                    } else if state.contains_key(&format!("@implicitsharedarray:{collection}")) {
+                        format!(
+                            "self.f_{collection}.as_ref().map_or(0, |array| array.borrow().len())"
+                        )
                     } else if state.contains_key(&format!("@implicitcollection:{collection}")) {
                         format!("self.f_{collection}.as_ref().map_or(0, |array| array.len())")
                     } else if state.contains_key(&format!("@recordarray:{collection}")) {
-                        let (parent, member) = optional_record_parent(&collection, state).expect("record array path");
-                        format!("{}.as_ref().map(|record| record{}.borrow().len()).unwrap_or(0)",
-                            field(parent), field(member).trim_start_matches("self"))
+                        let (parent, member) =
+                            optional_record_parent(&collection, state).expect("record array path");
+                        format!(
+                            "{}.as_ref().map(|record| record{}.borrow().len()).unwrap_or(0)",
+                            field(parent),
+                            field(member).trim_start_matches("self")
+                        )
                     } else if state.contains_key(&format!("@optionalarray:{collection}")) {
                         format!("local_{collection}.as_ref().map(|array| array.borrow().len()).unwrap_or(0)")
                     } else {
@@ -2107,7 +2150,9 @@ pub(super) fn compile_steps(
                         } else {
                             access
                         };
-                        result.push_str(&format!("'{label}: {{ let mut local_{local} = {initializer};\n"));
+                        result.push_str(&format!(
+                            "'{label}: {{ let mut local_{local} = {initializer};\n"
+                        ));
                     } else {
                         ensure!(
                             state

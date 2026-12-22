@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use crate::builtins::{BuiltinResult, Context, LAST_EXEC_RESULT};
 use crate::rune_ast::Section;
-use serde_json::Value as JsonValue;
 use crate::util::log;
 use crate::util::LogLevel;
+use serde_json::Value as JsonValue;
 
 pub fn builtin_validate(
     args: &[String],

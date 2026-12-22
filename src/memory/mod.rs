@@ -3,23 +3,22 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub mod reactive;
-pub mod hooks;
-pub mod hook_parser;
 pub mod hook_context;
+pub mod hook_parser;
+pub mod hooks;
+pub mod reactive;
 
 #[allow(dead_code, unused_imports)]
-pub use reactive::{ReactiveMemoryBackend, ReactiveMemoryConfig, BroadcastMode};
+pub use hook_context::HookContextManager;
+#[allow(dead_code, unused_imports)]
+pub use hook_parser::{parse_hooks_from_document, register_hooks, ParsedHook};
 #[allow(dead_code, unused_imports)]
 pub use hooks::{
-    HookRegistry, HookConfig, MemorySignal, MemoryObserver,
-    WebSocketObserver, WebhookObserver, SSEObserver, LocalObserver,
-    ReactivityProvider, ReactivityConfig,
+    HookConfig, HookRegistry, LocalObserver, MemoryObserver, MemorySignal, ReactivityConfig,
+    ReactivityProvider, SSEObserver, WebSocketObserver, WebhookObserver,
 };
 #[allow(dead_code, unused_imports)]
-pub use hook_parser::{ParsedHook, parse_hooks_from_document, register_hooks};
-#[allow(dead_code, unused_imports)]
-pub use hook_context::HookContextManager;
+pub use reactive::{BroadcastMode, ReactiveMemoryBackend, ReactiveMemoryConfig};
 
 #[derive(Clone, Copy, Debug)]
 struct ClockStamp(
@@ -63,7 +62,8 @@ struct MemoryEntry {
 
 impl MemoryEntry {
     fn is_expired(&self, now: ClockStamp) -> bool {
-        self.expires_at.is_some_and(|deadline| deadline.is_expired(now))
+        self.expires_at
+            .is_some_and(|deadline| deadline.is_expired(now))
     }
 }
 
@@ -146,9 +146,7 @@ impl MemoryBackend for InMemoryBackend {
                     }
                     Ok(entry.value.clone())
                 }
-                _ => Err(format!(
-                    "memory.push: key '{key}' does not hold a list"
-                )),
+                _ => Err(format!("memory.push: key '{key}' does not hold a list")),
             },
             None => {
                 let updated = serde_json::Value::Array(vec![value]);

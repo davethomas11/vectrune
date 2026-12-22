@@ -6,9 +6,9 @@ use std::path::Path;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-use anyhow::{ensure, Result};
 #[cfg(not(target_arch = "wasm32"))]
 use anyhow::Context;
+use anyhow::{ensure, Result};
 #[cfg(not(target_arch = "wasm32"))]
 use sha2::{Digest, Sha256};
 
@@ -34,7 +34,9 @@ fn validate_url_prefix(url_prefix: &str) -> Result<()> {
         !url_prefix.is_empty()
             && !url_prefix.starts_with("//")
             && !url_prefix.contains(['\\', ':', '?', '#'])
-            && !url_prefix.chars().any(|c| c.is_control() || c.is_whitespace()),
+            && !url_prefix
+                .chars()
+                .any(|c| c.is_control() || c.is_whitespace()),
         "--runtime-url requires a root-relative or page-relative URL directory"
     );
     Ok(())
@@ -48,7 +50,10 @@ pub(crate) struct RuntimeBundle {
 impl RuntimeBundle {
     pub(crate) const fn new(name: &'static str, source: &'static str) -> Self {
         #[cfg(target_arch = "wasm32")]
-        let source = { let _ = source; "" };
+        let source = {
+            let _ = source;
+            ""
+        };
         Self { name, source }
     }
 
@@ -80,11 +85,7 @@ pub(super) struct SharedRuntime {
 }
 
 impl SharedRuntime {
-    pub(super) fn new(
-        bundle: &RuntimeBundle,
-        _directory: &Path,
-        url_prefix: &str,
-    ) -> Result<Self> {
+    pub(super) fn new(bundle: &RuntimeBundle, _directory: &Path, url_prefix: &str) -> Result<Self> {
         validate_url_prefix(url_prefix)?;
         #[cfg(not(target_arch = "wasm32"))]
         let (bytes, digest) = {
@@ -132,7 +133,8 @@ fn write_asset(path: &Path, bytes: &[u8]) -> Result<()> {
         Err(error) => return Err(error.into()),
     }
 
-    let directory = path.parent()
+    let directory = path
+        .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(directory)?;

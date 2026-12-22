@@ -25,29 +25,29 @@ mod validation;
 
 use actions::compile_steps;
 use analysis::{
-    collect_action_names, compatible_variable_array, compile_structured, expand_scene_record_schema, find_collection_items,
-    find_collection_loop_aliases, find_local_array_aliases, find_local_collection_writes,
-    find_local_model_record_fields, find_local_model_record_links, find_record_field_assignments,
-    find_scoped_collection_items, find_shared_collection_links,
-    find_side_level_collection_assignments, find_side_level_locals, find_state_assignments,
-    find_state_model_pushes, has_model_record_literal, host_record_roots,
-    infer_added_record_fields, infer_implicit_scalar_state, infer_initial_empty_record_arrays, infer_local_variable_array_fields, infer_structured_expression, local_model_collection_links,
-    mark_omitted_scalar_fields, promote_nullable_array_fields,
-    shared_state_record_groups, side_level_collection_schema,
+    collect_action_names, compatible_variable_array, compile_structured,
+    expand_scene_record_schema, find_collection_items, find_collection_loop_aliases,
+    find_local_array_aliases, find_local_collection_writes, find_local_model_record_fields,
+    find_local_model_record_links, find_record_field_assignments, find_scoped_collection_items,
+    find_shared_collection_links, find_side_level_collection_assignments, find_side_level_locals,
+    find_state_assignments, find_state_model_pushes, has_model_record_literal, host_record_roots,
+    infer_added_record_fields, infer_implicit_scalar_state, infer_initial_empty_record_arrays,
+    infer_local_variable_array_fields, infer_structured_expression, local_model_collection_links,
+    mark_omitted_scalar_fields, promote_nullable_array_fields, shared_state_record_groups,
+    side_level_collection_schema,
 };
 use engine_3d_specifics::{
     append_model_transfer_definitions, compile_model_item, compile_side_level_scenery_loop,
     compile_voxel_movement, engine_modules, infer_model_collection_fields, model_builtin_field,
-    model_instance_definition,
-    model_optional_bit, validate_side_level_scenery_loop,
+    model_instance_definition, model_optional_bit, validate_side_level_scenery_loop,
 };
 use expression::{compile_expression, tokenize, Token};
 use validation::{
-    call_parts, contains_action_call, has_indexed_literal, has_local_collections, has_music_play, has_sound_play, has_runtime_range, loop_local_written,
-    may_replace_record, mutates_name, range_loop_names, references_name,
-    validate_copied_array_argument, validate_dynamic_alias_scope, validate_dynamic_loop,
-    validate_dynamic_loop_transfer, validate_dynamic_loop_transfer_for_snapshot,
-    validate_record_array_lifetimes,
+    call_parts, contains_action_call, has_indexed_literal, has_local_collections, has_music_play,
+    has_runtime_range, has_sound_play, loop_local_written, may_replace_record, mutates_name,
+    range_loop_names, references_name, validate_copied_array_argument,
+    validate_dynamic_alias_scope, validate_dynamic_loop, validate_dynamic_loop_transfer,
+    validate_dynamic_loop_transfer_for_snapshot, validate_record_array_lifetimes,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
@@ -113,9 +113,10 @@ impl Type {
                 .as_array()
                 .is_some_and(|items| items.iter().all(serde_json::Value::is_string)),
             Self::NumberList => value.as_array().is_some_and(|items| {
-                items.len() <= 1024 && items
-                    .iter()
-                    .all(|item| item.as_f64().is_some_and(f64::is_finite))
+                items.len() <= 1024
+                    && items
+                        .iter()
+                        .all(|item| item.as_f64().is_some_and(f64::is_finite))
             }),
             Self::OptionalBool => value.is_null() || value.is_boolean(),
             Self::OptionalNumber => value.is_null() || value.as_f64().is_some_and(f64::is_finite),
@@ -166,7 +167,10 @@ fn boolean_expression(ty: Type, expression: &str) -> Result<String> {
             "({expression}).as_ref().is_some_and(|value| !value.is_empty())"
         )),
         Type::OptionalRecord | Type::OptionalVoxelWorld => Ok(format!("({expression}).is_some()")),
-        Type::StringArray2 | Type::StringList | Type::NumberList | Type::SideLevel
+        Type::StringArray2
+        | Type::StringList
+        | Type::NumberList
+        | Type::SideLevel
         | Type::SideLevelCollection => Ok(format!("{{ let _ = {expression}; true }}")),
         Type::Null => Ok(format!("{{ let _ = {expression}; false }}")),
     }
@@ -330,7 +334,11 @@ fn state_access(path: &str, state: &BTreeMap<String, Type>, mutable: bool) -> St
                 field(member).trim_start_matches("self"),
             );
         }
-        let access = format!("value{}{}", if shared { ".borrow()" } else { "" }, field(member).trim_start_matches("self"));
+        let access = format!(
+            "value{}{}",
+            if shared { ".borrow()" } else { "" },
+            field(member).trim_start_matches("self")
+        );
         let access = if matches!(state.get(path), Some(Type::String | Type::OptionalString)) {
             format!("{access}.clone()")
         } else {
@@ -358,7 +366,9 @@ fn state_access(path: &str, state: &BTreeMap<String, Type>, mutable: bool) -> St
                     };
                     let collection = collection_access(root, state);
                     let item = if state.contains_key(&format!("@sharedarray:{root}")) {
-                        format!("let object = {collection}[index].clone(); let item = object.borrow();")
+                        format!(
+                            "let object = {collection}[index].clone(); let item = object.borrow();"
+                        )
                     } else if shared_collection_type(root, state).is_some() {
                         format!("let item = {collection}[index].borrow();")
                     } else {
@@ -394,7 +404,8 @@ fn collection_access(root: &str, state: &BTreeMap<String, Type>) -> String {
         let (parent, member) = optional_record_parent(root, state).expect("record array path");
         format!(
             "{}.as_ref().ok_or_else(|| String::from({:?}))?{}.borrow()",
-            field(parent), format!("cannot access null model array {root}"),
+            field(parent),
+            format!("cannot access null model array {root}"),
             field(member).trim_start_matches("self")
         )
     } else if state.contains_key(&format!("@localcollection:{root}")) {
@@ -430,7 +441,8 @@ fn collection_access_mut(root: &str, state: &BTreeMap<String, Type>) -> String {
         let (parent, member) = optional_record_parent(root, state).expect("record array path");
         format!(
             "{}.as_ref().ok_or_else(|| String::from({:?}))?{}.borrow_mut()",
-            field(parent), format!("cannot access null model array {root}"),
+            field(parent),
+            format!("cannot access null model array {root}"),
             field(member).trim_start_matches("self")
         )
     } else if state.contains_key(&format!("@sharedarray:{root}")) {
@@ -473,18 +485,22 @@ fn optional_record_parent<'a>(
 
 fn array_length(root: &str, state: &BTreeMap<String, Type>) -> Option<String> {
     if state.contains_key(&format!("@nestedstrings:{root}"))
-        || state.keys().any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
+        || state
+            .keys()
+            .any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
     {
-        return Some(if let Some((parent, member)) = optional_record_parent(root, state) {
-            format!(
-                "{}.as_ref().ok_or_else(|| String::from({:?}))?{}.len() as f64",
-                field(parent),
-                format!("cannot get length of array {root}: nullable record {parent} is null"),
-                field(member).trim_start_matches("self"),
-            )
-        } else {
-            format!("{}.len() as f64", state_access(root, state, false))
-        });
+        return Some(
+            if let Some((parent, member)) = optional_record_parent(root, state) {
+                format!(
+                    "{}.as_ref().ok_or_else(|| String::from({:?}))?{}.len() as f64",
+                    field(parent),
+                    format!("cannot get length of array {root}: nullable record {parent} is null"),
+                    field(member).trim_start_matches("self"),
+                )
+            } else {
+                format!("{}.len() as f64", state_access(root, state, false))
+            },
+        );
     }
     if state.contains_key(&format!("@implicitcollection:{root}")) {
         if state.contains_key(&format!("@implicitsharedarray:{root}")) {
@@ -501,10 +517,15 @@ fn array_length(root: &str, state: &BTreeMap<String, Type>) -> Option<String> {
         .any(|key| key.starts_with(&format!("@recordgeneric:{root}:")))
     {
         let (parent, member) = optional_record_parent(root, state)?;
-        let borrow = if state.contains_key(&format!("@sharedimplicitrecord:{parent}")) { ".borrow()" } else { "" };
+        let borrow = if state.contains_key(&format!("@sharedimplicitrecord:{parent}")) {
+            ".borrow()"
+        } else {
+            ""
+        };
         return Some(format!(
             "{}.as_ref().map(|record| record{borrow}{}.borrow().len() as f64).unwrap_or(f64::NAN)",
-            field(parent), field(member).trim_start_matches("self")
+            field(parent),
+            field(member).trim_start_matches("self")
         ));
     }
     if state.contains_key(&format!("@dynamic:{root}")) {
@@ -705,21 +726,38 @@ fn compile_shape_expression(
     );
     let source = source.trim();
     if state.contains_key(&format!("@omittedemptyarray:{path}")) {
-        let inner = source.strip_prefix('[').and_then(|value| value.strip_suffix(']'))
+        let inner = source
+            .strip_prefix('[')
+            .and_then(|value| value.strip_suffix(']'))
             .with_context(|| format!("optional empty array {path} requires an empty literal"))?;
-        ensure!(inner.trim().is_empty(), "optional empty array {path} requires an empty literal");
+        ensure!(
+            inner.trim().is_empty(),
+            "optional empty array {path} requires an empty literal"
+        );
         return Ok("Some(())".to_owned());
     }
-    if let Some(expected) = state.keys().find_map(|key| key.strip_prefix(&format!("@capturerecord:{path}:"))) {
-        ensure!(source == expected
-            && !state.contains_key(&format!("@local:{source}"))
-            && !state.contains_key(&format!("@localrecord:{source}")),
-            "captured record {path} requires its original implicit record {expected}");
+    if let Some(expected) = state
+        .keys()
+        .find_map(|key| key.strip_prefix(&format!("@capturerecord:{path}:")))
+    {
+        ensure!(
+            source == expected
+                && !state.contains_key(&format!("@local:{source}"))
+                && !state.contains_key(&format!("@localrecord:{source}")),
+            "captured record {path} requires its original implicit record {expected}"
+        );
         return Ok(format!("self.f_{source}.clone()"));
     }
-    if let Some(record_type) = state.keys().find_map(|key| key.strip_prefix(&format!("@nestedrecords:{path}:"))) {
-        let shared_source = state.keys().find_map(|key| key.strip_prefix(&format!("@nestedrecordsource:{path}:")));
-        let array_type = state.keys().find_map(|key| key.strip_prefix(&format!("@nestedrecordenum:{path}:")));
+    if let Some(record_type) = state
+        .keys()
+        .find_map(|key| key.strip_prefix(&format!("@nestedrecords:{path}:")))
+    {
+        let shared_source = state
+            .keys()
+            .find_map(|key| key.strip_prefix(&format!("@nestedrecordsource:{path}:")));
+        let array_type = state
+            .keys()
+            .find_map(|key| key.strip_prefix(&format!("@nestedrecordenum:{path}:")));
         if let Some(expected) = shared_source {
             if source == expected {
                 ensure!(
@@ -737,17 +775,28 @@ fn compile_shape_expression(
         if state.contains_key(&format!("@readonlycollection:{source}"))
             && state.contains_key(&format!("@generic:{source}"))
         {
-            ensure!(shared_source.is_none(), "shared record array {path} does not accept local arrays");
-            let members = shape_members(&format!("{path}[0]"), state);
-            let local_members = state.iter().filter_map(|(key, ty)| {
-                key.strip_prefix(&format!("{source}[0].")).map(|member| (member.to_owned(), *ty))
-            }).collect::<BTreeMap<_, _>>();
             ensure!(
-                members.len() == local_members.len() && members.iter().all(|member|
-                    local_members.get(member) == state.get(&format!("{path}[0].{member}"))),
+                shared_source.is_none(),
+                "shared record array {path} does not accept local arrays"
+            );
+            let members = shape_members(&format!("{path}[0]"), state);
+            let local_members = state
+                .iter()
+                .filter_map(|(key, ty)| {
+                    key.strip_prefix(&format!("{source}[0]."))
+                        .map(|member| (member.to_owned(), *ty))
+                })
+                .collect::<BTreeMap<_, _>>();
+            ensure!(
+                members.len() == local_members.len()
+                    && members.iter().all(|member| local_members.get(member)
+                        == state.get(&format!("{path}[0].{member}"))),
                 "variable record array {path} requires matching scalar fields"
             );
-            let fields = members.iter().map(|member| format!("f_{member}: item.f_{member}.clone(),")).collect::<String>();
+            let fields = members
+                .iter()
+                .map(|member| format!("f_{member}: item.f_{member}.clone(),"))
+                .collect::<String>();
             return Ok(format!(
                 "{{ if local_{source}.len() > 1024 {{ return Err(String::from({:?})); }} local_{source}.iter().map(|item| {record_type} {{ {fields} }}).collect::<Vec<_>>() }}",
                 format!("variable record array {path} exceeds capacity 1024")
@@ -760,13 +809,32 @@ fn compile_shape_expression(
             let no = compile_shape_expression(no, path, state, input, inputs, depth + 1)?;
             return Ok(format!("if {condition} {{ {yes} }} else {{ {no} }}"));
         }
-        let items = source.strip_prefix('[').and_then(|value| value.strip_suffix(']'))
+        let items = source
+            .strip_prefix('[')
+            .and_then(|value| value.strip_suffix(']'))
             .with_context(|| format!("variable record array {path} requires an array literal"))?;
         let items = expression_list(items)?;
-        ensure!(items.len() <= 1024, "variable record array {path} exceeds capacity 1024");
-        ensure!(record_type != "()" || items.is_empty(),
-            "variable record array {path} has no inferable literal record shape");
-        let values = items.iter().map(|item| compile_shape_expression(item, &format!("{path}[0]"), state, input, inputs, depth + 1)).collect::<Result<Vec<_>>>()?;
+        ensure!(
+            items.len() <= 1024,
+            "variable record array {path} exceeds capacity 1024"
+        );
+        ensure!(
+            record_type != "()" || items.is_empty(),
+            "variable record array {path} has no inferable literal record shape"
+        );
+        let values = items
+            .iter()
+            .map(|item| {
+                compile_shape_expression(
+                    item,
+                    &format!("{path}[0]"),
+                    state,
+                    input,
+                    inputs,
+                    depth + 1,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
         let values = format!("vec![{}]", values.join(", "));
         return Ok(match array_type {
             Some(array_type) => format!("{array_type}::Local({values})"),
@@ -787,9 +855,14 @@ fn compile_shape_expression(
             let no = compile_shape_expression(no, path, state, input, inputs, depth + 1)?;
             return Ok(format!("if {condition} {{ {yes} }} else {{ {no} }}"));
         }
-        let items = source.strip_prefix('[').and_then(|value| value.strip_suffix(']'))
+        let items = source
+            .strip_prefix('[')
+            .and_then(|value| value.strip_suffix(']'))
             .with_context(|| format!("variable string array {path} requires an array literal"))?;
-        ensure!(expression_list(items)?.len() <= 1024, "variable string array {path} exceeds capacity 1024");
+        ensure!(
+            expression_list(items)?.len() <= 1024,
+            "variable string array {path} exceeds capacity 1024"
+        );
         return compile_string_array(source, false, state, input, inputs);
     }
     if let Some(expected) = state.get(&format!("@map:{path}")) {
@@ -824,15 +897,24 @@ fn compile_shape_expression(
             let key = if key.starts_with('"') {
                 serde_json::from_str::<String>(key).context("invalid map key")?
             } else {
-                ensure!(identifier(key), "map keys must be quoted strings or identifiers");
+                ensure!(
+                    identifier(key),
+                    "map keys must be quoted strings or identifiers"
+                );
                 key.to_owned()
             };
             ensure!(keys.insert(key.clone()), "duplicate map key {key}");
-            let (ty, value) = compile_expression(part[separator + 1..].trim(), state, input, inputs)?;
-            ensure!(ty == *expected, "type mismatch assigning map {path}[{key:?}]");
+            let (ty, value) =
+                compile_expression(part[separator + 1..].trim(), state, input, inputs)?;
+            ensure!(
+                ty == *expected,
+                "type mismatch assigning map {path}[{key:?}]"
+            );
             entries.push_str(&format!("map.insert(String::from({key:?}), {value});\n"));
         }
-        return Ok(format!("{{ let mut map = std::collections::BTreeMap::new(); {entries} map }}"));
+        return Ok(format!(
+            "{{ let mut map = std::collections::BTreeMap::new(); {entries} map }}"
+        ));
     }
     if let Some(expected) = state
         .keys()
@@ -863,7 +945,10 @@ fn compile_shape_expression(
             shared_collection_type(source, state) == Some(group),
             "record model array {path} requires a compatible model array"
         );
-        for key in state.keys().filter_map(|key| key.strip_prefix(&format!("@modelref:{source}:"))) {
+        for key in state
+            .keys()
+            .filter_map(|key| key.strip_prefix(&format!("@modelref:{source}:")))
+        {
             ensure!(
                 state.contains_key(&format!("@modelref:{path}:{key}")),
                 "record model array {path} does not support nested reference {key}"
@@ -902,14 +987,27 @@ fn compile_shape_expression(
         let fields = ordered_object_fields(source)?;
         let members = shape_members(path, state);
         let open_record = state.contains_key(&format!("@openrecord:{path}"));
-        let present = fields.iter().map(|(member, _)| member.clone()).collect::<BTreeSet<_>>();
-        let omitted = members.difference(&present).cloned().collect::<BTreeSet<_>>();
-        let extra = present.difference(&members).cloned().collect::<BTreeSet<_>>();
-        let required = omitted.iter().filter(|member|
-            !state.contains_key(&format!("@omittedscalar:{path}.{member}"))
-                && !state.contains_key(&format!("@omittedrecord:{path}.{member}"))
-                && !state.contains_key(&format!("@omittedemptyarray:{path}.{member}")))
-            .cloned().collect::<BTreeSet<_>>();
+        let present = fields
+            .iter()
+            .map(|(member, _)| member.clone())
+            .collect::<BTreeSet<_>>();
+        let omitted = members
+            .difference(&present)
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let extra = present
+            .difference(&members)
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let required = omitted
+            .iter()
+            .filter(|member| {
+                !state.contains_key(&format!("@omittedscalar:{path}.{member}"))
+                    && !state.contains_key(&format!("@omittedrecord:{path}.{member}"))
+                    && !state.contains_key(&format!("@omittedemptyarray:{path}.{member}"))
+            })
+            .cloned()
+            .collect::<BTreeSet<_>>();
         ensure!(
             if open_record {
                 present.is_subset(&members)
@@ -933,17 +1031,29 @@ fn compile_shape_expression(
         for member in members.difference(&present) {
             let expression = if state.contains_key(&format!("@omittedscalar:{path}.{member}"))
                 || state.contains_key(&format!("@omittedrecord:{path}.{member}"))
-                || state.contains_key(&format!("@omittedemptyarray:{path}.{member}")) {
+                || state.contains_key(&format!("@omittedemptyarray:{path}.{member}"))
+            {
                 "None".to_owned()
-            } else { match state.get(&format!("{path}.{member}")) {
-                Some(Type::Bool) => "false".to_owned(),
-                Some(Type::Number) => "0.0_f64".to_owned(),
-                Some(Type::String) => "String::new()".to_owned(),
-                Some(Type::OptionalBool | Type::OptionalNumber | Type::OptionalString) => {
-                    "None".to_owned()
+            } else if open_record && state.contains_key(&format!("@scene_model:{path}"))
+                && matches!(member.as_str(), "x" | "y" | "scale" | "visible")
+            {
+                match member.as_str() {
+                    "x" | "y" => "f64::NAN".to_owned(),
+                    "scale" => "1.0_f64".to_owned(),
+                    "visible" => "true".to_owned(),
+                    _ => unreachable!(),
                 }
-                _ => bail!("cannot default missing field {path}.{member}"),
-            }};
+            } else {
+                match state.get(&format!("{path}.{member}")) {
+                    Some(Type::Bool) => "false".to_owned(),
+                    Some(Type::Number) => "0.0_f64".to_owned(),
+                    Some(Type::String) => "String::new()".to_owned(),
+                    Some(Type::OptionalBool | Type::OptionalNumber | Type::OptionalString) => {
+                        "None".to_owned()
+                    }
+                    _ => bail!("cannot default missing field {path}.{member}"),
+                }
+            };
             values.push_str(&format!("f_{member}: {expression},"));
         }
         return Ok(format!("{record_type} {{ {values} }}"));
@@ -977,12 +1087,15 @@ fn compile_shape_expression(
     })?;
     let (ty, expression) = compile_expression(source, state, input, inputs)?;
     if state.contains_key(&format!("@addedrecordscalar:{path}"))
-        || state.contains_key(&format!("@addedscalar:{path}")) {
+        || state.contains_key(&format!("@addedscalar:{path}"))
+    {
         let implicit_number = ty == Type::OptionalNumber
             && state.contains_key(&format!("@implicitnumber:{source}"))
             && state.contains_key(&format!("@nestedimplicitnumber:{path}"));
-        ensure!(ty != Type::Null && (ty.optional() != Some(ty) || implicit_number),
-            "optional record field {path} requires a non-null scalar value");
+        ensure!(
+            ty != Type::Null && (ty.optional() != Some(ty) || implicit_number),
+            "optional record field {path} requires a non-null scalar value"
+        );
     }
     convert_expression(*expected, ty, expression)
         .with_context(|| format!("type mismatch replacing {path}"))
@@ -1089,11 +1202,15 @@ fn compile_record_expression(
     }
     let fields = ordered_object_fields(source)?;
     let members = shape_members(root, state);
-    let present = fields.iter().map(|(member, _)| member.clone()).collect::<BTreeSet<_>>();
+    let present = fields
+        .iter()
+        .map(|(member, _)| member.clone())
+        .collect::<BTreeSet<_>>();
     ensure!(
         present.is_subset(&members)
-            && members.difference(&present).all(|member|
-                state.contains_key(&format!("@addedrecordscalar:{root}.{member}"))),
+            && members
+                .difference(&present)
+                .all(|member| state.contains_key(&format!("@addedrecordscalar:{root}.{member}"))),
         "nullable record {root} requires exactly its declared fields"
     );
     let mut values = String::new();
@@ -1231,7 +1348,10 @@ fn compile_number_array(
         .and_then(|value| value.strip_suffix(']'))
         .context("numeric array fields require an array literal")?;
     let items = expression_list(items)?;
-    ensure!(items.len() <= 1024, "numeric array field exceeds capacity 1024");
+    ensure!(
+        items.len() <= 1024,
+        "numeric array field exceeds capacity 1024"
+    );
     let values = items
         .iter()
         .map(|item| {
@@ -1340,7 +1460,10 @@ fn dynamic_statement(
             guarded.insert("@record-array-push-guard".to_owned(), Type::Bool);
             let body = dynamic_statement(statement, &guarded, input, input_names)?
                 .context("missing guarded record model array push")?;
-            return Ok(Some(format!("if {}.is_some() {{\n{body}}}\n", field(parent))));
+            return Ok(Some(format!(
+                "if {}.is_some() {{\n{body}}}\n",
+                field(parent)
+            )));
         }
         if state.contains_key(&format!("@optionalarray:{root}"))
             && !state.contains_key("@optional-push-guard")
@@ -1536,7 +1659,8 @@ fn constant_loop_number(source: &str, state: &BTreeMap<String, Type>) -> Result<
         .or_else(|| value.strip_prefix("len(").and_then(|v| v.strip_suffix(')')))
         .and_then(|root| {
             if state.contains_key(&format!("@dynamic:{root}"))
-                || state.contains_key(&format!("@omittedemptyarray:{root}")) {
+                || state.contains_key(&format!("@omittedemptyarray:{root}"))
+            {
                 None
             } else {
                 array_length(root, state)
@@ -1569,14 +1693,18 @@ pub struct CompiledLogic {
     pub nested_string_arrays: BTreeSet<String>,
     pub nested_record_arrays: BTreeMap<String, BTreeMap<String, Type>>,
     pub nested_record_sources: BTreeMap<String, String>,
+    pub nested_record_enums: BTreeMap<String, String>,
     pub nullable_records: BTreeMap<String, BTreeMap<String, Type>>,
+    pub captured_record_fields: BTreeSet<String>,
     pub host_records: BTreeSet<String>,
     pub implicit_model_states: BTreeSet<String>,
     pub implicit_model_collections: BTreeSet<String>,
     pub implicit_flat_records: BTreeSet<String>,
     pub implicit_numbers: BTreeSet<String>,
+    pub implicit_scalar_defaults: BTreeMap<String, serde_json::Value>,
     pub implicit_generic_collections: BTreeSet<String>,
     pub record_fields: BTreeMap<String, BTreeSet<String>>,
+    pub open_model_records: BTreeSet<String>,
     pub omitted_scalar_fields: BTreeSet<String>,
     pub omitted_record_fields: BTreeSet<String>,
     pub omitted_empty_arrays: BTreeSet<String>,
@@ -1637,8 +1765,7 @@ fn compile_external_scalar_action(
             !state_identifier(param)
                 || state.contains_key(param)
                 || state.keys().any(|key| {
-                    key.starts_with(&format!("{param}."))
-                        || key.starts_with(&format!("{param}["))
+                    key.starts_with(&format!("{param}.")) || key.starts_with(&format!("{param}["))
                 })
         }),
         "external action parameters cannot shadow state"
@@ -1695,7 +1822,10 @@ fn compile_external_scalar_action(
         match_result = Some((parameter_types, body, calls, input_names));
     }
     if match_result.is_none() {
-        bail!("no scalar parameter types matched ({})", diagnostics.join("; "));
+        bail!(
+            "no scalar parameter types matched ({})",
+            diagnostics.join("; ")
+        );
     }
     Ok(match_result)
 }
@@ -1717,8 +1847,7 @@ fn compile_external_record_action(
         state_identifier(param)
             && !state.contains_key(param)
             && !state.keys().any(|key| {
-                key.starts_with(&format!("{param}."))
-                    || key.starts_with(&format!("{param}["))
+                key.starts_with(&format!("{param}.")) || key.starts_with(&format!("{param}["))
             }),
         "external action record parameter cannot shadow state"
     );
@@ -1742,11 +1871,7 @@ fn compile_external_record_action(
         Ok(())
     }
 
-    fn collect(
-        steps: &[ActionStep],
-        param: &str,
-        fields: &mut BTreeSet<String>,
-    ) -> Result<()> {
+    fn collect(steps: &[ActionStep], param: &str, fields: &mut BTreeSet<String>) -> Result<()> {
         for step in steps {
             match step {
                 ActionStep::Statement(source) => scan(source, param, fields)?,
@@ -1793,7 +1918,11 @@ fn compile_external_record_action(
         "external flat-record actions support at most six fields"
     );
 
-    let candidates = [Type::OptionalBool, Type::OptionalNumber, Type::OptionalString];
+    let candidates = [
+        Type::OptionalBool,
+        Type::OptionalNumber,
+        Type::OptionalString,
+    ];
     let combinations = 3_usize
         .checked_pow(fields.len() as u32)
         .context("external record field inference overflow")?;
@@ -2048,19 +2177,16 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         .filter(|(root, values)| {
             !logic.state.contains_key(*root)
                 && !parameters.contains(*root)
-                && values
-                    .iter()
-                    .any(|value| {
-                        value
-                            .trim()
-                            .strip_prefix('[')
-                            .and_then(|inner| inner.strip_suffix(']'))
-                            .and_then(|inner| expression_list(inner).ok())
-                            .is_some_and(|items| {
-                                items.is_empty()
-                                    || items[0].trim_start().starts_with('{')
-                            })
-                    })
+                && values.iter().any(|value| {
+                    value
+                        .trim()
+                        .strip_prefix('[')
+                        .and_then(|inner| inner.strip_suffix(']'))
+                        .and_then(|inner| expression_list(inner).ok())
+                        .is_some_and(|items| {
+                            items.is_empty() || items[0].trim_start().starts_with('{')
+                        })
+                })
                 && references.values().any(|names| names.contains(*root))
         })
         .map(|(root, _)| root.clone())
@@ -2227,7 +2353,9 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         if shared_records.contains(root) {
             continue;
         }
-        let Ok(serde_json::Value::Object(fields)) = serde_json::from_str::<serde_json::Value>(value) else {
+        let Ok(serde_json::Value::Object(fields)) =
+            serde_json::from_str::<serde_json::Value>(value)
+        else {
             continue;
         };
         for (member, initial_value) in fields {
@@ -2243,14 +2371,19 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                 for replacement in replacements {
                     let mut records = Vec::new();
                     record_literals(&replacement, &mut records, 0)?;
-                    expressions.extend(records.into_iter().filter_map(|mut record| record.remove(&member)));
+                    expressions.extend(
+                        records
+                            .into_iter()
+                            .filter_map(|mut record| record.remove(&member)),
+                    );
                 }
                 for expression in expressions {
                     let source = expression.trim();
                     if implicit_generic_collections.contains(source) {
                         let prefix = format!("@nestedrecordsource:{path}:");
                         ensure!(
-                            !state.keys().any(|key| key.starts_with(&prefix) && key != &format!("{prefix}{source}")),
+                            !state.keys().any(|key| key.starts_with(&prefix)
+                                && key != &format!("{prefix}{source}")),
                             "record array {path} requires one implicit array source"
                         );
                         state.insert(format!("{prefix}{source}"), Type::Bool);
@@ -2272,7 +2405,11 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
     for (action_name, action) in &logic.actions {
         early_model_links.insert(
             action_name.clone(),
-            local_model_collection_links(&action.steps, &early_model_collections, &early_model_collections)?,
+            local_model_collection_links(
+                &action.steps,
+                &early_model_collections,
+                &early_model_collections,
+            )?,
         );
     }
     let mut record_array_origins: BTreeMap<String, BTreeSet<(String, String, String)>> =
@@ -2288,7 +2425,10 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         {
             voxel_worlds.insert(root.clone());
             state.insert(root.clone(), Type::OptionalVoxelWorld);
-            root_types.insert(root.clone(), Type::OptionalVoxelWorld.rust_type().to_owned());
+            root_types.insert(
+                root.clone(),
+                Type::OptionalVoxelWorld.rust_type().to_owned(),
+            );
             initial.insert(root.clone(), "None".to_owned());
             structured.insert(root.clone(), serde_json::Value::Null);
         }
@@ -2362,12 +2502,19 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                 );
                 parsed = expand_scene_record_schema(name, parsed, &logic.actions, &mut state)?;
                 state.insert(format!("@openrecord:{name}"), Type::Bool);
+                if scene_paths.contains(name) {
+                    state.insert(format!("@scene_model:{name}"), Type::Bool);
+                }
                 synthetic_schema = parsed != original;
             } else if parsed.is_object() && !shared_records.contains(name) {
                 mark_omitted_scalar_fields(name, &parsed, &logic.actions, &mut state)?;
                 infer_added_record_fields(
-                    name, &mut parsed, &logic.actions, &mut state,
-                    &early_model_links, &mut record_array_origins,
+                    name,
+                    &mut parsed,
+                    &logic.actions,
+                    &mut state,
+                    &early_model_links,
+                    &mut record_array_origins,
                 )?;
                 infer_initial_empty_record_arrays(name, &mut parsed, &logic.actions, &mut state)?;
                 synthetic_schema = parsed != original;
@@ -2404,7 +2551,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                 structured.insert(name.clone(), parsed);
                 continue;
             }
-            let (rust_type, expr) = compile_structured(
+            let (rust_type, mut expr) = compile_structured(
                 &parsed,
                 name,
                 0,
@@ -2414,6 +2561,17 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                 &logic.actions,
             )
             .with_context(|| format!("initial state {name}"))?;
+            if synthetic_schema && state.contains_key(&format!("@scene_model:{name}")) {
+                expr = compile_shape_expression(
+                    &original.to_string(),
+                    name,
+                    &state,
+                    false,
+                    &mut BTreeSet::new(),
+                    0,
+                )
+                .with_context(|| format!("initial model state {name}"))?;
+            }
             if shared_records.contains(name) {
                 root_types.insert(
                     name.clone(),
@@ -2429,11 +2587,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
             }
             structured.insert(
                 name.clone(),
-                if synthetic_schema {
-                    original
-                } else {
-                    parsed
-                },
+                if synthetic_schema { original } else { parsed },
             );
             continue;
         }
@@ -2726,11 +2880,18 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
             let mut variable_fields = BTreeMap::new();
             for action in logic.actions.values() {
                 infer_local_variable_array_fields(
-                    &name, &action.steps, &mut BTreeMap::new(), &state, &mut variable_fields,
+                    &name,
+                    &action.steps,
+                    &mut BTreeMap::new(),
+                    &state,
+                    &mut variable_fields,
                 )?;
             }
             for (member, variable_schema) in variable_fields {
-                if schema.get(&member).is_some_and(|value| compatible_variable_array(value, &variable_schema)) {
+                if schema
+                    .get(&member)
+                    .is_some_and(|value| compatible_variable_array(value, &variable_schema))
+                {
                     schema.insert(member, variable_schema);
                 }
             }
@@ -2741,7 +2902,9 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
             if implicit_flat_records.contains(&name) {
                 ensure!(
                     schema.iter().all(|(member, value)| {
-                        value.is_boolean() || value.is_number() || value.is_string()
+                        value.is_boolean()
+                            || value.is_number()
+                            || value.is_string()
                             || state.keys().any(|key| {
                                 key.starts_with(&format!("@recordgeneric:{name}.{member}:"))
                             })
@@ -2781,8 +2944,13 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
             state.insert(name.clone(), Type::OptionalRecord);
             state.insert(format!("@record:{name}:{type_name}"), Type::Bool);
             if state.contains_key(&format!("@sharedimplicitrecord:{name}")) {
-                definitions.push_str(&format!("pub type GuppieSharedImplicit_{name} = {type_name};\n"));
-                root_types.insert(name.clone(), format!("Option<std::rc::Rc<std::cell::RefCell<{type_name}>>>"));
+                definitions.push_str(&format!(
+                    "pub type GuppieSharedImplicit_{name} = {type_name};\n"
+                ));
+                root_types.insert(
+                    name.clone(),
+                    format!("Option<std::rc::Rc<std::cell::RefCell<{type_name}>>>"),
+                );
             } else {
                 root_types.insert(name.clone(), format!("Option<{type_name}>"));
             }
@@ -2869,7 +3037,9 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
     }
     let mut model_reference_arrays = BTreeMap::new();
     for (action_name, locals) in &local_model_links {
-        let Some(records) = local_model_records.get(action_name) else { continue };
+        let Some(records) = local_model_records.get(action_name) else {
+            continue;
+        };
         let action = &logic.actions[action_name];
         for local in locals.keys() {
             let mut aliases = BTreeSet::from([local.clone()]);
@@ -2885,10 +3055,14 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                 }
             }
             if !fields.is_empty() {
-                let arrays: &mut BTreeMap<String, BTreeSet<String>> =
-                    model_reference_arrays.entry(action_name.clone()).or_default();
+                let arrays: &mut BTreeMap<String, BTreeSet<String>> = model_reference_arrays
+                    .entry(action_name.clone())
+                    .or_default();
                 for alias in aliases {
-                    arrays.entry(alias).or_default().extend(fields.iter().cloned());
+                    arrays
+                        .entry(alias)
+                        .or_default()
+                        .extend(fields.iter().cloned());
                 }
             }
         }
@@ -2991,10 +3165,15 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         for reference in references {
             state.insert(format!("@modelref:{path}:{reference}"), Type::Bool);
             for (field, ty) in [
-                ("x", Type::Number), ("y", Type::Number), ("model", Type::String),
-                ("z", Type::OptionalNumber), ("angle", Type::OptionalNumber),
-                ("pitch", Type::OptionalNumber), ("scale", Type::OptionalNumber),
-                ("visible", Type::OptionalBool), ("dissolve", Type::OptionalNumber),
+                ("x", Type::Number),
+                ("y", Type::Number),
+                ("model", Type::String),
+                ("z", Type::OptionalNumber),
+                ("angle", Type::OptionalNumber),
+                ("pitch", Type::OptionalNumber),
+                ("scale", Type::OptionalNumber),
+                ("visible", Type::OptionalBool),
+                ("dissolve", Type::OptionalNumber),
             ] {
                 state.insert(format!("{path}[0].{reference}.{field}"), ty);
             }
@@ -3134,17 +3313,16 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                     let inferred = field_values
                         .iter()
                         .map(|(field, expressions)| {
-                            infer_collection_field_type(expressions, &state)
-                                .map(|ty| {
-                                    let ty = if implicit_generic_collections.contains(&name)
-                                        && ty == Type::StringArray2
-                                    {
-                                        Type::StringList
-                                    } else {
-                                        ty
-                                    };
-                                    (field.clone(), ty)
-                                })
+                            infer_collection_field_type(expressions, &state).map(|ty| {
+                                let ty = if implicit_generic_collections.contains(&name)
+                                    && ty == Type::StringArray2
+                                {
+                                    Type::StringList
+                                } else {
+                                    ty
+                                };
+                                (field.clone(), ty)
+                            })
                         })
                         .collect::<Result<BTreeMap<_, _>>>();
                     if let Ok(inferred) = inferred {
@@ -3372,6 +3550,9 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                 state.insert(format!("{path}[1]"), Type::String);
             }
             let rust_type = ty.rust_type();
+            if side_level_generic_collections.contains(&name) {
+                type_fields.push_str(&format!("#[serde(rename = {field:?})]\n"));
+            }
             type_fields.push_str(&format!("pub f_{field}: {rust_type},\n"));
         }
         let derive = if side_level_generic_collections.contains(&name) {
@@ -3429,14 +3610,19 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         || !dynamic_collections.is_empty()
         || !voxel_worlds.is_empty()
         || has_side_levels
-        || state.keys().any(|path| path.starts_with("@implicitnumber:"))
-        || state.keys().any(|path| path.starts_with("@omittedemptyarray:"))
+        || state
+            .keys()
+            .any(|path| path.starts_with("@implicitnumber:"))
+        || state
+            .keys()
+            .any(|path| path.starts_with("@omittedemptyarray:"))
         || state
             .keys()
             .any(|path| path.starts_with("@map:") || path.starts_with("@record:"))
-        || logic.actions.values().any(|action| {
-            !action.params.is_empty() && action.params != ["input"]
-        })
+        || logic
+            .actions
+            .values()
+            .any(|action| !action.params.is_empty() && action.params != ["input"])
         || logic.actions.values().any(|action| {
             has_local_collections(&action.steps)
                 || has_music_play(&action.steps)
@@ -3492,7 +3678,8 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                             find_local_array_aliases(&action.steps, &mut aliases);
                             for alias in aliases {
                                 for (field, ty) in extras {
-                                    action_state.insert(format!("@localmodelextra:{alias}:{field}"), *ty);
+                                    action_state
+                                        .insert(format!("@localmodelextra:{alias}:{field}"), *ty);
                                 }
                             }
                         }
@@ -3521,52 +3708,55 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
             }
 
             match compile_external_scalar_action(
-                    name,
-                    action,
-                    &action_state,
-                    &logic.actions,
-                    &sounds,
-                    &music,
-                ) {
+                name,
+                action,
+                &action_state,
+                &logic.actions,
+                &sounds,
+                &music,
+            ) {
                 Ok(Some((parameter_types, body, calls, _input_names))) => {
-                let arguments = parameter_types
-                    .iter()
-                    .enumerate()
-                    .map(|(index, ty)| format!("arg_{index}: {}", ty.rust_type()))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let locals = action
-                    .params
-                    .iter()
-                    .zip(&parameter_types)
-                    .enumerate()
-                    .map(|(index, (param, ty))| {
-                        let mutable = if mutates_name(&action.steps, param) {
-                            "mut "
-                        } else {
-                            ""
-                        };
-                        format!("let {mutable}local_{param}: {} = arg_{index};\n", ty.rust_type())
-                    })
-                    .collect::<String>();
-                graph.insert(name.clone(), calls);
-                external_action_parameters.insert(
-                    name.clone(),
-                    parameter_types
+                    let arguments = parameter_types
                         .iter()
-                        .copied()
-                        .map(ExternalActionParameter::Scalar)
-                        .collect(),
-                );
-                if !checked {
-                    methods.push_str(&format!(
-                        "pub fn a_{name}(&mut self, {arguments}) {{\n{locals}{body}}}\n"
-                    ));
-                } else {
-                    methods.push_str(&format!(
+                        .enumerate()
+                        .map(|(index, ty)| format!("arg_{index}: {}", ty.rust_type()))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let locals = action
+                        .params
+                        .iter()
+                        .zip(&parameter_types)
+                        .enumerate()
+                        .map(|(index, (param, ty))| {
+                            let mutable = if mutates_name(&action.steps, param) {
+                                "mut "
+                            } else {
+                                ""
+                            };
+                            format!(
+                                "let {mutable}local_{param}: {} = arg_{index};\n",
+                                ty.rust_type()
+                            )
+                        })
+                        .collect::<String>();
+                    graph.insert(name.clone(), calls);
+                    external_action_parameters.insert(
+                        name.clone(),
+                        parameter_types
+                            .iter()
+                            .copied()
+                            .map(ExternalActionParameter::Scalar)
+                            .collect(),
+                    );
+                    if !checked {
+                        methods.push_str(&format!(
+                            "pub fn a_{name}(&mut self, {arguments}) {{\n{locals}{body}}}\n"
+                        ));
+                    } else {
+                        methods.push_str(&format!(
                         "pub fn a_{name}(&mut self, {arguments}) {{\nif self.f_collection_error.is_some() {{ return; }}\nlet result: Result<(), String> = (|| {{\n{locals}{body} Ok(()) }})();\nif let Err(error) = result {{ self.f_collection_error = Some(error); }}\n}}\n"
                     ));
-                }
+                    }
                 }
                 Ok(None) => {}
                 Err(error) => {
@@ -3584,9 +3774,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                             let record_type = format!("GuppieExternalAction_{name}_{param}");
                             let fields = field_types
                                 .iter()
-                                .map(|(field, ty)| {
-                                    format!("pub f_{field}: {},\n", ty.rust_type())
-                                })
+                                .map(|(field, ty)| format!("pub f_{field}: {},\n", ty.rust_type()))
                                 .collect::<String>();
                             definitions.push_str(&format!(
                                 "#[allow(non_camel_case_types)]\n#[derive(Clone)]\npub struct {record_type} {{\n{fields}}}\n"
@@ -3612,10 +3800,8 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                             external_action_diagnostics.insert(name.clone(), scalar_error);
                         }
                         Err(record_error) => {
-                            external_action_diagnostics.insert(
-                                name.clone(),
-                                format!("{scalar_error}; {record_error:#}"),
-                            );
+                            external_action_diagnostics
+                                .insert(name.clone(), format!("{scalar_error}; {record_error:#}"));
                         }
                     }
                 }
@@ -3640,7 +3826,8 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                         find_local_array_aliases(&action.steps, &mut aliases);
                         for alias in aliases {
                             for (field, ty) in extras {
-                                action_state.insert(format!("@localmodelextra:{alias}:{field}"), *ty);
+                                action_state
+                                    .insert(format!("@localmodelextra:{alias}:{field}"), *ty);
                             }
                         }
                     }
@@ -3891,24 +4078,41 @@ impl State {{
             ))
         })
         .collect();
-    let nested_string_arrays = state.keys()
+    let nested_string_arrays = state
+        .keys()
         .filter_map(|key| key.strip_prefix("@nestedstrings:").map(str::to_owned))
         .collect();
-    let mut nested_record_arrays: BTreeMap<String, BTreeMap<String, Type>> = state.keys()
+    let mut nested_record_arrays: BTreeMap<String, BTreeMap<String, Type>> = state
+        .keys()
         .filter_map(|key| {
             let (path, _) = key.strip_prefix("@nestedrecords:")?.rsplit_once(':')?;
             let prefix = format!("{path}[0].");
-            let fields = state.iter().filter_map(|(key, ty)| {
-                key.strip_prefix(&prefix).map(|field| (field.to_owned(), *ty))
-            }).collect();
-                Some((path.to_owned(), fields))
-            }).collect();
-    let mut nested_record_sources: BTreeMap<String, String> = state.keys().filter_map(|key| {
+            let fields = state
+                .iter()
+                .filter_map(|(key, ty)| {
+                    key.strip_prefix(&prefix)
+                        .map(|field| (field.to_owned(), *ty))
+                })
+                .collect();
+            Some((path.to_owned(), fields))
+        })
+        .collect();
+    let mut nested_record_sources: BTreeMap<String, String> = state
+        .keys()
+        .filter_map(|key| {
             let (path, source) = key.strip_prefix("@nestedrecordsource:")?.rsplit_once(':')?;
             Some((path.to_owned(), source.to_owned()))
+        })
+        .collect();
+    let nested_record_enums = state.keys().filter_map(|key| {
+        let (path, name) = key.strip_prefix("@nestedrecordenum:")?.rsplit_once(':')?;
+        Some((path.to_owned(), name.to_owned()))
     }).collect();
     for key in state.keys() {
-        if let Some((path, source)) = key.strip_prefix("@recordgeneric:").and_then(|value| value.rsplit_once(':')) {
+        if let Some((path, source)) = key
+            .strip_prefix("@recordgeneric:")
+            .and_then(|value| value.rsplit_once(':'))
+        {
             nested_record_arrays.entry(path.to_owned()).or_default();
             nested_record_sources.insert(path.to_owned(), source.to_owned());
         }
@@ -3930,8 +4134,9 @@ impl State {{
                                 !record_array_origins.keys().any(|array| {
                                     path.starts_with(&format!("{array}["))
                                         || path == &format!("{array}.length")
-                                })
-                                    && !nested_record_arrays.keys().any(|array| path.starts_with(&format!("{array}[")))
+                                }) && !nested_record_arrays
+                                    .keys()
+                                    .any(|array| path.starts_with(&format!("{array}[")))
                             })
                             .map(|member| (member.to_owned(), *ty))
                     })
@@ -3943,30 +4148,64 @@ impl State {{
         .keys()
         .filter_map(|key| {
             let (path, _) = key.strip_prefix("@shape:")?.rsplit_once(':')?;
-            if nested_record_arrays.keys().any(|array| path.starts_with(&format!("{array}["))) {
+            if nested_record_arrays
+                .keys()
+                .any(|array| path.starts_with(&format!("{array}[")))
+            {
                 return None;
             }
             Some((path.to_owned(), shape_members(path, &state)))
         })
         .collect();
-    let omitted_scalar_fields = state.keys()
+    let open_model_records = state
+        .keys()
+        .filter_map(|key| key.strip_prefix("@openrecord:").map(str::to_owned))
+        .collect();
+    let omitted_scalar_fields = state
+        .keys()
         .filter_map(|key| key.strip_prefix("@omittedscalar:").map(str::to_owned))
         .collect();
-    let omitted_record_fields = state.keys()
+    let omitted_record_fields = state
+        .keys()
         .filter_map(|key| key.strip_prefix("@omittedrecord:").map(str::to_owned))
         .collect();
-    let omitted_empty_arrays = state.keys()
+    let omitted_empty_arrays = state
+        .keys()
         .filter_map(|key| key.strip_prefix("@omittedemptyarray:").map(str::to_owned))
         .collect();
     let record_model_arrays = state
         .keys()
         .filter_map(|key| key.strip_prefix("@recordarray:").map(str::to_owned))
         .collect();
-    let implicit_numbers = state.keys()
+    let implicit_numbers = state
+        .keys()
         .filter_map(|path| path.strip_prefix("@implicitnumber:").map(str::to_owned))
         .collect();
+    let mut implicit_scalar_defaults: BTreeMap<String, serde_json::Value> = state.keys().filter_map(|path| {
+        let name = path.strip_prefix("@implicitscalar:")?;
+        let value = match state.get(name)? {
+            Type::Bool => serde_json::json!(false),
+            Type::Number => serde_json::json!(0),
+            Type::String => serde_json::json!(""),
+            Type::OptionalNumber => return None,
+            _ => return None,
+        };
+        Some((name.to_owned(), value))
+    }).collect();
+    for name in &voxel_worlds {
+        if !logic.state.contains_key(name) {
+            implicit_scalar_defaults.insert(name.clone(), serde_json::Value::Null);
+        }
+    }
+    let captured_record_fields = state
+        .keys()
+        .filter_map(|key| key.strip_prefix("@capturerecord:")?.rsplit_once(':'))
+        .map(|(path, _)| path.to_owned())
+        .collect();
     state.retain(|path, _| {
-        !nested_record_arrays.keys().any(|array| path.starts_with(&format!("{array}[")))
+        !nested_record_arrays
+            .keys()
+            .any(|array| path.starts_with(&format!("{array}[")))
     });
     state.retain(|path, _| {
         !record_array_origins.keys().any(|array| {
@@ -3989,6 +4228,7 @@ impl State {{
             "@addedscalar:",
             "@modeladdedscalar:",
             "@openrecord:",
+            "@scene_model:",
             "@capturerecord:",
             "@sharedimplicitrecord:",
             "@addedrecordscalar:",
@@ -4014,6 +4254,7 @@ impl State {{
             "@recordgeneric:",
             "@implicitrecord:",
             "@implicitnumber:",
+            "@implicitscalar:",
             "@nestedoptionalrecord:",
             "@localmodel:",
         ]
@@ -4031,14 +4272,18 @@ impl State {{
         nested_string_arrays,
         nested_record_arrays,
         nested_record_sources,
+        nested_record_enums,
         nullable_records,
+        captured_record_fields,
         host_records,
         implicit_model_states: implicit_model_links.keys().cloned().collect(),
         implicit_model_collections,
         implicit_flat_records,
         implicit_numbers,
+        implicit_scalar_defaults,
         implicit_generic_collections,
         record_fields,
+        open_model_records,
         omitted_scalar_fields,
         omitted_record_fields,
         omitted_empty_arrays,

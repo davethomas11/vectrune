@@ -226,7 +226,11 @@ pub fn builtin_list_slice(
             .as_i64()
             .or_else(|| val.as_str().and_then(|s| s.parse::<i64>().ok()))
             .unwrap_or(default);
-        let clamped = if idx < 0 { (len + idx).max(0) } else { idx.min(len) };
+        let clamped = if idx < 0 {
+            (len + idx).max(0)
+        } else {
+            idx.min(len)
+        };
         clamped as usize
     };
     let start = args.get(1).map(|a| parse_idx(a, 0)).unwrap_or(0);
@@ -257,7 +261,10 @@ pub fn builtin_list_map(
         return BuiltinResult::Error("list.map requires a dotted field path".into());
     };
     let segments: Vec<_> = path.split('.').collect();
-    if segments.iter().any(|segment| segment.is_empty() || segment.chars().any(char::is_whitespace)) {
+    if segments
+        .iter()
+        .any(|segment| segment.is_empty() || segment.chars().any(char::is_whitespace))
+    {
         return BuiltinResult::Error("list.map requires a dotted field path".into());
     }
     let mut result = Vec::with_capacity(items.len());
@@ -289,7 +296,11 @@ mod tests {
         builtin_str_lower(&["trimmed".into()], Some("lowered"), &mut ctx);
         assert_eq!(ctx["lowered"], json!("hello world"));
 
-        builtin_str_contains(&["lowered".into(), "\"world\"".into()], Some("has"), &mut ctx);
+        builtin_str_contains(
+            &["lowered".into(), "\"world\"".into()],
+            Some("has"),
+            &mut ctx,
+        );
         assert_eq!(ctx["has"], json!(true));
 
         builtin_str_split(&["lowered".into()], Some("words"), &mut ctx);
@@ -310,7 +321,11 @@ mod tests {
         assert_eq!(ctx["sorted"][0]["name"], json!("a"));
         assert_eq!(ctx["sorted"][1]["name"], json!("c"));
 
-        builtin_list_slice(&["sorted".into(), "0".into(), "2".into()], Some("top2"), &mut ctx);
+        builtin_list_slice(
+            &["sorted".into(), "0".into(), "2".into()],
+            Some("top2"),
+            &mut ctx,
+        );
         assert_eq!(ctx["top2"].as_array().unwrap().len(), 2);
 
         builtin_to_json(&["words".into()], Some("encoded"), &mut ctx);
@@ -320,10 +335,20 @@ mod tests {
     #[test]
     fn list_map_preserves_order_and_nulls_and_fails_atomically() {
         let mut ctx = Context::from([
-            ("items".into(), json!([{"Item": {"ItemID": "a"}}, {"Item": {"ItemID": null}}])),
+            (
+                "items".into(),
+                json!([{"Item": {"ItemID": "a"}}, {"Item": {"ItemID": null}}]),
+            ),
             ("result".into(), json!("unchanged")),
         ]);
-        assert!(matches!(builtin_list_map(&["items".into(), "\"Item.ItemID\"".into()], Some("result"), &mut ctx), BuiltinResult::Ok));
+        assert!(matches!(
+            builtin_list_map(
+                &["items".into(), "\"Item.ItemID\"".into()],
+                Some("result"),
+                &mut ctx
+            ),
+            BuiltinResult::Ok
+        ));
         assert_eq!(ctx["result"], json!(["a", null]));
         assert_eq!(ctx["items"][0]["Item"]["ItemID"], json!("a"));
         ctx.insert("result".into(), json!("unchanged"));
@@ -335,11 +360,21 @@ mod tests {
             vec!["items", "\"Item.ItemID\"", "extra"],
         ] {
             let args = args.into_iter().map(str::to_string).collect::<Vec<_>>();
-            assert!(matches!(builtin_list_map(&args, Some("result"), &mut ctx), BuiltinResult::Error(_)));
+            assert!(matches!(
+                builtin_list_map(&args, Some("result"), &mut ctx),
+                BuiltinResult::Error(_)
+            ));
             assert_eq!(ctx["result"], json!("unchanged"));
         }
         ctx.insert("empty".into(), json!([]));
-        assert!(matches!(builtin_list_map(&["empty".into(), "\"Item.ItemID\"".into()], Some("result"), &mut ctx), BuiltinResult::Ok));
+        assert!(matches!(
+            builtin_list_map(
+                &["empty".into(), "\"Item.ItemID\"".into()],
+                Some("result"),
+                &mut ctx
+            ),
+            BuiltinResult::Ok
+        ));
         assert_eq!(ctx["result"], json!([]));
     }
 }

@@ -385,10 +385,8 @@ subject = "subject"
 "#,
         &[("tool.rune", "@App\ntype = REST\n@Sender/browser\n")],
     );
-    let manifest: toml::Value = toml::from_str(
-        &fs::read_to_string(staging.path().join("vectrune.toml")).unwrap(),
-    )
-    .unwrap();
+    let manifest: toml::Value =
+        toml::from_str(&fs::read_to_string(staging.path().join("vectrune.toml")).unwrap()).unwrap();
     let url = manifest["dependencies"]["sender"]["git"].as_str().unwrap();
     let run = |args: &[&str]| {
         Command::new(assert_cmd::cargo::cargo_bin!("vectrune"))
@@ -400,13 +398,20 @@ subject = "subject"
     };
     let success = |args: &[&str]| {
         let output = run(args);
-        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         String::from_utf8(output.stdout).unwrap()
     };
     let added = success(&["deps", "add", url, "--tag", "v1", "--global"]);
     assert!(added.contains("`sender`"));
     success(&["deps", "install", "--global"]);
-    assert!(home.path().join(".vectrune/global/.vectrune/packages").is_dir());
+    assert!(home
+        .path()
+        .join(".vectrune/global/.vectrune/packages")
+        .is_dir());
     assert!(!project.path().join("vectrune.toml").exists());
     assert!(success(&["sender", "--help"]).contains("--subject"));
 
@@ -417,16 +422,26 @@ subject = "subject"
     let output = run(&["native", "approve", "sender", library, "--global"]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("Pass --sha256"));
-    success(&["native", "approve", "sender", library, "--sha256", &digest, "--global"]);
+    success(&[
+        "native", "approve", "sender", library, "--sha256", &digest, "--global",
+    ]);
     success(&["native", "status", "sender", "--global"]);
-    assert!(!run(&["native", "status", "--package", "sender"]).status.success());
-    fs::write(project.path().join("app.rune"), "import \"pkg:sender\"\n@App\ntype = REST\n").unwrap();
+    assert!(!run(&["native", "status", "--package", "sender"])
+        .status
+        .success());
+    fs::write(
+        project.path().join("app.rune"),
+        "import \"pkg:sender\"\n@App\ntype = REST\n",
+    )
+    .unwrap();
     assert!(!run(&["check", "app.rune"]).status.success());
 
     let _local = native_package::install(project.path(), "sender", native_package::KAFKA);
     assert!(!String::from_utf8_lossy(&run(&["sender", "--help"]).stdout).contains("--subject"));
     success(&["native", "revoke", "sender", "--global"]);
-    assert!(!run(&["native", "status", "sender", "--global"]).status.success());
+    assert!(!run(&["native", "status", "sender", "--global"])
+        .status
+        .success());
     let listing = success(&["deps", "global", "list"]);
     assert!(
         listing.contains("sender") && listing.contains("approval required"),

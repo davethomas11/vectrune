@@ -306,9 +306,10 @@ async fn load_docs_index(
         .build()
         .context("Failed to construct HTTP client")?;
 
-    let mut req = client
-        .get(url)
-        .header(USER_AGENT, format!("vectrune-mcp/{}", env!("CARGO_PKG_VERSION")));
+    let mut req = client.get(url).header(
+        USER_AGENT,
+        format!("vectrune-mcp/{}", env!("CARGO_PKG_VERSION")),
+    );
 
     if let Some((_, Some(ref meta))) = cached {
         if let Some(ref etag) = meta.etag {
@@ -602,7 +603,10 @@ fn tool_definitions() -> Value {
     ])
 }
 
-fn handle_tool_call(index: &DocsIndex, params: &Value) -> std::result::Result<Value, (i32, String)> {
+fn handle_tool_call(
+    index: &DocsIndex,
+    params: &Value,
+) -> std::result::Result<Value, (i32, String)> {
     let tool_name = params
         .get("name")
         .and_then(Value::as_str)
@@ -756,11 +760,7 @@ fn tool_search_docs(
             if !q_lower.is_empty() {
                 if name_lower == q_lower || entry.id.to_lowercase() == q_lower {
                     score += 1000;
-                } else if entry
-                    .aliases
-                    .iter()
-                    .any(|a| a.to_lowercase() == q_lower)
-                {
+                } else if entry.aliases.iter().any(|a| a.to_lowercase() == q_lower) {
                     score += 500;
                 } else if name_lower.starts_with(&q_lower) {
                     score += 200;
@@ -843,7 +843,10 @@ fn tool_search_docs(
         );
     }
 
-    let mut out = format!("Found {total} matching entries (showing {}):\n\n", hits.len());
+    let mut out = format!(
+        "Found {total} matching entries (showing {}):\n\n",
+        hits.len()
+    );
     for (idx, hit) in hits.iter().enumerate() {
         out.push_str(&format!(
             "{}. **{}** ({}) — {} · {}\n   Signature: `{}`\n   {}\n   URL: {}\n\n",
@@ -862,7 +865,10 @@ fn tool_search_docs(
 
 fn format_entry(entry: &DocsEntry) -> String {
     let mut out = format!("# {}\n\n", entry.name);
-    out.push_str(&format!("- **Chapter:** {} (`{}`)\n", entry.category_title, entry.category));
+    out.push_str(&format!(
+        "- **Chapter:** {} (`{}`)\n",
+        entry.category_title, entry.category
+    ));
     out.push_str(&format!("- **Runtime:** {}\n", entry.runtime));
     out.push_str(&format!("- **URL:** {}\n", entry.url));
     if !entry.aliases.is_empty() {
@@ -874,7 +880,10 @@ fn format_entry(entry: &DocsEntry) -> String {
             .join(", ");
         out.push_str(&format!("- **Aliases:** {aliases}\n"));
     }
-    out.push_str(&format!("\n```rune\n{}\n```\n\n{}\n", entry.signature, entry.summary));
+    out.push_str(&format!(
+        "\n```rune\n{}\n```\n\n{}\n",
+        entry.signature, entry.summary
+    ));
 
     if !entry.parameters.is_empty() {
         out.push_str("\n## Parameters\n");
@@ -904,10 +913,16 @@ fn format_entry(entry: &DocsEntry) -> String {
         }
     }
     if !entry.example.is_empty() {
-        out.push_str(&format!("\n## Example\n```rune\n{}\n```\n", entry.example.trim_end()));
+        out.push_str(&format!(
+            "\n## Example\n```rune\n{}\n```\n",
+            entry.example.trim_end()
+        ));
     }
     if let Some(ref help) = entry.help {
-        out.push_str(&format!("\n## Command Help\n```text\n{}\n```\n", help.trim_end()));
+        out.push_str(&format!(
+            "\n## Command Help\n```text\n{}\n```\n",
+            help.trim_end()
+        ));
     }
     if !entry.sources.is_empty() {
         out.push_str(&format!(
@@ -995,7 +1010,9 @@ fn tool_get_guide(index: &DocsIndex, route: &str) -> Option<String> {
     let guide = index.guides.iter().find(|g| {
         let r = g.route.to_lowercase();
         r == needle
-            || r.strip_prefix("docs/").map(|s| s == needle).unwrap_or(false)
+            || r.strip_prefix("docs/")
+                .map(|s| s == needle)
+                .unwrap_or(false)
             || g.label.to_lowercase() == needle
             || g.title.to_lowercase() == needle
     })?;
@@ -1157,11 +1174,9 @@ mod tests {
         )
         .is_none());
 
-        let tools = handle_jsonrpc_line(
-            &index,
-            r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
-        )
-        .unwrap();
+        let tools =
+            handle_jsonrpc_line(&index, r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
+                .unwrap();
         let list = tools["result"]["tools"].as_array().unwrap();
         assert_eq!(list.len(), 4);
     }

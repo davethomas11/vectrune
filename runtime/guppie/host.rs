@@ -61,6 +61,13 @@ pub struct Host<G> {
 }
 
 impl<G: Game + Snapshot> Host<G> {
+    pub fn persistence_snapshot(&self) -> Result<String, G::Error>
+    where
+        G::Error: From<String>,
+    {
+        self.game.persistence_snapshot()
+    }
+
     pub fn has_key_binding(&self, code: &str) -> bool {
         self.lifecycle.has_binding(code)
     }
@@ -121,8 +128,7 @@ impl<G: Game + Snapshot> Host<G> {
         if self.faulted {
             return Err(super::lifecycle::Error::Faulted);
         }
-        self.lifecycle
-            .command_with_args(name, args, &mut self.game)
+        self.lifecycle.command_with_args(name, args, &mut self.game)
     }
 
     /// Upload the current snapshot before rendering. The first call initializes

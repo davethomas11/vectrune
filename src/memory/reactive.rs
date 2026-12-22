@@ -101,9 +101,15 @@ impl MemoryBackend for ReactiveMemoryBackend {
 }
 #[allow(dead_code)]
 pub fn make_reactive(backend: Arc<dyn MemoryBackend + Send + Sync>) -> Arc<ReactiveMemoryBackend> {
-    Arc::new(ReactiveMemoryBackend::new(backend, ReactiveMemoryConfig::default()))
+    Arc::new(ReactiveMemoryBackend::new(
+        backend,
+        ReactiveMemoryConfig::default(),
+    ))
 }
 #[allow(dead_code)]
-pub fn make_reactive_with_config(backend: Arc<dyn MemoryBackend + Send + Sync>, config: ReactiveMemoryConfig) -> Arc<ReactiveMemoryBackend> {
+pub fn make_reactive_with_config(
+    backend: Arc<dyn MemoryBackend + Send + Sync>,
+    config: ReactiveMemoryConfig,
+) -> Arc<ReactiveMemoryBackend> {
     Arc::new(ReactiveMemoryBackend::new(backend, config))
 }

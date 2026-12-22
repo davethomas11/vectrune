@@ -14,9 +14,9 @@ mod guppie_audio_test;
 mod guppie_audio_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native_audio;
-pub(crate) mod tone;
 #[cfg(any(feature = "pixel-desktop", test))]
 pub mod persistence;
+pub(crate) mod tone;
 
 pub(crate) fn validate_save_schedule(
     save: &Json,
@@ -24,19 +24,31 @@ pub(crate) fn validate_save_schedule(
 ) -> Result<()> {
     if let Some(interval) = save.get("interval_ticks") {
         ensure!(
-            interval.as_f64().is_some_and(|n| n.fract() == 0.0 && (1.0..=3600.0).contains(&n)),
+            interval
+                .as_f64()
+                .is_some_and(|n| n.fract() == 0.0 && (1.0..=3600.0).contains(&n)),
             "Persistence interval_ticks must be an integer from 1 to 3600"
         );
     }
     if let Some(revision) = save.get("revision") {
-        let field = revision.as_str().context("Persistence revision must name a state field")?;
+        let field = revision
+            .as_str()
+            .context("Persistence revision must name a state field")?;
         ensure!(
-            !field.is_empty() && field.bytes().enumerate().all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit())),
+            !field.is_empty()
+                && field.bytes().enumerate().all(|(i, b)| b == b'_'
+                    || b.is_ascii_alphabetic()
+                    || (i > 0 && b.is_ascii_digit())),
             "Persistence revision must name a state field"
         );
-        let initial = logic.state.get(field).context("Persistence revision state field is missing")?;
+        let initial = logic
+            .state
+            .get(field)
+            .context("Persistence revision state field is missing")?;
         ensure!(
-            initial.parse::<f64>().is_ok_and(|n| n.fract() == 0.0 && (0.0..=9007199254740991.0).contains(&n)),
+            initial
+                .parse::<f64>()
+                .is_ok_and(|n| n.fract() == 0.0 && (0.0..=9007199254740991.0).contains(&n)),
             "Persistence revision must initially be a nonnegative safe integer"
         );
     }
@@ -403,11 +415,27 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         );
     }
     if let Some(profile) = crate::apps::game_controls::compile(doc, scene)? {
-        crate::apps::game_controls::validate_actions(&profile, |name| logic.actions.contains_key(name))?;
-        config["keys"] = json!(profile["keys"].as_object().unwrap().iter().filter_map(|(code, binding)| {
-            binding.as_str().or_else(|| binding["input"].as_str()).map(|name| (code.clone(), json!(name)))
-        }).collect::<Map<String, Json>>());
-        config["commands"] = json!(profile["commands"].as_object().unwrap().iter().filter(|(_, action)| action.as_str().is_some_and(|s| !s.starts_with("host."))).map(|(key, action)| (key.clone(), action.clone())).collect::<Map<String, Json>>());
+        crate::apps::game_controls::validate_actions(&profile, |name| {
+            logic.actions.contains_key(name)
+        })?;
+        config["keys"] = json!(profile["keys"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter_map(|(code, binding)| {
+                binding
+                    .as_str()
+                    .or_else(|| binding["input"].as_str())
+                    .map(|name| (code.clone(), json!(name)))
+            })
+            .collect::<Map<String, Json>>());
+        config["commands"] = json!(profile["commands"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, action)| action.as_str().is_some_and(|s| !s.starts_with("host.")))
+            .map(|(key, action)| (key.clone(), action.clone()))
+            .collect::<Map<String, Json>>());
         config["controls"] = profile;
     }
     let runtime = format!(
@@ -490,7 +518,8 @@ pub async fn export_html(
             mapper_config: None,
             source_file: None,
         });
-        let html = crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
+        let html =
+            crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
         return Ok(html.replace("</body>", &format!("{script}</body>")));
     }
     let title = game

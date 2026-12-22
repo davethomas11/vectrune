@@ -1,16 +1,18 @@
 //! Local declarations and aliases in native Guppie actions.
 
 use super::super::{
-    boolean_expression, compile_shape_expression, compile_string_array, field, optional_record_parent, ordered_object_fields,
-    record_conditional, substitute_loop_names, tokenize, Token,
+    boolean_expression, compile_shape_expression, compile_string_array, field,
+    optional_record_parent, ordered_object_fields, record_conditional, substitute_loop_names,
+    tokenize, Token,
 };
 use super::{
     array_length, assignment, collection_access, compile_expression, compile_model_item,
     expression_list, find_collection_items, find_local_array_aliases, find_local_collection_writes,
     identifier, loop_local_written, may_replace_record, model_optional_bit, mutates_name,
-    object_fields, range_loop_names, references_name, shape_type, shared_collection_type, state_identifier,
-    validate_dynamic_alias_scope, validate_record_array_lifetimes, validate_side_level_scenery_loop,
-    ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap, Result, Type,
+    object_fields, range_loop_names, references_name, shape_type, shared_collection_type,
+    state_identifier, validate_dynamic_alias_scope, validate_record_array_lifetimes,
+    validate_side_level_scenery_loop, ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap,
+    Result, Type,
 };
 use anyhow::{ensure, Context};
 
@@ -20,8 +22,12 @@ fn local_transfer_target(
     state: &BTreeMap<String, Type>,
 ) -> Result<Option<String>> {
     for (index, step) in remaining.iter().enumerate() {
-        let ActionStep::Statement(raw) = step else { continue };
-        let Some((target, "=", expression)) = assignment(raw.trim()) else { continue };
+        let ActionStep::Statement(raw) = step else {
+            continue;
+        };
+        let Some((target, "=", expression)) = assignment(raw.trim()) else {
+            continue;
+        };
         for (path, ty) in state {
             if *ty != Type::OptionalRecord
                 || state.contains_key(&format!("@omittedrecord:{path}"))
@@ -31,7 +37,8 @@ fn local_transfer_target(
             }
             let captured = if path == target {
                 expression.trim() == name
-            } else if let Some(suffix) = path.strip_prefix(target).and_then(|s| s.strip_prefix('.')) {
+            } else if let Some(suffix) = path.strip_prefix(target).and_then(|s| s.strip_prefix('.'))
+            {
                 let mut value = expression.to_owned();
                 let mut found = true;
                 for member in suffix.split('.') {
@@ -52,8 +59,11 @@ fn local_transfer_target(
                 continue;
             }
             ensure!(
-                tokenize(expression)?.iter().filter(|token|
-                    matches!(token, Token::Name(word) if word == name)).count() == 1,
+                tokenize(expression)?
+                    .iter()
+                    .filter(|token| matches!(token, Token::Name(word) if word == name))
+                    .count()
+                    == 1,
                 "local record {name} transfer cannot share the same expression"
             );
             ensure!(
@@ -74,10 +84,17 @@ fn transfer_prior_steps_safe(steps: &[ActionStep], name: &str) -> bool {
             return true;
         }
         match step {
-            ActionStep::Statement(raw) => assignment(raw.trim()).is_some_and(|(target, op, value)| {
-                target == name && op == "=" && substitute_loop_names(value, &bindings) == value
-            }),
-            ActionStep::Conditional { condition, steps, else_branches, else_steps } => {
+            ActionStep::Statement(raw) => {
+                assignment(raw.trim()).is_some_and(|(target, op, value)| {
+                    target == name && op == "=" && substitute_loop_names(value, &bindings) == value
+                })
+            }
+            ActionStep::Conditional {
+                condition,
+                steps,
+                else_branches,
+                else_steps,
+            } => {
                 substitute_loop_names(condition, &bindings) == *condition
                     && transfer_prior_steps_safe(steps, name)
                     && else_branches.iter().all(|branch| {
@@ -97,7 +114,9 @@ fn conditional_record_array_candidate(expression: &str, depth: usize) -> Result<
         return Ok(conditional_record_array_candidate(yes, depth + 1)?
             || conditional_record_array_candidate(no, depth + 1)?);
     }
-    Ok(expression.trim().strip_prefix('[')
+    Ok(expression
+        .trim()
+        .strip_prefix('[')
         .is_some_and(|inner| inner.trim_start().starts_with('{')))
 }
 
@@ -111,13 +130,21 @@ fn conditional_record_items<'a>(
         conditional_record_items(yes, items, depth + 1)?;
         conditional_record_items(no, items, depth + 1)?;
     } else {
-        let inner = expression.trim().strip_prefix('[')
+        let inner = expression
+            .trim()
+            .strip_prefix('[')
             .and_then(|value| value.strip_suffix(']'))
             .context("conditional record array branches require array literals")?;
         let values = expression_list(inner)?;
-        ensure!(values.len() <= 1024, "conditional record array exceeds capacity 1024");
+        ensure!(
+            values.len() <= 1024,
+            "conditional record array exceeds capacity 1024"
+        );
         items.extend(values);
-        ensure!(items.len() <= 4096, "conditional record array exceeds 4096 items across branches");
+        ensure!(
+            items.len() <= 4096,
+            "conditional record array exceeds 4096 items across branches"
+        );
     }
     Ok(())
 }
@@ -133,12 +160,16 @@ fn compile_conditional_record_array(
     ensure!(depth <= 128, "conditional record array nesting exceeds 128");
     if let Some((condition, yes, no)) = record_conditional(expression)? {
         let (ty, condition) = compile_expression(condition, state, input, input_names)?;
-        let condition = boolean_expression(ty, &condition).context("record array condition requires a boolean")?;
-        let yes = compile_conditional_record_array(yes, name, state, input, input_names, depth + 1)?;
+        let condition = boolean_expression(ty, &condition)
+            .context("record array condition requires a boolean")?;
+        let yes =
+            compile_conditional_record_array(yes, name, state, input, input_names, depth + 1)?;
         let no = compile_conditional_record_array(no, name, state, input, input_names, depth + 1)?;
         return Ok(format!("(if {condition} {{ {yes} }} else {{ {no} }})"));
     }
-    let inner = expression.trim().strip_prefix('[')
+    let inner = expression
+        .trim()
+        .strip_prefix('[')
         .and_then(|value| value.strip_suffix(']'))
         .context("conditional record array branches require array literals")?;
     let mut values = Vec::new();
@@ -147,11 +178,17 @@ fn compile_conditional_record_array(
         let mut members = Vec::new();
         for (key, expression) in ordered_object_fields(item)? {
             let (ty, value) = compile_expression(&expression, state, input, input_names)?;
-            ensure!(state.get(&format!("{name}[0].{key}")) == Some(&ty), "inconsistent record field {key}");
+            ensure!(
+                state.get(&format!("{name}[0].{key}")) == Some(&ty),
+                "inconsistent record field {key}"
+            );
             declarations.push_str(&format!("let value_{key} = {value}; "));
             members.push(format!("f_{key}: value_{key}"));
         }
-        values.push(format!("{{ {declarations} GuppieDynamic_{name} {{ {} }} }}", members.join(", ")));
+        values.push(format!(
+            "{{ {declarations} GuppieDynamic_{name} {{ {} }} }}",
+            members.join(", ")
+        ));
     }
     Ok(format!("vec![{}]", values.join(", ")))
 }
@@ -162,7 +199,11 @@ fn conditional_string_array_candidate(expression: &str, depth: usize) -> Result<
         return Ok(conditional_string_array_candidate(yes, depth + 1)?
             || conditional_string_array_candidate(no, depth + 1)?);
     }
-    let Some(inner) = expression.trim().strip_prefix('[').and_then(|value| value.strip_suffix(']')) else {
+    let Some(inner) = expression
+        .trim()
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+    else {
         return Ok(false);
     };
     Ok(!inner.trim_start().starts_with('{'))
@@ -178,12 +219,15 @@ fn compile_conditional_string_array(
     ensure!(depth <= 128, "conditional string array nesting exceeds 128");
     if let Some((condition, yes, no)) = record_conditional(expression)? {
         let (ty, condition) = compile_expression(condition, state, input, input_names)?;
-        let condition = boolean_expression(ty, &condition).context("string array condition requires a boolean")?;
+        let condition = boolean_expression(ty, &condition)
+            .context("string array condition requires a boolean")?;
         let yes = compile_conditional_string_array(yes, state, input, input_names, depth + 1)?;
         let no = compile_conditional_string_array(no, state, input, input_names, depth + 1)?;
         Ok(format!("(if {condition} {{ {yes} }} else {{ {no} }})"))
     } else {
-        let inner = expression.trim().strip_prefix('[')
+        let inner = expression
+            .trim()
+            .strip_prefix('[')
             .and_then(|value| value.strip_suffix(']'))
             .context("conditional string array branches require array literals")?;
         ensure!(
@@ -197,9 +241,17 @@ fn compile_conditional_string_array(
 fn has_scalar_push(steps: &[ActionStep], name: &str) -> Result<bool> {
     for step in steps {
         let found = match step {
-            ActionStep::Statement(raw) => super::push_arguments(raw.trim())?
-                .is_some_and(|(target, value)| target == name && !value.trim_start().starts_with('{')),
-            ActionStep::Conditional { steps, else_branches, else_steps, .. } => {
+            ActionStep::Statement(raw) => {
+                super::push_arguments(raw.trim())?.is_some_and(|(target, value)| {
+                    target == name && !value.trim_start().starts_with('{')
+                })
+            }
+            ActionStep::Conditional {
+                steps,
+                else_branches,
+                else_steps,
+                ..
+            } => {
                 if has_scalar_push(steps, name)? || has_scalar_push(else_steps, name)? {
                     true
                 } else {
@@ -219,7 +271,9 @@ fn has_scalar_push(steps: &[ActionStep], name: &str) -> Result<bool> {
                 found
             }
         };
-        if found { return Ok(true); }
+        if found {
+            return Ok(true);
+        }
     }
     Ok(false)
 }
@@ -337,9 +391,7 @@ pub(super) fn compile_local(
                 .keys()
                 .filter_map(|key| {
                     key.strip_prefix(&format!("@modelextra:{yes}:"))
-                        .or_else(|| {
-                            key.strip_prefix(&format!("@modelextra:{no}:"))
-                        })
+                        .or_else(|| key.strip_prefix(&format!("@modelextra:{no}:")))
                         .map(str::to_owned)
                 })
                 .collect::<BTreeSet<_>>();
@@ -347,11 +399,7 @@ pub(super) fn compile_local(
             let condition = super::super::boolean_expression(ty, &condition)
                 .context("conditional model array requires a boolean condition")?;
             let collection_value = |root: &str| {
-                if state.contains_key(&format!("@localmodel:{root}")) {
-                    format!("local_{root}.clone()")
-                } else {
-                    collection_access(root, state)
-                }
+                format!("{}.clone()", collection_access(root, state))
             };
             let value = format!(
                 "if {condition} {{ {} }} else {{ {} }}",
@@ -381,27 +429,45 @@ pub(super) fn compile_local(
     if record_conditional(expression)?.is_some()
         && conditional_record_array_candidate(expression, 0)?
     {
-        ensure!(!mutates_name(remaining, name), "local record array {name} is read-only");
+        ensure!(
+            !mutates_name(remaining, name),
+            "local record array {name} is read-only"
+        );
         let mut items = Vec::new();
         conditional_record_items(expression, &mut items, 0)?;
-        ensure!(!items.is_empty(), "local record array {name} requires an inferable object");
+        ensure!(
+            !items.is_empty(),
+            "local record array {name} requires an inferable object"
+        );
         let mut schema = BTreeMap::new();
         for item in items {
             let fields = object_fields(item)?;
-            ensure!(!fields.is_empty(), "local record array objects must not be empty");
+            ensure!(
+                !fields.is_empty(),
+                "local record array objects must not be empty"
+            );
             let mut types = BTreeMap::new();
             for (field, value) in fields {
                 let (ty, _) = compile_expression(&value, state, input, input_names)?;
-                ensure!(matches!(ty, Type::Bool | Type::Number | Type::String), "local record array fields require non-null scalar values");
+                ensure!(
+                    matches!(ty, Type::Bool | Type::Number | Type::String),
+                    "local record array fields require non-null scalar values"
+                );
                 types.insert(field, ty);
             }
             if schema.is_empty() {
                 schema = types;
             } else {
-                ensure!(schema == types, "local record array objects require matching scalar fields");
+                ensure!(
+                    schema == types,
+                    "local record array objects require matching scalar fields"
+                );
             }
         }
-        let fields = schema.iter().map(|(field, ty)| format!("f_{field}: {},", ty.rust_type())).collect::<String>();
+        let fields = schema
+            .iter()
+            .map(|(field, ty)| format!("f_{field}: {},", ty.rust_type()))
+            .collect::<String>();
         state.insert(format!("@dynamic:{name}"), Type::Bool);
         state.insert(format!("@generic:{name}"), Type::Bool);
         state.insert(format!("@localcollection:{name}"), Type::Bool);
@@ -410,7 +476,8 @@ pub(super) fn compile_local(
         for (field, ty) in schema {
             state.insert(format!("{name}[0].{field}"), ty);
         }
-        let value = compile_conditional_record_array(expression, name, state, input, input_names, 0)?;
+        let value =
+            compile_conditional_record_array(expression, name, state, input, input_names, 0)?;
         result.push_str(&format!("#[allow(non_camel_case_types)] struct GuppieDynamic_{name} {{ {fields} }}\nlet local_{name}: Vec<GuppieDynamic_{name}> = {value};\n"));
         return Ok(());
     }
@@ -422,7 +489,9 @@ pub(super) fn compile_local(
             "local string array {name} is read-only"
         );
         let value = compile_conditional_string_array(expression, state, input, input_names, 0)
-            .with_context(|| format!("local conditional array {name} requires string array branches"))?;
+            .with_context(|| {
+                format!("local conditional array {name} requires string array branches")
+            })?;
         state.insert(format!("@localstrings:{name}"), Type::Bool);
         state.insert(format!("@localstringlist:{name}"), Type::Bool);
         result.push_str(&format!("let local_{name}: Vec<String> = {value};\n"));
@@ -570,7 +639,9 @@ pub(super) fn compile_local(
         find_collection_items(remaining, name, true, &mut pushes)?;
         if pushes.is_empty() && has_scalar_push(remaining, name)? {
             state.insert(format!("@localstringlist:{name}"), Type::Bool);
-            result.push_str(&format!("let mut local_{name}: Vec<String> = Vec::new();\n"));
+            result.push_str(&format!(
+                "let mut local_{name}: Vec<String> = Vec::new();\n"
+            ));
             return Ok(());
         }
         let mut inference_state = state.clone();
@@ -642,14 +713,21 @@ pub(super) fn compile_local(
         ] {
             state.insert(format!("{name}[0].{field}"), ty);
         }
-        let fields = state.iter().filter_map(|(key, ty)| {
-            key.strip_prefix(&format!("{expression}[0]."))
-                .map(|field| (format!("{name}[0].{field}"), *ty))
-        }).collect::<Vec<_>>();
+        let fields = state
+            .iter()
+            .filter_map(|(key, ty)| {
+                key.strip_prefix(&format!("{expression}[0]."))
+                    .map(|field| (format!("{name}[0].{field}"), *ty))
+            })
+            .collect::<Vec<_>>();
         state.extend(fields);
-        let references = state.keys().filter_map(|key| {
-            key.strip_prefix(&format!("@modelref:{expression}:")).map(str::to_owned)
-        }).collect::<Vec<_>>();
+        let references = state
+            .keys()
+            .filter_map(|key| {
+                key.strip_prefix(&format!("@modelref:{expression}:"))
+                    .map(str::to_owned)
+            })
+            .collect::<Vec<_>>();
         for reference in references {
             state.insert(format!("@modelref:{name}:{reference}"), Type::Bool);
         }
@@ -676,7 +754,8 @@ pub(super) fn compile_local(
         state.insert(format!("{name}.length"), Type::Number);
         result.push_str(&format!(
             "let mut local_{name} = {}.as_ref().map(|record| record{}.clone());\n",
-            field(parent), field(member).trim_start_matches("self")
+            field(parent),
+            field(member).trim_start_matches("self")
         ));
         return Ok(());
     }
@@ -764,15 +843,18 @@ pub(super) fn compile_local(
     if let Some((root, index)) = expression.split_once('[') {
         if let Some(index) = index.strip_suffix(']') {
             if state.contains_key(&format!("@dynamic:{root}")) {
-                ensure!(!state.contains_key(&format!("@readonlycollection:{root}")),
-                    "read-only local record arrays cannot be aliased");
+                ensure!(
+                    !state.contains_key(&format!("@readonlycollection:{root}")),
+                    "read-only local record arrays cannot be aliased"
+                );
                 let remaining = remaining;
                 ensure!(
                     !loop_local_written(remaining, name),
                     "native collection alias {name} cannot be reassigned"
                 );
                 if state.contains_key(&format!("@recordarray:{root}")) {
-                    let (parent, _) = optional_record_parent(root, state).expect("record array path");
+                    let (parent, _) =
+                        optional_record_parent(root, state).expect("record array path");
                     ensure!(
                         !may_replace_record(
                             remaining,
@@ -874,9 +956,16 @@ pub(super) fn compile_local(
             let prefix = format!("{target}.");
             ensure!(
                 !state.keys().any(|key| {
-                    ["@omittedscalar:", "@omittedrecord:", "@nestedrecordsource:",
-                     "@capturerecord:", "@recordgeneric:", "@recordarray:"]
-                        .iter().any(|marker| key.starts_with(&format!("{marker}{prefix}")))
+                    [
+                        "@omittedscalar:",
+                        "@omittedrecord:",
+                        "@nestedrecordsource:",
+                        "@capturerecord:",
+                        "@recordgeneric:",
+                        "@recordarray:",
+                    ]
+                    .iter()
+                    .any(|marker| key.starts_with(&format!("{marker}{prefix}")))
                 }),
                 "local record transfer requires a non-nullable fixed field schema"
             );
@@ -884,12 +973,24 @@ pub(super) fn compile_local(
             for (key, ty) in state.iter() {
                 if key.starts_with(&prefix) || key.starts_with(&format!("{target}[")) {
                     ensure!(
-                        !matches!(ty, Type::OptionalBool | Type::OptionalNumber | Type::OptionalString | Type::OptionalRecord),
+                        !matches!(
+                            ty,
+                            Type::OptionalBool
+                                | Type::OptionalNumber
+                                | Type::OptionalString
+                                | Type::OptionalRecord
+                        ),
                         "local record transfer requires non-null scalar fields"
                     );
                     mapped.push((format!("{name}{}", &key[target.len()..]), *ty));
                 }
-                for marker in ["@shape:", "@member:", "@nestedrecords:", "@nestedstrings:", "@fixed:"] {
+                for marker in [
+                    "@shape:",
+                    "@member:",
+                    "@nestedrecords:",
+                    "@nestedstrings:",
+                    "@fixed:",
+                ] {
                     if let Some(path) = key.strip_prefix(marker) {
                         if let Some(suffix) = path.strip_prefix(&target) {
                             if suffix.starts_with(['.', '[', ':']) || suffix.is_empty() {
@@ -905,10 +1006,15 @@ pub(super) fn compile_local(
             state.insert(format!("@local:{name}"), Type::Bool);
             state.insert(format!("@localtransfer:{name}:{target}"), Type::Bool);
             let value = compile_shape_expression(expression, name, state, input, input_names, 0)?;
-            result.push_str(&format!("#[allow(unused_mut)] let mut local_{name} = {value};\n"));
+            result.push_str(&format!(
+                "#[allow(unused_mut)] let mut local_{name} = {value};\n"
+            ));
             return Ok(());
         }
-        if fields.values().any(|value| value.trim_start().starts_with('[')) {
+        if fields
+            .values()
+            .any(|value| value.trim_start().starts_with('['))
+        {
             let record_type = format!("GuppieLocal_{name}");
             let mut definitions = String::new();
             let mut types = String::new();
@@ -921,22 +1027,35 @@ pub(super) fn compile_local(
                 let value = value.trim();
                 if let Some(inner) = value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
                     let items = expression_list(inner)?;
-                    ensure!(!items.is_empty(), "local record array {path} requires a nonempty initializer");
-                    ensure!(items.len() <= 1024, "local record array {path} exceeds capacity 1024");
+                    ensure!(
+                        !items.is_empty(),
+                        "local record array {path} requires a nonempty initializer"
+                    );
+                    ensure!(
+                        items.len() <= 1024,
+                        "local record array {path} exceeds capacity 1024"
+                    );
                     if items[0].trim_start().starts_with('{') {
-                        *budget = budget.checked_add(1).context("local record expansion overflow")?;
+                        *budget = budget
+                            .checked_add(1)
+                            .context("local record expansion overflow")?;
                         ensure!(*budget <= 4096, "local record expansion exceeds 4096 steps");
                         let element_type = format!("GuppieNestedLocal_{}_{}", name, *budget);
                         let first = object_fields(items[0])?;
-                        ensure!(!first.is_empty(), "local record array elements must not be empty");
+                        ensure!(
+                            !first.is_empty(),
+                            "local record array elements must not be empty"
+                        );
                         let element_path = format!("{path}[0]");
                         state.insert(format!("@shape:{element_path}:{element_type}"), Type::Bool);
                         state.insert(format!("@nestedrecords:{path}:{element_type}"), Type::Bool);
                         let mut element_fields = String::new();
                         for (member, source) in first {
                             let (ty, _) = compile_expression(&source, state, input, input_names)?;
-                            ensure!(matches!(ty, Type::Bool | Type::Number | Type::String),
-                                "local record array fields require non-null scalar values");
+                            ensure!(
+                                matches!(ty, Type::Bool | Type::Number | Type::String),
+                                "local record array fields require non-null scalar values"
+                            );
                             state.insert(format!("@member:{element_path}:{member}"), Type::Bool);
                             state.insert(format!("{element_path}.{member}"), ty);
                             element_fields.push_str(&format!("f_{member}: {},", ty.rust_type()));
@@ -962,7 +1081,9 @@ pub(super) fn compile_local(
                 "#[allow(non_camel_case_types)] struct {record_type} {{ {types} }}\n"
             ));
             let value = compile_shape_expression(expression, name, state, input, input_names, 0)?;
-            result.push_str(&format!("{definitions}#[allow(unused_mut)] let mut local_{name} = {value};\n"));
+            result.push_str(&format!(
+                "{definitions}#[allow(unused_mut)] let mut local_{name} = {value};\n"
+            ));
             return Ok(());
         }
         let mut types = String::new();
@@ -999,8 +1120,8 @@ pub(super) fn compile_local(
         ));
         return Ok(());
     }
-    let implicit_number = identifier(expression)
-        && state.contains_key(&format!("@implicitnumber:{expression}"));
+    let implicit_number =
+        identifier(expression) && state.contains_key(&format!("@implicitnumber:{expression}"));
     let (ty, expression) = compile_expression(expression, state, input, input_names)?;
     ensure!(
         matches!(

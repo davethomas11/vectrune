@@ -17,11 +17,7 @@ pub trait Game {
     fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<(), Self::Error>;
     fn command(&mut self, name: &str) -> Result<(), Self::Error>;
     /// Dispatch an externally supplied parameterized action; implementations validate arguments.
-    fn command_with_args(
-        &mut self,
-        name: &str,
-        args: &[ActionArgument],
-    ) -> Result<(), Self::Error>
+    fn command_with_args(&mut self, name: &str, args: &[ActionArgument]) -> Result<(), Self::Error>
     where
         Self::Error: From<String>,
     {
@@ -33,6 +29,18 @@ pub trait Game {
     }
     fn drain_audio_events(&mut self) -> Vec<String> {
         Vec::new()
+    }
+    fn persistence_snapshot(&self) -> Result<String, Self::Error>
+    where
+        Self::Error: From<String>,
+    {
+        Err("persistence is not configured".to_owned().into())
+    }
+    fn persistence_restore(&mut self, _data: &str) -> Result<(), Self::Error>
+    where
+        Self::Error: From<String>,
+    {
+        Err("persistence is not configured".to_owned().into())
     }
 }
 

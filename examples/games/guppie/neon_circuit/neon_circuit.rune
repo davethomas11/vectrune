@@ -14,6 +14,12 @@ import "../../pixel-3d/neon_circuit/master.rune"
 import "../../pixel-3d/neon_circuit/lighting.rune"
 import "../../pixel-3d/neon_circuit/controls.rune"
 import "../../pixel-3d/neon_circuit/logic.rune"
+import "overlay.rune"
+
+@System
+storage = disk
+file_type = json
+folder = %user_folder%/.neon_circuit
 
 @App
 name = Neon Circuit Guppie
@@ -31,10 +37,23 @@ tick_rate = 30
 logic = neon_circuit
 controls = neon_circuit_guppie
 camera = camera
-things = ["scenery", "title_scenery", "lamps", "barriers_fx", "hazards_fx", "checkpoints", "pickups", "enemies", "boss_satellites", "shots", "enemy_shots", "effects", "escape_floor", "master_props", "volt_return_props", "sector_return_props"]
+map = sky_title
+world = world
+ui = neon_circuit_overlay
+persistence = {"key":"neon-circuit-save-v1","state":"campaign"}
+things = ["scenery", "title_scenery", "title_monument", "lamps", "barriers_fx", "hazards_fx", "checkpoints", "pickups", "enemies", "boss_entity", "boss_satellites", "shots", "enemy_shots", "avatar", "weapon_model", "respawn_beam", "victory_item", "select_pedestal", "select_boss", "power_capsule", "effects", "escape_floor", "master_props", "volt_return_props", "sector_return_props"]
+
+# The Pixel 3D entry owns this map and cannot be imported as an asset library.
+@Map/sky_title
+floor = nc/title_grid
+sky = {"seed":901,"zenith":"#060512","horizon":"#1c1238","cloud":"#4a2159","speed":0.04}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."
 
 @Controls/neon_circuit_guppie
 extends = neon_circuit
 commands:
-    Enter -> start
     Escape -> back

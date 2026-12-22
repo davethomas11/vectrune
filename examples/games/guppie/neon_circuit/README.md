@@ -3,10 +3,25 @@
 This experimental entry point reuses Neon Circuit's existing models, audio,
 stage data, and campaign/combat logic from
 [`pixel-3d/neon_circuit`](../../pixel-3d/neon_circuit/). It does not duplicate
-those rules. It is not yet runnable: the native Guppie logic profile does not support all of Neon Circuit's state and voxel-world
-operations, and Guppie's browser preview currently supports 2D scenes only.
+those rules. The native entry builds and starts, but gameplay and visual parity
+are not yet verified. An experimental WebGPU browser preview is also available.
+Run `vectrune examples/games/guppie/neon_circuit/neon_circuit.rune` for an
+interpreted native GPU preview; it reports setup stages before opening its
+window. This command does not start a browser server.
+Run `vectrune examples/games/guppie/neon_circuit -o web` for a local browser
+preview, or use `-o html > neon-circuit.html` for a self-contained export.
+Browser rendering requires WebGPU and a secure context such as localhost.
 The entry point is retained as the composition target for the full port; its
 campaign and presentation must remain feature-complete.
+The Guppie-specific overlay lives in [`overlay.rune`](overlay.rune) and is
+imported by the entry point.
+
+Native builds and native preview save the existing `campaign` record as JSON at
+`%user_folder%/.neon_circuit/neon-circuit-save-v1.json`. The record is restored
+before game initialization; these disk saves are separate from Pixel 3D browser
+localStorage. Invalid saves or disk errors are reported rather than reset.
+Guppie browser persistence uses localStorage with the same key and JSON format
+as Pixel 3D on the same origin; native disk saves remain separate.
 
 The Guppie controls profile extends the original Pixel 3D `controls.rune`
 profile instead of duplicating its device mappings. Native Guppie currently
@@ -48,7 +63,8 @@ their gameplay fields. Scalar gameplay fields added during stage setup can be
 read and updated on those models, including numeric compound assignments.
 Ordinary scene-bound dynamic models also support inferred custom scalar fields,
 including shared updates through local model records; missing-field reads fault
-in native builds, so this does not yet cover every variable-shaped game object.
+in native builds outside supported conditional truthiness and equality checks,
+so this does not yet cover every variable-shaped game object.
 Model-literal arrays can initialize scene-bound collections, while generic
 dynamic arrays retain fixed inferred scalar record shapes. Local model-array
 aliases now share the array as well as its objects and preserve identity across
@@ -57,6 +73,8 @@ can access or iterate it directly, including through record aliases and
 arguments. Sharing between generic and 3D collections is not yet supported.
 A local model collection can hold optional references to shared local model
 records, with mutations visible in the scene and across record capture.
+Conditional model-array locals currently snapshot their selected array's
+membership, so later source-array resizing is not reflected in the local.
 Neon Circuit caches its pause HUD until a
 displayed value changes instead of rebuilding it on every refresh.
 The native compiler embeds declared `@SideMap` data and supports
@@ -67,7 +85,7 @@ voxel world, and the optional boss entity. Typed `barriers`, `hazards`,
 collections. SideLevel entity gameplay fields are preserved, and the optional
 boss's entity fields can be read and updated through action-local aliases or
 stored in initially null or flat-object state. Nullable numeric fields support
-arithmetic, but 3D scene bindings for shared host objects remain unsupported. The focused
+arithmetic, and top-level SideLevel host records can be bound as 3D scene models. The focused
 [`SideMap probe`](../../../guppie/sidemap-probe.rune) builds successfully.
 New model and generic collection objects can copy present nullable scalar values,
 with an explicit native error for null or missing values. Calls can pass a
@@ -90,13 +108,35 @@ implicit record can retain a shared reference to such an array across array
 rebinding; access through the record is currently limited to its length.
 Nested HUD records and other structured state remain unsupported.
 The imported stage catalog retains its existing `light_colors` arrays. The
-full Neon Circuit entry point remains experimental and does not yet build.
+full Neon Circuit entry point remains experimental.
 `return_challenge.pieces` can now be inferred and accessed as a shared model
 array, and its optional nested references and scalar fields retain their shared
-identity. The current native build stops at unsupported property
-`@Model/nc/hero_idle`. Variable-shaped HUD records and full voxel-world operations also remain
-unsupported. The native 3D model renderer alone does not provide
-the game's complete Pixel 3D presentation.
+identity. Native 3D now renders declared sparse voxel worlds as a separate depth-tested
+terrain pass alongside models. Model contact shadows on terrain, unshaded emissive
+blocks, and GPU-rendered glass panes are supported; shadows on glass, bloom,
+and full Pixel 3D lighting remain unsupported. Imported sprite declarations
+are validated but not drawn; weapon and HUD sprite bindings remain unsupported.
+The Guppie scene binds the game's voxel world and a procedural sky map;
+`level_map` selects the stage sky on the GPU. Pixel 3D map geometry beyond the
+voxel world is not rendered. The title sky declaration is repeated
+in the Guppie entry because it lives in the Pixel 3D application entry rather
+than an imported asset library; keep both declarations in sync. Inherited
+controls resolve through the shared profile. The entry now builds a native
+executable and launches on Apple Metal, but complete gameplay and presentation
+have not yet been verified.
+The Guppie entry uses the game's existing `ui` state for heading, detail, objective,
+notice, prompt, and nullable menu panels with up to five choices and a selection
+marker. Enter inherits the game's `advance` action for both the title and stage
+selection. Three text bars display the game's player, weapon, boss, and escape
+meters as available; they do not use the original meter sprites. This is not
+the full Pixel 3D HUD: the stage grid, weapon wheel, separate pause overlay,
+and clickable UI actions are not yet supported.
+The entry also binds the game's individual avatar, gameplay boss, selection
+preview, title monument, and related model records directly to the GPU scene. The title menu
+is a simplified overlay, not the full Pixel 3D presentation.
+Variable-shaped HUD records and the game's
+full voxel-world operations also remain unsupported, so the renderer does not
+yet provide Neon Circuit's complete Pixel 3D presentation.
 
 Guppie also supports restricted `voxel_world`, `voxel_fill`, `voxel_get`, and
 `voxel_move` logic. `voxel_world` accepts a nonempty, read-only local string
@@ -143,15 +183,12 @@ Optional custom scalar fields in captured local model arrays now include the
 through the host's checked `command_with_args` API; `redeem_super_code(fields)`
 uses an optional `code` field. Native Guppie routes a mapped Escape key to the
 game and treats command targets that name only logic inputs as held inputs.
-The current build stops at the unbound `dash` input. The imported Pixel 3D
-presentation also remains outside Guppie's supported UI.
+The imported Pixel 3D presentation also remains outside Guppie's supported UI.
 `refresh_master_gate_ui` now compiles its variable-length
 `choices` and `choiceActions` assignments, subject to the Guppie guide's
 restrictions on nested arrays.
-Scene binding for the boss record and other variable-shaped
-game records still need integration. Native and browser
-Guppie do not render voxel terrain, so successful SideMap loading is not a
-complete Neon Circuit port.
+Guppie can render explicitly bound voxel terrain in native and WebGPU browser
+hosts; successful SideMap loading is not a complete Neon Circuit port.
 
 Native Guppie 3D now supports animated colored point lights on model surfaces.
 Model instances also support Pixel 3D-style screen-space dissolve.

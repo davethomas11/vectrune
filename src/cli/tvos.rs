@@ -31,15 +31,51 @@ fn text_arg(name: &'static str, value: &'static str, help: &'static str) -> Arg 
 /// Options shared by every command that reads `tvos.toml`.
 fn project_args(command: Command) -> Command {
     command
-        .arg(text_arg("config", "FILE", "Settings file (default: tvos.toml beside the game or in the current directory)"))
-        .arg(text_arg("name", "NAME", "App and scheme name (default: the game file name)"))
-        .arg(text_arg("bundle-id", "ID", "Bundle identifier (default: dev.vectrune.games.<name>)"))
-        .arg(text_arg("team", "TEAMID", "Apple development team ID used for signing"))
-        .arg(text_arg("device", "NAME|ID", "Paired Apple TV name or identifier (default: the only paired Apple TV)"))
-        .arg(text_arg("build-dir", "DIRECTORY", "Generated project and build output (default: build/tvos)"))
-        .arg(text_arg("runtime-libs", "DIRECTORY", "Prebuilt output of `tvos build-runtime`"))
-        .arg(text_arg("runtime-source", "DIRECTORY", "Rune TV runtime crate used to build libraries (default: native/tvos/runtime)"))
-        .arg(text_arg("icon", "IMAGE", "Image used for the app icon and top shelf"))
+        .arg(text_arg(
+            "config",
+            "FILE",
+            "Settings file (default: tvos.toml beside the game or in the current directory)",
+        ))
+        .arg(text_arg(
+            "name",
+            "NAME",
+            "App and scheme name (default: the game file name)",
+        ))
+        .arg(text_arg(
+            "bundle-id",
+            "ID",
+            "Bundle identifier (default: dev.vectrune.games.<name>)",
+        ))
+        .arg(text_arg(
+            "team",
+            "TEAMID",
+            "Apple development team ID used for signing",
+        ))
+        .arg(text_arg(
+            "device",
+            "NAME|ID",
+            "Paired Apple TV name or identifier (default: the only paired Apple TV)",
+        ))
+        .arg(text_arg(
+            "build-dir",
+            "DIRECTORY",
+            "Generated project and build output (default: build/tvos)",
+        ))
+        .arg(text_arg(
+            "runtime-libs",
+            "DIRECTORY",
+            "Prebuilt output of `tvos build-runtime`",
+        ))
+        .arg(text_arg(
+            "runtime-source",
+            "DIRECTORY",
+            "Rune TV runtime crate used to build libraries (default: native/tvos/runtime)",
+        ))
+        .arg(text_arg(
+            "icon",
+            "IMAGE",
+            "Image used for the app icon and top shelf",
+        ))
 }
 
 fn game_arg() -> Arg {
@@ -257,7 +293,9 @@ fn run_process(command: &mut Process, label: &str) -> Result<()> {
 
 /// Names and identifiers only; this keeps device text out of shell-like and destination syntax.
 fn device_choice(args: &ArgMatches, config: &TvConfig) -> Result<String> {
-    let requested = opt(args, "device").cloned().or_else(|| config.device.clone());
+    let requested = opt(args, "device")
+        .cloned()
+        .or_else(|| config.device.clone());
     if let Some(value) = &requested {
         ensure!(
             !value.is_empty()
@@ -271,7 +309,8 @@ fn device_choice(args: &ArgMatches, config: &TvConfig) -> Result<String> {
 fn compile_game(path: &Path) -> Result<(pixel3d::Game3D, tv::SupportReport)> {
     let doc = load_rune_document_from_path(path)
         .map_err(|e| anyhow::anyhow!("Cannot load {}: {e}", path.display()))?;
-    let game = pixel3d::compile(&doc).with_context(|| format!("{} is not a valid Pixel-3D game", path.display()))?;
+    let game = pixel3d::compile(&doc)
+        .with_context(|| format!("{} is not a valid Pixel-3D game", path.display()))?;
     let report = tv::support_report(&game.config);
     Ok((game, report))
 }
@@ -302,13 +341,19 @@ fn validate_bundle_id(id: &str) -> Result<()> {
                 && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
                 && !part.starts_with('-')
         });
-    ensure!(valid, "Bundle identifier must be dotted ASCII segments like com.example.game (got {id:?})");
+    ensure!(
+        valid,
+        "Bundle identifier must be dotted ASCII segments like com.example.game (got {id:?})"
+    );
     Ok(())
 }
 
 fn validate_team(team: &str) -> Result<()> {
     ensure!(
-        team.len() == 10 && team.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()),
+        team.len() == 10
+            && team
+                .bytes()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()),
         "Team must be a 10-character Apple team ID"
     );
     Ok(())
@@ -331,13 +376,20 @@ impl Settings {
     fn load(args: &ArgMatches) -> Result<Self> {
         let game = opt(args, "game").map(PathBuf::from);
         let config = tvos_config::load(opt(args, "config").map(String::as_str), game.as_deref())?;
-        let path = |flag: &str, fallback: &Option<PathBuf>| opt(args, flag).map(PathBuf::from).or_else(|| fallback.clone());
+        let path = |flag: &str, fallback: &Option<PathBuf>| {
+            opt(args, flag)
+                .map(PathBuf::from)
+                .or_else(|| fallback.clone())
+        };
         Ok(Self {
             game: game.or_else(|| config.game.clone()),
             name: opt(args, "name").cloned().or_else(|| config.name.clone()),
-            bundle_id: opt(args, "bundle-id").cloned().or_else(|| config.bundle_id.clone()),
+            bundle_id: opt(args, "bundle-id")
+                .cloned()
+                .or_else(|| config.bundle_id.clone()),
             team: opt(args, "team").cloned().or_else(|| config.team.clone()),
-            build_dir: path("build-dir", &config.build_dir).unwrap_or_else(|| PathBuf::from(DEFAULT_BUILD_DIR)),
+            build_dir: path("build-dir", &config.build_dir)
+                .unwrap_or_else(|| PathBuf::from(DEFAULT_BUILD_DIR)),
             runtime_source: path("runtime-source", &config.runtime_source)
                 .unwrap_or_else(|| PathBuf::from(DEFAULT_RUNTIME_SOURCE)),
             runtime_libs: path("runtime-libs", &config.runtime_libs),
@@ -347,9 +399,9 @@ impl Settings {
     }
 
     fn game(&self) -> Result<&Path> {
-        self.game
-            .as_deref()
-            .context("Pass GAME.rune or set `game` in tvos.toml (create one with `vectrune tvos init`)")
+        self.game.as_deref().context(
+            "Pass GAME.rune or set `game` in tvos.toml (create one with `vectrune tvos init`)",
+        )
     }
 
     fn name(&self) -> Result<String> {
@@ -371,7 +423,11 @@ impl Settings {
             Some(id) => id.clone(),
             None => format!(
                 "dev.vectrune.games.{}",
-                self.name()?.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase()
+                self.name()?
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric())
+                    .collect::<String>()
+                    .to_lowercase()
             ),
         };
         validate_bundle_id(&id)?;
@@ -390,7 +446,10 @@ impl Settings {
         if let Some(team) = self.team()? {
             return Ok(team.to_string());
         }
-        let mut teams: Vec<String> = tools::signing_teams().into_iter().map(|(_, team)| team).collect();
+        let mut teams: Vec<String> = tools::signing_teams()
+            .into_iter()
+            .map(|(_, team)| team)
+            .collect();
         teams.sort();
         teams.dedup();
         match teams.as_slice() {
@@ -398,8 +457,13 @@ impl Settings {
                 println!("Using signing team {only} from the keychain (set `team` in tvos.toml to pin it)");
                 Ok(only.clone())
             }
-            [] => bail!("No Apple development signing identity found; sign in to Xcode, or pass --team"),
-            many => bail!("Several signing teams found ({}); pass --team or set `team` in tvos.toml", many.join(", ")),
+            [] => bail!(
+                "No Apple development signing identity found; sign in to Xcode, or pass --team"
+            ),
+            many => bail!(
+                "Several signing teams found ({}); pass --team or set `team` in tvos.toml",
+                many.join(", ")
+            ),
         }
     }
 
@@ -412,7 +476,9 @@ impl Settings {
     }
 
     fn app_path(&self, name: &str) -> PathBuf {
-        self.derived_dir().join("Build/Products/Release-appletvos").join(format!("{name}.app"))
+        self.derived_dir()
+            .join("Build/Products/Release-appletvos")
+            .join(format!("{name}.app"))
     }
 
     fn device(&self, args: &ArgMatches) -> Result<String> {
@@ -421,7 +487,9 @@ impl Settings {
 }
 
 fn runtime_ready(libs: &Path) -> bool {
-    RUNTIME_SLICES.iter().all(|(_, slice)| libs.join(slice).join(RUNTIME_LIBRARY).is_file())
+    RUNTIME_SLICES
+        .iter()
+        .all(|(_, slice)| libs.join(slice).join(RUNTIME_LIBRARY).is_file())
 }
 
 fn build_runtime(source: &Path, output: &Path) -> Result<()> {
@@ -437,9 +505,15 @@ fn build_runtime(source: &Path, output: &Path) -> Result<()> {
                 .args(["build", "--release", "--target", target, "--manifest-path"])
                 .arg(&manifest)
                 .env("TVOS_DEPLOYMENT_TARGET", MIN_TVOS),
-            &format!("Rune TV runtime build for {target} (install it with `rustup target add {target}`)"),
+            &format!(
+                "Rune TV runtime build for {target} (install it with `rustup target add {target}`)"
+            ),
         )?;
-        let built = source.join("target").join(target).join("release").join(RUNTIME_LIBRARY);
+        let built = source
+            .join("target")
+            .join(target)
+            .join("release")
+            .join(RUNTIME_LIBRARY);
         let destination = output.join(slice);
         std::fs::create_dir_all(&destination)?;
         std::fs::copy(&built, destination.join(RUNTIME_LIBRARY))
@@ -451,7 +525,10 @@ fn build_runtime(source: &Path, output: &Path) -> Result<()> {
 /// Writes only when the content differs, so unchanged files keep their modification time for Xcode.
 fn write_if_changed(path: &Path, contents: impl AsRef<[u8]>) -> Result<()> {
     let contents = contents.as_ref();
-    if std::fs::read(path).map(|old| old == contents).unwrap_or(false) {
+    if std::fs::read(path)
+        .map(|old| old == contents)
+        .unwrap_or(false)
+    {
         return Ok(());
     }
     std::fs::write(path, contents).with_context(|| format!("Cannot write {}", path.display()))
@@ -470,7 +547,10 @@ fn copy_runtime(libs: &Path, output: &Path) -> Result<()> {
 
 /// Reuses `--runtime-libs` or a cache in the build directory, building it once when missing.
 fn ensure_runtime(settings: &Settings) -> Result<PathBuf> {
-    let libs = settings.runtime_libs.clone().unwrap_or_else(|| settings.build_dir.join("runtime"));
+    let libs = settings
+        .runtime_libs
+        .clone()
+        .unwrap_or_else(|| settings.build_dir.join("runtime"));
     if !runtime_ready(&libs) {
         println!("Building the Rune TV runtime (first run only)...");
         build_runtime(&settings.runtime_source, &libs)?;
@@ -492,7 +572,8 @@ struct ProjectSpec<'a> {
 }
 
 fn team_setting(team: Option<&str>) -> String {
-    team.map(|team| format!("\n\t\t\t\tDEVELOPMENT_TEAM = {team};")).unwrap_or_default()
+    team.map(|team| format!("\n\t\t\t\tDEVELOPMENT_TEAM = {team};"))
+        .unwrap_or_default()
 }
 
 fn write_project(spec: &ProjectSpec, output: &Path, runtime: RuntimeSource) -> Result<PathBuf> {
@@ -507,12 +588,19 @@ fn write_project(spec: &ProjectSpec, output: &Path, runtime: RuntimeSource) -> R
         RuntimeSource::Build(source) => build_runtime(source, &runtime_dir)?,
     }
     let project = output.join(format!("{}.xcodeproj", spec.name));
-    for directory in [output.join("Sources"), output.join("Resources"), project.clone()] {
+    for directory in [
+        output.join("Sources"),
+        output.join("Resources"),
+        project.clone(),
+    ] {
         std::fs::create_dir_all(&directory)?;
     }
     write_if_changed(&output.join("Sources/RuneTVHost.swift"), HOST_SOURCE)?;
     write_if_changed(&output.join("Resources/game.js"), &game.script)?;
-    write_if_changed(&output.join("Info.plist"), INFO_PLIST.replace("{{NAME}}", spec.name))?;
+    write_if_changed(
+        &output.join("Info.plist"),
+        INFO_PLIST.replace("{{NAME}}", spec.name),
+    )?;
     tvos_icon::write_assets(spec.icon, &output.join("Assets.xcassets"))?;
     write_if_changed(
         &project.join("project.pbxproj"),
@@ -525,7 +613,14 @@ fn write_project(spec: &ProjectSpec, output: &Path, runtime: RuntimeSource) -> R
     Ok(project)
 }
 
-fn xcode(extra: &[&str], project: &Path, scheme: &str, destination: &str, derived: &Path, label: &str) -> Result<()> {
+fn xcode(
+    extra: &[&str],
+    project: &Path,
+    scheme: &str,
+    destination: &str,
+    derived: &Path,
+    label: &str,
+) -> Result<()> {
     run_process(
         Process::new("xcodebuild")
             .arg("-quiet")
@@ -552,7 +647,9 @@ fn devicectl(args: &[&str]) -> Process {
 
 fn install_app(device: &str, app: &Path) -> Result<()> {
     run_process(
-        devicectl(&["device", "install", "app", "--device"]).arg(device).arg(app),
+        devicectl(&["device", "install", "app", "--device"])
+            .arg(device)
+            .arg(app),
         "Apple TV app installation",
     )
 }
@@ -562,8 +659,11 @@ fn launch_app(device: &str, bundle: &str, terminate_existing: bool) -> Result<()
     if terminate_existing {
         command.arg("--terminate-existing");
     }
-    run_process(command.arg("--device").arg(device).arg(bundle), "Apple TV app launch")
-        .context("If the Apple TV is asleep, wake it and run the command again")
+    run_process(
+        command.arg("--device").arg(device).arg(bundle),
+        "Apple TV app launch",
+    )
+    .context("If the Apple TV is asleep, wake it and run the command again")
 }
 
 fn deploy(settings: &Settings, args: &ArgMatches) -> Result<()> {
@@ -573,32 +673,65 @@ fn deploy(settings: &Settings, args: &ArgMatches) -> Result<()> {
     let team = settings.signing_team()?;
     println!("[1/4] Preparing {name} for {device}");
     let libs = ensure_runtime(settings)?;
-    let spec = ProjectSpec { game, name: &name, bundle_id: &id, team: Some(&team), icon: settings.icon.as_deref() };
-    let project = write_project(&spec, &settings.project_dir(), RuntimeSource::Libraries(&libs))?;
+    let spec = ProjectSpec {
+        game,
+        name: &name,
+        bundle_id: &id,
+        team: Some(&team),
+        icon: settings.icon.as_deref(),
+    };
+    let project = write_project(
+        &spec,
+        &settings.project_dir(),
+        RuntimeSource::Libraries(&libs),
+    )?;
     println!("[2/4] Building with Xcode");
     let destination = format!("platform=tvOS,id={device}");
-    xcode(&[], &project, &name, &destination, &settings.derived_dir(), "tvOS Xcode build")?;
+    xcode(
+        &[],
+        &project,
+        &name,
+        &destination,
+        &settings.derived_dir(),
+        "tvOS Xcode build",
+    )?;
     let app = settings.app_path(&name);
-    ensure!(app.is_dir(), "Build finished but {} was not produced", app.display());
+    ensure!(
+        app.is_dir(),
+        "Build finished but {} was not produced",
+        app.display()
+    );
     println!("[3/4] Installing");
     install_app(&device, &app)?;
     println!("[4/4] Launching {id}");
     launch_app(&device, &id, true)
 }
 
-fn fingerprint(root: &Path, config: Option<&Path>, icon: Option<&Path>) -> Vec<(PathBuf, SystemTime, u64)> {
+fn fingerprint(
+    root: &Path,
+    config: Option<&Path>,
+    icon: Option<&Path>,
+) -> Vec<(PathBuf, SystemTime, u64)> {
     fn walk(dir: &Path, found: &mut Vec<(PathBuf, SystemTime, u64)>, depth: usize) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             let Ok(meta) = entry.metadata() else { continue };
             if meta.is_dir() {
-                let skip = entry.file_name().to_str().is_some_and(|n| n.starts_with('.') || matches!(n, "target" | "build" | "node_modules"));
+                let skip = entry.file_name().to_str().is_some_and(|n| {
+                    n.starts_with('.') || matches!(n, "target" | "build" | "node_modules")
+                });
                 if !skip && depth < 6 {
                     walk(&path, found, depth + 1);
                 }
             } else if path.extension().is_some_and(|ext| ext == "rune") {
-                found.push((path, meta.modified().unwrap_or(SystemTime::UNIX_EPOCH), meta.len()));
+                found.push((
+                    path,
+                    meta.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+                    meta.len(),
+                ));
             }
         }
     }
@@ -606,7 +739,11 @@ fn fingerprint(root: &Path, config: Option<&Path>, icon: Option<&Path>) -> Vec<(
     walk(root, &mut found, 0);
     for extra in config.into_iter().chain(icon) {
         if let Ok(meta) = std::fs::metadata(extra) {
-            found.push((extra.to_path_buf(), meta.modified().unwrap_or(SystemTime::UNIX_EPOCH), meta.len()));
+            found.push((
+                extra.to_path_buf(),
+                meta.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+                meta.len(),
+            ));
         }
     }
     found.sort();
@@ -615,21 +752,37 @@ fn fingerprint(root: &Path, config: Option<&Path>, icon: Option<&Path>) -> Vec<(
 
 fn watch(settings: &Settings, args: &ArgMatches) -> Result<()> {
     let game = settings.game()?.to_path_buf();
-    let root = game.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf();
-    let mut seen = fingerprint(&root, settings.config.path.as_deref(), settings.icon.as_deref());
+    let root = game
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .to_path_buf();
+    let mut seen = fingerprint(
+        &root,
+        settings.config.path.as_deref(),
+        settings.icon.as_deref(),
+    );
     println!("Watching {} (Ctrl-C to stop)", root.display());
     if let Err(error) = deploy(settings, args) {
         eprintln!("Deploy failed: {error:#}");
     }
     loop {
         std::thread::sleep(Duration::from_millis(700));
-        let now = fingerprint(&root, settings.config.path.as_deref(), settings.icon.as_deref());
+        let now = fingerprint(
+            &root,
+            settings.config.path.as_deref(),
+            settings.icon.as_deref(),
+        );
         if now == seen {
             continue;
         }
         // Let editors finish writing before building.
         std::thread::sleep(Duration::from_millis(400));
-        seen = fingerprint(&root, settings.config.path.as_deref(), settings.icon.as_deref());
+        seen = fingerprint(
+            &root,
+            settings.config.path.as_deref(),
+            settings.icon.as_deref(),
+        );
         println!("\nChange detected; redeploying...");
         match deploy(settings, args) {
             Ok(()) => println!("Deployed; watching for changes."),
@@ -643,8 +796,18 @@ fn package(settings: &Settings) -> Result<()> {
     let (name, id) = (settings.name()?, settings.bundle_id()?);
     let team = settings.signing_team()?;
     let libs = ensure_runtime(settings)?;
-    let spec = ProjectSpec { game, name: &name, bundle_id: &id, team: Some(&team), icon: settings.icon.as_deref() };
-    let project = write_project(&spec, &settings.project_dir(), RuntimeSource::Libraries(&libs))?;
+    let spec = ProjectSpec {
+        game,
+        name: &name,
+        bundle_id: &id,
+        team: Some(&team),
+        icon: settings.icon.as_deref(),
+    };
+    let project = write_project(
+        &spec,
+        &settings.project_dir(),
+        RuntimeSource::Libraries(&libs),
+    )?;
     let archive = settings.build_dir.join(format!("{name}.xcarchive"));
     let export = settings.build_dir.join("export");
     let options = settings.build_dir.join("ExportOptions.plist");
@@ -663,7 +826,13 @@ fn package(settings: &Settings) -> Result<()> {
             .arg(&project)
             .arg("-scheme")
             .arg(&name)
-            .args(["-configuration", "Release", "-destination", "generic/platform=tvOS", "-derivedDataPath"])
+            .args([
+                "-configuration",
+                "Release",
+                "-destination",
+                "generic/platform=tvOS",
+                "-derivedDataPath",
+            ])
             .arg(settings.derived_dir())
             .arg("-archivePath")
             .arg(&archive)
@@ -690,7 +859,11 @@ fn package(settings: &Settings) -> Result<()> {
             archive.display()
         )
     })?;
-    println!("Archive: {}\nExport:  {}", archive.display(), export.display());
+    println!(
+        "Archive: {}\nExport:  {}",
+        archive.display(),
+        export.display()
+    );
     println!("Upload the exported build with Xcode Organizer or Transporter. App Store submissions also need an App Store Connect record for {id}.");
     Ok(())
 }
@@ -700,7 +873,16 @@ fn logs(settings: &Settings, args: &ArgMatches) -> Result<()> {
     let id = settings.bundle_id()?;
     println!("Streaming {id} (Ctrl-C to stop)");
     run_process(
-        devicectl(&["device", "process", "launch", "--console", "--terminate-existing", "--device"]).arg(&device).arg(&id),
+        devicectl(&[
+            "device",
+            "process",
+            "launch",
+            "--console",
+            "--terminate-existing",
+            "--device",
+        ])
+        .arg(&device)
+        .arg(&id),
         "Apple TV console",
     )
 }
@@ -709,21 +891,40 @@ fn stats(settings: &Settings, args: &ArgMatches) -> Result<()> {
     let device = settings.device(args)?;
     let id = settings.bundle_id()?;
     let seconds = *args.get_one::<u64>("seconds").expect("defaulted");
-    let mut child = devicectl(&["device", "process", "launch", "--console", "--terminate-existing", "--device"])
-        .arg(&device)
-        .arg(&id)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("Could not start devicectl; install and select Xcode")?;
+    let mut child = devicectl(&[
+        "device",
+        "process",
+        "launch",
+        "--console",
+        "--terminate-existing",
+        "--device",
+    ])
+    .arg(&device)
+    .arg(&id)
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .context("Could not start devicectl; install and select Xcode")?;
     let (sender, receiver) = std::sync::mpsc::channel();
-    for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)]
-        .into_iter()
-        .flatten()
+    for stream in [
+        child
+            .stdout
+            .take()
+            .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+        child
+            .stderr
+            .take()
+            .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+    ]
+    .into_iter()
+    .flatten()
     {
         let sender = sender.clone();
         std::thread::spawn(move || {
-            for line in std::io::BufReader::new(stream).lines().map_while(Result::ok) {
+            for line in std::io::BufReader::new(stream)
+                .lines()
+                .map_while(Result::ok)
+            {
                 if sender.send(line).is_err() {
                     break;
                 }
@@ -785,11 +986,17 @@ fn reset_saves(settings: &Settings, args: &ArgMatches) -> Result<()> {
     let id = settings.bundle_id()?;
     let environment = serde_json::json!({ "RUNE_TV_RESET_SAVES": "1" }).to_string();
     run_process(
-        devicectl(&["device", "process", "launch", "--terminate-existing", "--environment-variables"])
-            .arg(environment)
-            .arg("--device")
-            .arg(&device)
-            .arg(&id),
+        devicectl(&[
+            "device",
+            "process",
+            "launch",
+            "--terminate-existing",
+            "--environment-variables",
+        ])
+        .arg(environment)
+        .arg("--device")
+        .arg(&device)
+        .arg(&id),
         "Saved progress reset",
     )?;
     println!("Saved progress deleted for {id}; the game restarted with a fresh save.");
@@ -804,23 +1011,60 @@ struct Check {
 
 fn doctor(args: &ArgMatches) -> Result<()> {
     let mut checks: Vec<Check> = Vec::new();
-    let mut add = |label: &str, ok: bool, detail: String| checks.push(Check { label: label.to_string(), ok, detail });
-    add("macOS", cfg!(target_os = "macos"), "tvOS builds need macOS and Xcode".into());
+    let mut add = |label: &str, ok: bool, detail: String| {
+        checks.push(Check {
+            label: label.to_string(),
+            ok,
+            detail,
+        })
+    };
+    add(
+        "macOS",
+        cfg!(target_os = "macos"),
+        "tvOS builds need macOS and Xcode".into(),
+    );
     let xcode = tools::first_line("xcodebuild", &["-version"]);
-    add("Xcode", xcode.is_some(), xcode.unwrap_or_else(|| "install Xcode and run `xcode-select -s` to select it".into()));
-    let devicectl_ok = Process::new("xcrun").args(["devicectl", "--version"]).output().is_ok_and(|o| o.status.success());
-    add("devicectl", devicectl_ok, "ships with Xcode 15 and later".into());
+    add(
+        "Xcode",
+        xcode.is_some(),
+        xcode.unwrap_or_else(|| "install Xcode and run `xcode-select -s` to select it".into()),
+    );
+    let devicectl_ok = Process::new("xcrun")
+        .args(["devicectl", "--version"])
+        .output()
+        .is_ok_and(|o| o.status.success());
+    add(
+        "devicectl",
+        devicectl_ok,
+        "ships with Xcode 15 and later".into(),
+    );
     let cargo = tools::first_line("cargo", &["--version"]);
-    add("Rust (cargo)", cargo.is_some(), cargo.unwrap_or_else(|| "install Rust from https://rustup.rs".into()));
+    add(
+        "Rust (cargo)",
+        cargo.is_some(),
+        cargo.unwrap_or_else(|| "install Rust from https://rustup.rs".into()),
+    );
     for (target, _) in RUNTIME_SLICES {
         let installed = tools::rust_target_installed(target);
-        add(&format!("Rust target {target}"), installed, if installed { "installed".into() } else { format!("rustup target add {target}") });
+        add(
+            &format!("Rust target {target}"),
+            installed,
+            if installed {
+                "installed".into()
+            } else {
+                format!("rustup target add {target}")
+            },
+        );
     }
     let teams = tools::signing_teams();
     let detail = if teams.is_empty() {
         "sign in to Xcode > Settings > Accounts to create a development certificate".to_string()
     } else {
-        teams.iter().map(|(identity, team)| format!("{team} ({identity})")).collect::<Vec<_>>().join("; ")
+        teams
+            .iter()
+            .map(|(identity, team)| format!("{team} ({identity})"))
+            .collect::<Vec<_>>()
+            .join("; ")
     };
     add("Signing identity", !teams.is_empty(), detail);
     match tools::list_devices() {
@@ -829,18 +1073,33 @@ fn doctor(args: &ArgMatches) -> Result<()> {
             let detail = if paired.is_empty() {
                 "pair an Apple TV in Xcode > Window > Devices and Simulators".to_string()
             } else {
-                paired.iter().map(|d| format!("{} ({})", d.name, d.model)).collect::<Vec<_>>().join("; ")
+                paired
+                    .iter()
+                    .map(|d| format!("{} ({})", d.name, d.model))
+                    .collect::<Vec<_>>()
+                    .join("; ")
             };
             add("Paired Apple TV", !paired.is_empty(), detail);
         }
         Err(error) => add("Paired Apple TV", false, format!("{error:#}")),
     }
     let source = Path::new(DEFAULT_RUNTIME_SOURCE);
-    add("Runtime source", source.join("Cargo.toml").is_file(), format!("{} (use --runtime-source outside a Vectrune checkout)", source.display()));
+    add(
+        "Runtime source",
+        source.join("Cargo.toml").is_file(),
+        format!(
+            "{} (use --runtime-source outside a Vectrune checkout)",
+            source.display()
+        ),
+    );
     match tvos_config::load(opt(args, "config").map(String::as_str), None) {
         Ok(config) => match &config.path {
             Some(path) => add("tvos.toml", true, path.display().to_string()),
-            None => add("tvos.toml", true, "none found; run `vectrune tvos init` to create one (optional)".into()),
+            None => add(
+                "tvos.toml",
+                true,
+                "none found; run `vectrune tvos init` to create one (optional)".into(),
+            ),
         },
         Err(error) => add("tvos.toml", false, format!("{error:#}")),
     }
@@ -851,7 +1110,9 @@ fn doctor(args: &ArgMatches) -> Result<()> {
         failed += usize::from(!check.ok && check.label != "tvos.toml");
     }
     ensure!(failed == 0, "{failed} setup issue(s) found");
-    println!("Ready: `vectrune tvos deploy GAME.rune` builds and launches a game on your Apple TV.");
+    println!(
+        "Ready: `vectrune tvos deploy GAME.rune` builds and launches a game on your Apple TV."
+    );
     Ok(())
 }
 
@@ -871,7 +1132,11 @@ fn init(args: &ArgMatches) -> Result<()> {
                 .filter(|p| p.extension().is_some_and(|e| e == "rune"))
                 .collect();
             found.sort();
-            ensure!(found.len() == 1, "Pass the game file: `vectrune tvos init GAME.rune` (found {} .rune files here)", found.len());
+            ensure!(
+                found.len() == 1,
+                "Pass the game file: `vectrune tvos init GAME.rune` (found {} .rune files here)",
+                found.len()
+            );
             found.remove(0)
         }
     };
@@ -896,7 +1161,10 @@ fn init(args: &ArgMatches) -> Result<()> {
         teams.sort();
         teams.dedup();
         if let Ok(devices) = tools::list_devices() {
-            let paired: Vec<_> = devices.into_iter().filter(|d| d.physical && d.paired).collect();
+            let paired: Vec<_> = devices
+                .into_iter()
+                .filter(|d| d.physical && d.paired)
+                .collect();
             if let [only] = paired.as_slice() {
                 device = Some(only.name.clone());
             }
@@ -937,7 +1205,10 @@ pub fn run(args: &ArgMatches) -> Result<()> {
         Some(("icon", args)) => {
             let output = Path::new(required(args, "output"));
             tvos_icon::write_assets(opt(args, "image").map(Path::new), output)?;
-            println!("Wrote {}; `vectrune tvos bundle --icon` does this automatically.", output.display());
+            println!(
+                "Wrote {}; `vectrune tvos bundle --icon` does this automatically.",
+                output.display()
+            );
             return Ok(());
         }
         _ => {}
@@ -959,17 +1230,30 @@ pub fn run(args: &ArgMatches) -> Result<()> {
             let game = settings.game()?;
             let (name, id) = (settings.name()?, settings.bundle_id()?);
             let team = settings.team()?;
-            let output = opt(args, "output").map(PathBuf::from).unwrap_or_else(|| settings.project_dir());
-            let spec = ProjectSpec { game, name: &name, bundle_id: &id, team, icon: settings.icon.as_deref() };
+            let output = opt(args, "output")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| settings.project_dir());
+            let spec = ProjectSpec {
+                game,
+                name: &name,
+                bundle_id: &id,
+                team,
+                icon: settings.icon.as_deref(),
+            };
             let runtime = match &settings.runtime_libs {
                 Some(libs) => RuntimeSource::Libraries(libs),
                 None => RuntimeSource::Build(&settings.runtime_source),
             };
             let project = write_project(&spec, &output, runtime)?;
             println!("Created {}", project.display());
-            println!("Next: vectrune tvos deploy {}   (or build it yourself with `vectrune tvos build`)", game.display());
+            println!(
+                "Next: vectrune tvos deploy {}   (or build it yourself with `vectrune tvos build`)",
+                game.display()
+            );
             if team.is_none() {
-                println!("Set a development team in Xcode or pass --team before building for a device.");
+                println!(
+                    "Set a development team in Xcode or pass --team before building for a device."
+                );
             }
             Ok(())
         }
@@ -995,7 +1279,14 @@ pub fn run(args: &ArgMatches) -> Result<()> {
                 "Derived data directory cannot be empty"
             );
             let destination = format!("platform=tvOS,id={device}");
-            xcode(&[], &project, scheme, &destination, derived, "tvOS Xcode build")?;
+            xcode(
+                &[],
+                &project,
+                scheme,
+                &destination,
+                derived,
+                "tvOS Xcode build",
+            )?;
             println!("Xcode build output: {}", derived.display());
             Ok(())
         }

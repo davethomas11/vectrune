@@ -38,27 +38,45 @@ fn guppie_music_controls_reach_native_synthesizer() {
     let context = JsContext::full(&runtime).unwrap();
     let (mut mixer, bridge) = Mixer::new(48_000);
     install_audio(
-        &context, &bridge, &assets,
+        &context,
+        &bridge,
+        &assets,
         include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
         include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js"),
-    ).unwrap();
-    context.with(|ctx| ctx.eval::<(), _>("__RuneGuppieAudio.playMusic('delayed', 2, 0)")).unwrap();
+    )
+    .unwrap();
+    context
+        .with(|ctx| ctx.eval::<(), _>("__RuneGuppieAudio.playMusic('delayed', 2, 0)"))
+        .unwrap();
     let started = advance(&context, &mut mixer, 0.4);
-    assert!(energy(&started[9_600..]) > 1.0, "start beat did not skip rests");
+    assert!(
+        energy(&started[9_600..]) > 1.0,
+        "start beat did not skip rests"
+    );
     context.with(|ctx| {
         ctx.eval::<(), _>("__RuneGuppieAudio.stopMusic(); __RuneGuppieAudio.playMusic('delayed'); __RuneGuppieAudio.setMusicTempo(240)")
             .map_err(|error| rquickjs::CaughtError::from_error(&ctx, error).to_string())
     }).unwrap();
     let faster = advance(&context, &mut mixer, 1.0);
-    assert!(energy(&faster[39_000..46_000]) > 0.1, "tempo change did not advance the next note");
-    context.with(|ctx| ctx.eval::<(), _>("__RuneGuppieAudio.playMusic('continuous')")).unwrap();
+    assert!(
+        energy(&faster[39_000..46_000]) > 0.1,
+        "tempo change did not advance the next note"
+    );
+    context
+        .with(|ctx| ctx.eval::<(), _>("__RuneGuppieAudio.playMusic('continuous')"))
+        .unwrap();
     advance(&context, &mut mixer, 0.2);
-    context.with(|ctx| {
-        ctx.eval::<(), _>("__RuneGuppieAudio.playMusic('silent', 0, 0.45)")
-            .map_err(|error| rquickjs::CaughtError::from_error(&ctx, error).to_string())
-    }).unwrap();
+    context
+        .with(|ctx| {
+            ctx.eval::<(), _>("__RuneGuppieAudio.playMusic('silent', 0, 0.45)")
+                .map_err(|error| rquickjs::CaughtError::from_error(&ctx, error).to_string())
+        })
+        .unwrap();
     let fade = advance(&context, &mut mixer, 0.6);
-    assert!(energy(&fade[2_400..9_600]) > 0.1, "crossfade cut off the outgoing track");
+    assert!(
+        energy(&fade[2_400..9_600]) > 0.1,
+        "crossfade cut off the outgoing track"
+    );
     assert!(energy(&fade[26_400..]) < 0.01, "crossfade did not finish");
 }
 
@@ -67,22 +85,29 @@ fn native_audio_timeouts_fire_once_and_can_be_cancelled() {
     let runtime = Runtime::new().unwrap();
     let context = JsContext::full(&runtime).unwrap();
     let (mut mixer, bridge) = Mixer::new(48_000);
-    bridge.install(&context, include_str!("../../../runtime/rune-web/dist/rune-native-audio.js")).unwrap();
+    bridge
+        .install(
+            &context,
+            include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
+        )
+        .unwrap();
     context.with(|ctx| ctx.eval::<(), _>(
         "globalThis.fired = 0; setTimeout(() => fired++, 20); const cancelled = setTimeout(() => fired += 100, 10); clearTimeout(cancelled);"
     )).unwrap();
     advance(&context, &mut mixer, 0.1);
     context.with(|ctx| {
         assert_eq!(ctx.eval::<i32, _>("fired").unwrap(), 1);
-        assert_eq!(ctx.eval::<i32, _>("__RuneNativeAudio.pending().timers").unwrap(), 0);
+        assert_eq!(
+            ctx.eval::<i32, _>("__RuneNativeAudio.pending().timers")
+                .unwrap(),
+            0
+        );
     });
 }
 
 #[test]
 fn native_guppie_audio_rejects_malformed_music_events() {
-    let host = super::guppie_audio_test::Host::new(
-        r#"{"sounds":{},"music":{}}"#, "", ""
-    ).unwrap();
+    let host = super::guppie_audio_test::Host::new(r#"{"sounds":{},"music":{}}"#, "", "").unwrap();
     for event in [
         "music.play\0theme\01",
         "music.play\0theme\01\0NaN",

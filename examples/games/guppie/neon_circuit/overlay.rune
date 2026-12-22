@@ -1,0 +1,54 @@
+@UI/neon_circuit_overlay
+layout = top
+bindings:
+    heading = optional(ui.heading)
+    detail = ui.detail
+    objective = ui.objective
+    notice = ui.notice
+    prompt = ui.prompt
+    meter0 = meter(ui.meters, 0)
+    meter1 = meter(ui.meters, 1)
+    meter2 = meter(ui.meters, 2)
+    panel_title = optional(ui.panel.title)
+    panel_body = paragraphs(ui.panel.body)
+    panel_footer = optional(ui.panel.footer)
+    choice0 = optional(ui.panel.choices[0])
+    choice1 = optional(ui.panel.choices[1])
+    choice2 = optional(ui.panel.choices[2])
+    choice3 = optional(ui.panel.choices[3])
+    choice4 = optional(ui.panel.choices[4])
+    selected0 = selected(ui.panel.selected, 0)
+    selected1 = selected(ui.panel.selected, 1)
+    selected2 = selected(ui.panel.selected, 2)
+    selected3 = selected(ui.panel.selected, 3)
+    selected4 = selected(ui.panel.selected, 4)
+styles:
+    heading = [350, 78, 2.0, 0.3, 0.9, 1, 1]
+    detail = [20, 20, 1.2, 0.3, 0.9, 1, 1]
+    objective = [20, 43, 1, 1, 0.85, 0.35, 1]
+    notice = [20, 80, 1, 1, 0.4, 0.7, 1]
+    prompt = [20, 510, 1, 0.8, 0.9, 1, 1]
+    meter0 = [555, 112, 0.85, 0.3, 0.9, 1, 1]
+    meter1 = [555, 138, 0.85, 1, 0.4, 0.7, 1]
+    meter2 = [555, 164, 0.85, 1, 0.4, 0.7, 1]
+    panel_title = [50, 135, 1.4, 0.3, 0.9, 1, 1]
+    panel_body = [50, 165, 0.85, 0.9, 0.9, 1, 1]
+    panel_footer = [50, 410, 0.9, 0.8, 0.9, 1, 1]
+    choice0 = [80, 210, 1.1, 1, 0.9, 0.5, 1]
+    choice1 = [80, 245, 1.1, 1, 0.9, 0.5, 1]
+    choice2 = [80, 280, 1.1, 1, 0.9, 0.5, 1]
+    choice3 = [80, 315, 1.1, 1, 0.9, 0.5, 1]
+    choice4 = [80, 350, 1.1, 1, 0.9, 0.5, 1]
+    selected0 = [55, 210, 1.1, 1, 0.3, 0.7, 1]
+    selected1 = [55, 245, 1.1, 1, 0.3, 0.7, 1]
+    selected2 = [55, 280, 1.1, 1, 0.3, 0.7, 1]
+    selected3 = [55, 315, 1.1, 1, 0.3, 0.7, 1]
+    selected4 = [55, 350, 1.1, 1, 0.3, 0.7, 1]
+panels:
+    detail = [8, 8, 944, 57, 0.02, 0.02, 0.08, 0.85]
+    notice = [8, 70, 944, 30, 0.02, 0.02, 0.08, 0.85]
+    prompt = [8, 500, 944, 30, 0.02, 0.02, 0.08, 0.85]
+    meter0 = [545, 106, 405, 23, 0.02, 0.02, 0.08, 0.85]
+    meter1 = [545, 132, 405, 23, 0.02, 0.02, 0.08, 0.85]
+    meter2 = [545, 158, 405, 23, 0.02, 0.02, 0.08, 0.85]
+    panel_title = [30, 115, 420, 325, 0.02, 0.02, 0.08, 0.88]

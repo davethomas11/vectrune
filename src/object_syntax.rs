@@ -605,9 +605,8 @@ impl Expr {
             }
             Expr::Overlay(source, extra) => {
                 let value = match source.as_ref() {
-                    Expr::Name(name) => ev(source).or_else(|missing| {
-                        resolve(&format!("{name}_batch")).ok_or(missing)
-                    })?,
+                    Expr::Name(name) => ev(source)
+                        .or_else(|missing| resolve(&format!("{name}_batch")).ok_or(missing))?,
                     _ => ev(source)?,
                 };
                 overlay(value, ev(extra)?)?
@@ -672,25 +671,34 @@ impl CompiledExpression {
                 Expr::Literal(_) => true,
                 Expr::Object(items) => items.iter().all(|(_, value)| literal_tree(value)),
                 Expr::Array(items) => items.iter().all(literal_tree),
-                Expr::Unary(op, operand) if op == "-" => matches!(operand.as_ref(), Expr::Literal(Value::Number(_))),
+                Expr::Unary(op, operand) if op == "-" => {
+                    matches!(operand.as_ref(), Expr::Literal(Value::Number(_)))
+                }
                 _ => false,
             }
         }
         let Expr::Object(fields) = &self.0 else {
             return Err("Tiny Rune expects an object response".into());
         };
-        fields.iter().map(|(key, expression)| {
-            if literal_tree(expression) {
-                let value = normalize(expression.eval(&|_| None, &HashMap::new())?);
-                return Ok(json!({"key": key, "literal": value.to_string()}));
-            }
-            if let Expr::Member(parent, field) = expression {
-                if let (Expr::Name(root), Expr::Literal(Value::String(field))) = (parent.as_ref(), field.as_ref()) {
-                    return Ok(json!({"key": key, "root": root, "field": field}));
+        fields
+            .iter()
+            .map(|(key, expression)| {
+                if literal_tree(expression) {
+                    let value = normalize(expression.eval(&|_| None, &HashMap::new())?);
+                    return Ok(json!({"key": key, "literal": value.to_string()}));
                 }
-            }
-            Err(format!("Tiny Rune response field {key} must be literal or a verified field access"))
-        }).collect()
+                if let Expr::Member(parent, field) = expression {
+                    if let (Expr::Name(root), Expr::Literal(Value::String(field))) =
+                        (parent.as_ref(), field.as_ref())
+                    {
+                        return Ok(json!({"key": key, "root": root, "field": field}));
+                    }
+                }
+                Err(format!(
+                    "Tiny Rune response field {key} must be literal or a verified field access"
+                ))
+            })
+            .collect()
     }
 
     pub(crate) fn is_arithmetic(&self) -> bool {

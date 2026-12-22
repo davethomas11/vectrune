@@ -9,9 +9,9 @@
 #[cfg(test)]
 mod memory_hooks_integration_tests {
     use rune_runtime::memory::{
-        HookRegistry, HookConfig, MemorySignal, MemoryObserver, WebSocketObserver,
-        WebhookObserver, SSEObserver, LocalObserver, ReactivityProvider,
-        parse_hooks_from_document, register_hooks, HookContextManager,
+        parse_hooks_from_document, register_hooks, HookConfig, HookContextManager, HookRegistry,
+        LocalObserver, MemoryObserver, MemorySignal, ReactivityProvider, SSEObserver,
+        WebSocketObserver, WebhookObserver,
     };
     use rune_runtime::rune_ast::{RuneDocument, Section, Value};
     use std::collections::HashMap;
@@ -22,7 +22,10 @@ mod memory_hooks_integration_tests {
     fn create_hook_section(id: &str, target: &str, observer_type: &str) -> Section {
         let mut kv = HashMap::new();
         kv.insert("target".to_string(), Value::String(target.to_string()));
-        kv.insert("observer".to_string(), Value::String(observer_type.to_string()));
+        kv.insert(
+            "observer".to_string(),
+            Value::String(observer_type.to_string()),
+        );
 
         if observer_type == "websocket" {
             kv.insert("channel".to_string(), Value::String("test".to_string()));
@@ -56,7 +59,9 @@ mod memory_hooks_integration_tests {
         let registry = HookRegistry::new();
         let observer = Arc::new(WebSocketObserver::new("/ws".to_string(), None));
 
-        registry.register_observer("ws1".to_string(), observer).await;
+        registry
+            .register_observer("ws1".to_string(), observer)
+            .await;
 
         // Verify it's registered by checking hook dispatch
         let config = HookConfig {
@@ -75,7 +80,9 @@ mod memory_hooks_integration_tests {
     async fn test_registry_emits_signal() {
         let registry = HookRegistry::new();
         let observer = Arc::new(WebSocketObserver::new("/ws".to_string(), None));
-        registry.register_observer("ws1".to_string(), observer).await;
+        registry
+            .register_observer("ws1".to_string(), observer)
+            .await;
 
         let config = HookConfig {
             id: "hook1".to_string(),
@@ -106,7 +113,9 @@ mod memory_hooks_integration_tests {
             "POST".to_string(),
         ));
 
-        registry.register_observer("ws1".to_string(), ws_observer).await;
+        registry
+            .register_observer("ws1".to_string(), ws_observer)
+            .await;
         registry
             .register_observer("webhook1".to_string(), webhook_observer)
             .await;
@@ -279,10 +288,19 @@ mod memory_hooks_integration_tests {
             ReactivityProvider::from_str("websocket"),
             ReactivityProvider::WebSocket
         );
-        assert_eq!(ReactivityProvider::from_str("poll"), ReactivityProvider::Poll);
+        assert_eq!(
+            ReactivityProvider::from_str("poll"),
+            ReactivityProvider::Poll
+        );
         assert_eq!(ReactivityProvider::from_str("sse"), ReactivityProvider::SSE);
-        assert_eq!(ReactivityProvider::from_str("none"), ReactivityProvider::None);
-        assert_eq!(ReactivityProvider::from_str("invalid"), ReactivityProvider::None);
+        assert_eq!(
+            ReactivityProvider::from_str("none"),
+            ReactivityProvider::None
+        );
+        assert_eq!(
+            ReactivityProvider::from_str("invalid"),
+            ReactivityProvider::None
+        );
     }
 
     // ==================== Signal Tests ====================
@@ -406,6 +424,3 @@ mod cli_commands_tests {
         assert!(result.is_err());
     }
 }
-
-
-

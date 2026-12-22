@@ -2043,7 +2043,8 @@ action build_local_models():
 
 #[test]
 fn local_model_array_can_capture_scene_objects_by_reference() {
-    let source = format!(r#"{SOURCE}
+    let source = format!(
+        r#"{SOURCE}
 action collect():
     local selected = []
     for item in objects:
@@ -2075,7 +2076,8 @@ action overflow_selection():
         selected.push(item)
         selected.push(item)
     count = 99
-"#);
+"#
+    );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     preview.invoke("add", &[]).unwrap();
@@ -2100,7 +2102,8 @@ action overflow_selection():
     preview.invoke("rebind_source", &[]).unwrap();
     assert_eq!(preview.state()["objects"].as_array().unwrap().len(), 0);
     assert_eq!(preview.state()["count"], 3);
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_add(); game.a_collect();
@@ -2120,15 +2123,24 @@ fn main() {{
     assert!(game.f_objects.is_empty()); assert_eq!(game.f_count, 3.0);
     assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-filter-model-array-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -2137,7 +2149,8 @@ fn added_nested_record_captures_scene_model_array() {
         "    count = 0\n    index = 1",
         "    a_values = [1,2]\n    camera = {\"x\":1,\"y\":2}\n    count = 0\n    index = 1",
     );
-    let source = format!(r#"{source}
+    let source = format!(
+        r#"{source}
 action make_backdrop():
     local selected = []
     for item in objects:
@@ -2185,7 +2198,8 @@ action use_missing():
     camera.backdrop.things.push(objects[1])
     if camera.backdrop.things.length == null:
         count = 17
-"#);
+"#
+    );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     preview.invoke("add", &[]).unwrap();
@@ -2197,7 +2211,13 @@ action use_missing():
     assert_eq!(preview.state()["count"], 1);
     assert_eq!(preview.state()["objects"][0]["y"], 9);
     preview.invoke("extend_backdrop", &[]).unwrap();
-    assert_eq!(preview.state()["camera"]["backdrop"]["things"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        preview.state()["camera"]["backdrop"]["things"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
     preview.invoke("rebind_models", &[]).unwrap();
     assert_eq!(preview.state()["count"], 5);
     preview.invoke("reset_camera", &[]).unwrap();
@@ -2226,10 +2246,23 @@ action use_missing():
     for _ in 0..1023 {
         full.invoke("extend_backdrop", &[]).unwrap();
     }
-    assert_eq!(full.state()["camera"]["backdrop"]["things"].as_array().unwrap().len(), 1024);
+    assert_eq!(
+        full.state()["camera"]["backdrop"]["things"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1024
+    );
     assert!(full.invoke("extend_backdrop", &[]).is_err());
-    assert_eq!(full.state()["camera"]["backdrop"]["things"].as_array().unwrap().len(), 1024);
-    let native = format!(r#"{}
+    assert_eq!(
+        full.state()["camera"]["backdrop"]["things"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1024
+    );
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_add(); game.a_make_backdrop();
@@ -2262,15 +2295,24 @@ fn main() {{
     full.a_extend_backdrop(); assert!(full.f_collection_error.is_some());
     assert_eq!(full.f_camera.f_backdrop.as_ref().unwrap().f_things.borrow().len(), 1024);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-added-model-record-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -2290,14 +2332,17 @@ fn added_nested_model_array_rejects_unsafe_operations() {
         "for item in camera.backdrop.things:\n        camera.backdrop = {\"x\":2,\"things\":[]}",
         "for item in camera.backdrop.things:\n        camera.backdrop.things.push(item)",
     ] {
-        let doc = parse_rune(&format!(r#"{source}
+        let doc = parse_rune(&format!(
+            r#"{source}
 action create():
     local selected = []
     selected.push(objects[0])
     camera.backdrop = {{"x":camera.x,"things":selected}}
 action invalid():
     {action}
-"#)).unwrap();
+"#
+        ))
+        .unwrap();
         assert!(native_logic::compile(&doc, "demo").is_err(), "{action}");
     }
 }
@@ -2424,6 +2469,19 @@ action direct_length():
     count = len(challenge.pieces)
 action direct_missing_index():
     count = challenge.pieces[0].x
+action direct_optional_fields():
+    if challenge.pieces[0].visible == null && challenge.pieces[0].z == null:
+        count = 30
+    challenge.pieces[0].visible = false
+    challenge.pieces[0].z = 1.5
+    if challenge.pieces[0].visible == false && challenge.pieces[0].z == 1.5:
+        count += 1
+action direct_optional_setup():
+    local parts = []
+    parts.push({{"x":1,"y":2,"model":"red"}})
+    challenge = {{"pieces":parts,"age":0}}
+    call direct_optional_fields
+    objects.push(parts[0])
 "#
     );
     let doc = parse_rune(&source).unwrap();
@@ -2447,6 +2505,9 @@ action direct_missing_index():
     assert_eq!(direct.state()["count"], 21);
     direct.invoke("direct_length", &[]).unwrap();
     assert_eq!(direct.state()["count"], 3);
+    let (mut optional, _) = Interpreter::new(&doc, "demo").unwrap();
+    optional.invoke("direct_optional_setup", &[]).unwrap();
+    assert_eq!(optional.state()["count"], 31);
     let (mut absent, _) = Interpreter::new(&doc, "demo").unwrap();
     absent.invoke("direct_add_missing", &[]).unwrap();
     assert_eq!(absent.state()["count"], 22);
@@ -2550,6 +2611,10 @@ fn main() {{
     direct.a_direct_length();
     assert_eq!(direct.f_count, 3.0);
     assert!(direct.f_collection_error.is_none());
+    let mut optional = State::default();
+    optional.a_direct_optional_setup();
+    assert_eq!(optional.f_count, 31.0);
+    assert!(optional.f_collection_error.is_none(), "{{:?}}", optional.f_collection_error);
     let mut absent = State::default();
     absent.a_direct_add_missing();
     assert_eq!(absent.f_count, 22.0);
@@ -2866,6 +2931,67 @@ fn main() {{
 }
 
 #[test]
+fn conditional_model_collections_capture_shared_objects_without_moving_state() {
+    let source = r##"
+@Palette/colors
+colors = {"r":"#ff0000"}
+@Model/red
+palette = colors
+blocks:
+    {"from":[0,0,0],"size":[1,1,1],"color":"r"}
+@Scene/demo
+logic = demo
+camera = player
+things = ["objects","other"]
+@Logic/demo
+state:
+    player = {"x":0,"y":0,"height":0.5,"angle":0}
+    objects = []
+    other = []
+    which = true
+    count = 0
+action initialize():
+    local item = {"x":2,"y":0,"model":"red"}
+    objects.push(item)
+    other.push(item)
+action select():
+    local incoming = which ? objects : other
+    count = incoming[0].x
+action toggle():
+    which = false
+    objects[0].x = 7
+"##;
+    let doc = parse_rune(source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    preview.invoke("initialize", &[]).unwrap();
+    preview.invoke("select", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 2);
+    preview.invoke("toggle", &[]).unwrap();
+    preview.invoke("select", &[]).unwrap();
+    assert_eq!(preview.state()["count"], 7);
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("Cargo.toml"), "[package]\nname = \"guppie-conditional-model-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
+    fs::write(dir.path().join("src/main.rs"), format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_initialize();
+    game.a_select();
+    assert_eq!(game.f_count, 2.0);
+    game.a_toggle();
+    game.a_select();
+    assert_eq!(game.f_count, 7.0);
+    assert!(std::rc::Rc::ptr_eq(&game.f_objects[0], &game.f_other[0]));
+    assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
+}}
+"#, logic.source)).unwrap();
+    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path()).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
 fn implicit_model_arrays_share_objects_and_rebind() {
     let source = format!(
         r#"{SOURCE}
@@ -2903,6 +3029,19 @@ action rebind_pending():
     local item = {{"x":9,"y":0,"model":"green","lane":8}}
     pending.push(item)
     objects.push(item)
+action replace_from_pending():
+    objects = pending
+action prepare_optional_pending():
+    pending = []
+    local item = {{"x":1,"y":0,"model":"red","lane":1}}
+    pending.push(item)
+action update_optional_pending():
+    if pending[0].visible == null && pending[0].dissolve == null:
+        count = 10
+    pending[0].visible = false
+    pending[0].dissolve = 0.5
+    if pending[0].visible == false && pending[0].dissolve == 0.5:
+        count += 1
 "#
     );
     let doc = parse_rune(&source).unwrap();
@@ -2923,6 +3062,13 @@ action rebind_pending():
     preview.invoke("rebind_pending", &[]).unwrap();
     assert_eq!(preview.state()["pending"].as_array().unwrap().len(), 1);
     assert_eq!(preview.state()["objects"][0]["lane"], 6);
+    let (mut copied, _) = Interpreter::new(&doc, "demo").unwrap();
+    copied.invoke("prepare_optional_pending", &[]).unwrap();
+    copied.invoke("update_optional_pending", &[]).unwrap();
+    assert_eq!(copied.state()["count"], 11);
+    copied.invoke("replace_from_pending", &[]).unwrap();
+    assert_eq!(copied.state()["objects"].as_array().unwrap().len(), 1);
+    assert_eq!(copied.state()["objects"][0]["dissolve"], 0.5);
     let section = doc
         .sections
         .iter()
@@ -2948,6 +3094,15 @@ action rebind_pending():
 fn main() {{
     use host::Snapshot;
     let mut game = State::default();
+    let mut copied = State::default();
+    copied.a_prepare_optional_pending();
+    copied.a_update_optional_pending();
+    assert_eq!(copied.f_count, 11.0);
+    copied.a_replace_from_pending();
+    assert_eq!(copied.f_objects.len(), 1);
+    assert!(std::rc::Rc::ptr_eq(&copied.f_objects[0], &copied.f_pending.as_ref().unwrap()[0]));
+    assert_eq!(copied.f_objects[0].borrow().f_dissolve, 0.5);
+    assert!(copied.f_collection_error.is_none(), "{{:?}}", copied.f_collection_error);
     assert!(game.f_pending.is_none());
     let mut invalid = State::default();
     invalid.a_invalid_pending_index();
@@ -3046,9 +3201,16 @@ fn main() {{
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-implicit-optional-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), source).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -3099,7 +3261,10 @@ action b_bad():
 "#
         );
         let doc = parse_rune(&source).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "demo").is_err(), "{statement}");
+        assert!(
+            native_logic::compile_metadata(&doc, "demo").is_err(),
+            "{statement}"
+        );
     }
 }
 
@@ -3381,7 +3546,8 @@ action replace_with_pitch():
     assert_eq!(preview.state()["positive"], false);
     preview.invoke("replace_with_pitch", &[]).unwrap();
     assert_eq!(preview.state()["actor"]["pitch"], 45);
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_inspect(); assert!(game.f_absent); assert!(!game.f_positive);
@@ -3393,15 +3559,24 @@ fn main() {{
     game.a_replace(); game.a_inspect(); assert!(game.f_absent); assert!(!game.f_positive);
     game.a_replace_with_pitch(); assert_eq!(game.f_actor.f_pitch, Some(45.0));
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-model-direct-fields-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -3415,15 +3590,20 @@ fn model_record_direct_renderer_fields_reject_unsafe_assignments() {
         "actor.pitch = 30\n    actor = {\"x\":1,\"y\":2,\"model\":\"red\",\"pitch\":null}",
         "actor.pitch = 30\n    actor = {\"x\":1,\"y\":2,\"model\":\"red\",\"pitch\":\"bad\"}",
     ] {
-        let source = format!(r#"
+        let source = format!(
+            r#"
 @Logic/game
 state:
     actor = {{"x":1,"y":2,"model":"red"}}
 action bad():
     {action}
-"#);
+"#
+        );
         let doc = parse_rune(&source).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{action}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{action}"
+        );
     }
 }
 
@@ -3473,7 +3653,8 @@ action fail():
     assert_eq!(preview.state()["hud"]["slots"], serde_json::json!([]));
     preview.invoke("hide", &[]).unwrap();
     assert!(preview.state()["hud"].get("slots").is_none());
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_inspect(); assert!(game.f_absent);
@@ -3490,15 +3671,24 @@ fn main() {{
     assert!(game.f_hud.f_slots.is_none());
     game.a_replace(); assert!(game.f_hud.f_slots.is_some());
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-added-empty-array-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -3513,7 +3703,8 @@ fn added_empty_array_rejects_nonempty_null_and_aliases() {
         r#"hud.slots = [{"value":1}]"#,
         "for item in hud.slots:\n        count += 1",
     ] {
-        let source = format!(r#"
+        let source = format!(
+            r#"
 @Logic/game
 state:
     hud = {{"title":"ready"}}
@@ -3522,15 +3713,20 @@ action show():
     hud = {{"title":"open","slots":[]}}
 action bad():
     {action}
-"#);
+"#
+        );
         let doc = parse_rune(&source).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{action}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{action}"
+        );
     }
 }
 
 #[test]
 fn added_record_with_implicit_array_preserves_identity_and_absence() {
-    let source = format!(r#"{prefix}
+    let source = format!(
+        r#"{prefix}
 action build():
     entries = [{{"label":"one","args":[1]}}]
 action build_empty():
@@ -3554,9 +3750,13 @@ action clear_hud():
     hud = {{"title":"empty"}}
 action fail():
     hud = {{"grid":{{"title":"new","items":entries,"columns":2}},"title":["bad"][9]}}
-"#, prefix = SOURCE.replacen(
-        "    count = 0\n", "    hud = {\"title\":\"empty\"}\n    absent = false\n    count = 0\n", 1,
-    ));
+"#,
+        prefix = SOURCE.replacen(
+            "    count = 0\n",
+            "    hud = {\"title\":\"empty\"}\n    absent = false\n    count = 0\n",
+            1,
+        )
+    );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     preview.invoke("inspect", &[]).unwrap();
@@ -3589,7 +3789,8 @@ action fail():
     full.invoke("inspect", &[]).unwrap();
     assert_eq!(full.state()["count"], 1024);
     assert!(full.invoke("append", &[]).is_err());
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_inspect(); assert!(game.f_absent);
@@ -3614,15 +3815,24 @@ fn main() {{
     full.a_fill(); full.a_inspect(); assert_eq!(full.f_count, 1024.0);
     full.a_append(); assert!(full.f_collection_error.is_some());
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-added-record-array-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -3655,7 +3865,8 @@ action bad():
 
 #[test]
 fn added_record_field_retains_implicit_record_and_array_identity() {
-    let source = format!(r#"{prefix}
+    let source = format!(
+        r#"{prefix}
 action build():
     entries = [{{"label":"one","args":["alpha"]}}]
     panel = {{"title":"first","items":entries,"active":true}}
@@ -3678,11 +3889,18 @@ action bad_capture():
     hud = {{"panel":panel,"title":["bad"][9]}}
 action clear_hud():
     hud = {{"title":"empty"}}
-"#, prefix = SOURCE.replacen(
-        "    count = 0\n", "    hud = {\"title\":\"empty\"}\n    absent = false\n    count = 0\n", 1,
-    ));
+"#,
+        prefix = SOURCE.replacen(
+            "    count = 0\n",
+            "    hud = {\"title\":\"empty\"}\n    absent = false\n    count = 0\n",
+            1,
+        )
+    );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    assert!(logic.captured_record_fields.contains("hud.panel"));
+    let ui = parse_rune("@UI/hud\nlayout = top\nbindings:\n    title = optional(hud.panel.title)\nstyles:\n    title = [0,0,1,1,1,1,1]\n").unwrap();
+    assert!(native_ui::compile(&ui.sections[0], &logic).is_err());
     preview.invoke("capture", &[]).unwrap();
     assert!(preview.state()["hud"].get("panel").is_none());
     preview.invoke("inspect", &[]).unwrap();
@@ -3692,7 +3910,13 @@ action clear_hud():
     preview.invoke("mutate", &[]).unwrap();
     assert_eq!(preview.state()["hud"]["panel"]["title"], "updated");
     assert_eq!(preview.state()["hud"]["panel"]["active"], false);
-    assert_eq!(preview.state()["hud"]["panel"]["items"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        preview.state()["hud"]["panel"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
     preview.invoke("inspect", &[]).unwrap();
     assert_eq!(preview.state()["absent"], false);
     assert_eq!(preview.state()["count"], 10);
@@ -3700,7 +3924,13 @@ action clear_hud():
     preview.invoke("read", &[]).unwrap();
     assert_eq!(preview.state()["count"], 1);
     assert_eq!(preview.state()["hud"]["panel"]["title"], "updated");
-    assert_eq!(preview.state()["hud"]["panel"]["items"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        preview.state()["hud"]["panel"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
     let (mut cleared, _) = Interpreter::new(&doc, "demo").unwrap();
     cleared.invoke("build", &[]).unwrap();
     cleared.invoke("capture", &[]).unwrap();
@@ -3708,7 +3938,8 @@ action clear_hud():
     assert!(cleared.state()["hud"].get("panel").is_none());
     assert!(preview.invoke("bad_capture", &[]).is_err());
     assert_eq!(preview.state()["hud"]["panel"]["title"], "updated");
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_capture(); assert!(game.f_hud.f_panel.is_none());
@@ -3729,15 +3960,24 @@ fn main() {{
     game.a_clear_hud(); assert!(game.f_hud.f_panel.is_none());
     assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-captured-record-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -3750,7 +3990,8 @@ fn captured_implicit_record_rejects_unsupported_sources_and_aliases() {
         r#"count = hud.panel.items.length"#,
         "local panel = {\"title\":\"shadow\"}\n    hud = {\"title\":\"x\",\"panel\":panel}",
     ] {
-        let source = format!(r#"{prefix}
+        let source = format!(
+            r#"{prefix}
 action build():
     entries = [{{"label":"one"}}]
     panel = {{"title":"first","items":entries}}
@@ -3758,9 +3999,13 @@ action capture():
     hud = {{"title":"captured","panel":panel}}
 action invalid():
     {statement}
-"#, prefix = SOURCE.replacen(
-            "    count = 0\n", "    hud = {\"title\":\"empty\"}\n    count = 0\n", 1,
-        ));
+"#,
+            prefix = SOURCE.replacen(
+                "    count = 0\n",
+                "    hud = {\"title\":\"empty\"}\n    count = 0\n",
+                1,
+            )
+        );
         let doc = parse_rune(&source).unwrap();
         assert!(native_logic::compile(&doc, "demo").is_err(), "{statement}");
     }
@@ -3789,7 +4034,9 @@ action bad():
     hud = {{"title":"bad","rows":[{{"value":1,"icon":["bad"][9]}}]}}
 "#,
         SOURCE = SOURCE.replacen(
-            "    count = 0\n", "    hud = {\"title\":\"empty\",\"rows\":[]}\n    count = 0\n", 1,
+            "    count = 0\n",
+            "    hud = {\"title\":\"empty\",\"rows\":[]}\n    count = 0\n",
+            1,
         )
     );
     let doc = parse_rune(&source).unwrap();
@@ -3832,9 +4079,16 @@ fn main() {{
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-shared-nested-array-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -3857,10 +4111,17 @@ action bad():
 action inspect_entries():
     count = entries.length
 "#,
-            SOURCE = SOURCE.replacen("    count = 0\n", "    hud = {\"rows\":[]}\n    count = 0\n", 1)
+            SOURCE = SOURCE.replacen(
+                "    count = 0\n",
+                "    hud = {\"rows\":[]}\n    count = 0\n",
+                1
+            )
         );
         let doc = parse_rune(&source).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "demo").is_err(), "{action}");
+        assert!(
+            native_logic::compile_metadata(&doc, "demo").is_err(),
+            "{action}"
+        );
     }
 }
 
@@ -3877,7 +4138,11 @@ action inspect_entries():
 action inspect():
     count = hud.rows.length
 "#,
-        SOURCE = SOURCE.replacen("    count = 0\n", "    hud = {\"rows\":[]}\n    count = 0\n", 1)
+        SOURCE = SOURCE.replacen(
+            "    count = 0\n",
+            "    hud = {\"rows\":[]}\n    count = 0\n",
+            1
+        )
     );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "demo").unwrap();
@@ -3887,7 +4152,8 @@ action inspect():
     preview.invoke("capture", &[]).unwrap();
     preview.invoke("inspect", &[]).unwrap();
     assert_eq!(preview.state()["count"], 1);
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut invalid = State::default();
     invalid.a_capture();
@@ -3897,15 +4163,24 @@ fn main() {{
     assert_eq!(game.f_count, 1.0);
     assert!(game.f_collection_error.is_none());
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-direct-nested-array-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -3921,11 +4196,18 @@ action switch():
 action inspect():
     count = first.length + second.length
 "#,
-        SOURCE = SOURCE.replacen("    count = 0\n", "    hud = {\"rows\":[]}\n    count = 0\n", 1)
+        SOURCE = SOURCE.replacen(
+            "    count = 0\n",
+            "    hud = {\"rows\":[]}\n    count = 0\n",
+            1
+        )
     );
     let doc = parse_rune(&source).unwrap();
     let error = native_logic::compile_metadata(&doc, "demo").err().unwrap();
-    assert!(format!("{error:#}").contains("requires one implicit array source"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("requires one implicit array source"),
+        "{error:#}"
+    );
 }
 
 #[test]
@@ -4167,10 +4449,19 @@ action two_saved():
     preview.invoke("build_saved", &[]).unwrap();
     preview.invoke("inspect_saved", &[]).unwrap();
     assert_eq!(preview.state()["count"], 3);
-    assert_eq!(preview.state()["saved"][0]["args"], serde_json::json!(["alpha"]));
-    assert_eq!(preview.state()["saved"][1]["args"], serde_json::json!(["beta", "gamma"]));
+    assert_eq!(
+        preview.state()["saved"][0]["args"],
+        serde_json::json!(["alpha"])
+    );
+    assert_eq!(
+        preview.state()["saved"][1]["args"],
+        serde_json::json!(["beta", "gamma"])
+    );
     preview.invoke("update_saved", &[]).unwrap();
-    assert_eq!(preview.state()["saved"][3]["args"], serde_json::json!(["delta"]));
+    assert_eq!(
+        preview.state()["saved"][3]["args"],
+        serde_json::json!(["delta"])
+    );
     preview.invoke("replace_saved", &[]).unwrap();
     assert_eq!(preview.state()["saved"][0]["args"], serde_json::json!([]));
     preview.invoke("two_saved", &[]).unwrap();
@@ -4228,7 +4519,10 @@ action build_saved():
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     preview.invoke("build_saved", &[]).unwrap();
     assert_eq!(preview.state()["count"], 2);
-    assert_eq!(logic.generic_collections["saved"]["args"], native_logic::Type::StringList);
+    assert_eq!(
+        logic.generic_collections["saved"]["args"],
+        native_logic::Type::StringList
+    );
 }
 
 #[test]
@@ -4282,7 +4576,10 @@ action bad_cards():
     );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
-    assert_eq!(logic.generic_collections["cards"]["args"], native_logic::Type::NumberList);
+    assert_eq!(
+        logic.generic_collections["cards"]["args"],
+        native_logic::Type::NumberList
+    );
     preview.invoke("build_catalog", &[]).unwrap();
     preview.invoke("build_cards", &[]).unwrap();
     preview.invoke("check_cards", &[]).unwrap();
@@ -4415,9 +4712,7 @@ action read_saved():
         if accepted {
             assert!(result.is_ok(), "{:?}", result.err());
         } else {
-            assert!(
-                format!("{:#}", result.err().unwrap()).contains("capacity 1024")
-            );
+            assert!(format!("{:#}", result.err().unwrap()).contains("capacity 1024"));
         }
     }
 }
@@ -4615,6 +4910,37 @@ action assign_custom():
     marker.lane = 9
     objects.push(marker)
     count = objects[0].lane
+action check_custom_truth():
+    objects = [
+        {{"x":0,"y":0,"model":"red","lane":2}},
+        {{"x":0,"y":0,"model":"red"}},
+        {{"x":0,"y":0,"model":"red","lane":0}}
+    ]
+    count = 0
+    for item in objects:
+        if item.lane:
+            count += 1
+        if !item.lane:
+            count += 10
+    if objects[0].lane:
+        count += 100
+    if !objects[1].lane:
+        count += 1000
+    if objects[0].lane && objects[1].active_flag != true:
+        count += 10000
+    if objects[1].active_flag == true:
+        count += 100000
+    if objects[0].lane == 2 && (!objects[1].lane || objects[2].lane):
+        count += 1000000
+    if objects[1].active_flag == false:
+        count += 10000000
+    if objects[1].active_flag == true && objects[99].active_flag:
+        count += 100000000
+    if objects[1].active_flag != true || objects[99].active_flag:
+        count += 1000000000
+action bad_custom_condition():
+    if objects[0].active_flag == true:
+        count += 1
 "#
     );
     let doc = parse_rune(&source).unwrap();
@@ -4625,6 +4951,9 @@ action assign_custom():
     assert_eq!(preview.state()["objects"][0]["lane"], 7);
     assert_eq!(preview.state()["mirrors"][1]["label"], "later");
     assert_eq!(preview.state()["objects"][0]["active_flag"], false);
+    let (mut truth_preview, _) = Interpreter::new(&doc, "demo").unwrap();
+    truth_preview.invoke("check_custom_truth", &[]).unwrap();
+    assert_eq!(truth_preview.state()["count"], 1001011121);
     let section = doc
         .sections
         .iter()
@@ -4674,6 +5003,13 @@ fn main() {{
     assigned.a_assign_custom();
     assert!(assigned.f_collection_error.is_none());
     assert_eq!(assigned.f_count, 9.0);
+    let mut truth = State::default();
+    truth.a_check_custom_truth();
+    assert!(truth.f_collection_error.is_none(), "{{:?}}", truth.f_collection_error);
+    assert_eq!(truth.f_count, 1001011121.0);
+    truth.f_objects[0].borrow_mut().f_extra.insert("active_flag".into(), serde_json::json!("wrong"));
+    truth.a_bad_custom_condition();
+    assert!(truth.f_collection_error.as_deref().unwrap().contains("active_flag"));
 }}
 "#,
         logic.source, scene.bindings, preview_bytes
@@ -5026,7 +5362,9 @@ action call_update():
     assert_eq!(preview.state()["count"], 4);
     assert_eq!(preview.state()["objects"][0]["model"], "green");
     assert!(preview.invoke("missing_nested", &[]).is_err());
-    assert!(preview.state()["challenge"]["pieces"][0].get("base").is_none());
+    assert!(preview.state()["challenge"]["pieces"][0]
+        .get("base")
+        .is_none());
     let (mut absent, _) = Interpreter::new(&doc, "demo").unwrap();
     absent.invoke("build_nested_models", &[]).unwrap();
     assert!(absent.invoke("missing_nested_read", &[]).is_err());
@@ -5037,7 +5375,8 @@ action call_update():
     assert_eq!(direct.state()["count"], 42);
     direct.invoke("call_update", &[]).unwrap();
     assert_eq!(direct.state()["objects"][0]["x"], 2);
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_build_nested_models(); game.a_update_nested();
@@ -5054,15 +5393,24 @@ fn main() {{
     assert_eq!(direct.f_count, 42.0);
     direct.a_call_update(); assert_eq!(direct.f_objects[0].borrow().f_x, 2.0);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-optional-reference-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -5071,7 +5419,8 @@ fn added_optional_nested_record_supports_voxel_and_fixed_arrays() {
         "    count = 0\n    index = 1",
         "    camera = {\"x\":1,\"y\":2}\n    world = null\n    world2 = null\n    count = 0\n    index = 1",
     );
-    let source = format!(r#"{source}
+    let source = format!(
+        r#"{source}
 action make_pose():
     world = voxel_world(2, 2, 2, ["stone"])
     world2 = voxel_world(2, 2, 2, world.materials)
@@ -5086,19 +5435,24 @@ action reset_camera():
 action read_missing_pose():
     if camera.terrainPose.angle == null:
         count = 1
-"#);
+"#
+    );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     preview.invoke("make_pose", &[]).unwrap();
     assert_eq!(preview.state()["camera"]["terrainPose"]["angle"], 0);
     preview.invoke("turn_pose", &[]).unwrap();
     assert_eq!(preview.state()["count"], -90);
-    assert_eq!(preview.state()["camera"]["terrainPose"]["position"], serde_json::json!([9, -90]));
+    assert_eq!(
+        preview.state()["camera"]["terrainPose"]["position"],
+        serde_json::json!([9, -90])
+    );
     preview.invoke("reset_camera", &[]).unwrap();
     assert!(preview.state()["camera"].get("terrainPose").is_none());
     preview.invoke("read_missing_pose", &[]).unwrap();
     assert_eq!(preview.state()["count"], 1);
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_make_pose(); game.a_turn_pose();
@@ -5109,15 +5463,24 @@ fn main() {{
     assert_eq!(game.f_count, 1.0);
     assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-optional-nested-record-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -5126,7 +5489,8 @@ fn optional_model_scalars_survive_record_capture() {
         "    count = 0\n    index = 1",
         "    challenge = null\n    count = 0\n    index = 1",
     );
-    let source = format!(r#"{source}
+    let source = format!(
+        r#"{source}
 action build_models():
     local pieces = []
     pieces = [{{"x":0,"y":0,"model":"red","real":true,"weight":3,"label":"core"}}, {{"x":1,"y":0,"model":"red","real":false}}, {{"x":2,"y":0,"model":"red"}}]
@@ -5152,18 +5516,22 @@ action count_called(record):
         count += 1
 action call_count():
     call count_called challenge
-"#);
+"#
+    );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     preview.invoke("build_models", &[]).unwrap();
     preview.invoke("count_real", &[]).unwrap();
     assert_eq!(preview.state()["count"], 1121);
-    assert!(preview.state()["challenge"]["pieces"][2].get("real").is_none());
+    assert!(preview.state()["challenge"]["pieces"][2]
+        .get("real")
+        .is_none());
     preview.invoke("change_real", &[]).unwrap();
     assert_eq!(preview.state()["objects"][2]["real"], true);
     preview.invoke("call_count", &[]).unwrap();
     assert_eq!(preview.state()["count"], 1122);
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_build_models(); game.a_count_real();
@@ -5175,19 +5543,31 @@ fn main() {{
     game.a_call_count();
     assert_eq!(game.f_count, 1122.0);
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-optional-scalar-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     for invalid in [
         source.replace(r#""real":false"#, r#""real":"bad""#),
         source.replace(r#""real":false"#, r#""real":null"#),
-        source.replace("challenge.pieces[2].real = true", "challenge.pieces[2].real = null"),
+        source.replace(
+            "challenge.pieces[2].real = true",
+            "challenge.pieces[2].real = null",
+        ),
     ] {
         let invalid = parse_rune(&invalid).unwrap();
         assert!(Interpreter::new(&invalid, "demo").is_err());
@@ -5200,7 +5580,8 @@ fn added_record_captures_optional_nested_model_references() {
         "    count = 0\n    index = 1",
         "    camera = {\"x\":1}\n    count = 0\n    index = 1",
     );
-    let source = format!(r#"{source}
+    let source = format!(
+        r#"{source}
 action build_nested():
     local pieces = []
     local base = {{"x":1,"y":2,"model":"red"}}
@@ -5217,7 +5598,8 @@ action update_nested():
         count += 10
 action missing_nested():
     camera.backdrop.pieces[0].base.x = 2
-"#);
+"#
+    );
     let doc = parse_rune(&source).unwrap();
     let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     preview.invoke("build_nested", &[]).unwrap();
@@ -5225,7 +5607,8 @@ action missing_nested():
     assert_eq!(preview.state()["count"], 14);
     assert_eq!(preview.state()["objects"][0]["x"], 4);
     assert!(preview.invoke("missing_nested", &[]).is_err());
-    let native = format!(r#"{}
+    let native = format!(
+        r#"{}
 fn main() {{
     let mut game = State::default();
     game.a_build_nested(); game.a_update_nested();
@@ -5233,15 +5616,24 @@ fn main() {{
     game.a_missing_nested();
     assert!(game.f_collection_error.as_deref().unwrap().contains("missing nested model reference base"));
 }}
-"#, logic.source);
+"#,
+        logic.source
+    );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("Cargo.toml"),
         "[package]\nname = \"guppie-added-optional-reference-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde_json = \"1\"\n").unwrap();
     fs::write(dir.path().join("src/main.rs"), native).unwrap();
-    let output = Command::new("cargo").args(["run", "--quiet", "--offline"])
-        .current_dir(dir.path()).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]

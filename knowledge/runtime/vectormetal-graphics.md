@@ -53,6 +53,14 @@ HTTPS or localhost. This target currently has **no Canvas 2D fallback**.
 The teaching site's landing page uses the compiled `header-starfield.rune`
 scene and supplies its own separate JavaScript Canvas 2D fallback.
 
+For custom hosts, `options.beforeFrame` receives `growStorage(name, count)` and
+`setDrawCount(pipeline, vertices, instances)` in addition to the device and
+storage buffers. Growth preserves existing data, rounds capacity up to a power
+of two, checks device limits, and updates pipeline bindings; the `storage`
+array reflects the new buffer. Draw overrides apply only to that frame.
+Shaders that index beyond the declared initial capacity must use runtime-sized
+storage arrays. Guppie's experimental 3D browser host uses these capabilities.
+
 For a standalone approximation of the teaching-site header, render
 `examples/vectormetal/graphics/header-preview.rune` instead. The GPU scene
 includes the moving teal and warm clouds, branching
@@ -134,7 +142,9 @@ target, and its platform linker and SDK/sysroot. They use a separate embedded
 Cargo manifest and locked dependencies, not `--cc`. Build dependencies are
 cached under `target/vectormetal-graphics` in the working directory; concurrent
 builds serialize access through a build-cache lock. The output parent must
-exist, and existing executables are never overwritten.
+exist. Native builds reject existing outputs by default; `-f` or `--force`
+replaces an output only after the new executable is built and validated. The
+source file itself cannot be the output.
 
 Build progress uses the CLI's AI-style animated spinner on stderr, or plain
 stage messages when animation is unavailable. Stages include shader validation,
@@ -184,9 +194,10 @@ fields:
 `@Buffer/name` declares a zero-initialized GPU storage array. Names and fields
 use ASCII identifiers. Up to four buffers, 1..1,000,000 elements per buffer
 and 1..32 fields per element are supported, with a maximum 128 MiB per buffer.
-Fields are `f32`, `u32`, `i32`, `vec2f`, `vec3f` or `vec4f`; WGSL struct
-alignment/padding determines element stride. There are no CPU upload commands
-or host-side per-particle simulation.
+Fields are `f32`, `u32`, `i32`, `vec2f`, `vec3f`, `vec4f`, or `vec4u`;
+other unsigned vector widths are unsupported. WGSL struct alignment/padding
+determines element stride. There are no CPU upload commands or host-side
+per-particle simulation.
 
 Every shader receives generated declarations for:
 
@@ -296,11 +307,48 @@ Pong demonstrates switching these views without restarting the match.
 The teaching site's Guppie engine guide connects this profile to VectorMetal,
 native preview and compilation, browser export, and the playable Pong example.
 
-Experimental 2D Guppie games can also run in a WebGPU browser:
+### Game persistence
+
+Guppie can save one explicitly selected top-level record. Native builds,
+native preview and 2D browser output use the same scene binding:
+
+```rune
+@System
+storage = disk
+file_type = json
+folder = %user_folder%/.neon_circuit
+
+@Scene/game
+persistence = {"key":"neon-circuit-save-v1","state":"campaign"}
+```
+
+The host resolves `%user_folder%` from `HOME` on Unix or `USERPROFILE` on
+Windows and writes `<folder>/<key>.json`. Folder components may contain ASCII
+letters, digits, dots, underscores or hyphens, but cannot be empty, `.` or
+`..`. Keys use 1–64 ASCII letters, digits, underscores or hyphens. The saved
+record may contain nested records and string-keyed maps of booleans, finite
+numbers or strings; arrays, nullable fields, inferred or optional fields,
+shared records and host records are not supported. Other state is not saved.
+
+The host restores the record before `initialize` and checks for changes after
+initialization, input commands and simulation ticks. Unchanged snapshots skip
+disk writes; changed snapshots are written using a temporary file and atomic
+replacement. JSON uses `{"version":1,"data":...}` and is limited to 64 KiB.
+Invalid saves and read/write errors stop the host rather than silently resetting
+or overwriting progress. Browser Guppie stores the same version-1 JSON envelope
+in localStorage under `rune-pixel-<key>`; it ignores the native folder and shares
+the storage entry with Pixel/Pixel 3D only when the browser origin and key are
+the same. Native disk saves and browser localStorage are separate. Browser
+storage access errors and malformed saves are reported instead of falling back
+to session memory. Pixel's optional
+`interval_ticks` and `revision` fields are not yet supported in Guppie.
+
+Experimental 2D and 3D Guppie games can also run in a WebGPU browser:
 
 ```sh
 vectrune examples/games/guppie/pong/pong.rune -o web
 vectrune examples/games/guppie/pong/pong.rune -o html > pong.html
+vectrune examples/games/guppie/neon_circuit -o web
 ```
 
 The first command serves a local preview; the second writes a self-contained
@@ -309,8 +357,12 @@ page with the game, shaders, logic and audio. WebGPU requires a secure context
 scene uses WebGPU; state-bound text and
 panels use a positioned HTML overlay, so fonts can differ from native preview.
 The browser host runs interpreted logic in a worker, pauses updates on focus
-loss, and unlocks audio on a keyboard or pointer gesture. Browser export is 2D
-only; 3D scenes, `--watch`, and native runtime/target options fail explicitly.
+loss, and unlocks audio on a keyboard or pointer gesture. The 3D host renders
+the Guppie scene profile's models, voxel terrain, skies and model point lights
+using WebGPU. It does not replace the Pixel 3D browser engine; visual and
+gameplay parity remain experimental. `--watch` and native runtime/target
+options fail explicitly. The Canvas 2D fallback and alternate renderer flags
+require a 2D `@Render`; 3D scenes have no fallback.
 
 Browser Guppie reuses the shared `@Controls` gamepad and touch adapters.
 Guppie accepts boolean gamepad inputs (buttons or directional axes), digital
@@ -485,13 +537,24 @@ The [Guppie Pong example](../../examples/games/guppie/pong/README.md) uses
 CPU-side game logic with a VectorMetal renderer. For in-process testing,
 run `vectrune examples/games/guppie/pong/pong.rune`; this uses the Rune
 interpreter and does not invoke Cargo or create a game executable. It requires
-the default `guppie-preview` feature and a compatible GPU. 3D scenes support
+the default `guppie-preview` feature and a compatible GPU. 3D scenes support individual unshared top-level model records and shared SideLevel host records as well as
 fixed and bounded dynamic model collections, for example
 `vectrune examples/games/guppie/dynamic_gallery/gallery.rune`. The same
 same live scene limits and checked index rules apply in preview and standalone builds.
+The direct preview reports setup stages on stderr while it prepares the
+interpreted game and opens the native window; it does not start a web server.
 Build with
 `vectrune build examples/games/guppie/pong/pong.rune -o pong` or
 `vectrune guppie build examples/games/guppie/pong/pong.rune -o pong`.
+Native builds report logic, controls, UI, scene/shader and native compilation
+stages on stderr. They reject an existing output path before compiling game
+logic unless `-f` or `--force` is supplied. Rebuild the CLI from the current checkout if an older installed
+executable does not recognize newer Guppie features.
+For inferred custom scalar fields on dynamic model instances, direct field
+truthiness and equality checks in `if`, `else if`, or `stop when`, including
+within logical expressions, treat absent fields as missing; `!` reverses
+truthiness. Other direct reads and compound updates still report a missing or
+invalid field.
 The browser host uses the fixed-step and keyboard lifecycle in
 `runtime/guppie/lifecycle.js`. An experimental native lifecycle core is in `runtime/guppie/native.rs`;
 `src/apps/guppie/native_logic.rs` generates Rust for a restricted action profile.
@@ -852,11 +915,38 @@ The inferred field is absent until assigned and becomes absent again if a
 whole-record replacement omits it. Supported inferred fields are `x`, `y`,
 `z`, `model`, `angle`, `pitch`, `scale`, `visible`, and `dissolve`, with their
 usual non-null scalar types. Null assignments, compound updates, and UI/GPU
-bindings to the potentially absent field are unsupported.
+bindings to the potentially absent field are unsupported, except when the
+record itself is listed as an individual model in `@Scene things`.
 Numeric expressions use NaN for an absent inferred numeric field; as with
 implicit numeric state, non-finite snapshot behavior is not fully equivalent
 between native and preview. This facility does not infer arbitrary custom
 fields from direct assignment.
+
+An unshared top-level model record may be listed directly in `things`:
+
+```rune
+@Scene/demo
+camera = camera
+things = ["actor", "scenery"]
+
+@Logic/demo
+state:
+    actor = {"x":2,"y":1,"model":"hero","visible":true}
+    scenery = []
+```
+
+In native builds and in-process 3D preview, changing the record's model,
+transform, or visibility updates its GPU instance. The record requires
+numeric `x` and `y` and a string `model` in its inferred schema. Visible
+instances require present coordinates and a declared model; absent `z`,
+`angle`, `pitch`, `scale`, `visible`, and `dissolve` use the same defaults as
+model collections. A record with `visible = false` is not drawn and may omit
+its other renderer fields. A top-level shared SideLevel host record may also
+be bound directly in `things`; null or hidden records are not drawn, and a
+visible record must provide valid coordinates and a declared model. Updates
+through shared aliases are reflected in the next snapshot. Nested records and
+other shared record types cannot be used as individual models. These instances
+count toward the scene's existing instance and live model-part limits.
 
 An implicit model array can also be shared across actions when its model
 objects are linked to a scene-bound dynamic collection:
@@ -1089,7 +1179,8 @@ literal replacement, clearing to null, and individual scalar-field updates.
 A field read from an absent record produces an absent scalar; writing a field
 of an absent record faults the native host. Guard updates with `!= null`.
 Whole-record copying, record equality, nullable fields inside nullable
-records, and nullable-record UI or GPU bindings are not supported yet.
+records, and nullable-record GPU bindings are not supported yet. UI bindings
+can explicitly read supported nullable-record fields as described below.
 Conditional object or array fields can supply the inferred shape when all
 branches have the same fixed shape; only the selected branch is evaluated.
 For a supported array inside a nullable record, `.length` is absent when the
@@ -1390,6 +1481,42 @@ card. Cards draw after panels and before text, in declaration order; each card
 counts as three panels toward the 1024-panel limit. Their label and marker
 positions still use ordinary `styles:`. Pong implements selection and keyboard
 navigation in Rune.
+Bindings may explicitly read a scalar field of one non-shared nullable record
+or an omitted scalar field of an unshared top-level record with
+`optional(record.field)`. A missing or null record or field produces empty
+text. `optional(record.items[0])` also reads an inferred variable-length string
+array; a missing index produces empty text. Indices must be literal integers
+from 0 to 1023. `paragraphs(record.field)` behaves like `optional` for a string,
+but converts `|` to line breaks. `selected(record.index, 0)` renders `>` when
+the nullable record's numeric index equals the given literal index and renders
+empty text otherwise. These bindings work in native, preview, and 2D browser
+Guppie; nested nullable records and shared nullable records remain unsupported.
+
+`meter(record.array, 0)` renders a 16-cell ASCII bar and numeric value from
+an inferred flat record array captured by an unshared top-level record. Both
+the local and captured array variants must provide a string `label` and numeric
+`value` and `max`; numeric fields may be optional. A missing index renders
+empty text, while absent/non-finite values or a nonpositive maximum render
+`[INVALID METER]`. The filled portion is clamped to 0–16 cells. The literal
+index must be in 0–1023. This binding works in native, in-process preview and
+2D browser Guppie; it does not draw the source record's icon or use its color.
+For example:
+
+```rune
+bindings:
+    health = meter(ui.meters, 0)
+styles:
+    health = [20, 100, 1, 0.3, 0.9, 1, 1]
+```
+
+The experimental Guppie Neon Circuit entry uses these bindings to display
+its existing title and other game-state panels, including five choice rows and
+selection markers, along with detail, objective, notice, prompt, and up to three
+life, weapon, boss, or escape meters. The meters use text bars rather than the
+original HUD sprites. Enter
+inherits the game's context-dependent `advance` command. The stage grid,
+weapon wheel, pointer actions, and the separate pause overlay are not
+yet supported by this entry.
 State can also contain JSON-literal objects and nonempty fixed-size arrays.
 Actions may read and assign scalar properties using literal indices, for example
 `things[0].x += 1`, and read their size with `things.length` or `len(things)`.
@@ -1661,8 +1788,17 @@ pause, and R to restart. Its fixed instance slots are repositioned when a
 crystal is caught or missed; this is not dynamic collection support.
 
 In this 3D profile, `@Scene` binds `camera` to an object in logic state and
-`things` to a list of state paths naming arrays of model instances. It does
-not use the 2D `@Camera` or `@Render` declarations. `@Controls` and the
+`things` to a list of state paths naming arrays of model instances. An optional
+`world = world` binds a nullable voxel-world state alongside those models. Each
+world material must name a compiled `@Texture` asset. Native Guppie packs
+sparse chunks into a growable `vec4u` storage buffer, samples tiled textures,
+and depth-composes terrain with model surfaces. A null world draws no terrain.
+The renderer accepts square power-of-two material textures up to 256 pixels per
+side. Model `contact_shadow` radii shade supporting terrain; emissive blocks
+retain their base color without bloom. Glass panes and voxel lighting are not
+implemented. Terrain is a separate full-screen ray pass, so it remains visible
+outside model bounds and shares depth with model geometry. It does not use the
+2D `@Camera` or `@Render` declarations. `@Controls` and the
 `initialize()` and `tick(input)` actions remain required; `@UI` is optional.
 The camera accepts numeric `x`, `y`, `angle`, optional `pitch`, and either
 `height` or Pixel 3D's `z` field for eye height; declaring both vertical
@@ -1696,7 +1832,7 @@ This is a scene/logic excerpt; the runnable
 [`lighting-probe.rune`](../../examples/guppie/lighting-probe.rune) pulses a
 light and changes its color with Space. Point lighting does not yet light voxel terrain, render
 emission or bloom, or implement Pixel 3D's enhanced lighting pipeline. Guppie
-browser 3D and cinematic title-scene light selection remain unsupported.
+cinematic title-scene light selection remains unsupported.
 Native Guppie logic also supports numeric `sin(degrees)` and `cos(degrees)`,
 using the same degree-based convention as Rune-Web.
 Nonempty initial arrays are fixed-size and actions may address their elements
@@ -1995,16 +2131,92 @@ plane is 0.001 world units, and distant geometry is subject to depth precision.
 Geometry whose bounds collapse in 32-bit GPU coordinates and scales that
 underflow to zero are rejected rather than silently disappearing.
 Each covered fragment intersects the model's parts; large models and scenes can
-be expensive. Emissive materials, `glass`, and contact shadows are rejected.
-The scene has a
-black background and no map, sky, sprites, animations,
-collision, or voxel world. Unsupported sections and instance properties fail
-explicitly. Scenes support at most 1024 instances and 8192 total blocks and shapes.
-This 3D profile is native-only.
+be expensive. `emissive` palette symbols render without face shading but do not
+produce bloom. `contact_shadow` darkens nearby terrain only when a voxel world
+is bound. Model `glass = [width, height]` adds a translucent pane centered on
+local XY at Z=0, scaled by the model's `unit` and the instance's `scale`;
+instance `angle` and `pitch` rotate it. For example:
+
+```rune
+@Palette/colors
+colors = {"w":"#ffffff"}
+@Model/window
+palette = colors
+unit = 0.25
+glass = [8, 8]
+blocks:
+    {"from":[-4,-4,0],"size":[1,8,1],"color":"w"}
+```
+
+The GPU intersects panes per pixel after opaque models and terrain, blends the
+nearest visible pane, and respects opaque depth. Fully dissolved or hidden
+instances do not render a pane; partial dissolve does not affect the pane.
+The glass pass scans live instances per pixel, so large scenes can be expensive.
+Unlike Pixel 3D's tiled sRGB blend, native Guppie uses per-pixel intersections
+and alpha blending in linear color, so the appearance differs. Contact shadows
+on glass and bloom are not supported. Without a sky map, the scene has a black
+background. Map geometry, sprites, animations, and collision are not rendered.
+Unsupported sections
+and instance properties fail explicitly.
+Native 3D scenes may import unused Pixel 3D `@Sprite` assets alongside models;
+their palette, dimensions, origin and pixel rows are validated, but the
+sprites are not drawn. For example, an imported asset library can include:
+
+```rune
+@Sprite/icon
+palette = colors
+size = [2, 2]
+pixels:
+    "ww"
+    "ww"
+```
+
+Scene weapon bindings and sprite instances remain unsupported; an imported
+sprite declaration alone does not display a weapon or HUD icon.
+To render a Pixel 3D procedural sky behind models and terrain, bind an
+`@Map` with a `sky` to the 3D scene:
+
+```rune
+@Scene/demo
+logic = demo
+controls = demo
+camera = player
+things = ["objects"]
+map = sky
+
+@Map/sky
+floor = "#070917"
+sky = {"seed":101,"zenith":"#060814","horizon":"#0d2038","cloud":"#16385e"}
+legend = {".":{}}
+grid:
+    "..."
+```
+
+The map's sky is evaluated on the GPU with the camera's direction and frame
+time. If logic declares top-level string state `level_map`, it selects a sky
+map dynamically, as in Pixel 3D. Every selected map must exist and declare
+`sky`; unknown or skyless names fail snapshot validation. If `level_map` is
+absent, `map` stays fixed. Map floor, ceiling, and grid geometry are not
+rendered; terrain comes from a separately bound voxel world. With no `below`
+color the sky uses its horizon color below the horizon. Sky calculations use
+GPU 32-bit floats and can differ slightly from Pixel 3D's CPU output. Imported
+maps are validated, including their textures, and their grid rows must be
+nonempty ASCII strings.
+Scenes support at most 1024 instances and 8192 total model blocks and shapes.
+This experimental 3D profile is available in native and WebGPU browser hosts.
 For native Guppie controls, a command target that names a logic input and not
 an action is treated as a held keyboard input; command targets naming actions
 still require parameterless actions. This supports profiles that list inputs
-under `commands` without changing the source profile.
+under `commands` without changing the source profile. Inherited profiles are
+resolved transitively; a `null` keyboard mapping removes the inherited binding.
+Implicit model collections can be copied into compatible scene-bound model
+collections while preserving object identity. Optional built-in model fields
+accessed through implicit collections or nullable record arrays preserve
+missing values until assigned. Read-only conditional aliases of compatible
+model collections currently snapshot the selected collection's object references:
+updates to those objects are shared, but later changes to the source array's
+membership are not reflected in the alias. This differs from a live array alias
+and should not be relied on when source collections can be resized.
 Escape quits when it is not mapped. If mapped in `@Controls`, Escape dispatches
 the app's command or held input instead; other app-defined keys work the same
 way. Focus loss and occlusion clear held keys and suspend the update clock.

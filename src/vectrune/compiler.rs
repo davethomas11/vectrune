@@ -6,9 +6,9 @@ use crate::execution::{ExecProgram, ExecStmt};
 use crate::rune_parser::load_rune_document_from_path;
 
 use super::ast::{Intent, VectruneDocument};
+use super::engine::LanguageEngine;
 use super::english::EnglishEngine;
 use super::french::FrenchEngine;
-use super::engine::LanguageEngine;
 use super::manifest_engine::{load_definitions_from_rune, ManifestEngine};
 
 pub fn load_document_from_path(path: &Path) -> Result<VectruneDocument> {
@@ -56,7 +56,7 @@ pub fn compile_document(document: &VectruneDocument) -> Result<ExecProgram> {
 
 fn select_engine(language: &str) -> Result<Box<dyn LanguageEngine>> {
     let lang_id = language.trim().to_lowercase();
-    
+
     // 1. Try to load from User Overrides (local directory)
     let manifest_path = Path::new("knowledge/languages");
     if manifest_path.exists() {
@@ -246,8 +246,9 @@ mod tests {
 
     #[test]
     fn parses_default_english_document_without_header() {
-        let doc = parse_document("Ask the user for their birth year and graph their weight over time.")
-            .expect("parse document");
+        let doc =
+            parse_document("Ask the user for their birth year and graph their weight over time.")
+                .expect("parse document");
         assert_eq!(doc.language, "en");
         assert!(doc.body.contains("birth year"));
     }
@@ -261,8 +262,14 @@ mod tests {
         let program = compile_document(&doc).expect("compile document");
         assert!(matches!(program.statements[0], ExecStmt::Print { .. }));
         assert!(matches!(program.statements[2], ExecStmt::ReadInput { .. }));
-        assert!(matches!(program.statements[3], ExecStmt::CollectWeightTimeline { .. }));
-        assert!(matches!(program.statements[4], ExecStmt::RenderWeightGraph { .. }));
+        assert!(matches!(
+            program.statements[3],
+            ExecStmt::CollectWeightTimeline { .. }
+        ));
+        assert!(matches!(
+            program.statements[4],
+            ExecStmt::RenderWeightGraph { .. }
+        ));
     }
 
     #[test]
@@ -281,8 +288,8 @@ mod tests {
 
     #[test]
     fn compiles_onboarding_intent() {
-        let doc = parse_document("Create an onboarding flow with some steps.")
-            .expect("parse document");
+        let doc =
+            parse_document("Create an onboarding flow with some steps.").expect("parse document");
         let program = compile_document(&doc).expect("compile document");
         assert!(matches!(program.statements[0], ExecStmt::Print { .. }));
         if let ExecStmt::Print { text, .. } = &program.statements[0] {
@@ -290,4 +297,3 @@ mod tests {
         }
     }
 }
-

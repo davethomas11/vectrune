@@ -115,12 +115,20 @@ impl FilterLfo {
             && (0.0..=4800.0).contains(&self.depth)
             && !matches!(self.wave, Wave::Noise)
             && self.changes.len() <= 8
-            && self.changes.iter().all(|mark| mark.time.is_finite() && mark.time >= self.start
-                && (0.05..=54.0).contains(&mark.rate))
-            && self.changes.windows(2).all(|pair| pair[0].time <= pair[1].time)
+            && self.changes.iter().all(|mark| {
+                mark.time.is_finite()
+                    && mark.time >= self.start
+                    && (0.05..=54.0).contains(&mark.rate)
+            })
+            && self
+                .changes
+                .windows(2)
+                .all(|pair| pair[0].time <= pair[1].time)
     }
     fn frequency_scale(&self, time: f64) -> f64 {
-        if time < self.start { return 1.0; }
+        if time < self.start {
+            return 1.0;
+        }
         let mut start = self.start;
         let mut phase = self.phase;
         let mut rate = self.rate;
@@ -133,7 +141,13 @@ impl FilterLfo {
         let sample = match self.wave {
             Wave::Sine => (phase * std::f64::consts::TAU).sin(),
             Wave::Triangle => triangle(phase),
-            Wave::Square => if phase < 0.5 { 1.0 } else { -1.0 },
+            Wave::Square => {
+                if phase < 0.5 {
+                    1.0
+                } else {
+                    -1.0
+                }
+            }
             Wave::Sawtooth => 2.0 * ((phase + 0.5) % 1.0) - 1.0,
             Wave::Noise => 0.0,
         };
@@ -183,21 +197,31 @@ impl Command {
                     && v.routes.len() <= 10
                     && v.filters.len() <= 6
                     && v.modulations.len() <= 4
-                    && v.modulations.iter().all(|m| m.start.is_finite() && m.start >= 0.0
-                        && m.rate.is_finite() && (0.1..=20.0).contains(&m.rate)
-                        && m.depth.valid() && m.depth.initial.abs() <= 1000.0
-                        && m.depth.events.iter().all(|e| e.value.abs() <= 1000.0))
+                    && v.modulations.iter().all(|m| {
+                        m.start.is_finite()
+                            && m.start >= 0.0
+                            && m.rate.is_finite()
+                            && (0.1..=20.0).contains(&m.rate)
+                            && m.depth.valid()
+                            && m.depth.initial.abs() <= 1000.0
+                            && m.depth.events.iter().all(|e| e.value.abs() <= 1000.0)
+                    })
                     && v.fm.as_ref().is_none_or(|m| {
-                        m.start.is_finite() && m.start >= 0.0
-                            && m.rate.is_finite() && m.rate > 0.0
-                            && m.depth.valid() && m.depth.initial.abs() <= 100_000.0
+                        m.start.is_finite()
+                            && m.start >= 0.0
+                            && m.rate.is_finite()
+                            && m.rate > 0.0
+                            && m.depth.valid()
+                            && m.depth.initial.abs() <= 100_000.0
                             && m.depth.events.iter().all(|e| e.value.abs() <= 100_000.0)
                     })
                     && v.gains.iter().all(|g| g.envelope.valid())
-                    && v.filters
-                        .iter()
-                        .all(|f| f.frequency.valid() && f.q.is_finite() && f.q > 0.0
-                            && f.lfo.as_ref().is_none_or(FilterLfo::valid))
+                    && v.filters.iter().all(|f| {
+                        f.frequency.valid()
+                            && f.q.is_finite()
+                            && f.q > 0.0
+                            && f.lfo.as_ref().is_none_or(FilterLfo::valid)
+                    })
             }
         }
     }
@@ -429,10 +453,18 @@ fn triangle(phase: f64) -> f64 {
 impl Voice {
     fn sample(&mut self, time: f64, rate: f64) -> f64 {
         if !self.spec.modulations.is_empty() && self.filter_tick % 8 == 0 {
-            let cents: f64 = self.spec.modulations.iter().map(|m| {
-                if time < m.start { 0.0 }
-                else { ((time - m.start) * m.rate * std::f64::consts::TAU).sin() * m.depth.at(time) }
-            }).sum();
+            let cents: f64 = self
+                .spec
+                .modulations
+                .iter()
+                .map(|m| {
+                    if time < m.start {
+                        0.0
+                    } else {
+                        ((time - m.start) * m.rate * std::f64::consts::TAU).sin() * m.depth.at(time)
+                    }
+                })
+                .sum();
             self.pitch_scale = 2.0_f64.powf(cents / 1200.0);
         }
         let mut frequency = self.spec.frequency.at(time);
@@ -440,7 +472,11 @@ impl Voice {
             let phase = (time - fm.start).max(0.0) * fm.rate * std::f64::consts::TAU;
             frequency += phase.sin() * fm.depth.at(time);
         }
-        let min_delta = if self.spec.fm.is_some() { -0.49 } else { 0.000001 };
+        let min_delta = if self.spec.fm.is_some() {
+            -0.49
+        } else {
+            0.000001
+        };
         let delta = (frequency * self.pitch_scale / rate).clamp(min_delta, 0.49);
         let p = self.phase;
         let mut value = match self.spec.wave {
@@ -463,7 +499,10 @@ impl Voice {
         for (index, filter) in self.spec.filters.iter().enumerate() {
             if self.filter_tick == 0 {
                 let cutoff = filter.frequency.at(time)
-                    * filter.lfo.as_ref().map_or(1.0, |lfo| lfo.frequency_scale(time));
+                    * filter
+                        .lfo
+                        .as_ref()
+                        .map_or(1.0, |lfo| lfo.frequency_scale(time));
                 self.filters[index].tune(&filter.kind, cutoff, filter.q, rate);
             }
             value = self.filters[index].sample(value);
@@ -693,14 +732,18 @@ mod tests {
             let mut spec: VoiceSpec = serde_json::from_value(serde_json::json!({
                 "wave":"sine","start":0,"end":0.5,"frequency":{"initial":440,"events":[]},
                 "gains":[],"filters":[],"seed":1
-            })).unwrap();
+            }))
+            .unwrap();
             if modulated {
-                spec.modulations.push(serde_json::from_value(serde_json::json!({
-                    "start":0,"rate":5,"depth":{"initial":0,"events":[
-                        {"time":0.1,"value":0,"ramp":"set"},
-                        {"time":0.2,"value":50,"ramp":"linear"}
-                    ]}
-                })).unwrap());
+                spec.modulations.push(
+                    serde_json::from_value(serde_json::json!({
+                        "start":0,"rate":5,"depth":{"initial":0,"events":[
+                            {"time":0.1,"value":0,"ramp":"set"},
+                            {"time":0.2,"value":50,"ramp":"linear"}
+                        ]}
+                    }))
+                    .unwrap(),
+                );
             }
             let command = Command::Voice(spec);
             assert!(command.valid());
@@ -715,8 +758,11 @@ mod tests {
         let plain = render(false);
         let vibrato = render(true);
         assert_eq!(&plain[..4800], &vibrato[..4800]);
-        let difference: Vec<f32> = plain[9600..24000].iter()
-            .zip(&vibrato[9600..24000]).map(|(a,b)| a-b).collect();
+        let difference: Vec<f32> = plain[9600..24000]
+            .iter()
+            .zip(&vibrato[9600..24000])
+            .map(|(a, b)| a - b)
+            .collect();
         assert!(rms(&difference) > 0.05);
     }
     #[test]

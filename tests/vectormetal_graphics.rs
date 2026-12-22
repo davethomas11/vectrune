@@ -7,7 +7,12 @@ fn web_export_validates_and_preserves_existing_files() {
     let output = dir.path().join("starfield.js");
     Command::cargo_bin("vectrune")
         .unwrap()
-        .args(["vectormetal", "web", "examples/vectormetal/graphics/starfield.rune", "-o"])
+        .args([
+            "vectormetal",
+            "web",
+            "examples/vectormetal/graphics/starfield.rune",
+            "-o",
+        ])
         .arg(&output)
         .assert()
         .success();
@@ -18,7 +23,12 @@ fn web_export_validates_and_preserves_existing_files() {
     assert!(javascript.contains("scroll_velocity: f32"));
     Command::cargo_bin("vectrune")
         .unwrap()
-        .args(["vectormetal", "web", "examples/vectormetal/graphics/starfield.rune", "-o"])
+        .args([
+            "vectormetal",
+            "web",
+            "examples/vectormetal/graphics/starfield.rune",
+            "-o",
+        ])
         .arg(&output)
         .assert()
         .failure();
@@ -33,7 +43,11 @@ fn web_export_validates_and_preserves_existing_files() {
         .contains("requires a VectorMetal graphics program"));
     let invalid = dir.path().join("invalid.rune");
     let text = fs::read_to_string("examples/vectormetal/graphics/starfield.rune").unwrap();
-    fs::write(&invalid, text.replace("dispatch Update 375", "dispatch Stars 375")).unwrap();
+    fs::write(
+        &invalid,
+        text.replace("dispatch Update 375", "dispatch Stars 375"),
+    )
+    .unwrap();
     let rejected = dir.path().join("invalid.js");
     Command::cargo_bin("vectrune")
         .unwrap()
@@ -51,7 +65,9 @@ fn web_export_validates_and_preserves_existing_files() {
         .arg(&loader)
         .assert()
         .success();
-    assert!(fs::read_to_string(&loader).unwrap().contains("data-vectormetal-module"));
+    assert!(fs::read_to_string(&loader)
+        .unwrap()
+        .contains("data-vectormetal-module"));
     Command::cargo_bin("vectrune")
         .unwrap()
         .args(["vectormetal", "web-loader", "-o"])
@@ -96,24 +112,48 @@ fn checks_graphics_examples_without_a_gpu() {
 fn native_depth_testing_occludes_later_fragments_and_clears_each_frame() {
     let dir = tempfile::tempdir().unwrap();
     let source = fs::read_to_string("examples/vectormetal/graphics/depth.rune").unwrap();
-    let target = if cfg!(target_os = "macos") { "macos" } else { "linux" };
-    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x86_64" };
+    let target = if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    };
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x86_64"
+    };
     for (name, text, expected) in [
         ("depth", source.clone(), [255, 0, 0]),
-        ("no-depth", source.replace("depth = less", "depth = none"), [0, 255, 0]),
+        (
+            "no-depth",
+            source.replace("depth = less", "depth = none"),
+            [0, 255, 0],
+        ),
     ] {
         let file = dir.path().join(format!("{name}.rune"));
         let binary = dir.path().join(name);
         fs::write(&file, text).unwrap();
-        Command::cargo_bin("vectrune").unwrap()
-            .args(["vectormetal", "build"]).arg(&file)
-            .args(["--target", target, "--arch", arch, "-o"]).arg(&binary)
-            .assert().success();
+        Command::cargo_bin("vectrune")
+            .unwrap()
+            .args(["vectormetal", "build"])
+            .arg(&file)
+            .args(["--target", target, "--arch", arch, "-o"])
+            .arg(&binary)
+            .assert()
+            .success();
         for frames in ["1", "2"] {
             let image = dir.path().join(format!("{name}-{frames}.ppm"));
             let output = std::process::Command::new(&binary)
-                .arg("--capture").arg(&image).args(["--frames", frames]).output().unwrap();
-            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+                .arg("--capture")
+                .arg(&image)
+                .args(["--frames", frames])
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             let data = fs::read(image).unwrap();
             let header = b"P6\n128 128\n255\n";
             assert!(data.starts_with(header));
@@ -166,16 +206,43 @@ fn graphics_build_reports_progress_and_preserves_compiler_errors() {
     assert!(!stderr.contains("Publishing"));
     assert!(!stderr.contains('\u{1b}'));
     assert!(!output.exists());
+
+    fs::write(&output, b"old executable").unwrap();
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
+        .env("PATH", dir.path())
+        .args([
+            "vectormetal",
+            "build",
+            "examples/vectormetal/graphics/triangle.rune",
+            "--arch",
+            "arm64",
+            "--force",
+            "-o",
+        ])
+        .arg(&output)
+        .assert()
+        .failure();
+    assert!(String::from_utf8_lossy(&result.get_output().stderr).contains("compiler diagnostic"));
+    assert_eq!(fs::read(&output).unwrap(), b"old executable");
 }
 
 #[test]
-#[cfg(all(unix, any(target_os = "linux", target_os = "macos"), any(target_arch = "aarch64", target_arch = "x86_64")))]
+#[cfg(all(
+    unix,
+    any(target_os = "linux", target_os = "macos"),
+    any(target_arch = "aarch64", target_arch = "x86_64")
+))]
 fn generic_build_routes_graphics_to_cargo() {
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().unwrap();
     let cargo = dir.path().join("cargo");
-    fs::write(&cargo, "#!/bin/sh\nprintf 'graphics cargo invoked\\n' >&2\nexit 1\n").unwrap();
+    fs::write(
+        &cargo,
+        "#!/bin/sh\nprintf 'graphics cargo invoked\\n' >&2\nexit 1\n",
+    )
+    .unwrap();
     fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
     let output = dir.path().join("program");
     let result = Command::cargo_bin("vectrune")

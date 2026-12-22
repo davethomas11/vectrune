@@ -235,7 +235,9 @@ pub fn plan(
         );
         for value in &values {
             ensure!(
-                !value.strip_suffix(".length").is_some_and(|root| logic.omitted_empty_arrays.contains(root)),
+                !value
+                    .strip_suffix(".length")
+                    .is_some_and(|root| logic.omitted_empty_arrays.contains(root)),
                 "GPU binding {target} cannot address potentially absent array fields"
             );
             ensure!(

@@ -659,8 +659,9 @@ fn developer_preflights_mapper_definitions_and_calls() {
         .iter()
         .any(|d| d.code == "mapper-reference" && d.message.contains("unknown mapper")));
     let doc = parse_rune("@Route/GET/test\nrun:\n    result = map\n").unwrap();
-    assert!(rune_runtime::cli::developer::check(&doc).iter().any(|d|
-        d.code == "mapper-reference" && d.message.contains("expected")));
+    assert!(rune_runtime::cli::developer::check(&doc)
+        .iter()
+        .any(|d| d.code == "mapper-reference" && d.message.contains("expected")));
     let doc =
         parse_rune("@Mapper/Good\nx = values.missing ?? \"default\"\ny = optional values.absent\n")
             .unwrap();

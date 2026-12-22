@@ -37,6 +37,8 @@ action tick(input):
     objects[0].pitch += 15
     objects[0].scale = 0.8
     objects[0].z = 0.2
+    if input.left:
+        objects[0].x += 0
 "##;
 
 fn compile(source: &str) -> anyhow::Result<(native_logic::CompiledLogic, native_3d::Scene3d)> {
@@ -50,6 +52,392 @@ fn compile(source: &str) -> anyhow::Result<(native_logic::CompiledLogic, native_
     let compiled = native_3d::compile(&doc, scene, &logic, [128.0, 128.0])?;
     graphics::compile(&compiled.shader)?;
     Ok((logic, compiled))
+}
+
+#[test]
+fn glass_metadata_shader_and_snapshot_counts() {
+    let source = SCENE.replacen("unit = 0.25", "glass = [4,8]\nunit = 0.25", 1);
+    let doc = parse_rune(&source).unwrap();
+    let assets = rune_runtime::apps::guppie::native_models::compile(&doc).unwrap();
+    assert_eq!(assets.glass["red"], [1.0, 2.0]);
+    let (logic, scene) = compile(&source).unwrap();
+    let config = graphics::compile_with_growable_buffers(&scene.shader, &["objects"]).unwrap();
+    assert_eq!(config.pipelines.len(), 2);
+    assert!(scene.shader.contains("size = vec2f(1.0, 2.0)"));
+    assert!(scene.bindings.contains("(\"Glass\", 6, 1)"));
+    let (game, _) = Interpreter::new(&doc, "demo").unwrap();
+    let (storage, draws) = scene.plan.render_requirements(game.state()).unwrap();
+    assert_eq!(storage, vec![("objects", 2)]);
+    assert_eq!(draws, vec![("Models", 72, 1), ("Glass", 6, 1)]);
+    assert!(logic.source.contains("struct State"));
+    for dimensions in ["[0,1]", "[65,1]", "[1]", "[-1,1]"] {
+        let invalid = SCENE.replacen("unit = 0.25", &format!("glass = {dimensions}\nunit = 0.25"), 1);
+        assert!(compile(&invalid).is_err(), "{dimensions}");
+    }
+}
+
+#[test]
+fn imported_sprites_are_validated_but_not_rendered() {
+    let sprite = r##"
+@Sprite/test/icon
+palette = colors
+size = [2,2]
+origin = [1,2]
+pixels:
+    "rg"
+    "gr"
+"##;
+    let source = format!("{SCENE}\n{sprite}");
+    let (_, scene) = compile(&source).unwrap();
+    assert!(!scene.shader.contains("@Shader/Sprite"));
+    for (from, to) in [
+        ("size = [2,2]", "size = [3,2]"),
+        ("\"rg\"", "\"rx\""),
+        ("palette = colors\nsize", "palette = missing\nsize"),
+        ("size = [2,2]", "unexpected = 1\nsize = [2,2]"),
+    ] {
+        assert!(compile(&source.replace(from, to)).is_err(), "{from} -> {to}");
+    }
+    assert!(compile(&format!("{source}\n{sprite}")).is_err());
+}
+
+#[test]
+fn native_build_accepts_unused_sprites_but_rejects_weapon_binding() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("game.rune");
+    let app = "@App\ntype = guppie\ngame = demo\n@Game/demo\nscene = demo\ntitle = Demo\nsize = [128,128]\ntick_rate = 60\n";
+    let source = format!(
+        "{app}{}\n@Sprite/test/icon\npalette = colors\nsize = [1,1]\npixels:\n    \"r\"\n",
+        SCENE.replace("@Scene/demo\n", "@Scene/demo\nlogic = demo\n")
+    );
+    fs::write(&path, &source).unwrap();
+    assert_cmd::Command::cargo_bin("vectrune").unwrap().arg("build").arg(&path).assert().success();
+    fs::write(&path, source.replace("camera = player", "camera = player\nweapon = weapon")).unwrap();
+    let result = assert_cmd::Command::cargo_bin("vectrune").unwrap().arg("build").arg(&path).arg("--force").assert().failure();
+    assert!(String::from_utf8_lossy(&result.get_output().stderr).contains("unsupported field"));
+}
+
+#[test]
+fn imported_maps_are_validated_without_rendering() {
+    let map = r##"
+@Map/test/sky
+floor = "#070917"
+sky = {"seed":101,"zenith":"#060814","horizon":"#0d2038","cloud":"#16385e","speed":0.04}
+legend = {".":{}}
+spawn = {"x":0.5,"y":0.5}
+grid:
+    ".."
+    ".."
+"##;
+    let source = format!("{SCENE}\n{map}");
+    let (_, scene) = compile(&source).unwrap();
+    assert!(!scene.shader.contains("@Shader/Sky"));
+    for (from, to) in [
+        ("\"seed\":101", "\"seed\":-1"),
+        ("\"speed\":0.04", "\"speed\":11"),
+        ("\"horizon\":\"#0d2038\"", "\"horizon\":\"bad\""),
+        ("floor = \"#070917\"", "floor = missing"),
+        ("\"..\"\n    \"..\"", "\"..\"\n    \".\""),
+        ("\"..\"\n    \"..\"", "\"é.\"\n    \"é.\""),
+        ("\"..\"\n    \"..\"", "\"\"\n    \"\""),
+        ("legend = {\".\":{}}", "unknown = 1\nlegend = {\".\":{}}"),
+        ("\"x\":0.5", "\"x\":3"),
+    ] {
+        assert!(compile(&source.replacen(from, to, 1)).is_err(), "{from} -> {to}");
+    }
+    assert!(compile(&format!("{source}\n{map}")).is_err());
+    let textured = source.replace("floor = \"#070917\"", "floor = wall");
+    let texture = "\n@Texture/wall\npalette = colors\nsize = [8,8]\npixels:\n    \"rrrrrrrr\"\n    \"rrrrrrrr\"\n    \"rrrrrrrr\"\n    \"rrrrrrrr\"\n    \"rrrrrrrr\"\n    \"rrrrrrrr\"\n    \"rrrrrrrr\"\n    \"rrrrrrrr\"\n";
+    assert!(compile(&format!("{textured}{texture}")).is_ok());
+}
+
+fn sky_scene() -> String {
+    format!(
+        "{}\n@Map/day\nsky = {{\"seed\":101,\"zenith\":\"#123456\",\"horizon\":\"#789abc\",\"cloud\":\"#abcdef\",\"speed\":0.04}}\nlegend = {{\".\":{{}}}}\ngrid:\n    \".\"\n@Map/night\nsky = {{\"seed\":7,\"zenith\":\"#400000\",\"horizon\":\"#500000\",\"cloud\":\"#600000\",\"speed\":0,\"below\":\"#200000\",\"cloud_wave\":0.5,\"cloud_glow\":0.2}}\nlegend = {{\".\":{{}}}}\ngrid:\n    \".\"\n",
+        SCENE.replace("camera = player\n", "camera = player\nmap = day\n")
+            .replace("    player = {", "    level_map = \"day\"\n    player = {")
+    )
+}
+
+#[test]
+fn sky_map_selection_and_validation_match_preview_state() {
+    let source = sky_scene();
+    let (_, scene) = compile(&source).unwrap();
+    assert!(scene.shader.contains("@Pipeline/Sky"));
+    let doc = parse_rune(&source).unwrap();
+    let (game, _) = Interpreter::new(&doc, "demo").unwrap();
+    let mut state = game.state().clone();
+    let sky_id = |state: &serde_json::Value| {
+        let writes = scene.plan.encode(state).unwrap();
+        f32::from_ne_bytes(writes[0].2[20..24].try_into().unwrap())
+    };
+    assert_eq!(sky_id(&state), 0.0);
+    state["level_map"] = "night".into();
+    assert_eq!(sky_id(&state), 1.0);
+    assert!(scene.plan.render_requirements(&state).unwrap().1.contains(&("Sky", 6, 1)));
+    state["level_map"] = "missing".into();
+    assert!(scene.plan.encode(&state).is_err());
+    assert!(compile(&source.replace("map = day", "map = missing")).is_err());
+    assert!(compile(&source.replace("level_map = \"day\"", "level_map = 1")).is_err());
+    let (_, static_scene) = compile(&source.replace("    level_map = \"day\"\n", "")).unwrap();
+    assert!(static_scene.bindings.contains("(\"Sky\", 6, 1)"));
+}
+
+#[test]
+fn compiled_and_preview_sky_selection_upload_identical_bytes() {
+    let source = sky_scene().replace("    objects[0].y += 2", "    level_map = \"night\"\n    objects[0].y += 2");
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    let section = doc.sections.iter().find(|s| s.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{logic}
+{bindings}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    for step in 0..2 {{
+        if step == 1 {{ game.a_tick(&Default::default()); }}
+        let mut bytes = Vec::new();
+        game.upload(|_, _, data| {{ bytes.extend_from_slice(data); Ok::<(), ()>(()) }}).unwrap();
+        println!("{{bytes:?}}");
+    }}
+    game.f_level_map = "missing".into();
+    assert!(game.validate().is_err());
+}}
+"#, logic = logic.source, bindings = scene.bindings);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("sky.rs");
+    let executable = dir.path().join("sky");
+    fs::write(&file, program).unwrap();
+    let output = std::process::Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&file).arg("-o").arg(&executable).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = std::process::Command::new(executable).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    for (step, line) in String::from_utf8(output.stdout).unwrap().lines().enumerate() {
+        if step == 1 { preview.tick(&Default::default()).unwrap(); }
+        let expected: Vec<u8> = serde_json::from_str(line).unwrap();
+        let actual: Vec<u8> = scene.plan.encode(preview.state()).unwrap()
+            .into_iter().flat_map(|(_, _, bytes)| bytes).collect();
+        assert_eq!(actual, expected, "snapshot {step}");
+    }
+}
+
+#[test]
+fn native_build_accepts_referenced_inherited_control_profiles() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("game.rune");
+    let app = "@App\ntype = guppie\ngame = demo\n@Game/demo\nscene = demo\ntitle = Demo\nsize = [128,128]\ntick_rate = 60\n";
+    let source = format!("{app}{}",
+        SCENE.replace("@Scene/demo\n", "@Scene/demo\nlogic = demo\n")
+            .replace("@Controls/demo\nkeys:\n    KeyA -> left",
+                "@Controls/base\nkeys:\n    KeyA -> left\ncommands:\n    Enter -> initialize\n@Controls/mid\nextends = base\n@Controls/demo\nextends = mid\nkeys:\n    KeyA -> null\n    KeyB -> left\ncommands:\n    Enter -> null"));
+    let doc = parse_rune(&source).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "demo").unwrap();
+    let section = doc.sections.iter().find(|s| s.path == ["Scene", "demo"]).unwrap();
+    let controls = native_scene::compile(&doc, section, &logic).unwrap();
+    assert!(!controls.keys.contains_key("KeyA"));
+    assert!(!controls.commands.contains_key("Enter"));
+    assert_eq!(controls.keys.get("KeyB").map(String::as_str), Some("left"));
+    fs::write(&path, &source).unwrap();
+    assert_cmd::Command::cargo_bin("vectrune").unwrap().arg("build").arg(&path).assert().success();
+    fs::write(&path, source.replace("@Controls/base\n", "@Controls/base\nextends = demo\n")).unwrap();
+    let result = assert_cmd::Command::cargo_bin("vectrune").unwrap().arg("build").arg(&path).arg("--force").assert().failure();
+    assert!(String::from_utf8_lossy(&result.get_output().stderr).contains("inheritance cycle"));
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn gpu_sky_changes_with_map_and_camera_and_stays_behind_models() {
+    use rune_runtime::apps::pixel3d::raster::{sky_pixel, Sky};
+    let sky = Sky {
+        seed: 101, zenith: 0xff563412, horizon: 0xffbc9a78, cloud: 0xffefcdab,
+        speed: 0.04, below: None, cloud_wave: 0.0, cloud_glow: 0.0,
+    };
+    let expected = [(16, 16), (64, 16), (110, 30), (10, 90)].map(|(x, y)| {
+        let cx = 2.0 * x as f64 / 128.0 - 1.0;
+        let v = (64.0 - (y as f64 + 0.5)) / 128.0;
+        let angle = ((66_f64.to_radians() / 2.0).tan() * cx).atan2(1.0);
+        let pixel = sky_pixel(&sky, angle, v, 0.0);
+        (x, y, (pixel & 255) as i32, ((pixel >> 8) & 255) as i32, ((pixel >> 16) & 255) as i32)
+    });
+    let checks = format!(r#"
+        let first = render(&game, &mut gpu)?;
+        let center = (64 * 128 + 64) * 4;
+        assert!(first[center] > 150 && first[center + 1] < 5, "opaque model must cover sky");
+        game.f_objects.0.f_visible = false;
+        game.f_objects.1.f_visible = false;
+        let day = render(&game, &mut gpu)?;
+        assert_ne!(day, first, "sky must appear behind models");
+        for (x, y, red, green, blue) in {expected:?} {{
+            let i = (y * 128 + x) * 4;
+            let rgb = &day[i..i+3];
+            assert!((rgb[0] as i32 - red).abs() <= 3 && (rgb[1] as i32 - green).abs() <= 3 && (rgb[2] as i32 - blue).abs() <= 3,
+                "sky reference mismatch at {{x}},{{y}}: {{rgb:?}} expected {{red}},{{green}},{{blue}}");
+        }}
+        time.set(3.0);
+        let animated = render(&game, &mut gpu)?;
+        assert_ne!(day, animated, "clouds must move with frame time");
+        time.set(0.0);
+        game.f_player.f_angle = 90.0;
+        let turned = render(&game, &mut gpu)?;
+        assert_ne!(day, turned, "sky must follow camera direction");
+        game.f_player.f_angle = 0.0;
+        game.f_level_map = "night".into();
+        let night = render(&game, &mut gpu)?;
+        assert_ne!(day, night, "state selects a different map sky");
+        game.f_level_map = "missing".into();
+        assert!(game.validate().is_err());
+"#);
+    capture_with_checks(&sky_scene(), "", Some(&checks));
+}
+
+#[test]
+fn native_build_accepts_unused_maps_but_rejects_map_without_sky() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("game.rune");
+    let app = "@App\ntype = guppie\ngame = demo\n@Game/demo\nscene = demo\ntitle = Demo\nsize = [128,128]\ntick_rate = 60\n";
+    let source = format!(
+        "{app}{}\n@Map/sky\nfloor = \"#123456\"\nlegend = {{\".\":{{}}}}\ngrid:\n    \".\"\n",
+        SCENE.replace("@Scene/demo\n", "@Scene/demo\nlogic = demo\n")
+    );
+    fs::write(&path, &source).unwrap();
+    assert_cmd::Command::cargo_bin("vectrune").unwrap().arg("build").arg(&path).assert().success();
+    fs::write(&path, source.replace("camera = player", "camera = player\nmap = sky")).unwrap();
+    let result = assert_cmd::Command::cargo_bin("vectrune").unwrap().arg("build").arg(&path).arg("--force").assert().failure();
+    assert!(String::from_utf8_lossy(&result.get_output().stderr).contains("must have a sky"));
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn gpu_glass_composes_with_opaque_depth_and_instance_transforms() {
+    let source = SCENE
+        .replacen("unit = 0.25", "glass = [8,8]\nunit = 0.25", 1)
+        .replacen("\"from\":[-2,-2,0]", "\"from\":[-2,12,0]", 1)
+        .replacen("\"z\":0,\"model\":\"red\",\"angle\":0,\"pitch\":0",
+            "\"z\":0.5,\"model\":\"red\",\"dissolve\":0,\"angle\":0,\"pitch\":90", 1);
+    capture_with_checks(&source, "", Some(r#"
+        let center = (64 * 128 + 64) * 4;
+        game.f_objects.0.f_visible = false;
+        let baseline = render(&game, &mut gpu)?;
+        game.f_objects.0.f_visible = true;
+        let glass = render(&game, &mut gpu)?;
+        assert_ne!(&baseline[center..center+4], &glass[center..center+4], "visible glass must tint the background");
+        game.f_objects.0.f_dissolve = 1.0;
+        let dissolved = render(&game, &mut gpu)?;
+        assert_eq!(&baseline[center..center+4], &dissolved[center..center+4], "fully dissolved panes must not tint");
+        game.f_objects.0.f_dissolve = 0.0;
+        game.f_objects.0.f_pitch = 0.0;
+        let horizontal = render(&game, &mut gpu)?;
+        assert_eq!(&baseline[center..center+4], &horizontal[center..center+4], "rotation must change the pane plane");
+        game.f_objects.0.f_pitch = 90.0;
+        game.f_objects.1.f_x = 1.0;
+        let occluded = render(&game, &mut gpu)?;
+        game.f_objects.0.f_visible = false;
+        let foreground = render(&game, &mut gpu)?;
+        assert_eq!(&foreground[center..center+4], &occluded[center..center+4], "foreground opaque geometry must occlude glass");
+"#));
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn gpu_dynamic_glass_uses_live_instances_and_nearest_pane() {
+    let source = SCENE
+        .replacen("unit = 0.25", "glass = [8,8]\nunit = 0.25", 1)
+        .replacen("\"from\":[-2,-2,0]", "\"from\":[-2,12,0]", 1)
+        .replace("@Scene/demo\n", "@Scene/demo\nlogic = demo\n")
+        .replace(
+            "objects = [{\"x\":2,\"y\":0,\"z\":0,\"model\":\"red\",\"angle\":0,\"pitch\":0,\"scale\":1,\"visible\":true},{\"x\":4,\"y\":0,\"z\":0,\"model\":\"green\",\"angle\":0,\"pitch\":0,\"scale\":1,\"visible\":true}]",
+            "objects = []",
+        )
+        .replace(
+            "    objects[0].angle = 0\naction tick(input):\n    objects[0].y += 2\n    objects[0].angle += 20\n    objects[0].pitch += 15\n    objects[0].scale = 0.8\n    objects[0].z = 0.2\n    if input.left:\n        objects[0].x += 0",
+            "    objects.push({\"x\":4,\"y\":0,\"z\":0,\"pitch\":0,\"model\":\"green\"})\naction tick(input):\n    stop when objects.length == 0\n    if input.left:\n        objects[0].x += 0\naction add():\n    objects.push({\"x\":2,\"y\":0,\"z\":0.5,\"pitch\":90,\"model\":\"red\"})\naction add_far():\n    objects.push({\"x\":3,\"y\":0.85,\"z\":0.5,\"pitch\":90,\"model\":\"red\"})\naction remove():\n    delete objects[1]",
+        );
+    capture_with_checks(&source, "", Some(r#"
+        game.a_initialize();
+        let baseline = render(&game, &mut gpu)?;
+        game.a_add();
+        let near = render(&game, &mut gpu)?;
+        assert_ne!(baseline, near, "dynamic glass must tint the background");
+        game.f_objects[1].f_model = "green".into();
+        let changed = render(&game, &mut gpu)?;
+        let center = (64 * 128 + 64) * 4;
+        assert!(near[center + 2] > changed[center + 2] && changed[center + 2] == 0,
+            "changing the model must remove its pane");
+        game.f_objects[1].f_model = "red".into();
+        game.a_add_far();
+        let overlap = render(&game, &mut gpu)?;
+        assert_eq!(&near[center..center+4], &overlap[center..center+4], "only the nearest pane may tint a pixel");
+        game.a_remove();
+        let far = render(&game, &mut gpu)?;
+        assert_ne!(baseline, far, "remaining pane must stay visible");
+        game.a_remove();
+        assert_eq!(render(&game, &mut gpu)?, baseline, "removed pane slots must not tint");
+"#));
+}
+
+#[test]
+fn voxel_terrain_uses_sparse_data_and_pixel3d_texture_semantics() {
+    let doc = load_rune_document_from_path(Path::new("examples/guppie/voxel-movement-probe.rune"))
+        .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "voxel_movement_probe").unwrap();
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "voxel_movement_probe"])
+        .unwrap();
+    let compiled = native_3d::compile(&doc, scene, &logic, [128.0, 128.0]).unwrap();
+    let config =
+        graphics::compile_with_growable_buffers(&compiled.shader, &["objects", "terrain_data"])
+            .unwrap();
+    assert_eq!(
+        config
+            .buffers
+            .iter()
+            .map(|buffer| buffer.name.as_str())
+            .collect::<Vec<_>>(),
+        ["camera", "objects", "terrain_data"]
+    );
+    assert!(compiled.shader.contains("fn terrain_trace"));
+    assert!(compiled.shader.contains("@Pipeline/Terrain"));
+    assert!(compiled.shader.contains("effects.y * instance.settings.y"));
+    assert!(compiled.shader.contains("if emissive"));
+    assert!(compiled.shader.contains("fract(uv.x)"));
+    assert!(compiled.bindings.contains("render_buffer"));
+    assert!(compiled.bindings.contains("0.72_f64"));
+    assert!(compiled.bindings.contains("(\"Terrain\", 6, 1)"));
+
+    let (mut preview, _) = Interpreter::new(&doc, "voxel_movement_probe").unwrap();
+    preview.invoke("initialize", &[]).unwrap();
+    let writes = compiled.plan.encode(preview.state()).unwrap();
+    let player = writes
+        .iter()
+        .find(|(name, offset, _)| name == "objects" && *offset == 0)
+        .unwrap();
+    assert!((f32::from_ne_bytes(player.2[36..40].try_into().unwrap()) - 0.72).abs() < 1e-6);
+    let terrain = writes
+        .into_iter()
+        .filter(|(name, _, _)| name == "terrain_data")
+        .collect::<Vec<_>>();
+    assert!(!terrain.is_empty());
+    assert_eq!(
+        u32::from_ne_bytes(terrain[0].2[0..4].try_into().unwrap()),
+        8
+    );
+    assert_eq!(
+        u32::from_ne_bytes(terrain[0].2[12..16].try_into().unwrap()),
+        4
+    );
+    assert_eq!(
+        u32::from_ne_bytes(terrain[1].2[4..8].try_into().unwrap()),
+        2
+    );
 }
 
 #[test]
@@ -77,9 +465,9 @@ fn gallery_reuses_existing_models_and_compiles_perspective_shader() {
 }
 
 #[test]
-fn host_record_scene_bindings_are_rejected() {
+fn host_record_scene_bindings_render_side_level_boss() {
     let source = format!(
-        r##"{SCENE}
+        r##"{scene}
 @SideMap/host_map
 materials = ["stone"]
 legend = {{"B":{{"entity":"boss","model":"red"}}}}
@@ -87,26 +475,85 @@ grid:
     "B"
 @Logic/demo
 state:
+    player = {{"x":0,"y":0,"height":0.5,"angle":0,"pitch":0}}
     selected = {{"visible":false}}
 action load():
     local built = side_level("host_map")
     selected = built.boss
-"##
-    )
-    .replace("things = [\"objects\"]", "things = [\"selected\"]");
+action change():
+    selected.x = 3
+    selected.model = "green"
+action hide():
+    selected.visible = false
+"##,
+        scene = SCENE.split("@Logic/demo").next().unwrap().replace("things = [\"objects\"]", "things = [\"selected\"]")
+    );
     let doc = parse_rune(&source).unwrap();
-    let logic = native_logic::compile_metadata(&doc, "demo").unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
     let scene = doc
         .sections
         .iter()
         .find(|section| section.path == ["Scene", "demo"])
         .unwrap();
-    let error = native_3d::compile(&doc, scene, &logic, [128., 128.])
-        .err()
-        .unwrap();
-    assert!(error
-        .to_string()
-        .contains("3D things cannot bind a shared host record"));
+    let compiled = native_3d::compile(&doc, scene, &logic, [128., 128.]).unwrap();
+    let hidden = compiled.plan.encode(preview.state()).unwrap();
+    assert_eq!(hidden.iter().find(|(name, offset, _)| name == "objects" && *offset == 0).unwrap().2, vec![0; 48]);
+    let mut expected = vec![hidden.into_iter().flat_map(|(_, _, data)| data).collect::<Vec<_>>()];
+    preview.invoke("load", &[]).unwrap();
+    let visible = compiled.plan.encode(preview.state()).unwrap();
+    let data = &visible.iter().find(|(name, offset, _)| name == "objects" && *offset == 0).unwrap().2;
+    assert_eq!(f32::from_ne_bytes(data[24..28].try_into().unwrap()), 1.0);
+    expected.push(visible.into_iter().flat_map(|(_, _, data)| data).collect());
+    for action in ["change", "hide"] {
+        preview.invoke(action, &[]).unwrap();
+        expected.push(compiled.plan.encode(preview.state()).unwrap()
+            .into_iter().flat_map(|(_, _, data)| data).collect());
+    }
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{logic}
+{bindings}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    let mut alias = None;
+    for step in 0..4 {{
+        if step == 1 {{ game.a_load(); alias = game.f_selected.clone(); }}
+        if step == 2 {{
+            game.a_change();
+            assert_eq!(alias.as_ref().unwrap().get("x").unwrap().as_f64(), Some(3.0));
+        }}
+        if step == 3 {{ game.a_hide(); }}
+        let mut bytes = Vec::new();
+        game.upload(|_, _, data| {{ bytes.extend_from_slice(data); Ok::<(), ()>(()) }}).unwrap();
+        println!("{{bytes:?}}");
+    }}
+    let record = game.f_selected.as_ref().unwrap();
+    record.set("visible", true.into()).unwrap();
+    record.set("model", "unknown".into()).unwrap();
+    assert!(game.validate().unwrap_err().contains("unknown model"));
+    record.set("model", "red".into()).unwrap();
+    record.set("x", "bad".into()).unwrap();
+    assert!(game.validate().unwrap_err().contains("invalid x"));
+    record.set("visible", "bad".into()).unwrap();
+    assert!(game.validate().unwrap_err().contains("invalid visible"));
+    game.f_selected = None;
+    game.validate().unwrap();
+}}
+"#, logic=logic.source, bindings=compiled.bindings);
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("Cargo.toml"), "[package]\nname = \"host-model-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde = { version = \"1\", features = [\"derive\"] }\nserde_json = \"1\"\nryu-js = \"1\"\n").unwrap();
+    fs::write(dir.path().join("src/main.rs"), program).unwrap();
+    let output = std::process::Command::new("cargo").args(["run", "--quiet", "--offline"])
+        .env("RUSTFLAGS", "-Awarnings").current_dir(dir.path()).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let actual = String::from_utf8(output.stdout).unwrap().lines()
+        .map(|line| serde_json::from_str::<Vec<u8>>(line).unwrap()).collect::<Vec<_>>();
+    assert_eq!(actual, expected);
 }
 
 #[test]
@@ -130,7 +577,7 @@ fn interpreted_3d_snapshot_updates_and_rejects_invalid_state() {
     };
     assert_eq!(writes.len(), 3);
     assert_eq!(writes[0].0, "camera");
-    assert_eq!(floats(&writes[0].2), [0., 0., 0.5, 0., 0., 0., 0., 0.]);
+    assert_eq!(floats(&writes[0].2), [0., 0., 0.5, 0., 0., 0., 0., 2.]);
     assert_eq!(
         floats(&writes[1].2),
         [2., 0., 0., 0., 0., 1., 1., 0., 0., 0., 0., 0.]
@@ -354,6 +801,102 @@ fn main() {{
             .collect();
         assert_eq!(actual, expected, "snapshot {step}");
     }
+}
+
+#[test]
+fn individual_model_records_match_preview_across_replacement_and_visibility() {
+    let source = SCENE
+        .replace("@Scene/demo\n", "@Scene/demo\nlogic = demo\n")
+        .replace("things = [\"objects\"]", "things = [\"objects\", \"actor\"]")
+        .replace(
+            "    player = {",
+            "    actor = {\"x\":2,\"y\":1,\"model\":\"red\",\"visible\":true}\n    player = {",
+        );
+    let source = format!(r#"{source}
+action swap():
+    actor = {{"x":4,"y":3,"model":"green","scale":2,"visible":true}}
+action hide():
+    actor = {{"visible":false}}
+action unknown():
+    actor = {{"x":1,"y":1,"model":"missing","visible":true}}
+action missing_x():
+    actor = {{"y":1,"model":"red","visible":true}}
+"#);
+    let doc = parse_rune(&source).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "demo").unwrap();
+    let section = doc.sections.iter().find(|s| s.path == ["Scene", "demo"]).unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128., 128.]).unwrap();
+    graphics::compile_with_growable_buffers(&scene.shader, &["objects"]).unwrap();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let program = format!(r#"
+#[path = {host:?}] mod host;
+#[path = {lifecycle:?}] mod lifecycle;
+{logic}
+{bindings}
+fn main() {{
+    use host::Snapshot;
+    let mut game = State::default();
+    for step in 0..3 {{
+        if step == 1 {{ game.a_swap(); }}
+        if step == 2 {{ game.a_hide(); }}
+        let mut bytes = Vec::new();
+        game.upload(|_, _, data| {{ bytes.extend_from_slice(data); Ok::<(), ()>(()) }}).unwrap();
+        println!("{{bytes:?}}");
+    }}
+    game.a_unknown();
+    assert!(game.validate().unwrap_err().contains("unknown model"));
+    game.a_missing_x();
+    assert!(game.validate().unwrap_err().contains("invalid actor transform"));
+}}
+"#, logic=logic.source, bindings=scene.bindings);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("individual-model.rs");
+    let binary = dir.path().join("individual-model");
+    fs::write(&file, program).unwrap();
+    let compiled = std::process::Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&file).arg("-o").arg(&binary).output().unwrap();
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let output = std::process::Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    for (step, line) in String::from_utf8(output.stdout).unwrap().lines().enumerate() {
+        if step == 1 { preview.invoke("swap", &[]).unwrap(); }
+        if step == 2 { preview.invoke("hide", &[]).unwrap(); }
+        let native: Vec<u8> = serde_json::from_str(line).unwrap();
+        let interpreted = scene.plan.encode(preview.state()).unwrap()
+            .into_iter().flat_map(|(_, _, bytes)| bytes).collect::<Vec<_>>();
+        assert_eq!(native, interpreted, "snapshot {step}");
+    }
+    preview.invoke("unknown", &[]).unwrap();
+    assert!(scene.plan.encode(preview.state()).is_err());
+    preview.invoke("missing_x", &[]).unwrap();
+    assert!(scene.plan.encode(preview.state()).is_err());
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn gpu_renders_individual_model_records_and_replacements() {
+    let source = SCENE
+        .replace("@Scene/demo\n", "@Scene/demo\nlogic = demo\n")
+        .replace("things = [\"objects\"]", "things = [\"actor\", \"objects\"]")
+        .replace("    player = {", "    actor = {\"x\":1.5,\"y\":0,\"model\":\"red\",\"visible\":true}\n    player = {");
+    let source = format!(r#"{source}
+action swap_actor():
+    actor = {{"x":1.5,"y":0,"model":"green","visible":true}}
+action hide_actor():
+    actor = {{"visible":false}}
+"#);
+    capture_with_checks(&source, "", Some(r#"
+        let red = render(&game, &mut gpu)?;
+        let center = (64 * 128 + 64) * 4;
+        assert!(red[center] > 150 && red[center + 1] < 5);
+        game.a_swap_actor();
+        let green = render(&game, &mut gpu)?;
+        assert!(green[center + 1] > 150 && green[center] < 5);
+        game.a_hide_actor();
+        let hidden = render(&game, &mut gpu)?;
+        assert!(hidden[center] > 150 && hidden[center + 1] < 5);
+    "#));
 }
 
 fn lit_scene() -> String {
@@ -654,7 +1197,7 @@ fn rejects_unsupported_3d_values_and_missing_state() {
         ),
         (
             "palette = colors\nunit",
-            "palette = colors\nglass = [1,1]\nunit",
+            "palette = colors\nglass = [0,1]\nunit",
         ),
         (
             "@Scene/demo",
@@ -704,8 +1247,8 @@ fn cli_rejects_unsupported_3d_declarations() {
         ),
         (
             "palette = colors\nunit",
-            "palette = colors\nglass = [1,1]\nunit",
-            "unsupported property",
+            "palette = colors\nglass = [0,1]\nunit",
+            "glass",
         ),
     ] {
         fs::write(&path, format!("{app}{}", source.replace(from, to))).unwrap();
@@ -1041,6 +1584,7 @@ mod test_3d {{
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let (mut gpu, format) = pollster::block_on(graphics::Gpu::new(&instance, None, config))?;
         let mut game = State::default();
+        let time = std::cell::Cell::new(0.0_f32);
         let capture = |gpu: &graphics::Gpu, draws: &[(&str, u32, u32)]| -> anyhow::Result<Vec<u8>> {{
             let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {{
                 label: None, size: wgpu::Extent3d {{ width: 128, height: 128, depth_or_array_layers: 1 }},
@@ -1048,7 +1592,7 @@ mod test_3d {{
                 format, usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC, view_formats: &[],
             }});
             gpu.render_with_draw_counts(&texture.create_view(&Default::default()), graphics::Frame {{
-                resolution: [128.0, 128.0], time: 0.0, delta: 0.0, pointer: [0.0; 2],
+                resolution: [128.0, 128.0], time: time.get(), delta: 0.0, pointer: [0.0; 2],
                 pressed: 0, index: 0, scroll: 0.0, scroll_velocity: 0.0,
             }}, draws)?;
             let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {{

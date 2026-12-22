@@ -24,7 +24,9 @@ fn parse_ttl_seconds(token: &str, ctx: &Context) -> Result<Duration, String> {
         token.parse::<f64>().ok()
     };
     let Some(seconds) = seconds else {
-        return Err(format!("--ttl value '{token}' must be a positive number of seconds"));
+        return Err(format!(
+            "--ttl value '{token}' must be a positive number of seconds"
+        ));
     };
     if !seconds.is_finite() || seconds <= 0.0 {
         return Err(format!("--ttl value '{token}' must be greater than zero"));
@@ -58,7 +60,9 @@ fn parse_memory_flags(
                     return Err(format!("{command}: duplicate {TTL_FLAG} flag"));
                 }
                 let Some(value) = flags.get(i + 1) else {
-                    return Err(format!("{command}: {TTL_FLAG} requires a duration in seconds"));
+                    return Err(format!(
+                        "{command}: {TTL_FLAG} requires a duration in seconds"
+                    ));
                 };
                 parsed.ttl = Some(parse_ttl_seconds(value, ctx)?);
                 i += 2;
@@ -103,12 +107,15 @@ fn resolve_cas_expected(token: &str, ctx: &Context) -> Value {
 }
 
 async fn get_backend() -> &'static MemoryBackendRef {
-    MEMORY_BACKEND.get_or_init(|| async {
-        init_memory_backend().await
-    }).await
+    MEMORY_BACKEND
+        .get_or_init(|| async { init_memory_backend().await })
+        .await
 }
 
-pub async fn builtin_clear_memory(args: &[String], _ctx: &mut crate::builtins::Context) -> BuiltinResult {
+pub async fn builtin_clear_memory(
+    args: &[String],
+    _ctx: &mut crate::builtins::Context,
+) -> BuiltinResult {
     if let Some(extra) = args.first() {
         return BuiltinResult::Error(format!("memory.clear: unexpected argument '{extra}'"));
     }
@@ -117,7 +124,10 @@ pub async fn builtin_clear_memory(args: &[String], _ctx: &mut crate::builtins::C
     BuiltinResult::Ok
 }
 
-pub async fn builtin_del_memory(args: &[String], ctx: &mut crate::builtins::Context) -> BuiltinResult {
+pub async fn builtin_del_memory(
+    args: &[String],
+    ctx: &mut crate::builtins::Context,
+) -> BuiltinResult {
     if args.is_empty() {
         log(LogLevel::Error, "del-memory: missing key argument");
         return BuiltinResult::Error("missing key argument".to_string());
@@ -178,7 +188,10 @@ pub async fn builtin_set_memory(args: &[String], ctx: &mut Context) -> BuiltinRe
         &format!(
             "set-memory: key='{}' old={:?} new={:?}",
             key,
-            old_value.as_ref().map(|v| v.to_string()).unwrap_or_else(|| "null".to_string()),
+            old_value
+                .as_ref()
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| "null".to_string()),
             value.to_string()
         ),
     );
@@ -256,9 +269,7 @@ pub async fn builtin_cas_memory(
     ctx: &mut Context,
 ) -> BuiltinResult {
     if args.len() < 3 {
-        return BuiltinResult::Error(
-            "memory.cas: requires <key> <expected> <new>".to_string(),
-        );
+        return BuiltinResult::Error("memory.cas: requires <key> <expected> <new>".to_string());
     }
     let flags = match parse_memory_flags("memory.cas", &args[3..], true, ctx) {
         Ok(flags) => flags,

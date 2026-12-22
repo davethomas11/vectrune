@@ -13,7 +13,9 @@ impl LanguageEngine for EnglishEngine {
         if normalized.contains("birth year")
             && normalized.contains("weight")
             && (normalized.contains("graph") || normalized.contains("plot"))
-            && (normalized.contains("over time") || normalized.contains("through out their life time") || normalized.contains("throughout their lifetime"))
+            && (normalized.contains("over time")
+                || normalized.contains("through out their life time")
+                || normalized.contains("throughout their lifetime"))
         {
             return Ok(Intent::WeightTimelineSurvey {
                 title: "Weight over time".to_string(),
@@ -22,7 +24,9 @@ impl LanguageEngine for EnglishEngine {
             });
         }
 
-        if normalized.contains("onboarding") || (normalized.contains("welcome") && normalized.contains("steps")) {
+        if normalized.contains("onboarding")
+            || (normalized.contains("welcome") && normalized.contains("steps"))
+        {
             return Ok(Intent::Onboarding {
                 welcome_message: "Welcome to Vectrune!".to_string(),
                 steps: vec![
@@ -44,7 +48,10 @@ impl LanguageEngine for EnglishEngine {
             });
         }
 
-        if normalized.contains("qa") || normalized.contains("questions") || normalized.contains("dialog") {
+        if normalized.contains("qa")
+            || normalized.contains("questions")
+            || normalized.contains("dialog")
+        {
             return Ok(Intent::QADialog {
                 questions: vec![
                     "What is your favorite color?".to_string(),
@@ -54,7 +61,10 @@ impl LanguageEngine for EnglishEngine {
             });
         }
 
-        if normalized.contains("data") || normalized.contains("collection") || normalized.contains("flow") {
+        if normalized.contains("data")
+            || normalized.contains("collection")
+            || normalized.contains("flow")
+        {
             return Ok(Intent::DataCollectionFlow {
                 title: "User Data Collection".to_string(),
                 fields: vec!["email".to_string(), "phone".to_string()],
@@ -67,5 +77,3 @@ impl LanguageEngine for EnglishEngine {
         )
     }
 }
-
-

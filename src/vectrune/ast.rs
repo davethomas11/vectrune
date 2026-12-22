@@ -31,4 +31,3 @@ pub enum Intent {
         completion_message: Option<String>,
     },
 }
-

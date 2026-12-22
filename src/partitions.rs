@@ -8,10 +8,7 @@
 //!   full-screen PNG `@Sprite`s) so they are excluded from the eager root bundle and
 //!   served/loaded on demand from disk or network.
 
-use crate::apps::rune_web::{
-    css::CssCompiler,
-    parser::parse_rune_web_frontend,
-};
+use crate::apps::rune_web::{css::CssCompiler, parser::parse_rune_web_frontend};
 use crate::rune_ast::{RuneDocument, Section, Value};
 use crate::rune_parser::load_rune_document_from_path;
 use anyhow::{anyhow, bail, ensure, Context, Result};
@@ -77,19 +74,26 @@ fn section_str<'a>(section: &'a Section, key: &str) -> Option<&'a str> {
 fn section_bool(section: &Section, key: &str, default: bool) -> bool {
     match section.kv.get(key) {
         Some(Value::Bool(b)) => *b,
-        Some(Value::String(s)) => matches!(s.trim().to_ascii_lowercase().as_str(), "true" | "on" | "yes" | "1"),
+        Some(Value::String(s)) => matches!(
+            s.trim().to_ascii_lowercase().as_str(),
+            "true" | "on" | "yes" | "1"
+        ),
         _ => default,
     }
 }
 
 fn validate_partition_name(name: &str) -> Result<()> {
-    ensure!(!name.is_empty(), "@Partition requires a name (e.g. @Partition/hive)");
+    ensure!(
+        !name.is_empty(),
+        "@Partition requires a name (e.g. @Partition/hive)"
+    );
     ensure!(
         !name.starts_with('/') && !name.ends_with('/') && !name.contains(".."),
         "Invalid @Partition name '{name}': must not start/end with '/' or contain '..'"
     );
     ensure!(
-        name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/')),
+        name.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/')),
         "Invalid @Partition name '{name}': use letters, digits, '_', '-', or '/'"
     );
     Ok(())
@@ -116,10 +120,7 @@ pub fn extract_partitions(doc: &RuneDocument) -> Result<Vec<PartitionDescriptor>
         if section.path.first().map(String::as_str) != Some("Partition") {
             continue;
         }
-        ensure!(
-            section.path.len() >= 2,
-            "Expected @Partition/<name>"
-        );
+        ensure!(section.path.len() >= 2, "Expected @Partition/<name>");
         let name = section.path[1..].join("/");
         validate_partition_name(&name)?;
         ensure!(
@@ -140,7 +141,8 @@ pub fn extract_partitions(doc: &RuneDocument) -> Result<Vec<PartitionDescriptor>
             .unwrap_or_else(|| Path::new("."));
         let resolved_path = base_dir.join(&source);
 
-        let url = if let Some(explicit_url) = section_str(section, "url").filter(|s| !s.is_empty()) {
+        let url = if let Some(explicit_url) = section_str(section, "url").filter(|s| !s.is_empty())
+        {
             explicit_url.to_string()
         } else {
             let prefix = section_str(section, "path")
@@ -389,10 +391,14 @@ pub fn extract_partials(doc: &RuneDocument) -> Result<Vec<PartialDescriptor>> {
                         && s.path[1..].join("/") == key
                 })
                 .with_context(|| {
-                    format!("{label_tag}: controlled section @{sec_kind}/{key} not found in document")
+                    format!(
+                        "{label_tag}: controlled section @{sec_kind}/{key} not found in document"
+                    )
                 })?;
 
-            if let Some(prev_owner) = claimed_targets.insert((sec_kind.clone(), key.clone()), name.clone()) {
+            if let Some(prev_owner) =
+                claimed_targets.insert((sec_kind.clone(), key.clone()), name.clone())
+            {
                 bail!(
                     "{label_tag}: @{sec_kind}/{key} is already controlled by @Partial/{prev_owner}"
                 );
@@ -472,7 +478,10 @@ pub fn extract_partials(doc: &RuneDocument) -> Result<Vec<PartialDescriptor>> {
                             2,
                             &format!("@{sec_kind}/{key} cell"),
                         )?;
-                        ensure!(c[0] > 0 && c[1] > 0, "@{sec_kind}/{key}: cell dimensions must be positive");
+                        ensure!(
+                            c[0] > 0 && c[1] > 0,
+                            "@{sec_kind}/{key}: cell dimensions must be positive"
+                        );
                         Some([c[0], c[1]])
                     } else {
                         None
@@ -555,7 +564,11 @@ pub fn load_partition_document(doc: &RuneDocument, name: &str) -> Result<RuneDoc
 pub fn infer_target_logic_name(doc: &RuneDocument) -> Option<String> {
     if let Some(app) = doc.get_section("App") {
         if let Some(scene_name) = section_str(app, "scene") {
-            if let Some(scene) = doc.sections.iter().find(|s| s.path == ["Scene", scene_name]) {
+            if let Some(scene) = doc
+                .sections
+                .iter()
+                .find(|s| s.path == ["Scene", scene_name])
+            {
                 if let Some(logic) = section_str(scene, "logic") {
                     return Some(logic.to_string());
                 }
@@ -600,7 +613,13 @@ pub fn compile_partial(
                 err
             )
         })?;
-        return compile_partial_document(base_doc, &partial_doc, &desc.name, &desc.label, target_logic);
+        return compile_partial_document(
+            base_doc,
+            &partial_doc,
+            &desc.name,
+            &desc.label,
+            target_logic,
+        );
     }
 
     if let Some(desc) = extract_partials(base_doc)?
@@ -612,13 +631,14 @@ pub fn compile_partial(
                 let mut sprites = JsonMap::new();
                 let mut atlases = JsonMap::new();
                 for img in &desc.images {
-                    let (w, h) = image::image_dimensions(&img.resolved_path).with_context(|| {
-                        format!(
-                            "Failed to load lazy image '{}' from '{}'",
-                            img.key,
-                            img.resolved_path.display()
-                        )
-                    })?;
+                    let (w, h) =
+                        image::image_dimensions(&img.resolved_path).with_context(|| {
+                            format!(
+                                "Failed to load lazy image '{}' from '{}'",
+                                img.key,
+                                img.resolved_path.display()
+                            )
+                        })?;
                     if img.section_kind == "Atlas" {
                         atlases.insert(
                             img.key.clone(),
@@ -674,15 +694,19 @@ pub fn compile_partial(
                     .iter()
                     .filter(|s| {
                         s.path.len() >= 2
-                            && target_set.contains(&(
-                                s.path[0].as_str(),
-                                s.path[1..].join("/").as_str(),
-                            ))
+                            && target_set
+                                .contains(&(s.path[0].as_str(), s.path[1..].join("/").as_str()))
                     })
                     .cloned()
                     .collect();
                 let partial_doc = RuneDocument::new(sections);
-                return compile_partial_document(base_doc, &partial_doc, &desc.name, &desc.label, target_logic);
+                return compile_partial_document(
+                    base_doc,
+                    &partial_doc,
+                    &desc.name,
+                    &desc.label,
+                    target_logic,
+                );
             }
         }
     }
@@ -838,7 +862,9 @@ fn compile_partial_document(
         if section.path.first().map(String::as_str) == Some("Map") && section.path.len() >= 2 {
             let map_name = section.path[1..].join("/");
             maps.insert(map_name, crate::apps::pixel3d::parse_map_simple(section)?);
-        } else if section.path.first().map(String::as_str) == Some("SideMap") && section.path.len() >= 2 {
+        } else if section.path.first().map(String::as_str) == Some("SideMap")
+            && section.path.len() >= 2
+        {
             let map_name = section.path[1..].join("/");
             side_maps.insert(map_name, crate::apps::pixel3d::parse_side_map(section)?);
         }

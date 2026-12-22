@@ -16,9 +16,25 @@ pub struct Scene {
 }
 
 pub fn supported_key(code: &str) -> bool {
-    matches!(code, "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Space" | "Enter" | "Escape" | "Tab" | "Backspace" | "ShiftLeft" | "ShiftRight")
-        || code.strip_prefix("Key").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
-        || code.strip_prefix("Digit").is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_digit())
+    matches!(
+        code,
+        "ArrowUp"
+            | "ArrowDown"
+            | "ArrowLeft"
+            | "ArrowRight"
+            | "Space"
+            | "Enter"
+            | "Escape"
+            | "Tab"
+            | "Backspace"
+            | "ShiftLeft"
+            | "ShiftRight"
+    ) || code
+        .strip_prefix("Key")
+        .is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
+        || code
+            .strip_prefix("Digit")
+            .is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_digit())
 }
 
 pub fn validate_controls_profile(profile: &serde_json::Value, logic: &CompiledLogic) -> Result<()> {
@@ -29,8 +45,10 @@ pub fn validate_controls_profile(profile: &serde_json::Value, logic: &CompiledLo
     let check_action = |name: &str| -> Result<()> {
         if name.starts_with("host.") {
             if name == "host.advance" {
-                ensure!(logic.actions.contains_key("advance"),
-                    "host.advance needs a game action named advance");
+                ensure!(
+                    logic.actions.contains_key("advance"),
+                    "host.advance needs a game action named advance"
+                );
             }
             return Ok(());
         }
@@ -48,28 +66,45 @@ pub fn validate_controls_profile(profile: &serde_json::Value, logic: &CompiledLo
     };
     let check_visible = |value: &serde_json::Value| -> Result<()> {
         if let Some(path) = value.get("visible").and_then(|v| v.as_str()) {
-            ensure!(logic.state.get(path) == Some(&super::native_logic::Type::Bool),
-                "Guppie touch visibility must name a boolean state path: {path}");
+            ensure!(
+                logic.state.get(path) == Some(&super::native_logic::Type::Bool),
+                "Guppie touch visibility must name a boolean state path: {path}"
+            );
         }
         Ok(())
     };
     for device in ["keys", "mouse", "gamepad"] {
-        for binding in profile[device].as_object().context(format!("missing {device} mappings"))?.values() {
+        for binding in profile[device]
+            .as_object()
+            .context(format!("missing {device} mappings"))?
+            .values()
+        {
             if binding.is_null() {
                 continue;
             }
-            if let Some(name) = binding.as_str().or_else(|| binding.get("input").and_then(|v| v.as_str())) {
+            if let Some(name) = binding
+                .as_str()
+                .or_else(|| binding.get("input").and_then(|v| v.as_str()))
+            {
                 check_input(name)?;
             }
         }
     }
-    for target in profile["commands"].as_object().context("missing command mappings")?.values() {
+    for target in profile["commands"]
+        .as_object()
+        .context("missing command mappings")?
+        .values()
+    {
         if let Some(name) = target.as_str() {
             check_command(name)?;
         }
     }
     for device in ["keys", "mouse", "gamepad"] {
-        for binding in profile[device].as_object().context(format!("missing {device} mappings"))?.values() {
+        for binding in profile[device]
+            .as_object()
+            .context(format!("missing {device} mappings"))?
+            .values()
+        {
             if let Some(name) = binding.get("command").and_then(|v| v.as_str()) {
                 check_action(name)?;
             }
@@ -80,23 +115,37 @@ pub fn validate_controls_profile(profile: &serde_json::Value, logic: &CompiledLo
         if let Some(stick) = touch.get("joystick") {
             check_visible(stick)?;
             for direction in ["x", "y", "up", "down", "left", "right"] {
-                if let Some(name) = stick.get(direction).and_then(|v| v.as_str()) { check_input(name)?; }
+                if let Some(name) = stick.get(direction).and_then(|v| v.as_str()) {
+                    check_input(name)?;
+                }
             }
         }
         if let Some(look) = touch.get("look") {
             for axis in ["x", "y"] {
-                if let Some(name) = look.get(axis).and_then(|v| v.as_str()) { check_input(name)?; }
+                if let Some(name) = look.get(axis).and_then(|v| v.as_str()) {
+                    check_input(name)?;
+                }
             }
         }
         if let Some(tap) = touch.get("tap") {
-            if let Some(name) = tap.get("input").and_then(|v| v.as_str()) { check_input(name)?; }
-            if let Some(name) = tap.get("command").and_then(|v| v.as_str()) { check_action(name)?; }
+            if let Some(name) = tap.get("input").and_then(|v| v.as_str()) {
+                check_input(name)?;
+            }
+            if let Some(name) = tap.get("command").and_then(|v| v.as_str()) {
+                check_action(name)?;
+            }
         }
         for button in touch["buttons"].as_array().into_iter().flatten() {
             check_visible(button)?;
-            if let Some(name) = button.get("input").and_then(|v| v.as_str()) { check_input(name)?; }
-            if let Some(name) = button.get("drag_x").and_then(|v| v.as_str()) { check_input(name)?; }
-            if let Some(name) = button.get("command").and_then(|v| v.as_str()) { check_action(name)?; }
+            if let Some(name) = button.get("input").and_then(|v| v.as_str()) {
+                check_input(name)?;
+            }
+            if let Some(name) = button.get("drag_x").and_then(|v| v.as_str()) {
+                check_input(name)?;
+            }
+            if let Some(name) = button.get("command").and_then(|v| v.as_str()) {
+                check_action(name)?;
+            }
         }
     }
     Ok(())
@@ -148,6 +197,9 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
         .as_object()
         .context("missing key mappings")?
     {
+        if value.is_null() {
+            continue;
+        }
         let target = value
             .as_str()
             .context("native Guppie keys must map directly to boolean input names")?;
@@ -157,6 +209,9 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
         .as_object()
         .context("missing command mappings")?
     {
+        if value.is_null() {
+            continue;
+        }
         let target = value
             .as_str()
             .context("native Guppie commands must name actions")?;
@@ -269,6 +324,16 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
             arguments.join(", ")
         ));
     }
+    let persistence = super::native_persistence::compile(doc, scene, logic)?;
+    let persistence_hooks = if persistence.is_some() {
+        r#"
+    fn persistence_snapshot(&self) -> Result<String, Self::Error> { State::persistence_snapshot(self) }
+    fn persistence_restore(&mut self, data: &str) -> Result<(), Self::Error> { State::persistence_restore(self, data) }
+"#
+    } else {
+        ""
+    };
+    let persistence_methods = persistence.map_or_else(String::new, |p| format!("impl State {{ {} }}", p.methods));
     let source = format!(
         r#"
 impl lifecycle::Game for State {{
@@ -291,7 +356,9 @@ impl lifecycle::Game for State {{
     fn drain_audio_events(&mut self) -> Vec<String> {{
         std::mem::take(&mut self.f_audio_events)
     }}
+    {persistence_hooks}
 }}
+{persistence_methods}
 "#
     );
     Ok(Scene {

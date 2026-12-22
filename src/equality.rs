@@ -59,17 +59,29 @@ mod tests {
         assert!(!strict_eq(&json!(big), &json!(big - 1)));
         assert!(!strict_eq(&json!(big), &json!(9_007_199_254_740_992.0)));
         assert!(!strict_eq(&json!(-1), &json!(u64::MAX)));
-        assert!(!strict_eq(&json!(u64::MAX), &json!(18_446_744_073_709_551_616.0)));
+        assert!(!strict_eq(
+            &json!(u64::MAX),
+            &json!(18_446_744_073_709_551_616.0)
+        ));
         assert!(!strict_eq(&json!(3), &json!(3.5)));
         assert!(!strict_eq(&json!(1), &json!(1e300)));
     }
 
     #[test]
     fn types_never_convert_and_content_is_compared_deeply() {
-        for (a, b) in [(json!("3"), json!(3)), (json!(1), json!(true)), (json!("null"), json!(null)), (json!(""), json!(null)), (json!([]), json!({}))] {
+        for (a, b) in [
+            (json!("3"), json!(3)),
+            (json!(1), json!(true)),
+            (json!("null"), json!(null)),
+            (json!(""), json!(null)),
+            (json!([]), json!({})),
+        ] {
             assert!(!strict_eq(&a, &b) && !strict_eq(&b, &a), "{a} and {b}");
         }
-        assert!(strict_eq(&json!({"a": [1, {"b": 2.0}], "c": null}), &json!({"c": null, "a": [1.0, {"b": 2}]})));
+        assert!(strict_eq(
+            &json!({"a": [1, {"b": 2.0}], "c": null}),
+            &json!({"c": null, "a": [1.0, {"b": 2}]})
+        ));
         assert!(!strict_eq(&json!({"a": null}), &json!({"b": null})));
         assert!(!strict_eq(&json!([1, 2]), &json!([1])));
     }

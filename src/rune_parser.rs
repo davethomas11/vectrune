@@ -40,7 +40,11 @@ pub enum LoadError {
     #[error("Failed to resolve package import {path}: {message}")]
     PackageImport { path: String, message: String },
     #[error("Package section collision at @{section}: {first} and {second}")]
-    PackageCollision { section: String, first: String, second: String },
+    PackageCollision {
+        section: String,
+        first: String,
+        second: String,
+    },
 }
 
 #[derive(Default)]
@@ -85,8 +89,14 @@ pub fn load_rune_document_from_str_with_base(
     source_name: &str,
 ) -> Result<RuneDocument, LoadError> {
     if is_test_source(Path::new(source_name))
-        || base_dir.join(source_name).canonicalize().is_ok_and(|path| is_test_source(&path)) {
-        return Err(LoadError::TestImport { path: source_name.to_string() });
+        || base_dir
+            .join(source_name)
+            .canonicalize()
+            .is_ok_and(|path| is_test_source(&path))
+    {
+        return Err(LoadError::TestImport {
+            path: source_name.to_string(),
+        });
     }
     load_rune_document_from_content_inner(
         content,
@@ -252,7 +262,8 @@ fn load_rune_document_from_content_inner(
             #[cfg(not(target_arch = "wasm32"))]
             {
                 let package_error = |error: anyhow::Error| LoadError::PackageImport {
-                    path: import_path.clone(), message: format!("{error:#}"),
+                    path: import_path.clone(),
+                    message: format!("{error:#}"),
                 };
                 if !package.contains('/') {
                     let import =
@@ -269,7 +280,8 @@ fn load_rune_document_from_content_inner(
             #[cfg(target_arch = "wasm32")]
             {
                 return Err(LoadError::PackageImport {
-                    path: import_path.clone(), message: "Package imports are not supported on this host".into(),
+                    path: import_path.clone(),
+                    message: "Package imports are not supported on this host".into(),
                 });
             }
         } else {
@@ -312,7 +324,9 @@ fn merge_loaded(
     for section in &other.sections {
         if let (Some(source), Some(existing)) = (
             section.source_file.as_ref(),
-            doc.sections.iter().find(|existing| existing.path == section.path),
+            doc.sections
+                .iter()
+                .find(|existing| existing.path == section.path),
         ) {
             if let Some(first) = &existing.source_file {
                 let owner = |path: &str| {
@@ -327,7 +341,9 @@ fn merge_loaded(
                 let owner_b = owner(source);
                 if owner_a.is_some() && owner_b.is_some() && owner_a != owner_b {
                     return Err(LoadError::PackageCollision {
-                        section: section.path.join("/"), first: first.clone(), second: source.clone(),
+                        section: section.path.join("/"),
+                        first: first.clone(),
+                        second: source.clone(),
                     });
                 }
             }
@@ -337,7 +353,10 @@ fn merge_loaded(
     Ok(())
 }
 
-pub(crate) fn extract_imports(content: &str, source_name: &str) -> Result<(Vec<String>, String), LoadError> {
+pub(crate) fn extract_imports(
+    content: &str,
+    source_name: &str,
+) -> Result<(Vec<String>, String), LoadError> {
     let mut imports = Vec::new();
     let mut stripped_lines = Vec::new();
     let mut imports_allowed = true;
@@ -474,16 +493,28 @@ pub(crate) fn brace_tree_depth(source: &str) -> i32 {
             comment = false;
             continue;
         }
-        if comment { continue; }
+        if comment {
+            continue;
+        }
         if quote.is_none() && line_start && ch == '#' {
             comment = true;
             continue;
         }
-        if !ch.is_whitespace() { line_start = false; }
-        if escaped { escaped = false; continue; }
-        if ch == '\\' && quote.is_some() { escaped = true; continue; }
+        if !ch.is_whitespace() {
+            line_start = false;
+        }
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' && quote.is_some() {
+            escaped = true;
+            continue;
+        }
         if let Some(q) = quote {
-            if ch == q { quote = None; }
+            if ch == q {
+                quote = None;
+            }
         } else if ch == '"' || ch == '\'' {
             quote = Some(ch);
         } else if ch == '{' {
@@ -507,23 +538,37 @@ fn closing_brace(source: &str, opening: usize) -> Option<usize> {
             comment = false;
             continue;
         }
-        if comment { continue; }
+        if comment {
+            continue;
+        }
         if quote.is_none() && line_start && ch == '#' {
             comment = true;
             continue;
         }
-        if !ch.is_whitespace() { line_start = false; }
-        if escaped { escaped = false; continue; }
-        if ch == '\\' && quote.is_some() { escaped = true; continue; }
+        if !ch.is_whitespace() {
+            line_start = false;
+        }
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' && quote.is_some() {
+            escaped = true;
+            continue;
+        }
         if let Some(q) = quote {
-            if ch == q { quote = None; }
+            if ch == q {
+                quote = None;
+            }
         } else if ch == '"' || ch == '\'' {
             quote = Some(ch);
         } else if ch == '{' {
             depth += 1;
         } else if ch == '}' {
             depth -= 1;
-            if depth == 0 { return Some(opening + offset); }
+            if depth == 0 {
+                return Some(opening + offset);
+            }
         }
     }
     None
@@ -532,13 +577,20 @@ fn closing_brace(source: &str, opening: usize) -> Option<usize> {
 fn standalone_source_text(line: &str) -> bool {
     let mut parts = line.trim().splitn(2, char::is_whitespace);
     let name = parts.next().unwrap_or("");
-    if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '/' | '#' | '.')) {
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '/' | '#' | '.'))
+    {
         return false;
     }
     match parts.next().map(str::trim) {
         None | Some("") => true,
-        Some(rest) => (rest.starts_with('"') && rest.ends_with('"') && rest.len() >= 2)
-            || rest.starts_with('.') || rest.starts_with('#'),
+        Some(rest) => {
+            (rest.starts_with('"') && rest.ends_with('"') && rest.len() >= 2)
+                || rest.starts_with('.')
+                || rest.starts_with('#')
+        }
     }
 }
 
@@ -546,7 +598,10 @@ pub fn parse_rune(input: &str) -> Result<RuneDocument, ParseError> {
     parse_rune_with_source(input, None)
 }
 
-pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Result<RuneDocument, ParseError> {
+pub fn parse_rune_with_source(
+    input: &str,
+    source_file: Option<String>,
+) -> Result<RuneDocument, ParseError> {
     let mut sections: Vec<Section> = Vec::new();
     let mut current_section: Option<Section> = None;
     // Stack to manage nested series based on indentation.
@@ -556,10 +611,12 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
     let mut current_records: Vec<Record> = Vec::new();
     let mut multiline_key: Option<String> = None;
     let mut multiline_buf: Vec<String> = Vec::new();
-    let declarations = crate::source_syntax::sections(input, source_file.clone()).map_err(ParseError::General)?;
+    let declarations =
+        crate::source_syntax::sections(input, source_file.clone()).map_err(ParseError::General)?;
     for section in &declarations {
-        crate::source_syntax::validate_arrows(&section.statements)
-            .map_err(|error| ParseError::General(format!("@{}: {error}", section.path.join("/"))))?;
+        crate::source_syntax::validate_arrows(&section.statements).map_err(|error| {
+            ParseError::General(format!("@{}: {error}", section.path.join("/")))
+        })?;
     }
 
     let lines_seen = std::cell::Cell::new(0usize);
@@ -572,12 +629,15 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
     while let Some(mut raw) = lines.next() {
         let line_number = lines_seen.get();
         if multiline_key.is_none()
-            && current_section
-            .as_ref()
-            .is_some_and(|section| section.path.first().is_some_and(|p| p == "Logic" || p == "Action"))
-            && series_stack.iter().any(|(indent, _)| {
-                raw.chars().take_while(|c| c.is_whitespace()).count() > *indent
+            && current_section.as_ref().is_some_and(|section| {
+                section
+                    .path
+                    .first()
+                    .is_some_and(|p| p == "Logic" || p == "Action")
             })
+            && series_stack
+                .iter()
+                .any(|(indent, _)| raw.chars().take_while(|c| c.is_whitespace()).count() > *indent)
         {
             raw = collect_logic_continuation(raw, &mut lines).map_err(|error| match error {
                 ParseError::General(message) => {
@@ -645,7 +705,8 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
         if let Some(sec) = current_section.as_mut() {
             // Determine indentation early to use in multiple checks
             let line_indent = raw.chars().take_while(|c| c.is_whitespace()).count();
-            let is_indented_in_series = series_stack.iter()
+            let is_indented_in_series = series_stack
+                .iter()
                 .any(|(series_indent, _)| line_indent > *series_indent);
 
             // Map block parsing: allowed anywhere, but only if NOT indented in a series
@@ -657,17 +718,20 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                     (is_valid_map_block_key(key) && !key.contains('=') && !key.contains(':'))
                         .then_some(index)
                 });
-                let is_map_block = brace_idx
-                    .is_some();
+                let is_map_block = brace_idx.is_some();
 
                 if is_map_block {
                     let key = line[..brace_idx.unwrap()].trim().to_string();
                     if sec.path.first().is_some_and(|name| name == "Mapper") && key == "config" {
                         if sec.mapper_config.is_some() {
-                            return Err(ParseError::General("duplicate mapper config block".into()));
+                            return Err(ParseError::General(
+                                "duplicate mapper config block".into(),
+                            ));
                         }
                         if !line[brace_idx.unwrap() + 1..].trim().is_empty() {
-                            return Err(ParseError::General("mapper config must be a multiline block".into()));
+                            return Err(ParseError::General(
+                                "mapper config must be a multiline block".into(),
+                            ));
                         }
                         let mut config = HashMap::new();
                         let mut closed = false;
@@ -680,17 +744,25 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                             if trimmed.is_empty() || trimmed.starts_with('#') {
                                 continue;
                             }
-                            let (name, value) = trimmed.split_once('=').ok_or_else(||
-                                ParseError::General("invalid mapper config entry".into()))?;
+                            let (name, value) = trimmed.split_once('=').ok_or_else(|| {
+                                ParseError::General("invalid mapper config entry".into())
+                            })?;
                             let name = name.trim();
                             let value = value.trim();
                             if name.is_empty() || value.is_empty() || config.contains_key(name) {
-                                return Err(ParseError::General(format!("invalid or duplicate mapper config entry `{name}`")));
+                                return Err(ParseError::General(format!(
+                                    "invalid or duplicate mapper config entry `{name}`"
+                                )));
                             }
-                            config.insert(name.to_string(), Value::String(value.trim_matches('"').to_string()));
+                            config.insert(
+                                name.to_string(),
+                                Value::String(value.trim_matches('"').to_string()),
+                            );
                         }
                         if !closed {
-                            return Err(ParseError::General("unterminated mapper config block".into()));
+                            return Err(ParseError::General(
+                                "unterminated mapper config block".into(),
+                            ));
                         }
                         sec.mapper_config = Some(config);
                         continue;
@@ -699,18 +771,31 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                     let mut block = line.to_string();
                     let mut depth = brace_tree_depth(&block[brace_idx.unwrap()..]);
                     while depth > 0 {
-                        let map_line = lines.next().ok_or_else(|| ParseError::General(format!("line {line_number}: unclosed block")))?;
+                        let map_line = lines.next().ok_or_else(|| {
+                            ParseError::General(format!("line {line_number}: unclosed block"))
+                        })?;
                         if map_line.starts_with('@') {
-                            return Err(ParseError::General(format!("line {line_number}: unclosed block before {map_line}")));
+                            return Err(ParseError::General(format!(
+                                "line {line_number}: unclosed block before {map_line}"
+                            )));
                         }
                         block.push('\n');
                         block.push_str(&map_line);
                         depth = brace_tree_depth(&block[brace_idx.unwrap()..]);
                     }
-                    if depth != 0 { return Err(ParseError::General(format!("line {line_number}: unexpected closing brace"))); }
+                    if depth != 0 {
+                        return Err(ParseError::General(format!(
+                            "line {line_number}: unexpected closing brace"
+                        )));
+                    }
                     let opening = brace_idx.unwrap();
-                    let closing = closing_brace(&block, opening).ok_or_else(|| ParseError::General(format!("line {line_number}: unclosed block")))?;
-                    let map_lines: Vec<String> = block[opening + 1..closing].lines().map(str::to_string).collect();
+                    let closing = closing_brace(&block, opening).ok_or_else(|| {
+                        ParseError::General(format!("line {line_number}: unclosed block"))
+                    })?;
+                    let map_lines: Vec<String> = block[opening + 1..closing]
+                        .lines()
+                        .map(str::to_string)
+                        .collect();
                     let mut map_iter = map_lines.into_iter();
                     let map = parse_map_block(&mut map_iter);
                     if is_valid_map_block_key(&key) {
@@ -734,7 +819,8 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
             // Determine if this line starts a new nested block (ends with : or starts with if/else)
             let trimmed_line = line.trim_start();
-            let starts_block = trimmed_line.ends_with(':') || (trimmed_line.starts_with("if ") && !trimmed_line.contains('='));
+            let starts_block = trimmed_line.ends_with(':')
+                || (trimmed_line.starts_with("if ") && !trimmed_line.contains('='));
             let indent = raw.chars().take_while(|c| c.is_whitespace()).count();
 
             // A block start is a NEW series only if it's not indented within an active series
@@ -771,7 +857,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                     if sec.path.first().is_some_and(|name| name == "Mapper")
                         && (sec.series.contains_key(&key) || sec.kv.contains_key(&key))
                     {
-                        return Err(ParseError::General(format!("duplicate mapper field `{key}`")));
+                        return Err(ParseError::General(format!(
+                            "duplicate mapper field `{key}`"
+                        )));
                     }
                     sec.series.entry(key.clone()).or_insert_with(Vec::new);
                     series_stack.push((indent, vec![key]));
@@ -801,10 +889,24 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                     if let Some((_, path)) = series_stack.last().cloned() {
                         if let Some(list) = resolve_series_path_mut(&mut sec.series, &path, false) {
                             let mut assignment = line.trim().to_string();
-                            let mut depth: i32 = assignment.chars().map(|c| match c { '{' => 1, '}' => -1, _ => 0 }).sum();
+                            let mut depth: i32 = assignment
+                                .chars()
+                                .map(|c| match c {
+                                    '{' => 1,
+                                    '}' => -1,
+                                    _ => 0,
+                                })
+                                .sum();
                             while depth > 0 {
                                 if let Some(next_line) = lines.next() {
-                                    depth += next_line.chars().map(|c| match c { '{' => 1, '}' => -1, _ => 0 }).sum::<i32>();
+                                    depth += next_line
+                                        .chars()
+                                        .map(|c| match c {
+                                            '{' => 1,
+                                            '}' => -1,
+                                            _ => 0,
+                                        })
+                                        .sum::<i32>();
                                     assignment.push_str("\n");
                                     assignment.push_str(next_line.trim_end());
                                 } else {
@@ -826,7 +928,8 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
                 // Check if this indented line is itself a block starter (e.g., "if" statement)
                 let trimmed_indented = line.trim_start();
-                let is_indented_block_start = trimmed_indented.ends_with(':') || (trimmed_indented.starts_with("if ") && !trimmed_indented.contains('='));
+                let is_indented_block_start = trimmed_indented.ends_with(':')
+                    || (trimmed_indented.starts_with("if ") && !trimmed_indented.contains('='));
 
                 if is_indented_block_start {
                     // This is a nested block starter within the current series
@@ -841,7 +944,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
                     if let Some((_, path)) = series_stack.last().cloned() {
                         let key = if trimmed_indented.ends_with(':') {
-                            trimmed_indented[..trimmed_indented.len() - 1].trim().to_string()
+                            trimmed_indented[..trimmed_indented.len() - 1]
+                                .trim()
+                                .to_string()
                         } else {
                             trimmed_indented.trim().to_string()
                         };
@@ -878,7 +983,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                     let logic_expression = sec.path.first().is_some_and(|part| part == "Logic");
                     let executable_expression = logic_expression
                         || sec.path.first().is_some_and(|part| part == "Mapper")
-                        || path.first().is_some_and(|part| matches!(part.as_str(), "run" | "setup" | "teardown"));
+                        || path.first().is_some_and(|part| {
+                            matches!(part.as_str(), "run" | "setup" | "teardown")
+                        });
                     let style_expression = sec.path.first().is_some_and(|part| part == "Style");
                     let maybe_list = resolve_series_path_mut(&mut sec.series, &path, false);
 
@@ -888,7 +995,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                         if executable_expression && expression_depth(line) > 0 {
                             let mut statement = line.trim().to_string();
                             while expression_depth(&statement) > 0 {
-                                if lines.peek().is_none_or(|next| next.starts_with('@')) { break; }
+                                if lines.peek().is_none_or(|next| next.starts_with('@')) {
+                                    break;
+                                }
                                 statement.push('\n');
                                 statement.push_str(lines.next().unwrap().trim_end());
                             }
@@ -898,10 +1007,24 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                         // Robust handling: object assignment at any point in series
                         if !logic_expression && is_object_assignment_line(line) {
                             let mut assignment = line.trim().to_string();
-                            let mut depth: i32 = assignment.chars().map(|c| match c { '{' => 1, '}' => -1, _ => 0 }).sum();
+                            let mut depth: i32 = assignment
+                                .chars()
+                                .map(|c| match c {
+                                    '{' => 1,
+                                    '}' => -1,
+                                    _ => 0,
+                                })
+                                .sum();
                             while depth > 0 {
                                 if let Some(next_line) = lines.next() {
-                                    depth += next_line.chars().map(|c| match c { '{' => 1, '}' => -1, _ => 0 }).sum::<i32>();
+                                    depth += next_line
+                                        .chars()
+                                        .map(|c| match c {
+                                            '{' => 1,
+                                            '}' => -1,
+                                            _ => 0,
+                                        })
+                                        .sum::<i32>();
                                     assignment.push_str("\n");
                                     assignment.push_str(next_line.trim_end());
                                 } else {
@@ -913,8 +1036,10 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                         }
                         // CSS vendor/custom properties start with a hyphen, not a list marker.
                         let trimmed = line.trim_start();
-                        let item_text = if trimmed.starts_with('-') &&
-                            (!style_expression || trimmed.chars().nth(1).is_some_and(char::is_whitespace)) {
+                        let item_text = if trimmed.starts_with('-')
+                            && (!style_expression
+                                || trimmed.chars().nth(1).is_some_and(char::is_whitespace))
+                        {
                             line.trim_start()[1..].trim().to_string()
                         } else {
                             line.trim().to_string()
@@ -935,15 +1060,18 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
             // Handle `url bound to <var>` or `bound to <var>` syntax (e.g. in @Navigator)
             let trimmed_nav = line.trim();
-            if let Some(target) = trimmed_nav.strip_prefix("url bound to ")
+            if let Some(target) = trimmed_nav
+                .strip_prefix("url bound to ")
                 .or_else(|| trimmed_nav.strip_prefix("bound to "))
             {
                 let target = target.trim().to_string();
                 if let Some(last) = current_records.last_mut() {
-                    last.kv.insert("bind".to_string(), Value::String(target.clone()));
+                    last.kv
+                        .insert("bind".to_string(), Value::String(target.clone()));
                     last.kv.insert("url".to_string(), Value::String(target));
                 } else {
-                    sec.kv.insert("bind".to_string(), Value::String(target.clone()));
+                    sec.kv
+                        .insert("bind".to_string(), Value::String(target.clone()));
                     sec.kv.insert("url".to_string(), Value::String(target));
                 }
                 continue;
@@ -962,7 +1090,9 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 if sec.path.first().is_some_and(|name| name == "Mapper")
                     && (sec.kv.contains_key(&key) || sec.series.contains_key(&key))
                 {
-                    return Err(ParseError::General(format!("duplicate mapper field `{key}`")));
+                    return Err(ParseError::General(format!(
+                        "duplicate mapper field `{key}`"
+                    )));
                 }
                 let values_array = matches!(sec.path.as_slice(), [name] | [name, _] if name == "Values")
                     && current_records.is_empty()
@@ -971,10 +1101,24 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                 // Handle multiline or inline object literal { ... }
                 if looks_like_object_literal_start(&value_raw) {
                     let mut assignment = value_raw;
-                    let mut depth: i32 = assignment.chars().map(|c| match c { '{' => 1, '}' => -1, _ => 0 }).sum();
+                    let mut depth: i32 = assignment
+                        .chars()
+                        .map(|c| match c {
+                            '{' => 1,
+                            '}' => -1,
+                            _ => 0,
+                        })
+                        .sum();
                     while depth > 0 {
                         if let Some(next_line) = lines.next() {
-                            depth += next_line.chars().map(|c| match c { '{' => 1, '}' => -1, _ => 0 }).sum::<i32>();
+                            depth += next_line
+                                .chars()
+                                .map(|c| match c {
+                                    '{' => 1,
+                                    '}' => -1,
+                                    _ => 0,
+                                })
+                                .sum::<i32>();
                             assignment.push_str("\n");
                             assignment.push_str(next_line.trim_end());
                         } else {
@@ -1017,13 +1161,20 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
                         })
                         .collect();
                     Value::List(items)
-                } else if (looks_like_object_literal_start(&value_raw) && value_raw.trim_end().ends_with('}'))
+                } else if (looks_like_object_literal_start(&value_raw)
+                    && value_raw.trim_end().ends_with('}'))
                     || (values_array && value_raw.ends_with(']'))
                 {
                     match serde_json::from_str::<serde_json::Value>(&value_raw) {
                         Ok(v) => json_to_ast_value(&v),
-                        Err(_) if values_array && sec.path.len() == 1 => Value::String(unescape_string(&value_raw)),
-                        Err(_) if values_array => return Err(ParseError::General(format!("invalid array in @Values field `{key}`"))),
+                        Err(_) if values_array && sec.path.len() == 1 => {
+                            Value::String(unescape_string(&value_raw))
+                        }
+                        Err(_) if values_array => {
+                            return Err(ParseError::General(format!(
+                                "invalid array in @Values field `{key}`"
+                            )))
+                        }
                         Err(_) => Value::String(value_raw),
                     }
                 } else if value_raw == "true" {
@@ -1120,12 +1271,22 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
     }
 
     for section in &mut sections {
-        if matches!(section.path.as_slice(), [kind, mode] if kind == "Frontend" && mode == "rune-web") {
-            if section.kv.get("type").is_some_and(|value| value.as_str() != Some("rune-web")) {
-                return Err(ParseError::General("@Frontend/rune-web requires type = rune-web when type is also specified".into()));
+        if matches!(section.path.as_slice(), [kind, mode] if kind == "Frontend" && mode == "rune-web")
+        {
+            if section
+                .kv
+                .get("type")
+                .is_some_and(|value| value.as_str() != Some("rune-web"))
+            {
+                return Err(ParseError::General(
+                    "@Frontend/rune-web requires type = rune-web when type is also specified"
+                        .into(),
+                ));
             }
             section.path.truncate(1);
-            section.kv.insert("type".into(), Value::String("rune-web".into()));
+            section
+                .kv
+                .insert("type".into(), Value::String("rune-web".into()));
         }
     }
 
@@ -1136,9 +1297,18 @@ pub fn parse_rune_with_source(input: &str, source_file: Option<String>) -> Resul
 
 #[derive(Debug)]
 pub enum ParsedLine {
-    Assignment { var: String, expr: String },
-    Builtin { name: String, args: Vec<String> },
-    Object { var: String, fields: Vec<(String, String)> },
+    Assignment {
+        var: String,
+        expr: String,
+    },
+    Builtin {
+        name: String,
+        args: Vec<String>,
+    },
+    Object {
+        var: String,
+        fields: Vec<(String, String)>,
+    },
     Comment,
     Raw(String),
 }
@@ -1196,8 +1366,14 @@ fn looks_like_object_literal_start(value_raw: &str) -> bool {
     }
 
     let rest = trimmed[1..].trim_start();
-    rest.is_empty() || rest.starts_with('"') || rest.starts_with('\'') || rest.starts_with('}')
-        || rest.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '$')
+    rest.is_empty()
+        || rest.starts_with('"')
+        || rest.starts_with('\'')
+        || rest.starts_with('}')
+        || rest
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '$')
 }
 
 /// Quote-aware tokens for continuation boundaries and formatter equivalence.
@@ -1206,47 +1382,100 @@ pub(crate) fn expression_tokens(source: &str) -> Vec<&str> {
     let mut tokens = Vec::new();
     let mut chars = source.char_indices().peekable();
     while let Some((start, ch)) = chars.next() {
-        if ch.is_whitespace() { continue; }
+        if ch.is_whitespace() {
+            continue;
+        }
         let mut end = start + ch.len_utf8();
         if ch == '"' || ch == '\'' || ch == '`' {
             let mut escaped = false;
             for (index, next) in chars.by_ref() {
                 end = index + next.len_utf8();
-                if escaped { escaped = false; }
-                else if next == '\\' { escaped = true; }
-                else if next == ch { break; }
+                if escaped {
+                    escaped = false;
+                } else if next == '\\' {
+                    escaped = true;
+                } else if next == ch {
+                    break;
+                }
             }
-        } else if ch.is_ascii_digit() || (ch == '.' && chars.peek().is_some_and(|(_, next)| next.is_ascii_digit())) {
+        } else if ch.is_ascii_digit()
+            || (ch == '.' && chars.peek().is_some_and(|(_, next)| next.is_ascii_digit()))
+        {
             let bytes = source.as_bytes();
-            if ch == '0' && bytes.get(end).is_some_and(|byte| matches!(byte, b'x' | b'X' | b'b' | b'B' | b'o' | b'O')) {
+            if ch == '0'
+                && bytes
+                    .get(end)
+                    .is_some_and(|byte| matches!(byte, b'x' | b'X' | b'b' | b'B' | b'o' | b'O'))
+            {
                 end += 1;
-                while bytes.get(end).is_some_and(|byte| byte.is_ascii_hexdigit() || *byte == b'_') { end += 1; }
+                while bytes
+                    .get(end)
+                    .is_some_and(|byte| byte.is_ascii_hexdigit() || *byte == b'_')
+                {
+                    end += 1;
+                }
             } else {
-                while bytes.get(end).is_some_and(u8::is_ascii_digit) { end += 1; }
+                while bytes.get(end).is_some_and(u8::is_ascii_digit) {
+                    end += 1;
+                }
                 if ch != '.' && bytes.get(end) == Some(&b'.') {
                     end += 1;
-                    while bytes.get(end).is_some_and(u8::is_ascii_digit) { end += 1; }
+                    while bytes.get(end).is_some_and(u8::is_ascii_digit) {
+                        end += 1;
+                    }
                 }
-                if bytes.get(end).is_some_and(|byte| matches!(byte, b'e' | b'E')) {
+                if bytes
+                    .get(end)
+                    .is_some_and(|byte| matches!(byte, b'e' | b'E'))
+                {
                     end += 1;
-                    if bytes.get(end).is_some_and(|byte| matches!(byte, b'+' | b'-')) { end += 1; }
-                    while bytes.get(end).is_some_and(u8::is_ascii_digit) { end += 1; }
+                    if bytes
+                        .get(end)
+                        .is_some_and(|byte| matches!(byte, b'+' | b'-'))
+                    {
+                        end += 1;
+                    }
+                    while bytes.get(end).is_some_and(u8::is_ascii_digit) {
+                        end += 1;
+                    }
                 }
             }
-            while chars.peek().is_some_and(|(index, _)| *index < end) { chars.next(); }
+            while chars.peek().is_some_and(|(index, _)| *index < end) {
+                chars.next();
+            }
         } else if ch.is_alphanumeric() || ch == '_' || ch == '$' {
             while let Some(&(index, next)) = chars.peek() {
-                if !next.is_alphanumeric() && next != '_' && next != '$' { break; }
+                if !next.is_alphanumeric() && next != '_' && next != '$' {
+                    break;
+                }
                 end = index + next.len_utf8();
                 chars.next();
             }
         } else if let Some(&(index, next)) = chars.peek() {
-            if matches!((ch, next), ('=', '=') | ('!', '=') | ('<', '=') | ('>', '=') |
-                ('&', '&') | ('|', '|') | ('+', '=') | ('-', '=') | ('*', '=') | ('/', '=') |
-                ('+', '+') | ('-', '-') | ('=', '>') | ('?', '?') | ('?', '.')) {
+            if matches!(
+                (ch, next),
+                ('=', '=')
+                    | ('!', '=')
+                    | ('<', '=')
+                    | ('>', '=')
+                    | ('&', '&')
+                    | ('|', '|')
+                    | ('+', '=')
+                    | ('-', '=')
+                    | ('*', '=')
+                    | ('/', '=')
+                    | ('+', '+')
+                    | ('-', '-')
+                    | ('=', '>')
+                    | ('?', '?')
+                    | ('?', '.')
+            ) {
                 end = index + next.len_utf8();
                 chars.next();
-                if next == '=' && matches!(ch, '=' | '!') && chars.peek().is_some_and(|(_, c)| *c == '=') {
+                if next == '='
+                    && matches!(ch, '=' | '!')
+                    && chars.peek().is_some_and(|(_, c)| *c == '=')
+                {
                     end += 1;
                     chars.next();
                 }
@@ -1258,11 +1487,14 @@ pub(crate) fn expression_tokens(source: &str) -> Vec<&str> {
 }
 
 pub(crate) fn expression_depth(source: &str) -> i32 {
-    expression_tokens(source).iter().map(|token| match *token {
-        "{" | "[" | "(" => 1,
-        "}" | "]" | ")" => -1,
-        _ => 0,
-    }).sum()
+    expression_tokens(source)
+        .iter()
+        .map(|token| match *token {
+            "{" | "[" | "(" => 1,
+            "}" | "]" | ")" => -1,
+            _ => 0,
+        })
+        .sum()
 }
 
 /// Join explicitly continued Logic statements before indentation is interpreted as blocks.

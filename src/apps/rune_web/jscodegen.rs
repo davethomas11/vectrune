@@ -6,7 +6,6 @@
 /// - interpolate `{path}` templates against state, derived values, and loop locals
 /// - dispatch `data-on-*` events with evaluated arguments
 /// - execute a small interpreted subset of action steps
-
 use super::ast::{LogicDefinition, ViewNode};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -52,14 +51,46 @@ impl JsCodegen {
         sounds: HashMap<String, super::ast::SoundDefinition>,
         music: HashMap<String, super::ast::MusicDefinition>,
     ) -> Self {
-        JsCodegen { data_sources: serde_json::json!({}), web_llm: serde_json::Value::Null, midi_controller: serde_json::Value::Null, on_mount: None, static_mesh: None, page, logic, i18n_json, ws_endpoint, memory_seed, navigator, seo, optimizer, sounds, music, partitions: serde_json::json!({}) }
+        JsCodegen {
+            data_sources: serde_json::json!({}),
+            web_llm: serde_json::Value::Null,
+            midi_controller: serde_json::Value::Null,
+            on_mount: None,
+            static_mesh: None,
+            page,
+            logic,
+            i18n_json,
+            ws_endpoint,
+            memory_seed,
+            navigator,
+            seo,
+            optimizer,
+            sounds,
+            music,
+            partitions: serde_json::json!({}),
+        }
     }
 
-    pub fn with_web_llm(mut self, config: serde_json::Value) -> Self { self.web_llm = config; self }
-    pub fn with_midi_controller(mut self, config: serde_json::Value) -> Self { self.midi_controller = config; self }
-    pub fn with_data_sources(mut self, sources: serde_json::Value) -> Self { self.data_sources = sources; self }
-    pub fn with_on_mount(mut self, action: Option<String>) -> Self { self.on_mount = action; self }
-    pub fn with_partitions(mut self, partitions: serde_json::Value) -> Self { self.partitions = partitions; self }
+    pub fn with_web_llm(mut self, config: serde_json::Value) -> Self {
+        self.web_llm = config;
+        self
+    }
+    pub fn with_midi_controller(mut self, config: serde_json::Value) -> Self {
+        self.midi_controller = config;
+        self
+    }
+    pub fn with_data_sources(mut self, sources: serde_json::Value) -> Self {
+        self.data_sources = sources;
+        self
+    }
+    pub fn with_on_mount(mut self, action: Option<String>) -> Self {
+        self.on_mount = action;
+        self
+    }
+    pub fn with_partitions(mut self, partitions: serde_json::Value) -> Self {
+        self.partitions = partitions;
+        self
+    }
     pub fn with_static_mesh(mut self, mesh: Option<super::ast::StaticMeshDefinition>) -> Self {
         self.static_mesh = mesh;
         self
@@ -71,7 +102,9 @@ impl JsCodegen {
     }
 
     pub fn generate_logic_test(&self) -> String {
-        self.generate_with_runtime(include_str!("../../../runtime/rune-web/dist/rune-logic-test.js"))
+        self.generate_with_runtime(include_str!(
+            "../../../runtime/rune-web/dist/rune-logic-test.js"
+        ))
     }
 
     pub(crate) fn generate_with_runtime(&self, runtime: &str) -> String {
@@ -84,24 +117,27 @@ impl JsCodegen {
                     "value": case.value // Keep as string for evaluateExpression
                 }));
             }
-            normalized_derived.insert(name.clone(), serde_json::json!({
-                "source": def.source,
-                "cases": normalized_cases
-            }));
+            normalized_derived.insert(
+                name.clone(),
+                serde_json::json!({
+                    "source": def.source,
+                    "cases": normalized_cases
+                }),
+            );
         }
-        let derived_json = serde_json::to_string(&normalized_derived)
-            .unwrap_or_else(|_| "{}".to_string());
-        let computed_json = serde_json::to_string(&self.logic.computed)
-            .unwrap_or_else(|_| "[]".to_string());
-        let watchers_json = serde_json::to_string(&self.logic.watchers)
-            .unwrap_or_else(|_| "[]".to_string());
+        let derived_json =
+            serde_json::to_string(&normalized_derived).unwrap_or_else(|_| "{}".to_string());
+        let computed_json =
+            serde_json::to_string(&self.logic.computed).unwrap_or_else(|_| "[]".to_string());
+        let watchers_json =
+            serde_json::to_string(&self.logic.watchers).unwrap_or_else(|_| "[]".to_string());
 
-        let helper_json = serde_json::to_string(&self.logic.helpers)
-            .unwrap_or_else(|_| "{}".to_string());
-        let actions_json = serde_json::to_string(&self.logic.actions)
-            .unwrap_or_else(|_| "{}".to_string());
-        let compiled_actions = super::aot::compile_actions_js(&self.logic)
-            .replace("</script", "<\\/script");
+        let helper_json =
+            serde_json::to_string(&self.logic.helpers).unwrap_or_else(|_| "{}".to_string());
+        let actions_json =
+            serde_json::to_string(&self.logic.actions).unwrap_or_else(|_| "{}".to_string());
+        let compiled_actions =
+            super::aot::compile_actions_js(&self.logic).replace("</script", "<\\/script");
         let page_json = serde_json::to_string(&self.page)
             .unwrap_or_else(|_| "{}".to_string())
             .replace('<', "\\u003c");
@@ -111,7 +147,9 @@ impl JsCodegen {
         let data_sources = self.data_sources.to_string().replace('<', "\\u003c");
         let web_llm = self.web_llm.to_string().replace('<', "\\u003c");
         let midi_controller = self.midi_controller.to_string().replace('<', "\\u003c");
-        let on_mount = serde_json::to_string(&self.on_mount).unwrap_or_else(|_| "null".to_string()).replace('<', "\\u003c");
+        let on_mount = serde_json::to_string(&self.on_mount)
+            .unwrap_or_else(|_| "null".to_string())
+            .replace('<', "\\u003c");
         let ws_endpoint = if let Some(endpoint) = &self.ws_endpoint {
             format!("'{}'", endpoint)
         } else {
@@ -121,26 +159,27 @@ impl JsCodegen {
             Some(t) => format!("'{}'", t),
             None => "null".to_string(),
         };
-        let keys_json = serde_json::to_string(&self.logic.keys)
-            .unwrap_or_else(|_| "{}".to_string());
-        let navigator_json = serde_json::to_string(&self.navigator)
-            .unwrap_or_else(|_| "null".to_string());
+        let keys_json =
+            serde_json::to_string(&self.logic.keys).unwrap_or_else(|_| "{}".to_string());
+        let navigator_json =
+            serde_json::to_string(&self.navigator).unwrap_or_else(|_| "null".to_string());
         let emitters_json = self.generate_emitters_json();
-        let seo_json = serde_json::to_string(&self.seo)
-            .unwrap_or_else(|_| "null".to_string());
-        let optimizer_json = serde_json::to_string(&self.optimizer)
-            .unwrap_or_else(|_| "null".to_string());
-        let sounds_json = serde_json::to_string(&self.sounds)
-            .unwrap_or_else(|_| "{}".to_string());
-        let music_json = serde_json::to_string(&self.music)
-            .unwrap_or_else(|_| "{}".to_string());
+        let seo_json = serde_json::to_string(&self.seo).unwrap_or_else(|_| "null".to_string());
+        let optimizer_json =
+            serde_json::to_string(&self.optimizer).unwrap_or_else(|_| "null".to_string());
+        let sounds_json = serde_json::to_string(&self.sounds).unwrap_or_else(|_| "{}".to_string());
+        let music_json = serde_json::to_string(&self.music).unwrap_or_else(|_| "{}".to_string());
         let partitions_json = self.partitions.to_string().replace('<', "\\u003c");
         let (mesh_bundle, mesh_boot_argument) = match &self.static_mesh {
             Some(mesh) => {
-                let config = serde_json::to_string(mesh).expect("StaticMesh configuration serializes").replace('<', "\\u003c");
+                let config = serde_json::to_string(mesh)
+                    .expect("StaticMesh configuration serializes")
+                    .replace('<', "\\u003c");
                 (
                     include_str!("../../../runtime/rune-web/dist/rune-staticmesh.js"),
-                    format!(", appDispatch => __RuneStaticMesh.createStaticMesh({config}, appDispatch)"),
+                    format!(
+                        ", appDispatch => __RuneStaticMesh.createStaticMesh({config}, appDispatch)"
+                    ),
                 )
             }
             None => ("", String::new()),
@@ -182,10 +221,25 @@ __RuneWeb.boot({{
     fn generate_state_json(&self) -> String {
         let evaluated_locals = self.evaluate_bindings(&self.logic.locals, &HashMap::new());
         // Emitters start as empty particle lists; configuration goes to `emitters`.
-        let definitions = self.logic.state.iter().map(|(key, val)|
-            (key.clone(), if Self::emitter_config_src(val).is_some() { "[]".to_string() } else { val.clone() })
-        ).collect();
-        let mut normalized: serde_json::Map<_, _> = self.evaluate_bindings(&definitions, &evaluated_locals).into_iter().collect();
+        let definitions = self
+            .logic
+            .state
+            .iter()
+            .map(|(key, val)| {
+                (
+                    key.clone(),
+                    if Self::emitter_config_src(val).is_some() {
+                        "[]".to_string()
+                    } else {
+                        val.clone()
+                    },
+                )
+            })
+            .collect();
+        let mut normalized: serde_json::Map<_, _> = self
+            .evaluate_bindings(&definitions, &evaluated_locals)
+            .into_iter()
+            .collect();
         for (key, val) in &self.memory_seed {
             normalized.insert(key.clone(), val.clone());
         }
@@ -194,7 +248,11 @@ __RuneWeb.boot({{
 
     /// Declarations live in maps, so resolve dependencies rather than depending
     /// on hash iteration order. Keep the old value parser for legacy state forms.
-    fn evaluate_bindings(&self, definitions: &HashMap<String, String>, base: &HashMap<String, serde_json::Value>) -> HashMap<String, serde_json::Value> {
+    fn evaluate_bindings(
+        &self,
+        definitions: &HashMap<String, String>,
+        base: &HashMap<String, serde_json::Value>,
+    ) -> HashMap<String, serde_json::Value> {
         let mut values = HashMap::new();
         let mut pending: Vec<_> = definitions.iter().collect();
         pending.sort_by_key(|(key, _)| *key);
@@ -215,16 +273,20 @@ __RuneWeb.boot({{
                     continue;
                 }
                 match result {
-                    Ok(value) => { values.insert(name.clone(), value); }
+                    Ok(value) => {
+                        values.insert(name.clone(), value);
+                    }
                     Err(_) => {
-                        let mut scope = values.clone(); scope.extend(base.clone());
+                        let mut scope = values.clone();
+                        scope.extend(base.clone());
                         values.insert(name.clone(), self.parse_value_with_locals(source, &scope));
                     }
                 }
             }
             if values.len() == before {
                 for (name, source) in remaining {
-                    let mut scope = values.clone(); scope.extend(base.clone());
+                    let mut scope = values.clone();
+                    scope.extend(base.clone());
                     values.insert(name.clone(), self.parse_value_with_locals(source, &scope));
                 }
                 break;
@@ -256,7 +318,11 @@ __RuneWeb.boot({{
         for (key, val) in &self.logic.state {
             if let Some(src) = Self::emitter_config_src(val) {
                 let cfg = self.parse_value_with_locals(&src, &empty_locals);
-                let cfg = if cfg.is_object() { cfg } else { serde_json::json!({}) };
+                let cfg = if cfg.is_object() {
+                    cfg
+                } else {
+                    serde_json::json!({})
+                };
                 emitters.insert(key.clone(), cfg);
             }
         }
@@ -268,10 +334,16 @@ __RuneWeb.boot({{
         self.parse_value_with_locals(val, &HashMap::new())
     }
 
-    pub fn parse_value_with_locals(&self, val: &str, locals: &HashMap<String, serde_json::Value>) -> serde_json::Value {
+    pub fn parse_value_with_locals(
+        &self,
+        val: &str,
+        locals: &HashMap<String, serde_json::Value>,
+    ) -> serde_json::Value {
         let trimmed = val.trim();
         if crate::object_syntax::is_structured(trimmed) {
-            if let Ok(value) = crate::object_syntax::evaluate(trimmed, &|name| locals.get(name).cloned()) {
+            if let Ok(value) =
+                crate::object_syntax::evaluate(trimmed, &|name| locals.get(name).cloned())
+            {
                 return value;
             }
         }
@@ -316,7 +388,11 @@ __RuneWeb.boot({{
         serde_json::Value::String(normalize_literal(trimmed))
     }
 
-    fn parse_relaxed_array_with_locals(&self, s: &str, locals: &HashMap<String, serde_json::Value>) -> Option<serde_json::Value> {
+    fn parse_relaxed_array_with_locals(
+        &self,
+        s: &str,
+        locals: &HashMap<String, serde_json::Value>,
+    ) -> Option<serde_json::Value> {
         let trimmed = s.trim();
         if !trimmed.starts_with('[') {
             return None;
@@ -365,9 +441,13 @@ __RuneWeb.boot({{
                     } else {
                         items.push(var_res);
                     }
-                } else if let Some(serde_json::Value::Array(gen_items)) = parse_1d_generator(part_trimmed) {
+                } else if let Some(serde_json::Value::Array(gen_items)) =
+                    parse_1d_generator(part_trimmed)
+                {
                     items.extend(gen_items);
-                } else if let Some(serde_json::Value::Array(grid_items)) = parse_grid_generator(part_trimmed) {
+                } else if let Some(serde_json::Value::Array(grid_items)) =
+                    parse_grid_generator(part_trimmed)
+                {
                     items.extend(grid_items);
                 } else if let Some(local_val) = locals.get(part_trimmed) {
                     if let serde_json::Value::Array(local_items) = local_val {
@@ -408,7 +488,10 @@ __RuneWeb.boot({{
     }
 }
 
-fn parse_var_with_object(s: &str, locals: &HashMap<String, serde_json::Value>) -> Option<serde_json::Value> {
+fn parse_var_with_object(
+    s: &str,
+    locals: &HashMap<String, serde_json::Value>,
+) -> Option<serde_json::Value> {
     let trimmed = s.trim();
     let with_idx = trimmed.find(" with")?;
     let var_part = trimmed[..with_idx].trim();
@@ -417,7 +500,9 @@ fn parse_var_with_object(s: &str, locals: &HashMap<String, serde_json::Value>) -
         return None;
     }
 
-    let local_val = locals.get(var_part).or_else(|| locals.get(&format!("{var_part}_batch")))?;
+    let local_val = locals
+        .get(var_part)
+        .or_else(|| locals.get(&format!("{var_part}_batch")))?;
 
     let empty_vars = HashMap::new();
     let with_map = parse_relaxed_object(with_part, &empty_vars)?;
@@ -473,7 +558,11 @@ fn split_top_level(s: &str, delimiter: char) -> Vec<&str> {
             _ => {
                 if c == delimiter && depth_paren == 0 && depth_brace == 0 && depth_bracket == 0 {
                     parts.push(s[start..idx].trim());
-                    let next_start = if i + 1 < chars.len() { chars[i + 1].0 } else { s.len() };
+                    let next_start = if i + 1 < chars.len() {
+                        chars[i + 1].0
+                    } else {
+                        s.len()
+                    };
                     start = next_start;
                 }
             }
@@ -558,7 +647,10 @@ fn eval_value_with_vars(val_str: &str, vars: &HashMap<&str, f64>) -> serde_json:
     serde_json::Value::String(trimmed.to_string())
 }
 
-fn parse_relaxed_object(s: &str, vars: &HashMap<&str, f64>) -> Option<serde_json::Map<String, serde_json::Value>> {
+fn parse_relaxed_object(
+    s: &str,
+    vars: &HashMap<&str, f64>,
+) -> Option<serde_json::Map<String, serde_json::Value>> {
     let trimmed = s.trim();
     if !trimmed.starts_with('{') || !trimmed.ends_with('}') {
         return None;
@@ -627,7 +719,9 @@ fn parse_1d_generator(s: &str) -> Option<serde_json::Value> {
         .find(|c: char| !c.is_ascii_digit())
         .unwrap_or(after_mult.len());
     let count: usize = after_mult[..count_end].parse().ok()?;
-    if count > 1_000_000 { return None; }
+    if count > 1_000_000 {
+        return None;
+    }
     let mut rest = after_mult[count_end..].trim();
 
     let mut inc_props: Vec<String> = Vec::new();
@@ -660,7 +754,9 @@ fn parse_1d_generator(s: &str) -> Option<serde_json::Value> {
         }
     }
 
-    if !rest.is_empty() && !rest.starts_with("with") { return None; }
+    if !rest.is_empty() && !rest.starts_with("with") {
+        return None;
+    }
     let with_str = if rest.starts_with("with") {
         let with_body = rest[4..].trim();
         if with_body.starts_with('{') && with_body.ends_with('}') {
@@ -716,7 +812,9 @@ fn parse_grid_generator(s: &str) -> Option<serde_json::Value> {
         .find(|c: char| !c.is_ascii_digit())
         .unwrap_or(after.len());
     let rows: usize = after[..rows_end].parse().ok()?;
-    if cols > 1_000_000 || rows > 1_000_000 || cols.checked_mul(rows)? > 1_000_000 { return None; }
+    if cols > 1_000_000 || rows > 1_000_000 || cols.checked_mul(rows)? > 1_000_000 {
+        return None;
+    }
     let after = after[rows_end..].trim();
 
     let origin_kw_len = if after.starts_with("at ") {
@@ -874,7 +972,18 @@ mod tests {
             }],
         };
 
-        let gen = JsCodegen::new(page, logic, "{}".to_string(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
+        let gen = JsCodegen::new(
+            page,
+            logic,
+            "{}".to_string(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
         let code = gen.generate();
         assert!(code.contains("__RuneWeb.boot({"));
         assert!(code.contains("pageTree:"));
@@ -894,8 +1003,22 @@ mod tests {
             keys: HashMap::new(),
             ..Default::default()
         };
-        let gen = JsCodegen::new(ViewNode::Text("hi".to_string()), logic, "{}".to_string(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
-        assert_eq!(gen.parse_value("\"hello\""), serde_json::Value::String("hello".to_string()));
+        let gen = JsCodegen::new(
+            ViewNode::Text("hi".to_string()),
+            logic,
+            "{}".to_string(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
+        assert_eq!(
+            gen.parse_value("\"hello\""),
+            serde_json::Value::String("hello".to_string())
+        );
         assert_eq!(gen.parse_value("42"), serde_json::json!(42));
         assert_eq!(gen.parse_value("true"), serde_json::json!(true));
         assert_eq!(gen.parse_value("[1,2,3]"), serde_json::json!([1, 2, 3]));
@@ -913,8 +1036,19 @@ mod tests {
             keys: HashMap::new(),
             ..Default::default()
         };
-        let gen = JsCodegen::new(ViewNode::Text("hi".to_string()), logic, "{}".to_string(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
-        
+        let gen = JsCodegen::new(
+            ViewNode::Text("hi".to_string()),
+            logic,
+            "{}".to_string(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
+
         // 1D Generator standalone
         let val1 = gen.parse_value("{ \"x\": 50, \"start_x\": 50 } * 3 inc (x, start_x) by 65 with { \"y\": 40, \"type\": 1, \"alive\": true }");
         let arr1 = val1.as_array().expect("Must be an array");
@@ -931,7 +1065,8 @@ mod tests {
         assert_eq!(arr1[2]["start_x"], 180);
 
         // Nested inside array:
-        let val2 = gen.parse_value("[ { x: 10 } * 2 inc x by 5 with { active: true }, { x: 100 } ]");
+        let val2 =
+            gen.parse_value("[ { x: 10 } * 2 inc x by 5 with { active: true }, { x: 100 } ]");
         let arr2 = val2.as_array().expect("Must be an array");
         assert_eq!(arr2.len(), 3);
         assert_eq!(arr2[0]["x"], 10);
@@ -941,7 +1076,9 @@ mod tests {
         assert_eq!(arr2[2]["x"], 100);
 
         // 2D Grid generator
-        let val3 = gen.parse_value("grid 3 x 2 at (10, 20) step (5, 15) with { type: row + 1, active: true }");
+        let val3 = gen.parse_value(
+            "grid 3 x 2 at (10, 20) step (5, 15) with { type: row + 1, active: true }",
+        );
         let arr3 = val3.as_array().expect("Must be an array");
         assert_eq!(arr3.len(), 6);
         // Row 0
@@ -965,11 +1102,33 @@ mod tests {
     #[test]
     fn portable_object_fixtures_match_initial_state_compilation() {
         let logic = LogicDefinition::default();
-        let gen = JsCodegen::new(ViewNode::Text("".into()), logic, "{}".into(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
-        let fixtures: serde_json::Value = serde_json::from_str(include_str!("../../../tests/conformance/objects.json")).unwrap();
+        let gen = JsCodegen::new(
+            ViewNode::Text("".into()),
+            logic,
+            "{}".into(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
+        let fixtures: serde_json::Value =
+            serde_json::from_str(include_str!("../../../tests/conformance/objects.json")).unwrap();
         for fixture in fixtures.as_array().unwrap() {
-            let locals = fixture["context"].as_object().unwrap().clone().into_iter().collect();
-            assert_eq!(gen.parse_value_with_locals(fixture["expr"].as_str().unwrap(), &locals), fixture["expected"], "{}", fixture["category"]);
+            let locals = fixture["context"]
+                .as_object()
+                .unwrap()
+                .clone()
+                .into_iter()
+                .collect();
+            assert_eq!(
+                gen.parse_value_with_locals(fixture["expr"].as_str().unwrap(), &locals),
+                fixture["expected"],
+                "{}",
+                fixture["category"]
+            );
         }
     }
 
@@ -981,16 +1140,39 @@ mod tests {
                 ("batch".into(), "base with { alive: true }".into()),
             ]),
             state: HashMap::from([
-                ("name".into(), "\"Alex\"".into()), ("score".into(), "7".into()),
+                ("name".into(), "\"Alex\"".into()),
+                ("score".into(), "7".into()),
                 ("profile".into(), "{ name, score }".into()),
                 ("actors".into(), "[batch with { y: 20 }]".into()),
             ]),
-            derived: HashMap::new(), helpers: HashMap::new(), actions: HashMap::new(), timer: None, keys: HashMap::new(), ..Default::default()
+            derived: HashMap::new(),
+            helpers: HashMap::new(),
+            actions: HashMap::new(),
+            timer: None,
+            keys: HashMap::new(),
+            ..Default::default()
         };
-        let gen = JsCodegen::new(ViewNode::Text("".into()), logic, "{}".into(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
+        let gen = JsCodegen::new(
+            ViewNode::Text("".into()),
+            logic,
+            "{}".into(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
         let state: serde_json::Value = serde_json::from_str(&gen.generate_state_json()).unwrap();
-        assert_eq!(state["profile"], serde_json::json!({"name": "Alex", "score": 7}));
-        assert_eq!(state["actors"], serde_json::json!([{"x": 10, "y": 20, "alive": true}, {"x": 15, "y": 20, "alive": true}]));
+        assert_eq!(
+            state["profile"],
+            serde_json::json!({"name": "Alex", "score": 7})
+        );
+        assert_eq!(
+            state["actors"],
+            serde_json::json!([{"x": 10, "y": 20, "alive": true}, {"x": 15, "y": 20, "alive": true}])
+        );
         assert!(state.get("base").is_none());
         assert!(state.get("batch").is_none());
     }
@@ -1004,7 +1186,8 @@ mod tests {
                     alien with { "y": 40, "start_y": 40, "type": 1 },
                     alien with { "y": 80, "start_y": 80, "type": 2 },
                     alien with { "y": 120, "start_y": 120, "type": 3 }
-                ] all { "alive": true }"#.to_string(),
+                ] all { "alive": true }"#
+                    .to_string(),
             )]),
             locals: HashMap::from([(
                 "alien_batch".to_string(),
@@ -1017,15 +1200,31 @@ mod tests {
             keys: HashMap::new(),
             ..Default::default()
         };
-        let gen = JsCodegen::new(ViewNode::Text("hi".to_string()), logic, "{}".to_string(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
+        let gen = JsCodegen::new(
+            ViewNode::Text("hi".to_string()),
+            logic,
+            "{}".to_string(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
         let state_json_str = gen.generate_state_json();
-        let state_val: serde_json::Value = serde_json::from_str(&state_json_str).expect("Valid JSON");
-        
+        let state_val: serde_json::Value =
+            serde_json::from_str(&state_json_str).expect("Valid JSON");
+
         // Assert alien_batch is NOT in stateJson (it's local)
         assert!(state_val.get("alien_batch").is_none());
 
         // Assert aliens has exactly 18 items
-        let aliens = state_val.get("aliens").expect("aliens exists").as_array().expect("aliens is array");
+        let aliens = state_val
+            .get("aliens")
+            .expect("aliens exists")
+            .as_array()
+            .expect("aliens is array");
         assert_eq!(aliens.len(), 18);
 
         // Row 1
@@ -1069,7 +1268,18 @@ mod tests {
             ..Default::default()
         };
         let source = "</script><p>source code</p>";
-        let generator = JsCodegen::new(ViewNode::Text(source.into()), logic, "{}".into(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
+        let generator = JsCodegen::new(
+            ViewNode::Text(source.into()),
+            logic,
+            "{}".into(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
         let generated = generator.generate();
         assert!(!generated.contains(source));
         assert!(generated.contains(r"\u003c/script>"));
@@ -1092,7 +1302,18 @@ mod tests {
             keys: HashMap::new(),
             ..Default::default()
         };
-        let generator = JsCodegen::new(ViewNode::Text("test".into()), logic, "{}".into(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
+        let generator = JsCodegen::new(
+            ViewNode::Text("test".into()),
+            logic,
+            "{}".into(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
         let generated = generator.generate();
         assert!(generated.contains(r#""sparks":[]"#) || generated.contains(r#""sparks": []"#));
         assert!(generated.contains(r#""sparks":{"friction":0.92,"life":14,"size":[3,5]}"#));
@@ -1100,22 +1321,42 @@ mod tests {
 
     #[test]
     fn test_space_invaders_parse() {
-        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new("examples/games/rune-web/space_invaders/space_invaders.rune")).unwrap();
-        let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(&doc, "space-invaders").unwrap();
+        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new(
+            "examples/games/rune-web/space_invaders/space_invaders.rune",
+        ))
+        .unwrap();
+        let frontend =
+            crate::apps::rune_web::parser::parse_rune_web_frontend(&doc, "space-invaders").unwrap();
         let logic = frontend.logic_definitions.get("invaders").unwrap();
         assert!(logic.state.contains_key("aliens"));
     }
 
     #[test]
     fn test_vectworms_parse() {
-        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new("examples/games/rune-web/vectworms/vectworms.rune")).unwrap();
-        let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(&doc, "vectworms").unwrap();
+        let doc = crate::rune_parser::load_rune_document_from_path(std::path::Path::new(
+            "examples/games/rune-web/vectworms/vectworms.rune",
+        ))
+        .unwrap();
+        let frontend =
+            crate::apps::rune_web::parser::parse_rune_web_frontend(&doc, "vectworms").unwrap();
         let logic = frontend.logic_definitions.get("vectworms").unwrap().clone();
         assert!(logic.state.contains_key("mushrooms"));
         assert!(logic.state.contains_key("worms"));
 
-        let generator = JsCodegen::new(ViewNode::Text("test".into()), logic, "{}".into(), None, HashMap::new(), None, None, None, HashMap::new(), HashMap::new());
-        let state_val: serde_json::Value = serde_json::from_str(&generator.generate_state_json()).unwrap();
+        let generator = JsCodegen::new(
+            ViewNode::Text("test".into()),
+            logic,
+            "{}".into(),
+            None,
+            HashMap::new(),
+            None,
+            None,
+            None,
+            HashMap::new(),
+            HashMap::new(),
+        );
+        let state_val: serde_json::Value =
+            serde_json::from_str(&generator.generate_state_json()).unwrap();
         let worms = state_val.get("worms").unwrap().as_array().unwrap();
         assert_eq!(worms.len(), 10);
         assert_eq!(worms[0]["id"], 0);

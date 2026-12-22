@@ -28,7 +28,7 @@ struct OllamaRequest {
 
 #[derive(Deserialize)]
 struct OllamaResponse {
-    response: String
+    response: String,
 }
 
 pub async fn handle_ai(prompt: &str, model: Option<&str>) -> Result<()> {

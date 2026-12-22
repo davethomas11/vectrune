@@ -54,8 +54,9 @@ export async function mountProgram(canvas, config, options = {}) {
     const uniform = device.createBuffer({ size: 40, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const storage = config.buffers.map((buffer) => device.createBuffer({
       size: buffer.count * buffer.stride,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     }));
+    const capacities = config.buffers.map(buffer => buffer.count);
     const modules = config.shaders.map((shader) => device.createShaderModule({ label: shader.name, code: shader.source }));
     const pipelines = config.pipelines.map((spec) => {
       const module = modules[spec.shader];
@@ -94,6 +95,42 @@ export async function mountProgram(canvas, config, options = {}) {
       }) : null;
       return { pipeline, group };
     });
+    const growStorage = (name, requiredCount) => {
+      const index = config.buffers.findIndex(buffer => buffer.name === name);
+      if (index < 0) throw new Error(`Unknown GPU buffer ${name}`);
+      if (!Number.isSafeInteger(requiredCount) || requiredCount < 0 || requiredCount > 0xffffffff) {
+        throw new RangeError(`Invalid GPU buffer capacity for ${name}`);
+      }
+      if (requiredCount <= capacities[index]) return capacities[index];
+      const capacity = 2 ** Math.ceil(Math.log2(requiredCount));
+      const size = capacity * config.buffers[index].stride;
+      if (capacity > 0xffffffff || !Number.isSafeInteger(size) ||
+          size > device.limits.maxBufferSize || size > device.limits.maxStorageBufferBindingSize) {
+        throw new RangeError(`GPU buffer ${name} exceeds device storage limits`);
+      }
+      const buffer = device.createBuffer({
+        label: name, size,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
+      });
+      const old = storage[index];
+      const encoder = device.createCommandEncoder();
+      encoder.copyBufferToBuffer(old, 0, buffer, 0, capacities[index] * config.buffers[index].stride);
+      device.queue.submit([encoder.finish()]);
+      storage[index] = buffer;
+      capacities[index] = capacity;
+      config.pipelines.forEach((spec, i) => {
+        if (!spec.bindings.includes(index + 1)) return;
+        const { pipeline } = pipelines[i];
+        pipelines[i].group = device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: spec.bindings.map(binding => ({
+            binding, resource: { buffer: binding === 0 ? uniform : storage[binding - 1] },
+          })),
+        });
+      });
+      old.destroy();
+      return capacity;
+    };
     const error = await device.popErrorScope();
     if (error) throw new Error(`VectorMetal pipeline validation: ${error.message}`);
     if (stopped) throw new Error('VectorMetal device lost during initialization');
@@ -168,7 +205,17 @@ export async function mountProgram(canvas, config, options = {}) {
         u32[6] = pressed; u32[7] = index;
         f32[8] = scroll / viewportHeight;
         f32[9] = scrollVelocity;
-        if (options.beforeFrame) options.beforeFrame({ device, storage, width, height, now, delta });
+        const drawCounts = new Map();
+        const setDrawCount = (name, vertices, instances) => {
+          const spec = config.pipelines.find(pipeline => pipeline.name === name && pipeline.compute === null);
+          if (!spec) throw new Error(`Unknown GPU render pipeline ${name}`);
+          if (drawCounts.has(name)) throw new Error(`Duplicate GPU draw count for ${name}`);
+          if (![vertices, instances].every(value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff)) {
+            throw new RangeError(`Invalid GPU draw count for ${name}`);
+          }
+          drawCounts.set(name, [vertices, instances]);
+        };
+        if (options.beforeFrame) options.beforeFrame({ device, storage, width, height, now, delta, growStorage, setDrawCount });
         device.queue.writeBuffer(uniform, 0, data);
         const encoder = device.createCommandEncoder();
         const view = context.getCurrentTexture().createView();
@@ -196,7 +243,8 @@ export async function mountProgram(canvas, config, options = {}) {
             const pass = encoder.beginRenderPass(descriptor);
             pass.setPipeline(pipeline);
             if (group) pass.setBindGroup(0, group);
-            pass.draw(spec.vertices, spec.instances);
+            const [vertices, instances] = drawCounts.get(spec.name) || [spec.vertices, spec.instances];
+            pass.draw(vertices, instances);
             pass.end();
             first = false;
             if (spec.depth) firstDepth = false;

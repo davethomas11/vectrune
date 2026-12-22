@@ -1,11 +1,11 @@
 //! Action calls and parameter binding for native Guppie logic.
 
 use super::{
-    array_length, call_parts, clear_continue_label, collection_access, compile_expression, compile_steps,
-    contains_action_call, expression_list, identifier, loop_local_written, may_replace_record,
-    mutates_name, references_name, shape_type, state_identifier, substitute_loop_names,
-    validate_copied_array_argument, validate_dynamic_alias_scope, validate_dynamic_loop,
-    ActionDefinition, BTreeMap, BTreeSet, HashMap, Result, Type,
+    array_length, call_parts, clear_continue_label, collection_access, compile_expression,
+    compile_steps, contains_action_call, expression_list, identifier, loop_local_written,
+    may_replace_record, mutates_name, references_name, shape_type, state_identifier,
+    substitute_loop_names, validate_copied_array_argument, validate_dynamic_alias_scope,
+    validate_dynamic_loop, ActionDefinition, BTreeMap, BTreeSet, HashMap, Result, Type,
 };
 use anyhow::{ensure, Context};
 
@@ -437,8 +437,7 @@ pub(super) fn compile_call(
                         continue;
                     }
                     let argument = substitute_loop_names(argument.trim(), bindings);
-                    let (ty, value) =
-                        compile_expression(&argument, state, input, input_names)?;
+                    let (ty, value) = compile_expression(&argument, state, input, input_names)?;
                     ensure!(
                         matches!(
                             ty,
@@ -518,8 +517,7 @@ pub(super) fn compile_call(
                     })
                     .filter(|local| !local_record || *local != record_root)
                     .filter(|local| {
-                        !local_element_collection
-                            .is_some_and(|collection| *local == collection)
+                        !local_element_collection.is_some_and(|collection| *local == collection)
                     })
                     .collect::<Vec<_>>();
                 callee_state.retain(|key, _| {
@@ -639,13 +637,10 @@ pub(super) fn compile_call(
         let local_element_collection = element
             .as_ref()
             .map(|(collection, _)| collection)
-            .filter(|collection| {
-                state.contains_key(&format!("@localcollection:{collection}"))
-            });
+            .filter(|collection| state.contains_key(&format!("@localcollection:{collection}")));
         if let Some(collection) = local_element_collection {
             ensure!(
-                action.params[0] == *collection
-                    || !references_name(&action.steps, collection),
+                action.params[0] == *collection || !references_name(&action.steps, collection),
                 "called action cannot access caller local {collection} by name"
             );
         }

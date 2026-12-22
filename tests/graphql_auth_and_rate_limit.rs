@@ -83,7 +83,9 @@ async fn graphql_enforces_jwt_auth_resolver_rbac_context_and_rate_limit() {
                 .method("POST")
                 .uri("/graphql")
                 .header("content-type", "application/json")
-                .body(Body::from(json!({"query": "{ books { id title } }"}).to_string()))
+                .body(Body::from(
+                    json!({"query": "{ books { id title } }"}).to_string(),
+                ))
                 .unwrap(),
         )
         .await
@@ -98,7 +100,9 @@ async fn graphql_enforces_jwt_auth_resolver_rbac_context_and_rate_limit() {
                 .method("POST")
                 .uri("/auth/token")
                 .header("content-type", "application/json")
-                .body(Body::from(json!({"username":"alice","password":"alice-pass"}).to_string()))
+                .body(Body::from(
+                    json!({"username":"alice","password":"alice-pass"}).to_string(),
+                ))
                 .unwrap(),
         )
         .await
@@ -118,7 +122,9 @@ async fn graphql_enforces_jwt_auth_resolver_rbac_context_and_rate_limit() {
                 .method("POST")
                 .uri("/auth/token")
                 .header("content-type", "application/json")
-                .body(Body::from(json!({"username":"bob","password":"bob-pass"}).to_string()))
+                .body(Body::from(
+                    json!({"username":"bob","password":"bob-pass"}).to_string(),
+                ))
                 .unwrap(),
         )
         .await
@@ -140,14 +146,19 @@ async fn graphql_enforces_jwt_auth_resolver_rbac_context_and_rate_limit() {
                 .uri("/graphql")
                 .header("content-type", "application/json")
                 .header("authorization", format!("Bearer {bob_token}"))
-                .body(Body::from(json!({"query": "{ books { id title owner } }"}).to_string()))
+                .body(Body::from(
+                    json!({"query": "{ books { id title owner } }"}).to_string(),
+                ))
                 .unwrap(),
         )
         .await
         .unwrap();
     assert_eq!(query_ok.status(), StatusCode::OK);
     assert_eq!(
-        query_ok.headers().get("access-control-allow-origin").unwrap(),
+        query_ok
+            .headers()
+            .get("access-control-allow-origin")
+            .unwrap(),
         "*"
     );
     let q_json = body_json(query_ok).await;

@@ -30,9 +30,18 @@ pub struct SourceSection {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum SourceStatement {
-    Block { name: String, body: Vec<SourceStatement> },
-    Assignment { name: String, value: String },
-    Arrow { left: Box<SourceStatement>, right: String },
+    Block {
+        name: String,
+        body: Vec<SourceStatement>,
+    },
+    Assignment {
+        name: String,
+        value: String,
+    },
+    Arrow {
+        left: Box<SourceStatement>,
+        right: String,
+    },
     Text(String),
 }
 
@@ -41,9 +50,7 @@ pub fn json_to_ast_value(v: &serde_json::Value) -> Value {
         serde_json::Value::String(s) => Value::String(s.clone()),
         serde_json::Value::Number(n) => Value::Number(n.as_f64().unwrap_or(0.0)),
         serde_json::Value::Bool(b) => Value::Bool(*b),
-        serde_json::Value::Array(arr) => {
-            Value::List(arr.iter().map(json_to_ast_value).collect())
-        }
+        serde_json::Value::Array(arr) => Value::List(arr.iter().map(json_to_ast_value).collect()),
         serde_json::Value::Object(obj) => {
             let mut map = HashMap::new();
             for (k, v) in obj {
@@ -57,13 +64,18 @@ pub fn json_to_ast_value(v: &serde_json::Value) -> Value {
 
 impl RuneDocument {
     pub fn new(sections: Vec<Section>) -> Self {
-        Self { sections, ..Self::default() }
+        Self {
+            sections,
+            ..Self::default()
+        }
     }
 
     pub fn declares_package_command(&self, name: &str) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            self.native_imports.iter().any(|import| import.syntax.actions.iter().any(|action| action == name))
+            self.native_imports
+                .iter()
+                .any(|import| import.syntax.actions.iter().any(|action| action == name))
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -71,7 +83,6 @@ impl RuneDocument {
             false
         }
     }
-
 
     /// Corrected from_json to handle the nested path structure created by to_json
     pub fn from_json(p0: &serde_json::Value) -> RuneDocument {
@@ -92,12 +103,16 @@ impl RuneDocument {
                 for (key, value) in map {
                     match value {
                         serde_json::Value::Object(config)
-                            if current_path.len() == 2 && current_path[0] == "Mapper"
+                            if current_path.len() == 2
+                                && current_path[0] == "Mapper"
                                 && key == "$mapper_config" =>
                         {
-                            mapper_config = Some(config.iter().map(|(key, value)| {
-                                (key.clone(), json_to_ast_value(value))
-                            }).collect());
+                            mapper_config = Some(
+                                config
+                                    .iter()
+                                    .map(|(key, value)| (key.clone(), json_to_ast_value(value)))
+                                    .collect(),
+                            );
                         }
                         // If it's a nested object, it's likely a sub-path (Section)
                         serde_json::Value::Object(_) if key != "record" => {
@@ -355,7 +370,11 @@ impl RuneDocument {
 
         self.declarations.extend(other.declarations);
         for other_section in other.sections {
-            if other_section.path.first().is_some_and(|kind| kind == "Action") {
+            if other_section
+                .path
+                .first()
+                .is_some_and(|kind| kind == "Action")
+            {
                 self.sections.push(other_section);
                 continue;
             }
@@ -385,9 +404,7 @@ impl RuneDocument {
     }
 
     pub(crate) fn from_str(s: &str) -> Result<RuneDocument, String> {
-        parse_rune(s).map_err(|err| {
-            format!("Error parsing Vectrune script: {}", err)
-        })
+        parse_rune(s).map_err(|err| format!("Error parsing Vectrune script: {}", err))
     }
 
     pub fn get_section(&self, name: &str) -> Option<&Section> {
@@ -409,9 +426,15 @@ impl RuneDocument {
         for section in &self.sections {
             let mut section_obj = serde_json::Map::new();
             if let Some(config) = &section.mapper_config {
-                section_obj.insert("$mapper_config".into(), serde_json::Value::Object(
-                    config.iter().map(|(key, value)| (key.clone(), value.to_json())).collect()
-                ));
+                section_obj.insert(
+                    "$mapper_config".into(),
+                    serde_json::Value::Object(
+                        config
+                            .iter()
+                            .map(|(key, value)| (key.clone(), value.to_json()))
+                            .collect(),
+                    ),
+                );
             }
             for (key, value) in &section.kv {
                 section_obj.insert(key.clone(), value.to_json());
@@ -615,7 +638,9 @@ impl fmt::Display for RuneDocument {
             let values_section = matches!(section.path.as_slice(), [name] if name == "Values");
             for (key, value) in &section.kv {
                 match value {
-                    Value::String(text) if section.path.first().is_some_and(|kind| kind == "Mapper") => {
+                    Value::String(text)
+                        if section.path.first().is_some_and(|kind| kind == "Mapper") =>
+                    {
                         writeln!(f, "{key} = {text}")?
                     }
                     Value::List(_) if values_section => writeln!(f, "{key} = {}", value.to_json())?,

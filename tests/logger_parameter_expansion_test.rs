@@ -21,7 +21,9 @@ async fn log_expands_path_param_placeholders() {
     ctx.insert("id".to_string(), json!(123));
     ctx.insert("path.params".to_string(), json!({ "id": 123 }));
 
-    let steps = [Value::String("log \"Fetching user with ID: {id}\"".to_string())];
+    let steps = [Value::String(
+        "log \"Fetching user with ID: {id}\"".to_string(),
+    )];
 
     let _ = execute_steps_inner(app_state(), &steps, &mut ctx).await;
 
@@ -56,5 +58,3 @@ async fn log_expands_nested_context_placeholders() {
         Some(&json!("Player player-1 moved to 15,16 score=4"))
     );
 }
-
-

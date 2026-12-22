@@ -1651,9 +1651,11 @@ var __RuneWeb = (() => {
     guppieCollections: () => guppieCollections,
     guppieFixedArrays: () => guppieFixedArrays,
     guppieImplicitNumbers: () => guppieImplicitNumbers,
+    guppieImplicitScalars: () => guppieImplicitScalars,
     guppieModelReferenceArrays: () => guppieModelReferenceArrays,
     guppieSoundAssets: () => guppieSoundAssets,
     invoke: () => invoke,
+    restoreGuppieState: () => restoreGuppieState,
     snapshot: () => snapshot,
     takeAudio: () => takeAudio
   });
@@ -15182,6 +15184,14 @@ self.onmessage = (message) => handler.onmessage(message);
     const partSnap = partitionManager().snapshot();
     return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
   }
+  function restoreGuppieState(name2, value) {
+    if (!Object.prototype.hasOwnProperty.call(app.state, name2)) {
+      throw new Error(`Unknown Guppie persistence state: ${name2}`);
+    }
+    app.state[name2] = value;
+    app.computeDerived();
+    flush();
+  }
   function takeAudio() {
     flush();
     return JSON.stringify(mock.audio.splice(0));
@@ -15205,6 +15215,12 @@ self.onmessage = (message) => handler.onmessage(message);
   function guppieImplicitNumbers(names, numericState = []) {
     ctx().guppieImplicitNumbers = new Set(names);
     ctx().guppieNumericState = new Set(numericState);
+  }
+  function guppieImplicitScalars(defaults) {
+    const state = app.state.__raw;
+    for (const [name2, value] of Object.entries(defaults)) {
+      if (!Object.prototype.hasOwnProperty.call(state, name2)) state[name2] = value;
+    }
   }
   return __toCommonJS(index_exports);
 })();

@@ -14,11 +14,20 @@ const WORKER: RuntimeBundle = RuntimeBundle::new("rune-ascii-logic", LOGIC_RUNTI
 
 pub fn export_html(doc: &RuneDocument, shared: Option<(&Path, &str)>) -> Result<String> {
     let animation = compile_with_runtime(doc, "")?;
-    ensure!(animation.scenes.is_empty(), "ASCII HTML export does not yet support @Ascii3D");
-    ensure!(animation.command.is_none(), "ASCII HTML export does not yet support typed commands");
-    ensure!(animation.tones.is_empty() && animation.music.is_empty(),
-        "ASCII HTML export does not yet support @AsciiTone or @AsciiMusic");
-    let title = doc.get_section("App")
+    ensure!(
+        animation.scenes.is_empty(),
+        "ASCII HTML export does not yet support @Ascii3D"
+    );
+    ensure!(
+        animation.command.is_none(),
+        "ASCII HTML export does not yet support typed commands"
+    );
+    ensure!(
+        animation.tones.is_empty() && animation.music.is_empty(),
+        "ASCII HTML export does not yet support @AsciiTone or @AsciiMusic"
+    );
+    let title = doc
+        .get_section("App")
         .and_then(|app| app.kv.get("name").or_else(|| app.kv.get("scene")))
         .and_then(|value| value.as_str())
         .unwrap_or("ASCII Animator");
@@ -39,11 +48,17 @@ pub fn export_html(doc: &RuneDocument, shared: Option<(&Path, &str)>) -> Result<
         "width": animation.width, "height": animation.height, "fps": animation.fps,
         "keys": animation.keys, "canvas": animation.canvas, "sprites": sprites,
         "logicUrl": logic_url, "logic": inline_logic, "program": animation.source,
-    }).to_string().replace('<', "\\u003c");
+    })
+    .to_string()
+    .replace('<', "\\u003c");
     let browser = if shared.is_some() { "" } else { BROWSER.source };
-    let script = BROWSER.game_script_tag(shared, &format!("{browser}\n__RuneAsciiBrowser.mount({config});"))?;
+    let script = BROWSER.game_script_tag(
+        shared,
+        &format!("{browser}\n__RuneAsciiBrowser.mount({config});"),
+    )?;
     let title = html_escape(title);
-    Ok(format!(r#"<!doctype html>
+    Ok(format!(
+        r#"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -70,5 +85,6 @@ pub fn export_html(doc: &RuneDocument, shared: Option<(&Path, &str)>) -> Result<
 </main>
 {script}
 </body>
-</html>"#))
+</html>"#
+    ))
 }

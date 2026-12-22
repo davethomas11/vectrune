@@ -1,5 +1,5 @@
 # Focused teaching example; licensed under the repository root MIT license.
-# Models show the player and one obstacle; voxel terrain is not rendered.
+# Models show the player and one obstacle over rendered voxel terrain.
 @App
 name = Voxel Movement Probe
 type = guppie
@@ -17,6 +17,7 @@ logic = voxel_movement_probe
 controls = voxel_movement_probe
 camera = camera
 things = ["objects"]
+world = world
 
 @Controls/voxel_movement_probe
 keys:
@@ -28,13 +29,28 @@ commands:
 @Palette/voxel_movement_probe
 colors = {"p":"#20e9ff","w":"#ff2ba6"}
 
+@Texture/stone
+size = [8, 8]
+palette = voxel_movement_probe
+pixels:
+    "pppppppp"
+    "ppwwpppp"
+    "pppppppp"
+    "wwppppww"
+    "pppppppp"
+    "ppwwpppp"
+    "pppppppp"
+    "wwppppww"
+
 @Model/voxel_movement_probe/player
 palette = voxel_movement_probe
+contact_shadow = 0.72
 blocks:
     {"from":[-2,-2,0],"size":[4,4,12],"color":"p"}
 
 @Model/voxel_movement_probe/wall
 palette = voxel_movement_probe
+emissive = "w"
 blocks:
     {"from":[-4,-4,0],"size":[8,8,8],"color":"w"}
 

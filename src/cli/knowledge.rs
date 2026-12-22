@@ -164,10 +164,9 @@ struct AiPackManifestFile {
 pub fn handle_knowledge(matches: &ArgMatches) -> Result<()> {
     match matches.subcommand() {
         Some(("export", args)) => {
-            let root = args
-                .get_one::<String>("root")
-                .map(PathBuf::from)
-                .unwrap_or(std::env::current_dir().context("Unable to determine current directory")?);
+            let root = args.get_one::<String>("root").map(PathBuf::from).unwrap_or(
+                std::env::current_dir().context("Unable to determine current directory")?,
+            );
             export_knowledge_assets(&root)?;
             println!("Knowledge exports refreshed from {}", root.display());
             Ok(())
@@ -189,7 +188,8 @@ pub fn export_knowledge_assets(root: &Path) -> Result<()> {
 
     let manifest: KnowledgeManifestSource = read_yaml(&knowledge_dir.join("manifest.yaml"))?;
     let builtins: BuiltinsSource = read_yaml(&reference_dir.join("builtins.yaml"))?;
-    let runtime_context: RuntimeContextSource = read_yaml(&reference_dir.join("runtime-context.yaml"))?;
+    let runtime_context: RuntimeContextSource =
+        read_yaml(&reference_dir.join("runtime-context.yaml"))?;
     let app_types: AppTypesSource = read_yaml(&reference_dir.join("app-types.yaml"))?;
     let examples: ExamplesSource = read_yaml(&reference_dir.join("examples.yaml"))?;
 
@@ -198,7 +198,10 @@ pub fn export_knowledge_assets(root: &Path) -> Result<()> {
         &build_docs_manifest(&manifest),
     )?;
     write_json(&docs_data_dir.join("builtins.json"), &builtins)?;
-    write_json(&docs_data_dir.join("runtime-context.json"), &runtime_context)?;
+    write_json(
+        &docs_data_dir.join("runtime-context.json"),
+        &runtime_context,
+    )?;
     write_json(&docs_data_dir.join("app-types.json"), &app_types)?;
     write_json(&docs_data_dir.join("examples.json"), &examples)?;
 
@@ -222,8 +225,8 @@ fn read_yaml<T>(path: &Path) -> Result<T>
 where
     T: for<'de> Deserialize<'de>,
 {
-    let contents = fs::read_to_string(path)
-        .with_context(|| format!("Failed to read {}", path.display()))?;
+    let contents =
+        fs::read_to_string(path).with_context(|| format!("Failed to read {}", path.display()))?;
     serde_yaml::from_str(&contents)
         .with_context(|| format!("Failed to parse YAML from {}", path.display()))
 }
@@ -295,8 +298,9 @@ fn build_docs_manifest(manifest: &KnowledgeManifestSource) -> DocsKnowledgeManif
             DocsSection {
                 id: "builtin-reference".to_string(),
                 title: builtins_title,
-                description: "Starter builtin reference generated from the shared knowledge source."
-                    .to_string(),
+                description:
+                    "Starter builtin reference generated from the shared knowledge source."
+                        .to_string(),
             },
             DocsSection {
                 id: "curated-examples".to_string(),
@@ -353,9 +357,9 @@ fn build_ai_manifest() -> AiPackManifest {
 mod tests {
     use super::export_knowledge_assets;
     use serde_json::Value;
-    use tempfile::tempdir;
     use std::fs;
     use std::path::Path;
+    use tempfile::tempdir;
 
     #[test]
     fn exports_docs_and_ai_artifacts_from_knowledge_sources() {
@@ -438,8 +442,12 @@ examples:
         assert_json_file(root.join("documents/ai/vectrune-llm-pack/app-types.json"));
         assert_yaml_file(root.join("documents/ai/vectrune-llm-pack/manifest.yaml"));
 
-        let examples_jsonl = fs::read_to_string(root.join("documents/ai/vectrune-llm-pack/examples.jsonl")).unwrap();
-        let first_line = examples_jsonl.lines().find(|line| !line.trim().is_empty()).unwrap();
+        let examples_jsonl =
+            fs::read_to_string(root.join("documents/ai/vectrune-llm-pack/examples.jsonl")).unwrap();
+        let first_line = examples_jsonl
+            .lines()
+            .find(|line| !line.trim().is_empty())
+            .unwrap();
         let parsed: Value = serde_json::from_str(first_line).unwrap();
         assert_eq!(parsed["id"], "example.rest.minimal");
     }
@@ -458,6 +466,3 @@ examples:
         let _: serde_yaml::Value = serde_yaml::from_str(&contents).unwrap();
     }
 }
-
-
-

@@ -1,9 +1,10 @@
 //! Tokenization and expression compilation for native Guppie logic.
 
 use super::{
-    array_length, boolean_expression, collection_access, convert_expression, fixed_array_paths,
-    field, identifier, model_optional_bit, optional_record_parent, shared_collection_type,
-    side_level_collection_schema, state_access, BTreeMap, BTreeSet, Result, Type,
+    array_length, boolean_expression, collection_access, convert_expression, field,
+    fixed_array_paths, identifier, model_optional_bit, optional_record_parent,
+    shared_collection_type, side_level_collection_schema, state_access, BTreeMap, BTreeSet, Result,
+    Type,
 };
 use anyhow::{bail, ensure, Context};
 
@@ -212,9 +213,7 @@ impl Expression<'_> {
         if boundaries.len() == 2 {
             let first = &self.tokens[boundaries[0].0..boundaries[0].1];
             let second = &self.tokens[boundaries[0].1 + 1..boundaries[1].1];
-            let (ax, ay, a_present) = self
-                .distance_point(first)
-                .context("first distance point")?;
+            let (ax, ay, a_present) = self.distance_point(first).context("first distance point")?;
             let (bx, by, b_present) = self
                 .distance_point(second)
                 .context("second distance point")?;
@@ -222,14 +221,14 @@ impl Expression<'_> {
             let calculation = format!(
                 "{{ let ax = {ax}; let ay = {ay}; let bx = {bx}; let by = {by}; let dx = ax - bx; let dy = ay - by; (dx * dx + dy * dy).sqrt() }}"
             );
-            let guards = a_present
-                .into_iter()
-                .chain(b_present)
-                .collect::<Vec<_>>();
+            let guards = a_present.into_iter().chain(b_present).collect::<Vec<_>>();
             let value = if guards.is_empty() {
                 calculation
             } else {
-                format!("if {} {{ {calculation} }} else {{ 0.0_f64 }}", guards.join(" && "))
+                format!(
+                    "if {} {{ {calculation} }} else {{ 0.0_f64 }}",
+                    guards.join(" && ")
+                )
             };
             Ok((Type::Number, value))
         } else {
@@ -419,7 +418,10 @@ impl Expression<'_> {
                 if !self.symbol("]") {
                     loop {
                         let (ty, value) = self.expression(0)?;
-                        ensure!(ty == Type::String, "indexed array literals require string elements");
+                        ensure!(
+                            ty == Type::String,
+                            "indexed array literals require string elements"
+                        );
                         values.push(value);
                         if !self.symbol(",") {
                             break;
@@ -428,7 +430,10 @@ impl Expression<'_> {
                     }
                 }
                 self.consume("]")?;
-                ensure!(!values.is_empty(), "indexed string array literals cannot be empty");
+                ensure!(
+                    !values.is_empty(),
+                    "indexed string array literals cannot be empty"
+                );
                 self.consume("[")?;
                 let index_start = self.position;
                 let (ty, index) = self.expression(0)?;
@@ -441,7 +446,9 @@ impl Expression<'_> {
                             )),
                     "array index must be numeric"
                 );
-                let index = self.numeric_operand(ty, &index).context("array index must be numeric")?;
+                let index = self
+                    .numeric_operand(ty, &index)
+                    .context("array index must be numeric")?;
                 self.consume("]")?;
                 (
                     Type::String,
@@ -619,8 +626,14 @@ impl Expression<'_> {
                 self.consume(")")?;
                 let length = array_length(&root, self.state)
                     .with_context(|| format!("len requires a state array, found {root}"))?;
-                let fixed = self.state.keys().any(|key| key.starts_with(&format!("@fixed:{root}:")));
-                let length = if self.state.contains_key(&format!("@omittedemptyarray:{root}")) {
+                let fixed = self
+                    .state
+                    .keys()
+                    .any(|key| key.starts_with(&format!("@fixed:{root}:")));
+                let length = if self
+                    .state
+                    .contains_key(&format!("@omittedemptyarray:{root}"))
+                {
                     format!(
                         "{{ {}.as_ref().ok_or_else(|| String::from({:?}))?; {length} }}",
                         state_access(&root, self.state, false),
@@ -633,18 +646,31 @@ impl Expression<'_> {
                     optional_record_parent(&root, self.state).is_none()
                         || fixed
                         || self.state.contains_key(&format!("@nestedstrings:{root}"))
-                        || self.state.keys().any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
+                        || self
+                            .state
+                            .keys()
+                            .any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
                         || self.state.contains_key(&format!("@recordarray:{root}"))
-                        || self.state.keys().any(|key| key.starts_with(&format!("@recordgeneric:{root}:"))),
+                        || self
+                            .state
+                            .keys()
+                            .any(|key| key.starts_with(&format!("@recordgeneric:{root}:"))),
                     "len of this array inside a nullable record is not supported"
                 );
                 let checked_parent = fixed
-                    || self.state.keys().any(|key| key.starts_with(&format!("@recordgeneric:{root}:")));
-                let length = if let Some((parent, _)) = optional_record_parent(&root, self.state).filter(|_| checked_parent) {
+                    || self
+                        .state
+                        .keys()
+                        .any(|key| key.starts_with(&format!("@recordgeneric:{root}:")));
+                let length = if let Some((parent, _)) =
+                    optional_record_parent(&root, self.state).filter(|_| checked_parent)
+                {
                     format!(
                         "{{ {}.as_ref().ok_or_else(|| String::from({:?}))?; {length} }}",
                         field(parent),
-                        format!("cannot get length of array {root}: nullable record {parent} is null"),
+                        format!(
+                            "cannot get length of array {root}: nullable record {parent} is null"
+                        ),
                     )
                 } else {
                     length
@@ -748,7 +774,9 @@ impl Expression<'_> {
                                 )),
                         "array index must be numeric"
                     );
-                    let index = self.numeric_operand(ty, &index).context("array index must be numeric")?;
+                    let index = self
+                        .numeric_operand(ty, &index)
+                        .context("array index must be numeric")?;
                     self.consume("]")?;
                     let value = format!(
                         "{{ let index = guppie_index({index}, local_{name}.len(), {name:?})?; local_{name}[index].clone() }}"
@@ -765,7 +793,10 @@ impl Expression<'_> {
                     };
                     self.position += 1;
                     if method == "length" {
-                        let result = self.expression_tail((Type::Number, format!("local_{name}.len() as f64")), min);
+                        let result = self.expression_tail(
+                            (Type::Number, format!("local_{name}.len() as f64")),
+                            min,
+                        );
                         self.depth -= 1;
                         return result;
                     }
@@ -788,11 +819,17 @@ impl Expression<'_> {
                         };
                         self.consume(")")?;
                         self.consume(".")?;
-                        ensure!(matches!(self.tokens.get(self.position), Some(Token::Name(method)) if method == "join"), "local string array slices require join");
+                        ensure!(
+                            matches!(self.tokens.get(self.position), Some(Token::Name(method)) if method == "join"),
+                            "local string array slices require join"
+                        );
                         self.position += 1;
                         (start, end)
                     } else {
-                        ensure!(method == "join", "unsupported local string array operation {method}");
+                        ensure!(
+                            method == "join",
+                            "unsupported local string array operation {method}"
+                        );
                         ("0.0_f64".to_owned(), None)
                     };
                     self.consume("(")?;
@@ -804,7 +841,8 @@ impl Expression<'_> {
                         value
                     };
                     self.consume(")")?;
-                    let end = end.map(|value| format!("guppie_string_slice_index({value}, len)"))
+                    let end = end
+                        .map(|value| format!("guppie_string_slice_index({value}, len)"))
                         .unwrap_or_else(|| "len".to_owned());
                     let value = format!("{{ let len = local_{name}.len(); let start = guppie_string_slice_index({start}, len); let end = {end}; let separator = {separator}; local_{name}[start..end.max(start)].join(&separator) }}");
                     let result = self.expression_tail((Type::String, value), min);
@@ -842,7 +880,9 @@ impl Expression<'_> {
                     let mut member = member.clone();
                     self.position += 1;
                     if self.symbol(".")
-                        && !(self.state.contains_key(&format!("@implicitcollection:{root}"))
+                        && !(self
+                            .state
+                            .contains_key(&format!("@implicitcollection:{root}"))
                             && matches!(
                                 self.state.get(&format!("{root}[0].{member}")),
                                 Some(Type::StringList | Type::NumberList)
@@ -923,7 +963,9 @@ impl Expression<'_> {
                         };
                         format!("{{ {item} guppie_model_extra_{getter}(&item, {member:?})? }}")
                     } else if let Some(bit) = model_optional_bit(&member).filter(|_| {
-                        self.state.contains_key(&format!("@localmodel:{root}"))
+                        (self.state.contains_key(&format!("@localmodel:{root}"))
+                            || (shared_collection_type(&root, self.state).is_some()
+                                && !self.state.contains_key(&format!("@generic:{root}"))))
                             && ty.optional() == Some(ty)
                     }) {
                         let borrow = if self.state.contains_key(&format!("@sharedarray:{root}")) {
@@ -951,7 +993,9 @@ impl Expression<'_> {
                         access
                     };
                     if ty == Type::OptionalNumber {
-                        if self.state.contains_key(&format!("@localmodel:{root}")) {
+                        if self.state.contains_key(&format!("@localmodel:{root}"))
+                            || self.state.contains_key(&format!("@conditionmodel:{root}:{member}"))
+                        {
                             self.numeric_operands
                                 .insert(value.clone(), format!("({value}).unwrap_or(f64::NAN)"));
                         } else if self.state.contains_key(&format!("@generic:{root}"))
@@ -1039,7 +1083,10 @@ impl Expression<'_> {
                         self.position += 1;
                         ensure!(
                             !self.state.contains_key(&format!("@nestedstrings:{path}"))
-                                && !self.state.keys().any(|key| key.starts_with(&format!("@nestedrecords:{path}:"))),
+                                && !self
+                                    .state
+                                    .keys()
+                                    .any(|key| key.starts_with(&format!("@nestedrecords:{path}:"))),
                             "indexed access to variable arrays inside records is not supported"
                         );
                         if let Some(value_type) = self.state.get(&format!("@map:{path}")) {
@@ -1219,7 +1266,10 @@ impl Expression<'_> {
                             .keys()
                             .any(|key| key.starts_with(&format!("@fixed:{root}:")))
                         && !self.state.contains_key(&format!("@nestedstrings:{root}"))
-                        && !self.state.keys().any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
+                        && !self
+                            .state
+                            .keys()
+                            .any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
                     {
                         None
                     } else {
@@ -1229,18 +1279,17 @@ impl Expression<'_> {
                 let optional_array = path
                     .strip_suffix(".length")
                     .filter(|root| self.state.contains_key(&format!("@optionalarray:{root}")));
-                let omitted_empty_array = path
-                    .strip_suffix(".length")
-                    .filter(|root| self.state.contains_key(&format!("@omittedemptyarray:{root}")));
-                let record_array = path
-                    .strip_suffix(".length")
-                    .filter(|root| {
-                        self.state.contains_key(&format!("@recordarray:{root}"))
-                            || self
-                                .state
-                                .keys()
-                                .any(|key| key.starts_with(&format!("@recordgeneric:{root}:")))
-                    });
+                let omitted_empty_array = path.strip_suffix(".length").filter(|root| {
+                    self.state
+                        .contains_key(&format!("@omittedemptyarray:{root}"))
+                });
+                let record_array = path.strip_suffix(".length").filter(|root| {
+                    self.state.contains_key(&format!("@recordarray:{root}"))
+                        || self
+                            .state
+                            .keys()
+                            .any(|key| key.starts_with(&format!("@recordgeneric:{root}:")))
+                });
                 let mut ty = if length.is_some() {
                     if optional_array.is_some() || omitted_empty_array.is_some() {
                         Type::OptionalNumber
@@ -1259,32 +1308,61 @@ impl Expression<'_> {
                         .context("nullable record fields must be scalar")?;
                 }
                 let access = if let Some(root) = omitted_empty_array {
-                    format!("{}.as_ref().map(|_| 0.0_f64)", state_access(root, self.state, false))
+                    format!(
+                        "{}.as_ref().map(|_| 0.0_f64)",
+                        state_access(root, self.state, false)
+                    )
                 } else if let Some(root) = record_array {
                     let (parent, member) = optional_record_parent(root, self.state)
                         .context("record array requires a nullable record parent")?;
-                    let borrow = if self.state.contains_key(&format!("@sharedimplicitrecord:{parent}")) { ".borrow()" } else { "" };
-                    format!("{}.as_ref().map(|record| record{borrow}{}.borrow().len() as f64)",
-                        field(parent), field(member).trim_start_matches("self"))
+                    let borrow = if self
+                        .state
+                        .contains_key(&format!("@sharedimplicitrecord:{parent}"))
+                    {
+                        ".borrow()"
+                    } else {
+                        ""
+                    };
+                    format!(
+                        "{}.as_ref().map(|record| record{borrow}{}.borrow().len() as f64)",
+                        field(parent),
+                        field(member).trim_start_matches("self")
+                    )
                 } else if let Some(root) = optional_array {
                     format!("local_{root}.as_ref().map(|array| array.borrow().len() as f64)")
-                } else if let Some((parent, member)) = path.strip_suffix(".length")
+                } else if let Some((parent, member)) = path
+                    .strip_suffix(".length")
                     .and_then(|root| optional_record_parent(root, self.state))
                     .filter(|_| length.is_some())
                 {
                     let root = path.strip_suffix(".length").expect("array length path");
                     if self.state.contains_key(&format!("@nestedstrings:{root}"))
-                        || self.state.keys().any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
+                        || self
+                            .state
+                            .keys()
+                            .any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
                     {
-                        format!("{}.as_ref().map(|value| value{}.len() as f64)", field(parent), field(member).trim_start_matches("self"))
+                        format!(
+                            "{}.as_ref().map(|value| value{}.len() as f64)",
+                            field(parent),
+                            field(member).trim_start_matches("self")
+                        )
                     } else {
-                        format!("{}.as_ref().map(|_| {})", field(parent), length.as_ref().unwrap())
+                        format!(
+                            "{}.as_ref().map(|_| {})",
+                            field(parent),
+                            length.as_ref().unwrap()
+                        )
                     }
                 } else {
                     length.unwrap_or_else(|| state_access(&path, self.state, false))
                 };
                 if ty == Type::OptionalNumber {
-                    if self.state.contains_key(&format!("@modeladdedscalar:{path}")) {
+                    if self.state.contains_key(&format!("@conditionmodel:{path}"))
+                        || self
+                        .state
+                        .contains_key(&format!("@modeladdedscalar:{path}"))
+                    {
                         self.numeric_operands
                             .insert(access.clone(), format!("({access}).unwrap_or(f64::NAN)"));
                     } else if self.state.contains_key(&format!("@hostnumericarg:{path}")) {
@@ -1388,7 +1466,10 @@ impl Expression<'_> {
                             "split requires a string"
                         );
                         let (separator_type, separator) = self.expression(0)?;
-                        ensure!(separator_type == Type::String, "split separator must be a string");
+                        ensure!(
+                            separator_type == Type::String,
+                            "split separator must be a string"
+                        );
                         self.consume(")")?;
                         let value = if left.0 == Type::OptionalString {
                             format!(
@@ -1411,7 +1492,10 @@ impl Expression<'_> {
                             "String::from(\",\")".to_owned()
                         } else {
                             let (separator_type, separator) = self.expression(0)?;
-                            ensure!(separator_type == Type::String, "join separator must be a string");
+                            ensure!(
+                                separator_type == Type::String,
+                                "join separator must be a string"
+                            );
                             separator
                         };
                         self.consume(")")?;
@@ -1520,21 +1604,23 @@ impl Expression<'_> {
                 }
                 "==" | "!=" => {
                     ensure!(
-                        !matches!(left.0, Type::OptionalRecord | Type::OptionalVoxelWorld) || right.0 == Type::Null,
+                        !matches!(left.0, Type::OptionalRecord | Type::OptionalVoxelWorld)
+                            || right.0 == Type::Null,
                         "nullable records and voxel worlds can only be compared with null"
                     );
                     ensure!(
-                        !matches!(right.0, Type::OptionalRecord | Type::OptionalVoxelWorld) || left.0 == Type::Null,
+                        !matches!(right.0, Type::OptionalRecord | Type::OptionalVoxelWorld)
+                            || left.0 == Type::Null,
                         "nullable records and voxel worlds can only be compared with null"
                     );
                     let equality = if left.0 == Type::OptionalNumber && right.0 == Type::Bool {
                         format!(
-                            "({}).is_some_and(|value| value != 0.0) == ({})",
+                            "{{ let left = {}; let right = {}; left.is_some_and(|value| (value != 0.0) == right) }}",
                             left.1, right.1
                         )
                     } else if left.0 == Type::Bool && right.0 == Type::OptionalNumber {
                         format!(
-                            "({}) == ({}).is_some_and(|value| value != 0.0)",
+                            "{{ let left = {}; let right = {}; right.is_some_and(|value| left == (value != 0.0)) }}",
                             left.1, right.1
                         )
                     } else if left.0 == right.0 {
@@ -1547,7 +1633,10 @@ impl Expression<'_> {
                             format!("{{ let _ = {}; false }}", value.1)
                         }
                     } else {
-                        let ty = left.0.optional().context("equality requires scalar operands")?;
+                        let ty = left
+                            .0
+                            .optional()
+                            .context("equality requires scalar operands")?;
                         ensure!(
                             right.0.optional() == Some(ty),
                             "equality operands have different types"
@@ -1564,9 +1653,11 @@ impl Expression<'_> {
                     (Type::Bool, equality)
                 }
                 "<" | "<=" | ">" | ">=" => {
-                    let left = self.numeric_operand(left.0, &left.1)
+                    let left = self
+                        .numeric_operand(left.0, &left.1)
                         .context("comparison requires numbers")?;
-                    let right = self.numeric_operand(right.0, &right.1)
+                    let right = self
+                        .numeric_operand(right.0, &right.1)
                         .context("comparison requires numbers")?;
                     (Type::Bool, format!("({left} {rust_op} {right})"))
                 }
@@ -1575,15 +1666,15 @@ impl Expression<'_> {
                     let right = native_string_coercion(right.0, right.1)?;
                     (
                         Type::String,
-                        format!(
-                            "{{ let mut value = {left}; value.push_str(&({right})); value }}"
-                        ),
+                        format!("{{ let mut value = {left}; value.push_str(&({right})); value }}"),
                     )
                 }
                 _ => {
-                    let left = self.numeric_operand(left.0, &left.1)
+                    let left = self
+                        .numeric_operand(left.0, &left.1)
                         .context("arithmetic requires numbers")?;
-                    let right = self.numeric_operand(right.0, &right.1)
+                    let right = self
+                        .numeric_operand(right.0, &right.1)
                         .context("arithmetic requires numbers")?;
                     (Type::Number, format!("({left} {rust_op} {right})"))
                 }
@@ -1617,6 +1708,61 @@ fn native_string_coercion(ty: Type, expression: String) -> Result<String> {
     Ok(value)
 }
 
+pub(super) fn compile_condition(
+    source: &str,
+    state: &BTreeMap<String, Type>,
+    input: bool,
+    input_names: &mut BTreeSet<String>,
+) -> Result<String> {
+    let mut scoped_state = state.clone();
+    let tokens = tokenize(source)?;
+    for (start, token) in tokens.iter().enumerate() {
+        let Token::Name(root) = token else { continue };
+        let mut next = start + 1;
+        let indexed = matches!(tokens.get(next), Some(Token::Symbol(s)) if s == "[");
+        if indexed {
+            let mut depth = 1usize;
+            next += 1;
+            while next < tokens.len() && depth > 0 {
+                match &tokens[next] {
+                    Token::Symbol(s) if s == "[" => depth += 1,
+                    Token::Symbol(s) if s == "]" => depth -= 1,
+                    _ => {}
+                }
+                next += 1;
+            }
+        }
+        let (Some(Token::Symbol(dot)), Some(Token::Name(member))) = (tokens.get(next), tokens.get(next + 1)) else { continue };
+        if dot != "." || !state.contains_key(&format!("@modelextra:{root}:{member}")) {
+            continue;
+        }
+        let direct = match tokens.get(next + 2) {
+            None => true,
+            Some(Token::Symbol(s)) if ["==", "!=", "&&", "||"].contains(&s.as_str()) => true,
+            Some(Token::Symbol(s)) if s == ")" => {
+                match start.checked_sub(1).and_then(|i| tokens.get(i)) {
+                    Some(Token::Symbol(s)) if ["!", "&&", "||"].contains(&s.as_str()) => true,
+                    Some(Token::Symbol(s)) if s == "(" => !matches!(
+                        start.checked_sub(2).and_then(|i| tokens.get(i)), Some(Token::Name(_))
+                    ),
+                    _ => false,
+                }
+            }
+            _ => false,
+        };
+        if direct {
+            let path = if indexed { format!("{root}[0].{member}") } else { format!("{root}.{member}") };
+            if let Some(ty) = state.get(&path).and_then(|ty| ty.optional()) {
+                scoped_state.insert(path, ty);
+                scoped_state.insert(format!("@conditionmodel:{root}:{member}"), Type::Bool);
+                scoped_state.insert(format!("@conditionmodel:{root}.{member}"), Type::Bool);
+            }
+        }
+    }
+    let (ty, expression) = compile_expression(source, &scoped_state, input, input_names)?;
+    boolean_expression(ty, &expression)
+}
+
 pub(super) fn compile_expression(
     source: &str,
     state: &BTreeMap<String, Type>,
@@ -1629,6 +1775,7 @@ pub(super) fn compile_expression(
             if root == "input" && dot == "." {
                 input_names.insert(name.clone());
             }
+
         }
     }
     let mut parser = Expression {

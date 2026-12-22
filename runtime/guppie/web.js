@@ -25,6 +25,38 @@ let currentControlCase = null;
 let sharedInput;
 let inputProfile;
 let gpuMount = Promise.resolve();
+let sceneDrawCount = 0;
+let previousSave = null;
+const MAX_SAVE_BYTES = 65536;
+
+function loadSave() {
+  if (!GAME.persistence) return null;
+  const raw = localStorage.getItem('rune-pixel-' + GAME.persistence.key);
+  if (raw === null) return null;
+  if (new TextEncoder().encode(raw).length > MAX_SAVE_BYTES) throw new Error('Guppie save is too large');
+  let saved;
+  try {
+    saved = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid Guppie save JSON: ${error.message}`);
+  }
+  if (!saved || saved.version !== 1 || !saved.data || typeof saved.data !== 'object' || Array.isArray(saved.data)) {
+    throw new Error('Invalid Guppie save format');
+  }
+  return saved.data;
+}
+
+function saveState(state) {
+  if (!GAME.persistence) return;
+  const value = state[GAME.persistence.state];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Guppie persistence state');
+  const json = JSON.stringify({ version: 1, data: value });
+  if (new TextEncoder().encode(json).length > MAX_SAVE_BYTES) throw new Error('Guppie save is too large');
+  if (json !== previousSave) {
+    localStorage.setItem('rune-pixel-' + GAME.persistence.key, json);
+    previousSave = json;
+  }
+}
 
 function updateControlHint() {
   const name = currentControls && latest ? stateValue(latest, currentControls.state) : null;
@@ -108,6 +140,36 @@ function stateValue(state, path) {
   return value;
 }
 
+function uiValue(state, binding) {
+  const meter = /^meter\((.*),\s*(\d+)\)$/.exec(binding);
+  if (meter) {
+    const items = stateValue(state, meter[1].trim());
+    if (!Array.isArray(items)) throw new Error(`Invalid Guppie meter array ${meter[1].trim()}`);
+    const item = items[Number(meter[2])];
+    if (item === undefined) return '';
+    if (typeof item.label !== 'string') throw new Error('Invalid Guppie meter label');
+    if (typeof item.value !== 'number' || !Number.isFinite(item.value) ||
+        typeof item.max !== 'number' || !Number.isFinite(item.max) || item.max <= 0) {
+      return `${item.label} [INVALID METER]`;
+    }
+    const filled = Math.round(Math.max(0, Math.min(1, item.value / item.max)) * 16);
+    return `${item.label} [${'#'.repeat(filled)}${'-'.repeat(16 - filled)}] ${item.value}/${item.max}`;
+  }
+  const optional = /^optional\((.*)\)$/.exec(binding);
+  const paragraphs = /^paragraphs\((.*)\)$/.exec(binding);
+  const selected = /^selected\((.*),\s*(\d+)\)$/.exec(binding);
+  if (!optional && !paragraphs && !selected) return String(stateValue(state, binding));
+  const path = (optional ? optional[1] : paragraphs ? paragraphs[1] : selected[1]).trim();
+  let value = state;
+  for (const part of path.replace(/\[(\d+)\]/g, '.$1').split('.')) {
+    if (value == null || !(part in Object(value))) return '';
+    value = value[part];
+  }
+  if (selected) return value === Number(selected[2]) ? '>' : '';
+  const text = value == null ? '' : String(value);
+  return paragraphs ? text.replaceAll('|', '\n') : text;
+}
+
 function encodeWrites(state, bindings = GAME.bindings) {
   const writes = [];
   for (const binding of bindings) {
@@ -141,7 +203,7 @@ function updateUI(state, width, height) {
   overlay.style.left = `${(width - GAME.width * scale) / 2}px`;
   overlay.style.top = `${(height - GAME.height * scale) / 2}px`;
   overlay.style.transform = `scale(${scale})`;
-  const display = Object.fromEntries(GAME.ui.map(([name, path]) => [name, String(stateValue(state, path))]));
+  const display = Object.fromEntries(GAME.ui.map(([name, path]) => [name, uiValue(state, path)]));
   for (const element of overlay.children) {
     const value = display[element.dataset.binding];
     element.hidden = value === '';
@@ -202,6 +264,7 @@ function audioEvents(events) {
 }
 
 async function start() {
+  const savedState = loadSave();
   buildUI();
   __RuneGuppieAudio.install(GAME.audio, true);
   const prefix = GAME.workerRuntime
@@ -215,6 +278,7 @@ async function start() {
   worker.onmessage = ({ data }) => {
     try {
       if (data.type === 'error') throw new Error(data.message);
+      saveState(data.state);
       if (data.type === 'frame') framePending = false;
       latest = data.state;
       dirty = true;
@@ -241,7 +305,7 @@ async function start() {
       }
     } catch (error) { fail(error); }
   };
-  worker.postMessage({ type: 'boot', ...GAME.worker });
+  worker.postMessage({ type: 'boot', ...GAME.worker, persistence: GAME.persistence, savedState });
   const keys = new Set([...Object.keys(GAME.worker.keys), ...Object.keys(GAME.worker.commands)]);
   for (const [, alternate] of GAME.alternates) {
     for (const profile of Object.values(alternate.controls?.cases || {})) {
@@ -326,20 +390,33 @@ async function start() {
         continuous: true,
         onError: error => gpuError(error, id),
         isActive: active,
-        beforeFrame({ device, storage, now, delta }) {
+        beforeFrame({ device, storage, now, delta, growStorage, setDrawCount }) {
           if (stopped || id !== generation) return;
           advance(now);
           if (!latest) return;
           if (dirty || !written) {
-            const writes = encodeWrites(latest, config?.bindings || GAME.bindings);
-            for (const [name, offset, values] of writes) {
-              const bufferIndex = (config?.buffers || GAME.buffers).indexOf(name);
-              if (bufferIndex < 0) throw new Error(`Unknown Guppie buffer ${name}`);
-              device.queue.writeBuffer(storage[bufferIndex], offset, new Float32Array(values));
+            if (!config && GAME.scene3d) {
+              const encoded = encodeScene3d(latest, GAME.scene3d);
+              for (const [name, values] of encoded.writes) {
+                const index = GAME.buffers.indexOf(name);
+                if (index < 0) throw new Error(`Unknown Guppie buffer ${name}`);
+                if (name === 'objects') growStorage(name, encoded.count);
+                if (name === 'terrain_data') growStorage(name, values.length / 4);
+                if (values.length) device.queue.writeBuffer(storage[index], 0, values);
+              }
+              sceneDrawCount = encoded.count;
+            } else {
+              const writes = encodeWrites(latest, config?.bindings || GAME.bindings);
+              for (const [name, offset, values] of writes) {
+                const bufferIndex = (config?.buffers || GAME.buffers).indexOf(name);
+                if (bufferIndex < 0) throw new Error(`Unknown Guppie buffer ${name}`);
+                device.queue.writeBuffer(storage[bufferIndex], offset, new Float32Array(values));
+              }
             }
             dirty = false;
             written = true;
           }
+          if (!config && GAME.scene3d) setDrawCount('Models', sceneDrawCount * 36, 1);
           const bounds = canvas.getBoundingClientRect();
           updateUI(latest, bounds.width, bounds.height);
           if (config) fps.textContent = `FPS ${!delta ? '---' : delta >= 0.1 ? '<=10' : Math.min(999, Math.round(1 / delta))}`;

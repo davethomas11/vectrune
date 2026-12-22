@@ -5,6 +5,7 @@ use crate::util::{log, LogLevel};
 use async_recursion::async_recursion;
 pub use http::StatusCode;
 
+use crate::arithmetic::eval_arithmetic;
 #[cfg(not(target_arch = "wasm32"))]
 use axum::{http::Request, middleware::Next, response::Response};
 #[cfg(not(target_arch = "wasm32"))]
@@ -13,7 +14,6 @@ use serde_json::Value as JsonValue;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use crate::arithmetic::eval_arithmetic;
 
 const MAX_LOOP_ITERATIONS: usize = 100_000;
 
@@ -60,7 +60,11 @@ pub fn extract_schemas(doc: &RuneDocument) -> HashMap<String, Section> {
 pub fn extract_data_sources(doc: &RuneDocument) -> HashMap<String, Section> {
     let mut data_sources = HashMap::new();
     for section in &doc.sections {
-        if section.path.first().is_some_and(|s| matches!(s.as_str(), "DataSource" | "Datasource")) {
+        if section
+            .path
+            .first()
+            .is_some_and(|s| matches!(s.as_str(), "DataSource" | "Datasource"))
+        {
             if let Some(name) = section.path.get(1) {
                 data_sources.insert(name.clone(), section.clone());
             }
@@ -94,7 +98,11 @@ pub(crate) fn is_identifier(value: &str) -> bool {
 }
 
 pub(crate) fn is_value_name(doc: &RuneDocument, ident: &str) -> bool {
-    let root = ident.split(|c| c == '.' || c == '[').next().unwrap_or("").trim();
+    let root = ident
+        .split(|c| c == '.' || c == '[')
+        .next()
+        .unwrap_or("")
+        .trim();
     values_sections(doc).any(|section| section.kv.contains_key(root))
 }
 
@@ -256,7 +264,10 @@ pub fn resolve_path(
 }
 
 // support ==, !=, >, <, >=, <= with loose numeric equality
-pub(crate) fn loose_cmp(a: &serde_json::Value, b: &serde_json::Value) -> Option<std::cmp::Ordering> {
+pub(crate) fn loose_cmp(
+    a: &serde_json::Value,
+    b: &serde_json::Value,
+) -> Option<std::cmp::Ordering> {
     use serde_json::Value::*;
     match (a, b) {
         (Number(na), Number(nb)) => match (na.as_f64(), nb.as_f64()) {
@@ -366,12 +377,17 @@ pub(crate) fn tiny_numeric_condition(expr: &str) -> Option<(&str, &str, &str, f6
     let (local, field) = lhs.split_once('.')?;
     let identifier = |text: &str| {
         let mut bytes = text.bytes();
-        bytes.next().is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        bytes
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
             && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
     };
     let threshold = rhs.parse::<f64>().ok()?;
-    (identifier(local) && identifier(field) && threshold.is_finite() && !matches!(operator, "===" | "!=="))
-        .then_some((local, field, operator, threshold))
+    (identifier(local)
+        && identifier(field)
+        && threshold.is_finite()
+        && !matches!(operator, "===" | "!=="))
+    .then_some((local, field, operator, threshold))
 }
 
 fn comparison_operand(ctx: &Context, source: &str, it: Option<&JsonValue>) -> Option<JsonValue> {
@@ -435,11 +451,15 @@ pub fn eval_condition(ctx: &Context, expr: &str, it: Option<&JsonValue>) -> bool
         let rv = resolve_path(ctx, rhs, it).unwrap_or(serde_json::Value::Null);
         let lstr = match &lv {
             serde_json::Value::String(s) => s.to_lowercase(),
-            other => serde_json::to_string(other).unwrap_or_default().to_lowercase(),
+            other => serde_json::to_string(other)
+                .unwrap_or_default()
+                .to_lowercase(),
         };
         let rstr = match &rv {
             serde_json::Value::String(s) => s.to_lowercase(),
-            other => serde_json::to_string(other).unwrap_or_default().to_lowercase(),
+            other => serde_json::to_string(other)
+                .unwrap_or_default()
+                .to_lowercase(),
         };
         return lstr.contains(&rstr);
     }
@@ -515,11 +535,16 @@ async fn execute_steps_outcome_inner(
                 let step_str = s.trim();
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::cli::testing::trace_step(step_str);
-                log(LogLevel::Debug, &format!("execute_steps_inner: processing step='{}'", step_str));
+                log(
+                    LogLevel::Debug,
+                    &format!("execute_steps_inner: processing step='{}'", step_str),
+                );
                 if let Some((var, op, rhs)) = find_compound_assignment(step_str) {
                     if var.contains("[]")
                         && matches!(
-                            crate::object_syntax::assignment_path(var, &|name| resolve_path(ctx, name, None)),
+                            crate::object_syntax::assignment_path(var, &|name| resolve_path(
+                                ctx, name, None
+                            )),
                             Ok(None)
                         )
                     {
@@ -527,8 +552,9 @@ async fn execute_steps_outcome_inner(
                     }
                     let existing = resolve_path(ctx, var, None);
                     if op == '+' && existing.as_ref().is_some_and(|v| v.is_string()) {
-                        let rhs_val = resolve_path(ctx, rhs, None)
-                            .unwrap_or_else(|| serde_json::Value::String(rhs.trim_matches('"').to_string()));
+                        let rhs_val = resolve_path(ctx, rhs, None).unwrap_or_else(|| {
+                            serde_json::Value::String(rhs.trim_matches('"').to_string())
+                        });
                         let mut combined = existing.unwrap().as_str().unwrap_or("").to_string();
                         if let Some(rs) = rhs_val.as_str() {
                             combined.push_str(rs);
@@ -574,7 +600,10 @@ async fn execute_steps_outcome_inner(
                     LogLevel::Debug,
                     &format!("Handling conditional block - block: {:#?}", m),
                 );
-                if let Some(resp) = handle_conditional_block(&state, m, ctx, &mut last_if_matched, loop_budget).await {
+                if let Some(resp) =
+                    handle_conditional_block(&state, m, ctx, &mut last_if_matched, loop_budget)
+                        .await
+                {
                     return Some(resp);
                 }
             }
@@ -587,17 +616,15 @@ async fn execute_steps_outcome_inner(
     None
 }
 
-pub fn mutate_path(
-    ctx: &mut Context,
-    ident: &str,
-    new_val: serde_json::Value,
-) -> bool {
+pub fn mutate_path(ctx: &mut Context, ident: &str, new_val: serde_json::Value) -> bool {
     let raw_parts = if ident.contains("[]") {
         match crate::object_syntax::assignment_path(ident, &|name| resolve_path(ctx, name, None)) {
             Ok(Some(parts)) => parts,
             _ => return false,
         }
-    } else { split_path_parts(ident) };
+    } else {
+        split_path_parts(ident)
+    };
     let mut parts = Vec::with_capacity(raw_parts.len());
 
     for part in raw_parts {
@@ -841,23 +868,36 @@ async fn handle_assignment(
     var: &str,
     cmd: &str,
 ) -> Option<StepOutcome> {
-    let var = var.strip_prefix("local ").or_else(|| var.strip_prefix("let ")).unwrap_or(var).trim();
+    let var = var
+        .strip_prefix("local ")
+        .or_else(|| var.strip_prefix("let "))
+        .unwrap_or(var)
+        .trim();
     let compound = var.chars().last().filter(|c| "+-*/".contains(*c));
-    let var = if compound.is_some() { var[..var.len() - 1].trim_end() } else { var };
+    let var = if compound.is_some() {
+        var[..var.len() - 1].trim_end()
+    } else {
+        var
+    };
     if is_value_name(&state.doc, var) {
         return Some(StepOutcome::Failed(format!(
-            "cannot assign to '{}': names declared in @Values are read-only", var
+            "cannot assign to '{}': names declared in @Values are read-only",
+            var
         )));
     }
 
     if let Some(spec) = cmd.strip_prefix("map ") {
         if compound.is_some() {
-            return Some(StepOutcome::Failed("map: compound assignment is not supported".into()));
+            return Some(StepOutcome::Failed(
+                "map: compound assignment is not supported".into(),
+            ));
         }
         return match crate::builtins::builtin::mapper::execute(spec, ctx, state) {
             Ok(value) => {
                 if !mutate_path(ctx, var, value) {
-                    return Some(StepOutcome::Failed(format!("map: cannot assign to `{var}`")));
+                    return Some(StepOutcome::Failed(format!(
+                        "map: cannot assign to `{var}`"
+                    )));
                 }
                 None
             }
@@ -866,20 +906,37 @@ async fn handle_assignment(
     }
 
     if let Some(op) = compound {
-        if var.contains("[]") && matches!(crate::object_syntax::assignment_path(var, &|name| resolve_path(ctx, name, None)), Ok(None)) {
+        if var.contains("[]")
+            && matches!(
+                crate::object_syntax::assignment_path(var, &|name| resolve_path(ctx, name, None)),
+                Ok(None)
+            )
+        {
             return None;
         }
-        return match crate::object_syntax::evaluate(&format!("({var}) {op} ({cmd})"), &|name| resolve_path(ctx, name, None)) {
-            Ok(value) => { mutate_path(ctx, var, value); None }
-            Err(error) => Some(StepOutcome::Failed(format!("Invalid assignment expression: {error}"))),
+        return match crate::object_syntax::evaluate(&format!("({var}) {op} ({cmd})"), &|name| {
+            resolve_path(ctx, name, None)
+        }) {
+            Ok(value) => {
+                mutate_path(ctx, var, value);
+                None
+            }
+            Err(error) => Some(StepOutcome::Failed(format!(
+                "Invalid assignment expression: {error}"
+            ))),
         };
     }
 
     // Portable construction syntax is shared with Rune-Web state and Vect.
     if crate::object_syntax::is_structured(cmd) {
         return match crate::object_syntax::evaluate(cmd, &|name| resolve_path(ctx, name, None)) {
-            Ok(value) => { mutate_path(ctx, var, value); None }
-            Err(error) => Some(StepOutcome::Failed(format!("Invalid object expression: {error}"))),
+            Ok(value) => {
+                mutate_path(ctx, var, value);
+                None
+            }
+            Err(error) => Some(StepOutcome::Failed(format!(
+                "Invalid object expression: {error}"
+            ))),
         };
     }
 
@@ -958,10 +1015,14 @@ async fn handle_conditional_block(
         if let Some(header) = trimmed_k.strip_prefix("for ") {
             *last_if_matched = None;
             let Some((bindings, collection)) = header.split_once(" in ") else {
-                return Some(StepOutcome::Failed("invalid for loop: expected `for item in collection`".into()));
+                return Some(StepOutcome::Failed(
+                    "invalid for loop: expected `for item in collection`".into(),
+                ));
             };
             let names: Vec<_> = bindings.split(',').map(str::trim).collect();
-            if names.is_empty() || names.len() > 2 || names.iter().any(|name| !is_identifier(name))
+            if names.is_empty()
+                || names.len() > 2
+                || names.iter().any(|name| !is_identifier(name))
                 || names.len() == 2 && names[0] == names[1]
                 || names.iter().any(|name| is_value_name(&state.doc, name))
             {
@@ -971,14 +1032,18 @@ async fn handle_conditional_block(
                 return Some(StepOutcome::Failed("invalid for loop body".into()));
             };
             let collection = collection.trim();
-            let resolved = resolve_path(ctx, collection, None)
-                .or_else(|| crate::object_syntax::evaluate(collection, &|name| resolve_path(ctx, name, None)).ok());
+            let resolved = resolve_path(ctx, collection, None).or_else(|| {
+                crate::object_syntax::evaluate(collection, &|name| resolve_path(ctx, name, None))
+                    .ok()
+            });
             let Some(JsonValue::Array(items)) = resolved else {
                 return Some(StepOutcome::Failed("for loop requires an array".into()));
             };
             for (index, item) in items.into_iter().enumerate() {
                 if *loop_budget == 0 {
-                    return Some(StepOutcome::Failed("for loop iteration limit exceeded".into()));
+                    return Some(StepOutcome::Failed(
+                        "for loop iteration limit exceeded".into(),
+                    ));
                 }
                 *loop_budget -= 1;
                 let mut child = ctx.clone();
@@ -986,7 +1051,9 @@ async fn handle_conditional_block(
                 if let Some(index_name) = names.get(1) {
                     child.insert((*index_name).to_owned(), JsonValue::from(index));
                 }
-                let outcome = execute_steps_outcome_inner(state.clone(), nested, &mut child, loop_budget).await;
+                let outcome =
+                    execute_steps_outcome_inner(state.clone(), nested, &mut child, loop_budget)
+                        .await;
                 for (name, value) in ctx.iter_mut() {
                     if !names.contains(&name.as_str()) {
                         if let Some(updated) = child.remove(name) {
@@ -1005,7 +1072,9 @@ async fn handle_conditional_block(
                 if matched {
                     // Execute nested steps; only propagate if it was an explicit respond/error,
                     // not the implicit end-of-block fallthrough from resolve_last_response.
-                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await {
+                    if let Some(resp) =
+                        execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await
+                    {
                         return Some(resp);
                     }
                 }
@@ -1019,7 +1088,10 @@ async fn handle_conditional_block(
                     let matched = eval_condition(ctx, cond, None);
                     if matched {
                         *last_if_matched = Some(true);
-                        if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await {
+                        if let Some(resp) =
+                            execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget)
+                                .await
+                        {
                             return Some(resp);
                         }
                     }
@@ -1029,7 +1101,9 @@ async fn handle_conditional_block(
             if let Value::List(nested) = v {
                 if *last_if_matched == Some(false) {
                     *last_if_matched = Some(true);
-                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await {
+                    if let Some(resp) =
+                        execute_steps_outcome_inner(state.clone(), nested, ctx, loop_budget).await
+                    {
                         return Some(resp);
                     }
                 }
@@ -1039,7 +1113,10 @@ async fn handle_conditional_block(
             let expr = if let Some(e) = trimmed_k.strip_prefix("match ") {
                 e.trim()
             } else {
-                trimmed_k.strip_prefix("switch ").unwrap_or(trimmed_k).trim()
+                trimmed_k
+                    .strip_prefix("switch ")
+                    .unwrap_or(trimmed_k)
+                    .trim()
             };
             let target_val = resolve_path(ctx, expr, None).unwrap_or(serde_json::Value::Null);
 
@@ -1074,7 +1151,9 @@ async fn handle_conditional_block(
                     let parts: Vec<&str> = pat.split(',').map(str::trim).collect();
                     parts.iter().any(|p| {
                         let case_val = resolve_path(ctx, p, None).unwrap_or_else(|| {
-                            if (p.starts_with('"') && p.ends_with('"')) || (p.starts_with('\'') && p.ends_with('\'')) {
+                            if (p.starts_with('"') && p.ends_with('"'))
+                                || (p.starts_with('\'') && p.ends_with('\''))
+                            {
                                 serde_json::Value::String(p[1..p.len() - 1].to_string())
                             } else {
                                 serde_json::Value::String(p.to_string())
@@ -1087,7 +1166,9 @@ async fn handle_conditional_block(
                 };
 
                 if matched {
-                    if let Some(resp) = execute_steps_outcome_inner(state.clone(), steps, ctx, loop_budget).await {
+                    if let Some(resp) =
+                        execute_steps_outcome_inner(state.clone(), steps, ctx, loop_budget).await
+                    {
                         return Some(resp);
                     }
                     break;
@@ -1104,14 +1185,16 @@ fn handle_builtin_result(res: BuiltinResult) -> Option<StepOutcome> {
         BuiltinResult::Ok => None,
         BuiltinResult::Respond(code, msg) => {
             #[cfg(not(target_arch = "wasm32"))]
-            if code >= 400 { crate::cli::testing::record_error(&msg); }
+            if code >= 400 {
+                crate::cli::testing::record_error(&msg);
+            }
             Some(StepOutcome::Responded(code, msg))
-        },
+        }
         BuiltinResult::Error(err) => {
             #[cfg(not(target_arch = "wasm32"))]
             crate::cli::testing::record_error(&err);
             Some(StepOutcome::Failed(err))
-        },
+        }
     }
 }
 
@@ -1121,12 +1204,27 @@ fn find_compound_assignment(s: &str) -> Option<(&str, char, &str)> {
     let bytes = s.as_bytes();
     for i in 0..bytes.len().saturating_sub(1) {
         let c = bytes[i] as char;
-        if escaped { escaped = false; continue; }
-        if in_quotes && c == '\\' { escaped = true; continue; }
-        if c == '"' { in_quotes = !in_quotes; continue; }
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if in_quotes && c == '\\' {
+            escaped = true;
+            continue;
+        }
+        if c == '"' {
+            in_quotes = !in_quotes;
+            continue;
+        }
         if !in_quotes && matches!(c, '+' | '-' | '*' | '/' | '%') && bytes[i + 1] == b'=' {
-            let next_after = if i + 2 < bytes.len() { bytes[i + 2] as char } else { '\0' };
-            if next_after == '=' { continue; }
+            let next_after = if i + 2 < bytes.len() {
+                bytes[i + 2] as char
+            } else {
+                '\0'
+            };
+            if next_after == '=' {
+                continue;
+            }
             let lhs = s[..i].trim();
             let rhs = s[i + 2..].trim();
             if !lhs.is_empty() && !rhs.is_empty() && !lhs.contains(' ') {
@@ -1180,15 +1278,27 @@ async fn try_execute_arithmetic(
         resolved_cmd.push(' ');
     }
     let resolved_cmd = resolved_cmd.trim();
-    log(LogLevel::Debug, &format!("try_execute_arithmetic: var={}, resolved_cmd='{}'", var, resolved_cmd));
+    log(
+        LogLevel::Debug,
+        &format!(
+            "try_execute_arithmetic: var={}, resolved_cmd='{}'",
+            var, resolved_cmd
+        ),
+    );
 
     if !starts_with_command && is_purely_arithmetic_expression(resolved_cmd) {
-        log(LogLevel::Debug, "try_execute_arithmetic: evaluating purely arithmetic expression via eval_arithmetic");
+        log(
+            LogLevel::Debug,
+            "try_execute_arithmetic: evaluating purely arithmetic expression via eval_arithmetic",
+        );
         return if let Some(val) = pure_arithmetic_value(resolved_cmd) {
             ctx.insert(var.to_string(), val.clone());
             Ok(Some(val))
         } else {
-            log(LogLevel::Debug, "try_execute_arithmetic: eval_arithmetic failed");
+            log(
+                LogLevel::Debug,
+                "try_execute_arithmetic: eval_arithmetic failed",
+            );
             Ok(None)
         };
     }
@@ -1201,9 +1311,14 @@ async fn try_execute_arithmetic(
     // URLs, and hyphenated arguments. Numeric-only expressions use the parser
     // above and retain their existing whitespace-free syntax.
     if (left_str.trim().contains(char::is_whitespace)
-        || right_str[op.len_utf8()..].trim().contains(char::is_whitespace))
+        || right_str[op.len_utf8()..]
+            .trim()
+            .contains(char::is_whitespace))
         && !(left_str.chars().last().is_some_and(char::is_whitespace)
-            && right_str[op.len_utf8()..].chars().next().is_some_and(char::is_whitespace))
+            && right_str[op.len_utf8()..]
+                .chars()
+                .next()
+                .is_some_and(char::is_whitespace))
     {
         return Ok(None);
     }
@@ -1217,7 +1332,13 @@ async fn try_execute_arithmetic(
         return Ok(None);
     };
 
-    log(LogLevel::Debug, &format!("try_execute_arithmetic: left_val={:?}, right_val={:?}", left_val, right_val));
+    log(
+        LogLevel::Debug,
+        &format!(
+            "try_execute_arithmetic: left_val={:?}, right_val={:?}",
+            left_val, right_val
+        ),
+    );
 
     let result = match op {
         '+' => left_val + right_val,
@@ -1303,7 +1424,8 @@ fn is_known_command_name(ctx: &Context, name: &str) -> bool {
     if let Some(dot_pos) = name.find('.') {
         let target = &name[..dot_pos];
         let method = &name[dot_pos + 1..];
-        return matches!(method, "find" | "find-index" | "max" | "remove") && ctx.contains_key(target);
+        return matches!(method, "find" | "find-index" | "max" | "remove")
+            && ctx.contains_key(target);
     }
 
     false
@@ -1426,13 +1548,7 @@ pub async fn jwt_auth(
                 let validation = Validation::new(Algorithm::HS256);
                 let key = DecodingKey::from_secret(secret.as_bytes())
                     .map_err(|_| StatusCode::UNAUTHORIZED)?;
-                if decode::<serde_json::Value>(
-                    token,
-                    &key,
-                    &validation,
-                )
-                    .is_ok()
-                {
+                if decode::<serde_json::Value>(token, &key, &validation).is_ok() {
                     return Ok(next.run(req).await);
                 }
             }
@@ -1454,46 +1570,41 @@ pub async fn initialize_memory_from_doc(doc: &RuneDocument, path: &PathBuf) {
                         file_path = path.join(source_path);
                     }
                     match std::fs::read_to_string(&file_path) {
-                        Ok(data) => {
-                            match serde_json::from_str::<serde_json::Value>(&data) {
-                                Ok(json) => {
-                                    if let Some(obj) = json.as_object() {
-                                        log(
-                                            LogLevel::Info,
-                                            &format!("Loaded memory from {}", file_path.display()),
-                                        );
-                                        for (k, v) in obj.iter() {
-                                            crate::builtins::builtin::memory::set_memory(
-                                                k,
-                                                v.clone(),
-                                            )
-                                                .await;
-                                        }
-                                        continue;
-                                    } else {
-                                        log(
-                                            LogLevel::Error,
-                                            &format!(
-                                                "Memory source {} must be a JSON object",
-                                                file_path.display()
-                                            ),
-                                        );
-                                        continue;
+                        Ok(data) => match serde_json::from_str::<serde_json::Value>(&data) {
+                            Ok(json) => {
+                                if let Some(obj) = json.as_object() {
+                                    log(
+                                        LogLevel::Info,
+                                        &format!("Loaded memory from {}", file_path.display()),
+                                    );
+                                    for (k, v) in obj.iter() {
+                                        crate::builtins::builtin::memory::set_memory(k, v.clone())
+                                            .await;
                                     }
-                                }
-                                Err(e) => {
+                                    continue;
+                                } else {
                                     log(
                                         LogLevel::Error,
                                         &format!(
-                                            "Failed to parse JSON from {}: {}",
-                                            file_path.display(),
-                                            e
+                                            "Memory source {} must be a JSON object",
+                                            file_path.display()
                                         ),
                                     );
                                     continue;
                                 }
                             }
-                        }
+                            Err(e) => {
+                                log(
+                                    LogLevel::Error,
+                                    &format!(
+                                        "Failed to parse JSON from {}: {}",
+                                        file_path.display(),
+                                        e
+                                    ),
+                                );
+                                continue;
+                            }
+                        },
                         Err(e) => {
                             log(
                                 LogLevel::Error,
@@ -1517,7 +1628,10 @@ pub async fn initialize_memory_from_doc(doc: &RuneDocument, path: &PathBuf) {
                 if let Some(Value::Map(state)) = section.kv.get("initial_state") {
                     for (k, v) in state {
                         if let Ok(json_val) = serde_json::to_value(v) {
-                            log(LogLevel::Debug, &format!("Setting memory key '{}' to value: {}", k, json_val));
+                            log(
+                                LogLevel::Debug,
+                                &format!("Setting memory key '{}' to value: {}", k, json_val),
+                            );
                             crate::builtins::builtin::memory::set_memory(k, json_val).await;
                         }
                     }
@@ -1525,7 +1639,10 @@ pub async fn initialize_memory_from_doc(doc: &RuneDocument, path: &PathBuf) {
                     // Set all kv pairs as memory
                     for (k, v) in &section.kv {
                         if let Ok(json_val) = serde_json::to_value(v) {
-                            log(LogLevel::Debug, &format!("Setting memory key '{}' to value: {}", k, json_val));
+                            log(
+                                LogLevel::Debug,
+                                &format!("Setting memory key '{}' to value: {}", k, json_val),
+                            );
                             crate::builtins::builtin::memory::set_memory(k, json_val).await;
                         }
                     }

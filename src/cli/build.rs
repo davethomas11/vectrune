@@ -1,7 +1,7 @@
 use std::{ffi::OsString, path::PathBuf};
 
 use anyhow::{bail, Context, Result};
-use clap::{value_parser, Arg, ArgMatches, Command};
+use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
 
 pub fn command() -> Command {
     Command::new("build")
@@ -17,6 +17,13 @@ pub fn command() -> Command {
                 .long("output")
                 .value_parser(value_parser!(PathBuf))
                 .help("Executable path (default: source path without its extension)"),
+        )
+        .arg(
+            Arg::new("force")
+                .short('f')
+                .long("force")
+                .action(ArgAction::SetTrue)
+                .help("Replace existing output after a successful build"),
         )
         .arg(
             Arg::new("target")
@@ -79,6 +86,9 @@ pub fn run(args: &ArgMatches) -> Result<()> {
     if let Some(cc) = args.get_one::<PathBuf>("cc") {
         forwarded.push("--cc".into());
         forwarded.push(cc.as_os_str().to_owned());
+    }
+    if args.get_flag("force") {
+        forwarded.push("--force".into());
     }
     let matches = super::vectormetal::command().try_get_matches_from(forwarded)?;
     if kind.eq_ignore_ascii_case("guppie") {

@@ -1,5 +1,5 @@
-use rune_runtime::rune_parser::parse_rune;
 use rune_runtime::apps::rune_web::parser::parse_rune_web_frontend;
+use rune_runtime::rune_parser::parse_rune;
 
 #[test]
 fn test_navigator_section_parsing() {
@@ -43,7 +43,10 @@ fragment = activeSection
 
     let doc = parse_rune(source).unwrap();
     let frontend = parse_rune_web_frontend(&doc, "test").unwrap();
-    assert_eq!(frontend.navigator.unwrap().fragment.as_deref(), Some("activeSection"));
+    assert_eq!(
+        frontend.navigator.unwrap().fragment.as_deref(),
+        Some("activeSection")
+    );
 
     for invalid in [
         source.replace("mode = path", "mode = hash"),

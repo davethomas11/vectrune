@@ -139,6 +139,136 @@ fn main() {{
 }
 
 #[test]
+fn native_ui_nullable_panel_bindings_show_and_hide_choices() {
+    let doc = parse_rune(
+        r#"
+@Logic/game
+state:
+    ui = {"panel":null}
+action show():
+    ui.panel = {"title":"MENU","body":"FIRST|SECOND","choices":["ONE","TWO"],"selected":1}
+action show_single():
+    ui.panel = {"title":"MENU","body":"READY","choices":["ONE"],"selected":0}
+action hide():
+    ui.panel = null
+@UI/hud
+layout = top
+bindings:
+    title = optional(ui.panel.title)
+    body = paragraphs(ui.panel.body)
+    first = optional(ui.panel.choices[0])
+    second = optional(ui.panel.choices[1])
+    missing = optional(ui.panel.choices[2])
+    selected0 = selected(ui.panel.selected, 0)
+    selected1 = selected(ui.panel.selected, 1)
+styles:
+    title = [0,0,1,1,1,1,1]
+    body = [0,0,1,1,1,1,1]
+    first = [0,1,1,1,1,1,1]
+    second = [0,2,1,1,1,1,1]
+    missing = [0,3,1,1,1,1,1]
+    selected0 = [0,4,1,1,1,1,1]
+    selected1 = [0,5,1,1,1,1,1]
+"#,
+    )
+    .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|s| s.path == ["UI", "hud"]).unwrap();
+    let source = native_ui::compile(ui, &logic).unwrap();
+    for binding in [
+        "optional(ui.panel.choices[1024])",
+        "optional(ui.panel.title[0])",
+        "selected(ui.panel.title, 0)",
+        "selected(ui.panel.selected, -1)",
+        "paragraphs(ui.panel.selected)",
+        "optional(ui.panel.missing)",
+    ] {
+        let invalid = parse_rune(&format!(
+            "@UI/hud\nlayout = top\nbindings:\n    x = {binding}\nstyles:\n    x = [0,0,1,1,1,1,1]\n"
+        )).unwrap();
+        assert!(native_ui::compile(&invalid.sections[0], &logic).is_err(), "{binding}");
+    }
+    let program = format!(
+        r#"
+mod host {{ pub trait Display {{ fn display(&self) -> Vec<(String, String)>; }} }}
+{}
+{source}
+fn main() {{
+    use host::Display;
+    let mut game = State::default();
+    assert!(game.display().iter().all(|(_, value)| value.is_empty()));
+    game.a_show();
+    let actual = game.display().into_iter().map(|(_, value)| value).collect::<Vec<_>>();
+    assert_eq!(actual, ["MENU", "FIRST\nSECOND", "ONE", "TWO", "", "", ">"]);
+    game.a_show_single();
+    let actual = game.display().into_iter().map(|(_, value)| value).collect::<Vec<_>>();
+    assert_eq!(actual, ["MENU", "READY", "ONE", "", "", ">", ""]);
+    game.a_hide();
+    assert!(game.display().iter().all(|(_, value)| value.is_empty()));
+}}
+"#,
+        logic.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("panel.rs");
+    let binary = dir.path().join("panel");
+    fs::write(&file, program).unwrap();
+    let output = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = std::process::Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn native_ui_optional_field_on_unshared_record() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    ui = {"heading":"READY","detail":"detail"}
+action hide():
+    ui = {"detail":"detail"}
+action show():
+    ui = {"heading":"BACK","detail":"detail"}
+@UI/hud
+layout = top
+bindings:
+    heading = optional(ui.heading)
+styles:
+    heading = [0,0,1,1,1,1,1]
+"#).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "game").unwrap();
+    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    let ui = native_ui::compile(ui, &logic).unwrap();
+    let program = format!(r#"
+mod host {{ pub trait Display {{ fn display(&self) -> Vec<(String, String)>; }} }}
+{}
+{ui}
+fn main() {{
+    use host::Display;
+    let mut game = State::default();
+    assert_eq!(game.display()[0].1, "READY");
+    game.a_hide(); assert_eq!(game.display()[0].1, "");
+    game.a_show(); assert_eq!(game.display()[0].1, "BACK");
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("optional-ui.rs");
+    let binary = dir.path().join("optional-ui");
+    fs::write(&file, program).unwrap();
+    let result = std::process::Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"]).arg(&file).arg("-o").arg(&binary).output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    let result = std::process::Command::new(binary).output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
 fn shared_collection_gpu_binding_observes_mutations_from_other_collection() {
     let doc = parse_rune(
         r#"
@@ -819,7 +949,8 @@ fn native_ui_validates_reusable_panels() {
 
 #[test]
 fn inferred_nested_record_arrays_reject_ui_and_gpu_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"rows":[]}
@@ -831,22 +962,34 @@ bindings:
     value = hud.rows.length
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
     assert!(native_ui::compile(ui, &logic).is_err());
     let buffers = vec![native_bindings::Buffer {
-        name: "items".to_owned(), count: 1, stride: 4,
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
     assert!(native_bindings::compile(
-        &logic, &buffers, &[String::from("items[0].x = [hud.rows.length]")],
-    ).is_err());
+        &logic,
+        &buffers,
+        &[String::from("items[0].x = [hud.rows.length]")],
+    )
+    .is_err());
 }
 
 #[test]
 fn shared_nested_record_arrays_reject_ui_and_gpu_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"rows":[]}
@@ -862,22 +1005,34 @@ bindings:
     value = hud.rows.length
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
     assert!(native_ui::compile(ui, &logic).is_err());
     let buffers = vec![native_bindings::Buffer {
-        name: "items".to_owned(), count: 1, stride: 4,
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
     assert!(native_bindings::compile(
-        &logic, &buffers, &[String::from("items[0].x = [hud.rows.length]")],
-    ).is_err());
+        &logic,
+        &buffers,
+        &[String::from("items[0].x = [hud.rows.length]")],
+    )
+    .is_err());
 }
 
 #[test]
 fn inferred_model_fields_reject_ui_and_gpu_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     actor = {"x":0,"y":0,"model":"red"}
@@ -889,22 +1044,34 @@ bindings:
     value = actor.pitch
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
     assert!(native_ui::compile(ui, &logic).is_err());
     let buffers = vec![native_bindings::Buffer {
-        name: "items".to_owned(), count: 1, stride: 4,
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
     assert!(native_bindings::compile(
-        &logic, &buffers, &[String::from("items[0].x = [actor.pitch]")],
-    ).is_err());
+        &logic,
+        &buffers,
+        &[String::from("items[0].x = [actor.pitch]")],
+    )
+    .is_err());
 }
 
 #[test]
 fn added_empty_array_rejects_ui_and_gpu_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"title":"ready"}
@@ -916,24 +1083,36 @@ bindings:
     value = hud.slots.length
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
     let error = native_ui::compile(ui, &logic).unwrap_err();
     assert!(error.to_string().contains("potentially absent array"));
     let buffers = vec![native_bindings::Buffer {
-        name: "items".to_owned(), count: 1, stride: 4,
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
     let error = native_bindings::compile(
-        &logic, &buffers, &[String::from("items[0].x = [hud.slots.length]")],
-    ).unwrap_err();
+        &logic,
+        &buffers,
+        &[String::from("items[0].x = [hud.slots.length]")],
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("potentially absent array"));
 }
 
 #[test]
 fn added_record_shared_arrays_reject_ui_and_gpu_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"title":"ready"}
@@ -946,22 +1125,34 @@ bindings:
     value = hud.grid.items.length
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
     assert!(native_ui::compile(ui, &logic).is_err());
     let buffers = vec![native_bindings::Buffer {
-        name: "items".to_owned(), count: 1, stride: 4,
+        name: "items".to_owned(),
+        count: 1,
+        stride: 4,
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
     assert!(native_bindings::compile(
-        &logic, &buffers, &[String::from("items[0].x = [hud.grid.items.length]")],
-    ).is_err());
+        &logic,
+        &buffers,
+        &[String::from("items[0].x = [hud.grid.items.length]")],
+    )
+    .is_err());
 }
 
 #[test]
 fn omitted_record_fields_are_rejected_by_ui_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     record = {"title":"ready","active":true}
@@ -973,16 +1164,25 @@ bindings:
     title = record.title
 styles:
     title = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
-    assert!(native_ui::compile(ui, &logic).unwrap_err().to_string()
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
+    assert!(native_ui::compile(ui, &logic)
+        .unwrap_err()
+        .to_string()
         .contains("potentially absent record fields"));
 }
 
 #[test]
 fn newly_added_scalar_fields_are_rejected_by_ui_and_gpu_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     record = {"title":"ready"}
@@ -994,10 +1194,18 @@ bindings:
     value = record.count
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
-    assert!(native_ui::compile(ui, &logic).unwrap_err().to_string()
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
+    assert!(native_ui::compile(ui, &logic)
+        .unwrap_err()
+        .to_string()
         .contains("potentially absent record fields"));
     let buffers = vec![native_bindings::Buffer {
         name: "items".to_owned(),
@@ -1006,8 +1214,11 @@ styles:
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
     assert!(native_bindings::compile(
-        &logic, &buffers, &[String::from("items[0].x = [record.count]")],
-    ).is_err());
+        &logic,
+        &buffers,
+        &[String::from("items[0].x = [record.count]")],
+    )
+    .is_err());
 }
 
 #[test]
@@ -1055,7 +1266,8 @@ styles:
 
 #[test]
 fn newly_added_record_variant_fields_reject_gpu_and_ui_bindings() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"title":"ready"}
@@ -1069,7 +1281,9 @@ bindings:
     value = hud.overlay.scale
 styles:
     value = [0, 0, 1, 1, 1, 1, 1]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
     let buffers = vec![native_bindings::Buffer {
         name: "items".to_owned(),
@@ -1078,10 +1292,20 @@ styles:
         fields: vec![("x".to_owned(), "f32".to_owned())],
     }];
     let error = native_bindings::compile(
-        &logic, &buffers, &[String::from("items[0].x = [hud.overlay.scale]")],
-    ).unwrap_err();
-    assert!(error.to_string().contains("nullable record state"), "{error:#}");
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+        &logic,
+        &buffers,
+        &[String::from("items[0].x = [hud.overlay.scale]")],
+    )
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("nullable record state"),
+        "{error:#}"
+    );
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "hud"])
+        .unwrap();
     assert!(native_ui::compile(ui, &logic).is_err());
 }
 
@@ -1172,7 +1396,10 @@ fn native_scene_rejects_unsupported_controls_and_wrong_actions() {
         ("commands:\n    Enter -> tick\n", "no parameters"),
         ("commands:\n    Enter -> missing\n", "no parameters"),
         ("keys:\n    F1 -> up\n", "unsupported native physical key"),
-        ("gamepad:\n    Button0 -> missing_input\n", "unknown Guppie input"),
+        (
+            "gamepad:\n    Button0 -> missing_input\n",
+            "unknown Guppie input",
+        ),
     ] {
         let doc = parse_rune(&format!(
             "@Scene/demo\ncontrols = demo\n@Controls/demo\n{controls}"
@@ -1186,7 +1413,6 @@ fn native_scene_rejects_unsupported_controls_and_wrong_actions() {
         let error = native_scene::compile(&doc, scene, &logic).err().unwrap();
         assert!(format!("{error:#}").contains(expected), "{error:#}");
     }
-
 }
 
 #[test]
@@ -1202,7 +1428,10 @@ fn native_scene_accepts_shift_keys() {
         .find(|section| section.path == ["Scene", "demo"])
         .unwrap();
     let compiled = native_scene::compile(&doc, scene, &logic).unwrap();
-    assert_eq!(compiled.keys.get("ShiftLeft").map(String::as_str), Some("up"));
+    assert_eq!(
+        compiled.keys.get("ShiftLeft").map(String::as_str),
+        Some("up")
+    );
     assert_eq!(
         compiled.keys.get("ShiftRight").map(String::as_str),
         Some("down")
@@ -1239,11 +1468,204 @@ action tick(input):
         .find(|section| section.path == ["Scene", "demo"])
         .unwrap();
     let compiled = native_scene::compile(&doc, scene, &logic).unwrap();
-    assert_eq!(compiled.keys.get("KeyW").map(String::as_str), Some("aim_up"));
+    assert_eq!(
+        compiled.keys.get("KeyW").map(String::as_str),
+        Some("aim_up")
+    );
     assert_eq!(compiled.keys.get("KeyS").map(String::as_str), Some("duck"));
-    assert_eq!(compiled.browser_controls["gamepad"]["Axis0"]["input"], "move_x");
+    assert_eq!(
+        compiled.browser_controls["gamepad"]["Axis0"]["input"],
+        "move_x"
+    );
     assert_eq!(compiled.browser_controls["mouse"]["Left"], "fire");
-    assert_eq!(compiled.browser_controls["touch"]["joystick"]["down"], "duck");
+    assert_eq!(
+        compiled.browser_controls["touch"]["joystick"]["down"],
+        "duck"
+    );
+}
+
+#[test]
+fn neon_circuit_native_overlay_and_enter_use_game_state() {
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/guppie/neon_circuit/neon_circuit.rune",
+    ))
+    .unwrap();
+    let logic = native_logic::compile_metadata(&doc, "neon_circuit").unwrap();
+    let scene = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "neon_circuit_guppie"])
+        .unwrap();
+    let scene_3d = rune_runtime::apps::guppie::native_3d::compile(&doc, scene, &logic, [960.0, 540.0]).unwrap();
+    let scene = native_scene::compile(&doc, scene, &logic).unwrap();
+    assert_eq!(
+        scene.commands.get("Enter").map(String::as_str),
+        Some("advance")
+    );
+    assert!(scene.source.contains("\"advance\" =>"));
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "neon_circuit_overlay"])
+        .unwrap();
+    let source = native_ui::compile(ui, &logic).unwrap();
+    for member in ["detail", "objective", "notice", "prompt"] {
+        assert!(source.contains(&format!("f_{member}.clone()")), "{member}");
+    }
+    let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
+    let host = fs::canonicalize("runtime/guppie/host.rs").unwrap();
+    let keys = scene.keys.iter()
+        .map(|(key, value)| format!("({key:?}.into(), {value:?}.into()),"))
+        .collect::<String>();
+    let commands = scene.commands.iter()
+        .map(|(key, value)| format!("({key:?}.into(), {value:?}.into()),"))
+        .collect::<String>();
+    let program = format!(
+        r#"
+#[path = {lifecycle:?}] mod lifecycle;
+#[path = {host:?}] mod host;
+{}
+{}
+{source}
+{bindings}
+fn main() {{
+    use host::{{Display, Snapshot}};
+    let mut game = State::default();
+    let mut lifecycle = lifecycle::Lifecycle::start(
+        30, [{keys}].into_iter().collect(), [{commands}].into_iter().collect(), &mut game
+    ).expect("initializing game");
+    let text = |game: &State, key: &str| game.display().into_iter()
+        .find(|(name, _)| name == key).unwrap().1;
+    assert_eq!(game.f_status, "title");
+    assert_eq!(text(&game, "panel_title"), "MAIN SYSTEM // READY");
+    assert_eq!(text(&game, "heading"), "NEON CIRCUIT");
+    assert_eq!(text(&game, "choice0"), "NEW GAME");
+    assert_eq!(text(&game, "selected0"), ">");
+    assert_eq!(text(&game, "meter0"), "");
+    game.validate().expect("title snapshot");
+    let upload = |game: &State, offset: usize| {{
+        let mut result = None;
+        game.upload(|name, at, bytes| {{
+            if name == "objects" && at == offset as u64 * 48 {{
+                result = Some(bytes.to_vec());
+            }}
+            Ok::<(), ()>(())
+        }}).expect("uploading snapshot");
+        let bytes = result.expect("model slot");
+        bytes.chunks_exact(4).map(|part| f32::from_ne_bytes(part.try_into().unwrap())).collect::<Vec<_>>()
+    }};
+    let title_slot = game.f_scenery.len() + game.f_title_scenery.len();
+    let title = upload(&game, title_slot);
+    assert_eq!(title[0], 18.0);
+    assert_eq!(title[6], 1.0, "title monument is visible");
+    lifecycle.key_down("Enter", false, &mut game).expect("entering stage select");
+    lifecycle.key_up::<String>("Enter").unwrap();
+    assert_eq!(game.f_status, "select");
+    assert_eq!(text(&game, "panel_title"), "");
+    assert_eq!(text(&game, "heading"), "");
+    assert!(text(&game, "detail").contains("VOLT VIPER"));
+    game.validate().expect("stage select snapshot");
+    let title_slot = game.f_scenery.len() + game.f_title_scenery.len();
+    assert_eq!(upload(&game, title_slot)[6], 0.0, "title monument hidden on select");
+    let avatar_slot = title_slot + 1 + game.f_lamps.len() + game.f_barriers_fx.len()
+        + game.f_hazards_fx.len() + game.f_checkpoints.len() + game.f_pickups.len()
+        + game.f_enemies.len() + 1 + game.f_boss_satellites.len() + game.f_shots.len() + game.f_enemy_shots.len();
+    let avatar = upload(&game, avatar_slot);
+    assert_eq!(avatar[0], 12.5);
+    assert_eq!(avatar[6], 1.0, "selection player is visible");
+    let boss = upload(&game, avatar_slot + 5);
+    assert_eq!(boss[0], 21.5);
+    assert_eq!(boss[6], 1.0, "selection boss is visible");
+    lifecycle.key_down("ArrowRight", false, &mut game).unwrap();
+    lifecycle.advance(std::time::Duration::ZERO, &mut game).unwrap();
+    lifecycle.advance(std::time::Duration::from_millis(34), &mut game).expect("moving selection");
+    lifecycle.key_up::<String>("ArrowRight").unwrap();
+    assert_eq!(game.f_selected_stage, 1.0);
+    assert!(text(&game, "detail").contains("CRYO"));
+    lifecycle.key_down("Enter", false, &mut game).expect("launching selected stage");
+    lifecycle.key_up::<String>("Enter").unwrap();
+    assert_eq!(game.f_status, "playing");
+    game.validate().expect("gameplay snapshot");
+    let original_health = game.f_health;
+    let original_max_health = game.f_max_health;
+    game.f_health = 4.0;
+    game.f_max_health = 8.0;
+    game.a_refresh_ui();
+    assert_eq!(text(&game, "meter0"), "AXEL [########--------] 4/8");
+    assert!(!text(&game, "meter1").is_empty(), "weapon meter is visible");
+    assert_eq!(text(&game, "meter2"), "", "boss meter hidden before battle");
+    game.f_boss_active = true;
+    let boss = game.f_boss_entity.as_ref().unwrap().clone();
+    let original_hp = boss.get("hp").unwrap();
+    let original_max_hp = boss.get("max_hp").unwrap();
+    let original_alive = boss.get("alive").unwrap();
+    boss.set("alive", true.into()).unwrap();
+    boss.set("hp", 5.into()).unwrap();
+    boss.set("max_hp", 20.into()).unwrap();
+    game.a_refresh_ui();
+    assert!(text(&game, "meter2").contains("[####------------] 5/20"), "boss meter: {{}}", text(&game, "meter2"));
+    game.f_boss_active = false;
+    boss.set("hp", original_hp).unwrap();
+    boss.set("max_hp", original_max_hp).unwrap();
+    boss.set("alive", original_alive).unwrap();
+    game.f_health = original_health;
+    game.f_max_health = original_max_health;
+    game.a_refresh_ui();
+    assert_eq!(text(&game, "meter2"), "", "boss meter clears after battle");
+    game.a_burst(1.0, 1.0, 6.0);
+    assert!(game.f_collection_error.is_none(), "burst: {{:?}}", game.f_collection_error);
+    for frame in 0..120 {{
+        lifecycle.advance(std::time::Duration::from_millis(34 * (frame + 2)), &mut game)
+            .unwrap_or_else(|error| panic!("stage frame {{frame}}: {{error:?}}"));
+        game.validate().unwrap_or_else(|error| panic!("stage snapshot {{frame}}: {{error}}"));
+    }}
+    let mut terrain = false;
+    game.upload(|name, _, _| {{ terrain |= name == "terrain_data"; Ok::<(), ()>(()) }})
+        .expect("uploading gameplay snapshot");
+    assert!(terrain, "gameplay uploads its voxel world");
+    for stage in 0..12 {{
+        game.a_load_stage(stage as f64);
+        assert!(game.f_collection_error.is_none(), "stage {{stage}}: {{:?}}", game.f_collection_error);
+        assert_eq!(game.f_status, "playing", "stage {{stage}}");
+    }}
+    game.a_load_stage(0.0);
+    game.f_boss_entity.as_ref().unwrap().set("visible", true.into()).unwrap();
+    let boss_slot = game.f_scenery.len() + game.f_title_scenery.len() + 1
+        + game.f_lamps.len() + game.f_barriers_fx.len() + game.f_hazards_fx.len()
+        + game.f_checkpoints.len() + game.f_pickups.len() + game.f_enemies.len();
+    assert_eq!(upload(&game, boss_slot)[6], 1.0, "gameplay boss is visible");
+    game.a_on_boss_defeated();
+    assert!(game.f_collection_error.is_none(), "boss defeat: {{:?}}", game.f_collection_error);
+    assert_eq!(game.f_status, "boss_dying");
+    for frame in 0..160 {{
+        lifecycle.advance(std::time::Duration::from_millis(34 * (frame + 122)), &mut game)
+            .unwrap_or_else(|error| panic!("escape frame {{frame}}: {{error:?}}"));
+        game.validate().unwrap_or_else(|error| panic!("escape snapshot {{frame}}: {{error}}"));
+    }}
+    assert!(game.f_escape_active, "boss defeat reaches the escape");
+    assert!(game.f_escape_ticks > 0.0, "escape enemy updates have run");
+    assert!(text(&game, "meter0").starts_with("AXEL ["));
+    assert!(text(&game, "meter1").starts_with("CAPSULE ["));
+    assert_eq!(text(&game, "meter2"), "");
+    let boss_slot = game.f_scenery.len() + game.f_title_scenery.len() + 1
+        + game.f_lamps.len() + game.f_barriers_fx.len() + game.f_hazards_fx.len()
+        + game.f_checkpoints.len() + game.f_pickups.len() + game.f_enemies.len();
+    assert_eq!(upload(&game, boss_slot)[6], 0.0, "defeated boss is hidden");
+}}
+"#,
+        logic.source, scene.source, bindings = scene_3d.bindings
+    );
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("Cargo.toml"), "[package]\nname = \"neon-ui-test\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nserde = { version = \"1\", features = [\"derive\"] }\nserde_json = \"1\"\nryu-js = \"1\"\n").unwrap();
+    fs::write(dir.path().join("src/main.rs"), program).unwrap();
+    let output = std::process::Command::new("cargo")
+        .args(["run", "--quiet", "--offline"])
+        .env("RUSTFLAGS", "-Awarnings")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
 
 #[test]
@@ -1276,7 +1698,10 @@ action start():
         .find(|section| section.path == ["Scene", "demo"])
         .unwrap();
     let scene = native_scene::compile(&doc, scene, &logic).unwrap();
-    assert_eq!(scene.commands.get("Escape").map(String::as_str), Some("start"));
+    assert_eq!(
+        scene.commands.get("Escape").map(String::as_str),
+        Some("start")
+    );
     assert_eq!(scene.keys.get("KeyQ").map(String::as_str), Some("back"));
 }
 

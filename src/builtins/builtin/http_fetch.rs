@@ -2,10 +2,14 @@
 //!
 //! Both share one request path (`get`) so limits and error behavior never drift.
 
-use crate::builtins::{BuiltinResult, Context, LAST_EXEC_RESULT};
 use crate::builtins::builtin::function::invoke_func;
+use crate::builtins::{BuiltinResult, Context, LAST_EXEC_RESULT};
 use crate::core::{resolve_path, AppState};
-use reqwest::{header::{HeaderMap, HeaderName, HeaderValue}, redirect::Policy, Client, Url};
+use reqwest::{
+    header::{HeaderMap, HeaderName, HeaderValue},
+    redirect::Policy,
+    Client, Url,
+};
 use serde_json::{json, Value as JsonValue};
 use std::time::Duration;
 
@@ -34,29 +38,46 @@ fn request_options(value: Option<JsonValue>) -> Result<Options, String> {
         headers: HeaderMap::new(),
         follow_redirects: true,
     };
-    let Some(value) = value else { return Ok(options) };
-    let fields = value.as_object().ok_or("fetch: options must be an object")?;
+    let Some(value) = value else {
+        return Ok(options);
+    };
+    let fields = value
+        .as_object()
+        .ok_or("fetch: options must be an object")?;
     let number = |value: &JsonValue, field, max| {
-        value.as_u64().filter(|n| (1..=max).contains(n))
+        value
+            .as_u64()
+            .filter(|n| (1..=max).contains(n))
             .ok_or_else(|| format!("fetch: {field} must be an integer from 1 to {max}"))
     };
     for (field, value) in fields {
         match field.as_str() {
-            "timeout_ms" => options.limits.timeout = Duration::from_millis(number(value, field, 60_000)?),
-            "max_body_bytes" => options.limits.max_body_bytes = number(value, field, 8 * 1024 * 1024)? as usize,
-            "redirect" => options.follow_redirects = match value.as_str() {
-                Some("follow") => true,
-                Some("error") => false,
-                _ => return Err("fetch: redirect must be follow or error".into()),
-            },
+            "timeout_ms" => {
+                options.limits.timeout = Duration::from_millis(number(value, field, 60_000)?)
+            }
+            "max_body_bytes" => {
+                options.limits.max_body_bytes = number(value, field, 8 * 1024 * 1024)? as usize
+            }
+            "redirect" => {
+                options.follow_redirects = match value.as_str() {
+                    Some("follow") => true,
+                    Some("error") => false,
+                    _ => return Err("fetch: redirect must be follow or error".into()),
+                }
+            }
             "headers" => {
-                let headers = value.as_object().ok_or("fetch: headers must be an object")?;
+                let headers = value
+                    .as_object()
+                    .ok_or("fetch: headers must be an object")?;
                 for (name, value) in headers {
-                    let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| "fetch: invalid header name")?;
+                    let name = HeaderName::from_bytes(name.as_bytes())
+                        .map_err(|_| "fetch: invalid header name")?;
                     if !is_portable_header(name.as_str()) {
                         return Err(format!("fetch: request header {name} is not supported"));
                     }
-                    let value = value.as_str().ok_or("fetch: header values must be strings")?;
+                    let value = value
+                        .as_str()
+                        .ok_or("fetch: header values must be strings")?;
                     if !value.bytes().all(|b| b == b'\t' || (32..=126).contains(&b)) {
                         return Err("fetch: invalid header value".into());
                     }
@@ -80,13 +101,37 @@ fn request_options(value: Option<JsonValue>) -> Result<Options, String> {
 }
 
 fn is_portable_header(name: &str) -> bool {
-    !name.starts_with("proxy-") && !name.starts_with("sec-") && !matches!(name,
-        "accept-charset" | "accept-encoding" | "access-control-request-headers" |
-        "access-control-request-method" | "connection" | "content-length" | "cookie" |
-        "cookie2" | "date" | "dnt" | "expect" | "host" | "keep-alive" | "origin" |
-        "permissions-policy" | "referer" | "set-cookie" | "te" | "trailer" |
-        "transfer-encoding" | "upgrade" | "user-agent" | "via" |
-        "x-http-method" | "x-http-method-override" | "x-method-override")
+    !name.starts_with("proxy-")
+        && !name.starts_with("sec-")
+        && !matches!(
+            name,
+            "accept-charset"
+                | "accept-encoding"
+                | "access-control-request-headers"
+                | "access-control-request-method"
+                | "connection"
+                | "content-length"
+                | "cookie"
+                | "cookie2"
+                | "date"
+                | "dnt"
+                | "expect"
+                | "host"
+                | "keep-alive"
+                | "origin"
+                | "permissions-policy"
+                | "referer"
+                | "set-cookie"
+                | "te"
+                | "trailer"
+                | "transfer-encoding"
+                | "upgrade"
+                | "user-agent"
+                | "via"
+                | "x-http-method"
+                | "x-http-method-override"
+                | "x-method-override"
+        )
 }
 
 pub struct Fetched {
@@ -121,7 +166,11 @@ pub struct FetchError {
 }
 
 fn fail(respond: u16, message: String) -> FetchError {
-    FetchError { status: 0, respond, message }
+    FetchError {
+        status: 0,
+        respond,
+        message,
+    }
 }
 
 /// Drops credentials, query and fragment so secrets in URLs never reach logs or responses.
@@ -137,7 +186,9 @@ fn redact(url: &Url) -> String {
 /// A literal `http(s)://` URL is used as-is; anything else is a variable or `@Values` name.
 fn resolve_url(name: &str, args: &[String], ctx: &Context) -> Result<Url, String> {
     let [arg] = args else {
-        return Err(format!("{name}: expected one argument, e.g. `{name} weather_url`"));
+        return Err(format!(
+            "{name}: expected one argument, e.g. `{name} weather_url`"
+        ));
     };
     let text = if arg.starts_with("http://") || arg.starts_with("https://") {
         arg.clone()
@@ -145,18 +196,32 @@ fn resolve_url(name: &str, args: &[String], ctx: &Context) -> Result<Url, String
         match resolve_path(ctx, arg, None) {
             Some(JsonValue::String(s)) => s,
             Some(_) => return Err(format!("{name}: '{arg}' is not a string URL")),
-            None => return Err(format!("{name}: '{arg}' is not defined (declare it in @Values or assign it first)")),
+            None => {
+                return Err(format!(
+                    "{name}: '{arg}' is not defined (declare it in @Values or assign it first)"
+                ))
+            }
         }
     };
     let url = Url::parse(&text).map_err(|_| format!("{name}: '{arg}' is not a valid URL"))?;
     match url.scheme() {
         "http" | "https" => Ok(url),
-        other => Err(format!("{name}: unsupported URL scheme '{other}' (only http and https)")),
+        other => Err(format!(
+            "{name}: unsupported URL scheme '{other}' (only http and https)"
+        )),
     }
 }
 
 pub async fn get(url: Url, limits: Limits) -> Result<Fetched, FetchError> {
-    get_with_options(url, Options { limits, headers: HeaderMap::new(), follow_redirects: true }).await
+    get_with_options(
+        url,
+        Options {
+            limits,
+            headers: HeaderMap::new(),
+            follow_redirects: true,
+        },
+    )
+    .await
 }
 
 async fn get_with_options(url: Url, options: Options) -> Result<Fetched, FetchError> {
@@ -176,10 +241,19 @@ async fn get_with_options(url: Url, options: Options) -> Result<Fetched, FetchEr
 
     let map_err = |e: reqwest::Error| {
         if e.is_timeout() {
-            fail(504, format!("fetch: {shown} timed out after {}s", limits.timeout.as_secs_f32()))
+            fail(
+                504,
+                format!(
+                    "fetch: {shown} timed out after {}s",
+                    limits.timeout.as_secs_f32()
+                ),
+            )
         } else if e.is_redirect() {
             if options.follow_redirects {
-                fail(502, format!("fetch: {shown} exceeded {} redirects", limits.max_redirects))
+                fail(
+                    502,
+                    format!("fetch: {shown} exceeded {} redirects", limits.max_redirects),
+                )
             } else {
                 fail(502, format!("fetch: {shown} redirect blocked"))
             }
@@ -188,11 +262,25 @@ async fn get_with_options(url: Url, options: Options) -> Result<Fetched, FetchEr
         }
     };
 
-    let mut response = client.get(url).headers(options.headers).send().await.map_err(map_err)?;
+    let mut response = client
+        .get(url)
+        .headers(options.headers)
+        .send()
+        .await
+        .map_err(map_err)?;
     let too_large = || {
-        fail(502, format!("fetch: {shown} response exceeded {} bytes", limits.max_body_bytes))
+        fail(
+            502,
+            format!(
+                "fetch: {shown} response exceeded {} bytes",
+                limits.max_body_bytes
+            ),
+        )
     };
-    if response.content_length().is_some_and(|n| n > limits.max_body_bytes as u64) {
+    if response
+        .content_length()
+        .is_some_and(|n| n > limits.max_body_bytes as u64)
+    {
         return Err(too_large());
     }
 
@@ -256,7 +344,10 @@ async fn fetch_value(name: &str, url: Url, options: Options) -> Result<JsonValue
 }
 
 /// Splits `<url> [options <binding>] [then <func>] [catch <func>]`.
-fn split_clauses(name: &str, args: &[String]) -> Result<(Vec<String>, Option<String>, Option<String>), String> {
+fn split_clauses(
+    name: &str,
+    args: &[String],
+) -> Result<(Vec<String>, Option<String>, Option<String>), String> {
     let first_clause = args
         .iter()
         .position(|a| a == "then" || a == "catch")
@@ -271,7 +362,11 @@ fn split_clauses(name: &str, args: &[String]) -> Result<(Vec<String>, Option<Str
         };
         match rest.next() {
             Some(func) if target.is_none() => *target = Some(func.clone()),
-            _ => return Err(format!("{name}: expected one function after each of then/catch")),
+            _ => {
+                return Err(format!(
+                    "{name}: expected one function after each of then/catch"
+                ))
+            }
         }
     }
     Ok((args[..first_clause].to_vec(), then, catch))
@@ -313,7 +408,11 @@ pub async fn builtin_fetch_like(
     let (url_args, config) = match url_args.as_slice() {
         [url, keyword, binding] if keyword == "options" => match resolve_path(ctx, binding, None) {
             Some(value) => (std::slice::from_ref(url), Some(value)),
-            None => return BuiltinResult::Error(format!("{name}: options binding '{binding}' is not defined")),
+            None => {
+                return BuiltinResult::Error(format!(
+                    "{name}: options binding '{binding}' is not defined"
+                ))
+            }
         },
         args => (args, None),
     };
@@ -352,13 +451,17 @@ mod tests {
     async fn serve() -> String {
         let app = Router::new()
             .route("/big", route(|| async { "x".repeat(2048) }))
-            .route("/slow", route(|| async {
-                tokio::time::sleep(Duration::from_secs(2)).await;
-                "late"
-            }))
-            .route("/loop", route(|| async {
-                (axum::http::StatusCode::FOUND, [("location", "/loop")])
-            }));
+            .route(
+                "/slow",
+                route(|| async {
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    "late"
+                }),
+            )
+            .route(
+                "/loop",
+                route(|| async { (axum::http::StatusCode::FOUND, [("location", "/loop")]) }),
+            );
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -366,28 +469,45 @@ mod tests {
     }
 
     fn tight() -> Limits {
-        Limits { timeout: Duration::from_millis(300), max_redirects: 3, max_body_bytes: 1024 }
+        Limits {
+            timeout: Duration::from_millis(300),
+            max_redirects: 3,
+            max_body_bytes: 1024,
+        }
     }
 
     #[tokio::test]
     async fn enforces_response_size_limit() {
         let base = serve().await;
-        let err = get(Url::parse(&format!("{base}/big")).unwrap(), tight()).await.err().unwrap();
+        let err = get(Url::parse(&format!("{base}/big")).unwrap(), tight())
+            .await
+            .err()
+            .unwrap();
         assert_eq!(err.respond, 502);
-        assert!(err.message.contains("exceeded 1024 bytes"), "{}", err.message);
+        assert!(
+            err.message.contains("exceeded 1024 bytes"),
+            "{}",
+            err.message
+        );
     }
 
     #[tokio::test]
     async fn enforces_timeout() {
         let base = serve().await;
-        let err = get(Url::parse(&format!("{base}/slow")).unwrap(), tight()).await.err().unwrap();
+        let err = get(Url::parse(&format!("{base}/slow")).unwrap(), tight())
+            .await
+            .err()
+            .unwrap();
         assert_eq!(err.respond, 504);
     }
 
     #[tokio::test]
     async fn enforces_redirect_limit() {
         let base = serve().await;
-        let err = get(Url::parse(&format!("{base}/loop")).unwrap(), tight()).await.err().unwrap();
+        let err = get(Url::parse(&format!("{base}/loop")).unwrap(), tight())
+            .await
+            .err()
+            .unwrap();
         assert_eq!(err.respond, 502);
         assert!(err.message.contains("redirects"), "{}", err.message);
     }
@@ -400,19 +520,39 @@ mod tests {
 
     #[test]
     fn splits_then_and_catch_clauses() {
-        let args: Vec<String> = ["u", "then", "a", "catch", "b"].iter().map(|s| s.to_string()).collect();
+        let args: Vec<String> = ["u", "then", "a", "catch", "b"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let (url, then, catch) = split_clauses("fetch", &args).unwrap();
-        assert_eq!((url, then, catch), (vec!["u".to_string()], Some("a".into()), Some("b".into())));
+        assert_eq!(
+            (url, then, catch),
+            (vec!["u".to_string()], Some("a".into()), Some("b".into()))
+        );
         assert!(split_clauses("fetch", &["u".into(), "then".into()]).is_err());
-        assert!(split_clauses("fetch", &["u".into(), "catch".into(), "a".into(), "catch".into(), "b".into()]).is_err());
+        assert!(split_clauses(
+            "fetch",
+            &[
+                "u".into(),
+                "catch".into(),
+                "a".into(),
+                "catch".into(),
+                "b".into()
+            ]
+        )
+        .is_err());
     }
 
     #[test]
     fn rejects_non_http_schemes_and_unknown_names() {
         let mut ctx = Context::new();
         ctx.insert("f".into(), JsonValue::String("file:///etc/passwd".into()));
-        assert!(resolve_url("fetch", &["f".into()], &ctx).unwrap_err().contains("scheme"));
-        assert!(resolve_url("fetch", &["nope".into()], &ctx).unwrap_err().contains("not defined"));
+        assert!(resolve_url("fetch", &["f".into()], &ctx)
+            .unwrap_err()
+            .contains("scheme"));
+        assert!(resolve_url("fetch", &["nope".into()], &ctx)
+            .unwrap_err()
+            .contains("not defined"));
         assert!(resolve_url("fetch", &[], &ctx).is_err());
     }
 }

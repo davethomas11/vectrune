@@ -844,12 +844,9 @@ action redeem_super_code(fields):
     assert_eq!(
         compiled.external_action_parameters["redeem_super_code"],
         [native_logic::ExternalActionParameter::FlatRecord(
-            [(
-                "code".to_owned(),
-                native_logic::Type::OptionalString
-            )]
-            .into_iter()
-            .collect()
+            [("code".to_owned(), native_logic::Type::OptionalString)]
+                .into_iter()
+                .collect()
         )]
     );
     let scene = doc
@@ -857,8 +854,8 @@ action redeem_super_code(fields):
         .iter()
         .find(|section| section.path == ["Scene", "demo"])
         .unwrap();
-    let adapter = rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled)
-        .unwrap();
+    let adapter =
+        rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled).unwrap();
     assert!(adapter
         .source
         .contains("argument 0.code must be a string or null"));
@@ -1333,8 +1330,8 @@ action set_title(label):
         .iter()
         .find(|section| section.path == ["Scene", "demo"])
         .unwrap();
-    let adapter = rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled)
-        .unwrap();
+    let adapter =
+        rune_runtime::apps::guppie::native_scene::compile(&doc, scene, &compiled).unwrap();
     assert!(adapter.source.contains("fn command_with_args"));
     assert!(adapter.source.contains("\"select_stage\""));
     assert!(adapter

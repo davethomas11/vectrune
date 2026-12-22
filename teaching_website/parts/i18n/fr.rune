@@ -31,7 +31,7 @@ GuppiePong {
     engine_name = "Graphics Unit Processing PIE. Aussi appelé Game Unified Pew PewIe Engine."
     engine_story = "Guppie est le moteur expérimental de Vectrune axé sur le GPU : une nouvelle façon de créer des jeux dont la logique, les commandes, le son et la présentation sont écrits en Rune."
     engine_connections = "Pong donne un aperçu : la partie continue quand vous changez son apparence, de l’arène WebGPU aux rendus créés avec ASCII Animator, Pixel et Pixel 3D. Guppie relie de nouvelles idées de rendu GPU aux moteurs que Vectrune connaît déjà."
-    engine_status = "Le projet débute : dans le navigateur, Guppie utilise actuellement des scènes 2D ; les vues GPU nécessitent WebGPU."
+    engine_status = "Le projet débute : dans le navigateur, Guppie prend en charge les scènes 2D et 3D expérimentales ; les vues GPU nécessitent WebGPU."
     renderers = "Passez de l’arène WebGPU d’origine à Canvas 2D, ASCII, Pixel, Pixel 3D ou GPU 3D. La partie, le score et le son continuent pendant le changement."
     controls = "Déplacez-vous avec W/S ou Haut/Bas, démarrez avec Entrée, mettez en pause avec Espace et revenez au titre avec R. Choisissez la difficulté avec Gauche/Droite ou 1–3 et la durée avec Q/E. Utilisez aussi les commandes tactiles ou une manette : stick ou croix pour bouger, A pour démarrer, Start pour la pause, Back pour revenir, gauche/droite pour la difficulté et gâchettes supérieures pour la durée. En Pixel 3D, Gauche/Droite et le stick horizontal déplacent aussi la raquette."
     requirements = "WebGPU et GPU 3D exigent un navigateur compatible ; sinon, choisissez un autre rendu inclus. Cliquez, touchez ou utilisez le clavier pour activer le son. L’interface du jeu est en anglais."

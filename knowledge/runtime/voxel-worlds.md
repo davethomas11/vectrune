@@ -129,6 +129,20 @@ whose visibility follows one voxel: Space carves it and R restores it.
 Native Guppie also supports numeric `floor(value)`, useful when turning
 player coordinates into voxel indices.
 
+Guppie 3D scenes can render the same sparse world alongside their model
+instances by declaring `world = world` in `@Scene`. The bound state must be a
+nullable voxel world, and each name in its `materials` array must identify a
+compiled `@Texture` asset. The renderer packs resident chunks for the
+GPU, samples the material textures with tiled coordinates, and depth-composes
+terrain hits with model hits. A null world draws no terrain. The profile also
+runs in browsers with WebGPU. See the runnable
+[`voxel-movement-probe.rune`](../../examples/guppie/voxel-movement-probe.rune)
+for terrain, texture, model, and movement composition. Native model
+`contact_shadow` radii darken supporting terrain; emissive blocks keep their
+base color without the full Pixel 3D bloom pass. Model glass panes are
+depth-composed on the GPU with terrain and models, but contact shadows on glass,
+voxel lighting, and bloom remain unsupported in this profile.
+
 For movement, assign `voxel_move` back to the same top-level fixed player state
 record with exactly numeric `x`, `y`, `z`, `angle`, `pitch`, and `vz` fields.
 The optional movement settings must be an inline object containing only
@@ -232,11 +246,12 @@ reference the same object when a boss is present.
 The [SideMap logic probe](../../examples/guppie/sidemap-probe.rune) builds a
 native executable and exercises named-map loading, spawn/dimension access,
 voxel reads, barrier transfer, and model-backed scenery, checkpoints, and
-pickups. Entity collections can transfer to native models, but a shared host
-record cannot yet bind to a 3D scene. The complete Neon
+pickups. Entity collections and shared host records can bind to Guppie 3D
+scenes. The complete Neon
 Circuit Guppie entry remains experimental: other game-state shapes and
-rendering parity are still in progress. Neither native nor browser Guppie
-renders voxel terrain; use Pixel 3D for complete voxel-game rendering.
+rendering parity are still in progress. Native Guppie can render explicitly
+bound voxel terrain in its 3D profile, including in WebGPU browser output, but
+does not yet provide Pixel 3D's complete scene, effects, and lighting behavior.
 
 | Expression | Result and behavior |
 |---|---|

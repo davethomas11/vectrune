@@ -136,9 +136,10 @@ fn sql_value(
 ) -> Result<String, String> {
     let param = match value {
         JsonValue::String(s) => SqlParam::String(s.clone()),
-        JsonValue::Number(n) if n.is_i64() || n.is_u64() => {
-            SqlParam::Integer(n.as_i64().ok_or("integer value exceeds signed 64-bit range")?)
-        }
+        JsonValue::Number(n) if n.is_i64() || n.is_u64() => SqlParam::Integer(
+            n.as_i64()
+                .ok_or("integer value exceeds signed 64-bit range")?,
+        ),
         JsonValue::Number(n) => SqlParam::Number(n.as_f64().ok_or("invalid numeric value")?),
         JsonValue::Bool(b) => SqlParam::Bool(*b),
         _ => return Ok("NULL".to_string()),

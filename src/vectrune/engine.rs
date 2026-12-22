@@ -13,5 +13,3 @@ pub fn normalize(input: &str) -> String {
         .join(" ")
         .to_lowercase()
 }
-
-

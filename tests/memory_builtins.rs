@@ -239,7 +239,10 @@ async fn memory_push_errors_when_existing_value_is_not_a_list() {
 
     let (status, body) = post_json(&app, "/load", json!({"sid": sid})).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(serde_json::from_str::<Value>(&body).unwrap(), json!("hello"));
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap(),
+        json!("hello")
+    );
 
     let _ = post_json(&app, "/drop", json!({"sid": sid})).await;
 }
@@ -255,8 +258,7 @@ async fn memory_cas_handles_init_conflict_and_concurrency() {
     for i in 0..32 {
         let app = app.clone();
         handles.push(tokio::spawn(async move {
-            let (status, body) =
-                post_json(&app, "/cas-init", json!({"sid": sid, "next": i})).await;
+            let (status, body) = post_json(&app, "/cas-init", json!({"sid": sid, "next": i})).await;
             assert_eq!(status, StatusCode::OK, "cas-init {i} failed: {body}");
             let v: Value = serde_json::from_str(&body).unwrap();
             (i, v["swapped"].as_bool().unwrap())

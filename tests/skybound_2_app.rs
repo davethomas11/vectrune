@@ -6,8 +6,10 @@ use std::path::Path;
 
 #[test]
 fn sequel_compiles_arranged_score_and_renders_every_destination_in_quickjs() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/skybound_2/skybound_2.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/skybound_2/skybound_2.rune",
+    ))
+    .unwrap();
     let frontend = parse_rune_web_frontend(&doc, "beyond").unwrap();
     assert_eq!(frontend.music.len(), 10);
     for song in frontend.music.values() {
@@ -20,8 +22,10 @@ fn sequel_compiles_arranged_score_and_renders_every_destination_in_quickjs() {
         let sprite = &game.config["sprites"][format!("beyond/hud/{name}")];
         assert_eq!(sprite["width"], 9);
         assert!(sprite["colors"][0].is_null());
-        assert_eq!(sprite["pixels"].as_array().unwrap().len(),
-            9 * sprite["height"].as_u64().unwrap() as usize);
+        assert_eq!(
+            sprite["pixels"].as_array().unwrap().len(),
+            9 * sprite["height"].as_u64().unwrap() as usize
+        );
     }
     assert_eq!(game.config["persistence"]["key"], "skybound-2");
     assert_eq!(game.config["mouseLook"], false);

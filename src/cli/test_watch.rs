@@ -13,7 +13,16 @@ fn ignored(entry: &walkdir::DirEntry) -> bool {
         && entry.file_type().is_dir()
         && matches!(
             entry.file_name().to_str(),
-            Some("target" | "node_modules" | ".git" | ".venv" | ".vectrune" | "_site" | "dist" | "build")
+            Some(
+                "target"
+                    | "node_modules"
+                    | ".git"
+                    | ".venv"
+                    | ".vectrune"
+                    | "_site"
+                    | "dist"
+                    | "build"
+            )
         )
 }
 
@@ -61,7 +70,9 @@ fn inputs(path: &Path, seen: &mut HashSet<PathBuf>) {
                         } else {
                             Some(base.join(import))
                         };
-                        if let Some(resolved) = resolved { inputs(&resolved, seen); }
+                        if let Some(resolved) = resolved {
+                            inputs(&resolved, seen);
+                        }
                     }
                 }
             }

@@ -7,5 +7,3 @@ pub mod french;
 pub mod manifest_engine;
 
 pub use compiler::{compile_document, load_document_from_path};
-
-

@@ -417,7 +417,10 @@ view:
 
         let missing = source.replace("style = mod_base", "style = unknown_style");
         let err = parse_rune_web_frontend(&parse_rune(&missing).unwrap(), "home").unwrap_err();
-        assert!(err.to_string().contains("unknown style: unknown_style"), "{err}");
+        assert!(
+            err.to_string().contains("unknown style: unknown_style"),
+            "{err}"
+        );
 
         let on_type = r#"@Style/s
 rules:
@@ -435,6 +438,9 @@ view:
     p "Hi"
 "#;
         let err = parse_rune_web_frontend(&parse_rune(on_type).unwrap(), "home").unwrap_err();
-        assert!(err.to_string().contains("Type does not support style"), "{err}");
+        assert!(
+            err.to_string().contains("Type does not support style"),
+            "{err}"
+        );
     }
 }

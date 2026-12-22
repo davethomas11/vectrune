@@ -5,6 +5,85 @@ use rune_runtime::{
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
 #[test]
+fn neon_circuit_preview_starts_and_advances_to_gameplay() {
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/guppie/neon_circuit/neon_circuit.rune",
+    )).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "neon_circuit").unwrap();
+    assert_eq!(preview.state()["alive"], false);
+    let scene = doc.sections.iter().find(|section| section.path == ["Scene", "neon_circuit_guppie"]).unwrap();
+    let plan = rune_runtime::apps::guppie::native_3d::compile(&doc, scene, &logic, [960., 540.]).unwrap().plan;
+    preview.invoke("initialize", &[]).expect("initialize title");
+    assert_eq!(preview.state()["status"], "title");
+    plan.encode(preview.state()).expect("title snapshot");
+    preview.invoke("advance", &[]).expect("stage select");
+    assert_eq!(preview.state()["status"], "select");
+    plan.encode(preview.state()).expect("selection snapshot");
+    preview.invoke("advance", &[]).expect("start stage");
+    assert_eq!(preview.state()["status"], "playing");
+    for frame in 0..5 {
+        preview.tick(&BTreeMap::new()).unwrap_or_else(|error| panic!("frame {frame}: {error:#}"));
+        plan.encode(preview.state()).unwrap_or_else(|error| panic!("snapshot {frame}: {error:#}"));
+    }
+}
+
+#[test]
+fn inferred_scalar_defaults_match_native_until_assigned() {
+    let doc = parse_rune(r#"
+@Logic/game
+state:
+    observed = false
+    amount = 0
+    text = ""
+action assign():
+    flag = true
+    score_value = 5
+    title = "READY"
+action inspect():
+    observed = flag
+    amount = score_value
+    text = title
+"#).unwrap();
+    let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
+    assert_eq!(logic.implicit_scalar_defaults["flag"], false);
+    assert_eq!(logic.implicit_scalar_defaults["score_value"], 0);
+    assert_eq!(logic.implicit_scalar_defaults["title"], "");
+    preview.invoke("inspect", &[]).unwrap();
+    assert_eq!(preview.state()["observed"], false);
+    assert_eq!(preview.state()["amount"], 0);
+    assert_eq!(preview.state()["text"], "");
+    preview.invoke("assign", &[]).unwrap();
+    preview.invoke("inspect", &[]).unwrap();
+    assert_eq!(preview.state()["observed"], true);
+    assert_eq!(preview.state()["amount"], 5);
+    assert_eq!(preview.state()["text"], "READY");
+    let source = format!(r#"
+{}
+fn main() {{
+    let mut game = State::default();
+    game.a_inspect();
+    assert!(!game.f_observed);
+    assert_eq!(game.f_amount, 0.0);
+    assert_eq!(game.f_text, "");
+    game.a_assign();
+    game.a_inspect();
+    assert!(game.f_observed);
+    assert_eq!(game.f_amount, 5.0);
+    assert_eq!(game.f_text, "READY");
+}}
+"#, logic.source);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("implicit-defaults.rs");
+    let binary = dir.path().join("implicit-defaults");
+    fs::write(&file, source).unwrap();
+    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
+        .arg(&file).arg("-o").arg(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
 fn initially_empty_nested_record_arrays_preserve_shapes_and_lengths() {
     let doc = parse_rune(r#"
 @Logic/game
@@ -30,7 +109,10 @@ action advance():
     limit = limit + 1
 "#).unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
-    assert_eq!(compiled.structured["hud"], serde_json::json!({"title":"ready","rows":[]}));
+    assert_eq!(
+        compiled.structured["hud"],
+        serde_json::json!({"title":"ready","rows":[]})
+    );
     preview.invoke("show", &[]).unwrap();
     assert_eq!(preview.state()["hud"]["rows"][0]["icon"], "full");
     assert!(preview.state()["hud"]["rows"][0].get("cap").is_none());
@@ -52,7 +134,8 @@ action advance():
     cleared.invoke("show", &[]).unwrap();
     cleared.invoke("clear", &[]).unwrap();
     assert_eq!(cleared.state()["hud"]["rows"], serde_json::json!([]));
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -69,16 +152,31 @@ fn main() {{
     assert_eq!(game.f_hud.f_title, "active"); assert_eq!(game.f_hud.f_rows.len(), 1);
     game.f_collection_error = None; game.a_clear(); assert!(game.f_hud.f_rows.is_empty());
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("initial_empty_record_array.rs");
     let binary = dir.path().join("initial_empty_record_array");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -93,7 +191,8 @@ fn initially_empty_nested_record_arrays_reject_unsafe_operations() {
         r#"hud.rows[0].label = "x""#,
         "local items = [{\"label\":\"x\"}]\n    hud.rows = items",
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"rows":[]}}
@@ -102,31 +201,45 @@ action show():
     hud = {{"rows":[{{"label":"one","icon":"full"}},{{"label":"two"}}]}}
 action invalid():
     {action}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{action}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{action}"
+        );
     }
 }
 
 #[test]
 fn initially_empty_nested_record_array_capacity_is_bounded() {
     let make_doc = |count: usize| {
-        let items = std::iter::repeat(r#"{"label":"x"}"#).take(count).collect::<Vec<_>>().join(",");
-        parse_rune(&format!(r#"
+        let items = std::iter::repeat(r#"{"label":"x"}"#)
+            .take(count)
+            .collect::<Vec<_>>()
+            .join(",");
+        parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"rows":[]}}
 action show():
     hud = {{"rows":[{items}]}}
-"#)).unwrap()
+"#
+        ))
+        .unwrap()
     };
     assert!(native_logic::compile_metadata(&make_doc(1024), "game").is_ok());
-    let error = native_logic::compile_metadata(&make_doc(1025), "game").err().unwrap();
+    let error = native_logic::compile_metadata(&make_doc(1025), "game")
+        .err()
+        .unwrap();
     assert!(format!("{error:#}").contains("capacity 1024"), "{error:#}");
 }
 
 #[test]
 fn newly_added_scalar_fields_preserve_presence_and_replacement() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"title":"ready"}
@@ -147,9 +260,14 @@ action clear():
     hud = {"title":"ready"}
 action fail():
     hud = {"title":"bad","crosshair":true,"label":["x"][9],"level":5}
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
-    assert_eq!(compiled.structured["hud"], serde_json::json!({"title":"ready"}));
+    assert_eq!(
+        compiled.structured["hud"],
+        serde_json::json!({"title":"ready"})
+    );
     assert!(preview.state()["hud"].get("crosshair").is_none());
     preview.invoke("inspect", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
@@ -168,7 +286,8 @@ action fail():
     assert!(cleared.state()["hud"].get("crosshair").is_none());
     cleared.invoke("update", &[]).unwrap();
     assert_eq!(cleared.state()["hud"]["crosshair"], false);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -183,21 +302,37 @@ fn main() {{
     game.f_collection_error = None; game.a_clear(); assert!(game.f_hud.f_crosshair.is_none());
     game.a_update(); assert_eq!(game.f_hud.f_crosshair, Some(false));
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("added_scalars.rs");
     let binary = dir.path().join("added_scalars");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn newly_added_scalars_infer_from_branch_and_loop_locals() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"title":"ready"}
@@ -215,7 +350,9 @@ action clear():
     hud = {"title":"ready"}
 action inspect():
     absent = hud.countdown == null
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     assert!(preview.state()["hud"].get("countdown").is_none());
     preview.invoke("show", &[]).unwrap();
@@ -225,7 +362,8 @@ action inspect():
     preview.invoke("clear", &[]).unwrap();
     preview.invoke("inspect", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -237,16 +375,31 @@ fn main() {{
     game.a_clear(); game.a_inspect();
     assert!(game.f_absent);
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("scoped_added_scalar.rs");
     let binary = dir.path().join("scoped_added_scalar");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -255,7 +408,8 @@ fn newly_added_scalars_reject_conflicting_or_out_of_scope_locals() {
         "local value = \"wrong\"\n    hud = {\"title\":\"bad\",\"countdown\":value}",
         "if true:\n        local value = 2\n    hud = {\"title\":\"bad\",\"countdown\":value}",
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"title":"ready"}}
@@ -264,8 +418,13 @@ action show():
     hud = {{"title":"active","countdown":value}}
 action invalid():
     {invalid}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{invalid}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{invalid}"
+        );
     }
 }
 
@@ -279,7 +438,8 @@ fn newly_added_scalars_reject_null_incompatible_and_ambiguous_values() {
         r#"local value = hud.level + 1"#,
         r#"local value = hud.level > 0"#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"title":"ready"}}
@@ -287,14 +447,20 @@ action show():
     hud = {{"title":"x","crosshair":true,"level":1}}
 action invalid():
     {action}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{action}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{action}"
+        );
     }
 }
 
 #[test]
 fn newly_added_flat_record_fields_match_native_and_preview() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"title":"ready"}
@@ -313,10 +479,15 @@ action mutate():
     hud.overlay.text = "changed"
 action fail():
     hud = {"title":"new","overlay":{"text":["bad"][9],"opacity":2,"visible":true}}
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     assert!(preview.state()["hud"].get("overlay").is_none());
-    assert_eq!(compiled.structured["hud"], serde_json::json!({"title":"ready"}));
+    assert_eq!(
+        compiled.structured["hud"],
+        serde_json::json!({"title":"ready"})
+    );
     preview.invoke("inspect", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
     preview.invoke("show", &[]).unwrap();
@@ -331,7 +502,8 @@ action fail():
     cleared.invoke("clear", &[]).unwrap();
     assert!(cleared.state()["hud"].get("overlay").is_none());
     assert!(cleared.invoke("mutate", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -344,21 +516,37 @@ fn main() {{
     game.a_clear(); assert!(game.f_hud.f_overlay.is_none());
     game.a_mutate(); assert!(game.f_collection_error.as_ref().unwrap().contains("hud.overlay is null"));
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("optional_flat_record.rs");
     let binary = dir.path().join("optional_flat_record");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn directly_added_record_preserves_absence_and_atomic_replacement() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     camera = {"x":2,"y":3}
@@ -375,7 +563,9 @@ action clear():
     camera = {"x":4,"y":5}
 action fail():
     camera.backdrop = {"x":a_values[index],"y":1}
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("inspect", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
@@ -389,7 +579,8 @@ action fail():
     cleared.invoke("clear", &[]).unwrap();
     assert!(cleared.state()["camera"].get("backdrop").is_none());
     assert!(cleared.invoke("move", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -402,16 +593,31 @@ fn main() {{
     assert!(game.f_camera.f_backdrop.is_none());
     game.a_move(); assert!(game.f_collection_error.is_some());
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("direct_added_record.rs");
     let binary = dir.path().join("direct_added_record");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -423,7 +629,8 @@ fn added_record_fields_reject_null_and_inconsistent_shapes() {
         r#"hud = {"title":"x","overlay":{"text":1}}"#,
         "local alias = hud.overlay",
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"title":"ready"}}
@@ -431,8 +638,13 @@ action show():
     hud = {{"title":"x","overlay":{{"text":"a"}}}}
 action invalid():
     {action}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{action}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{action}"
+        );
     }
 }
 
@@ -476,7 +688,10 @@ action fail():
     assert_eq!(preview.state()["hud"]["overlay"]["scale"], 5);
     assert_eq!(preview.state()["hud"]["overlay"]["visible"], true);
     preview.invoke("replace_lines", &[]).unwrap();
-    assert_eq!(preview.state()["hud"]["overlay"]["lines"], serde_json::json!(["new"]));
+    assert_eq!(
+        preview.state()["hud"]["overlay"]["lines"],
+        serde_json::json!(["new"])
+    );
     preview.invoke("long", &[]).unwrap();
     preview.invoke("inspect", &[]).unwrap();
     assert_eq!(preview.state()["count"], 2);
@@ -489,7 +704,8 @@ action fail():
     cleared.invoke("clear", &[]).unwrap();
     assert!(cleared.state()["hud"].get("overlay").is_none());
     assert!(cleared.invoke("update", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -504,16 +720,31 @@ fn main() {{
     game.f_collection_error = None; game.a_clear(); assert!(game.f_hud.f_overlay.is_none());
     game.a_update(); assert!(game.f_collection_error.is_some());
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("merged_optional_record.rs");
     let binary = dir.path().join("merged_optional_record");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -529,7 +760,8 @@ fn added_record_variants_reject_unsafe_fields_and_array_access() {
         r#"local copy = hud.overlay.lines"#,
         r#"local value = hud.overlay.scale + 1"#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"title":"ready"}}
@@ -540,14 +772,20 @@ action long():
     hud = {{"overlay":{{"lines":["x"],"scale":1}}}}
 action invalid():
     {action}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{action}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{action}"
+        );
     }
 }
 
 #[test]
 fn omitted_record_scalar_fields_preserve_absence_and_replacement() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"heading":"ready","active":true,"count":3}
@@ -569,7 +807,9 @@ action check_all():
 action restore_all():
     hud.active = true
     hud.count = 8
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("omit", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
@@ -584,7 +824,8 @@ action restore_all():
     assert_eq!(preview.state()["absent"], true);
     preview.invoke("restore_all", &[]).unwrap();
     assert_eq!(preview.state()["hud"]["count"], 8);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -596,21 +837,37 @@ fn main() {{
     game.a_omit_all(); game.a_check_all(); assert!(game.f_absent);
     game.a_restore_all(); assert_eq!(game.f_hud.f_count, Some(8.0));
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("omitted_record_scalar.rs");
     let binary = dir.path().join("omitted_record_scalar");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn omitted_record_numbers_reject_ambiguous_arithmetic() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     record = {"value":1, "other":2}
@@ -619,14 +876,17 @@ action omit():
     record = {"other":2}
 action calculate():
     result = record.value + 1
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
     assert!(format!("{error:#}").contains("nullable"), "{error:#}");
 }
 
 #[test]
 fn structured_record_replacement_evaluates_fields_in_source_order() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     record = {"a":"old", "z":"old"}
@@ -642,8 +902,15 @@ action replace_nested():
     record = {"a":"new", "z":["bad"][5]}
 action replace_deep():
     nested = {"first":{"z":["bad"][4], "a":["bad"][3]}, "last":["bad"][2]}
-"#).unwrap();
-    for action in ["replace", "replace_optional", "replace_nested", "replace_deep"] {
+"#,
+    )
+    .unwrap();
+    for action in [
+        "replace",
+        "replace_optional",
+        "replace_nested",
+        "replace_deep",
+    ] {
         let (mut preview, _) = Interpreter::new(&doc, "game").unwrap();
         preview.invoke("initialize", &[]).unwrap();
         assert!(preview.invoke(action, &[]).is_err());
@@ -652,7 +919,8 @@ action replace_deep():
         assert_eq!(preview.state()["nested"]["first"]["a"], "old");
     }
     let compiled = native_logic::compile_metadata(&doc, "game").unwrap();
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -673,16 +941,31 @@ fn main() {{
     assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index 4"));
     assert_eq!(game.f_nested.f_first.f_a, "old");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("record_field_order.rs");
     let binary = dir.path().join("record_field_order");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -736,7 +1019,8 @@ action field_order():
     preview.invoke("run", &[]).unwrap();
     assert_eq!(preview.state()["count"], 0);
     assert!(preview.invoke("lazy", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -749,33 +1033,56 @@ fn main() {{
     game.a_empty(); game.a_run(); assert_eq!(game.f_count, 0.0);
     game.a_lazy(); assert!(game.f_collection_error.is_some()); assert_eq!(game.f_result, "inner:outer");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("conditional_records.rs");
     let binary = dir.path().join("conditional_records");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn conditional_local_record_array_branch_capacity_is_bounded() {
     let make_doc = |count: usize| {
-        let items = std::iter::repeat(r#"{"action":"go"}"#).take(count).collect::<Vec<_>>().join(",");
-        parse_rune(&format!(r#"
+        let items = std::iter::repeat(r#"{"action":"go"}"#)
+            .take(count)
+            .collect::<Vec<_>>()
+            .join(",");
+        parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     count = 0
 action run():
     local items = true ? [{items}] : []
     count = items.length
-"#)).unwrap()
+"#
+        ))
+        .unwrap()
     };
     assert!(native_logic::compile_metadata(&make_doc(1024), "game").is_ok());
-    let error = native_logic::compile_metadata(&make_doc(1025), "game").err().unwrap();
+    let error = native_logic::compile_metadata(&make_doc(1025), "game")
+        .err()
+        .unwrap();
     assert!(format!("{error:#}").contains("capacity 1024"));
 }
 
@@ -788,13 +1095,26 @@ fn conditional_local_record_arrays_reject_invalid_shapes_and_mutation() {
         (r#"true ? [{"action":"go"}] : [{"action":null}]"#, ""),
         (r#"true ? [{"action":"go"}] : [{"action":{"x":1}}]"#, ""),
         (r#"1 ? [{"action":"go"}] : []"#, ""),
-        (r#"true ? [{"action":"go"}] : []"#, r#"items.push({"action":"other"})"#),
-        (r#"true ? [{"action":"go"}] : []"#, r#"items[0].action = "other""#),
+        (
+            r#"true ? [{"action":"go"}] : []"#,
+            r#"items.push({"action":"other"})"#,
+        ),
+        (
+            r#"true ? [{"action":"go"}] : []"#,
+            r#"items[0].action = "other""#,
+        ),
         (r#"true ? [{"action":"go"}] : []"#, r#"items = []"#),
-        (r#"true ? [{"action":"go"}] : []"#, r#"local alias = items[0]"#),
-        (r#"true ? [{"action":"go"}] : []"#, "for item in items:\n        item.action = \"other\""),
+        (
+            r#"true ? [{"action":"go"}] : []"#,
+            r#"local alias = items[0]"#,
+        ),
+        (
+            r#"true ? [{"action":"go"}] : []"#,
+            "for item in items:\n        item.action = \"other\"",
+        ),
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     result = 0
@@ -802,14 +1122,20 @@ action run():
     local items = {expression}
     {after}
     result = items.length
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{expression}; {after}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{expression}; {after}"
+        );
     }
 }
 
 #[test]
 fn local_string_array_indexing_matches_native_and_preview() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     index = 1
@@ -849,7 +1175,9 @@ action seed():
     unset_index = 0
 action advance():
     unset_index = unset_index + 1
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("literal", &[]).unwrap();
     assert_eq!(preview.state()["result"], "one:zero");
@@ -871,7 +1199,8 @@ action advance():
     assert!(invalid.invoke("empty", &[]).is_err());
     let (mut invalid, _) = Interpreter::new(&doc, "game").unwrap();
     assert!(invalid.invoke("missing", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -887,16 +1216,31 @@ fn main() {{
     let mut game = State::default(); game.a_empty(); assert!(game.f_collection_error.is_some());
     let mut game = State::default(); game.a_missing(); assert!(game.f_collection_error.is_some());
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("local_string_index.rs");
     let binary = dir.path().join("local_string_index");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -906,21 +1250,28 @@ fn local_string_array_index_rejects_non_numeric_and_mutation() {
         r#"items[0] = "changed""#,
         r#"local copy = items"#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     result = ""
 action run():
     local items = ["one"]
     {statement}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
 }
 
 #[test]
 fn conditional_local_string_arrays_select_lazily_and_match_preview() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     enabled = false
@@ -946,7 +1297,9 @@ action scopes():
     local choices = enabled ? ["outer"] : ["fallback"]
     call inner true
     result = result + ":" + choices.join()
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("run", &[]).unwrap();
     assert_eq!(preview.state()["result"], "select");
@@ -964,7 +1317,8 @@ action scopes():
     assert_eq!(preview.state()["result"], "");
     assert_eq!(preview.state()["count"], 0);
     assert!(preview.invoke("lazy", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -975,16 +1329,31 @@ fn main() {{
     game.a_turn_off(); game.a_run(); assert_eq!(game.f_result, ""); assert_eq!(game.f_count, 0.0);
     game.a_lazy(); assert!(game.f_collection_error.is_some()); assert_eq!(game.f_result, "");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("conditional_strings.rs");
     let binary = dir.path().join("conditional_strings");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -997,7 +1366,8 @@ fn conditional_local_string_arrays_reject_invalid_branches_and_mutation() {
         (r#"true ? ["ok"] : []"#, r#"items.push("bad")"#),
         (r#"true ? ["ok"] : []"#, r#"items = []"#),
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     result = ""
@@ -1005,14 +1375,20 @@ action run():
     local items = {expression}
     {after}
     result = items.join()
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{expression}; {after}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{expression}; {after}"
+        );
     }
 }
 
 #[test]
 fn local_string_collections_match_preview_for_push_slice_and_join() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     first = ""
@@ -1047,10 +1423,17 @@ action call_scope():
     items.push("outer")
     call local_scope "inner"
     second = items.join()
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("run", &[]).unwrap();
-    for (field, expected) in [("first", "one / two"), ("second", "two,three"), ("third", "one|two|three"), ("empty", "")] {
+    for (field, expected) in [
+        ("first", "one / two"),
+        ("second", "two,three"),
+        ("third", "one|two|three"),
+        ("empty", ""),
+    ] {
         assert_eq!(preview.state()[field], expected, "{field}");
     }
     assert_eq!(preview.state()["count"], 3);
@@ -1059,7 +1442,8 @@ action call_scope():
     preview.invoke("call_scope", &[]).unwrap();
     assert_eq!(preview.state()["first"], "inner");
     assert_eq!(preview.state()["second"], "outer");
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -1076,16 +1460,31 @@ fn main() {{
     assert_eq!(game.f_first, "inner");
     assert_eq!(game.f_second, "outer");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("local_strings.rs");
     let binary = dir.path().join("local_strings");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1098,21 +1497,28 @@ fn local_string_collections_reject_unsupported_values_and_operations() {
         r#"items.push("valid")\n    result = items.pop()"#,
     ] {
         let statement = statement.replace("\\n", "\n");
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     result = ""
 action run():
     local items = []
     {statement}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
 }
 
 #[test]
 fn computed_sound_names_match_preview_and_native() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Sound/beep
 wave = sine
 freq = 440
@@ -1144,18 +1550,32 @@ action bad_call():
     count = 4
     call play_cue "missing"
     count = 5
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("run", &[]).unwrap();
-    let expected = ["sound.play\0beep", "sound.play\0boop", "sound.play\0beep", "sound.play\0boop", "sound.play\0beep"];
+    let expected = [
+        "sound.play\0beep",
+        "sound.play\0boop",
+        "sound.play\0beep",
+        "sound.play\0boop",
+        "sound.play\0beep",
+    ];
     assert_eq!(preview.take_audio(), expected);
     assert_eq!(preview.state()["count"], 1);
     let error = preview.invoke("bad", &[]).unwrap_err();
-    assert!(format!("{error:#}").contains("unknown sound asset missing"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("unknown sound asset missing"),
+        "{error:#}"
+    );
     let (mut preview, _) = Interpreter::new(&doc, "game").unwrap();
-    assert!(format!("{:#}", preview.invoke("bad_call", &[]).unwrap_err())
-        .contains("unknown sound asset missing"));
-    let source = format!(r#"
+    assert!(
+        format!("{:#}", preview.invoke("bad_call", &[]).unwrap_err())
+            .contains("unknown sound asset missing")
+    );
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -1171,16 +1591,31 @@ fn main() {{
     assert_eq!(game.f_collection_error.as_deref(), Some("unknown sound asset missing"));
     assert_eq!(game.f_count, 4.0);
 }}
-"#, compiled.source, expected);
+"#,
+        compiled.source, expected
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("sound.rs");
     let binary = dir.path().join("sound");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1192,7 +1627,8 @@ fn computed_sound_names_reject_invalid_types_and_arity() {
         r#"sound.play()"#,
         r#"sound.play "missing""#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Sound/beep
 wave = sine
 freq = 440
@@ -1202,14 +1638,20 @@ state:
     value = 0
 action run():
     {statement}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
 }
 
 #[test]
 fn music_options_and_tempo_match_preview() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Music/theme
 tempo = 120
 lead = "C4:4"
@@ -1231,28 +1673,53 @@ action run():
         music.tempo = 200
 action cue(start, amount):
     music.play("theme", start, amount)
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("run", &[]).unwrap();
-    let expected = ["music.play\0theme", "music.play\0theme\04\00", "music.play\0theme\05\00.45", "music.tempo\0150", "music.play\0theme\00\00", "music.play\0theme\06\00.45"];
+    let expected = [
+        "music.play\0theme",
+        "music.play\0theme\04\00",
+        "music.play\0theme\05\00.45",
+        "music.tempo\0150",
+        "music.play\0theme\00\00",
+        "music.play\0theme\06\00.45",
+    ];
     assert_eq!(preview.take_audio(), expected);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
     game.a_run();
     assert_eq!(game.f_audio_events, {:?});
 }}
-"#, compiled.source, expected);
+"#,
+        compiled.source, expected
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("music.rs");
     let binary = dir.path().join("music");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1263,7 +1730,8 @@ fn music_options_reject_wrong_types_and_arity() {
         r#"music.play("theme", 1, 2, 3)"#,
         r#"music.tempo = "fast""#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Music/theme
 tempo = 120
 lead = "C4:4"
@@ -1272,7 +1740,9 @@ state:
     value = 0
 action run():
     {statement}
-"#)).unwrap();
+"#
+        ))
+        .unwrap();
         assert!(native_logic::compile(&doc, "game").is_err(), "{statement}");
     }
 }
@@ -1343,9 +1813,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1401,9 +1879,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     let indexed = parse_rune(
         r#"
@@ -1503,7 +1989,10 @@ action skipped():
     .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     let error = preview.invoke("read", &[]).unwrap_err();
-    assert!(format!("{error:#}").contains("invalid interpreter state result"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("invalid interpreter state result"),
+        "{error:#}"
+    );
     let (mut preview, _) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("initialize", &[]).unwrap();
     preview.invoke("read", &[]).unwrap();
@@ -1544,9 +2033,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1634,7 +2131,10 @@ action skipped():
     for action in ["run", "via_local"] {
         let (mut absent, _) = Interpreter::new(&doc, "game").unwrap();
         let error = absent.invoke(action, &[]).unwrap_err();
-        assert!(format!("{error:#}").contains("cannot assign missing"), "{action}: {error:#}");
+        assert!(
+            format!("{error:#}").contains("cannot assign missing"),
+            "{action}: {error:#}"
+        );
     }
     let (mut skipped, _) = Interpreter::new(&doc, "game").unwrap();
     skipped.invoke("skipped", &[]).unwrap();
@@ -1681,9 +2181,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1756,9 +2264,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1848,9 +2364,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1859,7 +2383,10 @@ fn implicit_self_updated_numbers_reject_null_and_inconsistent_types() {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    seen = 0\n    nullable = null\naction setup():\n    counter = 0\n    nullable = 1\naction step():\n    counter = min(30, counter + 1)\naction invalid():\n    counter = {value}\naction read():\n    seen = counter + 0\n"
         )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{value}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{value}"
+        );
     }
 }
 
@@ -1888,9 +2415,17 @@ fn implicit_counter_is_inferred_when_each_reading_action_also_writes_it() {
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -1899,7 +2434,11 @@ fn implicit_numbers_cannot_bind_directly_to_native_ui() {
         "@Logic/game\nstate:\n    seen = 0\naction setup():\n    counter = 0\naction step():\n    counter = min(30, counter + 1)\n    seen = counter / 30\n@UI/test\nlayout = top\nbindings:\n    value = counter\nstyles:\n    value = [0, 0, 1, 1, 1, 1, 1]\n",
     ).unwrap();
     let logic = native_logic::compile_metadata(&doc, "game").unwrap();
-    let ui = doc.sections.iter().find(|section| section.path == ["UI", "test"]).unwrap();
+    let ui = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["UI", "test"])
+        .unwrap();
     let error = rune_runtime::apps::guppie::native_ui::compile(ui, &logic).unwrap_err();
     assert!(format!("{error:#}").contains("implicit numeric state"));
 }
@@ -1951,7 +2490,14 @@ action short_circuit():
     preview.invoke("nested", &[]).unwrap();
     assert_eq!(preview.state()["color"], "second");
     preview.invoke("short_circuit", &[]).unwrap();
-    for action in ["negative", "fractional", "too_large", "nan", "infinite", "eager"] {
+    for action in [
+        "negative",
+        "fractional",
+        "too_large",
+        "nan",
+        "infinite",
+        "eager",
+    ] {
         let (mut invalid, _) = Interpreter::new(&doc, "game").unwrap();
         assert!(invalid.invoke(action, &[]).is_err(), "{action}");
     }
@@ -1989,9 +2535,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
     let result = Command::new(binary).output().unwrap();
-    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
 }
 
 #[test]
@@ -2025,9 +2579,17 @@ action run():
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
     let result = Command::new(binary).output().unwrap();
-    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
 }
 
 #[test]
@@ -2042,8 +2604,12 @@ fn indexed_string_literals_reject_unsupported_shapes() {
     ] {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    color = \"\"\naction run():\n    color = {expression}\n"
-        )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{expression}");
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{expression}"
+        );
     }
 }
 
@@ -2253,7 +2819,11 @@ fn main() {{
         .current_dir(dir.path())
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -2311,7 +2881,11 @@ fn main() {{
         .current_dir(dir.path())
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -2366,17 +2940,41 @@ fn main() {{
         .current_dir(dir.path())
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn side_level_scenery_filter_rejects_observable_aliases_and_unsupported_bodies() {
     for (before, body, after, expected) in [
-        ("local leaked = built.scenery", "if item.y < 4:\n            scenery.push(item)", "", "exclusive access"),
-        ("", "if item.y < 4:\n            scenery.push(item)", "count = built.scenery.length", "exclusive access"),
-        ("", "if item.y < 4:\n            scenery.push(item)\n            scenery.push(item)", "", "requires one model push"),
+        (
+            "local leaked = built.scenery",
+            "if item.y < 4:\n            scenery.push(item)",
+            "",
+            "exclusive access",
+        ),
+        (
+            "",
+            "if item.y < 4:\n            scenery.push(item)",
+            "count = built.scenery.length",
+            "exclusive access",
+        ),
+        (
+            "",
+            "if item.y < 4:\n            scenery.push(item)\n            scenery.push(item)",
+            "",
+            "requires one model push",
+        ),
         ("", "item.y = 3", "", "require one conditional model push"),
-        ("", "if item.y < 4:\n            scenery.push(item)", "built = side_level(\"fg\")", "exclusive access"),
+        (
+            "",
+            "if item.y < 4:\n            scenery.push(item)",
+            "built = side_level(\"fg\")",
+            "exclusive access",
+        ),
     ] {
         let source = format!(
             r##"
@@ -2402,7 +3000,10 @@ action run():
         );
         let doc = parse_rune(&source).unwrap();
         let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
-        assert!(format!("{error:#}").contains(expected), "{source}\n{error:#}");
+        assert!(
+            format!("{error:#}").contains(expected),
+            "{source}\n{error:#}"
+        );
     }
 
     let nested = r##"
@@ -2427,14 +3028,20 @@ action run():
 "##;
     let doc = parse_rune(nested).unwrap();
     let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
-    assert!(format!("{error:#}").contains("declaration scope"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("declaration scope"),
+        "{error:#}"
+    );
 
     let shadowed = nested
         .replace("    if true:\n        for item in built.scenery:\n            if item.y < 4:\n                scenery.push(item)\n    local later = built.scenery.length",
                  "    for scenery in built.scenery:\n        if scenery.y < 4:\n            scenery.push(scenery)");
     let doc = parse_rune(&shadowed).unwrap();
     let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
-    assert!(format!("{error:#}").contains("target cannot be a loop binding"), "{error:#}");
+    assert!(
+        format!("{error:#}").contains("target cannot be a loop binding"),
+        "{error:#}"
+    );
 }
 
 #[test]
@@ -3029,7 +3636,10 @@ action no_position():
         assert_eq!(absent.state()["player"]["z"], 42);
         assert_eq!(absent.state()["after"], 2);
         let error = absent.invoke("copy_position", &[]).unwrap_err();
-        assert!(format!("{error:#}").contains("cannot assign missing"), "{setup}: {error:#}");
+        assert!(
+            format!("{error:#}").contains("cannot assign missing"),
+            "{setup}: {error:#}"
+        );
     }
     let source = format!(
         r#"
@@ -3388,7 +3998,8 @@ fn main() {{
 
 #[test]
 fn host_numeric_action_parameters_reject_ambiguous_arithmetic() {
-    let doc = parse_rune(r##"
+    let doc = parse_rune(
+        r##"
 @SideMap/host_map
 materials = ["stone"]
 legend = {"B":{"entity":"boss","model":"boss"}}
@@ -3404,9 +4015,16 @@ action load():
     call calculate selected.x
 action calculate(value):
     result = value + 1
-"##).unwrap();
-    let error = native_logic::compile_metadata(&doc, "game").err().expect("arithmetic must be rejected");
-    assert!(format!("{error:#}").contains("host numeric action parameters"), "{error:#}");
+"##,
+    )
+    .unwrap();
+    let error = native_logic::compile_metadata(&doc, "game")
+        .err()
+        .expect("arithmetic must be rejected");
+    assert!(
+        format!("{error:#}").contains("host numeric action parameters"),
+        "{error:#}"
+    );
 }
 
 #[test]
@@ -3507,7 +4125,15 @@ action z_add_light():
     assert_eq!(preview.state()["lights"][0]["x"], 0.5);
     assert_eq!(preview.state()["lights"][0]["tag"], "boss");
     assert_eq!(preview.state()["lights"][0]["active"], true);
-    for action in ["missing_number", "null_number", "null_string", "null_bool", "invalid_call", "missing_call", "copy_missing"] {
+    for action in [
+        "missing_number",
+        "null_number",
+        "null_string",
+        "null_bool",
+        "invalid_call",
+        "missing_call",
+        "copy_missing",
+    ] {
         let (mut invalid, _) = Interpreter::new(&doc, "game").unwrap();
         assert!(invalid.invoke(action, &[]).is_err(), "{action}");
     }
@@ -4765,7 +5391,10 @@ action lazy():
 "#).unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("update", &[]).unwrap();
-    assert_eq!(preview.state()["hud"]["panel"]["choices"], serde_json::json!(["only", "default"]));
+    assert_eq!(
+        preview.state()["hud"]["panel"]["choices"],
+        serde_json::json!(["only", "default"])
+    );
     preview.invoke("alternate", &[]).unwrap();
     preview.invoke("update", &[]).unwrap();
     assert_eq!(preview.state()["hud"]["panel"]["choices"][0], "other");
@@ -4777,8 +5406,12 @@ action lazy():
     let (mut failing_preview, _) = Interpreter::new(&doc, "game").unwrap();
     failing_preview.invoke("update", &[]).unwrap();
     assert!(failing_preview.invoke("lazy", &[]).is_err());
-    assert_eq!(failing_preview.state()["hud"]["panel"]["choices"][0], "only");
-    let source = format!(r#"
+    assert_eq!(
+        failing_preview.state()["hud"]["panel"]["choices"][0],
+        "only"
+    );
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -4796,16 +5429,31 @@ fn main() {{
     assert!(failing.f_collection_error.as_ref().unwrap().contains("invalid index 9"));
     assert_eq!(failing.f_hud.f_panel.as_ref().unwrap().f_choices.0, "only");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("conditional_structured_schema.rs");
     let binary = dir.path().join("conditional_structured_schema");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -4815,22 +5463,32 @@ fn nullable_record_conditional_structures_reject_incompatible_shapes() {
         r#"true ? {"value":1} : {"other":1}"#,
         r#"true ? ["one"] : "one""#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     panel = null
 action update():
     panel = {{"value":{expression}}}
-"#)).unwrap();
+"#
+        ))
+        .unwrap();
         let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
-        assert!(format!("{error:#}").contains("matching fixed shapes"), "{error:#}");
+        assert!(
+            format!("{error:#}").contains("matching fixed shapes"),
+            "{error:#}"
+        );
     }
 }
 
 #[test]
 fn variable_nested_string_array_rejects_over_capacity_local_transfer() {
-    let within_limit = std::iter::repeat(r#""item""#).take(1024).collect::<Vec<_>>().join(",");
-    let valid = parse_rune(&format!(r#"
+    let within_limit = std::iter::repeat(r#""item""#)
+        .take(1024)
+        .collect::<Vec<_>>()
+        .join(",");
+    let valid = parse_rune(&format!(
+        r#"
 @Logic/game
 state:
     panel = null
@@ -4840,30 +5498,55 @@ action initialize():
 action fill():
     local choices = ready ? [] : [{within_limit}]
     panel = {{"items":choices}}
-"#)).unwrap();
+"#
+    ))
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&valid, "game").unwrap();
     preview.invoke("fill", &[]).unwrap();
-    assert_eq!(preview.state()["panel"]["items"].as_array().unwrap().len(), 1024);
-    let source = format!(r#"
+    assert_eq!(
+        preview.state()["panel"]["items"].as_array().unwrap().len(),
+        1024
+    );
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
     game.a_fill(); assert!(game.f_collection_error.is_none());
     assert_eq!(game.f_panel.as_ref().unwrap().f_items.len(), 1024);
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("variable_array_capacity_valid.rs");
     let binary = dir.path().join("variable_array_capacity_valid");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
-    let items = std::iter::repeat(r#""item""#).take(1025).collect::<Vec<_>>().join(",");
-    let doc = parse_rune(&format!(r#"
+    let items = std::iter::repeat(r#""item""#)
+        .take(1025)
+        .collect::<Vec<_>>()
+        .join(",");
+    let doc = parse_rune(&format!(
+        r#"
 @Logic/game
 state:
     panel = null
@@ -4873,14 +5556,17 @@ action initialize():
 action overflow():
     local choices = ready ? [] : [{items}]
     panel = {{"items":choices}}
-"#)).unwrap();
+"#
+    ))
+    .unwrap();
     let error = native_logic::compile_metadata(&doc, "game").err().unwrap();
     assert!(format!("{error:#}").contains("capacity 1024"));
 }
 
 #[test]
 fn top_level_nullable_record_infers_variable_local_arrays() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     panel = null
@@ -4896,7 +5582,9 @@ action measure():
     count = len(panel.choices) + len(panel.actions)
 action enable():
     ready = true
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("update", &[]).unwrap();
     preview.invoke("measure", &[]).unwrap();
@@ -4905,7 +5593,8 @@ action enable():
     preview.invoke("update", &[]).unwrap();
     preview.invoke("measure", &[]).unwrap();
     assert_eq!(preview.state()["count"], 4);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -4913,16 +5602,31 @@ fn main() {{
     game.a_enable(); game.a_update(); game.a_measure(); assert_eq!(game.f_count, 4.0);
     assert_eq!(game.f_panel.as_ref().unwrap().f_actions[1].f_action, "select");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("top_level_variable_arrays.rs");
     let binary = dir.path().join("top_level_variable_arrays");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -4942,7 +5646,8 @@ action enable():
     preview.invoke("enable", &[]).unwrap();
     assert!(preview.invoke("update", &[]).is_err());
     assert_eq!(preview.state()["panel"]["items"][0]["z"], "safe");
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -4950,16 +5655,31 @@ fn main() {{
     assert!(game.f_collection_error.as_ref().unwrap().contains("invalid index 9"));
     assert_eq!(game.f_panel.as_ref().unwrap().f_items[0].f_z, "safe");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("variable_array_field_order.rs");
     let binary = dir.path().join("variable_array_field_order");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -5008,7 +5728,10 @@ action bad_len():
     preview.invoke("update", &[]).unwrap();
     preview.invoke("measure", &[]).unwrap();
     assert_eq!(preview.state()["count"], 4);
-    assert_eq!(preview.state()["hud"]["panel"]["actions"][1]["action"], "open");
+    assert_eq!(
+        preview.state()["hud"]["panel"]["actions"][1]["action"],
+        "open"
+    );
     preview.invoke("literal", &[]).unwrap();
     assert_eq!(preview.state()["hud"]["panel"]["actions"][0]["priority"], 3);
     preview.invoke("empty", &[]).unwrap();
@@ -5017,7 +5740,8 @@ action bad_len():
     assert_eq!(preview.state()["count"], 0);
     preview.invoke("reset", &[]).unwrap();
     assert!(preview.invoke("bad_len", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -5033,29 +5757,63 @@ fn main() {{
     game.a_reset(); game.a_bad_len();
     assert!(game.f_collection_error.as_ref().unwrap().contains("hud.panel is null"));
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("variable_nested_records.rs");
     let binary = dir.path().join("variable_nested_records");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn variable_nested_arrays_reject_unsupported_aliases_and_indexing() {
     for (field, invalid) in [
-        (r#"true ? ["a", "b"] : ["a"]"#, "local alias = hud.panel.values"),
-        (r#"true ? ["a", "b"] : ["a"]"#, "result = hud.panel.values[0]"),
-        (r#"true ? ["a", "b"] : ["a"]"#, r#"hud.panel.values[0] = "changed""#),
-        (r#"true ? [{"action":"a"}, {"action":"b"}] : [{"action":"a"}]"#, "result = hud.panel.values[0].action"),
-        (r#"true ? [{"action":"a"}, {"action":"b"}] : [{"action":"a"}]"#, r#"hud.panel.values[0].action = "changed""#),
-        (r#"true ? [{"action":"a"}, {"action":"b"}] : [{"action":"a"}]"#, r#"hud.panel.values = [{"other":"a"}]"#),
+        (
+            r#"true ? ["a", "b"] : ["a"]"#,
+            "local alias = hud.panel.values",
+        ),
+        (
+            r#"true ? ["a", "b"] : ["a"]"#,
+            "result = hud.panel.values[0]",
+        ),
+        (
+            r#"true ? ["a", "b"] : ["a"]"#,
+            r#"hud.panel.values[0] = "changed""#,
+        ),
+        (
+            r#"true ? [{"action":"a"}, {"action":"b"}] : [{"action":"a"}]"#,
+            "result = hud.panel.values[0].action",
+        ),
+        (
+            r#"true ? [{"action":"a"}, {"action":"b"}] : [{"action":"a"}]"#,
+            r#"hud.panel.values[0].action = "changed""#,
+        ),
+        (
+            r#"true ? [{"action":"a"}, {"action":"b"}] : [{"action":"a"}]"#,
+            r#"hud.panel.values = [{"other":"a"}]"#,
+        ),
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     hud = {{"panel":null}}
@@ -5064,8 +5822,13 @@ action initialize():
     hud.panel = {{"values":{field}}}
 action invalid():
     {invalid}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{invalid}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{invalid}"
+        );
     }
 }
 
@@ -5097,7 +5860,8 @@ action clear():
     assert_eq!(preview.state()["count"], 4);
     preview.invoke("clear", &[]).unwrap();
     assert_eq!(preview.state()["count"], 0);
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -5105,16 +5869,31 @@ fn main() {{
     game.a_enable(); game.a_update(); assert_eq!(game.f_count, 4.0);
     game.a_clear(); assert_eq!(game.f_count, 0.0);
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("local_record_arrays.rs");
     let binary = dir.path().join("local_record_arrays");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -5127,32 +5906,48 @@ fn local_record_literal_arrays_reject_invalid_shapes_and_escapes() {
         r#"result = panel.choices[0]"#,
         r#"local alias = panel.actions"#,
     ] {
-        let doc = parse_rune(&format!(r#"
+        let doc = parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     result = ""
 action update():
     local panel = {{"choices":["one"],"actions":[{{"action":"first"}}]}}
     {action}
-"#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{action}");
+"#
+        ))
+        .unwrap();
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{action}"
+        );
     }
 }
 
 #[test]
 fn local_record_literal_arrays_enforce_capacity_and_nonempty_initialization() {
-    let make_doc = |field: &str| parse_rune(&format!(r#"
+    let make_doc = |field: &str| {
+        parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     count = 0
 action update():
     local panel = {{"choices":{field}}}
     count = panel.choices.length
-"#)).unwrap();
+"#
+        ))
+        .unwrap()
+    };
     assert!(native_logic::compile_metadata(&make_doc("[]"), "game").is_err());
-    let items = std::iter::repeat(r#""x""#).take(1024).collect::<Vec<_>>().join(",");
+    let items = std::iter::repeat(r#""x""#)
+        .take(1024)
+        .collect::<Vec<_>>()
+        .join(",");
     assert!(native_logic::compile_metadata(&make_doc(&format!("[{items}]")), "game").is_ok());
-    assert!(native_logic::compile_metadata(&make_doc(&format!("[{items},\"x\"]")), "game").is_err());
+    assert!(
+        native_logic::compile_metadata(&make_doc(&format!("[{items},\"x\"]")), "game").is_err()
+    );
 }
 
 #[test]
@@ -5193,7 +5988,8 @@ action fail():
     assert_eq!(preview.state()["count"], 4);
     assert!(preview.invoke("fail", &[]).is_err());
     assert_eq!(preview.state()["hud"]["panel"]["title"], "branch");
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -5205,16 +6001,31 @@ fn main() {{
     game.a_fail(); assert!(game.f_collection_error.is_some());
     assert_eq!(game.f_hud.f_panel.as_ref().unwrap().f_title, "branch");
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("merged_nullable_arrays.rs");
     let binary = dir.path().join("merged_nullable_arrays");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -5236,13 +6047,18 @@ action b_two():
 action invalid():
     hud = {{"panel":{expression}}}
 "#)).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{expression}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{expression}"
+        );
     }
 }
 
 #[test]
 fn nullable_record_array_inference_handles_empty_first_literal_and_capacity() {
-    let make_doc = |items: &str| parse_rune(&format!(r#"
+    let make_doc = |items: &str| {
+        parse_rune(&format!(
+            r#"
 @Logic/game
 state:
     panel = null
@@ -5253,7 +6069,10 @@ action b_populated():
     panel = {{"choices":[{items}]}}
 action measure():
     count = len(panel.choices)
-"#)).unwrap();
+"#
+        ))
+        .unwrap()
+    };
     let one = make_doc(r#""start""#);
     let (mut preview, _) = Interpreter::new(&one, "game").unwrap();
     preview.invoke("a_empty", &[]).unwrap();
@@ -5262,7 +6081,10 @@ action measure():
     preview.invoke("b_populated", &[]).unwrap();
     preview.invoke("measure", &[]).unwrap();
     assert_eq!(preview.state()["count"], 1);
-    let items = std::iter::repeat(r#""x""#).take(1024).collect::<Vec<_>>().join(",");
+    let items = std::iter::repeat(r#""x""#)
+        .take(1024)
+        .collect::<Vec<_>>()
+        .join(",");
     assert!(native_logic::compile_metadata(&make_doc(&items), "game").is_ok());
     assert!(native_logic::compile_metadata(&make_doc(&format!("{items},\"x\"")), "game").is_err());
 }
@@ -5307,7 +6129,8 @@ action clear():
     assert_eq!(preview.state()["hud"]["panel"]["title"], "direct");
     preview.invoke("clear", &[]).unwrap();
     assert!(preview.state()["hud"]["panel"].is_null());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -5318,16 +6141,31 @@ fn main() {{
     game.a_clear(); assert!(game.f_hud.f_panel.is_none());
     assert!(game.f_collection_error.is_none());
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("local_record_transfer.rs");
     let binary = dir.path().join("local_record_transfer");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -5360,7 +6198,8 @@ action read(item):
 
 #[test]
 fn nullable_record_local_transfer_preserves_failed_replacement() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"panel":null,"message":"original"}
@@ -5369,12 +6208,15 @@ action template():
 action fail():
     local panel = {"title":"new","choices":["one"]}
     hud = {"panel":panel,"message":["bad"][9]}
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     assert!(preview.invoke("fail", &[]).is_err());
     assert_eq!(preview.state()["hud"]["message"], "original");
     assert!(preview.state()["hud"]["panel"].is_null());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -5383,21 +6225,37 @@ fn main() {{
     assert_eq!(game.f_hud.f_message, "original");
     assert!(game.f_hud.f_panel.is_none());
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("local_transfer_failure.rs");
     let binary = dir.path().join("local_transfer_failure");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn conditional_nested_string_arrays_preserve_lengths() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"panel":null}
@@ -5432,7 +6290,9 @@ action from_local():
     hud.panel = {"choices":choices}
     hud.panel.choices = []
     count = choices.length
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("check_absent", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
@@ -5444,11 +6304,17 @@ action from_local():
     preview.invoke("measure", &[]).unwrap();
     assert_eq!(preview.state()["count"], 4);
     preview.invoke("replace", &[]).unwrap();
-    assert_eq!(preview.state()["hud"]["panel"]["choices"], serde_json::json!(["a","b","c"]));
+    assert_eq!(
+        preview.state()["hud"]["panel"]["choices"],
+        serde_json::json!(["a", "b", "c"])
+    );
     preview.invoke("lazy", &[]).unwrap();
     preview.invoke("from_local", &[]).unwrap();
     assert_eq!(preview.state()["count"], 2);
-    assert_eq!(preview.state()["hud"]["panel"]["choices"], serde_json::json!([]));
+    assert_eq!(
+        preview.state()["hud"]["panel"]["choices"],
+        serde_json::json!([])
+    );
     preview.invoke("make_empty", &[]).unwrap();
     preview.invoke("update", &[]).unwrap();
     preview.invoke("measure", &[]).unwrap();
@@ -5457,7 +6323,8 @@ action from_local():
     preview.invoke("check_absent", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
     assert!(preview.invoke("bad_len", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -5472,21 +6339,37 @@ fn main() {{
     game.a_clear(); game.a_check_absent(); assert!(game.f_absent);
     game.a_bad_len(); assert!(game.f_collection_error.as_ref().unwrap().contains("hud.panel is null"));
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("variable_nested_strings.rs");
     let binary = dir.path().join("variable_nested_strings");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
 fn nullable_record_fixed_array_lengths_match_preview() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Logic/game
 state:
     hud = {"panel":null}
@@ -5507,7 +6390,9 @@ action check_absent():
     absent = hud.panel.choices.length == null
 action bad_len():
     result = len(hud.panel.choices)
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let (mut preview, compiled) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("check_absent", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
@@ -5520,7 +6405,8 @@ action bad_len():
     preview.invoke("check_absent", &[]).unwrap();
     assert_eq!(preview.state()["absent"], true);
     assert!(preview.invoke("bad_len", &[]).is_err());
-    let source = format!(r#"
+    let source = format!(
+        r#"
 {}
 fn main() {{
     let mut game = State::default();
@@ -5532,16 +6418,31 @@ fn main() {{
     assert!(game.f_collection_error.as_ref().unwrap().contains("hud.panel is null"));
     assert_eq!(game.f_result, 3.0);
 }}
-"#, compiled.source);
+"#,
+        compiled.source
+    );
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("nullable_array_length.rs");
     let binary = dir.path().join("nullable_array_length");
     fs::write(&file, source).unwrap();
-    let output = Command::new("rustc").args(["--edition=2021", "-Awarnings"])
-        .arg(&file).arg("-o").arg(&binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("rustc")
+        .args(["--edition=2021", "-Awarnings"])
+        .arg(&file)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -6042,9 +6943,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -6115,9 +7024,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -6169,9 +7086,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let output = Command::new(binary).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -6187,7 +7112,10 @@ fn computed_key_map_rejects_mixed_values_and_wrong_key_types() {
         let doc = parse_rune(&format!(
             "@Logic/game\nstate:\n    flags = {object}\n    key = \"volt\"\naction infer_map():\n    flags[key] = true\naction run():\n    {statement}\n"
         )).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
 }
 
@@ -6203,10 +7131,14 @@ action run():
     text = "record[not a lookup]"
     record.value = 2
 "#,
-    ).unwrap();
+    )
+    .unwrap();
     let (_, compiled) = Interpreter::new(&doc, "game").unwrap();
     assert!(!compiled.map_types.contains_key("record"));
-    assert_eq!(compiled.state.get("record.value"), Some(&native_logic::Type::Number));
+    assert_eq!(
+        compiled.state.get("record.value"),
+        Some(&native_logic::Type::Number)
+    );
 }
 
 #[test]

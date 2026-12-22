@@ -1,21 +1,21 @@
-#[cfg(feature = "pixel-desktop")]
-pub mod native_controls;
-pub mod game_controls;
-#[allow(dead_code)]
-pub mod guppie;
 pub mod ascii_animator;
-pub mod pixel;
-pub mod pixel3d;
-pub mod sprite2d;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod dynamic_ai_web;
+pub mod game_controls;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod graphql;
+#[allow(dead_code)]
+pub mod guppie;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod mcp;
+#[cfg(feature = "pixel-desktop")]
+pub mod native_controls;
+pub mod pixel;
+pub mod pixel3d;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod rest;
 pub mod rune_web;
+pub mod sprite2d;
 
 #[cfg(not(target_arch = "wasm32"))]
 use self::graphql::build_graphql_router;
@@ -52,16 +52,28 @@ pub async fn build_app_router(state: AppState) -> Router {
         "DYNAMIC-AI-WEB" => dynamic_ai_web::build_dynamic_ai_web_router(state).await,
         "RUNE-DB" | "VECT-EVENT" => match crate::storage::server::router(state.clone()) {
             Ok(router) => {
-                if state.doc.get_section("Frontend").and_then(|s| s.kv.get("type")).and_then(|v| v.as_str()) == Some("rune-web") {
+                if state
+                    .doc
+                    .get_section("Frontend")
+                    .and_then(|s| s.kv.get("type"))
+                    .and_then(|v| v.as_str())
+                    == Some("rune-web")
+                {
                     router.merge(rune_web::build_rune_web_router(state).await)
                 } else {
                     router
                 }
-            },
-            Err(error) => { let error = error.to_string(); Router::new().fallback(move || { let message = error.clone(); async move { (axum::http::StatusCode::INTERNAL_SERVER_ERROR, message) } }) },
+            }
+            Err(error) => {
+                let error = error.to_string();
+                Router::new().fallback(move || {
+                    let message = error.clone();
+                    async move { (axum::http::StatusCode::INTERNAL_SERVER_ERROR, message) }
+                })
+            }
         },
         other => {
-            use axum::{routing::any};
+            use axum::routing::any;
             let other_owned = other.to_string();
             Router::new().route(
                 "/{*path}",
@@ -92,9 +104,9 @@ pub async fn build_static_router(state: AppState) -> Router {
         .and_then(|v| v.as_str())
         .map(|s| PathBuf::from(s))
         .unwrap_or_else(|| state.path.clone());
-    Router::new().fallback_service(
-        get_service(ServeDir::new(root).append_index_html_on_directories(true))
-    )
+    Router::new().fallback_service(get_service(
+        ServeDir::new(root).append_index_html_on_directories(true),
+    ))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -102,7 +114,7 @@ pub async fn build_vectrune_router(
     doc: Arc<RuneDocument>,
     schemas: Arc<std::collections::HashMap<String, crate::rune_ast::Section>>,
     data_sources: Arc<std::collections::HashMap<String, crate::rune_ast::Section>>,
-    path: PathBuf
+    path: PathBuf,
 ) -> Router {
     let state = AppState {
         doc,
@@ -116,5 +128,17 @@ pub async fn build_vectrune_router(
 /// Returns true if the app type is supported for server launch
 #[cfg(not(target_arch = "wasm32"))]
 pub fn app_type_supported(app_type: &str) -> bool {
-    matches!(app_type.to_uppercase().as_str(), "REST" | "GRAPHQL" | "MCP" | "STATIC" | "DYNAMIC-AI-WEB" | "PIXEL" | "PIXEL-3D" | "SPRITE2D" | "RUNE-DB" | "VECT-EVENT")
+    matches!(
+        app_type.to_uppercase().as_str(),
+        "REST"
+            | "GRAPHQL"
+            | "MCP"
+            | "STATIC"
+            | "DYNAMIC-AI-WEB"
+            | "PIXEL"
+            | "PIXEL-3D"
+            | "SPRITE2D"
+            | "RUNE-DB"
+            | "VECT-EVENT"
+    )
 }

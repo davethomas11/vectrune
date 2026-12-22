@@ -1,5 +1,5 @@
-use rune_runtime::rune_parser::parse_rune;
 use rune_runtime::rune_ast::Value;
+use rune_runtime::rune_parser::parse_rune;
 
 fn print_value(v: &Value, indent: usize) {
     match v {
@@ -46,7 +46,10 @@ run:
     }
 
     let doc = parse_rune(rune_code).expect("Should parse successfully");
-    let section = doc.sections.get(0).expect("Should have at least one section");
+    let section = doc
+        .sections
+        .get(0)
+        .expect("Should have at least one section");
 
     // Debug: print all series in the section
     println!("\n=== SECTION SERIES ===");
@@ -69,8 +72,8 @@ run:
     let run_strs: Vec<String> = run_series.iter().map(|v| v.to_string()).collect();
     let run_str = run_strs.join("\n");
     println!("\n=== Full output ===\n{}", run_str);
-    assert!(run_str.contains("if w > 4"), "Should contain the 4-level nested if statement");
+    assert!(
+        run_str.contains("if w > 4"),
+        "Should contain the 4-level nested if statement"
+    );
 }
-
-
-

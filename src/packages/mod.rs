@@ -1,6 +1,6 @@
 //! Git and local dependencies. Package installation never executes package code.
-mod git;
 pub(crate) mod command;
+mod git;
 mod local;
 mod manifest;
 pub(crate) mod registry;
@@ -8,9 +8,9 @@ pub(crate) mod scaffold;
 
 use anyhow::{bail, Context, Result};
 pub(crate) use local::{LocalInstall, LocalSource};
+pub(crate) use manifest::CommandArgument;
 pub use manifest::{Dependency, NativePackage};
 use manifest::{Lock, LockedPackage, Manifest};
-pub(crate) use manifest::CommandArgument;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -35,15 +35,22 @@ pub(crate) fn global_project(home: &Path, create: bool) -> Result<PathBuf> {
     let root = base.join("global");
     for directory in [&base, &root] {
         #[cfg(unix)]
-        crate::native::approval::private_dir(directory, create)
-            .with_context(|| format!("Cannot use global package directory {}", directory.display()))?;
+        crate::native::approval::private_dir(directory, create).with_context(|| {
+            format!(
+                "Cannot use global package directory {}",
+                directory.display()
+            )
+        })?;
         #[cfg(not(unix))]
         {
             if create {
                 fs::create_dir_all(directory)?;
             }
             if !fs::symlink_metadata(directory)?.is_dir() {
-                bail!("Global package path is not a directory: {}", directory.display());
+                bail!(
+                    "Global package path is not a directory: {}",
+                    directory.display()
+                );
             }
         }
     }
@@ -92,7 +99,11 @@ fn read_manifest_file(path: &Path) -> Result<Manifest> {
     for path in manifest.exports.values() {
         validate_metadata_file(root, path, true)?;
     }
-    if let Some(tool) = manifest.native.as_ref().and_then(|native| native.tool.as_ref()) {
+    if let Some(tool) = manifest
+        .native
+        .as_ref()
+        .and_then(|native| native.tool.as_ref())
+    {
         validate_metadata_file(root, &tool.entrypoint, true)?;
     }
     Ok(manifest)
@@ -1093,7 +1104,8 @@ fn lock_mutations(root: &Path) -> Result<fs::File> {
         .truncate(false)
         .write(true)
         .open(directory.join("dependencies.lock"))?;
-    lock.lock().context("Cannot lock project dependency files")?;
+    lock.lock()
+        .context("Cannot lock project dependency files")?;
     Ok(lock)
 }
 
@@ -1148,9 +1160,19 @@ pub fn dependency_name(source: &Dependency) -> Result<String> {
             return Ok(package.name);
         }
     }
-    let repository = source.git.split_once("://").unwrap().1.trim_end_matches('/');
-    let (_, name) = repository.rsplit_once('/').context("Pass --name to set the dependency alias")?;
-    let name = name.strip_suffix(".git").unwrap_or(name).to_ascii_lowercase();
+    let repository = source
+        .git
+        .split_once("://")
+        .unwrap()
+        .1
+        .trim_end_matches('/');
+    let (_, name) = repository
+        .rsplit_once('/')
+        .context("Pass --name to set the dependency alias")?;
+    let name = name
+        .strip_suffix(".git")
+        .unwrap_or(name)
+        .to_ascii_lowercase();
     manifest::validate_name(&name).context("Pass --name to set the dependency alias")?;
     Ok(name)
 }

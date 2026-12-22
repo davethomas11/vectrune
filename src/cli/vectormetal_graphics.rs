@@ -41,7 +41,10 @@ pub(crate) fn web_module(config: &Config) -> Result<String> {
 
 pub(crate) fn shared_web_module(config: &Config, runtime_url: &str) -> Result<String> {
     let json = serde_json::to_string(config)?.replace('<', "\\u003c");
-    let filename = runtime_url.rsplit('/').next().context("missing VectorMetal runtime filename")?;
+    let filename = runtime_url
+        .rsplit('/')
+        .next()
+        .context("missing VectorMetal runtime filename")?;
     let url = serde_json::to_string(&format!("./{filename}"))?.replace('<', "\\u003c");
     Ok(format!("import {{ mountProgram }} from {url};\nconst config = {json};\nexport function mount(canvas, options) {{ return mountProgram(canvas, config, options); }}\n"))
 }
@@ -491,12 +494,13 @@ pub(super) fn build(
     build_with_program(config, args, progress, None)
 }
 
-pub(crate) fn build_guppie(config: &Config, args: &ArgMatches, program: &str) -> Result<()> {
-    let source = args
-        .get_one::<PathBuf>("source")
-        .context("source required")?;
-    let progress = super::BuildProgress::new(source)?;
-    build_with_program(config, args, &progress, Some(program))
+pub(in crate::cli) fn build_guppie(
+    config: &Config,
+    args: &ArgMatches,
+    program: &str,
+    progress: &super::BuildProgress,
+) -> Result<()> {
+    build_with_program(config, args, progress, Some(program))
 }
 
 fn build_with_program(
@@ -515,11 +519,6 @@ fn build_with_program(
         _ => unreachable!("clap validates target"),
     };
     let output = std::path::absolute(args.get_one::<PathBuf>("output").unwrap())?;
-    ensure!(
-        !output.exists(),
-        "output already exists: {}",
-        output.display()
-    );
     let parent = output
         .parent()
         .context("output requires a parent directory")?;
@@ -545,6 +544,7 @@ fn build_with_program(
                 include_str!("../../runtime/guppie/native.rs"),
             ),
             ("host.rs", include_str!("../../runtime/guppie/host.rs")),
+            ("persistence.rs", include_str!("../../runtime/guppie/persistence.rs")),
             ("audio.rs", include_str!("../../runtime/guppie/audio.rs")),
             ("tone.rs", include_str!("../../src/apps/pixel/tone.rs")),
             (
@@ -628,7 +628,7 @@ fn build_with_program(
     progress.step(format!("Publishing {}", output.display()));
     let staging = workspace.path().join("program");
     fs::copy(&built, &staging)?;
-    fs::hard_link(staging, &output).with_context(|| format!("publishing {}", output.display()))?;
+    super::publish_binary(&staging, &output, args.get_flag("force"))?;
     progress.finish();
     println!("Built {}", output.display());
     Ok(())

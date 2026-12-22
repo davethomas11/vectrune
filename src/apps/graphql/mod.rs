@@ -7,7 +7,11 @@ use async_graphql::dynamic::{
 };
 use async_graphql::http::{playground_source, GraphQLPlaygroundConfig};
 use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
-use axum::{response::IntoResponse, routing::{get, post}, Extension, Router};
+use axum::{
+    response::IntoResponse,
+    routing::{get, post},
+    Extension, Router,
+};
 use std::collections::HashMap;
 use tower_http::cors::{Any, CorsLayer};
 
@@ -36,7 +40,11 @@ fn check_resolver_auth(
         if !missing.is_empty() {
             return Err(async_graphql::Error::new(format!(
                 "Forbidden: missing required scope(s): {}",
-                missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
+                missing
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )));
         }
     }
@@ -167,8 +175,14 @@ pub async fn build_graphql_router(state: AppState) -> Router {
                         LogLevel::Debug,
                         &format!("Executing GraphQL Query steps: {:?}", steps),
                     );
-                    let (_code, resp) =
-                        execute_steps_with_auth(state_clone, steps, None, Some(path_params), auth_json).await;
+                    let (_code, resp) = execute_steps_with_auth(
+                        state_clone,
+                        steps,
+                        None,
+                        Some(path_params),
+                        auth_json,
+                    )
+                    .await;
                     log(LogLevel::Debug, &format!("GraphQL Query Resp: {}", resp));
                     let json_res: serde_json::Value =
                         serde_json::from_str(&resp).unwrap_or(serde_json::Value::String(resp));
@@ -250,8 +264,14 @@ pub async fn build_graphql_router(state: AppState) -> Router {
                         LogLevel::Debug,
                         &format!("Executing GraphQL Mutation steps: {:?}", steps),
                     );
-                    let (_code, resp) =
-                        execute_steps_with_auth(state_clone, steps, None, Some(path_params), auth_json).await;
+                    let (_code, resp) = execute_steps_with_auth(
+                        state_clone,
+                        steps,
+                        None,
+                        Some(path_params),
+                        auth_json,
+                    )
+                    .await;
                     log(LogLevel::Debug, &format!("GraphQL Mutation Resp: {}", resp));
                     let json_res: serde_json::Value =
                         serde_json::from_str(&resp).unwrap_or(serde_json::Value::String(resp));
@@ -318,7 +338,8 @@ pub async fn build_graphql_router(state: AppState) -> Router {
             .unwrap()
     };
 
-    let graphql_handler = move |auth_ext: Option<Extension<auth::AuthContext>>, req: GraphQLRequest| {
+    let graphql_handler = move |auth_ext: Option<Extension<auth::AuthContext>>,
+                                req: GraphQLRequest| {
         let schema = schema.clone();
         async move {
             let mut inner = req.into_inner();
@@ -361,9 +382,8 @@ pub async fn build_graphql_router(state: AppState) -> Router {
         None
     };
 
-    let app_limiter =
-        auth::parse_rate_limit(app_section.and_then(|s| s.kv.get("rate_limit")))
-            .map(auth::RateLimiter::new);
+    let app_limiter = auth::parse_rate_limit(app_section.and_then(|s| s.kv.get("rate_limit")))
+        .map(auth::RateLimiter::new);
 
     let post_graphql = apply_route_layers(
         Router::new().route("/graphql", post(graphql_handler)),

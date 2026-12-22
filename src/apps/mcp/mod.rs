@@ -264,11 +264,7 @@ fn compile_tool(section: &Section, schemas: &HashMap<String, Section>) -> Result
         .filter(|s| !s.is_empty())
         .ok_or_else(|| anyhow!("@MCP/Tool requires a name (e.g. @MCP/Tool/my_tool)"))?;
 
-    let steps = section
-        .series
-        .get("run")
-        .cloned()
-        .unwrap_or_default();
+    let steps = section.series.get("run").cloned().unwrap_or_default();
     if steps.is_empty() {
         return Err(anyhow!("@MCP/Tool/{} requires a run: block", name));
     }
@@ -371,7 +367,10 @@ fn build_tool_input_schema(
                 Some(t) => (t.trim(), true),
                 None => (type_str, false),
             };
-            properties.insert(field_name.clone(), json_schema_for_type(clean_type, schemas));
+            properties.insert(
+                field_name.clone(),
+                json_schema_for_type(clean_type, schemas),
+            );
             if !is_opt {
                 required.push(field_name.clone());
             }
@@ -389,7 +388,10 @@ fn build_tool_input_schema(
                 continue;
             }
             let param = parse_param_line(trimmed).with_context(|| {
-                format!("Invalid parameter in @MCP/Tool/{}: '{}'", tool_name, trimmed)
+                format!(
+                    "Invalid parameter in @MCP/Tool/{}: '{}'",
+                    tool_name, trimmed
+                )
             })?;
             let mut prop = json_schema_for_type(&param.param_type, schemas);
             if let (Some(desc), Some(obj)) = (&param.description, prop.as_object_mut()) {
@@ -746,15 +748,14 @@ pub async fn build_mcp_router(state: AppState) -> Router {
     };
 
     let post_runtime = runtime.clone();
-    let post_handler = move |auth_ext: Option<Extension<auth::AuthContext>>,
-                             headers: HeaderMap,
-                             body: String| {
-        let runtime = post_runtime.clone();
-        async move {
-            let auth_ctx = auth_ext.map(|Extension(c)| c);
-            handle_http_post(&runtime, headers, body, auth_ctx).await
-        }
-    };
+    let post_handler =
+        move |auth_ext: Option<Extension<auth::AuthContext>>, headers: HeaderMap, body: String| {
+            let runtime = post_runtime.clone();
+            async move {
+                let auth_ctx = auth_ext.map(|Extension(c)| c);
+                handle_http_post(&runtime, headers, body, auth_ctx).await
+            }
+        };
 
     let info_config = config.clone();
     let get_handler = move || {
@@ -773,7 +774,10 @@ pub async fn build_mcp_router(state: AppState) -> Router {
             });
             (
                 StatusCode::OK,
-                [(header::CONTENT_TYPE, HeaderValue::from_static("application/json"))],
+                [(
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/json"),
+                )],
                 serde_json::to_string_pretty(&body).unwrap_or_default(),
             )
         }
@@ -809,9 +813,8 @@ pub async fn build_mcp_router(state: AppState) -> Router {
         None
     };
 
-    let app_limiter =
-        auth::parse_rate_limit(app_section.and_then(|s| s.kv.get("rate_limit")))
-            .map(auth::RateLimiter::new);
+    let app_limiter = auth::parse_rate_limit(app_section.and_then(|s| s.kv.get("rate_limit")))
+        .map(auth::RateLimiter::new);
 
     let mcp_route = apply_route_layers(
         Router::new().route(
@@ -876,7 +879,10 @@ async fn handle_http_post(
         Some(payload) => {
             let mut resp = (
                 StatusCode::OK,
-                [(header::CONTENT_TYPE, HeaderValue::from_static("application/json"))],
+                [(
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/json"),
+                )],
                 serde_json::to_string(&payload).unwrap_or_default(),
             )
                 .into_response();
@@ -1148,7 +1154,11 @@ fn check_mcp_auth(
                 -32003,
                 format!(
                     "Forbidden: missing required scope(s): {}",
-                    missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
+                    missing
+                        .iter()
+                        .map(|s| s.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ),
             ));
         }
@@ -1460,7 +1470,10 @@ fn format_prompt_result(prompt: &McpPrompt, body: &str) -> JsonValue {
                 .iter()
                 .map(|item| {
                     if let Some(obj) = item.as_object() {
-                        let role = obj.get("role").and_then(JsonValue::as_str).unwrap_or("user");
+                        let role = obj
+                            .get("role")
+                            .and_then(JsonValue::as_str)
+                            .unwrap_or("user");
                         let content = match obj.get("content") {
                             Some(JsonValue::String(s)) => json!({ "type": "text", "text": s }),
                             Some(other) => other.clone(),

@@ -1,7 +1,9 @@
 use rune_runtime::{
     apps::pixel3d::{
         self,
-        raster::{Camera3D, MapData, Rasterizer3D, RenderState, Sprite, Texture, Thing3D, ViewmodelWeapon},
+        raster::{
+            Camera3D, MapData, Rasterizer3D, RenderState, Sprite, Texture, Thing3D, ViewmodelWeapon,
+        },
     },
     rune_parser::{load_rune_document_from_path, parse_rune},
 };
@@ -47,7 +49,12 @@ fn native_hud_supports_large_text_and_empty_strips() {
         "objective":"YOUR TURN", "detail":"", "prompt":"SHIFT GUARD / Q DODGE NOW!",
         "notice":"", "panel":null
     });
-    for scale in [serde_json::json!(0), serde_json::json!(3), serde_json::json!(1.5), serde_json::Value::Null] {
+    for scale in [
+        serde_json::json!(0),
+        serde_json::json!(3),
+        serde_json::json!(1.5),
+        serde_json::Value::Null,
+    ] {
         let mut invalid = hud.clone();
         invalid["textScale"] = scale;
         assert!(serde_json::from_value::<GameHud>(invalid).is_err());
@@ -55,7 +62,8 @@ fn native_hud_supports_large_text_and_empty_strips() {
     let mut ui: GameHud = serde_json::from_value(hud).unwrap();
     let map = serde_json::from_value(serde_json::json!({
         "width":1,"height":1,"grid":[0],"floor":0,"ceiling":0
-    })).unwrap();
+    }))
+    .unwrap();
     let mut raster = Rasterizer3D::new(320, 200, 66.0, vec![], HashMap::new(), map);
     render_hud(&mut raster, &ui, "playing", false);
     let large = raster.buffer.clone();
@@ -112,13 +120,23 @@ fn texture_patterns_and_runs_expand_losslessly_and_reject_invalid_rows() {
     let repeated = format!("{small}pixels:\n    {{\"runs\":\"k*128 w*128\",\"repeat\":256}}\n");
     let row = format!("{}{}", "k".repeat(128), "w".repeat(128));
     let expanded = format!("{small}pixels:\n{}", format!("    \"{row}\"\n").repeat(256));
-    assert!(repeated.len() * 100 < expanded.len(), "Repetitive source should compress below 1% of literal source");
+    assert!(
+        repeated.len() * 100 < expanded.len(),
+        "Repetitive source should compress below 1% of literal source"
+    );
     assert_eq!(compile(&repeated).unwrap(), compile(&expanded).unwrap());
     for row in [
         "{\"runs\":\"k*8\",\"repeat\":8}",
         "{\"runs\":\"k k k k k k k k\",\"repeat\":8}",
     ] {
-        assert_eq!(compile(&format!("{prefix}pixels:\n    {row}\n")).unwrap()["textures"]["wall"]["pixels"].as_array().unwrap().len(), 64);
+        assert_eq!(
+            compile(&format!("{prefix}pixels:\n    {row}\n")).unwrap()["textures"]["wall"]
+                ["pixels"]
+                .as_array()
+                .unwrap()
+                .len(),
+            64
+        );
     }
     for invalid in [
         compressed.replace("\"stripe\",\"repeat\":3", "\"missing\",\"repeat\":3"),
@@ -133,19 +151,28 @@ fn texture_patterns_and_runs_expand_losslessly_and_reject_invalid_rows() {
         compressed.replace("\"repeat\":3", "\"repeat\":9"),
         compressed.replace("\"repeat\":3", "\"repeat\":\"3\""),
         compressed.replace("\"row\":\"kkwwwwkk\"", "\"row\":\"short\""),
-        compressed.replace("\"row\":\"kkwwwwkk\"", "\"row\":\"kkkkkkkk\",\"runs\":\"k*8\""),
+        compressed.replace(
+            "\"row\":\"kkwwwwkk\"",
+            "\"row\":\"kkkkkkkk\",\"runs\":\"k*8\"",
+        ),
         compressed.replace("\"row\":\"kkwwwwkk\"", "\"typo\":\"kkwwwwkk\""),
         compressed.replace("\"row\":\"kkwwwwkk\"", "\"row\":8"),
         compressed.replace("\"repeat\":3", "\"repeat\":2"),
         compressed.replace("\"repeat\":3", "\"repeat\":4"),
     ] {
-        assert!(compile(&invalid).is_err(), "Accepted invalid compressed texture: {invalid}");
+        assert!(
+            compile(&invalid).is_err(),
+            "Accepted invalid compressed texture: {invalid}"
+        );
     }
 }
 
 #[tokio::test]
 async fn compiles_vect_breach_game_and_html() {
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/vect_breach/vect_breach.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/vect_breach/vect_breach.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
 
     assert_eq!(game.title, "Vect Breach");
@@ -164,31 +191,70 @@ async fn compiles_vect_breach_game_and_html() {
 
 #[tokio::test]
 async fn compiles_rune_crypt_with_textured_interiors_and_generated_sky() {
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/rune_crypt/rune_crypt.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/rune_crypt/rune_crypt.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     assert_eq!(game.title, "Rune Crypt");
     assert_eq!(game.config["maps"]["courtyard"]["sky"]["seed"], 731);
     assert_eq!(game.config["maps"]["crypt_a"]["floor"]["width"], 32);
     assert_eq!(game.config["maps"]["crypt_a"]["ceiling"]["width"], 32);
     let textures = game.config["textures"].as_object().unwrap();
-    for name in ["stone/wall", "stone/pillar", "stone/moss_wall", "stone/cracked", "stone/ossuary", "rune/wall", "rune/seal"] {
+    for name in [
+        "stone/wall",
+        "stone/pillar",
+        "stone/moss_wall",
+        "stone/cracked",
+        "stone/ossuary",
+        "rune/wall",
+        "rune/seal",
+    ] {
         let size = if name == "stone/pillar" { 64 } else { 32 };
         assert_eq!(textures[name]["width"], size);
         assert_eq!(textures[name]["height"], size);
-        assert_eq!(textures[name]["pixels"].as_array().unwrap().len(), size * size);
+        assert_eq!(
+            textures[name]["pixels"].as_array().unwrap().len(),
+            size * size
+        );
     }
-    for name in ["stone/floor", "stone/moss", "stone/ceiling", "rune/floor", "rune/ceiling"] {
+    for name in [
+        "stone/floor",
+        "stone/moss",
+        "stone/ceiling",
+        "rune/floor",
+        "rune/ceiling",
+    ] {
         assert_eq!(textures[name]["width"], 32);
         assert_eq!(textures[name]["height"], 32);
         assert_eq!(textures[name]["pixels"].as_array().unwrap().len(), 1024);
-        assert!(textures[name]["pixels"].as_array().unwrap().iter().map(|value| value.as_u64().unwrap()).collect::<std::collections::HashSet<_>>().len() >= 4);
+        assert!(
+            textures[name]["pixels"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|value| value.as_u64().unwrap())
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                >= 4
+        );
     }
     for name in ["weapon/sword", "weapon/swing", "weapon/cast"] {
         assert_eq!(game.config["sprites"][name]["width"], 24);
         assert_eq!(game.config["sprites"][name]["height"], 24);
     }
-    let walls: std::collections::HashSet<String> = ["stone/wall", "stone/pillar", "stone/moss_wall", "stone/cracked", "stone/ossuary", "rune/wall", "rune/seal"]
-        .into_iter().map(|name| textures[name]["pixels"].to_string()).collect();
+    let walls: std::collections::HashSet<String> = [
+        "stone/wall",
+        "stone/pillar",
+        "stone/moss_wall",
+        "stone/cracked",
+        "stone/ossuary",
+        "rune/wall",
+        "rune/seal",
+    ]
+    .into_iter()
+    .map(|name| textures[name]["pixels"].to_string())
+    .collect();
     assert_eq!(walls.len(), 7, "Wall varieties must have distinct pixels");
     assert_eq!(game.config["persistence"]["state"], "legacy");
     assert_eq!(game.config["presentation"]["title"], "RUNE CRYPT");
@@ -196,16 +262,42 @@ async fn compiles_rune_crypt_with_textured_interiors_and_generated_sky() {
     assert_eq!(game.config["pauseUi"], "pause_ui");
     assert_eq!(game.config["restartAction"], "return_to_title");
     assert_eq!(game.config["clickToStart"], false);
-    for (map, height) in [("courtyard", 1.0), ("crypt_a", 1.5), ("crypt_b", 1.5),
-        ("ossuary", 2.0), ("approach", 2.5), ("vault", 3.0)] {
+    for (map, height) in [
+        ("courtyard", 1.0),
+        ("crypt_a", 1.5),
+        ("crypt_b", 1.5),
+        ("ossuary", 2.0),
+        ("approach", 2.5),
+        ("vault", 3.0),
+    ] {
         assert_eq!(game.config["maps"][map]["ceilingHeight"], height);
     }
-    for name in ["enemy/skeleton", "enemy/skeleton_warn", "enemy/wraith", "enemy/wraith_warn",
-        "enemy/warden", "enemy/warden_warn", "loot/shard", "loot/potion", "world/chest_open",
-        "world/shrine_spent", "world/trap_active", "world/heart"] {
-        assert!(!game.config["models"][name]["blocks"].as_array().unwrap().is_empty());
+    for name in [
+        "enemy/skeleton",
+        "enemy/skeleton_warn",
+        "enemy/wraith",
+        "enemy/wraith_warn",
+        "enemy/warden",
+        "enemy/warden_warn",
+        "loot/shard",
+        "loot/potion",
+        "world/chest_open",
+        "world/shrine_spent",
+        "world/trap_active",
+        "world/heart",
+    ] {
+        assert!(!game.config["models"][name]["blocks"]
+            .as_array()
+            .unwrap()
+            .is_empty());
     }
-    assert_eq!(game.config["models"]["world/stairs"]["blocks"].as_array().unwrap().len(), 4);
+    assert_eq!(
+        game.config["models"]["world/stairs"]["blocks"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
     for map in game.config["maps"].as_object().unwrap().values() {
         serde_json::from_value::<MapData>(map.clone()).unwrap();
     }
@@ -222,48 +314,99 @@ async fn compiles_rune_crypt_with_textured_interiors_and_generated_sky() {
 #[test]
 fn pause_and_restart_bindings_reject_invalid_scene_configuration() {
     use rune_runtime::rune_ast::Value;
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/rune_crypt/rune_crypt.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/rune_crypt/rune_crypt.rune",
+    ))
+    .unwrap();
     for (field, value, error) in [
         ("render_radius", Value::Number(0.0), "render_radius"),
         ("render_radius", Value::Number(4097.0), "render_radius"),
         ("render_radius", Value::Bool(true), "render_radius"),
         ("pause_ui", Value::String("missing".into()), "unknown state"),
         ("pause_ui", Value::Number(42.0), "must name a state field"),
-        ("restart_action", Value::String("missing".into()), "unknown action"),
+        (
+            "restart_action",
+            Value::String("missing".into()),
+            "unknown action",
+        ),
         ("restart_action", Value::Bool(true), "must name an action"),
-        ("click_to_start", Value::String("maybe".into()), "must be boolean"),
+        (
+            "click_to_start",
+            Value::String("maybe".into()),
+            "must be boolean",
+        ),
     ] {
         let mut invalid = doc.clone();
-        let scene = invalid.sections.iter_mut().find(|section| section.path == ["Scene", "crypt"]).unwrap();
+        let scene = invalid
+            .sections
+            .iter_mut()
+            .find(|section| section.path == ["Scene", "crypt"])
+            .unwrap();
         scene.kv.insert(field.into(), value);
-        assert!(pixel3d::compile(&invalid).err().unwrap().to_string().contains(error), "{field}");
+        assert!(
+            pixel3d::compile(&invalid)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains(error),
+            "{field}"
+        );
     }
 }
 
 #[test]
 fn point_lights_bind_only_to_declared_voxel_scene_state() {
     use rune_runtime::rune_ast::Value;
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/neon_circuit/neon_circuit.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/neon_circuit/neon_circuit.rune",
+    ))
+    .unwrap();
     let config = pixel3d::compile(&doc).unwrap().config;
     assert_eq!(config["lights"], "lights");
     assert_eq!(config["titleScene"]["lights"], "title_lights");
     for (world, lights, error) in [
         (true, Value::Number(3.0), "must name a state field"),
-        (true, Value::String("missing".into()), "references unknown state"),
-        (false, Value::String("lights".into()), "requires a voxel world"),
+        (
+            true,
+            Value::String("missing".into()),
+            "references unknown state",
+        ),
+        (
+            false,
+            Value::String("lights".into()),
+            "requires a voxel world",
+        ),
     ] {
         let mut invalid = doc.clone();
-        let scene = invalid.sections.iter_mut().find(|section| section.path == ["Scene", "neon_circuit"]).unwrap();
+        let scene = invalid
+            .sections
+            .iter_mut()
+            .find(|section| section.path == ["Scene", "neon_circuit"])
+            .unwrap();
         if !world {
             scene.kv.remove("world");
         }
         scene.kv.insert("lights".into(), lights);
-        assert!(pixel3d::compile(&invalid).err().unwrap().to_string().contains(error));
+        assert!(pixel3d::compile(&invalid)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains(error));
     }
     let mut invalid = doc;
-    let title = invalid.sections.iter_mut().find(|section| section.path == ["Scene", "neon_title"]).unwrap();
-    title.kv.insert("lights".into(), Value::String("missing".into()));
-    assert!(pixel3d::compile(&invalid).err().unwrap().to_string().contains("Title Scene lights references unknown state"));
+    let title = invalid
+        .sections
+        .iter_mut()
+        .find(|section| section.path == ["Scene", "neon_title"])
+        .unwrap();
+    title
+        .kv
+        .insert("lights".into(), Value::String("missing".into()));
+    assert!(pixel3d::compile(&invalid)
+        .err()
+        .unwrap()
+        .to_string()
+        .contains("Title Scene lights references unknown state"));
 }
 
 #[test]
@@ -272,21 +415,39 @@ fn map_surfaces_reject_unknown_textures_and_invalid_sky() {
     let parse = |source: &str| {
         let doc = parse_rune(source).unwrap();
         let assets = pixel3d::compile_assets(&doc).unwrap();
-        pixel3d::parse_map_full(doc.sections.iter().find(|s| s.path == ["Map", "test"]).unwrap(), assets["textures"].as_object().unwrap())
+        pixel3d::parse_map_full(
+            doc.sections
+                .iter()
+                .find(|s| s.path == ["Map", "test"])
+                .unwrap(),
+            assets["textures"].as_object().unwrap(),
+        )
     };
     assert_eq!(parse(&source).unwrap()["floor"]["width"], 8);
     assert_eq!(parse(&source).unwrap()["ceilingHeight"], 1.0);
-    assert_eq!(parse(&format!("{source}\nceiling_height = 3")).unwrap()["ceilingHeight"], 3.0);
+    assert_eq!(
+        parse(&format!("{source}\nceiling_height = 3")).unwrap()["ceilingHeight"],
+        3.0
+    );
     for value in ["0", "0.5", "-1", "17", "\"high\""] {
-        assert!(parse(&format!("{source}\nceiling_height = {value}")).unwrap_err().to_string().contains("ceiling_height"));
+        assert!(parse(&format!("{source}\nceiling_height = {value}"))
+            .unwrap_err()
+            .to_string()
+            .contains("ceiling_height"));
     }
-    assert!(parse(&source.replace("floor = wall", "floor = missing")).unwrap_err().to_string().contains("unknown texture"));
+    assert!(parse(&source.replace("floor = wall", "floor = missing"))
+        .unwrap_err()
+        .to_string()
+        .contains("unknown texture"));
     let sky = "sky = {\"seed\":731,\"zenith\":\"#202c55\",\"horizon\":\"#bd8b83\",\"cloud\":\"#c0bdcf\",\"speed\":0.35}";
     assert!(parse(&source.replace("ceiling = wall", sky)).unwrap()["sky"].is_object());
     assert!(parse(&source.replace("ceiling = wall", &format!("ceiling = wall\n{sky}"))).is_err());
     assert!(parse(&source.replace("ceiling = wall", &sky.replace("0.35", "-1"))).is_err());
     assert!(parse(&source.replace("ceiling = wall", &sky.replace("731", "1.5"))).is_err());
-    let animated = sky.replace("\"speed\":0.35", "\"speed\":0.35,\"cloud_wave\":0.8,\"cloud_glow\":0.45");
+    let animated = sky.replace(
+        "\"speed\":0.35",
+        "\"speed\":0.35,\"cloud_wave\":0.8,\"cloud_glow\":0.45",
+    );
     let config = parse(&source.replace("ceiling = wall", &animated)).unwrap();
     assert_eq!(config["sky"]["cloud_wave"], 0.8);
     assert_eq!(config["sky"]["cloud_glow"], 0.45);
@@ -300,17 +461,26 @@ fn map_surfaces_reject_unknown_textures_and_invalid_sky() {
 fn native_tall_rooms_raise_walls_and_model_clipping_without_moving_the_floor() {
     use pixel3d::model::{Block, BlockModel};
     let map = MapData {
-        ceiling_height: 1.0, width: 8, height: 8,
-        grid: (0..64).map(|i| usize::from(i < 8 || i >= 56 || i % 8 == 0 || i % 8 == 7)).collect(),
+        ceiling_height: 1.0,
+        width: 8,
+        height: 8,
+        grid: (0..64)
+            .map(|i| usize::from(i < 8 || i >= 56 || i % 8 == 0 || i % 8 == 7))
+            .collect(),
         floor: pixel3d::raster::Surface::Color(0xff111111),
-        ceiling: pixel3d::raster::Surface::Color(0xff333333), sky: None,
+        ceiling: pixel3d::raster::Surface::Color(0xff333333),
+        sky: None,
     };
-    let texture = Texture { width: 8, height: 8,
-        pixels: (0..64).map(|i| 0xff000010 + (i / 8) as u32).collect() };
+    let texture = Texture {
+        width: 8,
+        height: 8,
+        pixels: (0..64).map(|i| 0xff000010 + (i / 8) as u32).collect(),
+    };
     let mut rc = Rasterizer3D::new(320, 200, 66.0, vec![texture], HashMap::new(), map);
     let mut state: RenderState = serde_json::from_value(serde_json::json!({
         "camera":{"x":1.5,"y":1.5,"angle":0},"status":"playing"
-    })).unwrap();
+    }))
+    .unwrap();
     let mut output = vec![0; 320 * 200 * 4];
     rc.render(&state, &mut output);
     let low = rc.buffer.clone();
@@ -321,11 +491,21 @@ fn native_tall_rooms_raise_walls_and_model_clipping_without_moving_the_floor() {
     assert_eq!(rc.buffer[59 * 320 + 160], 0xff000012);
     assert_eq!(rc.z_buffer, depth);
     assert_eq!(&rc.buffer[100 * 320..], &low[100 * 320..]);
-    rc.models.insert("high".into(), BlockModel { blocks: vec![Block {
-        shape: Default::default(), emissive: false, order: 0,
-        from: [-0.5, -0.5, 1.0], size: [1.0, 1.0, 0.4], color: 0xff804020,
-    }] });
-    state.things = vec![serde_json::from_value(serde_json::json!({"x":4.5,"y":1.5,"model":"high"})).unwrap()];
+    rc.models.insert(
+        "high".into(),
+        BlockModel {
+            blocks: vec![Block {
+                shape: Default::default(),
+                emissive: false,
+                order: 0,
+                from: [-0.5, -0.5, 1.0],
+                size: [1.0, 1.0, 0.4],
+                color: 0xff804020,
+            }],
+        },
+    );
+    state.things =
+        vec![serde_json::from_value(serde_json::json!({"x":4.5,"y":1.5,"model":"high"})).unwrap()];
     rc.render(&state, &mut output);
     assert_eq!(rc.buffer[59 * 320 + 160], 0xff663319);
     assert_eq!(rc.pixel_depth[59 * 320 + 160], 2.5);
@@ -336,7 +516,9 @@ fn native_tall_rooms_raise_walls_and_model_clipping_without_moving_the_floor() {
     rc.textures.clear();
     let ceiling_pixels: Vec<u32> = (0..64).map(|i| 0xff000000 + i).collect();
     rc.map.ceiling = pixel3d::raster::Surface::Texture(Texture {
-        width: 8, height: 8, pixels: ceiling_pixels.clone(),
+        width: 8,
+        height: 8,
+        pixels: ceiling_pixels.clone(),
     });
     rc.map.ceiling_height = 3.0;
     rc.render(&state, &mut output);
@@ -351,13 +533,17 @@ fn native_tall_rooms_raise_walls_and_model_clipping_without_moving_the_floor() {
 #[test]
 #[cfg(feature = "pixel-desktop")]
 fn rune_crypt_native_logic_restores_training_and_exports_environment_state() {
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/rune_crypt/rune_crypt.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/rune_crypt/rune_crypt.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let saves = tempfile::tempdir().unwrap();
     for session in 0..2 {
         let runtime = rquickjs::Runtime::new().unwrap();
         let context = rquickjs::Context::full(&runtime).unwrap();
-        rune_runtime::apps::pixel::persistence::install(&context, saves.path().to_path_buf()).unwrap();
+        rune_runtime::apps::pixel::persistence::install(&context, saves.path().to_path_buf())
+            .unwrap();
         context.with(|ctx| {
             ctx.eval::<(), _>(game.script.as_str()).unwrap();
             if session == 0 {
@@ -441,43 +627,115 @@ fn compiles_block_models_and_rejects_invalid_geometry() {
         source.replace("\"color\":\"w\"", "\"color\":\"?\""),
         source.replace("palette = base\nunit", "palette = missing\nunit"),
     ] {
-        assert!(compile(&invalid).is_err(), "accepted invalid model: {invalid}");
+        assert!(
+            compile(&invalid).is_err(),
+            "accepted invalid model: {invalid}"
+        );
     }
 }
 
 #[test]
 fn native_block_model_depth_rotation_and_inside_camera() {
-    use pixel3d::model::{Block, BlockModel, render_model};
-    let model = BlockModel { blocks: vec![Block { shape: Default::default(), emissive: false, order: 0, from: [-0.5, -0.5, 0.0], size: [1.0, 1.0, 1.0], color: 0xff804020 }] };
+    use pixel3d::model::{render_model, Block, BlockModel};
+    let model = BlockModel {
+        blocks: vec![Block {
+            shape: Default::default(),
+            emissive: false,
+            order: 0,
+            from: [-0.5, -0.5, 0.0],
+            size: [1.0, 1.0, 1.0],
+            color: 0xff804020,
+        }],
+    };
     let mut instance = Thing3D {
         dissolve: None,
-        x: 2.0, y: 0.0, z: None, angle: None, scale: None,
-        model: Some("cube".into()), sprite: String::new(), visible: Some(true),
+        x: 2.0,
+        y: 0.0,
+        z: None,
+        angle: None,
+        scale: None,
+        model: Some("cube".into()),
+        sprite: String::new(),
+        visible: Some(true),
     };
-    let camera = Camera3D { x: 0.0, y: 0.0, angle: 0.0 };
+    let camera = Camera3D {
+        x: 0.0,
+        y: 0.0,
+        angle: 0.0,
+    };
     let mut buffer = vec![0; 64 * 48];
     let mut depth = vec![f64::INFINITY; 64 * 48];
     let fov = 33.0_f64.to_radians().tan();
-    render_model(&model, &instance, &camera, [1.0, 0.0], fov, 64, 48, &mut buffer, &mut depth);
+    render_model(
+        &model,
+        &instance,
+        &camera,
+        [1.0, 0.0],
+        fov,
+        64,
+        48,
+        &mut buffer,
+        &mut depth,
+    );
     assert_eq!(depth[24 * 64 + 32], 1.5);
     assert_eq!(buffer[24 * 64 + 32], 0xff663319);
     let baseline = buffer.clone();
     depth.fill(1.0);
     buffer.fill(0);
-    render_model(&model, &instance, &camera, [1.0, 0.0], fov, 64, 48, &mut buffer, &mut depth);
+    render_model(
+        &model,
+        &instance,
+        &camera,
+        [1.0, 0.0],
+        fov,
+        64,
+        48,
+        &mut buffer,
+        &mut depth,
+    );
     assert!(buffer.iter().all(|p| *p == 0));
     instance.angle = Some(90.0);
     depth.fill(f64::INFINITY);
-    render_model(&model, &instance, &camera, [1.0, 0.0], fov, 64, 48, &mut buffer, &mut depth);
+    render_model(
+        &model,
+        &instance,
+        &camera,
+        [1.0, 0.0],
+        fov,
+        64,
+        48,
+        &mut buffer,
+        &mut depth,
+    );
     assert_eq!(buffer[24 * 64 + 32], 0xff532914);
     assert_ne!(buffer, baseline);
     instance.x = -2.0;
     depth.fill(f64::INFINITY);
     buffer.fill(0);
-    render_model(&model, &instance, &camera, [1.0, 0.0], fov, 64, 48, &mut buffer, &mut depth);
+    render_model(
+        &model,
+        &instance,
+        &camera,
+        [1.0, 0.0],
+        fov,
+        64,
+        48,
+        &mut buffer,
+        &mut depth,
+    );
     assert!(buffer.iter().all(|p| *p == 0));
     instance.x = 0.0;
-    render_model(&model, &instance, &camera, [1.0, 0.0], fov, 64, 48, &mut buffer, &mut depth);
+    render_model(
+        &model,
+        &instance,
+        &camera,
+        [1.0, 0.0],
+        fov,
+        64,
+        48,
+        &mut buffer,
+        &mut depth,
+    );
     assert_eq!(depth[24 * 64 + 32], 0.5);
     assert!(buffer.iter().all(|p| *p != 0));
     instance.x = 2.0;
@@ -485,13 +743,33 @@ fn native_block_model_depth_rotation_and_inside_camera() {
     instance.scale = Some(2.0);
     depth.fill(f64::INFINITY);
     buffer.fill(0);
-    render_model(&model, &instance, &camera, [1.0, 0.0], fov, 64, 48, &mut buffer, &mut depth);
+    render_model(
+        &model,
+        &instance,
+        &camera,
+        [1.0, 0.0],
+        fov,
+        64,
+        48,
+        &mut buffer,
+        &mut depth,
+    );
     assert_eq!(depth[24 * 64 + 32], 1.0);
     instance.scale = None;
     instance.z = Some(1.0);
     depth.fill(f64::INFINITY);
     buffer.fill(0);
-    render_model(&model, &instance, &camera, [1.0, 0.0], fov, 64, 48, &mut buffer, &mut depth);
+    render_model(
+        &model,
+        &instance,
+        &camera,
+        [1.0, 0.0],
+        fov,
+        64,
+        48,
+        &mut buffer,
+        &mut depth,
+    );
     assert_eq!(buffer[24 * 64 + 32], 0);
     assert_eq!(buffer[10 * 64 + 32], 0xff804020);
 }
@@ -501,25 +779,55 @@ fn native_models_occlude_only_the_covered_sprite_pixels() {
     use pixel3d::model::{Block, BlockModel};
     let map = MapData {
         ceiling_height: 1.0,
-        width: 8, height: 8,
-        grid: (0..64).map(|i| usize::from(i < 8 || i >= 56 || i % 8 == 0 || i % 8 == 7)).collect(),
+        width: 8,
+        height: 8,
+        grid: (0..64)
+            .map(|i| usize::from(i < 8 || i >= 56 || i % 8 == 0 || i % 8 == 7))
+            .collect(),
         floor: pixel3d::raster::Surface::Color(0xff111111),
-        ceiling: pixel3d::raster::Surface::Color(0xff333333), sky: None,
+        ceiling: pixel3d::raster::Surface::Color(0xff333333),
+        sky: None,
     };
-    let sprites = HashMap::from([("foe".into(), Sprite {
-        width: 2, height: 2, origin: vec![1, 2],
-        colors: vec![None, Some(0xff0000)], pixels: vec![1; 4],
-    })]);
-    let mut rc = Rasterizer3D::new(64, 48, 66.0,
-        vec![Texture { width: 8, height: 8, pixels: vec![0xff222222; 64] }], sprites, map);
-    rc.models.insert("step".into(), BlockModel { blocks: vec![Block {
-        shape: Default::default(), emissive: false, order: 0,
-        from: [-0.5, -0.5, 0.0], size: [1.0, 1.0, 0.5], color: 0xff804020,
-    }] });
+    let sprites = HashMap::from([(
+        "foe".into(),
+        Sprite {
+            width: 2,
+            height: 2,
+            origin: vec![1, 2],
+            colors: vec![None, Some(0xff0000)],
+            pixels: vec![1; 4],
+        },
+    )]);
+    let mut rc = Rasterizer3D::new(
+        64,
+        48,
+        66.0,
+        vec![Texture {
+            width: 8,
+            height: 8,
+            pixels: vec![0xff222222; 64],
+        }],
+        sprites,
+        map,
+    );
+    rc.models.insert(
+        "step".into(),
+        BlockModel {
+            blocks: vec![Block {
+                shape: Default::default(),
+                emissive: false,
+                order: 0,
+                from: [-0.5, -0.5, 0.0],
+                size: [1.0, 1.0, 0.5],
+                color: 0xff804020,
+            }],
+        },
+    );
     let mut state: RenderState = serde_json::from_value(serde_json::json!({
         "camera":{"x":1.5,"y":1.5,"angle":0},
         "things":[{"x":3.5,"y":1.5,"model":"step"},{"x":4.5,"y":1.5,"sprite":"foe"}]
-    })).unwrap();
+    }))
+    .unwrap();
     let mut output = vec![0; 64 * 48 * 4];
     rc.render(&state, &mut output);
     assert_eq!(rc.buffer[20 * 64 + 32], 0xff0000ff);
@@ -536,25 +844,47 @@ fn native_models_occlude_only_the_covered_sprite_pixels() {
     state.things.clear();
     rc.render(&state, &mut output);
     let walls = output.clone();
-    state.things.push(serde_json::from_value(serde_json::json!({"x":8.5,"y":1.5,"model":"step"})).unwrap());
+    state
+        .things
+        .push(serde_json::from_value(serde_json::json!({"x":8.5,"y":1.5,"model":"step"})).unwrap());
     rc.render(&state, &mut output);
     assert_eq!(walls, output);
 }
 
 #[test]
 fn native_models_dissolve_without_occluding_the_background() {
-    use rune_runtime::apps::pixel3d::model::{Block, BlockModel, render_model};
-    let model = BlockModel { blocks: vec![Block {
-        shape: Default::default(), emissive: false, order: 0,
-        from: [-0.5, -0.5, 0.0], size: [1.0, 1.0, 1.0], color: 0xff804020,
-    }] };
-    let camera = Camera3D { x: 0.0, y: 0.0, angle: 0.0 };
+    use rune_runtime::apps::pixel3d::model::{render_model, Block, BlockModel};
+    let model = BlockModel {
+        blocks: vec![Block {
+            shape: Default::default(),
+            emissive: false,
+            order: 0,
+            from: [-0.5, -0.5, 0.0],
+            size: [1.0, 1.0, 1.0],
+            color: 0xff804020,
+        }],
+    };
+    let camera = Camera3D {
+        x: 0.0,
+        y: 0.0,
+        angle: 0.0,
+    };
     let render = |dissolve| {
-        let instance: Thing3D = serde_json::from_value(serde_json::json!({"x":2,"y":0,"dissolve":dissolve})).unwrap();
+        let instance: Thing3D =
+            serde_json::from_value(serde_json::json!({"x":2,"y":0,"dissolve":dissolve})).unwrap();
         let mut buffer = vec![0xff112233; 64 * 48];
         let mut depth = vec![f64::INFINITY; 64 * 48];
-        render_model(&model, &instance, &camera, [1.0, 0.0], 33.0_f64.to_radians().tan(),
-            64, 48, &mut buffer, &mut depth);
+        render_model(
+            &model,
+            &instance,
+            &camera,
+            [1.0, 0.0],
+            33.0_f64.to_radians().tan(),
+            64,
+            48,
+            &mut buffer,
+            &mut depth,
+        );
         (buffer, depth)
     };
     let solid = render(0.0);
@@ -566,8 +896,12 @@ fn native_models_dissolve_without_occluding_the_background() {
     assert!((0.4..0.6).contains(&ratio));
     assert!(count(&almost) < count(&half));
     for (index, depth) in half.1.iter().enumerate() {
-        if !depth.is_finite() { assert_eq!(half.0[index], 0xff112233); }
-        if almost.1[index].is_finite() { assert!(depth.is_finite()); }
+        if !depth.is_finite() {
+            assert_eq!(half.0[index], 0xff112233);
+        }
+        if almost.1[index].is_finite() {
+            assert!(depth.is_finite());
+        }
     }
     assert_eq!(count(&render(1.0)), 0);
 }
@@ -609,12 +943,7 @@ fn native_rasterizer_renders_scene() {
         ceiling_height: 1.0,
         width: 4,
         height: 4,
-        grid: vec![
-            1, 1, 1, 1,
-            1, 0, 0, 1,
-            1, 0, 0, 1,
-            1, 1, 1, 1,
-        ],
+        grid: vec![1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1],
         floor: pixel3d::raster::Surface::Color(0xff222222),
         ceiling: pixel3d::raster::Surface::Color(0xff111111),
         sky: None,
@@ -674,16 +1003,25 @@ fn native_rasterizer_renders_scene() {
 
     // Pixel at center of screen is a rendered wall pixel
     let mid_idx = (100 * width + 160) * 4;
-    let p_mid = u32::from_ne_bytes([frame[mid_idx], frame[mid_idx + 1], frame[mid_idx + 2], frame[mid_idx + 3]]);
+    let p_mid = u32::from_ne_bytes([
+        frame[mid_idx],
+        frame[mid_idx + 1],
+        frame[mid_idx + 2],
+        frame[mid_idx + 3],
+    ]);
     assert_ne!(p_mid, 0);
 
     // Native surfaces are projected in world space, not screen-space wallpaper.
     let flat_map = rasterizer.map.clone();
     rasterizer.map.floor = pixel3d::raster::Surface::Texture(Texture {
-        width: 8, height: 8, pixels: (0..64).map(|i| 0xff000000 | i).collect(),
+        width: 8,
+        height: 8,
+        pixels: (0..64).map(|i| 0xff000000 | i).collect(),
     });
     rasterizer.map.ceiling = pixel3d::raster::Surface::Texture(Texture {
-        width: 8, height: 8, pixels: vec![0xff8899aa; 64],
+        width: 8,
+        height: 8,
+        pixels: vec![0xff8899aa; 64],
     });
     let mut surface_state = state.clone();
     surface_state.things.clear();
@@ -693,7 +1031,14 @@ fn native_rasterizer_renders_scene() {
     assert_eq!(rasterizer.buffer[10 * width + 160], 0xff8899aa);
     assert!(rasterizer.buffer.iter().all(|p| p >> 24 == 255));
     rasterizer.map.sky = Some(pixel3d::raster::Sky {
-        seed: 731, zenith: 0xff552c20, horizon: 0xff838bbd, cloud: 0xffcfbdc0, speed: 0.35, below: None, cloud_wave: 0.0, cloud_glow: 0.0,
+        seed: 731,
+        zenith: 0xff552c20,
+        horizon: 0xff838bbd,
+        cloud: 0xffcfbdc0,
+        speed: 0.35,
+        below: None,
+        cloud_wave: 0.0,
+        cloud_glow: 0.0,
     });
     rasterizer.render(&surface_state, &mut frame);
     let sky_frame = frame.clone();
@@ -704,43 +1049,77 @@ fn native_rasterizer_renders_scene() {
     assert_eq!(rasterizer.z_buffer, sky_depth);
     let sky = rasterizer.map.sky.as_ref().unwrap();
     assert_eq!(pixel3d::raster::sky_pixel(sky, 0.0, 0.0, 0.0), sky.horizon);
-    assert_eq!(pixel3d::raster::sky_pixel(sky, -std::f64::consts::PI, 0.7, 3.0), pixel3d::raster::sky_pixel(sky, std::f64::consts::PI, 0.7, 3.0));
-    assert_eq!([0.0, 0.3, 0.7, 1.5].map(|a| pixel3d::raster::sky_pixel(sky, a, 0.7, 3.0)), [0xff634951, 0xff786067, 0xff80686e, 0xff634951]);
-    let aurora = pixel3d::raster::Sky { speed: 0.0, cloud_wave: 0.8, cloud_glow: 0.45, ..sky.clone() };
-    assert_eq!([0.0, 0.3, 0.7, 1.5].map(|a| pixel3d::raster::sky_pixel(&aurora, a, 0.7, 3.0)),
-        [0xffbaa7ac, 0xff978187, 0xff634951, 0xff634951]);
-    assert_eq!(pixel3d::raster::sky_pixel(&aurora, -std::f64::consts::PI, 0.7, 3.0),
-        pixel3d::raster::sky_pixel(&aurora, std::f64::consts::PI, 0.7, 3.0));
-    assert_ne!(pixel3d::raster::sky_pixel(&aurora, 0.0, 0.7, 3.0),
-        pixel3d::raster::sky_pixel(&aurora, 0.0, 0.7, 10.0));
+    assert_eq!(
+        pixel3d::raster::sky_pixel(sky, -std::f64::consts::PI, 0.7, 3.0),
+        pixel3d::raster::sky_pixel(sky, std::f64::consts::PI, 0.7, 3.0)
+    );
+    assert_eq!(
+        [0.0, 0.3, 0.7, 1.5].map(|a| pixel3d::raster::sky_pixel(sky, a, 0.7, 3.0)),
+        [0xff634951, 0xff786067, 0xff80686e, 0xff634951]
+    );
+    let aurora = pixel3d::raster::Sky {
+        speed: 0.0,
+        cloud_wave: 0.8,
+        cloud_glow: 0.45,
+        ..sky.clone()
+    };
+    assert_eq!(
+        [0.0, 0.3, 0.7, 1.5].map(|a| pixel3d::raster::sky_pixel(&aurora, a, 0.7, 3.0)),
+        [0xffbaa7ac, 0xff978187, 0xff634951, 0xff634951]
+    );
+    assert_eq!(
+        pixel3d::raster::sky_pixel(&aurora, -std::f64::consts::PI, 0.7, 3.0),
+        pixel3d::raster::sky_pixel(&aurora, std::f64::consts::PI, 0.7, 3.0)
+    );
+    assert_ne!(
+        pixel3d::raster::sky_pixel(&aurora, 0.0, 0.7, 3.0),
+        pixel3d::raster::sky_pixel(&aurora, 0.0, 0.7, 10.0)
+    );
     rasterizer.set_map(flat_map);
 
     // Native presentation uses the same per-tile animated texture indices as web.
-    rasterizer.textures.push(Texture { width: 8, height: 8, pixels: vec![0xff00ff00; 64] });
+    rasterizer.textures.push(Texture {
+        width: 8,
+        height: 8,
+        pixels: vec![0xff00ff00; 64],
+    });
     let mut wall_state = state.clone();
     wall_state.things.clear();
     wall_state.weapon = None;
     rasterizer.render(&wall_state, &mut frame);
     let original = frame.clone();
     let original_depth = rasterizer.z_buffer.clone();
-    wall_state.wall_overrides.push(pixel3d::raster::WallOverride { x: 3, y: 1, texture: 1 });
+    wall_state
+        .wall_overrides
+        .push(pixel3d::raster::WallOverride {
+            x: 3,
+            y: 1,
+            texture: 1,
+        });
     rasterizer.render(&wall_state, &mut frame);
     assert_eq!(&frame[mid_idx..mid_idx + 4], &0xff00ff00u32.to_ne_bytes());
     assert_eq!(rasterizer.z_buffer, original_depth);
     wall_state.wall_overrides[0].texture = 99;
     rasterizer.render(&wall_state, &mut frame);
-    assert_eq!(frame, original, "Unknown overrides fall back to the base wall");
-
+    assert_eq!(
+        frame, original,
+        "Unknown overrides fall back to the base wall"
+    );
 }
 
 #[test]
 fn all_breach_maps_connect_spawn_to_every_floor_and_objective() {
     use std::collections::{HashSet, VecDeque};
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/vect_breach/vect_breach.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/vect_breach/vect_breach.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let textures = game.config["textures"].as_object().unwrap();
-    let objectives: Vec<_> = ["wall/switch", "wall/exit"].iter()
-        .map(|name| textures.keys().position(|key| key == name).unwrap() + 1).collect();
+    let objectives: Vec<_> = ["wall/switch", "wall/exit"]
+        .iter()
+        .map(|name| textures.keys().position(|key| key == name).unwrap() + 1)
+        .collect();
     for (name, map) in game.config["maps"].as_object().unwrap() {
         let w = map["width"].as_u64().unwrap() as usize;
         let h = map["height"].as_u64().unwrap() as usize;
@@ -751,20 +1130,44 @@ fn all_breach_maps_connect_spawn_to_every_floor_and_objective() {
         let mut visited = HashSet::from([start]);
         let mut queue = VecDeque::from([start]);
         let neighbors = |i: usize| {
-            [(i % w).checked_sub(1).map(|x| i / w * w + x),
-             (i % w + 1 < w).then_some(i + 1),
-             i.checked_sub(w), (i / w + 1 < h).then_some(i + w)]
+            [
+                (i % w).checked_sub(1).map(|x| i / w * w + x),
+                (i % w + 1 < w).then_some(i + 1),
+                i.checked_sub(w),
+                (i / w + 1 < h).then_some(i + w),
+            ]
         };
         while let Some(i) = queue.pop_front() {
             for n in neighbors(i).into_iter().flatten() {
-                if grid[n] == 0 && visited.insert(n) { queue.push_back(n); }
+                if grid[n] == 0 && visited.insert(n) {
+                    queue.push_back(n);
+                }
             }
         }
-        assert_eq!(visited.len(), grid.iter().filter(|v| **v == 0).count(), "{name}: disconnected floor");
+        assert_eq!(
+            visited.len(),
+            grid.iter().filter(|v| **v == 0).count(),
+            "{name}: disconnected floor"
+        );
         for objective in &objectives {
-            let targets: Vec<_> = grid.iter().enumerate().filter(|(_, v)| **v == *objective).map(|(i, _)| i).collect();
-            assert_eq!(targets.len(), 1, "{name}: needs one terminal and one elevator");
-            assert!(neighbors(targets[0]).into_iter().flatten().any(|n| visited.contains(&n)), "{name}: unreachable objective");
+            let targets: Vec<_> = grid
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| **v == *objective)
+                .map(|(i, _)| i)
+                .collect();
+            assert_eq!(
+                targets.len(),
+                1,
+                "{name}: needs one terminal and one elevator"
+            );
+            assert!(
+                neighbors(targets[0])
+                    .into_iter()
+                    .flatten()
+                    .any(|n| visited.contains(&n)),
+                "{name}: unreachable objective"
+            );
         }
     }
 }
@@ -772,31 +1175,53 @@ fn all_breach_maps_connect_spawn_to_every_floor_and_objective() {
 #[test]
 fn rejects_breach_spawns_inside_walls_or_outside_the_map() {
     let source = std::fs::read_to_string("examples/games/pixel-3d/vect_breach/map.rune").unwrap();
-    for spawn in [r#"{"x":0.5,"y":0.5,"angle":0}"#, r#"{"x":99,"y":1.5,"angle":0}"#] {
+    for spawn in [
+        r#"{"x":0.5,"y":0.5,"angle":0}"#,
+        r#"{"x":99,"y":1.5,"angle":0}"#,
+    ] {
         let source = source.replacen(r#"{"x":1.5,"y":1.5,"angle":0}"#, spawn, 1);
         let doc = parse_rune(&source).unwrap();
-        let map = doc.sections.iter().find(|s| s.path == ["Map", "e1m1"]).unwrap();
+        let map = doc
+            .sections
+            .iter()
+            .find(|s| s.path == ["Map", "e1m1"])
+            .unwrap();
         assert!(pixel3d::parse_map_simple(map).is_err());
     }
 }
 
 #[tokio::test]
 async fn compiles_compact_breach_shell_and_validates_its_canvas() {
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/vect_breach/site_shell.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/vect_breach/site_shell.rune",
+    ))
+    .unwrap();
     let html = pixel3d::html(&doc).await.unwrap();
     assert!(html.contains("THREE SECTORS. ONE WAY OUT."));
     assert!(html.contains("__RunePixel3DRuntime.boot({"));
     assert!(html.contains("data-rune-pixel-3d"));
     assert!(!html.contains("/*__GAME__*/"));
     let mut invalid = doc.clone();
-    let page = invalid.sections.iter_mut().find(|s| s.path == ["Page", "site_breach"]).unwrap();
-    page.series.insert("view".into(), vec![rune_runtime::rune_ast::Value::String("div No canvas".into())]);
+    let page = invalid
+        .sections
+        .iter_mut()
+        .find(|s| s.path == ["Page", "site_breach"])
+        .unwrap();
+    page.series.insert(
+        "view".into(),
+        vec![rune_runtime::rune_ast::Value::String(
+            "div No canvas".into(),
+        )],
+    );
     assert!(pixel3d::html(&invalid).await.is_err());
 }
 
 #[test]
 fn breach_title_scene_camera_and_start_are_independent_of_gameplay() {
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/vect_breach/vect_breach.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/vect_breach/vect_breach.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     assert_eq!(game.config["titleScene"]["camera"]["duration"], 36.0);
     assert_eq!(game.config["titleScene"]["fov"], 76.0);
@@ -839,19 +1264,40 @@ fn breach_title_scene_camera_and_start_are_independent_of_gameplay() {
 
 #[test]
 fn declarative_camera_and_perspective_reject_invalid_values() {
-    let doc = load_rune_document_from_path(Path::new("examples/games/pixel-3d/vect_breach/vect_breach.rune")).unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/vect_breach/vect_breach.rune",
+    ))
+    .unwrap();
     for (kind, key, value) in [
         ("Perspective", "fov", serde_json::json!(0)),
         ("Camera", "duration", serde_json::json!(0)),
         ("Camera", "loop", serde_json::json!("yes")),
         ("Camera", "points", serde_json::json!([])),
-        ("Camera", "points", serde_json::json!([{"x":1,"y":2,"angle":0,"pitch":90},{"x":2,"y":2,"angle":0}])),
-        ("Camera", "points", serde_json::json!([{"x":1,"y":2,"angle":0,"height":0},{"x":2,"y":2,"angle":0}])),
+        (
+            "Camera",
+            "points",
+            serde_json::json!([{"x":1,"y":2,"angle":0,"pitch":90},{"x":2,"y":2,"angle":0}]),
+        ),
+        (
+            "Camera",
+            "points",
+            serde_json::json!([{"x":1,"y":2,"angle":0,"height":0},{"x":2,"y":2,"angle":0}]),
+        ),
     ] {
         let mut invalid = doc.clone();
-        let section = invalid.sections.iter_mut().find(|s| s.path.first().map(String::as_str) == Some(kind)).unwrap();
-        section.kv.insert(key.into(), rune_runtime::rune_ast::Value::String(value.to_string()));
-        assert!(pixel3d::compile(&invalid).is_err(), "accepted invalid {kind} {key}");
+        let section = invalid
+            .sections
+            .iter_mut()
+            .find(|s| s.path.first().map(String::as_str) == Some(kind))
+            .unwrap();
+        section.kv.insert(
+            key.into(),
+            rune_runtime::rune_ast::Value::String(value.to_string()),
+        );
+        assert!(
+            pixel3d::compile(&invalid).is_err(),
+            "accepted invalid {kind} {key}"
+        );
     }
 }
 
@@ -864,7 +1310,11 @@ fn tv_profile_compiles_from_declaration_and_rejects_invalid_references() {
         std::fs::write(&copy, text).unwrap();
         let result = load_rune_document_from_path(&copy)
             .map_err(|e| e.to_string())
-            .and_then(|doc| pixel3d::compile(&doc).map(|game| game.script).map_err(|e| e.to_string()));
+            .and_then(|doc| {
+                pixel3d::compile(&doc)
+                    .map(|game| game.script)
+                    .map_err(|e| e.to_string())
+            });
         std::fs::remove_file(&copy).ok();
         result
     };
@@ -872,34 +1322,106 @@ fn tv_profile_compiles_from_declaration_and_rejects_invalid_references() {
     let script = compile("__tv_valid.rune", &source).unwrap();
     assert!(script.contains("\"initial_focus\":\"toggle_menu\""));
     assert!(script.contains("\"id\":\"friends\""));
-    let hidden = compile("__tv_hidden.rune", &source.replace(
-        "initial_focus = toggle_menu", "initial_focus = toggle_menu\nhide_after = 6")).unwrap();
+    let hidden = compile(
+        "__tv_hidden.rune",
+        &source.replace(
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nhide_after = 6",
+        ),
+    )
+    .unwrap();
     assert!(hidden.contains("\"hide_after\":6"));
-    let louder = compile("__tv_louder.rune", &source.replace(
-        "initial_focus = toggle_menu", "initial_focus = toggle_menu\naudio_gain = 3")).unwrap();
+    let louder = compile(
+        "__tv_louder.rune",
+        &source.replace(
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\naudio_gain = 3",
+        ),
+    )
+    .unwrap();
     assert!(louder.contains("\"audio_gain\":3"));
-    let volume = compile("__tv_volume.rune", &source.replace(
-        "initial_focus = toggle_menu", "initial_focus = toggle_menu\nmaster_volume = 3\nvolume_control = true")).unwrap();
+    let volume = compile(
+        "__tv_volume.rune",
+        &source.replace(
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nmaster_volume = 3\nvolume_control = true",
+        ),
+    )
+    .unwrap();
     assert!(volume.contains("\"master_volume\":3"));
     assert!(volume.contains("\"volume_control\":true"));
-    let wide = compile("__tv_wide.rune", &source.replace(
-        "initial_focus = toggle_menu", "initial_focus = toggle_menu\nresolution = [720,405]")).unwrap();
+    let wide = compile(
+        "__tv_wide.rune",
+        &source.replace(
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nresolution = [720,405]",
+        ),
+    )
+    .unwrap();
     assert!(wide.contains("\"resolution\":[720,405]"));
 
     for (n, (from, to, message)) in [
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nbogus = 1", "Unknown @TV/aquarium field"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nhide_after = 0", "TV hide_after"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nresolution = [1920,1080]", "TV resolution"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nresolution = [720,400]", "TV resolution"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nresolution = \"wide\"", "TV resolution"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\naudio_gain = 5", "TV audio_gain"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nmaster_volume = 5", "TV master_volume"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nvolume_control = 2", "TV volume_control"),
-        ("initial_focus = toggle_menu", "initial_focus = toggle_menu\nmaster_volume = 1\naudio_gain = 1", "cannot both"),
-        ("\"action\": \"orbit_view\"", "\"action\": \"missing_action\"", "unknown action"),
-        ("\"path\":\"progress.pearls\"", "\"path\":\"nope.pearls\"", "unknown state"),
-    ].into_iter().enumerate() {
-        let error = compile(&format!("__tv_invalid_{n}.rune"), &source.replace(from, to)).unwrap_err();
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nbogus = 1",
+            "Unknown @TV/aquarium field",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nhide_after = 0",
+            "TV hide_after",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nresolution = [1920,1080]",
+            "TV resolution",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nresolution = [720,400]",
+            "TV resolution",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nresolution = \"wide\"",
+            "TV resolution",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\naudio_gain = 5",
+            "TV audio_gain",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nmaster_volume = 5",
+            "TV master_volume",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nvolume_control = 2",
+            "TV volume_control",
+        ),
+        (
+            "initial_focus = toggle_menu",
+            "initial_focus = toggle_menu\nmaster_volume = 1\naudio_gain = 1",
+            "cannot both",
+        ),
+        (
+            "\"action\": \"orbit_view\"",
+            "\"action\": \"missing_action\"",
+            "unknown action",
+        ),
+        (
+            "\"path\":\"progress.pearls\"",
+            "\"path\":\"nope.pearls\"",
+            "unknown state",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let error =
+            compile(&format!("__tv_invalid_{n}.rune"), &source.replace(from, to)).unwrap_err();
         assert!(error.contains(message), "{error}");
     }
 }
@@ -967,7 +1489,10 @@ frames:
         ),
         (source.replace("fps = 4", "fps = 0"), "fps"),
         (source.replace("fps = 4", "fps = 61"), "fps"),
-        (source.replace("mode = \"once\"", "mode = \"bounce\""), "mode"),
+        (
+            source.replace("mode = \"once\"", "mode = \"bounce\""),
+            "mode",
+        ),
         (
             source.replace("interpolate = true", "interpolate = \"yes\""),
             "interpolate",
@@ -1023,30 +1548,60 @@ blocks:
     let (w, h) = (48, 48);
     let mut buf = vec![0u32; w * h];
     let mut depth = vec![f64::INFINITY; w * h];
-    let draw_center = |model: &pixel3d::model::BlockModel, deg: f64, buf: &mut [u32], depth: &mut [f64]| -> u32 {
-        buf.fill(0);
-        depth.fill(f64::INFINITY);
-        let rad = deg.to_radians();
-        let cam = Camera3D { x: rad.cos() * 2.0, y: rad.sin() * 2.0, angle: 0.0 };
-        let inst = Thing3D {
-            x: 0.0, y: 0.0, sprite: String::new(), model: Some("knight_head".into()),
-            dissolve: None, z: Some(0.0), angle: Some(0.0), scale: Some(1.0), visible: Some(true),
+    let draw_center =
+        |model: &pixel3d::model::BlockModel, deg: f64, buf: &mut [u32], depth: &mut [f64]| -> u32 {
+            buf.fill(0);
+            depth.fill(f64::INFINITY);
+            let rad = deg.to_radians();
+            let cam = Camera3D {
+                x: rad.cos() * 2.0,
+                y: rad.sin() * 2.0,
+                angle: 0.0,
+            };
+            let inst = Thing3D {
+                x: 0.0,
+                y: 0.0,
+                sprite: String::new(),
+                model: Some("knight_head".into()),
+                dissolve: None,
+                z: Some(0.0),
+                angle: Some(0.0),
+                scale: Some(1.0),
+                visible: Some(true),
+            };
+            pixel3d::model::render_model_oriented(
+                model,
+                &inst,
+                &cam,
+                1.35,
+                0.0,
+                0.0,
+                [-rad.cos(), -rad.sin()],
+                0.66,
+                w,
+                h,
+                buf,
+                depth,
+            );
+            buf[(h / 2) * w + (w / 2)]
         };
-        pixel3d::model::render_model_oriented(
-            model, &inst, &cam, 1.35, 0.0, 0.0, [-rad.cos(), -rad.sin()], 0.66, w, h, buf, depth,
-        );
-        buf[(h / 2) * w + (w / 2)]
-    };
 
-    let only_visor = pixel3d::model::BlockModel { blocks: vec![head.blocks[1].clone()] };
-    let only_helmet = pixel3d::model::BlockModel { blocks: vec![head.blocks[0].clone()] };
+    let only_visor = pixel3d::model::BlockModel {
+        blocks: vec![head.blocks[1].clone()],
+    };
+    let only_helmet = pixel3d::model::BlockModel {
+        blocks: vec![head.blocks[0].clone()],
+    };
     let visor_px = draw_center(&only_visor, 10.0, &mut buf, &mut depth);
     let helmet_px = draw_center(&only_helmet, 10.0, &mut buf, &mut depth);
     assert_ne!(visor_px, helmet_px);
 
     for deg in [-25.0, -7.0, 0.0, 12.0, 28.0] {
         assert_eq!(draw_center(&head, deg, &mut buf, &mut depth), visor_px);
-        assert_eq!(draw_center(&overridden, deg, &mut buf, &mut depth), helmet_px);
+        assert_eq!(
+            draw_center(&overridden, deg, &mut buf, &mut depth),
+            helmet_px
+        );
     }
 
     for invalid_order in ["1.5", "2000", "\"high\""] {

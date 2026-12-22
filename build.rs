@@ -4,7 +4,12 @@ use std::process::Command;
 
 fn run_npm(dir: &Path, args: &[&str]) -> std::io::Result<std::process::ExitStatus> {
     if cfg!(target_os = "windows") {
-        Command::new("cmd").arg("/C").arg("npm").args(args).current_dir(dir).status()
+        Command::new("cmd")
+            .arg("/C")
+            .arg("npm")
+            .args(args)
+            .current_dir(dir)
+            .status()
     } else {
         Command::new("npm").args(args).current_dir(dir).status()
     }
@@ -41,7 +46,10 @@ fn main() {
                 }
             }
             Err(e) => {
-                println!("cargo:warning=Failed to invoke npm for rune-web runtime: {}", e);
+                println!(
+                    "cargo:warning=Failed to invoke npm for rune-web runtime: {}",
+                    e
+                );
             }
         }
     }
@@ -58,5 +66,4 @@ fn main() {
             println!("cargo:rustc-env={name}={:x}", Sha256::digest(bytes));
         }
     }
-
 }

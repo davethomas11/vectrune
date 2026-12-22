@@ -42,9 +42,8 @@ pub(super) fn validate_side_level_scenery_loop(steps: &[ActionStep], root: &str)
                 steps,
                 ..
             } if source.trim() == collection => !references_name(steps, root),
-            ActionStep::Statement(raw) => assignment(raw.trim()).is_some_and(|(_, op, value)| {
-                op == "=" && value.trim() == format!("{root}.world")
-            }),
+            ActionStep::Statement(raw) => assignment(raw.trim())
+                .is_some_and(|(_, op, value)| op == "=" && value.trim() == format!("{root}.world")),
             _ => false,
         };
         ensure!(
@@ -86,7 +85,8 @@ pub(super) fn compile_side_level_scenery_loop(
         steps: body,
         else_branches,
         else_steps,
-    }] = steps else {
+    }] = steps
+    else {
         bail!("SideLevel scenery loops require one conditional model push");
     };
     ensure!(
@@ -96,8 +96,8 @@ pub(super) fn compile_side_level_scenery_loop(
     let [ActionStep::Statement(push)] = body.as_slice() else {
         bail!("SideLevel scenery filter requires one model push");
     };
-    let (target, value) = push_arguments(push.trim())?
-        .context("SideLevel scenery filter requires one model push")?;
+    let (target, value) =
+        push_arguments(push.trim())?.context("SideLevel scenery filter requires one model push")?;
     ensure!(
         value == item,
         "SideLevel scenery filter must push its loop item"
@@ -122,7 +122,9 @@ pub(super) fn compile_side_level_scenery_loop(
     let mut local = format!("guppie_scenery_item_{}", *budget);
     while state.contains_key(&local)
         || state.contains_key(&format!("@localrecord:{local}"))
-        || state.keys().any(|key| key.starts_with(&format!("{local}.")))
+        || state
+            .keys()
+            .any(|key| key.starts_with(&format!("{local}.")))
         || bindings.contains_key(&local)
         || bindings.values().any(|binding| binding == &local)
     {
@@ -145,8 +147,8 @@ pub(super) fn compile_side_level_scenery_loop(
     inner.insert(item.to_owned(), local.clone());
     let condition = substitute_loop_names(condition, &inner);
     let (ty, condition) = compile_expression(&condition, &loop_state, input, input_names)?;
-    let condition =
-        boolean_expression(ty, &condition).context("SideLevel scenery filter requires a boolean")?;
+    let condition = boolean_expression(ty, &condition)
+        .context("SideLevel scenery filter requires a boolean")?;
     let access = collection_access(target, state);
     let destination = collection_access_mut(target, state);
     let value = if shared_collection_type(target, state).is_some() {
@@ -662,12 +664,9 @@ pub(super) fn infer_model_collection_fields(
                 continue;
             }
             let expression = substitute_loop_names(expression, bindings);
-            let Ok((ty, _)) = compile_expression(
-                &expression,
-                inference_scope,
-                false,
-                &mut BTreeSet::new(),
-            ) else {
+            let Ok((ty, _)) =
+                compile_expression(&expression, inference_scope, false, &mut BTreeSet::new())
+            else {
                 continue;
             };
             if matches!(ty, Type::Bool | Type::Number | Type::String) {

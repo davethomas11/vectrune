@@ -1,10 +1,10 @@
 //! State, collection, and record analysis for native Guppie logic.
 
 use super::{
-    assignment, collection_element, compile_expression, expression_list, identifier,
-    object_fields, push_arguments, record_conditional, record_literals, state_identifier,
-    substitute_loop_names, tokenize, ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap,
-    LogicDefinition, Result, Token, Type,
+    assignment, collection_element, compile_expression, expression_list, identifier, object_fields,
+    push_arguments, record_conditional, record_literals, state_identifier, substitute_loop_names,
+    tokenize, ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap, LogicDefinition, Result,
+    Token, Type,
 };
 use anyhow::{bail, ensure, Context};
 
@@ -141,8 +141,13 @@ fn find_scoped_constructions(
                                 continue;
                             }
                         }
-                        if let Ok((ty @ (Type::Bool | Type::Number | Type::String | Type::OptionalVoxelWorld), _)) =
-                            compile_expression(expression, &scope, false, &mut BTreeSet::new())
+                        if let Ok((
+                            ty @ (Type::Bool
+                            | Type::Number
+                            | Type::String
+                            | Type::OptionalVoxelWorld),
+                            _,
+                        )) = compile_expression(expression, &scope, false, &mut BTreeSet::new())
                         {
                             scope.insert(name.to_owned(), ty);
                             scope.insert(format!("@local:{name}"), ty);
@@ -340,8 +345,10 @@ fn conditional_model_array_sources(
 ) -> Result<bool> {
     ensure!(depth <= 128, "conditional model array nesting exceeds 128");
     if let Some((_, yes, no)) = record_conditional(expression)? {
-        return Ok(conditional_model_array_sources(yes, candidates, sources, depth + 1)?
-            && conditional_model_array_sources(no, candidates, sources, depth + 1)?);
+        return Ok(
+            conditional_model_array_sources(yes, candidates, sources, depth + 1)?
+                && conditional_model_array_sources(no, candidates, sources, depth + 1)?,
+        );
     }
     let source = expression.trim();
     if identifier(source) && candidates.contains(source) {
@@ -366,12 +373,8 @@ fn find_conditional_model_array_locals(
                 {
                     if let Some((name, "=", expression)) = assignment(declaration) {
                         let mut sources = BTreeSet::new();
-                        if conditional_model_array_sources(
-                            expression,
-                            candidates,
-                            &mut sources,
-                            0,
-                        )? && !sources.is_empty()
+                        if conditional_model_array_sources(expression, candidates, &mut sources, 0)?
+                            && !sources.is_empty()
                         {
                             locals.insert(name.to_owned(), sources);
                         }
@@ -760,7 +763,11 @@ pub(super) fn find_local_collection_writes(
     }
 }
 
-pub(super) fn find_collection_loop_aliases(steps: &[ActionStep], root: &str, aliases: &mut BTreeSet<String>) {
+pub(super) fn find_collection_loop_aliases(
+    steps: &[ActionStep],
+    root: &str,
+    aliases: &mut BTreeSet<String>,
+) {
     for step in steps {
         match step {
             ActionStep::ForLoop {
@@ -1094,12 +1101,7 @@ pub(super) fn collect_action_names(
                     )?;
                 }
                 let mut branch_locals = locals.clone();
-                collect_action_names(
-                    else_steps,
-                    &mut branch_locals,
-                    references,
-                    assignments,
-                )?;
+                collect_action_names(else_steps, &mut branch_locals, references, assignments)?;
             }
             ActionStep::ForLoop {
                 item_name,
@@ -1119,12 +1121,7 @@ pub(super) fn collect_action_names(
                 collect_names(expression, locals, references)?;
                 for case in cases {
                     let mut case_locals = locals.clone();
-                    collect_action_names(
-                        &case.steps,
-                        &mut case_locals,
-                        references,
-                        assignments,
-                    )?;
+                    collect_action_names(&case.steps, &mut case_locals, references, assignments)?;
                 }
             }
         }
@@ -1142,10 +1139,7 @@ fn infer_scalar_expression_type(source: &str) -> Option<Type> {
         return (yes == no).then_some(yes);
     }
     let tokens = tokenize(source).ok()?;
-    if tokens
-        .iter()
-        .any(|token| matches!(token, Token::String(_)))
-    {
+    if tokens.iter().any(|token| matches!(token, Token::String(_))) {
         return Some(Type::String);
     }
     if tokens.iter().any(|token| {
@@ -1217,8 +1211,14 @@ pub(super) fn infer_implicit_scalar_state(
                         && !assignments_by_action
                             .get(action)
                             .is_some_and(|assigned| assigned.contains(*name))
-                }) || (assignments_by_action.values().filter(|assigned| assigned.contains(*name)).count() > 1
-                    && references_by_action.values().any(|references| references.contains(*name))))
+                }) || (assignments_by_action
+                    .values()
+                    .filter(|assigned| assigned.contains(*name))
+                    .count()
+                    > 1
+                    && references_by_action
+                        .values()
+                        .any(|references| references.contains(*name))))
         })
         .cloned()
         .collect::<BTreeSet<_>>();
@@ -1246,10 +1246,8 @@ pub(super) fn infer_implicit_scalar_state(
                         .ok()
                         .map(|(ty, _)| {
                             if ty == Type::OptionalNumber
-                                && state.contains_key(&format!(
-                                    "@implicitnumber:{}",
-                                    expression.trim()
-                                ))
+                                && state
+                                    .contains_key(&format!("@implicitnumber:{}", expression.trim()))
                             {
                                 Type::Number
                             } else {
@@ -1267,9 +1265,11 @@ pub(super) fn infer_implicit_scalar_state(
             let has_reader_only = references_by_action.iter().any(|(action, references)| {
                 references.contains(name) && !assignments_by_action[action].contains(name)
             });
-            let self_updated = assignments_by_action.values()
+            let self_updated = assignments_by_action
+                .values()
                 .filter(|assigned| assigned.contains(name))
-                .count() > 1
+                .count()
+                > 1
                 && references_by_action.iter().any(|(action, references)| {
                     references.contains(name) && assignments_by_action[action].contains(name)
                 });
@@ -1288,6 +1288,7 @@ pub(super) fn infer_implicit_scalar_state(
             } else {
                 ty
             };
+            state.insert(format!("@implicitscalar:{name}"), Type::Bool);
             ensure!(
                 state.len() < 4096,
                 "native state exceeds 4096 scalar values"
@@ -1476,17 +1477,24 @@ pub(super) fn infer_local_variable_array_fields(
         match step {
             ActionStep::Statement(raw) => {
                 let raw = raw.trim();
-                if let Some(declaration) = raw.strip_prefix("local ").or_else(|| raw.strip_prefix("let ")) {
+                if let Some(declaration) = raw
+                    .strip_prefix("local ")
+                    .or_else(|| raw.strip_prefix("let "))
+                {
                     if let Some((name, "=", expression)) = assignment(declaration) {
                         locals.insert(name.to_owned(), expression.to_owned());
                     }
                     continue;
                 }
-                let Some((target, "=", expression)) = assignment(raw) else { continue };
+                let Some((target, "=", expression)) = assignment(raw) else {
+                    continue;
+                };
                 let mut values = vec![expression.to_owned()];
                 let suffix = if target == path {
                     ""
-                } else if let Some(suffix) = path.strip_prefix(target).and_then(|s| s.strip_prefix('.')) {
+                } else if let Some(suffix) =
+                    path.strip_prefix(target).and_then(|s| s.strip_prefix('.'))
+                {
                     suffix
                 } else {
                     continue;
@@ -1511,9 +1519,13 @@ pub(super) fn infer_local_variable_array_fields(
                         for (member, value) in record {
                             if let Some(initializer) = locals.get(value.trim()) {
                                 if record_conditional(initializer)?.is_some() {
-                                    if let Ok(schema) = infer_structured_expression(initializer, state, 0) {
+                                    if let Ok(schema) =
+                                        infer_structured_expression(initializer, state, 0)
+                                    {
                                         if is_variable_array_schema(&schema) {
-                                            if let Some(previous) = result.insert(member.clone(), schema.clone()) {
+                                            if let Some(previous) =
+                                                result.insert(member.clone(), schema.clone())
+                                            {
                                                 ensure!(previous == schema, "inconsistent variable array schema for {path}.{member}");
                                             }
                                         }
@@ -1524,19 +1536,42 @@ pub(super) fn infer_local_variable_array_fields(
                     }
                 }
             }
-            ActionStep::Conditional { steps, else_branches, else_steps, .. } => {
+            ActionStep::Conditional {
+                steps,
+                else_branches,
+                else_steps,
+                ..
+            } => {
                 infer_local_variable_array_fields(path, steps, &mut locals.clone(), state, result)?;
                 for branch in else_branches {
-                    infer_local_variable_array_fields(path, &branch.steps, &mut locals.clone(), state, result)?;
+                    infer_local_variable_array_fields(
+                        path,
+                        &branch.steps,
+                        &mut locals.clone(),
+                        state,
+                        result,
+                    )?;
                 }
-                infer_local_variable_array_fields(path, else_steps, &mut locals.clone(), state, result)?;
+                infer_local_variable_array_fields(
+                    path,
+                    else_steps,
+                    &mut locals.clone(),
+                    state,
+                    result,
+                )?;
             }
             ActionStep::ForLoop { steps, .. } => {
                 infer_local_variable_array_fields(path, steps, &mut locals.clone(), state, result)?;
             }
             ActionStep::Match { cases, .. } => {
                 for case in cases {
-                    infer_local_variable_array_fields(path, &case.steps, &mut locals.clone(), state, result)?;
+                    infer_local_variable_array_fields(
+                        path,
+                        &case.steps,
+                        &mut locals.clone(),
+                        state,
+                        result,
+                    )?;
                 }
             }
         }
@@ -1619,11 +1654,18 @@ fn nullable_record_schema(
                 let mut variable_fields = BTreeMap::new();
                 for action in actions.values() {
                     infer_local_variable_array_fields(
-                        path, &action.steps, &mut BTreeMap::new(), state, &mut variable_fields,
+                        path,
+                        &action.steps,
+                        &mut BTreeMap::new(),
+                        state,
+                        &mut variable_fields,
                     )?;
                 }
                 for (member, variable_schema) in variable_fields {
-                    if schema.get(&member).is_some_and(|value| compatible_variable_array(value, &variable_schema)) {
+                    if schema
+                        .get(&member)
+                        .is_some_and(|value| compatible_variable_array(value, &variable_schema))
+                    {
                         schema.insert(member, variable_schema);
                     }
                 }
@@ -1648,7 +1690,10 @@ fn is_variable_array_schema(value: &serde_json::Value) -> bool {
         || value.get("@guppie_variable_records").is_some()
 }
 
-pub(super) fn compatible_variable_array(value: &serde_json::Value, variable: &serde_json::Value) -> bool {
+pub(super) fn compatible_variable_array(
+    value: &serde_json::Value,
+    variable: &serde_json::Value,
+) -> bool {
     value.as_array().is_some_and(|items| {
         if variable.get("@guppie_variable_strings").is_some() {
             items.iter().all(serde_json::Value::is_string)
@@ -1660,7 +1705,10 @@ pub(super) fn compatible_variable_array(value: &serde_json::Value, variable: &se
     })
 }
 
-fn variable_array_schema(left: &serde_json::Value, right: &serde_json::Value) -> Option<serde_json::Value> {
+fn variable_array_schema(
+    left: &serde_json::Value,
+    right: &serde_json::Value,
+) -> Option<serde_json::Value> {
     let marker = |value: &serde_json::Value| {
         if is_variable_array_schema(value) {
             return Some(value.clone());
@@ -1673,15 +1721,23 @@ fn variable_array_schema(left: &serde_json::Value, right: &serde_json::Value) ->
             return Some(serde_json::json!({"@guppie_variable_strings": true}));
         }
         let first = items.first()?.as_object()?;
-        if first.is_empty() || !first.values().all(|value| value.is_boolean() || value.is_number() || value.is_string()) {
+        if first.is_empty()
+            || !first
+                .values()
+                .all(|value| value.is_boolean() || value.is_number() || value.is_string())
+        {
             return None;
         }
         let item = serde_json::Value::Object(first.clone());
-        items.iter().all(|value| value == &item)
+        items
+            .iter()
+            .all(|value| value == &item)
             .then(|| serde_json::json!({"@guppie_variable_records": item}))
     };
     let inferred = marker(left).or_else(|| marker(right))?;
-    let matches = |value: &serde_json::Value| value == &inferred || compatible_variable_array(value, &inferred);
+    let matches = |value: &serde_json::Value| {
+        value == &inferred || compatible_variable_array(value, &inferred)
+    };
     (matches(left) && matches(right)).then_some(inferred)
 }
 
@@ -1724,18 +1780,25 @@ fn merge_added_record_schemas(
     records: &[BTreeMap<String, String>],
     state: &BTreeMap<String, Type>,
 ) -> Result<(serde_json::Value, BTreeSet<String>)> {
-    ensure!(!records.is_empty(), "optional record requires a literal assignment");
+    ensure!(
+        !records.is_empty(),
+        "optional record requires a literal assignment"
+    );
     let nested_record = state.contains_key(&format!("@nestedoptionalrecord:{path}"));
     fn supported_nested_value(value: &serde_json::Value) -> bool {
         if value.get("@guppie_voxel_world") == Some(&serde_json::Value::Bool(true)) {
             return true;
         }
         match value {
-            serde_json::Value::Bool(_) | serde_json::Value::Number(_) | serde_json::Value::String(_) => true,
+            serde_json::Value::Bool(_)
+            | serde_json::Value::Number(_)
+            | serde_json::Value::String(_) => true,
             serde_json::Value::Array(items) => items.iter().all(supported_nested_value),
             serde_json::Value::Object(fields) => {
                 !fields.is_empty()
-                    && fields.iter().all(|(name, value)| identifier(name) && supported_nested_value(value))
+                    && fields
+                        .iter()
+                        .all(|(name, value)| identifier(name) && supported_nested_value(value))
             }
             serde_json::Value::Null => false,
         }
@@ -1745,8 +1808,10 @@ fn merge_added_record_schemas(
     for fields in records {
         ensure!(!fields.is_empty(), "optional records must not be empty");
         for (member, expression) in fields {
-            let shared = state.contains_key(&format!("@recordgeneric:{path}.{member}:{}", expression.trim()))
-                || state.contains_key(&format!("@recordarray:{path}.{member}"));
+            let shared = state.contains_key(&format!(
+                "@recordgeneric:{path}.{member}:{}",
+                expression.trim()
+            )) || state.contains_key(&format!("@recordarray:{path}.{member}"));
             let inferred = if shared {
                 serde_json::Value::Array(Vec::new())
             } else {
@@ -1756,8 +1821,11 @@ fn merge_added_record_schemas(
                 if nested_record {
                     supported_nested_value(&inferred)
                 } else {
-                    inferred.is_boolean() || inferred.is_number() || inferred.is_string()
-                        || inferred.is_array() || is_variable_array_schema(&inferred)
+                    inferred.is_boolean()
+                        || inferred.is_number()
+                        || inferred.is_string()
+                        || inferred.is_array()
+                        || is_variable_array_schema(&inferred)
                 },
                 "optional records require scalar or restricted array fields"
             );
@@ -1783,7 +1851,9 @@ fn merge_added_record_schemas(
         }
         if value.is_array() && !nested_record {
             ensure!(
-                value.as_array().is_some_and(|items| items.iter().all(serde_json::Value::is_string)),
+                value
+                    .as_array()
+                    .is_some_and(|items| items.iter().all(serde_json::Value::is_string)),
                 "optional record arrays require string elements"
             );
         }
@@ -1803,7 +1873,10 @@ pub(super) fn infer_structured_expression(
     ensure!(depth <= 16, "native structured state nesting exceeds 16");
     let source = source.trim();
     if let Some((_, yes, no)) = record_conditional(source)? {
-        if [yes, no].iter().any(|branch| branch.starts_with(['[', '{'])) {
+        if [yes, no]
+            .iter()
+            .any(|branch| branch.starts_with(['[', '{']))
+        {
             let yes = infer_structured_expression(yes, state, depth + 1)?;
             let no = infer_structured_expression(no, state, depth + 1)?;
             if yes != no {
@@ -1830,16 +1903,23 @@ pub(super) fn infer_structured_expression(
         let (mut depth, mut quoted, mut escaped, mut close) = (0_i32, false, false, None);
         for (index, ch) in source.char_indices() {
             if quoted {
-                if escaped { escaped = false; }
-                else if ch == '\\' { escaped = true; }
-                else if ch == '"' { quoted = false; }
+                if escaped {
+                    escaped = false;
+                } else if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    quoted = false;
+                }
             } else {
                 match ch {
                     '"' => quoted = true,
                     '[' => depth += 1,
                     ']' => {
                         depth -= 1;
-                        if depth == 0 { close = Some(index); break; }
+                        if depth == 0 {
+                            close = Some(index);
+                            break;
+                        }
                     }
                     _ => {}
                 }
@@ -1859,8 +1939,10 @@ pub(super) fn infer_structured_expression(
         return Ok(serde_json::Value::Array(
             items
                 .iter()
-                .map(|item| infer_structured_expression(item, state, depth + 1)
-                    .with_context(|| format!("array item {item}")))
+                .map(|item| {
+                    infer_structured_expression(item, state, depth + 1)
+                        .with_context(|| format!("array item {item}"))
+                })
                 .collect::<Result<_>>()?,
         ));
     }
@@ -1972,7 +2054,9 @@ pub(super) fn infer_added_record_fields(
     model_links: &BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
     record_array_origins: &mut BTreeMap<String, BTreeSet<(String, String, String)>>,
 ) -> Result<()> {
-    let Some(fields) = initial.as_object_mut() else { return Ok(()) };
+    let Some(fields) = initial.as_object_mut() else {
+        return Ok(());
+    };
     fn direct_record_members(steps: &[ActionStep], path: &str, members: &mut BTreeSet<String>) {
         for step in steps {
             match step {
@@ -1985,7 +2069,12 @@ pub(super) fn infer_added_record_fields(
                         }
                     }
                 }
-                ActionStep::Conditional { steps, else_branches, else_steps, .. } => {
+                ActionStep::Conditional {
+                    steps,
+                    else_branches,
+                    else_steps,
+                    ..
+                } => {
                     direct_record_members(steps, path, members);
                     for branch in else_branches {
                         direct_record_members(&branch.steps, path, members);
@@ -2004,15 +2093,21 @@ pub(super) fn infer_added_record_fields(
 
     let mut inference_state = state.clone();
     for (member, value) in fields.iter() {
-        let ty = if value.is_boolean() { Some(Type::Bool) }
-            else if value.is_number() { Some(Type::Number) }
-            else if value.is_string() { Some(Type::String) }
-            else { None };
+        let ty = if value.is_boolean() {
+            Some(Type::Bool)
+        } else if value.is_number() {
+            Some(Type::Number)
+        } else if value.is_string() {
+            Some(Type::String)
+        } else {
+            None
+        };
         if let Some(ty) = ty {
             inference_state.insert(format!("{path}.{member}"), ty);
         }
     }
-    let mut candidates: BTreeMap<String, Vec<(String, BTreeMap<String, Type>, String)>> = BTreeMap::new();
+    let mut candidates: BTreeMap<String, Vec<(String, BTreeMap<String, Type>, String)>> =
+        BTreeMap::new();
     for (action_name, action) in actions {
         let mut action_state = inference_state.clone();
         if let Some(links) = model_links.get(action_name) {
@@ -2027,30 +2122,67 @@ pub(super) fn infer_added_record_fields(
             }
         }
         let mut records = Vec::new();
-        find_scoped_constructions(&action.steps, path, &action_state, &BTreeMap::new(), &mut records, true)?;
+        find_scoped_constructions(
+            &action.steps,
+            path,
+            &action_state,
+            &BTreeMap::new(),
+            &mut records,
+            true,
+        )?;
         for (record, scope) in records {
             for (member, value) in record {
                 if !fields.contains_key(&member) {
-                    candidates.entry(member).or_default().push((value, scope.clone(), action_name.clone()));
+                    candidates.entry(member).or_default().push((
+                        value,
+                        scope.clone(),
+                        action_name.clone(),
+                    ));
                 }
             }
         }
         let mut members = BTreeSet::new();
         direct_record_members(&action.steps, path, &mut members);
-        for member in members.iter().filter(|member| !fields.contains_key(*member)) {
+        for member in members
+            .iter()
+            .filter(|member| !fields.contains_key(*member))
+        {
             let target = format!("{path}.{member}");
             let mut records = Vec::new();
-            find_scoped_constructions(&action.steps, &target, &action_state, &BTreeMap::new(), &mut records, true)?;
+            find_scoped_constructions(
+                &action.steps,
+                &target,
+                &action_state,
+                &BTreeMap::new(),
+                &mut records,
+                true,
+            )?;
             for (record, scope) in records {
-                let value = format!("{{{}}}", record.iter().map(|(key, value)| format!("{key:?}:{value}")).collect::<Vec<_>>().join(","));
-                candidates.entry(member.clone()).or_default().push((value, scope, action_name.clone()));
+                let value = format!(
+                    "{{{}}}",
+                    record
+                        .iter()
+                        .map(|(key, value)| format!("{key:?}:{value}"))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                );
+                candidates.entry(member.clone()).or_default().push((
+                    value,
+                    scope,
+                    action_name.clone(),
+                ));
             }
         }
     }
     for (member, values) in candidates {
-        let source = values.first().map(|(value, _, _)| value.trim()).unwrap_or_default();
+        let source = values
+            .first()
+            .map(|(value, _, _)| value.trim())
+            .unwrap_or_default();
         if values.iter().all(|(value, _, _)| {
-            value.trim().strip_prefix('[')
+            value
+                .trim()
+                .strip_prefix('[')
                 .and_then(|inner| inner.strip_suffix(']'))
                 .is_some_and(|inner| inner.trim().is_empty())
         }) {
@@ -2062,9 +2194,15 @@ pub(super) fn infer_added_record_fields(
             && state.contains_key(&format!("@implicitrecord:{source}"))
             && values.iter().all(|(value, _, _)| value.trim() == source)
         {
-            fields.insert(member.clone(), serde_json::json!({"@guppie_record_reference": source}));
+            fields.insert(
+                member.clone(),
+                serde_json::json!({"@guppie_record_reference": source}),
+            );
             state.insert(format!("@omittedrecord:{path}.{member}"), Type::Bool);
-            state.insert(format!("@capturerecord:{path}.{member}:{source}"), Type::Bool);
+            state.insert(
+                format!("@capturerecord:{path}.{member}:{source}"),
+                Type::Bool,
+            );
             state.insert(format!("@sharedimplicitrecord:{source}"), Type::Bool);
             continue;
         }
@@ -2093,7 +2231,10 @@ pub(super) fn infer_added_record_fields(
             state.insert(format!("@addedscalar:{path}.{member}"), Type::Bool);
             continue;
         }
-        let records = values.iter().map(|(value, _, _)| object_fields(value)).collect::<Result<Vec<_>>>();
+        let records = values
+            .iter()
+            .map(|(value, _, _)| object_fields(value))
+            .collect::<Result<Vec<_>>>();
         if let Ok(records) = &records {
             let record_path = format!("{path}.{member}");
             let mut candidate_state = state.clone();
@@ -2108,7 +2249,9 @@ pub(super) fn infer_added_record_fields(
                     let source = expression.trim();
                     let prefix = format!("@inferarray:{source}:");
                     for target in scope.keys().filter_map(|key| key.strip_prefix(&prefix)) {
-                        origins.entry(format!("{record_path}.{field}")).or_default()
+                        origins
+                            .entry(format!("{record_path}.{field}"))
+                            .or_default()
                             .insert((action_name.clone(), source.to_owned(), target.to_owned()));
                     }
                 }
@@ -2124,17 +2267,21 @@ pub(super) fn infer_added_record_fields(
                     {
                         let prefix = format!("@recordgeneric:{record_path}.{field}:");
                         ensure!(
-                            !candidate_state.keys().any(|key| key.starts_with(&prefix) && key != &format!("{prefix}{source}")),
+                            !candidate_state.keys().any(|key| key.starts_with(&prefix)
+                                && key != &format!("{prefix}{source}")),
                             "record array {record_path}.{field} requires one implicit array source"
                         );
                         candidate_state.insert(format!("{prefix}{source}"), Type::Bool);
-                        candidate_state.insert(format!("@implicitsharedarray:{source}"), Type::Bool);
+                        candidate_state
+                            .insert(format!("@implicitsharedarray:{source}"), Type::Bool);
                     }
                 }
             }
             candidate_state.insert(format!("@nestedoptionalrecord:{record_path}"), Type::Bool);
             if merge_added_record_schemas(&record_path, records, &candidate_state).is_ok() {
-                candidate_state.retain(|key, _| !key.starts_with(&format!("{path}.")) || state.contains_key(key));
+                candidate_state.retain(|key, _| {
+                    !key.starts_with(&format!("{path}.")) || state.contains_key(key)
+                });
                 *state = candidate_state;
                 record_array_origins.extend(origins);
                 fields.insert(member.clone(), serde_json::Value::Null);
@@ -2151,7 +2298,9 @@ pub(super) fn infer_initial_empty_record_arrays(
     actions: &HashMap<String, ActionDefinition>,
     state: &mut BTreeMap<String, Type>,
 ) -> Result<()> {
-    let Some(fields) = initial.as_object_mut() else { return Ok(()) };
+    let Some(fields) = initial.as_object_mut() else {
+        return Ok(());
+    };
     for (member, initial_value) in fields.iter_mut() {
         if !initial_value.as_array().is_some_and(Vec::is_empty) {
             continue;
@@ -2168,13 +2317,21 @@ pub(super) fn infer_initial_empty_record_arrays(
             for replacement in replacements {
                 let mut records = Vec::new();
                 record_literals(&replacement, &mut records, 0)?;
-                expressions.extend(records.into_iter().filter_map(|mut record| record.remove(member)));
+                expressions.extend(
+                    records
+                        .into_iter()
+                        .filter_map(|mut record| record.remove(member)),
+                );
             }
         }
         let mut variants = Vec::new();
         let mut maybe_absent = BTreeSet::new();
         for expression in expressions {
-            let Some(items) = expression.trim().strip_prefix('[').and_then(|value| value.strip_suffix(']')) else {
+            let Some(items) = expression
+                .trim()
+                .strip_prefix('[')
+                .and_then(|value| value.strip_suffix(']'))
+            else {
                 continue;
             };
             let items = expression_list(items)?;
@@ -2183,11 +2340,16 @@ pub(super) fn infer_initial_empty_record_arrays(
             }
             let mut inferred = Vec::new();
             for item in items {
-                let Ok(record) = object_fields(item) else { inferred.clear(); break };
+                let Ok(record) = object_fields(item) else {
+                    inferred.clear();
+                    break;
+                };
                 let mut schema = serde_json::Map::new();
                 let mut absent_fields = BTreeSet::new();
                 for (field, expression) in record {
-                    let Ok((ty, _)) = compile_expression(&expression, state, false, &mut BTreeSet::new()) else {
+                    let Ok((ty, _)) =
+                        compile_expression(&expression, state, false, &mut BTreeSet::new())
+                    else {
                         schema.clear();
                         break;
                     };
@@ -2195,15 +2357,26 @@ pub(super) fn infer_initial_empty_record_arrays(
                         Type::Bool => serde_json::json!(false),
                         Type::Number => serde_json::json!(0),
                         Type::String => serde_json::json!(""),
-                        Type::OptionalNumber if state.contains_key(&format!("@implicitnumber:{}", expression.trim())) => {
+                        Type::OptionalNumber
+                            if state.contains_key(&format!(
+                                "@implicitnumber:{}",
+                                expression.trim()
+                            )) =>
+                        {
                             absent_fields.insert(field.clone());
                             serde_json::json!(0)
                         }
-                        _ => { schema.clear(); break; }
+                        _ => {
+                            schema.clear();
+                            break;
+                        }
                     };
                     schema.insert(field, value);
                 }
-                if schema.is_empty() { inferred.clear(); break; }
+                if schema.is_empty() {
+                    inferred.clear();
+                    break;
+                }
                 inferred.push((schema, absent_fields));
             }
             for (schema, absent_fields) in inferred {
@@ -2212,7 +2385,10 @@ pub(super) fn infer_initial_empty_record_arrays(
             }
         }
         if variants.is_empty() {
-            if state.keys().any(|key| key.starts_with(&format!("@nestedrecordsource:{array_path}:"))) {
+            if state
+                .keys()
+                .any(|key| key.starts_with(&format!("@nestedrecordsource:{array_path}:")))
+            {
                 *initial_value = serde_json::json!({"@guppie_shared_empty_records": true});
             }
             continue;
@@ -2234,11 +2410,20 @@ pub(super) fn infer_initial_empty_record_arrays(
         }
         for (field, count) in counts {
             if count != variants.len() || maybe_absent.contains(&field) {
-                state.insert(format!("@omittedscalar:{array_path}[0].{field}"), Type::Bool);
-                state.insert(format!("@addedrecordscalar:{array_path}[0].{field}"), Type::Bool);
+                state.insert(
+                    format!("@omittedscalar:{array_path}[0].{field}"),
+                    Type::Bool,
+                );
+                state.insert(
+                    format!("@addedrecordscalar:{array_path}[0].{field}"),
+                    Type::Bool,
+                );
             }
             if maybe_absent.contains(&field) {
-                state.insert(format!("@nestedimplicitnumber:{array_path}[0].{field}"), Type::Bool);
+                state.insert(
+                    format!("@nestedimplicitnumber:{array_path}[0].{field}"),
+                    Type::Bool,
+                );
             }
         }
         *initial_value = serde_json::json!({"@guppie_variable_records": schema});
@@ -2350,7 +2535,12 @@ fn indexed_object_used(actions: &HashMap<String, ActionDefinition>, path: &str) 
     fn scan(steps: &[ActionStep], parts: &[&str]) -> bool {
         steps.iter().any(|step| match step {
             ActionStep::Statement(source) => contains(source, parts),
-            ActionStep::Conditional { condition, steps, else_branches, else_steps } => {
+            ActionStep::Conditional {
+                condition,
+                steps,
+                else_branches,
+                else_steps,
+            } => {
                 contains(condition, parts)
                     || scan(steps, parts)
                     || else_branches.iter().any(|branch| {
@@ -2358,14 +2548,14 @@ fn indexed_object_used(actions: &HashMap<String, ActionDefinition>, path: &str) 
                     })
                     || scan(else_steps, parts)
             }
-            ActionStep::ForLoop { collection, steps, .. } => {
-                contains(collection, parts) || scan(steps, parts)
-            }
+            ActionStep::ForLoop {
+                collection, steps, ..
+            } => contains(collection, parts) || scan(steps, parts),
             ActionStep::Match { expression, cases } => {
                 contains(expression, parts)
-                    || cases.iter().any(|case| {
-                        contains(&case.pattern, parts) || scan(&case.steps, parts)
-                    })
+                    || cases
+                        .iter()
+                        .any(|case| contains(&case.pattern, parts) || scan(&case.steps, parts))
             }
         })
     }
@@ -2410,24 +2600,36 @@ pub(super) fn compile_structured(
             "native state exceeds 4096 scalar values"
         );
         let optional = state.contains_key(&format!("@omittedscalar:{path}"));
-        let ty = if optional { ty.optional().expect("scalar type") } else { ty };
+        let ty = if optional {
+            ty.optional().expect("scalar type")
+        } else {
+            ty
+        };
         ensure!(
             state.insert(path.to_owned(), ty).is_none(),
             "duplicate state path {path}"
         );
         return Ok(if optional {
-            (ty.rust_type().to_owned(), if state.contains_key(&format!("@addedscalar:{path}")) {
-                "None".to_owned()
-            } else {
-                format!("Some({initial})")
-            })
+            (
+                ty.rust_type().to_owned(),
+                if state.contains_key(&format!("@addedscalar:{path}")) {
+                    "None".to_owned()
+                } else {
+                    format!("Some({initial})")
+                },
+            )
         } else {
             (rust_type.to_owned(), initial)
         });
     }
-    if let Some(source) = value.get("@guppie_record_reference").and_then(serde_json::Value::as_str) {
-        ensure!(state.contains_key(&format!("@capturerecord:{path}:{source}")),
-            "invalid captured record schema {path}");
+    if let Some(source) = value
+        .get("@guppie_record_reference")
+        .and_then(serde_json::Value::as_str)
+    {
+        ensure!(
+            state.contains_key(&format!("@capturerecord:{path}:{source}")),
+            "invalid captured record schema {path}"
+        );
         state.insert(path.to_owned(), Type::OptionalRecord);
         return Ok((
             format!("Option<std::rc::Rc<std::cell::RefCell<GuppieSharedImplicit_{source}>>>"),
@@ -2451,13 +2653,21 @@ pub(super) fn compile_structured(
     {
         let item_type = if let Some(item) = value.get("@guppie_variable_records") {
             compile_structured(
-                item, &format!("{path}[0]"), depth + 1, state, definitions, next_type, actions,
-            )?.0
+                item,
+                &format!("{path}[0]"),
+                depth + 1,
+                state,
+                definitions,
+                next_type,
+                actions,
+            )?
+            .0
         } else {
             "()".to_owned()
         };
         state.insert(format!("@nestedrecords:{path}:{item_type}"), Type::Bool);
-        if let Some(source) = state.keys()
+        if let Some(source) = state
+            .keys()
             .find_map(|key| key.strip_prefix(&format!("@nestedrecordsource:{path}:")))
             .map(str::to_owned)
         {
@@ -2474,7 +2684,10 @@ pub(super) fn compile_structured(
     }
     if let Some(items) = value.as_array() {
         if state.contains_key(&format!("@omittedemptyarray:{path}")) {
-            ensure!(items.is_empty(), "optional empty array schema must be empty");
+            ensure!(
+                items.is_empty(),
+                "optional empty array schema must be empty"
+            );
             state.insert(format!("@fixed:{path}:0"), Type::Bool);
             return Ok(("Option<()>".to_owned(), "None".to_owned()));
         }
@@ -2482,7 +2695,10 @@ pub(super) fn compile_structured(
             .keys()
             .find_map(|key| key.strip_prefix(&format!("@recordgeneric:{path}:")))
         {
-            ensure!(items.is_empty(), "shared generic array schema must be empty");
+            ensure!(
+                items.is_empty(),
+                "shared generic array schema must be empty"
+            );
             return Ok((
                 format!("std::rc::Rc<std::cell::RefCell<Vec<GuppieDynamic_{source}>>>"),
                 "std::rc::Rc::new(std::cell::RefCell::new(Vec::new()))".to_owned(),

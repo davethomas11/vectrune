@@ -94,8 +94,8 @@ fn analyze_dynamic_loop_transfer(
                             .with_context(|| format!("unknown action {name}"))?;
                         let matching_arguments = expression_list(args)
                             .is_ok_and(|arguments| arguments.len() == action.params.len());
-                        let input_argument = action.params == ["input"]
-                            && matches!(args.trim(), "input" | "{}");
+                        let input_argument =
+                            action.params == ["input"] && matches!(args.trim(), "input" | "{}");
                         ensure!(
                             (args.is_empty() && action.params.is_empty())
                                 || (matching_arguments
@@ -414,7 +414,10 @@ pub(super) fn has_local_collections(steps: &[ActionStep]) -> bool {
             .strip_prefix("local ")
             .or_else(|| raw.trim().strip_prefix("let "))
             .and_then(assignment)
-            .is_some_and(|(_, op, expression)| op == "=" && (expression == "[]" || expression.contains('?') && expression.contains('['))),
+            .is_some_and(|(_, op, expression)| {
+                op == "="
+                    && (expression == "[]" || expression.contains('?') && expression.contains('['))
+            }),
         ActionStep::Conditional {
             steps,
             else_branches,
@@ -436,11 +439,19 @@ pub(super) fn has_local_collections(steps: &[ActionStep]) -> bool {
 
 pub(super) fn has_music_play(steps: &[ActionStep]) -> bool {
     steps.iter().any(|step| match step {
-        ActionStep::Statement(raw) => raw.trim().starts_with("music.play(")
-            || raw.trim().starts_with("music.play "),
-        ActionStep::Conditional { steps, else_branches, else_steps, .. } => {
+        ActionStep::Statement(raw) => {
+            raw.trim().starts_with("music.play(") || raw.trim().starts_with("music.play ")
+        }
+        ActionStep::Conditional {
+            steps,
+            else_branches,
+            else_steps,
+            ..
+        } => {
             has_music_play(steps)
-                || else_branches.iter().any(|branch| has_music_play(&branch.steps))
+                || else_branches
+                    .iter()
+                    .any(|branch| has_music_play(&branch.steps))
                 || has_music_play(else_steps)
         }
         ActionStep::ForLoop { steps, .. } => has_music_play(steps),
@@ -450,11 +461,19 @@ pub(super) fn has_music_play(steps: &[ActionStep]) -> bool {
 
 pub(super) fn has_sound_play(steps: &[ActionStep]) -> bool {
     steps.iter().any(|step| match step {
-        ActionStep::Statement(raw) => raw.trim().starts_with("sound.play(")
-            || raw.trim().starts_with("sound.play "),
-        ActionStep::Conditional { steps, else_branches, else_steps, .. } => {
+        ActionStep::Statement(raw) => {
+            raw.trim().starts_with("sound.play(") || raw.trim().starts_with("sound.play ")
+        }
+        ActionStep::Conditional {
+            steps,
+            else_branches,
+            else_steps,
+            ..
+        } => {
             has_sound_play(steps)
-                || else_branches.iter().any(|branch| has_sound_play(&branch.steps))
+                || else_branches
+                    .iter()
+                    .any(|branch| has_sound_play(&branch.steps))
                 || has_sound_play(else_steps)
         }
         ActionStep::ForLoop { steps, .. } => has_sound_play(steps),
@@ -491,21 +510,27 @@ pub(super) fn has_indexed_literal(steps: &[ActionStep]) -> bool {
     }
     steps.iter().any(|step| match step {
         ActionStep::Statement(raw) => contains(raw),
-        ActionStep::Conditional { condition, steps, else_branches, else_steps } => {
+        ActionStep::Conditional {
+            condition,
+            steps,
+            else_branches,
+            else_steps,
+        } => {
             contains(condition)
                 || has_indexed_literal(steps)
-                || else_branches.iter().any(|branch| {
-                    contains(&branch.condition) || has_indexed_literal(&branch.steps)
-                })
+                || else_branches
+                    .iter()
+                    .any(|branch| contains(&branch.condition) || has_indexed_literal(&branch.steps))
                 || has_indexed_literal(else_steps)
         }
-        ActionStep::ForLoop { collection, steps, .. } => {
-            contains(collection) || has_indexed_literal(steps)
-        }
+        ActionStep::ForLoop {
+            collection, steps, ..
+        } => contains(collection) || has_indexed_literal(steps),
         ActionStep::Match { expression, cases } => {
-            contains(expression) || cases.iter().any(|case| {
-                contains(&case.pattern) || has_indexed_literal(&case.steps)
-            })
+            contains(expression)
+                || cases
+                    .iter()
+                    .any(|case| contains(&case.pattern) || has_indexed_literal(&case.steps))
         }
     })
 }

@@ -4,7 +4,6 @@
 /// memory hooks registry for declarative reactivity.
 
 #[allow(dead_code)]
-
 use crate::memory::hooks::{HookConfig, HookRegistry, ReactivityProvider};
 use crate::rune_ast::{RuneDocument, Section};
 use crate::util::{log, LogLevel};
@@ -94,10 +93,13 @@ fn parse_hook_section(section: &Section) -> Result<ParsedHook, String> {
     }
 
     // Extract custom logic from "run" section (optional)
-    let custom_logic = section
-        .series
-        .get("run")
-        .map(|values| values.iter().filter_map(|v| v.as_str()).map(|s| s.to_string()).collect());
+    let custom_logic = section.series.get("run").map(|values| {
+        values
+            .iter()
+            .filter_map(|v| v.as_str())
+            .map(|s| s.to_string())
+            .collect()
+    });
 
     // Default observers vec - will be populated by the registry
     let observers = vec![format!("hook_{}", id)];
@@ -138,7 +140,9 @@ pub async fn register_hooks(
                 let channel = hook.observer_config.get("channel").cloned();
 
                 let observer = Arc::new(WebSocketObserver::new(endpoint, channel));
-                registry.register_observer(observer_id.clone(), observer).await;
+                registry
+                    .register_observer(observer_id.clone(), observer)
+                    .await;
 
                 log(
                     LogLevel::Info,
@@ -165,7 +169,9 @@ pub async fn register_hooks(
                 };
 
                 let observer = Arc::new(WebhookObserver::new(url, "POST".to_string()));
-                registry.register_observer(observer_id.clone(), observer).await;
+                registry
+                    .register_observer(observer_id.clone(), observer)
+                    .await;
 
                 log(
                     LogLevel::Info,
@@ -187,7 +193,9 @@ pub async fn register_hooks(
                     .unwrap_or_else(|| "events".to_string());
 
                 let observer = Arc::new(SSEObserver::new(topic));
-                registry.register_observer(observer_id.clone(), observer).await;
+                registry
+                    .register_observer(observer_id.clone(), observer)
+                    .await;
 
                 log(
                     LogLevel::Info,
@@ -234,8 +242,14 @@ mod tests {
 
     fn create_test_hook_section() -> Section {
         let mut kv = HashMap::new();
-        kv.insert("target".to_string(), Value::String("game_state".to_string()));
-        kv.insert("observer".to_string(), Value::String("websocket".to_string()));
+        kv.insert(
+            "target".to_string(),
+            Value::String("game_state".to_string()),
+        );
+        kv.insert(
+            "observer".to_string(),
+            Value::String("websocket".to_string()),
+        );
         kv.insert("channel".to_string(), Value::String("game".to_string()));
 
         let mut run_logic = Vec::new();
@@ -296,7 +310,10 @@ mod tests {
 
         let mut kv = HashMap::new();
         kv.insert("target".to_string(), Value::String("test_key".to_string()));
-        kv.insert("observer".to_string(), Value::String("websocket".to_string()));
+        kv.insert(
+            "observer".to_string(),
+            Value::String("websocket".to_string()),
+        );
 
         let section = Section {
             path: vec!["Hook".to_string(), "test_hook".to_string()],
@@ -313,7 +330,3 @@ mod tests {
         assert!(result.is_ok());
     }
 }
-
-
-
-

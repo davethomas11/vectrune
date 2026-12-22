@@ -56,20 +56,14 @@ action bad_options():
 
 #[test]
 fn voxel_render_buffer_packs_sparse_chunks_and_texture_ids() {
-    let mut world = VoxelWorld::new(
-        5.0,
-        4.0,
-        3.0,
-        vec!["stone".into(), "wall".into()],
-    )
-    .unwrap();
-    world.fill([3.0, 1.0, 1.0], [1.0, 1.0, 1.0], 2.0).unwrap();
+    let mut world = VoxelWorld::new(5.0, 4.0, 3.0, vec!["stone".into(), "wall".into()]).unwrap();
+    world.fill([4.0, 1.0, 1.0], [1.0, 1.0, 1.0], 2.0).unwrap();
     let ids = BTreeMap::from([("stone".to_owned(), 4), ("wall".to_owned(), 9)]);
     let packed = world.render_buffer(&ids).unwrap();
     assert_eq!(packed[0], [5, 4, 3, 1]);
     assert_eq!(packed[1], [2, 0, 0, 0]);
     assert_eq!(packed[2], [1, 0, 0, 0]);
-    let cell = ((1 % 4) * 4 + 1 % 4) * 4 + 3 % 4;
+    let cell = ((1 % 4) * 4 + 1 % 4) * 4 + 4 % 4;
     let group = cell / 8;
     let lane = (cell % 8) / 2;
     let shift = (cell % 2) * 16;
@@ -382,9 +376,15 @@ action conditional_empty():
     let (mut preview, logic) = Interpreter::new(&doc, "game").unwrap();
     preview.invoke("initialize", &[]).unwrap();
     assert_eq!(preview.state()["count"], 2);
-    assert_eq!(preview.state()["world"]["materials"], serde_json::json!(["stone", "wall"]));
+    assert_eq!(
+        preview.state()["world"]["materials"],
+        serde_json::json!(["stone", "wall"])
+    );
     preview.invoke("conditional", &[]).unwrap();
-    assert_eq!(preview.state()["world"]["materials"], serde_json::json!(["other"]));
+    assert_eq!(
+        preview.state()["world"]["materials"],
+        serde_json::json!(["other"])
+    );
     let (mut empty, _) = Interpreter::new(&doc, "game").unwrap();
     empty.invoke("initialize", &[]).unwrap();
     assert!(empty.invoke("conditional_empty", &[]).is_err());
@@ -425,9 +425,17 @@ fn main() {{
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
     let result = Command::new(binary).output().unwrap();
-    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
 }
 
 #[test]
@@ -448,14 +456,20 @@ fn voxel_local_materials_reject_mutation_and_escaping() {
             "@Logic/game\nstate:\n    world = null\naction run():\n    local materials = [\"stone\"]\n    world = voxel_world(2, 2, 2, materials)\n    {statement}\naction use_materials(value):\n    stop\n"
         );
         let doc = parse_rune(&source).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{statement}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{statement}"
+        );
     }
     for array in ["[]", "[ ]", "[1]", "[\"stone\", 1]"] {
         let source = format!(
             "@Logic/game\nstate:\n    world = null\naction run():\n    local materials = {array}\n    world = voxel_world(2, 2, 2, materials)\n"
         );
         let doc = parse_rune(&source).unwrap();
-        assert!(native_logic::compile_metadata(&doc, "game").is_err(), "{array}");
+        assert!(
+            native_logic::compile_metadata(&doc, "game").is_err(),
+            "{array}"
+        );
     }
 }
 

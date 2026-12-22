@@ -3,7 +3,8 @@ use rune_runtime::rune_parser::load_rune_document_from_path;
 use std::path::Path;
 
 fn load_example(path: &str) -> rune_runtime::rune_ast::RuneDocument {
-    load_rune_document_from_path(Path::new(path)).expect("load_rune_document_from_path should succeed")
+    load_rune_document_from_path(Path::new(path))
+        .expect("load_rune_document_from_path should succeed")
 }
 
 #[test]

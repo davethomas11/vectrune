@@ -13,8 +13,11 @@ async fn vectraiders_html_bootstraps_all_three_alien_rows() {
         .join("examples/games/rune-web/space_invaders/space_invaders.rune");
     let document = rune_runtime::rune_parser::load_rune_document_from_path(&path).unwrap();
     let html = render_html_for_path(&document, "/").await.unwrap();
-    let state = html.lines().find_map(|line| line.strip_prefix("  stateJson: "))
-        .unwrap().trim_end_matches(',');
+    let state = html
+        .lines()
+        .find_map(|line| line.strip_prefix("  stateJson: "))
+        .unwrap()
+        .trim_end_matches(',');
     let state: Value = serde_json::from_str(state).unwrap();
     let aliens = state["aliens"].as_array().unwrap();
     assert_eq!(aliens.len(), 18);
@@ -22,10 +25,13 @@ async fn vectraiders_html_bootstraps_all_three_alien_rows() {
     for (index, alien) in aliens.iter().enumerate() {
         let row = index / 6 + 1;
         let x = 50 + (index % 6) * 65;
-        assert_eq!(*alien, serde_json::json!({
-            "x": x, "start_x": x, "y": row * 40, "start_y": row * 40,
-            "type": row, "alive": true,
-        }));
+        assert_eq!(
+            *alien,
+            serde_json::json!({
+                "x": x, "start_x": x, "y": row * 40, "start_y": row * 40,
+                "type": row, "alive": true,
+            })
+        );
     }
 }
 

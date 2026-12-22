@@ -28,7 +28,8 @@ fn eval_stage<'js, T: FromJs<'js>>(
 #[test]
 fn starfall_completes_and_renders_in_the_shared_desktop_runtime() {
     let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/starfall/starfall.rune")).unwrap();
+        load_rune_document_from_path(Path::new("examples/games/pixel-3d/starfall/starfall.rune"))
+            .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     assert_eq!(game.config["camera"], "camera");
     assert_eq!(game.config["mouseLook"], false);

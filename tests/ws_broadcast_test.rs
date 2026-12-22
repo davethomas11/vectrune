@@ -21,37 +21,54 @@ run:
         if let Err(ref e) = result {
             eprintln!("Parse error: {:?}", e);
         }
-        assert!(result.is_ok(), "Should parse ws.broadcast with inline JSON. Error: {:?}", result.err());
+        assert!(
+            result.is_ok(),
+            "Should parse ws.broadcast with inline JSON. Error: {:?}",
+            result.err()
+        );
 
         let doc = result.unwrap();
-        let event_sections: Vec<_> = doc.sections.iter()
+        let event_sections: Vec<_> = doc
+            .sections
+            .iter()
             .filter(|s| s.path.first().map(|p| p == "Event").unwrap_or(false))
             .collect();
 
         assert_eq!(event_sections.len(), 1, "Should have one Event section");
 
         let event_section = event_sections[0];
-        assert!(event_section.series.contains_key("run"), "Should have run series");
+        assert!(
+            event_section.series.contains_key("run"),
+            "Should have run series"
+        );
 
         let run_items = &event_section.series["run"];
         assert!(run_items.len() > 0, "Run series should have items");
 
         // Find the ws.broadcast line
-        let ws_broadcast_item = run_items.iter()
-            .find(|item| {
-                if let Value::String(s) = item {
-                    s.contains("ws.broadcast")
-                } else {
-                    false
-                }
-            });
+        let ws_broadcast_item = run_items.iter().find(|item| {
+            if let Value::String(s) = item {
+                s.contains("ws.broadcast")
+            } else {
+                false
+            }
+        });
 
-        assert!(ws_broadcast_item.is_some(), "Should find ws.broadcast line as a string item");
+        assert!(
+            ws_broadcast_item.is_some(),
+            "Should find ws.broadcast line as a string item"
+        );
 
         // Verify it's stored as a single string, not parsed as a map
         if let Some(Value::String(s)) = ws_broadcast_item {
-            assert!(s.contains("memory_update"), "Should preserve the JSON content");
-            assert!(s.contains("global_score"), "Should preserve the JSON key-value pairs");
+            assert!(
+                s.contains("memory_update"),
+                "Should preserve the JSON content"
+            );
+            assert!(
+                s.contains("global_score"),
+                "Should preserve the JSON key-value pairs"
+            );
             println!("✓ ws.broadcast line parsed correctly as string: {}", s);
         }
     }
@@ -69,7 +86,9 @@ settings {
         assert!(result.is_ok(), "Should still parse regular map blocks");
 
         let doc = result.unwrap();
-        let config_sections: Vec<_> = doc.sections.iter()
+        let config_sections: Vec<_> = doc
+            .sections
+            .iter()
             .filter(|s| s.path.first().map(|p| p == "Config").unwrap_or(false))
             .collect();
 
@@ -82,7 +101,10 @@ settings {
 
         if let Some(Value::Map(map)) = settings {
             assert!(map.contains_key("mode"), "Map should contain mode key");
-            assert!(map.contains_key("difficulty"), "Map should contain difficulty key");
+            assert!(
+                map.contains_key("difficulty"),
+                "Map should contain difficulty key"
+            );
             println!("✓ regular map block still parsed correctly");
         } else {
             panic!("Expected settings to be a map");
@@ -97,10 +119,15 @@ run:
 "#;
 
         let result = parse_rune(rune_code);
-        assert!(result.is_ok(), "Should parse dotted function call with JSON");
+        assert!(
+            result.is_ok(),
+            "Should parse dotted function call with JSON"
+        );
 
         let doc = result.unwrap();
-        let sections: Vec<_> = doc.sections.iter()
+        let sections: Vec<_> = doc
+            .sections
+            .iter()
             .filter(|s| s.path.first().map(|p| p == "Event").unwrap_or(false))
             .collect();
 
@@ -118,4 +145,3 @@ run:
         assert!(has_string_item, "Should have function call as string item");
     }
 }
-

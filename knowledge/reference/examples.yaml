@@ -268,8 +268,8 @@ examples:
       - runtime.pixel3d
     status: experimental
     notes:
-      - Composition target for a full Guppie port; not runnable until native Guppie supports the game's state and voxel-world logic.
-      - Guppie browser preview currently supports 2D scenes only.
+      - Experimental native and WebGPU browser previews run the imported game; full gameplay and visual parity remain unverified.
+      - Browser progress uses localStorage; native progress uses a separate disk save.
   - id: example.storage.core
     title: Rune DB and Vect Event Workshop
     summary: Server-side Rune DB with a Rune-Web frontend, atomic checkout and resumable event replay, standalone hosts and browser-local persistence.

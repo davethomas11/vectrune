@@ -1,5 +1,8 @@
-use crate::execution::{run_program_with_io as run_exec_program_with_io, ExecBranch, ExecMatchCase, ExecProgram, ExecStmt};
 use crate::builtins::is_builtin;
+use crate::execution::{
+    run_program_with_io as run_exec_program_with_io, ExecBranch, ExecMatchCase, ExecProgram,
+    ExecStmt,
+};
 use anyhow::{anyhow, bail, Context as AnyhowContext, Result};
 use std::fs;
 use std::io::{BufRead, Write};
@@ -7,16 +10,47 @@ use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum VectStmt {
-    Expression { line_no: usize, source: String },
-    Action { line_no: usize, name: String, params: Vec<String>, body: Vec<VectStmt> },
-    For { line_no: usize, item_name: String, index_name: Option<String>, collection: String, body: Vec<VectStmt> },
-    Return { line_no: usize, value: Option<String> },
-    Break { line_no: usize },
-    Continue { line_no: usize },
-    Print { line_no: usize, text: String },
-    ReadStdio { line_no: usize, var_name: String },
+    Expression {
+        line_no: usize,
+        source: String,
+    },
+    Action {
+        line_no: usize,
+        name: String,
+        params: Vec<String>,
+        body: Vec<VectStmt>,
+    },
+    For {
+        line_no: usize,
+        item_name: String,
+        index_name: Option<String>,
+        collection: String,
+        body: Vec<VectStmt>,
+    },
+    Return {
+        line_no: usize,
+        value: Option<String>,
+    },
+    Break {
+        line_no: usize,
+    },
+    Continue {
+        line_no: usize,
+    },
+    Print {
+        line_no: usize,
+        text: String,
+    },
+    ReadStdio {
+        line_no: usize,
+        var_name: String,
+    },
     /// `set <var> = <value>` — assign a literal or interpolated value.
-    Set { line_no: usize, var_name: String, value: String },
+    Set {
+        line_no: usize,
+        var_name: String,
+        value: String,
+    },
     IfChain {
         line_no: usize,
         branches: Vec<VectBranch>,
@@ -40,9 +74,15 @@ pub enum VectStmt {
         args: Vec<String>,
         assign_to: Option<String>,
     },
-    Repeat { line_no: usize, target_line: usize },
+    Repeat {
+        line_no: usize,
+        target_line: usize,
+    },
     /// `stop` or `stop "message"` — terminate execution.
-    Stop { line_no: usize, message: Option<String> },
+    Stop {
+        line_no: usize,
+        message: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,7 +121,12 @@ pub fn handle_vect_file(path: &Path) -> Result<()> {
     if crate::execution::runtime::requires_shared_script(&exec.statements) {
         let absolute = std::fs::canonicalize(path)?;
         #[cfg(not(target_arch = "wasm32"))]
-        return crate::execution::script::run(&exec, &mut input, &mut output, absolute.parent().unwrap_or(Path::new(".")));
+        return crate::execution::script::run(
+            &exec,
+            &mut input,
+            &mut output,
+            absolute.parent().unwrap_or(Path::new(".")),
+        );
         #[cfg(target_arch = "wasm32")]
         bail!("Extended Vect scripts require the native or JavaScript script host")
     } else {
@@ -117,10 +162,38 @@ fn lower_block(statements: &[VectStmt]) -> Vec<ExecStmt> {
 
 fn lower_stmt(stmt: &VectStmt) -> ExecStmt {
     match stmt {
-        VectStmt::Expression { line_no, source } => ExecStmt::Expression { line_no: *line_no, source: source.clone() },
-        VectStmt::Action { line_no, name, params, body } => ExecStmt::Action { line_no: *line_no, name: name.clone(), params: params.clone(), body: lower_block(body) },
-        VectStmt::For { line_no, item_name, index_name, collection, body } => ExecStmt::For { line_no: *line_no, item_name: item_name.clone(), index_name: index_name.clone(), collection: collection.clone(), body: lower_block(body) },
-        VectStmt::Return { line_no, value } => ExecStmt::Return { line_no: *line_no, value: value.clone() },
+        VectStmt::Expression { line_no, source } => ExecStmt::Expression {
+            line_no: *line_no,
+            source: source.clone(),
+        },
+        VectStmt::Action {
+            line_no,
+            name,
+            params,
+            body,
+        } => ExecStmt::Action {
+            line_no: *line_no,
+            name: name.clone(),
+            params: params.clone(),
+            body: lower_block(body),
+        },
+        VectStmt::For {
+            line_no,
+            item_name,
+            index_name,
+            collection,
+            body,
+        } => ExecStmt::For {
+            line_no: *line_no,
+            item_name: item_name.clone(),
+            index_name: index_name.clone(),
+            collection: collection.clone(),
+            body: lower_block(body),
+        },
+        VectStmt::Return { line_no, value } => ExecStmt::Return {
+            line_no: *line_no,
+            value: value.clone(),
+        },
         VectStmt::Break { line_no } => ExecStmt::Break { line_no: *line_no },
         VectStmt::Continue { line_no } => ExecStmt::Continue { line_no: *line_no },
         VectStmt::Print { line_no, text } => ExecStmt::Print {
@@ -131,7 +204,11 @@ fn lower_stmt(stmt: &VectStmt) -> ExecStmt {
             line_no: *line_no,
             var_name: var_name.clone(),
         },
-        VectStmt::Set { line_no, var_name, value } => ExecStmt::Set {
+        VectStmt::Set {
+            line_no,
+            var_name,
+            value,
+        } => ExecStmt::Set {
             line_no: *line_no,
             var_name: var_name.clone(),
             value: value.clone(),
@@ -177,12 +254,19 @@ fn lower_stmt(stmt: &VectStmt) -> ExecStmt {
                 })
                 .collect(),
         },
-        VectStmt::While { line_no, condition, body } => ExecStmt::While {
+        VectStmt::While {
+            line_no,
+            condition,
+            body,
+        } => ExecStmt::While {
             line_no: *line_no,
             condition: condition.clone(),
             body: lower_block(body),
         },
-        VectStmt::Repeat { line_no, target_line } => ExecStmt::RepeatLine {
+        VectStmt::Repeat {
+            line_no,
+            target_line,
+        } => ExecStmt::RepeatLine {
             line_no: *line_no,
             target_line: *target_line,
         },
@@ -212,33 +296,61 @@ fn collect_source_lines(source: &str) -> Result<Vec<SourceLine>> {
         for ch in raw.chars() {
             if let Some(q) = quote {
                 content.push(ch);
-                if escaped { escaped = false; }
-                else if ch == '\\' { escaped = true; }
-                else if ch == q { quote = None; }
+                if escaped {
+                    escaped = false;
+                } else if ch == '\\' {
+                    escaped = true;
+                } else if ch == q {
+                    quote = None;
+                }
                 continue;
             }
-            if ch == '#' { break; }
-            if ch == '\"' || ch == '\'' { quote = Some(ch); }
-            if matches!(ch, '(' | '[' | '{') { brackets.push(ch); }
+            if ch == '#' {
+                break;
+            }
+            if ch == '\"' || ch == '\'' {
+                quote = Some(ch);
+            }
+            if matches!(ch, '(' | '[' | '{') {
+                brackets.push(ch);
+            }
             if matches!(ch, ')' | ']' | '}') {
-                let expected = match ch { ')' => '(', ']' => '[', _ => '{' };
-                if brackets.pop() != Some(expected) { bail!("mismatched bracket on line {}", index + 1); }
+                let expected = match ch {
+                    ')' => '(',
+                    ']' => '[',
+                    _ => '{',
+                };
+                if brackets.pop() != Some(expected) {
+                    bail!("mismatched bracket on line {}", index + 1);
+                }
             }
             content.push(ch);
         }
-        if quote.is_some() { bail!("unclosed string on line {}", index + 1); }
+        if quote.is_some() {
+            bail!("unclosed string on line {}", index + 1);
+        }
         let trimmed = content.trim();
-        if trimmed.is_empty() { continue; }
+        if trimmed.is_empty() {
+            continue;
+        }
         if pending.is_empty() {
             start_line = index + 1;
             indent = raw.chars().take_while(|c| c.is_whitespace()).count();
-        } else { pending.push(' '); }
+        } else {
+            pending.push(' ');
+        }
         pending.push_str(trimmed);
         if brackets.is_empty() {
-            lines.push(SourceLine { line_no: start_line, indent, content: std::mem::take(&mut pending) });
+            lines.push(SourceLine {
+                line_no: start_line,
+                indent,
+                content: std::mem::take(&mut pending),
+            });
         }
     }
-    if !brackets.is_empty() { bail!("unclosed bracket starting on line {}", start_line); }
+    if !brackets.is_empty() {
+        bail!("unclosed bracket starting on line {}", start_line);
+    }
     Ok(lines)
 }
 
@@ -271,40 +383,87 @@ fn parse_block(
         }
 
         if line.content.starts_with("action ") {
-            let header = line.content.strip_prefix("action ").unwrap().strip_suffix(':')
+            let header = line
+                .content
+                .strip_prefix("action ")
+                .unwrap()
+                .strip_suffix(':')
                 .ok_or_else(|| anyhow!("expected action name(params): on line {}", line.line_no))?;
-            let (name, params) = header.split_once('(').ok_or_else(|| anyhow!("expected action parameters on line {}", line.line_no))?;
-            let params = params.strip_suffix(')').ok_or_else(|| anyhow!("unclosed action parameters on line {}", line.line_no))?;
-            let params: Vec<String> = if params.trim().is_empty() { vec![] } else { params.split(',').map(|p| p.trim().to_string()).collect() };
+            let (name, params) = header
+                .split_once('(')
+                .ok_or_else(|| anyhow!("expected action parameters on line {}", line.line_no))?;
+            let params = params
+                .strip_suffix(')')
+                .ok_or_else(|| anyhow!("unclosed action parameters on line {}", line.line_no))?;
+            let params: Vec<String> = if params.trim().is_empty() {
+                vec![]
+            } else {
+                params.split(',').map(|p| p.trim().to_string()).collect()
+            };
             if !identifier(name) || params.iter().any(|p| !identifier(p)) {
                 bail!("invalid action declaration on line {}", line.line_no);
             }
             let line_no = line.line_no;
             *index += 1;
             let body = parse_expected_indented_block(lines, index, base_indent, false, line_no)?;
-            statements.push(VectStmt::Action { line_no, name: name.into(), params, body });
+            statements.push(VectStmt::Action {
+                line_no,
+                name: name.into(),
+                params,
+                body,
+            });
             continue;
         }
         if let Some(header) = line.content.strip_prefix("for ") {
-            let (names, collection) = header.strip_suffix(':').and_then(|h| h.split_once(" in "))
-                .ok_or_else(|| anyhow!("expected for item[, index] in collection: on line {}", line.line_no))?;
+            let (names, collection) = header
+                .strip_suffix(':')
+                .and_then(|h| h.split_once(" in "))
+                .ok_or_else(|| {
+                    anyhow!(
+                        "expected for item[, index] in collection: on line {}",
+                        line.line_no
+                    )
+                })?;
             let names: Vec<_> = names.split(',').map(str::trim).collect();
-            if names.is_empty() || names.len() > 2 || names.iter().any(|n| !identifier(n)) || collection.trim().is_empty() {
+            if names.is_empty()
+                || names.len() > 2
+                || names.iter().any(|n| !identifier(n))
+                || collection.trim().is_empty()
+            {
                 bail!("invalid for loop on line {}", line.line_no);
             }
             let line_no = line.line_no;
             *index += 1;
             let body = parse_expected_indented_block(lines, index, base_indent, false, line_no)?;
-            statements.push(VectStmt::For { line_no, item_name: names[0].into(), index_name: names.get(1).map(|s| s.to_string()), collection: collection.trim().into(), body });
+            statements.push(VectStmt::For {
+                line_no,
+                item_name: names[0].into(),
+                index_name: names.get(1).map(|s| s.to_string()),
+                collection: collection.trim().into(),
+                body,
+            });
             continue;
         }
         if line.content == "return" || line.content.starts_with("return ") {
-            statements.push(VectStmt::Return { line_no: line.line_no, value: line.content.strip_prefix("return ").map(str::to_string) });
-            *index += 1; continue;
+            statements.push(VectStmt::Return {
+                line_no: line.line_no,
+                value: line.content.strip_prefix("return ").map(str::to_string),
+            });
+            *index += 1;
+            continue;
         }
         if line.content == "break" || line.content == "continue" {
-            statements.push(if line.content == "break" { VectStmt::Break { line_no: line.line_no } } else { VectStmt::Continue { line_no: line.line_no } });
-            *index += 1; continue;
+            statements.push(if line.content == "break" {
+                VectStmt::Break {
+                    line_no: line.line_no,
+                }
+            } else {
+                VectStmt::Continue {
+                    line_no: line.line_no,
+                }
+            });
+            *index += 1;
+            continue;
         }
         if let Some(stmt) = parse_stdio_write(line)? {
             statements.push(stmt);
@@ -353,12 +512,20 @@ fn parse_block(
             continue;
         }
 
-        if line.content.contains('=') || (line.content.contains('(') && line.content.ends_with(')')) {
-            statements.push(VectStmt::Expression { line_no: line.line_no, source: line.content.clone() });
+        if line.content.contains('=') || (line.content.contains('(') && line.content.ends_with(')'))
+        {
+            statements.push(VectStmt::Expression {
+                line_no: line.line_no,
+                source: line.content.clone(),
+            });
             *index += 1;
             continue;
         }
-        bail!("unsupported .vect syntax on line {}: `{}`", line.line_no, line.content);
+        bail!(
+            "unsupported .vect syntax on line {}: `{}`",
+            line.line_no,
+            line.content
+        );
     }
 
     Ok(statements)
@@ -385,7 +552,10 @@ fn parse_stdio_read(line: &SourceLine) -> Result<Option<VectStmt>> {
         if rhs.trim() == "stdio" {
             let var_name = var_name.trim();
             if var_name.is_empty() {
-                bail!("missing assignment target for stdio read on line {}", line.line_no);
+                bail!(
+                    "missing assignment target for stdio read on line {}",
+                    line.line_no
+                );
             }
             return Ok(Some(VectStmt::ReadStdio {
                 line_no: line.line_no,
@@ -422,7 +592,8 @@ fn parse_if_chain(lines: &[SourceLine], index: &mut usize, base_indent: usize) -
             break;
         }
         if line.content.starts_with("else if ") {
-            let (condition, body) = parse_if_or_else_if_branch(lines, index, base_indent, "else if ")?;
+            let (condition, body) =
+                parse_if_or_else_if_branch(lines, index, base_indent, "else if ")?;
             branches.push(VectBranch { condition, body });
             continue;
         }
@@ -433,7 +604,8 @@ fn parse_if_chain(lines: &[SourceLine], index: &mut usize, base_indent: usize) -
         }
         if line.content == "else:" {
             *index += 1;
-            else_body = parse_expected_indented_block(lines, index, base_indent, true, line.line_no)?;
+            else_body =
+                parse_expected_indented_block(lines, index, base_indent, true, line.line_no)?;
             break;
         }
         break;
@@ -475,7 +647,12 @@ fn parse_match(lines: &[SourceLine], index: &mut usize, base_indent: usize) -> R
             .strip_suffix(':')
             .map(str::trim)
             .filter(|p| !p.is_empty())
-            .ok_or_else(|| anyhow!("expected match case ending with ':' on line {}", line.line_no))?
+            .ok_or_else(|| {
+                anyhow!(
+                    "expected match case ending with ':' on line {}",
+                    line.line_no
+                )
+            })?
             .to_string();
         let case_line_no = line.line_no;
         *index += 1;
@@ -528,9 +705,9 @@ fn parse_expected_indented_block(
 
 fn parse_set(line: &SourceLine) -> Result<Option<VectStmt>> {
     if let Some(rest) = line.content.strip_prefix("set ") {
-        let (var_part, val_part) = rest
-            .split_once('=')
-            .ok_or_else(|| anyhow::anyhow!("expected `set <var> = <value>` on line {}", line.line_no))?;
+        let (var_part, val_part) = rest.split_once('=').ok_or_else(|| {
+            anyhow::anyhow!("expected `set <var> = <value>` on line {}", line.line_no)
+        })?;
         let var_name = var_part.trim().to_string();
         if var_name.is_empty() {
             anyhow::bail!("missing variable name in `set` on line {}", line.line_no);
@@ -649,11 +826,7 @@ fn parse_builtin(line: &SourceLine) -> Result<Option<VectStmt>> {
     }))
 }
 
-fn parse_while(
-    lines: &[SourceLine],
-    index: &mut usize,
-    base_indent: usize,
-) -> Result<VectStmt> {
+fn parse_while(lines: &[SourceLine], index: &mut usize, base_indent: usize) -> Result<VectStmt> {
     let line = &lines[*index];
     let condition = line
         .content
@@ -750,11 +923,18 @@ else:
         let program = parse_program(source).expect("parse program");
         assert_eq!(program.statements.len(), 3);
         match &program.statements[2] {
-            VectStmt::IfChain { branches, else_body, .. } => {
+            VectStmt::IfChain {
+                branches,
+                else_body,
+                ..
+            } => {
                 assert_eq!(branches.len(), 2);
                 assert_eq!(branches[0].condition, "choice == \"1\"");
                 assert_eq!(branches[1].condition, "choice == \"2\"");
-                assert!(matches!(else_body.last(), Some(VectStmt::Repeat { target_line: 2, .. })));
+                assert!(matches!(
+                    else_body.last(),
+                    Some(VectStmt::Repeat { target_line: 2, .. })
+                ));
             }
             other => panic!("expected if chain, got {other:?}"),
         }
@@ -804,14 +984,18 @@ set greeting = "Hello"
         let program = parse_program(source).expect("parse program");
         assert_eq!(program.statements.len(), 2);
         match &program.statements[0] {
-            VectStmt::Set { var_name, value, .. } => {
+            VectStmt::Set {
+                var_name, value, ..
+            } => {
                 assert_eq!(var_name, "count");
                 assert_eq!(value, "0");
             }
             other => panic!("expected Set, got {other:?}"),
         }
         match &program.statements[1] {
-            VectStmt::Set { var_name, value, .. } => {
+            VectStmt::Set {
+                var_name, value, ..
+            } => {
                 assert_eq!(var_name, "greeting");
                 assert_eq!(value, "Hello");
             }
@@ -829,7 +1013,9 @@ while x < 3:
         let program = parse_program(source).expect("parse program");
         assert_eq!(program.statements.len(), 2);
         match &program.statements[1] {
-            VectStmt::While { condition, body, .. } => {
+            VectStmt::While {
+                condition, body, ..
+            } => {
                 assert_eq!(condition, "x < 3");
                 assert_eq!(body.len(), 1);
             }

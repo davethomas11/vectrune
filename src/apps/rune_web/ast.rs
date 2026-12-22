@@ -2,7 +2,6 @@
 ///
 /// This module defines the normalized data structures that represent
 /// the parsed `@Page`, `@Style`, and `@Logic` sections.
-
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 

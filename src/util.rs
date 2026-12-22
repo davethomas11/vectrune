@@ -1,8 +1,8 @@
 use crate::rune_ast;
 use crate::rune_ast::RuneDocument;
+use once_cell::sync::Lazy;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use once_cell::sync::Lazy;
 
 pub fn json_to_xml(value: &Value, root: &str) -> String {
     fn escape_xml(s: &str) -> String {
@@ -87,7 +87,8 @@ impl fmt::Display for LogLevel {
     }
 }
 
-static LOG_LEVEL: Lazy<AtomicUsize> = Lazy::new(|| AtomicUsize::new(log_level_to_usize(&LogLevel::Debug)));
+static LOG_LEVEL: Lazy<AtomicUsize> =
+    Lazy::new(|| AtomicUsize::new(log_level_to_usize(&LogLevel::Debug)));
 static LOG_STDERR: AtomicBool = AtomicBool::new(false);
 
 pub fn set_log_stderr() {
@@ -168,8 +169,14 @@ pub(crate) fn find_assignment_equals(s: &str) -> Option<usize> {
     let bytes = s.as_bytes();
     for i in 0..bytes.len() {
         let c = bytes[i] as char;
-        if escaped { escaped = false; continue; }
-        if in_quotes && c == '\\' { escaped = true; continue; }
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if in_quotes && c == '\\' {
+            escaped = true;
+            continue;
+        }
         if c == '"' {
             in_quotes = !in_quotes;
         }
@@ -180,7 +187,13 @@ pub(crate) fn find_assignment_equals(s: &str) -> Option<usize> {
             } else {
                 '\0'
             };
-            if prev != '=' && next != '=' && prev != '!' && next != '>' && prev != '<' && prev != '>' {
+            if prev != '='
+                && next != '='
+                && prev != '!'
+                && next != '>'
+                && prev != '<'
+                && prev != '>'
+            {
                 return Some(i);
             }
         }

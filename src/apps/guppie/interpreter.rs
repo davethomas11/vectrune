@@ -3,6 +3,7 @@
 use super::{
     native_bindings::state_value,
     native_logic::{self, CompiledLogic, Type},
+    native_persistence,
     native_sidemaps,
 };
 use crate::{
@@ -154,6 +155,7 @@ pub struct Interpreter {
     implicit_flat_records: BTreeSet<String>,
     implicit_numbers: BTreeSet<String>,
     record_fields: BTreeMap<String, BTreeSet<String>>,
+    open_model_records: BTreeSet<String>,
     omitted_scalar_fields: BTreeSet<String>,
     omitted_record_fields: BTreeSet<String>,
     omitted_empty_arrays: BTreeSet<String>,
@@ -162,11 +164,17 @@ pub struct Interpreter {
     collections: BTreeSet<String>,
     generic_collections: BTreeMap<String, BTreeMap<String, Type>>,
     fault: Option<String>,
+    persistence: Option<(String, Value, BTreeMap<String, Type>)>,
 }
 
 impl Interpreter {
     pub fn new(doc: &RuneDocument, name: &str) -> Result<(Self, CompiledLogic)> {
         let metadata = native_logic::compile_metadata(doc, name)?;
+        let interpreter = Self::with_metadata(doc, name, &metadata)?;
+        Ok((interpreter, metadata))
+    }
+
+    pub fn with_metadata(doc: &RuneDocument, name: &str, metadata: &CompiledLogic) -> Result<Self> {
         let script = logic_script(doc, name, &metadata)?;
         let side_maps = serde_json::to_string(&native_sidemaps::compile_values(doc)?)?;
         let runtime = Runtime::new()?;
@@ -205,18 +213,32 @@ impl Interpreter {
         }
         let names = serde_json::to_string(&metadata.checked_arrays)?;
         let implicit_numbers = serde_json::to_string(&metadata.implicit_numbers)?;
+        let implicit_scalars = serde_json::to_string(&metadata.implicit_scalar_defaults)?;
         let sound_names = serde_json::to_string(&metadata.sound_names)?;
         let model_reference_arrays = serde_json::to_string(&metadata.model_reference_arrays)?;
         let numeric_state = serde_json::to_string(
-            &metadata.state.iter()
+            &metadata
+                .state
+                .iter()
                 .filter_map(|(path, ty)| (*ty == Type::Number).then_some(path))
                 .collect::<Vec<_>>(),
         )?;
         context.with(|ctx| {
             ctx.eval::<(), _>(format!("__RuneWeb.guppieFixedArrays({names})"))
-                .and_then(|_| ctx.eval::<(), _>(format!("__RuneWeb.guppieSoundAssets({sound_names})")))
-                .and_then(|_| ctx.eval::<(), _>(format!("__RuneWeb.guppieModelReferenceArrays({model_reference_arrays})")))
-                .and_then(|_| ctx.eval::<(), _>(format!("__RuneWeb.guppieImplicitNumbers({implicit_numbers}, {numeric_state})")))
+                .and_then(|_| {
+                    ctx.eval::<(), _>(format!("__RuneWeb.guppieSoundAssets({sound_names})"))
+                })
+                .and_then(|_| {
+                    ctx.eval::<(), _>(format!(
+                        "__RuneWeb.guppieModelReferenceArrays({model_reference_arrays})"
+                    ))
+                })
+                .and_then(|_| {
+                    ctx.eval::<(), _>(format!(
+                        "__RuneWeb.guppieImplicitNumbers({implicit_numbers}, {numeric_state})"
+                    ))
+                })
+                .and_then(|_| ctx.eval::<(), _>(format!("__RuneWeb.guppieImplicitScalars({implicit_scalars})")))
                 .map_err(|error| anyhow!("{}", CaughtError::from_error(&ctx, error)))
         })?;
         let mut interpreter = Self {
@@ -242,6 +264,7 @@ impl Interpreter {
             implicit_flat_records: metadata.implicit_flat_records.clone(),
             implicit_numbers: metadata.implicit_numbers.clone(),
             record_fields: metadata.record_fields.clone(),
+            open_model_records: metadata.open_model_records.clone(),
             omitted_scalar_fields: metadata.omitted_scalar_fields.clone(),
             omitted_record_fields: metadata.omitted_record_fields.clone(),
             omitted_empty_arrays: metadata.omitted_empty_arrays.clone(),
@@ -250,9 +273,10 @@ impl Interpreter {
             collections: metadata.dynamic_collections.clone(),
             generic_collections: metadata.generic_collections.clone(),
             fault: None,
+            persistence: None,
         };
         interpreter.refresh()?;
-        Ok((interpreter, metadata))
+        Ok(interpreter)
     }
 
     fn eval_string(&self, script: &str) -> Result<String> {
@@ -273,8 +297,11 @@ impl Interpreter {
             if !self.omitted_record_fields.contains(path) {
                 return Ok(false);
             }
-            let (parent, member) = path.rsplit_once('.').context("invalid optional record path")?;
-            let object = state_value(state, parent)?.as_object()
+            let (parent, member) = path
+                .rsplit_once('.')
+                .context("invalid optional record path")?;
+            let object = state_value(state, parent)?
+                .as_object()
                 .with_context(|| format!("invalid state record {parent}"))?;
             Ok(!object.contains_key(member))
         };
@@ -309,10 +336,16 @@ impl Interpreter {
                 .with_context(|| format!("invalid state record {path}"))?;
             ensure!(
                 object.keys().all(|field| fields.contains(field))
-                    && fields.iter().all(|field| object.contains_key(field)
-                        || self.omitted_scalar_fields.contains(&format!("{path}.{field}"))
-                        || self.omitted_record_fields.contains(&format!("{path}.{field}"))
-                        || self.omitted_empty_arrays.contains(&format!("{path}.{field}"))),
+                    && fields.iter().all(|field| self.open_model_records.contains(path) || object.contains_key(field)
+                        || self
+                            .omitted_scalar_fields
+                            .contains(&format!("{path}.{field}"))
+                        || self
+                            .omitted_record_fields
+                            .contains(&format!("{path}.{field}"))
+                        || self
+                            .omitted_empty_arrays
+                            .contains(&format!("{path}.{field}"))),
                 "record {path} requires exactly its initial fields"
             );
         }
@@ -321,8 +354,11 @@ impl Interpreter {
                 continue;
             }
             if self.omitted_empty_arrays.contains(path) {
-                let (parent, member) = path.rsplit_once('.').context("invalid optional array path")?;
-                if !state_value(state, parent)?.as_object()
+                let (parent, member) = path
+                    .rsplit_once('.')
+                    .context("invalid optional array path")?;
+                if !state_value(state, parent)?
+                    .as_object()
                     .with_context(|| format!("invalid state record {parent}"))?
                     .contains_key(member)
                 {
@@ -344,8 +380,14 @@ impl Interpreter {
             let items = state_value(state, path)?
                 .as_array()
                 .with_context(|| format!("invalid variable string array {path}"))?;
-            ensure!(items.len() <= 1024, "variable string array {path} exceeds capacity 1024");
-            ensure!(items.iter().all(Value::is_string), "invalid string in variable array {path}");
+            ensure!(
+                items.len() <= 1024,
+                "variable string array {path} exceeds capacity 1024"
+            );
+            ensure!(
+                items.iter().all(Value::is_string),
+                "invalid string in variable array {path}"
+            );
         }
         for (path, fields) in &self.nested_record_arrays {
             if absent_parent(path)? {
@@ -354,31 +396,46 @@ impl Interpreter {
             let items = state_value(state, path)?
                 .as_array()
                 .with_context(|| format!("invalid variable record array {path}"))?;
-            ensure!(items.len() <= 1024, "variable record array {path} exceeds capacity 1024");
-            let shared_fields = self.nested_record_sources.get(path)
+            ensure!(
+                items.len() <= 1024,
+                "variable record array {path} exceeds capacity 1024"
+            );
+            let shared_fields = self
+                .nested_record_sources
+                .get(path)
                 .and_then(|source| self.generic_collections.get(source));
             for item in items {
-                let object = item.as_object().with_context(|| format!("invalid record in {path}"))?;
-                let matches_literal =
-                    !fields.is_empty() && object.keys().all(|field| fields.contains_key(field))
-                        && fields.iter().all(|(field, ty)| {
-                            let optional = self.omitted_scalar_fields.contains(&format!("{path}[0].{field}"));
-                            match object.get(field) {
-                                None => optional,
-                                Some(value) => (!optional || !value.is_null()) && ty.accepts(value),
-                            }
-                        });
+                let object = item
+                    .as_object()
+                    .with_context(|| format!("invalid record in {path}"))?;
+                let matches_literal = !fields.is_empty()
+                    && object.keys().all(|field| fields.contains_key(field))
+                    && fields.iter().all(|(field, ty)| {
+                        let optional = self
+                            .omitted_scalar_fields
+                            .contains(&format!("{path}[0].{field}"));
+                        match object.get(field) {
+                            None => optional,
+                            Some(value) => (!optional || !value.is_null()) && ty.accepts(value),
+                        }
+                    });
                 let matches_shared = shared_fields.is_some_and(|schema| {
                     object.keys().all(|field| schema.contains_key(field))
                         && schema.iter().all(|(field, ty)| {
-                            let optional = matches!(ty, Type::OptionalBool | Type::OptionalNumber | Type::OptionalString);
+                            let optional = matches!(
+                                ty,
+                                Type::OptionalBool | Type::OptionalNumber | Type::OptionalString
+                            );
                             match object.get(field) {
                                 None => optional,
                                 Some(value) => (!optional || !value.is_null()) && ty.accepts(value),
                             }
                         })
                 });
-                ensure!(matches_literal || matches_shared, "invalid record fields in variable array {path}");
+                ensure!(
+                    matches_literal || matches_shared,
+                    "invalid record fields in variable array {path}"
+                );
             }
         }
         for path in &self.record_model_arrays {
@@ -439,16 +496,31 @@ impl Interpreter {
             if absent_parent(path)? {
                 continue;
             }
-            if self.omitted_scalar_fields.contains(path) || self.omitted_record_fields.contains(path) {
+            if let Some((root, member)) = path.split_once('.') {
+                if self.open_model_records.contains(root)
+                    && state.get(root).and_then(|value| value.get(member)).is_none()
+                {
+                    continue;
+                }
+            }
+            if self.omitted_scalar_fields.contains(path)
+                || self.omitted_record_fields.contains(path)
+            {
                 if let Some((parent, member)) = path.rsplit_once('.') {
-                    if state_value(state, parent)?.as_object().is_some_and(|object| !object.contains_key(member)) {
+                    if state_value(state, parent)?
+                        .as_object()
+                        .is_some_and(|object| !object.contains_key(member))
+                    {
                         continue;
                     }
                 }
             }
             if let Some((root, member)) = path.split_once('.') {
                 if self.host_records.contains(root)
-                    && state.get(root).and_then(|value| value.get(member)).is_none()
+                    && state
+                        .get(root)
+                        .and_then(|value| value.get(member))
+                        .is_none()
                 {
                     continue;
                 }
@@ -461,7 +533,7 @@ impl Interpreter {
                 continue;
             }
             let value = state_value(state, path)?;
-            ensure!(ty.accepts(value), "invalid interpreter state {path}");
+            ensure!(ty.accepts(value), "invalid interpreter state {path}: {value}");
         }
         for (path, ty) in &self.map_types {
             let values = state_value(state, path)?
@@ -513,7 +585,10 @@ impl Interpreter {
                 for (field, ty) in fields {
                     if schema.is_some()
                         && self.implicit_collections.contains(name)
-                        && matches!(ty, Type::OptionalBool | Type::OptionalNumber | Type::OptionalString)
+                        && matches!(
+                            ty,
+                            Type::OptionalBool | Type::OptionalNumber | Type::OptionalString
+                        )
                     {
                         if let Some(value) = item.get(field) {
                             ensure!(
@@ -546,19 +621,29 @@ impl Interpreter {
             let operation = event["operation"]
                 .as_str()
                 .context("invalid interpreter audio event")?;
-            let args = event["args"].as_array().context("invalid interpreter audio arguments")?;
+            let args = event["args"]
+                .as_array()
+                .context("invalid interpreter audio arguments")?;
             match operation {
                 "sound.play" | "music.play" => {
-                    let name = args.first().and_then(Value::as_str)
+                    let name = args
+                        .first()
+                        .and_then(Value::as_str)
                         .context("audio event requires an asset name")?;
                     if operation == "music.play" && args.len() > 1 {
                         let number = |index: usize| -> Result<f64> {
                             match args.get(index) {
                                 None | Some(Value::Null) => Ok(0.0),
-                                Some(value) => value.as_f64().context("invalid interpreter music option"),
+                                Some(value) => {
+                                    value.as_f64().context("invalid interpreter music option")
+                                }
                             }
                         };
-                        self.audio.push(format!("{operation}\0{name}\0{}\0{}", number(1)?, number(2)?));
+                        self.audio.push(format!(
+                            "{operation}\0{name}\0{}\0{}",
+                            number(1)?,
+                            number(2)?
+                        ));
                     } else {
                         self.audio.push(format!("{operation}\0{name}"));
                     }
@@ -604,6 +689,35 @@ impl Interpreter {
 
     pub fn state(&self) -> &Value {
         &self.state
+    }
+
+    pub(crate) fn configure_persistence(
+        &mut self,
+        config: &native_persistence::Persistence,
+        logic: &CompiledLogic,
+    ) -> Result<()> {
+        let defaults = logic.structured.get(&config.state).context("missing persistence state")?;
+        self.persistence = Some((config.state.clone(), defaults.clone(), logic.map_types.clone()));
+        Ok(())
+    }
+
+    pub(crate) fn persistence_snapshot(&self) -> Result<String> {
+        let (name, defaults, maps) = self.persistence.as_ref().context("persistence is not configured")?;
+        let value = self.state.get(name).context("missing persistence state")?;
+        Ok(serde_json::to_string(&native_persistence::validate_state(defaults, value, name, maps)?)?)
+    }
+
+    pub(crate) fn persistence_restore(&mut self, data: &str) -> Result<()> {
+        let (name, defaults, maps) = self.persistence.as_ref().context("persistence is not configured")?;
+        let value: Value = serde_json::from_str(data).context("invalid persistence JSON")?;
+        let value = native_persistence::validate_state(defaults, &value, name, maps)?;
+        let script = format!(
+            "(__RuneWeb.restoreGuppieState({}, {}), 'ok')",
+            serde_json::to_string(name)?,
+            serde_json::to_string(&value)?,
+        );
+        self.eval_string(&script)?;
+        self.refresh()
     }
 
     pub fn take_audio(&mut self) -> Vec<String> {

@@ -130,8 +130,7 @@ struct RouteSpec {
 
 fn section_json(section: &Section) -> JsonValue {
     // to_json deliberately omits source file paths and parser metadata.
-    RuneDocument::new(vec![section.clone()])
-    .to_json()
+    RuneDocument::new(vec![section.clone()]).to_json()
 }
 
 fn path_signature(path: &str) -> Result<String, String> {
@@ -302,8 +301,8 @@ pub fn router_with_engine(doc: &RuneDocument, engine: Arc<dyn AiEngine>) -> Resu
 
 fn router(doc: &RuneDocument, config: Config, engine: Arc<dyn AiEngine>) -> Result<Router, String> {
     let routes = routes(doc)?;
-    let brief = RuneDocument::new(doc
-            .sections
+    let brief = RuneDocument::new(
+        doc.sections
             .iter()
             .filter(|section| {
                 matches!(
