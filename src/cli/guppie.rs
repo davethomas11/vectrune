@@ -118,7 +118,7 @@ pub fn web_html(
     let game = section(doc, "Game", Some(text(app, "game")?))?;
     let scene = section(doc, "Scene", Some(text(game, "scene")?))?;
     let is_3d = scene.kv.contains_key("things");
-    let (config, _, logic) = compile(doc, source, progress.as_ref())?;
+    let (config, _, logic) = compile(doc, source, progress.as_ref(), false)?;
     let persistence = native_persistence::compile(doc, scene, &logic)?;
     let logic_name = text(scene, "logic")?;
     let scene_code = native_scene::compile(doc, scene, &logic)?;
@@ -143,11 +143,11 @@ pub fn web_html(
     };
     let mut alternates = Vec::new();
     if show_alternates {
-        let render = render.context("--show-alternate-renders requires a 2D @Render")?;
-        let value = render
+        let owner = render.unwrap_or(scene);
+        let value = owner
             .kv
             .get("alternate_render")
-            .context("--show-alternate-renders requires @Render alternate_render")?;
+            .context("--show-alternate-renders requires @Render or @Scene alternate_render")?;
         let paths = match value {
             Value::Map(paths) => paths,
             _ => bail!("alternate_render requires a map of names to paths"),
@@ -156,7 +156,7 @@ pub fn web_html(
             !paths.is_empty() && paths.len() <= 16,
             "alternate_render supports 1..=16 paths"
         );
-        let declaring = render
+        let declaring = owner
             .source_file
             .as_deref()
             .map(Path::new)
@@ -729,7 +729,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     let app = section(doc, "App", None)?;
     let game = section(doc, "Game", Some(text(app, "game")?))?;
     let scene = section(doc, "Scene", Some(text(game, "scene")?))?;
-    let (config, _, logic) = compile(doc, source, Some(&progress))?;
+    let (config, _, logic) = compile(doc, source, Some(&progress), false)?;
     let logic_name = text(scene, "logic")?;
     progress.step("Preparing interpreted game state");
     let mut interpreter = Interpreter::with_metadata(doc, logic_name, &logic)?;
@@ -833,6 +833,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
             bindings,
             scene_3d,
             ui: display,
+            scene_3d_cache: Default::default(),
         },
         number(game, "tick_rate", 1, 120)?,
         scene_code.keys,
@@ -934,6 +935,7 @@ fn compile(
     doc: &RuneDocument,
     source: &Path,
     progress: Option<&super::vectormetal::BuildProgress>,
+    emit_native_program: bool,
 ) -> Result<(graphics::config::Config, String, native_logic::CompiledLogic)> {
     if let Some(progress) = progress {
         progress.step("Validating application and scene declarations");
@@ -985,7 +987,7 @@ fn compile(
         scene,
         if is_3d {
             &[
-                "logic", "controls", "camera", "things", "lights", "fov", "ui", "world", "map", "persistence", "tick",
+                "logic", "controls", "camera", "things", "lights", "fov", "ui", "world", "map", "persistence", "tick", "alternate_render",
             ]
         } else {
             &["logic", "controls", "camera", "render", "ui", "persistence", "tick"]
@@ -1002,7 +1004,11 @@ fn compile(
     if let Some(progress) = progress {
         progress.step(format!("Compiling game logic @{logic_name}"));
     }
-    let logic = native_logic::compile_metadata(doc, logic_name)?;
+    let logic = if emit_native_program {
+        native_logic::compile_metadata(doc, logic_name)?
+    } else {
+        native_logic::compile_metadata_only(doc, logic_name)?
+    };
     if let Some(progress) = progress {
         progress.step("Compiling audio and input controls");
     }
@@ -1149,24 +1155,25 @@ fn compile(
             s.path.join("/")
         );
     }
-    let keys = scene_code
-        .keys
-        .iter()
-        .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
-        .collect::<String>();
-    let commands = scene_code
-        .commands
-        .iter()
-        .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
-        .collect::<String>();
-    let glyphs: Vec<_> = (0..128)
-        .map(|n| BASIC_FONTS.get(char::from(n as u8)).unwrap_or([0; 8]))
-        .collect();
-    if let Some(progress) = progress {
-        progress.step("Generating game program");
-    }
-    let program = format!(
-        r#"
+    let program = if emit_native_program {
+        let keys = scene_code
+            .keys
+            .iter()
+            .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
+            .collect::<String>();
+        let commands = scene_code
+            .commands
+            .iter()
+            .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
+            .collect::<String>();
+        let glyphs: Vec<_> = (0..128)
+            .map(|n| BASIC_FONTS.get(char::from(n as u8)).unwrap_or([0; 8]))
+            .collect();
+        if let Some(progress) = progress {
+            progress.step("Generating game program");
+        }
+        format!(
+            r#"
 #![allow(dead_code, unused_parens)]
 mod lifecycle;
 mod host;
@@ -1201,12 +1208,15 @@ fn main() -> anyhow::Result<()> {{
         State::ui_styles(), State::ui_panels(), {glyphs:?}, {audio_assets:?}, {persistence_config})
 }}
 "#,
-        logic = logic.source,
-        adapter = scene_code.source,
-        persistence_config = persistence.as_ref().map_or_else(|| "None".to_owned(), |p| format!("Some(({:?}, {:?}))", p.folder, p.key)),
-        audio_assets = audio_assets,
-        font_license = include_str!("../../runtime/guppie/font8x8-LICENSE.txt")
-    );
+            logic = logic.source,
+            adapter = scene_code.source,
+            persistence_config = persistence.as_ref().map_or_else(|| "None".to_owned(), |p| format!("Some(({:?}, {:?}))", p.folder, p.key)),
+            audio_assets = audio_assets,
+            font_license = include_str!("../../runtime/guppie/font8x8-LICENSE.txt")
+        )
+    } else {
+        String::new()
+    };
     Ok((config, program, logic))
 }
 
@@ -1220,6 +1230,6 @@ pub(super) fn build(doc: &RuneDocument, source: &Path, args: &ArgMatches) -> Res
         .context("output required")?;
     super::vectormetal::check_output(source, output, args.get_flag("force"))?;
     let progress = super::vectormetal::BuildProgress::guppie(source)?;
-    let (config, program, _) = compile(doc, source, Some(&progress))?;
+    let (config, program, _) = compile(doc, source, Some(&progress), true)?;
     graphics::build_guppie(&config, args, &program, &progress)
 }

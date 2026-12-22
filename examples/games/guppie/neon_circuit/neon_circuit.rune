@@ -42,6 +42,7 @@ camera = camera
 map = sky_title
 world = world
 ui = neon_circuit_overlay
+alternate_render = {"ascii": "./neon-ascii.rune"}
 persistence = {"key":"neon-circuit-save-v1","state":"campaign"}
 things = ["scenery", "title_scenery", "title_monument", "lamps", "barriers_fx", "hazards_fx", "checkpoints", "pickups", "enemies", "boss_entity", "boss_satellites", "shots", "enemy_shots", "avatar", "weapon_model", "respawn_beam", "victory_item", "select_pedestal", "select_boss", "power_capsule", "effects", "escape_floor", "master_props", "volt_return_props", "sector_return_props"]
 

@@ -159,17 +159,22 @@ completion. Cargo diagnostics remain visible, and errors clear the spinner.
 | `--target macos --arch x86_64` | `x86_64-apple-darwin` |
 | `--target linux --arch arm64` | `aarch64-unknown-linux-gnu` |
 | `--target linux --arch x86_64` | `x86_64-unknown-linux-gnu` |
+| `--target windows --arch arm64` | `aarch64-pc-windows-msvc` |
+| `--target windows --arch x86_64` | `x86_64-pc-windows-msvc` (or `x86_64-pc-windows-gnu` on GNU hosts) |
 
-Linux remains the default target. On macOS install Xcode or the Command Line
-Tools, including the macOS SDK. Linux builds need a native/cross linker and
-window-system development libraries for winit's X11/Wayland backends.
+Linux remains the default target for `vectormetal build`; `vectrune build` and
+`vectrune guppie build` default to the current host OS (including Windows, where
+the default output uses `.exe`). On macOS install Xcode or the Command Line
+Tools, including the macOS SDK. On Windows install the Visual Studio Build Tools
+(MSVC) or a compatible Windows toolchain. Linux builds need a native/cross linker
+and window-system development libraries for winit's X11/Wayland backends.
 `rustup target add TARGET` installs a missing Rust standard library but does
 not install a cross linker or platform SDK. Cross-building macOS from Linux
 requires an independently configured Apple SDK and compatible linker.
 
 At runtime a compatible GPU and graphics driver are required. wgpu selects a
-backend and prints the adapter/backend to stderr; macOS uses Metal and Linux
-can use Vulkan. Software adapters may be selected by wgpu if the driver exposes
+backend and prints the adapter/backend to stderr; macOS uses Metal, Windows can
+use Direct3D 12 or Vulkan, and Linux can use Vulkan. Software adapters may be selected by wgpu if the driver exposes
 them, but there is no host-side CPU renderer fallback. The first milestone was
 exercised on Apple Silicon/Metal; Linux/Vulkan and Intel GPU hardware still need
 platform integration validation. No cross-platform FPS guarantee is made.

@@ -185,6 +185,7 @@ export function makeReactive(obj: Record<string, unknown>): Record<string, unkno
     get(target: Record<string, unknown>, prop: string | symbol) {
       if (prop === '__isProxy') return true;
       if (prop === '__raw') return target;
+      if (prop === 'toJSON' && !(prop in target)) return () => target;
       if (
         getWindowProp('__renderingComponent') &&
         typeof prop === 'string' &&

@@ -14,7 +14,7 @@ use super::{
     validate_dynamic_alias_scope, validate_dynamic_loop, validate_dynamic_loop_transfer,
     validate_dynamic_loop_transfer_for_snapshot, validate_record_array_lifetimes,
     validate_side_level_scenery_loop, ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap,
-    Result, Type,
+    Result, StateGuard, Type,
 };
 use super::expression::compile_condition;
 use anyhow::{bail, ensure, Context};
@@ -25,27 +25,27 @@ mod locals;
 use calls::compile_call;
 use locals::compile_local;
 
-pub(super) fn clear_continue_label(state: &mut BTreeMap<String, Type>) {
-    state.retain(|key, _| !key.starts_with("@continue_label:"));
+pub(super) fn clear_continue_label(state: &mut StateGuard<'_>) {
+    state.remove_prefix("@continue_label:");
 }
 
-fn clear_break_label(state: &mut BTreeMap<String, Type>) {
-    state.retain(|key, _| !key.starts_with("@break_label:"));
+fn clear_break_label(state: &mut StateGuard<'_>) {
+    state.remove_prefix("@break_label:");
 }
 
-fn set_continue_label(state: &mut BTreeMap<String, Type>, label: &str) {
+fn set_continue_label(state: &mut StateGuard<'_>, label: &str) {
     clear_continue_label(state);
     state.insert(format!("@continue_label:{label}"), Type::Bool);
 }
 
-fn set_break_label(state: &mut BTreeMap<String, Type>, label: &str) {
+fn set_break_label(state: &mut StateGuard<'_>, label: &str) {
     clear_break_label(state);
     state.insert(format!("@break_label:{label}"), Type::Bool);
 }
 
 pub(super) fn compile_steps(
     steps: &[ActionStep],
-    state: &BTreeMap<String, Type>,
+    state: &mut BTreeMap<String, Type>,
     actions: &HashMap<String, ActionDefinition>,
     sounds: &BTreeSet<String>,
     music: &BTreeSet<String>,
@@ -57,7 +57,7 @@ pub(super) fn compile_steps(
     budget: &mut usize,
 ) -> Result<String> {
     let mut result = String::new();
-    let mut scoped_state = state.clone();
+    let mut scoped_state = StateGuard::new(state);
     let state = &mut scoped_state;
     let mut scoped_bindings = bindings.clone();
     let bindings = &mut scoped_bindings;
@@ -68,30 +68,32 @@ pub(super) fn compile_steps(
         let mut references = BTreeSet::new();
         let mut assignments = BTreeMap::new();
         collect_action_names(steps, &mut locals, &mut references, &mut assignments)?;
-        let mut scope = state.clone();
         let mut inferred = BTreeMap::new();
-        for (name, expressions) in assignments {
-            if scope.contains_key(&name) || !references.contains(&name) {
-                continue;
-            }
-            let types = expressions
-                .iter()
-                .filter_map(|expression| {
-                    compile_expression(expression, &scope, input, input_names)
-                        .ok()
-                        .map(|(ty, _)| match ty {
-                            Type::OptionalBool => Type::Bool,
-                            Type::OptionalNumber => Type::Number,
-                            Type::OptionalString => Type::String,
-                            other => other,
-                        })
-                })
-                .filter(|ty| matches!(ty, Type::Bool | Type::Number | Type::String))
-                .collect::<BTreeSet<_>>();
-            if types.len() == 1 {
-                let ty = *types.first().expect("one implicit local scalar type");
-                inferred.insert(name, ty);
-                scope.extend(inferred.iter().map(|(name, ty)| (name.clone(), *ty)));
+        {
+            let mut scope = state.scoped();
+            for (name, expressions) in assignments {
+                if scope.contains_key(&name) || !references.contains(&name) {
+                    continue;
+                }
+                let types = expressions
+                    .iter()
+                    .filter_map(|expression| {
+                        compile_expression(expression, &scope, input, input_names)
+                            .ok()
+                            .map(|(ty, _)| match ty {
+                                Type::OptionalBool => Type::Bool,
+                                Type::OptionalNumber => Type::Number,
+                                Type::OptionalString => Type::String,
+                                other => other,
+                            })
+                    })
+                    .filter(|ty| matches!(ty, Type::Bool | Type::Number | Type::String))
+                    .collect::<BTreeSet<_>>();
+                if types.len() == 1 {
+                    let ty = *types.first().expect("one implicit local scalar type");
+                    inferred.insert(name.clone(), ty);
+                    scope.insert(name, ty);
+                }
             }
         }
         for (name, ty) in inferred {
@@ -1450,7 +1452,7 @@ pub(super) fn compile_steps(
                     "if {expr} {{\n{}",
                     compile_steps(
                         steps,
-                        state,
+                        state.inner_mut(),
                         actions,
                         sounds,
                         music,
@@ -1470,7 +1472,7 @@ pub(super) fn compile_steps(
                         "}} else if {expr} {{\n{}",
                         compile_steps(
                             &branch.steps,
-                            state,
+                            state.inner_mut(),
                             actions,
                             sounds,
                             music,
@@ -1488,7 +1490,7 @@ pub(super) fn compile_steps(
                         "}} else {{\n{}",
                         compile_steps(
                             else_steps,
-                            state,
+                            state.inner_mut(),
                             actions,
                             sounds,
                             music,
@@ -1574,7 +1576,7 @@ pub(super) fn compile_steps(
                             inner_bindings.insert(item_name.clone(), item.trim().to_owned());
                             result.push_str(&compile_steps(
                                 steps,
-                                state,
+                                state.inner_mut(),
                                 actions,
                                 sounds,
                                 music,
@@ -1612,7 +1614,7 @@ pub(super) fn compile_steps(
                         let (ty, value) =
                             compile_expression(item.trim(), state, input, input_names)?;
                         let mut inner_bindings = bindings.clone();
-                        let mut loop_state = state.clone();
+                        let mut loop_state = state.scoped();
                         let label = format!("guppie_iteration_{}_{}", *budget, index);
                         set_continue_label(&mut loop_state, &label);
                         set_break_label(&mut loop_state, &break_label);
@@ -1637,7 +1639,7 @@ pub(super) fn compile_steps(
                         }
                         result.push_str(&compile_steps(
                             steps,
-                            &loop_state,
+                            loop_state.inner_mut(),
                             actions,
                             sounds,
                             music,
@@ -1701,36 +1703,39 @@ pub(super) fn compile_steps(
                             item_local.push('_');
                         }
                         let mut inner = bindings.clone();
-                        let mut loop_state = state.clone();
-                        loop_state.insert("@dynamic-call-guard".to_owned(), Type::Bool);
-                        inner.insert(item_name.clone(), item_local.clone());
-                        loop_state.insert(item_local.clone(), Type::Number);
-                        loop_state.insert(format!("@local:{item_local}"), Type::Number);
-                        let index_local = if let Some(name) = index_name {
-                            let mut local = format!("{position}_index");
-                            while loop_state.contains_key(&local) {
-                                local.push('_');
-                            }
-                            inner.insert(name.clone(), local.clone());
-                            loop_state.insert(local.clone(), Type::Number);
-                            loop_state.insert(format!("@local:{local}"), Type::Number);
-                            Some(local)
-                        } else {
-                            None
+                        let (body, index_local) = {
+                            let mut loop_state = state.scoped();
+                            loop_state.insert("@dynamic-call-guard".to_owned(), Type::Bool);
+                            inner.insert(item_name.clone(), item_local.clone());
+                            loop_state.insert(item_local.clone(), Type::Number);
+                            loop_state.insert(format!("@local:{item_local}"), Type::Number);
+                            let index_local = if let Some(name) = index_name {
+                                let mut local = format!("{position}_index");
+                                while loop_state.contains_key(&local) {
+                                    local.push('_');
+                                }
+                                inner.insert(name.clone(), local.clone());
+                                loop_state.insert(local.clone(), Type::Number);
+                                loop_state.insert(format!("@local:{local}"), Type::Number);
+                                Some(local)
+                            } else {
+                                None
+                            };
+                            let body = compile_steps(
+                                steps,
+                                loop_state.inner_mut(),
+                                actions,
+                                sounds,
+                                music,
+                                input,
+                                calls,
+                                input_names,
+                                &inner,
+                                true,
+                                budget,
+                            )?;
+                            (body, index_local)
                         };
-                        let body = compile_steps(
-                            steps,
-                            &loop_state,
-                            actions,
-                            sounds,
-                            music,
-                            input,
-                            calls,
-                            input_names,
-                            &inner,
-                            true,
-                            budget,
-                        )?;
                         let item_mut = if loop_local_written(steps, item_name) {
                             "mut "
                         } else {
@@ -1805,7 +1810,7 @@ pub(super) fn compile_steps(
                             _ => unreachable!("range arity was validated"),
                         };
                         let mut inner = bindings.clone();
-                        let mut loop_state = state.clone();
+                        let mut loop_state = state.scoped();
                         clear_continue_label(&mut loop_state);
                         loop_state.insert(format!("@nestedrangebudget:{budget_name}"), Type::Bool);
                         let mut item_local = format!("guppie_dynamic_range_item_{}", *budget);
@@ -1829,7 +1834,7 @@ pub(super) fn compile_steps(
                         };
                         let body = compile_steps(
                             steps,
-                            &loop_state,
+                            loop_state.inner_mut(),
                             actions,
                             sounds,
                             music,
@@ -1893,7 +1898,7 @@ pub(super) fn compile_steps(
                     result.push_str(&format!("'{break_label}: loop {{\n"));
                     for index in 0..count.max(1) {
                         let mut inner = bindings.clone();
-                        let mut loop_state = state.clone();
+                        let mut loop_state = state.scoped();
                         let label = format!("guppie_iteration_{}_{}", *budget, index);
                         set_continue_label(&mut loop_state, &label);
                         set_break_label(&mut loop_state, &break_label);
@@ -1929,7 +1934,7 @@ pub(super) fn compile_steps(
                         }
                         let body = compile_steps(
                             steps,
-                            &loop_state,
+                            loop_state.inner_mut(),
                             actions,
                             sounds,
                             music,
@@ -2001,76 +2006,94 @@ pub(super) fn compile_steps(
                         index_local.push('_');
                     }
                     let mut inner = bindings.clone();
-                    let mut loop_state = state.clone();
-                    clear_continue_label(&mut loop_state);
-                    clear_break_label(&mut loop_state);
-                    loop_state.insert("@dynamic-call-guard".to_owned(), Type::Bool);
-                    loop_state.insert(position.clone(), Type::Number);
-                    loop_state.insert(format!("@local:{position}"), Type::Number);
-                    let iteration_collection = if snapshot_collection {
+                    let snapshot_entries = if snapshot_collection {
                         ensure!(
                             state.contains_key(&format!("{collection}[0].x")),
                             "resizing during iteration requires a model collection"
                         );
                         let mut snapshot = format!("guppie_snapshot_{}", *budget);
-                        while loop_state.contains_key(&snapshot) {
+                        while state.contains_key(&snapshot) {
                             snapshot.push('_');
                         }
-                        loop_state.insert(format!("@dynamic:{snapshot}"), Type::Bool);
-                        loop_state.insert(format!("@localcollection:{snapshot}"), Type::Bool);
-                        loop_state.insert(format!("{snapshot}.length"), Type::Number);
-                        for (key, ty) in state.iter() {
-                            if let Some(field) = key.strip_prefix(&format!("{collection}[0].")) {
-                                loop_state.insert(format!("{snapshot}[0].{field}"), *ty);
-                            }
-                            for (prefix, replacement) in [
-                                (
-                                    format!("@modelextra:{collection}:"),
-                                    format!("@modelextra:{snapshot}:"),
-                                ),
-                                (
-                                    format!("@modelref:{collection}:"),
-                                    format!("@modelref:{snapshot}:"),
-                                ),
-                                (
-                                    format!("@shared:{collection}:"),
-                                    format!("@shared:{snapshot}:"),
-                                ),
-                            ] {
-                                if let Some(suffix) = key.strip_prefix(&prefix) {
-                                    loop_state.insert(format!("{replacement}{suffix}"), *ty);
-                                }
+                        let mut entries = vec![
+                            (format!("@dynamic:{snapshot}"), Type::Bool),
+                            (format!("@localcollection:{snapshot}"), Type::Bool),
+                            (format!("{snapshot}.length"), Type::Number),
+                        ];
+                        let field_prefix = format!("{collection}[0].");
+                        for (key, ty) in state.range(field_prefix.clone()..) {
+                            let Some(field) = key.strip_prefix(&field_prefix) else {
+                                break;
+                            };
+                            entries.push((format!("{snapshot}[0].{field}"), *ty));
+                        }
+                        for (prefix, replacement) in [
+                            (
+                                format!("@modelextra:{collection}:"),
+                                format!("@modelextra:{snapshot}:"),
+                            ),
+                            (
+                                format!("@modelref:{collection}:"),
+                                format!("@modelref:{snapshot}:"),
+                            ),
+                            (
+                                format!("@shared:{collection}:"),
+                                format!("@shared:{snapshot}:"),
+                            ),
+                        ] {
+                            for (key, ty) in state.range(prefix.clone()..) {
+                                let Some(suffix) = key.strip_prefix(&prefix) else {
+                                    break;
+                                };
+                                entries.push((format!("{replacement}{suffix}"), *ty));
                             }
                         }
                         let source = collection_access(&collection, state);
                         result.push_str(&format!("let mut local_{snapshot} = {source}.clone();\n"));
-                        snapshot
+                        Some((snapshot, entries))
                     } else {
-                        collection.clone()
+                        None
                     };
-                    inner.insert(
-                        item_name.clone(),
-                        format!("{iteration_collection}[{position}]"),
-                    );
-                    if let Some(name) = index_name {
-                        inner.insert(name.clone(), index_local.clone());
-                        loop_state.insert(index_local.clone(), Type::Number);
-                        loop_state.insert(format!("@local:{index_local}"), Type::Number);
-                    }
-                    let body = compile_steps(
-                        steps,
-                        &loop_state,
-                        actions,
-                        sounds,
-                        music,
-                        input,
-                        calls,
-                        input_names,
-                        &inner,
-                        true,
-                        budget,
-                    )?;
-                    let access = collection_access(&iteration_collection, &loop_state);
+                    let (body, access, snapshot_access) = {
+                        let mut loop_state = state.scoped();
+                        clear_continue_label(&mut loop_state);
+                        clear_break_label(&mut loop_state);
+                        loop_state.insert("@dynamic-call-guard".to_owned(), Type::Bool);
+                        loop_state.insert(position.clone(), Type::Number);
+                        loop_state.insert(format!("@local:{position}"), Type::Number);
+                        let iteration_collection = if let Some((snapshot, entries)) = snapshot_entries {
+                            loop_state.extend(entries);
+                            snapshot
+                        } else {
+                            collection.clone()
+                        };
+                        inner.insert(
+                            item_name.clone(),
+                            format!("{iteration_collection}[{position}]"),
+                        );
+                        if let Some(name) = index_name {
+                            inner.insert(name.clone(), index_local.clone());
+                            loop_state.insert(index_local.clone(), Type::Number);
+                            loop_state.insert(format!("@local:{index_local}"), Type::Number);
+                        }
+                        let body = compile_steps(
+                            steps,
+                            loop_state.inner_mut(),
+                            actions,
+                            sounds,
+                            music,
+                            input,
+                            calls,
+                            input_names,
+                            &inner,
+                            true,
+                            budget,
+                        )?;
+                        let access = collection_access(&iteration_collection, &loop_state);
+                        let snapshot_access = snapshot_collection
+                            .then(|| collection_access(&iteration_collection, &loop_state));
+                        (body, access, snapshot_access)
+                    };
                     let length = if snapshot_collection {
                         format!("{access}.len()")
                     } else if state.contains_key(&format!("@implicitsharedarray:{collection}")) {
@@ -2103,10 +2126,9 @@ pub(super) fn compile_steps(
                     }
                     result.push_str(&body);
                     result.push_str("} }\n");
-                    if snapshot_collection {
+                    if let Some(snapshot) = snapshot_access {
                         let source = collection_access(&collection, state);
                         let source_mut = collection_access_mut(&collection, state);
-                        let snapshot = collection_access(&iteration_collection, &loop_state);
                         result.push_str(&format!(
                             "if {source}.len() == {snapshot}.len() {{ {source_mut}.clone_from_slice(&{snapshot}); }}\n"
                         ));
@@ -2132,19 +2154,27 @@ pub(super) fn compile_steps(
                 for index in 0..length {
                     let mut inner = bindings.clone();
                     let element = format!("{collection}[{index}]");
-                    let mut loop_state = state.clone();
+                    let element_ty = state.get(&element).copied();
+                    let element_access = element_ty.map(|_| state_access(&element, state, false));
+                    let element_has_members = if element_ty.is_none() {
+                        let prefix = format!("{element}.");
+                        state.range(prefix.clone()..).next().is_some_and(|(k, _)| k.starts_with(&prefix))
+                    } else {
+                        false
+                    };
+                    let mut loop_state = state.scoped();
                     let label = format!("guppie_iteration_{}_{}", *budget, index);
                     set_continue_label(&mut loop_state, &label);
                     set_break_label(&mut loop_state, &break_label);
-                    if let Some(ty) = state.get(&element) {
+                    if let Some(ty) = element_ty {
                         let mut local = format!("guppie_loop_{}", *budget);
                         while loop_state.contains_key(&local) {
                             local.push('_');
                         }
                         inner.insert(item_name.clone(), local.clone());
-                        loop_state.insert(local.clone(), *ty);
-                        loop_state.insert(format!("@local:{local}"), *ty);
-                        let access = state_access(&element, state, false);
+                        loop_state.insert(local.clone(), ty);
+                        loop_state.insert(format!("@local:{local}"), ty);
+                        let access = element_access.expect("element access");
                         let initializer = if matches!(ty, Type::String | Type::OptionalString) {
                             format!("{access}.clone()")
                         } else {
@@ -2155,9 +2185,7 @@ pub(super) fn compile_steps(
                         ));
                     } else {
                         ensure!(
-                            state
-                                .keys()
-                                .any(|key| key.starts_with(&format!("{element}."))),
+                            element_has_members,
                             "native for supports scalar or object elements"
                         );
                         inner.insert(item_name.clone(), element);
@@ -2179,7 +2207,7 @@ pub(super) fn compile_steps(
                     }
                     result.push_str(&compile_steps(
                         steps,
-                        &loop_state,
+                        loop_state.inner_mut(),
                         actions,
                         sounds,
                         music,
@@ -2228,7 +2256,7 @@ pub(super) fn compile_steps(
                     result.push_str(&format!("{condition} {{\n"));
                     result.push_str(&compile_steps(
                         &case.steps,
-                        state,
+                        state.inner_mut(),
                         actions,
                         sounds,
                         music,

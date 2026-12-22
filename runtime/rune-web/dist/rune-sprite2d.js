@@ -10075,7 +10075,7 @@ var __RuneSprite2DRuntime = (() => {
       this.occupied = this.cw * this.ch * this.cd <= 65536 ? new Uint8Array(this.cw * this.ch * this.cd) : /* @__PURE__ */ Object.create(null);
       this.materialCount = world.materials.length;
       this.publicChunks = new Proxy(/* @__PURE__ */ Object.create(null), {
-        get: (_t, key2) => typeof key2 === "string" && /^\d+$/.test(key2) ? this.proxies.get(Number(key2)) : void 0,
+        get: (_t, key2) => key2 === "toJSON" ? () => Object.fromEntries(this.raw) : typeof key2 === "string" && /^\d+$/.test(key2) ? this.proxies.get(Number(key2)) : void 0,
         ownKeys: () => [...this.raw.keys()].map(String),
         getOwnPropertyDescriptor: (_t, key2) => this.raw.has(Number(key2)) ? { enumerable: true, configurable: true } : void 0,
         set: (_t, key2, value) => {
@@ -10154,7 +10154,7 @@ var __RuneSprite2DRuntime = (() => {
       this.occupied[id] = 1;
       this.mirror(id, raw);
       this.proxies.set(id, new Proxy(raw, {
-        get: (t, key2, receiver) => typeof key2 === "string" && /^\d+$/.test(key2) ? this.raw.get(id)?.[Number(key2)] ?? 0 : Reflect.get(t, key2, receiver),
+        get: (t, key2, receiver) => key2 === "toJSON" ? () => this.raw.get(id) ?? Array(64).fill(0) : typeof key2 === "string" && /^\d+$/.test(key2) ? this.raw.get(id)?.[Number(key2)] ?? 0 : Reflect.get(t, key2, receiver),
         set: (_t, key2, value) => {
           if (typeof key2 !== "string" || !/^\d+$/.test(key2) || Number(key2) >= 64) throw new Error("Voxel chunks have fixed length");
           this.writeChunk(id, Number(key2), value);

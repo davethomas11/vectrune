@@ -30,6 +30,7 @@ struct WindowHost<'a, G> {
     index: u32,
     focused: bool,
     occluded: bool,
+    state_dirty: bool,
     error: Option<anyhow::Error>,
     store: Option<persistence::Store>,
 }
@@ -105,6 +106,7 @@ where
                             ElementState::Released => self.game.key_up::<anyhow::Error>(&name),
                         }
                         .map_err(|e| anyhow::anyhow!("game input: {e:?}"))?;
+                        self.state_dirty = true;
                         self.save()?;
                         dispatch_audio(&mut self.game, &self.audio)?;
                     }
@@ -161,23 +163,34 @@ where
                     }
                 };
                 let now = Instant::now();
-                let mut writes = Vec::new();
+                let mut writes: Vec<(String, u64, Vec<u8>)> = Vec::new();
                 let steps = self.game
                     .frame(now.duration_since(self.start), |name, offset, bytes| {
+                        if let Some((last_name, last_offset, last_bytes)) = writes.last_mut() {
+                            if last_name == name && *last_offset + last_bytes.len() as u64 == offset
+                            {
+                                last_bytes.extend_from_slice(bytes);
+                                return Ok::<(), anyhow::Error>(());
+                            }
+                        }
                         writes.push((name.to_owned(), offset, bytes.to_vec()));
                         Ok::<(), anyhow::Error>(())
                     })
                     .map_err(|e| anyhow::anyhow!("game frame: {e:?}"))?;
                 if steps > 0 {
+                    self.state_dirty = true;
                     self.save()?;
                 }
                 let gpu = self.gpu.as_mut().context("missing GPU")?;
                 let (buffers, draws) = self.game.render_requirements();
-                for (name, count) in buffers {
-                    gpu.grow_storage(name, count)?;
-                }
-                for (name, offset, bytes) in writes {
-                    gpu.upload_storage(&name, offset, &bytes)?;
+                if self.state_dirty {
+                    for (name, count) in buffers {
+                        gpu.grow_storage(name, count)?;
+                    }
+                    for (name, offset, bytes) in writes {
+                        gpu.upload_storage(&name, offset, &bytes)?;
+                    }
+                    self.state_dirty = false;
                 }
                 dispatch_audio(&mut self.game, &self.audio)?;
                 let view = texture.texture.create_view(&Default::default());
@@ -360,6 +373,7 @@ where
         index: 0,
         focused: false,
         occluded: false,
+        state_dirty: true,
         error: None,
         store,
     };

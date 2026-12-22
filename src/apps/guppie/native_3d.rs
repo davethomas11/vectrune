@@ -620,6 +620,13 @@ impl Plan {
         state: &Json,
     ) -> Result<(Vec<(&'static str, u32)>, Vec<(&'static str, u32, u32)>)> {
         let writes = self.encode(state)?;
+        Ok(self.requirements_for_writes(&writes))
+    }
+
+    pub(crate) fn requirements_for_writes(
+        &self,
+        writes: &[(String, u64, Vec<u8>)],
+    ) -> (Vec<(&'static str, u32)>, Vec<(&'static str, u32, u32)>) {
         let count = writes.iter().filter(|(name, _, _)| name == "objects").count() as u32;
         let mut storage = vec![("objects", count)];
         let mut draws = vec![("Models", count * 36, 1)];
@@ -634,7 +641,7 @@ impl Plan {
         if self.sky.is_some() {
             draws.push(("Sky", 6, 1));
         }
-        Ok((storage, draws))
+        (storage, draws)
     }
 }
 

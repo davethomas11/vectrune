@@ -1,0 +1,1066 @@
+# Alternate ASCII renderer for Neon Circuit (Guppie).
+# Supports 2D side-map gameplay, Tier 1 top-down return decks, and Tier 2 / Master first-person 3D ASCII!
+@App
+type = ascii-animator
+name = Neon Circuit ASCII
+scene = neon_circuit_ascii
+
+@AsciiAnimator/neon_circuit_ascii
+size = [96, 30]
+fps = 30
+logic = artwork
+
+@Logic/artwork
+state:
+    canvas = []
+    phase = 0
+action initialize:
+    canvas = []
+    phase = 0
+action tick:
+    canvas = []
+action paint(game):
+    if game.status != "paused":
+        phase = (phase + 1) % 240
+    # Outer CRT cyber frame
+    frame_color = "cyan"
+    if game.escape_active == true:
+        frame_color = phase % 12 < 6 ? "red" : "yellow"
+    else if game.boss_active == true:
+        frame_color = phase % 20 < 10 ? "magenta" : "red"
+    else if game.status == "gameover" || game.status == "escape_retry":
+        frame_color = "red"
+    else if game.status == "master_credits":
+        frame_color = phase % 16 < 8 ? "yellow" : "cyan"
+    canvas = [
+        {"type":"box","x":0,"y":0,"width":96,"height":30,"color":frame_color}
+    ]
+
+    # =========================================================================
+    # 1. TITLE SCREEN — Synthwave Horizon, Circuit Traces & Neon Logo
+    # =========================================================================
+    if game.status == "title":
+        # Twinkling starfield
+        for i in range(18):
+            sx = 3 + (i * 23 + floor(phase / 4)) % 90
+            sy = 2 + (i * 5) % 10
+            canvas.push({"type":"text","x":sx,"y":sy,"text":(i + floor(phase / 10)) % 4 == 0 ? "*" : ".","color":i % 3 == 0 ? "cyan" : "blue"})
+        # Glowing circuit traces along left & right edges
+        pulse_y = 3 + (phase % 18)
+        canvas.push({"type":"line","x":2,"y":3,"x2":2,"y2":20,"glyph":"|","color":"blue"})
+        canvas.push({"type":"line","x":93,"y":3,"x2":93,"y2":20,"glyph":"|","color":"blue"})
+        canvas.push({"type":"text","x":2,"y":pulse_y,"text":"*","color":"cyan"})
+        canvas.push({"type":"text","x":93,"y":23 - pulse_y,"text":"*","color":"magenta"})
+        canvas.push({"type":"text","x":3,"y":6,"text":"--o","color":"cyan"})
+        canvas.push({"type":"text","x":90,"y":6,"text":"o--","color":"magenta"})
+        canvas.push({"type":"text","x":3,"y":15,"text":"--+","color":"blue"})
+        canvas.push({"type":"text","x":90,"y":15,"text":"+--","color":"blue"})
+        # Neon ASCII Logo
+        logo_c = phase % 24 < 12 ? "cyan" : "white"
+        canvas.push({"type":"text","x":13,"y":3,"text":"_   _ _____ ___  _   _    ____ ___ ____   ____ _   _ ___ _____","color":logo_c})
+        canvas.push({"type":"text","x":13,"y":4,"text":"| \\ | | ____/ _ \\| \\ | |  / ___|_ _|  _ \\ / ___| | | |_ _|_   _|","color":"cyan"})
+        canvas.push({"type":"text","x":13,"y":5,"text":"|  \\| |  _|| | | |  \\| | | |    | || |_) | |   | | | || |  | |","color":"magenta"})
+        canvas.push({"type":"text","x":13,"y":6,"text":"| |\\  | |__| |_| | |\\  | | |___ | ||  _ <| |___| |_| || |  | |","color":"blue"})
+        canvas.push({"type":"text","x":13,"y":7,"text":"|_| \\_|_____\\___/|_| \\_|  \\____|___|_| \\_\\\\____|\\___/|___| |_|","color":"blue"})
+        # Perspective synthwave horizon grid
+        canvas.push({"type":"line","x":2,"y":18,"x2":93,"y2":18,"glyph":"=","color":"magenta"})
+        canvas.push({"type":"line","x":2,"y":20,"x2":93,"y2":20,"glyph":"-","color":"blue"})
+        canvas.push({"type":"line","x":2,"y":23,"x2":93,"y2":23,"glyph":"-","color":"blue"})
+        canvas.push({"type":"line","x":2,"y":26,"x2":93,"y2":26,"glyph":"=","color":"cyan"})
+        for g in range(9):
+            gx_top = 12 + g * 9
+            gx_bot = 4 + g * 11
+            canvas.push({"type":"line","x":gx_top,"y":19,"x2":gx_bot,"y2":26,"glyph":g < 4 ? "/" : (g > 4 ? "\\" : "|"),"color":"blue"})
+        # Hero standing on neon monument on the right
+        hx = 67
+        hy = 13
+        aura = phase % 12 < 6 ? "*  .  *" : ".  *  ."
+        canvas.push({"type":"text","x":hx - 1,"y":hy - 1,"text":aura,"color":"yellow"})
+        canvas.push({"type":"text","x":hx,"y":hy,"text":" _===_ ","color":"cyan"})
+        canvas.push({"type":"text","x":hx,"y":hy + 1,"text":"[ o_o ]==>","color":"white"})
+        canvas.push({"type":"text","x":hx,"y":hy + 2,"text":" /|#|= ","color":"cyan"})
+        canvas.push({"type":"text","x":hx,"y":hy + 3,"text":"  / \\  ","color":"blue"})
+        canvas.push({"type":"text","x":hx - 2,"y":hy + 4,"text":"[=========]","color":"magenta"})
+        # Title status strip
+        canvas.push({"type":"text","x":4,"y":28,"text":"ASCII CRT MODE  |  12 ROGUE ROBOTS  |  6 WEAPON CORES","color":"yellow"})
+
+    # =========================================================================
+    # 2. STAGE SELECT — 12-Sector Tactical Grid & Hologram Boss Pedestal
+    # =========================================================================
+    else if game.status == "select":
+        canvas.push({"type":"text","x":4,"y":2,"text":"=== SECTOR TACTICAL GRID ===","color":"cyan"})
+        # 4x3 Boss Select Matrix on the right/center (leaving left clear for UI overlay)
+        stages_list = game.stages
+        if stages_list != null && stages_list.length > 0:
+            for idx in range(min(12, stages_list.length)):
+                st = stages_list[idx]
+                col = idx % 3
+                row = floor(idx / 3)
+                bx = 44 + col * 17
+                by = 4 + row * 4
+                is_sel = idx == game.selected_stage
+                beaten = game.campaign != null && game.campaign.defeated != null && game.campaign.defeated[st.code] == true
+                box_col = is_sel ? (phase % 10 < 5 ? "yellow" : "white") : (beaten ? "green" : (st.tier == 1 ? "cyan" : "magenta"))
+                canvas.push({"type":"box","x":bx,"y":by,"width":16,"height":3,"color":box_col})
+                tag = beaten ? "[OK]" : (st.tier == 1 ? "[T1]" : "[T2]")
+                prefix = is_sel ? ">" : " "
+                canvas.push({"type":"text","x":bx + 1,"y":by + 1,"text":prefix + st.short + " " + tag,"color":box_col})
+        # Holographic Boss Turntable at bottom-right
+        px = 50
+        py = 21
+        spin = phase % 16
+        emblem = spin < 4 ? "  /\\_/\\  " : (spin < 8 ? " <[O_O]> " : (spin < 12 ? "  \\^V^/  " : " <[o_o]> "))
+        beam = phase % 8 < 4 ? "  : : :  " : "  . : .  "
+        canvas.push({"type":"text","x":px,"y":py,"text":emblem,"color":"magenta"})
+        canvas.push({"type":"text","x":px,"y":py + 1,"text":"  /|#|\\  ","color":"cyan"})
+        canvas.push({"type":"text","x":px,"y":py + 2,"text":beam,"color":"blue"})
+        canvas.push({"type":"text","x":px - 2,"y":py + 3,"text":"[==HOLO-PAD==]","color":"cyan"})
+        canvas.push({"type":"text","x":66,"y":21,"text":"TARGET: " + (game.selected_title != null ? game.selected_title : ""),"color":"yellow"})
+        canvas.push({"type":"text","x":66,"y":22,"text":"STATUS: " + (game.selected_status_label != null ? game.selected_status_label : ""),"color":"green"})
+        canvas.push({"type":"text","x":66,"y":23,"text":"DEFEATED: " + game.defeated_count + "/12","color":"cyan"})
+
+    # =========================================================================
+    # 3. GAME OVER / ESCAPE RETRY / MASTER GATE / MASTER CREDITS
+    # =========================================================================
+    else if game.status == "gameover" || game.status == "escape_retry":
+        for r in range(26):
+            if (r + floor(phase / 3)) % 4 == 0:
+                canvas.push({"type":"line","x":2,"y":2 + r,"x2":93,"y2":2 + r,"glyph":r % 2 == 0 ? "-" : ".","color":"red"})
+        canvas.push({"type":"text","x":48,"y":8,"text":" ____ ___ ____ _   _    _    _     ","color":"red"})
+        canvas.push({"type":"text","x":48,"y":9,"text":"/ ___|_ _/ ___| \\ | |  / \\  | |    ","color":"red"})
+        canvas.push({"type":"text","x":48,"y":10,"text":"\\___ \\| | |  _|  \\| | / _ \\ | |    ","color":"yellow"})
+        canvas.push({"type":"text","x":48,"y":11,"text":" ___) | | |_| | |\\  |/ ___ \\| |___ ","color":"red"})
+        canvas.push({"type":"text","x":48,"y":12,"text":"|____/___\\____|_| \\_/_/   \\_\\_____|","color":"red"})
+        canvas.push({"type":"text","x":54,"y":15,"text":phase % 12 < 6 ? "[ CONNECTION LOST ]" : "[ REBOOTING...   ]","color":"yellow"})
+
+    else if game.status == "master_gate" || game.status == "master_credits":
+        for i in range(20):
+            fx = 4 + (i * 19 + phase * (i % 2 == 0 ? 1 : 2)) % 88
+            fy = 3 + (i * 7 + floor(phase / 3)) % 22
+            fc = i % 3 == 0 ? "yellow" : (i % 3 == 1 ? "cyan" : "magenta")
+            canvas.push({"type":"text","x":fx,"y":fy,"text":phase % 8 < 4 ? "*" : "+","color":fc})
+        cx = 64
+        cy = 10
+        core_c = phase % 10 < 5 ? "yellow" : "cyan"
+        canvas.push({"type":"text","x":cx,"y":cy,"text":"   .-===---.   ","color":"cyan"})
+        canvas.push({"type":"text","x":cx,"y":cy + 1,"text":"  /  * + *  \\  ","color":core_c})
+        canvas.push({"type":"text","x":cx,"y":cy + 2,"text":" |  [CORE!]  | ","color":"magenta"})
+        canvas.push({"type":"text","x":cx,"y":cy + 3,"text":"  \\  + * +  /  ","color":core_c})
+        canvas.push({"type":"text","x":cx,"y":cy + 4,"text":"   '---===-'   ","color":"cyan"})
+        canvas.push({"type":"text","x":cx - 2,"y":cy + 6,"text":"MASTER KEYS: " + game.master_keys + " / 6","color":"yellow"})
+
+    # =========================================================================
+    # 4. LIVE GAMEPLAY (First-Person 3D / Top-Down Deck / Side-Scrolling)
+    # =========================================================================
+    is_gameplay = game.status != "title" && game.status != "select" && game.status != "gameover" && game.status != "escape_retry" && game.status != "master_gate" && game.status != "master_credits"
+    if is_gameplay:
+        # Stage-themed neon palette
+        stage_idx = game.current_stage != null ? game.current_stage : 0
+        crust_color = "cyan"
+        wall_color = "blue"
+        if stage_idx % 6 == 1:
+            crust_color = "cyan"
+            wall_color = "white"
+        else if stage_idx % 6 == 2:
+            crust_color = "yellow"
+            wall_color = "gray"
+        else if stage_idx % 6 == 3:
+            crust_color = "red"
+            wall_color = "yellow"
+        else if stage_idx % 6 == 4:
+            crust_color = "magenta"
+            wall_color = "blue"
+        else if stage_idx % 6 == 5:
+            crust_color = "green"
+            wall_color = "cyan"
+        if game.escape_active == true:
+            crust_color = phase % 10 < 5 ? "red" : "yellow"
+
+        max_w = game.level_width != null ? game.level_width : 120
+        max_h = game.level_height != null ? game.level_height : 16
+        deck_z = game.escape_deck_z != null ? floor(game.escape_deck_z) : 15
+
+        is_first_person = (game.escape_active == true && game.escape_first_person == true) || (game.master_active == true && game.master_first == true)
+        is_top_down = !is_first_person && (game.escape_active == true || game.status == "escape_flip" || game.status == "escape_zoom" || (game.master_active == true && game.master_deck == true))
+        is_side_view = !is_first_person && !is_top_down
+
+        # ---------------------------------------------------------------------
+        # 4A. FIRST-PERSON 3D ASCII RAYCASTER (Tier 2 Escape & Master Room 3)
+        # ---------------------------------------------------------------------
+        if is_first_person:
+            cam_x = game.camera != null && game.camera.x != null ? game.camera.x : (game.player != null ? game.player.x : 12)
+            cam_y = game.camera != null && game.camera.y != null ? game.camera.y : (game.player != null ? game.player.y : 8)
+            cam_z = game.camera != null && game.camera.z != null ? game.camera.z : (deck_z + 0.6)
+            fp_angle = game.master_active == true && game.master_angle != null ? game.master_angle : (game.escape_angle != null ? game.escape_angle : (game.camera != null && game.camera.angle != null ? game.camera.angle : 180))
+            fwd_x = cos(fp_angle)
+            fwd_y = sin(fp_angle)
+            right_x = -fwd_y
+            right_y = fwd_x
+
+            # Ceiling & floor perspective horizon shading (rows 2..24, horizon at y 13)
+            canvas.push({"type":"line","x":2,"y":3,"x2":93,"y2":3,"glyph":".","color":"blue"})
+            canvas.push({"type":"line","x":2,"y":6,"x2":93,"y2":6,"glyph":".","color":"gray"})
+            canvas.push({"type":"line","x":2,"y":15,"x2":93,"y2":15,"glyph":".","color":"gray"})
+            canvas.push({"type":"line","x":2,"y":17,"x2":93,"y2":17,"glyph":".","color":"blue"})
+            canvas.push({"type":"line","x":2,"y":20,"x2":93,"y2":20,"glyph":"-","color":"blue"})
+            canvas.push({"type":"line","x":2,"y":23,"x2":93,"y2":23,"glyph":"=","color":"blue"})
+
+            # 92-column DDA raycaster against live world chunks at deck_z
+            z_buf = []
+            has_world = game.world != null && game.world.chunks != null
+            w_width = has_world ? game.world.width : 0
+            w_height = has_world ? game.world.height : 0
+            w_depth = has_world ? game.world.depth : 0
+            cw = floor((w_width + 3) / 4)
+            ch = floor((w_height + 3) / 4)
+            wz = deck_z
+            if wz < 0:
+                wz = 0
+            if w_depth > 0 && wz >= w_depth:
+                wz = w_depth - 1
+            cz = floor(wz / 4)
+            lz = wz % 4
+
+            for col in range(92):
+                cam_plane = (col / 91.0) * 2.0 - 1.0
+                ray_x = fwd_x + right_x * (cam_plane * 0.66)
+                ray_y = fwd_y + right_y * (cam_plane * 0.66)
+                map_x = floor(cam_x)
+                map_y = floor(cam_y)
+                delta_x = abs(ray_x) > 0.0001 ? abs(1.0 / ray_x) : 999.0
+                delta_y = abs(ray_y) > 0.0001 ? abs(1.0 / ray_y) : 999.0
+                step_x = ray_x < 0 ? -1 : 1
+                step_y = ray_y < 0 ? -1 : 1
+                side_x = ray_x < 0 ? (cam_x - map_x) * delta_x : (map_x + 1.0 - cam_x) * delta_x
+                side_y = ray_y < 0 ? (cam_y - map_y) * delta_y : (map_y + 1.0 - cam_y) * delta_y
+                hit = false
+                hit_side = 0
+                perp_dist = 28.0
+                for step in range(28):
+                    if !hit:
+                        if side_x < side_y:
+                            side_x = side_x + delta_x
+                            map_x = map_x + step_x
+                            hit_side = 0
+                        else:
+                            side_y = side_y + delta_y
+                            map_y = map_y + step_y
+                            hit_side = 1
+                        if map_x < 0 || map_y < 0 || map_x >= w_width || map_y >= w_height:
+                            hit = true
+                            perp_dist = hit_side == 0 ? (side_x - delta_x) : (side_y - delta_y)
+                        else if has_world && wz >= 0 && wz < w_depth:
+                            cx = floor(map_x / 4)
+                            cy = floor(map_y / 4)
+                            lx = map_x % 4
+                            ly = map_y % 4
+                            cid = (cz * ch + cy) * cw + cx
+                            chunk = game.world.chunks[cid]
+                            if chunk != null && chunk[(lz * 4 + ly) * 4 + lx] > 0:
+                                hit = true
+                                perp_dist = hit_side == 0 ? (side_x - delta_x) : (side_y - delta_y)
+                if perp_dist < 0.2:
+                    perp_dist = 0.2
+                z_buf.push(perp_dist)
+                if hit && perp_dist < 26.0:
+                    line_h = floor(34.0 / perp_dist)
+                    if line_h > 23:
+                        line_h = 23
+                    if line_h < 1:
+                        line_h = 1
+                    w_top = max(2, 13 - floor(line_h / 2))
+                    w_bot = min(24, 13 + floor((line_h - 1) / 2))
+                    w_glyph = "."
+                    w_col = "gray"
+                    if perp_dist < 2.8:
+                        w_glyph = hit_side == 0 ? "#" : "@"
+                        w_col = hit_side == 0 ? crust_color : "white"
+                    else if perp_dist < 5.5:
+                        w_glyph = hit_side == 0 ? "=" : "%"
+                        w_col = hit_side == 0 ? crust_color : wall_color
+                    else if perp_dist < 10.0:
+                        w_glyph = hit_side == 0 ? "+" : ":"
+                        w_col = wall_color
+                    else if perp_dist < 16.5:
+                        w_glyph = ":"
+                        w_col = "blue"
+                    canvas.push({"type":"line","x":2 + col,"y":w_top,"x2":2 + col,"y2":w_bot,"glyph":w_glyph,"color":w_col})
+                    if line_h >= 7 && col % 2 == 0:
+                        canvas.push({"type":"text","x":2 + col,"y":w_top,"text":"=","color":crust_color})
+                        canvas.push({"type":"text","x":2 + col,"y":w_bot,"text":"=","color":crust_color})
+
+            # Depth-buffered 3D billboard sprites: return props
+            if game.volt_return_props != null:
+                for pr in game.volt_return_props:
+                    if pr.visible != false:
+                        dx = pr.x - cam_x
+                        dy = pr.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 24.0:
+                            sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                            if sx >= 3 && sx <= 91 && depth < z_buf[sx - 2]:
+                                sy = clamp(13 + floor(3.0 / depth), 4, 23)
+                                canvas.push({"type":"text","x":sx - 1,"y":sy,"text":depth < 5.0 ? "[Z]" : "Z","color":"yellow"})
+            if game.sector_return_props != null:
+                for pr in game.sector_return_props:
+                    if pr.visible != false:
+                        dx = pr.x - cam_x
+                        dy = pr.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 24.0:
+                            sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                            if sx >= 3 && sx <= 91 && depth < z_buf[sx - 2]:
+                                sy = clamp(13 + floor(3.0 / depth), 4, 23)
+                                canvas.push({"type":"text","x":sx - 1,"y":sy,"text":depth < 5.0 ? "{#}" : "#","color":"cyan"})
+            if game.master_props != null:
+                for pr in game.master_props:
+                    if pr.visible != false:
+                        dx = pr.x - cam_x
+                        dy = pr.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 24.0:
+                            sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                            if sx >= 3 && sx <= 91 && depth < z_buf[sx - 2]:
+                                sy = clamp(13 + floor(3.0 / depth), 4, 23)
+                                canvas.push({"type":"text","x":sx - 1,"y":sy,"text":depth < 5.0 ? "[|]" : "|","color":"magenta"})
+
+            # Depth-buffered 3D billboard: Power Capsule (Escape Exit Portal)
+            if game.power_capsule != null && game.power_capsule.visible == true:
+                dx = game.power_capsule.x - cam_x
+                dy = game.power_capsule.y - cam_y
+                depth = dx * fwd_x + dy * fwd_y
+                side = dx * right_x + dy * right_y
+                if depth > 0.4 && depth < 26.0:
+                    sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                    if sx >= 5 && sx <= 89 && depth < z_buf[sx - 2]:
+                        pc = phase % 8 < 4 ? "yellow" : "cyan"
+                        if depth < 4.5:
+                            canvas.push({"type":"text","x":sx - 3,"y":10,"text":" .-===. ","color":pc})
+                            canvas.push({"type":"text","x":sx - 3,"y":11,"text":" |EXIT| ","color":"white"})
+                            canvas.push({"type":"text","x":sx - 3,"y":12,"text":" |[P!]| ","color":pc})
+                            canvas.push({"type":"text","x":sx - 3,"y":13,"text":" '====' ","color":pc})
+                        else if depth < 11.0:
+                            canvas.push({"type":"text","x":sx - 2,"y":12,"text":"[EXIT]","color":pc})
+                            canvas.push({"type":"text","x":sx - 1,"y":13,"text":"<P>","color":"white"})
+                        else:
+                            canvas.push({"type":"text","x":sx - 1,"y":13,"text":"[P]","color":pc})
+
+            # Depth-buffered 3D billboard: Master Target Core (Master Room 3)
+            if game.master_target != null && game.master_target.visible == true:
+                dx = game.master_target.x - cam_x
+                dy = game.master_target.y - cam_y
+                depth = dx * fwd_x + dy * fwd_y
+                side = dx * right_x + dy * right_y
+                if depth > 0.4 && depth < 26.0:
+                    sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                    if sx >= 5 && sx <= 89 && depth < z_buf[sx - 2]:
+                        mc = phase % 8 < 4 ? "magenta" : "yellow"
+                        if depth < 5.0:
+                            canvas.push({"type":"text","x":sx - 3,"y":10,"text":" /===\\ ","color":mc})
+                            canvas.push({"type":"text","x":sx - 3,"y":11,"text":"|[O_O]|","color":"white"})
+                            canvas.push({"type":"text","x":sx - 3,"y":12,"text":"|CORE!|","color":"red"})
+                            canvas.push({"type":"text","x":sx - 3,"y":13,"text":" \\===/ ","color":mc})
+                        else if depth < 12.0:
+                            canvas.push({"type":"text","x":sx - 2,"y":12,"text":"<CORE>","color":mc})
+                        else:
+                            canvas.push({"type":"text","x":sx - 1,"y":13,"text":"(*)","color":mc})
+
+            # Depth-buffered 3D billboard: Enemies
+            if game.enemies != null:
+                for e in game.enemies:
+                    if e.visible != false && e.alive != false:
+                        dx = e.x - cam_x
+                        dy = e.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 24.0:
+                            sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                            if sx >= 4 && sx <= 90 && depth < z_buf[sx - 2]:
+                                ec = "red"
+                                if e.hurt_ticks != null && e.hurt_ticks > 0:
+                                    ec = "white"
+                                else if e.charge_ticks != null && e.charge_ticks > 0:
+                                    ec = "yellow"
+                                else if e.kind == "turret" || e.kind == "sniper":
+                                    ec = "magenta"
+                                if depth < 4.0:
+                                    canvas.push({"type":"text","x":sx - 2,"y":11,"text":"[o_o]","color":ec})
+                                    canvas.push({"type":"text","x":sx - 2,"y":12,"text":"/|#|\\","color":"yellow"})
+                                    canvas.push({"type":"text","x":sx - 2,"y":13,"text":" / \\ ","color":ec})
+                                else if depth < 9.5:
+                                    canvas.push({"type":"text","x":sx - 1,"y":12,"text":"<@>","color":ec})
+                                    canvas.push({"type":"text","x":sx - 1,"y":13,"text":"/|\\","color":"yellow"})
+                                else:
+                                    canvas.push({"type":"text","x":sx,"y":13,"text":"@","color":ec})
+
+            # Depth-buffered 3D billboards: Shots, Enemy Shots & Effects
+            if game.shots != null:
+                for sh in game.shots:
+                    dx = sh.x - cam_x
+                    dy = sh.y - cam_y
+                    depth = dx * fwd_x + dy * fwd_y
+                    side = dx * right_x + dy * right_y
+                    if depth > 0.35 && depth < 22.0:
+                        sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                        if sx >= 3 && sx <= 91 && depth < z_buf[sx - 2]:
+                            canvas.push({"type":"text","x":sx,"y":13,"text":depth < 4.0 ? "(*)" : "*","color":"yellow"})
+            if game.enemy_shots != null:
+                for es in game.enemy_shots:
+                    dx = es.x - cam_x
+                    dy = es.y - cam_y
+                    depth = dx * fwd_x + dy * fwd_y
+                    side = dx * right_x + dy * right_y
+                    if depth > 0.35 && depth < 22.0:
+                        sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                        if sx >= 3 && sx <= 91 && depth < z_buf[sx - 2]:
+                            canvas.push({"type":"text","x":sx,"y":13,"text":depth < 4.0 ? "(O)" : "o","color":"red"})
+            if game.effects != null:
+                for fx in game.effects:
+                    if fx.visible != false:
+                        dx = fx.x - cam_x
+                        dy = fx.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.35 && depth < 20.0:
+                            sx = floor(47.5 + (side / (depth * 0.66)) * 46.0)
+                            if sx >= 3 && sx <= 91 && depth < z_buf[sx - 2]:
+                                canvas.push({"type":"text","x":sx,"y":13,"text":phase % 4 < 2 ? "*" : "+","color":"yellow"})
+
+            # Top-center 3D compass & objective bearing indicator
+            ang_norm = (floor(fp_angle) % 360 + 360) % 360
+            cardinal = "E"
+            if ang_norm >= 45 && ang_norm < 135:
+                cardinal = "S"
+            else if ang_norm >= 135 && ang_norm < 225:
+                cardinal = "W"
+            else if ang_norm >= 225 && ang_norm < 315:
+                cardinal = "N"
+            target_hint = ""
+            tx_obj = null
+            ty_obj = null
+            if game.power_capsule != null && game.power_capsule.visible == true:
+                tx_obj = game.power_capsule.x
+                ty_obj = game.power_capsule.y
+            else if game.master_target != null && game.master_target.visible == true:
+                tx_obj = game.master_target.x
+                ty_obj = game.master_target.y
+            if tx_obj != null && ty_obj != null:
+                odx = tx_obj - cam_x
+                ody = ty_obj - cam_y
+                odist = floor(sqrt(odx * odx + ody * ody))
+                oside = odx * right_x + ody * right_y
+                ofwd = odx * fwd_x + ody * fwd_y
+                dir_tag = "^ AHEAD"
+                if ofwd < 0:
+                    dir_tag = oside < 0 ? "<< TURN" : "TURN >>"
+                else if oside < -1.5:
+                    dir_tag = "<- LEFT"
+                else if oside > 1.5:
+                    dir_tag = "RIGHT ->"
+                target_hint = "  OBJ:" + dir_tag + " (" + odist + "m)"
+            canvas.push({"type":"text","x":30,"y":2,"text":"[ HDG:" + cardinal + " " + ang_norm + "deg" + target_hint + " ]","color":"cyan"})
+
+            # Center crosshair & animated first-person ASCII Buster Cannon viewmodel
+            firing = game.cooldown != null && game.cooldown > 2
+            canvas.push({"type":"text","x":46,"y":13,"text":"-+-","color":firing ? "yellow" : "cyan"})
+            kick = firing ? 1 : 0
+            bob = (game.view_weapon != null && game.view_weapon.bob != null && abs(game.view_weapon.bob) > 0.01) ? (phase % 10 < 5 ? 0 : 1) : 0
+            wy_gun = 19 + kick + bob
+            if game.cooldown != null && game.cooldown > 4:
+                canvas.push({"type":"text","x":72,"y":wy_gun - 2,"text":"\\*/","color":"yellow"})
+                canvas.push({"type":"text","x":71,"y":wy_gun - 1,"text":"-*#*-","color":"white"})
+            canvas.push({"type":"text","x":70,"y":wy_gun,"text":"  /====\\  ","color":"cyan"})
+            if wy_gun + 1 <= 24:
+                canvas.push({"type":"text","x":69,"y":wy_gun + 1,"text":" /|::::|\\ ","color":"white"})
+            if wy_gun + 2 <= 24:
+                canvas.push({"type":"text","x":68,"y":wy_gun + 2,"text":"[=|====|=]","color":"cyan"})
+            if wy_gun + 3 <= 24:
+                canvas.push({"type":"text","x":68,"y":wy_gun + 3,"text":"  |____|  ","color":"blue"})
+
+        # ---------------------------------------------------------------------
+        # 4B. TOP-DOWN DECK VIEW (Tier 1 Escape Return & Master Room 2)
+        # ---------------------------------------------------------------------
+        if is_top_down:
+            view_tiles_w = 46
+            view_rows = 23
+            cam_x = game.camera != null && game.camera.x != null ? game.camera.x : (game.player != null ? game.player.x : 12)
+            cam_y = game.camera != null && game.camera.y != null ? game.camera.y : (game.player != null ? game.player.y : 8)
+            view_left = floor(cam_x - view_tiles_w / 2)
+            if view_left < 0:
+                view_left = 0
+            if view_left > max_w - view_tiles_w:
+                view_left = max(0, max_w - view_tiles_w)
+            view_top_y = floor(cam_y - view_rows / 2)
+            if max_h <= view_rows:
+                view_top_y = -floor((view_rows - max_h) / 2)
+            else:
+                if view_top_y < 0:
+                    view_top_y = 0
+                if view_top_y > max_h - view_rows:
+                    view_top_y = max(0, max_h - view_rows)
+
+            # Subtle cyber glass-deck grid lines
+            for gy in range(4):
+                canvas.push({"type":"line","x":2,"y":4 + gy * 6,"x2":93,"y2":4 + gy * 6,"glyph":".","color":"blue"})
+            for gx in range(6):
+                canvas.push({"type":"line","x":8 + gx * 16,"y":2,"x2":8 + gx * 16,"y2":24,"glyph":".","color":"blue"})
+
+            # Run-length merged top-down deck walls from world chunks at deck_z
+            if game.world != null && game.world.chunks != null:
+                w_width = game.world.width
+                w_height = game.world.height
+                w_depth = game.world.depth
+                cw = floor((w_width + 3) / 4)
+                ch = floor((w_height + 3) / 4)
+                wz = deck_z
+                if wz < 0:
+                    wz = 0
+                if w_depth > 0 && wz >= w_depth:
+                    wz = w_depth - 1
+                cz = floor(wz / 4)
+                lz = wz % 4
+                for row in range(view_rows):
+                    wy = view_top_y + row
+                    if wy >= 0 && wy < w_height:
+                        cy = floor(wy / 4)
+                        ly = wy % 4
+                        run_text = ""
+                        run_start = -1
+                        run_color = ""
+                        for tx in range(view_tiles_w):
+                            wx = view_left + tx
+                            solid = false
+                            if wx >= 0 && wx < w_width:
+                                cx = floor(wx / 4)
+                                lx = wx % 4
+                                cid = (cz * ch + cy) * cw + cx
+                                chunk = game.world.chunks[cid]
+                                if chunk != null && chunk[(lz * 4 + ly) * 4 + lx] > 0:
+                                    solid = true
+                            if solid:
+                                border = (wy == 0 || wy == w_height - 1 || wx == 0 || wx == w_width - 1)
+                                cell_glyph = border ? "==" : ((wx + wy) % 2 == 0 ? "##" : "[]")
+                                cell_color = border ? crust_color : wall_color
+                                if run_start == -1:
+                                    run_start = 2 + tx * 2
+                                    run_color = cell_color
+                                    run_text = cell_glyph
+                                else if run_color == cell_color:
+                                    run_text = run_text + cell_glyph
+                                else:
+                                    canvas.push({"type":"text","x":run_start,"y":2 + row,"text":run_text,"color":run_color})
+                                    run_start = 2 + tx * 2
+                                    run_color = cell_color
+                                    run_text = cell_glyph
+                            else if run_start != -1:
+                                canvas.push({"type":"text","x":run_start,"y":2 + row,"text":run_text,"color":run_color})
+                                run_start = -1
+                                run_text = ""
+                        if run_start != -1:
+                            canvas.push({"type":"text","x":run_start,"y":2 + row,"text":run_text,"color":run_color})
+
+            # Return deck props
+            if game.volt_return_props != null:
+                for pr in game.volt_return_props:
+                    if pr.visible != false:
+                        sx = 2 + floor((pr.x - view_left) * 2)
+                        sy = 2 + floor(pr.y - view_top_y)
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":"<>","color":"yellow"})
+            if game.sector_return_props != null:
+                for pr in game.sector_return_props:
+                    if pr.visible != false:
+                        sx = 2 + floor((pr.x - view_left) * 2)
+                        sy = 2 + floor(pr.y - view_top_y)
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":"{}","color":"cyan"})
+            if game.master_props != null:
+                for pr in game.master_props:
+                    if pr.visible != false:
+                        sx = 2 + floor((pr.x - view_left) * 2)
+                        sy = 2 + floor(pr.y - view_top_y)
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":"##","color":"magenta"})
+
+            # Power Capsule (Escape Exit Portal)
+            if game.power_capsule != null && game.power_capsule.visible == true:
+                sx = 2 + floor((game.power_capsule.x - view_left) * 2)
+                sy = 2 + floor(game.power_capsule.y - view_top_y)
+                if sx >= 3 && sx <= 88 && sy >= 2 && sy <= 24:
+                    pc = phase % 8 < 4 ? "yellow" : "cyan"
+                    canvas.push({"type":"text","x":sx - 1,"y":sy,"text":phase % 8 < 4 ? "[EXIT]" : "<EXIT>","color":pc})
+
+            # Master Target Core (Master Room 2)
+            if game.master_target != null && game.master_target.visible == true:
+                sx = 2 + floor((game.master_target.x - view_left) * 2)
+                sy = 2 + floor(game.master_target.y - view_top_y)
+                if sx >= 3 && sx <= 90 && sy >= 2 && sy <= 24:
+                    canvas.push({"type":"text","x":sx - 1,"y":sy,"text":phase % 8 < 4 ? "[O]" : "<O>","color":"magenta"})
+
+            # Top-down enemies
+            if game.enemies != null:
+                for e in game.enemies:
+                    if e.visible != false && e.alive != false:
+                        sx = 2 + floor((e.x - view_left) * 2)
+                        sy = 2 + floor(e.y - view_top_y)
+                        if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 24:
+                            ec = "red"
+                            eg = phase % 10 < 5 ? "<@>" : "[@]"
+                            if e.hurt_ticks != null && e.hurt_ticks > 0:
+                                ec = "white"
+                                eg = "*#*"
+                            else if e.kind == "turret" || e.kind == "sniper":
+                                ec = "magenta"
+                                eg = "{o}"
+                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":eg,"color":ec})
+
+            # Top-down hero with directional facing arrow
+            if game.avatar != null && game.avatar.visible != false:
+                px = 2 + floor((game.avatar.x - view_left) * 2)
+                py = 2 + floor(game.avatar.y - view_top_y)
+                if px >= 3 && px <= 91 && py >= 2 && py <= 24:
+                    hero_c = "cyan"
+                    if game.hurt_ticks != null && game.hurt_ticks > 0:
+                        hero_c = "red"
+                    else if game.invulnerable != null && game.invulnerable > 0 && phase % 4 < 2:
+                        hero_c = "white"
+                    else if game.volt_dash_ticks != null && game.volt_dash_ticks > 0:
+                        hero_c = "yellow"
+                    td_ang = game.master_active == true && game.master_angle != null ? game.master_angle : (game.escape_angle != null ? game.escape_angle : 180)
+                    td_norm = (floor(td_ang) % 360 + 360) % 360
+                    h_glyph = "@>"
+                    if td_norm >= 45 && td_norm < 135:
+                        h_glyph = "v@"
+                    else if td_norm >= 135 && td_norm < 225:
+                        h_glyph = "<@"
+                    else if td_norm >= 225 && td_norm < 315:
+                        h_glyph = "^@"
+                    if game.player != null && game.player.z > deck_z + 0.2:
+                        if py + 1 <= 24:
+                            canvas.push({"type":"text","x":px,"y":py + 1,"text":"..","color":"gray"})
+                        canvas.push({"type":"text","x":px,"y":max(2, py - 1),"text":h_glyph,"color":"white"})
+                    else:
+                        canvas.push({"type":"text","x":px,"y":py,"text":h_glyph,"color":hero_c})
+
+            # Top-down shots, enemy shots & effects
+            if game.shots != null:
+                for sh in game.shots:
+                    sx = 2 + floor((sh.x - view_left) * 2)
+                    sy = 2 + floor(sh.y - view_top_y)
+                    if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                        canvas.push({"type":"text","x":sx,"y":sy,"text":"*","color":"yellow"})
+            if game.enemy_shots != null:
+                for es in game.enemy_shots:
+                    sx = 2 + floor((es.x - view_left) * 2)
+                    sy = 2 + floor(es.y - view_top_y)
+                    if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                        canvas.push({"type":"text","x":sx,"y":sy,"text":"o","color":"red"})
+            if game.effects != null:
+                for fx in game.effects:
+                    if fx.visible != false:
+                        sx = 2 + floor((fx.x - view_left) * 2)
+                        sy = 2 + floor(fx.y - view_top_y)
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":phase % 6 < 3 ? "+" : "*","color":"yellow"})
+
+            # Transition banner during escape_flip / escape_zoom
+            if game.status == "escape_flip":
+                canvas.push({"type":"text","x":30,"y":2,"text":"[ DECK FLIP: RETURN TO ENTRANCE! ]","color":"yellow"})
+            else if game.status == "escape_zoom":
+                canvas.push({"type":"text","x":28,"y":2,"text":"[ ENGAGING FIRST-PERSON 3D MODE... ]","color":"cyan"})
+
+        # ---------------------------------------------------------------------
+        # 4C. SIDE-SCROLLING VIEW (Standard Stages & Master Side Rooms)
+        # ---------------------------------------------------------------------
+        if is_side_view:
+            # Viewport mapping: 46 world tiles wide (92 cols), 23 rows tall
+            view_tiles_w = 46
+            view_rows = 23
+            cam_x = game.camera != null && game.camera.x != null ? game.camera.x : (game.player != null ? game.player.x : 12)
+            cam_z = game.camera != null && game.camera.z != null ? game.camera.z : 6
+            view_left = floor(cam_x - view_tiles_w / 2)
+            if view_left < 0:
+                view_left = 0
+            if view_left > max_w - view_tiles_w:
+                view_left = max(0, max_w - view_tiles_w)
+            view_bottom = floor(cam_z - 9)
+            if view_bottom < 0:
+                view_bottom = 0
+            view_top = view_bottom + view_rows - 1
+
+            # Parallax cyber skyline & twinkling stars in the background
+            for i in range(12):
+                px_bg = 2 + (i * 17 + 900 - floor(cam_x * 0.7)) % 92
+                py_bg = 2 + (i * 3) % 7
+                canvas.push({"type":"text","x":px_bg,"y":py_bg,"text":(i + floor(phase / 12)) % 3 == 0 ? "+" : ".","color":"blue"})
+            for b in range(7):
+                bx = 2 + (b * 15 + 900 - floor(cam_x * 0.5)) % 88
+                bh = 4 + (b * 3) % 6
+                by_top = 25 - bh
+                canvas.push({"type":"text","x":bx,"y":by_top,"text":"/^\\","color":"gray"})
+                for r in range(1, bh):
+                    canvas.push({"type":"text","x":bx,"y":by_top + r,"text":"|:|","color":"blue"})
+
+            # Voxel side-map terrain at gameplay lane y 7 (run-length merged per row!)
+            if game.world != null && game.world.chunks != null:
+                w_width = game.world.width
+                w_height = game.world.height
+                w_depth = game.world.depth
+                cw = floor((w_width + 3) / 4)
+                ch = floor((w_height + 3) / 4)
+                wy = 7
+                if wy >= w_height:
+                    wy = floor(w_height / 2)
+                cy = floor(wy / 4)
+                ly = wy % 4
+                for row in range(view_rows):
+                    wz = view_top - row
+                    if wz >= 0 && wz < w_depth:
+                        cz = floor(wz / 4)
+                        lz = wz % 4
+                        cz_up = floor((wz + 1) / 4)
+                        lz_up = (wz + 1) % 4
+                        run_text = ""
+                        run_start = -1
+                        run_color = ""
+                        for tx in range(view_tiles_w):
+                            wx = view_left + tx
+                            solid = false
+                            if wx >= 0 && wx < w_width:
+                                cx = floor(wx / 4)
+                                lx = wx % 4
+                                cid = (cz * ch + cy) * cw + cx
+                                chunk = game.world.chunks[cid]
+                                if chunk != null && chunk[(lz * 4 + ly) * 4 + lx] > 0:
+                                    solid = true
+                            if solid:
+                                air_above = true
+                                if wz + 1 < w_depth:
+                                    cx_u = floor(wx / 4)
+                                    lx_u = wx % 4
+                                    cid_u = (cz_up * ch + cy) * cw + cx_u
+                                    chunk_u = game.world.chunks[cid_u]
+                                    if chunk_u != null && chunk_u[(lz_up * 4 + ly) * 4 + lx_u] > 0:
+                                        air_above = false
+                                cell_glyph = air_above ? "==" : ((wx + wz) % 2 == 0 ? "::" : "[]")
+                                cell_color = air_above ? crust_color : wall_color
+                                if run_start == -1:
+                                    run_start = 2 + tx * 2
+                                    run_color = cell_color
+                                    run_text = cell_glyph
+                                else if run_color == cell_color:
+                                    run_text = run_text + cell_glyph
+                                else:
+                                    canvas.push({"type":"text","x":run_start,"y":2 + row,"text":run_text,"color":run_color})
+                                    run_start = 2 + tx * 2
+                                    run_color = cell_color
+                                    run_text = cell_glyph
+                            else if run_start != -1:
+                                canvas.push({"type":"text","x":run_start,"y":2 + row,"text":run_text,"color":run_color})
+                                run_start = -1
+                                run_text = ""
+                        if run_start != -1:
+                            canvas.push({"type":"text","x":run_start,"y":2 + row,"text":run_text,"color":run_color})
+
+            # Ladders
+            if game.ladders != null:
+                for lad in game.ladders:
+                    sx = 2 + floor((lad.x - view_left) * 2)
+                    sy = 2 + (view_top - floor(lad.z))
+                    if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                        canvas.push({"type":"text","x":sx,"y":sy,"text":"|-|","color":"yellow"})
+
+            # Boss shutter gate
+            if game.boss_gate_x != null && game.boss_gate_x >= 0 && game.boss_door_opened != true:
+                gx = 2 + floor((game.boss_gate_x - view_left) * 2)
+                if gx >= 2 && gx <= 92:
+                    gate_c = game.boss_door_locked == true ? "red" : "magenta"
+                    for gz in range(4):
+                        gy = 2 + (view_top - (2 + gz))
+                        if gy >= 2 && gy <= 24:
+                            canvas.push({"type":"text","x":gx,"y":gy,"text":"[#]","color":gate_c})
+
+            # Barriers (weapon-coded energy walls)
+            if game.barriers != null:
+                for bar in game.barriers:
+                    if bar.open != true && bar.active != false:
+                        sx = 2 + floor((bar.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(bar.z))
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            bc = "magenta"
+                            bg = phase % 8 < 4 ? "||" : "XX"
+                            if bar.weapon == "volt":
+                                bc = "yellow"
+                            else if bar.weapon == "cryo":
+                                bc = "cyan"
+                            else if bar.weapon == "nova":
+                                bc = "red"
+                            else if bar.weapon == "saw":
+                                bc = "green"
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":bg,"color":bc})
+
+            # Hazards (crackling spikes / thermal vents / lasers)
+            if game.hazards != null:
+                for haz in game.hazards:
+                    if haz.frozen == true:
+                        sx = 2 + floor((haz.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(haz.z))
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":"==","color":"cyan"})
+                    else if haz.active != false:
+                        sx = 2 + floor((haz.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(haz.z))
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            hg = phase % 8 < 4 ? "/\\" : "^v"
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":hg,"color":phase % 6 < 3 ? "red" : "yellow"})
+
+            # Checkpoints
+            if game.checkpoints != null:
+                for cp in game.checkpoints:
+                    if cp.visible != false:
+                        sx = 2 + floor((cp.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(cp.z))
+                        if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 24:
+                            cp_c = cp.active == true ? "green" : (phase % 12 < 6 ? "cyan" : "blue")
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":cp.active == true ? "(*)" : "(!)","color":cp_c})
+
+            # Pickups (bobbing health / weapon energy / extra life)
+            if game.pickups != null:
+                for pk in game.pickups:
+                    if pk.visible != false:
+                        sx = 2 + floor((pk.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(pk.z))
+                        if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 24:
+                            p_glyph = "[+]"
+                            p_color = "green"
+                            if pk.kind == "energy":
+                                p_glyph = "[E]"
+                                p_color = "cyan"
+                            else if pk.kind == "life":
+                                p_glyph = "[1]"
+                                p_color = "yellow"
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":p_glyph,"color":p_color})
+
+            # Power capsule, victory orb & master side-room target
+            if game.power_capsule != null && game.power_capsule.visible == true:
+                sx = 2 + floor((game.power_capsule.x - view_left) * 2)
+                sy = 2 + (view_top - floor(game.power_capsule.z))
+                if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 24:
+                    canvas.push({"type":"text","x":sx,"y":sy,"text":phase % 8 < 4 ? "[P]" : "<P>","color":"yellow"})
+            if game.victory_item != null && game.victory_item.visible == true:
+                sx = 2 + floor((game.victory_item.x - view_left) * 2)
+                sy = 2 + (view_top - floor(game.victory_item.z))
+                if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 24:
+                    canvas.push({"type":"text","x":sx,"y":sy,"text":phase % 8 < 4 ? "(O)" : "*O*","color":"yellow"})
+            if game.master_target != null && game.master_target.visible == true:
+                sx = 2 + floor((game.master_target.x - view_left) * 2)
+                sy = 2 + (view_top - floor(game.master_target.z))
+                if sx >= 3 && sx <= 90 && sy >= 3 && sy <= 24:
+                    mc = phase % 8 < 4 ? "magenta" : "red"
+                    canvas.push({"type":"text","x":sx - 2,"y":sy - 1,"text":"/[O]\\","color":mc})
+                    canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"\\===/" ,"color":"yellow"})
+
+            # Enemies
+            if game.enemies != null:
+                for e in game.enemies:
+                    if e.visible != false && e.alive != false:
+                        sx = 2 + floor((e.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(e.z))
+                        if sx >= 2 && sx <= 90 && sy >= 2 && sy <= 24:
+                            ec = "red"
+                            eg = phase % 12 < 6 ? "<@>" : "[@]"
+                            if e.hurt_ticks != null && e.hurt_ticks > 0:
+                                ec = "white"
+                                eg = "*#*"
+                            else if e.charge_ticks != null && e.charge_ticks > 0:
+                                ec = "yellow"
+                                eg = "!@!"
+                            else if e.kind == "turret" || e.kind == "sniper":
+                                ec = "magenta"
+                                eg = "{o}"
+                            else if e.kind == "flyer" || e.kind == "drone":
+                                ec = "yellow"
+                                eg = phase % 8 < 4 ? "^V^" : "-V-"
+                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":eg,"color":ec})
+
+            # Boss entity (3x3 menacing ASCII mech!) & orbiting satellites
+            if game.boss_entity != null && game.boss_entity.visible == true:
+                bx = 2 + floor((game.boss_entity.x - view_left) * 2)
+                by = 2 + (view_top - floor(game.boss_entity.z))
+                if bx >= 4 && bx <= 89 && by >= 4 && by <= 24:
+                    bc = "magenta"
+                    if game.boss_hurt_ticks != null && game.boss_hurt_ticks > 0:
+                        bc = "white"
+                    else if game.boss_defeated_now == true:
+                        bc = phase % 4 < 2 ? "yellow" : "red"
+                    else if game.boss_state == "attack" || game.boss_state == "charge":
+                        bc = "red"
+                    if game.boss_defeated_now == true:
+                        canvas.push({"type":"text","x":bx - 2,"y":by - 2,"text":"* + *","color":"yellow"})
+                        canvas.push({"type":"text","x":bx - 2,"y":by - 1,"text":"+ @ +","color":"red"})
+                        canvas.push({"type":"text","x":bx - 2,"y":by,"text":"* + *","color":"yellow"})
+                    else:
+                        eyes = phase % 10 < 5 ? "[O_O]" : "[>_<]"
+                        arms = phase % 8 < 4 ? "/|#|\\" : "<|#|>"
+                        legs = game.boss_grounded == false ? " / \\ " : " |_| "
+                        canvas.push({"type":"text","x":bx - 2,"y":by - 2,"text":eyes,"color":bc})
+                        canvas.push({"type":"text","x":bx - 2,"y":by - 1,"text":arms,"color":"cyan"})
+                        canvas.push({"type":"text","x":bx - 2,"y":by,"text":legs,"color":bc})
+            if game.boss_satellites != null:
+                for sat in game.boss_satellites:
+                    if sat.visible != false:
+                        sx = 2 + floor((sat.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(sat.z))
+                        if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 24:
+                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":phase % 6 < 3 ? "(*)" : "(+)","color":"yellow"})
+
+            # Respawn teleport beam
+            if game.respawn_beam != null && game.respawn_beam.visible == true:
+                rx = 2 + floor((game.respawn_beam.x - view_left) * 2)
+                if rx >= 2 && rx <= 92:
+                    canvas.push({"type":"line","x":rx,"y":2,"x2":rx,"y2":24,"glyph":phase % 4 < 2 ? "|" : ":","color":"cyan"})
+
+            # Hero (multi-pose 2-row animated ASCII character!)
+            if game.avatar != null && game.avatar.visible != false:
+                px = 2 + floor((game.avatar.x - view_left) * 2)
+                py = 2 + (view_top - floor(game.avatar.z))
+                if px >= 3 && px <= 91 && py >= 3 && py <= 24:
+                    hero_c = "cyan"
+                    if game.hurt_ticks != null && game.hurt_ticks > 0:
+                        hero_c = "red"
+                    else if game.invulnerable != null && game.invulnerable > 0 && phase % 4 < 2:
+                        hero_c = "white"
+                    else if game.dash_ticks != null && game.dash_ticks > 0:
+                        hero_c = "yellow"
+                    if game.status == "player_dying":
+                        canvas.push({"type":"text","x":px - 1,"y":py - 1,"text":phase % 4 < 2 ? "*+*" : "+*+","color":"red"})
+                        canvas.push({"type":"text","x":px - 1,"y":py,"text":phase % 4 < 2 ? "+*+" : ".*.","color":"yellow"})
+                    else if game.ducking == true:
+                        canvas.push({"type":"text","x":px - 1,"y":py,"text":game.facing >= 0 ? "o_>" : "<_o","color":hero_c})
+                    else if game.on_ladder == true:
+                        canvas.push({"type":"text","x":px - 1,"y":py - 1,"text":"oH ","color":hero_c})
+                        canvas.push({"type":"text","x":px - 1,"y":py,"text":phase % 8 < 4 ? "/| " : " |\\","color":"white"})
+                    else if game.dash_ticks != null && game.dash_ticks > 0:
+                        trail = game.facing >= 0 ? "..:" : ":.."
+                        trail_x = game.facing >= 0 ? px - 4 : px + 2
+                        if trail_x >= 2 && trail_x <= 90:
+                            canvas.push({"type":"text","x":trail_x,"y":py - 1,"text":trail,"color":"cyan"})
+                        canvas.push({"type":"text","x":px - 1,"y":py - 1,"text":game.facing >= 0 ? "==o>" : "<o==","color":"yellow"})
+                        canvas.push({"type":"text","x":px - 1,"y":py,"text":game.facing >= 0 ? " // " : " \\\\ ","color":"cyan"})
+                    else if game.grounded == false:
+                        canvas.push({"type":"text","x":px - 1,"y":py - 1,"text":game.facing >= 0 ? "\\o>" : "<o/","color":hero_c})
+                        canvas.push({"type":"text","x":px - 1,"y":py,"text":" | ","color":"white"})
+                    else:
+                        head = game.facing >= 0 ? " o>" : "<o "
+                        moving = game.velocity != null && abs(game.velocity) > 0.05
+                        legs = moving ? (phase % 8 < 4 ? "/ \\" : " | ") : "/|\\"
+                        canvas.push({"type":"text","x":px - 1,"y":py - 1,"text":head,"color":hero_c})
+                        canvas.push({"type":"text","x":px - 1,"y":py,"text":legs,"color":"white"})
+
+            # Player shots (weapon-colored projectiles)
+            if game.shots != null:
+                for sh in game.shots:
+                    sx = 2 + floor((sh.x - view_left) * 2)
+                    sy = 2 + (view_top - floor(sh.z))
+                    if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 24:
+                        sc = "yellow"
+                        sg = "-->"
+                        if sh.weapon == "volt":
+                            sc = "yellow"
+                            sg = "~~~"
+                        else if sh.weapon == "cryo":
+                            sc = "cyan"
+                            sg = "***"
+                        else if sh.weapon == "nova":
+                            sc = "red"
+                            sg = "(O)"
+                        else if sh.weapon == "phase":
+                            sc = "magenta"
+                            sg = "==="
+                        else if sh.weapon == "saw":
+                            sc = "green"
+                            sg = "(@)"
+                        canvas.push({"type":"text","x":sx,"y":sy,"text":sg,"color":sc})
+
+            # Enemy shots
+            if game.enemy_shots != null:
+                for es in game.enemy_shots:
+                    sx = 2 + floor((es.x - view_left) * 2)
+                    sy = 2 + (view_top - floor(es.z))
+                    if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                        canvas.push({"type":"text","x":sx,"y":sy,"text":phase % 4 < 2 ? "*" : "o","color":"red"})
+
+            # Effects (sparks & bursts)
+            if game.effects != null:
+                for fx in game.effects:
+                    if fx.visible != false:
+                        sx = 2 + floor((fx.x - view_left) * 2)
+                        sy = 2 + (view_top - floor(fx.z))
+                        if sx >= 2 && sx <= 92 && sy >= 2 && sy <= 24:
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":phase % 6 < 3 ? "+" : "*","color":"yellow"})
+
+        # =====================================================================
+        # Bottom Cyber-Telemetry Strip + Live Radar (rows 25..28)
+        # =====================================================================
+        canvas.push({"type":"line","x":1,"y":25,"x2":94,"y2":25,"glyph":"-","color":frame_color})
+        hp = game.health != null ? max(0, floor(game.health)) : 0
+        hp_max = game.max_health != null ? max(1, floor(game.max_health)) : 8
+        hp_bar = ""
+        for h in range(hp_max):
+            hp_bar = hp_bar + (h < hp ? "#" : ".")
+        hp_c = hp <= 2 ? "red" : (hp <= 4 ? "yellow" : "green")
+        canvas.push({"type":"text","x":3,"y":26,"text":"HP [" + hp_bar + "]","color":hp_c})
+        wp = game.active_weapon != null ? game.active_weapon : "buster"
+        en = game.weapon_energy != null ? floor(game.weapon_energy) : 0
+        canvas.push({"type":"text","x":22,"y":26,"text":"WPN:" + wp + " (" + en + ")","color":"cyan"})
+        lv = game.lives != null ? floor(game.lives) : 0
+        canvas.push({"type":"text","x":44,"y":26,"text":"LIVES:" + lv,"color":"yellow"})
+        if game.escape_active == true:
+            esc_lim = game.escape_time_limit != null ? game.escape_time_limit : 2250
+            esc_t = game.escape_ticks != null ? game.escape_ticks : 0
+            esc_rem = max(0, esc_lim - esc_t)
+            esc_sec = floor((esc_rem + 29) / 30)
+            esc_c = esc_rem <= 300 ? (phase % 8 < 4 ? "red" : "yellow") : "yellow"
+            canvas.push({"type":"text","x":58,"y":26,"text":"ESCAPE TIME: " + esc_sec + "s","color":esc_c})
+        else if game.master_active == true && game.master_target_hp != null && game.master_target_hp > 0:
+            mhp = max(0, floor(game.master_target_hp))
+            m_bar = ""
+            for m in range(min(12, mhp)):
+                m_bar = m_bar + "#"
+            canvas.push({"type":"text","x":58,"y":26,"text":"CORE [" + m_bar + "]","color":"magenta"})
+        else if game.boss_active == true && game.boss_entity != null && game.boss_entity.max_hp > 0:
+            bhp = max(0, floor(game.boss_entity.hp))
+            bmax = max(1, floor(game.boss_entity.max_hp))
+            b_fill = floor(bhp * 12 / bmax)
+            b_bar = ""
+            for b in range(12):
+                b_bar = b_bar + (b < b_fill ? "#" : "-")
+            canvas.push({"type":"text","x":58,"y":26,"text":"BOSS [" + b_bar + "]","color":"magenta"})
+        radar_w = 50
+        p_pos = game.player != null && max_w > 0 ? min(radar_w - 1, max(0, floor(game.player.x * radar_w / max_w))) : 0
+        radar = ""
+        for r in range(radar_w):
+            radar = radar + (r == p_pos ? "O" : "-")
+        canvas.push({"type":"text","x":3,"y":27,"text":"MAP [" + radar + "]","color":"blue"})
+        canvas.push({"type":"text","x":8 + p_pos,"y":27,"text":"O","color":"cyan"})
+        if game.escape_active == true && game.power_capsule != null && game.power_capsule.visible == true && max_w > 0:
+            e_pos = min(radar_w - 1, max(0, floor(game.power_capsule.x * radar_w / max_w)))
+            canvas.push({"type":"text","x":8 + e_pos,"y":27,"text":"E","color":"yellow"})
+        else if game.master_active == true && game.master_target != null && game.master_target.visible == true && max_w > 0:
+            t_pos = min(radar_w - 1, max(0, floor(game.master_target.x * radar_w / max_w)))
+            canvas.push({"type":"text","x":8 + t_pos,"y":27,"text":"T","color":"magenta"})
+        else if game.boss_gate_x != null && game.boss_gate_x >= 0 && max_w > 0:
+            b_pos = min(radar_w - 1, max(0, floor(game.boss_gate_x * radar_w / max_w)))
+            canvas.push({"type":"text","x":8 + b_pos,"y":27,"text":"B","color":"magenta"})
+        mode_label = "ASCII SIDE-MAP VIEW"
+        mode_col = "gray"
+        if is_first_person:
+            mode_label = "FIRST-PERSON 3D ASCII"
+            mode_col = "cyan"
+        else if is_top_down:
+            mode_label = "TOP-DOWN DECK VIEW"
+            mode_col = "yellow"
+        canvas.push({"type":"text","x":62,"y":27,"text":mode_label,"color":mode_col})

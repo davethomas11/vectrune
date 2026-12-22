@@ -12,7 +12,7 @@ use super::{
     object_fields, range_loop_names, references_name, shape_type, shared_collection_type,
     state_identifier, validate_dynamic_alias_scope, validate_record_array_lifetimes,
     validate_side_level_scenery_loop, ActionDefinition, ActionStep, BTreeMap, BTreeSet, HashMap,
-    Result, Type,
+    Result, StateGuard, Type,
 };
 use anyhow::{ensure, Context};
 
@@ -281,7 +281,7 @@ fn has_scalar_push(steps: &[ActionStep], name: &str) -> Result<bool> {
 pub(super) fn compile_local(
     declaration: &str,
     remaining: &[ActionStep],
-    state: &mut BTreeMap<String, Type>,
+    state: &mut StateGuard<'_>,
     actions: &HashMap<String, ActionDefinition>,
     input: bool,
     input_names: &mut BTreeSet<String>,
@@ -644,42 +644,49 @@ pub(super) fn compile_local(
             ));
             return Ok(());
         }
-        let mut inference_state = state.clone();
-        range_loop_names(remaining, &mut inference_state);
-        ensure!(
-            !pushes.is_empty(),
-            "local collection {name} requires an inferable flat scalar object"
-        );
-        let mut writes = BTreeMap::new();
-        find_local_collection_writes(remaining, name, &BTreeSet::new(), &mut writes);
-        let members = pushes
-            .iter()
-            .flat_map(|fields| fields.keys().cloned())
-            .chain(writes.keys().cloned())
-            .collect::<BTreeSet<_>>();
-        ensure!(
-            !members.is_empty() && pushes.iter().all(|fields| !fields.is_empty()),
-            "local collection objects must not be empty"
-        );
         let mut fields = String::new();
-        for field in members {
-            let ty = pushes
+        let inferred_fields = {
+            let mut inference_state = state.scoped();
+            range_loop_names(remaining, inference_state.inner_mut());
+            ensure!(
+                !pushes.is_empty(),
+                "local collection {name} requires an inferable flat scalar object"
+            );
+            let mut writes = BTreeMap::new();
+            find_local_collection_writes(remaining, name, &BTreeSet::new(), &mut writes);
+            let members = pushes
                 .iter()
-                .filter_map(|fields| fields.get(&field))
-                .chain(writes.get(&field).into_iter().flatten())
-                .find_map(|expression| {
-                    compile_expression(expression, &inference_state, input, &mut BTreeSet::new())
-                        .ok()
-                        .and_then(|(ty, _)| {
-                            matches!(ty, Type::Bool | Type::Number | Type::String).then_some(ty)
-                        })
-                })
-                .with_context(|| format!("cannot infer scalar field {name}.{field}"))?;
-            let ty = if pushes.iter().any(|fields| !fields.contains_key(&field)) {
-                ty.optional().expect("scalar types have optional variants")
-            } else {
-                ty
-            };
+                .flat_map(|fields| fields.keys().cloned())
+                .chain(writes.keys().cloned())
+                .collect::<BTreeSet<_>>();
+            ensure!(
+                !members.is_empty() && pushes.iter().all(|fields| !fields.is_empty()),
+                "local collection objects must not be empty"
+            );
+            let mut inferred = Vec::new();
+            for field in members {
+                let ty = pushes
+                    .iter()
+                    .filter_map(|fields| fields.get(&field))
+                    .chain(writes.get(&field).into_iter().flatten())
+                    .find_map(|expression| {
+                        compile_expression(expression, &inference_state, input, &mut BTreeSet::new())
+                            .ok()
+                            .and_then(|(ty, _)| {
+                                matches!(ty, Type::Bool | Type::Number | Type::String).then_some(ty)
+                            })
+                    })
+                    .with_context(|| format!("cannot infer scalar field {name}.{field}"))?;
+                let ty = if pushes.iter().any(|fields| !fields.contains_key(&field)) {
+                    ty.optional().expect("scalar types have optional variants")
+                } else {
+                    ty
+                };
+                inferred.push((field, ty));
+            }
+            inferred
+        };
+        for (field, ty) in inferred_fields {
             state.insert(format!("{name}[0].{field}"), ty);
             fields.push_str(&format!("f_{field}: {},", ty.rust_type()));
         }

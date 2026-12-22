@@ -5,13 +5,70 @@ use super::{
     compile_steps, contains_action_call, expression_list, identifier, loop_local_written,
     may_replace_record, mutates_name, references_name, shape_type, state_identifier,
     substitute_loop_names, validate_copied_array_argument, validate_dynamic_alias_scope,
-    validate_dynamic_loop, ActionDefinition, BTreeMap, BTreeSet, HashMap, Result, Type,
+    validate_dynamic_loop, ActionDefinition, BTreeMap, BTreeSet, HashMap, Result, StateGuard, Type,
 };
 use anyhow::{ensure, Context};
 
+fn collect_local_names(state: &BTreeMap<String, Type>, include_sidelevel: bool) -> Vec<String> {
+    let mut names = BTreeSet::new();
+    let prefixes: &[&str] = if include_sidelevel {
+        &[
+            "@local:",
+            "@localrecord:",
+            "@localcollection:",
+            "@localstringlist:",
+            "@localstrings:",
+            "@localsidelevel:",
+        ]
+    } else {
+        &[
+            "@local:",
+            "@localrecord:",
+            "@localcollection:",
+            "@localstringlist:",
+            "@localstrings:",
+        ]
+    };
+    for &prefix in prefixes {
+        for (key, _) in state.range(prefix.to_owned()..) {
+            let Some(name) = key.strip_prefix(prefix) else {
+                break;
+            };
+            names.insert(name.to_owned());
+        }
+    }
+    names.into_iter().collect()
+}
+
+fn strip_local_keys(callee_state: &mut StateGuard<'_>, locals: &[String], extended: bool, shared_record: bool) {
+    for local in locals {
+        callee_state.remove(local);
+        callee_state.remove_prefix(&format!("{local}."));
+        callee_state.remove_prefix(&format!("{local}["));
+        callee_state.remove(&format!("@local:{local}"));
+        callee_state.remove(&format!("@localrecord:{local}"));
+        callee_state.remove(&format!("@localcollection:{local}"));
+        callee_state.remove(&format!("@localstringlist:{local}"));
+        callee_state.remove(&format!("@localstrings:{local}"));
+        callee_state.remove(&format!("@localsidelevel:{local}"));
+        if extended {
+            callee_state.remove(&format!("@hostnumericarg:{local}"));
+            callee_state.remove(&format!("@readonlycollection:{local}"));
+            callee_state.remove(&format!("@sharedarray:{local}"));
+            callee_state.remove(&format!("@optionalarray:{local}"));
+            callee_state.remove(&format!("@dynamic:{local}"));
+            callee_state.remove(&format!("@generic:{local}"));
+        }
+        if shared_record {
+            callee_state.remove(&format!("@sharedrecord:{local}"));
+            callee_state.remove_prefix(&format!("@sharedrecordtype:{local}:"));
+        }
+    }
+}
+
 pub(super) fn compile_call(
     call: &str,
-    state: &BTreeMap<String, Type>,
+    state: &mut StateGuard<'_>,
     actions: &HashMap<String, ActionDefinition>,
     sounds: &BTreeSet<String>,
     music: &BTreeSet<String>,
@@ -58,37 +115,15 @@ pub(super) fn compile_call(
             );
             validate_dynamic_loop(&action.steps, state, actions)
                 .with_context(|| format!("while calling input action {name}"))?;
-            let mut callee_state = state.clone();
+            let locals = collect_local_names(state, true);
+            let mut callee_state = state.scoped();
             callee_state.remove("@implicitlocalsinitialized");
-            let locals = state
-                .keys()
-                .filter_map(|key| {
-                    key.strip_prefix("@local:")
-                        .or_else(|| key.strip_prefix("@localrecord:"))
-                        .or_else(|| key.strip_prefix("@localcollection:"))
-                        .or_else(|| key.strip_prefix("@localstringlist:"))
-                        .or_else(|| key.strip_prefix("@localstrings:"))
-                        .or_else(|| key.strip_prefix("@localsidelevel:"))
-                })
-                .collect::<Vec<_>>();
-            callee_state.retain(|key, _| {
-                !locals.iter().any(|local| {
-                    key == *local
-                        || key.starts_with(&format!("{local}."))
-                        || key.starts_with(&format!("{local}["))
-                        || key == &format!("@local:{local}")
-                        || key == &format!("@localrecord:{local}")
-                        || key == &format!("@localcollection:{local}")
-                        || key == &format!("@localstringlist:{local}")
-                        || key == &format!("@localstrings:{local}")
-                        || key == &format!("@localsidelevel:{local}")
-                })
-            });
+            strip_local_keys(&mut callee_state, &locals, false, false);
             clear_continue_label(&mut callee_state);
             callee_state.insert(format!("@action:{name}"), Type::Bool);
             let body = compile_steps(
                 &action.steps,
-                &callee_state,
+                callee_state.inner_mut(),
                 actions,
                 sounds,
                 music,
@@ -110,37 +145,15 @@ pub(super) fn compile_call(
             );
             validate_dynamic_loop(&action.steps, state, actions)
                 .with_context(|| format!("while calling empty-input action {name}"))?;
-            let mut callee_state = state.clone();
+            let locals = collect_local_names(state, true);
+            let mut callee_state = state.scoped();
             callee_state.remove("@implicitlocalsinitialized");
-            let locals = state
-                .keys()
-                .filter_map(|key| {
-                    key.strip_prefix("@local:")
-                        .or_else(|| key.strip_prefix("@localrecord:"))
-                        .or_else(|| key.strip_prefix("@localcollection:"))
-                        .or_else(|| key.strip_prefix("@localstringlist:"))
-                        .or_else(|| key.strip_prefix("@localstrings:"))
-                        .or_else(|| key.strip_prefix("@localsidelevel:"))
-                })
-                .collect::<Vec<_>>();
-            callee_state.retain(|key, _| {
-                !locals.iter().any(|local| {
-                    key == *local
-                        || key.starts_with(&format!("{local}."))
-                        || key.starts_with(&format!("{local}["))
-                        || key == &format!("@local:{local}")
-                        || key == &format!("@localrecord:{local}")
-                        || key == &format!("@localcollection:{local}")
-                        || key == &format!("@localstringlist:{local}")
-                        || key == &format!("@localstrings:{local}")
-                        || key == &format!("@localsidelevel:{local}")
-                })
-            });
+            strip_local_keys(&mut callee_state, &locals, false, false);
             clear_continue_label(&mut callee_state);
             callee_state.insert(format!("@action:{name}"), Type::Bool);
             let body = compile_steps(
                 &action.steps,
-                &callee_state,
+                callee_state.inner_mut(),
                 actions,
                 sounds,
                 music,
@@ -186,42 +199,13 @@ pub(super) fn compile_call(
                 .with_context(|| format!("while calling action {name}"))?;
             *budget = budget.checked_add(1).context("action expansion overflow")?;
             ensure!(*budget <= 4096, "native action expansion exceeds 4096");
-            let mut callee_state = state.clone();
-            callee_state.remove("@implicitlocalsinitialized");
-            clear_continue_label(&mut callee_state);
-            let locals = state
-                .keys()
-                .filter_map(|key| {
-                    key.strip_prefix("@local:")
-                        .or_else(|| key.strip_prefix("@localrecord:"))
-                        .or_else(|| key.strip_prefix("@localcollection:"))
-                        .or_else(|| key.strip_prefix("@localstringlist:"))
-                        .or_else(|| key.strip_prefix("@localstrings:"))
-                        .or_else(|| key.strip_prefix("@localsidelevel:"))
-                })
-                .filter(|local| !host_records.iter().flatten().any(|root| root == *local))
-                .collect::<Vec<_>>();
-            callee_state.retain(|key, _| {
-                !locals.iter().any(|local| {
-                    key == *local
-                        || key.starts_with(&format!("{local}."))
-                        || key.starts_with(&format!("{local}["))
-                        || key == &format!("@local:{local}")
-                        || key == &format!("@hostnumericarg:{local}")
-                        || key == &format!("@localrecord:{local}")
-                        || key == &format!("@localcollection:{local}")
-                        || key == &format!("@readonlycollection:{local}")
-                        || key == &format!("@localstringlist:{local}")
-                        || key == &format!("@localstrings:{local}")
-                        || key == &format!("@localsidelevel:{local}")
-                        || key == &format!("@sharedarray:{local}")
-                        || key == &format!("@optionalarray:{local}")
-                        || key == &format!("@dynamic:{local}")
-                        || key == &format!("@generic:{local}")
-                })
-            });
+            let locals: Vec<String> = collect_local_names(state, true)
+                .into_iter()
+                .filter(|local| !host_records.iter().flatten().any(|root| root == local))
+                .collect();
             let mut declarations = String::new();
             let mut callee_bindings = BTreeMap::new();
+            let mut param_inserts = Vec::new();
             for ((param, argument), host_root) in action.params.iter().zip(&args).zip(&host_records)
             {
                 ensure!(
@@ -254,13 +238,7 @@ pub(super) fn compile_call(
                 if ty == Type::StringArray2 {
                     validate_copied_array_argument(&action.steps, param, &argument, state)?;
                 }
-                callee_state.insert(param.clone(), ty);
-                callee_state.insert(format!("@local:{param}"), ty);
-                if ty == Type::StringArray2 {
-                    callee_state.insert(format!("@fixed:{param}:2"), Type::Bool);
-                    callee_state.insert(format!("{param}[0]"), Type::String);
-                    callee_state.insert(format!("{param}[1]"), Type::String);
-                }
+                param_inserts.push((param.clone(), ty));
                 let mutable = if loop_local_written(&action.steps, param) {
                     "mut "
                 } else {
@@ -268,10 +246,23 @@ pub(super) fn compile_call(
                 };
                 declarations.push_str(&format!("let {mutable}local_{param} = {value};\n"));
             }
+            let mut callee_state = state.scoped();
+            callee_state.remove("@implicitlocalsinitialized");
+            clear_continue_label(&mut callee_state);
+            strip_local_keys(&mut callee_state, &locals, true, false);
+            for (param, ty) in param_inserts {
+                callee_state.insert(param.clone(), ty);
+                callee_state.insert(format!("@local:{param}"), ty);
+                if ty == Type::StringArray2 {
+                    callee_state.insert(format!("@fixed:{param}:2"), Type::Bool);
+                    callee_state.insert(format!("{param}[0]"), Type::String);
+                    callee_state.insert(format!("{param}[1]"), Type::String);
+                }
+            }
             callee_state.insert(format!("@action:{name}"), Type::Bool);
             let body = compile_steps(
                 &action.steps,
-                &callee_state,
+                callee_state.inner_mut(),
                 actions,
                 sounds,
                 music,
@@ -313,66 +304,50 @@ pub(super) fn compile_call(
                     );
                     validate_dynamic_loop(&action.steps, state, actions)
                         .with_context(|| format!("while calling scalar action {name}"))?;
-                    let mut callee_state = state.clone();
-                    callee_state.remove("@implicitlocalsinitialized");
-                    clear_continue_label(&mut callee_state);
-                    let locals = state
-                        .keys()
-                        .filter_map(|key| {
-                            key.strip_prefix("@local:")
-                                .or_else(|| key.strip_prefix("@localrecord:"))
-                                .or_else(|| key.strip_prefix("@localcollection:"))
-                                .or_else(|| key.strip_prefix("@localstringlist:"))
-                                .or_else(|| key.strip_prefix("@localstrings:"))
-                                .or_else(|| key.strip_prefix("@localsidelevel:"))
-                        })
-                        .collect::<Vec<_>>();
-                    callee_state.retain(|key, _| {
-                        !locals.iter().any(|local| {
-                            key == *local
-                                || key.starts_with(&format!("{local}."))
-                                || key.starts_with(&format!("{local}["))
-                                || key == &format!("@local:{local}")
-                                || key == &format!("@hostnumericarg:{local}")
-                                || key == &format!("@localrecord:{local}")
-                                || key == &format!("@localcollection:{local}")
-                                || key == &format!("@readonlycollection:{local}")
-                                || key == &format!("@localstringlist:{local}")
-                                || key == &format!("@localstrings:{local}")
-                                || key == &format!("@localsidelevel:{local}")
-                                || key == &format!("@sharedarray:{local}")
-                                || key == &format!("@optionalarray:{local}")
-                                || key == &format!("@dynamic:{local}")
-                                || key == &format!("@generic:{local}")
-                        })
-                    });
-                    let mut declarations = String::new();
-                    for param in &action.params {
-                        let member_prefix = format!("{param}.");
-                        let index_prefix = format!("{param}[");
-                        let metadata_suffix = format!(":{param}");
-                        callee_state.retain(|key, _| {
-                            key != param
-                                && !key.starts_with(&member_prefix)
-                                && !key.starts_with(&index_prefix)
-                                && !key.ends_with(&metadata_suffix)
-                        });
-                    }
-                    for ((param, (ty, value)), argument) in
+                    for ((param, (ty, _)), argument) in
                         action.params.iter().zip(compiled_args.iter()).zip(&args)
                     {
                         ensure!(
                             state_identifier(param),
                             "invalid native action parameter {param}"
                         );
+                        if *ty == Type::StringArray2 {
+                            let argument = substitute_loop_names(argument.trim(), bindings);
+                            validate_copied_array_argument(&action.steps, param, &argument, state)?;
+                        }
+                    }
+                    let locals = collect_local_names(state, true);
+                    let shadowed_meta: Vec<String> = state
+                        .range("@".to_owned()..)
+                        .map_while(|(k, _)| k.starts_with('@').then_some(k))
+                        .filter(|key| {
+                            action
+                                .params
+                                .iter()
+                                .any(|param| key.ends_with(&format!(":{param}")))
+                        })
+                        .cloned()
+                        .collect();
+                    let mut callee_state = state.scoped();
+                    callee_state.remove("@implicitlocalsinitialized");
+                    clear_continue_label(&mut callee_state);
+                    strip_local_keys(&mut callee_state, &locals, true, false);
+                    for key in &shadowed_meta {
+                        callee_state.remove(key);
+                    }
+                    let mut declarations = String::new();
+                    for param in &action.params {
+                        callee_state.remove(param);
+                        callee_state.remove_prefix(&format!("{param}."));
+                        callee_state.remove_prefix(&format!("{param}["));
+                    }
+                    for (param, (ty, value)) in action.params.iter().zip(compiled_args.iter()) {
                         callee_state.insert(param.clone(), *ty);
                         callee_state.insert(format!("@local:{param}"), *ty);
                         if *ty == Type::OptionalNumber {
                             callee_state.insert(format!("@hostnumericarg:{param}"), Type::Bool);
                         }
                         if *ty == Type::StringArray2 {
-                            let argument = substitute_loop_names(argument.trim(), bindings);
-                            validate_copied_array_argument(&action.steps, param, &argument, state)?;
                             callee_state.insert(format!("@fixed:{param}:2"), Type::Bool);
                             callee_state.insert(format!("{param}[0]"), Type::String);
                             callee_state.insert(format!("{param}[1]"), Type::String);
@@ -387,7 +362,7 @@ pub(super) fn compile_call(
                     callee_state.insert(format!("@action:{name}"), Type::Bool);
                     let body = compile_steps(
                         &action.steps,
-                        &callee_state,
+                        callee_state.inner_mut(),
                         actions,
                         sounds,
                         music,
@@ -503,51 +478,47 @@ pub(super) fn compile_call(
                         "native record arguments require a local, state, or dynamic collection record"
                     );
                 }
-                let mut callee_state = state.clone();
+                let element_info = if let Some((collection, index)) = &element {
+                    let (ty, index) = compile_expression(index, state, input, input_names)?;
+                    ensure!(ty == Type::Number, "collection index must be numeric");
+                    let access = collection_access(collection, state);
+                    Some((collection.clone(), index, access))
+                } else {
+                    None
+                };
+                let locals: Vec<String> = collect_local_names(state, false)
+                    .into_iter()
+                    .filter(|local| !local_record || local != record_root)
+                    .filter(|local| {
+                        !local_element_collection.is_some_and(|collection| local == collection)
+                    })
+                    .collect();
+                let shadowed_meta: Vec<String> = state
+                    .range("@".to_owned()..)
+                    .map_while(|(k, _)| k.starts_with('@').then_some(k))
+                    .filter(|key| {
+                        *key != record_root
+                            && action.params.iter().enumerate().any(|(i, param)| {
+                                i != *record_index && key.ends_with(&format!(":{param}"))
+                            })
+                    })
+                    .cloned()
+                    .collect();
+                let mut callee_state = state.scoped();
                 callee_state.remove("@implicitlocalsinitialized");
                 clear_continue_label(&mut callee_state);
-                let locals = state
-                    .keys()
-                    .filter_map(|key| {
-                        key.strip_prefix("@local:")
-                            .or_else(|| key.strip_prefix("@localrecord:"))
-                            .or_else(|| key.strip_prefix("@localcollection:"))
-                            .or_else(|| key.strip_prefix("@localstringlist:"))
-                            .or_else(|| key.strip_prefix("@localstrings:"))
-                    })
-                    .filter(|local| !local_record || *local != record_root)
-                    .filter(|local| {
-                        !local_element_collection.is_some_and(|collection| *local == collection)
-                    })
-                    .collect::<Vec<_>>();
-                callee_state.retain(|key, _| {
-                    !locals.iter().any(|local| {
-                        key == *local
-                            || key.starts_with(&format!("{local}."))
-                            || key.starts_with(&format!("{local}["))
-                            || key == &format!("@local:{local}")
-                            || key == &format!("@localrecord:{local}")
-                            || key == &format!("@localcollection:{local}")
-                            || key == &format!("@readonlycollection:{local}")
-                            || key == &format!("@localstringlist:{local}")
-                            || key == &format!("@localstrings:{local}")
-                            || key == &format!("@sharedarray:{local}")
-                            || key == &format!("@optionalarray:{local}")
-                            || key == &format!("@dynamic:{local}")
-                            || key == &format!("@generic:{local}")
-                    })
-                });
+                strip_local_keys(&mut callee_state, &locals, true, false);
+                for key in &shadowed_meta {
+                    callee_state.remove(key);
+                }
                 let mut declarations = String::new();
                 let mut callee_bindings = BTreeMap::new();
                 let mut record_expression = record_root.clone();
-                if let Some((collection, index)) = element {
-                    let (ty, index) = compile_expression(&index, state, input, input_names)?;
-                    ensure!(ty == Type::Number, "collection index must be numeric");
+                if let Some((collection, index, access)) = element_info {
                     let mut local = format!("guppie_mixed_argument_index_{}", *budget);
                     while callee_state.contains_key(&local) || bindings.contains_key(&local) {
                         local.push('_');
                     }
-                    let access = collection_access(&collection, state);
                     result.push_str(&format!(
                         "let local_{local} = guppie_index({index}, {access}.len(), {collection:?})? as f64;\n"
                     ));
@@ -566,16 +537,11 @@ pub(super) fn compile_call(
                     let Some((ty, value)) = scalar_args[index].as_ref() else {
                         unreachable!("scalar argument was compiled")
                     };
-                    let member_prefix = format!("{param}.");
-                    let index_prefix = format!("{param}[");
-                    let metadata_suffix = format!(":{param}");
-                    callee_state.retain(|key, _| {
-                        key == record_root
-                            || (!key.starts_with(&member_prefix)
-                                && !key.starts_with(&index_prefix)
-                                && !key.ends_with(&metadata_suffix)
-                                && key != param)
-                    });
+                    if param != record_root {
+                        callee_state.remove(param);
+                        callee_state.remove_prefix(&format!("{param}."));
+                        callee_state.remove_prefix(&format!("{param}["));
+                    }
                     callee_state.insert(param.clone(), *ty);
                     callee_state.insert(format!("@local:{param}"), *ty);
                     if *ty == Type::StringArray2 {
@@ -593,7 +559,7 @@ pub(super) fn compile_call(
                 callee_state.insert(format!("@action:{name}"), Type::Bool);
                 let body = compile_steps(
                     &action.steps,
-                    &callee_state,
+                    callee_state.inner_mut(),
                     actions,
                     sounds,
                     music,
@@ -705,56 +671,42 @@ pub(super) fn compile_call(
         );
         *budget = budget.checked_add(1).context("action expansion overflow")?;
         ensure!(*budget <= 4096, "native action expansion exceeds 4096");
-        let mut callee_state = state.clone();
+        let element_info = if let Some((collection, index)) = &element {
+            let (ty, index) = compile_expression(index, state, input, input_names)?;
+            ensure!(ty == Type::Number, "collection index must be numeric");
+            let access = collection_access(collection, state);
+            Some((collection.clone(), index, access))
+        } else {
+            None
+        };
+        let locals: Vec<String> = collect_local_names(state, false)
+            .into_iter()
+            .filter(|name| !local_record || *name != root)
+            .filter(|name| !local_element_collection.is_some_and(|collection| *name == *collection))
+            .collect();
+        let drop_localmodels: Vec<String> = state
+            .range("@localmodel:".to_owned()..)
+            .map_while(|(k, _)| k.starts_with("@localmodel:").then_some(k))
+            .filter(|key| {
+                !local_element_collection
+                    .is_some_and(|collection| key.starts_with(&format!("@localmodel:{collection}")))
+            })
+            .cloned()
+            .collect();
+        let mut callee_state = state.scoped();
         callee_state.remove("@implicitlocalsinitialized");
         clear_continue_label(&mut callee_state);
-        callee_state.retain(|key, _| {
-            (!key.starts_with("@localmodel:")
-                || local_element_collection.is_some_and(|collection| {
-                    key.starts_with(&format!("@localmodel:{collection}"))
-                }))
-                && !key.starts_with("@localmodelrecord:")
-                && !key.starts_with("@escapedarray:")
-        });
-        let locals = state
-            .keys()
-            .filter_map(|key| {
-                key.strip_prefix("@local:")
-                    .or_else(|| key.strip_prefix("@localrecord:"))
-                    .or_else(|| key.strip_prefix("@localcollection:"))
-                    .or_else(|| key.strip_prefix("@localstringlist:"))
-                    .or_else(|| key.strip_prefix("@localstrings:"))
-            })
-            .filter(|name| !local_record || *name != root)
-            .filter(|name| !local_element_collection.is_some_and(|collection| *name == collection))
-            .collect::<Vec<_>>();
-        callee_state.retain(|key, _| {
-            !locals.iter().any(|local| {
-                key == *local
-                    || key.starts_with(&format!("{local}."))
-                    || key.starts_with(&format!("{local}["))
-                    || key == &format!("@local:{local}")
-                    || key == &format!("@localrecord:{local}")
-                    || key == &format!("@sharedrecord:{local}")
-                    || key.starts_with(&format!("@sharedrecordtype:{local}:"))
-                    || key == &format!("@localcollection:{local}")
-                    || key == &format!("@readonlycollection:{local}")
-                    || key == &format!("@localstringlist:{local}")
-                    || key == &format!("@localstrings:{local}")
-                    || key == &format!("@sharedarray:{local}")
-                    || key == &format!("@optionalarray:{local}")
-                    || key == &format!("@dynamic:{local}")
-                    || key == &format!("@generic:{local}")
-            })
-        });
-        if let Some((collection, index)) = element {
-            let (ty, index) = compile_expression(&index, state, input, input_names)?;
-            ensure!(ty == Type::Number, "collection index must be numeric");
+        for key in &drop_localmodels {
+            callee_state.remove(key);
+        }
+        callee_state.remove_prefix("@localmodelrecord:");
+        callee_state.remove_prefix("@escapedarray:");
+        strip_local_keys(&mut callee_state, &locals, true, true);
+        if let Some((collection, index, access)) = element_info {
             let mut local = format!("guppie_argument_index_{}", *budget);
             while callee_state.contains_key(&local) || bindings.contains_key(&local) {
                 local.push('_');
             }
-            let access = collection_access(&collection, state);
             result.push_str(&format!(
                 "let local_{local} = guppie_index({index}, {access}.len(), {collection:?})? as f64;\n"
             ));
@@ -767,7 +719,7 @@ pub(super) fn compile_call(
         let callee_bindings = BTreeMap::from([(param.clone(), root)]);
         let body = compile_steps(
             &action.steps,
-            &callee_state,
+            callee_state.inner_mut(),
             actions,
             sounds,
             music,

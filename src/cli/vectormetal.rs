@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 
@@ -120,7 +120,7 @@ pub fn command() -> Command {
         )
         .subcommand(
             Command::new("build")
-                .about("Build a Linux or macOS executable (C for console, Cargo for GPU graphics)")
+                .about("Build a Linux, macOS, or Windows executable (C for console, Cargo for GPU graphics)")
                 .arg(
                     Arg::new("source")
                         .required(true)
@@ -130,7 +130,7 @@ pub fn command() -> Command {
                     Arg::new("target")
                         .long("target")
                         .default_value("linux")
-                        .value_parser(["linux", "macos"])
+                        .value_parser(["linux", "macos", "windows"])
                         .help("Target operating system (default: linux)"),
                 )
                 .arg(
@@ -219,6 +219,10 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
     let target = args
         .get_one::<String>("target")
         .expect("target has default");
+    ensure!(
+        target != "windows",
+        "VectorMetal console builds are not supported for --target windows; only GPU graphics and Guppie support Windows"
+    );
     let output = args.get_one::<PathBuf>("output").expect("output required");
     let default_cc = if target == "macos" {
         "clang"
@@ -318,6 +322,37 @@ fn validate_binary(path: &Path, target: &str, arch: &str) -> Result<()> {
                 && matches!(u16::from_le_bytes([header[16], header[17]]), 2 | 3)
                 && u16::from_le_bytes([header[18], header[19]]) == machine,
             "compiler output is not a little-endian 64-bit ELF executable for {arch}"
+        );
+    } else if target == "windows" {
+        let mut dos = [0u8; 64];
+        file.read_exact(&mut dos)
+            .context("compiler output has no complete DOS header")?;
+        ensure!(
+            &dos[..2] == b"MZ",
+            "compiler output is not a Windows PE executable"
+        );
+        let pe_offset = u32::from_le_bytes(dos[0x3c..0x40].try_into().unwrap()) as u64;
+        ensure!(
+            (64..=16 * 1024 * 1024).contains(&pe_offset),
+            "invalid Windows PE header offset"
+        );
+        file.seek(SeekFrom::Start(pe_offset))
+            .context("seeking to Windows PE header")?;
+        let mut pe = [0u8; 26];
+        file.read_exact(&mut pe)
+            .context("compiler output has no complete Windows PE header")?;
+        let machine = if arch == "x86_64" { 0x8664 } else { 0xaa64 };
+        let optional_size = u16::from_le_bytes([pe[20], pe[21]]);
+        let characteristics = u16::from_le_bytes([pe[22], pe[23]]);
+        let optional_magic = u16::from_le_bytes([pe[24], pe[25]]);
+        ensure!(
+            &pe[..4] == b"PE\0\0"
+                && u16::from_le_bytes([pe[4], pe[5]]) == machine
+                && optional_size >= 2
+                && (characteristics & 0x0002) != 0
+                && (characteristics & 0x2000) == 0
+                && optional_magic == 0x020b,
+            "compiler output is not a 64-bit Windows PE executable for {arch}"
         );
     } else {
         let mut header = [0u8; 32];
@@ -771,6 +806,34 @@ mod tests {
         assert!(validate_binary(&path, "linux", "x86_64").is_ok());
         assert!(validate_binary(&path, "linux", "arm64").is_err());
         assert!(validate_binary(&path, "macos", "x86_64").is_err());
+        assert!(validate_binary(&path, "windows", "x86_64").is_err());
+    }
+
+    #[test]
+    fn validates_windows_pe_headers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("binary.exe");
+        let mut bytes = vec![0u8; 0x80 + 26];
+        bytes[..2].copy_from_slice(b"MZ");
+        bytes[0x3c..0x40].copy_from_slice(&0x80_u32.to_le_bytes());
+        bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
+        bytes[0x84..0x86].copy_from_slice(&0x8664_u16.to_le_bytes());
+        bytes[0x94..0x96].copy_from_slice(&240_u16.to_le_bytes());
+        bytes[0x96..0x98].copy_from_slice(&0x0022_u16.to_le_bytes());
+        bytes[0x98..0x9a].copy_from_slice(&0x020b_u16.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        assert!(validate_binary(&path, "windows", "x86_64").is_ok());
+        assert!(validate_binary(&path, "windows", "arm64").is_err());
+        assert!(validate_binary(&path, "linux", "x86_64").is_err());
+        // Reject DLLs
+        bytes[0x96..0x98].copy_from_slice(&0x2022_u16.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        assert!(validate_binary(&path, "windows", "x86_64").is_err());
+        // Reject 32-bit PE32
+        bytes[0x96..0x98].copy_from_slice(&0x0022_u16.to_le_bytes());
+        bytes[0x98..0x9a].copy_from_slice(&0x010b_u16.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        assert!(validate_binary(&path, "windows", "x86_64").is_err());
     }
 
     #[test]

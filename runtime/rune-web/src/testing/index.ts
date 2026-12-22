@@ -46,7 +46,8 @@ export function invoke(name: string, args: unknown[]): void {
 export function snapshot(): string {
   flush();
   const partSnap = partitionManager().snapshot();
-  return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
+  const rawState = (app.state && (app.state as Record<string, unknown>).__raw) || app.state;
+  return JSON.stringify({ state: rawState, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
 }
 
 export function restoreGuppieState(name: string, value: unknown): void {

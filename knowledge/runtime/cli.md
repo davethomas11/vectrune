@@ -140,7 +140,7 @@ same bounded native profile as standalone builds. Preview accepts one file,
 not stdin or `--watch`.
 
 Both commands default to the host OS/architecture and source path without its
-extension. `--target linux|macos` and `--arch x86_64|arm64` select other
+extension (or `.exe` on Windows). `--target linux|macos|windows` and `--arch x86_64|arm64` select other
 targets, subject to the installed Rust target, linker and platform SDK. They
 never overwrite an existing output. The executable contains ahead-of-time
 compiled game logic and a wgpu/winit window; its audio uses QuickJS. Run

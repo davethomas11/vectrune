@@ -43,7 +43,7 @@ export class ChunkStore {
     this.occupied=this.cw*this.ch*this.cd<=65536?new Uint8Array(this.cw*this.ch*this.cd):Object.create(null);
     this.materialCount=world.materials.length;
     this.publicChunks=new Proxy(Object.create(null),{
-      get:(_t,key)=>typeof key==='string'&&/^\d+$/.test(key)?this.proxies.get(Number(key)):undefined,
+      get:(_t,key)=>key==='toJSON'?()=>Object.fromEntries(this.raw):typeof key==='string'&&/^\d+$/.test(key)?this.proxies.get(Number(key)):undefined,
       ownKeys:()=>[...this.raw.keys()].map(String),
       getOwnPropertyDescriptor:(_t,key)=>this.raw.has(Number(key))?{enumerable:true,configurable:true}:undefined,
       set:(_t,key,value)=>{this.replace(Number(key),value);return true;},
@@ -88,7 +88,7 @@ export class ChunkStore {
     // Copy caller data so all live mutations go through a tracked view.
     const raw=values.slice();this.raw.set(id,raw);this.populations.set(id,count);this.occupied[id]=1;this.mirror(id,raw);
     this.proxies.set(id,new Proxy(raw,{
-      get:(t,key,receiver)=>typeof key==='string'&&/^\d+$/.test(key)?this.raw.get(id)?.[Number(key)]??0:Reflect.get(t,key,receiver),
+      get:(t,key,receiver)=>key==='toJSON'?()=>this.raw.get(id)??Array(64).fill(0):typeof key==='string'&&/^\d+$/.test(key)?this.raw.get(id)?.[Number(key)]??0:Reflect.get(t,key,receiver),
       set:(_t,key,value)=>{if(typeof key!=='string'||!/^\d+$/.test(key)||Number(key)>=64)throw new Error('Voxel chunks have fixed length');this.writeChunk(id,Number(key),value);return true;},
       deleteProperty:(_t,key)=>{const cell=Number(key);if(!Number.isInteger(cell)||cell<0||cell>=64)throw new Error('Invalid chunk cell');this.writeChunk(id,cell,0);return true;},
       defineProperty:()=>{throw new Error('Chunk cells cannot be redefined');},

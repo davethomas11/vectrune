@@ -2845,6 +2845,9 @@ var __RuneWeb = (() => {
         get(target, key2, receiver) {
           if (key2 === "__isProxy") return true;
           if (key2 === "__raw") return receiver;
+          if (key2 === "toJSON" && !(key2 in target)) {
+            return () => target;
+          }
           check2(key2);
           return Reflect.get(target, key2, receiver);
         },
@@ -2892,6 +2895,9 @@ var __RuneWeb = (() => {
           get(target, key2, receiver) {
             if (key2 === "__isProxy") return true;
             if (key2 === "__raw") return proxy;
+            if (key2 === "toJSON" && !(key2 in target)) {
+              return () => target;
+            }
             if (key2 === "push") return (item) => {
               if (target.length >= 1024) throw new GuppieCollectionError(`${name2} exceeds capacity 1024`);
               if (generic.has(name2) || implicit.has(name2)) return target.push(item);
@@ -7200,6 +7206,7 @@ var __RuneWeb = (() => {
       get(target, prop) {
         if (prop === "__isProxy") return true;
         if (prop === "__raw") return target;
+        if (prop === "toJSON" && !(prop in target)) return () => target;
         if (getWindowProp("__renderingComponent") && typeof prop === "string" && !prop.startsWith("__")) {
           if (!(context.memorySubscriptions[prop] instanceof Set)) {
             context.memorySubscriptions[prop] = /* @__PURE__ */ new Set();
@@ -7966,7 +7973,7 @@ var __RuneWeb = (() => {
       this.occupied = this.cw * this.ch * this.cd <= 65536 ? new Uint8Array(this.cw * this.ch * this.cd) : /* @__PURE__ */ Object.create(null);
       this.materialCount = world.materials.length;
       this.publicChunks = new Proxy(/* @__PURE__ */ Object.create(null), {
-        get: (_t, key2) => typeof key2 === "string" && /^\d+$/.test(key2) ? this.proxies.get(Number(key2)) : void 0,
+        get: (_t, key2) => key2 === "toJSON" ? () => Object.fromEntries(this.raw) : typeof key2 === "string" && /^\d+$/.test(key2) ? this.proxies.get(Number(key2)) : void 0,
         ownKeys: () => [...this.raw.keys()].map(String),
         getOwnPropertyDescriptor: (_t, key2) => this.raw.has(Number(key2)) ? { enumerable: true, configurable: true } : void 0,
         set: (_t, key2, value) => {
@@ -8045,7 +8052,7 @@ var __RuneWeb = (() => {
       this.occupied[id] = 1;
       this.mirror(id, raw);
       this.proxies.set(id, new Proxy(raw, {
-        get: (t, key2, receiver) => typeof key2 === "string" && /^\d+$/.test(key2) ? this.raw.get(id)?.[Number(key2)] ?? 0 : Reflect.get(t, key2, receiver),
+        get: (t, key2, receiver) => key2 === "toJSON" ? () => this.raw.get(id) ?? Array(64).fill(0) : typeof key2 === "string" && /^\d+$/.test(key2) ? this.raw.get(id)?.[Number(key2)] ?? 0 : Reflect.get(t, key2, receiver),
         set: (_t, key2, value) => {
           if (typeof key2 !== "string" || !/^\d+$/.test(key2) || Number(key2) >= 64) throw new Error("Voxel chunks have fixed length");
           this.writeChunk(id, Number(key2), value);
@@ -15182,7 +15189,8 @@ self.onmessage = (message) => handler.onmessage(message);
   function snapshot() {
     flush();
     const partSnap = partitionManager().snapshot();
-    return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
+    const rawState = app.state && app.state.__raw || app.state;
+    return JSON.stringify({ state: rawState, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
   }
   function restoreGuppieState(name2, value) {
     if (!Object.prototype.hasOwnProperty.call(app.state, name2)) {

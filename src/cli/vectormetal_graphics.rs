@@ -516,6 +516,14 @@ fn build_with_program(
         ("macos", "x86_64") => "x86_64-apple-darwin",
         ("linux", "arm64") => "aarch64-unknown-linux-gnu",
         ("linux", "x86_64") => "x86_64-unknown-linux-gnu",
+        ("windows", "arm64") => "aarch64-pc-windows-msvc",
+        ("windows", "x86_64") => {
+            if cfg!(all(target_os = "windows", target_env = "gnu")) {
+                "x86_64-pc-windows-gnu"
+            } else {
+                "x86_64-pc-windows-msvc"
+            }
+        }
         _ => unreachable!("clap validates target"),
     };
     let output = std::path::absolute(args.get_one::<PathBuf>("output").unwrap())?;
@@ -622,7 +630,11 @@ fn build_with_program(
         status.success(),
         "graphics build failed; install Rust target {triple} and a compatible linker/SDK"
     );
-    let built = cache.join(triple).join("release/vectormetal-graphics");
+    let built = cache.join(triple).join(if target == "windows" {
+        "release/vectormetal-graphics.exe"
+    } else {
+        "release/vectormetal-graphics"
+    });
     progress.step("Validating executable architecture");
     super::validate_binary(&built, target, arch)?;
     progress.step(format!("Publishing {}", output.display()));

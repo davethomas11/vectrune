@@ -573,59 +573,83 @@ pub(super) fn infer_model_collection_fields(
         }
     }
     let mut model_field_writes = Vec::new();
-    for target in &model_collections {
-        for action in logic.actions.values() {
-            let mut local_types = BTreeMap::new();
-            infer_local_scalar_types(&action.steps, state, &mut local_types);
-            let mut inference_scope = state.clone();
-            inference_scope.extend(local_types);
+    for action in logic.actions.values() {
+        let active_targets = model_collections
+            .iter()
+            .filter(|target| super::references_name(&action.steps, target))
+            .collect::<Vec<_>>();
+        if active_targets.is_empty() {
+            continue;
+        }
+        let mut inference_scope: Option<BTreeMap<String, Type>> = None;
+        for target in active_targets {
             let mut writes = BTreeMap::new();
             find_local_collection_writes(&action.steps, target, &BTreeSet::new(), &mut writes);
-            let mut aliases = BTreeSet::new();
-            find_collection_loop_aliases(&action.steps, target, &mut aliases);
-            let bindings = aliases
-                .into_iter()
-                .map(|alias| (alias, format!("{target}[0]")))
-                .collect::<BTreeMap<_, _>>();
-            for (field, expressions) in writes {
-                if model_builtin_field(&field)
-                    || state.contains_key(&format!("{target}[0].{field}"))
-                {
-                    continue;
-                }
-                for expression in expressions {
-                    model_field_writes.push((
-                        target.clone(),
-                        field.clone(),
-                        expression,
-                        bindings.clone(),
-                        inference_scope.clone(),
-                    ));
-                }
-            }
             let mut assignments = Vec::new();
             find_state_assignments(&action.steps, target, &mut assignments);
-            for assignment in assignments {
-                let Some(inner) = assignment
-                    .trim()
-                    .strip_prefix('[')
-                    .and_then(|value| value.strip_suffix(']'))
-                else {
-                    continue;
-                };
-                for item in expression_list(inner)? {
-                    if let Ok(fields) = object_fields(item) {
-                        for (field, expression) in fields {
-                            if !model_builtin_field(&field)
-                                && !state.contains_key(&format!("{target}[0].{field}"))
-                            {
-                                model_field_writes.push((
-                                    target.clone(),
-                                    field,
-                                    expression,
-                                    BTreeMap::new(),
-                                    inference_scope.clone(),
-                                ));
+            let has_writes = writes.iter().any(|(field, _)| {
+                !model_builtin_field(field) && !state.contains_key(&format!("{target}[0].{field}"))
+            });
+            let has_array_assignments = assignments.iter().any(|assignment| {
+                let trimmed = assignment.trim();
+                trimmed.starts_with('[') && trimmed.ends_with(']')
+            });
+            if has_writes || has_array_assignments {
+                let scope = inference_scope.get_or_insert_with(|| {
+                    let mut local_types = BTreeMap::new();
+                    infer_local_scalar_types(&action.steps, state, &mut local_types);
+                    let mut scope = state.clone();
+                    scope.extend(local_types);
+                    scope
+                });
+                if has_writes {
+                    let mut aliases = BTreeSet::new();
+                    find_collection_loop_aliases(&action.steps, target, &mut aliases);
+                    let bindings = aliases
+                        .into_iter()
+                        .map(|alias| (alias, format!("{target}[0]")))
+                        .collect::<BTreeMap<_, _>>();
+                    for (field, expressions) in writes {
+                        if model_builtin_field(&field)
+                            || state.contains_key(&format!("{target}[0].{field}"))
+                        {
+                            continue;
+                        }
+                        for expression in expressions {
+                            model_field_writes.push((
+                                target.clone(),
+                                field.clone(),
+                                expression,
+                                bindings.clone(),
+                                scope.clone(),
+                            ));
+                        }
+                    }
+                }
+                if has_array_assignments {
+                    for assignment in assignments {
+                        let Some(inner) = assignment
+                            .trim()
+                            .strip_prefix('[')
+                            .and_then(|value| value.strip_suffix(']'))
+                        else {
+                            continue;
+                        };
+                        for item in expression_list(inner)? {
+                            if let Ok(fields) = object_fields(item) {
+                                for (field, expression) in fields {
+                                    if !model_builtin_field(&field)
+                                        && !state.contains_key(&format!("{target}[0].{field}"))
+                                    {
+                                        model_field_writes.push((
+                                            target.clone(),
+                                            field,
+                                            expression,
+                                            BTreeMap::new(),
+                                            scope.clone(),
+                                        ));
+                                    }
+                                }
                             }
                         }
                     }

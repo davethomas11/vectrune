@@ -6,7 +6,7 @@ use super::{
 };
 use crate::apps::pixel::native_audio;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::{cell::RefCell, collections::BTreeMap};
 
 #[path = "../../../runtime/guppie/audio.rs"]
 mod audio;
@@ -31,12 +31,45 @@ const NATIVE_AUDIO_RUNTIME: &str =
 const GUPPIE_AUDIO_RUNTIME: &str =
     include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js");
 
+pub(crate) struct CachedScene3d {
+    revision: u64,
+    writes: Vec<(String, u64, Vec<u8>)>,
+    storage: Vec<(&'static str, u32)>,
+    draws: Vec<(&'static str, u32, u32)>,
+}
+
 pub struct Game {
     pub interpreter: Interpreter,
     pub bindings: Vec<Binding>,
     pub scene_3d: Option<native_3d::Plan>,
     pub ui: Vec<(String, String)>,
     pub tick_action: String,
+    pub(crate) scene_3d_cache: RefCell<Option<CachedScene3d>>,
+}
+
+impl Game {
+    fn ensure_scene_3d_cache(&self, scene: &native_3d::Plan) -> Result<(), String> {
+        let revision = self.interpreter.revision();
+        if self
+            .scene_3d_cache
+            .borrow()
+            .as_ref()
+            .is_some_and(|cached| cached.revision == revision)
+        {
+            return Ok(());
+        }
+        let writes = scene
+            .encode(self.interpreter.state())
+            .map_err(|e| format!("{e:#}"))?;
+        let (storage, draws) = scene.requirements_for_writes(&writes);
+        *self.scene_3d_cache.borrow_mut() = Some(CachedScene3d {
+            revision,
+            writes,
+            storage,
+            draws,
+        });
+        Ok(())
+    }
 }
 
 impl lifecycle::Game for Game {
@@ -74,26 +107,32 @@ impl lifecycle::Game for Game {
 impl host::Snapshot for Game {
     fn storage_requirements(&self) -> Vec<(&'static str, u32)> {
         self.scene_3d.as_ref().map_or_else(Vec::new, |scene| {
-            scene
-                .render_requirements(self.interpreter.state())
-                .expect("validated 3D snapshot")
-                .0
+            self.ensure_scene_3d_cache(scene)
+                .expect("validated 3D snapshot");
+            self.scene_3d_cache
+                .borrow()
+                .as_ref()
+                .expect("3D cache populated")
+                .storage
+                .clone()
         })
     }
 
     fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {
         self.scene_3d.as_ref().map_or_else(Vec::new, |scene| {
-            scene
-                .render_requirements(self.interpreter.state())
-                .expect("validated 3D snapshot")
-                .1
+            self.ensure_scene_3d_cache(scene)
+                .expect("validated 3D snapshot");
+            self.scene_3d_cache
+                .borrow()
+                .as_ref()
+                .expect("3D cache populated")
+                .draws
+                .clone()
         })
     }
     fn validate(&self) -> Result<(), String> {
         if let Some(scene) = &self.scene_3d {
-            scene
-                .encode(self.interpreter.state())
-                .map_err(|e| format!("{e:#}"))?;
+            self.ensure_scene_3d_cache(scene)?;
         }
         for binding in &self.bindings {
             binding
@@ -108,11 +147,12 @@ impl host::Snapshot for Game {
         mut write: impl FnMut(&str, u64, &[u8]) -> Result<(), E>,
     ) -> Result<(), host::SnapshotError<E>> {
         if let Some(scene) = &self.scene_3d {
-            let writes = scene
-                .encode(self.interpreter.state())
-                .map_err(|error| host::SnapshotError::Invalid(format!("{error:#}")))?;
+            self.ensure_scene_3d_cache(scene)
+                .map_err(host::SnapshotError::Invalid)?;
+            let cache = self.scene_3d_cache.borrow();
+            let writes = &cache.as_ref().expect("3D cache populated").writes;
             for (name, offset, bytes) in writes {
-                write(&name, offset, &bytes).map_err(host::SnapshotError::Upload)?;
+                write(name, *offset, bytes).map_err(host::SnapshotError::Upload)?;
             }
             return Ok(());
         }
@@ -307,6 +347,7 @@ styles:
             interpreter, bindings: Vec::new(), scene_3d: None,
             ui: vec![("first".into(), "meter(ui.meters, 0)".into()),
                 ("second".into(), "meter(ui.meters, 1)".into())],
+            scene_3d_cache: RefCell::new(None),
         };
         assert!(game.display().iter().all(|(_, value)| value.is_empty()));
         game.interpreter.invoke("show", &[]).unwrap();
@@ -356,7 +397,7 @@ styles:
             let (name, value) = row.as_str().unwrap().split_once('=').unwrap();
             (name.trim().to_owned(), value.trim().to_owned())
         }).collect();
-        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: None, ui: bindings, tick_action: "tick".into() };
+        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: None, ui: bindings, tick_action: "tick".into(), scene_3d_cache: RefCell::new(None) };
         assert!(game.display().iter().all(|(_, value)| value.is_empty()));
         game.interpreter.invoke("show", &[]).unwrap();
         let values = game.display().into_iter().map(|(_, value)| value).collect::<Vec<_>>();
@@ -382,7 +423,7 @@ styles:
         let (interpreter, logic) = Interpreter::new(&doc, "voxel_movement_probe").unwrap();
         let section = doc.sections.iter().find(|s| s.path == ["Scene", "voxel_movement_probe"]).unwrap();
         let plan = native_3d::compile(&doc, section, &logic, [960., 540.]).unwrap().plan;
-        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: Some(plan), ui: Vec::new(), tick_action: "tick".into() };
+        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: Some(plan), ui: Vec::new(), tick_action: "tick".into(), scene_3d_cache: RefCell::new(None) };
         assert_eq!(game.storage_requirements(), [("objects", 0), ("terrain_data", 2)]);
         assert_eq!(game.draw_counts(), [("Models", 0, 1), ("Terrain", 6, 1), ("Glass", 6, 1)]);
         game.interpreter.invoke("initialize", &[]).unwrap();
@@ -437,6 +478,7 @@ styles:
                 ("title".into(), "things[0].name".into()),
                 ("position".into(), "things[0].x".into()),
             ],
+            scene_3d_cache: RefCell::new(None),
         };
         assert_eq!(
             game.display(),
@@ -489,6 +531,7 @@ styles:
             bindings: Vec::new(),
             scene_3d: None,
             ui: vec![("count".into(), "items.length".into())],
+            scene_3d_cache: RefCell::new(None),
         };
         assert_eq!(game.display(), [("count".into(), "0".into())]);
         game.interpreter.invoke("add", &[]).unwrap();
@@ -528,6 +571,7 @@ action clear():
             bindings,
             scene_3d: None,
             ui: Vec::new(),
+            scene_3d_cache: RefCell::new(None),
         };
         game.interpreter.invoke("add", &[]).unwrap();
         let mut writes = Vec::new();
@@ -620,6 +664,7 @@ action clear():
             bindings: Vec::new(),
             scene_3d: Some(scene.plan),
             ui: Vec::new(),
+            scene_3d_cache: RefCell::new(None),
         };
         let mut render = |game: &Game| -> anyhow::Result<Vec<u8>> {
             game.validate().map_err(anyhow::Error::msg)?;

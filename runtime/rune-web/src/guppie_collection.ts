@@ -54,6 +54,9 @@ export function guardGuppieFixedArrays(state: Record<string, unknown>, names: st
       get(target, key, receiver) {
         if (key === '__isProxy') return true;
         if (key === '__raw') return receiver;
+        if (key === 'toJSON' && !(key in target)) {
+          return () => target;
+        }
         check(key);
         return Reflect.get(target, key, receiver);
       },
@@ -102,6 +105,9 @@ export function guardGuppieCollections(state: Record<string, unknown>, names: st
         get(target, key, receiver) {
           if (key === '__isProxy') return true;
           if (key === '__raw') return proxy;
+          if (key === 'toJSON' && !(key in target)) {
+            return () => target;
+          }
           if (key === 'push') return (item: Record<string, unknown>) => {
             if (target.length >= 1024) throw new GuppieCollectionError(`${name} exceeds capacity 1024`);
             if (generic.has(name) || implicit.has(name)) return target.push(item);

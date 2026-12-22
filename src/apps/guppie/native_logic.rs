@@ -226,6 +226,87 @@ pub(super) fn field(name: &str) -> String {
     result
 }
 
+pub(super) struct StateGuard<'a> {
+    map: &'a mut BTreeMap<String, Type>,
+    undo: Vec<(String, Option<Type>)>,
+}
+
+impl<'a> StateGuard<'a> {
+    pub(super) fn new(map: &'a mut BTreeMap<String, Type>) -> Self {
+        Self {
+            map,
+            undo: Vec::new(),
+        }
+    }
+
+    pub(super) fn scoped(&mut self) -> StateGuard<'_> {
+        StateGuard::new(self.map)
+    }
+
+    pub(super) fn inner_mut(&mut self) -> &mut BTreeMap<String, Type> {
+        self.map
+    }
+
+    pub(super) fn insert(&mut self, key: String, value: Type) -> Option<Type> {
+        let prev = self.map.insert(key.clone(), value);
+        self.undo.push((key, prev));
+        prev
+    }
+
+    pub(super) fn remove(&mut self, key: &str) -> Option<Type> {
+        let prev = self.map.remove(key);
+        if prev.is_some() {
+            self.undo.push((key.to_owned(), prev));
+        }
+        prev
+    }
+
+    pub(super) fn remove_prefix(&mut self, prefix: &str) {
+        let keys: Vec<String> = self
+            .map
+            .range(prefix.to_owned()..)
+            .map_while(|(k, _)| k.starts_with(prefix).then(|| k.clone()))
+            .collect();
+        for key in keys {
+            self.remove(&key);
+        }
+    }
+
+    pub(super) fn extend(&mut self, iter: impl IntoIterator<Item = (String, Type)>) {
+        for (key, value) in iter {
+            self.insert(key, value);
+        }
+    }
+}
+
+impl std::ops::Deref for StateGuard<'_> {
+    type Target = BTreeMap<String, Type>;
+
+    fn deref(&self) -> &Self::Target {
+        self.map
+    }
+}
+
+impl Drop for StateGuard<'_> {
+    fn drop(&mut self) {
+        while let Some((key, prev)) = self.undo.pop() {
+            match prev {
+                Some(value) => {
+                    self.map.insert(key, value);
+                }
+                None => {
+                    self.map.remove(&key);
+                }
+            }
+        }
+    }
+}
+
+fn find_prefix_suffix<'a>(state: &'a BTreeMap<String, Type>, prefix: &str) -> Option<&'a str> {
+    let (key, _) = state.range(prefix.to_owned()..).next()?;
+    key.strip_prefix(prefix)
+}
+
 fn state_access(path: &str, state: &BTreeMap<String, Type>, mutable: bool) -> String {
     if state.contains_key(&format!("@local:{path}")) {
         return format!("local_{path}");
@@ -239,15 +320,13 @@ fn state_access(path: &str, state: &BTreeMap<String, Type>, mutable: bool) -> St
             }
         }
     }
-    if let Some(local) = state.keys().find_map(|key| {
-        let local = key.strip_prefix("@local:")?;
-        (path.starts_with(&format!("{local}[")) || path.starts_with(&format!("{local}.")))
-            .then_some(local)
-    }) {
-        let full = field(path);
-        let prefix = format!("self.f_{local}");
-        if let Some(suffix) = full.strip_prefix(&prefix) {
-            return format!("local_{local}{suffix}");
+    if let Some((local, _)) = path.split_once(['[', '.']) {
+        if state.contains_key(&format!("@local:{local}")) {
+            let full = field(path);
+            let prefix = format!("self.f_{local}");
+            if let Some(suffix) = full.strip_prefix(&prefix) {
+                return format!("local_{local}{suffix}");
+            }
         }
     }
     if let Some((root, member)) = path.split_once('.') {
@@ -460,9 +539,7 @@ fn collection_access_mut(root: &str, state: &BTreeMap<String, Type>) -> String {
 }
 
 fn shared_collection_type<'a>(root: &str, state: &'a BTreeMap<String, Type>) -> Option<&'a str> {
-    state
-        .keys()
-        .find_map(|key| key.strip_prefix(&format!("@shared:{root}:")))
+    find_prefix_suffix(state, &format!("@shared:{root}:"))
 }
 
 fn collection_element(source: &str) -> Option<(&str, &str)> {
@@ -485,9 +562,7 @@ fn optional_record_parent<'a>(
 
 fn array_length(root: &str, state: &BTreeMap<String, Type>) -> Option<String> {
     if state.contains_key(&format!("@nestedstrings:{root}"))
-        || state
-            .keys()
-            .any(|key| key.starts_with(&format!("@nestedrecords:{root}:")))
+        || find_prefix_suffix(state, &format!("@nestedrecords:{root}:")).is_some()
     {
         return Some(
             if let Some((parent, member)) = optional_record_parent(root, state) {
@@ -512,10 +587,7 @@ fn array_length(root: &str, state: &BTreeMap<String, Type>) -> Option<String> {
             "self.f_{root}.as_ref().map_or(f64::NAN, |items| items.len() as f64)"
         ));
     }
-    if state
-        .keys()
-        .any(|key| key.starts_with(&format!("@recordgeneric:{root}:")))
-    {
+    if find_prefix_suffix(state, &format!("@recordgeneric:{root}:")).is_some() {
         let (parent, member) = optional_record_parent(root, state)?;
         let borrow = if state.contains_key(&format!("@sharedimplicitrecord:{parent}")) {
             ".borrow()"
@@ -531,17 +603,16 @@ fn array_length(root: &str, state: &BTreeMap<String, Type>) -> Option<String> {
     if state.contains_key(&format!("@dynamic:{root}")) {
         return Some(format!("({}.len() as f64)", collection_access(root, state)));
     }
-    if let Some(length) = state.keys().find_map(|key| {
-        key.strip_prefix(&format!("@fixed:{root}:"))
-            .and_then(|length| length.parse::<usize>().ok())
-    }) {
+    if let Some(length) = find_prefix_suffix(state, &format!("@fixed:{root}:"))
+        .and_then(|length| length.parse::<usize>().ok())
+    {
         return Some(format!("{length:?}_f64"));
     }
     let prefix = format!("{root}[");
     let indices: BTreeSet<_> = state
-        .keys()
-        .filter_map(|path| {
-            let suffix = path.strip_prefix(&prefix)?;
+        .range(prefix.clone()..)
+        .map_while(|(path, _)| path.strip_prefix(&prefix))
+        .filter_map(|suffix| {
             let (index, _) = suffix.split_once(']')?;
             index.parse::<usize>().ok()
         })
@@ -697,18 +768,14 @@ fn object_fields(source: &str) -> Result<BTreeMap<String, String>> {
 }
 
 fn shape_type<'a>(path: &str, state: &'a BTreeMap<String, Type>) -> Option<&'a str> {
-    state
-        .keys()
-        .find_map(|key| key.strip_prefix(&format!("@shape:{path}:")))
+    find_prefix_suffix(state, &format!("@shape:{path}:"))
 }
 
 fn shape_members(path: &str, state: &BTreeMap<String, Type>) -> BTreeSet<String> {
+    let prefix = format!("@member:{path}:");
     state
-        .keys()
-        .filter_map(|key| {
-            key.strip_prefix(&format!("@member:{path}:"))
-                .map(str::to_owned)
-        })
+        .range(prefix.clone()..)
+        .map_while(|(key, _)| key.strip_prefix(&prefix).map(str::to_owned))
         .collect()
 }
 
@@ -916,10 +983,7 @@ fn compile_shape_expression(
             "{{ let mut map = std::collections::BTreeMap::new(); {entries} map }}"
         ));
     }
-    if let Some(expected) = state
-        .keys()
-        .find_map(|key| key.strip_prefix(&format!("@recordgeneric:{path}:")))
-    {
+    if let Some(expected) = find_prefix_suffix(state, &format!("@recordgeneric:{path}:")) {
         ensure!(
             source == expected
                 && !state.contains_key(&format!("@local:{source}"))
@@ -937,9 +1001,7 @@ fn compile_shape_expression(
                 && state.contains_key(&format!("@localmodel:{source}")),
             "record model array {path} requires a shared local model array"
         );
-        let group = state
-            .keys()
-            .find_map(|key| key.strip_prefix(&format!("@recordarraygroup:{path}:")))
+        let group = find_prefix_suffix(state, &format!("@recordarraygroup:{path}:"))
             .context("missing record model array type")?;
         ensure!(
             shared_collection_type(source, state) == Some(group),
@@ -967,10 +1029,8 @@ fn compile_shape_expression(
         return compile_record_expression(source, path, state, input, inputs, depth + 1);
     }
     let record_type = shape_type(path, state);
-    let array = state.keys().find_map(|key| {
-        key.strip_prefix(&format!("@fixed:{path}:"))
-            .and_then(|length| length.parse::<usize>().ok())
-    });
+    let array = find_prefix_suffix(state, &format!("@fixed:{path}:"))
+        .and_then(|length| length.parse::<usize>().ok());
     if record_type.is_some() || array.is_some() {
         if let Some((condition, yes, no)) = record_conditional(source)? {
             let (ty, condition) = compile_expression(condition, state, input, inputs)?;
@@ -1746,7 +1806,7 @@ impl CompiledLogic {
 fn compile_external_scalar_action(
     name: &str,
     action: &ActionDefinition,
-    state: &BTreeMap<String, Type>,
+    state: &mut BTreeMap<String, Type>,
     actions: &HashMap<String, ActionDefinition>,
     sounds: &BTreeSet<String>,
     music: &BTreeSet<String>,
@@ -1771,6 +1831,52 @@ fn compile_external_scalar_action(
         "external action parameters cannot shadow state"
     );
 
+    fn has_record_member_access(steps: &[ActionStep], param: &str) -> bool {
+        let scan_expr = |expr: &str| {
+            tokenize(expr).is_ok_and(|tokens| {
+                tokens.windows(3).any(|window| {
+                    matches!(
+                        window,
+                        [Token::Name(base), Token::Symbol(dot), Token::Name(member)]
+                            if base == param && dot == "." && member != "length"
+                    )
+                })
+            })
+        };
+        steps.iter().any(|step| match step {
+            ActionStep::Statement(raw) => scan_expr(raw),
+            ActionStep::Conditional {
+                condition,
+                steps,
+                else_branches,
+                else_steps,
+            } => {
+                scan_expr(condition)
+                    || has_record_member_access(steps, param)
+                    || else_branches.iter().any(|branch| {
+                        scan_expr(&branch.condition)
+                            || has_record_member_access(&branch.steps, param)
+                    })
+                    || has_record_member_access(else_steps, param)
+            }
+            ActionStep::ForLoop {
+                collection, steps, ..
+            } => scan_expr(collection) || has_record_member_access(steps, param),
+            ActionStep::Match { expression, cases } => {
+                scan_expr(expression)
+                    || cases.iter().any(|case| {
+                        scan_expr(&case.pattern) || has_record_member_access(&case.steps, param)
+                    })
+            }
+        })
+    }
+    if parameter_names
+        .iter()
+        .any(|param| has_record_member_access(&action.steps, param))
+    {
+        bail!("external scalar action parameter is accessed as a record");
+    }
+
     let candidates = [Type::Bool, Type::Number, Type::String];
     let combinations = 3_usize
         .checked_pow(parameter_names.len() as u32)
@@ -1786,7 +1892,7 @@ fn compile_external_scalar_action(
                 ty
             })
             .collect::<Vec<_>>();
-        let mut action_state = state.clone();
+        let mut action_state = StateGuard::new(state);
         for (param, ty) in parameter_names.iter().zip(&parameter_types) {
             action_state.insert(param.clone(), *ty);
             action_state.insert(format!("@local:{param}"), *ty);
@@ -1797,7 +1903,7 @@ fn compile_external_scalar_action(
         let mut budget = 0;
         let body = match compile_steps(
             &action.steps,
-            &action_state,
+            action_state.inner_mut(),
             actions,
             sounds,
             music,
@@ -1833,7 +1939,7 @@ fn compile_external_scalar_action(
 fn compile_external_record_action(
     name: &str,
     action: &ActionDefinition,
-    state: &BTreeMap<String, Type>,
+    state: &mut BTreeMap<String, Type>,
     actions: &HashMap<String, ActionDefinition>,
     sounds: &BTreeSet<String>,
     music: &BTreeSet<String>,
@@ -1935,7 +2041,7 @@ fn compile_external_record_action(
             field_types.insert(field.clone(), candidates[combination % candidates.len()]);
             combination /= candidates.len();
         }
-        let mut action_state = state.clone();
+        let mut action_state = StateGuard::new(state);
         action_state.insert(param.clone(), Type::OptionalRecord);
         action_state.insert(format!("@local:{param}"), Type::OptionalRecord);
         action_state.insert(format!("@localrecord:{param}"), Type::Bool);
@@ -1948,7 +2054,7 @@ fn compile_external_record_action(
         let mut budget = 0;
         let body = match compile_steps(
             &action.steps,
-            &action_state,
+            action_state.inner_mut(),
             actions,
             sounds,
             music,
@@ -1982,6 +2088,18 @@ fn compile_external_record_action(
 }
 
 pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic> {
+    compile_metadata_with_source(doc, name, true)
+}
+
+pub fn compile_metadata_only(doc: &RuneDocument, name: &str) -> Result<CompiledLogic> {
+    compile_metadata_with_source(doc, name, false)
+}
+
+fn compile_metadata_with_source(
+    doc: &RuneDocument,
+    name: &str,
+    emit_source: bool,
+) -> Result<CompiledLogic> {
     ensure!(identifier(name), "invalid logic name");
     let (sound_definitions, music_definitions) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc)
@@ -3662,7 +3780,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         if action.params == ["input"] || action.params.is_empty() {
             // These actions are compiled with their existing host signatures below.
         } else {
-            let mut action_state = state.clone();
+            let mut action_state = StateGuard::new(&mut state);
             for origins in record_array_origins.values() {
                 for (action_name, local, _) in origins {
                     if action_name == name {
@@ -3710,7 +3828,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
             match compile_external_scalar_action(
                 name,
                 action,
-                &action_state,
+                action_state.inner_mut(),
                 &logic.actions,
                 &sounds,
                 &music,
@@ -3764,7 +3882,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
                     match compile_external_record_action(
                         name,
                         action,
-                        &action_state,
+                        action_state.inner_mut(),
                         &logic.actions,
                         &sounds,
                         &music,
@@ -3810,7 +3928,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         }
         let mut calls = BTreeSet::new();
         let mut budget = 0;
-        let mut action_state = state.clone();
+        let mut action_state = StateGuard::new(&mut state);
         for origins in record_array_origins.values() {
             for (action_name, local, _) in origins {
                 if action_name == name {
@@ -3856,7 +3974,7 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
         }
         let body = compile_steps(
             &action.steps,
-            &action_state,
+            action_state.inner_mut(),
             &logic.actions,
             &sounds,
             &music,
@@ -3935,35 +4053,36 @@ pub fn compile_metadata(doc: &RuneDocument, name: &str) -> Result<CompiledLogic>
     for name in graph.keys() {
         visit(name, &graph, &mut BTreeSet::new(), &mut done)?;
     }
-    let mut fields = String::new();
-    let mut values = String::new();
     let actions = logic
         .actions
         .iter()
         .map(|(name, action)| (name.clone(), action.params.clone()))
         .collect();
-    for (name, rust_type) in &root_types {
-        fields.push_str(&format!("pub f_{name}: {rust_type},\n"));
-        values.push_str(&format!(
-            "f_{name}: {},\n",
-            initial.get(name).expect("all state has an initializer")
-        ));
-    }
-    fields.push_str("pub f_audio_events: Vec<String>,\n");
-    values.push_str("f_audio_events: Vec::new(),\n");
-    if checked {
-        fields.push_str("pub f_collection_error: Option<String>,\n");
-        values.push_str("f_collection_error: None,\n");
-        if root_types
-            .values()
-            .any(|ty| ty.contains("GuppieModelInstance"))
-            || definitions.contains("GuppieModelInstance")
-            || methods.contains("GuppieModelInstance")
-        {
-            model_instance_definition(&mut definitions, has_side_levels, &methods);
+    let source = if emit_source {
+        let mut fields = String::new();
+        let mut values = String::new();
+        for (name, rust_type) in &root_types {
+            fields.push_str(&format!("pub f_{name}: {rust_type},\n"));
+            values.push_str(&format!(
+                "f_{name}: {},\n",
+                initial.get(name).expect("all state has an initializer")
+            ));
         }
-        definitions.push_str(
-            r#"
+        fields.push_str("pub f_audio_events: Vec<String>,\n");
+        values.push_str("f_audio_events: Vec::new(),\n");
+        if checked {
+            fields.push_str("pub f_collection_error: Option<String>,\n");
+            values.push_str("f_collection_error: None,\n");
+            if root_types
+                .values()
+                .any(|ty| ty.contains("GuppieModelInstance"))
+                || definitions.contains("GuppieModelInstance")
+                || methods.contains("GuppieModelInstance")
+            {
+                model_instance_definition(&mut definitions, has_side_levels, &methods);
+            }
+            definitions.push_str(
+                r#"
 fn guppie_index(index: f64, len: usize, name: &str) -> Result<usize, String> {
     if !index.is_finite() || index < 0.0 || index.fract() != 0.0 || index >= len as f64 {
         return Err(format!("invalid index {index} for {name} (length {len})"));
@@ -3971,11 +4090,11 @@ fn guppie_index(index: f64, len: usize, name: &str) -> Result<usize, String> {
     Ok(index as usize)
 }
 "#,
-        );
-    }
-    if methods.contains("guppie_string_slice_index(") {
-        definitions.push_str(
-            r#"
+            );
+        }
+        if methods.contains("guppie_string_slice_index(") {
+            definitions.push_str(
+                r#"
 fn guppie_string_slice_index(value: f64, len: usize) -> usize {
     let value = if value.is_nan() { 0.0 } else { value.trunc() };
     if value < 0.0 {
@@ -3985,18 +4104,18 @@ fn guppie_string_slice_index(value: f64, len: usize) -> usize {
     }
 }
 "#,
+            );
+        }
+        append_model_transfer_definitions(
+            &mut definitions,
+            &logic,
+            &side_level_locals,
+            &dynamic_collections,
+            &methods,
         );
-    }
-    append_model_transfer_definitions(
-        &mut definitions,
-        &logic,
-        &side_level_locals,
-        &dynamic_collections,
-        &methods,
-    );
-    if !host_records.is_empty() {
-        definitions.push_str(
-            r#"
+        if !host_records.is_empty() {
+            definitions.push_str(
+                r#"
 fn guppie_record_number(record: &Option<shared_record::SharedRecord>, name: &str) -> Result<Option<f64>, String> {
     match record.as_ref().and_then(|record| record.get(name)) {
         None | Some(serde_json::Value::Null) => Ok(None),
@@ -4027,12 +4146,12 @@ fn guppie_record_string(record: &Option<shared_record::SharedRecord>, name: &str
     }
 }
 "#,
-        );
-    }
-    let (voxel_module, side_level_module) =
-        engine_modules(!voxel_worlds.is_empty(), has_side_levels, side_maps_json);
-    let source = format!(
-        r#"
+            );
+        }
+        let (voxel_module, side_level_module) =
+            engine_modules(!voxel_worlds.is_empty(), has_side_levels, side_maps_json);
+        format!(
+            r#"
 {voxel_module}
 {side_level_module}
 {definitions}
@@ -4054,7 +4173,10 @@ impl Default for State {{ fn default() -> Self {{ Self {{
 impl State {{
 {methods}}}
 "#
-    );
+        )
+    } else {
+        String::new()
+    };
     let map_types = state
         .iter()
         .filter_map(|(path, ty)| {

@@ -74,6 +74,34 @@ pub(super) fn find_scoped_collection_items(
     find_scoped_constructions(steps, root, state, scope, result, false)
 }
 
+fn steps_mention_name(steps: &[ActionStep], name: &str) -> bool {
+    steps.iter().any(|step| match step {
+        ActionStep::Statement(raw) => raw.contains(name),
+        ActionStep::Conditional {
+            condition,
+            steps,
+            else_branches,
+            else_steps,
+        } => {
+            condition.contains(name)
+                || steps_mention_name(steps, name)
+                || else_branches
+                    .iter()
+                    .any(|branch| branch.condition.contains(name) || steps_mention_name(&branch.steps, name))
+                || steps_mention_name(else_steps, name)
+        }
+        ActionStep::ForLoop {
+            collection, steps, ..
+        } => collection.contains(name) || steps_mention_name(steps, name),
+        ActionStep::Match { expression, cases } => {
+            expression.contains(name)
+                || cases
+                    .iter()
+                    .any(|case| case.pattern.contains(name) || steps_mention_name(&case.steps, name))
+        }
+    })
+}
+
 fn find_scoped_constructions(
     steps: &[ActionStep],
     root: &str,
@@ -82,6 +110,9 @@ fn find_scoped_constructions(
     result: &mut Vec<(BTreeMap<String, String>, BTreeMap<String, Type>)>,
     records: bool,
 ) -> Result<()> {
+    if !steps_mention_name(steps, root) {
+        return Ok(());
+    }
     let mut local_scope = state.clone();
     local_scope.extend(scope.iter().map(|(key, ty)| (key.clone(), *ty)));
     let mut scope = local_scope;

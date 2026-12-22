@@ -16,7 +16,7 @@ pub fn command() -> Command {
                 .short('o')
                 .long("output")
                 .value_parser(value_parser!(PathBuf))
-                .help("Executable path (default: source path without its extension)"),
+                .help("Executable path (default: source path without its extension, or .exe on Windows)"),
         )
         .arg(
             Arg::new("force")
@@ -28,7 +28,7 @@ pub fn command() -> Command {
         .arg(
             Arg::new("target")
                 .long("target")
-                .value_parser(["linux", "macos"])
+                .value_parser(["linux", "macos", "windows"])
                 .help("Target operating system (default: current host)"),
         )
         .arg(
@@ -59,6 +59,7 @@ pub fn run(args: &ArgMatches) -> Result<()> {
         None => match std::env::consts::OS {
             "macos" => "macos",
             "linux" => "linux",
+            "windows" => "windows",
             host => bail!("native builds are not supported on {host}; choose --target"),
         },
     };
@@ -70,7 +71,11 @@ pub fn run(args: &ArgMatches) -> Result<()> {
             host => bail!("unsupported host architecture {host}; choose --arch"),
         },
     };
-    let default_output = source.with_extension("");
+    let default_output = if target == "windows" {
+        source.with_extension("exe")
+    } else {
+        source.with_extension("")
+    };
     let output = args.get_one::<PathBuf>("output").unwrap_or(&default_output);
     let mut forwarded = vec![
         OsString::from("vectormetal"),
