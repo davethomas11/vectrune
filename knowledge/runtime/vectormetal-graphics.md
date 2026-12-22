@@ -343,6 +343,14 @@ storage access errors and malformed saves are reported instead of falling back
 to session memory. Pixel's optional
 `interval_ticks` and `revision` fields are not yet supported in Guppie.
 
+Guppie scenes may set `tick = frame` to run a different `@Logic` action on
+each simulation tick instead of the default `tick`. The selected action must
+take exactly one `input` parameter. This works in native builds, native
+preview and browser output; existing scenes continue to use `tick(input)`.
+The action may call `tick input` to delegate to existing logic. For example,
+the [Neon Circuit Guppie entry](../../examples/games/guppie/neon_circuit/pause.rune)
+uses its own frame action to freeze gameplay and run pause-menu controls.
+
 Experimental 2D and 3D Guppie games can also run in a WebGPU browser:
 
 ```sh
@@ -384,7 +392,8 @@ D-pad moves, A starts, Start pauses, Back returns to the title, left/right
 change difficulty and the shoulder buttons change match length. Touch buttons
 provide the same workflows. The shared input ledger combines devices and
 releases them on focus loss or disconnect; a brief press is retained until a
-logic tick. Renderer or effective control-case changes clear held controls,
+logic tick, including keyboard presses in native and browser Guppie. Renderer
+or effective control-case changes clear held controls,
 and gamepad controls held through that transition must be released before use.
 The host-neutral `InputBridge` and browser `mountSharedInput` adapter live in
 [`runtime/rune-web/src/input/`](../../runtime/rune-web/src/input/). Hosts

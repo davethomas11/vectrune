@@ -13,6 +13,7 @@ pub struct Scene {
     pub keys: BTreeMap<String, String>,
     pub commands: BTreeMap<String, String>,
     pub browser_controls: serde_json::Value,
+    pub tick_action: String,
 }
 
 pub fn supported_key(code: &str) -> bool {
@@ -152,9 +153,13 @@ pub fn validate_controls_profile(profile: &serde_json::Value, logic: &CompiledLo
 }
 
 pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Result<Scene> {
+    let tick_action = match scene.kv.get("tick") {
+        Some(value) => value.as_str().context("scene tick must name an action")?,
+        None => "tick",
+    };
     for (name, params) in [
         ("initialize", Vec::<String>::new()),
-        ("tick", vec!["input".to_owned()]),
+        (tick_action, vec!["input".to_owned()]),
     ] {
         ensure!(
             logic.actions.get(name) == Some(&params),
@@ -339,7 +344,7 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
 impl lifecycle::Game for State {{
     type Error = String;
     fn initialize(&mut self) -> Result<(), Self::Error> {{ self.a_initialize(); {check} }}
-    fn tick(&mut self, input: &std::collections::BTreeMap<String, bool>) -> Result<(), Self::Error> {{ self.a_tick(input); {check} }}
+    fn tick(&mut self, input: &std::collections::BTreeMap<String, bool>) -> Result<(), Self::Error> {{ self.a_{tick_action}(input); {check} }}
     fn command(&mut self, name: &str) -> Result<(), Self::Error> {{
         match name {{
             {dispatch}
@@ -366,5 +371,6 @@ impl lifecycle::Game for State {{
         keys,
         commands,
         browser_controls: profile,
+        tick_action: tick_action.to_owned(),
     })
 }

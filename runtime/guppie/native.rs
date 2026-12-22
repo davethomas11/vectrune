@@ -76,6 +76,7 @@ pub struct Lifecycle {
     keys: BTreeMap<String, String>,
     commands: BTreeMap<String, String>,
     held: BTreeSet<String>,
+    pending: BTreeSet<String>,
     previous: Option<Duration>,
     accumulated: u128,
     faulted: bool,
@@ -113,6 +114,7 @@ impl Lifecycle {
             keys,
             commands,
             held: BTreeSet::new(),
+            pending: BTreeSet::new(),
             previous: None,
             accumulated: 0,
             faulted: false,
@@ -143,6 +145,9 @@ impl Lifecycle {
         }
         if self.keys.contains_key(code) || self.commands.contains_key(code) {
             self.held.insert(code.to_owned());
+        }
+        if let Some(input) = self.keys.get(code) {
+            self.pending.insert(input.clone());
         }
         if let Some(command) = self.commands.get(code) {
             if let Err(error) = game.command(command) {
@@ -180,6 +185,7 @@ impl Lifecycle {
     pub fn suspend<E>(&mut self) -> Result<(), Error<E>> {
         self.check()?;
         self.held.clear();
+        self.pending.clear();
         self.previous = None;
         self.accumulated = 0;
         Ok(())
@@ -210,6 +216,9 @@ impl Lifecycle {
                 if let Some(name) = self.keys.get(code) {
                     input.insert(name.clone(), true);
                 }
+            }
+            for name in std::mem::take(&mut self.pending) {
+                input.insert(name, true);
             }
             if let Err(error) = game.tick(&input) {
                 self.faulted = true;

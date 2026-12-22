@@ -5798,6 +5798,12 @@
           "description": "Named @Logic; Pixel 3D requires start and tick actions."
         },
         {
+          "name": "tick",
+          "type": "string",
+          "default": "tick",
+          "description": "Optional Guppie scene tick action. It must take exactly one input parameter and runs instead of tick(input) in native and browser hosts."
+        },
+        {
           "name": "map",
           "type": "string",
           "default": "required in Pixel 3D; optional in native Guppie",

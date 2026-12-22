@@ -98,6 +98,19 @@ fn commands_do_not_repeat_and_focus_loss_clears_input_and_time() {
 }
 
 #[test]
+fn brief_key_press_is_delivered_on_the_next_tick() {
+    let mut game = TestGame::default();
+    let mut lifecycle = start(&mut game);
+    lifecycle.advance(Duration::ZERO, &mut game).unwrap();
+    lifecycle.key_down("ArrowUp", false, &mut game).unwrap();
+    lifecycle.key_up::<&str>("ArrowUp").unwrap();
+    lifecycle.advance(Duration::from_millis(17), &mut game).unwrap();
+    lifecycle.advance(Duration::from_millis(34), &mut game).unwrap();
+    assert!(game.ticks[0]["up"]);
+    assert!(!game.ticks[1]["up"]);
+}
+
+#[test]
 fn catches_up_at_most_five_steps_and_rejects_clock_regression() {
     let mut game = TestGame::default();
     let mut lifecycle = start(&mut game);

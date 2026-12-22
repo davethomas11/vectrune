@@ -15,6 +15,14 @@ The entry point is retained as the composition target for the full port; its
 campaign and presentation must remain feature-complete.
 The Guppie-specific overlay lives in [`overlay.rune`](overlay.rune) and is
 imported by the entry point.
+During gameplay, P or Escape opens the Guppie pause menu. Use Up/Down and
+Enter to resume, restart the sector, return to stage select, or quit to the
+title. The simulation freezes while the menu is open. Pause behavior and
+presentation are defined in the Guppie-specific `pause.rune` and overlay;
+the original game sources remain unchanged. Background music continues while
+paused, and the original Pixel 3D menu's sound toggle is not yet available.
+Arrow keys or W/A/S/D also select Continue or New Game and navigate its
+confirmation.
 
 Native builds and native preview save the existing `campaign` record as JSON at
 `%user_folder%/.neon_circuit/neon-circuit-save-v1.json`. The record is restored

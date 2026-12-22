@@ -24,6 +24,7 @@ globalThis.GuppieLifecycle = Object.freeze({
     keys = Object.freeze({ ...keys });
     commands = Object.freeze({ ...commands });
     const held = new Set();
+    const pending = new Set();
     let external = Object.create(null);
     const externalPending = new Set();
     const inputs = new Set(Object.values(keys));
@@ -57,6 +58,7 @@ globalThis.GuppieLifecycle = Object.freeze({
         commands = Object.freeze({ ...nextCommands });
         for (const input of Object.values(keys)) inputs.add(input);
         held.clear();
+        pending.clear();
         external = Object.create(null);
         externalPending.clear();
       },
@@ -79,6 +81,7 @@ globalThis.GuppieLifecycle = Object.freeze({
         requireStarted();
         if (held.has(code) || repeat) return;
         if (Object.hasOwn(keys, code) || Object.hasOwn(commands, code)) held.add(code);
+        if (Object.hasOwn(keys, code)) pending.add(keys[code]);
         if (Object.hasOwn(commands, code)) command(commands[code]);
       },
       keyUp(code) {
@@ -88,6 +91,7 @@ globalThis.GuppieLifecycle = Object.freeze({
       suspend() {
         requireStarted();
         held.clear();
+        pending.clear();
         external = Object.create(null);
         externalPending.clear();
         previous = null;
@@ -105,6 +109,8 @@ globalThis.GuppieLifecycle = Object.freeze({
         while (accumulated + 1e-9 >= step && steps < 5) {
           const input = Object.fromEntries([...inputs].map(name => [name, false]));
           for (const code of held) if (Object.hasOwn(keys, code)) input[keys[code]] = true;
+          for (const name of pending) input[name] = true;
+          pending.clear();
           for (const [name, value] of Object.entries(external)) input[name] ||= value;
           for (const name of externalPending) input[name] = true;
           externalPending.clear();

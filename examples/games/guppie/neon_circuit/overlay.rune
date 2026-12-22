@@ -22,6 +22,13 @@ bindings:
     selected2 = selected(ui.panel.selected, 2)
     selected3 = selected(ui.panel.selected, 3)
     selected4 = selected(ui.panel.selected, 4)
+    pause_title = guppie_pause_title
+    pause_detail = guppie_pause_detail
+    pause_choice0 = guppie_pause_choice0
+    pause_choice1 = guppie_pause_choice1
+    pause_choice2 = guppie_pause_choice2
+    pause_choice3 = guppie_pause_choice3
+    pause_prompt = guppie_pause_prompt
 styles:
     heading = [350, 78, 2.0, 0.3, 0.9, 1, 1]
     detail = [20, 20, 1.2, 0.3, 0.9, 1, 1]
@@ -44,6 +51,13 @@ styles:
     selected2 = [55, 280, 1.1, 1, 0.3, 0.7, 1]
     selected3 = [55, 315, 1.1, 1, 0.3, 0.7, 1]
     selected4 = [55, 350, 1.1, 1, 0.3, 0.7, 1]
+    pause_title = [50, 135, 1.4, 0.3, 0.9, 1, 1]
+    pause_detail = [50, 175, 0.9, 0.9, 0.9, 1, 1]
+    pause_choice0 = [55, 220, 1.1, 1, 0.9, 0.5, 1]
+    pause_choice1 = [55, 255, 1.1, 1, 0.9, 0.5, 1]
+    pause_choice2 = [55, 290, 1.1, 1, 0.9, 0.5, 1]
+    pause_choice3 = [55, 325, 1.1, 1, 0.9, 0.5, 1]
+    pause_prompt = [50, 405, 0.9, 0.8, 0.9, 1, 1]
 panels:
     detail = [8, 8, 944, 57, 0.02, 0.02, 0.08, 0.85]
     notice = [8, 70, 944, 30, 0.02, 0.02, 0.08, 0.85]
@@ -52,3 +66,4 @@ panels:
     meter1 = [545, 132, 405, 23, 0.02, 0.02, 0.08, 0.85]
     meter2 = [545, 158, 405, 23, 0.02, 0.02, 0.08, 0.85]
     panel_title = [30, 115, 420, 325, 0.02, 0.02, 0.08, 0.88]
+    pause_title = [30, 115, 650, 325, 0.02, 0.02, 0.08, 0.98]

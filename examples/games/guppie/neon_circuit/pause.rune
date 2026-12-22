@@ -1,0 +1,83 @@
+@Logic/neon_circuit
+state:
+    guppie_paused = false
+    guppie_pause_held = false
+    guppie_menu_held = false
+    guppie_pause_title = ""
+    guppie_pause_detail = ""
+    guppie_pause_choice0 = ""
+    guppie_pause_choice1 = ""
+    guppie_pause_choice2 = ""
+    guppie_pause_choice3 = ""
+    guppie_pause_prompt = ""
+
+action guppie_pause_display:
+    if guppie_paused:
+        guppie_pause_title = "SYSTEM PAUSED // " + selected_title
+        guppie_pause_detail = "ACTIVE GUN: " + weapon_label + " // HP: " + health + "/" + max_health
+        guppie_pause_choice0 = (pause_selected == 0 ? "> " : "  ") + "RESUME MISSION"
+        guppie_pause_choice1 = (pause_selected == 1 ? "> " : "  ") + "RESTART SECTOR"
+        guppie_pause_choice2 = (pause_selected == 2 ? "> " : "  ") + "STAGE SELECT"
+        guppie_pause_choice3 = (pause_selected == 3 ? "> " : "  ") + "QUIT TO TITLE SCREEN"
+        guppie_pause_prompt = "UP/DOWN SELECT | ENTER CONFIRM | ESC/P RESUME"
+    else:
+        guppie_pause_title = ""
+        guppie_pause_detail = ""
+        guppie_pause_choice0 = ""
+        guppie_pause_choice1 = ""
+        guppie_pause_choice2 = ""
+        guppie_pause_choice3 = ""
+        guppie_pause_prompt = ""
+
+action guppie_pause:
+    if guppie_paused:
+        guppie_paused = false
+        pause_selected = 0
+        call guppie_pause_display
+        stop when true
+    if status == "playing":
+        guppie_paused = true
+        guppie_pause_held = false
+        pause_selected = 0
+        call guppie_pause_display
+
+action guppie_back:
+    if guppie_paused || status == "playing":
+        call guppie_pause
+    else:
+        call back
+
+action guppie_advance:
+    if !guppie_paused:
+        call advance
+        stop when true
+    guppie_paused = false
+    call guppie_pause_display
+    if pause_selected == 0:
+        call resume_game
+    else:
+        if pause_selected == 1:
+            call restart_current_stage
+        else:
+            if pause_selected == 2:
+                call return_to_select
+            else:
+                call return_to_title
+
+action guppie_tick(input):
+    if guppie_paused:
+        local direction = (input.duck ? 1 : 0) - (input.aim_up ? 1 : 0)
+        if direction != 0 && !guppie_pause_held:
+            pause_selected = (pause_selected + direction + 4) % 4
+            sound.play "nc_select_move"
+            call guppie_pause_display
+        guppie_pause_held = direction != 0
+        stop when true
+    if status == "title" || status == "master_gate" || status == "escape_retry" || status == "gameover":
+        local menu_direction = (input.duck || input.right || input.turn_right ? 1 : 0) - (input.aim_up || input.left || input.turn_left ? 1 : 0)
+        if menu_direction != 0 && !guppie_menu_held:
+            call menu_move menu_direction
+        guppie_menu_held = menu_direction != 0
+    else:
+        guppie_menu_held = false
+    call tick input

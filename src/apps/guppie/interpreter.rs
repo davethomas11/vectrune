@@ -678,13 +678,17 @@ impl Interpreter {
     }
 
     pub fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<()> {
+        self.tick_action("tick", input)
+    }
+
+    pub fn tick_action(&mut self, action: &str, input: &BTreeMap<String, bool>) -> Result<()> {
         let mut complete = self
             .inputs
             .iter()
             .map(|name| (name.clone(), false))
             .collect::<BTreeMap<_, _>>();
         complete.extend(input.iter().map(|(name, pressed)| (name.clone(), *pressed)));
-        self.invoke("tick", &[serde_json::to_value(complete)?])
+        self.invoke(action, &[serde_json::to_value(complete)?])
     }
 
     pub fn state(&self) -> &Value {

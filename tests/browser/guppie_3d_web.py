@@ -15,6 +15,17 @@ def main():
         ]:
             with server(source, startup_attempts=1200) as url:
                 page = browser.new_page(viewport={"width": 960, "height": 540})
+                page.add_init_script("""(() => {
+                    const OriginalWorker = window.Worker;
+                    window.Worker = class extends OriginalWorker {
+                        constructor(...args) {
+                            super(...args);
+                            this.addEventListener('message', event => {
+                                if (event.data.state) window.__guppieTestState = event.data.state;
+                            });
+                        }
+                    };
+                })()""")
                 page.goto(url)
                 page.wait_for_function(
                     "document.querySelector('[data-guppie-canvas]').dataset.renderer === 'gpu' || !document.querySelector('[data-guppie-error]').hidden",
@@ -47,6 +58,34 @@ def main():
                     assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
                     assert page.locator("[data-binding=meter0][data-text=true]").text_content().startswith("AXEL [")
                     page.wait_for_function("localStorage.getItem('rune-pixel-neon-circuit-save-v1') !== null")
+                    page.wait_for_function("window.__guppieTestState?.status === 'playing' || !document.querySelector('[data-guppie-error]').hidden")
+                    assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
+                    page.keyboard.press("KeyP")
+                    page.wait_for_function("document.querySelector('[data-binding=pause_title][data-text=true]')?.textContent.startsWith('SYSTEM PAUSED')")
+                    ticks = page.evaluate("window.__guppieTestState.ticks")
+                    page.wait_for_timeout(500)
+                    assert page.evaluate("window.__guppieTestState.ticks") == ticks, "game simulation advanced while paused"
+                    page.keyboard.down("ArrowDown")
+                    page.wait_for_function("document.querySelector('[data-binding=pause_choice1][data-text=true]')?.textContent.startsWith('>')")
+                    page.keyboard.up("ArrowDown")
+                    page.keyboard.press("KeyP")
+                    page.wait_for_function("!document.querySelector('[data-binding=pause_title][data-text=true]')?.textContent")
+                    page.wait_for_function("(ticks) => window.__guppieTestState.ticks > ticks", arg=ticks)
+                    page.keyboard.press("Escape")
+                    page.wait_for_function("document.querySelector('[data-binding=pause_title][data-text=true]')?.textContent.startsWith('SYSTEM PAUSED')")
+                    page.keyboard.press("Enter")
+                    page.wait_for_function("!document.querySelector('[data-binding=pause_title][data-text=true]')?.textContent")
+                    page.keyboard.press("Escape")
+                    page.wait_for_function("document.querySelector('[data-binding=pause_title][data-text=true]')?.textContent.startsWith('SYSTEM PAUSED')")
+                    for index in (1, 2):
+                        page.keyboard.down("ArrowDown")
+                        page.wait_for_function("(index) => window.__guppieTestState.pause_selected === index", arg=index, timeout=30000)
+                        page.keyboard.up("ArrowDown")
+                        page.wait_for_function("window.__guppieTestState.guppie_pause_held === false", timeout=30000)
+                    page.wait_for_function("document.querySelector('[data-binding=pause_choice2][data-text=true]')?.textContent.startsWith('>')")
+                    page.keyboard.press("Enter")
+                    page.wait_for_function("window.__guppieTestState?.status === 'select'")
+                    assert not page.evaluate("window.__guppieTestState.guppie_paused")
                 else:
                     page.keyboard.down("ArrowLeft")
                     page.wait_for_timeout(1000)
@@ -65,6 +104,29 @@ def main():
                     page.wait_for_function("document.querySelector('[data-binding=heading][data-text=true]')?.textContent === 'NEON CIRCUIT' || !document.querySelector('[data-guppie-error]').hidden", timeout=60000)
                     assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
                     assert page.evaluate("JSON.parse(localStorage.getItem('rune-pixel-neon-circuit-save-v1')).data.weapons.volt")
+                    page.wait_for_function("document.querySelector('[data-binding=choice1][data-text=true]')?.textContent === 'NEW GAME'")
+                    page.keyboard.down("ArrowDown")
+                    page.wait_for_function("window.__guppieTestState?.title_selected === 1")
+                    page.keyboard.up("ArrowDown")
+                    page.wait_for_function("window.__guppieTestState?.guppie_menu_held === false")
+                    page.keyboard.press("Enter")
+                    page.wait_for_function("window.__guppieTestState?.title_confirm === true")
+                    page.keyboard.down("ArrowDown")
+                    page.wait_for_function("window.__guppieTestState?.title_selected === 1")
+                    page.keyboard.up("ArrowDown")
+                    page.wait_for_function("window.__guppieTestState?.guppie_menu_held === false")
+                    page.keyboard.down("ArrowUp")
+                    page.wait_for_function("window.__guppieTestState?.title_selected === 0")
+                    page.keyboard.up("ArrowUp")
+                    page.wait_for_function("window.__guppieTestState?.guppie_menu_held === false")
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function("window.__guppieTestState?.title_selected === 1")
+                    page.wait_for_function("window.__guppieTestState?.guppie_menu_held === false")
+                    page.keyboard.press("ArrowLeft")
+                    page.wait_for_function("window.__guppieTestState?.title_selected === 0")
+                    page.keyboard.press("Escape")
+                    page.wait_for_function("window.__guppieTestState?.title_confirm === false")
+                    assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
                 page.close()
         browser.close()
 

@@ -298,6 +298,7 @@ pub fn web_html(
         })),
         "worker": {
             "tickRate": number(game, "tick_rate", 1, 120)?,
+            "tickAction": &scene_code.tick_action,
             "keys": scene_code.keys, "commands": scene_code.commands,
             "browserControls": if has_browser_controls { Some(browser_controls) } else { None },
             "collections": &logic.dynamic_collections,
@@ -828,6 +829,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
         &serde_json::to_string(&config)?,
         preview::Game {
             interpreter,
+            tick_action: scene_code.tick_action.clone(),
             bindings,
             scene_3d,
             ui: display,
@@ -983,10 +985,10 @@ fn compile(
         scene,
         if is_3d {
             &[
-                "logic", "controls", "camera", "things", "lights", "fov", "ui", "world", "map", "persistence",
+                "logic", "controls", "camera", "things", "lights", "fov", "ui", "world", "map", "persistence", "tick",
             ]
         } else {
-            &["logic", "controls", "camera", "render", "ui", "persistence"]
+            &["logic", "controls", "camera", "render", "ui", "persistence", "tick"]
         },
         &[],
     )?;

@@ -15,6 +15,7 @@ import "../../pixel-3d/neon_circuit/lighting.rune"
 import "../../pixel-3d/neon_circuit/controls.rune"
 import "../../pixel-3d/neon_circuit/logic.rune"
 import "overlay.rune"
+import "pause.rune"
 
 @System
 storage = disk
@@ -35,6 +36,7 @@ tick_rate = 30
 
 @Scene/neon_circuit_guppie
 logic = neon_circuit
+tick = guppie_tick
 controls = neon_circuit_guppie
 camera = camera
 map = sky_title
@@ -56,4 +58,6 @@ grid:
 @Controls/neon_circuit_guppie
 extends = neon_circuit
 commands:
-    Escape -> back
+    Escape -> guppie_back
+    KeyP -> guppie_pause
+    Enter -> guppie_advance

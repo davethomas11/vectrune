@@ -36,6 +36,7 @@ pub struct Game {
     pub bindings: Vec<Binding>,
     pub scene_3d: Option<native_3d::Plan>,
     pub ui: Vec<(String, String)>,
+    pub tick_action: String,
 }
 
 impl lifecycle::Game for Game {
@@ -48,7 +49,7 @@ impl lifecycle::Game for Game {
     }
 
     fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<(), String> {
-        self.interpreter.tick(input).map_err(|e| format!("{e:#}"))
+        self.interpreter.tick_action(&self.tick_action, input).map_err(|e| format!("{e:#}"))
     }
 
     fn command(&mut self, name: &str) -> Result<(), String> {
@@ -302,6 +303,7 @@ styles:
             assert!(native_ui::compile(&bad.sections[0], &logic).is_err(), "{invalid}");
         }
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter, bindings: Vec::new(), scene_3d: None,
             ui: vec![("first".into(), "meter(ui.meters, 0)".into()),
                 ("second".into(), "meter(ui.meters, 1)".into())],
@@ -354,7 +356,7 @@ styles:
             let (name, value) = row.as_str().unwrap().split_once('=').unwrap();
             (name.trim().to_owned(), value.trim().to_owned())
         }).collect();
-        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: None, ui: bindings };
+        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: None, ui: bindings, tick_action: "tick".into() };
         assert!(game.display().iter().all(|(_, value)| value.is_empty()));
         game.interpreter.invoke("show", &[]).unwrap();
         let values = game.display().into_iter().map(|(_, value)| value).collect::<Vec<_>>();
@@ -380,7 +382,7 @@ styles:
         let (interpreter, logic) = Interpreter::new(&doc, "voxel_movement_probe").unwrap();
         let section = doc.sections.iter().find(|s| s.path == ["Scene", "voxel_movement_probe"]).unwrap();
         let plan = native_3d::compile(&doc, section, &logic, [960., 540.]).unwrap().plan;
-        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: Some(plan), ui: Vec::new() };
+        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: Some(plan), ui: Vec::new(), tick_action: "tick".into() };
         assert_eq!(game.storage_requirements(), [("objects", 0), ("terrain_data", 2)]);
         assert_eq!(game.draw_counts(), [("Models", 0, 1), ("Terrain", 6, 1), ("Glass", 6, 1)]);
         game.interpreter.invoke("initialize", &[]).unwrap();
@@ -427,6 +429,7 @@ styles:
             .unwrap();
         native_ui::compile(section, &logic).unwrap();
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter,
             bindings: Vec::new(),
             scene_3d: None,
@@ -481,6 +484,7 @@ styles:
             .unwrap();
         native_ui::compile(ui, &logic).unwrap();
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter,
             bindings: Vec::new(),
             scene_3d: None,
@@ -519,6 +523,7 @@ action clear():
         )
         .unwrap();
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter,
             bindings,
             scene_3d: None,
@@ -610,6 +615,7 @@ action clear():
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let (mut gpu, format) = pollster::block_on(graphics::Gpu::new(&instance, None, config))?;
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter,
             bindings: Vec::new(),
             scene_3d: Some(scene.plan),

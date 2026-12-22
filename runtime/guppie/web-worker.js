@@ -251,7 +251,7 @@ self.onmessage = ({ data }) => {
       game = GuppieLifecycle.create({
         tickRate: data.tickRate, keys: data.keys, commands: data.commands,
         initialize: () => invoke('initialize'),
-        tick: input => { invoke('tick', [input]); syncControls(); },
+        tick: input => { invoke(data.tickAction, [input]); syncControls(); },
         command: name => { invoke(name); syncControls(); },
         render: () => {},
       });
