@@ -365,10 +365,10 @@
           "title": "Playtest an edited SideMap",
           "paragraphs": [
             "Package a Pixel 3D game with a Rune-Web tool. Give the iframe a stable ID and memo key so ordinary UI updates keep the game running.",
-            "Use pixel3d.session to start the compiled game with a snapshot of edited maps and a game action. The callback receives session events. Stop the session before removing its frame. SideMap Studio demonstrates this workflow with Neon Circuit."
+            "Use pixel3d.session to start the compiled game with a snapshot of edited maps and a game action. The callback receives session events. Stop the session before removing its frame. SideMap Studio uses Rune manifests with @SideMapProject and @Playtest sections for Neon Circuit and Starfall Protocol."
           ],
           "source": "examples/rune-web/tools/sidemap_studio/parts/playtest.rune",
-          "command": "python3 examples/rune-web/tools/sidemap_studio/build.py examples/rune-web/tools/sidemap_studio/projects/neon-circuit.json"
+          "command": "python3 examples/rune-web/tools/sidemap_studio/build.py examples/rune-web/tools/sidemap_studio/projects/neon-circuit.rune"
         },
         {
           "title": "Compose the view and handle browser input",
@@ -399,6 +399,7 @@
           "title": "Choose a deployment mode",
           "paragraphs": [
             "Run the Rune file to serve the frontend with Vectrune. Use -o html when the interface can be hosted as static HTML or needs to call a separate available service. The default export embeds the browser runtime and can be opened as a local document when it uses only embedded data and assets.",
+            "For Pixel 3D, add --game-bundles to the shared runtime options. SideMap Studio and standalone Neon Circuit reuse the same scene and game scripts. The editor fetches the selected level source separately and loads the game scripts on Play.",
             "For several exports, use --runtime-dir to write the shared JavaScript and --runtime-url to tell pages where to request it. Publish the referenced JavaScript and all required assets alongside the HTML. Export each public route or locale that needs its own direct static URL."
           ],
           "command": "vectrune rune-web.rune\nvectrune rune-web.rune -o html > index.html",

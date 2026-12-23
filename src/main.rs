@@ -205,6 +205,13 @@ fn cli_command() -> Command {
                 .help("Write shared browser runtimes for Rune-Web, game and ASCII Animator HTML exports"),
         )
         .arg(
+            Arg::new("game-bundles")
+                .long("game-bundles")
+                .action(clap::ArgAction::SetTrue)
+                .requires("runtime-dir")
+                .help("Share Pixel 3D game data and logic alongside the browser runtime"),
+        )
+        .arg(
             Arg::new("runtime-url")
                 .long("runtime-url")
                 .value_name("URL_PATH")
@@ -1002,6 +1009,14 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         } else {
             output_format
         };
+        let game_bundles = matches.get_flag("game-bundles");
+        anyhow::ensure!(
+            !game_bundles
+                || app_type
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case("pixel-3d")),
+            "--game-bundles requires a Pixel 3D HTML export"
+        );
         if shared_runtime.is_some() || preview_map.is_some() {
             let web_frontend = matches!(
                 get_frontend_type(&doc),
@@ -1162,7 +1177,13 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 crate::util::set_log_stderr();
                 println!(
                     "{}",
-                    apps::pixel3d::export_html(&doc, shared_runtime).await?
+                    if game_bundles {
+                        let (directory, prefix) = shared_runtime
+                            .ok_or_else(|| anyhow::anyhow!("Missing shared runtime"))?;
+                        apps::pixel3d::export_bundled_html(&doc, directory, prefix).await?
+                    } else {
+                        apps::pixel3d::export_html(&doc, shared_runtime).await?
+                    }
                 );
                 break;
             }

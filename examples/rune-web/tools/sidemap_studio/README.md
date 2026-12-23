@@ -1,6 +1,16 @@
 # SideMap Studio
 
-Open the packaged `index.html` in a browser. The Neon Circuit build opens 1-1 with the original game assets. Choose a level and layer in the toolbar. Switching levels retains edits in memory. Click **Expand** for a larger preview and Escape to return to editing.
+Project manifests live in [projects/](projects/). Open [Starfall Protocol](projects/starfall.rune) or [Neon Circuit](projects/neon-circuit.rune) to edit a game’s files and playtest settings.
+
+Open the packaged `index.html` in a browser. The Neon Circuit build opens 1-1 with the original game assets. Choose a level and layer in the toolbar. The grid edits one layer at a time. Pixel 3D previews foreground and background together. Pan right to column 96 in Starfall’s Station to see the temple wall behind the platforms. Switching levels retains edits in memory. Click **Expand** for a larger preview and Escape to return to editing.
+
+## Starfall Protocol
+
+On the website choose **Open project → Starfall Protocol**. Select Station, Hydroponics, Foundry, Archive, Observatory, Jet Vault or Dash Vault. The first layer holds platforms, the pilot start and patrols. The second layer holds the distant walls. Keep one **P** on an empty cell above a platform. The game uses the same maps for the campaign and the editor.
+
+Press **F5** to start in the chosen area with the equipment needed to reach it. **Shift+F5** lets you test a jump from a temporary starting cell. Portals, pickups, moving platforms, gates, checkpoints and boss encounters still use scripted coordinates. Keep their landing areas accessible when changing the terrain or resizing the map.
+
+For an offline copy run `python3 examples/rune-web/tools/sidemap_studio/build.py examples/rune-web/tools/sidemap_studio/projects/starfall.rune --output dist/starfall-studio` from the repository root with a debug build of Vectrune.
 
 ## Play the current edits
 
@@ -15,31 +25,48 @@ Press **F5** or click **Play** to run the current stage in Pixel 3D with unsaved
 
 In Neon Circuit use A/D to move, Space to jump, J to fire and K to dash. Choose a cell above solid ground for a standing start. The game handles collisions and gravity. The editor checks that the cell is empty but does not verify that the spot is reachable.
 
+## Host another project on the teaching website
+
+The website serves SideMap Studio at `/sidemap-studio/` with English, Spanish and French page variants. The **Open project** panel lists published games. To add one, create `projects/<game-slug>.rune` beside the Neon Circuit manifest. Give it a unique name and set `site = true` only for games approved for distribution. The slug must match the standalone game directory under `assets/games/`. The build discovers new entries under `examples/games/` and rejects conflicting slugs. For private or offline copies, omit `site`.
+
+Run `python3 teaching_website/build_site.py --binary target/debug/vectrune --output _site` after rebuilding the CLI. Use HTTP to serve the output. The site build publishes a catalog, one library per project and one JSON file per editable level. Selecting a level fetches it once per open project. Saving or exporting a project retrieves any unopened levels to keep the snapshot portable.
+
+Playtests and standalone games share the same hashed Pixel 3D runtime, scene and action scripts. The browser loads them on Play. Edited source stays in the editor and the temporary game instance. A new build can change the game code or the bundled assets. Keep old hashed resources available while older pages may still be open.
+
 ## Build a project
 
 From the repository root, run
 
 ```sh
 cargo build --bin vectrune
-python3 examples/rune-web/tools/sidemap_studio/build.py examples/rune-web/tools/sidemap_studio/projects/neon-circuit.json
+python3 examples/rune-web/tools/sidemap_studio/build.py examples/rune-web/tools/sidemap_studio/projects/neon-circuit.rune
 ```
 
 The builder packages a snapshot in `dist/sidemap-studio/`. Use **Open project** to switch to another `.studio.json` snapshot. The browser never needs direct access to a game directory. Rebuild to pick up changes on disk. Export edited levels before replacing a project. The generic Rune-Web entry point also works without a bundled project.
 
-To support another game, copy `projects/neon-circuit.json`. Set `root` relative to your manifest, list Rune files containing `@Palette`, `@Texture` and `@Model` sections under `assets`, and list level file patterns under `levels`. The optional `spawn` names the player model. Run the same builder with your manifest and a separate `--output` directory. Include the game's license with any distribution.
+To support another game, copy `projects/neon-circuit.rune`. Set `root` relative to your manifest, list Rune files containing `@Palette`, `@Texture` and `@Model` sections under `files.assets`, and list level file patterns under `files.levels`. The optional `spawn` names the player model. Run the same builder with your manifest and a separate `--output` directory. Include the game's license with any distribution.
 
-### Add playtesting to another Pixel 3D game
+### Write a Rune manifest
 
-Add a `playtest` object to the trusted build manifest. The following example overrides the default stage arguments for a file named `cave.rune`.
+The builder reads a Rune data document with the Vectrune CLI. Use `@SideMapProject` for the editor and add `@Playtest` to launch the game. Offline preview-only projects can omit `@Playtest`. This example overrides the default stage arguments for `cave.rune`.
 
-```json
-{
-  "engine": "pixel-3d",
-  "entry": "game.rune",
-  "action": "load_stage",
-  "stages": {
+```rune
+#!RUNE
+@SideMapProject
+name = "Cave"
+root = "../../../../games/pixel-3d/cave"
+spawn = "cave/pilot"
+files = {
+    "assets": ["assets.rune"],
+    "levels": ["levels/*.rune"]
+}
+
+@Playtest
+engine = "pixel-3d"
+entry = "game.rune"
+action = "load_stage"
+stages = {
     "cave": {"foreground": "cave_fg", "args": [4]}
-  }
 }
 ```
 
@@ -92,4 +119,4 @@ The browser checks require Python Playwright with Chromium.
 
 SideMap Studio is covered by the [Vectrune Tools Source-Available License](LICENSE.txt).
 
-Neon Circuit game content is covered by the Vectrune Games license in `examples/games/LICENSE.txt`, packaged as `GAME-LICENSE.txt` in the Neon Circuit build.
+Neon Circuit and Starfall Protocol game content is covered by the Vectrune Games license in `examples/games/LICENSE.txt`, packaged as `GAME-LICENSE.txt` in both game-specific builds.

@@ -33,6 +33,7 @@ export function pixel3DSession(id: string, request: Request, notify: Notify): vo
     if (frame) {
       frame.onload = null;
       frame.removeAttribute('srcdoc');
+      frame.removeAttribute('src');
     }
     sessions.delete(id);
   }
@@ -63,6 +64,16 @@ export function pixel3DSession(id: string, request: Request, notify: Notify): vo
       frame.onload = null;
       frame.contentWindow.postMessage({ type: 'pixel3d-session', request: snapshot }, '*', [channel.port2]);
     };
+    const source = resource.getAttribute('data-src');
+    if (source) {
+      const url = new URL(source, document.baseURI);
+      if (url.origin !== location.origin || !['http:', 'https:'].includes(url.protocol)) {
+        fail('Pixel 3D resource must be hosted on the same site');
+        return;
+      }
+      frame.src = url.href;
+      return;
+    }
     try {
       const bytes = Uint8Array.from(atob(resource.textContent || ''), c => c.charCodeAt(0));
       frame.srcdoc = new TextDecoder().decode(bytes);

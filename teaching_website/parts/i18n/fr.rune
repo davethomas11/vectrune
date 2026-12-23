@@ -725,6 +725,17 @@ VoiceModeler {
     standalone = "Ouvrir le modeleur de voix"
 }
 
+SideMapStudio {
+    title = "SideMap Studio"
+    badge = "Éditeur de niveaux Pixel 3D"
+    description = "Dessinez des plateformes, placez des ennemis et testez vos modifications dans les niveaux de Neon Circuit et Starfall Protocol."
+    standalone = "Ouvrir dans un nouvel onglet"
+    open = "Ouvrir l’éditeur"
+    edit = "Modifier les niveaux dans SideMap Studio"
+    try_it = "Choisissez Starfall Protocol ou Neon Circuit dans Open project. Appuyez sur F5 pour jouer. Utilisez Maj+F5 pour choisir la case de départ, F6 pour recommencer, F7 pour mettre en pause et Échap pour revenir à l’éditeur."
+    saves = "Exportez un fichier .rune pour conserver vos modifications. Les tests préservent vos sauvegardes de campagne."
+}
+
 ModelStudio {
     badge = "Éditeur et animateur de modèles Pixel 3D"
     title = "Rune Model Studio : Éditeur et animateur Pixel 3D"

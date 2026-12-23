@@ -817,6 +817,9 @@ rules:
         color = {text}
         transition = transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease
 
+    .sidemap-card:
+        grid-column = 1 / -1
+
     .studio-feature-card:hover:
         transform = translateY(-2px)
         border-color = {brand}
@@ -943,6 +946,9 @@ rules:
 
     .secondary-cta:
         use = (button-secondary)
+
+    .showcase-intro .secondary-cta + .secondary-cta:
+        margin-inline-start = 0.75rem
 
     .secondary-cta:hover:
         background = #e7f2ec
@@ -2041,7 +2047,7 @@ rules:
     .compact-web-example .example-preview:
         height = 240px
 
-    .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="voice-modeler"], .content-area[data-route="voice-studio"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
+    .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="voice-modeler"], .content-area[data-route="voice-studio"], .content-area[data-route="sidemap-studio"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
         padding = 0.7rem 1rem 2rem
 
     .page.tool-workspace-page:
@@ -3272,7 +3278,7 @@ responsive:
             border-radius = 12px
             box-shadow = none
 
-        .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="voice-modeler"], .content-area[data-route="voice-studio"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
+        .content-area[data-route="studio"], .content-area[data-route="music"], .content-area[data-route="voice-modeler"], .content-area[data-route="voice-studio"], .content-area[data-route="sidemap-studio"], .content-area[data-route="model-studio"], .content-area[data-route="models"], .content-area[data-route="api-studio"], .content-area[data-route="api"]:
             padding = 0.6rem 0.5rem 1.5rem
 
         .tool-workspace-page .web-example:

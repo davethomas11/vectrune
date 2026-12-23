@@ -108,6 +108,7 @@ view:
                     "voice-studio"     -> VoiceModelerPage
                     "studio"          -> RuneStudioPage
                     "music"           -> RuneStudioPage
+                    "sidemap-studio"  -> SideMapStudioPage
                     "model-studio"    -> ModelStudioPage
                     "models"          -> ModelStudioPage
                     "api-studio"      -> ApiStudioPage

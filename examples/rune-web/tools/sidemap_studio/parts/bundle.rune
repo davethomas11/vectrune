@@ -5,3 +5,6 @@ func bundled_project():
 
 func game_profile():
     return {}
+
+func hosted_catalog():
+    return ""

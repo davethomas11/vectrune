@@ -22,9 +22,19 @@ pub(crate) const VECTORMETAL_RUNTIME: RuntimeBundle = RuntimeBundle::new(
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn publish_module(directory: &Path, url_prefix: &str, source: &str) -> Result<String> {
+    publish_resource(directory, url_prefix, "vectormetal", source)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn publish_resource(
+    directory: &Path,
+    url_prefix: &str,
+    kind: &str,
+    source: &str,
+) -> Result<String> {
     validate_url_prefix(url_prefix)?;
     let digest = format!("{:x}", Sha256::digest(source.as_bytes()));
-    let filename = format!("vectormetal.{digest}.js");
+    let filename = format!("{kind}.{digest}.js");
     write_asset(&directory.join(&filename), source.as_bytes())?;
     Ok(format!("{}/{filename}", url_prefix.trim_end_matches('/')))
 }

@@ -18,7 +18,9 @@ logic = atlas
 on_mount = init
 view:
     main on_windowblur="blurEditor":
-        header hidden="{testing}":
+        if loading:
+            p .notice role=status "{status}"
+        header hidden="{testing or loading}":
             span .brand "▦"
             h1 "SideMap Studio"
             button click="openPanel('Project')" "Open project"
@@ -36,13 +38,20 @@ view:
             p .notice "Click an empty cell to start there. Escape cancels."
         if play_error:
             p .notice "{play_error}"
-        if panel != "":
+        if panel != "" and !loading:
             section .drawer:
                 div .line:
                     h2 "{panel}"
                     div .spacer
                     button click="closePanel" "Close"
                 if panel == "Project":
+                    if hosted.length > 0:
+                        h2 "Website projects"
+                        for entry,i in hosted:
+                            button click="loadHosted(i)" "{entry.name}"
+                    else:
+                        if hosted_catalog() != "":
+                            button click="loadCatalog" "Retry website catalog"
                     p "Choose a .studio.json bundle containing the game’s asset libraries and levels."
                     if project.name:
                         button click="exportProject" "Export project"
@@ -70,7 +79,7 @@ view:
                             button .primary click="reshape(new_width,new_height,false)" "Resize"
                             button click="reshape(new_width,new_height,true)" "Clear layer"
                 span .sub "{status}"
-        if active:
+        if active and !loading:
             div #toolbar hidden="{testing}" .toolbar memo="{json.stringify([testing,project.name,project.levels.map(l => l.name),level_index,book.maps.map(m => m.id),layer,width,height,tool,can_undo,can_redo])}":
                 if project.name:
                     strong "{project.name}"
@@ -140,7 +149,7 @@ view:
                         button click="expandPreview" "{expanded ? 'Collapse' : 'Expand'}"
                         button click="resetView" "Reset"
                     canvas #preview memo="viewport" data-pixel3d-view=level data-pixel3d-orbit=orbit
-                    p "Drag to orbit. Scroll to zoom. Unresolved assets use markers."
+                    p "All layers shown. Drag to orbit. Scroll to zoom."
                     h2 "Selected tile"
                     if selected:
                         div .line:

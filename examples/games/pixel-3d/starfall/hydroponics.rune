@@ -161,55 +161,9 @@ action restore_station:
 action build_hydroponics:
     sector_id = "hydroponics"
     level_map = "hydroponics"
-    world = {
-        "width": 80,
-        "height": 21,
-        "depth": 26,
-        "seed": 704,
-        "biome": "meadow",
-        "materials": [
-            "sf/hull",
-            "sf/edge",
-            "sf/plasma",
-            "sf/reactor",
-            "sf/temple_stone",
-            "sf/temple_trim",
-            "sf/garden_moss",
-            "sf/garden_wall",
-            "sf/garden_glass"
-        ],
-        "cells": [],
-        "spawn": player
-    }
-    world = voxel_world(
-        world.width,
-        world.height,
-        world.depth,
-        world.materials,
-        {"seed": world.seed, "biome": world.biome, "spawn": world.spawn, "renderDistance": 128}
-    )
-    call deck 4, 18, 3, 7
-    call deck 21, 9, 5, 7
-    # Twelve empty tiles: double jump alone is insufficient; use the air dash.
-    call deck 42, 10, 5, 7
-    call deck 52, 5, 4, 7
-    call deck 57, 20, 3, 7
-    # A western maintenance shaft rewards exploration without bridging the breach.
-    call deck 10, 5, 7, 9
-    call deck 18, 5, 10, 9
-    call deck 10, 6, 13, 9
-    call deck 4, 4, 13, 9
-    # A canopy shelf above the repair route rewards a second look westward.
-    call deck 4, 3, 17, 9
-    # Four tiles above the repair pod: reaching this crypt requires the air jump.
-    # The east bulkhead funnels the return to the lower dash approach.
-    call deck 21, 4, 17, 9
-    # Enclose the portal bay, with a clear drop to the lower dash approach.
-    world = voxel_fill(world,[27,5,9],[1,4,17],8)
-    world = voxel_fill(world,[20,5,23],[8,4,1],9)
-    world = voxel_fill(world, [4,1,1], [73,1,17], 8)
-    world = voxel_fill(world, [3,5,1], [1,4,17], 8)
-    world = voxel_fill(world, [77,5,1], [1,4,17], 8)
+    local map_id = "sf_" + sector_id
+    local built = side_level(map_id, map_id + "_bg", {"seed": 704, "margin_z": 0})
+    world = built.world
     scenery = []
     scenery = entity_group(scenery)
     scenery.push({"x": 29, "y": 6.2, "z": 5, "model": "sf/dash_gap_right"})
@@ -290,11 +244,7 @@ action build_hydroponics:
         {"x": 58, "y": 7, "z": 3, "model": "sf/beacon", "active": false}
     ]
     beacons = entity_group(beacons)
-    enemies = entity_group()
-    call skimmer 17, 4, 1.2
-    call skimmer 46, 6, 1.5
-    call skimmer 55, 5, 1
-    call skimmer 11, 8, 1
+    call load_patrols built.entities
     boss = {"visible": false}
     boss_warning = {"visible": false}
     boss_phase = "dormant"
@@ -315,8 +265,7 @@ action build_hydroponics:
     seal_shell = {"visible": false}
     ship.visible = false
     ship_flames = []
-    player = {"x": 6, "y": 7, "z": 3, "angle": 0, "pitch": 0, "vz": 0}
-    checkpoint = {"x": 6, "z": 3}
+    call spawn_pilot built.spawn
 
 action skimmer(x, z, span):
     enemies.push(

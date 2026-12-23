@@ -24,44 +24,9 @@ action enter_upgrade_vault(kind):
     }
     sector_id = kind == "jets" ? "jet_vault" : "dash_vault"
     level_map = kind == "jets" ? "orbit" : "hydroponics"
-    world = {
-        "width": 56,
-        "height": 21,
-        "depth": 24,
-        "seed": 727,
-        "biome": "meadow",
-        "materials": [
-            "sf/hull",
-            "sf/edge",
-            "sf/plasma",
-            "sf/reactor",
-            "sf/temple_stone",
-            "sf/temple_trim",
-            "sf/garden_moss",
-            "sf/garden_wall",
-            "sf/garden_glass"
-        ],
-        "cells": [],
-        "spawn": player
-    }
-    world = voxel_world(
-        world.width,
-        world.height,
-        world.depth,
-        world.materials,
-        {"seed": world.seed, "biome": world.biome, "spawn": world.spawn, "renderDistance": 128}
-    )
-    for step in range(0,6):
-        x = 4+step*6
-        top = 13-step*2
-        call deck x, 6, top, kind == "jets" ? 2 : 7
-        world = voxel_fill(world,[x,5,top+7],[6,4,1],kind == "jets" ? 5 : 8)
-    call deck 40, 13, 3, kind == "jets" ? 2 : 7
-    world = voxel_fill(world,[34,5,10],[19,4,1],kind == "jets" ? 5 : 8)
-    world = voxel_fill(world,[4,1,1],[49,1,21],kind == "jets" ? 5 : 8)
-    world = voxel_fill(world,[53,5,1],[1,4,21],kind == "jets" ? 5 : 8)
-    # A real solid pedestal; its upper surface supports the pilot and upgrade.
-    world = voxel_fill(world,[44,5,3],[3,4,1],6)
+    local map_id = "sf_" + sector_id
+    local built = side_level(map_id, map_id + "_bg", {"seed": 727, "margin_z": 0})
+    world = built.world
     scenery = [
         {
             "x": 45.5,
@@ -115,13 +80,7 @@ action enter_upgrade_vault(kind):
         }
     ]
     portals = entity_group(portals)
-    enemies = entity_group()
-    if kind == "jets":
-        call drone 30.5, 6.8, 1.2
-    if kind == "dash":
-        call skimmer 30.5, 6.8, 1.2
-    enemies[0].hp = 2
-    enemies[0].cooldown = 110
+    call load_patrols built.entities
     beacons = []
     beacons = entity_group(beacons)
     boss = {"visible": false}
@@ -131,8 +90,7 @@ action enter_upgrade_vault(kind):
     ship.visible = false
     ship_flames = []
     seal_shell = {"visible": false}
-    player = {"x": 6, "y": 7, "z": 13, "angle": 0, "pitch": 0, "vz": 0}
-    checkpoint = {"x": 6, "z": 13}
+    call spawn_pilot built.spawn
     call finish_sector_change
     notice = kind == "jets" ? "PROPULSION CRYPT / Follow the passage to the jet pack pedestal." : "DASH CRYPT / Follow the passage to the air-dash pedestal."
     sound.play "sf_portal"

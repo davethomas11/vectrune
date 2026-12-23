@@ -102,7 +102,7 @@ def main():
         page.set_viewport_size({'width':390,'height':844})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         # Build against the real game files, then exercise the embedded and portable projects.
-        subprocess.run(['python3', STUDIO / 'build.py', STUDIO / 'projects/neon-circuit.json',
+        subprocess.run(['python3', STUDIO / 'build.py', STUDIO / 'projects/neon-circuit.rune',
                         '--output', folder], check=True)
         page.set_viewport_size({'width': 1440, 'height': 900})
         page.goto((Path(folder) / 'index.html').as_uri())

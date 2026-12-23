@@ -37,8 +37,23 @@ game with a Rune-Web shell uses the same Rune-Web bundle as a regular page.
 Guppie exports share their host, worker and audio, plus the selected alternate
 renderer engines; VectorMetal program modules share their engine with Rune-Web
 `@VectorMetal` exports. Deploy every generated asset referenced by the HTML.
-The compiled game configuration and actions remain in the game HTML. Running
+By default the game configuration and actions remain in the game HTML. Running
 a server or exporting a standalone HTML file uses the embedded runtime by default.
+
+For Pixel 3D, add `--game-bundles` to share the compiled scene and logic too.
+
+```sh
+vectrune examples/games/pixel-3d/neon_circuit/neon_circuit.rune -o html \
+  --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/ \
+  --game-bundles > _site/game.html
+```
+
+The compiler writes `pixel3d-assets.<hash>.js` for scene configuration, models,
+textures and maps, and `pixel3d-game.<hash>.js` for the bootstrap, actions,
+initial state and audio. Keep the generated script order. The standalone page
+starts normally. A playtest shell adds `data-session` to the script tagged
+`data-pixel3d-game` so it waits for the host to supply edits. Both pages load
+the same scripts. Use long-lived caching for hashed URLs and revalidate entry HTML.
 
 Pass `--preview-map previews.json` when exporting HTML to link selected
 `{preview ...}` references to prebuilt pages. The JSON object maps source file
@@ -691,13 +706,17 @@ Draw scenes from `@Logic` with `pixel3d.draw("main", scene)`, where `scene` may 
 
 [SideMap Studio](../../examples/rune-web/tools/sidemap_studio/README.md) pairs a Rune-Web editing grid with a Pixel 3D preview. Open a level containing `@SideMap` sections or supply a gridless header as a palette template. The editor reads asset types from the legend and accepts optional labels and colors in a `# Studio` comment. Export the active legend to reuse it across levels.
 
+The Pixel 3D preview combines the foreground and background at their authored depths. The layer selector changes which grid you edit. Layers share a floor and scale horizontally to the foreground width.
+
 Hold Space and drag in SideMap Studio to pan temporarily. The grid translates a memoized group of nearby tiles during the gesture and refreshes the Pixel 3D scene on release.
 
-The editor’s project builder packages a manifest, Rune asset libraries and level files into a standalone HTML build and a portable `.studio.json` snapshot. The Neon Circuit example resolves each layer’s legend against game palettes, textures and models. The editor converts texture rows into colored strips for `pixel3d.draw`. This conversion lives in the tool. See the [example manifest](../../examples/rune-web/tools/sidemap_studio/projects/neon-circuit.json).
+The editor’s project builder reads a Rune document with an `@SideMapProject` section. Set `root` relative to the manifest and list game sources and level patterns in `files.assets` and `files.levels`. Use `@Playtest` for the engine, entry file and launch action. The builder packages the manifest, Rune asset libraries and level files into a standalone HTML build and a portable `.studio.json` snapshot. The Neon Circuit example resolves each layer’s legend against game palettes, textures and models. The editor converts texture rows into colored strips for `pixel3d.draw`. This conversion lives in the tool. See the [example manifest](../../examples/rune-web/tools/sidemap_studio/projects/neon-circuit.rune).
+
+The [Starfall Protocol manifest](../../examples/rune-web/tools/sidemap_studio/projects/starfall.rune) maps each level filename stem to a named room through the `stages` field in `@Playtest`. For example, `03_foundry` passes `["foundry"]` to the game’s `play_sector` action. The game supplies the equipment for that room and builds both terrain layers using `side_level`. Scripted portal and boss locations stay in game logic. Select **Open project → Starfall Protocol** to try all seven rooms.
 
 ### Run a game in an isolated frame
 
-Use `pixel3d.session(frame_id, request, callback)` to run a precompiled game in a browser. Package the game HTML with the Pixel 3D runtime's `bootSession` entry point in place of `boot`. Embed the UTF-8 HTML as base64 in a non-executable script element with type `application/x-pixel3d` and a unique resource ID. The [SideMap Studio builder](../../examples/rune-web/tools/sidemap_studio/build.py) does this once at build time.
+Use `pixel3d.session(frame_id, request, callback)` to run a precompiled game in a browser. Package the game HTML with the Pixel 3D runtime's `bootSession` entry point in place of `boot`. Embed the UTF-8 HTML as base64 in a non-executable script element with type `application/x-pixel3d` and a unique resource ID. For a hosted session, use a same-origin HTTP(S) `data-src` on that script element pointing to the playtest shell instead of embedding base64. The frame still runs with an opaque origin. The [SideMap Studio builder](../../examples/rune-web/tools/sidemap_studio/build.py) does this once at build time.
 
 ```rune
 iframe #player memo="session" sandbox="allow-scripts" title="Playtest"

@@ -108,7 +108,8 @@ impl JsCodegen {
     }
 
     pub(crate) fn generate_with_runtime(&self, runtime: &str) -> String {
-        let mut normalized_derived = HashMap::new();
+        // Canonical key order keeps shared game resources stable across builds.
+        let mut normalized_derived = std::collections::BTreeMap::new();
         for (name, def) in &self.logic.derived {
             let mut normalized_cases = Vec::new();
             for case in &def.cases {
@@ -132,10 +133,8 @@ impl JsCodegen {
         let watchers_json =
             serde_json::to_string(&self.logic.watchers).unwrap_or_else(|_| "[]".to_string());
 
-        let helper_json =
-            serde_json::to_string(&self.logic.helpers).unwrap_or_else(|_| "{}".to_string());
-        let actions_json =
-            serde_json::to_string(&self.logic.actions).unwrap_or_else(|_| "{}".to_string());
+        let helper_json = serde_json::json!(&self.logic.helpers).to_string();
+        let actions_json = serde_json::json!(&self.logic.actions).to_string();
         let compiled_actions =
             super::aot::compile_actions_js(&self.logic).replace("</script", "<\\/script");
         let page_json = serde_json::to_string(&self.page)
@@ -159,16 +158,15 @@ impl JsCodegen {
             Some(t) => format!("'{}'", t),
             None => "null".to_string(),
         };
-        let keys_json =
-            serde_json::to_string(&self.logic.keys).unwrap_or_else(|_| "{}".to_string());
+        let keys_json = serde_json::json!(&self.logic.keys).to_string();
         let navigator_json =
             serde_json::to_string(&self.navigator).unwrap_or_else(|_| "null".to_string());
         let emitters_json = self.generate_emitters_json();
         let seo_json = serde_json::to_string(&self.seo).unwrap_or_else(|_| "null".to_string());
         let optimizer_json =
             serde_json::to_string(&self.optimizer).unwrap_or_else(|_| "null".to_string());
-        let sounds_json = serde_json::to_string(&self.sounds).unwrap_or_else(|_| "{}".to_string());
-        let music_json = serde_json::to_string(&self.music).unwrap_or_else(|_| "{}".to_string());
+        let sounds_json = serde_json::json!(&self.sounds).to_string();
+        let music_json = serde_json::json!(&self.music).to_string();
         let partitions_json = self.partitions.to_string().replace('<', "\\u003c");
         let (mesh_bundle, mesh_boot_argument) = match &self.static_mesh {
             Some(mesh) => {

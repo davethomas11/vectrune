@@ -1156,6 +1156,10 @@ pub fn compile(doc: &RuneDocument) -> Result<Game3D> {
 }
 
 pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game3D> {
+    compile_game(doc, runtime_source, false)
+}
+
+fn compile_game(doc: &RuneDocument, runtime_source: &str, separate_assets: bool) -> Result<Game3D> {
     use crate::apps::rune_web::{jscodegen::JsCodegen, parser::parse_rune_web_frontend};
 
     let app = doc.get_section("App").context("Pixel-3D game needs @App")?;
@@ -1406,11 +1410,14 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         );
     }
 
-    let runtime = format!(
-        "{}\n__RunePixel3DRuntime.configure({});",
-        runtime_source,
-        config.to_string().replace('<', "\\u003c")
-    );
+    let (runtime, boot) = if separate_assets {
+        (String::new(), "__RunePixel3DRuntime[document.currentScript.hasAttribute('data-session') ? 'bootSession' : 'boot']({")
+    } else {
+        (
+            format!("{runtime_source}\n{}", configure_script(&config)),
+            "__RunePixel3DRuntime.boot({",
+        )
+    };
 
     let script = JsCodegen::new(
         crate::apps::rune_web::ast::ViewNode::Comment("pixel-3d".into()),
@@ -1425,7 +1432,7 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         frontend.music,
     )
     .generate_with_runtime(&runtime)
-    .replacen("__RuneWeb.boot({", "__RunePixel3DRuntime.boot({", 1);
+    .replacen("__RuneWeb.boot({", boot, 1);
 
     Ok(Game3D {
         title: text(app, "name").unwrap_or("Rune Pixel 3D").into(),
@@ -1434,6 +1441,44 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         script,
         config,
     })
+}
+
+fn configure_script(config: &Json) -> String {
+    format!(
+        "__RunePixel3DRuntime.configure({});",
+        config.to_string().replace('<', "\\u003c")
+    )
+}
+
+/// Publish the immutable scene data and the executable game separately so
+/// standalone pages and sandboxed sessions can share the exact same files.
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn export_bundled_html(
+    doc: &RuneDocument,
+    directory: &std::path::Path,
+    prefix: &str,
+) -> Result<String> {
+    use crate::apps::rune_web::{html_escape, shared_runtime::publish_resource};
+    let game = compile_game(doc, "", true)?;
+    let engine = html_escape(&BROWSER_RUNTIME.publish(directory, prefix)?);
+    let assets = html_escape(&publish_resource(
+        directory,
+        prefix,
+        "pixel3d-assets",
+        &configure_script(&game.config),
+    )?);
+    let logic = html_escape(&publish_resource(
+        directory,
+        prefix,
+        "pixel3d-game",
+        &game.script,
+    )?);
+    let script = format!(
+        r#"<script src="{engine}"></script>
+<script src="{assets}"></script>
+<script data-pixel3d-game src="{logic}"></script>"#
+    );
+    render_game_html(doc, Some((directory, prefix)), game, script).await
 }
 
 pub async fn html(doc: &RuneDocument) -> Result<String> {
@@ -1450,6 +1495,15 @@ pub async fn export_html(
         compile(doc)?
     };
     let script = BROWSER_RUNTIME.game_script_tag(runtime, &game.script)?;
+    render_game_html(doc, runtime, game, script).await
+}
+
+async fn render_game_html(
+    doc: &RuneDocument,
+    runtime: Option<(&std::path::Path, &str)>,
+    game: Game3D,
+    script: String,
+) -> Result<String> {
     if let Some(shell) = doc.get_section("App").and_then(|s| text(s, "shell")) {
         let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(doc, shell)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;

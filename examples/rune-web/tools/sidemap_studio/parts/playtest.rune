@@ -32,7 +32,7 @@ func session_maps(maps, stage, point):
     return {"maps":out}
 
 action play(here):
-    if testing or drag or panel != "" or expanded:
+    if loading or testing or drag or panel != "" or expanded:
         stop
     local stage = stage_for(profile,project.name,book.maps)
     if !stage:
@@ -60,7 +60,7 @@ action startTest:
     testing = true
     test_state = "Loading"
     play_error = ""
-    local launch = {"command":"start","resource":"engine-data","action":profile.action,"args":stage.args,"sideMaps":snapshot.maps,"keys":["F5","F6","F7","Escape"]}
+    local launch = {"command":"start","resource":profile.resource ?? "engine-data","action":profile.action,"args":stage.args,"sideMaps":snapshot.maps,"keys":["F5","F6","F7","Escape"]}
     pixel3d.session("game-frame",launch,"sessionEvent")
 
 action restartTest:

@@ -3,6 +3,11 @@ state:
     project = {"name":"","levels":[],"assets":""}
     catalog = {"models":{},"textures":{}}
     profile = {}
+    hosted = []
+    loading = false
+    pending_library = null
+    pending_level = -1
+    pending_operation = ""
     testing = false
     choosing = false
     test_state = ""
@@ -85,6 +90,9 @@ func visible_tiles(m, x0, start, w, h):
     return out
 
 action init:
+    if hosted_catalog() != "":
+        call loadCatalog
+        stop
     profile = game_profile()
     local bundled = bundled_project()
     if bundled != "":
@@ -112,16 +120,17 @@ action loadText(raw):
     status = "Loaded " + book.maps.length + (book.maps.length == 1 ? " layer." : " layers.") + " Drag to paint."
 
 action selectLayer(index):
-    call switchLayer index
+    local ratio = book.maps[to_number(index)].rows[0].length / book.maps[layer].rows[0].length
+    call switchLayer index, round(left*ratio), bottom
     focus("board")
 
-action switchLayer(index):
+action switchLayer(index, offset_x, offset_z):
     choosing = false
     play_error = ""
     layer = to_number(index)
     local m = book.maps[layer]
-    left = 0
-    bottom = 0
+    left = offset_x ?? 0
+    bottom = offset_z ?? 0
     drag = null
     previous_tool = ""
     tool = "Paint"
@@ -140,12 +149,13 @@ action refresh:
     call preview
 
 action undo:
-    if testing:
+    if testing or loading:
         stop
     if history.can_undo:
         drag = null
         local old = project.assets
         history.undo()
+        call syncProfile
         if old != project.assets:
             palette_signature = ""
             catalog = library(project.assets)
@@ -154,12 +164,13 @@ action undo:
         status = "Undid the last edit."
 
 action redo:
-    if testing:
+    if testing or loading:
         stop
     if history.can_redo:
         drag = null
         local old = project.assets
         history.redo()
+        call syncProfile
         if old != project.assets:
             palette_signature = ""
             catalog = library(project.assets)
@@ -176,7 +187,7 @@ action selectTile(symbol):
         tool = "Paint"
 
 action chooseTool(value):
-    if testing:
+    if testing or loading:
         stop
     choosing = false
     play_error = ""
@@ -186,7 +197,7 @@ action chooseTool(value):
     tool = value
 
 action holdPan:
-    if testing:
+    if testing or loading:
         stop
     if !drag and tool != "Pan" and !expanded:
         previous_tool = tool
@@ -361,6 +372,12 @@ action exportLevel:
     status = "Exported all maps with their legends."
 
 action save:
+    if level_index >= 0:
+        call completeSnapshot "save"
+    else:
+        call saveSnapshot
+
+action saveSnapshot:
     if level_index >= 0:
         project.levels[level_index].source = encode(book)
         project.active = level_index

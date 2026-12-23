@@ -8,6 +8,7 @@ view:
                 p .lead "%i18n.Starfall.description%"
             p .showcase-try "%i18n.Starfall.try_it%"
             a .secondary-cta href="/assets/games/starfall/index.html" target=_blank rel=noopener "%i18n.Starfall.standalone%"
+            a .secondary-cta href="{i18n.Common.base_path}sidemap-studio" data-route-link=true click="navigate('sidemap-studio')" "%i18n.SideMapStudio.edit%"
 
         WebExample game=true title="{i18n.Starfall.title}" preview="/assets/games/starfall/index.html" files="{sources ../../../examples/games/pixel-3d/starfall/starfall.rune}" show_heading=false
 

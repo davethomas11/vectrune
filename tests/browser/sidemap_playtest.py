@@ -8,7 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 STUDIO = ROOT / 'examples/rune-web/tools/sidemap_studio'
-MANIFEST = STUDIO / 'projects/neon-circuit.json'
+MANIFEST = STUDIO / 'projects/neon-circuit.rune'
 
 
 def build(manifest, folder):
@@ -104,12 +104,26 @@ def main():
         assert page.locator('#layer').input_value() == '1'
 
         # A reordered single-stage package must use manifest arguments, not its list index.
-        spec = json.loads(MANIFEST.read_text())
-        spec.update(name='Stage subset', root=str((MANIFEST.parent/spec['root']).resolve()),
-                    levels=['levels/02_cryo.rune'])
-        spec['playtest']['stages'] = {'02_cryo': {'args': [1]}}
-        manifest = folder / 'subset.json'
-        manifest.write_text(json.dumps(spec))
+        manifest = folder / 'subset.rune'
+        game = ROOT / 'examples/games/pixel-3d/neon_circuit'
+        manifest.write_text(f'''#!RUNE
+@SideMapProject
+name = "Stage subset"
+root = {json.dumps(str(game))}
+spawn = "nc/hero_idle"
+files = {{
+    "assets": ["assets.rune", "return_challenge_models.rune"],
+    "levels": ["levels/02_cryo.rune"]
+}}
+
+@Playtest
+engine = "pixel-3d"
+entry = "neon_circuit.rune"
+action = "load_stage"
+stages = {{
+    "02_cryo": {{"args": [1]}}
+}}
+''')
         page.goto(build(manifest, folder / 'subset'))
         page.get_by_text('▶ Play · F5').click()
         playing(1)

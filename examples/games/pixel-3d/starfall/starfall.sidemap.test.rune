@@ -1,0 +1,29 @@
+#!RUNE
+import "starfall.rune"
+
+@Test/Starfall/EditorStartsWithRoomEquipment
+type = logic
+page = starfall
+run:
+    invoke initialize
+    invoke play_sector ["foundry"]
+    assert state.status == "playing"
+    assert state.sector_id == "foundry"
+    assert state.jets
+    assert state.dash_unlocked
+    assert state.plasma
+    assert state.glove_unlocked == false
+    assert state.world.width == 96
+    assert state.enemies.length == 3
+    invoke play_sector ["dash_vault"]
+    assert state.jets
+    assert state.dash_unlocked == false
+    assert state.player.z == 13
+    assert state.enemies[0].hp == 2
+    assert state.enemies[0].z == 6.8
+    invoke leave_upgrade_vault
+    assert state.sector_id == "hydroponics"
+    invoke play_sector ["station"]
+    assert state.sector_id == "station"
+    assert state.player.x == 9
+    assert state.jets == false

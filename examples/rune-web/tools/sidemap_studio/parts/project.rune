@@ -67,7 +67,7 @@ action openProject(raw):
         status = "Choose a bundled .studio.json project."
         stop
     local current = data.active ?? 0
-    if !data.levels[current]:
+    if !data.levels[current] or !data.levels[current].source:
         status = "Invalid project level."
         stop
     local parsed = decode(data.levels[current].source)
@@ -81,6 +81,7 @@ action openProject(raw):
     if book.maps.length > 0:
         call checkpoint
     project = data
+    call syncProfile
     catalog = assets
     palette_signature = ""
     level_index = current
@@ -93,6 +94,9 @@ action openProject(raw):
 action chooseLevel(index):
     local next = to_number(index)
     if next >= 0:
+        if !project.levels[next].source:
+            call fetchLevel profile,next,"switch"
+            stop
         local parsed = decode(project.levels[next].source)
         if parsed.error:
             status = parsed.error
@@ -116,8 +120,97 @@ action projectLoaded(raw, token):
         call openProject raw
 
 action exportProject:
+    call completeSnapshot "export"
+
+action downloadSnapshot:
     if level_index >= 0:
         project.levels[level_index].source = encode(book)
         project.active = level_index
     download(project.name + ".studio.json",json.stringify(project))
     status = "Exported project levels and assets. Separate custom maps use Export .rune."
+
+# The website provides trusted launch profiles. Local snapshots contain only data.
+action loadCatalog:
+    local url = hosted_catalog()
+    loading = true
+    status = "Loading the project catalog…"
+    fetch-json url then catalogReady catch hostedError
+
+action catalogReady(items):
+    hosted = items
+    if items.length > 0:
+        call loadHosted 0
+    else:
+        loading = false
+        call loadText starter()
+
+action loadHosted(index):
+    local entry = hosted[index]
+    local url = entry.source
+    local limits = {"max_body_bytes":8388608}
+    loading = true
+    status = "Loading " + entry.name + "…"
+    fetch-json url options limits then hostedReady catch hostedError
+
+action hostedReady(data):
+    pending_library = data
+    local entry = hosted.find(item => item.name == data.name)
+    call fetchLevel entry,0,"open"
+
+# Read URLs only from the site catalog. Local project files never supply URLs.
+action fetchLevel(entry,index,operation):
+    if !entry or !entry.stages[index] or !entry.stages[index].source:
+        call hostedError {}
+        stop
+    pending_level = index
+    pending_operation = operation
+    loading = true
+    local url = entry.stages[index].source
+    status = "Loading " + entry.name + " · " + entry.stages[index].fg
+    fetch-json url then levelReady catch hostedError
+
+action levelReady(level):
+    local index = pending_level
+    local target = pending_operation == "open" ? pending_library : project
+    if !level.source or target.levels[index].name != level.name:
+        call hostedError {}
+        stop
+    loading = false
+    if pending_operation == "open":
+        pending_library.levels[index] = level
+        call openProject json.stringify(pending_library)
+        pending_library = null
+    else:
+        project.levels[index] = level
+        if pending_operation == "switch":
+            call chooseLevel index
+        else:
+            call completeSnapshot pending_operation
+
+# Portable snapshots include every level, even ones the user has not opened.
+func missing_level(levels):
+    for item,i in levels:
+        if !item.source:
+            return i
+    return -1
+
+action completeSnapshot(operation):
+    local missing = missing_level(project.levels)
+    if missing >= 0:
+        call fetchLevel profile,missing,operation
+    else:
+        if operation == "save":
+            call saveSnapshot
+        else:
+            call downloadSnapshot
+
+action hostedError(error):
+    pending_library = null
+    loading = false
+    if book.maps.length == 0:
+        call loadText starter()
+    status = "Could not load the website project. Retry in Open project or choose a local file."
+
+action syncProfile:
+    if hosted.length > 0:
+        profile = hosted.find(entry => entry.name == project.name) ?? {}

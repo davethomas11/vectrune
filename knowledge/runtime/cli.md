@@ -54,6 +54,8 @@ Sprite2D, Pixel, Pixel 3D, ASCII Animator, and Guppie exports use the same flags
 writes Evergreen's HTML and the shared Sprite2D and Rune-Web bundles. Create
 `_site` before redirecting the HTML into it.
 
+For a Pixel 3D HTML export, add `--game-bundles` to the shared runtime options to publish separate content-hashed scene and game logic scripts. Standalone games and embedded sessions can share these files. Both runtime options are required.
+
 For Guppie Pong, include the fallback and alternate renderer switches:
 
 ```sh
