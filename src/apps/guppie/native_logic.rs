@@ -18,6 +18,7 @@ use crate::apps::rune_web::{
 use crate::rune_ast::RuneDocument;
 
 mod actions;
+pub(crate) mod dynamic;
 mod analysis;
 mod engine_3d_specifics;
 mod expression;
@@ -1742,6 +1743,7 @@ pub fn compile(doc: &RuneDocument, name: &str) -> Result<String> {
     Ok(compile_metadata(doc, name)?.source)
 }
 
+#[derive(Default)]
 pub struct CompiledLogic {
     pub source: String,
     pub checked: bool,
@@ -2095,17 +2097,8 @@ pub fn compile_metadata_only(doc: &RuneDocument, name: &str) -> Result<CompiledL
     compile_metadata_with_source(doc, name, false)
 }
 
-fn compile_metadata_with_source(
-    doc: &RuneDocument,
-    name: &str,
-    emit_source: bool,
-) -> Result<CompiledLogic> {
+pub(super) fn parse_game_logic(doc: &RuneDocument, name: &str) -> Result<LogicDefinition> {
     ensure!(identifier(name), "invalid logic name");
-    let (sound_definitions, music_definitions) =
-        crate::apps::rune_web::parser::parse_audio_definitions(doc)
-            .map_err(|error| anyhow::anyhow!("{error}"))?;
-    let sounds = sound_definitions.keys().cloned().collect::<BTreeSet<_>>();
-    let music = music_definitions.keys().cloned().collect::<BTreeSet<_>>();
     let mut logics: HashMap<String, LogicDefinition> = HashMap::new();
     for section in doc
         .sections
@@ -2198,6 +2191,21 @@ fn compile_metadata_with_source(
             && logic.timer.is_none(),
         "native Guppie logic only supports state and actions"
     );
+    Ok(logic)
+}
+
+fn compile_metadata_with_source(
+    doc: &RuneDocument,
+    name: &str,
+    emit_source: bool,
+) -> Result<CompiledLogic> {
+    ensure!(identifier(name), "invalid logic name");
+    let (sound_definitions, music_definitions) =
+        crate::apps::rune_web::parser::parse_audio_definitions(doc)
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+    let sounds = sound_definitions.keys().cloned().collect::<BTreeSet<_>>();
+    let music = music_definitions.keys().cloned().collect::<BTreeSet<_>>();
+    let logic = parse_game_logic(doc, name)?;
     let mut side_level_locals = BTreeMap::new();
     for (action_name, action) in &logic.actions {
         let mut locals = BTreeSet::new();

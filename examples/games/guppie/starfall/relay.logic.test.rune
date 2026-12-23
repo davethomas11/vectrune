@@ -1,3 +1,4 @@
+import "rush.rune"
 import "relay.rune"
 import "../../pixel-3d/starfall/levels"
 import "../../pixel-3d/starfall/sound.rune"
@@ -75,3 +76,30 @@ action fall:
     player.x = 2
     player.z = 1.25
     call tick {}
+
+@Test/Relay/ClockAndSessionBest
+type = logic
+page = relay_test
+run:
+    invoke initialize
+    invoke advance
+    assert mock.audio contains {"operation":"music.play","args":["ion_rush"]}
+    invoke tick {"fire":true}
+    assert state.clock == "00.03"
+    invoke pause
+    invoke tick {}
+    assert state.ticks == 1
+    invoke pause
+    invoke arrive
+    assert state.best[0] == 2
+    assert state.ribbon == "NEW PERSONAL BEST"
+    invoke retry
+    assert state.clock == "00.00"
+    invoke tick {}
+    invoke tick {}
+    invoke arrive
+    assert state.best[0] == 2
+    invoke menu
+    assert state.record == "PERSONAL BEST    00.06"
+    invoke next
+    assert state.record == "PERSONAL BEST    --.--"

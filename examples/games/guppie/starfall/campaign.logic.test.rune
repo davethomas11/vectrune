@@ -1,0 +1,111 @@
+import "campaign-logic.rune"
+
+@Page/expedition
+logic = starfall
+view:
+    p "Starfall Protocol"
+
+@Test/Expedition/BriefingAndLanding
+type = logic
+page = expedition
+run:
+    invoke initialize
+    invoke flight_tick {}
+    assert state.logo == "STARFALL"
+    assert state.launch_text == "Begin expedition"
+    assert state.ship.visible == true
+    assert state.banner == ""
+    invoke board
+    invoke transition
+    assert state.status == "intro"
+    assert state.logo == ""
+    assert state.launch_key == ""
+    assert state.blackout == 1
+    assert state.caption == ""
+    assert state.crawl_text contains "THE HELIOS ARK"
+    invoke transition
+    assert state.blackout == 0
+    assert state.crawl_distance > 0
+    invoke board
+    invoke transition
+    assert state.status == "landing"
+    assert state.crawl_text == ""
+    invoke land
+    assert state.status == "playing"
+    invoke toggle_map
+    assert state.hold == true
+    assert state.banner == "STATION MAP"
+    invoke flight_tick {"right":true}
+    assert state.player.x == 9
+    invoke board
+    assert state.hold == false
+    invoke flight_tick {"right":true}
+    assert state.player.x > 9
+    assert state.banner == ""
+
+@Logic/starfall
+action transition:
+    for frame in range(0,12):
+        call flight_tick {}
+
+action land:
+    for frame in range(0,120):
+        call flight_tick {}
+
+@Test/Expedition/ReturningPilot
+type = logic
+page = expedition
+run:
+    invoke initialize
+    invoke saved_expedition
+    invoke flight_tick {}
+    assert state.launch_text == "Continue expedition"
+    assert state.relay_log == "STATION RELAYS   1 / 2"
+    assert state.orbit_ticks == 1
+    invoke flight_tick {}
+    assert state.orbit_ticks == 2
+    assert state.scenery.length == 102
+    invoke board
+    invoke transition
+    assert state.status == "intro"
+    assert state.campaign.hydroponics == true
+    assert state.relay_log == ""
+    assert state.orbit_ticks == 0
+
+@Logic/starfall
+action saved_expedition:
+    campaign.hydroponics = true
+
+@Test/Expedition/FullFlight
+type = logic
+page = expedition
+run:
+    invoke initialize
+    invoke flight_tick {}
+    invoke board
+    invoke half_fade
+    assert state.status == "title"
+    assert state.blackout == 0.5
+    invoke board
+    invoke half_fade
+    assert state.status == "intro"
+    invoke half_flight
+    assert state.crawl_distance > 0.5
+    assert state.crawl_distance < 0.6
+    assert state.blackout == 0
+    invoke half_flight
+    assert state.status == "landing"
+    assert state.blackout == 1
+    assert state.skip_hint == ""
+    invoke land
+    assert state.status == "playing"
+    assert state.blackout == 0
+
+@Logic/starfall
+action half_fade:
+    for frame in range(6):
+        call flight_tick {}
+
+action half_flight:
+    for frame in range(300):
+        call flight_tick {}

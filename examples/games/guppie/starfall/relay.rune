@@ -1,7 +1,7 @@
 @Logic/relay
 state:
     status = "title"
-    brand = "STARFALL   /   RELAY RUN"
+    brand = "RELAY RUN"
     zone = ""
     meter = ""
     heading = ""
@@ -14,13 +14,21 @@ state:
     world = null
     camera = {"x":13,"y":19,"z":6,"angle":270,"pitch":0}
     player = {"x":9,"y":7,"z":3,"angle":0,"pitch":0,"vz":0}
-    avatar = {"x":9,"y":7,"z":3,"angle":0,"model":"sf/pilot_idle"}
+    avatar = {"x":9,"y":7,"z":3,"angle":0,"model":"sf/pilot_idle","visible":true}
     gate = {"x":122,"y":7,"z":3,"angle":0,"model":"sf/rift_gate0"}
     signal = {"x":122,"y":7.8,"z":7,"model":"relay/signal"}
     jet = {"x":9,"y":7,"z":3,"model":"relay/thrust","visible":false,"scale":1}
     bolt = {"x":9,"y":7,"z":4,"angle":0,"model":"relay/pulse","visible":false}
+    flagship = {"x":17.1,"y":7,"z":5.5,"model":"sf/ship_flight_lit","angle":0,"scale":0.92,"visible":false}
+    stars = []
     enemies = []
     lights = []
+    clock = "00.00"
+    kills = 0
+    targets = [18,11,14,10,14,7,7]
+    best = [0,0,0,0,0,0,0]
+    record = ""
+    ribbon = ""
     ticks = 0
     facing = 1
     grounded = true
@@ -36,10 +44,19 @@ action initialize:
     call menu
 
 action menu:
+    music.stop
     call load_sector
     status = "title"
-    heading = "STARFALL PROTOCOL"
-    details = "UP / DOWN   Select sector\n\nReach the relay on the right."
+    avatar.visible = false
+    flagship.visible = true
+    camera.x = 12
+    camera.z = 6
+    stars = []
+    for i in range(0,42):
+        stars.push({"x":i*17%29,"y":2,"z":4+i*7%11,"model":"sf/star","scale":i%3 == 0 ? 0.85 : 0.42})
+    heading = "RELAY RUN"
+    ribbon = "S T A R F A L L    ::    TIME TRIAL"
+    details = "UP / DOWN    "+zone+"\n"+record+"\nRace right to the gold gate."
     hint = "ENTER Launch   SPACE Jets   J Fire   K Dash"
 
 action previous:
@@ -62,6 +79,11 @@ action advance:
     call retry
 
 action retry:
+    music.play "ion_rush"
+    ribbon = ""
+    avatar.visible = true
+    flagship.visible = false
+    stars = []
     call load_sector
     status = "playing"
     heading = ""
@@ -70,12 +92,16 @@ action retry:
 
 action pause:
     if status == "playing":
+        music.pause
+        ribbon = zone
         status = "paused"
         heading = "SIGNAL ON HOLD"
         details = "A D  Move    SPACE  Hold for jets\nJ  Fire     K  Dash     R  Restart"
         hint = "P  Resume           ESC  Sector select"
         stop when true
     if status == "paused":
+        music.resume
+        ribbon = ""
         status = "playing"
         heading = ""
         details = ""
@@ -97,7 +123,10 @@ action load_sector:
     gate.z = sector == 0 ? 4 : 3
     health = 5
     invulnerable = 0
+    kills = 0
     ticks = 0
+    call format_time best[sector]
+    record = best[sector] == 0 ? "PERSONAL BEST    --.--" : "PERSONAL BEST    "+clock
     energy = 80
     grounded = true
     facing = 1
@@ -109,7 +138,13 @@ action load_sector:
     dash_held = false
     call render_view
 
+action format_time(frames):
+    local seconds = floor(frames/30)
+    local fraction = floor(frames%30*100/30)
+    clock = (seconds < 10 ? "0" : "")+seconds+"."+(fraction < 10 ? "0" : "")+fraction
+
 action render_view:
+    call format_time ticks
     avatar.x = player.x
     avatar.z = player.z
     avatar.angle = facing == 1 ? 0 : 180
@@ -121,7 +156,7 @@ action render_view:
     signal.z = gate.z+3.65+pulse*0.38
     camera.x = clamp(player.x+2*facing,12,level_width-12)
     camera.z = clamp(player.z+1.8,5,level_height-4)
-    meter = "HULL "+health+" / 5    JET "+floor(energy*1.25)
+    meter = "HP "+health+"   JET "+floor(energy*1.25)+"%   KO "+kills
     lights = [
         {"x":player.x,"y":8,"z":player.z+1,"radius":5,"intensity":jet.visible ? 0.95 : 0.48,"color":"#36dfff"},
         {"x":gate.x,"y":8,"z":gate.z+1,"radius":7,"intensity":0.55+0.35*pulse,"color":"#ffab36"},
@@ -160,7 +195,7 @@ action tick(input):
         shot_dir = facing
         bolt.x = player.x
         bolt.z = player.z+0.95
-        sound.play "sf_fire"
+        sound.play "relay_laser"
     if bolt.visible:
         bolt.x += shot_dir*0.82
         if abs(bolt.x-player.x) > 17 || voxel_get(world,floor(bolt.x),7,floor(bolt.z)) != 0:
@@ -173,8 +208,11 @@ action tick(input):
             if bolt.visible && abs(enemy.x-bolt.x) < 0.85 && abs(enemy.z-bolt.z) < 1.1:
                 bolt.visible = false
                 enemy.hp -= 2
-                sound.play "sf_hit"
+                if enemy.hp > 0:
+                    sound.play "sf_hit"
                 if enemy.hp <= 0:
+                    sound.play "relay_burst"
+                    kills += 1
                     enemy.alive = false
                     enemy.visible = false
             if enemy.alive && invulnerable == 0 && dash_ticks == 0 && abs(enemy.x-player.x) < 0.95 && abs(enemy.z-player.z-0.8) < 1.2:
@@ -185,14 +223,23 @@ action tick(input):
     gate.model = ticks%20 < 10 ? "sf/rift_gate0" : "sf/rift_gate1"
     call render_view
     if player.z < 1.3 || health <= 0:
+        music.stop
+        ribbon = zone
         status = "lost"
         heading = "SIGNAL LOST"
         details = "Land to recharge your jets."
         hint = "ENTER  Retry          ESC  Sector select"
         sound.play "sf_signal_lost"
     if abs(player.x-gate.x) < 1.2 && abs(player.z-gate.z) < 1.6 && status == "playing":
+        music.stop
+        ribbon = zone
+        if best[sector] == 0 || ticks < best[sector]:
+            best[sector] = ticks
+            ribbon = "NEW PERSONAL BEST"
         status = "clear"
         heading = "RELAY ONLINE"
-        details = zone
+
+        local medal = ticks <= targets[sector]*30 ? "GOLD" : (ticks <= targets[sector]*36 ? "SILVER" : "BRONZE")
+        details = medal+"   "+clock+" s     KO "+kills+"\nGold target   "+targets[sector]+".00 s\nR  Race again"
         hint = "ENTER  Next sector          ESC  Sector select"
         sound.play "sf_win"

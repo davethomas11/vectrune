@@ -166,15 +166,42 @@ fn optional_binding(expression: &str, logic: &CompiledLogic) -> Result<Option<St
     Ok(Some(value))
 }
 
+pub fn effects(section: &Section, names: &BTreeSet<String>) -> Result<[String; 3]> {
+    let mut result = Default::default();
+    let [story, progress, fade]: &mut [String; 3] = &mut result;
+    let mut used = BTreeSet::new();
+    for (key, slot) in [
+        ("crawl", story),
+        ("crawl_progress", progress),
+        ("fade", fade),
+    ] {
+        if let Some(value) = section.kv.get(key) {
+            let label = value
+                .as_str()
+                .context("UI effect requires a binding name")?;
+            ensure!(
+                names.contains(label) && used.insert(label),
+                "UI {key} requires a distinct existing binding"
+            );
+            *slot = label.to_owned();
+        }
+    }
+    ensure!(
+        result[0].is_empty() == result[1].is_empty(),
+        "UI crawl and crawl_progress must be set together"
+    );
+    Ok(result)
+}
+
 pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
     ensure!(
-        section.kv.keys().all(|key| key == "layout")
+        section.kv.keys().all(|key| matches!(key.as_str(), "layout" | "crawl" | "crawl_progress" | "fade"))
             && section.series.keys().all(|key| key == "bindings"
                 || key == "styles"
                 || key == "panels"
                 || key == "cards")
             && section.records.is_empty(),
-        "native UI supports only layout, bindings, styles, panels and cards"
+        "native UI supports only layout, crawl, crawl_progress, fade, bindings, styles, panels and cards"
     );
     ensure!(
         section.kv.get("layout").and_then(|value| value.as_str()) == Some("top"),
@@ -325,6 +352,7 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
                 values[0], values[1], values[2], values[3], values[4], values[5], values[6]));
     }
     ensure!(styled == names, "every UI binding requires a style");
+    let effects = effects(section, &names)?;
     let panels = parse_panels(section, &names)?;
     let panel_source = panels
         .iter()
@@ -332,7 +360,7 @@ pub fn compile(section: &Section, logic: &CompiledLogic) -> Result<String> {
         .collect::<String>();
     Ok(format!(
         "{meter_module}\nimpl host::Display for State {{ fn display(&self) -> Vec<(String, String)> {{ vec![\n{output}] }} }}\n\
-         impl State {{ pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> {{ vec![\n{styles}] }} \
+         impl State {{ pub fn ui_effects() -> [String;3] {{ {effects:?}.map(String::from) }} pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> {{ vec![\n{styles}] }} \
          pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> {{ vec![\n{panel_source}] }} }}\n"
         , meter_module = if uses_meters { format!("mod guppie_ui_meter {{ {} }}", include_str!("../../../runtime/guppie/meter_text.rs")) } else { String::new() }
     ))

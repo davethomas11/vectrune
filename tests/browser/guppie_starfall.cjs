@@ -7,7 +7,12 @@ function press(code) {
   key(code, false);
 }
 let clock = 0;
-const tick = () => send({ type: 'frame', now: ++clock * 34 }).state;
+const sounds = new Set();
+const tick = () => {
+  const frame = send({ type: 'frame', now: ++clock * 34 });
+  for (const event of frame.audio || []) sounds.add(event.args[0]);
+  return frame.state;
+};
 tick();
 tick();
 
@@ -42,6 +47,11 @@ for (const [sector, route] of routes.entries()) {
   }
   assert.equal(state.status, 'clear', state.zone);
   assert.equal(state.lights.length, 3);
+  assert.equal(state.best[sector], state.ticks);
+  assert.match(state.details, /^(GOLD|SILVER|BRONZE)/);
+  assert.equal(state.clock, (Math.floor(state.ticks * 100 / 30) / 100).toFixed(2).padStart(5, '0'));
   console.log(state.zone, state.ticks, 'ticks');
   for (const code of ['KeyD', 'KeyJ', 'Space']) key(code, false);
 }
+assert.ok(sounds.has('relay_laser'));
+assert.ok(sounds.has('relay_burst'));

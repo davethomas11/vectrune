@@ -203,6 +203,32 @@ function encodeWrites(state, bindings = GAME.bindings) {
   return writes;
 }
 
+// Match gpu_ui::apply_effects. Keep line nodes stable while the camera moves.
+function updateCrawl(node, value, progress) {
+  if (node.crawlSource !== value) {
+    node.crawlSource = value;
+    node.replaceChildren();
+    for (const line of value.split('\n')) {
+      const row = document.createElement('div');
+      row.textContent = line;
+      Object.assign(row.style, {position: 'absolute', transformOrigin: '50% 0'});
+      node.append(row);
+    }
+  }
+  const span = GAME.height - parseFloat(node.style.top);
+  const distance = progress * (node.children.length + 12);
+  let i = 0;
+  for (const row of node.children) {
+    const t = (distance - i++) / 13;
+    row.hidden = t <= 0 || t >= 1;
+    if (row.hidden) continue;
+    const factor = 1 / (1 + 1.45 * t);
+    const y = span * (1 - 2.45 * t * factor);
+    row.style.transform = `translate(-50%, ${y}px) scale(${factor})`;
+    row.style.opacity = Math.min(t * 40, 1, (1 - t) * 4);
+  }
+}
+
 function updateUI(state, width, height) {
   const scale = Math.min(width / GAME.width, height / GAME.height);
   overlay.style.width = `${GAME.width}px`;
@@ -211,11 +237,23 @@ function updateUI(state, width, height) {
   overlay.style.top = `${(height - GAME.height * scale) / 2}px`;
   overlay.style.transform = `scale(${scale})`;
   const display = Object.fromEntries(GAME.ui.map(([name, path]) => [name, uiValue(state, path)]));
+  const [story, travel, fade] = GAME.effects || [];
+  const control = name => {
+    const value = Number(display[name]);
+    if (!Number.isFinite(value) || display[name] === '') throw new Error('UI effect requires a finite number');
+    return Math.max(0, Math.min(1, value));
+  };
+  if (fade) overlay.lastElementChild.style.opacity = control(fade);
   for (const element of overlay.children) {
+    if (!element.dataset.binding) continue;
     const value = display[element.dataset.binding];
     if (element.hidden !== (value === '')) element.hidden = value === '';
     if (element.dataset.text === 'true') {
       if (!/^[\x20-\x7e\n]*$/.test(value)) throw new Error('Guppie UI supports printable ASCII and newlines only');
+      if (element.dataset.binding === story) {
+        updateCrawl(element, value, control(travel));
+        continue;
+      }
       if (element.textContent !== value) element.textContent = value;
     }
   }
@@ -236,7 +274,9 @@ function buildUI() {
     });
     overlay.append(node);
   }
+  const [story, travel, fade] = GAME.effects || [];
   for (const [name, values] of GAME.styles) {
+    if (name === travel || name === fade) continue;
     const node = document.createElement('div');
     node.dataset.binding = name;
     node.dataset.text = 'true';
@@ -245,7 +285,18 @@ function buildUI() {
       font: `${values[2] * 8}px/1.25 monospace`, letterSpacing: `${values[2] * 3.2}px`,
       whiteSpace: 'pre', color: color(values.slice(3)),
     });
+    if (name === story) {
+      // Keep an eight-unit advance but fill more of each cell at the horizon.
+      node.style.font = `bold ${values[2] * 11.5}px/1 monospace`;
+      node.style.letterSpacing = `${values[2] * 1.08}px`;
+      node.style.textShadow = '0 1px 3px black';
+    }
     overlay.append(node);
+  }
+  if (fade) {
+    const veil = document.createElement('div');
+    Object.assign(veil.style, {position: 'absolute', inset: '-100vmax', background: 'black', pointerEvents: 'none', opacity: 0});
+    overlay.append(veil);
   }
 }
 

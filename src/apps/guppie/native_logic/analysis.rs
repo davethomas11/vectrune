@@ -2487,6 +2487,65 @@ pub(super) fn has_model_record_literal(
     Ok(false)
 }
 
+// Only empty maps need this pass. Use literal writes as type witnesses,
+// leaving non-literal expressions to the usual typed assignment checks.
+fn empty_map_type(actions: &HashMap<String, ActionDefinition>, path: &str) -> Result<Type> {
+    fn scan(steps: &[ActionStep], path: &str, found: &mut Option<Type>) -> Result<()> {
+        for step in steps {
+            match step {
+                ActionStep::Statement(raw) => {
+                    let Some((target, "=", expr)) = assignment(raw.trim()) else {
+                        continue;
+                    };
+                    if !target
+                        .strip_prefix(path)
+                        .is_some_and(|s| s.starts_with('[') && s.ends_with(']'))
+                    {
+                        continue;
+                    }
+                    let ty = match serde_json::from_str(expr) {
+                        Ok(serde_json::Value::Bool(_)) => Type::Bool,
+                        Ok(serde_json::Value::String(_)) => Type::String,
+                        Ok(serde_json::Value::Number(_)) => Type::Number,
+                        _ => continue,
+                    };
+                    ensure!(
+                        found.is_none_or(|prev| prev == ty),
+                        "conflicting map values for {path}"
+                    );
+                    *found = Some(ty);
+                }
+                ActionStep::Conditional {
+                    steps,
+                    else_branches,
+                    else_steps,
+                    ..
+                } => {
+                    scan(steps, path, found)?;
+                    for branch in else_branches {
+                        scan(&branch.steps, path, found)?;
+                    }
+                    scan(else_steps, path, found)?;
+                }
+                ActionStep::ForLoop { steps, .. } => scan(steps, path, found)?,
+                ActionStep::Match { cases, .. } => {
+                    for case in cases {
+                        scan(&case.steps, path, found)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    let mut found = None;
+    for action in actions.values() {
+        if !action.params.iter().any(|param| param == path) {
+            scan(&action.steps, path, &mut found)?;
+        }
+    }
+    found.context("native state objects must not be empty without a typed indexed write")
+}
+
 fn indexed_object_used(actions: &HashMap<String, ActionDefinition>, path: &str) -> bool {
     if path.contains('[') {
         return false;
@@ -2771,16 +2830,12 @@ pub(super) fn compile_structured(
     let object = value
         .as_object()
         .context("invalid native structured state")?;
-    ensure!(!object.is_empty(), "native state objects must not be empty");
-    if object.keys().any(|key| !identifier(key)) || indexed_object_used(actions, path) {
-        let value_type = match object
-            .values()
-            .next()
-            .context("native maps must not be empty")?
-        {
-            serde_json::Value::Bool(_) => Type::Bool,
-            serde_json::Value::Number(_) => Type::Number,
-            serde_json::Value::String(_) => Type::String,
+    if object.is_empty() || object.keys().any(|key| !identifier(key)) || indexed_object_used(actions, path) {
+        let value_type = match object.values().next() {
+            Some(serde_json::Value::Bool(_)) => Type::Bool,
+            Some(serde_json::Value::Number(_)) => Type::Number,
+            Some(serde_json::Value::String(_)) => Type::String,
+            None => empty_map_type(actions, path)?,
             _ => bail!("native maps require homogeneous scalar values"),
         };
         let rust_type = value_type.rust_type();

@@ -233,6 +233,7 @@ pub fn web_html(
         })
         .collect::<Result<Vec<_>>>()?;
     let names = display.iter().map(|(name, _)| name.clone()).collect();
+    let effects = ui.map(|ui| native_ui::effects(ui, &names)).transpose()?.unwrap_or_default();
     let panels = ui.map(|ui| native_ui::parse_panels(ui, &names)).transpose()?.unwrap_or_default();
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
@@ -288,7 +289,7 @@ pub fn web_html(
     let data = serde_json::json!({
         "width": config.window.width, "height": config.window.height,
         "buffers": config.buffers.iter().map(|b| &b.name).collect::<Vec<_>>(),
-        "bindings": bindings, "ui": display, "styles": styles, "panels": panels, "fallback": fallback,
+        "bindings": bindings, "ui": display, "effects": effects, "styles": styles, "panels": panels, "fallback": fallback,
         "scene3d": scene_3d,
         "alternates": alternates,
         "audio": {"sounds": sounds, "music": music},
@@ -770,6 +771,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     let mut display = Vec::new();
     let mut styles = Vec::new();
     let mut panels = Vec::new();
+    let mut effects = Default::default();
     if let Some(ui_name) = scene.kv.get("ui") {
         let ui = section(
             doc,
@@ -808,6 +810,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
             ));
         }
         let names = display.iter().map(|(name, _)| name.clone()).collect();
+        effects = native_ui::effects(ui, &names)?;
         panels = native_ui::parse_panels(ui, &names)?;
     }
     let style_refs = styles
@@ -840,6 +843,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
         scene_code.commands,
         &style_refs,
         &panel_refs,
+        effects,
         glyphs,
         &audio,
         persistence.as_ref().map(|p| (p.folder.as_str(), p.key.as_str())),
@@ -960,7 +964,7 @@ fn compile(
         }
     }
     let app = section(doc, "App", None)?;
-    fields(app, &["type", "name", "renderer", "game"], &[])?;
+    fields(app, &["type", "name", "renderer", "game", "runtime"], &[])?;
     ensure!(
         text(app, "type")?.eq_ignore_ascii_case("guppie"),
         "expected @App type = guppie"
@@ -1004,7 +1008,20 @@ fn compile(
     if let Some(progress) = progress {
         progress.step(format!("Compiling game logic @{logic_name}"));
     }
-    let logic = if emit_native_program {
+    let dynamic = app.kv.contains_key("runtime");
+    let logic = if dynamic {
+        let runtime = text(app, "runtime")?;
+        ensure!(
+            is_3d && (runtime == "dynamic" || (runtime == "interpreted" && !emit_native_program)),
+            "3D variable records require runtime = dynamic for native builds or interpreted for preview"
+        );
+        let mut metadata = crate::apps::guppie::dynamic_scene::compile(doc, scene, logic_name)?;
+        if emit_native_program {
+            metadata.source = native_logic::dynamic::generate(doc, scene, logic_name, &metadata)?;
+            metadata.checked = true;
+        }
+        metadata
+    } else if emit_native_program {
         native_logic::compile_metadata(doc, logic_name)?
     } else {
         native_logic::compile_metadata_only(doc, logic_name)?
@@ -1053,7 +1070,7 @@ fn compile(
         native_ui::compile(ui, &logic)?
     } else {
         ensure!(is_3d, "native 2D scene requires ui");
-        "impl host::Display for State { fn display(&self) -> Vec<(String, String)> { Vec::new() } }\nimpl State { pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> { Vec::new() } pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> { Vec::new() } }\n".to_owned()
+        "impl host::Display for State { fn display(&self) -> Vec<(String, String)> { Vec::new() } }\nimpl State { pub fn ui_effects() -> [String;3] { Default::default() } pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> { Vec::new() } pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> { Vec::new() } }\n".to_owned()
     };
     let (mut config, binding_code) = if is_3d {
         if let Some(progress) = progress {
@@ -1138,7 +1155,9 @@ fn compile(
     config.window.width = size[0] as u32;
     config.window.height = size[1] as u32;
     for s in &doc.sections {
-        if selected.contains(&s.path)
+        // Shared game sources may include presentation for other hosts.
+        if (dynamic && matches!(s.path.first().map(String::as_str), Some("Perspective" | "Camera" | "Scene")))
+            || selected.contains(&s.path)
             || s.path == ["Logic", logic_name]
             || s.path.first().is_some_and(|v| v == "Action")
             || s.path.first().is_some_and(|kind| {
@@ -1205,7 +1224,7 @@ fn main() -> anyhow::Result<()> {{
     let config = serde_json::from_str(include_str!("app.json"))?;
     window::run(config, State::default(), {tick_rate},
         [{keys}].into_iter().collect(), [{commands}].into_iter().collect(),
-        State::ui_styles(), State::ui_panels(), {glyphs:?}, {audio_assets:?}, {persistence_config})
+        State::ui_styles(), State::ui_panels(), State::ui_effects(), {glyphs:?}, {audio_assets:?}, {persistence_config})
 }}
 "#,
             logic = logic.source,

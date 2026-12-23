@@ -1,0 +1,153 @@
+@App
+type = pixel
+name = Relay Run Pocket
+scene = pocket
+resolution = [320,200]
+tick_rate = 30
+
+@Palette/rush
+colors = {".":"transparent","n":"#111430","v":"#392969","p":"#9252c6","m":"#ff437f","c":"#33edff","b":"#317bbd","w":"#ecffff","y":"#ffdc60","o":"#f17831"}
+
+@Sprite/pilot
+palette = rush
+size = [8,14]
+origin = [4,13]
+pixels:
+    "..wwww.."
+    ".wccccw."
+    ".wbncccc"
+    ".wbnnnb."
+    "..wwww.."
+    "pp.bb..."
+    "mpwwww.."
+    "vpwbbyyy"
+    "vpwbb..."
+    "op.ww..."
+    "..bnnb.."
+    "..b..b.."
+    ".ww..ww."
+    ".cc..cc."
+
+@Sprite/hive
+palette = rush
+size = [10,8]
+origin = [5,4]
+pixels:
+    "m........m"
+    ".mp.pp.pm."
+    ".pmmmmmmp."
+    "mwnnnnnnwm"
+    "mpnywwynpm"
+    ".pnnnnnnp."
+    "..pmmmmp.."
+    ".o......o."
+
+@Sprite/deck
+palette = rush
+size = [8,8]
+origin = [0,0]
+pixels:
+    "cccccccb"
+    "bbbbbbbn"
+    "vvppvvvn"
+    "nvnnnnvn"
+    "nvnnnnvn"
+    "vvppvvvn"
+    "vnnnnnvn"
+    "nnnnnnnn"
+
+@Sprite/flare
+palette = rush
+size = [3,6]
+origin = [1,0]
+pixels:
+    "www"
+    "cyc"
+    "cyc"
+    ".c."
+    ".b."
+    ".b."
+
+@Sprite/pulse
+palette = rush
+size = [9,3]
+origin = [4,1]
+pixels:
+    ".mmmmmmm."
+    "mwwwwwwwm"
+    ".mmmmmmm."
+
+@Sprite/star
+palette = rush
+size = [3,3]
+origin = [1,1]
+pixels:
+    ".p."
+    "pwp"
+    ".p."
+
+@Sprite/ring
+palette = rush
+size = [12,12]
+origin = [6,6]
+pixels:
+    "....yyyy...."
+    "..yyooooyy.."
+    ".yo......oy."
+    ".y........y."
+    "yo...w....oy"
+    "yo...ww...oy"
+    "yo...ww...oy"
+    "yo...w....oy"
+    ".y........y."
+    ".yo......oy."
+    "..yyooooyy.."
+    "....yyyy...."
+
+@Scene/pocket
+logic = artwork
+background = "#100f2d"
+layers = ["sky","decking","cast"]
+@Page/pocket
+logic = artwork
+view:
+    canvas data-rune-pixel=true
+
+@Logic/artwork
+state:
+    sky = []
+    decking = []
+    cast = []
+action start:
+    sky = []
+action tick(input):
+    sky = []
+action paint(game):
+    sky = []
+    decking = []
+    cast = []
+    left = clamp(floor(game.camera.x)-20,0,game.level_width-40)
+    top = max(20,floor(game.camera.z)+10)
+    for i in range(40):
+        sky.push({"sprite":"star","x":(i*89+640-left*2)%320,"y":30+i*71%168})
+    cw = floor((game.world.width+3)/4)
+    ch = floor((game.world.height+3)/4)
+    for row in range(21):
+        z = top-row
+        if z < game.world.depth:
+            for col in range(40):
+                x = left+col
+                chunk = game.world.chunks[(floor(z/4)*ch+1)*cw+floor(x/4)]
+                if chunk != null && chunk[z%4*16+12+x%4] > 0:
+                    decking.push({"sprite":"deck","x":col*8,"y":32+row*8})
+    cast.push({"sprite":"ring","x":(game.gate.x-left)*8,"y":32+(top-game.gate.z)*8,"scale":game.ticks%24 < 12 ? 2 : 1})
+    for foe in game.enemies:
+        if foe.alive && foe.x >= left && foe.x < left+40:
+            cast.push({"sprite":"hive","x":(foe.x-left)*8,"y":36+(top-foe.z)*8})
+    if game.bolt.visible:
+        cast.push({"sprite":"pulse","x":(game.bolt.x-left)*8,"y":40+(top-game.bolt.z)*8})
+    px = (game.player.x-left)*8
+    py = 39+(top-game.player.z)*8
+    if game.jet.visible:
+        cast.push({"sprite":"flare","x":px-game.facing*3,"y":py-3,"scale":game.ticks%4 < 2 ? 1 : 2})
+    cast.push({"sprite":"pilot","x":px,"y":py,"flip":game.facing < 0})

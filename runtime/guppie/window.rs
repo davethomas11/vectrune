@@ -18,6 +18,7 @@ struct WindowHost<'a, G> {
     audio: audio::Host,
     styles: Vec<gpu_ui::Style<'a>>,
     panels: Vec<gpu_ui::PanelStyle<'a>>,
+    effects: [String; 3],
     glyphs: [[u8; 8]; 128],
     instance: wgpu::Instance,
     window: Option<Arc<Window>>,
@@ -211,15 +212,23 @@ where
                     &draws,
                 )?;
                 let display = self.game.display();
-                let items = gpu_ui::layout(
+                let mut items = gpu_ui::layout(
                     &display,
                     &self.styles,
                     [self.config.window.width, self.config.window.height],
                     [size.width, size.height],
                 )?;
-                let panels = gpu_ui::layout_panels(
+                let mut panels = gpu_ui::layout_panels(
                     &display,
                     &self.panels,
+                    [self.config.window.width, self.config.window.height],
+                    [size.width, size.height],
+                )?;
+                gpu_ui::apply_effects(
+                    &self.effects,
+                    &self.styles,
+                    &mut items,
+                    &mut panels,
                     [self.config.window.width, self.config.window.height],
                     [size.width, size.height],
                 )?;
@@ -330,6 +339,7 @@ pub fn run<G>(
     commands: BTreeMap<String, String>,
     styles: Vec<gpu_ui::Style<'_>>,
     panels: Vec<gpu_ui::PanelStyle<'_>>,
+    effects: [String; 3],
     glyphs: [[u8; 8]; 128],
     audio_assets: &str,
     persistence_config: Option<(&str, &str)>,
@@ -359,6 +369,7 @@ where
         audio,
         styles,
         panels,
+        effects,
         glyphs,
         instance: wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(Box::new(
             event_loop.owned_display_handle(),

@@ -331,6 +331,44 @@ Pong demonstrates switching these views without restarting the match.
 The teaching site's Guppie engine guide connects this profile to VectorMetal,
 native preview and compilation, browser export, and the playable Pong example.
 
+### Compiling games with dynamic 3D records
+
+Use `runtime = dynamic` in `@App` when gameplay records hold live worlds and
+entity lists. [Starfall Protocol](../../examples/games/guppie/starfall/campaign.rune)
+uses this for sector snapshots. Build it from the repository root with
+
+```sh
+vectrune build examples/games/guppie/starfall/campaign.rune -o StarfallProtocol
+```
+
+Native builds generate Rust functions for the game's actions, including
+branches, loops, calls, expressions and mutations. Records, arrays and voxel
+worlds retain shared identity when assigned or passed to another action.
+The native GPU renderer, voxel movement, side maps and audio host are shared
+with typed games. Ship the game license with the executable.
+
+Use JSON literals for initial state, top-level model records and arrays for
+`things`, a numeric camera record and an initially null world. Bind HUD text
+through scalar state. Map keyboard inputs in the controls profile. Persistence
+accepts a separate record of scalar fields and nested records. The dynamic
+native profile currently supports single-variable loops, numeric ranges,
+entity groups and proximity queries. It rejects match blocks, indexed loop
+variables and dynamic light collections. Invalid field types can fail during
+play. Native build errors never switch the game to interpreted actions.
+
+`vectrune SOURCE` runs a native preview. Use `-o web` or `-o html` for WebGPU.
+These hosts interpret game actions. The earlier `runtime = interpreted` option
+remains available for preview and browser output only.
+
+Omit `runtime` to keep the default typed compiler and its optimizations.
+An initially empty map
+in typed state can infer a scalar value type from an indexed literal write,
+such as `flags[key] = true`. Inconsistent types and untyped empty maps fail.
+
+[Relay Run](../../examples/games/guppie/starfall/starfall.rune) uses the default
+profile. Export it with `-o web --show-alternate-renders` to switch between
+WebGPU, Pixel and ASCII while the same simulation and music continue.
+
 ### Game persistence
 
 Guppie can save one explicitly selected top-level record. Native builds,
@@ -1498,6 +1536,18 @@ UI styles use `[x, y, glyph_scale, r, g, b, a]` in game window coordinates;
 they scale to a centered contain canvas. Camera declarations are restricted to
 `fit = contain`, `origin = top-left`, and the game aspect ratio; shaders must
 implement their own coordinate transform, as the host does not apply the camera.
+For a perspective crawl, set `crawl = story` and `crawl_progress = travel`
+under `@UI`. Bind `story` to multiline text and `travel` to a number from
+0 to 1. Rows enter at the canvas bottom and shrink toward the story style's
+center X and horizon Y. The style sets their initial size and color. Blank
+lines preserve paragraph spacing. The last row disappears at 1.
+
+Set `fade = veil` independently to fade the scene and HUD to black. Bind
+`veil` to a number from 0 (clear) to 1 (black). Each effect needs a distinct
+binding and a style. Numeric control styles are ignored. Rune actions drive
+timing and scene changes. See the [Starfall campaign](../../examples/games/guppie/starfall/campaign.rune)
+for a working example in native builds, preview and web exports.
+
 An optional `panels:` block on `@UI` draws colored rectangles behind all text.
 Each row names an existing text binding and has
 `[x, y, width, height, r, g, b, a]` in the same contain-scaled coordinates:

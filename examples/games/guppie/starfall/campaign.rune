@@ -1,0 +1,137 @@
+#!RUNE
+import "campaign-logic.rune"
+import "orbit.rune"
+
+@System
+storage = disk
+file_type = json
+folder = %user_folder%/.starfall_guppie
+
+@App
+name = Starfall Protocol
+type = guppie
+runtime = dynamic
+renderer = vectormetal
+game = starfall
+
+@Game/starfall
+scene = starfall
+title = Starfall Protocol
+size = [864,540]
+tick_rate = 30
+
+@Scene/starfall
+logic = starfall
+tick = flight_tick
+controls = starfall
+camera = camera
+map = orbit
+world = world
+ui = suit
+things = ["scenery","portals","ship","ship_flames","pickups","beacons","enemies","boss_warning","boss","root_warning","rootheart","machinery","shuttle","magnet_fx","gravity_consoles","forge_warning","forge_guardian","curator_warning","curator","shots","seal_shell","portal_aura","arrival_ring","avatar","discovery_item","rifle","effects","muzzle","charge_fx","ghost"]
+persistence = {"key":"starfall-guppie-v1","state":"campaign"}
+
+@UI/suit
+layout = top
+crawl = story
+crawl_progress = travel
+fade = veil
+bindings:
+    story = crawl_text
+    travel = crawl_distance
+    veil = blackout
+    skip = skip_hint
+    logo_shadow = logo
+    logo = logo
+    protocol = protocol
+    tagline = tagline
+    launch_text = launch_text
+    launch_key = launch_key
+    relay_log = relay_log
+    sector_tag = sector_tag
+    mission = mission
+    readout = readout
+    alert_line = alert_line
+    banner = banner
+    caption = caption
+    instructions = instructions
+styles:
+    story = [432,78,2.35,1,0.65,0.13,1]
+    travel = [0,0,1,0,0,0,0]
+    veil = [0,0,1,0,0,0,0]
+    skip = [744,20,1.05,0.61,0.76,0.95,0.9]
+    logo_shadow = [57,150,6.5,0.055,0.14,0.44,1]
+    logo = [54,146,6.5,0.91,0.98,1,1]
+    protocol = [57,214,3.35,0.19,0.83,1,1]
+    tagline = [57,274,1.43,0.57,0.71,0.91,1]
+    launch_text = [163,368,1.65,0.95,0.98,1,1]
+    launch_key = [70,368,1.65,0.013,0.023,0.07,1]
+    relay_log = [56,481,1.3,0.55,0.73,0.94,1]
+    sector_tag = [652,481,1.3,0.39,0.9,1,1]
+    mission = [20,16,1.13,0.52,0.96,1,1]
+    readout = [672,16,1.23,1,0.82,0.48,1]
+    alert_line = [20,48,1.15,1,0.79,0.32,1]
+    banner = [62,156,2.8,0.53,0.98,1,1]
+    caption = [62,214,1.4,0.87,0.94,1,1]
+    instructions = [20,510,1.26,0.48,0.93,1,1]
+panels:
+    protocol = [56,249,397,2,0.08,0.31,0.54,1]
+    launch_text = [56,350,378,48,0.017,0.046,0.12,0.97]
+    launch_key = [56,350,94,48,1,0.62,0.14,1]
+    relay_log = [56,462,750,1,0.08,0.19,0.31,1]
+    mission = [0,0,864,40,0.01,0.02,0.06,0.96]
+    alert_line = [0,40,864,28,0.025,0.036,0.098,0.9]
+    banner = [36,130,615,74,0.01,0.02,0.07,0.96]
+    caption = [36,204,615,96,0.01,0.02,0.07,0.96]
+    instructions = [0,495,864,45,0.01,0.02,0.06,0.96]
+
+@Controls/starfall
+keys:
+    KeyA -> left
+    ArrowLeft -> left
+    KeyD -> right
+    ArrowRight -> right
+    Space -> jump
+    KeyJ -> fire
+    KeyX -> fire
+    KeyW -> aim_up
+    ArrowUp -> aim_up
+    KeyS -> duck
+    ArrowDown -> duck
+    ShiftLeft -> dash
+    ShiftRight -> dash
+    KeyK -> dash
+    KeyE -> use
+commands:
+    Enter -> board
+    KeyP -> toggle_map
+    Escape -> toggle_map
+mouse:
+    Left -> fire
+
+@Map/orbit
+floor = "#060b1b"
+sky = {"seed":701,"zenith":"#060b1b","horizon":"#060b1b","cloud":"#060b1b","speed":0}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."
+
+@Map/hydroponics
+floor = "#081a1c"
+sky = {"seed":704,"zenith":"#051719","horizon":"#0a2528","cloud":"#0a2528","speed":0.03}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."
+
+@Map/foundry
+floor = "#16101c"
+sky = {"seed":709,"zenith":"#100e1b","horizon":"#281b29","cloud":"#281b29","speed":0.025}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."

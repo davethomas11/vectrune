@@ -19,3 +19,5 @@ pub mod shared_record;
 pub mod sidemap;
 #[path = "../../../runtime/guppie/voxel.rs"]
 pub mod voxel;
+
+pub(crate) mod dynamic_scene;

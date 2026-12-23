@@ -1692,3 +1692,15 @@ fn stop_conditions_may_contain_assignment_characters_in_strings() {
     let doc = parse_rune("@Logic/game\nstate:\n    status = \"a=b\"\naction tick(input):\n    stop when status == \"a=b\"\n").unwrap();
     assert!(native_logic::compile(&doc, "game").is_ok());
 }
+
+#[test]
+fn empty_maps_require_unambiguous_indexed_writes() {
+    let compile = |body: &str| {
+        let source = format!("@Logic/game\nstate:\n    flags = {{}}\n    key = \"dock\"\naction tick(input):\n    {body}\n");
+        native_logic::compile_metadata(&parse_rune(&source).unwrap(), "game")
+    };
+    let logic = compile("if input.fire:\n        flags[key] = true").unwrap();
+    assert_eq!(logic.map_types["flags"], native_logic::Type::Bool);
+    assert!(compile("flags[key] = true\n    flags[key] = 12").is_err());
+    assert!(compile("key = \"vault\"").is_err());
+}

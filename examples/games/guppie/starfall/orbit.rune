@@ -1,0 +1,38 @@
+# Distant atmosphere, seen edge-on through the station trusses.
+@Palette/orbit
+colors = {"a":"#a3fbff","b":"#48bffa","c":"#3860c7","d":"#333a97","e":"#292463","f":"#18153e","g":"#100e29","h":"#5147b7"}
+
+@Model/orbit/horizon
+palette = orbit
+unit = 1
+emissive = "ab"
+blocks:
+    {"from": [-3, 0, -14], "size": [6, 1, 1], "color": "g"}
+    {"from": [-5, 0, -13], "size": [10, 1, 1], "color": "g"}
+    {"from": [-7, 0, -12], "size": [14, 1, 1], "color": "g"}
+    {"from": [-8, 0, -11], "size": [16, 1, 1], "color": "g"}
+    {"from": [-9, 0, -10], "size": [18, 1, 1], "color": "g"}
+    {"from": [-9, 0, -9], "size": [18, 1, 1], "color": "g"}
+    {"from": [-10, 0, -8], "size": [20, 1, 1], "color": "g"}
+    {"from": [-10, 0, -7], "size": [20, 1, 1], "color": "g"}
+    {"from": [-11, 0, -6], "size": [22, 1, 1], "color": "g"}
+    {"from": [-11, 0, -5], "size": [22, 1, 1], "color": "f"}
+    {"from": [-11, 0, -4], "size": [22, 1, 1], "color": "f"}
+    {"from": [-12, 0, -3], "size": [24, 1, 1], "color": "f"}
+    {"from": [-12, 0, -2], "size": [24, 1, 1], "color": "f"}
+    {"from": [-12, 0, -1], "size": [24, 1, 1], "color": "f"}
+    {"from": [-12, 0, 0], "size": [24, 1, 1], "color": "f"}
+    {"from": [-12, 0, 1], "size": [24, 1, 1], "color": "f"}
+    {"from": [-12, 0, 2], "size": [24, 1, 1], "color": "e"}
+    {"from": [-12, 0, 3], "size": [24, 1, 1], "color": "d"}
+    {"from": [-11, 0, 4], "size": [22, 1, 1], "color": "e"}
+    {"from": [-11, 0, 5], "size": [22, 1, 1], "color": "e"}
+    {"from": [-11, 0, 6], "size": [22, 1, 1], "color": "h"}
+    {"from": [-10, 0, 7], "size": [20, 1, 1], "color": "d"}
+    {"from": [-10, 0, 8], "size": [20, 1, 1], "color": "d"}
+    {"from": [-9, 0, 9], "size": [18, 1, 1], "color": "c"}
+    {"from": [-9, 0, 10], "size": [18, 1, 1], "color": "d"}
+    {"from": [-8, 0, 11], "size": [16, 1, 1], "color": "c"}
+    {"from": [-7, 0, 12], "size": [14, 1, 1], "color": "c"}
+    {"from": [-5, 0, 13], "size": [10, 1, 1], "color": "b"}
+    {"from": [-3, 0, 14], "size": [6, 1, 1], "color": "a"}
