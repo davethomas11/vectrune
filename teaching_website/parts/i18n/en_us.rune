@@ -1,45 +1,4 @@
 @I18N/en_us
-GuppieGuide {
-    intro = "Guppie is Vectrune's experimental GPU-focused game engine, bringing Rune game logic and controls together with GPU rendering."
-    guide_link = "Explore the Guppie engine"
-    identity_title = "A little engine with big ideas"
-    identity = "Write game state, actions, controls and presentation in Rune, then use a GPU scene to bring them to life. Guppie is an evolving, restricted profile, not yet a general-purpose game engine."
-    metal_title = "Powered by VectorMetal"
-    metal = "Guppie uses VectorMetal graphics for GPU rendering. A Rune @Render declaration points to a VectorMetal graphics source and binds game state to its GPU buffers; the shader describes how the scene is drawn."
-    alternates = "A game can also declare a Canvas 2D fallback and alternate presentations. Pong connects to ASCII Animator, Pixel, Pixel 3D and a separate GPU renderer, switching views without restarting the match."
-    metal_link = "Learn about VectorMetal"
-    pong_link = "Play Guppie Pong and browse its source"
-    run_title = "Preview natively"
-    run = "From a Vectrune checkout, run Pong in a native GPU window. This uses interpreted logic and requires a compatible GPU and a Vectrune binary built with the default guppie-preview feature."
-    build_title = "Compile a native game"
-    build = "Build a standalone executable with ahead-of-time compiled game logic. The build requires Rust/Cargo, the target toolchain and platform SDK; supported 2D and 3D profiles have specific limits."
-    web_title = "Preview and export for the web"
-    web = "Serve a browser preview or export a self-contained HTML page. These examples include the optional fallback and alternate-renderer buttons; without the flags they are omitted."
-    web_limits = "Browser Guppie currently supports 2D game scenes; Pong's GPU 3D view is an alternate presentation of its 2D game. WebGPU requires a compatible browser and secure context; the Canvas 2D and non-GPU alternates are selected manually, not automatically. Browser touch and gamepad are supported; native input is keyboard-only. Browser audio starts after a user gesture."
-    shared = "For multiple exports, optional --runtime-dir and --runtime-url flags can share runtime assets instead of embedding them in every page. Deploy the referenced assets alongside the exports."
-    reference = "Read the Guppie profile and limitations"
-}
-GuppiePong {
-    title = "Guppie Pong"
-    play = "Play Guppie Pong"
-    description = "Play a neon power-up Pong match and switch its presentation without restarting the game."
-    try_it = "Click or touch the game to focus it, start a match, and try the renderer buttons."
-    standalone = "Open Guppie Pong in a new tab"
-    renderers_title = "One match, many renderers"
-    engine_tag = "Meet the engine"
-    engine_title = "Introducing Guppie"
-    engine_name = "Graphics Unit Processing PIE. Also known as the Game Unified Pew PewIe Engine."
-    engine_story = "Guppie is Vectrune's experimental GPU-focused game engine: a new way to bring GPU-powered games to life with game logic, controls, sound and presentation authored in Rune."
-    engine_connections = "Pong is a taste of the idea. One match keeps running while you switch its look, from a WebGPU arena to views built with ASCII Animator, Pixel and Pixel 3D. Guppie connects new GPU rendering ideas with engines Vectrune already knows."
-    engine_status = "Early days: browser Guppie supports experimental 2D and 3D scenes; GPU views require WebGPU."
-    renderers = "Switch between the original WebGPU arena, Canvas 2D, ASCII, Pixel, Pixel 3D and GPU 3D. The match, score and audio continue when you switch."
-    controls = "Use W/S or Up/Down to move, Enter to start, Space to pause, and R for the title. Choose difficulty with Left/Right or 1–3, and match length with Q/E. Touch controls and gamepads are supported: use the stick or D-pad to move, A to start, Start to pause, Back for the title, left/right for difficulty, and shoulder buttons for match length. In Pixel 3D, Left/Right and the horizontal stick also move the paddle."
-    requirements = "WebGPU and GPU 3D need a compatible browser; choose another included renderer if unavailable. Click, touch, or use the keyboard to unlock audio. The game interface is in English."
-    license = "Game license"
-    source_title = "Explore the Rune source"
-    source_text = "The source tab includes the game, its logic, shaders, fallback and alternate renderer files. Tests and the README are available on GitHub. Run a local preview or export a self-contained page with the switches enabled:"
-    renderer_source = "Browse the complete Pong project on GitHub"
-}
 JetpackPost {
     title = "Jetpack Post"
     description = "Thread floating windmills, storm clouds, and brass airships to deliver mail into rooftop chutes in this tap-only Pixel 2D sky courier arcade."
@@ -271,7 +230,7 @@ Hero {
 }
 Architecture {
     eyebrow = "What Vectrune is"
-    headline = "A compiled, scriptable programming language—and a growing runtime built to expand."
+    headline = "One readable .rune language — from typed APIs to live worlds."
     lead = "Instead of wiring separate frameworks for schemas, routes, auth, reactive UI, and real-time loops, Vectrune parses readable .rune files into one typed runtime."
     pillar_binary_title = "Rust core"
     pillar_binary_desc = "Single CLI & native runtime with static checks"
@@ -451,7 +410,7 @@ Examples {
     graphql_title = "examples/api/book_graphql.rune"
     graphql_desc = "Learn GraphQL queries and mutations with memory-backed state and a compact app shape."
     tic_level = "Advanced"
-    tic_title = "examples/games/rune-web/tic_tac_toe/"
+    tic_title = "examples/games/tic_tac_toe/"
     tic_desc = "A Rune-Web example split into UI, logic, and style parts. Good once the basics already feel natural."
     lab_eyebrow = "Interactive examples"
     lab_title = "Example Lab"
@@ -545,6 +504,7 @@ Footer {
     repository = "GitHub repository"
     tags = "Git tags"
     releases = "GitHub releases"
+    blog = "Blog"
     contact = "Contact author"
     copyright = "© 2026 Vectrune Project"
     translations = "Translations"
@@ -723,17 +683,6 @@ VoiceModeler {
     title = "Voice Modeler"
     description = "Design synth patches with FM and effects, play the piano roll, and sequence your own drum kit."
     standalone = "Open Voice Modeler"
-}
-
-SideMapStudio {
-    title = "SideMap Studio"
-    badge = "Pixel 3D level editor"
-    description = "Paint platforms, place enemies and playtest Neon Circuit and Starfall Protocol levels with your changes."
-    standalone = "Open in a new tab"
-    open = "Open the editor"
-    edit = "Edit levels in SideMap Studio"
-    try_it = "Choose Starfall Protocol or Neon Circuit under Open project. Press F5 to play. Use Shift+F5 to choose a starting cell, F6 to restart, F7 to pause and Escape to return to editing."
-    saves = "Export a .rune file to keep your changes. Playtests leave your campaign saves untouched."
 }
 
 ModelStudio {
@@ -1085,7 +1034,7 @@ EngineSectionGuide {
     type_exercise = "In Aquarium, trace the type of a creature to one of its initial fields. Change a field in a local copy and compare the creature’s initial state."
     test_overview = "Exercise actions and state transitions without playing a full round."
     test_details = "A test names its game logic cases and checks state with assertions. Use vectrune test to run the regression cases before changing controls, scoring, or game rules."
-    test_exercise = "Run vectrune test examples/games/pixel-3d/marble_run/marble.logic.test.rune and follow an assertion back to the logic it protects."
+    test_exercise = "Run vectrune test examples/games/marble_run/marble.logic.test.rune and follow an assertion back to the logic it protects."
     partition_overview = "Load part of a game from a separate Rune file."
     partition_details = "A named partition declares an external source that can be packaged as a lazy payload. Game logic can load it at a boundary such as a chapter, and its assets become available after loading."
     partition_exercise = "Trace Eldoria’s hive partition from its path to the logic that loads it. Identify an asset the hive needs after that boundary."

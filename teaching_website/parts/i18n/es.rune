@@ -545,6 +545,7 @@ Footer {
     repository = "Repositorio en GitHub"
     tags = "Etiquetas de Git"
     releases = "Versiones en GitHub"
+    blog = "Blog"
     contact = "Contactar con el autor"
     translations = "Traducciones"
     copyright = "© 2026 Proyecto Vectrune"

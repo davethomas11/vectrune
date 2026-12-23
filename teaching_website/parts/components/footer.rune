@@ -9,6 +9,7 @@ view:
 
         nav .footer-links aria-label="%i18n.Footer.project%":
             strong "%i18n.Footer.project%"
+            BlogLink url="/blog/" label="{i18n.Footer.blog}"
             a href=https://github.com/davethomas11/vectrune "%i18n.Footer.repository%"
             a href=https://github.com/davethomas11/vectrune/tags "%i18n.Footer.tags%"
             a href=https://github.com/davethomas11/vectrune/releases "%i18n.Footer.releases%"

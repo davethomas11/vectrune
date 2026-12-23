@@ -1,0 +1,87 @@
+#!RUNE
+@Site
+title = Vectrune Journal
+description = Notes, milestones, and stories from building Vectrune.
+url = https://vectrune.com/blog/
+home_url = /
+home_label = Vectrune
+output = blog
+posts_dir = posts
+page_size = 6
+style = journal
+
+@App
+name = Vectrune Journal Preview
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = sample
+
+@Page/sample
+title = Vectrune Journal Preview
+style = journal
+view:
+    header "Vectrune Journal"
+    main:
+        h1 "Creating Vectrune: A Year in Review"
+        article:
+            small "Journal"
+            p "Notes, milestones, and stories from building Vectrune."
+            blockquote "Structured data in motion."
+
+@Style/journal
+rules:
+    body:
+        max-width = 44rem
+        margin = auto
+        padding = 4vw 6vw
+        background = #fcfaf4
+        color = #213a34
+        font-size = 1.15rem
+        line-height = 1.65
+        font-family = Georgia, serif
+    header, nav:
+        display = flex
+        justify-content = space-between
+        gap = 1rem
+        flex-wrap = wrap
+        font-size = 1rem
+        font-weight = bold
+        font-family = system-ui, -apple-system, sans-serif
+    header:
+        padding-bottom = 1.5rem
+        border-bottom = 2px solid #213a34
+    h1, h2, h3:
+        line-height = 1.18
+        letter-spacing = -.02em
+        overflow-wrap = anywhere
+    h1:
+        font-size = clamp(2.1rem, 5.5vw, 3.4rem)
+    a:
+        color = #13624e
+        text-underline-offset = .18em
+    article:
+        border-top = 1px solid #d7dfd8
+        margin = 2rem 0
+        padding-top = 1.5rem
+        overflow-wrap = anywhere
+    small:
+        font-size = .9rem
+        font-family = system-ui, -apple-system, sans-serif
+        color = #835336
+    blockquote:
+        border-left = 3px solid #b57547
+        padding-left = 1rem
+        margin-left = 0
+    img:
+        max-width = 100%
+    pre:
+        overflow = auto
+        padding = 1rem
+        background = #f3efe4
+        border-radius = 6px
+    code:
+        font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+        font-size = 0.92em
