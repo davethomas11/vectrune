@@ -249,6 +249,27 @@ examples:
       - Available at /neon-circuit/ in English, Spanish and French; the game itself is English.
       - Embedded and standalone play share /assets/games/neon-circuit/index.html and its local save.
       - Saved campaign progress is local to the browser origin, not a cloud account.
+  - id: example.game.starfall-guppie
+    title: Starfall Protocol Relay Run
+    summary: Fly seven shared Starfall SideMaps with jet thrust, plasma shots, dynamic lights and emissive models.
+    source_path: examples/games/guppie/starfall/starfall.rune
+    app_type: guppie
+    concepts:
+      - reusing Pixel 3D level and model libraries
+      - Guppie lighting and voxel movement
+    builtins: []
+    runtime_context: []
+    cli_workflows:
+      - vectrune examples/games/guppie/starfall/starfall.rune -o web
+    test_refs:
+      - examples/games/guppie/starfall/relay.logic.test.rune
+      - tests/browser/guppie_starfall.cjs
+    related_knowledge:
+      - runtime.vectormetal-graphics
+      - runtime.pixel3d
+    status: experimental
+    notes:
+      - Relay Run uses separate flight rules. The original campaign and saves remain in Pixel 3D.
   - id: example.game.neon-circuit-guppie
     title: Neon Circuit for Guppie
     summary: Experimental Guppie presentation that imports Neon Circuit's existing campaign, combat, stage, audio, and model sources.

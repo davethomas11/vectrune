@@ -399,6 +399,11 @@ gameplay parity remain experimental. `--watch` and native runtime/target
 options fail explicitly. The Canvas 2D fallback and alternate renderer flags
 require a 2D `@Render`; 3D scenes have no fallback.
 
+[Starfall Protocol Relay Run](../../examples/games/guppie/starfall/README.md)
+imports the seven campaign maps into a Guppie scene. Its pilot, relay
+and plasma bolt provide three moving point lights. Emissive block colors
+identify the jet exhaust, bolt and relay marker with enhanced lighting on.
+
 Append `?profile=1` to a Guppie WebGPU URL to display the render rate,
 average worker round trip for frames with simulation updates, KiB uploaded
 per displayed frame through Guppie state buffers, and 3D instance count.

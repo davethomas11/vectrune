@@ -1,0 +1,198 @@
+@Logic/relay
+state:
+    status = "title"
+    brand = "STARFALL   /   RELAY RUN"
+    zone = ""
+    meter = ""
+    heading = ""
+    details = ""
+    hint = ""
+    sector = 0
+    level_map = "orbit"
+    level_width = 128
+    level_height = 20
+    world = null
+    camera = {"x":13,"y":19,"z":6,"angle":270,"pitch":0}
+    player = {"x":9,"y":7,"z":3,"angle":0,"pitch":0,"vz":0}
+    avatar = {"x":9,"y":7,"z":3,"angle":0,"model":"sf/pilot_idle"}
+    gate = {"x":122,"y":7,"z":3,"angle":0,"model":"sf/rift_gate0"}
+    signal = {"x":122,"y":7.8,"z":7,"model":"relay/signal"}
+    jet = {"x":9,"y":7,"z":3,"model":"relay/thrust","visible":false,"scale":1}
+    bolt = {"x":9,"y":7,"z":4,"angle":0,"model":"relay/pulse","visible":false}
+    enemies = []
+    lights = []
+    ticks = 0
+    facing = 1
+    grounded = true
+    jump_held = false
+    energy = 80
+    dash_ticks = 0
+    dash_held = false
+    shot_dir = 1
+    health = 5
+    invulnerable = 0
+
+action initialize:
+    call menu
+
+action menu:
+    call load_sector
+    status = "title"
+    heading = "STARFALL PROTOCOL"
+    details = "UP / DOWN   Select sector\n\nReach the relay on the right."
+    hint = "ENTER Launch   SPACE Jets   J Fire   K Dash"
+
+action previous:
+    stop when status != "title"
+    sector = (sector+6)%7
+    call menu
+
+action next:
+    stop when status != "title"
+    sector = (sector+1)%7
+    call menu
+
+action advance:
+    if status == "paused":
+        call pause
+        stop when true
+    stop when status == "playing"
+    if status == "clear":
+        sector = (sector+1)%7
+    call retry
+
+action retry:
+    call load_sector
+    status = "playing"
+    heading = ""
+    details = ""
+    hint = ""
+
+action pause:
+    if status == "playing":
+        status = "paused"
+        heading = "SIGNAL ON HOLD"
+        details = "A D  Move    SPACE  Hold for jets\nJ  Fire     K  Dash     R  Restart"
+        hint = "P  Resume           ESC  Sector select"
+        stop when true
+    if status == "paused":
+        status = "playing"
+        heading = ""
+        details = ""
+        hint = ""
+
+action load_sector:
+    local rooms = ["station","hydroponics","foundry","archive","observatory","jet_vault","dash_vault"]
+    local names = ["01   STATION","02   HYDROPONICS","03   FOUNDRY","04   ARCHIVE","05   OBSERVATORY","06   JET VAULT","07   DASH VAULT"]
+    zone = names[sector]
+    level_map = sector == 1 || sector == 6 ? "hydroponics" : (sector == 2 || sector == 4 ? "foundry" : "orbit")
+    local id = "sf_"+rooms[sector]
+    built = side_level(id,id+"_bg",{"margin_z":0})
+    world = built.world
+    enemies = built.entities
+    level_width = built.width
+    level_height = built.height
+    player = {"x":built.spawn.x,"y":7,"z":built.spawn.z,"angle":0,"pitch":0,"vz":0}
+    gate.x = level_width-6
+    gate.z = sector == 0 ? 4 : 3
+    health = 5
+    invulnerable = 0
+    ticks = 0
+    energy = 80
+    grounded = true
+    facing = 1
+    jet.visible = false
+    avatar.model = "sf/pilot_idle"
+    bolt.visible = false
+    dash_ticks = 0
+    jump_held = false
+    dash_held = false
+    call render_view
+
+action render_view:
+    avatar.x = player.x
+    avatar.z = player.z
+    avatar.angle = facing == 1 ? 0 : 180
+    jet.x = player.x - facing*0.29
+    jet.z = player.z+0.55
+    jet.scale = ticks%4 < 2 ? 0.85 : 1.15
+    local pulse = abs(ticks%48-24)/24
+    signal.x = gate.x
+    signal.z = gate.z+3.65+pulse*0.38
+    camera.x = clamp(player.x+2*facing,12,level_width-12)
+    camera.z = clamp(player.z+1.8,5,level_height-4)
+    meter = "HULL "+health+" / 5    JET "+floor(energy*1.25)
+    lights = [
+        {"x":player.x,"y":8,"z":player.z+1,"radius":5,"intensity":jet.visible ? 0.95 : 0.48,"color":"#36dfff"},
+        {"x":gate.x,"y":8,"z":gate.z+1,"radius":7,"intensity":0.55+0.35*pulse,"color":"#ffab36"},
+        {"x":bolt.x,"y":8,"z":bolt.z,"radius":4,"intensity":bolt.visible ? 0.95 : 0,"color":"#ff49c2"}
+    ]
+
+action tick(input):
+    stop when status != "playing"
+    ticks += 1
+    local axis = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+    if axis != 0:
+        facing = axis
+    if grounded:
+        energy = min(80,energy+5)
+    if input.dash && !dash_held && energy >= 18 && dash_ticks == 0:
+        dash_ticks = 8
+        energy -= 18
+        sound.play "sf_jump"
+    dash_held = input.dash == true
+    local launch = input.jump && !jump_held && grounded
+    if launch:
+        sound.play "sf_jump"
+    jet.visible = input.jump == true && !grounded && energy > 0
+    if jet.visible:
+        player.vz = min(0.38,player.vz+0.065)
+        energy -= 1
+    jump_held = input.jump == true
+    local dx = dash_ticks > 0 ? facing*0.58 : axis*0.21
+    player = voxel_move(world,player,dx,0,launch,{"gravity":0.035,"jumpSpeed":0.42,"autoStep":false})
+    player.y = 7
+    grounded = player.vz == 0 && voxel_get(world,floor(player.x),7,floor(player.z-0.05)) != 0
+    dash_ticks = max(0,dash_ticks-1)
+    invulnerable = max(0,invulnerable-1)
+    if input.fire && !bolt.visible:
+        bolt.visible = true
+        shot_dir = facing
+        bolt.x = player.x
+        bolt.z = player.z+0.95
+        sound.play "sf_fire"
+    if bolt.visible:
+        bolt.x += shot_dir*0.82
+        if abs(bolt.x-player.x) > 17 || voxel_get(world,floor(bolt.x),7,floor(bolt.z)) != 0:
+            bolt.visible = false
+    for enemy in enemies:
+        if enemy.alive:
+            enemy.x += enemy.dir*0.045
+            if abs(enemy.x-enemy.home_x) > 1.7:
+                enemy.dir = enemy.x > enemy.home_x ? -1 : 1
+            if bolt.visible && abs(enemy.x-bolt.x) < 0.85 && abs(enemy.z-bolt.z) < 1.1:
+                bolt.visible = false
+                enemy.hp -= 2
+                sound.play "sf_hit"
+                if enemy.hp <= 0:
+                    enemy.alive = false
+                    enemy.visible = false
+            if enemy.alive && invulnerable == 0 && dash_ticks == 0 && abs(enemy.x-player.x) < 0.95 && abs(enemy.z-player.z-0.8) < 1.2:
+                health -= 1
+                invulnerable = 40
+                sound.play "sf_hurt"
+    avatar.model = invulnerable%6 > 2 ? "sf/pilot_idle_hit" : (dash_ticks > 0 ? "sf/pilot_dash" : (axis == 0 ? "sf/pilot_idle" : (ticks%10 < 5 ? "sf/pilot_run0" : "sf/pilot_run2")))
+    gate.model = ticks%20 < 10 ? "sf/rift_gate0" : "sf/rift_gate1"
+    call render_view
+    if player.z < 1.3 || health <= 0:
+        status = "lost"
+        heading = "SIGNAL LOST"
+        details = "Land to recharge your jets."
+        hint = "ENTER  Retry          ESC  Sector select"
+        sound.play "sf_signal_lost"
+    if abs(player.x-gate.x) < 1.2 && abs(player.z-gate.z) < 1.6 && status == "playing":
+        status = "clear"
+        heading = "RELAY ONLINE"
+        details = zone
+        hint = "ENTER  Next sector          ESC  Sector select"
+        sound.play "sf_win"

@@ -7,6 +7,7 @@ use std::{collections::BTreeMap, path::Path, process::{Command, Stdio}};
 #[test]
 fn browser_encoder_matches_native_scene_snapshots() {
     for (source, logic_name, scene_name, size) in [
+        ("examples/games/guppie/starfall/starfall.rune", "relay", "relay", [864.0, 540.0]),
         ("examples/games/guppie/model_gallery/gallery.rune", "gallery", "gallery", [960.0, 540.0]),
         ("examples/games/guppie/neon_circuit/neon_circuit.rune", "neon_circuit", "neon_circuit_guppie", [960.0, 540.0]),
     ] {
@@ -15,8 +16,19 @@ fn browser_encoder_matches_native_scene_snapshots() {
         let scene = doc.sections.iter().find(|s| s.path == ["Scene", scene_name]).unwrap();
         let plan = native_3d::compile(&doc, scene, &metadata, size).unwrap().plan;
         game.invoke("initialize", &[]).unwrap();
-        for step in 0..if logic_name == "neon_circuit" { 3 } else { 1 } {
-            if step > 0 { game.invoke("advance", &[]).unwrap(); }
+        // Compare complete native and web GPU uploads, including lights and terrain.
+        let steps = match logic_name {
+            "relay" => 7,
+            "neon_circuit" => 14, // title, selector and all twelve stages
+            _ => 1,
+        };
+        for step in 0..steps {
+            match (logic_name, step) {
+                ("relay", 1..) => game.invoke("next", &[]).unwrap(),
+                ("neon_circuit", 1) => game.invoke("advance", &[]).unwrap(),
+                ("neon_circuit", 2..) => game.invoke("load_stage", &[serde_json::json!(step - 2)]).unwrap(),
+                _ => {}
+            }
             let writes = plan.encode(game.state()).unwrap();
             let mut expected = BTreeMap::<String, Vec<u8>>::new();
             for (name, offset, bytes) in writes {
