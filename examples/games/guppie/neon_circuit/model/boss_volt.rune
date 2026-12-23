@@ -1,0 +1,49 @@
+@Mesh/nc_gpu/boss_volt_armor
+vertices:
+    [-0.4,-0.44,0.91]
+    [0.4,-0.44,0.91]
+    [-0.4,-0.44,1.27]
+    [0.4,-0.44,1.27]
+    [0,-0.51,0.91]
+    [-0.4,0.44,0.91]
+    [0.4,0.44,0.91]
+    [-0.4,0.44,1.27]
+    [0.4,0.44,1.27]
+    [0,0.51,0.91]
+    [-0.092,-0.516,1.15]
+    [0.092,-0.516,1.15]
+    [0,-0.516,1.01]
+    [-0.092,0.516,1.15]
+    [0.092,0.516,1.15]
+    [0,0.516,1.01]
+triangles:
+    {"vertices":[2,3,4],"color":"#d4e9f2"}
+    {"vertices":[10,11,12],"color":"#ffe45b","emissive":true}
+    {"vertices":[7,8,9],"color":"#d4e9f2"}
+    {"vertices":[13,14,15],"color":"#ffe45b","emissive":true}
+
+@Model/nc/boss_volt
+mesh = nc_gpu/boss_volt_armor
+palette = nc
+emissive = "y"
+unit = 0.0625
+blocks:
+    {"from": [-9, -5, 0], "size": [6, 5, 3], "color": "b"}
+    {"from": [3, -5, 0], "size": [6, 5, 3], "color": "b"}
+    {"from": [-8, -4, 3], "size": [4, 4, 8], "color": "C"}
+    {"from": [4, -4, 3], "size": [4, 4, 8], "color": "C"}
+    {"from": [-9, -5, 11], "size": [18, 10, 11], "color": "s"}
+    {"from": [-7, -6, 14], "size": [14, 12, 4], "color": "C"}
+    {"from": [-3, -7, 15], "size": [6, 14, 4], "color": "y"}
+    {"from": [-5, -5, 24], "size": [10, 10, 4], "color": "k"}
+    {"from": [-4, -6, 25], "size": [8, 12, 2], "color": "y"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 26], "radius": 5.5, "color": "C"}
+    {"type": "cylinder", "center": [-11, 0, 19], "radius": 3.2, "height": 9, "color": "y"}
+    {"type": "cylinder", "center": [11, 0, 19], "radius": 3.2, "height": 9, "color": "y"}
+    {"type": "sphere", "center": [-11, 0, 24], "radius": 2.4, "color": "c"}
+    {"type": "sphere", "center": [11, 0, 24], "radius": 2.4, "color": "c"}
+    {"type": "ramp", "from": [-8, -3, 29], "size": [7, 6, 6], "color": "y"}
+    {"type": "ramp", "from": [1, -3, 29], "size": [7, 6, 6], "color": "c"}
+    {"type": "cylinder", "center": [-5, -6, 10], "radius": 2.2, "height": 8, "color": "c"}
+    {"type": "cylinder", "center": [5, -6, 10], "radius": 2.2, "height": 8, "color": "c"}

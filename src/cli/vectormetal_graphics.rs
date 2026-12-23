@@ -193,6 +193,7 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
             height: number(window, "height", 720, 8192)?,
         },
         buffers: vec![],
+        targets: vec![],
         shaders: vec![],
         pipelines: vec![],
         frame: vec![],
@@ -244,6 +245,15 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
         config.buffers.len() <= 4,
         "at most four storage buffers are supported"
     );
+    for section in sections.iter().filter(|s| s.path.starts_with("Target/")) {
+        let name = named(&section.path, "Target/")?;
+        keys(section, &[], &[])?;
+        config.targets.push(name.to_owned());
+    }
+    ensure!(
+        config.targets.len() <= 1,
+        "at most one render target is supported"
+    );
     let mut prelude = String::from("struct Frame { resolution: vec2f, time: f32, delta: f32, pointer: vec2f, pressed: u32, index: u32, scroll: f32, scroll_velocity: f32, }\n@group(0) @binding(0) var<uniform> frame: Frame;\n");
     for (index, buffer) in config.buffers.iter().enumerate() {
         prelude.push_str(&format!("struct VM_{} {{\n", buffer.name));
@@ -256,6 +266,13 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
             format!("array<VM_{}, {}>", buffer.name, buffer.count)
         };
         prelude.push_str(&format!("}}\nconst {}_count: u32 = {}u;\n@group(0) @binding({}) var<storage, read_write> {}: {};\n", buffer.name, buffer.count, index + 1, buffer.name, array));
+    }
+    for (index, name) in config.targets.iter().enumerate() {
+        prelude.push_str(&format!(
+            "@group(0) @binding({}) var target_{}: texture_2d<f32>;\n",
+            config.buffers.len() + index + 1,
+            name
+        ));
     }
     // Render shaders use read-only storage; compute shaders use the writable declaration.
     for s in sections.iter().filter(|s| s.path.starts_with("Shader/")) {
@@ -314,6 +331,8 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
                 "fragment",
                 "blend",
                 "depth",
+                "target",
+                "texture",
                 "vertices",
                 "instances",
             ],
@@ -345,11 +364,31 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
             ["replace", "alpha", "additive"].contains(&blend.as_str()),
             "unsupported blend mode {blend}"
         );
-        let depth = match s.values.get("depth").map(String::as_str).unwrap_or("none") {
-            "none" => false,
-            "less" => true,
+        let depth_mode = s.values.get("depth").map(String::as_str).unwrap_or("none");
+        let (depth, depth_equal) = match depth_mode {
+            "none" => (false, false),
+            "less" => (true, false),
+            "equal" => (true, true),
             other => bail!("unsupported depth mode {other}"),
         };
+        let target_index = |key: &str| -> Result<Option<usize>> {
+            s.values
+                .get(key)
+                .map(|name| {
+                    config
+                        .targets
+                        .iter()
+                        .position(|target| target == name)
+                        .with_context(|| format!("unknown render target {name}"))
+                })
+                .transpose()
+        };
+        let target = target_index("target")?;
+        let texture = target_index("texture")?;
+        ensure!(
+            target.is_none() || target != texture,
+            "a pipeline cannot sample its render target"
+        );
         if compute.is_some() {
             ensure!(
                 [
@@ -357,6 +396,8 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
                     "fragment",
                     "blend",
                     "depth",
+                    "target",
+                    "texture",
                     "vertices",
                     "instances"
                 ]
@@ -409,14 +450,27 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
             for (handle, global) in module.global_variables.iter() {
                 if let Some(binding) = &global.binding {
                     ensure!(
-                        binding.group == 0 && binding.binding as usize <= config.buffers.len(),
+                        binding.group == 0
+                            && binding.binding as usize <= config.buffers.len() + config.targets.len(),
                         "custom shader bindings are not supported; use @Buffer and frame"
                     );
                     if !function[handle].is_empty() {
+                        if binding.binding as usize > config.buffers.len() {
+                            ensure!(
+                                texture == Some(binding.binding as usize - config.buffers.len() - 1),
+                                "pipeline {name} must declare the texture it samples"
+                            );
+                        }
                         bindings.insert(binding.binding);
                     }
                 }
             }
+        }
+        if let Some(texture) = texture {
+            ensure!(
+                bindings.contains(&((config.buffers.len() + texture + 1) as u32)),
+                "pipeline {name} must use its declared texture"
+            );
         }
         config.pipelines.push(Pipeline {
             name: name.to_string(),
@@ -426,6 +480,9 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
             fragment,
             blend,
             depth,
+            depth_equal,
+            target,
+            texture,
             vertices: number(s, "vertices", 3, 1_000_000)?,
             instances: number(s, "instances", 1, 1_000_000)?,
             bindings: bindings.into_iter().collect(),
@@ -473,10 +530,33 @@ pub fn compile_with_growable_buffers(source: &str, growable: &[&str]) -> Result<
         config.frame.iter().any(|s| matches!(s, Step::Draw { .. })),
         "frame must contain a draw command"
     );
+    let mut rendered_targets = std::collections::BTreeSet::new();
+    let mut depth_written = false;
+    for step in &config.frame {
+        if let Step::Draw { pipeline } = step {
+            let pipeline = &config.pipelines[*pipeline];
+            ensure!(
+                !pipeline.depth_equal || depth_written,
+                "depth = equal requires an earlier depth-writing draw"
+            );
+            if pipeline.depth && !pipeline.depth_equal {
+                depth_written = true;
+            }
+            if let Some(texture) = pipeline.texture {
+                ensure!(
+                    rendered_targets.contains(&texture),
+                    "render target must be drawn before it is sampled"
+                );
+            }
+            if let Some(target) = pipeline.target {
+                rendered_targets.insert(target);
+            }
+        }
+    }
     for s in &sections {
         ensure!(
             matches!(s.path.as_str(), "App" | "Window" | "Pass/frame")
-                || ["Buffer/", "Shader/", "Pipeline/"]
+                || ["Buffer/", "Target/", "Shader/", "Pipeline/"]
                     .iter()
                     .any(|prefix| s.path.starts_with(prefix)),
             "unsupported graphics section @{}",

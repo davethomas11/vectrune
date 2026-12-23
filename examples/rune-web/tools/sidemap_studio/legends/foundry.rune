@@ -1,0 +1,17 @@
+@SideMap/foundry
+# Studio {"assets":{"#":{"label":"Steel deck","color":"#608dd9"},"=":{"label":"Catwalk","color":"#45c9cb"},"W":{"label":"Bulkhead","color":"#726ca2"},"H":{"label":"Health"},"t":{"label":"Sentry"},"!":{"label":"Steam vent"}}}
+plane_y = 7
+depth_y = 20
+materials = ["factory/steel","factory/rail","factory/wall","factory/grate"]
+legend = {
+    ".": {},
+    "#": {"voxel":1,"depth":[5,4]},
+    "=": {"voxel":2,"depth":[5,4]},
+    "W": {"voxel":3,"depth":[4,5]},
+    "|": {"ladder":true,"model":"factory/ladder"},
+    "P": {"spawn":true},
+    "C": {"checkpoint":true,"model":"factory/beacon"},
+    "H": {"pickup":"health","model":"factory/health"},
+    "t": {"entity":"turret","model":"factory/sentry","hp":3},
+    "!": {"hazard":"steam","voxel":4,"depth":[5,4]}
+}

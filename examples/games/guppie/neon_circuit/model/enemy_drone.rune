@@ -1,0 +1,46 @@
+@Model/nc/enemy_drone
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-6, -4, 5], "size": [12, 8, 5], "color": "s"}
+    {"from": [-4, -5, 6], "size": [8, 10, 3], "color": "p"}
+    {"from": [-2, -6, 7], "size": [4, 12, 2], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 7.5], "radius": 4.2, "color": "d"}
+    {"type": "cylinder", "center": [-7, 0, 10], "radius": 2.6, "height": 1.4, "color": "c"}
+    {"type": "cylinder", "center": [7, 0, 10], "radius": 2.6, "height": 1.4, "color": "c"}
+    {"type": "ramp", "from": [-5, -2, 10], "size": [10, 4, 3], "color": "p"}
+    {"type": "sphere", "center": [0, -3.8, 7.5], "radius": 1.5, "color": "y"}
+
+@Model/nc/enemy_drone_charge
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-6, -4, 5], "size": [12, 8, 5], "color": "s"}
+    {"from": [-4, -5, 6], "size": [8, 10, 3], "color": "p"}
+    {"from": [-2, -6, 7], "size": [4, 12, 2], "color": "y"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 7.5], "radius": 4.2, "color": "d"}
+    {"type": "cylinder", "center": [-7, 0, 10], "radius": 2.8, "height": 2, "color": "o"}
+    {"type": "cylinder", "center": [7, 0, 10], "radius": 2.8, "height": 2, "color": "o"}
+    {"type": "ramp", "from": [-5, -2, 10], "size": [10, 4, 3], "color": "r"}
+    {"type": "sphere", "center": [0, -3.8, 7.5], "radius": 2.2, "color": "r"}
+    {"type": "sphere", "center": [0, -4.5, 7.5], "radius": 1.4, "color": "y"}
+
+@Model/nc/enemy_drone_fire
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-6, -4, 5], "size": [12, 8, 5], "color": "s"}
+    {"from": [-5, -5, 6], "size": [10, 10, 3], "color": "o"}
+    {"from": [-2, -7, 7], "size": [4, 14, 2], "color": "w"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 7.5], "radius": 4.4, "color": "d"}
+    {"type": "cylinder", "center": [-7, 0, 10], "radius": 3.0, "height": 2, "color": "y"}
+    {"type": "cylinder", "center": [7, 0, 10], "radius": 3.0, "height": 2, "color": "y"}
+    {"type": "ramp", "from": [-5, -2, 10], "size": [10, 4, 3], "color": "p"}
+    {"type": "sphere", "center": [0, -5.5, 7.5], "radius": 2.8, "color": "y"}
+    {"type": "sphere", "center": [0, -6.2, 7.5], "radius": 1.6, "color": "w"}

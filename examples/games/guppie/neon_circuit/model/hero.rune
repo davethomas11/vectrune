@@ -1,0 +1,684 @@
+# Guppie-specific victory pose. Coordinates and scale match nc/hero_victory.
+@Palette/nc_gpu_hero
+colors = {
+    "k": "#101226",
+    "b": "#20405e",
+    "B": "#286b86",
+    "s": "#3e507a",
+    "h": "#7599b1",
+    "w": "#d9eff6",
+    "c": "#33aabe",
+    "e": "#5af5ff",
+    "p": "#b33575",
+    "m": "#ef72ac",
+    "y": "#ffd45b"
+}
+
+@Mesh/nc_gpu/hero_armor
+vertices:
+    [0.27,-0.23,1.08]
+    [0.38,-0.15,1.08]
+    [0.38,0.15,1.08]
+    [0.27,0.23,1.08]
+    [0.27,-0.24,1.23]
+    [0.43,-0.15,1.25]
+    [0.43,0.15,1.25]
+    [0.27,0.24,1.23]
+    [0.30,-0.17,1.31]
+    [0.30,0.17,1.31]
+    [0.44,-0.19,1.13]
+    [0.44,0.19,1.13]
+    [0.44,-0.13,1.22]
+    [0.44,0.13,1.22]
+    [0.33,-0.16,0.61]
+    [0.33,0.16,0.61]
+    [0.39,-0.18,0.79]
+    [0.39,0.18,0.79]
+    [0.34,-0.09,0.90]
+    [0.34,0.09,0.90]
+    [0.42,0.0,0.76]
+    [-0.20,-0.18,0.53]
+    [0.20,-0.18,0.53]
+    [0.20,0.18,0.53]
+    [-0.20,0.18,0.53]
+    [-0.23,-0.25,0.87]
+    [0.25,-0.25,0.87]
+    [0.25,0.25,0.87]
+    [-0.23,0.25,0.87]
+    [-0.23,-0.25,0.02]
+    [0.24,-0.25,0.02]
+    [0.24,-0.07,0.02]
+    [-0.23,-0.07,0.02]
+    [-0.18,-0.23,0.15]
+    [0.16,-0.23,0.15]
+    [0.16,-0.09,0.15]
+    [-0.18,-0.09,0.15]
+    [-0.23,0.07,0.02]
+    [0.24,0.07,0.02]
+    [0.24,0.25,0.02]
+    [-0.23,0.25,0.02]
+    [-0.18,0.09,0.15]
+    [0.16,0.09,0.15]
+    [0.16,0.23,0.15]
+    [-0.18,0.23,0.15]
+    [0.12,-0.24,0.16]
+    [0.12,-0.08,0.16]
+    [0.12,-0.23,0.37]
+    [0.12,-0.09,0.37]
+    [0.12,0.08,0.16]
+    [0.12,0.24,0.16]
+    [0.12,0.09,0.37]
+    [0.12,0.23,0.37]
+    [0.13,-0.20,0.21]
+    [0.13,-0.12,0.21]
+    [0.13,-0.20,0.31]
+    [0.13,-0.12,0.31]
+    [0.13,0.12,0.21]
+    [0.13,0.20,0.21]
+    [0.13,0.12,0.31]
+    [0.13,0.20,0.31]
+    [0.46,0,1.13]
+    [0.46,0,1.22]
+    [0.43,-0.045,0.79]
+    [0.43,0.045,0.79]
+    [0.43,0,0.72]
+triangles:
+    {"vertices":[0,1,5],"color":"#286b86"}
+    {"vertices":[0,5,4],"color":"#286b86"}
+    {"vertices":[2,3,7],"color":"#286b86"}
+    {"vertices":[2,7,6],"color":"#286b86"}
+    {"vertices":[4,5,8],"color":"#7599b1"}
+    {"vertices":[5,6,9],"color":"#d9eff6"}
+    {"vertices":[5,9,8],"color":"#d9eff6"}
+    {"vertices":[6,7,9],"color":"#7599b1"}
+    {"vertices":[1,2,6],"color":"#20405e"}
+    {"vertices":[1,6,5],"color":"#20405e"}
+    {"vertices":[0,3,2],"color":"#20405e"}
+    {"vertices":[0,2,1],"color":"#20405e"}
+    {"vertices":[1,2,11],"color":"#20405e"}
+    {"vertices":[1,11,10],"color":"#20405e"}
+    {"vertices":[5,6,13],"color":"#7599b1"}
+    {"vertices":[5,13,12],"color":"#7599b1"}
+    {"vertices":[1,5,12],"color":"#286b86"}
+    {"vertices":[1,12,10],"color":"#286b86"}
+    {"vertices":[2,6,13],"color":"#286b86"}
+    {"vertices":[2,13,11],"color":"#286b86"}
+    {"vertices":[10,61,62],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,62,12],"color":"#5af5ff","emissive":true}
+    {"vertices":[61,11,13],"color":"#33d3ed","emissive":true}
+    {"vertices":[61,13,62],"color":"#33d3ed","emissive":true}
+    {"vertices":[14,16,20],"color":"#286b86"}
+    {"vertices":[14,20,15],"color":"#3e507a"}
+    {"vertices":[15,20,17],"color":"#286b86"}
+    {"vertices":[16,18,20],"color":"#7599b1"}
+    {"vertices":[18,19,20],"color":"#33aabe"}
+    {"vertices":[19,17,20],"color":"#7599b1"}
+    {"vertices":[22,14,16],"color":"#20405e"}
+    {"vertices":[22,16,26],"color":"#286b86"}
+    {"vertices":[26,16,18],"color":"#286b86"}
+    {"vertices":[26,18,27],"color":"#3e507a"}
+    {"vertices":[27,18,19],"color":"#3e507a"}
+    {"vertices":[27,19,17],"color":"#286b86"}
+    {"vertices":[27,17,23],"color":"#286b86"}
+    {"vertices":[23,17,15],"color":"#20405e"}
+    {"vertices":[22,23,15],"color":"#20405e"}
+    {"vertices":[22,15,14],"color":"#20405e"}
+    {"vertices":[21,22,26],"color":"#20405e"}
+    {"vertices":[21,26,25],"color":"#286b86"}
+    {"vertices":[22,23,27],"color":"#20405e"}
+    {"vertices":[22,27,26],"color":"#20405e"}
+    {"vertices":[23,24,28],"color":"#286b86"}
+    {"vertices":[23,28,27],"color":"#20405e"}
+    {"vertices":[24,21,25],"color":"#101226"}
+    {"vertices":[24,25,28],"color":"#20405e"}
+    {"vertices":[25,26,27],"color":"#3e507a"}
+    {"vertices":[25,27,28],"color":"#3e507a"}
+    {"vertices":[29,30,34],"color":"#20405e"}
+    {"vertices":[29,34,33],"color":"#286b86"}
+    {"vertices":[30,31,35],"color":"#20405e"}
+    {"vertices":[30,35,34],"color":"#286b86"}
+    {"vertices":[31,32,36],"color":"#20405e"}
+    {"vertices":[31,36,35],"color":"#286b86"}
+    {"vertices":[32,29,33],"color":"#101226"}
+    {"vertices":[32,33,36],"color":"#20405e"}
+    {"vertices":[33,34,35],"color":"#33aabe"}
+    {"vertices":[33,35,36],"color":"#286b86"}
+    {"vertices":[37,38,42],"color":"#20405e"}
+    {"vertices":[37,42,41],"color":"#286b86"}
+    {"vertices":[38,39,43],"color":"#20405e"}
+    {"vertices":[38,43,42],"color":"#286b86"}
+    {"vertices":[39,40,44],"color":"#20405e"}
+    {"vertices":[39,44,43],"color":"#286b86"}
+    {"vertices":[40,37,41],"color":"#101226"}
+    {"vertices":[40,41,44],"color":"#20405e"}
+    {"vertices":[41,42,43],"color":"#33aabe"}
+    {"vertices":[41,43,44],"color":"#286b86"}
+    {"vertices":[45,46,48],"color":"#286b86"}
+    {"vertices":[45,48,47],"color":"#33aabe"}
+    {"vertices":[49,50,52],"color":"#286b86"}
+    {"vertices":[49,52,51],"color":"#33aabe"}
+    {"vertices":[53,54,56],"color":"#5af5ff","emissive":true}
+    {"vertices":[53,56,55],"color":"#5af5ff","emissive":true}
+    {"vertices":[57,58,60],"color":"#5af5ff","emissive":true}
+    {"vertices":[57,60,59],"color":"#5af5ff","emissive":true}
+    {"vertices":[63,64,65],"color":"#5af5ff","emissive":true}
+
+@Model/nc_gpu/hero_victory
+palette = nc_gpu_hero
+unit = 0.0625
+mesh = nc_gpu/hero_armor
+contact_shadow = 0.72
+emissive = "ey"
+blocks:
+    {"from":[-6,-3,9],"size":[2,6,5],"color":"s"}
+    {"from":[-7,-2,10],"size":[1,4,3],"color":"p"}
+    {"from":[-8,-1,10],"size":[1,2,2],"color":"y"}
+    {"from":[-2,-5,17],"size":[3,1,3],"color":"p"}
+    {"from":[-2,4,17],"size":[3,1,3],"color":"p"}
+    {"from":[-1,-6,18],"size":[2,1,1],"color":"m"}
+    {"from":[-1,5,18],"size":[2,1,1],"color":"m"}
+shapes:
+    {"type":"cylinder","center":[-0.5,-2.5,4.3],"radius":1.7,"height":4.6,"color":"s"}
+    {"type":"cylinder","center":[-0.5,2.5,4.3],"radius":1.7,"height":4.6,"color":"s"}
+    {"type":"sphere","center":[-0.5,-2.5,6.6],"radius":1.7,"color":"h"}
+    {"type":"sphere","center":[-0.5,2.5,6.6],"radius":1.7,"color":"h"}
+    {"type":"cylinder","center":[-0.5,0,7.5],"radius":3.2,"height":1.5,"color":"k"}
+    {"type":"cylinder","center":[-0.5,0,8.5],"radius":3.3,"height":0.8,"color":"p"}
+    {"type":"sphere","center":[-1,-5.1,13.3],"radius":2.1,"color":"c"}
+    {"type":"sphere","center":[-1,5.1,13.3],"radius":2.1,"color":"c"}
+    {"type":"cylinder","center":[-1,-5.2,10.6],"radius":1.5,"height":4.4,"color":"h"}
+    {"type":"cylinder","center":[-1,-5.2,8.0],"radius":1.7,"height":2.4,"color":"B"}
+    {"type":"sphere","center":[-1,-5.2,6.8],"radius":1.6,"color":"w"}
+    {"type":"cylinder","center":[0.5,5.2,17.4],"radius":1.5,"height":7.8,"color":"c"}
+    {"type":"cylinder","center":[0.5,5.2,21.5],"radius":1.7,"height":2.8,"color":"w"}
+    {"type":"sphere","center":[0.5,5.2,22.9],"radius":1.6,"color":"w"}
+    {"type":"sphere","center":[0,0,19],"radius":4.2,"color":"c"}
+    {"type":"cylinder","center":[0,0,19.5],"radius":4.25,"height":1,"color":"B"}
+    {"type":"ramp","from":[-2,-1,21],"size":[6,2,3],"color":"p"}
+    {"type":"ramp","from":[-9,-3,12],"size":[4,6,3],"color":"p"}
+    {"type":"cylinder","center":[0.5,5.5,23.5],"radius":1.8,"height":2.5,"color":"w"}
+    {"type":"sphere","center":[0.5,5.5,24.5],"radius":1.2,"color":"y"}
+
+# --- Shared gameplay hero poses ---
+
+# Rounded idle pose; keep it lightweight for frequently rendered gameplay.
+@Model/nc/hero_idle
+mesh = nc_gpu/hero_idle
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from":[-4,-4,0],"size":[5,3,2],"color":"C"}
+    {"from":[-4,1,0],"size":[5,3,2],"color":"C"}
+    {"from":[0,-4,4],"size":[1,3,2],"color":"c"}
+    {"from":[0,1,4],"size":[1,3,2],"color":"c"}
+    {"from":[-3,-4,7],"size":[6,8,2],"color":"d"}
+    {"from":[-2,-4,8],"size":[5,8,1],"color":"p"}
+    {"from":[-4,-4,9],"size":[8,8,6],"color":"s"}
+    {"from":[3,-3,10],"size":[2,6,4],"color":"C"}
+    {"from":[4,-2,11],"size":[1,4,2],"color":"c"}
+    {"from":[-6,-3,9],"size":[2,6,5],"color":"m"}
+    {"from":[-7,-2,10],"size":[1,4,3],"color":"y"}
+    {"from":[1,-3,17],"size":[4,6,3],"color":"w"}
+    {"from":[3,-3,18],"size":[3,6,2],"color":"c"}
+    {"from":[-2,-5,17],"size":[3,1,3],"color":"p"}
+    {"from":[-2,4,17],"size":[3,1,3],"color":"p"}
+shapes:
+    {"type":"cylinder","center":[-1.5,-2.5,4.5],"radius":1.5,"height":5,"color":"b"}
+    {"type":"cylinder","center":[-1.5,2.5,4.5],"radius":1.5,"height":5,"color":"b"}
+    {"type":"sphere","center":[-1.5,-2.5,6.6],"radius":1.5,"color":"C"}
+    {"type":"sphere","center":[-1.5,2.5,6.6],"radius":1.5,"color":"C"}
+    {"type":"sphere","center":[0,-5,13],"radius":2.1,"color":"c"}
+    {"type":"sphere","center":[0,5,13],"radius":2.1,"color":"c"}
+    {"type":"cylinder","center":[-2,-5,11],"radius":1.4,"height":4.5,"color":"s"}
+    {"type":"cylinder","center":[-2,5,11],"radius":1.4,"height":4.5,"color":"s"}
+    {"type":"sphere","center":[-2,-5,8.5],"radius":1.4,"color":"w"}
+    {"type":"sphere","center":[-2,5,8.5],"radius":1.4,"color":"w"}
+    {"type":"sphere","center":[0,0,19],"radius":4.2,"color":"C"}
+    {"type":"cylinder","center":[0,0,19.2],"radius":4.4,"height":1.6,"color":"b"}
+    {"type":"ramp","from":[-2,-1,21],"size":[6,2,3],"color":"p"}
+    {"type":"ramp","from":[-9,-3,12],"size":[5,6,3],"color":"p"}
+
+@Model/nc/hero_climb0
+mesh = nc_gpu/hero_climb
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from": [-4, -2, 2], "size": [3, 4, 6], "color": "b"}
+    {"from": [1, -2, 0], "size": [3, 4, 7], "color": "C"}
+    {"from": [-4, -3, 7], "size": [8, 6, 8], "color": "s"}
+    {"from": [-3, -2, 9], "size": [6, 4, 4], "color": "p"}
+    {"from": [-6, -2, 14], "size": [3, 4, 7], "color": "c"}
+    {"from": [3, -2, 10], "size": [3, 4, 5], "color": "C"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 19], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-2, -1, 21], "size": [4, 2, 3], "color": "p"}
+
+@Model/nc/hero_climb1
+mesh = nc_gpu/hero_climb
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from": [-4, -2, 0], "size": [3, 4, 7], "color": "C"}
+    {"from": [1, -2, 2], "size": [3, 4, 6], "color": "b"}
+    {"from": [-4, -3, 7], "size": [8, 6, 8], "color": "s"}
+    {"from": [-3, -2, 9], "size": [6, 4, 4], "color": "p"}
+    {"from": [-6, -2, 10], "size": [3, 4, 5], "color": "C"}
+    {"from": [3, -2, 14], "size": [3, 4, 7], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 19], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-2, -1, 21], "size": [4, 2, 3], "color": "p"}
+
+@Model/nc/hero_dash
+mesh = nc_gpu/hero_dash
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from": [-8, -3, 2], "size": [7, 6, 3], "color": "C"}
+    {"from": [-4, -4, 6], "size": [9, 8, 6], "color": "s"}
+    {"from": [4, -2, 8], "size": [3, 4, 2], "color": "y"}
+    {"from": [3, -3, 13], "size": [4, 6, 3], "color": "w"}
+    {"from": [5, -3, 14], "size": [3, 6, 2], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [2, 0, 15], "radius": 4.0, "color": "c"}
+    {"type": "ramp", "from": [-14, -3, 7], "size": [10, 6, 4], "color": "y"}
+    {"type": "cylinder", "center": [-7, 0, 8], "radius": 2.4, "height": 6, "color": "c"}
+
+@Model/nc/hero_dead
+palette = nc
+unit = 0.0625
+blocks:
+    {"from": [-6, -4, 4], "size": [12, 8, 9], "color": "w"}
+    {"from": [-8, -2, 7], "size": [16, 4, 4], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 12], "radius": 5.5, "color": "p"}
+    {"type": "sphere", "center": [0, 0, 12], "radius": 3.5, "color": "w"}
+
+# --- 7 DETAILED ARM CANNON MODELS ---
+
+@Model/nc/hero_duck
+mesh = nc_gpu/hero_duck
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from": [-5, -4, 0], "size": [10, 8, 4], "color": "b"}
+    {"from": [-4, -4, 4], "size": [8, 8, 5], "color": "s"}
+    {"from": [3, -2, 6], "size": [2, 4, 2], "color": "c"}
+    {"from": [2, -3, 11], "size": [4, 6, 3], "color": "w"}
+    {"from": [4, -3, 12], "size": [3, 6, 2], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [1, 0, 13], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-8, -3, 8], "size": [6, 6, 3], "color": "p"}
+    {"type": "ramp", "from": [-1, -1, 15], "size": [6, 2, 3], "color": "p"}
+
+@Model/nc/hero_jump
+mesh = nc_gpu/hero_jump
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from": [1, -4, 3], "size": [5, 3, 3], "color": "c"}
+    {"from": [-4, 1, 1], "size": [5, 3, 3], "color": "C"}
+    {"from": [-3, -4, 7], "size": [6, 8, 2], "color": "d"}
+    {"from": [-3, -4, 9], "size": [8, 8, 6], "color": "s"}
+    {"from": [4, -2, 11], "size": [2, 4, 2], "color": "c"}
+    {"from": [-3, -6, 13], "size": [6, 2, 3], "color": "c"}
+    {"from": [-3, 4, 13], "size": [6, 2, 3], "color": "c"}
+    {"from": [-6, -3, 9], "size": [2, 6, 5], "color": "m"}
+    {"from": [1, -3, 18], "size": [4, 6, 3], "color": "w"}
+    {"from": [3, -3, 19], "size": [3, 6, 2], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 20], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-2, -1, 22], "size": [6, 2, 3], "color": "p"}
+    {"type": "ramp", "from": [-9, -3, 13], "size": [5, 6, 4], "color": "p"}
+    {"type": "cylinder", "center": [-2, -2, 0], "radius": 1.6, "height": 3, "color": "y"}
+    {"type": "cylinder", "center": [-2, 2, 0], "radius": 1.6, "height": 3, "color": "o"}
+
+# Run cycle: alternating planted feet and lifted swing feet, with aligned shins.
+@Model/nc/hero_run0
+mesh = nc_gpu/hero_run_low
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from":[0,-4,0],"size":[5,3,2],"color":"c"}
+    {"from":[-5,1,1],"size":[5,3,2],"color":"c"}
+    {"from":[-3,-4,7],"size":[6,8,2],"color":"d"}
+    {"from":[-2,-4,8],"size":[5,8,1],"color":"p"}
+    {"from":[-3,-4,9],"size":[8,8,6],"color":"s"}
+    {"from":[4,-2,11],"size":[2,4,2],"color":"c"}
+    {"from":[-5,-3,9],"size":[2,6,5],"color":"m"}
+    {"from":[-6,-2,10],"size":[1,4,3],"color":"y"}
+    {"from":[2,-3,17],"size":[4,6,3],"color":"w"}
+    {"from":[4,-3,18],"size":[3,6,2],"color":"c"}
+shapes:
+    {"type":"cylinder","center":[1.5,-2.5,4.5],"radius":1.5,"height":5,"color":"b"}
+    {"type":"sphere","center":[1.5,-2.5,6.0],"radius":1.5,"color":"C"}
+    {"type":"cylinder","center":[-3.5,2.5,5.0],"radius":1.5,"height":4,"color":"b"}
+    {"type":"sphere","center":[-3.5,2.5,6.0],"radius":1.5,"color":"c"}
+    {"type":"sphere","center":[1.0,-5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,-5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type":"sphere","center":[1.0,5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type": "sphere", "center": [1, 0, 19], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-1, -1, 21], "size": [6, 2, 3], "color": "p"}
+    {"type": "ramp", "from": [-10, -3, 12], "size": [6, 6, 3], "color": "p"}
+    {"type": "cylinder", "center": [-1, -5, 11], "radius": 1.4, "height": 4.5, "color": "s"}
+
+# Passing pose: the planted foot moves back while the opposite foot lifts.
+@Model/nc/hero_run1
+mesh = nc_gpu/hero_run_high
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from":[-4,-4,0],"size":[5,3,2],"color":"c"}
+    {"from":[-2,1,2],"size":[5,3,2],"color":"C"}
+    {"from":[-3,-4,7],"size":[6,8,2],"color":"d"}
+    {"from":[-2,-4,8],"size":[5,8,1],"color":"p"}
+    {"from":[-3,-4,9],"size":[8,8,6],"color":"s"}
+    {"from":[4,-2,11],"size":[2,4,2],"color":"c"}
+    {"from":[-5,-3,9],"size":[2,6,5],"color":"m"}
+    {"from":[-6,-2,10],"size":[1,4,3],"color":"y"}
+    {"from":[2,-3,18],"size":[4,6,3],"color":"w"}
+    {"from":[4,-3,19],"size":[3,6,2],"color":"c"}
+shapes:
+    {"type":"cylinder","center":[-2.5,-2.5,4.5],"radius":1.5,"height":5,"color":"b"}
+    {"type":"sphere","center":[-2.5,-2.5,6.0],"radius":1.5,"color":"C"}
+    {"type":"cylinder","center":[-0.5,2.5,5.5],"radius":1.5,"height":3,"color":"b"}
+    {"type":"sphere","center":[-0.5,2.5,6.5],"radius":1.5,"color":"C"}
+    {"type":"sphere","center":[1.0,-5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,-5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type":"sphere","center":[1.0,5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type": "sphere", "center": [1, 0, 20], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-1, -1, 22], "size": [6, 2, 3], "color": "p"}
+    {"type": "ramp", "from": [-10, -3, 13], "size": [6, 6, 3], "color": "p"}
+    {"type": "cylinder", "center": [-1, -5, 11], "radius": 1.4, "height": 4.5, "color": "s"}
+
+# Opposite stride: the other foot is planted forward.
+@Model/nc/hero_run2
+mesh = nc_gpu/hero_run_low
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from":[-5,-4,1],"size":[5,3,2],"color":"c"}
+    {"from":[0,1,0],"size":[5,3,2],"color":"c"}
+    {"from":[-3,-4,7],"size":[6,8,2],"color":"d"}
+    {"from":[-2,-4,8],"size":[5,8,1],"color":"p"}
+    {"from":[-3,-4,9],"size":[8,8,6],"color":"s"}
+    {"from":[4,-2,11],"size":[2,4,2],"color":"c"}
+    {"from":[-5,-3,9],"size":[2,6,5],"color":"m"}
+    {"from":[-6,-2,10],"size":[1,4,3],"color":"y"}
+    {"from":[2,-3,17],"size":[4,6,3],"color":"w"}
+    {"from":[4,-3,18],"size":[3,6,2],"color":"c"}
+shapes:
+    {"type":"cylinder","center":[-3.5,-2.5,5.0],"radius":1.5,"height":4,"color":"b"}
+    {"type":"sphere","center":[-3.5,-2.5,6.0],"radius":1.5,"color":"C"}
+    {"type":"cylinder","center":[1.5,2.5,4.5],"radius":1.5,"height":5,"color":"b"}
+    {"type":"sphere","center":[1.5,2.5,6.0],"radius":1.5,"color":"c"}
+    {"type":"sphere","center":[1.0,-5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,-5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type":"sphere","center":[1.0,5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type": "sphere", "center": [1, 0, 19], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-1, -1, 21], "size": [6, 2, 3], "color": "p"}
+    {"type": "ramp", "from": [-10, -3, 12], "size": [6, 6, 3], "color": "p"}
+    {"type": "cylinder", "center": [-1, -5, 11], "radius": 1.4, "height": 4.5, "color": "s"}
+
+# Opposite passing pose.
+@Model/nc/hero_run3
+mesh = nc_gpu/hero_run_high
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from":[-2,-4,2],"size":[5,3,2],"color":"c"}
+    {"from":[-4,1,0],"size":[5,3,2],"color":"c"}
+    {"from":[-3,-4,7],"size":[6,8,2],"color":"d"}
+    {"from":[-2,-4,8],"size":[5,8,1],"color":"p"}
+    {"from":[-3,-4,9],"size":[8,8,6],"color":"s"}
+    {"from":[4,-2,11],"size":[2,4,2],"color":"c"}
+    {"from":[-5,-3,9],"size":[2,6,5],"color":"m"}
+    {"from":[-6,-2,10],"size":[1,4,3],"color":"y"}
+    {"from":[2,-3,18],"size":[4,6,3],"color":"w"}
+    {"from":[4,-3,19],"size":[3,6,2],"color":"c"}
+shapes:
+    {"type":"cylinder","center":[-0.5,-2.5,5.5],"radius":1.5,"height":3,"color":"b"}
+    {"type":"sphere","center":[-0.5,-2.5,6.5],"radius":1.5,"color":"C"}
+    {"type":"cylinder","center":[-2.5,2.5,4.5],"radius":1.5,"height":5,"color":"b"}
+    {"type":"sphere","center":[-2.5,2.5,6.0],"radius":1.5,"color":"c"}
+    {"type":"sphere","center":[1.0,-5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,-5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type":"sphere","center":[1.0,5.0,13.5],"radius":2,"color":"c"}
+    {"type":"cylinder","center":[1.0,5.0,11.2],"radius":1.4,"height":3.5,"color":"s"}
+    {"type": "sphere", "center": [1, 0, 20], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-1, -1, 22], "size": [6, 2, 3], "color": "p"}
+    {"type": "ramp", "from": [-10, -3, 13], "size": [6, 6, 3], "color": "p"}
+    {"type": "cylinder", "center": [-1, -5, 11], "radius": 1.4, "height": 4.5, "color": "s"}
+
+@Model/nc/hero_victory
+palette = nc
+contact_shadow = 0.72
+unit = 0.0625
+blocks:
+    {"from": [-4, -4, 0], "size": [5, 3, 2], "color": "C"}
+    {"from": [-4, 1, 0], "size": [5, 3, 2], "color": "C"}
+    {"from": [-3, -4, 2], "size": [3, 3, 5], "color": "b"}
+    {"from": [-3, 1, 2], "size": [3, 3, 5], "color": "b"}
+    {"from": [-3, -4, 7], "size": [6, 8, 2], "color": "d"}
+    {"from": [-2, -4, 8], "size": [5, 8, 1], "color": "p"}
+    {"from": [-4, -4, 9], "size": [8, 8, 6], "color": "s"}
+    {"from": [4, -2, 11], "size": [1, 4, 2], "color": "c"}
+    {"from": [-3, -6, 12], "size": [6, 2, 3], "color": "c"}
+    {"from": [-3, 4, 12], "size": [6, 2, 3], "color": "c"}
+    {"from": [-1, 4, 15], "size": [3, 3, 8], "color": "c"}
+    {"from": [1, -3, 17], "size": [4, 6, 3], "color": "w"}
+    {"from": [3, -3, 18], "size": [3, 6, 2], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 19], "radius": 4.2, "color": "C"}
+    {"type": "ramp", "from": [-2, -1, 21], "size": [6, 2, 3], "color": "p"}
+    {"type": "cylinder", "center": [0.5, 5.5, 24], "radius": 2.0, "height": 3, "color": "y"}
+
+# Compact armor for gameplay poses, separate from animated feet.
+
+@Mesh/nc_gpu/hero_idle
+vertices:
+    [0.4,-0.22,1.0975]
+    [0.4,0.22,1.0975]
+    [0.4,-0.17,1.2975]
+    [0.4,0.17,1.2975]
+    [0.46,-0.16,1.1425]
+    [0.46,0.16,1.1425]
+    [0.46,-0.12,1.2525]
+    [0.46,0.12,1.2525]
+    [0.35,-0.24,0.62]
+    [0.35,0.24,0.62]
+    [0.35,-0.24,0.88]
+    [0.35,0.24,0.88]
+    [0.43,0,0.75]
+    [0.435,-0.055,0.785]
+    [0.435,0.055,0.785]
+    [0.435,0,0.705]
+    [0.22,-0.27,0.62]
+    [0.22,0.27,0.62]
+    [0.22,-0.27,0.88]
+    [0.22,0.27,0.88]
+triangles:
+    {"vertices":[4,5,7],"color":"#5af5ff","emissive":true}
+    {"vertices":[4,7,6],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,11,12],"color":"#7599b1"}
+    {"vertices":[13,14,15],"color":"#5af5ff","emissive":true}
+
+@Mesh/nc_gpu/hero_run_low
+vertices:
+    [0.4625,-0.22,1.0975]
+    [0.4625,0.22,1.0975]
+    [0.4625,-0.17,1.2975]
+    [0.4625,0.17,1.2975]
+    [0.5225,-0.16,1.1425]
+    [0.5225,0.16,1.1425]
+    [0.5225,-0.12,1.2525]
+    [0.5225,0.12,1.2525]
+    [0.35,-0.24,0.62]
+    [0.35,0.24,0.62]
+    [0.35,-0.24,0.88]
+    [0.35,0.24,0.88]
+    [0.43,0,0.75]
+    [0.435,-0.055,0.785]
+    [0.435,0.055,0.785]
+    [0.435,0,0.705]
+    [0.22,-0.27,0.62]
+    [0.22,0.27,0.62]
+    [0.22,-0.27,0.88]
+    [0.22,0.27,0.88]
+triangles:
+    {"vertices":[4,5,7],"color":"#5af5ff","emissive":true}
+    {"vertices":[4,7,6],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,11,12],"color":"#7599b1"}
+    {"vertices":[13,14,15],"color":"#5af5ff","emissive":true}
+
+@Mesh/nc_gpu/hero_run_high
+vertices:
+    [0.4625,-0.22,1.16]
+    [0.4625,0.22,1.16]
+    [0.4625,-0.17,1.36]
+    [0.4625,0.17,1.36]
+    [0.5225,-0.16,1.205]
+    [0.5225,0.16,1.205]
+    [0.5225,-0.12,1.315]
+    [0.5225,0.12,1.315]
+    [0.35,-0.24,0.62]
+    [0.35,0.24,0.62]
+    [0.35,-0.24,0.88]
+    [0.35,0.24,0.88]
+    [0.43,0,0.75]
+    [0.435,-0.055,0.785]
+    [0.435,0.055,0.785]
+    [0.435,0,0.705]
+    [0.22,-0.27,0.62]
+    [0.22,0.27,0.62]
+    [0.22,-0.27,0.88]
+    [0.22,0.27,0.88]
+triangles:
+    {"vertices":[4,5,7],"color":"#5af5ff","emissive":true}
+    {"vertices":[4,7,6],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,11,12],"color":"#7599b1"}
+    {"vertices":[13,14,15],"color":"#5af5ff","emissive":true}
+
+@Mesh/nc_gpu/hero_jump
+vertices:
+    [0.4,-0.22,1.16]
+    [0.4,0.22,1.16]
+    [0.4,-0.17,1.36]
+    [0.4,0.17,1.36]
+    [0.46,-0.16,1.205]
+    [0.46,0.16,1.205]
+    [0.46,-0.12,1.315]
+    [0.46,0.12,1.315]
+    [0.35,-0.24,0.62]
+    [0.35,0.24,0.62]
+    [0.35,-0.24,0.88]
+    [0.35,0.24,0.88]
+    [0.43,0,0.75]
+    [0.435,-0.055,0.785]
+    [0.435,0.055,0.785]
+    [0.435,0,0.705]
+    [0.22,-0.27,0.62]
+    [0.22,0.27,0.62]
+    [0.22,-0.27,0.88]
+    [0.22,0.27,0.88]
+triangles:
+    {"vertices":[4,5,7],"color":"#5af5ff","emissive":true}
+    {"vertices":[4,7,6],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,11,12],"color":"#7599b1"}
+    {"vertices":[13,14,15],"color":"#5af5ff","emissive":true}
+
+@Mesh/nc_gpu/hero_climb
+vertices:
+    [0.4,-0.22,1.0975]
+    [0.4,0.22,1.0975]
+    [0.4,-0.17,1.2975]
+    [0.4,0.17,1.2975]
+    [0.46,-0.16,1.1425]
+    [0.46,0.16,1.1425]
+    [0.46,-0.12,1.2525]
+    [0.46,0.12,1.2525]
+    [0.35,-0.24,0.57]
+    [0.35,0.24,0.57]
+    [0.35,-0.24,0.83]
+    [0.35,0.24,0.83]
+    [0.43,0,0.7]
+    [0.435,-0.055,0.735]
+    [0.435,0.055,0.735]
+    [0.435,0,0.655]
+    [0.22,-0.27,0.57]
+    [0.22,0.27,0.57]
+    [0.22,-0.27,0.83]
+    [0.22,0.27,0.83]
+triangles:
+    {"vertices":[4,5,7],"color":"#5af5ff","emissive":true}
+    {"vertices":[4,7,6],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,11,12],"color":"#7599b1"}
+    {"vertices":[13,14,15],"color":"#5af5ff","emissive":true}
+
+@Mesh/nc_gpu/hero_duck
+vertices:
+    [0.4625,-0.22,0.7225]
+    [0.4625,0.22,0.7225]
+    [0.4625,-0.17,0.9225]
+    [0.4625,0.17,0.9225]
+    [0.5225,-0.16,0.7675]
+    [0.5225,0.16,0.7675]
+    [0.5225,-0.12,0.8775]
+    [0.5225,0.12,0.8775]
+    [0.35,-0.24,0.25]
+    [0.35,0.24,0.25]
+    [0.35,-0.24,0.51]
+    [0.35,0.24,0.51]
+    [0.43,0,0.38]
+    [0.435,-0.055,0.415]
+    [0.435,0.055,0.415]
+    [0.435,0,0.335]
+    [0.22,-0.27,0.25]
+    [0.22,0.27,0.25]
+    [0.22,-0.27,0.51]
+    [0.22,0.27,0.51]
+triangles:
+    {"vertices":[4,5,7],"color":"#5af5ff","emissive":true}
+    {"vertices":[4,7,6],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,11,12],"color":"#7599b1"}
+    {"vertices":[13,14,15],"color":"#5af5ff","emissive":true}
+
+@Mesh/nc_gpu/hero_dash
+vertices:
+    [0.525,-0.22,0.8475]
+    [0.525,0.22,0.8475]
+    [0.525,-0.17,1.0475]
+    [0.525,0.17,1.0475]
+    [0.585,-0.16,0.8925]
+    [0.585,0.16,0.8925]
+    [0.585,-0.12,1.0025]
+    [0.585,0.12,1.0025]
+    [0.35,-0.24,0.39]
+    [0.35,0.24,0.39]
+    [0.35,-0.24,0.65]
+    [0.35,0.24,0.65]
+    [0.43,0,0.52]
+    [0.435,-0.055,0.555]
+    [0.435,0.055,0.555]
+    [0.435,0,0.475]
+    [0.22,-0.27,0.39]
+    [0.22,0.27,0.39]
+    [0.22,-0.27,0.65]
+    [0.22,0.27,0.65]
+triangles:
+    {"vertices":[4,5,7],"color":"#5af5ff","emissive":true}
+    {"vertices":[4,7,6],"color":"#5af5ff","emissive":true}
+    {"vertices":[10,11,12],"color":"#7599b1"}
+    {"vertices":[13,14,15],"color":"#5af5ff","emissive":true}

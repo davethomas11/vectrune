@@ -1648,6 +1648,7 @@ var __RunePixel3DRuntime = (() => {
   var index_exports = {};
   __export(index_exports, {
     boot: () => boot,
+    bootSession: () => bootSession,
     configure: () => configure,
     createTvNavigation: () => createTvNavigation,
     mount: () => mount
@@ -2190,8 +2191,8 @@ var __RunePixel3DRuntime = (() => {
       }
     }
     function update() {
-      const rect = canvas.getBoundingClientRect(), parent = surface.getBoundingClientRect();
-      Object.assign(overlay2.style, { left: `${rect.left - parent.left - surface.clientLeft}px`, top: `${rect.top - parent.top - surface.clientTop}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+      const rect = canvas.getBoundingClientRect(), parent2 = surface.getBoundingClientRect();
+      Object.assign(overlay2.style, { left: `${rect.left - parent2.left - surface.clientLeft}px`, top: `${rect.top - parent2.top - surface.clientTop}px`, width: `${rect.width}px`, height: `${rect.height}px` });
       overlay2.hidden = !visible(profile.visible);
       for (const element of Array.from(overlay2.querySelectorAll("button"))) {
         element.hidden = element.dataset.gameplay === "true" && !options.playing() || !visible(visibility.get(element));
@@ -3875,8 +3876,8 @@ var __RunePixel3DRuntime = (() => {
   function callName(e) {
     if (e.kind === "id") return e.value;
     if (e.kind === "member" && e.items[1].kind === "literal") {
-      const parent = callName(e.items[0]);
-      if (parent) return parent + "." + e.items[1].value;
+      const parent2 = callName(e.items[0]);
+      if (parent2) return parent2 + "." + e.items[1].value;
     }
     return void 0;
   }
@@ -4054,10 +4055,10 @@ var __RunePixel3DRuntime = (() => {
       return;
     }
     if (target.kind !== "member") throw new Error("Invalid assignment target");
-    const parent = evaluateCoreExpression(target.items[0], scope, functions);
-    if (parent == null && containsLookup(target)) return;
-    if (parent == null) throw new Error("Missing assignment receiver");
-    parent[safeKey(evaluateCoreExpression(target.items[1], scope, functions))] = value;
+    const parent2 = evaluateCoreExpression(target.items[0], scope, functions);
+    if (parent2 == null && containsLookup(target)) return;
+    if (parent2 == null) throw new Error("Missing assignment receiver");
+    parent2[safeKey(evaluateCoreExpression(target.items[1], scope, functions))] = value;
   }
   function containsLookup(e) {
     return e.kind === "lookup" || e.kind === "member" && containsLookup(e.items[0]);
@@ -5471,13 +5472,13 @@ var __RunePixel3DRuntime = (() => {
         delete ctx2.state[segments[0]];
       } else {
         const parentExpr = segments.slice(0, -1).join(".");
-        const parent = resolvePath(parentExpr, scope);
-        if (parent && typeof parent === "object") {
+        const parent2 = resolvePath(parentExpr, scope);
+        if (parent2 && typeof parent2 === "object") {
           const finalKey = segments[segments.length - 1];
-          if (Array.isArray(parent) && !isNaN(Number(finalKey))) {
-            parent.splice(Number(finalKey), 1);
+          if (Array.isArray(parent2) && !isNaN(Number(finalKey))) {
+            parent2.splice(Number(finalKey), 1);
           } else {
-            delete parent[finalKey];
+            delete parent2[finalKey];
           }
         }
       }
@@ -11501,24 +11502,24 @@ var __RunePixel3DRuntime = (() => {
   function increment(record, path, by) {
     check(Array.isArray(path) && path.length <= 32, "mutation path exceeds 32 segments");
     const box = { value: record };
-    let parent = box, property = "value";
+    let parent2 = box, property = "value";
     for (const segment of path) {
-      parent = parent[property];
-      check(parent != null, "mutation target not found");
+      parent2 = parent2[property];
+      check(parent2 != null, "mutation target not found");
       if (typeof segment === "string") {
-        check(!Array.isArray(parent) && own(parent, segment), "mutation target not found");
+        check(!Array.isArray(parent2) && own(parent2, segment), "mutation target not found");
         property = segment;
       } else if (Number.isInteger(segment) && segment >= 0) {
-        check(Array.isArray(parent) && segment < parent.length, "mutation target not found");
+        check(Array.isArray(parent2) && segment < parent2.length, "mutation target not found");
         property = segment;
       } else {
-        check(segment && typeof segment.field === "string" && Array.isArray(parent), "invalid selector");
-        property = parent.findIndex((v) => v && own(v, segment.field) && JSON.stringify(v[segment.field]) === JSON.stringify(segment.equals));
+        check(segment && typeof segment.field === "string" && Array.isArray(parent2), "invalid selector");
+        property = parent2.findIndex((v) => v && own(v, segment.field) && JSON.stringify(v[segment.field]) === JSON.stringify(segment.equals));
         check(property !== -1, "mutation target not found");
       }
     }
-    parent[property] = numericAdd(parent[property], by);
-    return { value: box.value, changed: parent[property] };
+    parent2[property] = numericAdd(parent2[property], by);
+    return { value: box.value, changed: parent2[property] };
   }
   function validate2(packet) {
     const fields2 = {
@@ -11696,9 +11697,9 @@ var __RunePixel3DRuntime = (() => {
     check(["rune-db", "vect-event"].includes(config.type), "unsupported storage provider");
     if (config.type === "vect-event" && config.mode !== "remote") {
       check(config.store, "vect-event requires store");
-      const parent = resolve(config.store, seen);
-      check(!parent.eventsOnly, "vect-event store must be rune-db");
-      return { config: parent.config, eventsOnly: true };
+      const parent2 = resolve(config.store, seen);
+      check(!parent2.eventsOnly, "vect-event store must be rune-db");
+      return { config: parent2.config, eventsOnly: true };
     }
     check(config.mode == null || ["embedded", "remote"].includes(config.mode), "invalid datasource mode");
     const database = config.database ?? source;
@@ -13727,6 +13728,67 @@ self.onmessage = (message) => handler.onmessage(message);
     return void 0;
   }
 
+  // src/pixel3d_session.ts
+  var sessions = /* @__PURE__ */ new Map();
+  function pixel3DSession(id, request2, notify2) {
+    if (typeof document === "undefined") return;
+    const previous = sessions.get(id);
+    if (request2.command !== "start") {
+      if (request2.command === "stop") previous?.stop();
+      else previous?.port.postMessage(request2.command);
+      return;
+    }
+    previous?.stop();
+    const snapshot = JSON.parse(JSON.stringify(request2));
+    const channel = new MessageChannel();
+    const port = channel.port1;
+    let frame = null;
+    const timeout = window.setTimeout(() => fail("Game startup timed out"), 15e3);
+    function stop() {
+      clearTimeout(timeout);
+      port.close();
+      channel.port2.close();
+      if (frame) {
+        frame.onload = null;
+        frame.removeAttribute("srcdoc");
+      }
+      sessions.delete(id);
+    }
+    function fail(message) {
+      stop();
+      notify2("error", message);
+    }
+    sessions.set(id, { port, stop });
+    requestAnimationFrame(() => {
+      if (sessions.get(id)?.port !== port) return;
+      const target = document.getElementById(id);
+      const resource = document.getElementById(request2.resource || "");
+      if (!(target instanceof HTMLIFrameElement) || resource?.getAttribute("type") !== "application/x-pixel3d") {
+        fail("Missing game frame or compiled Pixel 3D resource");
+        return;
+      }
+      frame = target;
+      frame.setAttribute("sandbox", "allow-scripts");
+      port.onmessage = ({ data }) => {
+        if (sessions.get(id)?.port !== port) return;
+        if (data.event === "error") return fail(String(data.detail));
+        if (data.event === "ready") clearTimeout(timeout);
+        notify2(data.event, data.detail ?? "");
+      };
+      frame.onload = () => {
+        if (!frame?.contentWindow) return;
+        frame.onload = null;
+        frame.contentWindow.postMessage({ type: "pixel3d-session", request: snapshot }, "*", [channel.port2]);
+      };
+      try {
+        const bytes = Uint8Array.from(atob(resource.textContent || ""), (c) => c.charCodeAt(0));
+        frame.srcdoc = new TextDecoder().decode(bytes);
+      } catch {
+        fail("Invalid Pixel 3D resource");
+      }
+    });
+  }
+
   // src/pixel3d/enhanced_lighting.ts
   var TILE = 4;
   var GLASS_TINT = 15780225;
@@ -14753,6 +14815,8 @@ self.onmessage = (message) => handler.onmessage(message);
       drawGizmo(view.buffer, width, height, scene.gizmo, cam, activeAxis);
     }
     view.ctx2d.putImageData(view.image, 0, 0);
+    view.renderedScene = scene;
+    view.renderedMemo = view.canvas.dataset.runeMemo;
     view.canvas.dataset.renderedYaw = String(Math.round(view.yaw));
     view.canvas.dataset.renderedPitch = String(Math.round(view.pitch));
     if (scene.hud !== void 0 && typeof document !== "undefined") {
@@ -14776,13 +14840,20 @@ self.onmessage = (message) => handler.onmessage(message);
   // src/statement.ts
   var previews = /* @__PURE__ */ new WeakMap();
   function browserAction(s, locals) {
-    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|pixel3d[.]session|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
     if (!match) return false;
     const scope = buildScope(locals, s);
     const args = match[5].trim() ? splitTopLevel2(match[5], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
     const context = ctx();
     if (match[3] !== void 0) return runWebLlmAction(match[3], args);
     if (match[4] !== void 0) return runMidiAction(match[4], args);
+    if (match[1] === "pixel3d.session") {
+      pixel3DSession(String(args[0]), args[1], (event, detail) => withContext(context, () => {
+        context.app.invokeAction(String(args[2]), [event, detail]);
+        context.app.render();
+      }));
+      return true;
+    }
     if (match[1] === "clipboard.read_text") {
       const send = (result) => withContext(context, () => {
         context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);
@@ -20626,9 +20697,9 @@ self.onmessage = (message) => handler.onmessage(message);
       });
     }
     function position() {
-      const frame = canvas.getBoundingClientRect(), parent = surface.getBoundingClientRect();
-      overlay2.style.left = `${frame.left - parent.left - surface.clientLeft}px`;
-      overlay2.style.top = `${frame.top - parent.top - surface.clientTop}px`;
+      const frame = canvas.getBoundingClientRect(), parent2 = surface.getBoundingClientRect();
+      overlay2.style.left = `${frame.left - parent2.left - surface.clientLeft}px`;
+      overlay2.style.top = `${frame.top - parent2.top - surface.clientTop}px`;
       overlay2.style.width = `${frame.width}px`;
       overlay2.style.height = `${frame.height}px`;
     }
@@ -21584,6 +21655,51 @@ void main() {
     }
   }
 
+  // src/pixel3d/session.ts
+  function connectSession(start) {
+    if (window === parent) return;
+    function connect(event) {
+      if (event.source !== parent || event.data?.type !== "pixel3d-session" || !event.ports[0]) return;
+      window.removeEventListener("message", connect);
+      const port = event.ports[0];
+      const { action, args, sideMaps, keys: keys2 } = event.data.request;
+      const send = (event2, detail = "") => port.postMessage({ event: event2, detail });
+      const focus = () => document.querySelector("canvas[data-rune-pixel-3d],canvas[data-rune-pixel]")?.focus();
+      try {
+        const game = start(sideMaps ?? {});
+        if (!game.hasAction(action)) throw new Error("Missing game action " + action);
+        game.invoke(action, args ?? []);
+        game.paused = false;
+        focus();
+        window.addEventListener("keydown", (e) => {
+          if (!keys2?.includes(e.code)) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!e.repeat) send("key", e.code);
+        }, true);
+        let paused = game.paused;
+        port.onmessage = ({ data }) => {
+          if (data === "pause" || data === "resume") {
+            focus();
+            game.paused = data === "pause";
+          }
+        };
+        const monitor = () => {
+          if (game.paused !== paused) {
+            paused = game.paused;
+            send(paused ? "paused" : "running");
+          }
+          requestAnimationFrame(monitor);
+        };
+        monitor();
+        send("ready");
+      } catch (error) {
+        send("error", String(error));
+      }
+    }
+    window.addEventListener("message", connect);
+  }
+
   // src/pixel3d/tv.ts
   function stateValue(state, path) {
     return path.split(".").reduce((value, key2) => value !== null && typeof value === "object" ? Reflect.get(value, key2) : void 0, state);
@@ -21816,7 +21932,18 @@ void main() {
   function configure(config) {
     settings = config;
   }
-  function boot(options) {
+  function bootSession(options) {
+    connectSession((overrides) => {
+      const sideMaps = { ...settings.sideMaps };
+      for (const [id, map] of Object.entries(overrides)) {
+        if (!Object.prototype.hasOwnProperty.call(sideMaps, id)) throw new Error("Unknown SideMap " + id);
+        sideMaps[id] = map;
+      }
+      settings = { ...settings, sideMaps, persistence: void 0 };
+      return boot(options, true);
+    });
+  }
+  function boot(options, embedded = false) {
     const host = globalThis;
     host.__runeTvMusic?.(options.music);
     beginGameLoading();
@@ -21832,7 +21959,7 @@ void main() {
         if (canvas === active2) return;
         dispose?.();
         active2 = canvas;
-        dispose = canvas ? mount(game, canvas) : void 0;
+        dispose = canvas ? mount(game, canvas, embedded) : void 0;
       };
       attach();
       const observer = new MutationObserver(attach);
@@ -21851,7 +21978,7 @@ void main() {
     }
     return game;
   }
-  function mount(game, canvas) {
+  function mount(game, canvas, embedded = false) {
     const { width, height, tickRate } = game.config;
     const keys2 = game.config.keys || {
       KeyW: "forward",
@@ -22689,7 +22816,7 @@ void main() {
       }
       frameId = requestAnimationFrame(frame);
     };
-    if (canvas.dataset.pixelAppFullscreen === "true" && isStandaloneApp()) fullscreen.startStandalone();
+    if (canvas.dataset.pixelAppFullscreen === "true" && (embedded || isStandaloneApp())) fullscreen.startStandalone();
     frame(performance.now());
     const dispose = () => {
       game.flushSave();

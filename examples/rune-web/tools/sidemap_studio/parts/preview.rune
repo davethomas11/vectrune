@@ -1,0 +1,80 @@
+@Logic/atlas
+
+action expandPreview:
+    expanded = !expanded
+    call preview
+
+action orbit(angle,tilt,distance):
+    yaw = angle
+    pitch = tilt
+    zoom3d = distance
+    call preview
+
+action resetView:
+    yaw = -80
+    pitch = -14
+    zoom3d = 6
+    call preview
+
+func model_ref(tile, spawn):
+    return tile.model ?? (tile.spawn ? spawn : "")
+
+action thumbnails:
+    local signature = json.stringify([book.maps[layer].palette,book.maps[layer].blank,project.spawn])
+    if signature == palette_signature:
+        stop
+    palette_signature = signature
+    palette_revision += 1
+    for a,i in book.maps[layer].palette:
+        local model = catalog.models[model_ref(a.tile,project.spawn)]
+        local tex = catalog.textures[a.material]
+        if model or tex:
+            local spec = model ? {"unit":model.fit,"z":-model.mid*model.fit,"primitives":model.parts} : {"x":-0.5,"z":-0.5,"primitives":tex.parts}
+            pixel3d.draw("thumb"+i,{"width":96,"height":96,"camera":{"yaw":model ? -65 : -90,"pitch":model ? -12 : 0,"zoom":model ? 2.25 : 1.35,"target_z":0},"grid":false,"axes":false,"models":[spec]})
+
+action preview:
+    local m = book.maps[layer]
+    local w = min(columns,m.rows[0].length)
+    local h = min(columns/2,m.rows.length)
+    local visible = visible_tiles(m,left,m.rows.length-bottom-h,w,h)
+    local unit = 6 / max(w*0.8,h*1.45,5)
+    local instances = []
+    local blocks = []
+    for cell in visible:
+        local x = cell.x - w/2
+        local z = h-1-cell.y
+        local tile = m.lookup[cell.key].tile
+        local tint = cell.color
+        local model = catalog.models[model_ref(tile,project.spawn)]
+        if model:
+            instances.push({"unit":unit*model.unit,"scale":tile.scale ?? 1,"angle":tile.angle ?? 0,"x":(x+0.5)*unit,"y":((tile.y ?? m.plane)-m.plane)*unit,"z":(z+(tile.zOffset ?? 0))*unit,"primitives":model.parts})
+        if cell.shape == "solid" and !(tile.boss_door and model):
+            local depth = tile.depth ?? [max(0,floor(m.plane)-2),4]
+            local span = clamp(to_number(depth[1],1),1,256)
+            local depth_start = to_number(depth[0]) - m.plane
+            local start = depth_start
+            local tex = catalog.textures[m.lookup[cell.key].material]
+            if tex:
+                tint = tex.base
+                local face = ((yaw%360)+360)%360 > 180 ? start+span : start-0.012
+                local row = m.rows.length-bottom-z-2
+                local above = row >= 0 ? m.lookup[m.rows[row][cell.x+left]] : null
+                if !above or !above.tile.voxel:
+                    local center = catalog.textures[m.materials[tile.center_voxel-1]]
+                    local middle = floor((span-2)/2)
+                    for d in range(span):
+                        local surface = center and d >= middle and d < middle+2 ? center : tex
+                        instances.push({"unit":unit,"x":x*unit,"y":(start+d)*unit,"z":(z+1)*unit,"primitives":surface.top})
+                instances.push({"unit":unit,"x":x*unit,"y":face*unit,"z":z*unit,"primitives":tex.parts})
+            blocks.push({"kind":"box","from":[x,start,z],"size":[1,span,1],"color":tint})
+        if !model and cell.shape == "marker":
+            blocks.push({"kind":"sphere","center":[x+0.5,0,z+0.5],"radius":0.39,"color":tint,"emissive":true})
+        if !model and cell.shape == "rung":
+            for rail in [0.16,0.76]:
+                blocks.push({"kind":"box","from":[x+rail,0,z],"size":[0.09,0.12,1],"color":tint})
+            for rung in [0.24,0.7]:
+                blocks.push({"kind":"box","from":[x+0.2,0,z+rung],"size":[0.6,0.12,0.09],"color":tint})
+    for batch in range(ceil(blocks.length/256)):
+        instances.push({"unit":unit,"pickable":false,"primitives":blocks.slice(batch*256,batch*256+256)})
+    local scene = {"width":expanded ? 1280 : 480,"height":expanded ? 720 : 270,"camera":{"yaw":yaw,"pitch":pitch,"zoom":zoom3d,"target_z":unit*h/2},"grid":false,"axes":false,"glow":true,"models":instances}
+    pixel3d.draw("level",scene)

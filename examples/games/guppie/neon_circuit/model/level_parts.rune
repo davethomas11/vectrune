@@ -1,0 +1,392 @@
+@Model/nc/boss_door_frame
+palette = nc
+unit = 0.0625
+blocks:
+    {"from": [-4, -18, 0], "size": [8, 3, 16], "color": "s"}
+    {"from": [-4, 15, 0], "size": [8, 3, 16], "color": "s"}
+    {"from": [-2, -16, 4], "size": [4, 2, 8], "color": "C"}
+    {"from": [-2, 14, 4], "size": [4, 2, 8], "color": "C"}
+
+@Model/nc/boss_shutter
+palette = nc
+unit = 0.125
+blocks:
+    {"from": [-3, -8, 0], "size": [6, 16, 32], "color": "s"}
+    {"from": [-2, -9, 4], "size": [4, 18, 4], "color": "C"}
+    {"from": [-2, -9, 14], "size": [4, 18, 4], "color": "y"}
+    {"from": [-2, -9, 24], "size": [4, 18, 4], "color": "C"}
+
+# --- ARTICULATED BOSS LIMB PODS & ANIMATED AURA SATELLITES ---
+
+@Model/nc/checkpoint_off
+palette = nc
+unit = 0.08
+blocks:
+    {"from": [-3, -3, 0], "size": [6, 6, 2], "color": "s"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 9], "radius": 1.6, "height": 16, "color": "m"}
+    {"type": "sphere", "center": [0, 0, 18], "radius": 3.0, "color": "g"}
+
+@Model/nc/checkpoint_on
+palette = nc
+unit = 0.08
+blocks:
+    {"from": [-3, -3, 0], "size": [6, 6, 2], "color": "s"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 9], "radius": 1.8, "height": 16, "color": "c"}
+    {"type": "sphere", "center": [0, 0, 18], "radius": 3.4, "color": "l"}
+    {"type": "cylinder", "center": [0, 0, 18], "radius": 4.4, "height": 1.2, "color": "y"}
+
+@Model/nc/cryo_cache
+palette = nc
+emissive = "li"
+contact_shadow = 0.5
+unit = 0.10
+blocks:
+    {"from": [-5,-4,0], "size": [10,8,2], "color": "s"}
+    {"from": [-4,-3,2], "size": [8,6,4], "color": "V"}
+    {"from": [-4,-3,6], "size": [8,6,1], "color": "i"}
+    {"from": [-3,-1,7], "size": [6,2,1], "color": "l"}
+    {"from": [-1,-3,7], "size": [2,6,1], "color": "l"}
+
+@Model/nc/cryo_vent_idle
+palette = nc
+unit = 0.10
+blocks:
+    {"from": [-8,-6,0], "size": [16,12,1], "color": "a"}
+    {"from": [-7,-5,1], "size": [14,10,1], "color": "d"}
+    {"from": [-5,-5,1], "size": [1,10,1], "color": "g"}
+    {"from": [-1,-5,1], "size": [1,10,1], "color": "g"}
+    {"from": [3,-5,1], "size": [1,10,1], "color": "g"}
+
+@Model/nc/cryo_vent_live
+palette = nc
+emissive = "ci"
+unit = 0.10
+blocks:
+    {"from": [-8,-6,0], "size": [16,12,1], "color": "a"}
+    {"from": [-7,-5,1], "size": [14,10,1], "color": "b"}
+    {"from": [-7,-5,2], "size": [14,1,1], "color": "c"}
+    {"from": [-7,4,2], "size": [14,1,1], "color": "c"}
+    {"from": [-6,-3,2], "size": [3,4,3], "color": "C"}
+    {"from": [-5,-2,5], "size": [1,2,3], "color": "i"}
+    {"from": [-1,-1,2], "size": [4,5,3], "color": "C"}
+    {"from": [0,0,5], "size": [2,3,4], "color": "c"}
+    {"from": [1,1,9], "size": [1,1,2], "color": "i"}
+    {"from": [4,-4,2], "size": [3,4,4], "color": "C"}
+    {"from": [5,-3,6], "size": [1,2,3], "color": "i"}
+
+@Model/nc/cryo_vent_warn
+palette = nc
+emissive = "Ci"
+unit = 0.10
+blocks:
+    {"from": [-8,-6,0], "size": [16,12,1], "color": "a"}
+    {"from": [-7,-5,1], "size": [14,10,1], "color": "b"}
+    {"from": [-7,-5,2], "size": [14,1,1], "color": "C"}
+    {"from": [-7,4,2], "size": [14,1,1], "color": "C"}
+    {"from": [-5,-2,2], "size": [1,4,1], "color": "i"}
+    {"from": [0,-2,2], "size": [1,4,1], "color": "i"}
+    {"from": [5,-2,2], "size": [1,4,1], "color": "i"}
+
+@Model/nc/glass_panel
+palette = nc
+emissive = "c"
+glass = [16,32]
+unit = 0.25
+blocks:
+    {"from": [-8, -16, 0], "size": [1, 32, 1], "color": "C"}
+    {"from": [-7, 15, 0], "size": [15, 1, 1], "color": "b"}
+    {"from": [-8, 14, 0], "size": [2, 2, 1], "color": "c"}
+    {"from": [-2, -5, 0], "size": [1, 2, 1], "color": "b"}
+    {"from": [-1, -6, 0], "size": [1, 2, 1], "color": "b"}
+    {"from": [0, -7, 0], "size": [1, 2, 1], "color": "b"}
+    {"from": [1, -8, 0], "size": [1, 2, 1], "color": "b"}
+    {"from": [2, -9, 0], "size": [1, 2, 1], "color": "b"}
+    {"from": [0, -10, 0], "size": [1, 1, 1], "color": "s"}
+    {"from": [1, -11, 0], "size": [1, 1, 1], "color": "s"}
+    {"from": [2, -12, 0], "size": [1, 1, 1], "color": "s"}
+
+# Thin ribs across the glass over old pits keep the skyline visible below.
+
+@Model/nc/glass_pit_cover
+palette = nc
+emissive = "C"
+unit = 0.125
+blocks:
+    {"from": [-8, -4, 0], "size": [1, 8, 1], "color": "C"}
+    {"from": [7, -4, 0], "size": [1, 8, 1], "color": "C"}
+    {"from": [-7, -4, 0], "size": [14, 1, 1], "color": "b"}
+    {"from": [-7, 0, 0], "size": [14, 1, 1], "color": "a"}
+
+@Model/nc/ladder
+palette = nc
+unit = 0.0625
+blocks:
+    {"from": [-6, -2, 0], "size": [2, 3, 16], "color": "s"}
+    {"from": [4, -2, 0], "size": [2, 3, 16], "color": "s"}
+    {"from": [-4, -1, 2], "size": [8, 2, 2], "color": "c"}
+    {"from": [-4, -1, 7], "size": [8, 2, 2], "color": "y"}
+    {"from": [-4, -1, 13], "size": [8, 2, 2], "color": "c"}
+
+@Model/nc/lamp
+palette = nc
+emissive = "w"
+unit = 0.125
+blocks:
+    {"from": [-4, -3, 0], "size": [8, 6, 2], "color": "d"}
+    {"from": [-3, -2, 2], "size": [6, 4, 6], "color": "s"}
+    {"from": [-4, -2, 8], "size": [8, 4, 2], "color": "h"}
+    {"from": [-3, -2, 10], "size": [6, 4, 1], "color": "w"}
+
+@Model/nc/master_gate
+palette = nc
+unit = 0.25
+blocks:
+    {"from": [-13, -3, 0], "size": [5, 6, 20], "color": "m"}
+    {"from": [8, -3, 0], "size": [5, 6, 20], "color": "m"}
+    {"from": [-13, -3, 20], "size": [26, 6, 4], "color": "a"}
+    {"from": [-8, -1, 1], "size": [16, 3, 19], "color": "d"}
+    {"from": [-7, 2, 1], "size": [1, 1, 18], "color": "P"}
+    {"from": [6, 2, 1], "size": [1, 1, 18], "color": "P"}
+    {"from": [-8, 2, 17], "size": [16, 1, 1], "color": "p"}
+    {"from": [-11, 3, 3], "size": [1, 1, 13], "color": "C"}
+    {"from": [10, 3, 3], "size": [1, 1, 13], "color": "C"}
+    {"from": [-7, 3, 21], "size": [14, 1, 1], "color": "i"}
+
+@Model/nc/master_gate_open
+palette = nc
+emissive = "i"
+unit = 0.25
+blocks:
+    {"from": [-13, -3, 0], "size": [5, 6, 20], "color": "m"}
+    {"from": [8, -3, 0], "size": [5, 6, 20], "color": "m"}
+    {"from": [-13, -3, 20], "size": [26, 6, 4], "color": "a"}
+    {"from": [-9, 2, 0], "size": [1, 1, 20], "color": "c"}
+    {"from": [8, 2, 0], "size": [1, 1, 20], "color": "c"}
+    {"from": [-8, 2, 19], "size": [16, 1, 1], "color": "i"}
+    {"from": [-8, -2, 0], "size": [16, 4, 1], "color": "C"}
+
+@Model/nc/master_key_empty
+palette = nc
+unit = 0.08
+blocks:
+    {"from": [-4, -3, -1], "size": [8, 6, 8], "color": "s"}
+    {"from": [-2, 3, 1], "size": [4, 1, 4], "color": "m"}
+
+@Model/nc/master_key_lit
+palette = nc
+emissive = "c"
+unit = 0.08
+blocks:
+    {"from": [-4, -3, -1], "size": [8, 6, 8], "color": "s"}
+    {"from": [-2, 3, 1], "size": [4, 2, 4], "color": "c"}
+    {"from": [-1, 5, 2], "size": [2, 1, 2], "color": "w"}
+
+@Model/nc/master_relay
+palette = nc
+emissive = "p"
+unit = 0.1
+shapes:
+    {"type": "cylinder", "center": [0, 0, -4], "radius": 7, "height": 5, "color": "b"}
+    {"type": "sphere", "center": [0, 0, 4], "radius": 6, "color": "p"}
+blocks:
+    {"from": [-7, -7, 1], "size": [14, 2, 3], "color": "C"}
+    {"from": [-7, 5, 1], "size": [14, 2, 3], "color": "C"}
+
+@Model/nc/pedestal
+palette = nc
+unit = 0.1
+blocks:
+    {"from": [-14, -14, 0], "size": [28, 28, 3], "color": "d"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 4.5], "radius": 11, "height": 3.2, "color": "p"}
+    {"type": "cylinder", "center": [0, 0, 6.5], "radius": 8, "height": 1.5, "color": "c"}
+
+@Model/nc/pickup_energy
+palette = nc
+unit = 0.08
+shapes:
+    {"type": "cylinder", "center": [0, 0, 4], "radius": 3.0, "height": 7.0, "color": "c"}
+    {"type": "sphere", "center": [0, 0, 8], "radius": 2.4, "color": "y"}
+
+@Model/nc/pickup_health
+palette = nc
+unit = 0.08
+shapes:
+    {"type": "sphere", "center": [0, 0, 3.5], "radius": 3.4, "color": "l"}
+    {"type": "cylinder", "center": [0, 0, 3.5], "radius": 1.5, "height": 7.5, "color": "w"}
+
+@Model/nc/power_capsule
+palette = nc
+emissive = "ci"
+contact_shadow = 1.35
+unit = 0.1
+shapes:
+    {"type": "cylinder", "center": [0, 0, 1.5], "radius": 10, "height": 3, "color": "d"}
+    {"type": "cylinder", "center": [0, 0, 4], "radius": 9, "height": 2, "color": "C"}
+    {"type": "cylinder", "center": [0, 0, 6], "radius": 7, "height": 2, "color": "m"}
+    {"type": "cylinder", "center": [0, 0, 11], "radius": 7.2, "height": 11, "color": "c"}
+    {"type": "cylinder", "center": [0, 0, 11], "radius": 5.4, "height": 11, "color": "i"}
+    {"type": "sphere", "center": [0, 0, 11], "radius": 3.8, "color": "y"}
+    {"type": "cylinder", "center": [0, 0, 17.5], "radius": 8.0, "height": 2.5, "color": "p"}
+    {"type": "cylinder", "center": [0, 0, 19.5], "radius": 5.0, "height": 1.8, "color": "w"}
+    {"type": "cylinder", "center": [-7, -7, 11], "radius": 1.2, "height": 12, "color": "d"}
+    {"type": "cylinder", "center": [7, -7, 11], "radius": 1.2, "height": 12, "color": "d"}
+    {"type": "cylinder", "center": [-7, 7, 11], "radius": 1.2, "height": 12, "color": "d"}
+    {"type": "cylinder", "center": [7, 7, 11], "radius": 1.2, "height": 12, "color": "d"}
+
+@Model/nc/power_capsule_open
+palette = nc
+emissive = "c"
+contact_shadow = 1.35
+unit = 0.1
+shapes:
+    {"type": "cylinder", "center": [0, 0, 1.5], "radius": 10, "height": 3, "color": "d"}
+    {"type": "cylinder", "center": [0, 0, 4], "radius": 9, "height": 2, "color": "C"}
+    {"type": "cylinder", "center": [0, 0, 6], "radius": 6.8, "height": 4, "color": "c"}
+    {"type": "cylinder", "center": [0, 0, 20], "radius": 8.0, "height": 2, "color": "p"}
+    {"type": "cylinder", "center": [-7, -7, 12], "radius": 1.2, "height": 14, "color": "d"}
+    {"type": "cylinder", "center": [7, -7, 12], "radius": 1.2, "height": 14, "color": "d"}
+
+# The long side is local Y so pitch rotates the pane around world X.
+
+@Model/nc/storm_beacon
+palette = nc
+unit = 0.10
+blocks:
+    {"from": [-3,-3,0], "size": [6,6,2], "color": "a"}
+    {"from": [-1,-1,2], "size": [2,2,10], "color": "g"}
+    {"from": [-2,-3,12], "size": [4,6,5], "color": "s"}
+    {"from": [-2,-2,13], "size": [4,4,3], "color": "b"}
+
+@Model/nc/storm_beacon_live
+palette = nc
+emissive = "ci"
+unit = 0.10
+blocks:
+    {"from": [-3,-3,0], "size": [6,6,2], "color": "a"}
+    {"from": [-1,-1,2], "size": [2,2,10], "color": "g"}
+    {"from": [-2,-3,12], "size": [4,6,5], "color": "c"}
+    {"from": [-3,-2,13], "size": [6,4,3], "color": "i"}
+
+@Model/nc/storm_beacon_warn
+palette = nc
+emissive = "yo"
+unit = 0.10
+blocks:
+    {"from": [-3,-3,0], "size": [6,6,2], "color": "a"}
+    {"from": [-1,-1,2], "size": [2,2,10], "color": "g"}
+    {"from": [-2,-3,12], "size": [4,6,5], "color": "o"}
+    {"from": [-3,-2,13], "size": [6,4,3], "color": "y"}
+
+@Model/nc/storm_fan
+palette = nc
+emissive = "C"
+unit = 0.10
+blocks:
+    {"from": [-8,-2,0], "size": [16,4,2], "color": "a"}
+    {"from": [-7,-1,2], "size": [14,2,1], "color": "d"}
+    {"from": [-6,0,2], "size": [12,1,1], "color": "C"}
+    {"from": [-6,-2,2], "size": [2,4,2], "color": "g"}
+    {"from": [-1,-2,2], "size": [2,4,2], "color": "g"}
+    {"from": [4,-2,2], "size": [2,4,2], "color": "g"}
+
+@Model/nc/storm_gust
+palette = nc
+emissive = "c"
+unit = 0.10
+blocks:
+    {"from": [-6,-7,2], "size": [1,8,1], "color": "C"}
+    {"from": [-6,2,2], "size": [1,3,1], "color": "c"}
+    {"from": [-2,-4,4], "size": [1,5,1], "color": "C"}
+    {"from": [-2,2,4], "size": [1,3,1], "color": "c"}
+    {"from": [2,-8,5], "size": [1,7,1], "color": "C"}
+    {"from": [2,0,5], "size": [1,3,1], "color": "c"}
+    {"from": [5,-3,3], "size": [1,6,1], "color": "C"}
+    {"from": [5,4,3], "size": [1,2,1], "color": "c"}
+
+@Model/nc/storm_relay
+palette = nc
+emissive = "oyw"
+unit = 0.10
+blocks:
+    {"from": [-3,-3,0], "size": [6,6,2], "color": "a"}
+    {"from": [-2,-2,2], "size": [4,4,4], "color": "m"}
+    {"from": [-3,-4,5], "size": [6,8,6], "color": "O"}
+    {"from": [-4,-3,6], "size": [8,6,4], "color": "o"}
+    {"from": [-5,-2,7], "size": [10,4,2], "color": "y"}
+    {"from": [-5,-1,7], "size": [10,2,2], "color": "w"}
+
+@Model/nc/storm_relay_off
+palette = nc
+unit = 0.10
+blocks:
+    {"from": [-3,-3,0], "size": [6,6,2], "color": "a"}
+    {"from": [-2,-2,2], "size": [4,4,4], "color": "m"}
+    {"from": [-3,-4,5], "size": [6,8,6], "color": "s"}
+    {"from": [-4,-3,6], "size": [8,6,4], "color": "d"}
+
+@Model/nc/title_monument
+palette = nc
+emissive = "cp"
+unit = 0.125
+blocks:
+    {"from": [-14, -10, 0], "size": [28, 20, 3], "color": "d"}
+    {"from": [-11, -8, 3], "size": [22, 16, 3], "color": "s"}
+    {"from": [-8, -6, 6], "size": [16, 12, 2], "color": "m"}
+    {"from": [-5, -4, 8], "size": [10, 8, 1], "color": "c"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 4], "radius": 13, "height": 1.2, "color": "p"}
+    {"type": "cylinder", "center": [0, 0, 7], "radius": 10, "height": 1.0, "color": "c"}
+    {"type": "ramp", "from": [-14, -5, 3], "size": [5, 10, 4], "color": "s"}
+    {"type": "ramp", "from": [9, -5, 3], "size": [5, 10, 4], "color": "s"}
+
+@Model/nc/volt_dash_chevron
+palette = nc
+emissive = "l"
+unit = 0.125
+blocks:
+    {"from": [-2,0,0], "size": [2,1,1], "color": "l"}
+    {"from": [0,-1,0], "size": [2,1,1], "color": "l"}
+    {"from": [0,1,0], "size": [2,1,1], "color": "l"}
+    {"from": [2,-2,0], "size": [2,1,1], "color": "L"}
+    {"from": [2,2,0], "size": [2,1,1], "color": "L"}
+
+@Model/nc/volt_dash_coil
+palette = nc
+emissive = "yo"
+unit = 0.125
+blocks:
+    {"from": [-5,-3,0], "size": [10,6,1], "color": "q"}
+    {"from": [-4,-2,1], "size": [8,1,2], "color": "o"}
+    {"from": [-4,1,1], "size": [8,1,2], "color": "o"}
+    {"from": [-2,-1,2], "size": [4,2,1], "color": "y"}
+
+@Model/nc/volt_dash_pad
+palette = nc
+emissive = "ly"
+unit = 0.125
+blocks:
+    {"from": [-10,-3,0], "size": [20,6,1], "color": "b"}
+    {"from": [-9,-3,1], "size": [18,1,1], "color": "l"}
+    {"from": [-9,2,1], "size": [18,1,1], "color": "l"}
+    {"from": [-4,-1,1], "size": [8,2,1], "color": "y"}
+
+@Model/nc/volt_lane_pulse
+palette = nc
+emissive = "ywo"
+unit = 0.125
+blocks:
+    {"from": [-5,-4,-1], "size": [9,8,2], "color": "o"}
+    {"from": [-4,-3,0], "size": [9,6,2], "color": "y"}
+    {"from": [2,-2,1], "size": [3,4,1], "color": "w"}
+
+@Model/nc/volt_warning_stripe
+palette = nc
+emissive = "yo"
+unit = 0.125
+blocks:
+    {"from": [-6,-4,0], "size": [12,1,1], "color": "o"}
+    {"from": [-6,3,0], "size": [12,1,1], "color": "o"}
+    {"from": [0,-2,0], "size": [3,4,1], "color": "y"}

@@ -1,0 +1,122 @@
+#!RUNE
+import "sidemap_studio.rune"
+
+@Test/SideMap/Stroke
+type = logic
+page = atlas
+run:
+    invoke init
+    assert derived.width == 36
+    assert derived.height == 18
+    invoke selectTile "W"
+    invoke beginCell [0,17]
+    invoke moveCell [5,17]
+    invoke finish
+    assert state.book.maps[0].rows[0] contains "WWWWWW"
+    invoke undo
+    assert state.book.maps[0].rows[0] == "...................................."
+    invoke redo
+    assert state.book.maps[0].rows[0] contains "WWWWWW"
+
+@Test/SideMap/TemplateAndResize
+type = logic
+page = atlas
+run:
+    invoke init
+    invoke loadText "@SideMap/pond\nlegend = {\"_\":{},\"a\":{\"pickup\":\"apple\"}}\n"
+    assert state.brush == "a"
+    assert derived.width == 48
+    invoke nameMap "grove_02"
+    invoke setWidth 8
+    invoke setHeight 4
+    invoke newMap
+    assert state.book.maps[0].id == "grove_02"
+    assert derived.height == 4
+    invoke chooseTool "Box"
+    invoke beginCell [4,1]
+    invoke moveCell [1,0]
+    invoke finish
+    assert state.book.maps[0].rows[3] == "_aaaa___"
+    invoke reshape [6,5,false]
+    assert state.book.maps[0].rows[0] == "______"
+    assert state.book.maps[0].rows[4] == "_aaaa_"
+    invoke chooseTool "Erase"
+    invoke beginCell [2,0]
+    invoke finish
+    assert state.book.maps[0].rows[4] == "_a_aa_"
+    invoke chooseTool "Pick"
+    invoke beginCell [2,0]
+    assert state.brush == "_"
+    invoke reshape [0,3,true]
+    assert derived.width == 6
+
+@Test/SideMap/RejectInvalid
+type = logic
+page = atlas
+run:
+    invoke init
+    invoke loadText "@SideMap/invalid\nlegend = {\".\":{}}\ngrid:\n    \"..?\""
+    assert state.status contains "unknown tile"
+    invoke loadText "@SideMap/invalid\nlegend = {\".\":{}}\ngrid:\n    \"...\"\n    \".\""
+    assert state.status contains "uneven"
+    invoke loadText "@SideMap/invalid\nlegend = {\".\":{},\"xx\":{}}"
+    assert state.status contains "ASCII"
+    invoke loadText "not a map"
+    assert state.status contains "No @SideMap"
+    assert state.book.maps[0].id == "foundry"
+
+@Test/SideMap/LayerHistory
+type = logic
+page = atlas
+run:
+    invoke init
+    invoke loadText "# keep\n@SideMap/front\nlegend = {\".\":{},\"x\":{\"voxel\":1}}\ngrid:\n    \"..\"\n@SideMap/back\nlegend = {\".\":{},\"t\":{\"model\":\"tree\"}}\ngrid:\n    \".t\""
+    invoke switchLayer 1
+    invoke beginCell [0,0]
+    invoke finish
+    invoke openPanel "Source"
+    assert state.source contains "# keep"
+    assert state.source contains "\"tt\""
+    assert state.book.maps[0].rows[0] == ".."
+    invoke undo
+    assert state.book.maps[1].rows[0] == ".t"
+
+@Test/SideMap/Project
+type = logic
+page = atlas
+run:
+    invoke openProject "{\"name\": \"Test\", \"assets\": \"@Palette/test\\ncolors = {\\\"a\\\":\\\"#f0a0af\\\"}\\n@Texture/block\\npalette = test\\npixels:\\n    \\\"aa\\\"\\n@Model/test\\npalette = test\\nunit = 0.25\\nblocks:\\n    {\\\"from\\\":[0,0,0],\\\"size\\\":[1,1,1],\\\"color\\\":\\\"a\\\"}\", \"levels\": [{\"name\": \"one\", \"source\": \"@SideMap/one\\nmaterials = [\\\"block\\\"]\\nlegend = {\\\".\\\":{},\\\"x\\\":{\\\"voxel\\\":1},\\\"m\\\":{\\\"model\\\":\\\"test\\\"}}\\ngrid:\\n    \\\"xm.\\\"\"}, {\"name\": \"two\", \"source\": \"@SideMap/two\\nmaterials = [\\\"block\\\"]\\nlegend = {\\\".\\\":{},\\\"x\\\":{\\\"voxel\\\":1},\\\"m\\\":{\\\"model\\\":\\\"test\\\"}}\\ngrid:\\n    \\\"xm.\\\"\"}]}"
+    assert state.project.name == "Test"
+    assert state.catalog.models.test.parts[0].color == "#f0a0af"
+    assert state.catalog.textures.block.parts[0].size[0] == 1
+    invoke beginCell [2,0]
+    invoke finish
+    invoke chooseLevel 1
+    assert state.book.maps[0].id == "two"
+    invoke chooseLevel 0
+    assert state.book.maps[0].rows[0] == "xmx"
+    invoke openProject "{}"
+    assert state.project.name == "Test"
+
+@Logic/atlas
+state:
+    sample_session = {}
+action checkSession:
+    local stage = {"fg":"floor","maps":["floor","sky"]}
+    sample_session = session_maps(book.maps,stage,{"x":2,"z":0})
+
+@Test/SideMap/SessionSnapshot
+type = logic
+page = atlas
+run:
+    invoke loadText "@SideMap/floor\nlegend = {\".\":{},\"P\":{\"spawn\":true}}\ngrid:\n    \"...\"\n    \"P..\""
+    invoke checkSession
+    assert state.sample_session.error contains "sky"
+    invoke loadText "@SideMap/floor\nlegend = {\".\":{},\"P\":{\"spawn\":true}}\ngrid:\n    \"...\"\n    \"P..\"\n@SideMap/sky\nlegend = {\".\":{}}\ngrid:\n    \"..\""
+    invoke checkSession
+    assert state.sample_session.maps.floor.rows[1] == "..P"
+    assert state.sample_session.maps.sky.width == 2
+    assert state.book.maps[0].rows[1] == "P.."
+    invoke play false
+    assert state.testing == false
+    assert state.status contains "supported"

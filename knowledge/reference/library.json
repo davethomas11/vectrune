@@ -93,7 +93,7 @@
       "id": "vectormetal-graphics",
       "category": "declarations",
       "name": "VectorMetal GPU graphics",
-      "signature": "@App type = vectormetal; @Window; @Buffer/name; @Shader/name code:; @Pipeline/name; @Pass/frame run:",
+      "signature": "@App type = vectormetal; @Window; @Buffer/name; optional @Target/name; @Shader/name code:; @Pipeline/name; @Pass/frame run:",
       "summary": "Build native GPU executables or WebGPU JavaScript modules with declarative resources, compute/render pipelines and embedded WGSL shaders.",
       "runtime": "Experimental native wgpu/winit host or standalone browser WebGPU module. Native builds require Cargo and a platform SDK/linker; browser modules require WebGPU and a secure context.",
       "sources": ["src/cli/vectormetal_graphics.rs", "runtime/vectormetal-graphics/main.rs", "runtime/vectormetal-graphics/web.js", "runtime/vectormetal-graphics/web-loader.js", "runtime/vectormetal-graphics/config.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/vectormetal/graphics/starfield.rune"],
@@ -102,7 +102,7 @@
       "example": "vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield",
       "parameters": [],
       "aliases": [],
-      "notes": ["vectrune build SOURCE detects VectorMetal or experimental Guppie and defaults to the host target and source path without extension. Native builds replace existing output only when -f or --force is supplied and the build succeeds.", "Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "Browser beforeFrame hooks can grow host-managed storage buffers with growStorage(name, count) and override render counts for the current frame with setDrawCount(pipeline, vertices, instances). Growth preserves contents and rebinds pipelines; shaders must use runtime-sized arrays to address the increased capacity.", "Render pipelines can opt into a shared per-frame depth buffer with depth = less; the default is depth = none.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
+      "notes": ["vectrune build SOURCE detects VectorMetal or experimental Guppie and defaults to the host target and source path without extension. Native builds replace existing output only when -f or --force is supplied and the build succeeds.", "Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "Browser beforeFrame hooks can grow host-managed storage buffers with growStorage(name, count) and override render counts for the current frame with setDrawCount(pipeline, vertices, instances). Growth preserves contents and rebinds pipelines; shaders must use runtime-sized arrays to address the increased capacity.", "Browser modules use their existing unorm canvas behavior by default. mount(canvas, { linearColor: true }) renders to an sRGB view like native output; Guppie 3D enables this automatically.", "Render pipelines can use depth = less to write a shared per-frame depth buffer or depth = equal to test it after a depth-writing draw; the default is depth = none. One viewport-sized @Target/name can be drawn with target = name and read by a later pipeline declaring texture = name; WGSL accesses target_name with textureLoad. A pipeline cannot read and write the target simultaneously.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
       "fields": []
     },
     {
@@ -119,6 +119,22 @@
       "parameters": [],
       "aliases": [],
       "notes": ["vectrune SOURCE previews 2D and 3D Guppie in process without Cargo, including bounded dynamic model collections. The default guppie-preview feature and a GPU are required. Preview reports setup stages on stderr and opens a native window, not a browser server.", "A 2D @Render can declare web_fallback for an application-authored @Canvas2D file and alternate_render as a named map of ASCII Animator, Pixel, Pixel 3D, or guppie-render GPU files. Browser output exposes them only with --show-web-fallback and --show-alternate-renders respectively. Switching preserves game state; alternate @Render profiles can override keyboard and gamepad bindings by string-valued game state.", "vectrune guppie build is the explicit build equivalent. Both build commands default to the host target and source path without extension. They reject existing output unless -f or --force is supplied; replacement follows a successful build.", "Native Guppie supports keyboard input, including ShiftLeft and ShiftRight; when aim_up or duck is keyboard-bound, the corresponding up or down fallback may remain unbound. Browser Guppie also supports boolean gamepad and touch bindings from @Controls, which native ignores. Mouse and analog Guppie inputs are not supported. @UI panels and selection cards are state-bound colored rectangles drawn behind text; game logic owns selection. In 2D, shaders implement camera coordinates.", "Declared sounds and music use native PCM. Looping music continues until stopped or paused; resume continues playback. Guppie music.play accepts optional start beat and crossfade duration, and music.tempo changes the running tempo. Pong's 16-bar theme uses three custom voices.", "The native 3D profile binds a Pixel-style camera and individual unshared top-level model records, shared SideLevel host records, or fixed or bounded dynamic model arrays through @Scene camera and things. Visible individual models require x, y and a declared model; invisible records may omit their renderer fields. Opaque blocks, spheres, cylinders and ramps use perspective, GPU depth and Pixel 3D surface order; unsupported assets, properties and sections fail explicitly. GPU precision is 32-bit.", "Fixed state arrays and dynamic collections support .length and len(array). Top-level fixed arrays support checked computed indices and bounded for iteration; scalar values, range values, and loop indices are mutable local copies. Empty arrays can hold flat scalar-field objects inferred from a push; scene-bound arrays instead hold model instances. Both support indexed field updates, push, delete, remove_at, and clear. Dynamic collection loops can nest up to eight levels and may resize collections other than those currently being iterated. Native model loops snapshot shared model references when a nested action resizes the active model collection; resizing an active generic collection remains rejected. Scalar-only action calls can be inlined with multiple arguments. Only model arrays support the restricted visible filter. GPU array bindings map flat numeric fields and dynamic lengths to fixed-capacity buffers, zero unused field slots, and reject over-capacity snapshots. Individual dynamic elements cannot be UI bound; scalar dynamic arrays remain unsupported. Each collection holds up to 1024 elements. Scenes support up to 1024 live instances and 8192 live model parts.", "Implicit numeric state can copy another numeric state value, including an inferred number; the copy does not track later source changes and remains absent before assignment.", "Nonempty string-array literals support direct numeric indexing; invalid indices fault in native and Guppie preview. Empty, numeric, and mixed-type indexed literals are unsupported.", "Interactive gameplay and platforms beyond Apple Metal need further validation.", "Native command_with_args dispatch validates up to six uniquely inferred scalar parameters or one flat record parameter with up to six optional boolean, number, or string fields. Missing and null record fields are accepted as absent; unknown fields, wrong types, and non-finite numbers are rejected. These actions are not keyboard or browser commands."],
+      "fields": []
+    },
+    {
+      "id": "guppie-static-mesh",
+      "category": "declarations",
+      "name": "Guppie static meshes",
+      "signature": "@Mesh/name vertices: ... triangles: ...; @Model/name mesh = name",
+      "summary": "Add a small static, double-sided triangle mesh to a Guppie 3D model.",
+      "runtime": "Experimental native and WebGPU Guppie 3D; triangles share model transforms, depth, point lights, haze and opt-in emissive bloom.",
+      "sources": ["src/apps/guppie/native_models.rs", "src/apps/guppie/native_3d.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/neon_circuit/model/hero.rune"],
+      "returns": "A model-local static mesh with flat, per-triangle colors.",
+      "errors": "Unknown fields or meshes, invalid coordinates, indices, colors, booleans, degenerate triangles, and exceeded mesh or scene limits are rejected.",
+      "example": "@Mesh/sign\nvertices:\n    [0,-0.5,0]\n    [0,0.5,0]\n    [0,0,1]\ntriangles:\n    {\"vertices\":[0,1,2],\"color\":\"#5af5ff\",\"emissive\":true}\n@Model/sign\nmesh = sign",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["Vertices use local world units independently of primitive unit. Meshes allow 3-1024 vertices and 1-256 triangles, each of which counts toward the 8192 live model-parts limit. Coordinates are within [-32,32]. Mesh-only models accept optional contact_shadow; combined models retain their primitive metadata. The current per-pixel triangle intersection is intended for small meshes, not high-polygon assets. Textures, smooth normals and skeletal animation are unsupported."],
       "fields": []
     },
     {
@@ -5861,7 +5877,13 @@
           "name": "lights",
           "type": "string",
           "default": "—",
-          "description": "State field containing up to eight point-light records. Pixel 3D supports voxel gameplay and cinematic title scenes. Guppie 3D can bind a top-level dynamic flat-object array to illuminate model surfaces in native and WebGPU browser hosts; voxel terrain lighting and enhanced lighting are not yet supported."
+          "description": "State field containing up to eight point-light records. Pixel 3D supports voxel gameplay and cinematic title scenes. Guppie 3D can bind a top-level dynamic flat-object array to illuminate model surfaces and voxel terrain in native and WebGPU browser hosts."
+        },
+        {
+          "name": "enhanced_lighting",
+          "type": "bool",
+          "default": "false",
+          "description": "Guppie 3D: opt into emissive model bloom, distance haze, and model contact shadows on horizontal glass. Adds GPU passes and differs visually from Pixel 3D."
         },
         {
           "name": "ui",
@@ -7842,6 +7864,31 @@
       "notes": [
         "Use `snap = history.capture(keys)` on drag start and `history.push(snap)` on drag end to coalesce multi-step drags into a single undo entry."
       ],
+      "fields": []
+    },
+    {
+      "id": "pixel3d-session",
+      "category": "web",
+      "name": "pixel3d.session",
+      "signature": "pixel3d.session(frame_id, request, callback)",
+      "summary": "Start and control a sandboxed Pixel 3D game with temporary SideMap data.",
+      "runtime": "Rune-Web browser runtime",
+      "sources": [
+        "runtime/rune-web/src/pixel3d_session.ts",
+        "runtime/rune-web/src/pixel3d/session.ts",
+        "runtime/rune-web/tests/pixel3d_session.test.ts",
+        "examples/rune-web/tools/sidemap_studio/parts/playtest.rune"
+      ],
+      "returns": "Reports ready, running, paused, key and error events to the named action.",
+      "errors": "Startup failures and missing resources invoke the callback with an error event.",
+      "example": "pixel3d.session(\"player\", {\"command\":\"start\",\"resource\":\"game\",\"action\":\"load_stage\",\"args\":[0]}, \"gameEvent\")",
+      "parameters": [
+        {"name":"frame_id","type":"string","required":true,"description":"ID of a memoized iframe."},
+        {"name":"request","type":"object","required":true,"description":"Command start, stop, pause or resume. Start accepts resource, action, args, sideMaps and keys."},
+        {"name":"callback","type":"string","required":true,"description":"Action receiving the event name and detail."}
+      ],
+      "aliases": [],
+      "notes": ["Package a Pixel 3D bootSession HTML export as base64 in an application/x-pixel3d script element. Sessions disable game persistence."],
       "fields": []
     },
     {

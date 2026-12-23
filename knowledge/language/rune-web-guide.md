@@ -667,6 +667,16 @@ section #results memo="{json.stringify([query, rows])}":
 Use this for large views that change less often than the surrounding controls.
 Keep dynamic values that must update independently outside the memoized subtree.
 
+A Pixel 3D canvas with its own ID and `memo` retains the rendered frame across
+unrelated page updates. Explicit `pixel3d.draw` calls and pointer interactions
+still repaint it. A changed memo key, a newly mounted canvas or a scene with
+an external HUD triggers a restore. For a fixed viewport whose scene is
+controlled entirely by draw calls, use a constant key as in SideMap Studio.
+
+```rune
+canvas #preview memo="viewport" data-pixel3d-view=level
+```
+
 ### Fine-grained DOM morphing and Pixel-3D preview canvases
 
 After initial mount, the browser runtime patches `#app` in place (`runtime/rune-web/src/morph.ts`) instead of replacing `root.innerHTML`. Live `<canvas data-pixel3d-view>` elements, focused inputs, scroll positions, and button click targets survive reactive updates without detaching.
@@ -678,3 +688,31 @@ canvas data-pixel3d-view=main data-pixel3d-orbit=onViewportOrbit data-pixel3d-hi
 ```
 
 Draw scenes from `@Logic` with `pixel3d.draw("main", scene)`, where `scene` may include `width`/`height` (up to `1920×1200`), `camera`, `grid`, `axes`, `glow`, `hud`, `models`, an optional interactive 3D axis `gizmo` (`"move"` or `"resize"`), and a hover `place_preview` wireframe. See [Model Studio](../../examples/rune-web/tools/model_studio/model_studio.rune) for a full pure-Rune editor using `computed:`, `watch`, `history`, `rune.parse`, `rune.format`, parametrized `@Component` props (`AxisStepper`), and `pixel3d.draw`.
+
+[SideMap Studio](../../examples/rune-web/tools/sidemap_studio/README.md) pairs a Rune-Web editing grid with a Pixel 3D preview. Open a level containing `@SideMap` sections or supply a gridless header as a palette template. The editor reads asset types from the legend and accepts optional labels and colors in a `# Studio` comment. Export the active legend to reuse it across levels.
+
+Hold Space and drag in SideMap Studio to pan temporarily. The grid translates a memoized group of nearby tiles during the gesture and refreshes the Pixel 3D scene on release.
+
+The editor’s project builder packages a manifest, Rune asset libraries and level files into a standalone HTML build and a portable `.studio.json` snapshot. The Neon Circuit example resolves each layer’s legend against game palettes, textures and models. The editor converts texture rows into colored strips for `pixel3d.draw`. This conversion lives in the tool. See the [example manifest](../../examples/rune-web/tools/sidemap_studio/projects/neon-circuit.json).
+
+### Run a game in an isolated frame
+
+Use `pixel3d.session(frame_id, request, callback)` to run a precompiled game in a browser. Package the game HTML with the Pixel 3D runtime's `bootSession` entry point in place of `boot`. Embed the UTF-8 HTML as base64 in a non-executable script element with type `application/x-pixel3d` and a unique resource ID. The [SideMap Studio builder](../../examples/rune-web/tools/sidemap_studio/build.py) does this once at build time.
+
+```rune
+iframe #player memo="session" sandbox="allow-scripts" title="Playtest"
+```
+
+```rune
+action launch:
+    local request = {"command":"start","resource":"game","action":"load_stage","args":[0],"sideMaps":edited_maps,"keys":["Escape"]}
+    pixel3d.session("player",request,"gameEvent")
+
+action gameEvent(kind,detail):
+    if kind == "key" and detail == "Escape":
+        pixel3d.session("player",{"command":"stop"},"gameEvent")
+```
+
+The host snapshots JSON-compatible inputs and creates a private message channel. An optional `sideMaps` object maps existing compiled SideMap IDs to objects with `width`, `height`, `planeY`, `depthY`, `rows`, `legend` and `materials`. The session installs replacements before initialization, disables game persistence, then invokes the named action with the supplied arguments. Supply trusted game code at build time and pass editable level content as data.
+
+The callback receives `ready`, `paused`, `running`, `key` or `error` with a detail string. A key event includes a reserved keyboard code. Other keys go to the game. Send `pause`, `resume` or `stop` as the command to control the session. Another `start` creates a fresh instance. Stop before removing the iframe. A regular standalone game uses its original boot path.

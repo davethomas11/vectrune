@@ -422,7 +422,10 @@ styles:
         let doc = parse_rune(&source).unwrap();
         let (interpreter, logic) = Interpreter::new(&doc, "voxel_movement_probe").unwrap();
         let section = doc.sections.iter().find(|s| s.path == ["Scene", "voxel_movement_probe"]).unwrap();
-        let plan = native_3d::compile(&doc, section, &logic, [960., 540.]).unwrap().plan;
+        let scene = native_3d::compile(&doc, section, &logic, [960., 540.]).unwrap();
+        assert!(scene.shader.contains("let world_hit"));
+        assert!(scene.shader.contains("let delta = hit_point - light.position.xyz;"));
+        let plan = scene.plan;
         let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: Some(plan), ui: Vec::new(), tick_action: "tick".into(), scene_3d_cache: RefCell::new(None) };
         assert_eq!(game.storage_requirements(), [("objects", 0), ("terrain_data", 2)]);
         assert_eq!(game.draw_counts(), [("Models", 0, 1), ("Terrain", 6, 1), ("Glass", 6, 1)]);

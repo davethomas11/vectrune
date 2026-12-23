@@ -1,0 +1,406 @@
+@Logic/atlas
+state:
+    project = {"name":"","levels":[],"assets":""}
+    catalog = {"models":{},"textures":{}}
+    profile = {}
+    testing = false
+    choosing = false
+    test_state = ""
+    play_error = ""
+    test_point = null
+    expanded = false
+    level_index = -1
+    book = {"maps":[],"lines":[]}
+    layer = 0
+    brush = ""
+    tool = "Paint"
+    previous_tool = ""
+    tools = [
+        {"name":"Paint","key":"B","icon":"M10 14L18 4Q21 1 22 5L13 16M10 14C4 13 7 19 2 20Q11 23 13 16Z"},
+        {"name":"Erase","key":"E","icon":"M3 14L14 3L21 10L11 20H8L3 15Z M8 9L15 16 M10 20H22"},
+        {"name":"Pick","key":"I","icon":"M13 7L17 3Q21 1 21 6L17 10 M11 6L18 13 M12 8L4 16L3 21L8 20L16 12"},
+        {"name":"Box","key":"R","icon":"M4 4H20V20H4Z M4 12L12 4 M4 19L19 4 M12 20L20 12"},
+        {"name":"Pan","key":"H","icon":"M6 13V6Q8 3 10 6V12V4Q12 1 14 4V12V6Q16 3 18 6V13V9Q21 6 21 10V15Q20 22 15 22H11Q8 22 6 19L2 13Q2 10 6 13Z"}
+    ]
+    left = 0
+    bottom = 0
+    columns = 36
+    drag = null
+    cursor_x = 0
+    cursor_z = 0
+    source = ""
+    request = 0
+    panel = ""
+    new_width = 36
+    new_height = 18
+    status = "Choose a tile and drag on the grid."
+    yaw = -80
+    pitch = -14
+    zoom3d = 6
+    new_id = "level_01"
+    revision = 0
+    palette_revision = 0
+    palette_signature = ""
+computed:
+    active = book.maps[layer]
+    test_stage = stage_for(profile,project.name,book.maps)
+    width = active ? active.rows[0].length : 0
+    height = active ? active.rows.length : 0
+    visible_w = min(width, columns)
+    visible_h = min(height, columns / 2)
+    top_row = height - bottom - visible_h
+    panning = tool == "Pan" and drag != null
+    buffer_x = panning ? floor(left/12)*12 : left
+    buffer_y = panning ? floor(top_row/6)*6 : top_row
+    buffer_w = min(width-buffer_x,visible_w+(panning ? 11 : 0))
+    buffer_h = min(height-buffer_y,visible_h+(panning ? 5 : 0))
+    selected = active ? active.lookup[brush] : null
+    can_undo = history.can_undo
+    can_redo = history.can_redo
+keys:
+    Control+z -> undo
+    Meta+z -> undo
+    Control+y -> redo
+    Meta+Shift+z -> redo
+    KeyB -> chooseTool("Paint")
+    KeyE -> chooseTool("Erase")
+    KeyI -> chooseTool("Pick")
+    KeyR -> chooseTool("Box")
+    KeyH -> chooseTool("Pan")
+    Space -> holdPan
+    Space.up -> releasePan
+    F5 -> play(event.shiftKey)
+    F6 -> restartTest
+    F7 -> pauseTest
+    Escape -> closePanel
+
+func visible_tiles(m, x0, start, w, h):
+    local out = []
+    for y in range(h):
+        local line = m.rows[start + y].slice(x0, x0 + w)
+        for ch, x in line.split(""):
+            if ch != m.blank:
+                local item = m.lookup[ch]
+                out.push({"x":x, "y":y, "key":ch, "color":item.color, "shape":item.tile.ladder ? "rung" : (item.tile.voxel ? "solid" : "marker")})
+    return out
+
+action init:
+    profile = game_profile()
+    local bundled = bundled_project()
+    if bundled != "":
+        call openProject bundled
+    if book.maps.length == 0:
+        call loadText starter()
+
+action checkpoint:
+    history.checkpoint(["project","level_index","book","layer","brush","left","bottom"], 32)
+
+action loadText(raw):
+    local parsed = decode(raw)
+    if parsed.error:
+        status = parsed.error
+        stop
+    if book.maps.length > 0:
+        call checkpoint
+    if level_index >= 0 and panel != "Source":
+        project.levels[level_index].source = encode(book)
+        level_index = -1
+    book = parsed
+    panel = ""
+    source = ""
+    call switchLayer 0
+    status = "Loaded " + book.maps.length + (book.maps.length == 1 ? " layer." : " layers.") + " Drag to paint."
+
+action selectLayer(index):
+    call switchLayer index
+    focus("board")
+
+action switchLayer(index):
+    choosing = false
+    play_error = ""
+    layer = to_number(index)
+    local m = book.maps[layer]
+    left = 0
+    bottom = 0
+    drag = null
+    previous_tool = ""
+    tool = "Paint"
+    brush = m.blank
+    local first = m.palette.find(a => a.key != m.blank)
+    if first:
+        brush = first.key
+    call thumbnails
+    call refresh
+
+action refresh:
+    local m = book.maps[layer]
+    left = clamp(left, 0, max(0, m.rows[0].length - columns))
+    bottom = clamp(bottom, 0, max(0, m.rows.length - columns / 2))
+    revision += 1
+    call preview
+
+action undo:
+    if testing:
+        stop
+    if history.can_undo:
+        drag = null
+        local old = project.assets
+        history.undo()
+        if old != project.assets:
+            palette_signature = ""
+            catalog = library(project.assets)
+        call thumbnails
+        call refresh
+        status = "Undid the last edit."
+
+action redo:
+    if testing:
+        stop
+    if history.can_redo:
+        drag = null
+        local old = project.assets
+        history.redo()
+        if old != project.assets:
+            palette_signature = ""
+            catalog = library(project.assets)
+        call thumbnails
+        call refresh
+        status = "Restored the edit."
+
+action selectTile(symbol):
+    choosing = false
+    play_error = ""
+    previous_tool = ""
+    brush = symbol
+    if tool != "Box":
+        tool = "Paint"
+
+action chooseTool(value):
+    if testing:
+        stop
+    choosing = false
+    play_error = ""
+    if drag:
+        call finish
+    previous_tool = ""
+    tool = value
+
+action holdPan:
+    if testing:
+        stop
+    if !drag and tool != "Pan" and !expanded:
+        previous_tool = tool
+        tool = "Pan"
+
+action releasePan:
+    if previous_tool != "":
+        if drag:
+            call finish
+        tool = previous_tool
+        previous_tool = ""
+
+action blurEditor:
+    if drag:
+        call finish
+    call releasePan
+
+action windowAt(x, z):
+    local m = book.maps[layer]
+    local nx = clamp(round(to_number(x)),0,max(0,m.rows[0].length-columns))
+    local nz = clamp(round(to_number(z)),0,max(0,m.rows.length-columns/2))
+    if left == nx and bottom == nz:
+        stop
+    left = nx
+    bottom = nz
+
+action zoom(step):
+    columns = clamp(columns + step, 12, 60)
+    call refresh
+
+action setBlock(x1, z1, x2, z2, symbol):
+    local m = book.maps[layer]
+    local x = min(x1, x2)
+    local end = max(x1, x2) + 1
+    local fill = repeat(symbol, end - x).join("")
+    for z in range(min(z1,z2),max(z1,z2)+1):
+        local i = m.rows.length - z - 1
+        local row = m.rows[i]
+        book.maps[layer].rows[i] = row.slice(0,x) + fill + row.slice(end)
+    revision += 1
+
+action beginCell(x,z):
+    if choosing:
+        test_point = {"x":x,"z":z}
+        call startTest
+        stop
+    cursor_x = x
+    cursor_z = z
+    local m = book.maps[layer]
+    if tool == "Pick":
+        call selectTile m.rows[m.rows.length - 1 - z][x]
+        stop
+    drag = {"x":x,"z":z,"ox":left,"oz":bottom}
+    if tool == "Pan" or tool == "Box":
+        stop
+    call checkpoint
+    call setBlock x,z,x,z,(tool == "Erase" ? m.blank : brush)
+
+action moveCell(x,z):
+    if drag == null:
+        stop
+    if tool == "Pan":
+        call windowAt drag.ox + drag.x - x, drag.oz + drag.z - z
+        stop
+    if cursor_x == x and cursor_z == z:
+        stop
+    if tool != "Box":
+        local n = max(abs(x-cursor_x),abs(z-cursor_z))
+        local symbol = tool == "Erase" ? book.maps[layer].blank : brush
+        for i in range(1,n+1):
+            local px = round(cursor_x + (x-cursor_x)*i/n)
+            local pz = round(cursor_z + (z-cursor_z)*i/n)
+            call setBlock px,pz,px,pz,symbol
+    cursor_x = x
+    cursor_z = z
+
+action finish:
+    if drag == null:
+        stop
+    if tool == "Box":
+        call checkpoint
+        call setBlock drag.x,drag.z,cursor_x,cursor_z,brush
+    local redraw = tool != "Pan" or drag.ox != left or drag.oz != bottom
+    drag = null
+    if redraw:
+        call preview
+
+action point(phase, cx, cy):
+    if phase != "start" and drag == null:
+        stop
+    local bounds = dom.bounds("board")
+    if !bounds:
+        stop
+    local w = min(columns, book.maps[layer].rows[0].length)
+    local h = min(columns/2, book.maps[layer].rows.length)
+    local dx = clamp(floor((cx-bounds.left)*w/bounds.width),0,w-1)
+    local dz = h-1-clamp(floor((cy-bounds.top)*h/bounds.height),0,h-1)
+    if phase == "start":
+        call beginCell left+dx,bottom+dz
+    else:
+        if tool == "Pan":
+            call moveCell drag.ox+dx,drag.oz+dz
+        else:
+            call moveCell left+dx,bottom+dz
+        if phase == "end":
+            call finish
+
+action openPanel(name):
+    choosing = false
+    panel = name
+    new_width = book.maps[layer].rows[0].length
+    new_height = book.maps[layer].rows.length
+    if name == "New map":
+        new_id = book.maps[layer].id + "_copy"
+    if name == "Source":
+        source = encode(book)
+    if name == "Open":
+        source = ""
+
+action closePanel:
+    if testing or choosing:
+        call stopTest
+        play_error = ""
+        stop
+    if expanded:
+        call expandPreview
+    panel = ""
+    request += 1
+
+action setWidth(v):
+    new_width = to_number(v)
+
+action setHeight(v):
+    new_height = to_number(v)
+
+action reshape(w,h,clear):
+    if !valid_size(w,h):
+        status = "Enter a width of 1–4096 and a height of 1–256."
+        stop
+    call checkpoint
+    local m = book.maps[layer]
+    local lines = []
+    local blank_row = repeat(m.blank,w).join("")
+    for i in range(h):
+        local index = m.rows.length - h + i
+        local text = clear or index < 0 ? "" : m.rows[index]
+        lines.push((text + blank_row).slice(0,w))
+    book.maps[layer].rows = lines
+    panel = ""
+    call refresh
+    status = clear ? "Blank map ready." : "Resized from the lower left."
+
+action editSource(raw):
+    source = raw
+    request += 1
+
+action readFile:
+    request += 1
+    file.read_text("level-file","fileLoaded",request)
+
+action fileLoaded(raw, token):
+    if token == request:
+        if raw == null:
+            status = "Unable to read the file."
+        else:
+            source = raw
+            call loadText raw
+
+action exportLevel:
+    local name = replace_all(book.maps[0].id, "/", "_")
+    download(name + ".rune", encode(book))
+    status = "Exported all maps with their legends."
+
+action save:
+    if level_index >= 0:
+        project.levels[level_index].source = encode(book)
+        project.active = level_index
+        storage.set("sidemap_studio_v1",json.stringify(project))
+    else:
+        storage.set("sidemap_studio_v1",encode(book))
+    status = "Saved a local copy in this browser."
+
+action restore:
+    local saved = storage.get("sidemap_studio_v1")
+    if !saved:
+        status = "No saved copy in this browser yet."
+        stop
+    if saved.levels:
+        call openProject json.stringify(saved)
+        stop
+    if saved.startsWith("{"):
+        call openProject saved
+    else:
+        call loadText saved
+
+func valid_size(w,h):
+    return w >= 1 and w <= 4096 and h >= 1 and h <= 256 and floor(w) == w and floor(h) == h
+
+action nameMap(v):
+    new_id = v.trim()
+
+action newMap:
+    if !regex_match(new_id,"^[A-Za-z0-9_]+$"):
+        status = "Use letters, numbers and underscores for the new map name."
+        stop
+    if !valid_size(new_width,new_height):
+        status = "Enter a width of 1–4096 and a height of 1–256."
+        stop
+    local template = legend_source(book,layer,new_id)
+    local line = repeat(book.maps[layer].blank,new_width).join("")
+    local grid = repeat("    " + json.stringify(line),new_height).join("\n")
+    call loadText template + "grid:\n" + grid + "\n"
+
+action exportLegend:
+    local id = book.maps[layer].id
+    download(replace_all(id,"/","_") + ".legend.rune",legend_source(book,layer,id))
+    status = "Exported the active layer’s legend."

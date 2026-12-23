@@ -1,0 +1,43 @@
+@Mesh/nc_gpu/boss_cryo_armor
+vertices:
+    [-0.35,-0.39,0.66]
+    [0.35,-0.39,0.66]
+    [-0.35,-0.39,1.13]
+    [0.35,-0.39,1.13]
+    [0,-0.46,0.66]
+    [-0.35,0.39,0.66]
+    [0.35,0.39,0.66]
+    [-0.35,0.39,1.13]
+    [0.35,0.39,1.13]
+    [0,0.46,0.66]
+    [-0.0805,-0.466,0.955]
+    [0.0805,-0.466,0.955]
+    [0,-0.466,0.815]
+    [-0.0805,0.466,0.955]
+    [0.0805,0.466,0.955]
+    [0,0.466,0.815]
+triangles:
+    {"vertices":[2,3,4],"color":"#c6efff"}
+    {"vertices":[10,11,12],"color":"#7eeeff","emissive":true}
+    {"vertices":[7,8,9],"color":"#c6efff"}
+    {"vertices":[13,14,15],"color":"#7eeeff","emissive":true}
+
+@Model/nc/boss_cryo
+mesh = nc_gpu/boss_cryo_armor
+palette = nc
+emissive = "i"
+unit = 0.0625
+blocks:
+    {"from": [-9, -6, 0], "size": [18, 12, 7], "color": "b"}
+    {"from": [-8, -5, 7], "size": [16, 10, 13], "color": "i"}
+    {"from": [-6, -6, 11], "size": [12, 12, 5], "color": "c"}
+    {"from": [-4, -6, 23], "size": [8, 12, 3], "color": "k"}
+    {"from": [-3, -7, 24], "size": [6, 14, 2], "color": "w"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 25], "radius": 5.2, "color": "w"}
+    {"type": "cylinder", "center": [0, 0, 14], "radius": 4.2, "height": 8, "color": "v"}
+    {"type": "ramp", "from": [-13, -3, 15], "size": [5, 6, 11], "color": "c"}
+    {"type": "ramp", "from": [8, -3, 15], "size": [5, 6, 11], "color": "c"}
+    {"type": "ramp", "from": [-6, -2, 28], "size": [12, 4, 6], "color": "i"}
+    {"type": "cylinder", "center": [-10, 0, 11], "radius": 2.6, "height": 7, "color": "w"}
+    {"type": "cylinder", "center": [10, 0, 11], "radius": 2.6, "height": 7, "color": "w"}

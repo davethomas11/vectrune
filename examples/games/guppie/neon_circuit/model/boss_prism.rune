@@ -1,0 +1,40 @@
+@Mesh/nc_gpu/boss_prism_armor
+vertices:
+    [-0.36,-0.47,0.56]
+    [0.36,-0.47,0.56]
+    [-0.36,-0.47,1.03]
+    [0.36,-0.47,1.03]
+    [0,-0.54,0.56]
+    [-0.36,0.47,0.56]
+    [0.36,0.47,0.56]
+    [-0.36,0.47,1.03]
+    [0.36,0.47,1.03]
+    [0,0.54,0.56]
+    [-0.0828,-0.546,0.855]
+    [0.0828,-0.546,0.855]
+    [0,-0.546,0.715]
+    [-0.0828,0.546,0.855]
+    [0.0828,0.546,0.855]
+    [0,0.546,0.715]
+triangles:
+    {"vertices":[2,3,4],"color":"#eee8f5"}
+    {"vertices":[10,11,12],"color":"#ff6cdb","emissive":true}
+    {"vertices":[7,8,9],"color":"#eee8f5"}
+    {"vertices":[13,14,15],"color":"#ff6cdb","emissive":true}
+
+@Model/nc/boss_prism
+mesh = nc_gpu/boss_prism_armor
+palette = nc
+emissive = "p"
+unit = 0.0625
+blocks:
+    {"from": [-8, -6, 4], "size": [16, 12, 15], "color": "w"}
+    {"from": [-6, -7, 9], "size": [12, 14, 6], "color": "c"}
+    {"from": [-4, -7, 25], "size": [8, 14, 2], "color": "p"}
+shapes:
+    {"type": "ramp", "from": [-11, -5, 19], "size": [22, 10, 8], "color": "c"}
+    {"type": "sphere", "center": [0, 0, 26], "radius": 5.0, "color": "p"}
+    {"type": "cylinder", "center": [-11, 0, 14], "radius": 3.0, "height": 13, "color": "v"}
+    {"type": "cylinder", "center": [11, 0, 14], "radius": 3.0, "height": 13, "color": "y"}
+    {"type": "sphere", "center": [-11, 0, 22], "radius": 2.4, "color": "w"}
+    {"type": "sphere", "center": [11, 0, 22], "radius": 2.4, "color": "w"}

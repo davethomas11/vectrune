@@ -22520,6 +22520,67 @@ self.onmessage = (message) => handler.onmessage(message);
     return void 0;
   }
 
+  // src/pixel3d_session.ts
+  var sessions = /* @__PURE__ */ new Map();
+  function pixel3DSession(id, request2, notify2) {
+    if (typeof document === "undefined") return;
+    const previous = sessions.get(id);
+    if (request2.command !== "start") {
+      if (request2.command === "stop") previous?.stop();
+      else previous?.port.postMessage(request2.command);
+      return;
+    }
+    previous?.stop();
+    const snapshot = JSON.parse(JSON.stringify(request2));
+    const channel = new MessageChannel();
+    const port = channel.port1;
+    let frame = null;
+    const timeout = window.setTimeout(() => fail("Game startup timed out"), 15e3);
+    function stop() {
+      clearTimeout(timeout);
+      port.close();
+      channel.port2.close();
+      if (frame) {
+        frame.onload = null;
+        frame.removeAttribute("srcdoc");
+      }
+      sessions.delete(id);
+    }
+    function fail(message) {
+      stop();
+      notify2("error", message);
+    }
+    sessions.set(id, { port, stop });
+    requestAnimationFrame(() => {
+      if (sessions.get(id)?.port !== port) return;
+      const target = document.getElementById(id);
+      const resource = document.getElementById(request2.resource || "");
+      if (!(target instanceof HTMLIFrameElement) || resource?.getAttribute("type") !== "application/x-pixel3d") {
+        fail("Missing game frame or compiled Pixel 3D resource");
+        return;
+      }
+      frame = target;
+      frame.setAttribute("sandbox", "allow-scripts");
+      port.onmessage = ({ data }) => {
+        if (sessions.get(id)?.port !== port) return;
+        if (data.event === "error") return fail(String(data.detail));
+        if (data.event === "ready") clearTimeout(timeout);
+        notify2(data.event, data.detail ?? "");
+      };
+      frame.onload = () => {
+        if (!frame?.contentWindow) return;
+        frame.onload = null;
+        frame.contentWindow.postMessage({ type: "pixel3d-session", request: snapshot }, "*", [channel.port2]);
+      };
+      try {
+        const bytes = Uint8Array.from(atob(resource.textContent || ""), (c) => c.charCodeAt(0));
+        frame.srcdoc = new TextDecoder().decode(bytes);
+      } catch {
+        fail("Invalid Pixel 3D resource");
+      }
+    });
+  }
+
   // src/pixel3d/enhanced_lighting.ts
   var TILE = 4;
   var GLASS_TINT = 15780225;
@@ -23870,6 +23931,8 @@ self.onmessage = (message) => handler.onmessage(message);
       drawGizmo(view.buffer, width, height, scene.gizmo, cam, activeAxis);
     }
     view.ctx2d.putImageData(view.image, 0, 0);
+    view.renderedScene = scene;
+    view.renderedMemo = view.canvas.dataset.runeMemo;
     view.canvas.dataset.renderedYaw = String(Math.round(view.yaw));
     view.canvas.dataset.renderedPitch = String(Math.round(view.pitch));
     if (scene.hud !== void 0 && typeof document !== "undefined") {
@@ -24126,7 +24189,10 @@ self.onmessage = (message) => handler.onmessage(message);
         const existing = mountedViews.get(id);
         if (existing && existing.canvas === placeholder) {
           const scene2 = lastScenes.get(id);
-          if (scene2) renderSceneToView(existing, scene2);
+          const memo = placeholder.dataset.runeMemo;
+          if (scene2 && (memo === void 0 || memo !== existing.renderedMemo || scene2 !== existing.renderedScene || scene2.hud !== void 0)) {
+            renderSceneToView(existing, scene2);
+          }
           continue;
         }
         if (old && existing) {
@@ -24188,13 +24254,20 @@ self.onmessage = (message) => handler.onmessage(message);
   // src/statement.ts
   var previews = /* @__PURE__ */ new WeakMap();
   function browserAction(s, locals) {
-    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|pixel3d[.]session|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
     if (!match) return false;
     const scope = buildScope(locals, s);
     const args = match[5].trim() ? splitTopLevel2(match[5], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
     const context = ctx();
     if (match[3] !== void 0) return runWebLlmAction(match[3], args);
     if (match[4] !== void 0) return runMidiAction(match[4], args);
+    if (match[1] === "pixel3d.session") {
+      pixel3DSession(String(args[0]), args[1], (event, detail) => withContext(context, () => {
+        context.app.invokeAction(String(args[2]), [event, detail]);
+        context.app.render();
+      }));
+      return true;
+    }
     if (match[1] === "clipboard.read_text") {
       const send = (result) => withContext(context, () => {
         context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);

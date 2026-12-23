@@ -36,6 +36,7 @@ pub struct Plan {
     texture_ids: BTreeMap<String, u32>,
     glass: bool,
     sky: Option<(usize, BTreeMap<String, usize>, bool)>,
+    enhanced_lighting: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -630,6 +631,9 @@ impl Plan {
         let count = writes.iter().filter(|(name, _, _)| name == "objects").count() as u32;
         let mut storage = vec![("objects", count)];
         let mut draws = vec![("Models", count * 36, 1)];
+        if self.enhanced_lighting {
+            draws.push(("Emission", count * 36, 1));
+        }
         if self.voxel_world.is_some() {
             let terrain = writes.iter().filter(|(name, _, _)| name == "terrain_data").count();
             storage.push(("terrain_data", terrain as u32));
@@ -697,8 +701,10 @@ fn singleton_property(logic: &CompiledLogic, base: &str, name: &str, ty: Type, d
 fn register_model(
     name: &str,
     model: &BlockModel,
+    meshes: &BTreeMap<String, Vec<native_models::MeshTriangle>>,
     ids: &mut BTreeMap<String, usize>,
     blocks: &mut String,
+    triangles_code: &mut String,
     bounds: &mut String,
     count: &mut usize,
 ) -> Result<usize> {
@@ -737,6 +743,30 @@ fn register_model(
         blocks.push_str(&format!("    case {count}u: {{ origin = vec3f({x:?}, {y:?}, {z:?}); extent = vec3f({a:?}, {b:?}, {c:?}); color = vec3f({red:?}, {green:?}, {blue:?}); shape = {shape}u; emissive = {}; }}\n", block.emissive));
         *count += 1;
     }
+    if let Some(triangles) = meshes.get(name) {
+        for triangle in triangles {
+            for point in triangle.vertices {
+                for axis in 0..3 {
+                    min[axis] = min[axis].min(point[axis]);
+                    max[axis] = max[axis].max(point[axis]);
+                }
+            }
+            let [a, b, c] = triangle.vertices;
+            let [red, green, blue] = triangle.color.map(|n| n as f64 / 255.0);
+            blocks.push_str(&format!("    case {count}u: {{ shape = 4u; }}\n"));
+            triangles_code.push_str(&format!(
+                "    case {count}u: {{ data.a = vec3f({:?}, {:?}, {:?}); data.b = vec3f({:?}, {:?}, {:?}); data.c = vec3f({:?}, {:?}, {:?}); data.color = vec3f({red:?}, {green:?}, {blue:?}); data.emissive = {}; }}\n",
+                a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], triangle.emissive
+            ));
+            *count += 1;
+        }
+    }
+    for axis in 0..3 {
+        if max[axis] == min[axis] {
+            min[axis] -= 0.0001;
+            max[axis] += 0.0001;
+        }
+    }
     let [x, y, z] = min;
     let [a, b, c] = std::array::from_fn::<_, 3, _>(|axis| max[axis] - min[axis]);
     bounds.push_str(&format!("    case {id}u: {{ origin = vec3f({x:?}, {y:?}, {z:?}); extent = vec3f({a:?}, {b:?}, {c:?}); start = {start}u; end = {count}u; }}\n"));
@@ -750,6 +780,11 @@ pub fn compile(
     logic: &CompiledLogic,
     size: [f64; 2],
 ) -> Result<Scene3d> {
+    let enhanced_lighting = match scene.kv.get("enhanced_lighting") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => bail!("3D enhanced_lighting must be a boolean"),
+    };
     let voxel_world = scene
         .kv
         .get("world")
@@ -878,6 +913,10 @@ pub fn compile(
     let compiled_models = native_models::compile(doc)?;
     let skies = compiled_models.skies;
     let models = compiled_models.models;
+    let meshes = compiled_models.meshes;
+    let part_count = |name: &str, model: &BlockModel| {
+        model.blocks.len() + meshes.get(name).map_or(0, Vec::len)
+    };
     let model_shadows = compiled_models.contact_shadows;
     let glass_models = compiled_models.glass;
     let sky_binding = scene.kv.get("map").map(|value| {
@@ -892,10 +931,34 @@ pub fn compile(
         }
         Ok::<_, anyhow::Error>((default, ids, dynamic))
     }).transpose()?;
+    let haze_color = if enhanced_lighting {
+        let cases = sky_binding
+            .as_ref()
+            .map(|(_, ids, _)| {
+                ids.iter()
+                    .map(|(name, id)| {
+                        let color = skies[name].as_ref().expect("sky IDs contain only sky maps").horizon;
+                        format!(
+                            "        case {id}u: {{ return vec3f({}.0, {}.0, {}.0) / 255.0; }}\n",
+                            color & 255,
+                            (color >> 8) & 255,
+                            (color >> 16) & 255
+                        )
+                    })
+                    .collect::<String>()
+            })
+            .unwrap_or_default();
+        format!(
+            "    fn haze_color() -> vec3f {{ switch u32(camera[0].settings.y) {{\n{cases}        default: {{ return vec3f(58.0, 56.0, 73.0) / 255.0; }}\n    }} }}\n"
+        )
+    } else {
+        String::new()
+    };
     let mut seen = BTreeSet::new();
     let mut model_ids = BTreeMap::new();
     let mut instances = Vec::new();
     let mut blocks = String::new();
+    let mut triangles_code = String::new();
     let mut bounds = String::new();
     let mut block_count = 0usize;
     let mut total_blocks = 0usize;
@@ -912,7 +975,7 @@ pub fn compile(
         if logic.host_records.contains(&path) {
             ensure!(!path.contains('.'), "3D host models require a top-level state record: {path}");
             for (name, model) in &models {
-                register_model(name, model, &mut model_ids, &mut blocks, &mut bounds, &mut block_count)?;
+                register_model(name, model, &meshes, &mut model_ids, &mut blocks, &mut triangles_code, &mut bounds, &mut block_count)?;
             }
             order.push((2, singles.len()));
             singles.push((path, std::array::from_fn(|_| String::new()), String::new()));
@@ -934,7 +997,7 @@ pub fn compile(
                 _ => bail!("{model_path} must be a string"),
             };
             for (name, model) in &models {
-                register_model(name, model, &mut model_ids, &mut blocks, &mut bounds, &mut block_count)?;
+                register_model(name, model, &meshes, &mut model_ids, &mut blocks, &mut triangles_code, &mut bounds, &mut block_count)?;
             }
             let values = [
                 singleton_property(logic, &path, "x", Type::Number, "f64::NAN")?,
@@ -961,8 +1024,10 @@ pub fn compile(
                 register_model(
                     name,
                     model,
+                    &meshes,
                     &mut model_ids,
                     &mut blocks,
+                    &mut triangles_code,
                     &mut bounds,
                     &mut block_count,
                 )?;
@@ -995,10 +1060,10 @@ pub fn compile(
                 "3D scene supports at most 1024 instances"
             );
             ensure!(
-                total_blocks + model.blocks.len() <= 8192,
+                total_blocks + part_count(model_name, model) <= 8192,
                 "3D scene supports at most 8192 model blocks"
             );
-            total_blocks += model.blocks.len();
+            total_blocks += part_count(model_name, model);
             let values = [
                 property(logic, &base, item, "x", Type::Number, None)?,
                 property(logic, &base, item, "y", Type::Number, None)?,
@@ -1019,8 +1084,10 @@ pub fn compile(
             let id = register_model(
                 model_name,
                 model,
+                &meshes,
                 &mut model_ids,
                 &mut blocks,
+                &mut triangles_code,
                 &mut bounds,
                 &mut block_count,
             )?;
@@ -1131,7 +1198,7 @@ for index in 0..guppie_point_lights::LIMIT {{
         .collect::<String>();
     let match_parts = models
         .iter()
-        .map(|(name, model)| format!("{name:?} => {},", model.blocks.len()))
+        .map(|(name, model)| format!("{name:?} => {},", part_count(name, model)))
         .collect::<String>();
     validation.push_str(&format!("let mut instance_count: usize = {slot_count}; let mut part_count: usize = {total_blocks};\n"));
     writes.push_str("let mut offset = 0_u64;\n");
@@ -1311,7 +1378,7 @@ fn guppie_scene_host_model(record: &Option<shared_record::SharedRecord>) -> Resu
 impl host::Snapshot for State {{
     fn validate(&self) -> Result<(), String> {{ {terrain_validation} {validation} Ok(()) }}
     fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {{
-        vec![("Models", ({slot_count} {dynamic_count}) as u32 * 36, 1){terrain_draw_counts}{glass_draw_counts}{sky_draw_counts}]
+        vec![("Models", ({slot_count} {dynamic_count}) as u32 * 36, 1){emission_draw_counts}{terrain_draw_counts}{glass_draw_counts}{sky_draw_counts}]
     }}
     fn storage_requirements(&self) -> Vec<(&'static str, u32)> {{
         vec![("objects", ({slot_count} {dynamic_count}) as u32), {terrain_requirement}]
@@ -1346,6 +1413,11 @@ impl host::Snapshot for State {{
         },
         terrain_validation = terrain_validation,
         terrain_writes = terrain_writes,
+        emission_draw_counts = if enhanced_lighting {
+            format!(", (\"Emission\", ({slot_count} {dynamic_count}) as u32 * 36, 1)")
+        } else {
+            String::new()
+        },
     );
     let fov_scale = (fov.to_radians() / 2.0).tan();
     let sky_pipeline = sky_binding.as_ref()
@@ -1383,12 +1455,47 @@ impl host::Snapshot for State {{
     } else {
         ""
     };
+    let terrain_lighting = if lights.is_some() {
+        r#"
+        var lit = srgb * 255.0;
+        for (var index = 0u; index < 8u; index++) {
+            let light = lights[index];
+            let delta = hit_point - light.position.xyz;
+            let radius_squared = light.position.w * light.position.w;
+            if light.color.w > 0.0 && radius_squared > 0.0 {
+                let distance_squared = dot(delta, delta);
+                if distance_squared < radius_squared {
+                    let edge = 1.0 - distance_squared / radius_squared;
+                    lit = floor(min(vec3f(255.0), lit + light.color.rgb * light.color.w * edge * edge));
+                }
+            }
+        }
+        srgb = lit / 255.0;
+"#
+    } else {
+        ""
+    };
+    let terrain_haze = if enhanced_lighting {
+        r#"
+        srgb = mix(srgb, haze_color(), clamp((hit.x - 22.0) * 0.008, 0.0, 0.30));
+"#
+    } else {
+        ""
+    };
+    let model_haze = if enhanced_lighting {
+        r#"
+        let forward = (obj.position.x - eye.x) * cos(a) + (obj.position.y - eye.y) * sin(a);
+        result_srgb = mix(result_srgb, haze_color(), clamp((forward - 11.0) * 0.025, 0.0, 0.20));
+"#.to_owned()
+    } else {
+        String::new()
+    };
     let terrain_pipeline = if voxel_world.is_some() {
         format!(
             r#"
 @Shader/Terrain
 code:
-{voxel_textures}{voxel_trace}    struct TerrainFragment {{ @location(0) color: vec4f, @builtin(frag_depth) depth: f32 }}
+{voxel_textures}{voxel_trace}{haze_color}    struct TerrainFragment {{ @location(0) color: vec4f, @builtin(frag_depth) depth: f32 }}
     @vertex
     fn terrain_vs(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f {{
         let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
@@ -1430,6 +1537,8 @@ code:
                 }}
             }}
         }}
+{terrain_lighting}
+{terrain_haze}
         let color = select(pow((srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), srgb / 12.92, srgb <= vec3f(0.04045));
         var result: TerrainFragment;
         result.color = vec4f(color, 1.0);
@@ -1454,6 +1563,55 @@ vertices = 6
     };
     let terrain_draw = if voxel_world.is_some() {
         "    draw Terrain\n"
+    } else {
+        ""
+    };
+    let glass_shadow_state = if enhanced_lighting {
+        r#"
+        var pane_center = vec3f(0.0);
+        var pane_axis_a = vec3f(0.0);
+        var pane_axis_b = vec3f(0.0);
+        var pane_half_size = vec2f(0.0);
+"#
+    } else {
+        ""
+    };
+    let glass_shadow_capture = if enhanced_lighting {
+        r#"
+            pane_center = obj.position.xyz;
+            pane_axis_a = axis_a;
+            pane_axis_b = axis_b;
+            pane_half_size = half_size;
+"#
+    } else {
+        ""
+    };
+    let glass_shadows = if enhanced_lighting {
+        r#"
+        if abs(pane_axis_a.z) <= 0.01 {
+            let hit_point = eye.xyz + ray * closest;
+            for (var index = 0u; index < u32(camera[0].settings.w); index++) {
+                let instance = objects[index];
+                let height = instance.position.z - pane_center.z;
+                let radius = instance.effects.y * instance.settings.y;
+                let center_offset = instance.position.xyz - pane_center;
+                if instance.settings.z <= 0.0 || instance.effects.x >= 1.0 ||
+                    radius <= 0.0 || height < -0.05 || height > 1.65 ||
+                    abs(dot(center_offset, pane_axis_a)) > pane_half_size.x ||
+                    abs(dot(center_offset, pane_axis_b)) > pane_half_size.y {
+                    continue;
+                }
+                let offset = (hit_point.xy - instance.position.xy) / vec2f(radius, radius * 0.77);
+                let fade = 1.0 - dot(offset, offset);
+                if fade > 0.0 {
+                    let shadow = fade * 0.33 * max(1.0 - height * 0.6, 0.0) * (1.0 - instance.effects.x);
+                    let combined = alpha + shadow * (1.0 - alpha);
+                    srgb = (srgb * alpha + vec3f(16.0, 9.0, 11.0) / 255.0 * shadow * (1.0 - alpha)) / combined;
+                    alpha = combined;
+                }
+            }
+        }
+"#
     } else {
         ""
     };
@@ -1482,6 +1640,7 @@ code:
             sin(p) + cos(p) * v);
         var closest = 1e30;
         var alpha = 0.0;
+{glass_shadow_state}
         for (var index = 0u; index < u32(camera[0].settings.w); index++) {{
             let obj = objects[index];
             if obj.settings.z <= 0.0 || obj.effects.x >= 1.0 {{ continue; }}
@@ -1508,9 +1667,11 @@ code:
             let rim = max(1.0 - edge / (0.26 * obj.settings.y), 0.0);
             alpha = (10.0 + 23.0 * grazing * grazing + (22.0 + 28.0 * grazing) * rim) / 255.0;
             closest = distance;
+{glass_shadow_capture}
         }}
         if alpha == 0.0 {{ discard; }}
-        let srgb = vec3f(129.0, 201.0, 240.0) / 255.0;
+        var srgb = vec3f(129.0, 201.0, 240.0) / 255.0;
+{glass_shadows}
         let color = select(pow((srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), srgb / 12.92, srgb <= vec3f(0.04045));
         var result: GlassFragment;
         result.color = vec4f(color, alpha);
@@ -1532,7 +1693,7 @@ vertices = 6
         String::new()
     };
     let glass_draw = if has_glass { "    draw Glass\n" } else { "" };
-    let shader = format!(
+    let mut shader = format!(
         r#"
 @App
 type = vectormetal
@@ -1554,6 +1715,18 @@ fields:
 {terrain_buffer}
 @Shader/Models
 code:
+{haze_color}
+    struct TriangleData {{
+        a: vec3f, b: vec3f, c: vec3f, color: vec3f, emissive: bool,
+    }}
+    fn triangle_data(index: u32) -> TriangleData {{
+        var data: TriangleData;
+        switch index {{
+{triangles_code}
+            default: {{}}
+        }}
+        return data;
+    }}
     struct Output {{
         @builtin(position) position: vec4f,
         @location(0) @interpolate(flat) object_index: u32,
@@ -1698,6 +1871,29 @@ code:
                 }} else if rate > 0.0 && -offset / rate < far {{
                     far = -offset / rate; exit_face = 3u;
                 }}
+            }} else if shape == 4u {{
+                let triangle = triangle_data(index);
+                color = triangle.color;
+                emissive = triangle.emissive;
+                let edge1 = triangle.b - triangle.a;
+                let edge2 = triangle.c - triangle.a;
+                let cross_ray = cross(ray, edge2);
+                let determinant = dot(edge1, cross_ray);
+                valid = false;
+                if abs(determinant) > 1e-8 * length(cross(edge1, edge2)) * length(ray) {{
+                    let inverse = 1.0 / determinant;
+                    let relative = ray_origin - triangle.a;
+                    let u = dot(relative, cross_ray) * inverse;
+                    let q = cross(relative, edge1);
+                    let v = dot(ray, q) * inverse;
+                    let distance = dot(edge2, q) * inverse;
+                    valid = u >= 0.0 && v >= 0.0 && u + v <= 1.0 && distance > 0.001;
+                    near = distance;
+                    far = distance;
+                    var normal = normalize(cross(edge1, edge2));
+                    if dot(normal, ray) > 0.0 {{ normal = -normal; }}
+                    curved = 0.55 + 0.45 * max(dot(normal, vec3f(-0.4, -0.5, 0.75)), 0.0);
+                }}
             }}
             var hit = near;
             if near <= 0.001 {{ hit = far; face = exit_face; }}
@@ -1706,13 +1902,14 @@ code:
                 written = true;
                 var shade = select(select(0.65, 0.8, face == 0u), 1.0, face == 2u);
                 if face == 3u {{ shade = 0.9; }}
-                if shape == 1u || shape == 2u {{ shade = curved; }}
+                if shape == 1u || shape == 2u || shape == 4u {{ shade = curved; }}
                 if emissive {{ shade = 1.0; }}
                 result_srgb = floor(color * 255.0 * shade) / 255.0;
             }}
         }}
         if !written {{ discard; }}
 {lighting}
+{model_haze}
         let result_color = select(pow((result_srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), result_srgb / 12.92, result_srgb <= vec3f(0.04045));
         var result: Fragment;
         result.color = vec4f(result_color, 1.0);
@@ -1731,7 +1928,9 @@ run:
 {sky_draw}
     draw Models
 {terrain_draw}
+{enhanced_pre_draw}
 {glass_draw}
+{enhanced_post_draw}
 "#,
         terrain_buffer = terrain_buffer,
         terrain_pipeline = terrain_pipeline,
@@ -1739,8 +1938,77 @@ run:
         instance_count = slot_count.max(1),
         vertices = slot_count.max(1) * 36,
         base_width = size[0],
-        base_height = size[1]
+        base_height = size[1],
+        enhanced_pre_draw = if enhanced_lighting { "    draw Emission" } else { "" },
+        enhanced_post_draw = if enhanced_lighting { "    draw Bloom" } else { "" }
     );
+    if enhanced_lighting {
+        let start = shader.find("@Shader/Models\n").expect("generated model shader");
+        let end = shader.find("@Pipeline/Models\n").expect("generated model pipeline");
+        let mut emission_shader = shader[start..end].to_owned();
+        // Reverse draw order so equal-depth emission preserves the opaque pass's first winner.
+        for (original, replacement) in [
+            ("@Shader/Models\n", "@Shader/Emission\n"),
+            (
+                "let object_index = vertex / 36u;",
+                "let object_index = u32(camera[0].settings.w) - 1u - vertex / 36u;",
+            ),
+            ("var written = false;", "var written = false;\n        var emission_srgb = vec3f(0.0);"),
+            (
+                "result_srgb = floor(color * 255.0 * shade) / 255.0;",
+                "result_srgb = floor(color * 255.0 * shade) / 255.0;\n                emission_srgb = select(vec3f(0.0), color, emissive);",
+            ),
+            (
+                "let result_color = select(pow((result_srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), result_srgb / 12.92, result_srgb <= vec3f(0.04045));",
+                "let result_color = emission_srgb;",
+            ),
+        ] {
+            ensure!(emission_shader.matches(original).count() == 1, "internal error generating emission shader");
+            emission_shader = emission_shader.replacen(original, replacement, 1);
+        }
+        let bloom = format!(r#"
+@Target/emission
+{emission_shader}
+@Pipeline/Emission
+shader = Emission
+target = emission
+depth = equal
+vertices = {vertices}
+@Shader/Bloom
+code:
+    @vertex
+    fn bloom_vs(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f {{
+        let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
+            vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
+        return vec4f(corners[vertex], 0.0, 1.0);
+    }}
+    @fragment
+    fn bloom_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {{
+        let dimensions = vec2i(textureDimensions(target_emission));
+        let center = vec2i(position.xy);
+        let weights = array<f32, 5>(1.0, 2.0, 4.0, 2.0, 1.0);
+        var glow = vec3f(0.0);
+        for (var y = 0; y < 5; y++) {{
+            for (var x = 0; x < 5; x++) {{
+                let sample_position = center + vec2i(x - 2, y - 2);
+                if all(sample_position >= vec2i(0)) && all(sample_position < dimensions) {{
+                    glow += textureLoad(target_emission, sample_position, 0).rgb * weights[x] * weights[y] / 100.0;
+                }}
+            }}
+        }}
+        let linear = select(pow((glow + vec3f(0.055)) / 1.055, vec3f(2.4)), glow / 12.92, glow <= vec3f(0.04045));
+        return vec4f(linear, 1.0);
+    }}
+@Pipeline/Bloom
+shader = Bloom
+vertex = bloom_vs
+fragment = bloom_fs
+texture = emission
+blend = additive
+vertices = 6
+"#, vertices = slot_count.max(1) * 36);
+        shader = shader.replace("@Pass/frame\n", &format!("{bloom}\n@Pass/frame\n"));
+    }
     let plan = Plan {
         camera: camera_path.to_owned(),
         instances: instances
@@ -1752,7 +2020,7 @@ run:
         order,
         model_parts: models
             .iter()
-            .map(|(name, model)| (name.clone(), model.blocks.len()))
+            .map(|(name, model)| (name.clone(), part_count(name, model)))
             .collect(),
         model_ids,
         model_shadows,
@@ -1761,6 +2029,7 @@ run:
         texture_ids,
         glass: has_glass,
         sky: sky_binding,
+        enhanced_lighting,
     };
     Ok(Scene3d {
         shader,

@@ -54,6 +54,115 @@ fn compile(source: &str) -> anyhow::Result<(native_logic::CompiledLogic, native_
     Ok((logic, compiled))
 }
 
+const MESH: &str = r##"
+@Mesh/test/plate
+vertices:
+    [0,-0.5,0]
+    [0,0.5,0]
+    [0,0,1]
+triangles:
+    {"vertices":[0,1,2],"color":"#12aBef","emissive":true}
+"##;
+
+#[test]
+fn declarative_meshes_validate_and_compile_for_gpu_models() {
+    let source = format!("{SCENE}\n{MESH}").replacen(
+        "unit = 0.25",
+        "unit = 0.25\nmesh = test/plate",
+        1,
+    );
+    let doc = parse_rune(&source).unwrap();
+    let assets = rune_runtime::apps::guppie::native_models::compile(&doc).unwrap();
+    assert_eq!(assets.meshes["red"].len(), 1);
+    assert_eq!(assets.meshes["red"][0].color, [0x12, 0xab, 0xef]);
+    assert!(assets.meshes["red"][0].emissive);
+    let (_, scene) = compile(&source).unwrap();
+    assert!(scene.shader.contains("shape = 4u"));
+    assert!(scene.bindings.contains("part_count: usize = 3;"));
+    let mesh_only = format!("{SCENE}\n{MESH}").replacen(
+        "palette = colors\nunit = 0.25\nblocks:\n    {\"from\":[-2,-2,0],\"size\":[4,4,4],\"color\":\"r\"}",
+        "mesh = test/plate\ncontact_shadow = 0.5",
+        1,
+    );
+    let (_, scene) = compile(&mesh_only).unwrap();
+    assert!(scene.shader.contains("origin = vec3f(-0.0001, -0.5, 0.0)"));
+    assert!(scene.bindings.contains("part_count: usize = 2;"));
+    for (from, to) in [
+        ("mesh = test/plate", "mesh = missing"),
+        ("[0,1,2]", "[0,1,3]"),
+        ("[0,1,2]", "[0,1,1]"),
+        ("[0,1,2]", "[0,1.5,2]"),
+        ("[0,0,1]", "[33,0,1]"),
+        ("\"#12aBef\"", "\"#bad\""),
+        ("\"emissive\":true", "\"emissive\":1"),
+        ("\"emissive\":true", "\"emissive\":true,\"unknown\":0"),
+        ("vertices:", "unexpected = 1\nvertices:"),
+    ] {
+        assert!(compile(&source.replacen(from, to, 1)).is_err(), "{from} -> {to}");
+    }
+    assert!(compile(&format!("{source}\n{MESH}")).is_err());
+    assert!(compile(&mesh_only.replace("contact_shadow = 0.5", "unit = 1")).is_err());
+}
+
+#[test]
+fn mesh_triangles_count_toward_the_live_parts_budget() {
+    let triangles = "    {\"vertices\":[0,1,2],\"color\":\"#ff0000\"}\n".repeat(256);
+    let mesh = format!("@Mesh/plate\nvertices:\n    [0,0,0]\n    [0,1,0]\n    [0,0,1]\ntriangles:\n{triangles}");
+    let source = format!("{SCENE}\n{mesh}")
+        .replacen("unit = 0.25", "unit = 0.25\nmesh = plate", 1)
+        .replace(
+            "    objects = [{\"x\":2,\"y\":0,\"z\":0,\"model\":\"red\",\"angle\":0,\"pitch\":0,\"scale\":1,\"visible\":true},{\"x\":4,\"y\":0,\"z\":0,\"model\":\"green\",\"angle\":0,\"pitch\":0,\"scale\":1,\"visible\":true}]",
+            "    objects = []",
+        )
+        .replace("    objects[0].angle = 0", "    objects.push({\"x\":2,\"y\":0,\"model\":\"red\"})")
+        .replace(
+            "    objects[0].y += 2\n    objects[0].angle += 20\n    objects[0].pitch += 15\n    objects[0].scale = 0.8\n    objects[0].z = 0.2\n    if input.left:\n        objects[0].x += 0",
+            "    if input.left:\n        player.x += 0",
+        );
+    let (_, scene) = compile(&source).unwrap();
+    assert!(scene.bindings.contains("\"red\" => 257,"));
+    let doc = parse_rune(&source).unwrap();
+    let (game, _) = Interpreter::new(&doc, "demo").unwrap();
+    let mut state = game.state().clone();
+    let item = serde_json::json!({"x": 2, "y": 0, "model": "red"});
+    state["objects"] = serde_json::json!(vec![item.clone(); 31]);
+    assert!(scene.plan.encode(&state).is_ok());
+    state["objects"] = serde_json::json!(vec![item; 32]);
+    assert!(scene.plan.encode(&state).is_err());
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn declarative_mesh_depth_winding_and_bloom_on_native_gpu() {
+    let mesh = MESH.replace("\"#12aBef\"", "\"#ff0000\"");
+    let source = format!("{SCENE}\n{mesh}")
+        .replacen(
+            "palette = colors\nunit = 0.25\nblocks:\n    {\"from\":[-2,-2,0],\"size\":[4,4,4],\"color\":\"r\"}",
+            "mesh = test/plate",
+            1,
+        )
+        .replace("things = [\"objects\"]", "things = [\"objects\"]\nenhanced_lighting = true");
+    capture_with_checks(&source, "", Some(r#"
+        game.a_initialize();
+        game.f_objects.1.f_visible = false;
+        let visible = render(&game)?;
+        let center = (64 * 128 + 64) * 4;
+        assert!(visible[center] > 200 && visible[center + 1] < 5, "mesh must cover center");
+        let halo = visible.chunks_exact(4).filter(|p| p[0] > 0 && p[0] < 120 && p[1] == 0 && p[2] == 0).count();
+        assert!(halo > 0, "emissive mesh must bloom");
+        game.f_objects.0.f_angle = 180.0;
+        let reversed = render(&game)?;
+        assert!(reversed[center] > 200 && reversed[center + 1] < 5, "mesh must render from either side");
+        game.f_objects.0.f_angle = 0.0;
+        game.f_objects.1.f_x = 1.0;
+        game.f_objects.1.f_visible = true;
+        let occluded = render(&game)?;
+        game.f_objects.0.f_visible = false;
+        let hidden = render(&game)?;
+        assert_eq!(occluded, hidden, "occluded mesh must not render or bloom");
+"#));
+}
+
 #[test]
 fn glass_metadata_shader_and_snapshot_counts() {
     let source = SCENE.replacen("unit = 0.25", "glass = [4,8]\nunit = 0.25", 1);
@@ -438,6 +547,80 @@ fn voxel_terrain_uses_sparse_data_and_pixel3d_texture_semantics() {
         u32::from_ne_bytes(terrain[1].2[4..8].try_into().unwrap()),
         2
     );
+}
+
+#[test]
+fn voxel_terrain_shader_applies_bound_point_lights() {
+    let source = include_str!("../examples/guppie/voxel-movement-probe.rune")
+        .replace("world = world\n", "world = world\nlights = lights\n")
+        .replace("    objects = []", "    objects = []\n    lights = []")
+        .replace(
+            "    world = voxel_world",
+            "    lights.push({\"x\":1,\"y\":1,\"z\":1,\"radius\":2,\"intensity\":1,\"color\":\"#ffffff\"})\n    world = voxel_world",
+        );
+    let doc = parse_rune(&source).unwrap();
+    let logic = native_logic::compile_metadata(&doc, "voxel_movement_probe").unwrap();
+    let section = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "voxel_movement_probe"])
+        .unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [128.0, 128.0]).unwrap();
+    let config =
+        graphics::compile_with_growable_buffers(&scene.shader, &["objects", "terrain_data"])
+            .unwrap();
+    assert!(config.buffers.iter().any(|buffer| buffer.name == "lights"));
+    assert!(scene
+        .shader
+        .contains("let delta = hit_point - light.position.xyz;"));
+    assert!(scene.shader.contains("var lit = srgb * 255.0;"));
+
+    let (mut game, _) = Interpreter::new(&doc, "voxel_movement_probe").unwrap();
+    game.invoke("initialize", &[]).unwrap();
+    let writes = scene.plan.encode(game.state()).unwrap();
+    assert_eq!(
+        writes
+            .iter()
+            .filter(|(name, _, _)| name == "lights")
+            .count(),
+        8
+    );
+}
+
+#[test]
+fn enhanced_lighting_is_explicit_and_compiles_depth_aware_bloom() {
+    let plain = compile(SCENE).unwrap().1;
+    assert!(!plain.shader.contains("@Target/emission"));
+    let enhanced = SCENE.replace(
+        "camera = player\n",
+        "camera = player\nenhanced_lighting = true\n",
+    );
+    let (logic, scene) = compile(&enhanced).unwrap();
+    let config = graphics::compile(&scene.shader).unwrap();
+    assert_eq!(config.targets, ["emission"]);
+    let emitter = config.pipelines.iter().find(|p| p.name == "Emission").unwrap();
+    assert_eq!(emitter.target, Some(0));
+    assert!(emitter.depth && emitter.depth_equal);
+    let bloom = config.pipelines.iter().find(|p| p.name == "Bloom").unwrap();
+    assert_eq!(bloom.texture, Some(0));
+    assert_eq!(bloom.blend, "additive");
+    assert!(scene.shader.contains("fn haze_color()"));
+    assert!(scene.bindings.contains("(\"Emission\","));
+    let doc = parse_rune(&enhanced).unwrap();
+    let (game, _) = Interpreter::new(&doc, "demo").unwrap();
+    assert!(scene.plan.render_requirements(game.state()).unwrap().1.contains(&("Emission", 72, 1)));
+    assert!(logic.source.contains("struct State"));
+    assert!(compile(&enhanced.replace("enhanced_lighting = true", "enhanced_lighting = 1")).is_err());
+    assert!(graphics::compile(&scene.shader.replace("    draw Emission\n", "")).is_err());
+    assert!(graphics::compile(&scene.shader.replace("    draw Models\n", "")).is_err());
+    assert!(graphics::compile(&scene.shader.replace("texture = emission\n", "")).is_err());
+    assert!(graphics::compile(&scene.shader.replace("target = emission\n", "target = missing\n")).is_err());
+    assert!(graphics::compile(&scene.shader.replace("texture = emission\n", "texture = emission\ntarget = emission\n")).is_err());
+    let unused_texture = scene.shader
+        .replace("textureLoad(target_emission, sample_position, 0).rgb", "vec3f(0.0)")
+        .replace("textureDimensions(target_emission)", "vec2u(128u, 128u)");
+    assert!(graphics::compile(&unused_texture).is_err());
+    assert!(graphics::compile(&format!("{}\n@Target/other\n", scene.shader)).is_err());
 }
 
 #[test]
@@ -1010,6 +1193,296 @@ fn main() {{
 }
 
 #[test]
+fn neon_circuit_guppie_model_catalog_preserves_original_assets() {
+    use std::collections::BTreeSet;
+
+    let original = parse_rune(include_str!("../examples/games/pixel-3d/neon_circuit/assets.rune")).unwrap();
+    let directory = Path::new("examples/games/guppie/neon_circuit/model");
+    let split = load_rune_document_from_path(directory).unwrap();
+    let names = |doc: &rune_runtime::rune_ast::RuneDocument, kind: &str| {
+        doc.sections.iter().filter(|section| section.path.first().is_some_and(|part| part == kind))
+            .map(|section| section.path.clone()).collect::<BTreeSet<_>>()
+    };
+    let split_original_names = names(&split, "Model").into_iter()
+        .filter(|path| path.get(1).is_some_and(|namespace| namespace == "nc"))
+        .collect::<BTreeSet<_>>();
+    assert_eq!(names(&original, "Model"), split_original_names);
+    assert!(names(&split, "Model").contains(&vec!["Model".into(), "nc_gpu".into(), "hero_victory".into()]));
+    let declarations = split.declarations.iter()
+        .filter(|declaration| declaration.path.first().is_some_and(|kind| kind == "Model"))
+        .collect::<Vec<_>>();
+    assert_eq!(declarations.len(), names(&split, "Model").len(), "duplicate model declarations");
+    for (file, required) in [
+        ("hero.rune", vec!["hero_idle", "hero_run0", "hero_victory"]),
+        ("background.rune", vec!["bg_tower", "bg_arch"]),
+        ("effects.rune", vec!["fx_burst", "shot_buster", "enemy_shot"]),
+        ("enemy_drone.rune", vec!["enemy_drone", "enemy_drone_charge", "enemy_drone_fire"]),
+        ("enemy_turret.rune", vec!["enemy_turret", "enemy_turret_charge", "enemy_turret_fire"]),
+        ("enemy_walker.rune", vec!["enemy_walker", "enemy_walker_charge", "enemy_walker_fire"]),
+        ("master_dragon.rune", vec!["master_dragon_body", "master_dragon_head", "master_dragon_jaw", "master_dragon_neck"]),
+        ("level_parts.rune", vec!["ladder", "master_gate", "cryo_vent_idle"]),
+        ("boss_volt.rune", vec!["boss_volt"]),
+    ] {
+        let group = load_rune_document_from_path(&directory.join(file)).unwrap();
+        let model_names = names(&group, "Model");
+        for name in required {
+            assert!(model_names.contains(&vec!["Model".into(), "nc".into(), name.into()]), "{file}: {name}");
+        }
+    }
+    let paths = fs::read_dir(directory).unwrap().map(|entry| entry.unwrap().path()).collect::<Vec<_>>();
+    for path in paths {
+        let doc = load_rune_document_from_path(&path).unwrap();
+        assert!(!names(&doc, "Model").is_empty(), "empty model group: {}", path.display());
+    }
+    let shared = parse_rune(include_str!("../examples/games/guppie/neon_circuit/shared-assets.rune")).unwrap();
+    for kind in ["Palette", "Texture", "Sprite"] {
+        assert_eq!(names(&original, kind), names(&shared, kind), "{kind} catalog");
+        for section in original.sections.iter().filter(|section| section.path.first().is_some_and(|s| s == kind)) {
+            let copied = shared.sections.iter().find(|candidate| candidate.path == section.path).unwrap();
+            assert_eq!(section.kv, copied.kv, "{}", section.path.join("/"));
+            assert_eq!(section.series, copied.series, "{}", section.path.join("/"));
+        }
+    }
+}
+
+#[test]
+fn neon_circuit_guppie_hero_and_bosses_have_emissive_mesh_accents() {
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/guppie/neon_circuit/neon_circuit.rune",
+    )).unwrap();
+    let assets = rune_runtime::apps::guppie::native_models::compile(&doc).unwrap();
+    for name in [
+        "hero_idle", "hero_run0", "hero_run1", "hero_run2", "hero_run3",
+        "hero_jump", "hero_climb0", "hero_climb1", "hero_duck", "hero_dash",
+        "boss_volt", "boss_cryo", "boss_mag", "boss_pyro", "boss_phase",
+        "boss_saw", "boss_storm", "boss_glacier", "boss_ghost", "boss_hydra",
+        "boss_prism", "boss_omega", "master_dragon_body", "master_dragon_head",
+    ] {
+        let name = format!("nc/{name}");
+        assert!(assets.models.contains_key(&name), "missing model {name}");
+        let mesh = assets.meshes.get(&name).unwrap_or_else(|| panic!("missing mesh for {name}"));
+        assert_eq!(mesh.len(), 4, "{name} must remain a compact gameplay mesh");
+        assert!(mesh.iter().any(|triangle| triangle.emissive), "{name}");
+        assert!(mesh.iter().any(|triangle| !triangle.emissive), "{name}");
+    }
+}
+
+#[test]
+fn neon_circuit_guppie_hero_run_frames_have_rounded_limbs() {
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/guppie/neon_circuit/neon_circuit.rune",
+    )).unwrap();
+    let assets = rune_runtime::apps::guppie::native_models::compile(&doc).unwrap();
+    let original = parse_rune(include_str!("../examples/games/pixel-3d/neon_circuit/assets.rune")).unwrap();
+    let original = rune_runtime::apps::guppie::native_models::compile(&original).unwrap();
+    let mut geometries = Vec::new();
+    for frame in 0..4 {
+        let name = format!("nc/hero_run{frame}");
+        let model = &assets.models[&name];
+        assert!(model.blocks.iter().filter(|part| matches!(
+            part.shape, rune_runtime::apps::pixel3d::model::ModelShape::Cylinder
+                | rune_runtime::apps::pixel3d::model::ModelShape::Sphere
+        )).count() >= 9, "{name}");
+        let geometry = serde_json::to_value(model).unwrap();
+        assert_ne!(geometry, serde_json::to_value(&original.models[&name]).unwrap(), "{name}");
+        assert!(!geometries.contains(&geometry), "run frames must remain distinct");
+        geometries.push(geometry);
+    }
+}
+
+#[test]
+fn neon_circuit_hero_run_feet_form_a_continuous_alternating_stride() {
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/guppie/neon_circuit/neon_circuit.rune",
+    )).unwrap();
+    let assets = rune_runtime::apps::guppie::native_models::compile(&doc).unwrap();
+    let unit = 0.0625;
+    let expected = [
+        [[0.0, -4.0, 0.0], [-5.0, 1.0, 1.0]],
+        [[-4.0, -4.0, 0.0], [-2.0, 1.0, 2.0]],
+        [[-5.0, -4.0, 1.0], [0.0, 1.0, 0.0]],
+        [[-2.0, -4.0, 2.0], [-4.0, 1.0, 0.0]],
+    ];
+    let mut feet = Vec::new();
+    for (frame, positions) in expected.iter().enumerate() {
+        let model = &assets.models[&format!("nc/hero_run{frame}")];
+        let mut frame_feet = Vec::new();
+        for position in positions {
+            let origin = position.map(|value| value * unit);
+            let foot = model.blocks.iter().find(|part| part.from == origin
+                && part.size == [5.0 * unit, 3.0 * unit, 2.0 * unit])
+                .expect("each foot must retain its authored position and size");
+            let shin = model.blocks.iter().find(|part| {
+                part.shape == rune_runtime::apps::pixel3d::model::ModelShape::Cylinder
+                    && (part.from[0] + part.size[0] / 2.0 - (foot.from[0] + 1.5 * unit)).abs() < 1e-8
+                    && (part.from[1] + part.size[1] / 2.0 - (foot.from[1] + 1.5 * unit)).abs() < 1e-8
+                    && (part.from[2] - (foot.from[2] + foot.size[2])).abs() < 1e-8
+            });
+            assert!(shin.is_some(), "frame {frame}: shin must connect to its foot");
+            frame_feet.push(foot.from);
+        }
+        assert_eq!(frame_feet.iter().filter(|foot| foot[2] == 0.0).count(), 1);
+        feet.push(frame_feet);
+    }
+    for frame in 0..4 {
+        for side in 0..2 {
+            let current = feet[frame][side];
+            let next = feet[(frame + 1) % 4][side];
+            assert!((current[0] - next[0]).abs() <= 4.0 * unit);
+            assert!((current[2] - next[2]).abs() <= 2.0 * unit);
+        }
+    }
+}
+
+#[test]
+fn neon_circuit_guppie_routes_title_lights_to_the_gpu_scene() {
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/guppie/neon_circuit/neon_circuit.rune",
+    ))
+    .unwrap();
+    let (mut game, logic) = Interpreter::new(&doc, "neon_circuit").unwrap();
+    let section = doc
+        .sections
+        .iter()
+        .find(|section| section.path == ["Scene", "neon_circuit_guppie"])
+        .unwrap();
+    let scene = native_3d::compile(&doc, section, &logic, [960.0, 540.0]).unwrap();
+    graphics::compile(&scene.shader).unwrap();
+    let assets = rune_runtime::apps::guppie::native_models::compile(&doc).unwrap();
+    let original = &assets.models["nc/hero_victory"];
+    let prototype = &assets.models["nc_gpu/hero_victory"];
+    assert!(prototype.blocks.len() > original.blocks.len());
+    assert!(prototype.blocks.iter().any(|block| block.emissive));
+    assert_eq!(assets.contact_shadows["nc_gpu/hero_victory"], 0.72);
+
+    game.invoke("initialize", &[]).unwrap();
+    assert_eq!(game.state()["avatar"]["model"], "nc/hero_victory");
+    game.invoke("guppie_tick", &[serde_json::json!({})])
+        .unwrap();
+    assert_eq!(game.state()["avatar"]["model"], "nc_gpu/hero_victory");
+    assert_eq!(game.state()["lights"], game.state()["title_lights"]);
+    let writes = scene.plan.encode(game.state()).unwrap();
+    let first_light = writes
+        .iter()
+        .find(|(name, offset, _)| name == "lights" && *offset == 0)
+        .unwrap();
+    assert_eq!(
+        f32::from_ne_bytes(first_light.2[0..4].try_into().unwrap()),
+        15.2
+    );
+    assert_eq!(
+        writes
+            .iter()
+            .filter(|(name, _, _)| name == "lights")
+            .count(),
+        8
+    );
+
+    game.invoke("refresh_select_preview", &[]).unwrap();
+    assert_eq!(game.state()["lights"].as_array().unwrap().len(), 3);
+    assert!(scene.plan.encode(game.state()).is_ok());
+
+    game.invoke("load_stage", &[serde_json::json!(0)]).unwrap();
+    assert_eq!(game.state()["avatar"]["model"], "nc/hero_idle");
+    game.invoke("guppie_tick", &[serde_json::json!({})]).unwrap();
+    assert_ne!(game.state()["avatar"]["model"], "nc_gpu/hero_victory");
+    assert_eq!(game.state()["lights"][0]["y"], 9.65);
+    let writes = scene.plan.encode(game.state()).unwrap();
+    let first_light = writes
+        .iter()
+        .find(|(name, offset, _)| name == "lights" && *offset == 0)
+        .unwrap();
+    assert_eq!(
+        f32::from_ne_bytes(first_light.2[4..8].try_into().unwrap()),
+        9.65
+    );
+
+    game.invoke("start_overload_light", &[]).unwrap();
+    assert_eq!(game.state()["lights"][0]["color"], "#ff9430");
+    game.invoke("update_overload_light", &[]).unwrap();
+    game.invoke("shift_overload_light", &[serde_json::json!(0.5)])
+        .unwrap();
+    assert!(scene.plan.encode(game.state()).is_ok());
+
+    game.invoke("set_deck_lights", &[]).unwrap();
+    assert_eq!(game.state()["lights"].as_array().unwrap().len(), 8);
+    game.invoke("update_deck_lights", &[]).unwrap();
+    assert!(scene.plan.encode(game.state()).is_ok());
+}
+
+#[test]
+fn neon_hero_has_rounded_limbs_and_detailed_emissive_mesh() {
+    let source = include_str!("../examples/games/guppie/neon_circuit/model/hero.rune")
+        .split("# --- Shared gameplay hero poses ---").next().unwrap();
+    let doc = parse_rune(source).unwrap();
+    let assets = rune_runtime::apps::guppie::native_models::compile(&doc).unwrap();
+    let name = "nc_gpu/hero_victory";
+    let mesh = &assets.meshes[name];
+    assert!((70..=100).contains(&mesh.len()), "keep the hero detailed but bounded");
+    assert!(mesh.iter().any(|t| t.vertices.iter().any(|v| v[2] < 0.1)), "boots need mesh geometry");
+    assert!(mesh.iter().any(|t| t.emissive && t.vertices.iter().any(|v| v[2] < 0.4)), "shin lights need emissive geometry");
+    assert!(mesh.iter().any(|t| t.emissive && t.vertices.iter().any(|v| v[2] > 1.1)), "visor needs emissive geometry");
+    assert!(assets.models[name].blocks.iter().filter(|part| matches!(
+        part.shape,
+        rune_runtime::apps::pixel3d::model::ModelShape::Cylinder
+            | rune_runtime::apps::pixel3d::model::ModelShape::Sphere
+    )).count() >= 10, "rounded limbs and shoulders need curved geometry");
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn neon_hero_prototype_renders_differently_from_original() {
+    let assets = include_str!("../examples/games/pixel-3d/neon_circuit/assets.rune");
+    let palette = assets.split("# --- VOXEL TEXTURES").next().unwrap();
+    let original = assets
+        .split("@Model/nc/hero_victory")
+        .nth(1)
+        .unwrap()
+        .split("@Model/nc/hero_climb0")
+        .next()
+        .unwrap();
+    let prototype = include_str!("../examples/games/guppie/neon_circuit/model/hero.rune")
+        .split("# --- Shared gameplay hero poses ---").next().unwrap();
+    let source = format!(r#"
+{palette}
+@Model/nc/hero_victory
+{original}
+{prototype}
+@Scene/demo
+controls = demo
+camera = player
+things = ["objects"]
+enhanced_lighting = true
+@Controls/demo
+keys:
+    KeyA -> left
+@Logic/demo
+state:
+    player = {{"x":0,"y":0,"height":0.8,"angle":0,"pitch":0}}
+    objects = [{{"x":2.5,"y":0,"z":0,"model":"nc_gpu/hero_victory","angle":180,"pitch":0,"scale":1,"visible":true}},{{"x":2.5,"y":0,"z":0,"model":"nc/hero_victory","angle":180,"pitch":0,"scale":1,"visible":false}}]
+action initialize():
+    objects[0].angle = 180
+action tick(input):
+    if input.left:
+        objects[0].x += 0
+"#);
+    capture_with_checks(&source, "", Some(r#"
+        game.a_initialize();
+        let prototype = render(&game)?;
+        game.f_objects.0.f_visible = false;
+        game.f_objects.1.f_visible = true;
+        let original = render(&game)?;
+        let different = prototype.chunks_exact(4).zip(original.chunks_exact(4))
+            .filter(|(a, b)| a != b).count();
+        assert!(different > 100, "prototype should visibly differ from the original: {different}");
+        game.f_objects.0.f_visible = true;
+        game.f_objects.1.f_visible = false;
+        game.f_objects.0.f_angle = 90.0;
+        assert_ne!(render(&game)?, prototype, "prototype must render from another angle");
+"#));
+}
+
+#[test]
 fn point_light_numeric_colors_and_invalid_schemas() {
     let numeric = lit_scene().replace("\"#20e9ff\"", "2157055");
     let doc = parse_rune(&numeric).unwrap();
@@ -1149,6 +1622,165 @@ fn dynamic_point_lights_illuminate_models_and_clear() {
 "#,
         ),
     );
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn dynamic_point_lights_illuminate_voxel_terrain() {
+    let source = r##"
+@Palette/colors
+colors = {"s":"#333333","r":"#ff0000"}
+@Texture/stone
+palette = colors
+size = [8,8]
+pixels:
+    "ssssssss"
+    "ssssssss"
+    "ssssssss"
+    "ssssssss"
+    "ssssssss"
+    "ssssssss"
+    "ssssssss"
+    "ssssssss"
+@Model/red
+palette = colors
+unit = 0.25
+blocks:
+    {"from":[-2,-2,0],"size":[4,4,4],"color":"r"}
+@Scene/demo
+controls = demo
+camera = player
+things = ["objects"]
+world = world
+lights = lamps
+@Controls/demo
+keys:
+    KeyA -> left
+@Logic/demo
+state:
+    player = {"x":0,"y":3.5,"height":0.5,"angle":0,"pitch":0}
+    objects = [{"x":-5,"y":0,"z":0,"model":"red","angle":0,"pitch":0,"scale":1,"visible":true}]
+    world = null
+    lamps = []
+action initialize():
+    world = voxel_world(8, 8, 8, ["stone"])
+    world = voxel_fill(world, [3,3,0], [1,1,1], 1)
+    lamps.push({"x":2.8,"y":3.5,"z":0.5,"radius":2,"intensity":0.8,"color":"#0000ff"})
+action tick(input):
+    if input.left:
+        objects[0].x += 0
+"##;
+    capture_with_checks(source, "", Some(r#"
+        game.a_initialize();
+        let lit = render(&game)?;
+        game.f_lamps[0].f_intensity = 0.0;
+        let unlit = render(&game)?;
+        let center = (64 * 128 + 64) * 4;
+        assert!(lit[center + 2] > unlit[center + 2] + 40, "blue point light must illuminate terrain");
+        assert_eq!(lit[center], unlit[center]);
+        game.f_lamps.clear();
+        assert_eq!(render(&game)?, unlit, "removed lights must not remain on terrain");
+"#));
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn enhanced_bloom_respects_visible_emissive_depth() {
+    let source = SCENE
+        .replacen("unit = 0.25", "emissive = \"r\"\nunit = 0.25", 1)
+        .replace("\"g\":\"#00ff00\"", "\"g\":\"#80a040\"")
+        .replace("camera = player\n", "camera = player\nenhanced_lighting = true\n");
+    capture_with_checks(&source, "", Some(r#"
+        game.a_initialize();
+        game.f_objects.1.f_visible = false;
+        let visible = render(&game)?;
+        assert!(visible.chunks_exact(4).any(|p| p[0] > 0 && p[0] < 120 && p[1] == 0),
+            "an emissive surface should produce a halo outside its silhouette");
+        game.f_objects.1.f_x = 2.0;
+        game.f_objects.1.f_visible = true;
+        assert_eq!(render(&game)?, visible, "the first model must retain emission at equal depth");
+        game.f_objects.0.f_x = 4.0;
+        game.f_objects.1.f_x = 2.0;
+        let occluded = render(&game)?;
+        game.f_objects.0.f_visible = false;
+        let hidden = render(&game)?;
+        assert_eq!(occluded, hidden, "a fully occluded emitter must not bloom");
+        let center = (64 * 128 + 64) * 4;
+        for (actual, expected) in hidden[center..center + 3].iter().zip([102_u8, 128, 51]) {
+            assert!(actual.abs_diff(expected) <= 3, "native sRGB midtone mismatch");
+        }
+"#));
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn enhanced_model_haze_changes_with_distance() {
+    let source = SCENE
+        .replace("camera = player\n", "camera = player\nenhanced_lighting = true\n")
+        .replace("\"x\":2,\"y\":0,\"z\":0,\"model\":\"red\"", "\"x\":30,\"y\":0,\"z\":0,\"model\":\"red\"")
+        .replace("\"x\":4,\"y\":0,\"z\":0,\"model\":\"green\"", "\"x\":40,\"y\":0,\"z\":0,\"model\":\"green\"");
+    capture_with_checks(&source, "", Some(r#"
+        game.a_initialize();
+        let far = render(&game)?;
+        let center = (64 * 128 + 64) * 4;
+        assert!(far[center + 1] > 0 && far[center + 2] > 0, "distant model should receive haze");
+        game.f_objects.0.f_x = 2.0;
+        let near = render(&game)?;
+        assert_eq!(&near[center + 1..center + 3], &[0, 0], "near model should remain unhazed");
+"#));
+}
+
+#[test]
+#[ignore = "requires a native GPU, Cargo graphics toolchain and platform SDK"]
+fn enhanced_contact_shadows_are_visible_on_glass() {
+    let source = r##"
+@Palette/colors
+colors = {"r":"#ff0000","g":"#00ff00"}
+@Model/red
+palette = colors
+unit = 0.25
+contact_shadow = 1.2
+blocks:
+    {"from":[-1,-1,0],"size":[2,2,2],"color":"r"}
+@Model/plain
+palette = colors
+unit = 0.25
+blocks:
+    {"from":[-1,-1,0],"size":[2,2,2],"color":"r"}
+@Model/pane
+palette = colors
+unit = 0.25
+glass = [16,16]
+blocks:
+    {"from":[20,20,0],"size":[1,1,1],"color":"g"}
+@Scene/demo
+controls = demo
+camera = player
+things = ["objects"]
+enhanced_lighting = true
+@Controls/demo
+keys:
+    KeyA -> left
+@Logic/demo
+state:
+    player = {"x":0,"y":3.5,"height":3,"angle":0,"pitch":-35}
+    objects = []
+action initialize():
+    objects.push({"x":3.5,"y":3.5,"z":0.1,"angle":0,"pitch":0,"scale":1,"visible":true,"dissolve":0,"model":"red"})
+    objects.push({"x":3.5,"y":3.5,"z":0,"angle":0,"pitch":0,"scale":1,"visible":true,"dissolve":0,"model":"pane"})
+action tick(input):
+    if input.left:
+        objects[0].x += 0
+"##;
+    capture_with_checks(source, "", Some(r#"
+        game.a_initialize();
+        let shadow = render(&game)?;
+        game.f_objects[0].f_model = "plain".into();
+        let plain = render(&game)?;
+        let darker = shadow.chunks_exact(4).zip(plain.chunks_exact(4))
+            .filter(|(a, b)| a[0] < b[0] || a[1] < b[1] || a[2] < b[2]).count();
+        assert!(darker > 10, "contact shadow should darken visible glass pixels, got {darker}");
+"#));
 }
 
 #[test]
@@ -1535,7 +2167,7 @@ fn capture_with_checks(source: &str, extra: &str, checks: Option<&str>) {
         .unwrap();
     let adapter = native_scene::compile(&doc, scene_section, &logic).unwrap();
     let config = serde_json::to_string(
-        &graphics::compile_with_growable_buffers(&scene.shader, &["objects"]).unwrap(),
+        &graphics::compile_with_growable_buffers(&scene.shader, &["objects", "terrain_data"]).unwrap(),
     )
     .unwrap();
     let workspace = tempfile::tempdir().unwrap();

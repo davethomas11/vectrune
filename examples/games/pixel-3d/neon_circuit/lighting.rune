@@ -28,6 +28,10 @@ action set_stage_lights(spawn, colors):
         {"x": level_width * 0.26, "y": 9.3, "z": 3.9, "color": colors[1], "radius": 9.5, "intensity": 0.35},
         {"x": level_width * 0.64, "y": 9.3, "z": 3.5, "color": colors[0], "radius": 9.5, "intensity": 0.38}
     ]
+    # Pick out the maintenance hatch and the upper catwalk above the tunnel.
+    if current_stage == 0:
+        lights[2].z = 13.2
+        lights[3].z = 28.2
     for i in range(0, min(2, checkpoints.length)):
         local cp = checkpoints[i]
         lights.push({"x": cp.x, "y": 8.7, "z": cp.z + 1.1, "color": "#67eafa", "radius": 6.2, "intensity": 0.54})

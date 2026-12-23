@@ -1305,6 +1305,12 @@ action tick(input):
     min_cx = boss_door_locked && boss_gate_x >= 0 ? boss_gate_x + 9.5 : 9.5
     cam_tx = max(min_cx, min(level_width - 10.5, focus_x))
     cam_tz = max(4.5, min(level_height - 2.5, player.z + 2.6))
+    # Volt's maintenance shaft and descending balconies need a view below Axel.
+    if current_stage == 0 && !boss_active:
+        local at_hatch = player.x >= 40 && player.x < 47 && player.z >= 10
+        local descending = player.x >= 119 && player.x < 153 && facing > 0
+        if at_hatch || descending || (on_ladder && input.duck):
+            cam_tz = max(4.5, player.z - 1.5)
     shake_z = 0
     shake_p = 0
     if cam_shake > 0:

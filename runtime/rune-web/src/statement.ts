@@ -22,6 +22,7 @@ import { setStorageItem, removeStorageItem, clearStorage } from './storage';
 import { partitionManager } from './partitions';
 import type { ActionStep, MusicEffectsConfig, RuneApp, Scope, TrackEffects, VoiceDefinition } from './types';
 import { NO_ACTION, STOP } from './builtins/command';
+import { pixel3DSession } from './pixel3d_session';
 import { drawPixel3DView, type Pixel3DScene } from './pixel3d_view';
 import { entityMoved, entitiesChanged } from './pixel3d/entities';
 import { callableName, moduleState } from './modular';
@@ -30,13 +31,21 @@ import { checkGuppieModelReference, GuppieCollectionError, trackGuppieModelArray
 const previews = new WeakMap<RuneApp, AudioPreview>();
 
 function browserAction(s: string, locals: Record<string, unknown>): boolean {
-  const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+  const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|pixel3d[.]session|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
   if (!match) return false;
   const scope = buildScope(locals, s);
   const args = match[5].trim() ? splitTopLevel(match[5], ',').map(arg => evaluateExpression(arg, scope)) : [];
   const context = ctx();
   if (match[3] !== undefined) return runWebLlmAction(match[3], args);
   if (match[4] !== undefined) return runMidiAction(match[4], args);
+  if (match[1] === 'pixel3d.session') {
+    pixel3DSession(String(args[0]), args[1] as Parameters<typeof pixel3DSession>[1], (event, detail) =>
+      withContext(context, () => {
+        context.app.invokeAction(String(args[2]), [event, detail]);
+        context.app.render();
+      }));
+    return true;
+  }
   if (match[1] === 'clipboard.read_text') {
     const send = (result: string | null) => withContext(context, () => {
       context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);

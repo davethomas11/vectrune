@@ -1,0 +1,99 @@
+@Logic/atlas
+
+func stage_for(profile, name, maps):
+    if !profile.name or profile.name != name:
+        return null
+    return profile.stages.find(stage => maps.some(m => m.id == stage.fg))
+
+# Build separate data objects. Never change editor rows, history or files.
+func session_maps(maps, stage, point):
+    local out = {}
+    for id in stage.maps:
+        local m = maps.find(item => item.id == id)
+        if !m:
+            return {"error":"Missing project layer " + id}
+        local legend = {}
+        for a in m.palette:
+            legend[a.key] = a.tile
+        local rows = m.rows.slice(0)
+        if point and id == stage.fg:
+            local marker = m.palette.find(a => a.tile.spawn)
+            if !marker:
+                return {"error":"The foreground legend needs a spawn tile."}
+            local line = rows.length-1-point.z
+            if line < 0 or line >= rows.length or point.x < 0 or point.x >= rows[0].length or rows[line][point.x] != m.blank:
+                return {"error":"Choose an empty foreground cell for the test spawn."}
+            for i in range(rows.length):
+                for a in m.palette:
+                    if a.tile.spawn:
+                        rows[i] = replace_all(rows[i],a.key,m.blank)
+            rows[line] = rows[line].slice(0,point.x) + marker.key + rows[line].slice(point.x+1)
+        out[id] = {"width":rows[0].length,"height":rows.length,"planeY":m.plane,"depthY":m.depth,"legend":legend,"materials":m.materials,"rows":rows}
+    return {"maps":out}
+
+action play(here):
+    if testing or drag or panel != "" or expanded:
+        stop
+    local stage = stage_for(profile,project.name,book.maps)
+    if !stage:
+        status = "Choose a level supported by the bundled game."
+        stop
+    if here:
+        if stage.fg != book.maps[layer].id:
+            status = "Switch to the foreground to choose a test spawn."
+            stop
+        choosing = !choosing
+        play_error = ""
+        stop
+    test_point = null
+    call startTest
+
+action startTest:
+    local stage = stage_for(profile,project.name,book.maps)
+    if !stage:
+        stop
+    local snapshot = session_maps(book.maps,stage,test_point)
+    if snapshot.error:
+        play_error = snapshot.error
+        stop
+    choosing = false
+    testing = true
+    test_state = "Loading"
+    play_error = ""
+    local launch = {"command":"start","resource":"engine-data","action":profile.action,"args":stage.args,"sideMaps":snapshot.maps,"keys":["F5","F6","F7","Escape"]}
+    pixel3d.session("game-frame",launch,"sessionEvent")
+
+action restartTest:
+    if testing and test_state != "Loading":
+        call startTest
+
+action pauseTest:
+    if testing and test_state != "Loading":
+        local command = test_state == "Paused" ? "resume" : "pause"
+        pixel3d.session("game-frame",{"command":command},"sessionEvent")
+
+action stopTest:
+    if testing:
+        pixel3d.session("game-frame",{"command":"stop"},"sessionEvent")
+    testing = false
+    choosing = false
+    test_point = null
+    test_state = ""
+
+action sessionEvent(kind,detail):
+    if !testing:
+        stop
+    if kind == "error":
+        call stopTest
+        play_error = detail
+    if kind == "ready" or kind == "running":
+        test_state = "Playing"
+    if kind == "paused":
+        test_state = "Paused"
+    if kind == "key":
+        if detail == "Escape":
+            call stopTest
+        if detail == "F6":
+            call restartTest
+        if detail == "F7":
+            call pauseTest

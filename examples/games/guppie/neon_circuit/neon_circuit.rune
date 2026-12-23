@@ -1,5 +1,6 @@
-# Guppie entry point reusing Neon Circuit's Pixel 3D game logic and assets.
-import "../../pixel-3d/neon_circuit/assets.rune"
+# Guppie entry point reusing Neon Circuit's Pixel 3D game logic.
+import "shared-assets.rune"
+import "model"
 import "../../pixel-3d/neon_circuit/sounds.rune"
 import "../../pixel-3d/neon_circuit/music"
 import "../../pixel-3d/neon_circuit/levels"
@@ -41,6 +42,8 @@ controls = neon_circuit_guppie
 camera = camera
 map = sky_title
 world = world
+lights = lights
+enhanced_lighting = true
 ui = neon_circuit_overlay
 alternate_render = {"ascii": "./neon-ascii.rune", "pixel": "./neon-pixel.rune"}
 persistence = {"key":"neon-circuit-save-v1","state":"campaign"}
@@ -59,6 +62,8 @@ grid:
 @Controls/neon_circuit_guppie
 extends = neon_circuit
 commands:
+    KeyT -> guppie_select
+    KeyG -> guppie_gate
     Escape -> guppie_back
     KeyP -> guppie_pause
     Enter -> guppie_advance

@@ -5,6 +5,9 @@ export async function mountProgram(canvas, config, options = {}) {
       (!Number.isFinite(options.maxDevicePixelRatio) || options.maxDevicePixelRatio <= 0)) {
     throw new TypeError('maxDevicePixelRatio must be a positive number');
   }
+  if (options.linearColor !== undefined && typeof options.linearColor !== 'boolean') {
+    throw new TypeError('linearColor must be a boolean');
+  }
   if (!navigator.gpu) throw new Error('VectorMetal requires WebGPU');
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('VectorMetal could not find a WebGPU adapter');
@@ -25,12 +28,14 @@ export async function mountProgram(canvas, config, options = {}) {
   let stopped = false;
   let frameId = 0;
   let depthTexture;
+  let renderTarget;
   const dispose = () => {
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(frameId);
     abort.abort();
     if (depthTexture) depthTexture.destroy();
+    if (renderTarget) renderTarget.destroy();
     context.unconfigure();
     device.destroy();
   };
@@ -50,6 +55,7 @@ export async function mountProgram(canvas, config, options = {}) {
 
   try {
     const format = navigator.gpu.getPreferredCanvasFormat();
+    const renderFormat = options.linearColor ? `${format}-srgb` : format;
     device.pushErrorScope('validation');
     const uniform = device.createBuffer({ size: 40, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const storage = config.buffers.map((buffer) => device.createBuffer({
@@ -74,7 +80,7 @@ export async function mountProgram(canvas, config, options = {}) {
             alpha: { srcFactor: 'one', dstFactor: 'zero', operation: 'add' },
           },
         };
-        const target = { format };
+        const target = { format: spec.target !== null && spec.target !== undefined ? 'rgba8unorm' : renderFormat };
         if (spec.blend !== 'replace') target.blend = blends[spec.blend];
         const descriptor = {
           label: spec.name, layout: 'auto',
@@ -83,11 +89,12 @@ export async function mountProgram(canvas, config, options = {}) {
           primitive: { topology: 'triangle-list' },
         };
         if (spec.depth) descriptor.depthStencil = {
-          format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less',
+          format: 'depth32float', depthWriteEnabled: !spec.depth_equal,
+          depthCompare: spec.depth_equal ? 'equal' : 'less',
         };
         pipeline = device.createRenderPipeline(descriptor);
       }
-      const group = spec.bindings.length ? device.createBindGroup({
+      const group = spec.bindings.length && spec.texture == null ? device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries: spec.bindings.map((binding) => ({
           binding, resource: { buffer: binding === 0 ? uniform : storage[binding - 1] },
@@ -119,7 +126,7 @@ export async function mountProgram(canvas, config, options = {}) {
       storage[index] = buffer;
       capacities[index] = capacity;
       config.pipelines.forEach((spec, i) => {
-        if (!spec.bindings.includes(index + 1)) return;
+        if (spec.texture != null || !spec.bindings.includes(index + 1)) return;
         const { pipeline } = pipelines[i];
         pipelines[i].group = device.createBindGroup({
           layout: pipeline.getBindGroupLayout(0),
@@ -180,8 +187,16 @@ export async function mountProgram(canvas, config, options = {}) {
         if (!configured || canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
-          context.configure({ device, format, alphaMode: 'opaque' });
+          context.configure({
+            device, format, alphaMode: 'opaque',
+            viewFormats: options.linearColor ? [renderFormat] : [],
+          });
           if (depthTexture) depthTexture.destroy();
+          if (renderTarget) renderTarget.destroy();
+          if (config.targets?.length) renderTarget = device.createTexture({
+            size: [width, height], format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+          });
           if (config.pipelines.some((pipeline) => pipeline.depth)) {
             depthTexture = device.createTexture({
               size: [width, height], format: 'depth32float',
@@ -218,9 +233,10 @@ export async function mountProgram(canvas, config, options = {}) {
         if (options.beforeFrame) options.beforeFrame({ device, storage, width, height, now, delta, growStorage, setDrawCount });
         device.queue.writeBuffer(uniform, 0, data);
         const encoder = device.createCommandEncoder();
-        const view = context.getCurrentTexture().createView();
+        const view = context.getCurrentTexture().createView({ format: renderFormat });
         let first = true;
         let firstDepth = true;
+        let firstTarget = true;
         for (const step of config.frame) {
           if (step.Dispatch) {
             const { pipeline, group } = pipelines[step.Dispatch.pipeline];
@@ -232,8 +248,19 @@ export async function mountProgram(canvas, config, options = {}) {
           } else {
             const spec = config.pipelines[step.Draw.pipeline];
             const { pipeline, group } = pipelines[step.Draw.pipeline];
+            const sampledGroup = spec.texture == null ? group : device.createBindGroup({
+              layout: pipeline.getBindGroupLayout(0),
+              entries: spec.bindings.map(binding => ({
+                binding,
+                resource: binding > storage.length
+                  ? renderTarget.createView()
+                  : { buffer: binding === 0 ? uniform : storage[binding - 1] },
+              })),
+            });
+            const offscreen = spec.target != null;
             const descriptor = { colorAttachments: [{
-              view, loadOp: first ? 'clear' : 'load', storeOp: 'store',
+              view: offscreen ? renderTarget.createView() : view,
+              loadOp: (offscreen ? firstTarget : first) ? 'clear' : 'load', storeOp: 'store',
               clearValue: { r: 0, g: 0, b: 0, a: 1 },
             }] };
             if (spec.depth) descriptor.depthStencilAttachment = {
@@ -242,11 +269,12 @@ export async function mountProgram(canvas, config, options = {}) {
             };
             const pass = encoder.beginRenderPass(descriptor);
             pass.setPipeline(pipeline);
-            if (group) pass.setBindGroup(0, group);
+            if (sampledGroup) pass.setBindGroup(0, sampledGroup);
             const [vertices, instances] = drawCounts.get(spec.name) || [spec.vertices, spec.instances];
             pass.draw(vertices, instances);
             pass.end();
-            first = false;
+            if (offscreen) firstTarget = false;
+            else first = false;
             if (spec.depth) firstDepth = false;
           }
         }

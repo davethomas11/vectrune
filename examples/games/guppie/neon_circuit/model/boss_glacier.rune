@@ -1,0 +1,40 @@
+@Mesh/nc_gpu/boss_glacier_armor
+vertices:
+    [-0.42,-0.46,0.82]
+    [0.42,-0.46,0.82]
+    [-0.42,-0.46,1.3]
+    [0.42,-0.46,1.3]
+    [0,-0.53,0.82]
+    [-0.42,0.46,0.82]
+    [0.42,0.46,0.82]
+    [-0.42,0.46,1.3]
+    [0.42,0.46,1.3]
+    [0,0.53,0.82]
+    [-0.0966,-0.536,1.12]
+    [0.0966,-0.536,1.12]
+    [0,-0.536,0.98]
+    [-0.0966,0.536,1.12]
+    [0.0966,0.536,1.12]
+    [0,0.536,0.98]
+triangles:
+    {"vertices":[2,3,4],"color":"#c4f1ff"}
+    {"vertices":[10,11,12],"color":"#92eaff","emissive":true}
+    {"vertices":[7,8,9],"color":"#c4f1ff"}
+    {"vertices":[13,14,15],"color":"#92eaff","emissive":true}
+
+@Model/nc/boss_glacier
+mesh = nc_gpu/boss_glacier_armor
+palette = nc
+emissive = "i"
+unit = 0.0625
+blocks:
+    {"from": [-10, -6, 0], "size": [20, 12, 10], "color": "b"}
+    {"from": [-9, -6, 10], "size": [18, 12, 12], "color": "o"}
+    {"from": [-6, -7, 13], "size": [12, 14, 6], "color": "i"}
+    {"from": [-4, -7, 25], "size": [8, 14, 2], "color": "c"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 17], "radius": 5.5, "color": "i"}
+    {"type": "cylinder", "center": [-12, 0, 16], "radius": 3.6, "height": 11, "color": "r"}
+    {"type": "cylinder", "center": [12, 0, 16], "radius": 3.6, "height": 11, "color": "i"}
+    {"type": "ramp", "from": [-9, -4, 22], "size": [18, 8, 7], "color": "w"}
+    {"type": "sphere", "center": [0, 0, 26], "radius": 4.6, "color": "c"}

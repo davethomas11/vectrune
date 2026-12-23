@@ -15,6 +15,7 @@ def main():
         ]:
             with server(source, startup_attempts=1200) as url:
                 page = browser.new_page(viewport={"width": 960, "height": 540})
+                page.set_default_timeout(180000)
                 page.add_init_script("""(() => {
                     const OriginalWorker = window.Worker;
                     window.Worker = class extends OriginalWorker {
@@ -50,16 +51,33 @@ def main():
                 }""", base64.b64encode(before).decode("ascii"))
                 assert colors > 10, f"3D canvas is blank or uniform: {colors} colors"
                 if "neon_circuit" in str(source):
+                    canvas = page.locator("[data-guppie-canvas]")
+                    original_size = canvas.evaluate("(el) => [el.width, el.height]")
+                    canvas.evaluate("(el) => { el.style.width = '400px'; el.style.height = '300px'; }")
+                    page.wait_for_function(
+                        "(size) => { const el = document.querySelector('[data-guppie-canvas]'); return el.width !== size[0] || el.height !== size[1]; }",
+                        arg=original_size, timeout=60000,
+                    )
+                    resized = canvas.screenshot()
+                    assert len(resized) > 1000, "resized WebGPU canvas should still render the scene"
+                    assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
+                    canvas.evaluate("(el) => { el.style.width = ''; el.style.height = ''; }")
+                    page.wait_for_function(
+                        "(size) => { const el = document.querySelector('[data-guppie-canvas]'); return el.width === size[0] && el.height === size[1]; }",
+                        arg=original_size, timeout=60000,
+                    )
                     page.wait_for_function("document.querySelector('[data-binding=heading][data-text=true]')?.textContent === 'NEON CIRCUIT'")
+                    page.wait_for_function("window.__guppieTestState?.avatar?.model === 'nc_gpu/hero_victory'", timeout=60000)
                     page.keyboard.press("Enter")
                     page.wait_for_function("document.querySelector('[data-binding=detail][data-text=true]')?.textContent.includes('VOLT VIPER')", timeout=20000)
                     page.keyboard.press("Enter")
-                    page.wait_for_function("document.querySelector('[data-binding=meter0][data-text=true]')?.textContent.startsWith('AXEL [') || !document.querySelector('[data-guppie-error]').hidden", timeout=30000)
+                    page.wait_for_function("document.querySelector('[data-binding=meter0][data-text=true]')?.textContent.startsWith('HEALTH   ') || !document.querySelector('[data-guppie-error]').hidden", timeout=30000)
                     assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
-                    assert page.locator("[data-binding=meter0][data-text=true]").text_content().startswith("AXEL [")
+                    assert page.locator("[data-binding=meter0][data-text=true]").text_content().startswith("HEALTH   ")
                     page.wait_for_function("localStorage.getItem('rune-pixel-neon-circuit-save-v1') !== null")
                     page.wait_for_function("window.__guppieTestState?.status === 'playing' || !document.querySelector('[data-guppie-error]').hidden")
                     assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
+                    assert page.evaluate("window.__guppieTestState.avatar.model") != "nc_gpu/hero_victory"
                     page.keyboard.press("KeyP")
                     page.wait_for_function("document.querySelector('[data-binding=pause_title][data-text=true]')?.textContent.startsWith('SYSTEM PAUSED')")
                     ticks = page.evaluate("window.__guppieTestState.ticks")
@@ -105,6 +123,7 @@ def main():
                     assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
                     assert page.evaluate("JSON.parse(localStorage.getItem('rune-pixel-neon-circuit-save-v1')).data.weapons.volt")
                     page.wait_for_function("document.querySelector('[data-binding=choice1][data-text=true]')?.textContent === 'NEW GAME'")
+                    page.wait_for_function("window.__guppieTestState?.status === 'title' && window.__guppieTestState.guppie_menu_held === false")
                     page.keyboard.down("ArrowDown")
                     page.wait_for_function("window.__guppieTestState?.title_selected === 1")
                     page.keyboard.up("ArrowDown")

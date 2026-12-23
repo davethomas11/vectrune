@@ -1,0 +1,11 @@
+@SideMap/treehouse
+# Studio {"empty":"_","assets":{"b":{"label":"Bark","color":"#d99662"},"m":{"label":"Moss","color":"#96d46b"},"v":{"label":"Vine","color":"#55e8af"},"s":{"label":"Acorn","color":"#ffba68"}}}
+materials = ["forest/bark","forest/moss"]
+legend = {
+    "_": {},
+    "b": {"voxel":1},
+    "m": {"voxel":2},
+    "v": {"ladder":true,"model":"forest/vine"},
+    "s": {"pickup":"seed","model":"forest/acorn"},
+    "@": {"spawn":true}
+}

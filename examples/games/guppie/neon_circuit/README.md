@@ -1,10 +1,28 @@
 # Neon Circuit for Guppie (experimental)
 
-This experimental entry point reuses Neon Circuit's existing models, audio,
-stage data, and campaign/combat logic from
+This experimental entry point reuses Neon Circuit's audio, stage data, and
+campaign/combat logic from
 [`pixel-3d/neon_circuit`](../../pixel-3d/neon_circuit/). It does not duplicate
 those rules. The native entry builds and starts, but gameplay and visual parity
 are not yet verified. An experimental WebGPU browser preview is also available.
+The Guppie-owned [`model/hero.rune`](model/hero.rune) supplies a more
+detailed victory pose for the title and victory scenes. Its declarative static
+mesh supplies a faceted helmet, emissive visor and chest core, tapered torso,
+shin guards and boots. Rounded shoulders and limbs use primitives alongside the
+mesh; the GPU ray-tests these triangles rather than importing a high-polygon asset.
+The Guppie tick swaps only the victory model name after the shared game tick.
+The Guppie-owned declarations are grouped under [`model/`](model/): hero poses,
+backgrounds, effects, weapons, each enemy family, the master dragon, boss parts,
+and level parts have their own files; each named boss has a separate file.
+[`shared-assets.rune`](shared-assets.rune) holds their palette, textures, and
+sprites. The idle hero and four run frames have rounded limb and shoulder
+details. The run poses alternate planted and raised feet across the four-frame
+stride. Gameplay poses add compact mesh visor and chest accents inspired by the
+title hero; each of the twelve stage bosses and the Master Dragon's body and
+head have colored mesh armor and emissive accents on both sides. These are
+small additions to the existing primitive models, not full high-polygon
+replacements. Other copied models have not yet been upgraded from the original
+assets.
 Run `vectrune examples/games/guppie/neon_circuit/neon_circuit.rune` for an
 interpreted native GPU preview; it reports setup stages before opening its
 window. This command does not start a browser server.
@@ -21,8 +39,10 @@ title. The simulation freezes while the menu is open. Pause behavior and
 presentation are defined in the Guppie-specific `pause.rune` and overlay;
 the original game sources remain unchanged. Background music continues while
 paused, and the original Pixel 3D menu's sound toggle is not yet available.
-Arrow keys or W/A/S/D also select Continue or New Game and navigate its
-confirmation.
+Use the arrow keys or W/A/S/D to select Continue, New Game or Exit.
+Enter confirms the selection. Exit stops the session and its music without
+erasing progress. Close the host window or browser tab to finish, or reload
+to start another session.
 
 Native builds and native preview save the existing `campaign` record as JSON at
 `%user_folder%/.neon_circuit/neon-circuit-save-v1.json`. The record is restored
@@ -120,9 +140,9 @@ full Neon Circuit entry point remains experimental.
 `return_challenge.pieces` can now be inferred and accessed as a shared model
 array, and its optional nested references and scalar fields retain their shared
 identity. Native 3D now renders declared sparse voxel worlds as a separate depth-tested
-terrain pass alongside models. Model contact shadows on terrain, unshaded emissive
-blocks, and GPU-rendered glass panes are supported; shadows on glass, bloom,
-and full Pixel 3D lighting remain unsupported. Imported sprite declarations
+terrain pass alongside models. Model contact shadows on terrain and horizontal glass,
+emissive bloom, distance haze, and GPU-rendered glass panes are supported;
+full Pixel 3D visual parity remains experimental. Imported sprite declarations
 are validated but not drawn; weapon and HUD sprite bindings remain unsupported.
 The Guppie scene binds the game's voxel world and a procedural sky map;
 `level_map` selects the stage sky on the GPU. Pixel 3D map geometry beyond the
@@ -132,13 +152,16 @@ than an imported asset library; keep both declarations in sync. Inherited
 controls resolve through the shared profile. The entry now builds a native
 executable and launches on Apple Metal, but complete gameplay and presentation
 have not yet been verified.
-The Guppie entry uses the game's existing `ui` state for heading, detail, objective,
-notice, prompt, and nullable menu panels with up to five choices and a selection
-marker. Enter inherits the game's `advance` action for both the title and stage
-selection. Three text bars display the game's player, weapon, boss, and escape
-meters as available; they do not use the original meter sprites. This is not
-the full Pixel 3D HUD: the stage grid, weapon wheel, separate pause overlay,
-and clickable UI actions are not yet supported.
+The Guppie stage selector uses two rows of six sectors. A mint checkmark identifies
+a cleared sector. The preview shows its target, location and equipment
+requirements or reward. During play, the top HUD shows health in cyan and boss health in red.
+The gold gauge shows weapon energy in two-unit segments. Hold Tab and use
+the arrow keys or Q/E to cycle through unlocked weapons. The wheel shows
+each weapon's emblem, dims locked weapons and frames the current selection
+in its weapon color. Release Tab to resume play. During extraction the gauge gives way to capsule distance
+and a large central countdown. It pulses red once per second, then twice
+per second for the last ten seconds. Pause to see the keyboard guide. The menus use
+keyboard navigation and do not support pointer selection.
 The entry also binds the game's individual avatar, gameplay boss, selection
 preview, title monument, and related model records directly to the GPU scene. The title menu
 is a simplified overlay, not the full Pixel 3D presentation.
@@ -198,11 +221,16 @@ restrictions on nested arrays.
 Guppie can render explicitly bound voxel terrain in native and WebGPU browser
 hosts; successful SideMap loading is not a complete Neon Circuit port.
 
-Native Guppie 3D now supports animated colored point lights on model surfaces.
-Model instances also support Pixel 3D-style screen-space dissolve.
-Neon Circuit's existing `lighting.rune` remains the source of its lighting
-logic, but the current Guppie scene does not bind that light state. Voxel
-terrain lighting and enhanced effects such as bloom remain to be implemented.
+Native and WebGPU Guppie 3D now support animated colored point lights on both
+model surfaces and voxel terrain. The scene binds Neon Circuit's active `lights`
+state; its Guppie tick routes the original `title_lights` into that state while
+the title is displayed. Selector, stage, overload, and escape-route lighting
+continue to come from the shared `lighting.rune` logic. Model instances also
+support Pixel 3D-style screen-space dissolve. The Guppie scene enables
+`enhanced_lighting = true` for bloom, haze, and glass contact shadows; set it
+to `false` to avoid the extra emission and postprocessing GPU passes. These
+per-pixel GPU effects differ from Pixel 3D's tiled rendering. The native and
+WebGPU 3D hosts both encode rendered colors as sRGB.
 
 The shared campaign logic can be tested independently of this Guppie entry:
 

@@ -35,7 +35,8 @@ run:
     assert state.lights.length == 8
     invoke sample_walkway_for_test
     assert state.walkway_materials == [1,11,11,1]
-    assert state.level_width == 120
+    assert state.level_width == 180
+    assert state.level_height == 36
     assert state.boss_entity.alive == true
     assert state.ui.wheel.items.length == 7
     assert state.ui.slots.length == 0
@@ -519,6 +520,29 @@ run:
     invoke wait_ticks 80
     assert state.boss_satellites[0].angle != 0
 
+@Test/NeonCircuit/VoltDescentBacktracking
+type = logic
+page = neon_circuit
+setup:
+    invoke initialize
+run:
+    invoke backtrack_volt_step [130, 17]
+    assert state.player.z == 17
+    assert state.player.x >= 130
+    assert state.grounded == true
+    invoke backtrack_volt_step [136, 12]
+    assert state.player.z == 12
+    assert state.player.x >= 136
+    assert state.grounded == true
+    invoke backtrack_volt_step [142, 7]
+    assert state.player.z == 7
+    assert state.player.x >= 142
+    assert state.grounded == true
+    invoke backtrack_volt_step [148, 2]
+    assert state.player.z == 2
+    assert state.player.x >= 148
+    assert state.grounded == true
+
 @Test/NeonCircuit/LaddersBossRoomAndDeathRespawn
 type = logic
 page = neon_circuit
@@ -591,8 +615,8 @@ setup:
     invoke load_stage 0
 run:
     invoke walk_boss_into_platform_for_test
-    assert state.boss_entity.x > 108.25
-    assert state.boss_entity.x < 108.3
+    assert state.boss_entity.x > 168.25
+    assert state.boss_entity.x < 168.3
     assert state.boss_entity.dir == -1
     invoke drop_boss_onto_platform_for_test
     assert state.boss_entity.z == 5
@@ -669,6 +693,15 @@ run:
     assert state.active_weapon == "volt"
 
 @Logic/neon_circuit
+# Walk back against each riser long enough to fall into a hollow step.
+action backtrack_volt_step(x, z):
+    call load_stage 0
+    player.x = x + 1.5
+    player.z = z
+    invulnerable = 90
+    for i in range(0, 40):
+        call tick {"left": true}
+
 action mark_pause_hud_for_test:
     pause_ui.panel.body = "CACHE MARKER"
 
@@ -721,24 +754,24 @@ action cross_covered_pit_for_test:
         call tick {"right": true}
 
 action walk_boss_into_platform_for_test:
-    world = voxel_fill(world, [109, 5, 2], [1, 4, 3], 1)
+    world = voxel_fill(world, [169, 5, 2], [1, 4, 3], 1)
     boss_active = true
     boss_state = "patrol"
     boss_entity.dir = 1
-    boss_entity.x = 108.2
+    boss_entity.x = 168.2
     boss_entity.z = 2
     call step_boss
 
 action drop_boss_onto_platform_for_test:
     boss_grounded = false
-    boss_entity.x = 109.5
+    boss_entity.x = 169.5
     boss_entity.z = 5.15
     boss_entity.vz = -0.3
     call step_boss
 
 action bump_boss_into_ceiling_for_test:
-    world = voxel_fill(world, [106, 5, 5], [3, 4, 1], 1)
-    boss_entity.x = 107.5
+    world = voxel_fill(world, [166, 5, 5], [3, 4, 1], 1)
+    boss_entity.x = 167.5
     boss_entity.z = 3.03
     call move_boss_z 0.35
 

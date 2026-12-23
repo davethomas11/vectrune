@@ -55,10 +55,21 @@ fn neon_pause_freezes_ticks_and_routes_menu_actions() {
     game.invoke("guppie_advance", &[]).unwrap();
     game.invoke("guppie_advance", &[]).unwrap();
     assert_eq!(game.state()["status"], "playing");
+    assert_eq!(game.state()["guide"], "");
+    let wheel = BTreeMap::from([("weapon_wheel".to_owned(), true)]);
+    for _ in 0..2 {
+        game.tick_action("guppie_tick", &wheel).unwrap();
+    }
+    assert_eq!(game.state()["rack"], "PULSE BUSTER");
+    assert_eq!(game.state()["equipped"][0], " ");
+    assert_eq!(game.state()["locked"][0], "");
+    assert_eq!(game.state()["locked"][1], " ");
+    game.tick_action("guppie_tick", &BTreeMap::new()).unwrap();
     game.tick_action("guppie_tick", &BTreeMap::new()).unwrap();
     let ticks = game.state()["ticks"].clone();
     game.invoke("guppie_pause", &[]).unwrap();
     assert_eq!(game.state()["guppie_paused"], true);
+    assert_eq!(game.state()["guide"], "CONTROLS");
     for _ in 0..3 {
         game.tick_action("guppie_tick", &BTreeMap::new()).unwrap();
     }
@@ -74,4 +85,16 @@ fn neon_pause_freezes_ticks_and_routes_menu_actions() {
     assert_eq!(game.state()["status"], "select");
     assert_eq!(game.state()["guppie_paused"], false);
     assert_eq!(game.state()["guppie_pause_title"], "");
+    assert!(game.state()["keymap"].is_null());
+    game.invoke("guppie_back", &[]).unwrap();
+    assert_eq!(game.state()["exit_row"], "EXIT");
+    game.tick_action("guppie_tick", &down).unwrap();
+    assert_eq!(game.state()["focus"]["menu"], 1);
+    game.invoke("guppie_advance", &[]).unwrap();
+    assert_eq!(game.state()["session_closed"], true);
+    let ticks = game.state()["ticks"].clone();
+    game.tick_action("guppie_tick", &down).unwrap();
+    game.invoke("guppie_advance", &[]).unwrap();
+    assert_eq!(game.state()["ticks"], ticks);
+    assert!(game.state()["ui"]["panel"].is_null());
 }

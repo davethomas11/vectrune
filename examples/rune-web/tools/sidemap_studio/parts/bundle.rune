@@ -1,0 +1,7 @@
+@Logic/atlas
+
+func bundled_project():
+    return ""
+
+func game_profile():
+    return {}

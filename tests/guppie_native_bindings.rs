@@ -1500,16 +1500,16 @@ fn neon_circuit_native_overlay_and_enter_use_game_state() {
     let scene = native_scene::compile(&doc, scene, &logic).unwrap();
     assert_eq!(
         scene.commands.get("Enter").map(String::as_str),
-        Some("advance")
+        Some("guppie_advance")
     );
-    assert!(scene.source.contains("\"advance\" =>"));
+    assert!(scene.source.contains("\"guppie_advance\" =>"));
     let ui = doc
         .sections
         .iter()
         .find(|section| section.path == ["UI", "neon_circuit_overlay"])
         .unwrap();
     let source = native_ui::compile(ui, &logic).unwrap();
-    for member in ["detail", "objective", "notice", "prompt"] {
+    for member in ["hud_detail", "hud_goal", "banner", "rack"] {
         assert!(source.contains(&format!("f_{member}.clone()")), "{member}");
     }
     let lifecycle = fs::canonicalize("runtime/guppie/native.rs").unwrap();
@@ -1537,10 +1537,12 @@ fn main() {{
     let text = |game: &State, key: &str| game.display().into_iter()
         .find(|(name, _)| name == key).unwrap().1;
     assert_eq!(game.f_status, "title");
-    assert_eq!(text(&game, "panel_title"), "MAIN SYSTEM // READY");
+    assert_eq!(text(&game, "panel_title"), "DISMANTLE 12 ROGUE ROBOTS");
     assert_eq!(text(&game, "heading"), "NEON CIRCUIT");
     assert_eq!(text(&game, "choice0"), "NEW GAME");
-    assert_eq!(text(&game, "selected0"), ">");
+    assert_eq!(text(&game, "initial"), ">");
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "exit"), "EXIT");
     assert_eq!(text(&game, "meter0"), "");
     game.validate().expect("title snapshot");
     let upload = |game: &State, offset: usize| {{
@@ -1564,6 +1566,7 @@ fn main() {{
     assert_eq!(text(&game, "panel_title"), "");
     assert_eq!(text(&game, "heading"), "");
     assert!(text(&game, "detail").contains("VOLT VIPER"));
+    assert_eq!(text(&game, "focus0"), ">");
     game.validate().expect("stage select snapshot");
     let title_slot = game.f_scenery.len() + game.f_title_scenery.len();
     assert_eq!(upload(&game, title_slot)[6], 0.0, "title monument hidden on select");
@@ -1581,17 +1584,41 @@ fn main() {{
     lifecycle.advance(std::time::Duration::from_millis(34), &mut game).expect("moving selection");
     lifecycle.key_up::<String>("ArrowRight").unwrap();
     assert_eq!(game.f_selected_stage, 1.0);
+    lifecycle.advance(std::time::Duration::from_millis(67), &mut game).unwrap();
+    assert_eq!(text(&game, "focus1"), ">");
     assert!(text(&game, "detail").contains("CRYO"));
     lifecycle.key_down("Enter", false, &mut game).expect("launching selected stage");
     lifecycle.key_up::<String>("Enter").unwrap();
     assert_eq!(game.f_status, "playing");
     game.validate().expect("gameplay snapshot");
+    game.f_campaign.f_weapons.insert("volt".into(), true);
+    game.f_wheel_open = true;
+    game.a_cycle_weapon(1.0);
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "rack"), "VOLT SURGE");
+    assert_eq!(text(&game, "active0"), "");
+    assert_eq!(text(&game, "active1"), " ");
+    assert_eq!(text(&game, "lock1"), "");
+    assert_eq!(text(&game, "lock2"), " ");
+    game.a_guppie_pause();
+    assert_eq!(text(&game, "slot1"), "");
+    assert_eq!(text(&game, "paused0"), ">");
+    game.a_guppie_pause();
+    game.a_cycle_weapon(-1.0);
+    game.f_campaign.f_weapons.insert("volt".into(), false);
+    game.f_wheel_open = false;
+    game.a_refresh_ui();
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "rack"), "");
     let original_health = game.f_health;
     let original_max_health = game.f_max_health;
     game.f_health = 4.0;
     game.f_max_health = 8.0;
     game.a_refresh_ui();
-    assert_eq!(text(&game, "meter0"), "AXEL [########--------] 4/8");
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "meter0"), "HEALTH   4 / 8");
+    assert_eq!(text(&game, "hp3"), " ");
+    assert_eq!(text(&game, "hp4"), "");
     assert!(!text(&game, "meter1").is_empty(), "weapon meter is visible");
     assert_eq!(text(&game, "meter2"), "", "boss meter hidden before battle");
     game.f_boss_active = true;
@@ -1603,7 +1630,10 @@ fn main() {{
     boss.set("hp", 5.into()).unwrap();
     boss.set("max_hp", 20.into()).unwrap();
     game.a_refresh_ui();
-    assert!(text(&game, "meter2").contains("[####------------] 5/20"), "boss meter: {{}}", text(&game, "meter2"));
+    game.a_sync_overlay();
+    assert!(!text(&game, "meter2").is_empty());
+    assert_eq!(text(&game, "boss2"), " ");
+    assert_eq!(text(&game, "boss3"), "");
     game.f_boss_active = false;
     boss.set("hp", original_hp).unwrap();
     boss.set("max_hp", original_max_hp).unwrap();
@@ -1611,6 +1641,7 @@ fn main() {{
     game.f_health = original_health;
     game.f_max_health = original_max_health;
     game.a_refresh_ui();
+    game.a_sync_overlay();
     assert_eq!(text(&game, "meter2"), "", "boss meter clears after battle");
     game.a_burst(1.0, 1.0, 6.0);
     assert!(game.f_collection_error.is_none(), "burst: {{:?}}", game.f_collection_error);
@@ -1623,6 +1654,79 @@ fn main() {{
     game.upload(|name, _, _| {{ terrain |= name == "terrain_data"; Ok::<(), ()>(()) }})
         .expect("uploading gameplay snapshot");
     assert!(terrain, "gameplay uploads its voxel world");
+    // Replay the first visit using only starting equipment and ordinary inputs.
+    let mut volt = State::default();
+    volt.a_initialize();
+    volt.a_load_stage(0.0);
+    let drive = |game: &mut State, frames, key: &str, jump: bool| {{
+        let mut keys = std::collections::BTreeMap::from([("fire".into(), true)]);
+        if !key.is_empty() {{ keys.insert(key.to_owned(), true); }}
+        for frame in 0..frames {{
+            keys.insert("jump".into(), jump && frame < 14);
+            game.a_guppie_tick(&keys);
+            assert!(game.f_collection_error.is_none(), "{{:?}}", game.f_collection_error);
+        }}
+    }};
+    // Each segment specifies duration, direction, jump and expected landing height.
+    let route: Vec<(usize, String, bool, u32)> = serde_json::from_str({volt_route:?}).unwrap();
+    for (frames, key, jump, height) in route {{
+        drive(&mut volt, frames, &key, jump);
+        assert_eq!(volt.f_status, "playing");
+        assert_eq!(volt.f_player.f_z, height as f64, "route at x={{}}", volt.f_player.f_x);
+    }}
+    assert!(volt.f_boss_active && volt.f_boss_door_locked);
+    assert_eq!(volt.f_checkpoint.f_x, 153.5);
+    // Hold the left side of the arena and shoot along the floor.
+    for _ in 0..360 {{
+        if volt.f_status != "playing" {{ break; }}
+        drive(&mut volt, 1, "", false);
+    }}
+    assert_eq!(volt.f_status, "boss_dying", "remaining HP {{}}", volt.f_boss_entity.as_ref().unwrap().get("hp").unwrap());
+    for _ in 0..120 {{
+        if volt.f_escape_active {{ break; }}
+        volt.a_guppie_tick(&std::collections::BTreeMap::new());
+    }}
+    assert!(volt.f_escape_active);
+    for _ in 0..900 {{
+        if volt.f_status != "playing" {{ break; }}
+        drive(&mut volt, 1, "left", false);
+    }}
+    assert_eq!(volt.f_status, "boss_victory");
+    // Reverse on each landing, then turn around and continue toward the gate.
+    for (edge, height) in [(130.0, 17.0), (136.0, 12.0), (142.0, 7.0), (148.0, 2.0)] {{
+        game.a_load_stage(0.0);
+        game.f_player.f_x = edge + 1.5;
+        game.f_player.f_z = height;
+        game.f_invulnerable = 90.0;
+        drive(&mut game, 40, "left", false);
+        assert!(game.f_grounded && game.f_player.f_x >= edge);
+        assert_eq!(game.f_player.f_z, height);
+        drive(&mut game, 16, "right", false);
+        assert!(game.f_player.f_x > edge + 2.0);
+    }}
+    // Walk from the ladder cap to the original deck without a jump or a fall.
+    for (stage, x, z, climb, direction, steps) in [
+        (0.0, 80.5, 6.0, 20, "right", 14),
+        (1.0, 20.5, 2.0, 44, "left", 10),
+    ] {{
+        game.a_load_stage(stage);
+        game.f_player.f_x = x;
+        game.f_player.f_z = z;
+        game.f_invulnerable = 120.0;
+        let up = std::collections::BTreeMap::from([("aim_up".into(), true)]);
+        for _ in 0..climb {{
+            game.a_guppie_tick(&up);
+        }}
+        assert!(!game.f_on_ladder && game.f_grounded);
+        assert_eq!(game.f_player.f_z, 9.0);
+        let walk = std::collections::BTreeMap::from([(direction.into(), true)]);
+        for _ in 0..steps {{
+            game.a_guppie_tick(&walk);
+            assert!(game.f_grounded);
+            assert_eq!(game.f_player.f_z, 9.0);
+        }}
+        assert!(if stage == 0.0 {{ game.f_player.f_x > 83.0 }} else {{ game.f_player.f_x < 19.0 }});
+    }}
     for stage in 0..12 {{
         game.a_load_stage(stage as f64);
         assert!(game.f_collection_error.is_none(), "stage {{stage}}: {{:?}}", game.f_collection_error);
@@ -1644,16 +1748,42 @@ fn main() {{
     }}
     assert!(game.f_escape_active, "boss defeat reaches the escape");
     assert!(game.f_escape_ticks > 0.0, "escape enemy updates have run");
-    assert!(text(&game, "meter0").starts_with("AXEL ["));
-    assert!(text(&game, "meter1").starts_with("CAPSULE ["));
+    assert!(text(&game, "meter0").starts_with("HEALTH   "));
+    assert!(text(&game, "meter1").starts_with("CAPSULE   "));
     assert_eq!(text(&game, "meter2"), "");
     let boss_slot = game.f_scenery.len() + game.f_title_scenery.len() + 1
         + game.f_lamps.len() + game.f_barriers_fx.len() + game.f_hazards_fx.len()
         + game.f_checkpoints.len() + game.f_pickups.len() + game.f_enemies.len();
     assert_eq!(upload(&game, boss_slot)[6], 0.0, "defeated boss is hidden");
+    game.f_escape_time_limit = 2250.0;
+    game.f_escape_ticks = 0.0;
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "timer3"), "01:15");
+    game.f_escape_ticks = 15.0;
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "timer3"), "");
+    assert_eq!(text(&game, "timer0"), "01:15");
+    game.f_escape_ticks = 2249.0;
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "timer3"), "00:01");
+    game.a_return_to_title();
+    game.f_has_progress = true;
+    game.a_refresh_ui();
+    game.a_sync_overlay();
+    assert_eq!(text(&game, "exit_saved"), "EXIT");
+    game.f_title_selected = 1.0;
+    game.a_guppie_advance();
+    assert!(game.f_title_confirm);
+    assert_eq!(text(&game, "exit_saved"), "");
+    game.a_guppie_back();
+    game.f_title_selected = 2.0;
+    game.a_guppie_advance();
+    assert!(game.f_session_closed);
+    assert_eq!(text(&game, "choice0"), "");
 }}
 "#,
-        logic.source, scene.source, bindings = scene_3d.bindings
+        logic.source, scene.source, bindings = scene_3d.bindings,
+        volt_route = include_str!("fixtures/neon_volt_route.json")
     );
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();

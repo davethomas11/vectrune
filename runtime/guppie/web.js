@@ -388,6 +388,7 @@ async function start() {
       let written = false;
       const unmount = await module.mount(canvas, {
         continuous: true,
+        linearColor: !config && !!GAME.scene3d,
         onError: error => gpuError(error, id),
         isActive: active,
         beforeFrame({ device, storage, now, delta, growStorage, setDrawCount }) {
@@ -416,7 +417,10 @@ async function start() {
             dirty = false;
             written = true;
           }
-          if (!config && GAME.scene3d) setDrawCount('Models', sceneDrawCount * 36, 1);
+          if (!config && GAME.scene3d) {
+            setDrawCount('Models', sceneDrawCount * 36, 1);
+            if (GAME.scene3d.enhanced_lighting) setDrawCount('Emission', sceneDrawCount * 36, 1);
+          }
           const bounds = canvas.getBoundingClientRect();
           updateUI(latest, bounds.width, bounds.height);
           if (config) fps.textContent = `FPS ${!delta ? '---' : delta >= 0.1 ? '<=10' : Math.min(999, Math.round(1 / delta))}`;

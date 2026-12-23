@@ -987,7 +987,7 @@ fn compile(
         scene,
         if is_3d {
             &[
-                "logic", "controls", "camera", "things", "lights", "fov", "ui", "world", "map", "persistence", "tick", "alternate_render",
+                "logic", "controls", "camera", "things", "lights", "enhanced_lighting", "fov", "ui", "world", "map", "persistence", "tick", "alternate_render",
             ]
         } else {
             &["logic", "controls", "camera", "render", "ui", "persistence", "tick"]
@@ -1063,7 +1063,7 @@ fn compile(
         for asset in doc.sections.iter().filter(|s| {
             s.path
                 .first()
-                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Palette" | "Texture" | "Sprite" | "Map"))
+                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Mesh" | "Palette" | "Texture" | "Sprite" | "Map"))
         }) {
             selected.insert(asset.path.clone());
         }

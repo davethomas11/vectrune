@@ -1,0 +1,123 @@
+@Logic/atlas
+
+# Pixel 3D accepts colored solids. Merge adjacent texels into strips.
+func texture_asset(sec, colors):
+    local rows = sec.series.pixels ?? []
+    local strips = []
+    local top = []
+    local base = ""
+    for raw,y in rows:
+        local row = raw.startsWith("\"") ? json.try_parse(raw) : raw
+        local start = 0
+        local pixels = row.split("")
+        for pixel,x in pixels:
+            local end = x + 1
+            if pixel != pixels[end]:
+                local ink = colors[pixel]
+                if ink and ink != "transparent":
+                    if base == "":
+                        base = ink
+                    top.push({"from":[start/row.length,y/rows.length,0],"size":[(end - start)/row.length,1/rows.length,0.012],"color":ink})
+                    strips.push({"from":[start/row.length,0,(rows.length-y-1)/rows.length],"size":[(end - start)/row.length,0.012,1/rows.length],"color":ink})
+                start = end
+    return {"top":top,"parts":strips,"base":base}
+
+func model_asset(sec, colors):
+    local parts = []
+    local radius = 1
+    local low = 0
+    local high = 1
+    for part in (sec.series.blocks ?? []).concat(sec.series.shapes ?? []):
+        local key = part.color
+        part.kind = part.type ?? "box"
+        part.color = colors[key] ?? key
+        part.emissive = part.emissive or (sec.kv.emissive ?? "").includes(key)
+        parts.push(part)
+        if part.from:
+            for axis in [0,1]:
+                radius = max(radius,abs(part.from[axis]),abs(part.from[axis]+part.size[axis]))
+            high = max(high,part.from[2]+part.size[2])
+            low = min(low,part.from[2])
+        else:
+            local half = part.kind == "sphere" ? part.radius : part.height/2
+            radius = max(radius,abs(part.center[0])+part.radius,abs(part.center[1])+part.radius)
+            high = max(high,part.center[2]+half)
+            low = min(low,part.center[2]-half)
+    return {"parts":parts,"unit":to_number(sec.kv.unit,0.125),"fit":1.25/max(radius*2,high-low),"mid":(high+low)/2}
+
+func library(raw):
+    local sections = rune.parse(raw).sections
+    local palettes = {}
+    local models = {}
+    local textures = {}
+    for sec in sections:
+        if sec.kind == "Palette":
+            palettes[sec.name] = sec.kv.colors
+    for sec in sections:
+        local colors = palettes[sec.kv.palette] ?? {}
+        if sec.kind == "Texture":
+            textures[sec.name] = texture_asset(sec,colors)
+        if sec.kind == "Model":
+            models[sec.name] = model_asset(sec,colors)
+    return {"models":models,"textures":textures}
+
+action openProject(raw):
+    local data = json.try_parse(raw)
+    if !data or !data.name or !data.assets or !data.levels or !data.levels[0].source:
+        status = "Choose a bundled .studio.json project."
+        stop
+    local current = data.active ?? 0
+    if !data.levels[current]:
+        status = "Invalid project level."
+        stop
+    local parsed = decode(data.levels[current].source)
+    if parsed.error:
+        status = parsed.error
+        stop
+    local assets = library(data.assets)
+    if keys(assets.models).length + keys(assets.textures).length == 0:
+        status = "Project contains no models or textures."
+        stop
+    if book.maps.length > 0:
+        call checkpoint
+    project = data
+    catalog = assets
+    palette_signature = ""
+    level_index = current
+    book = parsed
+    panel = ""
+    source = ""
+    call switchLayer 0
+    status = "Opened " + data.name + " · " + keys(assets.models).length + " models · " + keys(assets.textures).length + " textures"
+
+action chooseLevel(index):
+    local next = to_number(index)
+    if next >= 0:
+        local parsed = decode(project.levels[next].source)
+        if parsed.error:
+            status = parsed.error
+            stop
+        call checkpoint
+        if level_index >= 0:
+            project.levels[level_index].source = encode(book)
+        level_index = next
+        book = parsed
+        panel = ""
+        call switchLayer 0
+        status = "Editing " + project.levels[next].name
+        focus("board")
+
+action readProject:
+    request += 1
+    file.read_text("project-file","projectLoaded",request)
+
+action projectLoaded(raw, token):
+    if token == request:
+        call openProject raw
+
+action exportProject:
+    if level_index >= 0:
+        project.levels[level_index].source = encode(book)
+        project.active = level_index
+    download(project.name + ".studio.json",json.stringify(project))
+    status = "Exported project levels and assets. Separate custom maps use Export .rune."

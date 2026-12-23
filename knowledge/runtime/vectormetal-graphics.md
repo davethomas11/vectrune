@@ -263,12 +263,31 @@ run:
 It draws a triangle list without vertex buffers; use WGSL vertex/instance
 builtins. Blend is `replace` (default), `alpha`, or `additive`.
 Render pipelines can also set `depth = less` to test and write a shared
-32-bit floating-point depth buffer; the default is `depth = none`. Depth uses
+32-bit floating-point depth buffer, or `depth = equal` to test without writing
+after a depth-writing draw; the default is `depth = none`. Depth uses
 the WebGPU clip-space range 0..1. It is cleared to 1 at the first depth-tested
 draw each frame and preserved across later depth-tested draws. Draws with
-`depth = none` neither test nor update it. Equal-depth fragments do not pass.
+`depth = none` neither test nor update it. Equal-depth fragments do not pass
+`depth = less`.
 Depth testing does not sort transparent objects. See the MIT-licensed
 `examples/vectormetal/graphics/depth.rune` for overlapping triangles.
+
+Native output uses an sRGB surface. The WebGPU module preserves its existing
+unorm canvas behavior by default; `mount(canvas, { linearColor: true })`
+instead renders to an sRGB view so linear shader output and blending are encoded
+like native output. Guppie 3D enables this option automatically, including
+when enhanced lighting is disabled. User-authored 2D and alternate GPU shaders
+retain their existing browser color behavior.
+
+For an offscreen color pass, declare one empty `@Target/name` section and set
+`target = name` on its render pipeline. It is a viewport-sized `rgba8unorm`
+texture, cleared to black on its first draw each frame and recreated on resize.
+A later render pipeline can set `texture = name` and read it in WGSL as
+`target_name: texture_2d<f32>`, for example with `textureLoad`. The pipeline
+must actually use the texture, and cannot read and write the same target.
+Target draws and screen draws have separate color clears but share the depth
+buffer. Targets are limited to one, render pipelines only; custom textures,
+samplers and HDR target formats are not supported.
 
 `@Pass/frame run:` lists ordered `dispatch PIPELINE GROUPS` and
 `draw PIPELINE` commands. Dispatch is one-dimensional (1..65535 workgroups);
@@ -294,8 +313,8 @@ cargo test --no-default-features --test vectormetal_graphics -- --include-ignore
 The opt-in native test builds and runs graphics binaries, checks animation and
 visible star pixels, and compares against the same app without compute dispatch
 to verify that GPU particles actually contribute. Normal checks do not require
-a GPU. This milestone has no textures, HDR render targets,
-full bloom postprocessing, custom host controls, or Rune-native shader syntax.
+a GPU. Beyond the single offscreen target described above, this milestone has
+no custom textures, HDR render targets, custom host controls, or Rune-native shader syntax.
 The starfield's halos and nebula are authored in its shaders, not the host.
 
 Sources: `src/cli/vectormetal_graphics.rs`, `runtime/vectormetal-graphics/web.js`,
@@ -355,6 +374,9 @@ preview and browser output; existing scenes continue to use `tick(input)`.
 The action may call `tick input` to delegate to existing logic. For example,
 the [Neon Circuit Guppie entry](../../examples/games/guppie/neon_circuit/pause.rune)
 uses its own frame action to freeze gameplay and run pause-menu controls.
+It also switches the shared victory pose to a Guppie-only
+[`@Model` prototype](../../examples/games/guppie/neon_circuit/model/hero.rune);
+other poses and the original texture and sprite assets remain imported.
 
 Experimental 2D and 3D Guppie games can also run in a WebGPU browser:
 
@@ -371,7 +393,7 @@ scene uses WebGPU; state-bound text and
 panels use a positioned HTML overlay, so fonts can differ from native preview.
 The browser host runs interpreted logic in a worker, pauses updates on focus
 loss, and unlocks audio on a keyboard or pointer gesture. The 3D host renders
-the Guppie scene profile's models, voxel terrain, skies and model point lights
+the Guppie scene profile's models, voxel terrain, skies and point lights
 using WebGPU. It does not replace the Pixel 3D browser engine; visual and
 gameplay parity remain experimental. `--watch` and native runtime/target
 options fail explicitly. The Canvas 2D fallback and alternate renderer flags
@@ -1809,14 +1831,64 @@ sparse chunks into a growable `vec4u` storage buffer, samples tiled textures,
 and depth-composes terrain with model surfaces. A null world draws no terrain.
 The renderer accepts square power-of-two material textures up to 256 pixels per
 side. Model `contact_shadow` radii shade supporting terrain; emissive blocks
-retain their base color without bloom. Glass panes and voxel lighting are not
-implemented. Terrain is a separate full-screen ray pass, so it remains visible
-outside model bounds and shares depth with model geometry. It does not use the
-2D `@Camera` or `@Render` declarations. `@Controls` and the
+retain their base color. Optional scene point lights illuminate
+both model surfaces and voxel terrain with colored distance falloff. Glass panes
+are supported as a separate GPU pass. Terrain is a separate full-screen ray
+pass, so it remains visible outside model bounds and shares depth with model
+geometry. It does not use the 2D `@Camera` or `@Render` declarations.
+`@Controls` and the
 `initialize()` and `tick(input)` actions remain required; `@UI` is optional.
 The camera accepts numeric `x`, `y`, `angle`, optional `pitch`, and either
 `height` or Pixel 3D's `z` field for eye height; declaring both vertical
 fields is rejected.
+
+### Static triangle meshes
+
+Experimental Guppie 3D models may reference one `@Mesh` in addition to
+their existing blocks and shapes, or use a mesh by itself:
+
+```rune
+@Mesh/sign
+vertices:
+    [0,-0.5,0]
+    [0,0.5,0]
+    [0,0,1]
+triangles:
+    {"vertices":[0,1,2],"color":"#5af5ff","emissive":true}
+
+@Model/sign
+mesh = sign
+```
+
+Vertices are model-local `[x,y,z]` coordinates in world units, independent of
+the `unit` used by blocks and shapes. Model position, yaw, pitch, scale,
+visibility and dissolve apply to the entire model. A mesh has 3–1024 vertices
+and 1–256 non-degenerate triangles; coordinates must be finite and in
+`[-32, 32]`. Each triangle has three zero-based indices, a `#rrggbb` color,
+and optional boolean `emissive` (default false). Triangles render on both
+sides, so winding does not cull a face. Normals are flat per triangle; there
+are no textures, vertex normals, transparency, or skeletal animation.
+After conversion to GPU `f32` coordinates, the magnitude of the cross product
+of each triangle's two edges must exceed `1e-8`; tiny or collapsed faces fail
+validation.
+
+An existing primitive model can add `mesh = sign`; its palette, `unit`,
+shapes, blocks and model metadata retain their usual behavior. A mesh-only
+model accepts `mesh` and optional `contact_shadow`, but not primitive-only
+properties. The same mesh can be referenced by multiple models. Each live
+triangle counts as one model part toward the scene's 8192-part limit.
+Triangles participate in depth, point lights, haze and opt-in emissive bloom.
+The current renderer ray-tests the triangles within each model's bounding box
+per pixel rather than using a conventional triangle rasterization pipeline;
+large meshes and many instances can therefore be expensive. This is a static
+prototype rather than a general-purpose high-polygon asset importer. See
+[`hero.rune`](../../examples/games/guppie/neon_circuit/model/hero.rune)
+for a working combined mesh-and-primitives example with tapered armor, rounded
+limbs and emissive details. Its run frames alternate a planted foot and a
+raised passing foot, with each shin aligned to its foot. Gameplay poses use
+small visor and chest mesh accents. The twelve stage bosses and the Master
+Dragon's body and head use two-sided armor and emissive accents alongside
+their existing primitives.
 
 An optional `lights = lights` scene binding names a top-level dynamic
 flat-object state array. Each light has numeric `x`, `y`, `z`, `radius`, and
@@ -1826,8 +1898,9 @@ with `push` in game logic. Up to eight lights are accepted; radius must be
 greater than zero and at most 64, intensity must be from 0 to 1, and all
 coordinates must be finite and representable on the GPU. Invalid values fault
 the snapshot. Point lights add colored illumination to visible model surfaces
-with distance falloff, and updates and removals are reflected on the next
-snapshot in native builds and interpreted preview. For example:
+and voxel terrain with distance falloff; updates and removals are reflected on
+the next snapshot in native builds, interpreted preview, and WebGPU browser
+output. For example:
 
 ```rune
 @Scene/demo
@@ -1844,9 +1917,28 @@ action initialize:
 
 This is a scene/logic excerpt; the runnable
 [`lighting-probe.rune`](../../examples/guppie/lighting-probe.rune) pulses a
-light and changes its color with Space. Point lighting does not yet light voxel terrain, render
-emission or bloom, or implement Pixel 3D's enhanced lighting pipeline. Guppie
-cinematic title-scene light selection remains unsupported.
+light and changes its color with Space. The Neon Circuit Guppie entry bridges
+its title-only light array to its scene-bound array; its other states use the
+shared game logic's active lights.
+
+Set `enhanced_lighting = true` on a Guppie 3D `@Scene` to opt into model
+emissive bloom, distance haze, and model contact shadows on horizontal glass. It defaults
+to `false`; terrain contact shadows and point lights do not require it. For
+example:
+
+```rune
+@Scene/demo
+camera = camera
+things = ["models"]
+lights = lamps
+enhanced_lighting = true
+```
+
+The effect adds a depth-tested model emission pass, a viewport-sized texture,
+and a full-screen blur/composite, so it increases GPU work and memory. Only
+visible emissive model geometry contributes to bloom; terrain does not emit.
+The GPU's per-pixel glass and bloom blending differ from Pixel 3D's tiled sRGB
+pipeline and do not provide exact visual parity.
 Native Guppie logic also supports numeric `sin(degrees)` and `cos(degrees)`,
 using the same degree-based convention as Rune-Web.
 Nonempty initial arrays are fixed-size and actions may address their elements
@@ -2145,9 +2237,10 @@ plane is 0.001 world units, and distant geometry is subject to depth precision.
 Geometry whose bounds collapse in 32-bit GPU coordinates and scales that
 underflow to zero are rejected rather than silently disappearing.
 Each covered fragment intersects the model's parts; large models and scenes can
-be expensive. `emissive` palette symbols render without face shading but do not
-produce bloom. `contact_shadow` darkens nearby terrain only when a voxel world
-is bound. Model `glass = [width, height]` adds a translucent pane centered on
+be expensive. `emissive` palette symbols render without face shading and can
+produce bloom with enhanced lighting enabled. `contact_shadow` darkens nearby
+terrain when a voxel world is bound and horizontal glass with enhanced lighting enabled.
+Model `glass = [width, height]` adds a translucent pane centered on
 local XY at Z=0, scaled by the model's `unit` and the instance's `scale`;
 instance `angle` and `pitch` rotate it. For example:
 
@@ -2167,8 +2260,7 @@ nearest visible pane, and respects opaque depth. Fully dissolved or hidden
 instances do not render a pane; partial dissolve does not affect the pane.
 The glass pass scans live instances per pixel, so large scenes can be expensive.
 Unlike Pixel 3D's tiled sRGB blend, native Guppie uses per-pixel intersections
-and alpha blending in linear color, so the appearance differs. Contact shadows
-on glass and bloom are not supported. Without a sky map, the scene has a black
+and alpha blending in linear color, so the appearance differs. Without a sky map, the scene has a black
 background. Map geometry, sprites, animations, and collision are not rendered.
 Unsupported sections
 and instance properties fail explicitly.
