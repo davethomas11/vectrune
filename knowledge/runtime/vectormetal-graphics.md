@@ -399,6 +399,14 @@ gameplay parity remain experimental. `--watch` and native runtime/target
 options fail explicitly. The Canvas 2D fallback and alternate renderer flags
 require a 2D `@Render`; 3D scenes have no fallback.
 
+Append `?profile=1` to a Guppie WebGPU URL to display the render rate,
+average worker round trip for frames with simulation updates, KiB uploaded
+per displayed frame through Guppie state buffers, and 3D instance count.
+The display updates every half second. Worker time includes message transfer
+and scheduling. It does not measure GPU execution. Input samples are latched
+until the next tick. Idle frames acknowledge the clock without copying state.
+The renderer reuses identical terrain buffers until their contents or device change.
+
 Browser Guppie reuses the shared `@Controls` gamepad and touch adapters.
 Guppie accepts boolean gamepad inputs (buttons or directional axes), digital
 touch joystick directions, touch buttons and taps; commands must name
@@ -2137,8 +2145,7 @@ range-loop values; expressions that cannot be inferred may require another
 inferable assignment. The record remains shared with each destination and can
 be passed to a supported local-record action. Shared local
 collection elements cannot yet be passed as action arguments, stored in
-nullable record fields, or shared with generic collections. Browser Guppie's
-3D renderer remains unsupported.
+nullable record fields, or shared with generic collections.
 
 A local model collection can include a named reference to a compatible shared
 local model record in some or all objects. The referenced record must itself be

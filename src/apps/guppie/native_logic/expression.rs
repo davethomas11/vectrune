@@ -1593,6 +1593,7 @@ impl Expression<'_> {
                 break;
             }
             self.position += 1;
+            let rhs_start = self.position;
             let right = self.expression(precedence + 1)?;
             let (result, expression) = match rust_op {
                 "&&" | "||" => {
@@ -1663,10 +1664,18 @@ impl Expression<'_> {
                 }
                 "+" if left.0 == Type::String || right.0 == Type::String => {
                     let left = native_string_coercion(left.0, left.1)?;
-                    let right = native_string_coercion(right.0, right.1)?;
+                    // push_str only needs a borrow. Keep the accumulator owned,
+                    // including when assigning back to one of the operands.
+                    let suffix = match &self.tokens[rhs_start..self.position] {
+                        [Token::String(literal)] => format!("{literal:?}"),
+                        [Token::Name(_)] if right.0 == Type::String && right.1.ends_with(".clone()") => {
+                            format!("&({})", right.1.strip_suffix(".clone()").unwrap())
+                        }
+                        _ => format!("&({})", native_string_coercion(right.0, right.1)?),
+                    };
                     (
                         Type::String,
-                        format!("{{ let mut value = {left}; value.push_str(&({right})); value }}"),
+                        format!("{{ let mut value = {left}; value.push_str({suffix}); value }}"),
                     )
                 }
                 _ => {

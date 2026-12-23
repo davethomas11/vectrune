@@ -263,13 +263,20 @@ self.onmessage = ({ data }) => {
       game.setControls(baseControls.keys, baseControls.commands);
       syncControls();
     } else if (data.type === 'frame') {
-      game.advance(data.now);
+      // A display refresh can fall between simulation ticks. Release backpressure
+      // without validating, serializing and copying an unchanged world.
+      if (game.advance(data.now) === 0) {
+        self.postMessage({ type: 'frame', unchanged: true });
+        return;
+      }
     } else if (data.type === 'down') {
       game.keyDown(data.code, data.repeat);
     } else if (data.type === 'up') {
       game.keyUp(data.code);
     } else if (data.type === 'input') {
       game.setExternalInputs(data.values);
+      // The lifecycle latches input until the next tick. No action ran here.
+      return;
     } else if (data.type === 'command') {
       if (!browserCommands.has(data.name)) throw new Error(`Unknown Guppie browser command: ${data.name}`);
       game.runCommand(data.name);

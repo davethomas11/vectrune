@@ -14,6 +14,13 @@ let stopped = false;
 let latest = null;
 let dirty = false;
 let framePending = false;
+const profiling = new URLSearchParams(location.search).get('profile') === '1';
+if (profiling) Object.assign(fps.style, {
+  top: 'auto', bottom: '0.75rem', background: '#03101dea', padding: '6px 10px', borderRadius: '4px',
+});
+let frameSent = 0;
+let workerMs = 0;
+let responses = 0;
 let musicPlaying = false;
 let renderer = 'gpu';
 let generation = 0;
@@ -206,10 +213,10 @@ function updateUI(state, width, height) {
   const display = Object.fromEntries(GAME.ui.map(([name, path]) => [name, uiValue(state, path)]));
   for (const element of overlay.children) {
     const value = display[element.dataset.binding];
-    element.hidden = value === '';
+    if (element.hidden !== (value === '')) element.hidden = value === '';
     if (element.dataset.text === 'true') {
       if (!/^[\x20-\x7e\n]*$/.test(value)) throw new Error('Guppie UI supports printable ASCII and newlines only');
-      element.textContent = value;
+      if (element.textContent !== value) element.textContent = value;
     }
   }
 }
@@ -278,8 +285,15 @@ async function start() {
   worker.onmessage = ({ data }) => {
     try {
       if (data.type === 'error') throw new Error(data.message);
+      if (data.type === 'frame') {
+        framePending = false;
+        if (data.unchanged) return;
+        if (profiling) {
+          workerMs += performance.now() - frameSent;
+          responses++;
+        }
+      }
       saveState(data.state);
-      if (data.type === 'frame') framePending = false;
       latest = data.state;
       dirty = true;
       audioEvents(data.audio);
@@ -345,6 +359,7 @@ async function start() {
   function advance(now) {
       if (active() && !framePending) {
         framePending = true;
+        if (profiling) frameSent = performance.now();
         if (sharedInput) worker.postMessage({ type: 'input', values: sharedInput.sample(1 / GAME.worker.tickRate) });
         worker.postMessage({ type: 'frame', now });
       }
@@ -370,7 +385,7 @@ async function start() {
     fallbackCanvas.hidden = true;
     asciiCanvas.hidden = true;
     canvas.hidden = false;
-    fps.hidden = !config;
+    fps.hidden = !config && !profiling;
     fps.textContent = 'FPS ---';
     delete canvas.dataset.renderer;
     overlay.hidden = false;
@@ -386,6 +401,10 @@ async function start() {
       const module = await import(new URL(config ? config.module : MODULE, location.href).href);
       if (id !== generation || stopped) return;
       let written = false;
+      // Owned by this GPU mount. A device or renderer switch invalidates all writes.
+      let terrain = null;
+      let intervalStart = performance.now(), frames = 0, bytes = 0;
+      let uiState = null, uiWidth = 0, uiHeight = 0;
       const unmount = await module.mount(canvas, {
         continuous: true,
         linearColor: !config && !!GAME.scene3d,
@@ -402,7 +421,13 @@ async function start() {
                 const index = GAME.buffers.indexOf(name);
                 if (index < 0) throw new Error(`Unknown Guppie buffer ${name}`);
                 if (name === 'objects') growStorage(name, encoded.count);
-                if (name === 'terrain_data') growStorage(name, values.length / 4);
+                if (name === 'terrain_data') {
+                  if (terrain && terrain.length === values.length &&
+                      values.every((word, i) => terrain[i] === word)) continue;
+                  growStorage(name, values.length / 4);
+                  terrain = values;
+                }
+                if (profiling) bytes += values.byteLength;
                 if (values.length) device.queue.writeBuffer(storage[index], 0, values);
               }
               sceneDrawCount = encoded.count;
@@ -411,6 +436,7 @@ async function start() {
               for (const [name, offset, values] of writes) {
                 const bufferIndex = (config?.buffers || GAME.buffers).indexOf(name);
                 if (bufferIndex < 0) throw new Error(`Unknown Guppie buffer ${name}`);
+                if (profiling) bytes += values.length * 4;
                 device.queue.writeBuffer(storage[bufferIndex], offset, new Float32Array(values));
               }
             }
@@ -422,8 +448,25 @@ async function start() {
             if (GAME.scene3d.enhanced_lighting) setDrawCount('Emission', sceneDrawCount * 36, 1);
           }
           const bounds = canvas.getBoundingClientRect();
-          updateUI(latest, bounds.width, bounds.height);
-          if (config) fps.textContent = `FPS ${!delta ? '---' : delta >= 0.1 ? '<=10' : Math.min(999, Math.round(1 / delta))}`;
+          if (latest !== uiState || bounds.width !== uiWidth || bounds.height !== uiHeight) {
+            updateUI(latest, bounds.width, bounds.height);
+            uiState = latest;
+            uiWidth = bounds.width;
+            uiHeight = bounds.height;
+          }
+          if (profiling) {
+            frames++;
+            const elapsed = performance.now() - intervalStart;
+            if (elapsed >= 500) {
+              const rate = (frames * 1000 / elapsed).toFixed(1);
+              const wait = responses ? (workerMs / responses).toFixed(1) : '—';
+              const objects = !config && GAME.scene3d ? ' · ' + sceneDrawCount + ' instances' : '';
+              fps.textContent = rate + ' FPS · worker ' + wait + ' ms · ' +
+                Math.round(bytes / 1024 / frames) + ' KiB/frame' + objects;
+              intervalStart += elapsed;
+              frames = bytes = responses = workerMs = 0;
+            }
+          } else if (config) fps.textContent = `FPS ${!delta ? '---' : delta >= 0.1 ? '<=10' : Math.min(999, Math.round(1 / delta))}`;
           canvas.dataset.renderer = index === null ? 'gpu' : GAME.alternates[index][0];
         },
       });

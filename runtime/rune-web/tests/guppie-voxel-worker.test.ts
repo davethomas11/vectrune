@@ -87,7 +87,7 @@ describe('Guppie voxel worker state', () => {
     let state: Record<string, unknown> = {};
     const self = { onmessage: (_event: unknown) => {}, postMessage: (message: { type: string }) => messages.push(message) };
     const runtime = {
-      snapshot: () => JSON.stringify({ state }),
+      snapshot: vi.fn(() => JSON.stringify({ state })),
       takeAudio: () => '[]',
       invoke: () => {},
       guppieCollections: () => {},
@@ -97,7 +97,7 @@ describe('Guppie voxel worker state', () => {
       guppieModelReferenceArrays: () => {},
     };
     const lifecycle = {
-      create: ({ initialize }: { initialize: () => void }) => ({ start: initialize, advance: () => {} }),
+      create: ({ initialize }: { initialize: () => void }) => ({ start: initialize, setExternalInputs: () => {}, advance: (now: number) => now === 0 ? 0 : 1 }),
     };
     runInNewContext(source, { self, __RuneWeb: runtime, GuppieLifecycle: lifecycle });
     self.onmessage({ data: {
@@ -106,6 +106,12 @@ describe('Guppie voxel worker state', () => {
       collectionSchemas: {}, keys: {}, commands: {}, tickRate: 60,
     } });
     expect(messages.at(-1)?.type).toBe('boot');
+    const calls = runtime.snapshot.mock.calls.length;
+    self.onmessage({ data: { type: 'input', values: {} } });
+    self.onmessage({ data: { type: 'frame', now: 0 } });
+    expect(messages).toHaveLength(2);
+    expect(messages.at(-1)).toEqual({ type: 'frame', unchanged: true });
+    expect(runtime.snapshot).toHaveBeenCalledTimes(calls);
     state = { counter: 30 };
     self.onmessage({ data: { type: 'frame', now: 1 } });
     expect(messages.at(-1)?.type).toBe('frame');
