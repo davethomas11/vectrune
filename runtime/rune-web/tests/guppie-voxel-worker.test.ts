@@ -5,6 +5,11 @@ import { guardGuppieSounds, mock, playSound } from '../src/testing/host';
 
 const source = readFileSync(new URL('../../guppie/web-worker.js', import.meta.url), 'utf8');
 
+const validation = {
+  omittedEmptyArrays: [], recordFields: {}, fixedArrayLengths: {}, nestedStringArrays: [],
+  nestedRecordArrays: {}, nestedRecordSources: {}, recordModelArrays: [], mapTypes: {},
+};
+
 describe('Guppie voxel worker state', () => {
   it('passes inferred model reference fields to the worker runtime', () => {
     const self = { onmessage: (_event: unknown) => {}, postMessage: () => {} };
@@ -12,12 +17,12 @@ describe('Guppie voxel worker state', () => {
     const runtime = {
       snapshot: () => JSON.stringify({ state: {} }), takeAudio: () => '[]', invoke: () => {},
       guppieCollections: () => {}, guppieFixedArrays: () => {}, guppieSoundAssets: () => {},
-      guppieImplicitNumbers: () => {}, guppieModelReferenceArrays: register,
+      guppieImplicitScalars: () => {}, guppieImplicitNumbers: () => {}, guppieModelReferenceArrays: register,
     };
     const lifecycle = { create: ({ initialize }: { initialize: () => void }) => ({ start: initialize }) };
     runInNewContext(source, { self, __RuneWeb: runtime, GuppieLifecycle: lifecycle });
     self.onmessage({ data: {
-      type: 'boot', schema: {}, collections: [], genericCollections: [], sharedCollections: [],
+      type: 'boot', validation, schema: {}, collections: [], genericCollections: [], sharedCollections: [],
       modelReferenceArrays: { build: { pieces: ['base'] } }, fixedArrays: [], collectionSchemas: {}, keys: {}, commands: {}, tickRate: 60,
     } });
     expect(register).toHaveBeenCalledWith({ build: { pieces: ['base'] } });
@@ -30,13 +35,13 @@ describe('Guppie voxel worker state', () => {
       snapshot: () => JSON.stringify({ state: {} }), takeAudio: () => '[]',
       invoke: () => playSound('missing'), guppieCollections: () => {},
       guppieFixedArrays: () => {}, guppieSoundAssets: guardGuppieSounds,
-      guppieImplicitNumbers: () => {}, guppieModelReferenceArrays: () => {},
+      guppieImplicitScalars: () => {}, guppieImplicitNumbers: () => {}, guppieModelReferenceArrays: () => {},
     };
     const lifecycle = { create: ({ initialize }: { initialize: () => void }) => ({ start: initialize }) };
     mock.audio.length = 0;
     runInNewContext(source, { self, __RuneWeb: runtime, GuppieLifecycle: lifecycle });
     self.onmessage({ data: {
-      type: 'boot', schema: {}, collections: [], genericCollections: [], sharedCollections: [],
+      type: 'boot', validation, schema: {}, collections: [], genericCollections: [], sharedCollections: [],
       soundNames: ['beep'], fixedArrays: [], collectionSchemas: {}, keys: {}, commands: {}, tickRate: 60,
     } });
     expect(messages.at(-1)?.type).toBe('error');
@@ -56,12 +61,12 @@ describe('Guppie voxel worker state', () => {
     const self = { onmessage: (_event: unknown) => {}, postMessage: (message: { type: string; audio?: typeof audio }) => messages.push(message) };
     const runtime = {
       snapshot: () => JSON.stringify({ state: {} }), takeAudio: () => JSON.stringify(audio),
-      invoke: () => {}, guppieCollections: () => {}, guppieFixedArrays: () => {}, guppieSoundAssets: () => {}, guppieImplicitNumbers: () => {}, guppieModelReferenceArrays: () => {},
+      invoke: () => {}, guppieCollections: () => {}, guppieFixedArrays: () => {}, guppieSoundAssets: () => {}, guppieImplicitScalars: () => {}, guppieImplicitNumbers: () => {}, guppieModelReferenceArrays: () => {},
     };
     const lifecycle = { create: ({ initialize }: { initialize: () => void }) => ({ start: initialize }) };
     runInNewContext(source, { self, __RuneWeb: runtime, GuppieLifecycle: lifecycle });
     self.onmessage({ data: {
-      type: 'boot', schema: {}, collections: [], genericCollections: [], sharedCollections: [],
+      type: 'boot', validation, schema: {}, collections: [], genericCollections: [], sharedCollections: [],
       fixedArrays: [], collectionSchemas: {}, keys: {}, commands: {}, tickRate: 60,
     } });
     expect(messages.at(-1)?.audio).toEqual(audio);
@@ -88,7 +93,7 @@ describe('Guppie voxel worker state', () => {
       guppieCollections: () => {},
       guppieFixedArrays: () => {},
       guppieSoundAssets: () => {},
-      guppieImplicitNumbers: () => {},
+      guppieImplicitScalars: () => {}, guppieImplicitNumbers: () => {},
       guppieModelReferenceArrays: () => {},
     };
     const lifecycle = {
@@ -96,7 +101,7 @@ describe('Guppie voxel worker state', () => {
     };
     runInNewContext(source, { self, __RuneWeb: runtime, GuppieLifecycle: lifecycle });
     self.onmessage({ data: {
-      type: 'boot', schema: { counter: 'OptionalNumber' }, implicitNumbers: ['counter'],
+      type: 'boot', validation, schema: { counter: 'OptionalNumber' }, implicitNumbers: ['counter'],
       collections: [], genericCollections: [], sharedCollections: [], fixedArrays: [],
       collectionSchemas: {}, keys: {}, commands: {}, tickRate: 60,
     } });
@@ -120,7 +125,7 @@ describe('Guppie voxel worker state', () => {
       guppieCollections: () => {},
       guppieFixedArrays: () => {},
       guppieSoundAssets: () => {},
-      guppieImplicitNumbers: () => {},
+      guppieImplicitScalars: () => {}, guppieImplicitNumbers: () => {},
       guppieModelReferenceArrays: () => {},
     };
     const lifecycle = {
@@ -131,7 +136,7 @@ describe('Guppie voxel worker state', () => {
     };
     runInNewContext(source, { self, __RuneWeb: runtime, GuppieLifecycle: lifecycle });
     self.onmessage({ data: {
-      type: 'boot', schema: { world: 'OptionalVoxelWorld' }, collections: [],
+      type: 'boot', validation, schema: { world: 'OptionalVoxelWorld' }, collections: [],
       genericCollections: [], sharedCollections: [], fixedArrays: [],
       collectionSchemas: {}, keys: {}, commands: {}, tickRate: 60,
     } });

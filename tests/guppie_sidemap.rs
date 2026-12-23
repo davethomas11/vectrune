@@ -239,7 +239,11 @@ fn all_neon_circuit_side_maps_construct_from_real_sections() {
         .unwrap_or_else(|error| panic!("{path}: {error}"));
         assert_eq!(
             level.world.dimensions(),
-            [foreground.width, 20, foreground.height + 24]
+            [
+                foreground.width,
+                foreground.depth_y.unwrap_or(20.0) as usize,
+                foreground.height + 24
+            ]
         );
         let mut totals = vec![0; level.world.materials().len() + 1];
         for (_, cells) in level.world.chunks() {
