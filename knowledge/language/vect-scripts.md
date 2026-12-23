@@ -282,3 +282,30 @@ Do not mix `repeat from line` with extended constructs. Imports,
 REPL integration, the remaining Rust backend expression migration and emulator
 parser/statement consolidation remain work under the language-parity roadmap. The CLI host's
 `file.write` capability is not a browser filesystem API.
+
+## Native document builds
+
+Run `vectrune examples/vect/documents/build.vect` to turn Markdown files
+beside the script into HTML. The native host supplies these operations for
+trusted local scripts. They are unavailable in browser expressions.
+
+- `file.read(path)` reads UTF-8. `file.list(directory)` returns sorted direct
+  regular filenames, excluding links and subdirectories. `file.mkdir(path)`
+  creates missing parent directories. Like `file.write`, relative paths
+  resolve beside the script. These calls are not a filesystem sandbox.
+- `file.publish(directory, [{path:"index.html", text:html}])` stages a
+  complete UTF-8 tree before replacing the previous output. Use relative
+  slash-separated paths below the script without dot segments or symlink
+  parents. Existing output must carry the generated `.vectrune-output`
+  marker. Never put hand-edited files there. Rebuilds remove stale files.
+  Directory moves are sequential, so readers can briefly see a missing path.
+- `yaml.parse(text)` decodes YAML into JSON-compatible values.
+  `markdown.render(text)` returns CommonMark HTML with raw HTML escaped.
+  Links and images support relative references and HTTP(S), mailto and tel.
+- `date.parse(text)` accepts a UTC calendar date or RFC 3339 timestamp
+  with offset. The result provides Unix milliseconds (`ms`), UTC date
+  (`date`) and an RSS timestamp (`rss`). Compare `ms` with `now()`.
+- `rune.css(source, name)` compiles a named @Style in a Rune source string
+  to CSS without style tags. Use `rune.parse(source).sections` for settings.
+- `fail(message)` stops an extended script with a source-line error and
+  a nonzero CLI status. Validate input before publishing.

@@ -1554,6 +1554,15 @@ var __RuneVect = (() => {
         depth--;
       }
     };
+    functions.fail = (message) => {
+      throw new Error(text(message));
+    };
+    for (const op of ["file.read", "file.list", "file.mkdir", "file.publish", "yaml.parse", "markdown.render", "date.parse", "rune.css"]) {
+      functions[op] = (...args) => {
+        if (!host.native) throw new Error(op + " requires the native Vect host");
+        return JSON.parse(host.native(op, JSON.stringify(args)));
+      };
+    }
     functions["file.write"] = (path, contents) => host.write(String(path), text(contents));
     functions["db.request"] = (config, source, packet) => {
       if (!host.request) throw new Error("This Vect host does not provide storage access");

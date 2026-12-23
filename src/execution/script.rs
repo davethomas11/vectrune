@@ -1,4 +1,5 @@
 //! Native I/O adapter for the expression engine also shipped in Rune-Web.
+mod native;
 use super::ExecProgram;
 use anyhow::{anyhow, Context as _, Result};
 use rquickjs::{CaughtError, Function};
@@ -50,6 +51,12 @@ pub fn run<R: BufRead, W: Write>(
                     send.send(IoRequest::Read(reply)).map_err(host_error)?;
                     result.recv().map_err(host_error)?.map_err(host_error)
                 })?)?;
+                let native_root = root.clone();
+                ctx.globals().set("__vectNative", Function::new(ctx.clone(), move |op: String, args: String| -> rquickjs::Result<String> {
+                    native::invoke(&native_root, &op, &args)
+                        .map(|value| value.to_string())
+                        .map_err(|error| host_error(format!("{op}: {error:#}")))
+                })?)?;
                 let write_root = root.clone();
                 let storage_root = root.clone();
                 let storage_runtime = once_cell::unsync::OnceCell::new();
@@ -68,7 +75,7 @@ pub fn run<R: BufRead, W: Write>(
                 ctx.globals().set("__vectWrite", Function::new(ctx.clone(), move |path: String, contents: String| -> rquickjs::Result<()> {
                     std::fs::write(write_root.join(path), contents).map_err(host_error)
                 })?)?;
-                let source = format!("{}\n__RuneVect.run({}, {{print:__vectPrint,read:__vectRead,write:__vectWrite,request:__vectStorage}}, {});",
+                let source = format!("{}\n__RuneVect.run({}, {{print:__vectPrint,read:__vectRead,write:__vectWrite,request:__vectStorage,native:__vectNative}}, {});",
                     include_str!("../../runtime/rune-web/dist/rune-vect.js"), json,
                     serde_json::to_string(&root.to_string_lossy())?);
                 ctx.eval::<(), _>(source).map_err(|e| anyhow!(CaughtError::from_error(&ctx, e).to_string()))

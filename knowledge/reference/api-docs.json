@@ -625,6 +625,14 @@
       "description": "Find Vectrune documentation for language syntax, builtins, shared memory, frontend apps, CLI tools, and Pixel game runtimes.",
       "sections": [
         {
+          "title": "Build static documents with native Vect",
+          "paragraphs": [
+            "Use file.list and file.read to gather Markdown sources, markdown.render for CommonMark and rune.css to compile a named @Style. Read metadata with yaml.parse and compare date.parse(value).ms with now(). Use fail to reject invalid input before writing.",
+            "file.publish stages a complete set of text files under the script directory. Give it a dedicated output folder. It replaces previous managed contents, including stale pages. Use file.mkdir with file.write for individual files."
+          ],
+          "command": "vectrune examples/vect/documents/build.vect"
+        },
+        {
           "title": "Build an experimental Guppie game",
           "paragraphs": [
             "In Guppie @UI, pair crawl = story with crawl_progress = travel to project multiline text toward its style position. Animate travel from 0 to 1. Use fade = veil with a separate 0 to 1 binding to fade the entire scene to black.",

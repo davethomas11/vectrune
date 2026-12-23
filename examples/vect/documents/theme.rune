@@ -1,0 +1,7 @@
+#!RUNE
+@Style/paper
+rules:
+    body:
+        margin = auto
+        max-width = 42rem
+        font-family = Georgia, serif

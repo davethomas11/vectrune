@@ -3597,7 +3597,9 @@ fn apply_style_uses(
     Ok(())
 }
 
-fn parse_style_section(section: &crate::rune_ast::Section) -> Result<StyleDefinition, ParseError> {
+pub(crate) fn parse_style_section(
+    section: &crate::rune_ast::Section,
+) -> Result<StyleDefinition, ParseError> {
     let mut tokens = HashMap::new();
     let mut presets = HashMap::new();
     let mut rules = HashMap::new();

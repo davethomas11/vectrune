@@ -7657,6 +7657,185 @@
       "fields": []
     },
     {
+      "id": "vect-file-read",
+      "category": "language",
+      "name": "file.read",
+      "signature": "file.read(path)",
+      "summary": "Read a UTF-8 text file.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Read a UTF-8 text file.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "text = file.read(\"notes.md\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-file-list",
+      "category": "language",
+      "name": "file.list",
+      "signature": "file.list(directory)",
+      "summary": "List sorted regular filenames in one directory.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "List sorted regular filenames in one directory.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "names = file.list(\".\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-file-mkdir",
+      "category": "language",
+      "name": "file.mkdir",
+      "signature": "file.mkdir(path)",
+      "summary": "Create a directory and missing parents.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Create a directory and missing parents.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "file.mkdir(\"output/pages\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-file-publish",
+      "category": "language",
+      "name": "file.publish",
+      "signature": "file.publish(directory, files)",
+      "summary": "Stage a complete text tree and replace only managed output.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Stage a complete text tree and replace only managed output.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "file.publish(\"output\", [{path:\"index.html\", text:\"Hello\"}])",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-markdown-render",
+      "category": "language",
+      "name": "markdown.render",
+      "signature": "markdown.render(text)",
+      "summary": "Render CommonMark to HTML with raw HTML escaped.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Render CommonMark to HTML with raw HTML escaped.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "html = markdown.render(\"**hello**\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-yaml-parse",
+      "category": "language",
+      "name": "yaml.parse",
+      "signature": "yaml.parse(text)",
+      "summary": "Decode YAML as JSON-compatible data.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Decode YAML as JSON-compatible data.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "data = yaml.parse(\"color: green\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-date-parse",
+      "category": "language",
+      "name": "date.parse",
+      "signature": "date.parse(text)",
+      "summary": "Parse a UTC calendar date or RFC 3339 timestamp into ms, date and rss fields.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Parse a UTC calendar date or RFC 3339 timestamp into ms, date and rss fields.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "time = date.parse(\"2026-01-01\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-rune-css",
+      "category": "language",
+      "name": "rune.css",
+      "signature": "rune.css(source, name)",
+      "summary": "Compile a named Rune-Web @Style into CSS.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Compile a named Rune-Web @Style into CSS.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "css = rune.css(file.read(\"theme.rune\"), \"paper\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-fail",
+      "category": "language",
+      "name": "fail",
+      "signature": "fail(message)",
+      "summary": "Stop with a source-line error and nonzero status.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Stop with a source-line error and nonzero status.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "fail(\"Invalid input\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
       "id": "vect-db-request",
       "category": "language",
       "name": "db.request",
