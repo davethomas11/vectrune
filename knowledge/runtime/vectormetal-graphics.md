@@ -824,7 +824,10 @@ if input.spend:
 panel = {"count": remaining}
 ```
 
-Native locals cannot shadow state or another local. Declarations inside a
+A scalar local may shadow a scalar state field within its action. Other actions
+still see the state field. A local cannot shadow an existing local, array or
+record. A record parameter cannot mask a different state record.
+Declarations inside a
 branch or loop are supported when all uses stay within that branch or loop;
 unlike the browser's action-wide branch locals, they cannot be read after the
 branch. A local may also contain an object literal with flat, non-null scalar
@@ -1038,7 +1041,8 @@ action move():
 The compiler infers a fixed, nonempty shape of numeric, boolean, or string
 fields. Subsequent replacements must be object literals with the same fields
 and types. Before the first assignment the property is absent; reads follow
-nullable-record semantics and writes to its fields fault. Local aliases and
+nullable-record semantics and writes to its fields fault. Declare aliases with
+`local` to keep them within the action. Local aliases and
 supported record-action arguments can mutate the same record, but replacing the
 record while such an alias is in use is rejected. Escaping or persisting an
 alias, null assignment, nested fields, and model-shaped records are not

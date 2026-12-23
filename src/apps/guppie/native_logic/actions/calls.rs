@@ -621,6 +621,10 @@ pub(super) fn compile_call(
         );
         let param = &action.params[0];
         ensure!(
+            param == &root || shape_type(param, state).is_none(),
+            "record parameter {param} cannot shadow state"
+        );
+        ensure!(
             !loop_local_written(&action.steps, param) && !loop_local_written(&action.steps, &root),
             "native record argument cannot be reassigned or replaced"
         );

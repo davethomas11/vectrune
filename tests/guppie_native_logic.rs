@@ -278,7 +278,7 @@ fn record_alias_rejects_transitive_or_conditional_replacement() {
 #[test]
 fn native_scalar_locals_reject_unsupported_scope_and_types() {
     for statement in [
-        "local count = 2",
+        "local count = 2\n    local count = 3",
         "local items = 2",
         "local box = 2",
         "local values = []",

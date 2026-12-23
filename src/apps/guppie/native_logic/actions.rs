@@ -135,6 +135,12 @@ pub(super) fn compile_steps(
                         }))
                     .then_some(statement)
                 });
+                if let Some((_, _, source)) = implicit_local.and_then(assignment) {
+                    ensure!(
+                        !state.contains_key(&format!("@implicitrecord:{source}")),
+                        "an alias of implicit record {source} requires an explicit local"
+                    );
+                }
                 if let Some(declaration) = statement
                     .strip_prefix("local ")
                     .or_else(|| statement.strip_prefix("let "))
