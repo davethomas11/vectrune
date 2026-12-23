@@ -44,6 +44,35 @@ view:
                     h2 "{panel}"
                     div .spacer
                     button click="closePanel" "Close"
+                if panel == "Objects and triggers":
+                    div .line:
+                        select #object-key aria-label="Object type" change="inspectSymbol(this.value)":
+                            for entry in active.palette:
+                                if object_kind(entry.tile) != "":
+                                    option value="{entry.key}" selected="{entry.key == object_key}" "{object_kind(entry.tile)} · {entry.label} [{entry.key}]"
+                        select #object-index aria-label="Placed object" change="locateObject(this.value)":
+                            if placed.length == 0:
+                                option value="-1" "None placed"
+                            for pos,i in placed:
+                                option value="{i}" selected="{i == object_index}" "X {pos.x}   Z {pos.z}"
+                        label "X"
+                        input #object-x aria-label="Object X" type=number min=0 max="{width-1}" value="{object_x}" change="objectTarget(this.value,object_z)"
+                        label "Z"
+                        input #object-z aria-label="Object Z" type=number min=0 max="{height-1}" value="{object_z}" change="objectTarget(object_x,this.value)"
+                        button .primary click="editObject('move')" disabled="{!placed[object_index]}" "Move"
+                        button click="editObject('add')" "Add"
+                        button click="editObject('remove')" disabled="{!placed[object_index]}" "Remove"
+                    span .sub "{placed.length} placed · Select a location to focus the grid. Move and Add require an empty cell."
+                if panel == "Generate platforms":
+                    div .line:
+                        select #terrain-key aria-label="Platform tile" change="setTerrain(this.value,terrain_seed)":
+                            for entry in active.palette:
+                                if platform_tile(entry.tile):
+                                    option value="{entry.key}" selected="{entry.key == terrain_key}" "{entry.label} [{entry.key}]"
+                        label "Seed"
+                        input #terrain-seed aria-label="Terrain seed" type=number min=1 max=999999 value="{terrain_seed}" change="setTerrain(terrain_key,this.value)"
+                        button .primary click="generateTerrain" "Generate"
+                    span .sub "Fill empty spaces in the visible grid with stepped ledges. Existing tiles stay in place. Undo reverts the entire pass."
                 if panel == "Project":
                     if hosted.length > 0:
                         h2 "Website projects"
@@ -150,6 +179,9 @@ view:
                         button click="resetView" "Reset"
                     canvas #preview memo="viewport" data-pixel3d-view=level data-pixel3d-orbit=orbit
                     p "All layers shown. Drag to orbit. Scroll to zoom."
+                    div .line:
+                        button click="showObjects" "Objects & triggers"
+                        button click="showTerrain" "Platforms"
                     h2 "Selected tile"
                     if selected:
                         div .line:

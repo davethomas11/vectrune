@@ -36,6 +36,12 @@ state:
     source = ""
     request = 0
     panel = ""
+    object_key = ""
+    object_index = -1
+    object_x = 0
+    object_z = 0
+    terrain_key = ""
+    terrain_seed = 37
     new_width = 36
     new_height = 18
     status = "Choose a tile and drag on the grid."
@@ -61,6 +67,7 @@ computed:
     buffer_h = min(height-buffer_y,visible_h+(panning ? 5 : 0))
     selected = active ? active.lookup[brush] : null
     can_undo = history.can_undo
+    placed = panel == "Objects and triggers" and active ? positions(active,object_key) : []
     can_redo = history.can_redo
 keys:
     Control+z -> undo
@@ -127,6 +134,7 @@ action selectLayer(index):
 action switchLayer(index, offset_x, offset_z):
     choosing = false
     play_error = ""
+    panel = ""
     layer = to_number(index)
     local m = book.maps[layer]
     left = offset_x ?? 0

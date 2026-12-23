@@ -12,6 +12,12 @@ Press **F5** to start in the chosen area with the equipment needed to reach it. 
 
 For an offline copy run `python3 examples/rune-web/tools/sidemap_studio/build.py examples/rune-web/tools/sidemap_studio/projects/starfall.rune --output dist/starfall-studio` from the repository root with a debug build of Vectrune.
 
+## Objects, triggers and terrain
+
+Choose **Objects & triggers** under the preview. Pick a symbol and an occurrence to center the grid. Enter grid coordinates with Z measured from the floor. **Move** relocates the selected occurrence, **Add** places a copy, and **Remove** clears it. The game legend determines which entities, checkpoints, barriers, hazards, doors, pickups and props appear. Changes keep the original legend and its behavior. Scripted encounters stay in the game source.
+
+Choose **Platforms** and pick a plain solid tile. Enter a seed from 1 to 999999, then choose **Generate**. The generator adds stepped ledges in the visible area with two cells of headroom. It preserves occupied tiles. Use **Undo** to revert the whole pass and try a different seed. Playtest jumps and access to scripted doors before saving.
+
 ## Play the current edits
 
 Press **F5** or click **Play** to run the current stage in Pixel 3D with unsaved foreground and background changes. The editor retains its history, selection and grid position. The sandboxed game starts with fresh campaign state and cannot access the browser's campaign saves.

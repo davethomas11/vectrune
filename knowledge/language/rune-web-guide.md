@@ -708,6 +708,8 @@ Draw scenes from `@Logic` with `pixel3d.draw("main", scene)`, where `scene` may 
 
 The Pixel 3D preview combines the foreground and background at their authored depths. The layer selector changes which grid you edit. Layers share a floor and scale horizontally to the foreground width.
 
+Use **Objects & triggers** to locate, add, move or remove instances of symbols defined by the active legend. The grid stores their coordinates. The game interprets each symbol. **Platforms** uses a numeric seed to place stepped ledges in empty cells of the visible area, with two clear cells above each platform. Undo restores the previous grid in one operation. Generation does not check game-specific jump distances.
+
 Hold Space and drag in SideMap Studio to pan temporarily. The grid translates a memoized group of nearby tiles during the gesture and refreshes the Pixel 3D scene on release.
 
 The editor’s project builder reads a Rune document with an `@SideMapProject` section. Set `root` relative to the manifest and list game sources and level patterns in `files.assets` and `files.levels`. Use `@Playtest` for the engine, entry file and launch action. The builder packages the manifest, Rune asset libraries and level files into a standalone HTML build and a portable `.studio.json` snapshot. The Neon Circuit example resolves each layer’s legend against game palettes, textures and models. The editor converts texture rows into colored strips for `pixel3d.draw`. This conversion lives in the tool. See the [example manifest](../../examples/rune-web/tools/sidemap_studio/projects/neon-circuit.rune).

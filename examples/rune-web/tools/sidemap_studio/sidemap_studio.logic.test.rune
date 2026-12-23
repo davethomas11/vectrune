@@ -120,3 +120,39 @@ run:
     invoke play false
     assert state.testing == false
     assert state.status contains "supported"
+
+@Test/SideMap/ObjectPlacement
+type = logic
+page = atlas
+run:
+    invoke init
+    invoke loadText "@SideMap/arena\nlegend = {\".\":{},\"C\":{\"checkpoint\":true},\"e\":{\"entity\":\"enemy\"}}\ngrid:\n    \"..e.\"\n    \".C..\""
+    invoke showObjects
+    assert state.object_key == "C"
+    invoke objectTarget [2,1]
+    invoke editObject "move"
+    assert state.status contains "occupied"
+    invoke objectTarget [3,0]
+    invoke editObject "move"
+    assert state.book.maps[0].rows[1] == "...C"
+    invoke undo
+    assert state.book.maps[0].rows[1] == ".C.."
+    invoke showObjects
+    invoke inspectSymbol "e"
+    invoke editObject "remove"
+    assert state.book.maps[0].rows[0] == "...."
+
+@Test/SideMap/SeededLedges
+type = logic
+page = atlas
+run:
+    invoke init
+    invoke loadText "@SideMap/deck\nlegend = {\".\":{},\"#\":{\"voxel\":1},\"P\":{\"spawn\":true}}\ngrid:\n    \"............\"\n    \"............\"\n    \"..P.........\"\n    \"............\"\n    \"............\""
+    invoke showTerrain
+    invoke setTerrain ["#",37]
+    invoke generateTerrain
+    assert state.book.maps[0].rows[2] contains "##P"
+    invoke undo
+    assert state.book.maps[0].rows[2] == "..P........."
+    invoke generateTerrain
+    assert state.book.maps[0].rows[2] contains "##P"

@@ -49,6 +49,26 @@ def main():
             page.mouse.up()
 
         expect(page.locator('#layer')).to_contain_text('foundry')
+        original_map = export()
+        button('Objects & triggers').click()
+        page.select_option('#object-key', 'C')
+        for name, value in [('x', '10'), ('z', '10')]:
+            field = page.locator('#object-' + name)
+            field.fill(value)
+            field.press('Tab')
+        button('Move').click()
+        moved = export()
+        assert moved != original_map and moved.split('grid:')[1].splitlines()[8][15] == 'C'
+        button('↶ Undo').click()
+        assert export() == original_map
+        button('Platforms').click()
+        page.locator('#terrain-seed').fill('123')
+        page.locator('#terrain-seed').press('Tab')
+        button('Generate').click()
+        expect(page.locator('footer')).to_contain_text('seed 123')
+        assert export() != original_map
+        button('↶ Undo').click()
+        assert export() == original_map
         before = page.locator('canvas').evaluate('c=>c.toDataURL()')
         page.locator('[data-symbol="W"]').click()
         drag((0, 1), (10, 1))
