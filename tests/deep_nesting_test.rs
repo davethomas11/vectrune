@@ -1,5 +1,5 @@
-use rune_runtime::rune_parser::parse_rune;
 use rune_runtime::rune_ast::Value;
+use rune_runtime::rune_parser::parse_rune;
 
 fn print_value(v: &Value, indent: usize) {
     match v {
@@ -41,7 +41,10 @@ run:
 "#;
 
     let doc = parse_rune(rune_code).expect("Should parse successfully");
-    let section = doc.sections.get(0).expect("Should have at least one section");
+    let section = doc
+        .sections
+        .get(0)
+        .expect("Should have at least one section");
 
     let run_series = section.series.get("run").expect("Should have 'run' series");
 
@@ -58,6 +61,8 @@ run:
     // The deeply nested if statement should be parsed
     let run_strs: Vec<String> = run_series.iter().map(|v| v.to_string()).collect();
     let run_str = run_strs.join("\n");
-    assert!(run_str.contains("if next_size > 10"), "Should contain the deeply nested if statement at line 72");
+    assert!(
+        run_str.contains("if next_size > 10"),
+        "Should contain the deeply nested if statement at line 72"
+    );
 }
-

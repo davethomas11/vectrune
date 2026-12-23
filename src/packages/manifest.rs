@@ -48,19 +48,40 @@ impl PackageCommand {
     fn validate(&self) -> Result<()> {
         use anyhow::ensure;
         validate_name(&self.program)?;
-        ensure!(!self.description.trim().is_empty(), "Package command requires a description");
-        ensure!((1..=300_000).contains(&self.timeout_ms), "Command timeout_ms must be 1–300000");
-        ensure!((1..=8 * 1024 * 1024).contains(&self.max_output_bytes), "Command max_output_bytes must be 1–8388608");
-        ensure!(self.args.len() <= 128, "A package command supports at most 128 arguments");
+        ensure!(
+            !self.description.trim().is_empty(),
+            "Package command requires a description"
+        );
+        ensure!(
+            (1..=300_000).contains(&self.timeout_ms),
+            "Command timeout_ms must be 1–300000"
+        );
+        ensure!(
+            (1..=8 * 1024 * 1024).contains(&self.max_output_bytes),
+            "Command max_output_bytes must be 1–8388608"
+        );
+        ensure!(
+            self.args.len() <= 128,
+            "A package command supports at most 128 arguments"
+        );
         for argument in &self.args {
             match argument {
                 CommandArgument::Literal(text) => {
-                    ensure!(!text.contains('\0') && text.len() <= 16_384, "Invalid literal command argument");
+                    ensure!(
+                        !text.contains('\0') && text.len() <= 16_384,
+                        "Invalid literal command argument"
+                    );
                 }
                 CommandArgument::Option(option) => {
                     validate_name(&option.option)?;
-                    ensure!(!matches!(option.option.as_str(), "help" | "version"), "Reserved command option");
-                    ensure!(option.option.as_bytes()[0].is_ascii_lowercase(), "Command options must start with a lowercase letter");
+                    ensure!(
+                        !matches!(option.option.as_str(), "help" | "version"),
+                        "Reserved command option"
+                    );
+                    ensure!(
+                        option.option.as_bytes()[0].is_ascii_lowercase(),
+                        "Command options must start with a lowercase letter"
+                    );
                 }
             }
         }
@@ -94,7 +115,10 @@ pub struct PackageTool {
 
 impl NativePackage {
     fn validate(&self) -> Result<()> {
-        anyhow::ensure!(!self.sections.is_empty(), "Native package needs at least one section");
+        anyhow::ensure!(
+            !self.sections.is_empty(),
+            "Native package needs at least one section"
+        );
         crate::native::contributions::Contributions::parse(
             serde_json::json!({
                 "version": 1,
@@ -107,13 +131,20 @@ impl NativePackage {
             crate::native::contributions::reserved_sections(),
             &[],
         )?;
-        anyhow::ensure!(!self.actions.is_empty() || !self.sources.is_empty(), "Native package needs an action or a source");
+        anyhow::ensure!(
+            !self.actions.is_empty() || !self.sources.is_empty(),
+            "Native package needs an action or a source"
+        );
         for key in self.sections.values() {
-            anyhow::ensure!(crate::native::actions::component(key), "Invalid native configuration key `{key}`");
+            anyhow::ensure!(
+                crate::native::actions::component(key),
+                "Invalid native configuration key `{key}`"
+            );
         }
         if let Some(tool) = &self.tool {
-            let (section, instance) = tool.section.split_once('/')
-                .ok_or_else(|| anyhow::anyhow!("Native tool requires a contributed section instance"))?;
+            let (section, instance) = tool.section.split_once('/').ok_or_else(|| {
+                anyhow::anyhow!("Native tool requires a contributed section instance")
+            })?;
             anyhow::ensure!(
                 self.sections.contains_key(section) && crate::core::is_identifier(instance),
                 "Native tool requires a contributed section instance"
@@ -351,7 +382,9 @@ impl Manifest {
         }
         if let Some(command) = &self.command {
             anyhow::ensure!(
-                self.native.as_ref().is_none_or(|native| native.tool.is_none()),
+                self.native
+                    .as_ref()
+                    .is_none_or(|native| native.tool.is_none()),
                 "[command] and [native.tool] both claim the package alias"
             );
             command.validate()?;

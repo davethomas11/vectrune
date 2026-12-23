@@ -74,6 +74,20 @@ view:
     }""")
     assert result == [True, False, False], result
     result = page.evaluate("""() => {
+      const inputs = [];
+      const game = GuppieLifecycle.create({
+        tickRate: 60, keys: {ArrowUp:'up'}, commands: {},
+        initialize: () => {}, tick: input => inputs.push(input.up), command: () => {}, render: () => {},
+      });
+      game.start(); game.advance(0);
+      game.keyDown('ArrowUp'); game.keyUp('ArrowUp');
+      game.advance(20); game.advance(40);
+      game.keyDown('ArrowUp'); game.keyUp('ArrowUp'); game.suspend();
+      game.advance(50); game.advance(70);
+      return inputs;
+    }""")
+    assert result == [True, False, False], result
+    result = page.evaluate("""() => {
       const game = GuppieLifecycle.create({
         tickRate: 60, keys: {KeyS: 'down'}, commands: {Enter: 'start'},
         initialize: () => runeWebApp.invokeAction('initialize', []),

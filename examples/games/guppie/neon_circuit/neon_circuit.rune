@@ -1,0 +1,69 @@
+# Guppie entry point reusing Neon Circuit's Pixel 3D game logic.
+import "shared-assets.rune"
+import "model"
+import "../../pixel-3d/neon_circuit/sounds.rune"
+import "../../pixel-3d/neon_circuit/music"
+import "../../pixel-3d/neon_circuit/levels"
+import "../../pixel-3d/neon_circuit/stages.rune"
+import "../../pixel-3d/neon_circuit/combat.rune"
+import "../../pixel-3d/neon_circuit/escape.rune"
+import "../../pixel-3d/neon_circuit/volt_return.rune"
+import "../../pixel-3d/neon_circuit/sector_returns.rune"
+import "../../pixel-3d/neon_circuit/return_challenges.rune"
+import "../../pixel-3d/neon_circuit/return_challenge_models.rune"
+import "../../pixel-3d/neon_circuit/master.rune"
+import "../../pixel-3d/neon_circuit/lighting.rune"
+import "../../pixel-3d/neon_circuit/controls.rune"
+import "../../pixel-3d/neon_circuit/logic.rune"
+import "overlay.rune"
+import "pause.rune"
+
+@System
+storage = disk
+file_type = json
+folder = %user_folder%/.neon_circuit
+
+@App
+name = Neon Circuit Guppie
+type = guppie
+renderer = vectormetal
+game = neon_circuit_guppie
+
+@Game/neon_circuit_guppie
+scene = neon_circuit_guppie
+title = Neon Circuit
+size = [960, 540]
+tick_rate = 30
+
+@Scene/neon_circuit_guppie
+logic = neon_circuit
+tick = guppie_tick
+controls = neon_circuit_guppie
+camera = camera
+map = sky_title
+world = world
+lights = lights
+enhanced_lighting = true
+ui = neon_circuit_overlay
+alternate_render = {"ascii": "./neon-ascii.rune", "pixel": "./neon-pixel.rune"}
+persistence = {"key":"neon-circuit-save-v1","state":"campaign"}
+things = ["scenery", "title_scenery", "title_monument", "lamps", "barriers_fx", "hazards_fx", "checkpoints", "pickups", "enemies", "boss_entity", "boss_satellites", "shots", "enemy_shots", "avatar", "weapon_model", "respawn_beam", "victory_item", "select_pedestal", "select_boss", "power_capsule", "effects", "escape_floor", "master_props", "volt_return_props", "sector_return_props"]
+
+# The Pixel 3D entry owns this map and cannot be imported as an asset library.
+@Map/sky_title
+floor = nc/title_grid
+sky = {"seed":901,"zenith":"#060512","horizon":"#1c1238","cloud":"#4a2159","speed":0.04}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."
+
+@Controls/neon_circuit_guppie
+extends = neon_circuit
+commands:
+    KeyT -> guppie_select
+    KeyG -> guppie_gate
+    Escape -> guppie_back
+    KeyP -> guppie_pause
+    Enter -> guppie_advance

@@ -1,0 +1,43 @@
+@Model/nc/enemy_turret
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-7, -7, 0], "size": [14, 14, 4], "color": "d"}
+    {"from": [-5, -5, 4], "size": [10, 10, 5], "color": "m"}
+    {"from": [-9, -2, 8], "size": [18, 4, 3], "color": "s"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 10], "radius": 4.8, "height": 6, "color": "o"}
+    {"type": "sphere", "center": [0, 0, 13.5], "radius": 3.4, "color": "y"}
+    {"type": "ramp", "from": [-6, -3, 12], "size": [12, 6, 3], "color": "r"}
+
+@Model/nc/enemy_turret_charge
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-7, -7, 0], "size": [14, 14, 4], "color": "d"}
+    {"from": [-5, -5, 4], "size": [10, 10, 5], "color": "m"}
+    {"from": [-10, -2, 8], "size": [20, 4, 3], "color": "o"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 10], "radius": 4.8, "height": 6, "color": "r"}
+    {"type": "sphere", "center": [0, 0, 13.5], "radius": 3.8, "color": "r"}
+    {"type": "sphere", "center": [0, 0, 14.0], "radius": 2.2, "color": "y"}
+    {"type": "ramp", "from": [-6, -3, 12], "size": [12, 6, 3], "color": "y"}
+    {"type": "cylinder", "center": [-9, 0, 9.5], "radius": 2.0, "height": 3, "color": "y"}
+    {"type": "cylinder", "center": [9, 0, 9.5], "radius": 2.0, "height": 3, "color": "y"}
+
+@Model/nc/enemy_turret_fire
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-7, -7, 0], "size": [14, 14, 4], "color": "d"}
+    {"from": [-5, -5, 4], "size": [10, 10, 5], "color": "m"}
+    {"from": [-11, -2, 8], "size": [22, 4, 4], "color": "y"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 10], "radius": 5.0, "height": 6, "color": "o"}
+    {"type": "sphere", "center": [0, 0, 13.5], "radius": 3.6, "color": "y"}
+    {"type": "ramp", "from": [-6, -3, 12], "size": [12, 6, 3], "color": "w"}
+    {"type": "sphere", "center": [-11, 0, 10], "radius": 2.5, "color": "y"}
+    {"type": "sphere", "center": [11, 0, 10], "radius": 2.5, "color": "y"}

@@ -1,0 +1,39 @@
+@Mesh/nc_gpu/boss_ghost_armor
+vertices:
+    [-0.36,-0.48,0.6]
+    [0.36,-0.48,0.6]
+    [-0.36,-0.48,1.08]
+    [0.36,-0.48,1.08]
+    [0,-0.55,0.6]
+    [-0.36,0.48,0.6]
+    [0.36,0.48,0.6]
+    [-0.36,0.48,1.08]
+    [0.36,0.48,1.08]
+    [0,0.55,0.6]
+    [-0.0828,-0.556,0.9]
+    [0.0828,-0.556,0.9]
+    [0,-0.556,0.76]
+    [-0.0828,0.556,0.9]
+    [0.0828,0.556,0.9]
+    [0,0.556,0.76]
+triangles:
+    {"vertices":[2,3,4],"color":"#a342b1"}
+    {"vertices":[10,11,12],"color":"#ff657e","emissive":true}
+    {"vertices":[7,8,9],"color":"#a342b1"}
+    {"vertices":[13,14,15],"color":"#ff657e","emissive":true}
+
+@Model/nc/boss_ghost
+mesh = nc_gpu/boss_ghost_armor
+palette = nc
+emissive = "p"
+unit = 0.0625
+blocks:
+    {"from": [-8, -5, 6], "size": [16, 10, 14], "color": "k"}
+    {"from": [-6, -6, 10], "size": [12, 12, 6], "color": "V"}
+    {"from": [-4, -7, 23], "size": [8, 14, 2], "color": "r"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 24], "radius": 5.6, "color": "p"}
+    {"type": "cylinder", "center": [0, 0, 12], "radius": 7.5, "height": 3.0, "color": "c"}
+    {"type": "cylinder", "center": [0, 0, 4], "radius": 5.0, "height": 3.0, "color": "v"}
+    {"type": "ramp", "from": [-14, -3, 16], "size": [7, 6, 9], "color": "v"}
+    {"type": "ramp", "from": [7, -3, 16], "size": [7, 6, 9], "color": "v"}

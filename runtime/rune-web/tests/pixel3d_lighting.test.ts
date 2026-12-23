@@ -26,3 +26,13 @@ it('lights nearby surfaces by depth, preserving distant surfaces and the sky', (
   expect(colors[2]).toBeLessThan(colors[6]);
   for (const index of [1, 5, 10]) expect(colors[index]).toBe(dark);
 });
+
+it('matches the native 3D model lighting reference pixel', () => {
+  const width = 128, height = 128, center = 64 * width + 64;
+  const colors = new Uint32Array(width * height).fill(0xff0000cc);
+  const depth = new Float64Array(colors.length).fill(Infinity);
+  depth[center] = 1.5;
+  lightFrame(validatePointLights([{ x: 1.5, y: 0, z: 0.5, radius: 2, intensity: 0.75, color: '#20e9ff' }]),
+    colors, depth, width, height, { x: 0, y: 0, height: 0.5 }, 1, 0, Math.tan(33 * Math.PI / 180));
+  expect(colors[center]).toBe(0xffbfaee3);
+});

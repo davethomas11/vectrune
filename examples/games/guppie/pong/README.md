@@ -141,7 +141,7 @@ remains in the shared overlay; Pixel 3D does not recreate fireworks or rain.
 Both flags work with `-o web` and `-o html`, and both are off by default.
 They remain usable when WebGPU is unavailable; switching preserves the match.
 The UI is an HTML overlay.
-Browser export currently supports 2D scenes only and does not support `--watch`.
+Browser export also supports experimental Guppie 3D scenes, but not `--watch`.
 
 This is an experimental, restricted profile, not a general Guppie
 implementation. The native window has been launched on Apple Metal, while

@@ -1,10 +1,10 @@
 use crate::builtins::path_utils::candidate_paths;
 use crate::builtins::{BuiltinResult, Context, LAST_EXEC_RESULT};
 use crate::core::AppState;
-use serde_json::{Value as JsonValue};
-use std::fs;
 use crate::util::log;
 use crate::util::LogLevel;
+use serde_json::Value as JsonValue;
+use std::fs;
 
 pub fn builtin_json_read(
     args: &[String],
@@ -36,7 +36,11 @@ pub fn builtin_json_read(
                     return BuiltinResult::Ok;
                 }
                 Err(e) => {
-                    log(LogLevel::Error, format!("json.read: failed to parse json {}: {}", path.display(), e).as_str());
+                    log(
+                        LogLevel::Error,
+                        format!("json.read: failed to parse json {}: {}", path.display(), e)
+                            .as_str(),
+                    );
                     return BuiltinResult::Error(format!("json.read parse error: {}", e));
                 }
             },
@@ -50,6 +54,9 @@ pub fn builtin_json_read(
         errors.push(format!("{} (no readable path)", filename));
     }
 
-    log(LogLevel::Error, format!("json.read error: {}", errors.join(", ")).as_str());
+    log(
+        LogLevel::Error,
+        format!("json.read error: {}", errors.join(", ")).as_str(),
+    );
     BuiltinResult::Error(format!("json.read unable to read {}", filename))
 }

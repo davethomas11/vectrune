@@ -154,9 +154,9 @@ fn parse_def_line(line: &str, label: &str) -> Result<Option<(String, Json)>> {
     if trimmed.is_empty() || trimmed.starts_with('#') {
         return Ok(None);
     }
-    let (name, expr) = trimmed
-        .split_once('=')
-        .with_context(|| format!("{label}: def must be 'name = linear(...)' or 'name = radial(...)'"))?;
+    let (name, expr) = trimmed.split_once('=').with_context(|| {
+        format!("{label}: def must be 'name = linear(...)' or 'name = radial(...)'")
+    })?;
     let name = name.trim();
     ensure!(
         !name.is_empty()
@@ -166,15 +166,25 @@ fn parse_def_line(line: &str, label: &str) -> Result<Option<(String, Json)>> {
         "{label}: invalid def name '{name}'"
     );
     let expr = expr.trim();
-    let (kind, inner) = if let Some(rest) = expr.strip_prefix("linear(").and_then(|s| s.strip_suffix(')')) {
+    let (kind, inner) = if let Some(rest) = expr
+        .strip_prefix("linear(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
         ("linear", rest)
-    } else if let Some(rest) = expr.strip_prefix("radial(").and_then(|s| s.strip_suffix(')')) {
+    } else if let Some(rest) = expr
+        .strip_prefix("radial(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
         ("radial", rest)
     } else {
         bail!("{label}: def '{name}' must be linear(...) or radial(...)");
     };
 
-    let parts: Vec<&str> = inner.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+    let parts: Vec<&str> = inner
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
     ensure!(
         parts.len() >= 3,
         "{label}: gradient '{name}' needs coordinates and at least 2 color stops"
@@ -235,7 +245,10 @@ fn parse_def_line(line: &str, label: &str) -> Result<Option<(String, Json)>> {
         } else {
             (parse_f64(coords[2], label)?, parse_f64(coords[3], label)?)
         };
-        ensure!(r0 >= 0.0 && r1 > 0.0, "{label}: radial gradient '{name}' radius must be positive");
+        ensure!(
+            r0 >= 0.0 && r1 > 0.0,
+            "{label}: radial gradient '{name}' radius must be positive"
+        );
         Ok(Some((
             name.to_string(),
             json!({
@@ -536,7 +549,11 @@ fn compile_assets_inner(
             ensure!(section.path.len() == 2, "Expected @Defs/<name>");
             let label = section.path.join("/");
             let mut map = Map::new();
-            if let Some(items) = section.series.get("defs").or_else(|| section.series.get("gradients")) {
+            if let Some(items) = section
+                .series
+                .get("defs")
+                .or_else(|| section.series.get("gradients"))
+            {
                 for item in items {
                     if let Value::String(line) = item {
                         if let Some((k, v)) = parse_def_line(line, &label)? {
@@ -566,7 +583,10 @@ fn compile_assets_inner(
         let (width, height, data_uri) = load_raster_data_uri(&full_path, &label)?;
         let cell = if section.kv.contains_key("cell") {
             let c = integers(section.kv.get("cell"), 2, &format!("{label} cell"))?;
-            ensure!(c[0] > 0 && c[1] > 0, "{label}: cell dimensions must be positive");
+            ensure!(
+                c[0] > 0 && c[1] > 0,
+                "{label}: cell dimensions must be positive"
+            );
             Some([c[0], c[1]])
         } else {
             None
@@ -601,13 +621,17 @@ fn compile_assets_inner(
         } else {
             "svg"
         };
-        let sprite_type = text(section, "type").unwrap_or(inferred_type).to_ascii_lowercase();
+        let sprite_type = text(section, "type")
+            .unwrap_or(inferred_type)
+            .to_ascii_lowercase();
 
         match sprite_type.as_str() {
             "svg" | "vector" => {
                 let parent = if let Some(parent_name) = text(section, "extends") {
                     let p = sprites.get(parent_name).with_context(|| {
-                        format!("{label}: extends unknown sprite '{parent_name}' (define parent first)")
+                        format!(
+                            "{label}: extends unknown sprite '{parent_name}' (define parent first)"
+                        )
                     })?;
                     ensure!(
                         p["type"] == "svg",
@@ -698,7 +722,10 @@ fn compile_assets_inner(
                     let region = if section.kv.contains_key("region") {
                         let r = integers(section.kv.get("region"), 4, &format!("{label} region"))?;
                         ensure!(
-                            r[0] >= 0 && r[1] >= 0 && r[2] > 0 && r[3] > 0
+                            r[0] >= 0
+                                && r[1] >= 0
+                                && r[2] > 0
+                                && r[3] > 0
                                 && (r[0] + r[2]) as u32 <= aw
                                 && (r[1] + r[3]) as u32 <= ah,
                             "{label}: region out of atlas bounds ({aw}x{ah})"
@@ -743,7 +770,10 @@ fn compile_assets_inner(
                     let region = if section.kv.contains_key("region") {
                         let r = integers(section.kv.get("region"), 4, &format!("{label} region"))?;
                         ensure!(
-                            r[0] >= 0 && r[1] >= 0 && r[2] > 0 && r[3] > 0
+                            r[0] >= 0
+                                && r[1] >= 0
+                                && r[2] > 0
+                                && r[3] > 0
                                 && (r[0] + r[2]) as u32 <= w
                                 && (r[1] + r[3]) as u32 <= h,
                             "{label}: region out of image bounds ({w}x{h})"
@@ -804,7 +834,8 @@ fn compile_assets_inner(
         for frame in frames_list {
             ensure!(
                 frame.as_str().is_some_and(|f| {
-                    sprites.contains_key(f) || controlled.contains(&("Sprite".into(), f.to_string()))
+                    sprites.contains_key(f)
+                        || controlled.contains(&("Sprite".into(), f.to_string()))
                 }),
                 "Unknown animation frame {frame}"
             );
@@ -854,9 +885,9 @@ fn compile_assets_inner(
             let mut beat = Map::new();
             let mut inferred_side: Option<&str> = None;
             for tok in tokens {
-                let (k, v) = tok
-                    .split_once('=')
-                    .with_context(|| format!("{label}: expected key=value in '{trimmed}', got '{tok}'"))?;
+                let (k, v) = tok.split_once('=').with_context(|| {
+                    format!("{label}: expected key=value in '{trimmed}', got '{tok}'")
+                })?;
                 match k {
                     "left" => {
                         if v != "none" {
@@ -883,7 +914,10 @@ fn compile_assets_inner(
                         inferred_side.get_or_insert("right");
                     }
                     "side" => {
-                        ensure!(matches!(v, "left" | "right"), "{label}: side must be left or right");
+                        ensure!(
+                            matches!(v, "left" | "right"),
+                            "{label}: side must be left or right"
+                        );
                         beat.insert("side".into(), json!(v));
                     }
                     "name" => {
@@ -907,12 +941,17 @@ fn compile_assets_inner(
                 }
             }
             ensure!(
-                beat.get("text").and_then(Json::as_str).is_some_and(|t| !t.is_empty()),
+                beat.get("text")
+                    .and_then(Json::as_str)
+                    .is_some_and(|t| !t.is_empty()),
                 "{label}: cutscene line is missing text=\"...\""
             );
             lines.push(Json::Object(beat));
         }
-        ensure!(!lines.is_empty(), "{label}: cutscene needs at least one line");
+        ensure!(
+            !lines.is_empty(),
+            "{label}: cutscene needs at least one line"
+        );
         let mut obj = Map::new();
         obj.insert("lines".into(), json!(lines));
         if let Some(next_action) = text(section, "next") {

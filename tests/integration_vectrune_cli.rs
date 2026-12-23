@@ -9,8 +9,9 @@ fn example_path(path: &str) -> PathBuf {
 
 #[test]
 fn together_we_are_vectrune_compiles_and_renders_weight_graph() {
-    let document = load_document_from_path(&example_path("examples/vectrune/together.we.are.vectrune"))
-        .expect("vectrune document should load");
+    let document =
+        load_document_from_path(&example_path("examples/vectrune/together.we.are.vectrune"))
+            .expect("vectrune document should load");
     let program = compile_document(&document).expect("vectrune document should compile");
     let mut input = Cursor::new("1988\n5=42\n10=55\n20=71\ndone\n");
     let mut output = Vec::new();
@@ -26,4 +27,3 @@ fn together_we_are_vectrune_compiles_and_renders_weight_graph() {
     assert!(output.contains("42.0"));
     assert!(output.contains("71.0"));
 }
-

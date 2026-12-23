@@ -2,7 +2,7 @@
 import { parseCoreExpression, evaluateCoreExpression, assignCoreTarget, coreFunctions, type Expr } from './core_expression';
 type Stmt = Record<string, any>;
 type Scope = Record<string, any>;
-interface Host { print: (text: string) => void; read: () => string; write: (path: string, text: string) => void; request?: (config: string, source: string, packet: string) => string }
+interface Host { native?: (op: string, args: string) => string; print: (text: string) => void; read: () => string; write: (path: string, text: string) => void; request?: (config: string, source: string, packet: string) => string }
 const text = (v: any): string => v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
 export function run(program: { statements: Stmt[] }, host: Host, scriptDir = '.'): void {
   const globals: Scope = { script_dir: scriptDir };
@@ -139,6 +139,13 @@ export function run(program: { statements: Stmt[] }, host: Host, scriptDir = '.'
       return flow?.value;
     } finally { depth--; }
   };
+  functions.fail = message => { throw new Error(text(message)); };
+  for (const op of ['file.read', 'file.list', 'file.mkdir', 'file.publish', 'yaml.parse', 'markdown.render', 'date.parse', 'rune.css']) {
+    functions[op] = (...args: any[]) => {
+      if (!host.native) throw new Error(op + ' requires the native Vect host');
+      return JSON.parse(host.native(op, JSON.stringify(args)));
+    };
+  }
   functions['file.write'] = (path, contents) => host.write(String(path), text(contents));
   functions['db.request'] = (config, source, packet) => {
     if (!host.request) throw new Error('This Vect host does not provide storage access');

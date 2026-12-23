@@ -2909,7 +2909,10 @@ var __RuneSprite2DRuntime = (() => {
     const context = getAudioContext();
     const track = pendingMusic;
     pendingMusic = null;
-    if (track) playMusic(track.track, track.beat);
+    if (track) {
+      playMusic(track.track, track.beat, track.fade);
+      if (track.tempo !== void 0) setMusicTempo(track.tempo);
+    }
     return context;
   }
   function setAudioMuted(muted) {
@@ -3298,7 +3301,7 @@ var __RuneSprite2DRuntime = (() => {
   }
   function playMusic(trackName, startBeat = 0, fadeSeconds = 0) {
     if (!playbackUnlocked) {
-      pendingMusic = { track: trackName, beat: startBeat };
+      pendingMusic = { track: trackName, beat: startBeat, fade: fadeSeconds };
       return;
     }
     const ctx2 = getAudioContext();
@@ -3788,7 +3791,9 @@ var __RuneSprite2DRuntime = (() => {
     startMusicAtBeat(ctx2, activeMusicTrackName, musicPausedBeat);
   }
   function setMusicTempo(bpm) {
-    if (!(bpm > 20 && bpm < 400) || bpm === musicTempoBpm) return;
+    if (!(bpm > 20 && bpm < 400)) return;
+    if (pendingMusic) pendingMusic.tempo = bpm;
+    if (bpm === musicTempoBpm) return;
     musicTempoBpm = bpm;
     if (audioCtx && activeMusicTrackName && !isMusicPaused) {
       const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;
@@ -5378,6 +5383,39 @@ var __RuneSprite2DRuntime = (() => {
     return { sections };
   }
 
+  // src/guppie_collection.ts
+  var GuppieCollectionError = class extends Error {
+  };
+  function guppieRawObject(value) {
+    const record = value;
+    const raw = record.__isProxy ? record.__raw : void 0;
+    return raw !== null && typeof raw === "object" ? raw : value;
+  }
+  function trackGuppieModelArray(name2, value) {
+    const context = currentContext();
+    const fields2 = context?.guppieAction && context.guppieModelReferenceArrays?.[context.guppieAction]?.[name2];
+    if (!fields2 || !Array.isArray(value)) return;
+    const raw = guppieRawObject(value);
+    const existing = context?.guppieModelArrayFields?.get(raw);
+    context?.guppieModelArrayFields?.set(raw, /* @__PURE__ */ new Set([...existing || [], ...fields2]));
+    for (const item of value) trackGuppieModelItem(value, item);
+  }
+  function trackGuppieModelItem(array, item) {
+    const context = currentContext();
+    const fields2 = context?.guppieModelArrayFields?.get(guppieRawObject(array));
+    if (!fields2 || item === null || typeof item !== "object" || Array.isArray(item)) return;
+    const raw = guppieRawObject(item);
+    const existing = context?.guppieModelReferences?.get(raw);
+    context?.guppieModelReferences?.set(raw, /* @__PURE__ */ new Set([...existing || [], ...fields2]));
+  }
+  function checkGuppieModelReference(target, key2) {
+    if (typeof key2 !== "string" || target === null || typeof target !== "object" || !currentContext()?.guppieModelReferences?.get(guppieRawObject(target))?.has(key2)) return;
+    const record = target;
+    if (record[key2] == null) {
+      throw new GuppieCollectionError(`missing nested model reference ${key2}`);
+    }
+  }
+
   // src/core_expression.ts
   var precedence = {
     "??": 1,
@@ -5640,7 +5678,7 @@ var __RuneSprite2DRuntime = (() => {
           } else {
             const key2 = expression();
             expect("]");
-            left = { kind: "member", items: [left, key2] };
+            left = { kind: "member", items: [left, key2], computed: true };
           }
           continue;
         }
@@ -5715,8 +5753,8 @@ var __RuneSprite2DRuntime = (() => {
     }
     return void 0;
   }
-  function evaluateCoreExpression(e, scope, functions = coreFunctions) {
-    const ev = (n) => evaluateCoreExpression(n, scope, functions);
+  function evaluateCoreExpression(e, scope, functions = coreFunctions, checkLiteralIndex, receiver = false) {
+    const ev = (n) => evaluateCoreExpression(n, scope, functions, checkLiteralIndex);
     switch (e.kind) {
       case "literal":
         return e.value;
@@ -5745,8 +5783,14 @@ var __RuneSprite2DRuntime = (() => {
         }
         return obj;
       }
-      case "member":
-        return ev(e.items[0])?.[safeKey(ev(e.items[1]))];
+      case "member": {
+        const target = evaluateCoreExpression(e.items[0], scope, functions, checkLiteralIndex, true);
+        if (target == null) return void 0;
+        const key2 = ev(e.items[1]);
+        if (e.computed && Array.isArray(target)) checkLiteralIndex?.(key2, target, e.items[0].kind === "array");
+        if (receiver) checkGuppieModelReference(target, key2);
+        return target[safeKey(key2)];
+      }
       case "lookup": {
         const source = ev(e.items[0]);
         if (scope[e.value] === void 0) return void 0;
@@ -5762,9 +5806,9 @@ var __RuneSprite2DRuntime = (() => {
         const step = finiteNumber(ev(e.items[2]));
         return Array.from({ length: count }, (_, i) => {
           const local2 = { ...scope, i };
-          const item = cloneData(evaluateCoreExpression(e.items[0], local2, functions));
+          const item = cloneData(evaluateCoreExpression(e.items[0], local2, functions, checkLiteralIndex));
           for (const prop of e.props) if (typeof item[prop] === "number") item[prop] += i * step;
-          return overlay(item, evaluateCoreExpression(e.items[3], local2, functions));
+          return overlay(item, evaluateCoreExpression(e.items[3], local2, functions, checkLiteralIndex));
         });
       }
       case "grid": {
@@ -5774,7 +5818,7 @@ var __RuneSprite2DRuntime = (() => {
         return Array.from({ length: count }, (_, i) => {
           const col = i % cols, row = Math.floor(i / cols);
           const item = { x: x + col * dx, y: y + row * dy, start_x: x + col * dx, start_y: y + row * dy, col, row };
-          return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions));
+          return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions, checkLiteralIndex));
         });
       }
       case "unary": {
@@ -5784,19 +5828,19 @@ var __RuneSprite2DRuntime = (() => {
       case "ternary":
         return ev(e.items[0]) ? ev(e.items[1]) : ev(e.items[2]);
       case "lambda":
-        return (value) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions);
+        return (value) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions, checkLiteralIndex);
       case "call": {
         const a = e.items[0];
         const name2 = callName(a);
         const args = e.items.slice(1).map(ev);
         if (name2 && Object.prototype.hasOwnProperty.call(functions, name2)) return functions[name2](...args);
         if (a.kind === "member") {
-          const receiver = ev(a.items[0]), key2 = safeKey(ev(a.items[1]));
+          const receiver2 = ev(a.items[0]), key2 = safeKey(ev(a.items[1]));
           const arrays = ["push", "pop", "join", "slice", "concat", "map", "filter", "find", "findIndex", "some", "every", "includes", "indexOf"];
           const strings = ["join", "slice", "includes", "indexOf", "split", "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart"];
-          if (Array.isArray(receiver) && arrays.includes(key2) || typeof receiver === "string" && strings.includes(key2)) {
-            const result = receiver[key2](...args);
-            if (key2 === "push" || key2 === "pop") entitiesChanged(receiver);
+          if (Array.isArray(receiver2) && arrays.includes(key2) || typeof receiver2 === "string" && strings.includes(key2)) {
+            const result = receiver2[key2](...args);
+            if (key2 === "push" || key2 === "pop") entitiesChanged(receiver2);
             return result;
           }
         }
@@ -5891,7 +5935,7 @@ var __RuneSprite2DRuntime = (() => {
   function containsLookup(e) {
     return e.kind === "lookup" || e.kind === "member" && containsLookup(e.items[0]);
   }
-  function compileCoreExpression(source, resolveFunction) {
+  function compileCoreExpression(source, resolveFunction, checkLiteralIndex) {
     try {
       let supported2 = function(e) {
         if (e.kind === "call" && !Object.prototype.hasOwnProperty.call(coreFunctions, callName(e.items[0]) || "")) {
@@ -5914,20 +5958,16 @@ var __RuneSprite2DRuntime = (() => {
       const ast = parseCoreExpression(source);
       const extensions = /* @__PURE__ */ new Map();
       if (!supported2(ast)) return null;
-      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope);
+      if (!extensions.size) return (scope) => evaluateCoreExpression(ast, scope, coreFunctions, checkLiteralIndex);
       return (scope) => {
         const functions = { ...coreFunctions };
         for (const [name2, invoke] of extensions) functions[name2] = (...args) => invoke(scope, args);
-        return evaluateCoreExpression(ast, scope, functions);
+        return evaluateCoreExpression(ast, scope, functions, checkLiteralIndex);
       };
     } catch {
       return null;
     }
   }
-
-  // src/guppie_collection.ts
-  var GuppieCollectionError = class extends Error {
-  };
 
   // ../rune-emulator/src/parser/lexer.ts
   var SECTION_RE = /^@([A-Za-z][A-Za-z0-9_/-]*)(.*)$/;
@@ -9342,40 +9382,62 @@ var __RuneSprite2DRuntime = (() => {
     const str = raw.indexOf("[]") >= 0 ? raw.replace(/\[\]([a-zA-Z_$][\w$]*)/g, "[].(it.$1 == $1)") : raw;
     const segments = [];
     let current = "";
-    let inBrackets = false;
+    let bracketDepth = 0;
+    let inBracketString = false;
+    let escaped = false;
     let inParens = 0;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
-      if (ch === "(") inParens++;
-      if (ch === ")") inParens = Math.max(0, inParens - 1);
-      if (inParens > 0 && !(ch === "(" && str.slice(i - 3, i + 1) === "[].(")) {
+      if (bracketDepth > 0 && inBracketString) {
+        current += ch;
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inBracketString = false;
+        continue;
+      }
+      if (bracketDepth > 0 && ch === '"') {
+        inBracketString = true;
         current += ch;
         continue;
       }
-      if (ch === "." && !inBrackets) {
+      if (ch === "(") inParens++;
+      if (ch === ")") inParens = Math.max(0, inParens - 1);
+      if (inParens > 0 && !(ch === "(" && str.slice(i - 3, i + 1) === "[].(")) {
+        if (bracketDepth > 0 && ch === "[") bracketDepth++;
+        if (bracketDepth > 0 && ch === "]") bracketDepth--;
+        current += ch;
+        continue;
+      }
+      if (ch === "." && bracketDepth === 0) {
         if (current.trim()) segments.push(current.trim());
         current = "";
         continue;
       }
       if (ch === "[") {
-        if (str.slice(i, i + 4) === "[].(") {
+        if (bracketDepth === 0 && str.slice(i, i + 4) === "[].(") {
           if (current.trim()) segments.push(current.trim());
           current = "[].(";
           i += 3;
           inParens++;
           continue;
         }
-        if (current.trim()) segments.push(current.trim());
-        current = "[";
-        inBrackets = true;
+        if (bracketDepth === 0) {
+          if (current.trim()) segments.push(current.trim());
+          current = "[";
+        } else {
+          current += "[";
+        }
+        bracketDepth++;
         continue;
       }
       if (ch === "]") {
-        if (inBrackets) {
+        if (bracketDepth > 0) {
+          bracketDepth--;
           current += "]";
-          segments.push(current.trim());
-          current = "";
-          inBrackets = false;
+          if (bracketDepth === 0) {
+            segments.push(current.trim());
+            current = "";
+          }
           continue;
         }
       }
@@ -10013,7 +10075,7 @@ var __RuneSprite2DRuntime = (() => {
       this.occupied = this.cw * this.ch * this.cd <= 65536 ? new Uint8Array(this.cw * this.ch * this.cd) : /* @__PURE__ */ Object.create(null);
       this.materialCount = world.materials.length;
       this.publicChunks = new Proxy(/* @__PURE__ */ Object.create(null), {
-        get: (_t, key2) => typeof key2 === "string" && /^\d+$/.test(key2) ? this.proxies.get(Number(key2)) : void 0,
+        get: (_t, key2) => key2 === "toJSON" ? () => Object.fromEntries(this.raw) : typeof key2 === "string" && /^\d+$/.test(key2) ? this.proxies.get(Number(key2)) : void 0,
         ownKeys: () => [...this.raw.keys()].map(String),
         getOwnPropertyDescriptor: (_t, key2) => this.raw.has(Number(key2)) ? { enumerable: true, configurable: true } : void 0,
         set: (_t, key2, value) => {
@@ -10092,7 +10154,7 @@ var __RuneSprite2DRuntime = (() => {
       this.occupied[id] = 1;
       this.mirror(id, raw);
       this.proxies.set(id, new Proxy(raw, {
-        get: (t, key2, receiver) => typeof key2 === "string" && /^\d+$/.test(key2) ? this.raw.get(id)?.[Number(key2)] ?? 0 : Reflect.get(t, key2, receiver),
+        get: (t, key2, receiver) => key2 === "toJSON" ? () => this.raw.get(id) ?? Array(64).fill(0) : typeof key2 === "string" && /^\d+$/.test(key2) ? this.raw.get(id)?.[Number(key2)] ?? 0 : Reflect.get(t, key2, receiver),
         set: (_t, key2, value) => {
           if (typeof key2 !== "string" || !/^\d+$/.test(key2) || Number(key2) >= 64) throw new Error("Voxel chunks have fixed length");
           this.writeChunk(id, Number(key2), value);
@@ -13277,6 +13339,78 @@ self.onmessage = (message) => handler.onmessage(message);
     return void 0;
   }
 
+  // src/pixel3d_session.ts
+  var sessions = /* @__PURE__ */ new Map();
+  function pixel3DSession(id, request2, notify2) {
+    if (typeof document === "undefined") return;
+    const previous = sessions.get(id);
+    if (request2.command !== "start") {
+      if (request2.command === "stop") previous?.stop();
+      else previous?.port.postMessage(request2.command);
+      return;
+    }
+    previous?.stop();
+    const snapshot = JSON.parse(JSON.stringify(request2));
+    const channel = new MessageChannel();
+    const port = channel.port1;
+    let frame = null;
+    const timeout = window.setTimeout(() => fail("Game startup timed out"), 15e3);
+    function stop() {
+      clearTimeout(timeout);
+      port.close();
+      channel.port2.close();
+      if (frame) {
+        frame.onload = null;
+        frame.removeAttribute("srcdoc");
+        frame.removeAttribute("src");
+      }
+      sessions.delete(id);
+    }
+    function fail(message) {
+      stop();
+      notify2("error", message);
+    }
+    sessions.set(id, { port, stop });
+    requestAnimationFrame(() => {
+      if (sessions.get(id)?.port !== port) return;
+      const target = document.getElementById(id);
+      const resource = document.getElementById(request2.resource || "");
+      if (!(target instanceof HTMLIFrameElement) || resource?.getAttribute("type") !== "application/x-pixel3d") {
+        fail("Missing game frame or compiled Pixel 3D resource");
+        return;
+      }
+      frame = target;
+      frame.setAttribute("sandbox", "allow-scripts");
+      port.onmessage = ({ data }) => {
+        if (sessions.get(id)?.port !== port) return;
+        if (data.event === "error") return fail(String(data.detail));
+        if (data.event === "ready") clearTimeout(timeout);
+        notify2(data.event, data.detail ?? "");
+      };
+      frame.onload = () => {
+        if (!frame?.contentWindow) return;
+        frame.onload = null;
+        frame.contentWindow.postMessage({ type: "pixel3d-session", request: snapshot }, "*", [channel.port2]);
+      };
+      const source = resource.getAttribute("data-src");
+      if (source) {
+        const url = new URL(source, document.baseURI);
+        if (url.origin !== location.origin || !["http:", "https:"].includes(url.protocol)) {
+          fail("Pixel 3D resource must be hosted on the same site");
+          return;
+        }
+        frame.src = url.href;
+        return;
+      }
+      try {
+        const bytes = Uint8Array.from(atob(resource.textContent || ""), (c) => c.charCodeAt(0));
+        frame.srcdoc = new TextDecoder().decode(bytes);
+      } catch {
+        fail("Invalid Pixel 3D resource");
+      }
+    });
+  }
+
   // src/pixel3d/enhanced_lighting.ts
   function blendColor(color, tint, alpha) {
     const red = color & 255, green = color >>> 8 & 255, blue = color >>> 16 & 255;
@@ -13975,6 +14109,8 @@ self.onmessage = (message) => handler.onmessage(message);
       drawGizmo(view.buffer, width, height, scene.gizmo, cam, activeAxis);
     }
     view.ctx2d.putImageData(view.image, 0, 0);
+    view.renderedScene = scene;
+    view.renderedMemo = view.canvas.dataset.runeMemo;
     view.canvas.dataset.renderedYaw = String(Math.round(view.yaw));
     view.canvas.dataset.renderedPitch = String(Math.round(view.pitch));
     if (scene.hud !== void 0 && typeof document !== "undefined") {
@@ -13998,13 +14134,20 @@ self.onmessage = (message) => handler.onmessage(message);
   // src/statement.ts
   var previews = /* @__PURE__ */ new WeakMap();
   function browserAction(s, locals) {
-    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
+    const match = /^(audio[.]preview[.]([a-z_]+)|webllm[.]([a-z_]+)|midi[.]([a-z_]+)|pixel3d[.]session|file[.]read_text|clipboard[.]read_text|scroll[.]reveal|scroll[.]into_view|pointer[.]capture|focus)\((.*)\)$/.exec(s);
     if (!match) return false;
     const scope = buildScope(locals, s);
     const args = match[5].trim() ? splitTopLevel2(match[5], ",").map((arg) => evaluateExpression2(arg, scope)) : [];
     const context = ctx();
     if (match[3] !== void 0) return runWebLlmAction(match[3], args);
     if (match[4] !== void 0) return runMidiAction(match[4], args);
+    if (match[1] === "pixel3d.session") {
+      pixel3DSession(String(args[0]), args[1], (event, detail) => withContext(context, () => {
+        context.app.invokeAction(String(args[2]), [event, detail]);
+        context.app.render();
+      }));
+      return true;
+    }
     if (match[1] === "clipboard.read_text") {
       const send = (result) => withContext(context, () => {
         context.app.invokeAction(String(args[0]), [result, ...args.slice(1)]);
@@ -14109,6 +14252,9 @@ self.onmessage = (message) => handler.onmessage(message);
     const segments = splitPathSegments2(pathExpr);
     if (!segments.length) return;
     const baseKey = segments[0];
+    if (value == null && ctx().guppieNumericState?.has(pathExpr) && !Object.prototype.hasOwnProperty.call(locals, baseKey)) {
+      throw new Error(`cannot assign missing value to ${pathExpr}`);
+    }
     if (!ctx().logicState && moduleState(baseKey)) throw new Error(`Module state is read-only outside its actions: ${baseKey}`);
     let current;
     if (locals && Object.prototype.hasOwnProperty.call(locals, baseKey)) {
@@ -14155,6 +14301,7 @@ self.onmessage = (message) => handler.onmessage(message);
         current = current[key2];
       } else {
         const key2 = segment;
+        checkGuppieModelReference(current, key2);
         if (current[key2] === void 0) {
           current[key2] = {};
         }
@@ -14343,7 +14490,7 @@ self.onmessage = (message) => handler.onmessage(message);
         resumeMusic();
         return true;
       }
-      if (trimmed.startsWith("music.tempo =") || trimmed.startsWith("music.tempo=")) {
+      if (/^music\.tempo\s*=/.test(trimmed)) {
         const expr = trimmed.slice(trimmed.indexOf("=") + 1).trim();
         const val = Number(evaluateExpression2(expr, buildScope(locals, trimmed)));
         if (!isNaN(val)) setMusicTempo(val);
@@ -14983,6 +15130,10 @@ self.onmessage = (message) => handler.onmessage(message);
       context.stateVersion = (context.stateVersion || 0) + 1;
       return true;
     }
+    if (/^music\.tempo\s*=/.test(trimmed)) {
+      handleBuiltin(trimmed, locals);
+      return true;
+    }
     if (trimmed.includes("=") && !trimmed.match(/^.+?\.push\(/)) {
       const assignmentMatch = trimmed.match(/^(.*?)(?<![!<>=])=(?!=)([\s\S]*)$/);
       if (assignmentMatch) {
@@ -15016,8 +15167,17 @@ self.onmessage = (message) => handler.onmessage(message);
           return true;
         }
         const value = builtinVal !== void 0 ? builtinVal : evaluateExpression2(right, buildScope(locals, trimmed));
-        if (left !== rawLeft) locals[left] = value;
-        else assignPath2(left, value, locals);
+        if (left !== rawLeft) {
+          if (Array.isArray(value)) ctx().guppieLocalArrays?.add(value);
+          trackGuppieModelArray(left, value);
+          locals[left] = value;
+        } else {
+          if (Object.prototype.hasOwnProperty.call(locals, left) && Array.isArray(value)) {
+            ctx().guppieLocalArrays?.add(value);
+            trackGuppieModelArray(left, value);
+          }
+          assignPath2(left, value, locals);
+        }
         return true;
       }
     }
@@ -15035,6 +15195,10 @@ self.onmessage = (message) => handler.onmessage(message);
       const collection = evaluateExpression2(path, buildScope(locals, trimmed));
       if (Array.isArray(collection)) {
         const val = evaluateExpression2(arg, buildScope(locals, trimmed));
+        if (ctx().guppieLocalArrays?.has(collection) && val !== null && typeof val === "object" && !Array.isArray(val) && collection.length >= 1024) {
+          throw new GuppieCollectionError(`${path} exceeds capacity 1024`);
+        }
+        trackGuppieModelItem(collection, val);
         collection.push(val);
         assignPath2(path, collection, locals);
       }
@@ -15077,11 +15241,16 @@ self.onmessage = (message) => handler.onmessage(message);
     executeSteps2(steps, locals, true, box);
     return box.value;
   }
-  function executeSteps2(steps, locals, nested = false, returnBox) {
+  function executeSteps2(steps, locals, nested = false, returnBox, loopControl) {
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
       if (Object.prototype.hasOwnProperty.call(step, "Statement")) {
         const stmt = String(step.Statement || "").trim();
+        if (stmt === "continue") {
+          if (!loopControl) throw new Error("continue requires a loop");
+          loopControl.continued = true;
+          return false;
+        }
         if (returnBox && (stmt === "return" || stmt.startsWith("return "))) {
           returnBox.returned = true;
           returnBox.value = stmt === "return" ? void 0 : evaluateExpression2(stmt.slice(7).trim(), buildScope(locals, stmt));
@@ -15125,18 +15294,18 @@ self.onmessage = (message) => handler.onmessage(message);
             buildScope(locals, conditional.condition)
           )
         )) {
-          if (!executeSteps2(conditional.steps || [], locals, true, returnBox)) return false;
+          if (!executeSteps2(conditional.steps || [], locals, true, returnBox, loopControl)) return false;
         } else {
           let branchTaken = false;
           for (const branch of conditional.else_branches || []) {
             if (Boolean(evaluateExpression2(branch.condition, buildScope(locals, branch.condition)))) {
               branchTaken = true;
-              if (!executeSteps2(branch.steps || [], locals, true, returnBox)) return false;
+              if (!executeSteps2(branch.steps || [], locals, true, returnBox, loopControl)) return false;
               break;
             }
           }
           if (!branchTaken && conditional.else_steps && conditional.else_steps.length > 0) {
-            if (!executeSteps2(conditional.else_steps, locals, true, returnBox)) return false;
+            if (!executeSteps2(conditional.else_steps, locals, true, returnBox, loopControl)) return false;
           }
         }
       }
@@ -15168,7 +15337,7 @@ self.onmessage = (message) => handler.onmessage(message);
             }
           }
           if (matched) {
-            if (!executeSteps2(c.steps || [], locals, true, returnBox)) return false;
+            if (!executeSteps2(c.steps || [], locals, true, returnBox, loopControl)) return false;
             break;
           }
         }
@@ -15190,7 +15359,8 @@ self.onmessage = (message) => handler.onmessage(message);
             if (loop.index_name) {
               childLocals[loop.index_name] = i2;
             }
-            const cont = executeSteps2(loop.steps || [], childLocals, true, returnBox);
+            const loopControl2 = { continued: false };
+            const cont = executeSteps2(loop.steps || [], childLocals, true, returnBox, loopControl2);
             for (const key2 of Object.keys(locals)) {
               if (key2 !== loop.item_name && key2 !== loop.index_name) {
                 locals[key2] = childLocals[key2];
@@ -15198,6 +15368,7 @@ self.onmessage = (message) => handler.onmessage(message);
             }
             if (!cont) {
               if (returnBox?.returned) return false;
+              if (loopControl2.continued) continue;
               break;
             }
           }
@@ -16022,6 +16193,7 @@ self.onmessage = (message) => handler.onmessage(message);
       }
       return (scope) => {
         const o0 = scope?.[k0];
+        checkGuppieModelReference(o0, k1);
         const o1 = o0?.[k1];
         return o1?.[k2];
       };
@@ -16045,6 +16217,9 @@ self.onmessage = (message) => handler.onmessage(message);
         return (current, scope) => {
           if (current === null || current === void 0) return void 0;
           const lookup = inner(scope);
+          if (Array.isArray(current) && currentContext()?.guppieLocalArrays?.has(current) && (typeof lookup !== "number" || !Number.isFinite(lookup) || !Number.isInteger(lookup) || lookup < 0 || lookup >= current.length)) {
+            throw new GuppieCollectionError("invalid index for local array");
+          }
           return current[valueToString2(lookup)];
         };
       }
@@ -16057,6 +16232,9 @@ self.onmessage = (message) => handler.onmessage(message);
       let current = scope;
       for (let i = 0; i < compiledSteps.length; i++) {
         if (current === null || current === void 0) return void 0;
+        if (i < compiledSteps.length - 1 && !segments[i].startsWith("[")) {
+          checkGuppieModelReference(current, segments[i]);
+        }
         current = compiledSteps[i](current, scope);
       }
       return current;
@@ -16101,6 +16279,7 @@ self.onmessage = (message) => handler.onmessage(message);
         const fallback = normalizeLiteral2(trimmed);
         return (scope) => {
           const val = pathFn(scope);
+          if (val === void 0 && (currentContext()?.guppieImplicitNumbers?.has(trimmed) || currentContext()?.guppieNumericState && Object.prototype.hasOwnProperty.call(scope, trimmed))) return void 0;
           return val !== void 0 ? val : fallback;
         };
       }
@@ -16114,6 +16293,10 @@ self.onmessage = (message) => handler.onmessage(message);
       const helper = callableName(name2, "helper");
       if (!context.helperDefinitions[helper]) return void 0;
       return (scope, args) => callHelper(helper, args, scope, nextDepth);
+    }, (index2, target, literal) => {
+      if (context?.guppieCheckedLiteralArrays && (literal || context.guppieLocalArrays?.has(target)) && (typeof index2 !== "number" || !Number.isFinite(index2) || !Number.isInteger(index2) || index2 < 0 || index2 >= target.length)) {
+        throw new GuppieCollectionError(`invalid index for ${literal ? "array literal" : "local array"}`);
+      }
     });
     if (core) return core;
     if (trimmed.startsWith('"')) {
@@ -16852,6 +17035,8 @@ self.onmessage = (message) => handler.onmessage(message);
           scopedLocals[param] = args[index2];
         });
         const depth = context.actionDepth || 0;
+        const previousGuppieAction = context.guppieAction;
+        context.guppieAction = name2;
         if (depth === 0 && context.watcherDefinitions && context.watcherDefinitions.length > 0 && !context.watcherSnapshots) {
           snapshotWatchers();
         }
@@ -16890,6 +17075,7 @@ self.onmessage = (message) => handler.onmessage(message);
           });
         } finally {
           context.actionDepth = depth;
+          context.guppieAction = previousGuppieAction;
         }
         if (depth === 0) {
           this.computeDerived();

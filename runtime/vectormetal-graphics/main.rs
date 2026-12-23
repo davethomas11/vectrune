@@ -45,6 +45,7 @@ pub(crate) struct Gpu {
     pipelines: Vec<Pipeline>,
     config: Config,
     depth: Mutex<Option<(u32, u32, wgpu::TextureView)>>,
+    target: Mutex<Option<(u32, u32, wgpu::TextureView)>>,
 }
 
 impl Gpu {
@@ -185,8 +186,12 @@ impl Gpu {
                     primitive: Default::default(),
                     depth_stencil: pipeline.depth.then_some(wgpu::DepthStencilState {
                         format: wgpu::TextureFormat::Depth32Float,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(wgpu::CompareFunction::Less),
+                        depth_write_enabled: Some(!pipeline.depth_equal),
+                        depth_compare: Some(if pipeline.depth_equal {
+                            wgpu::CompareFunction::Equal
+                        } else {
+                            wgpu::CompareFunction::Less
+                        }),
                         stencil: Default::default(),
                         bias: Default::default(),
                     }),
@@ -196,7 +201,11 @@ impl Gpu {
                         entry_point: Some(&pipeline.fragment),
                         compilation_options: Default::default(),
                         targets: &[Some(wgpu::ColorTargetState {
-                            format,
+                            format: if pipeline.target.is_some() {
+                                wgpu::TextureFormat::Rgba8Unorm
+                            } else {
+                                format
+                            },
                             blend,
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
@@ -204,7 +213,7 @@ impl Gpu {
                     multiview_mask: None,
                     cache: None,
                 });
-                let group = if pipeline.bindings.is_empty() {
+                let group = if pipeline.bindings.is_empty() || pipeline.texture.is_some() {
                     None
                 } else {
                     Some(make_group(
@@ -227,6 +236,7 @@ impl Gpu {
                 pipelines,
                 config,
                 depth: Mutex::new(None),
+                target: Mutex::new(None),
             },
             format,
         ))
@@ -283,7 +293,9 @@ impl Gpu {
         self.storage[index] = buffer;
         self.config.buffers[index].count = count;
         for (pipeline, description) in self.pipelines.iter_mut().zip(&self.config.pipelines) {
-            if !description.bindings.contains(&((index + 1) as u32)) {
+            if description.texture.is_some()
+                || !description.bindings.contains(&((index + 1) as u32))
+            {
                 continue;
             }
             let layout = match pipeline {
@@ -359,6 +371,35 @@ impl Gpu {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let mut first = true;
         let mut depth = self.depth.lock().expect("depth texture lock poisoned");
+        let mut target = self.target.lock().expect("render target lock poisoned");
+        if !self.config.targets.is_empty() {
+            let width = (frame.resolution[0] as u32).max(1);
+            let height = (frame.resolution[1] as u32).max(1);
+            if target
+                .as_ref()
+                .is_none_or(|(w, h, _)| *w != width || *h != height)
+            {
+                let view = self
+                    .device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some("VectorMetal render target"),
+                        size: wgpu::Extent3d {
+                            width,
+                            height,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::Rgba8Unorm,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    })
+                    .create_view(&Default::default());
+                *target = Some((width, height, view));
+            }
+        }
         if self.config.pipelines.iter().any(|pipeline| pipeline.depth) {
             let width = (frame.resolution[0] as u32).max(1);
             let height = (frame.resolution[1] as u32).max(1);
@@ -387,6 +428,7 @@ impl Gpu {
             }
         }
         let mut first_depth = true;
+        let mut first_target = true;
         for step in &self.config.frame {
             match *step {
                 Step::Dispatch { pipeline, groups } => {
@@ -413,6 +455,29 @@ impl Gpu {
                     let Pipeline::Render(ref pipeline, ref group) = self.pipelines[pipeline] else {
                         unreachable!()
                     };
+                    let sampled_group = description.texture.map(|_| {
+                        let entries: Vec<_> = description
+                            .bindings
+                            .iter()
+                            .map(|&binding| {
+                                let resource = if binding == 0 {
+                                    self.uniform.as_entire_binding()
+                                } else if binding as usize <= self.storage.len() {
+                                    self.storage[binding as usize - 1].as_entire_binding()
+                                } else {
+                                    wgpu::BindingResource::TextureView(
+                                        &target.as_ref().expect("sampled target").2,
+                                    )
+                                };
+                                wgpu::BindGroupEntry { binding, resource }
+                            })
+                            .collect();
+                        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: None,
+                            layout: &pipeline.get_bind_group_layout(0),
+                            entries: &entries,
+                        })
+                    });
                     let depth_attachment = if description.depth {
                         Some(wgpu::RenderPassDepthStencilAttachment {
                             view: &depth
@@ -432,13 +497,19 @@ impl Gpu {
                     } else {
                         None
                     };
+                    let offscreen = description.target.is_some();
+                    let clear_color = if offscreen { first_target } else { first };
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view,
+                            view: if offscreen {
+                                &target.as_ref().expect("render target").2
+                            } else {
+                                view
+                            },
                             resolve_target: None,
                             depth_slice: None,
                             ops: wgpu::Operations {
-                                load: if first {
+                                load: if clear_color {
                                     wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                                 } else {
                                     wgpu::LoadOp::Load
@@ -450,11 +521,15 @@ impl Gpu {
                         ..Default::default()
                     });
                     pass.set_pipeline(pipeline);
-                    if let Some(group) = group {
+                    if let Some(group) = sampled_group.as_ref().or(group.as_ref()) {
                         pass.set_bind_group(0, group, &[]);
                     }
                     pass.draw(0..vertices, 0..instances);
-                    first = false;
+                    if offscreen {
+                        first_target = false;
+                    } else {
+                        first = false;
+                    }
                     if description.depth {
                         first_depth = false;
                     }
@@ -789,6 +864,7 @@ mod tests {
         let config = Config {
             window: config::Window { title: "test".into(), width: 1, height: 1 },
             buffers: vec![],
+            targets: vec![],
             shaders: vec![config::Shader {
                 name: "draw".into(),
                 source: "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { var p = array<vec2f, 3>(vec2f(-1., -1.), vec2f(3., -1.), vec2f(-1., 3.)); return vec4f(p[i], 0., 1.); }\n@fragment fn fs() -> @location(0) vec4f { return vec4f(1., 0., 0., 1.); }".into(),
@@ -796,6 +872,7 @@ mod tests {
             pipelines: vec![config::Pipeline {
                 name: "draw".into(), shader: 0, compute: None, vertex: "vs".into(),
                 fragment: "fs".into(), blend: "none".into(), depth: false,
+                depth_equal: false, target: None, texture: None,
                 vertices: 3, instances: 1, bindings: vec![],
             }],
             frame: vec![Step::Draw { pipeline: 0 }],
@@ -883,6 +960,7 @@ mod tests {
                 name: "values".into(), count: 1, stride: 4,
                 fields: vec![("value".into(), "f32".into())],
             }],
+            targets: vec![],
             shaders: vec![config::Shader {
                 name: "grow".into(),
                 source: "@group(0) @binding(1) var<storage, read_write> values: array<f32>;\n@compute @workgroup_size(1) fn main() { values[3] = values[0] + values[3]; }".into(),
@@ -891,6 +969,7 @@ mod tests {
                 name: "grow".into(), shader: 0, compute: Some("main".into()),
                 vertex: String::new(), fragment: String::new(), blend: "none".into(),
                 depth: false, vertices: 0, instances: 0, bindings: vec![1],
+                depth_equal: false, target: None, texture: None,
             }],
             frame: vec![Step::Dispatch { pipeline: 0, groups: 1 }],
         };
@@ -966,6 +1045,7 @@ mod tests {
                 stride: 16,
                 fields: vec![("value".into(), "vec4f".into())],
             }],
+            targets: vec![],
             shaders: vec![],
             pipelines: vec![],
             frame: vec![],

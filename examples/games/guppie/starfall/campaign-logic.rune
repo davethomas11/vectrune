@@ -1,0 +1,191 @@
+#!RUNE
+import "../../pixel-3d/starfall/assets.rune"
+import "../../pixel-3d/starfall/levels/01_station.rune"
+import "../../pixel-3d/starfall/levels/02_hydroponics.rune"
+import "../../pixel-3d/starfall/levels/03_foundry.rune"
+import "../../pixel-3d/starfall/levels/04_archive.rune"
+import "../../pixel-3d/starfall/levels/05_observatory.rune"
+import "../../pixel-3d/starfall/levels/06_jet_vault.rune"
+import "../../pixel-3d/starfall/levels/07_dash_vault.rune"
+import "../../pixel-3d/starfall/side_maps.rune"
+import "../../pixel-3d/starfall/station.rune"
+import "../../pixel-3d/starfall/logic.rune"
+import "../../pixel-3d/starfall/combat.rune"
+import "../../pixel-3d/starfall/warden.rune"
+import "../../pixel-3d/starfall/plasma.rune"
+import "../../pixel-3d/starfall/effects.rune"
+import "../../pixel-3d/starfall/recovery.rune"
+import "../../pixel-3d/starfall/ship.rune"
+import "../../pixel-3d/starfall/cinematics.rune"
+import "../../pixel-3d/starfall/hydroponics.rune"
+import "../../pixel-3d/starfall/rootheart.rune"
+import "../../pixel-3d/starfall/foundry.rune"
+import "../../pixel-3d/starfall/iron_cantor.rune"
+import "../../pixel-3d/starfall/escape.rune"
+import "../../pixel-3d/starfall/navigation.rune"
+import "../../pixel-3d/starfall/bonus_rooms.rune"
+import "../../pixel-3d/starfall/upgrade_vaults.rune"
+import "../../pixel-3d/starfall/portals.rune"
+import "../../pixel-3d/starfall/rewards.rune"
+import "../../pixel-3d/starfall/discovery.rune"
+import "../../pixel-3d/starfall/curator.rune"
+import "../../pixel-3d/starfall/sound.rune"
+
+@Logic/starfall
+state:
+    hold = false
+    crawl_text = ""
+    crawl_distance = 0
+    skip_hint = ""
+    blackout = 0
+    closing = false
+    shade = 0
+    mission = ""
+    readout = ""
+    alert_line = ""
+    caption = ""
+    instructions = ""
+    banner = ""
+    orbit_ticks = 0
+    logo = "STARFALL"
+    protocol = "P R O T O C O L"
+    tagline = "A SIGNAL FROM A DEAD STATION"
+    launch_key = "ENTER"
+    launch_text = "Begin expedition"
+    relay_log = "STATION RELAYS   0 / 2"
+    sector_tag = "KEPLER   /   07"
+
+action orbit_title:
+    if orbit_ticks == 0:
+        call prepare_space_scene
+        scenery = [
+            {"x":86,"y":1,"z":12,"model":"orbit/horizon"},
+            {"x":74,"y":17,"z":15,"angle":-12,"scale":0.51,"model":"sf/kepler_exterior"}
+        ]
+        for i in range(0,100):
+            scenery.push({"x":40+i*37%49,"y":4+i%3,"z":-5+i*17%39,"model":"sf/star","scale":i%8 == 0 ? 1.15 : 0.55})
+        ship.visible = true
+        ship.y = 32
+        ship.scale = 0.82
+        launch_text = campaign.finished ? "New expedition" : (campaign.hydroponics ? "Continue expedition" : "Begin expedition")
+        relay_log = campaign.finished ? "MISSION COMPLETE" : "STATION RELAYS   "+(campaign.foundry ? 2 : (campaign.hydroponics ? 1 : 0))+" / 2"
+    orbit_ticks += 1
+    ship.x = 67.8+sin(orbit_ticks*0.58)*0.22
+    ship.z = 10.4+sin(orbit_ticks*1.8)*0.12
+    ship.model = orbit_ticks%12 < 6 ? "sf/ship_flight_lit" : "sf/ship_flight"
+    camera.x = 64+sin(orbit_ticks*0.4)*0.15
+
+action leave_orbit:
+    logo = ""
+    protocol = ""
+    tagline = ""
+    launch_key = ""
+    launch_text = ""
+    relay_log = ""
+    sector_tag = ""
+    orbit_ticks = 0
+
+action flight_tick(input):
+    stop when hold
+    if closing:
+        if status == "title":
+            call orbit_title
+        shade = min(12,shade+1)
+        if shade == 12:
+            if status == "title":
+                call leave_orbit
+            call advance
+            closing = false
+            call instrument_panel
+        blackout = shade*shade*(36-2*shade)/1728
+        stop when true
+    if status == "title":
+        call orbit_title
+        stop when true
+    local before = status
+    if status != "playing" || shade == 0:
+        call tick input
+    shade = max(0,shade-1)
+    if status != before:
+        shade = 12
+    if status == "landing":
+        shade = max(shade,cinematic_ticks-96)
+    if status == "departing":
+        shade = max(shade,cinematic_ticks-108)
+    if status == "intro" || status == "ending" || status == "credits":
+        local duration = status == "intro" ? intro_duration : (status == "ending" ? ending_duration : credits_duration)
+        shade = max(shade,cinema_ticks-duration+12)
+    blackout = shade*shade*(36-2*shade)/1728
+    call instrument_panel
+
+action board:
+    if hold:
+        call toggle_map
+        stop when true
+    if status == "playing":
+        call advance
+        call instrument_panel
+        stop when true
+    stop when status == "landing" || status == "departing"
+    closing = true
+
+action toggle_map:
+    stop when status != "playing" || shade > 0
+    hold = !hold
+    if hold:
+        music.pause
+    else:
+        music.resume
+    call instrument_panel
+
+action instrument_panel:
+    if status == "intro":
+        if crawl_text == "":
+            for line in intro_lines:
+                if crawl_text != "":
+                    crawl_text = crawl_text+"\n"
+                crawl_text = crawl_text+line
+        crawl_distance = clamp(cinema_ticks/(intro_duration-18),0,1)
+        mission = ""
+        alert_line = ""
+        readout = ""
+        banner = ""
+        caption = ""
+        instructions = ""
+        skip_hint = "ENTER  Skip"
+        stop when true
+    crawl_text = ""
+    skip_hint = ""
+    mission = ui.objective
+    alert_line = ui.notice
+    readout = "HP "+health+"/"+max_health+"    LIVES "+lives
+    instructions = ui.prompt
+    banner = ""
+    caption = ""
+    if status == "won" || status == "gameover":
+        alert_line = ""
+        mission = "KEPLER STATION    /    "+ui.objective
+        readout = ""
+        banner = ui.heading
+        caption = ui.panel.title+"\n\n"+ui.panel.footer
+        instructions = launch_label
+    if status == "ending" || status == "credits":
+        readout = ""
+        mission = ui.heading
+        local lines = status == "ending" ? ending_lines : credits_lines
+        local duration = status == "intro" ? intro_duration : (status == "ending" ? ending_duration : credits_duration)
+        local pages = floor((lines.length+3)/4)
+        local start_line = min(pages-1,floor(cinema_ticks*pages/duration))*4
+        for offset in range(4):
+            if start_line+offset < lines.length:
+                caption = caption+lines[start_line+offset]+"\n"
+        instructions = "ENTER   Continue"
+    if hold:
+        banner = "STATION MAP"
+        caption = "Gardens  <  Cargo  >  Foundry\nRestore both relays to open the Reactor Crypt.\n\nSPACE Jump   J Fire   W Aim   S Duck   K Dash   E Use"
+        alert_line = ui.detail
+        instructions = "P   Resume"
+    if discovery_active:
+        banner = discovery_title
+        caption = discovery_help
+        instructions = "ENTER   Continue"

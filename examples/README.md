@@ -65,6 +65,7 @@ games outside `games/` remain in their existing locations.
 | Skybound 2 | [skybound_2/skybound_2.rune](games/pixel-3d/skybound_2/skybound_2.rune) |
 | Starfall Protocol | [starfall/starfall.rune](games/pixel-3d/starfall/starfall.rune) |
 | Dog Walker | [dog_walker/dog_walker.rune](games/pixel-3d/dog_walker/dog_walker.rune) |
+| Neon Circuit (Guppie, experimental) | [neon_circuit/neon_circuit.rune](games/guppie/neon_circuit/neon_circuit.rune) |
 | Worm Game | [worm_game/worm_game.rune](games/websocket/worm_game/worm_game.rune) |
 
 For example:

@@ -985,6 +985,8 @@ interface ActiveGizmoDrag {
 }
 
 interface MountedView {
+  renderedScene?: Pixel3DScene;
+  renderedMemo?: string;
   id: string;
   canvas: HTMLCanvasElement;
   ctx2d: CanvasRenderingContext2D;
@@ -1102,6 +1104,8 @@ function renderSceneToView(view: MountedView, scene: Pixel3DScene): void {
   }
 
   view.ctx2d.putImageData(view.image, 0, 0);
+  view.renderedScene = scene;
+  view.renderedMemo = view.canvas.dataset.runeMemo;
   view.canvas.dataset.renderedYaw = String(Math.round(view.yaw));
   view.canvas.dataset.renderedPitch = String(Math.round(view.pitch));
 
@@ -1385,7 +1389,14 @@ export function createPixel3DViewManager() {
       const existing = mountedViews.get(id);
       if (existing && existing.canvas === placeholder) {
         const scene = lastScenes.get(id);
-        if (scene) renderSceneToView(existing, scene);
+        // Explicit draws and pointer events paint immediately. A memoized
+        // canvas retains its pixels during unrelated DOM updates. An external
+        // HUD may have been replaced independently, so keep restoring it.
+        const memo = placeholder.dataset.runeMemo;
+        if (scene && (memo === undefined || memo !== existing.renderedMemo ||
+            scene !== existing.renderedScene || scene.hud !== undefined)) {
+          renderSceneToView(existing, scene);
+        }
         continue;
       }
       if (old && existing) {

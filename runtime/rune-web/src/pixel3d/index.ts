@@ -10,6 +10,7 @@ import { createGpuLighting } from './gpu_lighting';
 import { collectHudHitRegions, hudButtonAt, type GameHud } from './hud';
 import type { RuneWebConfig } from '../types';
 import { getStorageItem, setStorageItem } from '../storage';
+import { connectSession } from './session';
 export { createTvNavigation } from './tv';
 
 let settings: Pixel3DConfig;
@@ -17,7 +18,20 @@ export function configure(config: Pixel3DConfig): void {
   settings = config;
 }
 
-export function boot(options: RuneWebConfig): Pixel3DEngine {
+// A packaged session waits for its parent before initializing the game.
+export function bootSession(options: RuneWebConfig): void {
+  connectSession(overrides => {
+    const sideMaps = { ...settings.sideMaps };
+    for (const [id, map] of Object.entries(overrides)) {
+      if (!Object.prototype.hasOwnProperty.call(sideMaps, id)) throw new Error('Unknown SideMap ' + id);
+      sideMaps[id] = map;
+    }
+    settings = { ...settings, sideMaps, persistence: undefined };
+    return boot(options, true);
+  });
+}
+
+export function boot(options: RuneWebConfig, embedded = false): Pixel3DEngine {
   const host = globalThis as typeof globalThis & { __runeTvMusic?: (music: RuneWebConfig['music']) => void };
   host.__runeTvMusic?.(options.music);
   beginGameLoading();
@@ -34,7 +48,7 @@ export function boot(options: RuneWebConfig): Pixel3DEngine {
       if (canvas === active) return;
       dispose?.();
       active = canvas;
-      dispose = canvas ? mount(game, canvas) : undefined;
+      dispose = canvas ? mount(game, canvas, embedded) : undefined;
     };
     attach();
     const observer = new MutationObserver(attach);
@@ -56,7 +70,8 @@ export function boot(options: RuneWebConfig): Pixel3DEngine {
 
 export function mount(
   game: Pixel3DEngine,
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
+  embedded = false
 ): () => void {
   const { width, height, tickRate } = game.config;
   const keys = game.config.keys || {
@@ -861,7 +876,7 @@ export function mount(
     frameId = requestAnimationFrame(frame);
   };
 
-  if (canvas.dataset.pixelAppFullscreen === 'true' && isStandaloneApp()) fullscreen.startStandalone();
+  if (canvas.dataset.pixelAppFullscreen === 'true' && (embedded || isStandaloneApp())) fullscreen.startStandalone();
   // Paint before yielding: WebKit may suspend animation callbacks for a
   // covered iframe, while the host is waiting for this initial ready signal.
   frame(performance.now());

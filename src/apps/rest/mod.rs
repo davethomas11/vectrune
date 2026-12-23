@@ -1,7 +1,8 @@
 pub mod auth;
-pub mod ws;
 pub mod swagger;
+pub mod ws;
 
+use crate::apps::rest::ws::ws_handler;
 use crate::apps::rune_web::build_rune_web_router;
 use crate::core::{execute_steps, execute_steps_with_auth, AppState};
 use crate::crud_web_fe::create_web_fe_handler;
@@ -17,7 +18,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 use tower_http::services::ServeDir;
-use crate::apps::rest::ws::ws_handler;
 
 #[derive(Clone)]
 struct NotFound {
@@ -56,7 +56,11 @@ impl NotFound {
             }
             (
                 section.series.get("run").cloned().unwrap_or_default(),
-                section.kv.get("content_type").and_then(Value::as_str).map(str::to_string),
+                section
+                    .kv
+                    .get("content_type")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
             )
         });
         let mut routes = Vec::new();
@@ -79,7 +83,15 @@ impl NotFound {
         }
         routes.sort();
         routes.dedup();
-        Self { state, custom, bindings, enabled, config_error, name, routes }
+        Self {
+            state,
+            custom,
+            bindings,
+            enabled,
+            config_error,
+            name,
+            routes,
+        }
     }
 
     async fn respond(self, request: Request<axum::body::Body>) -> Response {
@@ -88,14 +100,20 @@ impl NotFound {
         }
         if let Some((steps, content_type)) = self.custom {
             if steps.is_empty() {
-                return (StatusCode::INTERNAL_SERVER_ERROR, "@NotFound requires a run block")
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "@NotFound requires a run block",
+                )
                     .into_response();
             }
             let content_type = match content_type {
                 Some(value) => match HeaderValue::from_str(&value) {
                     Ok(value) => Some(value),
                     Err(_) => {
-                        return (StatusCode::INTERNAL_SERVER_ERROR, "Invalid @NotFound content_type")
+                        return (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "Invalid @NotFound content_type",
+                        )
                             .into_response();
                     }
                 },
@@ -108,7 +126,8 @@ impl NotFound {
                 Err(rejection) => return rejection.into_response(),
             };
             let execution = execute_steps(self.state, steps, Some(body), None);
-            let (status, body) = crate::native::dispatch::with_bindings(self.bindings, execution).await;
+            let (status, body) =
+                crate::native::dispatch::with_bindings(self.bindings, execution).await;
             let body = if content_type.as_ref().is_none_or(|value| {
                 value.to_str().is_ok_and(|value| {
                     let media = value.split(';').next().unwrap_or("").trim();
@@ -123,7 +142,9 @@ impl NotFound {
             };
             let mut response = (status, body).into_response();
             if let Some(content_type) = content_type {
-                response.headers_mut().insert(header::CONTENT_TYPE, content_type);
+                response
+                    .headers_mut()
+                    .insert(header::CONTENT_TYPE, content_type);
             }
             if is_head {
                 *response.body_mut() = axum::body::Body::empty();
@@ -139,11 +160,16 @@ impl NotFound {
             let route_list = if self.routes.is_empty() {
                 "<p>No routes declared.</p>".to_string()
             } else {
-                let items = self.routes.iter()
+                let items = self
+                    .routes
+                    .iter()
                     .map(|(method, path)| {
                         let label = format!("{} {}", escape(method), escape(path));
                         if method == "GET" && safe_route_link(path) {
-                            format!("<li><a href=\"{}\"><code>{label}</code></a></li>", escape(path))
+                            format!(
+                                "<li><a href=\"{}\"><code>{label}</code></a></li>",
+                                escape(path)
+                            )
                         } else {
                             format!("<li><code>{label}</code></li>")
                         }
@@ -151,7 +177,8 @@ impl NotFound {
                     .collect::<String>();
                 format!("<ul>{items}</ul>")
             };
-            let html = format!(r#"<!doctype html>
+            let html = format!(
+                r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found | {name}</title><style>
 *{{box-sizing:border-box}}body{{margin:0;background:#0b1020;color:#e9edf8;font:16px/1.6 system-ui,sans-serif}}
@@ -162,7 +189,9 @@ ul{{list-style:none;padding:0;display:grid;gap:8px}}li{{background:#0b1020;borde
 </style></head><body><main><div class="brand">VECTRUNE</div><div class="card">
 <p>404 &mdash; {name}</p><h1>Page not found</h1><p>No route matched <code>{path}</code>.</p>
 <h2>Possible routes</h2>{route_list}</div></main></body></html>"#,
-                name = escape(&self.name), path = escape(request.uri().path()));
+                name = escape(&self.name),
+                path = escape(request.uri().path())
+            );
             let mut response = (StatusCode::NOT_FOUND, Html(html)).into_response();
             if request.method() == Method::HEAD {
                 *response.body_mut() = axum::body::Body::empty();
@@ -171,22 +200,30 @@ ul{{list-style:none;padding:0;display:grid;gap:8px}}li{{background:#0b1020;borde
         } else {
             StatusCode::NOT_FOUND.into_response()
         };
-        response.headers_mut().insert(header::VARY, HeaderValue::from_static("Accept"));
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("Accept"));
         response
     }
 }
 
 fn safe_route_link(path: &str) -> bool {
-    path.starts_with('/') && !path.starts_with("//")
-        && path.bytes().all(|c| c.is_ascii_alphanumeric() || b"/-._~".contains(&c))
+    path.starts_with('/')
+        && !path.starts_with("//")
+        && path
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"/-._~".contains(&c))
         && !path.split('/').any(|segment| matches!(segment, "." | ".."))
 }
 
 fn has_pretty(query: Option<&str>) -> bool {
     query.is_some_and(|query| {
         Query::<HashMap<String, String>>::try_from_uri(
-            &format!("/?{query}").parse().expect("query came from a valid URI")
-        ).is_ok_and(|Query(params)| params.contains_key("pretty"))
+            &format!("/?{query}")
+                .parse()
+                .expect("query came from a valid URI"),
+        )
+        .is_ok_and(|Query(params)| params.contains_key("pretty"))
     })
 }
 
@@ -196,7 +233,8 @@ fn pretty_json(body: String, pretty: bool) -> String {
     }
     let mut deserializer = serde_json::Deserializer::from_str(&body);
     if serde::Deserialize::deserialize(&mut deserializer)
-        .and_then(|_: serde::de::IgnoredAny| deserializer.end()).is_err()
+        .and_then(|_: serde::de::IgnoredAny| deserializer.end())
+        .is_err()
     {
         return body;
     }
@@ -219,10 +257,15 @@ fn pretty_json(body: String, pretty: bool) -> String {
             continue;
         }
         match c {
-            '"' => { in_string = true; result.push(c); }
+            '"' => {
+                in_string = true;
+                result.push(c);
+            }
             '{' | '[' => {
                 result.push(c);
-                while chars.peek().is_some_and(|c| c.is_ascii_whitespace()) { chars.next(); }
+                while chars.peek().is_some_and(|c| c.is_ascii_whitespace()) {
+                    chars.next();
+                }
                 if !matches!((c, chars.peek()), ('{', Some('}')) | ('[', Some(']'))) {
                     indent += 1;
                     result.push('\n');
@@ -250,12 +293,17 @@ fn pretty_json(body: String, pretty: bool) -> String {
 }
 
 fn accepts_html(headers: &HeaderMap) -> bool {
-    headers.get_all(header::ACCEPT).iter()
+    headers
+        .get_all(header::ACCEPT)
+        .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(','))
         .any(|item| {
             let mut parts = item.trim().split(';');
-            if !parts.next().is_some_and(|media| media.trim().eq_ignore_ascii_case("text/html")) {
+            if !parts
+                .next()
+                .is_some_and(|media| media.trim().eq_ignore_ascii_case("text/html"))
+            {
                 return false;
             }
             let mut quality = 1.0_f32;
@@ -276,7 +324,8 @@ mod formatting_tests {
 
     #[test]
     fn pretty_json_preserves_json_tokens_and_rejects_non_json() {
-        let body = r#"{"number":123456789012345678901234567890,"escaped":"a \"b\"","empty":[]}"#.to_string();
+        let body = r#"{"number":123456789012345678901234567890,"escaped":"a \"b\"","empty":[]}"#
+            .to_string();
         let formatted = pretty_json(body.clone(), true);
         assert!(formatted.contains("123456789012345678901234567890"));
         assert!(formatted.contains(r#""escaped": "a \"b\"""#));
@@ -284,7 +333,10 @@ mod formatting_tests {
         assert_eq!(pretty_json(body.clone(), false), body);
         assert_eq!(pretty_json("not json".into(), true), "not json");
         assert_eq!(pretty_json("{bad}".into(), true), "{bad}");
-        assert_eq!(pretty_json("[{}, [1,2], null]".into(), true), "[\n  {},\n  [\n    1,\n    2\n  ],\n  null\n]");
+        assert_eq!(
+            pretty_json("[{}, [1,2], null]".into(), true),
+            "[\n  {},\n  [\n    1,\n    2\n  ],\n  null\n]"
+        );
     }
 
     #[test]
@@ -292,14 +344,24 @@ mod formatting_tests {
         for path in ["/", "/health", "/users/user-1"] {
             assert!(safe_route_link(path), "{path}");
         }
-        for path in ["//evil.example", "/users/{id}", "/foo?x=1", "/%2f%2fevil", "/foo\"bar", "/../admin", "javascript:alert"] {
+        for path in [
+            "//evil.example",
+            "/users/{id}",
+            "/foo?x=1",
+            "/%2f%2fevil",
+            "/foo\"bar",
+            "/../admin",
+            "javascript:alert",
+        ] {
             assert!(!safe_route_link(path), "{path}");
         }
     }
 }
 
 pub async fn build_rest_router(state: AppState) -> Router {
-    build_rest_router_inner(state, false, None).await.expect("unchecked REST router construction")
+    build_rest_router_inner(state, false, None)
+        .await
+        .expect("unchecked REST router construction")
 }
 
 pub async fn build_rest_router_for_jobs(state: AppState) -> anyhow::Result<Router> {
@@ -344,12 +406,17 @@ async fn build_rest_router_inner(
         if let Some(run_steps) = app_section.series.get("run") {
             if check_startup {
                 let mut context = crate::builtins::Context::new();
-                let execution = crate::core::execute_steps_outcome(state.clone(), run_steps, &mut context);
+                let execution =
+                    crate::core::execute_steps_outcome(state.clone(), run_steps, &mut context);
                 match crate::native::dispatch::with_bindings(bindings.clone(), execution).await {
                     crate::core::StepOutcome::Completed => {}
                     crate::core::StepOutcome::Responded(code, _) if code < 400 => {}
-                    crate::core::StepOutcome::Responded(code, message) => anyhow::bail!("@App run failed with response {code}: {message}"),
-                    crate::core::StepOutcome::Failed(message) => anyhow::bail!("@App run failed: {message}"),
+                    crate::core::StepOutcome::Responded(code, message) => {
+                        anyhow::bail!("@App run failed with response {code}: {message}")
+                    }
+                    crate::core::StepOutcome::Failed(message) => {
+                        anyhow::bail!("@App run failed: {message}")
+                    }
                 }
             } else {
                 let _ = execute_steps(state.clone(), run_steps.clone(), None, None).await;
@@ -430,7 +497,12 @@ async fn build_rest_router_inner(
             "/openapi.json",
             get(move |RawQuery(query): RawQuery| {
                 let json = openapi_json_clone.clone();
-                async move { (axum::http::StatusCode::OK, pretty_json(json.to_string(), has_pretty(query.as_deref()))) }
+                async move {
+                    (
+                        axum::http::StatusCode::OK,
+                        pretty_json(json.to_string(), has_pretty(query.as_deref())),
+                    )
+                }
             }),
         );
         router = router.route(
@@ -523,14 +595,22 @@ async fn build_rest_router_inner(
                         .and_then(|v| v.as_str())
                         .unwrap_or(".");
                     let full_local_path = state.path.join(local_path);
-                    crate::util::log(crate::util::LogLevel::Info, &format!("Serving static files from: {:?}", full_local_path));
-                    
-                    let service = ServeDir::new(full_local_path).append_index_html_on_directories(true);
+                    crate::util::log(
+                        crate::util::LogLevel::Info,
+                        &format!("Serving static files from: {:?}", full_local_path),
+                    );
+
+                    let service =
+                        ServeDir::new(full_local_path).append_index_html_on_directories(true);
                     if wpath == "/" {
                         root_static = true;
-                        if not_found.enabled || not_found.custom.is_some() || not_found.config_error.is_some() {
+                        if not_found.enabled
+                            || not_found.custom.is_some()
+                            || not_found.config_error.is_some()
+                        {
                             let handler = not_found.clone();
-                            let fallback = Router::new().fallback(move |request| handler.clone().respond(request));
+                            let fallback = Router::new()
+                                .fallback(move |request| handler.clone().respond(request));
                             router = router.fallback_service(service.fallback(fallback));
                         } else {
                             router = router.fallback_service(service);
@@ -591,13 +671,24 @@ async fn build_rest_router_inner(
                                 &state.data_sources,
                                 with_id,
                             );
-                        let handler =
-                            create_handler(state_clone.clone(), run_steps.clone(), bindings.clone());
+                        let handler = create_handler(
+                            state_clone.clone(),
+                            run_steps.clone(),
+                            bindings.clone(),
+                        );
                         let route_fn = match *m {
-                            "GET" => get(move |params, query, auth_ext| handler(params, None, query, auth_ext)),
-                            "POST" => post(move |params, query, auth_ext, body| handler(params, Some(body), query, auth_ext)),
-                            "PUT" => put(move |params, query, auth_ext, body| handler(params, Some(body), query, auth_ext)),
-                            "DELETE" => delete(move |params, query, auth_ext| handler(params, None, query, auth_ext)),
+                            "GET" => get(move |params, query, auth_ext| {
+                                handler(params, None, query, auth_ext)
+                            }),
+                            "POST" => post(move |params, query, auth_ext, body| {
+                                handler(params, Some(body), query, auth_ext)
+                            }),
+                            "PUT" => put(move |params, query, auth_ext, body| {
+                                handler(params, Some(body), query, auth_ext)
+                            }),
+                            "DELETE" => delete(move |params, query, auth_ext| {
+                                handler(params, None, query, auth_ext)
+                            }),
                             _ => unreachable!(),
                         };
                         let route = apply_route_layers(
@@ -614,10 +705,18 @@ async fn build_rest_router_inner(
             let handler = create_handler(state_clone.clone(), run_steps.clone(), bindings.clone());
             let route_fn = match method.as_str() {
                 "GET" => get(move |params, query, auth_ext| handler(params, None, query, auth_ext)),
-                "DELETE" => delete(move |params, query, auth_ext| handler(params, None, query, auth_ext)),
-                "POST" => post(move |params, query, auth_ext, body| handler(params, Some(body), query, auth_ext)),
-                "PUT" => put(move |params, query, auth_ext, body| handler(params, Some(body), query, auth_ext)),
-                "PATCH" => patch(move |params, query, auth_ext, body| handler(params, Some(body), query, auth_ext)),
+                "DELETE" => {
+                    delete(move |params, query, auth_ext| handler(params, None, query, auth_ext))
+                }
+                "POST" => post(move |params, query, auth_ext, body| {
+                    handler(params, Some(body), query, auth_ext)
+                }),
+                "PUT" => put(move |params, query, auth_ext, body| {
+                    handler(params, Some(body), query, auth_ext)
+                }),
+                "PATCH" => patch(move |params, query, auth_ext, body| {
+                    handler(params, Some(body), query, auth_ext)
+                }),
                 _ => continue,
             };
 
@@ -630,7 +729,9 @@ async fn build_rest_router_inner(
         }
     }
 
-    if !root_static && (not_found.enabled || not_found.custom.is_some() || not_found.config_error.is_some()) {
+    if !root_static
+        && (not_found.enabled || not_found.custom.is_some() || not_found.config_error.is_some())
+    {
         router = router.fallback(move |request| not_found.clone().respond(request));
     }
     let mut final_router = add_token_endpoints(router, &auth_schemes, app_rate_limiter.clone());
@@ -645,9 +746,7 @@ pub(crate) fn apply_route_layers(
     policy: Option<auth::RouteAuthPolicy>,
     limiter: Option<auth::RateLimiter>,
 ) -> Router {
-    let key_is_auth = limiter
-        .as_ref()
-        .is_some_and(|l| l.config.key == "auth");
+    let key_is_auth = limiter.as_ref().is_some_and(|l| l.config.key == "auth");
     if key_is_auth {
         if let Some(lim) = limiter {
             route = route.layer(axum::middleware::from_fn(move |req, next| {

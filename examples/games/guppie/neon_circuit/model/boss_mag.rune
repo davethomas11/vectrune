@@ -1,0 +1,43 @@
+@Mesh/nc_gpu/boss_mag_armor
+vertices:
+    [-0.45,-0.46,0.91]
+    [0.45,-0.46,0.91]
+    [-0.45,-0.46,1.31]
+    [0.45,-0.46,1.31]
+    [0,-0.53,0.91]
+    [-0.45,0.46,0.91]
+    [0.45,0.46,0.91]
+    [-0.45,0.46,1.31]
+    [0.45,0.46,1.31]
+    [0,0.53,0.91]
+    [-0.1035,-0.536,1.17]
+    [0.1035,-0.536,1.17]
+    [0,-0.536,1.03]
+    [-0.1035,0.536,1.17]
+    [0.1035,0.536,1.17]
+    [0,0.536,1.03]
+triangles:
+    {"vertices":[2,3,4],"color":"#ed65bd"}
+    {"vertices":[10,11,12],"color":"#ffe45b","emissive":true}
+    {"vertices":[7,8,9],"color":"#ed65bd"}
+    {"vertices":[13,14,15],"color":"#ffe45b","emissive":true}
+
+@Model/nc/boss_mag
+mesh = nc_gpu/boss_mag_armor
+palette = nc
+emissive = "y"
+unit = 0.0625
+blocks:
+    {"from": [-10, -6, 0], "size": [7, 12, 5], "color": "d"}
+    {"from": [3, -6, 0], "size": [7, 12, 5], "color": "d"}
+    {"from": [-9, -5, 5], "size": [5, 10, 6], "color": "m"}
+    {"from": [4, -5, 5], "size": [5, 10, 6], "color": "m"}
+    {"from": [-10, -6, 11], "size": [20, 12, 12], "color": "V"}
+    {"from": [-7, -7, 14], "size": [14, 14, 6], "color": "p"}
+    {"from": [-4, -7, 25], "size": [8, 14, 2], "color": "c"}
+shapes:
+    {"type": "cylinder", "center": [-13, 0, 18], "radius": 3.8, "height": 11, "color": "p"}
+    {"type": "cylinder", "center": [13, 0, 18], "radius": 3.8, "height": 11, "color": "c"}
+    {"type": "sphere", "center": [0, 0, 26], "radius": 5.4, "color": "p"}
+    {"type": "ramp", "from": [-11, -4, 22], "size": [22, 8, 4], "color": "m"}
+    {"type": "sphere", "center": [0, -6, 17], "radius": 2.6, "color": "y"}

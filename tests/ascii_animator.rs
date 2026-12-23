@@ -345,7 +345,12 @@ fn games_handle_pause_movement_loss_score_and_restart() {
     }
     assert_eq!(centered.snapshot().unwrap()["state"]["score"], 10);
     assert_eq!(centered.snapshot().unwrap()["state"]["status"], "playing");
-    assert!(centered.snapshot().unwrap()["state"]["ball"]["dy"].as_f64().unwrap() < 0.0);
+    assert!(
+        centered.snapshot().unwrap()["state"]["ball"]["dy"]
+            .as_f64()
+            .unwrap()
+            < 0.0
+    );
     let mut meteors = engine(&demo("meteors"));
     meteors.key("Enter").unwrap();
     meteors.key("ArrowLeft").unwrap();
@@ -368,15 +373,23 @@ fn games_handle_pause_movement_loss_score_and_restart() {
 #[test]
 fn paddle_bounces_on_visible_columns_and_loses_on_misses() {
     let source = demo("paddle");
-    for (x, hit) in [(26.9, false), (27.0, true), (31.0, true), (35.9, true), (36.0, false)] {
+    for (x, hit) in [
+        (26.9, false),
+        (27.0, true),
+        (31.0, true),
+        (35.9, true),
+        (36.0, false),
+    ] {
         let initial = format!(r#"{{"x": {x}, "y": 17.8, "dx": 0, "dy": 0.45}}"#);
-        let mut game = engine(&source.replace(
-            r#"{"x": 32, "y": 9, "dx": 0.6, "dy": 0.45}"#,
-            &initial,
-        ));
+        let mut game =
+            engine(&source.replace(r#"{"x": 32, "y": 9, "dx": 0.6, "dy": 0.45}"#, &initial));
         game.step().unwrap();
         let state = game.snapshot().unwrap()["state"].clone();
-        assert_eq!(state["status"], if hit { "playing" } else { "gameover" }, "x={x}");
+        assert_eq!(
+            state["status"],
+            if hit { "playing" } else { "gameover" },
+            "x={x}"
+        );
         assert_eq!(state["score"], if hit { 10 } else { 0 }, "x={x}");
         if hit {
             assert!(state["ball"]["dy"].as_f64().unwrap() < 0.0, "x={x}");
@@ -498,7 +511,10 @@ fn html_exports_can_share_the_browser_host_and_worker() {
     }
     assert_eq!(std::fs::read_dir(runtime.path()).unwrap().count(), 2);
 
-    let unsupported = cli().args(["examples/ascii/halls.rune", "-o", "html"]).output().unwrap();
+    let unsupported = cli()
+        .args(["examples/ascii/halls.rune", "-o", "html"])
+        .output()
+        .unwrap();
     assert!(!unsupported.status.success());
     assert!(String::from_utf8_lossy(&unsupported.stderr).contains("does not yet support @Ascii3D"));
 }

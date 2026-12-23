@@ -13,6 +13,3 @@ pub fn handle_vectrune_file(path: &Path) -> Result<()> {
     let mut output = std::io::stdout();
     run_program_with_io(&program, &mut input, &mut output)
 }
-
-
-

@@ -14,11 +14,18 @@ struct Request {
 }
 
 fn compile(request: Request) -> Result<String> {
-    ensure!(request.source.len() <= 128 * 1024, "Rune source must be at most 128 KiB");
+    ensure!(
+        request.source.len() <= 128 * 1024,
+        "Rune source must be at most 128 KiB"
+    );
     let (imports, source) = rune_parser::extract_imports(&request.source, "practice.rune")?;
-    ensure!(imports.is_empty(), "Browser previews require a single Rune file. Use the CLI for imports.");
+    ensure!(
+        imports.is_empty(),
+        "Browser previews require a single Rune file. Use the CLI for imports."
+    );
     let doc = rune_parser::parse_rune(&source)?;
-    let application_type = doc.get_section("App")
+    let application_type = doc
+        .get_section("App")
         .and_then(|app| app.kv.get("type"))
         .and_then(|value| value.as_str())
         .unwrap_or_default()
@@ -26,15 +33,22 @@ fn compile(request: Request) -> Result<String> {
     let runtime = Some((Path::new("."), request.runtime_prefix.as_str()));
     let html = match request.engine.as_str() {
         "rune-web" if application_type == "rest" => {
-            let path = doc.get_section("Frontend")
+            let path = doc
+                .get_section("Frontend")
                 .and_then(|frontend| frontend.kv.get("path"))
                 .and_then(|value| value.as_str())
                 .unwrap_or("/");
             apps::rune_web::export_static_html(&doc, path, runtime, None).now_or_never()
         }
-        "pixel" if application_type == "pixel" => apps::pixel::export_html(&doc, runtime).now_or_never(),
-        "sprite2d" if application_type == "sprite2d" => apps::sprite2d::export_html(&doc, runtime).now_or_never(),
-        "pixel-3d" if application_type == "pixel-3d" => apps::pixel3d::export_html(&doc, runtime).now_or_never(),
+        "pixel" if application_type == "pixel" => {
+            apps::pixel::export_html(&doc, runtime).now_or_never()
+        }
+        "sprite2d" if application_type == "sprite2d" => {
+            apps::sprite2d::export_html(&doc, runtime).now_or_never()
+        }
+        "pixel-3d" if application_type == "pixel-3d" => {
+            apps::pixel3d::export_html(&doc, runtime).now_or_never()
+        }
         "ascii-animator" if application_type == "ascii-animator" => {
             return apps::ascii_animator::export_html(&doc, runtime);
         }

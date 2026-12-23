@@ -225,8 +225,6 @@ action new_run:
     upgrade_snapshot = null
     damage_side = 0
     damage_indicator_ticks = 0
-    player = {"x": 9, "y": 7, "z": 3, "angle": 0, "pitch": 0, "vz": 0}
-    checkpoint = {"x": 9, "z": 3}
     camera = {"x": 13, "y": 19, "z": 5, "angle": 270, "pitch": 0}
     health = max_health
     lives = 3

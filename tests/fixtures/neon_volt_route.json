@@ -1,0 +1,21 @@
+[
+    [22, "right", false, 2],
+    [50, "right", true, 2],
+    [27, "aim_up", false, 7],
+    [42, "right", false, 7],
+    [27, "aim_up", false, 12],
+    [42, "right", false, 12],
+    [56, "duck", false, 2],
+    [84, "right", false, 2],
+    [25, "right", true, 4],
+    [26, "right", true, 6],
+    [16, "aim_up", false, 9],
+    [54, "right", false, 9],
+    [33, "aim_up", false, 15],
+    [35, "left", false, 15],
+    [33, "aim_up", false, 21],
+    [19, "right", false, 21],
+    [49, "right", true, 21],
+    [33, "aim_up", false, 27],
+    [206, "right", false, 2]
+]

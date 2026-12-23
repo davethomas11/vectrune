@@ -118,6 +118,11 @@ title = %i18n.VoiceModeler.title% — Vectrune
 description = %i18n.VoiceModeler.description%
 image = /assets/rune-logo.png
 
+@SEO/sidemap-studio
+title = %i18n.SideMapStudio.title% — Vectrune
+description = %i18n.SideMapStudio.description%
+image = /assets/rune-logo.png
+
 @SEO/model-studio
 title = %i18n.ModelStudio.title% — Vectrune
 description = %i18n.ModelStudio.description%

@@ -88,18 +88,55 @@ impl Host {
     }
 
     pub fn event(&self, event: &str) -> Result<()> {
-        let (operation, name) = event
+        let (operation, arguments) = event
             .split_once('\0')
             .context("invalid native audio event")?;
-        let name = serde_json::to_string(name)?;
         match operation {
-            "sound.play" => self.eval(&format!("__RuneGuppieAudio.playSound({name})")),
-            "music.play" => self.eval(&format!("__RuneGuppieAudio.playMusic({name})")),
+            "sound.play" => {
+                let name = serde_json::to_string(arguments)?;
+                self.eval(&format!("__RuneGuppieAudio.playSound({name})"))
+            }
+            "music.play" => {
+                let mut args = arguments.split('\0');
+                let name = serde_json::to_string(args.next().context("missing music name")?)?;
+                let beat = args.next();
+                let fade = args.next();
+                Self::ensure_audio_args_end(&mut args)?;
+                let options = match (beat, fade) {
+                    (None, None) => String::new(),
+                    (Some(beat), Some(fade)) => {
+                        let beat = Self::finite_audio_number(beat)?;
+                        let fade = Self::finite_audio_number(fade)?;
+                        format!(", {beat:?}, {fade:?}")
+                    }
+                    _ => return Err(anyhow!("invalid native music options")),
+                };
+                self.eval(&format!("__RuneGuppieAudio.playMusic({name}{options})"))
+            }
+            "music.tempo" => {
+                let tempo = Self::finite_audio_number(arguments)?;
+                self.eval(&format!("__RuneGuppieAudio.setMusicTempo({tempo:?})"))
+            }
             "music.stop" => self.eval("__RuneGuppieAudio.stopMusic()"),
             "music.pause" => self.pause_music(),
             "music.resume" => self.resume_music(),
             _ => Err(anyhow!("unsupported native audio event {operation}")),
         }
+    }
+
+    fn finite_audio_number(value: &str) -> Result<f64> {
+        let value: f64 = value.parse().context("invalid native audio number")?;
+        if !value.is_finite() {
+            return Err(anyhow!("native audio number must be finite"));
+        }
+        Ok(value)
+    }
+
+    fn ensure_audio_args_end(args: &mut std::str::Split<'_, char>) -> Result<()> {
+        if args.next().is_some() {
+            return Err(anyhow!("unexpected native audio arguments"));
+        }
+        Ok(())
     }
 
     pub fn pump(&self) -> Result<()> {

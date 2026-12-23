@@ -104,17 +104,11 @@ pub fn builtin_uuid_v4(
     BuiltinResult::Ok
 }
 
-pub fn builtin_now(
-    args: &[String],
-    assign_to: Option<&str>,
-    ctx: &mut Context,
-) -> BuiltinResult {
+pub fn builtin_now(args: &[String], assign_to: Option<&str>, ctx: &mut Context) -> BuiltinResult {
     let format = args.first().map(|s| s.trim_matches('"').to_lowercase());
     let result = match format.as_deref() {
         Some("millis") => JsonValue::Number(chrono::Utc::now().timestamp_millis().into()),
-        Some("unix") | Some("seconds") => {
-            JsonValue::Number(chrono::Utc::now().timestamp().into())
-        }
+        Some("unix") | Some("seconds") => JsonValue::Number(chrono::Utc::now().timestamp().into()),
         _ => JsonValue::String(chrono::Utc::now().to_rfc3339()),
     };
     if let Some(target) = assign_to {

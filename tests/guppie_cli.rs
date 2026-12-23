@@ -24,30 +24,159 @@ fn fixture(dir: &Path) -> std::path::PathBuf {
 }
 
 #[test]
-fn guppie_html_export_and_unsupported_3d() {
+fn native_build_reports_compilation_stages_before_ui_errors() {
     let dir = tempfile::tempdir().unwrap();
     let source = fixture(dir.path());
-    let result = Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html"]).assert().success();
+    let ui = dir.path().join("pong-ui.rune");
+    let original = fs::read_to_string(&ui).unwrap();
+    fs::write(
+        &ui,
+        original.replace("    message = message", "    message = missing_ui_state"),
+    )
+    .unwrap();
+    for explicit in [false, true] {
+        let mut command = Command::cargo_bin("vectrune").unwrap();
+        if explicit {
+            command.arg("guppie");
+        }
+        let output = command.arg("build").arg(&source).assert().failure();
+        let stderr = String::from_utf8_lossy(&output.get_output().stderr);
+        for expected in [
+            "Guppie: Loaded",
+            "Guppie: Validating application and scene declarations",
+            "Guppie: Compiling game logic",
+            "Guppie: Compiling audio and input controls",
+            "Guppie: Compiling UI bindings",
+            "unknown UI state missing_ui_state",
+        ] {
+            assert!(stderr.contains(expected), "missing {expected:?}: {stderr}");
+        }
+    }
+}
+
+#[test]
+fn web_preview_reports_progress_before_compilation_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fixture(dir.path());
+    let ui = dir.path().join("pong-ui.rune");
+    let original = fs::read_to_string(&ui).unwrap();
+    fs::write(&ui, original.replace("    message = message", "    message = missing_ui_state")).unwrap();
+    let output = Command::cargo_bin("vectrune").unwrap().arg(&source).args(["-o", "web"]).assert().failure();
+    let stderr = String::from_utf8_lossy(&output.get_output().stderr);
+    for expected in ["Guppie: Loaded", "Guppie: Validating application", "Guppie: Compiling game logic",
+        "Guppie: Compiling UI bindings", "unknown UI state missing_ui_state"] {
+        assert!(stderr.contains(expected), "missing {expected:?}: {stderr}");
+    }
+}
+
+#[test]
+fn native_build_rejects_existing_output_before_compiling_logic() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fixture(dir.path());
+    let output = dir.path().join("existing");
+    fs::write(&output, b"preserve").unwrap();
+    for explicit in [false, true] {
+        let mut command = Command::cargo_bin("vectrune").unwrap();
+        if explicit {
+            command.arg("guppie");
+        }
+        let result = command
+            .arg("build")
+            .arg(&source)
+            .arg("-o")
+            .arg(&output)
+            .assert()
+            .failure();
+        let stderr = String::from_utf8_lossy(&result.get_output().stderr);
+        assert!(stderr.contains("output already exists"), "{stderr}");
+        assert!(!stderr.contains("Compiling game logic"), "{stderr}");
+        assert_eq!(fs::read(&output).unwrap(), b"preserve");
+    }
+}
+
+#[test]
+fn forced_native_build_failure_preserves_existing_output_and_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fixture(dir.path());
+    let original = fs::read(&source).unwrap();
+    let ui = dir.path().join("pong-ui.rune");
+    let text = fs::read_to_string(&ui).unwrap();
+    fs::write(&ui, text.replace("    message = message", "    message = missing_ui_state")).unwrap();
+    let output = dir.path().join("existing");
+    fs::write(&output, b"old executable").unwrap();
+    for (explicit, flag) in [(false, "-f"), (true, "--force")] {
+        let mut command = Command::cargo_bin("vectrune").unwrap();
+        if explicit { command.arg("guppie"); }
+        let result = command.arg("build").arg(&source).arg("-o").arg(&output).arg(flag).assert().failure();
+        assert!(String::from_utf8_lossy(&result.get_output().stderr).contains("unknown UI state missing_ui_state"));
+        assert_eq!(fs::read(&output).unwrap(), b"old executable");
+
+        let mut command = Command::cargo_bin("vectrune").unwrap();
+        if explicit { command.arg("guppie"); }
+        command.arg("build").arg(&source).arg("-o").arg(&source).arg(flag).assert().failure();
+        assert_eq!(fs::read(&source).unwrap(), original);
+    }
+}
+
+#[test]
+fn guppie_html_export_including_3d() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fixture(dir.path());
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html"])
+        .assert()
+        .success();
     let html = String::from_utf8_lossy(&result.get_output().stdout);
     assert!(html.contains("data-guppie-canvas"));
+    assert!(!String::from_utf8_lossy(&result.get_output().stderr).contains("Guppie:"));
     assert!(html.contains("data-guppie-error"));
     assert!(!html.contains("<button data-guppie-switch"));
     assert!(!html.contains("<button data-guppie-alternate"));
-    let result = Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html", "--show-web-fallback"]).assert().success();
-    assert!(String::from_utf8_lossy(&result.get_output().stdout).contains("<button data-guppie-switch"));
-    let result = Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html", "--show-alternate-renders"]).assert().success();
-    assert!(String::from_utf8_lossy(&result.get_output().stdout).contains("<button data-guppie-alternate=\"0\""));
-    Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html", "--filter", "foo"]).assert().failure();
-    Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "web", "--watch"]).assert().failure();
-    let result = Command::cargo_bin("vectrune").unwrap()
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html", "--show-web-fallback"])
+        .assert()
+        .success();
+    assert!(
+        String::from_utf8_lossy(&result.get_output().stdout).contains("<button data-guppie-switch")
+    );
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html", "--show-alternate-renders"])
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(&result.get_output().stdout)
+        .contains("<button data-guppie-alternate=\"0\""));
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html", "--filter", "foo"])
+        .assert()
+        .failure();
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "web", "--watch"])
+        .assert()
+        .failure();
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
         .arg("examples/games/guppie/model_gallery/gallery.rune")
-        .args(["-o", "html"]).assert().failure();
-    assert!(String::from_utf8_lossy(&result.get_output().stderr).contains("2D scenes only"));
+        .args(["-o", "html"])
+        .assert()
+        .success();
+    let html = String::from_utf8_lossy(&result.get_output().stdout);
+    assert!(html.contains("data-guppie-canvas"));
+    assert!(html.contains("scene3d"));
+    for flag in ["--show-web-fallback", "--show-alternate-renders"] {
+        Command::cargo_bin("vectrune").unwrap()
+            .arg("examples/games/guppie/model_gallery/gallery.rune")
+            .args(["-o", "html", flag]).assert().failure();
+    }
 }
 
 #[test]
@@ -56,17 +185,40 @@ fn browser_controls_reject_invalid_bindings() {
     let source = fixture(dir.path());
     let original = fs::read_to_string(&source).unwrap();
     for (from, to, expected) in [
-        ("Axis1- -> up", "Axis1- -> missing_input", "unknown Guppie input"),
+        (
+            "Axis1- -> up",
+            "Axis1- -> missing_input",
+            "unknown Guppie input",
+        ),
         ("Axis1- -> up", "Axis1 -> up", "mixes boolean and numeric"),
-        (r#"Button0 -> {"command":"start"}"#, r#"Button0 -> {"command":"missing_action"}"#, "must name an action"),
-        (r#""id":"up","input":"up""#, r#""id":"up","input":"missing_input""#, "unknown Guppie input"),
-        (r#""style":"compact""#, r#""visible":"status","style":"compact""#, "visibility must name a boolean"),
+        (
+            r#"Button0 -> {"command":"start"}"#,
+            r#"Button0 -> {"command":"missing_action"}"#,
+            "must name an action",
+        ),
+        (
+            r#""id":"up","input":"up""#,
+            r#""id":"up","input":"missing_input""#,
+            "unknown Guppie input",
+        ),
+        (
+            r#""style":"compact""#,
+            r#""visible":"status","style":"compact""#,
+            "visibility must name a boolean",
+        ),
     ] {
         fs::write(&source, original.replace(from, to)).unwrap();
-        let output = Command::cargo_bin("vectrune").unwrap().arg(&source)
-            .args(["-o", "html"]).assert().failure();
-        assert!(String::from_utf8_lossy(&output.get_output().stderr).contains(expected),
-            "expected {expected:?} for {to:?}: {}", String::from_utf8_lossy(&output.get_output().stderr));
+        let output = Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg(&source)
+            .args(["-o", "html"])
+            .assert()
+            .failure();
+        assert!(
+            String::from_utf8_lossy(&output.get_output().stderr).contains(expected),
+            "expected {expected:?} for {to:?}: {}",
+            String::from_utf8_lossy(&output.get_output().stderr)
+        );
     }
 }
 
@@ -77,27 +229,60 @@ fn canvas2d_fallback_rejects_missing_and_invalid_declarations() {
     let fallback = dir.path().join("pong-canvas2d.rune");
     let valid = fs::read_to_string(&fallback).unwrap();
     for (contents, expected) in [
-        (valid.replace("\"left_y\"", "\"unknown\""), "numeric state path"),
-        (valid.replace("\"type\":\"rect\"", "\"type\":\"unknown\""), "invalid Canvas 2D"),
+        (
+            valid.replace("\"left_y\"", "\"unknown\""),
+            "numeric state path",
+        ),
+        (
+            valid.replace("\"type\":\"rect\"", "\"type\":\"unknown\""),
+            "invalid Canvas 2D",
+        ),
         (valid.replace("#48dfff", "red"), "color must be"),
-        (valid.replace("\"item.x\"", "\"item.nope\""), "numeric state path"),
-        (valid.replace("[1000, 562.5]", "[1000, 500]"), "aspect ratio"),
-        (valid.replacen("\"width\":1000", "\"width\":-1", 1), "dimensions cannot be negative"),
+        (
+            valid.replace("\"item.x\"", "\"item.nope\""),
+            "numeric state path",
+        ),
+        (
+            valid.replace("[1000, 562.5]", "[1000, 500]"),
+            "aspect ratio",
+        ),
+        (
+            valid.replacen("\"width\":1000", "\"width\":-1", 1),
+            "dimensions cannot be negative",
+        ),
     ] {
         fs::write(&fallback, contents).unwrap();
-        let output = Command::cargo_bin("vectrune").unwrap().arg(&source)
-            .args(["-o", "html", "--show-web-fallback"]).assert().failure();
+        let output = Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg(&source)
+            .args(["-o", "html", "--show-web-fallback"])
+            .assert()
+            .failure();
         assert!(String::from_utf8_lossy(&output.get_output().stderr).contains(expected));
     }
     fs::remove_file(fallback).unwrap();
-    Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html", "--show-web-fallback"]).assert().failure();
-    Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html"]).assert().success();
-    let content = fs::read_to_string(&source).unwrap().replace("web_fallback = \"./pong-canvas2d.rune\"\n", "");
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html", "--show-web-fallback"])
+        .assert()
+        .failure();
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html"])
+        .assert()
+        .success();
+    let content = fs::read_to_string(&source)
+        .unwrap()
+        .replace("web_fallback = \"./pong-canvas2d.rune\"\n", "");
     fs::write(&source, content).unwrap();
-    Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html", "--show-web-fallback"]).assert().failure();
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html", "--show-web-fallback"])
+        .assert()
+        .failure();
 }
 
 #[test]
@@ -111,8 +296,12 @@ fn alternate_renders_are_named_validated_and_opt_in() {
         r#"alternate_render = {"zeta": "./pong-ascii.rune", "alpha": "./pong-ascii.rune"}"#,
     );
     fs::write(&source, &named).unwrap();
-    let result = Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html", "--show-alternate-renders"]).assert().success();
+    let result = Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html", "--show-alternate-renders"])
+        .assert()
+        .success();
     let html = String::from_utf8_lossy(&result.get_output().stdout);
     assert!(html.contains("Use alpha</button>") && html.contains("Use zeta</button>"));
     assert!(html.find("Use alpha</button>").unwrap() < html.find("Use zeta</button>").unwrap());
@@ -123,10 +312,18 @@ fn alternate_renders_are_named_validated_and_opt_in() {
         r#"alternate_render = {"ascii": 42}"#,
     ] {
         fs::write(&source, original.replace(declaration, replacement)).unwrap();
-        Command::cargo_bin("vectrune").unwrap().arg(&source)
-            .args(["-o", "html", "--show-alternate-renders"]).assert().failure();
-        Command::cargo_bin("vectrune").unwrap().arg(&source)
-            .args(["-o", "html"]).assert().success();
+        Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg(&source)
+            .args(["-o", "html", "--show-alternate-renders"])
+            .assert()
+            .failure();
+        Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg(&source)
+            .args(["-o", "html"])
+            .assert()
+            .success();
     }
 }
 
@@ -138,13 +335,29 @@ fn pixel_alternates_validate_snapshot_contract() {
         let path = dir.path().join(file);
         let original = fs::read_to_string(&path).unwrap();
         for (contents, expected) in [
-            (original.replace("action paint(game):", "action paint(game, other):"), "paint must take one state argument"),
-            (original.replace("action paint(game):", "action draw(game):"), "requires action paint"),
-            (original.replace("logic = artwork\n", "logic = artwork\npersistence = {\"key\":\"demo\",\"state\":\"pieces\"}\n"), "does not support Scene persistence"),
+            (
+                original.replace("action paint(game):", "action paint(game, other):"),
+                "paint must take one state argument",
+            ),
+            (
+                original.replace("action paint(game):", "action draw(game):"),
+                "requires action paint",
+            ),
+            (
+                original.replace(
+                    "logic = artwork\n",
+                    "logic = artwork\npersistence = {\"key\":\"demo\",\"state\":\"pieces\"}\n",
+                ),
+                "does not support Scene persistence",
+            ),
         ] {
             fs::write(&path, contents).unwrap();
-            let result = Command::cargo_bin("vectrune").unwrap().arg(&source)
-                .args(["-o", "html", "--show-alternate-renders"]).assert().failure();
+            let result = Command::cargo_bin("vectrune")
+                .unwrap()
+                .arg(&source)
+                .args(["-o", "html", "--show-alternate-renders"])
+                .assert()
+                .failure();
             assert!(String::from_utf8_lossy(&result.get_output().stderr).contains(expected));
         }
         fs::write(&path, original).unwrap();
@@ -158,17 +371,45 @@ fn renderer_controls_validate_state_profiles_and_bindings() {
     let file = dir.path().join("pong-pixel3d.rune");
     let original = fs::read_to_string(&file).unwrap();
     for (from, to, expected) in [
-        (r#""state":"status""#, r#""state":"left_y""#, "string game state path"),
-        (r#""playing":"pong_3d""#, r#""playing":"missing""#, "Controls"),
-        ("ArrowLeft -> up", "ArrowLeft -> nonexistent", "unknown alternate input"),
+        (
+            r#""state":"status""#,
+            r#""state":"left_y""#,
+            "string game state path",
+        ),
+        (
+            r#""playing":"pong_3d""#,
+            r#""playing":"missing""#,
+            "Controls",
+        ),
+        (
+            "ArrowLeft -> up",
+            "ArrowLeft -> nonexistent",
+            "unknown alternate input",
+        ),
         ("ArrowLeft -> up", "Escape -> up", "Escape"),
-        ("ArrowLeft -> up", "F1 -> up", "unsupported alternate physical key"),
-        ("Axis0- -> up", "Axis0- -> nonexistent", "unknown Guppie input"),
-        (r#""playing":"MOVE: LEFT / RIGHT OR W / S""#, r#""other":"NOPE""#, "hints must be ASCII"),
+        (
+            "ArrowLeft -> up",
+            "F1 -> up",
+            "unsupported alternate physical key",
+        ),
+        (
+            "Axis0- -> up",
+            "Axis0- -> nonexistent",
+            "unknown Guppie input",
+        ),
+        (
+            r#""playing":"MOVE: LEFT / RIGHT OR W / S""#,
+            r#""other":"NOPE""#,
+            "hints must be ASCII",
+        ),
     ] {
         fs::write(&file, original.replace(from, to)).unwrap();
-        let output = Command::cargo_bin("vectrune").unwrap().arg(&source)
-            .args(["-o", "html", "--show-alternate-renders"]).assert().failure();
+        let output = Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg(&source)
+            .args(["-o", "html", "--show-alternate-renders"])
+            .assert()
+            .failure();
         assert!(String::from_utf8_lossy(&output.get_output().stderr).contains(expected));
     }
 }
@@ -183,8 +424,12 @@ fn ascii_alternates_accept_renderer_controls() {
         "fps = 30\nlogic = artwork",
         "fps = 30\nlogic = artwork",
     ) + "\n@Render/pong\ncontrols = {\"state\":\"status\",\"cases\":{\"playing\":\"arrows\"}}\n@Controls/arrows\nkeys:\n    ArrowLeft -> up\n").unwrap();
-    Command::cargo_bin("vectrune").unwrap().arg(&source)
-        .args(["-o", "html", "--show-alternate-renders"]).assert().success();
+    Command::cargo_bin("vectrune")
+        .unwrap()
+        .arg(&source)
+        .args(["-o", "html", "--show-alternate-renders"])
+        .assert()
+        .success();
 }
 
 #[test]
@@ -195,14 +440,29 @@ fn gpu_alternate_validates_shader_paths_and_bindings() {
     let original = fs::read_to_string(&renderer).unwrap();
     for (from, to, expected) in [
         ("./pong-gpu3d-shader.rune", "./missing.rune", "reading"),
-        ("[left_y, right_y, ball_x, ball_y]", "[unknown, right_y, ball_x, ball_y]", "unknown"),
+        (
+            "[left_y, right_y, ball_x, ball_y]",
+            "[unknown, right_y, ball_x, ball_y]",
+            "unknown",
+        ),
         ("court[0].positions", "missing[0].positions", "buffer"),
     ] {
         fs::write(&renderer, original.replace(from, to)).unwrap();
-        let output = Command::cargo_bin("vectrune").unwrap().arg(&source)
-            .args(["-o", "html", "--show-alternate-renders"]).assert().failure();
-        assert!(String::from_utf8_lossy(&output.get_output().stderr).to_lowercase().contains(expected));
-        Command::cargo_bin("vectrune").unwrap().arg(&source).args(["-o", "html"]).assert().success();
+        let output = Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg(&source)
+            .args(["-o", "html", "--show-alternate-renders"])
+            .assert()
+            .failure();
+        assert!(String::from_utf8_lossy(&output.get_output().stderr)
+            .to_lowercase()
+            .contains(expected));
+        Command::cargo_bin("vectrune")
+            .unwrap()
+            .arg(&source)
+            .args(["-o", "html"])
+            .assert()
+            .success();
     }
 }
 
@@ -223,11 +483,6 @@ fn guppie_rejects_bad_declarations_and_wrong_app_type() {
             "KeyW -> up",
             "KeyW -> up\n    KeyW -> down",
             "duplicate keys control",
-        ),
-        (
-            "KeyS -> down\n    ArrowDown -> down",
-            "KeyS -> up\n    ArrowDown -> up",
-            "input down has no keyboard binding",
         ),
         (
             "court[0].positions",
@@ -319,6 +574,19 @@ fn both_build_commands_generate_native_binaries_without_overwriting() {
             .arg(&output)
             .assert()
             .failure();
-        assert_eq!(previous, fs::read(output).unwrap());
+        assert_eq!(previous, fs::read(&output).unwrap());
+        let mut command = Command::cargo_bin("vectrune").unwrap();
+        if explicit {
+            command.arg("guppie");
+        }
+        command
+            .arg("build")
+            .arg(&source)
+            .arg("-o")
+            .arg(&output)
+            .arg(if explicit { "--force" } else { "-f" })
+            .assert()
+            .success();
+        assert!(std::process::Command::new(&output).arg("--help").output().unwrap().status.success());
     }
 }

@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use crate::rune_ast::Value;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub struct LanguageDefinition {

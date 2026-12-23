@@ -1,5 +1,13 @@
 #!RUNE
 import "assets.rune"
+import "levels/01_station.rune"
+import "levels/02_hydroponics.rune"
+import "levels/03_foundry.rune"
+import "levels/04_archive.rune"
+import "levels/05_observatory.rune"
+import "levels/06_jet_vault.rune"
+import "levels/07_dash_vault.rune"
+import "side_maps.rune"
 import "station.rune"
 import "logic.rune"
 import "combat.rune"

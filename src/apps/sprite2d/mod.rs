@@ -34,17 +34,16 @@ fn validate_layers(layers: &Json) -> Result<()> {
         let obj = item
             .as_object()
             .context("Each layer must be a state path string or { type, state, ... } object")?;
-        let kind = obj
-            .get("type")
-            .and_then(Json::as_str)
-            .unwrap_or("sprites");
+        let kind = obj.get("type").and_then(Json::as_str).unwrap_or("sprites");
         ensure!(
             matches!(kind, "sprites" | "shapes" | "parallax" | "starfield" | "ui"),
             "Unsupported sprite2d layer type '{kind}' (expected sprites, shapes, parallax, starfield, or ui)"
         );
         if kind != "starfield" {
             ensure!(
-                obj.get("state").and_then(Json::as_str).is_some_and(|s| !s.is_empty()),
+                obj.get("state")
+                    .and_then(Json::as_str)
+                    .is_some_and(|s| !s.is_empty()),
                 "Layer of type '{kind}' needs a non-empty 'state' path"
             );
         }
@@ -365,7 +364,8 @@ pub async fn export_html(
             mapper_config: None,
             source_file: None,
         });
-        let html = crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
+        let html =
+            crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
         return Ok(html.replace("</body>", &format!("{script}</body>")));
     }
 
@@ -459,15 +459,39 @@ mod tests {
                 .expect("simulate star_viper");
             let v: Json = serde_json::from_str(&summary).unwrap();
             assert_eq!(v["initialStatus"], "ready", "summary: {summary}");
-            assert_eq!(v["mapStatus"], "map", "click on title should open galaxy map: {summary}");
-            assert_eq!(v["inBriefing"], true, "deploy on map should start briefing cutscene: {summary}");
-            assert_eq!(v["inCutsceneAfter"], false, "skip should exit cutscene: {summary}");
+            assert_eq!(
+                v["mapStatus"], "map",
+                "click on title should open galaxy map: {summary}"
+            );
+            assert_eq!(
+                v["inBriefing"], true,
+                "deploy on map should start briefing cutscene: {summary}"
+            );
+            assert_eq!(
+                v["inCutsceneAfter"], false,
+                "skip should exit cutscene: {summary}"
+            );
             assert_eq!(v["status"], "playing", "summary: {summary}");
-            assert!(v["px"].as_f64().is_some_and(|x| x > 140.0), "ship should move right: {summary}");
-            assert!(v["beams"].as_u64().is_some_and(|n| n > 0), "ship should fire beams: {summary}");
-            assert!(v["enemies"].as_u64().is_some_and(|n| n > 0), "enemies should spawn: {summary}");
-            assert!(v["layers"].as_u64().is_some_and(|n| n >= 8), "frame should have layers: {summary}");
-            assert!(v["hud"].as_u64().is_some_and(|n| n >= 10), "HUD should render power bar: {summary}");
+            assert!(
+                v["px"].as_f64().is_some_and(|x| x > 140.0),
+                "ship should move right: {summary}"
+            );
+            assert!(
+                v["beams"].as_u64().is_some_and(|n| n > 0),
+                "ship should fire beams: {summary}"
+            );
+            assert!(
+                v["enemies"].as_u64().is_some_and(|n| n > 0),
+                "enemies should spawn: {summary}"
+            );
+            assert!(
+                v["layers"].as_u64().is_some_and(|n| n >= 8),
+                "frame should have layers: {summary}"
+            );
+            assert!(
+                v["hud"].as_u64().is_some_and(|n| n >= 10),
+                "HUD should render power bar: {summary}"
+            );
         });
     }
 
@@ -479,13 +503,20 @@ mod tests {
         let mut doc_interp = doc_aot.clone();
         for sec in &mut doc_interp.sections {
             if sec.path == ["Logic", "viper"] {
-                sec.kv.insert("aot".into(), Value::String("disabled".into()));
+                sec.kv
+                    .insert("aot".into(), Value::String("disabled".into()));
             }
         }
         let game_aot = compile(&doc_aot).expect("compile AOT");
         let game_interp = compile(&doc_interp).expect("compile interpreted");
-        assert!(game_aot.script.contains("\"tick\":function(S,L,R)"), "expected tick to be AOT compiled");
-        assert!(game_interp.script.contains("compiledActions: {}"), "expected aot = disabled to emit empty compiledActions");
+        assert!(
+            game_aot.script.contains("\"tick\":function(S,L,R)"),
+            "expected tick to be AOT compiled"
+        );
+        assert!(
+            game_interp.script.contains("compiledActions: {}"),
+            "expected aot = disabled to emit empty compiledActions"
+        );
 
         let run = |script: &str| -> Json {
             let rt = rquickjs::Runtime::new().unwrap();
@@ -522,6 +553,9 @@ mod tests {
 
         let aot_out = run(&game_aot.script);
         let interp_out = run(&game_interp.script);
-        assert_eq!(aot_out, interp_out, "AOT and interpreted simulation diverged");
+        assert_eq!(
+            aot_out, interp_out,
+            "AOT and interpreted simulation diverged"
+        );
     }
 }

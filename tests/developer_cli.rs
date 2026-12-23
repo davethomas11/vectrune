@@ -15,9 +15,18 @@ fn check_reports_imported_mapper_errors_without_running_app() {
     fs::write(&mappings, "@Mapper/Unused\nfield = values.unknown\n").unwrap();
     let report = json(cli().arg("check").arg(&app).arg("--json"), false);
     let text = report.to_string();
-    assert!(text.contains("mapper-definition") && text.contains("unknown values path"), "{text}");
-    assert!(text.contains("mappings.rune") && text.contains("@Mapper/Unused"), "{text}");
-    assert!(text.contains("mapper-reference") && text.contains("unknown mapper"), "{text}");
+    assert!(
+        text.contains("mapper-definition") && text.contains("unknown values path"),
+        "{text}"
+    );
+    assert!(
+        text.contains("mappings.rune") && text.contains("@Mapper/Unused"),
+        "{text}"
+    );
+    assert!(
+        text.contains("mapper-reference") && text.contains("unknown mapper"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -199,7 +208,10 @@ run:
     )
     .unwrap();
 
-    let merged = json(cli().current_dir(dir.path()).args(["test", "--json"]), false);
+    let merged = json(
+        cli().current_dir(dir.path()).args(["test", "--json"]),
+        false,
+    );
     assert_eq!(merged["failed"], 1, "{merged}");
     let isolated = || {
         let mut command = cli();
@@ -670,22 +682,63 @@ fn formatting_wraps_nested_objects_at_configurable_width() {
         "\r\n",
     );
     fs::write(&entry, &source).unwrap();
-    json(cli().arg("fmt").arg(&entry).args(["--check", "--json"]), false);
+    json(
+        cli().arg("fmt").arg(&entry).args(["--check", "--json"]),
+        false,
+    );
     assert_eq!(fs::read_to_string(&entry).unwrap(), source);
-    json(cli().arg("fmt").arg(&entry).args(["--line-width", "48", "--json"]), true);
+    json(
+        cli()
+            .arg("fmt")
+            .arg(&entry)
+            .args(["--line-width", "48", "--json"]),
+        true,
+    );
     let formatted = fs::read_to_string(&entry).unwrap();
-    assert!(formatted.contains("touch = {\r\n    \"joystick\": {\r\n"), "{formatted}");
-    assert!(formatted.lines().all(|line| line.chars().count() <= 48), "{formatted}");
+    assert!(
+        formatted.contains("touch = {\r\n    \"joystick\": {\r\n"),
+        "{formatted}"
+    );
+    assert!(
+        formatted.lines().all(|line| line.chars().count() <= 48),
+        "{formatted}"
+    );
     assert!(!formatted.replace("\r\n", "").contains('\n'));
-    json(cli().arg("fmt").arg(&entry).args(["--line-width", "48", "--check", "--json"]), true);
+    json(
+        cli()
+            .arg("fmt")
+            .arg(&entry)
+            .args(["--line-width", "48", "--check", "--json"]),
+        true,
+    );
     assert_eq!(fs::read_to_string(&entry).unwrap(), formatted);
-    json(cli().arg("fmt").arg(&entry).args(["--line-width", "200", "--json"]), true);
+    json(
+        cli()
+            .arg("fmt")
+            .arg(&entry)
+            .args(["--line-width", "200", "--json"]),
+        true,
+    );
     let wider = fs::read_to_string(&entry).unwrap();
-    assert!(wider.lines().all(|line| line.chars().count() <= 200), "{wider}");
+    assert!(
+        wider.lines().all(|line| line.chars().count() <= 200),
+        "{wider}"
+    );
     assert!(wider.contains("touch = {\"joystick\""), "{wider}");
     assert_ne!(wider, formatted);
-    json(cli().arg("fmt").arg(&entry).args(["--line-width", "200", "--check", "--json"]), true);
-    cli().arg("fmt").arg(&entry).args(["--line-width", "0"]).assert().failure();
+    json(
+        cli()
+            .arg("fmt")
+            .arg(&entry)
+            .args(["--line-width", "200", "--check", "--json"]),
+        true,
+    );
+    cli()
+        .arg("fmt")
+        .arg(&entry)
+        .args(["--line-width", "0"])
+        .assert()
+        .failure();
 }
 
 #[test]
@@ -700,12 +753,27 @@ fn formatting_wraps_executable_collections_without_changing_tokens() {
         "    if count == 2:\n",
         "        items.push({\"value\":count + 1,\"nested\":[1,2,3],\"label\":\"keep \\\"quotes\\\"\"})\n",
     )).unwrap();
-    json(cli().arg("fmt").arg(&entry).args(["--line-width", "60", "--json"]), true);
+    json(
+        cli()
+            .arg("fmt")
+            .arg(&entry)
+            .args(["--line-width", "60", "--json"]),
+        true,
+    );
     let formatted = fs::read_to_string(&entry).unwrap();
     assert!(formatted.contains("    ui = {\n"), "{formatted}");
     assert!(formatted.contains("        items.push(\n"), "{formatted}");
-    assert!(formatted.lines().all(|line| line.chars().count() <= 60), "{formatted}");
-    json(cli().arg("fmt").arg(&entry).args(["--line-width", "60", "--check", "--json"]), true);
+    assert!(
+        formatted.lines().all(|line| line.chars().count() <= 60),
+        "{formatted}"
+    );
+    json(
+        cli()
+            .arg("fmt")
+            .arg(&entry)
+            .args(["--line-width", "60", "--check", "--json"]),
+        true,
+    );
     assert_eq!(fs::read_to_string(&entry).unwrap(), formatted);
 }
 
@@ -726,8 +794,14 @@ fn formatting_preserves_ordered_block_headers_and_bodies() {
     let formatted = fs::read_to_string(&entry).unwrap();
     assert!(formatted.contains("name = example\n"), "{formatted}");
     assert!(formatted.contains("Group role=\"list\" data-id={group.id} {\n    Item title=\"Hello: {name}\" { text = name } <- items\n}\n"), "{formatted}");
-    assert!(formatted.contains("    div class=\"cards\" {\n        p { text = \"Hello\" }\n    }\n"), "{formatted}");
-    json(cli().arg("fmt").arg(&entry).args(["--check", "--json"]), true);
+    assert!(
+        formatted.contains("    div class=\"cards\" {\n        p { text = \"Hello\" }\n    }\n"),
+        "{formatted}"
+    );
+    json(
+        cli().arg("fmt").arg(&entry).args(["--check", "--json"]),
+        true,
+    );
 }
 
 #[cfg(unix)]

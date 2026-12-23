@@ -1,8 +1,8 @@
 //! Native raycaster for 3D pixel engine (hybrid desktop runtime).
 #![allow(dead_code)]
+use super::model::{render_model, BlockModel};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use super::model::{BlockModel, render_model};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Texture {
@@ -57,8 +57,10 @@ pub struct Sky {
 }
 
 fn sky_noise(x: i64, y: i64, seed: u32) -> f64 {
-    let n = (x as u32).wrapping_mul(374761393)
-        .wrapping_add((y as u32).wrapping_mul(668265263)).wrapping_add(seed);
+    let n = (x as u32)
+        .wrapping_mul(374761393)
+        .wrapping_add((y as u32).wrapping_mul(668265263))
+        .wrapping_add(seed);
     let n = (n ^ (n >> 13)).wrapping_mul(1274126177);
     (n ^ (n >> 16)) as f64 / 4294967295.0
 }
@@ -66,8 +68,8 @@ fn sky_noise(x: i64, y: i64, seed: u32) -> f64 {
 fn mix_color(a: u32, b: u32, t: f64) -> u32 {
     let mut color = 0xff000000;
     for shift in [0, 8, 16] {
-        let channel = (((a >> shift) & 255) as f64 * (1.0 - t)
-            + ((b >> shift) & 255) as f64 * t).floor() as u32;
+        let channel = (((a >> shift) & 255) as f64 * (1.0 - t) + ((b >> shift) & 255) as f64 * t)
+            .floor() as u32;
         color |= channel << shift;
     }
     color
@@ -81,7 +83,8 @@ fn cloud_density(u: f64, v: f64, seed: u32, wrap: i64) -> f64 {
     let sx = fx * fx * (3.0 - 2.0 * fx);
     let sy = fy * fy * (3.0 - 2.0 * fy);
     let a = sky_noise(x & wrap, y, seed) * (1.0 - sx) + sky_noise((x + 1) & wrap, y, seed) * sx;
-    let b = sky_noise(x & wrap, y + 1, seed) * (1.0 - sx) + sky_noise((x + 1) & wrap, y + 1, seed) * sx;
+    let b =
+        sky_noise(x & wrap, y + 1, seed) * (1.0 - sx) + sky_noise((x + 1) & wrap, y + 1, seed) * sx;
     ((a * (1.0 - sy) + b * sy - 0.5) * 4.0).clamp(0.0, 1.0)
 }
 
@@ -93,21 +96,47 @@ pub fn sky_pixel(sky: &Sky, longitude: f64, altitude: f64, time: f64) -> u32 {
             let depth = -altitude;
             let gradient = mix_color(sky.horizon, below, (depth.sqrt() * 32.0).floor() / 32.0);
             let far = cloud_density(u + drift * 0.35, depth * 23.0, sky.seed, 63);
-            let near = cloud_density(u / 2.0 + drift, depth * 14.0 + 13.0, sky.seed.wrapping_add(719), 31);
-            return mix_color(gradient, sky.cloud, (far * 0.18 + near * 0.42) * (depth * 7.0).min(1.0));
+            let near = cloud_density(
+                u / 2.0 + drift,
+                depth * 14.0 + 13.0,
+                sky.seed.wrapping_add(719),
+                31,
+            );
+            return mix_color(
+                gradient,
+                sky.cloud,
+                (far * 0.18 + near * 0.42) * (depth * 7.0).min(1.0),
+            );
         }
     }
     if altitude <= 0.0 {
         return 0xff000000 | sky.horizon;
     }
-    let wave = if sky.cloud_wave == 0.0 { 0.0 } else {
+    let wave = if sky.cloud_wave == 0.0 {
+        0.0
+    } else {
         sky.cloud_wave * (longitude * 3.0 + time * 0.35).sin()
     };
-    let density = cloud_density(((u + drift) % 64.0 + 64.0) % 64.0, altitude * 12.0 + wave, sky.seed, 63);
+    let density = cloud_density(
+        ((u + drift) % 64.0 + 64.0) % 64.0,
+        altitude * 12.0 + wave,
+        sky.seed,
+        63,
+    );
     let band = (altitude * 16.0).floor() / 16.0;
-    let base = mix_color(mix_color(sky.horizon, sky.zenith, band), sky.cloud, density * (altitude * 5.0).min(1.0));
-    if sky.cloud_glow == 0.0 { base } else {
-        mix_color(base, 0xffffffff, sky.cloud_glow * density * density * (altitude * 5.0).min(1.0) * 0.5)
+    let base = mix_color(
+        mix_color(sky.horizon, sky.zenith, band),
+        sky.cloud,
+        density * (altitude * 5.0).min(1.0),
+    );
+    if sky.cloud_glow == 0.0 {
+        base
+    } else {
+        mix_color(
+            base,
+            0xffffffff,
+            sky.cloud_glow * density * density * (altitude * 5.0).min(1.0) * 0.5,
+        )
     }
 }
 
@@ -123,7 +152,9 @@ pub struct MapData {
     pub sky: Option<Sky>,
 }
 
-fn default_ceiling_height() -> f64 { 1.0 }
+fn default_ceiling_height() -> f64 {
+    1.0
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Camera3D {
@@ -241,7 +272,9 @@ impl Rasterizer3D {
 
         let px = state.camera.x;
         let py = state.camera.y;
-        let angle_index = (state.camera.angle * (4096.0 / 360.0) + 0.5).floor().rem_euclid(4096.0);
+        let angle_index = (state.camera.angle * (4096.0 / 360.0) + 0.5)
+            .floor()
+            .rem_euclid(4096.0);
         let ang_rad = angle_index * (2.0 * std::f64::consts::PI) / 4096.0;
 
         let dir_x = ang_rad.cos();
@@ -251,10 +284,20 @@ impl Rasterizer3D {
         let plane_x = -dir_y * fov_scale;
         let plane_y = dir_x * fov_scale;
         self.pixel_depth.fill(f64::INFINITY);
-        if state.things.iter().any(|t| t.model.is_some() && t.visible != Some(false)) {
+        if state
+            .things
+            .iter()
+            .any(|t| t.model.is_some() && t.visible != Some(false))
+        {
             for y in 0..h {
-                if y < half_h && self.map.sky.is_some() { continue; }
-                let plane_height = if y < half_h { self.map.ceiling_height - 0.5 } else { 0.5 };
+                if y < half_h && self.map.sky.is_some() {
+                    continue;
+                }
+                let plane_height = if y < half_h {
+                    self.map.ceiling_height - 0.5
+                } else {
+                    0.5
+                };
                 let distance = plane_height * h as f64 / (half_h as f64 - y as f64 - 0.5).abs();
                 self.pixel_depth[y * w..(y + 1) * w].fill(distance);
             }
@@ -270,12 +313,19 @@ impl Rasterizer3D {
                 self.buffer[y * w + x] = self.map.floor.sample(fx, fy);
                 let cy = h - y - 1;
                 self.buffer[cy * w + x] = if let Some(sky) = &self.map.sky {
-                    sky_pixel(sky, (dir_y + plane_y * cx).atan2(dir_x + plane_x * cx),
-                        (half_h as f64 - cy as f64) / half_h as f64, state.time)
+                    sky_pixel(
+                        sky,
+                        (dir_y + plane_y * cx).atan2(dir_x + plane_x * cx),
+                        (half_h as f64 - cy as f64) / half_h as f64,
+                        state.time,
+                    )
                 } else {
-                    let ceiling_distance = (self.map.ceiling_height - 0.5) * h as f64 / (y as f64 - half_h as f64 + 0.5);
-                    self.map.ceiling.sample(px + ceiling_distance * (dir_x + plane_x * cx),
-                        py + ceiling_distance * (dir_y + plane_y * cx))
+                    let ceiling_distance = (self.map.ceiling_height - 0.5) * h as f64
+                        / (y as f64 - half_h as f64 + 0.5);
+                    self.map.ceiling.sample(
+                        px + ceiling_distance * (dir_x + plane_x * cx),
+                        py + ceiling_distance * (dir_y + plane_y * cx),
+                    )
                 };
             }
         }
@@ -289,8 +339,20 @@ impl Rasterizer3D {
             let mut map_x = px.floor() as i32;
             let mut map_y = py.floor() as i32;
 
-            let delta_dist_x = (1.0 / if ray_dir_x.abs() < 1e-6 { 1e-6 } else { ray_dir_x }).abs();
-            let delta_dist_y = (1.0 / if ray_dir_y.abs() < 1e-6 { 1e-6 } else { ray_dir_y }).abs();
+            let delta_dist_x = (1.0
+                / if ray_dir_x.abs() < 1e-6 {
+                    1e-6
+                } else {
+                    ray_dir_x
+                })
+            .abs();
+            let delta_dist_y = (1.0
+                / if ray_dir_y.abs() < 1e-6 {
+                    1e-6
+                } else {
+                    ray_dir_y
+                })
+            .abs();
 
             let (step_x, mut side_dist_x) = if ray_dir_x < 0.0 {
                 (-1, (px - map_x as f64) * delta_dist_x)
@@ -343,12 +405,16 @@ impl Rasterizer3D {
             self.z_buffer[x] = perp_wall_dist;
 
             let line_height = ((h as f64) / perp_wall_dist).floor() as i32;
-            let draw_start = (half_h as f64 - line_height as f64 * (self.map.ceiling_height - 0.5)).floor().max(0.0) as usize;
+            let draw_start = (half_h as f64 - line_height as f64 * (self.map.ceiling_height - 0.5))
+                .floor()
+                .max(0.0) as usize;
             let draw_end = ((line_height / 2 + half_h as i32).min(h as i32 - 1)) as usize;
 
             if !self.textures.is_empty() {
                 let tex_idx = (hit.saturating_sub(1)) % self.textures.len();
-                let override_texture = state.wall_overrides.iter()
+                let override_texture = state
+                    .wall_overrides
+                    .iter()
                     .find(|tile| tile.x == map_x && tile.y == map_y)
                     .and_then(|tile| self.textures.get(tile.texture));
                 let tex = override_texture.unwrap_or(&self.textures[tex_idx]);
@@ -370,13 +436,16 @@ impl Rasterizer3D {
                 let tex_x = (tex_x.clamp(0, tex.width as i32 - 1)) as usize;
 
                 let step = tex.height as f64 / line_height as f64;
-                let original_start = (half_h as f64 - line_height as f64 / 2.0).floor().max(0.0) as usize;
+                let original_start =
+                    (half_h as f64 - line_height as f64 / 2.0).floor().max(0.0) as usize;
                 let mut tex_pos =
                     (draw_start as f64 - half_h as f64 + line_height as f64 / 2.0) * step;
 
                 for y in draw_start..=draw_end {
                     if y == original_start {
-                        tex_pos = (original_start as f64 - half_h as f64 + line_height as f64 / 2.0) * step;
+                        tex_pos = (original_start as f64 - half_h as f64
+                            + line_height as f64 / 2.0)
+                            * step;
                     }
                     let tex_y = if y < original_start {
                         (tex_pos.floor() as i32).rem_euclid(tex.height as i32) as usize
@@ -399,10 +468,25 @@ impl Rasterizer3D {
         }
 
         for thing in &state.things {
-            if thing.visible == Some(false) { continue; }
+            if thing.visible == Some(false) {
+                continue;
+            }
             if let Some(name) = &thing.model {
-                let model = self.models.get(name).expect("Model references are validated by the shared runtime");
-                render_model(model, thing, &state.camera, [dir_x, dir_y], fov_scale, w, h, &mut self.buffer, &mut self.pixel_depth);
+                let model = self
+                    .models
+                    .get(name)
+                    .expect("Model references are validated by the shared runtime");
+                render_model(
+                    model,
+                    thing,
+                    &state.camera,
+                    [dir_x, dir_y],
+                    fov_scale,
+                    w,
+                    h,
+                    &mut self.buffer,
+                    &mut self.pixel_depth,
+                );
             }
         }
 
@@ -437,26 +521,30 @@ impl Rasterizer3D {
             let sprite_screen_x =
                 ((w as f64 / 2.0) * (1.0 + transform_x / transform_y)).floor() as i32;
             let scale = thing.scale.unwrap_or(1.0);
-            let sprite_h =
-                (((h as f64) / transform_y * scale).abs()).floor() as i32;
-            let sprite_w = (((h as f64) / transform_y
-                * scale
-                * (sprite.width as f64 / sprite.height as f64))
-                .abs())
-            .floor() as i32;
+            let sprite_h = (((h as f64) / transform_y * scale).abs()).floor() as i32;
+            let sprite_w =
+                (((h as f64) / transform_y * scale * (sprite.width as f64 / sprite.height as f64))
+                    .abs())
+                .floor() as i32;
 
             if sprite_w <= 0 || sprite_h <= 0 {
                 continue;
             }
 
             let draw_start_y = (half_h as f64 - sprite_h as f64 / 2.0).floor().max(0.0) as i32;
-            let draw_end_y = (half_h as f64 + sprite_h as f64 / 2.0).floor().min(h as f64 - 1.0) as i32;
+            let draw_end_y = (half_h as f64 + sprite_h as f64 / 2.0)
+                .floor()
+                .min(h as f64 - 1.0) as i32;
             if draw_start_y > draw_end_y || draw_start_y >= h as i32 || draw_end_y < 0 {
                 continue;
             }
 
-            let draw_start_x = (sprite_screen_x as f64 - sprite_w as f64 / 2.0).floor().max(0.0) as i32;
-            let draw_end_x = (sprite_screen_x as f64 + sprite_w as f64 / 2.0).floor().min(w as f64 - 1.0) as i32;
+            let draw_start_x = (sprite_screen_x as f64 - sprite_w as f64 / 2.0)
+                .floor()
+                .max(0.0) as i32;
+            let draw_end_x = (sprite_screen_x as f64 + sprite_w as f64 / 2.0)
+                .floor()
+                .min(w as f64 - 1.0) as i32;
             if draw_start_x > draw_end_x || draw_start_x >= w as i32 || draw_end_x < 0 {
                 continue;
             }
@@ -471,8 +559,11 @@ impl Rasterizer3D {
                     break;
                 }
                 if transform_y < self.z_buffer[stripe] {
-                    let tex_x = (((stripe as f64 - (sprite_screen_x as f64 - sprite_w as f64 / 2.0))
-                        * sprite.width as f64) / sprite_w as f64).floor() as i32;
+                    let tex_x = (((stripe as f64
+                        - (sprite_screen_x as f64 - sprite_w as f64 / 2.0))
+                        * sprite.width as f64)
+                        / sprite_w as f64)
+                        .floor() as i32;
                     if tex_x < 0 || tex_x >= sprite.width as i32 {
                         continue;
                     }
@@ -487,9 +578,12 @@ impl Rasterizer3D {
                             continue;
                         }
 
-                        let color_idx = sprite.pixels[tex_y as usize * sprite.width + tex_x as usize];
+                        let color_idx =
+                            sprite.pixels[tex_y as usize * sprite.width + tex_x as usize];
                         if let Some(Some(rgb)) = sprite.colors.get(color_idx) {
-                            if transform_y >= self.pixel_depth[y * w + stripe] { continue; }
+                            if transform_y >= self.pixel_depth[y * w + stripe] {
+                                continue;
+                            }
                             let packed = 0xff000000
                                 | ((rgb & 0xff) << 16)
                                 | (rgb & 0xff00)
@@ -511,11 +605,9 @@ impl Rasterizer3D {
                     .bob
                     .map(|b| (b.sin() * 4.0).floor() as i32)
                     .unwrap_or(0);
-                let start_x = w as i32 / 2 - render_w / 2
-                    + weapon.x.unwrap_or(0.0).floor() as i32;
-                let start_y = h as i32 - render_h
-                    + weapon.y.unwrap_or(0.0).floor() as i32
-                    + bob_offset;
+                let start_x = w as i32 / 2 - render_w / 2 + weapon.x.unwrap_or(0.0).floor() as i32;
+                let start_y =
+                    h as i32 - render_h + weapon.y.unwrap_or(0.0).floor() as i32 + bob_offset;
 
                 for sy in 0..render_h {
                     let dest_y = start_y + sy;
@@ -585,20 +677,58 @@ impl Rasterizer3D {
 
     pub fn draw_text(&mut self, text: &str, mut x: i32, y: i32, color_rgb: u32, scale: i32) {
         const FONT_MAP: [(&str, &str); 52] = [
-            ("A", "010101111101101"), ("B", "110101110101110"), ("C", "011100100100011"), ("D", "110101101101110"),
-            ("E", "111100110100111"), ("F", "111100110100100"), ("G", "011100101101011"), ("H", "101101111101101"),
-            ("I", "111010010010111"), ("J", "001001001101010"), ("K", "101101110101101"), ("L", "100100100100111"),
-            ("M", "101111111101101"), ("N", "101111111111101"), ("O", "010101101101010"), ("P", "110101110100100"),
-            ("Q", "010101101111011"), ("R", "110101110101101"), ("S", "011100010001110"), ("T", "111010010010010"),
-            ("U", "101101101101111"), ("V", "101101101101010"), ("W", "101101111111101"), ("X", "101101010101101"),
-            ("Y", "101101010010010"), ("Z", "111001010100111"),
-            ("0", "111101101101111"), ("1", "010110010010111"), ("2", "110001010100111"), ("3", "110001010001110"),
-            ("4", "101101111001001"), ("5", "111100110001110"), ("6", "011100111101111"), ("7", "111001010010010"),
-            ("8", "111101111101111"), ("9", "111101111001110"), (":", "000010000010000"), ("-", "000000111000000"),
-            ("!", "010010010000010"), ("%", "101001010100101"), ("/", "001010010010100"), (".", "000000000000010"),
-            (",", "000000000010010"), ("?", "110001010000010"), ("|", "010010010010010"), ("+", "000010111010000"),
-            ("_", "000000000000111"), (">", "100010001010100"), ("<", "001010100010001"), ("[", "011010010010011"),
-            ("]", "110010010010110"), (" ", "000000000000000"),
+            ("A", "010101111101101"),
+            ("B", "110101110101110"),
+            ("C", "011100100100011"),
+            ("D", "110101101101110"),
+            ("E", "111100110100111"),
+            ("F", "111100110100100"),
+            ("G", "011100101101011"),
+            ("H", "101101111101101"),
+            ("I", "111010010010111"),
+            ("J", "001001001101010"),
+            ("K", "101101110101101"),
+            ("L", "100100100100111"),
+            ("M", "101111111101101"),
+            ("N", "101111111111101"),
+            ("O", "010101101101010"),
+            ("P", "110101110100100"),
+            ("Q", "010101101111011"),
+            ("R", "110101110101101"),
+            ("S", "011100010001110"),
+            ("T", "111010010010010"),
+            ("U", "101101101101111"),
+            ("V", "101101101101010"),
+            ("W", "101101111111101"),
+            ("X", "101101010101101"),
+            ("Y", "101101010010010"),
+            ("Z", "111001010100111"),
+            ("0", "111101101101111"),
+            ("1", "010110010010111"),
+            ("2", "110001010100111"),
+            ("3", "110001010001110"),
+            ("4", "101101111001001"),
+            ("5", "111100110001110"),
+            ("6", "011100111101111"),
+            ("7", "111001010010010"),
+            ("8", "111101111101111"),
+            ("9", "111101111001110"),
+            (":", "000010000010000"),
+            ("-", "000000111000000"),
+            ("!", "010010010000010"),
+            ("%", "101001010100101"),
+            ("/", "001010010010100"),
+            (".", "000000000000010"),
+            (",", "000000000010010"),
+            ("?", "110001010000010"),
+            ("|", "010010010010010"),
+            ("+", "000010111010000"),
+            ("_", "000000000000111"),
+            (">", "100010001010100"),
+            ("<", "001010100010001"),
+            ("[", "011010010010011"),
+            ("]", "110010010010110"),
+            (" ", "000000000000000"),
         ];
 
         let packed = 0xff000000
@@ -623,14 +753,25 @@ impl Rasterizer3D {
 
     fn render_hud(&mut self, state: &RenderState) {
         if let Some(ui) = &state.ui {
-            super::hud::render_hud(self, ui, state.status.as_deref().unwrap_or("playing"), state.paused);
+            super::hud::render_hud(
+                self,
+                ui,
+                state.status.as_deref().unwrap_or("playing"),
+                state.paused,
+            );
             return;
         }
         let w = self.width as i32;
         let h = self.height as i32;
         if let Some(p) = &state.presentation {
             self.draw_rect(0, 0, w, 10, 0xff0e0c0a);
-            self.draw_text(state.hud_text.as_deref().unwrap_or(&p.title), 6, 2, 0xf6cc44, 1);
+            self.draw_text(
+                state.hud_text.as_deref().unwrap_or(&p.title),
+                6,
+                2,
+                0xf6cc44,
+                1,
+            );
             if state.status.as_deref() != Some("playing") {
                 let bx = 18;
                 let by = 24;
@@ -646,10 +787,26 @@ impl Rasterizer3D {
                 for (i, line) in p.instructions.iter().enumerate() {
                     self.draw_text(line, bx + 12, by + 52 + i as i32 * 13, 0xe4e0d4, 1);
                 }
-                self.draw_text("ENTER / CLICK: BEGIN A NEW RUN", bx + 12, h - 44, 0x66aa44, 1);
+                self.draw_text(
+                    "ENTER / CLICK: BEGIN A NEW RUN",
+                    bx + 12,
+                    h - 44,
+                    0x66aa44,
+                    1,
+                );
             }
             self.draw_rect(0, h - 12, w, 12, 0xff0e0c0a);
-            self.draw_text(state.message.as_deref().filter(|s| !s.is_empty()).unwrap_or(&p.objective), 6, h - 9, 0xe4e0d4, 1);
+            self.draw_text(
+                state
+                    .message
+                    .as_deref()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or(&p.objective),
+                6,
+                h - 9,
+                0xe4e0d4,
+                1,
+            );
         }
     }
 }

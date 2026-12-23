@@ -14,6 +14,13 @@ let stopped = false;
 let latest = null;
 let dirty = false;
 let framePending = false;
+const profiling = new URLSearchParams(location.search).get('profile') === '1';
+if (profiling) Object.assign(fps.style, {
+  top: 'auto', bottom: '0.75rem', background: '#03101dea', padding: '6px 10px', borderRadius: '4px',
+});
+let frameSent = 0;
+let workerMs = 0;
+let responses = 0;
 let musicPlaying = false;
 let renderer = 'gpu';
 let generation = 0;
@@ -25,6 +32,38 @@ let currentControlCase = null;
 let sharedInput;
 let inputProfile;
 let gpuMount = Promise.resolve();
+let sceneDrawCount = 0;
+let previousSave = null;
+const MAX_SAVE_BYTES = 65536;
+
+function loadSave() {
+  if (!GAME.persistence) return null;
+  const raw = localStorage.getItem('rune-pixel-' + GAME.persistence.key);
+  if (raw === null) return null;
+  if (new TextEncoder().encode(raw).length > MAX_SAVE_BYTES) throw new Error('Guppie save is too large');
+  let saved;
+  try {
+    saved = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid Guppie save JSON: ${error.message}`);
+  }
+  if (!saved || saved.version !== 1 || !saved.data || typeof saved.data !== 'object' || Array.isArray(saved.data)) {
+    throw new Error('Invalid Guppie save format');
+  }
+  return saved.data;
+}
+
+function saveState(state) {
+  if (!GAME.persistence) return;
+  const value = state[GAME.persistence.state];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Guppie persistence state');
+  const json = JSON.stringify({ version: 1, data: value });
+  if (new TextEncoder().encode(json).length > MAX_SAVE_BYTES) throw new Error('Guppie save is too large');
+  if (json !== previousSave) {
+    localStorage.setItem('rune-pixel-' + GAME.persistence.key, json);
+    previousSave = json;
+  }
+}
 
 function updateControlHint() {
   const name = currentControls && latest ? stateValue(latest, currentControls.state) : null;
@@ -108,6 +147,36 @@ function stateValue(state, path) {
   return value;
 }
 
+function uiValue(state, binding) {
+  const meter = /^meter\((.*),\s*(\d+)\)$/.exec(binding);
+  if (meter) {
+    const items = stateValue(state, meter[1].trim());
+    if (!Array.isArray(items)) throw new Error(`Invalid Guppie meter array ${meter[1].trim()}`);
+    const item = items[Number(meter[2])];
+    if (item === undefined) return '';
+    if (typeof item.label !== 'string') throw new Error('Invalid Guppie meter label');
+    if (typeof item.value !== 'number' || !Number.isFinite(item.value) ||
+        typeof item.max !== 'number' || !Number.isFinite(item.max) || item.max <= 0) {
+      return `${item.label} [INVALID METER]`;
+    }
+    const filled = Math.round(Math.max(0, Math.min(1, item.value / item.max)) * 16);
+    return `${item.label} [${'#'.repeat(filled)}${'-'.repeat(16 - filled)}] ${item.value}/${item.max}`;
+  }
+  const optional = /^optional\((.*)\)$/.exec(binding);
+  const paragraphs = /^paragraphs\((.*)\)$/.exec(binding);
+  const selected = /^selected\((.*),\s*(\d+)\)$/.exec(binding);
+  if (!optional && !paragraphs && !selected) return String(stateValue(state, binding));
+  const path = (optional ? optional[1] : paragraphs ? paragraphs[1] : selected[1]).trim();
+  let value = state;
+  for (const part of path.replace(/\[(\d+)\]/g, '.$1').split('.')) {
+    if (value == null || !(part in Object(value))) return '';
+    value = value[part];
+  }
+  if (selected) return value === Number(selected[2]) ? '>' : '';
+  const text = value == null ? '' : String(value);
+  return paragraphs ? text.replaceAll('|', '\n') : text;
+}
+
 function encodeWrites(state, bindings = GAME.bindings) {
   const writes = [];
   for (const binding of bindings) {
@@ -134,6 +203,32 @@ function encodeWrites(state, bindings = GAME.bindings) {
   return writes;
 }
 
+// Match gpu_ui::apply_effects. Keep line nodes stable while the camera moves.
+function updateCrawl(node, value, progress) {
+  if (node.crawlSource !== value) {
+    node.crawlSource = value;
+    node.replaceChildren();
+    for (const line of value.split('\n')) {
+      const row = document.createElement('div');
+      row.textContent = line;
+      Object.assign(row.style, {position: 'absolute', transformOrigin: '50% 0'});
+      node.append(row);
+    }
+  }
+  const span = GAME.height - parseFloat(node.style.top);
+  const distance = progress * (node.children.length + 12);
+  let i = 0;
+  for (const row of node.children) {
+    const t = (distance - i++) / 13;
+    row.hidden = t <= 0 || t >= 1;
+    if (row.hidden) continue;
+    const factor = 1 / (1 + 1.45 * t);
+    const y = span * (1 - 2.45 * t * factor);
+    row.style.transform = `translate(-50%, ${y}px) scale(${factor})`;
+    row.style.opacity = Math.min(t * 40, 1, (1 - t) * 4);
+  }
+}
+
 function updateUI(state, width, height) {
   const scale = Math.min(width / GAME.width, height / GAME.height);
   overlay.style.width = `${GAME.width}px`;
@@ -141,13 +236,25 @@ function updateUI(state, width, height) {
   overlay.style.left = `${(width - GAME.width * scale) / 2}px`;
   overlay.style.top = `${(height - GAME.height * scale) / 2}px`;
   overlay.style.transform = `scale(${scale})`;
-  const display = Object.fromEntries(GAME.ui.map(([name, path]) => [name, String(stateValue(state, path))]));
+  const display = Object.fromEntries(GAME.ui.map(([name, path]) => [name, uiValue(state, path)]));
+  const [story, travel, fade] = GAME.effects || [];
+  const control = name => {
+    const value = Number(display[name]);
+    if (!Number.isFinite(value) || display[name] === '') throw new Error('UI effect requires a finite number');
+    return Math.max(0, Math.min(1, value));
+  };
+  if (fade) overlay.lastElementChild.style.opacity = control(fade);
   for (const element of overlay.children) {
+    if (!element.dataset.binding) continue;
     const value = display[element.dataset.binding];
-    element.hidden = value === '';
+    if (element.hidden !== (value === '')) element.hidden = value === '';
     if (element.dataset.text === 'true') {
       if (!/^[\x20-\x7e\n]*$/.test(value)) throw new Error('Guppie UI supports printable ASCII and newlines only');
-      element.textContent = value;
+      if (element.dataset.binding === story) {
+        updateCrawl(element, value, control(travel));
+        continue;
+      }
+      if (element.textContent !== value) element.textContent = value;
     }
   }
 }
@@ -167,7 +274,9 @@ function buildUI() {
     });
     overlay.append(node);
   }
+  const [story, travel, fade] = GAME.effects || [];
   for (const [name, values] of GAME.styles) {
+    if (name === travel || name === fade) continue;
     const node = document.createElement('div');
     node.dataset.binding = name;
     node.dataset.text = 'true';
@@ -176,7 +285,18 @@ function buildUI() {
       font: `${values[2] * 8}px/1.25 monospace`, letterSpacing: `${values[2] * 3.2}px`,
       whiteSpace: 'pre', color: color(values.slice(3)),
     });
+    if (name === story) {
+      // Keep an eight-unit advance but fill more of each cell at the horizon.
+      node.style.font = `bold ${values[2] * 11.5}px/1 monospace`;
+      node.style.letterSpacing = `${values[2] * 1.08}px`;
+      node.style.textShadow = '0 1px 3px black';
+    }
     overlay.append(node);
+  }
+  if (fade) {
+    const veil = document.createElement('div');
+    Object.assign(veil.style, {position: 'absolute', inset: '-100vmax', background: 'black', pointerEvents: 'none', opacity: 0});
+    overlay.append(veil);
   }
 }
 
@@ -186,10 +306,11 @@ function audioEvents(events) {
       case 'sound.play': __RuneGuppieAudio.playSound(args[0]); break;
       case 'music.play':
         musicPlaying = true;
-        __RuneGuppieAudio.playMusic(args[0]);
+        __RuneGuppieAudio.playMusic(args[0], args[1], args[2]);
         if (!active()) __RuneGuppieAudio.pauseMusic();
         break;
       case 'music.stop': musicPlaying = false; __RuneGuppieAudio.stopMusic(); break;
+      case 'music.tempo': __RuneGuppieAudio.setMusicTempo(args[0]); break;
       case 'music.pause': musicPlaying = false; __RuneGuppieAudio.pauseMusic(); break;
       case 'music.resume':
         musicPlaying = true;
@@ -201,6 +322,7 @@ function audioEvents(events) {
 }
 
 async function start() {
+  const savedState = loadSave();
   buildUI();
   __RuneGuppieAudio.install(GAME.audio, true);
   const prefix = GAME.workerRuntime
@@ -214,7 +336,15 @@ async function start() {
   worker.onmessage = ({ data }) => {
     try {
       if (data.type === 'error') throw new Error(data.message);
-      if (data.type === 'frame') framePending = false;
+      if (data.type === 'frame') {
+        framePending = false;
+        if (data.unchanged) return;
+        if (profiling) {
+          workerMs += performance.now() - frameSent;
+          responses++;
+        }
+      }
+      saveState(data.state);
       latest = data.state;
       dirty = true;
       audioEvents(data.audio);
@@ -240,7 +370,7 @@ async function start() {
       }
     } catch (error) { fail(error); }
   };
-  worker.postMessage({ type: 'boot', ...GAME.worker });
+  worker.postMessage({ type: 'boot', ...GAME.worker, persistence: GAME.persistence, savedState });
   const keys = new Set([...Object.keys(GAME.worker.keys), ...Object.keys(GAME.worker.commands)]);
   for (const [, alternate] of GAME.alternates) {
     for (const profile of Object.values(alternate.controls?.cases || {})) {
@@ -280,6 +410,7 @@ async function start() {
   function advance(now) {
       if (active() && !framePending) {
         framePending = true;
+        if (profiling) frameSent = performance.now();
         if (sharedInput) worker.postMessage({ type: 'input', values: sharedInput.sample(1 / GAME.worker.tickRate) });
         worker.postMessage({ type: 'frame', now });
       }
@@ -305,7 +436,7 @@ async function start() {
     fallbackCanvas.hidden = true;
     asciiCanvas.hidden = true;
     canvas.hidden = false;
-    fps.hidden = !config;
+    fps.hidden = !config && !profiling;
     fps.textContent = 'FPS ---';
     delete canvas.dataset.renderer;
     overlay.hidden = false;
@@ -321,27 +452,72 @@ async function start() {
       const module = await import(new URL(config ? config.module : MODULE, location.href).href);
       if (id !== generation || stopped) return;
       let written = false;
+      // Owned by this GPU mount. A device or renderer switch invalidates all writes.
+      let terrain = null;
+      let intervalStart = performance.now(), frames = 0, bytes = 0;
+      let uiState = null, uiWidth = 0, uiHeight = 0;
       const unmount = await module.mount(canvas, {
         continuous: true,
+        linearColor: !config && !!GAME.scene3d,
         onError: error => gpuError(error, id),
         isActive: active,
-        beforeFrame({ device, storage, now, delta }) {
+        beforeFrame({ device, storage, now, delta, growStorage, setDrawCount }) {
           if (stopped || id !== generation) return;
           advance(now);
           if (!latest) return;
           if (dirty || !written) {
-            const writes = encodeWrites(latest, config?.bindings || GAME.bindings);
-            for (const [name, offset, values] of writes) {
-              const bufferIndex = (config?.buffers || GAME.buffers).indexOf(name);
-              if (bufferIndex < 0) throw new Error(`Unknown Guppie buffer ${name}`);
-              device.queue.writeBuffer(storage[bufferIndex], offset, new Float32Array(values));
+            if (!config && GAME.scene3d) {
+              const encoded = encodeScene3d(latest, GAME.scene3d);
+              for (const [name, values] of encoded.writes) {
+                const index = GAME.buffers.indexOf(name);
+                if (index < 0) throw new Error(`Unknown Guppie buffer ${name}`);
+                if (name === 'objects') growStorage(name, encoded.count);
+                if (name === 'terrain_data') {
+                  if (terrain && terrain.length === values.length &&
+                      values.every((word, i) => terrain[i] === word)) continue;
+                  growStorage(name, values.length / 4);
+                  terrain = values;
+                }
+                if (profiling) bytes += values.byteLength;
+                if (values.length) device.queue.writeBuffer(storage[index], 0, values);
+              }
+              sceneDrawCount = encoded.count;
+            } else {
+              const writes = encodeWrites(latest, config?.bindings || GAME.bindings);
+              for (const [name, offset, values] of writes) {
+                const bufferIndex = (config?.buffers || GAME.buffers).indexOf(name);
+                if (bufferIndex < 0) throw new Error(`Unknown Guppie buffer ${name}`);
+                if (profiling) bytes += values.length * 4;
+                device.queue.writeBuffer(storage[bufferIndex], offset, new Float32Array(values));
+              }
             }
             dirty = false;
             written = true;
           }
+          if (!config && GAME.scene3d) {
+            setDrawCount('Models', sceneDrawCount * 36, 1);
+            if (GAME.scene3d.enhanced_lighting) setDrawCount('Emission', sceneDrawCount * 36, 1);
+          }
           const bounds = canvas.getBoundingClientRect();
-          updateUI(latest, bounds.width, bounds.height);
-          if (config) fps.textContent = `FPS ${!delta ? '---' : delta >= 0.1 ? '<=10' : Math.min(999, Math.round(1 / delta))}`;
+          if (latest !== uiState || bounds.width !== uiWidth || bounds.height !== uiHeight) {
+            updateUI(latest, bounds.width, bounds.height);
+            uiState = latest;
+            uiWidth = bounds.width;
+            uiHeight = bounds.height;
+          }
+          if (profiling) {
+            frames++;
+            const elapsed = performance.now() - intervalStart;
+            if (elapsed >= 500) {
+              const rate = (frames * 1000 / elapsed).toFixed(1);
+              const wait = responses ? (workerMs / responses).toFixed(1) : '—';
+              const objects = !config && GAME.scene3d ? ' · ' + sceneDrawCount + ' instances' : '';
+              fps.textContent = rate + ' FPS · worker ' + wait + ' ms · ' +
+                Math.round(bytes / 1024 / frames) + ' KiB/frame' + objects;
+              intervalStart += elapsed;
+              frames = bytes = responses = workerMs = 0;
+            }
+          } else if (config) fps.textContent = `FPS ${!delta ? '---' : delta >= 0.1 ? '<=10' : Math.min(999, Math.round(1 / delta))}`;
           canvas.dataset.renderer = index === null ? 'gpu' : GAME.alternates[index][0];
         },
       });

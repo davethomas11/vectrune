@@ -5,16 +5,47 @@ pub struct ExecProgram {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub enum ExecStmt {
-    Expression { line_no: usize, source: String },
-    Action { line_no: usize, name: String, params: Vec<String>, body: Vec<ExecStmt> },
-    For { line_no: usize, item_name: String, index_name: Option<String>, collection: String, body: Vec<ExecStmt> },
-    Return { line_no: usize, value: Option<String> },
-    Break { line_no: usize },
-    Continue { line_no: usize },
-    Print { line_no: usize, text: String },
-    ReadInput { line_no: usize, var_name: String },
+    Expression {
+        line_no: usize,
+        source: String,
+    },
+    Action {
+        line_no: usize,
+        name: String,
+        params: Vec<String>,
+        body: Vec<ExecStmt>,
+    },
+    For {
+        line_no: usize,
+        item_name: String,
+        index_name: Option<String>,
+        collection: String,
+        body: Vec<ExecStmt>,
+    },
+    Return {
+        line_no: usize,
+        value: Option<String>,
+    },
+    Break {
+        line_no: usize,
+    },
+    Continue {
+        line_no: usize,
+    },
+    Print {
+        line_no: usize,
+        text: String,
+    },
+    ReadInput {
+        line_no: usize,
+        var_name: String,
+    },
     /// Assign a literal value (string or number) to a variable.
-    Set { line_no: usize, var_name: String, value: String },
+    Set {
+        line_no: usize,
+        var_name: String,
+        value: String,
+    },
     IfChain {
         line_no: usize,
         branches: Vec<ExecBranch>,
@@ -38,9 +69,15 @@ pub enum ExecStmt {
         args: Vec<String>,
         assign_to: Option<String>,
     },
-    RepeatLine { line_no: usize, target_line: usize },
+    RepeatLine {
+        line_no: usize,
+        target_line: usize,
+    },
     /// Terminate program execution immediately with an optional message.
-    Stop { line_no: usize, message: Option<String> },
+    Stop {
+        line_no: usize,
+        message: Option<String>,
+    },
     CollectWeightTimeline {
         line_no: usize,
         birth_year_var: String,
@@ -64,4 +101,3 @@ pub struct ExecMatchCase {
     pub pattern: String,
     pub body: Vec<ExecStmt>,
 }
-

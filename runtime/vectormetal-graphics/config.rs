@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 pub struct Config {
     pub window: Window,
     pub buffers: Vec<Buffer>,
+    #[serde(default)]
+    pub targets: Vec<String>,
     pub shaders: Vec<Shader>,
     pub pipelines: Vec<Pipeline>,
     pub frame: Vec<Step>,
@@ -40,6 +42,12 @@ pub struct Pipeline {
     pub blend: String,
     #[serde(default)]
     pub depth: bool,
+    #[serde(default)]
+    pub depth_equal: bool,
+    #[serde(default)]
+    pub target: Option<usize>,
+    #[serde(default)]
+    pub texture: Option<usize>,
     pub vertices: u32,
     pub instances: u32,
     pub bindings: Vec<u32>,

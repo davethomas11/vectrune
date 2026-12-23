@@ -67,7 +67,13 @@ fn chooses_declared_name_and_installs_under_the_project_root() {
     git(repo.path(), &["add", "vectrune.toml"]);
     git(repo.path(), &["commit", "-qm", "package metadata"]);
     git(repo.path(), &["tag", "v2"]);
-    let repo_name = repo.path().file_name().unwrap().to_str().unwrap().to_ascii_lowercase();
+    let repo_name = repo
+        .path()
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_ascii_lowercase();
     let added = cli(project.path())
         .args(["deps", "add", &url, "--tag", "v1"])
         .assert()
@@ -83,7 +89,10 @@ fn chooses_declared_name_and_installs_under_the_project_root() {
     cli(&nested).args(["deps", "install"]).assert().success();
     assert!(project.path().join(".vectrune/packages").is_dir());
     assert!(!nested.join(".vectrune").exists());
-    cli(&nested).args(["deps", "info", "shared"]).assert().success();
+    cli(&nested)
+        .args(["deps", "info", "shared"])
+        .assert()
+        .success();
 }
 
 #[test]
@@ -106,13 +115,28 @@ fn lists_catalog_versions_and_marks_the_default_without_installing() {
     fs::write(&index, catalog.to_string()).unwrap();
     let repository = reqwest::Url::from_file_path(index).unwrap();
     let listed = cli(project.path())
-        .args(["deps", "list", "sample", "--repository", repository.as_str()])
+        .args([
+            "deps",
+            "list",
+            "sample",
+            "--repository",
+            repository.as_str(),
+        ])
         .assert()
         .success();
     let lines = String::from_utf8_lossy(&listed.get_output().stdout);
-    assert_eq!(lines.lines().collect::<Vec<_>>(), ["0.10.0", "0.10.0-beta.1", "0.2.0 (default)"]);
+    assert_eq!(
+        lines.lines().collect::<Vec<_>>(),
+        ["0.10.0", "0.10.0-beta.1", "0.2.0 (default)"]
+    );
     let missing = cli(project.path())
-        .args(["deps", "list", "missing", "--repository", repository.as_str()])
+        .args([
+            "deps",
+            "list",
+            "missing",
+            "--repository",
+            repository.as_str(),
+        ])
         .assert()
         .failure();
     assert!(String::from_utf8_lossy(&missing.get_output().stderr)
@@ -129,17 +153,32 @@ fn catalog_install_pins_versions_without_re_resolving_existing_tags() {
         .args(["deps", "add", &url, "--name", "legacy", "--tag", "v1"])
         .assert()
         .success();
-    cli(project.path()).args(["deps", "install"]).assert().success();
+    cli(project.path())
+        .args(["deps", "install"])
+        .assert()
+        .success();
     let info = |name: &str| -> serde_json::Value {
-        let result = cli(project.path()).args(["deps", "info", name]).assert().success();
+        let result = cli(project.path())
+            .args(["deps", "info", name])
+            .assert()
+            .success();
         serde_json::from_slice(&result.get_output().stdout).unwrap()
     };
     let first = info("legacy")["commit"].as_str().unwrap().to_owned();
-    fs::write(repo.path().join("shared.rune"), "@Config/shared\nvalue = next\n").unwrap();
+    fs::write(
+        repo.path().join("shared.rune"),
+        "@Config/shared\nvalue = next\n",
+    )
+    .unwrap();
     git(repo.path(), &["add", "shared.rune"]);
     git(repo.path(), &["commit", "-qm", "next"]);
     git(repo.path(), &["tag", "-f", "v1"]);
-    let second = Git::new("git").arg("-C").arg(repo.path()).args(["rev-parse", "HEAD"]).output().unwrap();
+    let second = Git::new("git")
+        .arg("-C")
+        .arg(repo.path())
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
     let second = std::str::from_utf8(&second.stdout).unwrap().trim();
     let index_url = format!("{url}/catalog.json");
     let index = repo.path().join("catalog.json");
@@ -157,7 +196,15 @@ fn catalog_install_pins_versions_without_re_resolving_existing_tags() {
     });
     fs::write(&index, catalog.to_string()).unwrap();
     cli(project.path())
-        .args(["deps", "add", "sample", "--repository", &index_url, "--version", "2.0.0"])
+        .args([
+            "deps",
+            "add",
+            "sample",
+            "--repository",
+            &index_url,
+            "--version",
+            "2.0.0",
+        ])
         .assert()
         .success();
     assert_eq!(info("legacy")["commit"], first);
@@ -168,13 +215,30 @@ fn catalog_install_pins_versions_without_re_resolving_existing_tags() {
     catalog["packages"][0]["releases"][0]["commit"] = serde_json::json!("a".repeat(40));
     fs::write(&index, catalog.to_string()).unwrap();
     cli(project.path())
-        .args(["deps", "add", "sample", "--repository", &index_url, "--name", "broken"])
+        .args([
+            "deps",
+            "add",
+            "sample",
+            "--repository",
+            &index_url,
+            "--name",
+            "broken",
+        ])
         .assert()
         .failure();
-    assert_eq!(fs::read(project.path().join("vectrune.toml")).unwrap(), manifest);
-    assert_eq!(fs::read(project.path().join("vectrune.lock")).unwrap(), lock);
+    assert_eq!(
+        fs::read(project.path().join("vectrune.toml")).unwrap(),
+        manifest
+    );
+    assert_eq!(
+        fs::read(project.path().join("vectrune.lock")).unwrap(),
+        lock
+    );
     fs::remove_file(index).unwrap();
-    cli(project.path()).args(["deps", "install", "--locked"]).assert().success();
+    cli(project.path())
+        .args(["deps", "install", "--locked"])
+        .assert()
+        .success();
 }
 
 #[test]
@@ -186,7 +250,10 @@ fn init_creates_an_importable_rune_library_without_overwriting_files() {
         .success();
     let library = repo.path().join("status");
     let source = fs::read(library.join("status.rune")).unwrap();
-    cli(repo.path()).args(["deps", "init", "status"]).assert().failure();
+    cli(repo.path())
+        .args(["deps", "init", "status"])
+        .assert()
+        .failure();
     assert_eq!(fs::read(library.join("status.rune")).unwrap(), source);
     assert!(library.join("README.md").is_file());
     assert!(library.join(".gitignore").is_file());
@@ -205,38 +272,59 @@ fn init_creates_an_importable_rune_library_without_overwriting_files() {
     let pages = fs::read_to_string(library.join(".github/workflows/pages.yml")).unwrap();
     assert!(pages.contains("workflow_dispatch:"));
     assert!(pages.contains("docs/usage.rune -o html"));
-    let workflow = fs::read_to_string(library.join(".github/workflows/catalog-release.yml")).unwrap();
+    let workflow =
+        fs::read_to_string(library.join(".github/workflows/catalog-release.yml")).unwrap();
     assert!(workflow.contains("vars.VECTRUNE_CATALOG_PACKAGE_ID || 'status'"));
     assert!(workflow.contains("secrets.VECTRUNE_CATALOG_TOKEN"));
     assert!(!workflow.contains("catalog-submission.yml@main"));
     for file in ["vectrune.toml", "README.md", "status.rune"] {
         fs::copy(library.join(file), repo.path().join(file)).unwrap();
     }
-    git(repo.path(), &["add", "vectrune.toml", "README.md", "status.rune"]);
+    git(
+        repo.path(),
+        &["add", "vectrune.toml", "README.md", "status.rune"],
+    );
     git(repo.path(), &["commit", "-qm", "scaffold"]);
     git(repo.path(), &["tag", "v0.1.0"]);
     cli(project.path())
         .args(["deps", "add", &url, "--tag", "v0.1.0"])
         .assert()
         .success();
-    cli(project.path()).args(["deps", "install"]).assert().success();
+    cli(project.path())
+        .args(["deps", "install"])
+        .assert()
+        .success();
     let app = project.path().join("app.rune");
-    fs::write(&app, "import \"pkg:status/status.rune\"\n@App\ntype = REST\n").unwrap();
-    cli(project.path()).args(["check", "app.rune"]).assert().success();
+    fs::write(
+        &app,
+        "import \"pkg:status/status.rune\"\n@App\ntype = REST\n",
+    )
+    .unwrap();
+    cli(project.path())
+        .args(["check", "app.rune"])
+        .assert()
+        .success();
 }
 
 #[test]
 fn init_adds_the_mit_license_when_requested() {
     let workspace = TempDir::new().unwrap();
     cli(workspace.path())
-        .args(["deps", "init", "licensed", "--mit-license", "Example Author"])
+        .args([
+            "deps",
+            "init",
+            "licensed",
+            "--mit-license",
+            "Example Author",
+        ])
         .assert()
         .success();
     let library = workspace.path().join("licensed");
     let license = fs::read_to_string(library.join("LICENSE")).unwrap();
     assert_eq!(license.lines().next(), Some("MIT License"));
-    assert!(license.lines().any(|line| line.starts_with("Copyright (c) ")
-        && line.ends_with(" Example Author")));
+    assert!(license
+        .lines()
+        .any(|line| line.starts_with("Copyright (c) ") && line.ends_with(" Example Author")));
     let manifest = fs::read_to_string(library.join("vectrune.toml")).unwrap();
     assert!(manifest.contains("license = \"MIT\""));
     cli(workspace.path())

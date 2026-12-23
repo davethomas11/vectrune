@@ -12,4 +12,6 @@ view:
                     span "%i18n.NeonCircuit.rotate%"
             a .secondary-cta href="/assets/games/neon-circuit/index.html" target=_blank rel=noopener "%i18n.NeonCircuit.standalone%"
 
+            a .secondary-cta href="{i18n.Common.base_path}sidemap-studio" data-route-link=true click="navigate('sidemap-studio')" "%i18n.SideMapStudio.edit%"
+
         WebExample game=true title="{i18n.NeonCircuit.title}" preview="/assets/games/neon-circuit/index.html" files="{sources ../../../examples/games/pixel-3d/neon_circuit/neon_circuit.rune}" show_heading=false

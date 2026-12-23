@@ -34,6 +34,19 @@ describe('splitPathSegments', () => {
     expect(splitPathSegments('a[b][c]')).toEqual(['a', '[b]', '[c]']);
   });
 
+  it('keeps nested and quoted bracket expressions intact', () => {
+    expect(splitPathSegments('campaign.defeated[stages[0].code]')).toEqual([
+      'campaign',
+      'defeated',
+      '[stages[0].code]',
+    ]);
+    expect(splitPathSegments('campaign.defeated["01"]')).toEqual([
+      'campaign',
+      'defeated',
+      '["01"]',
+    ]);
+  });
+
   it('handles array filter notation', () => {
     expect(splitPathSegments('todos[].(it.id == id).text')).toEqual([
       'todos',

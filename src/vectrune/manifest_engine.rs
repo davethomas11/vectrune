@@ -1,11 +1,11 @@
 use anyhow::{anyhow, bail, Result};
-use std::collections::HashMap;
 use rust_embed::RustEmbed;
+use std::collections::HashMap;
 
-use crate::rune_ast::Value;
 use super::ast::{Intent, VectruneDocument};
 use super::definition::{IntentRule, LanguageDefinition};
 use super::engine::{normalize, LanguageEngine};
+use crate::rune_ast::Value;
 
 #[derive(RustEmbed)]
 #[folder = "knowledge/languages/"]
@@ -51,7 +51,10 @@ impl ManifestEngine {
             }
         }
 
-        println!("DEBUG: No optional or phrase matched for intent '{}'", rule.intent_id);
+        println!(
+            "DEBUG: No optional or phrase matched for intent '{}'",
+            rule.intent_id
+        );
         false
     }
 
@@ -106,7 +109,11 @@ impl LanguageEngine for ManifestEngine {
 fn get_string(attributes: &HashMap<String, Value>, key: &str) -> Result<String> {
     match attributes.get(key) {
         Some(Value::String(s)) => Ok(s.clone()),
-        Some(other) => Err(anyhow!("expected string for key `{}`, found {:?}", key, other)),
+        Some(other) => Err(anyhow!(
+            "expected string for key `{}`, found {:?}",
+            key,
+            other
+        )),
         None => Err(anyhow!("missing required attribute `{}`", key)),
     }
 }
@@ -126,12 +133,20 @@ fn get_string_list(attributes: &HashMap<String, Value>, key: &str) -> Result<Vec
                 if let Value::String(s) = item {
                     result.push(s.clone());
                 } else {
-                    return Err(anyhow!("expected list of strings for key `{}`, found item {:?}", key, item));
+                    return Err(anyhow!(
+                        "expected list of strings for key `{}`, found item {:?}",
+                        key,
+                        item
+                    ));
                 }
             }
             Ok(result)
         }
-        Some(other) => Err(anyhow!("expected list for key `{}`, found {:?}", key, other)),
+        Some(other) => Err(anyhow!(
+            "expected list for key `{}`, found {:?}",
+            key,
+            other
+        )),
         None => Err(anyhow!("missing required attribute `{}`", key)),
     }
 }
@@ -170,13 +185,40 @@ pub fn load_definitions_from_rune(doc: crate::rune_ast::RuneDocument) -> Vec<Lan
                     let mut phrases = Vec::new();
 
                     if let Some(list) = section.series.get("mandatory") {
-                        mandatory = list.iter().filter_map(|v| if let Value::String(s) = v { Some(s.clone()) } else { None }).collect();
+                        mandatory = list
+                            .iter()
+                            .filter_map(|v| {
+                                if let Value::String(s) = v {
+                                    Some(s.clone())
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
                     }
                     if let Some(list) = section.series.get("optional") {
-                        optional = list.iter().filter_map(|v| if let Value::String(s) = v { Some(s.clone()) } else { None }).collect();
+                        optional = list
+                            .iter()
+                            .filter_map(|v| {
+                                if let Value::String(s) = v {
+                                    Some(s.clone())
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
                     }
                     if let Some(list) = section.series.get("phrases") {
-                        phrases = list.iter().filter_map(|v| if let Value::String(s) = v { Some(s.clone()) } else { None }).collect();
+                        phrases = list
+                            .iter()
+                            .filter_map(|v| {
+                                if let Value::String(s) = v {
+                                    Some(s.clone())
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
                     }
 
                     lang.intents.push(IntentRule {

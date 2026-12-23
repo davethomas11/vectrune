@@ -42,6 +42,14 @@ export interface RuneContext {
   logicOwner?: string;
   isRendering: boolean;
   compactScopes?: boolean;
+  guppieCheckedLiteralArrays?: boolean;
+  guppieLocalArrays?: WeakSet<object>;
+  guppieModelReferenceArrays?: Record<string, Record<string, string[]>>;
+  guppieModelArrayFields?: WeakMap<object, Set<string>>;
+  guppieModelReferences?: WeakMap<object, Set<string>>;
+  guppieAction?: string;
+  guppieImplicitNumbers?: Set<string>;
+  guppieNumericState?: Set<string>;
   memorySubscriptions: Record<string, Set<string>>;
   navigator?: NavigatorConfig | null;
   initialState?: Record<string, unknown>;

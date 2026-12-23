@@ -1,0 +1,74 @@
+# Focused teaching example; licensed under the repository root MIT license.
+# It verifies named SideMap loading, voxel access, and model-backed map records;
+# terrain is not rendered.
+@App
+name = SideMap Logic Probe
+type = guppie
+renderer = vectormetal
+game = sidemap_probe
+
+@Game/sidemap_probe
+scene = sidemap_probe
+title = SideMap Logic Probe
+size = [960, 540]
+tick_rate = 60
+
+@Scene/sidemap_probe
+logic = sidemap_probe
+controls = sidemap_probe
+camera = camera
+things = ["objects","scenery","checkpoints","pickups"]
+
+@Controls/sidemap_probe
+commands:
+    Space -> reload
+
+@Palette/sidemap_probe
+colors = {"a":"#39cfea"}
+
+@Model/sidemap_probe/block
+palette = sidemap_probe
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,8],"color":"a"}
+
+@SideMap/probe
+materials = ["stone"]
+legend = {
+    "P":{"spawn":true},
+    "#":{"voxel":1},
+    "D":{"barrier":"door"},
+    "T":{"model":"sidemap_probe/block"},
+    "C":{"checkpoint":true,"model":"sidemap_probe/block"},
+    "U":{"pickup":"energy","model":"sidemap_probe/block"}
+}
+grid:
+    "P#TCDU##"
+
+@Logic/sidemap_probe
+state:
+    camera = {"x":4,"y":0,"height":0.5,"angle":0}
+    objects = []
+    world = null
+    map_width = 0
+    voxel_solid = false
+    barriers = []
+    barrier_count = 0
+    scenery = []
+    checkpoints = []
+    pickups = []
+action initialize():
+    local built = side_level("probe", "", {"margin_z":2})
+    world = built.world
+    map_width = built.width
+    barriers = built.barriers
+    barrier_count = barriers.length
+    scenery = built.scenery
+    checkpoints = built.checkpoints
+    pickups = built.pickups
+    objects = []
+    objects.push({"x":built.spawn.x,"y":0,"model":"sidemap_probe/block"})
+    voxel_solid = voxel_get(world, 1, 5, 0) != 0
+action tick(input):
+    objects[0].visible = voxel_get(world, 1, 5, 0) != 0
+action reload():
+    call initialize

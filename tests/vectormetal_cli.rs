@@ -26,7 +26,10 @@ fn generic_build_detects_vectormetal_and_defaults_to_native_output() {
         .arg(&source)
         .assert()
         .failure();
-    assert_eq!(std::process::Command::new(&binary).output().unwrap().stdout, b"55\n");
+    assert_eq!(
+        std::process::Command::new(&binary).output().unwrap().stdout,
+        b"55\n"
+    );
 }
 
 #[test]
@@ -161,6 +164,51 @@ fn build_errors_do_not_overwrite_output() {
         .assert()
         .failure();
     assert_eq!(fs::read_to_string(output).unwrap(), "existing");
+}
+
+#[test]
+#[cfg(all(
+    any(target_os = "linux", target_os = "macos"),
+    any(target_arch = "aarch64", target_arch = "x86_64")
+))]
+fn force_build_replaces_output_only_after_success_and_never_the_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("sum.rune");
+    fs::copy("examples/vectormetal/sum.rune", &source).unwrap();
+    let original_source = fs::read(&source).unwrap();
+    let output = dir.path().join("program");
+    let target = if cfg!(target_os = "macos") { "macos" } else { "linux" };
+    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x86_64" };
+    for (explicit, flag) in [(false, "-f"), (true, "--force")] {
+        fs::write(&output, b"old executable").unwrap();
+        let mut command = Command::cargo_bin("vectrune").unwrap();
+        if explicit {
+            command.args(["vectormetal", "build"]).arg(&source).args(["--target", target, "--arch", arch]);
+        } else {
+            command.arg("build").arg(&source);
+        }
+        command.args(["-o"]).arg(&output).arg(flag).assert().success();
+        assert_eq!(std::process::Command::new(&output).output().unwrap().stdout, b"55\n");
+
+        let previous = fs::read(&output).unwrap();
+        let mut failure = Command::cargo_bin("vectrune").unwrap();
+        if explicit {
+            failure.args(["vectormetal", "build"]).arg(&source).args(["--target", target, "--arch", arch]);
+        } else {
+            failure.arg("build").arg(&source);
+        }
+        failure.args(["-o"]).arg(&output).args([flag, "--cc", "/nonexistent/vectrune-compiler"]).assert().failure();
+        assert_eq!(fs::read(&output).unwrap(), previous);
+
+        let mut same_source = Command::cargo_bin("vectrune").unwrap();
+        if explicit {
+            same_source.args(["vectormetal", "build"]).arg(&source).args(["--target", target, "--arch", arch]);
+        } else {
+            same_source.arg("build").arg(&source);
+        }
+        same_source.arg("-o").arg(&source).arg(flag).assert().failure();
+        assert_eq!(fs::read(&source).unwrap(), original_source);
+    }
 }
 
 #[test]

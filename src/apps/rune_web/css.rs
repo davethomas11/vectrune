@@ -5,7 +5,6 @@
 /// - Preset inheritance: flatten nested preset references via `use = (preset-name)`
 /// - Property validation and vendor prefix generation
 /// - Circular reference detection and warning
-
 use super::ast::{ResponsiveStyleRule, StyleDefinition};
 use std::collections::HashMap;
 
@@ -44,7 +43,10 @@ impl CssCompiler {
                 } else {
                     alpha.to_string()
                 };
-                return format!("color-mix(in srgb, var(--{}) {}, transparent)", name, percentage);
+                return format!(
+                    "color-mix(in srgb, var(--{}) {}, transparent)",
+                    name, percentage
+                );
             }
             format!("var(--{})", inner)
         } else {
@@ -145,8 +147,14 @@ impl CssCompiler {
             "center" => self.expand_center_value(&expanded),
             "abs" => self.expand_position_shorthand("absolute", &expanded),
             "fixed" => self.expand_position_shorthand("fixed", &expanded),
-            "glow" => vec![("box-shadow".to_string(), self.expand_glow_value(&expanded, false))],
-            "text-glow" => vec![("text-shadow".to_string(), self.expand_glow_value(&expanded, true))],
+            "glow" => vec![(
+                "box-shadow".to_string(),
+                self.expand_glow_value(&expanded, false),
+            )],
+            "text-glow" => vec![(
+                "text-shadow".to_string(),
+                self.expand_glow_value(&expanded, true),
+            )],
             "aspect" => vec![("aspect-ratio".to_string(), expanded)],
             "columns" => vec![(
                 "grid-template-columns".to_string(),
@@ -264,9 +272,15 @@ impl CssCompiler {
                 }
             }
             if let Some(close) = close_idx {
-                (without_inset[..=close].trim(), without_inset[close + 1..].trim())
+                (
+                    without_inset[..=close].trim(),
+                    without_inset[close + 1..].trim(),
+                )
             } else if let Some(space_idx) = without_inset.find(' ') {
-                (without_inset[..space_idx].trim(), without_inset[space_idx + 1..].trim())
+                (
+                    without_inset[..space_idx].trim(),
+                    without_inset[space_idx + 1..].trim(),
+                )
             } else {
                 (without_inset, "")
             }
@@ -441,7 +455,8 @@ impl CssCompiler {
             for (selector, props) in &fullscreen_rules {
                 let s = selector.trim();
                 let scoped_key = if s == "body" || s == ":root" || s == "html" {
-                    ":fullscreen, :-webkit-full-screen, [data-fullscreen=\"true\"], .fullscreen".to_string()
+                    ":fullscreen, :-webkit-full-screen, [data-fullscreen=\"true\"], .fullscreen"
+                        .to_string()
                 } else {
                     format!(":fullscreen {s}, :fullscreen{s}, :-webkit-full-screen {s}, :-webkit-full-screen{s}, [data-fullscreen=\"true\"] {s}, [data-fullscreen=\"true\"]{s}, .fullscreen {s}")
                 };
@@ -457,9 +472,15 @@ impl CssCompiler {
         css
     }
 
-    fn compile_rules(&mut self, css: &mut String, parent_selector: &str, rules: &HashMap<String, HashMap<String, String>>) {
+    fn compile_rules(
+        &mut self,
+        css: &mut String,
+        parent_selector: &str,
+        rules: &HashMap<String, HashMap<String, String>>,
+    ) {
         let mut selector_to_props: HashMap<String, Vec<(String, String)>> = HashMap::new();
-        let mut selector_to_nested: HashMap<String, HashMap<String, HashMap<String, String>>> = HashMap::new();
+        let mut selector_to_nested: HashMap<String, HashMap<String, HashMap<String, String>>> =
+            HashMap::new();
         let mut ordered_selectors: Vec<String> = Vec::new();
 
         for (selector, props) in rules {
@@ -469,8 +490,12 @@ impl CssCompiler {
                 ordered_selectors.push(full_selector.clone());
             }
 
-            let props_entry = selector_to_props.entry(full_selector.clone()).or_insert_with(Vec::new);
-            let nested_entry = selector_to_nested.entry(full_selector.clone()).or_insert_with(HashMap::new);
+            let props_entry = selector_to_props
+                .entry(full_selector.clone())
+                .or_insert_with(Vec::new);
+            let nested_entry = selector_to_nested
+                .entry(full_selector.clone())
+                .or_insert_with(HashMap::new);
 
             for (key, val) in props {
                 if key == "use" {
@@ -496,19 +521,28 @@ impl CssCompiler {
                             let property_name = &nested_selector[1..];
                             for (sub_selector, sub_val) in nested_body {
                                 if sub_selector == "_" {
-                                    props_entry.extend(self.normalize_declarations(property_name, &sub_val));
+                                    props_entry.extend(
+                                        self.normalize_declarations(property_name, &sub_val),
+                                    );
                                 } else {
-                                    let target_selector = if sub_selector.starts_with('.') || sub_selector.starts_with('#') || sub_selector.starts_with(':') {
+                                    let target_selector = if sub_selector.starts_with('.')
+                                        || sub_selector.starts_with('#')
+                                        || sub_selector.starts_with(':')
+                                    {
                                         format!("&{}", sub_selector)
                                     } else {
                                         sub_selector.clone()
                                     };
-                                    let sub_entry = nested_entry.entry(target_selector).or_insert_with(HashMap::new);
+                                    let sub_entry = nested_entry
+                                        .entry(target_selector)
+                                        .or_insert_with(HashMap::new);
                                     sub_entry.insert(property_name.to_string(), sub_val);
                                 }
                             }
                         } else {
-                            let sub_entry = nested_entry.entry(nested_selector.to_string()).or_insert_with(HashMap::new);
+                            let sub_entry = nested_entry
+                                .entry(nested_selector.to_string())
+                                .or_insert_with(HashMap::new);
                             for (nk, nv) in nested_body {
                                 sub_entry.insert(nk, nv);
                             }
@@ -547,7 +581,8 @@ mod tests {
 
     #[test]
     fn responsive_styles_preserve_cascade_order_and_support_presets_and_tokens() {
-        let document = crate::rune_parser::parse_rune(r#"
+        let document = crate::rune_parser::parse_rune(
+            r#"
 @Page/demo
 view:
     div .card "Responsive example"
@@ -571,7 +606,9 @@ responsive:
     (max-width: 640px):
         .card:
             padding = 0.5rem
-"#).expect("valid Rune styles");
+"#,
+        )
+        .expect("valid Rune styles");
         let frontend = super::super::parser::parse_rune_web_frontend(&document, "demo")
             .expect("valid frontend");
         let style = &frontend.style_definitions["responsive"];
@@ -605,11 +642,11 @@ responsive:
         };
 
         let compiler = CssCompiler::new(&style);
-        assert_eq!(compiler.resolve_token("{color-primary}"), "var(--color-primary)");
         assert_eq!(
-            compiler.resolve_token("{undefined}"),
-            "var(--undefined)"
+            compiler.resolve_token("{color-primary}"),
+            "var(--color-primary)"
         );
+        assert_eq!(compiler.resolve_token("{undefined}"), "var(--undefined)");
     }
 
     #[test]
@@ -625,11 +662,13 @@ responsive:
 
         presets.insert(
             "derived".to_string(),
-            [("use".to_string(), "(base)".to_string()),
-             ("color".to_string(), "blue".to_string())]
-                .iter()
-                .cloned()
-                .collect(),
+            [
+                ("use".to_string(), "(base)".to_string()),
+                ("color".to_string(), "blue".to_string()),
+            ]
+            .iter()
+            .cloned()
+            .collect(),
         );
 
         let style = StyleDefinition {
@@ -767,11 +806,15 @@ responsive:
             presets: [
                 (
                     "entity".to_string(),
-                    [("abs".to_string(), "true".to_string())].into_iter().collect(),
+                    [("abs".to_string(), "true".to_string())]
+                        .into_iter()
+                        .collect(),
                 ),
                 (
                     "centered".to_string(),
-                    [("center".to_string(), "xy".to_string())].into_iter().collect(),
+                    [("center".to_string(), "xy".to_string())]
+                        .into_iter()
+                        .collect(),
                 ),
             ]
             .into_iter()
@@ -822,7 +865,8 @@ responsive:
 
     #[test]
     fn test_pseudo_and_modifier_nesting_in_document() {
-        let doc = crate::rune_parser::parse_rune(r#"
+        let doc = crate::rune_parser::parse_rune(
+            r#"
 @Page/buttons
 view:
     div .btn "Click"
@@ -838,9 +882,12 @@ rules:
             glow = {accent} 10px
         :active:
             glow = none
-"#).expect("parsed doc");
+"#,
+        )
+        .expect("parsed doc");
 
-        let frontend = super::super::parser::parse_rune_web_frontend(&doc, "buttons").expect("parsed frontend");
+        let frontend = super::super::parser::parse_rune_web_frontend(&doc, "buttons")
+            .expect("parsed frontend");
         let style = &frontend.style_definitions["buttons"];
         let mut compiler = CssCompiler::new(style);
         let css = compiler.compile(&style.rules);
@@ -856,7 +903,8 @@ rules:
 
     #[test]
     fn test_fullscreen_style_section_compilation() {
-        let doc = crate::rune_parser::parse_rune(r#"
+        let doc = crate::rune_parser::parse_rune(
+            r#"
 @Page/studio
 view:
     div .studio-cabinet "Studio"
@@ -871,9 +919,12 @@ fullscreen:
     .studio-cabinet:
         max-width = 100vw
         height = 100vh
-"#).expect("parsed doc");
+"#,
+        )
+        .expect("parsed doc");
 
-        let frontend = super::super::parser::parse_rune_web_frontend(&doc, "studio").expect("parsed frontend");
+        let frontend =
+            super::super::parser::parse_rune_web_frontend(&doc, "studio").expect("parsed frontend");
         let style = &frontend.style_definitions["studio"];
         let mut compiler = CssCompiler::new(style);
         let css = compiler.compile(&style.rules);
@@ -887,7 +938,8 @@ fullscreen:
 
     #[test]
     fn preserves_vendor_and_custom_property_hyphens_in_authored_styles() {
-        let doc = crate::rune_parser::parse_rune(r#"
+        let doc = crate::rune_parser::parse_rune(
+            r#"
 @Page/touch
 view:
     div .surface "Touch controls"
@@ -900,17 +952,20 @@ rules:
         -webkit-tap-highlight-color = transparent
         --touch-padding = 14px
         - touch-action = none
-"#).expect("parsed styles");
+"#,
+        )
+        .expect("parsed styles");
         let frontend = super::super::parser::parse_rune_web_frontend(&doc, "touch").unwrap();
         let style = &frontend.style_definitions["touch"];
         let css = CssCompiler::new(style).compile(&style.rules);
-        for declaration in ["-webkit-user-select: none;", "-webkit-touch-callout: none;",
-            "-webkit-tap-highlight-color: transparent;", "--touch-padding: 14px;", "touch-action: none;"] {
+        for declaration in [
+            "-webkit-user-select: none;",
+            "-webkit-touch-callout: none;",
+            "-webkit-tap-highlight-color: transparent;",
+            "--touch-padding: 14px;",
+            "touch-action: none;",
+        ] {
             assert!(css.contains(declaration), "Missing {declaration}: {css}");
         }
     }
 }
-
-
-
-

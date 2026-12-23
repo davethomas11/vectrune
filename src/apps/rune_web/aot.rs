@@ -13,21 +13,89 @@ use super::ast::{ActionDefinition, ActionStep, LogicDefinition};
 use std::collections::HashSet;
 
 const JS_RESERVED: &[&str] = &[
-    "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete",
-    "do", "else", "enum", "export", "extends", "false", "finally", "for", "function", "if",
-    "import", "in", "instanceof", "let", "new", "null", "return", "super", "switch", "this",
-    "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield", "await", "S",
-    "L", "R",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "false",
+    "finally",
+    "for",
+    "function",
+    "if",
+    "import",
+    "in",
+    "instanceof",
+    "let",
+    "new",
+    "null",
+    "return",
+    "super",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typeof",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield",
+    "await",
+    "S",
+    "L",
+    "R",
 ];
 
 const CORE_FUNCS: &[&str] = &[
-    "abs", "floor", "ceil", "round", "min", "max", "sqrt", "pow", "sin", "cos", "clamp", "len",
-    "keys", "values", "to_number", "round_to", "now", "hex",
+    "abs",
+    "floor",
+    "ceil",
+    "round",
+    "min",
+    "max",
+    "sqrt",
+    "pow",
+    "sin",
+    "cos",
+    "clamp",
+    "len",
+    "keys",
+    "values",
+    "to_number",
+    "round_to",
+    "now",
+    "hex",
 ];
 
 const SAFE_METHODS: &[&str] = &[
-    "push", "pop", "unshift", "shift", "slice", "concat", "join", "includes", "indexOf", "split",
-    "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart",
+    "push",
+    "pop",
+    "unshift",
+    "shift",
+    "slice",
+    "concat",
+    "join",
+    "includes",
+    "indexOf",
+    "split",
+    "trim",
+    "startsWith",
+    "endsWith",
+    "replace",
+    "toLowerCase",
+    "toUpperCase",
+    "padStart",
 ];
 
 fn is_valid_ident(s: &str) -> bool {
@@ -261,7 +329,10 @@ impl<'a> ActionCompiler<'a> {
             let arg = self.compile_expr(rest.trim())?;
             return Some(format!("R.mPlay({arg});"));
         }
-        if let Some(rest) = s.strip_prefix("sound.play(").and_then(|r| r.strip_suffix(')')) {
+        if let Some(rest) = s
+            .strip_prefix("sound.play(")
+            .and_then(|r| r.strip_suffix(')'))
+        {
             let arg = self.compile_expr(rest.trim())?;
             return Some(format!("R.sPlay({arg});"));
         }
@@ -542,7 +613,9 @@ fn tokenize_expr(src: &str) -> Option<Vec<Tok>> {
         }
         if c.is_ascii_alphabetic() || c == '_' || c == '$' {
             let start = i;
-            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '$') {
+            while i < chars.len()
+                && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '$')
+            {
                 i += 1;
             }
             let id: String = chars[start..i].iter().collect();
@@ -807,7 +880,14 @@ impl<'a, 'b> ExprParser<'a, 'b> {
                         };
                         if !matches!(
                             method.as_str(),
-                            "loaded" | "loading" | "status" | "error" | "label" | "list" | "active" | "data"
+                            "loaded"
+                                | "loading"
+                                | "status"
+                                | "error"
+                                | "label"
+                                | "list"
+                                | "active"
+                                | "data"
                         ) || !self.eat_punct('(')
                         {
                             return None;
@@ -905,7 +985,8 @@ mod tests {
 
     #[test]
     fn bare_assignments_in_compiled_actions_write_shared_state() {
-        let doc = parse_rune(r#"
+        let doc = parse_rune(
+            r#"
 @Page/game
 logic = main
 view:
@@ -920,14 +1001,19 @@ action build(active):
 action show:
     call build true
     shown = wheel.active
-"#).unwrap();
+"#,
+        )
+        .unwrap();
         let frontend = parse_rune_web_frontend(&doc, "game").unwrap();
         let compiled = compile_actions_js(&frontend.logic_definitions["main"]);
         assert!(compiled.contains("let active=L[\"active\"];"), "{compiled}");
         let slots = "(Object.prototype.hasOwnProperty.call(L,\"slots\")?L:S).slots";
         let wheel = "(Object.prototype.hasOwnProperty.call(L,\"wheel\")?L:S).wheel";
         assert!(compiled.contains(&format!("{slots}=[1,2];")), "{compiled}");
-        assert!(compiled.contains(&format!("{wheel}={{\"items\":{slots},\"active\":active}};")), "{compiled}");
+        assert!(
+            compiled.contains(&format!("{wheel}={{\"items\":{slots},\"active\":active}};")),
+            "{compiled}"
+        );
         // Actions that only read dynamically introduced state still use the interpreter.
         assert!(!compiled.contains("\"show\":function"), "{compiled}");
     }
@@ -956,7 +1042,10 @@ action step(input):
         let compiled = compile_actions_js(logic);
         assert!(compiled.contains("\"step\":function(S,L,R)"), "{compiled}");
         assert!(compiled.contains("S.x=((S.x)+(1));"), "{compiled}");
-        assert!(compiled.contains("(S.items).filter((it)=>(((it?.x)>(5))))"), "{compiled}");
+        assert!(
+            compiled.contains("(S.items).filter((it)=>(((it?.x)>(5))))"),
+            "{compiled}"
+        );
 
         let disabled_src = src.replace("@Logic/main", "@Logic/main\naot = disabled");
         let doc2 = parse_rune(&disabled_src).unwrap();

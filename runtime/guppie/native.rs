@@ -16,9 +16,50 @@ pub trait Game {
     fn initialize(&mut self) -> Result<(), Self::Error>;
     fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<(), Self::Error>;
     fn command(&mut self, name: &str) -> Result<(), Self::Error>;
+    /// Dispatch an externally supplied parameterized action; implementations validate arguments.
+    fn command_with_args(&mut self, name: &str, args: &[ActionArgument]) -> Result<(), Self::Error>
+    where
+        Self::Error: From<String>,
+    {
+        if args.is_empty() {
+            self.command(name)
+        } else {
+            Err(format!("command {name} does not accept arguments").into())
+        }
+    }
     fn drain_audio_events(&mut self) -> Vec<String> {
         Vec::new()
     }
+    fn persistence_snapshot(&self) -> Result<String, Self::Error>
+    where
+        Self::Error: From<String>,
+    {
+        Err("persistence is not configured".to_owned().into())
+    }
+    fn persistence_restore(&mut self, _data: &str) -> Result<(), Self::Error>
+    where
+        Self::Error: From<String>,
+    {
+        Err("persistence is not configured".to_owned().into())
+    }
+}
+
+/// A checked value accepted by native parameterized actions.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ActionArgument {
+    Bool(bool),
+    Number(f64),
+    String(String),
+    Record(BTreeMap<String, ActionValue>),
+}
+
+/// A scalar or null field value supplied to a flat-record action parameter.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ActionValue {
+    Null,
+    Bool(bool),
+    Number(f64),
+    String(String),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -35,6 +76,7 @@ pub struct Lifecycle {
     keys: BTreeMap<String, String>,
     commands: BTreeMap<String, String>,
     held: BTreeSet<String>,
+    pending: BTreeSet<String>,
     previous: Option<Duration>,
     accumulated: u128,
     faulted: bool,
@@ -72,6 +114,7 @@ impl Lifecycle {
             keys,
             commands,
             held: BTreeSet::new(),
+            pending: BTreeSet::new(),
             previous: None,
             accumulated: 0,
             faulted: false,
@@ -86,6 +129,10 @@ impl Lifecycle {
         }
     }
 
+    pub fn has_binding(&self, code: &str) -> bool {
+        self.keys.contains_key(code) || self.commands.contains_key(code)
+    }
+
     pub fn key_down<G: Game>(
         &mut self,
         code: &str,
@@ -98,6 +145,9 @@ impl Lifecycle {
         }
         if self.keys.contains_key(code) || self.commands.contains_key(code) {
             self.held.insert(code.to_owned());
+        }
+        if let Some(input) = self.keys.get(code) {
+            self.pending.insert(input.clone());
         }
         if let Some(command) = self.commands.get(code) {
             if let Err(error) = game.command(command) {
@@ -114,10 +164,28 @@ impl Lifecycle {
         Ok(())
     }
 
+    pub fn command_with_args<G: Game>(
+        &mut self,
+        name: &str,
+        args: &[ActionArgument],
+        game: &mut G,
+    ) -> Result<(), Error<G::Error>>
+    where
+        G::Error: From<String>,
+    {
+        self.check()?;
+        if let Err(error) = game.command_with_args(name, args) {
+            self.faulted = true;
+            return Err(Error::Game(error));
+        }
+        Ok(())
+    }
+
     /// Call on focus loss or suspension; the host must stop advancing until resumed.
     pub fn suspend<E>(&mut self) -> Result<(), Error<E>> {
         self.check()?;
         self.held.clear();
+        self.pending.clear();
         self.previous = None;
         self.accumulated = 0;
         Ok(())
@@ -148,6 +216,9 @@ impl Lifecycle {
                 if let Some(name) = self.keys.get(code) {
                     input.insert(name.clone(), true);
                 }
+            }
+            for name in std::mem::take(&mut self.pending) {
+                input.insert(name, true);
             }
             if let Err(error) = game.tick(&input) {
                 self.faulted = true;

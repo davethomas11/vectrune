@@ -112,17 +112,27 @@ run:
 #[tokio::test]
 async fn respond_interpolates_context_and_pretty_json() {
     let app = build_router_from_str(include_str!("../examples/beginner/app.rune")).await;
-    let response = app.oneshot(Request::builder()
-        .method("POST")
-        .uri("/echo")
-        .body(axum::body::Body::from(r#"{"name":"Ada","scores":[1,2]}"#))
-        .unwrap()).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/echo")
+                .body(axum::body::Body::from(r#"{"name":"Ada","scores":[1,2]}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    assert_eq!(String::from_utf8(body.to_vec()).unwrap(),
-        "Echoed: {\n  \"name\": \"Ada\",\n  \"scores\": [\n    1,\n    2\n  ]\n}");
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        String::from_utf8(body.to_vec()).unwrap(),
+        "Echoed: {\n  \"name\": \"Ada\",\n  \"scores\": [\n    1,\n    2\n  ]\n}"
+    );
 
-    let app = build_router_from_str(r#"#!RUNE
+    let app = build_router_from_str(
+        r#"#!RUNE
 @App
 type = REST
 @Route/POST /users/{id}
@@ -133,21 +143,47 @@ run:
 run:
     parse-json
     respond 200 body
-"#).await;
-    let response = app.clone().oneshot(Request::builder().method("POST").uri("/users/42")
-        .body(axum::body::Body::from(r#"{"name":"Ada","items":["first"]}"#)).unwrap()).await.unwrap();
+"#,
+    )
+    .await;
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/42")
+                .body(axum::body::Body::from(
+                    r#"{"name":"Ada","items":["first"]}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert_eq!(&body[..], b"User 42: Ada first {unknown} {id}");
-    let response = app.oneshot(Request::builder().method("POST").uri("/raw")
-        .body(axum::body::Body::from(r#"{"message":"{id}"}"#)).unwrap()).await.unwrap();
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/raw")
+                .body(axum::body::Body::from(r#"{"message":"{id}"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert_eq!(&body[..], br#"{"message":"{id}"}"#);
 }
 
 #[tokio::test]
 async fn rest_not_found_negotiation_and_route_boundaries() {
-    let app = build_router_from_str(r#"#!RUNE
+    let app = build_router_from_str(
+        r#"#!RUNE
 @App
 name = Example & Friends
 type = REST
@@ -172,7 +208,9 @@ run:
 @Route/CRUD /records
 schema = Record
 data_source = Records
-"#).await;
+"#,
+    )
+    .await;
 
     for (accept, html) in [
         (None, false),
@@ -188,11 +226,23 @@ data_source = Records
         if let Some(accept) = accept {
             builder = builder.header("accept", accept);
         }
-        let response = app.clone().oneshot(builder.body(axum::body::Body::empty()).unwrap()).await.unwrap();
+        let response = app
+            .clone()
+            .oneshot(builder.body(axum::body::Body::empty()).unwrap())
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert_eq!(response.headers().get("vary").unwrap(), "Accept");
-        assert_eq!(response.headers().get("content-type").is_some_and(|v| v.to_str().unwrap().starts_with("text/html")), html);
-        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(
+            response
+                .headers()
+                .get("content-type")
+                .is_some_and(|v| v.to_str().unwrap().starts_with("text/html")),
+            html
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         if html {
             let body = String::from_utf8(body.to_vec()).unwrap();
             assert!(body.contains("VECTRUNE"));
@@ -211,19 +261,59 @@ data_source = Records
         }
     }
 
-    let response = app.clone().oneshot(Request::builder().uri("/health").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/health")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()[..], b"explicit response");
-    let response = app.clone().oneshot(Request::builder().method("POST").uri("/health").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(
+        &axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap()[..],
+        b"explicit response"
+    );
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/health")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-    let response = app.oneshot(Request::builder().method("HEAD").uri("/missing").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("HEAD")
+                .uri("/missing")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert!(axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap().is_empty());
+    assert!(axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
 async fn rest_pretty_query_formats_json_without_changing_other_responses() {
-    let app = build_router_from_str(r#"#!RUNE
+    let app = build_router_from_str(
+        r#"#!RUNE
 @App
 type = REST
 swagger = true
@@ -250,62 +340,169 @@ run:
 run:
     parse-json
     respond 404 body
-"#).await;
+"#,
+    )
+    .await;
     let json = r#"{"nested":[{"name":"Ada"},2],"empty":{}}"#;
     let mut compact = None;
     for (query, pretty) in [
-        ("", false), ("?other=1", false), ("?pretty=1", true),
-        ("?pretty=0&other=1", true), ("?pretty=", true), ("?pretty", true),
-        ("?p%72etty=yes", true), ("?pretty=first&pretty=second", true), ("?notpretty=1", false),
+        ("", false),
+        ("?other=1", false),
+        ("?pretty=1", true),
+        ("?pretty=0&other=1", true),
+        ("?pretty=", true),
+        ("?pretty", true),
+        ("?p%72etty=yes", true),
+        ("?pretty=first&pretty=second", true),
+        ("?notpretty=1", false),
     ] {
-        let response = app.clone().oneshot(Request::builder().method("POST").uri(format!("/echo{query}"))
-            .body(axum::body::Body::from(json)).unwrap()).await.unwrap();
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/echo{query}"))
+                    .body(axum::body::Body::from(json))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::CREATED);
-        assert_eq!(response.headers()["content-type"], "text/plain; charset=utf-8");
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(
+            response.headers()["content-type"],
+            "text/plain; charset=utf-8"
+        );
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let body = String::from_utf8(bytes.to_vec()).unwrap();
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&body).unwrap(), serde_json::from_str::<serde_json::Value>(json).unwrap());
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&body).unwrap(),
+            serde_json::from_str::<serde_json::Value>(json).unwrap()
+        );
         assert_eq!(body.contains('\n'), pretty, "{query}: {body}");
-        if query.is_empty() { compact = Some(body.clone()); }
-        if !pretty { assert_eq!(Some(&body), compact.as_ref()); }
+        if query.is_empty() {
+            compact = Some(body.clone());
+        }
+        if !pretty {
+            assert_eq!(Some(&body), compact.as_ref());
+        }
     }
-    let response = app.clone().oneshot(Request::builder().uri("/text?pretty=1").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/text?pretty=1")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()[..], b"Not found");
+    assert_eq!(
+        &axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap()[..],
+        b"Not found"
+    );
     for (method, path, status, body) in [
         ("GET", "/data", StatusCode::OK, ""),
         ("DELETE", "/data", StatusCode::OK, ""),
         ("PUT", "/echo", StatusCode::ACCEPTED, json),
     ] {
-        let response = app.clone().oneshot(Request::builder().method(method).uri(format!("{path}?pretty=1")).body(axum::body::Body::from(body)).unwrap()).await.unwrap();
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(format!("{path}?pretty=1"))
+                    .body(axum::body::Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), status);
-        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         assert!(body.contains(&b'\n'));
         assert!(serde_json::from_slice::<serde_json::Value>(&body).is_ok());
     }
-    let response = app.clone().oneshot(Request::builder().uri("/openapi.json?pretty=1").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/openapi.json?pretty=1")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert!(body.contains(&b'\n'));
     assert!(serde_json::from_slice::<serde_json::Value>(&body).is_ok());
-    let response = app.oneshot(Request::builder().method("POST").uri("/missing?pretty=1").body(axum::body::Body::from(json)).unwrap()).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/missing?pretty=1")
+                .body(axum::body::Body::from(json))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert!(body.contains(&b'\n'));
-    assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap(), serde_json::from_str::<serde_json::Value>(json).unwrap());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+        serde_json::from_str::<serde_json::Value>(json).unwrap()
+    );
 
     let app = build_router_from_str("#!RUNE\n@App\ntype = REST\n@NotFound\ncontent_type = text/html\nrun:\n    respond 404 \"[1,2]\"\n").await;
-    let response = app.oneshot(Request::builder().uri("/missing?pretty=1").body(axum::body::Body::empty()).unwrap()).await.unwrap();
-    assert_eq!(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()[..], b"[1,2]");
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/missing?pretty=1")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        &axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap()[..],
+        b"[1,2]"
+    );
 }
 
 #[tokio::test]
 async fn rest_not_found_escapes_app_and_route_names() {
     let app = build_router_from_str("#!RUNE\n@App\ntype = REST\nname = <script>alert</script>\n@Route/GET /foo&bar\nrun:\n    respond 200 \"ok\"\n").await;
-    let response = app.oneshot(Request::builder().uri("/missing&value").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/missing&value")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let html = String::from_utf8(body.to_vec()).unwrap();
-    assert!(html.contains("&lt;script&gt;alert&lt;/script&gt;"), "{html}");
+    assert!(
+        html.contains("&lt;script&gt;alert&lt;/script&gt;"),
+        "{html}"
+    );
     assert!(html.contains("GET /foo&amp;bar"));
     assert!(html.contains("/missing&amp;value"));
     assert!(!html.contains("<script>"));
@@ -313,12 +510,26 @@ async fn rest_not_found_escapes_app_and_route_names() {
 
 #[tokio::test]
 async fn rest_not_found_can_be_disabled_or_overridden() {
-    let disabled = build_router_from_str("#!RUNE\n@App\ntype = REST\nnot_found_page = false\n").await;
-    let response = disabled.oneshot(Request::builder().uri("/missing").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let disabled =
+        build_router_from_str("#!RUNE\n@App\ntype = REST\nnot_found_page = false\n").await;
+    let response = disabled
+        .oneshot(
+            Request::builder()
+                .uri("/missing")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert!(axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap().is_empty());
+    assert!(axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap()
+        .is_empty());
 
-    let custom = build_router_from_str(r#"#!RUNE
+    let custom = build_router_from_str(
+        r#"#!RUNE
 @App
 type = REST
 not_found_page = false
@@ -327,22 +538,79 @@ not_found_page = false
 content_type = text/html; charset=utf-8
 run:
     respond 404 "<h1>Custom</h1>"
-"#).await;
+"#,
+    )
+    .await;
     for accept in ["application/json", "text/html", "*/*"] {
-        let response = custom.clone().oneshot(Request::builder().uri("/missing").header("accept", accept).body(axum::body::Body::empty()).unwrap()).await.unwrap();
+        let response = custom
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/missing")
+                    .header("accept", accept)
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        assert_eq!(response.headers()["content-type"], "text/html; charset=utf-8");
-        assert_eq!(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()[..], b"<h1>Custom</h1>");
+        assert_eq!(
+            response.headers()["content-type"],
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(
+            &axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap()[..],
+            b"<h1>Custom</h1>"
+        );
     }
-    let response = custom.oneshot(Request::builder().method("HEAD").uri("/missing").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = custom
+        .oneshot(
+            Request::builder()
+                .method("HEAD")
+                .uri("/missing")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert!(axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap().is_empty());
-    let echo = build_router_from_str("#!RUNE\n@App\ntype = REST\n@NotFound\nrun:\n    respond 410 body\n").await;
-    let response = echo.oneshot(Request::builder().method("POST").uri("/missing").body(axum::body::Body::from("request body")).unwrap()).await.unwrap();
+    assert!(axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap()
+        .is_empty());
+    let echo =
+        build_router_from_str("#!RUNE\n@App\ntype = REST\n@NotFound\nrun:\n    respond 410 body\n")
+            .await;
+    let response = echo
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/missing")
+                .body(axum::body::Body::from("request body"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::GONE);
-    assert_eq!(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()[..], br#""request body""#);
-    let bad_config = build_router_from_str("#!RUNE\n@App\ntype = REST\nnot_found_page = maybe\n").await;
-    let response = bad_config.oneshot(Request::builder().uri("/missing").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(
+        &axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap()[..],
+        br#""request body""#
+    );
+    let bad_config =
+        build_router_from_str("#!RUNE\n@App\ntype = REST\nnot_found_page = maybe\n").await;
+    let response = bad_config
+        .oneshot(
+            Request::builder()
+                .uri("/missing")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     for source in [
         "#!RUNE\n@App\ntype = REST\n@NotFound\ncontent_type = false\nrun:\n    respond 404 \"missing\"\n",
@@ -357,10 +625,29 @@ run:
 async fn rest_not_found_keeps_swagger_and_assets_routes() {
     let app = build_router_from_str("#!RUNE\n@App\ntype = REST\nswagger = true\n").await;
     for path in ["/swagger-ui", "/openapi.json"] {
-        let response = app.clone().oneshot(Request::builder().uri(path).header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(path)
+                    .header("accept", "text/html")
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
     }
-    let response = app.oneshot(Request::builder().uri("/assets/missing").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/assets/missing")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert!(response.headers().get("content-type").is_none());
 }
@@ -368,13 +655,34 @@ async fn rest_not_found_keeps_swagger_and_assets_routes() {
 #[tokio::test]
 async fn rest_not_found_example_and_rune_web_frontend() {
     let app = build_router_from_str(include_str!("../examples/beginner/not_found.rune")).await;
-    let response = app.clone().oneshot(Request::builder().uri("/health").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/health")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let response = app.oneshot(Request::builder().uri("/missing").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/missing")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert!(response.headers()["content-type"].to_str().unwrap().starts_with("text/html"));
+    assert!(response.headers()["content-type"]
+        .to_str()
+        .unwrap()
+        .starts_with("text/html"));
 
-    let app = build_router_from_str(r#"#!RUNE
+    let app = build_router_from_str(
+        r#"#!RUNE
 @App
 type = REST
 @Frontend
@@ -385,12 +693,36 @@ page = home
 view:
     main:
         h1 "Hello"
-"#).await;
-    let response = app.clone().oneshot(Request::builder().uri("/").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+"#,
+    )
+    .await;
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let response = app.oneshot(Request::builder().uri("/missing").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/missing")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert!(response.headers()["content-type"].to_str().unwrap().starts_with("text/html"));
+    assert!(response.headers()["content-type"]
+        .to_str()
+        .unwrap()
+        .starts_with("text/html"));
 }
 
 #[tokio::test]
@@ -404,16 +736,67 @@ async fn rest_static_frontend_preserves_files_and_uses_fallback_on_missing_files
         data_sources: Arc::new(extract_data_sources(&doc)),
         doc: Arc::new(doc),
         path: directory.path().to_path_buf(),
-    }).await;
-    let response = app.clone().oneshot(Request::builder().uri("/").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    })
+    .await;
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()[..], b"static index");
-    let response = app.clone().oneshot(Request::builder().uri("/data.json?pretty=1").body(axum::body::Body::empty()).unwrap()).await.unwrap();
-    assert_eq!(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()[..], br#"{"n":[1,2]}"#);
-    let response = app.clone().oneshot(Request::builder().uri("/missing").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(
+        &axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap()[..],
+        b"static index"
+    );
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/data.json?pretty=1")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        &axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap()[..],
+        br#"{"n":[1,2]}"#
+    );
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/missing")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert!(response.headers()["content-type"].to_str().unwrap().starts_with("text/html"));
-    let response = app.oneshot(Request::builder().uri("/assets/missing").header("accept", "text/html").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    assert!(response.headers()["content-type"]
+        .to_str()
+        .unwrap()
+        .starts_with("text/html"));
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/assets/missing")
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert!(response.headers().get("content-type").is_none());
 
@@ -423,8 +806,17 @@ async fn rest_static_frontend_preserves_files_and_uses_fallback_on_missing_files
         data_sources: Arc::new(extract_data_sources(&doc)),
         doc: Arc::new(doc),
         path: directory.path().to_path_buf(),
-    }).await;
-    let response = app.oneshot(Request::builder().uri("/missing").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    })
+    .await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/missing")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::GONE);
 }
 
@@ -471,7 +863,9 @@ run:
         .unwrap();
 
     assert_eq!(response1.status(), StatusCode::OK);
-    let body1 = axum::body::to_bytes(response1.into_body(), usize::MAX).await.unwrap();
+    let body1 = axum::body::to_bytes(response1.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert_eq!(String::from_utf8_lossy(&body1), "Active OK");
 
     let response2 = app
@@ -485,7 +879,9 @@ run:
         .unwrap();
 
     assert_eq!(response2.status(), StatusCode::ACCEPTED);
-    let body2 = axum::body::to_bytes(response2.into_body(), usize::MAX).await.unwrap();
+    let body2 = axum::body::to_bytes(response2.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert_eq!(String::from_utf8_lossy(&body2), "Default Fallback");
 }
 
@@ -529,9 +925,18 @@ view:
 
     // Check that the rendered HTML contains expected elements
     assert!(body.contains("Tic Tac Toe"), "Expected title in HTML");
-    assert!(body.contains("<main>"), "Expected main element to be rendered");
-    assert!(body.contains("<h1>Tic Tac Toe</h1>"), "Expected h1 with text content");
-    assert!(body.contains("<title>Tic Tac Toe</title>"), "Expected page title");
+    assert!(
+        body.contains("<main>"),
+        "Expected main element to be rendered"
+    );
+    assert!(
+        body.contains("<h1>Tic Tac Toe</h1>"),
+        "Expected h1 with text content"
+    );
+    assert!(
+        body.contains("<title>Tic Tac Toe</title>"),
+        "Expected page title"
+    );
 }
 
 #[tokio::test]
@@ -733,7 +1138,9 @@ view:
         .expect("expected response body bytes");
     let body = String::from_utf8(body_bytes.to_vec()).expect("expected utf-8 body");
 
-    assert!(body.contains(r#"<section class="hero"><h1>Learn Vectrune</h1><p>Reusable hero copy</p></section>"#));
+    assert!(body.contains(
+        r#"<section class="hero"><h1>Learn Vectrune</h1><p>Reusable hero copy</p></section>"#
+    ));
     assert!(!body.contains("<HeroBanner"));
 }
 
@@ -781,12 +1188,24 @@ view:
         .expect("expected response body bytes");
     let body = String::from_utf8(body_bytes.to_vec()).expect("expected utf-8 body");
 
-    assert!(body.contains(">Vectrune</h2>"), "Expected prop 'name' interpolated");
-    assert!(body.contains("Welcome to the teaching site"), "Expected prop 'place' interpolated");
+    assert!(
+        body.contains(">Vectrune</h2>"),
+        "Expected prop 'name' interpolated"
+    );
+    assert!(
+        body.contains("Welcome to the teaching site"),
+        "Expected prop 'place' interpolated"
+    );
     // Bootstrap scripts retain the template AST for later client renders.
     let server_html = body.split("<script").next().unwrap();
-    assert!(!server_html.contains("{name}"), "Expected no unresolved placeholders in server HTML");
-    assert!(!body.contains("<Greeting"), "Expected component tag not rendered literally");
+    assert!(
+        !server_html.contains("{name}"),
+        "Expected no unresolved placeholders in server HTML"
+    );
+    assert!(
+        !body.contains("<Greeting"),
+        "Expected component tag not rendered literally"
+    );
 }
 
 #[tokio::test]
@@ -838,12 +1257,18 @@ view:
         .expect("expected response body bytes");
     let body = String::from_utf8(body_bytes.to_vec()).expect("expected utf-8 body");
 
-    assert!(body.contains("Welcome to Vectrune"), "Expected headline translation");
+    assert!(
+        body.contains("Welcome to Vectrune"),
+        "Expected headline translation"
+    );
     assert!(body.contains("Home"), "Expected nav home translation");
     assert!(body.contains("About Us"), "Expected nav about translation");
     // Inspect rendered HTML, not the template AST in the bootstrap script.
     let server_html = body.split("<script").next().unwrap();
-    assert!(!server_html.contains("%i18n."), "Expected translations resolved in server HTML");
+    assert!(
+        !server_html.contains("%i18n."),
+        "Expected translations resolved in server HTML"
+    );
 }
 
 #[tokio::test]
@@ -894,8 +1319,14 @@ view:
         .expect("expected response body bytes");
     let body = String::from_utf8(body_bytes.to_vec()).expect("expected utf-8 body");
 
-    assert!(body.contains("<p>Bonjour</p>"), "Expected French translation in page markup");
-    assert!(!body.contains("<p>Hello</p>"), "Expected English translation NOT to be active");
+    assert!(
+        body.contains("<p>Bonjour</p>"),
+        "Expected French translation in page markup"
+    );
+    assert!(
+        !body.contains("<p>Hello</p>"),
+        "Expected English translation NOT to be active"
+    );
 }
 
 #[tokio::test]
@@ -947,8 +1378,14 @@ view:
         .expect("expected response body bytes");
     let body = String::from_utf8(body_bytes.to_vec()).expect("expected utf-8 body");
 
-    assert!(body.contains("i18nData: {"), "Expected i18nData property in JS output");
-    assert!(body.contains("\"home\""), "Expected translation key in JS output");
+    assert!(
+        body.contains("i18nData: {"),
+        "Expected i18nData property in JS output"
+    );
+    assert!(
+        body.contains("\"home\""),
+        "Expected translation key in JS output"
+    );
 }
 
 #[tokio::test]
@@ -1001,8 +1438,14 @@ view:
         .expect("expected response body bytes");
     let body = String::from_utf8(body_bytes.to_vec()).expect("expected utf-8 body");
 
-    assert!(body.contains("<h1>Translated Title</h1>"), "Expected SSR translation to be present in app HTML");
-    assert!(body.contains("__RuneWeb.boot("), "Expected TS runtime to be injected for rerendering");
+    assert!(
+        body.contains("<h1>Translated Title</h1>"),
+        "Expected SSR translation to be present in app HTML"
+    );
+    assert!(
+        body.contains("__RuneWeb.boot("),
+        "Expected TS runtime to be injected for rerendering"
+    );
 }
 
 #[tokio::test]
@@ -1053,10 +1496,15 @@ view:
         .expect("expected response body bytes");
     let body = String::from_utf8(body_bytes.to_vec()).expect("expected utf-8 body");
 
-    assert!(body.contains("Titre Français"), "Expected query locale to override frontend default locale");
-    assert!(!body.contains("English Title"), "Expected default locale translation not to render when query override is present");
+    assert!(
+        body.contains("Titre Français"),
+        "Expected query locale to override frontend default locale"
+    );
+    assert!(
+        !body.contains("English Title"),
+        "Expected default locale translation not to render when query override is present"
+    );
 }
-
 
 #[tokio::test]
 async fn rune_web_locale_paths_work_for_local_hosting_and_html_export() {
@@ -1086,18 +1534,45 @@ view:
     h1 "%i18n.Common.hello%"
 "#;
     let app = build_router_from_str(source).await;
-    for (path, text, lang) in [("/", "Hello", "en-us"), ("/es/", "Hola", "es"), ("/fr/", "Bonjour", "fr"), ("/es/?locale=fr", "Bonjour", "fr"), ("/fr/?locale=missing", "Bonjour", "fr")] {
-        let response = app.clone().oneshot(Request::builder().uri(path).body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    for (path, text, lang) in [
+        ("/", "Hello", "en-us"),
+        ("/es/", "Hola", "es"),
+        ("/fr/", "Bonjour", "fr"),
+        ("/es/?locale=fr", "Bonjour", "fr"),
+        ("/fr/?locale=missing", "Bonjour", "fr"),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(path)
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK, "{path}");
-        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let body = String::from_utf8(body.to_vec()).unwrap();
         assert!(body.contains(&format!("<h1>{text}</h1>")), "{path}");
         assert!(body.contains(&format!("<html lang=\"{lang}\">")), "{path}");
     }
-    let response = app.oneshot(Request::builder().uri("/missing/").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/missing/")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let doc = parse_rune(source).unwrap();
-    let html = rune_runtime::apps::rune_web::render_html_for_path(&doc, "/es/").await.unwrap();
+    let html = rune_runtime::apps::rune_web::render_html_for_path(&doc, "/es/")
+        .await
+        .unwrap();
     assert!(html.contains("<h1>Hola</h1>"));
     assert!(html.contains("<html lang=\"es\">"));
 }
@@ -1105,38 +1580,100 @@ view:
 #[tokio::test]
 async fn teaching_application_syntax_examples_run_on_native_routers() {
     let rest = include_str!("../teaching_website/content/applications/rest.rune");
-    let response = build_router_from_str(rest).await.oneshot(Request::builder().uri("/hello").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = build_router_from_str(rest)
+        .await
+        .oneshot(
+            Request::builder()
+                .uri("/hello")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let data: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(data["message"], "Hello from Rune");
 
     let graphql = include_str!("../teaching_website/content/applications/graphql.rune");
     let app = build_router_from_str(graphql).await;
-    for (query, field, expected) in [("{ greeting { message } }", "greeting", "Hello from Rune"), ("mutation { greet(message: \"Native test\") { message } }", "greet", "Native test")] {
-        let response = app.clone().oneshot(Request::builder().method("POST").uri("/graphql").header("content-type", "application/json").body(axum::body::Body::from(serde_json::json!({"query":query}).to_string())).unwrap()).await.unwrap();
+    for (query, field, expected) in [
+        ("{ greeting { message } }", "greeting", "Hello from Rune"),
+        (
+            "mutation { greet(message: \"Native test\") { message } }",
+            "greet",
+            "Native test",
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/graphql")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        serde_json::json!({"query":query}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let data: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(data["data"][field]["message"], expected, "{data}");
     }
 
     let directory = tempfile::tempdir().unwrap();
-    std::fs::write(directory.path().join("index.html"), "<h1>Static sample</h1>").unwrap();
-    let source = include_str!("../teaching_website/content/applications/static.rune").replace("root = public", &format!("root = {}", directory.path().display()));
-    let response = build_router_from_str(&source).await.oneshot(Request::builder().uri("/").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    std::fs::write(
+        directory.path().join("index.html"),
+        "<h1>Static sample</h1>",
+    )
+    .unwrap();
+    let source = include_str!("../teaching_website/content/applications/static.rune").replace(
+        "root = public",
+        &format!("root = {}", directory.path().display()),
+    );
+    let response = build_router_from_str(&source)
+        .await
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert_eq!(body.as_ref(), b"<h1>Static sample</h1>");
 
     let source = include_str!("../teaching_website/content/applications/rune-web.rune");
     let doc = parse_rune(source).unwrap();
-    let html = rune_runtime::apps::rune_web::render_html_for_path(&doc, "/").await.unwrap();
+    let html = rune_runtime::apps::rune_web::render_html_for_path(&doc, "/")
+        .await
+        .unwrap();
     assert!(html.contains("Count: 0"));
     assert!(html.contains("data-on-click=\"increment()\""));
 
     let source = include_str!("../teaching_website/content/applications/websocket.rune");
-    let response = build_router_from_str(source).await.oneshot(Request::builder().uri("/chat").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+    let response = build_router_from_str(source)
+        .await
+        .oneshot(
+            Request::builder()
+                .uri("/chat")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     // A plain HTTP request reaches the socket route but cannot upgrade.
     assert_ne!(response.status(), StatusCode::NOT_FOUND);
     assert_ne!(response.status(), StatusCode::OK);

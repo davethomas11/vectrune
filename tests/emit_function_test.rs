@@ -6,7 +6,8 @@ use std::path::Path;
 async fn websocket_emit_is_injected_into_the_examples_existing_logic() {
     let doc = load_rune_document_from_path(Path::new(
         "examples/rune-web/reactivity-contract-rune-web.rune",
-    )).unwrap();
+    ))
+    .unwrap();
     let html = render_html_for_path(&doc, "/").await.unwrap();
     assert!(html.contains("\"increaseScore\""));
     assert!(html.contains("\"emit\""));
@@ -16,7 +17,8 @@ async fn websocket_emit_is_injected_into_the_examples_existing_logic() {
 
 #[tokio::test]
 async fn websocket_emit_preserves_user_actions_and_defaults_the_endpoint() {
-    let doc = parse_rune(r#"
+    let doc = parse_rune(
+        r#"
 @Frontend
 type = rune-web
 path = %ROOT%
@@ -29,7 +31,9 @@ view:
 @Logic/demo
 action emit():
     log "custom handler"
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let html = render_html_for_path(&doc, "/").await.unwrap();
     assert!(html.contains("custom handler"));
     assert!(html.contains("wsEndpoint: '/ws'"));

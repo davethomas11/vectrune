@@ -268,7 +268,10 @@ pub fn sign_cookie_payload(payload: &JsonValue, secret: &str) -> String {
 fn verify_password(input: &str, expected: &str) -> bool {
     if let Some(expected_hex) = expected.strip_prefix("sha256:") {
         let actual = sha256_hex(input.as_bytes());
-        constant_time_eq(actual.as_bytes(), expected_hex.trim().to_ascii_lowercase().as_bytes())
+        constant_time_eq(
+            actual.as_bytes(),
+            expected_hex.trim().to_ascii_lowercase().as_bytes(),
+        )
     } else {
         constant_time_eq(input.as_bytes(), expected.as_bytes())
     }
@@ -276,7 +279,9 @@ fn verify_password(input: &str, expected: &str) -> bool {
 
 fn value_to_json(val: &Value) -> JsonValue {
     match val {
-        Value::String(s) => serde_json::from_str(s).unwrap_or_else(|_| JsonValue::String(s.clone())),
+        Value::String(s) => {
+            serde_json::from_str(s).unwrap_or_else(|_| JsonValue::String(s.clone()))
+        }
         _ => val.to_json(),
     }
 }
@@ -308,7 +313,11 @@ fn json_u64(val: Option<&JsonValue>) -> Option<u64> {
     let v = val?;
     v.as_u64()
         .or_else(|| v.as_i64().filter(|&n| n >= 0).map(|n| n as u64))
-        .or_else(|| v.as_f64().filter(|f| f.is_finite() && *f >= 0.0).map(|f| f as u64))
+        .or_else(|| {
+            v.as_f64()
+                .filter(|f| f.is_finite() && *f >= 0.0)
+                .map(|f| f as u64)
+        })
 }
 
 fn json_string_list(val: Option<&JsonValue>) -> Vec<String> {
@@ -344,8 +353,16 @@ fn parse_users(section: &Section) -> (Vec<UserRecord>, bool) {
         for item in series {
             let j = value_to_json(item);
             if let Some(obj) = j.as_object() {
-                let username = obj.get("username").and_then(JsonValue::as_str).unwrap_or("").to_string();
-                let password = obj.get("password").and_then(JsonValue::as_str).unwrap_or("").to_string();
+                let username = obj
+                    .get("username")
+                    .and_then(JsonValue::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let password = obj
+                    .get("password")
+                    .and_then(JsonValue::as_str)
+                    .unwrap_or("")
+                    .to_string();
                 if !username.is_empty() {
                     users.push(UserRecord {
                         username,
@@ -358,8 +375,16 @@ fn parse_users(section: &Section) -> (Vec<UserRecord>, bool) {
         }
     }
     if let Some(Value::Map(map)) = section.kv.get("token_credentials") {
-        let username = map.get("username").and_then(Value::as_str).unwrap_or("").to_string();
-        let password = map.get("password").and_then(Value::as_str).unwrap_or("").to_string();
+        let username = map
+            .get("username")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let password = map
+            .get("password")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         if !username.is_empty() {
             if users.is_empty() {
                 legacy = true;
@@ -388,7 +413,13 @@ fn parse_users(section: &Section) -> (Vec<UserRecord>, bool) {
     (users, legacy)
 }
 
-fn parse_key_records(section: &Section, series_key: &str, single_kv: &str, value_field: &str, subject_field: &str) -> Vec<KeyRecord> {
+fn parse_key_records(
+    section: &Section,
+    series_key: &str,
+    single_kv: &str,
+    value_field: &str,
+    subject_field: &str,
+) -> Vec<KeyRecord> {
     let mut records = Vec::new();
     if let Some(series) = section.series.get(series_key) {
         for (idx, item) in series.iter().enumerate() {
@@ -503,7 +534,11 @@ pub fn extract_auth_schemes(doc: &RuneDocument) -> HashMap<String, AuthScheme> {
                     .unwrap_or("header")
                     .trim()
                     .to_ascii_lowercase();
-                let default_param = if location == "query" { "api_key" } else { "X-API-Key" };
+                let default_param = if location == "query" {
+                    "api_key"
+                } else {
+                    "X-API-Key"
+                };
                 let param_name = section
                     .kv
                     .get("header")
@@ -575,7 +610,11 @@ pub fn extract_auth_schemes(doc: &RuneDocument) -> HashMap<String, AuthScheme> {
                     .filter(|s| !s.is_empty())
                     .map(str::to_string);
                 let tokens = parse_key_records(section, "tokens", "token", "token", "subject");
-                AuthSchemeKind::Cookie { name, secret, tokens }
+                AuthSchemeKind::Cookie {
+                    name,
+                    secret,
+                    tokens,
+                }
             }
             "oauth2" => AuthSchemeKind::OAuth2 {
                 introspection_url: section
@@ -720,7 +759,10 @@ pub fn resolve_route_auth_names(section: &Section, default_auth: Option<&[String
         }
         if let Some(s) = val.as_str() {
             let trimmed = s.trim();
-            if trimmed.eq_ignore_ascii_case("none") || trimmed.eq_ignore_ascii_case("false") || trimmed.is_empty() {
+            if trimmed.eq_ignore_ascii_case("none")
+                || trimmed.eq_ignore_ascii_case("false")
+                || trimmed.is_empty()
+            {
                 return Vec::new();
             }
             if trimmed.starts_with('[') {
@@ -968,7 +1010,11 @@ async fn try_authenticate(
             if jwks_url.is_some() || secret.is_some() {
                 let claims = verify_jwt_token(
                     token,
-                    if jwks_url.is_some() { Algorithm::RS256 } else { Algorithm::HS256 },
+                    if jwks_url.is_some() {
+                        Algorithm::RS256
+                    } else {
+                        Algorithm::HS256
+                    },
                     secret.as_deref().unwrap_or(""),
                     None,
                     jwks_url.as_deref(),
@@ -990,7 +1036,12 @@ async fn try_authenticate(
             let provided = if location == "query" {
                 parse_query_param(query, param_name)?
             } else {
-                headers.get(param_name.as_str())?.to_str().ok()?.trim().to_string()
+                headers
+                    .get(param_name.as_str())?
+                    .to_str()
+                    .ok()?
+                    .trim()
+                    .to_string()
             };
             for rec in keys {
                 if constant_time_eq(provided.as_bytes(), rec.secret_value.as_bytes()) {
@@ -1123,7 +1174,9 @@ fn www_authenticate_header(schemes: &[AuthScheme]) -> Option<HeaderValue> {
                 let safe_realm = realm.replace('"', "'");
                 return HeaderValue::from_str(&format!("Basic realm=\"{safe_realm}\"")).ok();
             }
-            AuthSchemeKind::Jwt { .. } | AuthSchemeKind::Bearer { .. } | AuthSchemeKind::OAuth2 { .. } => {
+            AuthSchemeKind::Jwt { .. }
+            | AuthSchemeKind::Bearer { .. }
+            | AuthSchemeKind::OAuth2 { .. } => {
                 return HeaderValue::from_str(&format!("Bearer realm=\"{}\"", s.name)).ok();
             }
             _ => {}
@@ -1165,7 +1218,9 @@ pub async fn auth_middleware(
 
     let mut matched: Option<AuthContext> = None;
     for scheme in &policy.schemes {
-        if let Some(ctx) = try_authenticate(scheme, &headers, query.as_deref(), body_bytes.as_deref()).await {
+        if let Some(ctx) =
+            try_authenticate(scheme, &headers, query.as_deref(), body_bytes.as_deref()).await
+        {
             matched = Some(ctx);
             break;
         }
@@ -1242,12 +1297,25 @@ fn rate_limit_key(req: &Request<Body>, key_mode: &str) -> String {
         }
     }
     if let Some(hdr_name) = key_mode.strip_prefix("header:") {
-        if let Some(val) = req.headers().get(hdr_name.trim()).and_then(|v| v.to_str().ok()) {
+        if let Some(val) = req
+            .headers()
+            .get(hdr_name.trim())
+            .and_then(|v| v.to_str().ok())
+        {
             return format!("hdr:{}:{val}", hdr_name.trim());
         }
     }
-    if let Some(xff) = req.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-        if let Some(first) = xff.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(xff) = req
+        .headers()
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some(first) = xff
+            .split(',')
+            .next()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             return format!("ip:{first}");
         }
     }
@@ -1314,12 +1382,17 @@ pub async fn jwt_token_handler(req: Request<Body>, scheme: AuthScheme) -> Respon
 
     let (parts, body) = req.into_parts();
     let headers = parts.headers;
-    let body_bytes = axum::body::to_bytes(body, 64 * 1024).await.unwrap_or_default();
+    let body_bytes = axum::body::to_bytes(body, 64 * 1024)
+        .await
+        .unwrap_or_default();
 
     let mut matched_user: Option<UserRecord> = None;
     if !users.is_empty() {
         let mut creds: Option<(String, String)> = None;
-        if let Some(auth_str) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) {
+        if let Some(auth_str) = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+        {
             if let Some(basic) = auth_str.strip_prefix("Basic ") {
                 if let Ok(decoded) = BASE64.decode(basic.trim()) {
                     if let Ok(s) = std::str::from_utf8(&decoded) {
@@ -1391,7 +1464,10 @@ pub async fn jwt_token_handler(req: Request<Body>, scheme: AuthScheme) -> Respon
     }
 
     let encoding_key = if matches!(algorithm, Algorithm::RS256) {
-        match private_key.as_deref().and_then(|pem| EncodingKey::from_rsa_pem(pem.as_bytes()).ok()) {
+        match private_key
+            .as_deref()
+            .and_then(|pem| EncodingKey::from_rsa_pem(pem.as_bytes()).ok())
+        {
             Some(k) => k,
             None => {
                 return (
@@ -1402,7 +1478,10 @@ pub async fn jwt_token_handler(req: Request<Body>, scheme: AuthScheme) -> Respon
             }
         }
     } else if matches!(algorithm, Algorithm::ES256) {
-        match private_key.as_deref().and_then(|pem| EncodingKey::from_ec_pem(pem.as_bytes()).ok()) {
+        match private_key
+            .as_deref()
+            .and_then(|pem| EncodingKey::from_ec_pem(pem.as_bytes()).ok())
+        {
             Some(k) => k,
             None => {
                 return (
@@ -1425,7 +1504,11 @@ pub async fn jwt_token_handler(req: Request<Body>, scheme: AuthScheme) -> Respon
         }
     };
 
-    let Ok(token) = jsonwebtoken::encode(&Header::new(algorithm), &JsonValue::Object(claims), &encoding_key) else {
+    let Ok(token) = jsonwebtoken::encode(
+        &Header::new(algorithm),
+        &JsonValue::Object(claims),
+        &encoding_key,
+    ) else {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             json!({"error": "sign_error", "message": "Failed to sign JWT"}).to_string(),
@@ -1484,22 +1567,40 @@ mod tests {
 
     #[tokio::test]
     async fn rsa_jwt_issuance_and_verification() {
-        use rsa::{pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding}, Generate, PrivateKey};
+        use rsa::{
+            pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding},
+            Generate, PrivateKey,
+        };
         let key = PrivateKey::generate();
         let private_key = key.to_pkcs8_pem(LineEnding::LF).unwrap();
-        let public_key = key.to_public_key().to_public_key_pem(LineEnding::LF).unwrap();
+        let public_key = key
+            .to_public_key()
+            .to_public_key_pem(LineEnding::LF)
+            .unwrap();
         let response = jwt_token_handler(
             Request::new(Body::empty()),
             jwt_scheme(Algorithm::RS256, "", Some(&private_key)),
-        ).await;
+        )
+        .await;
         assert_eq!(response.status(), StatusCode::OK);
-        let body = axum::body::to_bytes(response.into_body(), 65536).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), 65536)
+            .await
+            .unwrap();
         let body: JsonValue = serde_json::from_slice(&body).unwrap();
         let token = body["access_token"].as_str().unwrap();
         let claims = verify_jwt_token(
-            token, Algorithm::RS256, "", Some(&public_key), None,
-            &Arc::new(RwLock::new(None)), None, None, 0,
-        ).await.unwrap();
+            token,
+            Algorithm::RS256,
+            "",
+            Some(&public_key),
+            None,
+            &Arc::new(RwLock::new(None)),
+            None,
+            None,
+            0,
+        )
+        .await
+        .unwrap();
         assert_eq!(claims["sub"], "test-user");
     }
 
@@ -1508,23 +1609,40 @@ mod tests {
         let response = jwt_token_handler(
             Request::new(Body::empty()),
             jwt_scheme(Algorithm::HS256, "", None),
-        ).await;
+        )
+        .await;
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        let body = axum::body::to_bytes(response.into_body(), 65536).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), 65536)
+            .await
+            .unwrap();
         let body: JsonValue = serde_json::from_slice(&body).unwrap();
         assert_eq!(body["error"], "config_error");
-        assert_eq!(body["message"], "HMAC token issuance requires a non-empty secret");
+        assert_eq!(
+            body["message"],
+            "HMAC token issuance requires a non-empty secret"
+        );
         let header = BASE64URL.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
         let payload = BASE64URL.encode(r#"{"sub":"test-user","exp":4102444800}"#);
         let message = format!("{header}.{payload}");
         let hex = hmac_sha256_hex(b"", message.as_bytes());
-        let signature: Vec<u8> = hex.as_bytes().chunks_exact(2)
+        let signature: Vec<u8> = hex
+            .as_bytes()
+            .chunks_exact(2)
             .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
             .collect();
         let token = format!("{message}.{}", BASE64URL.encode(signature));
         assert!(verify_jwt_token(
-            &token, Algorithm::HS256, "", None, None,
-            &Arc::new(RwLock::new(None)), None, None, 0,
-        ).await.is_none());
+            &token,
+            Algorithm::HS256,
+            "",
+            None,
+            None,
+            &Arc::new(RwLock::new(None)),
+            None,
+            None,
+            0,
+        )
+        .await
+        .is_none());
     }
 }

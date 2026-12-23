@@ -65,9 +65,14 @@ pub fn run_program_with_context<R: BufRead, W: Write>(
         match execute_stmt(&program.statements[pc], ctx, input, output)? {
             ControlFlow::Continue => pc += 1,
             ControlFlow::RepeatLine(target_line) => {
-                pc = find_statement_index_for_line(&program.statements, target_line).ok_or_else(|| {
-                    anyhow!("repeat target line {} does not resolve to a top-level statement", target_line)
-                })?;
+                pc = find_statement_index_for_line(&program.statements, target_line).ok_or_else(
+                    || {
+                        anyhow!(
+                            "repeat target line {} does not resolve to a top-level statement",
+                            target_line
+                        )
+                    },
+                )?;
             }
             ControlFlow::Stop(msg) => {
                 if let Some(msg) = msg {
@@ -89,10 +94,15 @@ fn execute_stmt<R: BufRead, W: Write>(
     output: &mut W,
 ) -> Result<ControlFlow> {
     match stmt {
-        ExecStmt::Expression { .. } | ExecStmt::Action { .. } | ExecStmt::For { .. }
+        ExecStmt::Expression { .. }
+        | ExecStmt::Action { .. }
+        | ExecStmt::For { .. }
         | ExecStmt::Match { .. }
-        | ExecStmt::Return { .. } | ExecStmt::Break { .. } | ExecStmt::Continue { .. } =>
-            bail!("extended Vect statement requires shared script runtime"),
+        | ExecStmt::Return { .. }
+        | ExecStmt::Break { .. }
+        | ExecStmt::Continue { .. } => {
+            bail!("extended Vect statement requires shared script runtime")
+        }
         ExecStmt::Print { text, .. } => {
             writeln!(output, "{}", interpolate_text(text, ctx))?;
             output.flush()?;
@@ -102,13 +112,18 @@ fn execute_stmt<R: BufRead, W: Write>(
             let mut buffer = String::new();
             let bytes = input.read_line(&mut buffer)?;
             if bytes == 0 {
-                bail!("stdio input ended unexpectedly while reading `{}`", var_name);
+                bail!(
+                    "stdio input ended unexpectedly while reading `{}`",
+                    var_name
+                );
             }
             let value = buffer.trim_end_matches(['\r', '\n']).to_string();
             ctx.insert(var_name.clone(), JsonValue::String(value));
             Ok(ControlFlow::Continue)
         }
-        ExecStmt::Set { var_name, value, .. } => {
+        ExecStmt::Set {
+            var_name, value, ..
+        } => {
             let resolved = interpolate_text(value, ctx);
             let json_val = if let Ok(n) = resolved.parse::<i64>() {
                 JsonValue::Number(n.into())
@@ -194,7 +209,10 @@ fn execute_stmt<R: BufRead, W: Write>(
                             }
                         }
                     } else {
-                        bail!("parse-json: source variable `{}` not found or not a string", source_var)
+                        bail!(
+                            "parse-json: source variable `{}` not found or not a string",
+                            source_var
+                        )
                     }
                 }
                 "is-set" => {
@@ -221,17 +239,27 @@ fn execute_stmt<R: BufRead, W: Write>(
                         if let Some(v) = ctx.get(arg) {
                             match v {
                                 JsonValue::Number(n) => Some(n.clone()),
-                                JsonValue::String(s) => s.trim().parse::<f64>().ok().and_then(serde_json::Number::from_f64),
+                                JsonValue::String(s) => s
+                                    .trim()
+                                    .parse::<f64>()
+                                    .ok()
+                                    .and_then(serde_json::Number::from_f64),
                                 JsonValue::Bool(b) => Some((if *b { 1 } else { 0 }).into()),
                                 _ => None,
                             }
                         } else {
-                            arg.trim().parse::<f64>().ok().and_then(serde_json::Number::from_f64)
+                            arg.trim()
+                                .parse::<f64>()
+                                .ok()
+                                .and_then(serde_json::Number::from_f64)
                         }
                     } else {
                         None
                     };
-                    ctx.insert(target_var.to_string(), num.map(JsonValue::Number).unwrap_or(JsonValue::Null));
+                    ctx.insert(
+                        target_var.to_string(),
+                        num.map(JsonValue::Number).unwrap_or(JsonValue::Null),
+                    );
                     Ok(ControlFlow::Continue)
                 }
                 "to-string" => {
@@ -280,15 +308,22 @@ fn execute_stmt<R: BufRead, W: Write>(
                     let target_var = assign_to.as_deref().unwrap_or("___result___");
                     let format = args.first().map(|s| s.trim_matches('"').to_lowercase());
                     let result = match format.as_deref() {
-                        Some("millis") => JsonValue::Number(chrono::Utc::now().timestamp_millis().into()),
-                        Some("unix") | Some("seconds") => JsonValue::Number(chrono::Utc::now().timestamp().into()),
+                        Some("millis") => {
+                            JsonValue::Number(chrono::Utc::now().timestamp_millis().into())
+                        }
+                        Some("unix") | Some("seconds") => {
+                            JsonValue::Number(chrono::Utc::now().timestamp().into())
+                        }
                         _ => JsonValue::String(chrono::Utc::now().to_rfc3339()),
                     };
                     ctx.insert(target_var.to_string(), result);
                     Ok(ControlFlow::Continue)
                 }
                 other => {
-                    bail!("builtin `{}` not yet implemented in .vect standalone execution", other)
+                    bail!(
+                        "builtin `{}` not yet implemented in .vect standalone execution",
+                        other
+                    )
                 }
             }
         }
@@ -335,9 +370,17 @@ fn collect_weight_timeline<R: BufRead, W: Write>(
         .get(birth_year_var)
         .and_then(|v| v.as_str())
         .and_then(|s| s.parse::<i64>().ok())
-        .ok_or_else(|| anyhow!("birth year variable `{}` must be a numeric string", birth_year_var))?;
+        .ok_or_else(|| {
+            anyhow!(
+                "birth year variable `{}` must be a numeric string",
+                birth_year_var
+            )
+        })?;
 
-    writeln!(output, "Enter weight data points as age=weight. Press Enter on a blank line when you're done.")?;
+    writeln!(
+        output,
+        "Enter weight data points as age=weight. Press Enter on a blank line when you're done."
+    )?;
     output.flush()?;
 
     let mut points = Vec::new();
@@ -399,9 +442,18 @@ fn render_weight_graph<W: Write>(
         .fold(0.0f64, f64::max);
 
     for point in series {
-        let age = point.get("age").and_then(|v| v.as_i64()).unwrap_or_default();
-        let year = point.get("year").and_then(|v| v.as_i64()).unwrap_or_default();
-        let weight = point.get("weight").and_then(|v| v.as_f64()).unwrap_or_default();
+        let age = point
+            .get("age")
+            .and_then(|v| v.as_i64())
+            .unwrap_or_default();
+        let year = point
+            .get("year")
+            .and_then(|v| v.as_i64())
+            .unwrap_or_default();
+        let weight = point
+            .get("weight")
+            .and_then(|v| v.as_f64())
+            .unwrap_or_default();
         let bar_len = if max_weight <= 0.0 {
             0usize
         } else {
@@ -429,8 +481,10 @@ fn find_statement_index_for_line(statements: &[ExecStmt], target_line: usize) ->
 fn stmt_line_no(stmt: &ExecStmt) -> usize {
     match stmt {
         ExecStmt::Expression { line_no, .. }
-        | ExecStmt::Action { line_no, .. } | ExecStmt::For { line_no, .. }
-        | ExecStmt::Return { line_no, .. } | ExecStmt::Break { line_no }
+        | ExecStmt::Action { line_no, .. }
+        | ExecStmt::For { line_no, .. }
+        | ExecStmt::Return { line_no, .. }
+        | ExecStmt::Break { line_no }
         | ExecStmt::Continue { line_no }
         | ExecStmt::Print { line_no, .. }
         | ExecStmt::ReadInput { line_no, .. }
@@ -496,7 +550,9 @@ fn json_value_to_string(value: &JsonValue) -> String {
         JsonValue::Bool(v) => v.to_string(),
         JsonValue::Number(v) => v.to_string(),
         JsonValue::String(v) => v.clone(),
-        JsonValue::Array(_) | JsonValue::Object(_) => serde_json::to_string(value).unwrap_or_default(),
+        JsonValue::Array(_) | JsonValue::Object(_) => {
+            serde_json::to_string(value).unwrap_or_default()
+        }
     }
 }
 
@@ -572,18 +628,26 @@ mod tests {
     }
 }
 
-
-
-
 /// Preserve legacy repeat-line/NL execution while migrating extended scripts to
 /// the exact expression implementation bundled for Rune-Web.
 pub fn requires_shared_script(statements: &[ExecStmt]) -> bool {
     statements.iter().any(|s| match s {
-        ExecStmt::Expression { .. } | ExecStmt::Action { .. } | ExecStmt::For { .. }
+        ExecStmt::Expression { .. }
+        | ExecStmt::Action { .. }
+        | ExecStmt::For { .. }
         | ExecStmt::Match { .. }
-        | ExecStmt::Return { .. } | ExecStmt::Break { .. } | ExecStmt::Continue { .. } => true,
+        | ExecStmt::Return { .. }
+        | ExecStmt::Break { .. }
+        | ExecStmt::Continue { .. } => true,
         ExecStmt::While { body, .. } => requires_shared_script(body),
-        ExecStmt::IfChain { branches, else_body, .. } => branches.iter().any(|b| requires_shared_script(&b.body)) || requires_shared_script(else_body),
+        ExecStmt::IfChain {
+            branches,
+            else_body,
+            ..
+        } => {
+            branches.iter().any(|b| requires_shared_script(&b.body))
+                || requires_shared_script(else_body)
+        }
         _ => false,
     })
 }

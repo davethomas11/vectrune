@@ -38,7 +38,9 @@ fn html_output_renders_root_mounted_rune_web_page() {
 fn html_output_localized_routes_render_the_destination_before_javascript() {
     let temp = tempdir().unwrap();
     let path = temp.path().join("app.rune");
-    write_file(&path, r#"
+    write_file(
+        &path,
+        r#"
 @Frontend
 type = rune-web
 path = %ROOT%
@@ -93,13 +95,31 @@ Copy {
     home = "Bienvenue"
     lesson = "Leçon française"
 }
-"#);
-    for (request, heading) in [("/", "Welcome"), ("/fr/", "Bienvenue"), ("/fr/lesson", "Leçon française"), ("/lesson", "English lesson"), ("/fr/missing", "Missing")] {
-        let result = vectrune_cmd().arg(&path).args(["-o", "html", "--path", request]).assert().success();
+"#,
+    );
+    for (request, heading) in [
+        ("/", "Welcome"),
+        ("/fr/", "Bienvenue"),
+        ("/fr/lesson", "Leçon française"),
+        ("/lesson", "English lesson"),
+        ("/fr/missing", "Missing"),
+    ] {
+        let result = vectrune_cmd()
+            .arg(&path)
+            .args(["-o", "html", "--path", request])
+            .assert()
+            .success();
         let html = String::from_utf8_lossy(&result.get_output().stdout);
-        assert!(html.contains(&format!("<h1>{}</h1>", heading)), "Missing SSR heading for {request}");
-        if request.ends_with("/lesson") { assert!(html.contains(&format!("<title>{}</title>", heading))); }
-        if request.starts_with("/fr/") { assert!(html.contains("lang=\"fr\"")); }
+        assert!(
+            html.contains(&format!("<h1>{}</h1>", heading)),
+            "Missing SSR heading for {request}"
+        );
+        if request.ends_with("/lesson") {
+            assert!(html.contains(&format!("<title>{}</title>", heading)));
+        }
+        if request.starts_with("/fr/") {
+            assert!(html.contains("lang=\"fr\""));
+        }
     }
 }
 
@@ -107,7 +127,9 @@ Copy {
 fn static_route_export_includes_home_for_navigation_from_deep_links() {
     let temp = tempdir().unwrap();
     let path = temp.path().join("app.rune");
-    write_file(&path, r#"
+    write_file(
+        &path,
+        r#"
 @Frontend
 type = rune-web
 path = %ROOT%
@@ -128,14 +150,20 @@ view:
         match activePage:
             "home" -> h1 "Welcome home"
             "lesson" -> h1 "A lesson"
-"#);
+"#,
+    );
     let chunks = temp.path().join("chunks");
-    vectrune_cmd().arg(&path).args(["-o", "html", "--path", "/lesson", "--chunks-dir"])
-        .arg(&chunks).assert().success();
-    assert!(fs::read_to_string(chunks.join("home.json")).unwrap().contains("Welcome home"));
+    vectrune_cmd()
+        .arg(&path)
+        .args(["-o", "html", "--path", "/lesson", "--chunks-dir"])
+        .arg(&chunks)
+        .assert()
+        .success();
+    assert!(fs::read_to_string(chunks.join("home.json"))
+        .unwrap()
+        .contains("Welcome home"));
     assert!(chunks.join("lesson.json").is_file());
 }
-
 
 #[test]
 fn html_output_rejects_non_matching_rune_web_path() {

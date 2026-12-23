@@ -1,0 +1,53 @@
+@Logic/starfall
+# Starfall uses integer column coordinates for actors on the main decks.
+action spawn_pilot(start_point):
+    player = {"x": floor(start_point.x), "y": 7, "z": start_point.z, "angle": 0, "pitch": 0, "vz": 0}
+    checkpoint = {"x": player.x, "z": player.z}
+
+action load_patrols(markers):
+    enemies = entity_group()
+    for marker in markers:
+        if marker.model == "sf/drone":
+            if marker.kind == "vault_patrol":
+                call drone marker.x, marker.z + 0.8, 1.2
+            else:
+                call drone floor(marker.x), marker.z, marker.kind == "drone_wide" ? 3 : (marker.kind == "drone_medium" ? 2 : 1)
+        if marker.model == "sf/skimmer":
+            if marker.kind == "vault_patrol":
+                call skimmer marker.x, marker.z + 0.8, 1.2
+            else:
+                call skimmer floor(marker.x), marker.z, marker.kind == "skimmer_wide" ? 1.5 : (marker.kind == "skimmer_medium" ? 1.2 : 1)
+        if marker.model == "sf/forge_sentry":
+            call forge_sentry floor(marker.x), marker.z, 1
+        if marker.kind == "vault_patrol":
+            enemies[enemies.length-1].hp = 2
+            enemies[enemies.length-1].cooldown = 110
+
+# Start an isolated editor run with the equipment needed to reach this room.
+action play_sector(room):
+    campaign.hydroponics = room == "foundry" || room == "archive" || room == "observatory"
+    campaign.foundry = room == "observatory"
+    call new_run
+    status = "playing"
+    avatar.visible = true
+    if room == "station":
+        call sync_music
+        call refresh_ui
+        stop when true
+    if room == "jet_vault":
+        call enter_upgrade_vault "jets"
+        stop when true
+    jets = true
+    call capture_station
+    if room == "hydroponics" || room == "dash_vault":
+        call build_hydroponics
+        if room == "dash_vault":
+            call enter_upgrade_vault "dash"
+            stop when true
+    if room == "foundry":
+        plasma = true
+        call build_foundry
+    if room == "archive" || room == "observatory":
+        bonus_return = {"x": room == "archive" ? 33 : 74, "z": room == "archive" ? 10 : 3}
+        call build_bonus_room room
+    call finish_sector_change

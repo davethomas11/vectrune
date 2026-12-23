@@ -1,5 +1,5 @@
 import { compileCoreExpression } from './core_expression';
-import { GuppieCollectionError } from './guppie_collection';
+import { checkGuppieModelReference, GuppieCollectionError } from './guppie_collection';
 import { strictEqual } from './equality';
 import './emulator';
 // ============================================================================
@@ -337,6 +337,7 @@ export function compilePath(expr: string): CompiledExpr {
     }
     return (scope: Scope) => {
       const o0 = (scope as Record<string, unknown>)?.[k0] as Record<string, unknown>;
+      checkGuppieModelReference(o0, k1);
       const o1 = o0?.[k1] as Record<string, unknown>;
       return o1?.[k2];
     };
@@ -362,6 +363,11 @@ export function compilePath(expr: string): CompiledExpr {
       return (current: unknown, scope: Scope) => {
         if (current === null || current === undefined) return undefined;
         const lookup = inner(scope);
+        if (Array.isArray(current) && currentContext()?.guppieLocalArrays?.has(current)
+            && (typeof lookup !== 'number' || !Number.isFinite(lookup) || !Number.isInteger(lookup)
+              || lookup < 0 || lookup >= current.length)) {
+          throw new GuppieCollectionError('invalid index for local array');
+        }
         return (current as Record<string, unknown>)[valueToString(lookup)];
       };
     }
@@ -375,6 +381,9 @@ export function compilePath(expr: string): CompiledExpr {
     let current: unknown = scope;
     for (let i = 0; i < compiledSteps.length; i++) {
       if (current === null || current === undefined) return undefined;
+      if (i < compiledSteps.length - 1 && !segments[i].startsWith('[')) {
+        checkGuppieModelReference(current, segments[i]);
+      }
       current = compiledSteps[i](current, scope);
     }
     return current;
@@ -429,6 +438,8 @@ export function compileExpression(expr: string, depth = 0): CompiledExpr {
       const fallback = normalizeLiteral(trimmed);
       return (scope: Scope) => {
         const val = pathFn(scope);
+        if (val === undefined && (currentContext()?.guppieImplicitNumbers?.has(trimmed)
+            || (currentContext()?.guppieNumericState && Object.prototype.hasOwnProperty.call(scope, trimmed)))) return undefined;
         return val !== undefined ? val : fallback;
       };
     }
@@ -443,6 +454,13 @@ export function compileExpression(expr: string, depth = 0): CompiledExpr {
     const helper = callableName(name, 'helper');
     if (!context.helperDefinitions[helper]) return undefined;
     return (scope, args) => callHelper(helper, args, scope, nextDepth);
+  }, (index, target, literal) => {
+    if (context?.guppieCheckedLiteralArrays
+        && (literal || context.guppieLocalArrays?.has(target))
+        && (typeof index !== 'number' || !Number.isFinite(index) || !Number.isInteger(index)
+          || index < 0 || index >= target.length)) {
+      throw new GuppieCollectionError(`invalid index for ${literal ? 'array literal' : 'local array'}`);
+    }
   });
   if (core) return core;
 

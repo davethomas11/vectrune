@@ -2,12 +2,14 @@
 ///
 /// This module extracts `@Page`, `@Style`, and `@Logic` sections from a RuneDocument
 /// and converts them into the normalized internal AST defined in `ast.rs`.
-
 use crate::rune_ast::{RuneDocument, Value};
 use std::collections::HashMap;
 
 use super::ast::*;
-use super::audio_effects::{master_effects, music_effects, music_json, parse_audio_effects, validate_track_effects, AudioEffects};
+use super::audio_effects::{
+    master_effects, music_effects, music_json, parse_audio_effects, validate_track_effects,
+    AudioEffects,
+};
 
 use std::cell::RefCell;
 
@@ -20,40 +22,86 @@ thread_local! {
 /// Compile a local Rune-Web example into an isolated iframe URL at render time.
 /// Usage: iframe src="{preview ../examples/beginner/counter.rune}" sandbox=allow-scripts
 fn resolve_preview_attribute(value: &str) -> Result<String, ParseError> {
-    let Some(relative_path) = value.strip_prefix("{preview ").and_then(|s| s.strip_suffix('}')) else {
+    let Some(relative_path) = value
+        .strip_prefix("{preview ")
+        .and_then(|s| s.strip_suffix('}'))
+    else {
         return Ok(value.to_string());
     };
     let source_file = CURRENT_SOURCE_FILE.with(|source| source.borrow().clone());
-    let base = source_file.as_deref().and_then(|source| std::path::Path::new(source).parent())
+    let base = source_file
+        .as_deref()
+        .and_then(|source| std::path::Path::new(source).parent())
         .unwrap_or_else(|| std::path::Path::new("."));
-    let path = base.join(relative_path.trim()).canonicalize()
-        .map_err(|error| ParseError(format!("Cannot load Rune preview '{}': {}", relative_path, error)))?;
+    let path = base
+        .join(relative_path.trim())
+        .canonicalize()
+        .map_err(|error| {
+            ParseError(format!(
+                "Cannot load Rune preview '{}': {}",
+                relative_path, error
+            ))
+        })?;
     if let Some(url) = PREVIEW_URLS.with(|urls| urls.borrow().as_ref()?.get(&path).cloned()) {
         return Ok(url);
     }
     if PREVIEW_STACK.with(|stack| stack.borrow().contains(&path)) {
-        return Err(ParseError(format!("Circular Rune preview: {}", path.display())));
+        return Err(ParseError(format!(
+            "Circular Rune preview: {}",
+            path.display()
+        )));
     }
     PREVIEW_STACK.with(|stack| stack.borrow_mut().push(path.clone()));
     let result = (|| {
         let document = crate::rune_parser::load_rune_document_from_path(&path)
             .map_err(|error| ParseError(format!("Cannot parse Rune preview: {}", error)))?;
-        let frontend_section = document.get_section("Frontend")
+        let frontend_section = document
+            .get_section("Frontend")
             .ok_or_else(|| ParseError("Rune previews require an @Frontend section".into()))?;
-        if !matches!(frontend_section.kv.get("type").and_then(|value| value.as_str()), Some("rune-web" | "rune-mobile-web")) {
-            return Err(ParseError("Rune previews require @Frontend type = rune-web or rune-mobile-web".into()));
+        if !matches!(
+            frontend_section
+                .kv
+                .get("type")
+                .and_then(|value| value.as_str()),
+            Some("rune-web" | "rune-mobile-web")
+        ) {
+            return Err(ParseError(
+                "Rune previews require @Frontend type = rune-web or rune-mobile-web".into(),
+            ));
         }
-        let page = frontend_section.kv.get("page").and_then(|value| value.as_str()).unwrap_or("index");
-        let locale = frontend_section.kv.get("locale").and_then(|value| value.as_str());
+        let page = frontend_section
+            .kv
+            .get("page")
+            .and_then(|value| value.as_str())
+            .unwrap_or("index");
+        let locale = frontend_section
+            .kv
+            .get("locale")
+            .and_then(|value| value.as_str());
         let mut frontend = parse_rune_web_frontend(&document, page)?;
         frontend.vectormetal_modules = super::prepare_vectormetal_modules(&document, None)
             .map_err(|error| ParseError(format!("Cannot compile Rune preview: {error:#}")))?;
         if !frontend.page_views.contains_key(page) {
-            return Err(ParseError(format!("Rune preview page '{}' does not exist", page)));
+            return Err(ParseError(format!(
+                "Rune preview page '{}' does not exist",
+                page
+            )));
         }
-        let html = super::render_frontend_shell(&frontend, page, locale, None, &serde_json::Map::new(), None, None, None);
+        let html = super::render_frontend_shell(
+            &frontend,
+            page,
+            locale,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         use base64::Engine;
-        Ok(format!("data:text/html;base64,{}", base64::engine::general_purpose::STANDARD.encode(html)))
+        Ok(format!(
+            "data:text/html;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(html)
+        ))
     })();
     PREVIEW_STACK.with(|stack| stack.borrow_mut().pop());
     CURRENT_SOURCE_FILE.with(|source| *source.borrow_mut() = source_file);
@@ -70,29 +118,50 @@ fn source_display_path(_path: &std::path::Path) -> Option<String> {
 /// Embed a complete source bundle using the same recursive imports as the compiler.
 /// Usage: Example files="{sources ../examples/beginner/app.rune}"
 fn resolve_sources_attribute(value: &str) -> Result<String, ParseError> {
-    let Some(relative) = value.strip_prefix("{sources ").and_then(|s| s.strip_suffix('}')) else {
+    let Some(relative) = value
+        .strip_prefix("{sources ")
+        .and_then(|s| s.strip_suffix('}'))
+    else {
         return Ok(value.to_string());
     };
     let source = CURRENT_SOURCE_FILE.with(|source| source.borrow().clone());
-    let base = source.as_deref().and_then(|s| std::path::Path::new(s).parent())
+    let base = source
+        .as_deref()
+        .and_then(|s| std::path::Path::new(s).parent())
         .unwrap_or_else(|| std::path::Path::new("."));
-    let entry = base.join(relative.trim()).canonicalize()
-        .map_err(|error| ParseError(format!("Cannot load Rune sources '{}': {}", relative, error)))?;
-    let root = if entry.is_dir() { entry.as_path() } else { entry.parent().unwrap() };
+    let entry = base.join(relative.trim()).canonicalize().map_err(|error| {
+        ParseError(format!(
+            "Cannot load Rune sources '{}': {}",
+            relative, error
+        ))
+    })?;
+    let root = if entry.is_dir() {
+        entry.as_path()
+    } else {
+        entry.parent().unwrap()
+    };
     let paths = crate::rune_parser::load_rune_source_paths(&entry)
         .map_err(|error| ParseError(format!("Cannot load Rune sources: {}", error)))?;
-    let files: Result<Vec<_>, ParseError> = paths.iter().map(|path| {
-        let code = std::fs::read_to_string(path)
-            .map_err(|error| ParseError(format!("Cannot read Rune source '{}': {}", path.display(), error)))?;
-        // Keep source braces literal through any nested component interpolation.
-        let code = code.replace('{', "\u{E000}").replace('}', "\u{E001}");
-        let name = match path.strip_prefix(root) {
-            Ok(relative) => relative.to_string_lossy().replace('\\', "/"),
-            Err(_) => source_display_path(path)
-                .unwrap_or_else(|| path.to_string_lossy().replace('\\', "/")),
-        };
-        Ok(serde_json::json!({ "path": name, "code": code }))
-    }).collect();
+    let files: Result<Vec<_>, ParseError> = paths
+        .iter()
+        .map(|path| {
+            let code = std::fs::read_to_string(path).map_err(|error| {
+                ParseError(format!(
+                    "Cannot read Rune source '{}': {}",
+                    path.display(),
+                    error
+                ))
+            })?;
+            // Keep source braces literal through any nested component interpolation.
+            let code = code.replace('{', "\u{E000}").replace('}', "\u{E001}");
+            let name = match path.strip_prefix(root) {
+                Ok(relative) => relative.to_string_lossy().replace('\\', "/"),
+                Err(_) => source_display_path(path)
+                    .unwrap_or_else(|| path.to_string_lossy().replace('\\', "/")),
+            };
+            Ok(serde_json::json!({ "path": name, "code": code }))
+        })
+        .collect();
     Ok(serde_json::to_string(&files?).unwrap())
 }
 
@@ -138,13 +207,18 @@ pub fn parse_rune_web_frontend(
     for section in &doc.sections {
         if section.path.first().is_some_and(|kind| kind == "View") {
             if section.path.len() != 2 || section.path[1].is_empty() {
-                return Err(ParseError("@View requires a single name: @View/<name>".into()));
+                return Err(ParseError(
+                    "@View requires a single name: @View/<name>".into(),
+                ));
             }
             let name = section.path[1].as_str();
             if named_views.insert(name, section).is_some() {
                 return Err(ParseError(format!("Duplicate @View/{name}")));
             }
-            if section.kv.keys().any(|key| key != "__brace_view") || section.series.keys().any(|key| key != "view") || !section.records.is_empty() {
+            if section.kv.keys().any(|key| key != "__brace_view")
+                || section.series.keys().any(|key| key != "view")
+                || !section.records.is_empty()
+            {
                 return Err(ParseError(format!(
                     "@View/{name} accepts only a view tree; configure state and logic on the page"
                 )));
@@ -153,7 +227,9 @@ pub fn parse_rune_web_frontend(
                 return Err(ParseError(format!("@View/{name} is missing a view tree")));
             }
             if section.series.contains_key("view") && section.kv.contains_key("__brace_view") {
-                return Err(ParseError(format!("@View/{name} cannot mix brace and indented views")));
+                return Err(ParseError(format!(
+                    "@View/{name} cannot mix brace and indented views"
+                )));
             }
         }
     }
@@ -163,33 +239,55 @@ pub fn parse_rune_web_frontend(
         let mut views = HashMap::new();
         let mut html = std::collections::HashSet::new();
         for declaration in &doc.declarations {
-            let Some(kind) = declaration.path.first() else { continue };
+            let Some(kind) = declaration.path.first() else {
+                continue;
+            };
             let is_view = kind == "View";
             let is_html = kind.starts_with("Html<") || kind == "Html#text";
             if is_view {
                 let source = declaration.source_file.as_deref().unwrap_or("<unknown>");
                 if let Some(first) = views.insert(declaration.path.clone(), source) {
-                    return Err(ParseError(format!("Duplicate @{}: {first} and {source}", declaration.path.join("/"))));
+                    return Err(ParseError(format!(
+                        "Duplicate @{}: {first} and {source}",
+                        declaration.path.join("/")
+                    )));
                 }
             }
             if is_html {
                 let path = declaration.path[1..].join("/");
                 let path = path.split("<-").next().unwrap_or("").trim().to_string();
-                if !html.insert(path.clone()) { return Err(ParseError(format!("Duplicate @Html path '{path}'"))); }
+                if !html.insert(path.clone()) {
+                    return Err(ParseError(format!("Duplicate @Html path '{path}'")));
+                }
             }
-            if !is_view && !is_html && kind != "Page" && kind != "Component" { continue; }
-            let Some(section) = result.sections.iter_mut().find(|section| section.path == declaration.path) else { continue };
+            if !is_view && !is_html && kind != "Page" && kind != "Component" {
+                continue;
+            }
+            let Some(section) = result
+                .sections
+                .iter_mut()
+                .find(|section| section.path == declaration.path)
+            else {
+                continue;
+            };
             if is_html {
                 let mut properties = Vec::new();
                 for line in declaration.body.lines() {
                     let trimmed = line.trim();
-                    if trimmed.is_empty() || trimmed.starts_with('#') { continue; }
+                    if trimmed.is_empty() || trimmed.starts_with('#') {
+                        continue;
+                    }
                     if !trimmed.contains('=') {
-                        return Err(ParseError(format!("@{}: expected a property assignment", declaration.path.join("/"))));
+                        return Err(ParseError(format!(
+                            "@{}: expected a property assignment",
+                            declaration.path.join("/")
+                        )));
                     }
                     properties.push(Value::String(trimmed.into()));
                 }
-                section.series.insert("__html_properties".into(), properties);
+                section
+                    .series
+                    .insert("__html_properties".into(), properties);
                 continue;
             }
             let brace = declaration.statements.iter().find(|statement| match statement {
@@ -212,27 +310,47 @@ pub fn parse_rune_web_frontend(
                     _ => unreachable!(),
                 };
                 if is_view || name == "view" {
-                    section.kv.insert("__brace_view".into(), Value::String(
-                        serde_json::to_string(block).map_err(|error| ParseError(error.to_string()))?
-                    ));
+                    section.kv.insert(
+                        "__brace_view".into(),
+                        Value::String(
+                            serde_json::to_string(block)
+                                .map_err(|error| ParseError(error.to_string()))?,
+                        ),
+                    );
                     section.kv.remove(name);
                     continue;
                 }
             }
             if is_view {
-                let first = declaration.body.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#'));
-                if first.is_some_and(|line| line != "view:" && !line.starts_with("props:") && !line.starts_with("state:") && !line.starts_with("bindings:") && !line.contains(" = ")) {
+                let first = declaration
+                    .body
+                    .lines()
+                    .map(str::trim)
+                    .find(|line| !line.is_empty() && !line.starts_with('#'));
+                if first.is_some_and(|line| {
+                    line != "view:"
+                        && !line.starts_with("props:")
+                        && !line.starts_with("state:")
+                        && !line.starts_with("bindings:")
+                        && !line.contains(" = ")
+                }) {
                     if declaration.body.lines().any(|line| line == "view:") {
-                        return Err(ParseError(format!("@{} cannot mix direct and explicit views", declaration.path.join("/"))));
+                        return Err(ParseError(format!(
+                            "@{} cannot mix direct and explicit views",
+                            declaration.path.join("/")
+                        )));
                     }
                     let mut source = String::from("@Temporary\nview:\n");
                     for line in declaration.body.lines() {
-                        if line.starts_with('#') { continue; }
+                        if line.starts_with('#') {
+                            continue;
+                        }
                         source.push_str("    ");
                         source.push_str(line);
                         source.push('\n');
                     }
-                    let parsed = crate::rune_parser::parse_rune(&source).map_err(|error| ParseError(error.to_string()))?;
+                    let parsed = crate::rune_parser::parse_rune(&source)
+                        .map_err(|error| ParseError(error.to_string()))?;
                     section.series = parsed.sections[0].series.clone();
                     section.kv.clear();
                 }
@@ -261,11 +379,14 @@ pub fn parse_rune_web_frontend(
         }
     }
     for (name, view_tree) in parse_html_sections(doc)? {
-        component_definitions.insert(format!("Html/{name}"), ComponentDefinition {
-            props: None,
-            state: HashMap::new(),
-            view_tree,
-        });
+        component_definitions.insert(
+            format!("Html/{name}"),
+            ComponentDefinition {
+                props: None,
+                state: HashMap::new(),
+                view_tree,
+            },
+        );
     }
 
     // Extract @Style sections
@@ -365,11 +486,19 @@ pub fn parse_rune_web_frontend(
             &mut resolved_components,
             &mut Vec::new(),
         )?;
-        resolved_components.insert(component_name.clone(), ComponentDefinition {
-            props: component_definitions.get(&component_name).and_then(|c| c.props.clone()),
-            state: component_definitions.get(&component_name).map(|c| c.state.clone()).unwrap_or_default(),
-            view_tree: resolved_view,
-        });
+        resolved_components.insert(
+            component_name.clone(),
+            ComponentDefinition {
+                props: component_definitions
+                    .get(&component_name)
+                    .and_then(|c| c.props.clone()),
+                state: component_definitions
+                    .get(&component_name)
+                    .map(|c| c.state.clone())
+                    .unwrap_or_default(),
+                view_tree: resolved_view,
+            },
+        );
     }
 
     for (page_name, page_def) in page_views.iter_mut() {
@@ -387,7 +516,9 @@ pub fn parse_rune_web_frontend(
             name
         });
 
-        let logic = logic_definitions.entry(logic_name).or_insert_with(LogicDefinition::default);
+        let logic = logic_definitions
+            .entry(logic_name)
+            .or_insert_with(LogicDefinition::default);
 
         for (k, v) in &page_def.state {
             logic.state.insert(k.clone(), v.clone());
@@ -403,10 +534,15 @@ pub fn parse_rune_web_frontend(
     super::modular::attach(doc, &mut logic_definitions, &style_definitions)?;
 
     for (page_name, page) in &page_views {
-        let logic = page.logic_ref.as_ref().and_then(|name| logic_definitions.get(name));
+        let logic = page
+            .logic_ref
+            .as_ref()
+            .and_then(|name| logic_definitions.get(name));
         if let Some(action) = &page.on_mount {
             if !logic.is_some_and(|logic| logic.actions.contains_key(action)) {
-                return Err(ParseError(format!("@Page/{page_name}: on_mount action '{action}' is not defined")));
+                return Err(ParseError(format!(
+                    "@Page/{page_name}: on_mount action '{action}' is not defined"
+                )));
             }
         }
         if let Some(mesh) = &page.static_mesh {
@@ -432,17 +568,23 @@ pub fn parse_rune_web_frontend(
     let mut navigator = None;
     for section in &doc.sections {
         if !section.path.is_empty() && section.path[0] == "Navigator" {
-            let bind = section.kv.get("bind")
+            let bind = section
+                .kv
+                .get("bind")
                 .or_else(|| section.kv.get("url"))
                 .or_else(|| section.kv.get("bound"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("activePage")
                 .to_string();
-            let mode = section.kv.get("mode")
+            let mode = section
+                .kv
+                .get("mode")
                 .and_then(|v| v.as_str())
                 .unwrap_or("auto")
                 .to_string();
-            let param = section.kv.get("param")
+            let param = section
+                .kv
+                .get("param")
                 .and_then(|v| v.as_str())
                 .unwrap_or("page")
                 .to_string();
@@ -481,7 +623,8 @@ pub fn parse_rune_web_frontend(
                 for item in items {
                     if let Value::String(s) = item {
                         let s = s.trim();
-                        if let Some(target) = s.strip_prefix("url bound to ")
+                        if let Some(target) = s
+                            .strip_prefix("url bound to ")
                             .or_else(|| s.strip_prefix("bound to "))
                         {
                             navigator = Some(NavigatorDefinition {
@@ -520,16 +663,23 @@ pub fn parse_rune_web_frontend(
                     for item in route_items {
                         if let Value::Map(m) = item {
                             for (r_name, r_val) in m {
-                                let route_cfg = seo_def.routes.entry(r_name.to_lowercase()).or_default();
+                                let route_cfg =
+                                    seo_def.routes.entry(r_name.to_lowercase()).or_default();
                                 if let Value::List(lines) = r_val {
                                     for line_val in lines {
                                         if let Value::String(s) = line_val {
                                             if let Some((k, v)) = s.split_once('=') {
                                                 let k = k.trim();
-                                                let v = v.trim().trim_matches('"').trim_matches('\'').to_string();
+                                                let v = v
+                                                    .trim()
+                                                    .trim_matches('"')
+                                                    .trim_matches('\'')
+                                                    .to_string();
                                                 match k {
                                                     "title" => route_cfg.title = Some(v),
-                                                    "description" => route_cfg.description = Some(v),
+                                                    "description" => {
+                                                        route_cfg.description = Some(v)
+                                                    }
                                                     "image" => route_cfg.image = Some(v),
                                                     _ => {}
                                                 }
@@ -575,22 +725,32 @@ pub fn parse_rune_web_frontend(
     let mut optimizer = None;
     for section in &doc.sections {
         if !section.path.is_empty() && section.path[0].eq_ignore_ascii_case("Optimizer") {
-            let dynamic_xhr = section.kv.get("dynamic_xhr")
+            let dynamic_xhr = section
+                .kv
+                .get("dynamic_xhr")
                 .or_else(|| section.kv.get("dynamic-xhr"))
                 .or_else(|| section.kv.get("xhr"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("off")
                 .to_lowercase();
-            let pre_load = section.kv.get("pre_load")
+            let pre_load = section
+                .kv
+                .get("pre_load")
                 .or_else(|| section.kv.get("preload"))
                 .or_else(|| section.kv.get("pre-load"))
                 .and_then(|v| match v {
                     Value::Bool(b) => Some(*b),
-                    Value::String(s) => Some(s.eq_ignore_ascii_case("true") || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("yes")),
+                    Value::String(s) => Some(
+                        s.eq_ignore_ascii_case("true")
+                            || s.eq_ignore_ascii_case("on")
+                            || s.eq_ignore_ascii_case("yes"),
+                    ),
                     _ => None,
                 })
                 .unwrap_or(false);
-            let chunk_path = section.kv.get("chunk_path")
+            let chunk_path = section
+                .kv
+                .get("chunk_path")
                 .or_else(|| section.kv.get("chunk-path"))
                 .or_else(|| section.kv.get("routes_path"))
                 .and_then(|v| v.as_str())
@@ -608,17 +768,28 @@ pub fn parse_rune_web_frontend(
 
     let (sounds, music) = parse_audio_definitions(doc)?;
 
-    let data_sources = doc.sections.iter().filter(|s| s.path.len() == 2 && matches!(s.path[0].as_str(), "DataSource" | "Datasource"))
-        .filter(|s| s.kv.get("type").and_then(Value::as_str).is_some_and(|v| matches!(v, "rune-db" | "vect-event")))
+    let data_sources = doc
+        .sections
+        .iter()
+        .filter(|s| s.path.len() == 2 && matches!(s.path[0].as_str(), "DataSource" | "Datasource"))
+        .filter(|s| {
+            s.kv.get("type")
+                .and_then(Value::as_str)
+                .is_some_and(|v| matches!(v, "rune-db" | "vect-event"))
+        })
         .map(|s| {
-            let config = ["type", "mode", "database", "endpoint", "store"].into_iter().filter_map(|key| s.kv.get(key).map(|v| (key.to_string(), v.to_json()))).collect::<serde_json::Map<_, _>>();
+            let config = ["type", "mode", "database", "endpoint", "store"]
+                .into_iter()
+                .filter_map(|key| s.kv.get(key).map(|v| (key.to_string(), v.to_json())))
+                .collect::<serde_json::Map<_, _>>();
             (s.path[1].clone(), serde_json::Value::Object(config))
-        }).collect::<serde_json::Map<_, _>>();
+        })
+        .collect::<serde_json::Map<_, _>>();
     let web_llm = parse_web_llm(doc)?;
     let midi_controller = parse_midi_controller(doc)?;
     #[cfg(not(target_arch = "wasm32"))]
-    let partitions = crate::partitions::partitions_manifest_json(doc)
-        .map_err(|e| ParseError(e.to_string()))?;
+    let partitions =
+        crate::partitions::partitions_manifest_json(doc).map_err(|e| ParseError(e.to_string()))?;
     #[cfg(target_arch = "wasm32")]
     let partitions = serde_json::json!({});
     Ok(RuneWebFrontend {
@@ -690,8 +861,13 @@ pub fn parse_audio_definitions(
 
 /// Parse the optional `@WebLLM` section into browser-safe settings.
 fn parse_web_llm(doc: &RuneDocument) -> Result<serde_json::Value, ParseError> {
-    let mut sections = doc.sections.iter().filter(|s| s.path.len() == 1 && s.path[0] == "WebLLM");
-    let Some(section) = sections.next() else { return Ok(serde_json::Value::Null) };
+    let mut sections = doc
+        .sections
+        .iter()
+        .filter(|s| s.path.len() == 1 && s.path[0] == "WebLLM");
+    let Some(section) = sections.next() else {
+        return Ok(serde_json::Value::Null);
+    };
     if sections.next().is_some() {
         return Err(ParseError("Duplicate @WebLLM".into()));
     }
@@ -704,16 +880,26 @@ fn parse_web_llm(doc: &RuneDocument) -> Result<serde_json::Value, ParseError> {
     for key in ["model", "module_url"] {
         if let Some(value) = section.kv.get(key) {
             let text = value.to_json();
-            let text = text.as_str().map(str::trim).filter(|t| !t.is_empty())
+            let text = text
+                .as_str()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
                 .ok_or_else(|| ParseError(format!("@WebLLM {key} must be text")))?;
-            if key == "module_url" && !(text.starts_with("https://") || text.starts_with("http://localhost") || text.starts_with('/')) {
+            if key == "module_url"
+                && !(text.starts_with("https://")
+                    || text.starts_with("http://localhost")
+                    || text.starts_with('/'))
+            {
                 return Err(ParseError("@WebLLM module_url must use https".into()));
             }
             config.insert(key.into(), serde_json::Value::String(text.into()));
         }
     }
     if let Some(value) = section.kv.get("size_mb") {
-        let size = value.to_json().as_f64().filter(|n| n.is_finite() && *n > 0.0)
+        let size = value
+            .to_json()
+            .as_f64()
+            .filter(|n| n.is_finite() && *n > 0.0)
             .ok_or_else(|| ParseError("@WebLLM size_mb must be a positive number".into()))?;
         config.insert("size_mb".into(), serde_json::json!(size));
     }
@@ -722,14 +908,21 @@ fn parse_web_llm(doc: &RuneDocument) -> Result<serde_json::Value, ParseError> {
 
 /// Parse the optional `@MidiController` section into browser-safe Web MIDI settings.
 fn parse_midi_controller(doc: &RuneDocument) -> Result<serde_json::Value, ParseError> {
-    let mut sections = doc.sections.iter().filter(|s| s.path.len() == 1 && s.path[0] == "MidiController");
-    let Some(section) = sections.next() else { return Ok(serde_json::Value::Null) };
+    let mut sections = doc
+        .sections
+        .iter()
+        .filter(|s| s.path.len() == 1 && s.path[0] == "MidiController");
+    let Some(section) = sections.next() else {
+        return Ok(serde_json::Value::Null);
+    };
     if sections.next().is_some() {
         return Err(ParseError("Duplicate @MidiController".into()));
     }
     for key in section.kv.keys() {
         if !matches!(key.as_str(), "channel" | "sysex") {
-            return Err(ParseError(format!("Unknown @MidiController setting: {key}")));
+            return Err(ParseError(format!(
+                "Unknown @MidiController setting: {key}"
+            )));
         }
     }
     let mut config = serde_json::Map::new();
@@ -743,25 +936,40 @@ fn parse_midi_controller(doc: &RuneDocument) -> Result<serde_json::Value, ParseE
                 if (1..=16).contains(&n) {
                     config.insert("channel".into(), serde_json::json!(n));
                 } else {
-                    return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+                    return Err(ParseError(
+                        "@MidiController channel must be 'all' or 1..16".into(),
+                    ));
                 }
             } else {
-                return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+                return Err(ParseError(
+                    "@MidiController channel must be 'all' or 1..16".into(),
+                ));
             }
         } else if let Some(n) = json.as_f64() {
             if n.fract() == 0.0 && (1.0..=16.0).contains(&n) {
                 config.insert("channel".into(), serde_json::json!(n as u8));
             } else {
-                return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+                return Err(ParseError(
+                    "@MidiController channel must be 'all' or 1..16".into(),
+                ));
             }
         } else {
-            return Err(ParseError("@MidiController channel must be 'all' or 1..16".into()));
+            return Err(ParseError(
+                "@MidiController channel must be 'all' or 1..16".into(),
+            ));
         }
     }
     if let Some(value) = section.kv.get("sysex") {
         let json = value.to_json();
-        let enabled = json.as_bool()
-            .or_else(|| json.as_str().and_then(|s| match s.trim() { "true" => Some(true), "false" => Some(false), _ => None }))
+        let enabled = json
+            .as_bool()
+            .or_else(|| {
+                json.as_str().and_then(|s| match s.trim() {
+                    "true" => Some(true),
+                    "false" => Some(false),
+                    _ => None,
+                })
+            })
             .ok_or_else(|| ParseError("@MidiController sysex must be true or false".into()))?;
         config.insert("sysex".into(), serde_json::Value::Bool(enabled));
     }
@@ -814,7 +1022,9 @@ fn parse_note_or_freq(s: &str) -> Option<f64> {
 }
 
 fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
-    let wave = section.kv.get("wave")
+    let wave = section
+        .kv
+        .get("wave")
         .or_else(|| section.kv.get("waveform"))
         .or_else(|| section.kv.get("type"))
         .and_then(|v| v.as_str())
@@ -824,7 +1034,9 @@ fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
     let mut freq_start = None;
     let mut freq_end = None;
 
-    if let Some(freq_str) = section.kv.get("freq")
+    if let Some(freq_str) = section
+        .kv
+        .get("freq")
         .or_else(|| section.kv.get("frequency"))
         .and_then(|v| v.as_str())
     {
@@ -836,21 +1048,27 @@ fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
         }
     }
 
-    if let Some(start_val) = section.kv.get("freq_start")
+    if let Some(start_val) = section
+        .kv
+        .get("freq_start")
         .or_else(|| section.kv.get("from"))
         .and_then(|v| v.as_str())
     {
         freq_start = parse_note_or_freq(start_val);
     }
 
-    if let Some(end_val) = section.kv.get("freq_end")
+    if let Some(end_val) = section
+        .kv
+        .get("freq_end")
         .or_else(|| section.kv.get("to"))
         .and_then(|v| v.as_str())
     {
         freq_end = parse_note_or_freq(end_val);
     }
 
-    let duration = section.kv.get("duration")
+    let duration = section
+        .kv
+        .get("duration")
         .or_else(|| section.kv.get("decay"))
         .and_then(|v| v.as_str())
         .map(parse_duration_sec)
@@ -865,7 +1083,9 @@ fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
         })
         .filter(|seconds| seconds.is_finite() && *seconds > 0.0);
 
-    let volume = section.kv.get("volume")
+    let volume = section
+        .kv
+        .get("volume")
         .or_else(|| section.kv.get("gain"))
         .and_then(|v| match v {
             Value::Number(n) => Some(*n),
@@ -874,9 +1094,17 @@ fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
         })
         .unwrap_or(0.25);
 
-    let curve = section.kv.get("curve")
+    let curve = section
+        .kv
+        .get("curve")
         .and_then(|v| v.as_str())
-        .map(|s| if s.eq_ignore_ascii_case("linear") { "linear" } else { "exponential" })
+        .map(|s| {
+            if s.eq_ignore_ascii_case("linear") {
+                "linear"
+            } else {
+                "exponential"
+            }
+        })
         .unwrap_or("exponential")
         .to_string();
 
@@ -885,7 +1113,10 @@ fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
         let filter_type = parts.first().copied().unwrap_or("lowpass").to_lowercase();
         let remaining = parts[1..].join(" ");
         let (f_start, f_end) = if let Some((s1, s2)) = remaining.split_once("->") {
-            (parse_note_or_freq(s1).unwrap_or(800.0), parse_note_or_freq(s2).unwrap_or(60.0))
+            (
+                parse_note_or_freq(s1).unwrap_or(800.0),
+                parse_note_or_freq(s2).unwrap_or(60.0),
+            )
         } else if let Some(f) = parse_note_or_freq(&remaining) {
             (f, f)
         } else {
@@ -938,8 +1169,14 @@ fn parse_sound_section(section: &crate::rune_ast::Section) -> SoundDefinition {
     }
 }
 
-pub(super) fn music_track(section: &crate::rune_ast::Section, name: &str, alt_name: Option<&str>) -> Option<String> {
-    let from_kv = section.kv.get(name)
+pub(super) fn music_track(
+    section: &crate::rune_ast::Section,
+    name: &str,
+    alt_name: Option<&str>,
+) -> Option<String> {
+    let from_kv = section
+        .kv
+        .get(name)
         .or_else(|| alt_name.and_then(|alt| section.kv.get(alt)))
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_string());
@@ -947,29 +1184,35 @@ pub(super) fn music_track(section: &crate::rune_ast::Section, name: &str, alt_na
         return from_kv;
     }
 
-    let from_series = section.series.get(name)
+    let from_series = section
+        .series
+        .get(name)
         .or_else(|| alt_name.and_then(|alt| section.series.get(alt)))
         .map(|items| {
-            items.iter().filter_map(|v| match v {
-                Value::String(s) => {
-                    let trimmed = s.trim();
-                    let clean = if trimmed.starts_with('#') {
-                        ""
-                    } else if let Some(idx) = s.find(" #") {
-                        s[..idx].trim()
-                    } else if let Some(idx) = s.find("\t#") {
-                        s[..idx].trim()
-                    } else {
-                        trimmed
-                    };
-                    if clean.is_empty() {
-                        None
-                    } else {
-                        Some(clean)
+            items
+                .iter()
+                .filter_map(|v| match v {
+                    Value::String(s) => {
+                        let trimmed = s.trim();
+                        let clean = if trimmed.starts_with('#') {
+                            ""
+                        } else if let Some(idx) = s.find(" #") {
+                            s[..idx].trim()
+                        } else if let Some(idx) = s.find("\t#") {
+                            s[..idx].trim()
+                        } else {
+                            trimmed
+                        };
+                        if clean.is_empty() {
+                            None
+                        } else {
+                            Some(clean)
+                        }
                     }
-                }
-                _ => None,
-            }).collect::<Vec<_>>().join(" | ")
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join(" | ")
         });
 
     from_series.filter(|s| !s.trim().is_empty())
@@ -979,13 +1222,17 @@ pub(crate) fn parse_music_section(
     section: &crate::rune_ast::Section,
     audio_effects: &AudioEffects,
 ) -> Result<MusicDefinition, ParseError> {
-    let music_type = section.kv.get("type")
+    let music_type = section
+        .kv
+        .get("type")
         .or_else(|| section.kv.get("style"))
         .and_then(|v| v.as_str())
         .unwrap_or("8bit")
         .to_lowercase();
 
-    let tempo = section.kv.get("tempo")
+    let tempo = section
+        .kv
+        .get("tempo")
         .or_else(|| section.kv.get("bpm"))
         .and_then(|v| match v {
             Value::Number(n) => Some(*n),
@@ -994,16 +1241,22 @@ pub(crate) fn parse_music_section(
         })
         .unwrap_or(128.0);
 
-    let loop_track = section.kv.get("loop")
+    let loop_track = section
+        .kv
+        .get("loop")
         .or_else(|| section.kv.get("loop_track"))
         .and_then(|v| match v {
             Value::Bool(b) => Some(*b),
-            Value::String(s) => Some(!s.eq_ignore_ascii_case("false") && !s.eq_ignore_ascii_case("off")),
+            Value::String(s) => {
+                Some(!s.eq_ignore_ascii_case("false") && !s.eq_ignore_ascii_case("off"))
+            }
             _ => None,
         })
         .unwrap_or(true);
 
-    let volume = section.kv.get("volume")
+    let volume = section
+        .kv
+        .get("volume")
         .and_then(|v| match v {
             Value::Number(n) => Some(*n),
             Value::String(s) => s.parse::<f64>().ok(),
@@ -1011,12 +1264,16 @@ pub(crate) fn parse_music_section(
         })
         .unwrap_or(0.2);
 
-    let time_signature = section.kv.get("time_signature")
+    let time_signature = section
+        .kv
+        .get("time_signature")
         .or_else(|| section.kv.get("meter"))
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_string());
 
-    let bars = section.kv.get("bars")
+    let bars = section
+        .kv
+        .get("bars")
         .or_else(|| section.kv.get("measures"))
         .and_then(|v| match v {
             Value::Number(n) => Some(*n as usize),
@@ -1031,7 +1288,37 @@ pub(crate) fn parse_music_section(
     let mut tracks = HashMap::new();
     for (k, v) in &section.kv {
         let key_str = k.to_lowercase();
-        if !matches!(key_str.as_str(), "type" | "style" | "tempo" | "bpm" | "loop" | "loop_track" | "volume" | "time_signature" | "meter" | "bars" | "measures" | "lead" | "melody" | "bass" | "drums" | "percussion" | "sections" | "arrangement" | "instruments" | "effects" | "master_effects" | "reverb" | "delay" | "filter" | "crush" | "drive" | "chorus" | "track_effects") {
+        if !matches!(
+            key_str.as_str(),
+            "type"
+                | "style"
+                | "tempo"
+                | "bpm"
+                | "loop"
+                | "loop_track"
+                | "volume"
+                | "time_signature"
+                | "meter"
+                | "bars"
+                | "measures"
+                | "lead"
+                | "melody"
+                | "bass"
+                | "drums"
+                | "percussion"
+                | "sections"
+                | "arrangement"
+                | "instruments"
+                | "effects"
+                | "master_effects"
+                | "reverb"
+                | "delay"
+                | "filter"
+                | "crush"
+                | "drive"
+                | "chorus"
+                | "track_effects"
+        ) {
             if let Some(s) = v.as_str() {
                 let trimmed = s.trim();
                 if !trimmed.is_empty() {
@@ -1042,48 +1329,105 @@ pub(crate) fn parse_music_section(
     }
     for (k, items) in &section.series {
         let key_str = k.to_lowercase();
-        if !matches!(key_str.as_str(), "lead" | "melody" | "bass" | "drums" | "percussion" | "effects" | "master_effects" | "reverb" | "delay" | "filter" | "crush" | "drive" | "chorus" | "track_effects") {
-            let joined = items.iter().filter_map(|v| match v {
-                Value::String(s) => {
-                    let trimmed = s.trim();
-                    let clean = if trimmed.starts_with('#') {
-                        ""
-                    } else if let Some(idx) = s.find(" #") {
-                        s[..idx].trim()
-                    } else if let Some(idx) = s.find("\t#") {
-                        s[..idx].trim()
-                    } else {
-                        trimmed
-                    };
-                    if clean.is_empty() {
-                        None
-                    } else {
-                        Some(clean)
+        if !matches!(
+            key_str.as_str(),
+            "lead"
+                | "melody"
+                | "bass"
+                | "drums"
+                | "percussion"
+                | "effects"
+                | "master_effects"
+                | "reverb"
+                | "delay"
+                | "filter"
+                | "crush"
+                | "drive"
+                | "chorus"
+                | "track_effects"
+        ) {
+            let joined = items
+                .iter()
+                .filter_map(|v| match v {
+                    Value::String(s) => {
+                        let trimmed = s.trim();
+                        let clean = if trimmed.starts_with('#') {
+                            ""
+                        } else if let Some(idx) = s.find(" #") {
+                            s[..idx].trim()
+                        } else if let Some(idx) = s.find("\t#") {
+                            s[..idx].trim()
+                        } else {
+                            trimmed
+                        };
+                        if clean.is_empty() {
+                            None
+                        } else {
+                            Some(clean)
+                        }
                     }
-                }
-                _ => None,
-            }).collect::<Vec<_>>().join(" | ");
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join(" | ");
             if !joined.trim().is_empty() {
                 tracks.insert(k.clone(), joined);
             }
         }
     }
 
-    let sections: HashMap<String, MusicSection> = section.kv.get("sections")
-        .map(|v| serde_json::from_value(music_json(v))).transpose()
-        .map_err(|e| ParseError(format!("Music sections need named objects with bars and note tracks: {e}")))?
+    let sections: HashMap<String, MusicSection> = section
+        .kv
+        .get("sections")
+        .map(|v| serde_json::from_value(music_json(v)))
+        .transpose()
+        .map_err(|e| {
+            ParseError(format!(
+                "Music sections need named objects with bars and note tracks: {e}"
+            ))
+        })?
         .unwrap_or_default();
-    let arrangement: Vec<MusicCue> = section.kv.get("arrangement")
-        .map(|v| serde_json::from_value(music_json(v))).transpose()
-        .map_err(|e| ParseError(format!("Music arrangement needs section names or {{section, repeat}}: {e}")))?
+    let arrangement: Vec<MusicCue> = section
+        .kv
+        .get("arrangement")
+        .map(|v| serde_json::from_value(music_json(v)))
+        .transpose()
+        .map_err(|e| {
+            ParseError(format!(
+                "Music arrangement needs section names or {{section, repeat}}: {e}"
+            ))
+        })?
         .unwrap_or_default();
-    let instruments: HashMap<String, String> = section.kv.get("instruments")
-        .map(|v| serde_json::from_value(music_json(v))).transpose()
-        .map_err(|e| ParseError(format!("Music instruments need channel-to-instrument names: {e}")))?
+    let instruments: HashMap<String, String> = section
+        .kv
+        .get("instruments")
+        .map(|v| serde_json::from_value(music_json(v)))
+        .transpose()
+        .map_err(|e| {
+            ParseError(format!(
+                "Music instruments need channel-to-instrument names: {e}"
+            ))
+        })?
         .unwrap_or_default();
     for instrument in instruments.values() {
-        if !matches!(instrument.as_str(), "square" | "sine" | "triangle" | "bass" | "sawtooth" | "synth" | "pluck" | "drums" | "brass" | "strings" | "bell") && !instrument.starts_with("voice:") {
-            return Err(ParseError(format!("Unknown music instrument: {instrument}")));
+        if !matches!(
+            instrument.as_str(),
+            "square"
+                | "sine"
+                | "triangle"
+                | "bass"
+                | "sawtooth"
+                | "synth"
+                | "pluck"
+                | "drums"
+                | "brass"
+                | "strings"
+                | "bell"
+        ) && !instrument.starts_with("voice:")
+        {
+            return Err(ParseError(format!(
+                "Unknown music instrument: {instrument}"
+            )));
         }
     }
 
@@ -1094,15 +1438,36 @@ pub(crate) fn parse_music_section(
         validate_track_effects(sends)?;
     }
     if !sections.is_empty() || !arrangement.is_empty() {
-        if sections.is_empty() || sections.len() > 32 || arrangement.is_empty() || arrangement.len() > 128 {
-            return Err(ParseError("Music needs 1-32 sections and 1-128 arrangement entries".into()));
+        if sections.is_empty()
+            || sections.len() > 32
+            || arrangement.is_empty()
+            || arrangement.len() > 128
+        {
+            return Err(ParseError(
+                "Music needs 1-32 sections and 1-128 arrangement entries".into(),
+            ));
         }
-        if lead.is_some() || bass.is_some() || drums.is_some() || !tracks.is_empty() || bars.is_some() {
-            return Err(ParseError("Arranged music declares bars and note tracks inside sections".into()));
+        if lead.is_some()
+            || bass.is_some()
+            || drums.is_some()
+            || !tracks.is_empty()
+            || bars.is_some()
+        {
+            return Err(ParseError(
+                "Arranged music declares bars and note tracks inside sections".into(),
+            ));
         }
         for (name, part) in &sections {
-            if name.is_empty() || !part.bars.is_finite() || part.bars.fract() != 0.0 || !(1.0..=64.0).contains(&part.bars) || part.tracks.is_empty() || part.tracks.len() > 16 {
-                return Err(ParseError(format!("Music section {name} needs 1-64 integer bars and 1-16 tracks")));
+            if name.is_empty()
+                || !part.bars.is_finite()
+                || part.bars.fract() != 0.0
+                || !(1.0..=64.0).contains(&part.bars)
+                || part.tracks.is_empty()
+                || part.tracks.len() > 16
+            {
+                return Err(ParseError(format!(
+                    "Music section {name} needs 1-64 integer bars and 1-16 tracks"
+                )));
             }
         }
         let mut total_bars = 0.0;
@@ -1111,9 +1476,13 @@ pub(crate) fn parse_music_section(
                 MusicCue::Section(name) => (name, 1.0),
                 MusicCue::Repeat { section, repeat } => (section, *repeat),
             };
-            let part = sections.get(name).ok_or_else(|| ParseError(format!("Unknown music section: {name}")))?;
+            let part = sections
+                .get(name)
+                .ok_or_else(|| ParseError(format!("Unknown music section: {name}")))?;
             if !repeat.is_finite() || repeat.fract() != 0.0 || !(1.0..=16.0).contains(&repeat) {
-                return Err(ParseError("Music section repeat must be an integer from 1 to 16".into()));
+                return Err(ParseError(
+                    "Music section repeat must be an integer from 1 to 16".into(),
+                ));
             }
             total_bars += part.bars * repeat;
         }
@@ -1180,11 +1549,20 @@ fn parse_bindings(section: &crate::rune_ast::Section) -> HashMap<String, String>
 }
 
 /// Parse a `@Page/<name>` section.
-fn parse_static_mesh_sections(doc: &RuneDocument) -> Result<HashMap<String, StaticMeshDefinition>, ParseError> {
+fn parse_static_mesh_sections(
+    doc: &RuneDocument,
+) -> Result<HashMap<String, StaticMeshDefinition>, ParseError> {
     let mut meshes = HashMap::new();
-    for section in doc.sections.iter().filter(|section| section.path.first().is_some_and(|part| part == "StaticMesh")) {
+    for section in doc.sections.iter().filter(|section| {
+        section
+            .path
+            .first()
+            .is_some_and(|part| part == "StaticMesh")
+    }) {
         let [_, name] = section.path.as_slice() else {
-            return Err(ParseError("Use @StaticMesh/<name> to declare a connection".to_string()));
+            return Err(ParseError(
+                "Use @StaticMesh/<name> to declare a connection".to_string(),
+            ));
         };
         let mut mesh = StaticMeshDefinition::default();
         for (field, value) in &section.kv {
@@ -1198,29 +1576,51 @@ fn parse_static_mesh_sections(doc: &RuneDocument) -> Result<HashMap<String, Stat
                 "on_error" => &mut mesh.on_error,
                 "handshake" => {
                     let Value::Bool(enabled) = value else {
-                        return Err(ParseError(format!("@StaticMesh/{name}: handshake must be true or false")));
+                        return Err(ParseError(format!(
+                            "@StaticMesh/{name}: handshake must be true or false"
+                        )));
                     };
                     mesh.handshake_path = enabled.then(|| super::STATICMESH_BASE_PATH.to_string());
                     continue;
                 }
                 "stun_servers" => {
-                    let invalid = || ParseError(format!("@StaticMesh/{name}: stun_servers must be a list of STUN URLs"));
-                    let Value::List(urls) = value else { return Err(invalid()); };
+                    let invalid = || {
+                        ParseError(format!(
+                            "@StaticMesh/{name}: stun_servers must be a list of STUN URLs"
+                        ))
+                    };
+                    let Value::List(urls) = value else {
+                        return Err(invalid());
+                    };
                     for url in urls {
                         let url = url.as_str().ok_or_else(&invalid)?;
-                        let host = url.strip_prefix("stun:").or_else(|| url.strip_prefix("stuns:"));
-                        if !host.is_some_and(|host| !host.is_empty()) || url.contains(char::is_whitespace) {
+                        let host = url
+                            .strip_prefix("stun:")
+                            .or_else(|| url.strip_prefix("stuns:"));
+                        if !host.is_some_and(|host| !host.is_empty())
+                            || url.contains(char::is_whitespace)
+                        {
                             return Err(invalid());
                         }
                         mesh.stun_servers.push(url.to_string());
                     }
                     continue;
                 }
-                _ => return Err(ParseError(format!("@StaticMesh/{name}: unknown setting '{field}'"))),
+                _ => {
+                    return Err(ParseError(format!(
+                        "@StaticMesh/{name}: unknown setting '{field}'"
+                    )))
+                }
             };
-            *callback = Some(value.as_str().filter(|name| !name.is_empty())
-                .ok_or_else(|| ParseError(format!("@StaticMesh/{name}: {field} must name an action")))?
-                .to_string());
+            *callback = Some(
+                value
+                    .as_str()
+                    .filter(|name| !name.is_empty())
+                    .ok_or_else(|| {
+                        ParseError(format!("@StaticMesh/{name}: {field} must name an action"))
+                    })?
+                    .to_string(),
+            );
         }
         if meshes.insert(name.clone(), mesh).is_some() {
             return Err(ParseError(format!("Duplicate @StaticMesh/{name}")));
@@ -1259,54 +1659,89 @@ fn parse_page_section(
     let vectormetal = match section.kv.get("vectormetal") {
         None => false,
         Some(Value::Bool(value)) => *value,
-        Some(_) => return Err(ParseError(format!(
-            "@Page/{}: vectormetal must be true or false",
-            section.path[1]
-        ))),
+        Some(_) => {
+            return Err(ParseError(format!(
+                "@Page/{}: vectormetal must be true or false",
+                section.path[1]
+            )))
+        }
     };
-    let static_mesh = section.kv.get("static_mesh").map(|value| {
-        let page = &section.path[1];
-        let name = value.as_str().ok_or_else(|| ParseError(format!("@Page/{page}: static_mesh must name an @StaticMesh section")))?;
-        static_meshes.get(name).cloned().ok_or_else(|| ParseError(format!("@Page/{page}: @StaticMesh/{name} is not defined")))
-    }).transpose()?;
+    let static_mesh = section
+        .kv
+        .get("static_mesh")
+        .map(|value| {
+            let page = &section.path[1];
+            let name = value.as_str().ok_or_else(|| {
+                ParseError(format!(
+                    "@Page/{page}: static_mesh must name an @StaticMesh section"
+                ))
+            })?;
+            static_meshes.get(name).cloned().ok_or_else(|| {
+                ParseError(format!("@Page/{page}: @StaticMesh/{name} is not defined"))
+            })
+        })
+        .transpose()?;
 
     let view_tree = if let Some(source) = section.kv.get("__brace_view").and_then(Value::as_str) {
         if section.series.contains_key("view") || section.kv.contains_key("view") {
-            return Err(ParseError(format!("@Page/{} cannot mix view forms", section.path[1])));
+            return Err(ParseError(format!(
+                "@Page/{} cannot mix view forms",
+                section.path[1]
+            )));
         }
         parse_brace_view(source, &bindings)?
-    } else { match (section.series.get("view"), section.kv.get("view")) {
-        (Some(_), Some(_)) => return Err(ParseError(format!(
-            "@Page/{} cannot have both 'view:' and 'view = ...'",
-            section.path[1]
-        ))),
-        (Some(items), None) => parse_view_nodes(items, &bindings)?,
-        (None, Some(value)) => {
-            let name = value.as_str().filter(|name| !name.trim().is_empty())
-                .ok_or_else(|| ParseError(format!("@Page/{}: view must name an @View", section.path[1])))?;
-            let view = named_views.get(name).ok_or_else(|| ParseError(format!(
-                "@Page/{}: @View/{} is not defined", section.path[1], name
-            )))?;
-            let previous_source = CURRENT_SOURCE_FILE.with(|source| source.replace(view.source_file.clone()));
-            let parsed = if let Some(source) = view.kv.get("__brace_view").and_then(Value::as_str) {
-                parse_brace_view(source, &bindings)
-            } else {
-                parse_view_nodes(&view.series["view"], &bindings)
-            };
-            CURRENT_SOURCE_FILE.with(|source| *source.borrow_mut() = previous_source);
-            parsed?
+    } else {
+        match (section.series.get("view"), section.kv.get("view")) {
+            (Some(_), Some(_)) => {
+                return Err(ParseError(format!(
+                    "@Page/{} cannot have both 'view:' and 'view = ...'",
+                    section.path[1]
+                )))
+            }
+            (Some(items), None) => parse_view_nodes(items, &bindings)?,
+            (None, Some(value)) => {
+                let name = value
+                    .as_str()
+                    .filter(|name| !name.trim().is_empty())
+                    .ok_or_else(|| {
+                        ParseError(format!(
+                            "@Page/{}: view must name an @View",
+                            section.path[1]
+                        ))
+                    })?;
+                let view = named_views.get(name).ok_or_else(|| {
+                    ParseError(format!(
+                        "@Page/{}: @View/{} is not defined",
+                        section.path[1], name
+                    ))
+                })?;
+                let previous_source =
+                    CURRENT_SOURCE_FILE.with(|source| source.replace(view.source_file.clone()));
+                let parsed =
+                    if let Some(source) = view.kv.get("__brace_view").and_then(Value::as_str) {
+                        parse_brace_view(source, &bindings)
+                    } else {
+                        parse_view_nodes(&view.series["view"], &bindings)
+                    };
+                CURRENT_SOURCE_FILE.with(|source| *source.borrow_mut() = previous_source);
+                parsed?
+            }
+            (None, None) => {
+                return Err(ParseError("Page section missing 'view:' block".to_string()))
+            }
         }
-        (None, None) => return Err(ParseError(
-            "Page section missing 'view:' block".to_string(),
-        )),
-    }};
+    };
 
     Ok(PageDefinition {
         title,
         description,
         style_refs,
         logic_ref,
-        on_mount: section.kv.get("on_mount").and_then(|v| v.as_str()).map(|s| s.to_string()),
+        on_mount: section
+            .kv
+            .get("on_mount")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
         vectormetal,
         static_mesh,
         state: parse_state_block(section),
@@ -1348,7 +1783,9 @@ fn parse_component_section(
 
     let view_tree = if let Some(source) = section.kv.get("__brace_view").and_then(Value::as_str) {
         if section.series.contains_key("view") {
-            return Err(ParseError("Component cannot mix brace and indented views".into()));
+            return Err(ParseError(
+                "Component cannot mix brace and indented views".into(),
+            ));
         }
         parse_brace_view(source, &bindings)?
     } else if let Some(view_items) = section.series.get("view") {
@@ -1359,7 +1796,11 @@ fn parse_component_section(
         ));
     };
 
-    Ok(ComponentDefinition { props, state: parse_state_block(section), view_tree })
+    Ok(ComponentDefinition {
+        props,
+        state: parse_state_block(section),
+        view_tree,
+    })
 }
 
 fn resolve_component_tree(
@@ -1381,9 +1822,9 @@ fn resolve_component_tree(
         )));
     }
 
-    let component = component_definitions.get(component_name).ok_or_else(|| {
-        ParseError(format!("Unknown component reference: {}", component_name))
-    })?;
+    let component = component_definitions
+        .get(component_name)
+        .ok_or_else(|| ParseError(format!("Unknown component reference: {}", component_name)))?;
 
     stack.push(component_name.to_string());
     let expanded = expand_component_refs_in_node(
@@ -1418,10 +1859,14 @@ fn expand_component_refs_in_node(
             let explicit_component = tag.strip_prefix("Component/");
             let html_alias = format!("Html/{tag}");
             let html_exists = component_definitions.contains_key(&html_alias);
-            if explicit_tag.is_none() && explicit_component.is_none() && html_exists
+            if explicit_tag.is_none()
+                && explicit_component.is_none()
+                && html_exists
                 && (component_definitions.contains_key(tag) || is_html_tag(tag))
             {
-                return Err(ParseError(format!("Ambiguous '{tag}': use Html/{tag}, Component/{tag}, or Tag/{tag}")));
+                return Err(ParseError(format!(
+                    "Ambiguous '{tag}': use Html/{tag}, Component/{tag}, or Tag/{tag}"
+                )));
             }
             let resolved_tag = if let Some(name) = explicit_component {
                 if !component_definitions.contains_key(name) {
@@ -1440,7 +1885,9 @@ fn expand_component_refs_in_node(
                 let mut component_attrs = attrs.clone();
                 if let Some(value) = component_attrs.remove("__rune_brace_text") {
                     if component_attrs.insert("text".into(), value).is_some() {
-                        return Err(ParseError(format!("Duplicate text prop for component '{tag}'")));
+                        return Err(ParseError(format!(
+                            "Duplicate text prop for component '{tag}'"
+                        )));
                     }
                 }
                 if !classes.is_empty()
@@ -1475,12 +1922,8 @@ fn expand_component_refs_in_node(
                     }
                 }
 
-                let component_tree = resolve_component_tree(
-                    tag,
-                    component_definitions,
-                    resolved_components,
-                    stack,
-                )?;
+                let component_tree =
+                    resolve_component_tree(tag, component_definitions, resolved_components, stack)?;
 
                 // Wrap with ComponentScope if any props were passed
                 let scoped_tree = if component_attrs.is_empty() {
@@ -1550,7 +1993,12 @@ fn expand_component_refs_in_node(
                 body: expanded_body,
             })
         }
-        ViewNode::Conditional { condition, body, else_branches, else_body } => {
+        ViewNode::Conditional {
+            condition,
+            body,
+            else_branches,
+            else_body,
+        } => {
             let mut expanded_body = Vec::new();
             for child in body {
                 expanded_body.push(expand_component_refs_in_node(
@@ -1646,7 +2094,11 @@ fn expand_component_refs_in_node(
                 body: expanded_body,
             })
         }
-        ViewNode::LazyRoute { route, chunk_url, fallback } => Ok(ViewNode::LazyRoute {
+        ViewNode::LazyRoute {
+            route,
+            chunk_url,
+            fallback,
+        } => Ok(ViewNode::LazyRoute {
             route: route.clone(),
             chunk_url: chunk_url.clone(),
             fallback: fallback.clone(),
@@ -1655,7 +2107,120 @@ fn expand_component_refs_in_node(
 }
 
 fn is_html_tag(name: &str) -> bool {
-    matches!(name, "a" | "abbr" | "address" | "area" | "article" | "aside" | "audio" | "b" | "base" | "bdi" | "bdo" | "blockquote" | "body" | "br" | "button" | "canvas" | "caption" | "cite" | "code" | "col" | "colgroup" | "data" | "datalist" | "dd" | "del" | "details" | "dfn" | "dialog" | "div" | "dl" | "dt" | "em" | "embed" | "fieldset" | "figcaption" | "figure" | "footer" | "form" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "head" | "header" | "hgroup" | "hr" | "html" | "i" | "iframe" | "img" | "input" | "ins" | "kbd" | "label" | "legend" | "li" | "link" | "main" | "map" | "mark" | "menu" | "meta" | "meter" | "nav" | "noscript" | "object" | "ol" | "optgroup" | "option" | "output" | "p" | "picture" | "pre" | "progress" | "q" | "rp" | "rt" | "ruby" | "s" | "samp" | "script" | "search" | "section" | "select" | "slot" | "small" | "source" | "span" | "strong" | "style" | "sub" | "summary" | "sup" | "table" | "tbody" | "td" | "template" | "textarea" | "tfoot" | "th" | "thead" | "time" | "title" | "tr" | "track" | "u" | "ul" | "var" | "video" | "wbr")
+    matches!(
+        name,
+        "a" | "abbr"
+            | "address"
+            | "area"
+            | "article"
+            | "aside"
+            | "audio"
+            | "b"
+            | "base"
+            | "bdi"
+            | "bdo"
+            | "blockquote"
+            | "body"
+            | "br"
+            | "button"
+            | "canvas"
+            | "caption"
+            | "cite"
+            | "code"
+            | "col"
+            | "colgroup"
+            | "data"
+            | "datalist"
+            | "dd"
+            | "del"
+            | "details"
+            | "dfn"
+            | "dialog"
+            | "div"
+            | "dl"
+            | "dt"
+            | "em"
+            | "embed"
+            | "fieldset"
+            | "figcaption"
+            | "figure"
+            | "footer"
+            | "form"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "head"
+            | "header"
+            | "hgroup"
+            | "hr"
+            | "html"
+            | "i"
+            | "iframe"
+            | "img"
+            | "input"
+            | "ins"
+            | "kbd"
+            | "label"
+            | "legend"
+            | "li"
+            | "link"
+            | "main"
+            | "map"
+            | "mark"
+            | "menu"
+            | "meta"
+            | "meter"
+            | "nav"
+            | "noscript"
+            | "object"
+            | "ol"
+            | "optgroup"
+            | "option"
+            | "output"
+            | "p"
+            | "picture"
+            | "pre"
+            | "progress"
+            | "q"
+            | "rp"
+            | "rt"
+            | "ruby"
+            | "s"
+            | "samp"
+            | "script"
+            | "search"
+            | "section"
+            | "select"
+            | "slot"
+            | "small"
+            | "source"
+            | "span"
+            | "strong"
+            | "style"
+            | "sub"
+            | "summary"
+            | "sup"
+            | "table"
+            | "tbody"
+            | "td"
+            | "template"
+            | "textarea"
+            | "tfoot"
+            | "th"
+            | "thead"
+            | "time"
+            | "title"
+            | "tr"
+            | "track"
+            | "u"
+            | "ul"
+            | "var"
+            | "video"
+            | "wbr"
+    )
 }
 
 struct HtmlSection<'a> {
@@ -1669,13 +2234,23 @@ fn parse_html_sections(doc: &RuneDocument) -> Result<HashMap<String, ViewNode>, 
     let mut sections = Vec::new();
     let mut paths = std::collections::HashSet::new();
     for section in &doc.sections {
-        let Some(kind) = section.path.first() else { continue };
-        let tag = if kind == "Html#text" { "#text" }
-            else if let Some(tag) = kind.strip_prefix("Html<").and_then(|s| s.strip_suffix('>')) { tag }
-            else if kind.starts_with("Html<") { return Err(ParseError(format!("Invalid @Html declaration '{kind}'"))); }
-            else { continue };
-        if tag != "#text" && (tag.is_empty() || !tag.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-            || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
+        let Some(kind) = section.path.first() else {
+            continue;
+        };
+        let tag = if kind == "Html#text" {
+            "#text"
+        } else if let Some(tag) = kind.strip_prefix("Html<").and_then(|s| s.strip_suffix('>')) {
+            tag
+        } else if kind.starts_with("Html<") {
+            return Err(ParseError(format!("Invalid @Html declaration '{kind}'")));
+        } else {
+            continue;
+        };
+        if tag != "#text"
+            && (tag.is_empty()
+                || !tag.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+                || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        {
             return Err(ParseError(format!("Invalid @Html tag '{tag}'")));
         }
         let rest = section.path[1..].join("/");
@@ -1683,48 +2258,104 @@ fn parse_html_sections(doc: &RuneDocument) -> Result<HashMap<String, ViewNode>, 
             Some((path, clause)) => (path.trim(), Some(clause.trim().to_string())),
             None => (rest.trim(), None),
         };
-        if path.is_empty() || path.split('/').any(|part| part.is_empty() || !part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
+        if path.is_empty()
+            || path.split('/').any(|part| {
+                part.is_empty()
+                    || !part
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            })
+        {
             return Err(ParseError(format!("Invalid @Html path '{path}'")));
         }
-        if !paths.insert(path.to_string()) { return Err(ParseError(format!("Duplicate @Html path '{path}'"))); }
-        sections.push(HtmlSection { tag, path: path.into(), section, header_loop });
+        if !paths.insert(path.to_string()) {
+            return Err(ParseError(format!("Duplicate @Html path '{path}'")));
+        }
+        sections.push(HtmlSection {
+            tag,
+            path: path.into(),
+            section,
+            header_loop,
+        });
     }
     for node in &sections {
         if let Some((parent, _)) = node.path.rsplit_once('/') {
-            if !paths.contains(parent) { return Err(ParseError(format!("@Html/{} has missing parent '{parent}'", node.path))); }
+            if !paths.contains(parent) {
+                return Err(ParseError(format!(
+                    "@Html/{} has missing parent '{parent}'",
+                    node.path
+                )));
+            }
         }
     }
     fn build(path: &str, nodes: &[HtmlSection<'_>]) -> Result<ViewNode, ParseError> {
-        let node = nodes.iter().find(|node| node.path == path).ok_or_else(|| ParseError(format!("Unknown @Html path '{path}'")))?;
+        let node = nodes
+            .iter()
+            .find(|node| node.path == path)
+            .ok_or_else(|| ParseError(format!("Unknown @Html path '{path}'")))?;
         let mut props = HashMap::new();
         if let Some(lines) = node.section.series.get("__html_properties") {
             for line in lines {
-                let raw = line.as_str().ok_or_else(|| ParseError(format!("Invalid @Html property in {path}")))?;
-                let (name, value) = raw.split_once('=').ok_or_else(|| ParseError(format!("Invalid @Html property in {path}")))?;
+                let raw = line
+                    .as_str()
+                    .ok_or_else(|| ParseError(format!("Invalid @Html property in {path}")))?;
+                let (name, value) = raw
+                    .split_once('=')
+                    .ok_or_else(|| ParseError(format!("Invalid @Html property in {path}")))?;
                 let name = name.trim();
-                if props.insert(name.to_string(), value.trim().to_string()).is_some() {
-                    return Err(ParseError(format!("Duplicate @Html property '{name}' in {path}")));
+                if props
+                    .insert(name.to_string(), value.trim().to_string())
+                    .is_some()
+                {
+                    return Err(ParseError(format!(
+                        "Duplicate @Html property '{name}' in {path}"
+                    )));
                 }
             }
         }
         let mut children = Vec::new();
-        let siblings: Vec<_> = nodes.iter().filter(|child| child.path.rsplit_once('/').is_some_and(|(parent, _)| parent == path)).collect();
+        let siblings: Vec<_> = nodes
+            .iter()
+            .filter(|child| {
+                child
+                    .path
+                    .rsplit_once('/')
+                    .is_some_and(|(parent, _)| parent == path)
+            })
+            .collect();
         let mut ordered = Vec::new();
         for (index, child) in siblings.iter().enumerate() {
-            let order = child.section.series.get("__html_properties").into_iter().flatten()
+            let order = child
+                .section
+                .series
+                .get("__html_properties")
+                .into_iter()
+                .flatten()
                 .filter_map(Value::as_str)
-                .find_map(|line| line.split_once('=').filter(|(key, _)| key.trim() == "order").map(|(_, value)| value.trim()));
+                .find_map(|line| {
+                    line.split_once('=')
+                        .filter(|(key, _)| key.trim() == "order")
+                        .map(|(_, value)| value.trim())
+                });
             let order = match order {
-                Some(value) => value.parse::<i64>().map_err(|_| ParseError(format!("@Html/{} order must be an integer", child.path)))?,
+                Some(value) => value.parse::<i64>().map_err(|_| {
+                    ParseError(format!("@Html/{} order must be an integer", child.path))
+                })?,
                 None => (index + 1) as i64,
             };
             ordered.push((order, index, child.path.as_str()));
         }
         ordered.sort_by_key(|(order, index, _)| (*order, *index));
-        for (_, _, child) in ordered { children.push(build(child, nodes)?); }
+        for (_, _, child) in ordered {
+            children.push(build(child, nodes)?);
+        }
         let text_source = props.remove("text");
-        let mut text = text_source.as_deref().map(html_property_value).transpose()?;
-        if node.tag != "#text" && text_source.as_ref().is_some_and(|s| s.starts_with('"'))
+        let mut text = text_source
+            .as_deref()
+            .map(html_property_value)
+            .transpose()?;
+        if node.tag != "#text"
+            && text_source.as_ref().is_some_and(|s| s.starts_with('"'))
             && text.as_ref().is_some_and(|s| s.contains('<'))
         {
             let markup = parse_html_inline_markup(text.take().unwrap().as_str())?;
@@ -1738,55 +2369,111 @@ fn parse_html_sections(doc: &RuneDocument) -> Result<HashMap<String, ViewNode>, 
         }
         let loop_clause = node.header_loop.as_ref().or(body_loop.as_ref());
         let mut result = if node.tag == "#text" {
-            if !children.is_empty() || !props.is_empty() { return Err(ParseError(format!("@Html#text/{path} only accepts text, each, if and order"))); }
-            ViewNode::Text(text.ok_or_else(|| ParseError(format!("@Html#text/{path} requires text")))?)
+            if !children.is_empty() || !props.is_empty() {
+                return Err(ParseError(format!(
+                    "@Html#text/{path} only accepts text, each, if and order"
+                )));
+            }
+            ViewNode::Text(
+                text.ok_or_else(|| ParseError(format!("@Html#text/{path} requires text")))?,
+            )
         } else {
             let mut attrs = HashMap::new();
             let mut events = HashMap::new();
             if let Some(map) = props.remove("attrs") {
                 for (name, value) in parse_property_map(&map)? {
                     if props.contains_key(&name) {
-                        return Err(ParseError(format!("@Html/{path}: duplicate attribute '{name}'")));
+                        return Err(ParseError(format!(
+                            "@Html/{path}: duplicate attribute '{name}'"
+                        )));
                     }
-                    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-                        || name.to_ascii_lowercase().starts_with("on") || matches!(name.as_str(), "rune-text" | "memo")
+                    if name.is_empty()
+                        || !name
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                        || name.to_ascii_lowercase().starts_with("on")
+                        || matches!(name.as_str(), "rune-text" | "memo")
                     {
-                        return Err(ParseError(format!("@Html/{path}: invalid attribute '{name}'")));
+                        return Err(ParseError(format!(
+                            "@Html/{path}: invalid attribute '{name}'"
+                        )));
                     }
                     attrs.insert(name, html_property_value(&value)?);
                 }
             }
             for (name, value) in props {
-                if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') || name.is_empty() {
-                    return Err(ParseError(format!("@Html/{path}: invalid attribute '{name}'")));
+                if !name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                    || name.is_empty()
+                {
+                    return Err(ParseError(format!(
+                        "@Html/{path}: invalid attribute '{name}'"
+                    )));
                 }
                 if name == "click" || name == "change" || name.starts_with("on_") {
-                    events.insert(name.strip_prefix("on_").unwrap_or(&name).to_string(), value.trim_matches('"').to_string());
+                    events.insert(
+                        name.strip_prefix("on_").unwrap_or(&name).to_string(),
+                        value.trim_matches('"').to_string(),
+                    );
                 } else {
                     let rendered = if name == "style" && value.starts_with('{') {
                         style_property_map(&value)?
-                    } else { html_property_value(&value)? };
+                    } else {
+                        html_property_value(&value)?
+                    };
                     attrs.insert(name, rendered);
                 }
             }
-            ViewNode::Element { tag: format!("Tag/{}", node.tag), classes: vec![], id: None, attrs, events, text, for_each: None, children }
+            ViewNode::Element {
+                tag: format!("Tag/{}", node.tag),
+                classes: vec![],
+                id: None,
+                attrs,
+                events,
+                text,
+                for_each: None,
+                children,
+            }
         };
         if let Some(condition) = condition {
-            if condition.trim().is_empty() { return Err(ParseError(format!("@Html/{path}: empty condition"))); }
-            result = ViewNode::Conditional { condition, body: vec![result], else_branches: vec![], else_body: vec![] };
+            if condition.trim().is_empty() {
+                return Err(ParseError(format!("@Html/{path}: empty condition")));
+            }
+            result = ViewNode::Conditional {
+                condition,
+                body: vec![result],
+                else_branches: vec![],
+                else_body: vec![],
+            };
         }
         if let Some(clause) = loop_clause {
             let clause = clause.trim();
-            if clause.is_empty() { return Err(ParseError(format!("@Html/{path}: empty loop"))); }
-            let binding = if clause.contains(" in ") { parse_inline_loop_binding(clause)? } else {
-                ForEachDefinition { item_name: "it".into(), index_name: None, collection: clause.into() }
+            if clause.is_empty() {
+                return Err(ParseError(format!("@Html/{path}: empty loop")));
+            }
+            let binding = if clause.contains(" in ") {
+                parse_inline_loop_binding(clause)?
+            } else {
+                ForEachDefinition {
+                    item_name: "it".into(),
+                    index_name: None,
+                    collection: clause.into(),
+                }
             };
-            result = ViewNode::Loop { item_name: binding.item_name, index_name: binding.index_name, collection: binding.collection, body: vec![result] };
+            result = ViewNode::Loop {
+                item_name: binding.item_name,
+                index_name: binding.index_name,
+                collection: binding.collection,
+                body: vec![result],
+            };
         }
         Ok(result)
     }
     let mut result = HashMap::new();
-    for node in &sections { result.insert(node.path.clone(), build(&node.path, &sections)?); }
+    for node in &sections {
+        result.insert(node.path.clone(), build(&node.path, &sections)?);
+    }
     Ok(result)
 }
 
@@ -1796,34 +2483,86 @@ fn parse_html_inline_markup(source: &str) -> Result<Vec<ViewNode>, ParseError> {
     let mut reader = quick_xml::Reader::from_str(&wrapped);
     let mut stack: Vec<(String, HashMap<String, String>, Vec<ViewNode>)> = Vec::new();
     loop {
-        match reader.read_event().map_err(|e| ParseError(format!("Invalid inline HTML: {e}")))? {
+        match reader
+            .read_event()
+            .map_err(|e| ParseError(format!("Invalid inline HTML: {e}")))?
+        {
             Event::Start(start) => {
-                let tag = String::from_utf8(start.name().as_ref().to_vec()).map_err(|_| ParseError("Invalid inline HTML tag".into()))?;
-                if !matches!(tag.as_str(), "rune-root" | "a" | "b" | "em" | "strong" | "i" | "span" | "code" | "small" | "abbr") {
-                    return Err(ParseError(format!("Unsupported inline HTML tag '{tag}'; use @Html child nodes")));
+                let tag = String::from_utf8(start.name().as_ref().to_vec())
+                    .map_err(|_| ParseError("Invalid inline HTML tag".into()))?;
+                if !matches!(
+                    tag.as_str(),
+                    "rune-root"
+                        | "a"
+                        | "b"
+                        | "em"
+                        | "strong"
+                        | "i"
+                        | "span"
+                        | "code"
+                        | "small"
+                        | "abbr"
+                ) {
+                    return Err(ParseError(format!(
+                        "Unsupported inline HTML tag '{tag}'; use @Html child nodes"
+                    )));
                 }
                 let mut attrs = HashMap::new();
                 for attr in start.attributes() {
-                    let attr = attr.map_err(|e| ParseError(format!("Invalid inline HTML attribute: {e}")))?;
-                    let name = String::from_utf8(attr.key.as_ref().to_vec()).map_err(|_| ParseError("Invalid inline HTML attribute".into()))?;
-                    let value = attr.decode_and_unescape_value(reader.decoder()).map_err(|e| ParseError(format!("Invalid inline HTML attribute: {e}")))?.into_owned();
-                    if value.contains('{') || value.contains('}') || name.to_ascii_lowercase().starts_with("on") {
-                        return Err(ParseError("Inline HTML does not support interpolation or event attributes".into()));
+                    let attr = attr
+                        .map_err(|e| ParseError(format!("Invalid inline HTML attribute: {e}")))?;
+                    let name = String::from_utf8(attr.key.as_ref().to_vec())
+                        .map_err(|_| ParseError("Invalid inline HTML attribute".into()))?;
+                    let value = attr
+                        .decode_and_unescape_value(reader.decoder())
+                        .map_err(|e| ParseError(format!("Invalid inline HTML attribute: {e}")))?
+                        .into_owned();
+                    if value.contains('{')
+                        || value.contains('}')
+                        || name.to_ascii_lowercase().starts_with("on")
+                    {
+                        return Err(ParseError(
+                            "Inline HTML does not support interpolation or event attributes".into(),
+                        ));
                     }
                     attrs.insert(name, value);
                 }
                 stack.push((tag, attrs, Vec::new()));
             }
             Event::Text(text) => {
-                let text = text.decode().map_err(|e| ParseError(format!("Invalid inline HTML text: {e}")))?;
-                let text = quick_xml::escape::unescape(&text).map_err(|e| ParseError(format!("Invalid inline HTML text: {e}")))?;
-                stack.last_mut().ok_or_else(|| ParseError("Invalid inline HTML".into()))?.2.push(ViewNode::Text(text.into_owned()));
+                let text = text
+                    .decode()
+                    .map_err(|e| ParseError(format!("Invalid inline HTML text: {e}")))?;
+                let text = quick_xml::escape::unescape(&text)
+                    .map_err(|e| ParseError(format!("Invalid inline HTML text: {e}")))?;
+                stack
+                    .last_mut()
+                    .ok_or_else(|| ParseError("Invalid inline HTML".into()))?
+                    .2
+                    .push(ViewNode::Text(text.into_owned()));
             }
             Event::End(_) => {
-                let (tag, attrs, children) = stack.pop().ok_or_else(|| ParseError("Invalid inline HTML nesting".into()))?;
-                if tag == "rune-root" { return Ok(children); }
-                let node = ViewNode::Element { tag: format!("Tag/{tag}"), classes: vec![], id: None, attrs, events: HashMap::new(), text: None, for_each: None, children };
-                stack.last_mut().ok_or_else(|| ParseError("Invalid inline HTML nesting".into()))?.2.push(node);
+                let (tag, attrs, children) = stack
+                    .pop()
+                    .ok_or_else(|| ParseError("Invalid inline HTML nesting".into()))?;
+                if tag == "rune-root" {
+                    return Ok(children);
+                }
+                let node = ViewNode::Element {
+                    tag: format!("Tag/{tag}"),
+                    classes: vec![],
+                    id: None,
+                    attrs,
+                    events: HashMap::new(),
+                    text: None,
+                    for_each: None,
+                    children,
+                };
+                stack
+                    .last_mut()
+                    .ok_or_else(|| ParseError("Invalid inline HTML nesting".into()))?
+                    .2
+                    .push(node);
             }
             Event::Eof => return Err(ParseError("Unclosed inline HTML".into())),
             _ => return Err(ParseError("Unsupported inline HTML content".into())),
@@ -1833,7 +2572,8 @@ fn parse_html_inline_markup(source: &str) -> Result<Vec<ViewNode>, ParseError> {
 
 fn html_property_value(value: &str) -> Result<String, ParseError> {
     if value.starts_with('"') {
-        serde_json::from_str::<String>(value).map_err(|e| ParseError(format!("Invalid quoted HTML property: {e}")))
+        serde_json::from_str::<String>(value)
+            .map_err(|e| ParseError(format!("Invalid quoted HTML property: {e}")))
     } else if value.trim().is_empty() {
         Err(ParseError("HTML property value cannot be empty".into()))
     } else {
@@ -1842,24 +2582,41 @@ fn html_property_value(value: &str) -> Result<String, ParseError> {
 }
 
 fn parse_property_map(source: &str) -> Result<HashMap<String, String>, ParseError> {
-    let inner = source.trim().strip_prefix('{').and_then(|s| s.strip_suffix('}'))
+    let inner = source
+        .trim()
+        .strip_prefix('{')
+        .and_then(|s| s.strip_suffix('}'))
         .ok_or_else(|| ParseError("Expected an inline property map enclosed in braces".into()))?;
-    let mut parser = BraceViewParser { chars: inner.chars().collect(), pos: 0 };
+    let mut parser = BraceViewParser {
+        chars: inner.chars().collect(),
+        pos: 0,
+    };
     let mut result = HashMap::new();
     loop {
         parser.skip_space();
-        if parser.pos == parser.chars.len() { break; }
+        if parser.pos == parser.chars.len() {
+            break;
+        }
         let key = parser.read_until(&[':'])?;
-        if parser.chars.get(parser.pos) != Some(&':') { return Err(ParseError("Expected ':' in property map".into())); }
+        if parser.chars.get(parser.pos) != Some(&':') {
+            return Err(ParseError("Expected ':' in property map".into()));
+        }
         parser.pos += 1;
         let value = parser.read_until(&[','])?;
         let key = if key.starts_with('"') {
-            serde_json::from_str::<String>(&key).map_err(|e| ParseError(format!("Invalid property map key: {e}")))?
-        } else { key };
+            serde_json::from_str::<String>(&key)
+                .map_err(|e| ParseError(format!("Invalid property map key: {e}")))?
+        } else {
+            key
+        };
         if key.is_empty() || value.is_empty() || result.insert(key.clone(), value).is_some() {
-            return Err(ParseError(format!("Invalid or duplicate property map entry '{key}'")));
+            return Err(ParseError(format!(
+                "Invalid or duplicate property map entry '{key}'"
+            )));
         }
-        if parser.chars.get(parser.pos) == Some(&',') { parser.pos += 1; }
+        if parser.chars.get(parser.pos) == Some(&',') {
+            parser.pos += 1;
+        }
     }
     Ok(result)
 }
@@ -1868,8 +2625,10 @@ fn style_property_map(source: &str) -> Result<String, ParseError> {
     let map = parse_property_map(source)?;
     let mut keys = map.keys().collect::<Vec<_>>();
     keys.sort();
-    keys.into_iter().map(|name| Ok(format!("{name}: {}", html_property_value(&map[name])?)))
-        .collect::<Result<Vec<_>, ParseError>>().map(|values| values.join("; "))
+    keys.into_iter()
+        .map(|name| Ok(format!("{name}: {}", html_property_value(&map[name])?)))
+        .collect::<Result<Vec<_>, ParseError>>()
+        .map(|values| values.join("; "))
 }
 
 struct BraceViewParser {
@@ -1889,32 +2648,57 @@ impl BraceViewParser {
         let mut quote = None;
         let mut escaped = false;
         while let Some(&ch) = self.chars.get(self.pos) {
-            if quote.is_none() && stops.contains(&ch) { break; }
+            if quote.is_none() && stops.contains(&ch) {
+                break;
+            }
             self.pos += 1;
             result.push(ch);
-            if escaped { escaped = false; continue; }
-            if ch == '\\' && quote.is_some() { escaped = true; continue; }
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if ch == '\\' && quote.is_some() {
+                escaped = true;
+                continue;
+            }
             if let Some(q) = quote {
-                if ch == q { quote = None; }
+                if ch == q {
+                    quote = None;
+                }
             } else if ch == '"' || ch == '\'' {
                 quote = Some(ch);
             }
         }
-        if quote.is_some() { return Err(ParseError("Unclosed string in brace view".into())); }
+        if quote.is_some() {
+            return Err(ParseError("Unclosed string in brace view".into()));
+        }
         Ok(result.trim().to_string())
     }
-
 }
 
-fn parse_brace_view(source: &str, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+fn parse_brace_view(
+    source: &str,
+    bindings: &HashMap<String, String>,
+) -> Result<ViewNode, ParseError> {
     use crate::rune_ast::SourceStatement;
-    fn convert(statement: &SourceStatement, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+    fn convert(
+        statement: &SourceStatement,
+        bindings: &HashMap<String, String>,
+    ) -> Result<ViewNode, ParseError> {
         match statement {
             SourceStatement::Arrow { left, right } => {
                 let mut node = convert(left, bindings)?;
-                if right.is_empty() { return Err(ParseError("Brace loop is missing its collection".into())); }
-                let binding = if right.contains(" in ") { parse_inline_loop_binding(right)? } else {
-                    ForEachDefinition { item_name: "it".into(), index_name: None, collection: right.clone() }
+                if right.is_empty() {
+                    return Err(ParseError("Brace loop is missing its collection".into()));
+                }
+                let binding = if right.contains(" in ") {
+                    parse_inline_loop_binding(right)?
+                } else {
+                    ForEachDefinition {
+                        item_name: "it".into(),
+                        index_name: None,
+                        collection: right.clone(),
+                    }
                 };
                 if let ViewNode::Element { for_each, .. } = &mut node {
                     *for_each = Some(binding);
@@ -1924,7 +2708,9 @@ fn parse_brace_view(source: &str, bindings: &HashMap<String, String>) -> Result<
                 }
             }
             SourceStatement::Text(text) => try_parse_element_from_string(text, bindings),
-            SourceStatement::Assignment { .. } => Err(ParseError("Brace property requires an enclosing element".into())),
+            SourceStatement::Assignment { .. } => Err(ParseError(
+                "Brace property requires an enclosing element".into(),
+            )),
             SourceStatement::Block { name, body } => {
                 let parts = tokenize_element_line(name);
                 for part in parts.iter().skip(1) {
@@ -1941,17 +2727,29 @@ fn parse_brace_view(source: &str, bindings: &HashMap<String, String>) -> Result<
                 let mut children = Vec::new();
                 for item in body {
                     if let SourceStatement::Assignment { name, value } = item {
-                        if name.is_empty() || value.is_empty() { return Err(ParseError("Brace property requires a name and value".into())); }
+                        if name.is_empty() || value.is_empty() {
+                            return Err(ParseError(
+                                "Brace property requires a name and value".into(),
+                            ));
+                        }
                         let literal = if name == "style" && value.starts_with('{') {
                             style_property_map(value)?
-                        } else { html_property_value(value)? };
+                        } else {
+                            html_property_value(value)?
+                        };
                         if name == "text" {
                             if attrs.insert("__rune_brace_text".into(), literal).is_some() {
                                 return Err(ParseError("Duplicate text property".into()));
                             }
                         } else if name == "click" || name == "change" || name.starts_with("on") {
-                            let event = name.strip_prefix("on_").or_else(|| name.strip_prefix("on")).unwrap_or(name);
-                            if events.insert(event.to_string(), value.trim_matches('"').to_string()).is_some() {
+                            let event = name
+                                .strip_prefix("on_")
+                                .or_else(|| name.strip_prefix("on"))
+                                .unwrap_or(name);
+                            if events
+                                .insert(event.to_string(), value.trim_matches('"').to_string())
+                                .is_some()
+                            {
                                 return Err(ParseError(format!("Duplicate event '{name}'")));
                             }
                         } else if attrs.insert(name.clone(), literal).is_some() {
@@ -1961,19 +2759,56 @@ fn parse_brace_view(source: &str, bindings: &HashMap<String, String>) -> Result<
                         children.push(convert(item, bindings)?);
                     }
                 }
-                Ok(ViewNode::Element { tag, classes, id, attrs, events, text: None, for_each: None, children })
+                Ok(ViewNode::Element {
+                    tag,
+                    classes,
+                    id,
+                    attrs,
+                    events,
+                    text: None,
+                    for_each: None,
+                    children,
+                })
             }
         }
     }
-    let statement: SourceStatement = serde_json::from_str(source).map_err(|error| ParseError(format!("Invalid brace tree: {error}")))?;
+    let statement: SourceStatement = serde_json::from_str(source)
+        .map_err(|error| ParseError(format!("Invalid brace tree: {error}")))?;
     let node = convert(&statement, bindings)?;
-    if let ViewNode::Element { tag, children, attrs, events, text, for_each, classes, id } = &node {
+    if let ViewNode::Element {
+        tag,
+        children,
+        attrs,
+        events,
+        text,
+        for_each,
+        classes,
+        id,
+    } = &node
+    {
         if tag == "view" {
-            if !attrs.is_empty() || !events.is_empty() || text.is_some() || for_each.is_some() || !classes.is_empty() || id.is_some() {
+            if !attrs.is_empty()
+                || !events.is_empty()
+                || text.is_some()
+                || for_each.is_some()
+                || !classes.is_empty()
+                || id.is_some()
+            {
                 return Err(ParseError("view { } cannot have properties".into()));
             }
-            return if children.len() == 1 { Ok(children[0].clone()) } else {
-                Ok(ViewNode::Element { tag: "div".into(), classes: vec![], id: None, attrs: HashMap::new(), events: HashMap::new(), text: None, for_each: None, children: children.clone() })
+            return if children.len() == 1 {
+                Ok(children[0].clone())
+            } else {
+                Ok(ViewNode::Element {
+                    tag: "div".into(),
+                    classes: vec![],
+                    id: None,
+                    attrs: HashMap::new(),
+                    events: HashMap::new(),
+                    text: None,
+                    for_each: None,
+                    children: children.clone(),
+                })
             };
         }
     }
@@ -1981,7 +2816,10 @@ fn parse_brace_view(source: &str, bindings: &HashMap<String, String>) -> Result<
 }
 
 /// Parse view nodes from a series list.
-fn parse_view_nodes(items: &[Value], bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+fn parse_view_nodes(
+    items: &[Value],
+    bindings: &HashMap<String, String>,
+) -> Result<ViewNode, ParseError> {
     let children = extract_view_nodes(items, bindings)?;
 
     // If there's only one top-level child, return it directly
@@ -2003,11 +2841,18 @@ fn parse_view_nodes(items: &[Value], bindings: &HashMap<String, String>) -> Resu
 }
 
 /// Extract a list of view nodes from a series.
-fn extract_view_nodes(items: &[Value], bindings: &HashMap<String, String>) -> Result<Vec<ViewNode>, ParseError> {
+fn extract_view_nodes(
+    items: &[Value],
+    bindings: &HashMap<String, String>,
+) -> Result<Vec<ViewNode>, ParseError> {
     extract_view_nodes_from(items, 0, bindings)
 }
 
-fn extract_view_nodes_from(items: &[Value], start: usize, bindings: &HashMap<String, String>) -> Result<Vec<ViewNode>, ParseError> {
+fn extract_view_nodes_from(
+    items: &[Value],
+    start: usize,
+    bindings: &HashMap<String, String>,
+) -> Result<Vec<ViewNode>, ParseError> {
     let mut nodes = Vec::new();
     let mut i = start;
     while i < items.len() {
@@ -2072,7 +2917,8 @@ fn extract_view_nodes_from(items: &[Value], start: usize, bindings: &HashMap<Str
                         .strip_prefix("else if ")
                         .or_else(|| trimmed_k.strip_prefix("elif "))
                     {
-                        if let Some(ViewNode::Conditional { else_branches, .. }) = nodes.last_mut() {
+                        if let Some(ViewNode::Conditional { else_branches, .. }) = nodes.last_mut()
+                        {
                             let body = extract_view_content(values, bindings)?;
                             else_branches.push(ViewConditionalBranch {
                                 condition: cond.trim().to_string(),
@@ -2116,14 +2962,18 @@ fn try_parse_memory_binding(s: &str) -> Option<(String, String)> {
 }
 
 /// Try to parse an element from a string like "h1 "text content"" or "main .screen .active"
-fn try_parse_element_from_string(s: &str, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+fn try_parse_element_from_string(
+    s: &str,
+    bindings: &HashMap<String, String>,
+) -> Result<ViewNode, ParseError> {
     let (element_source, for_each) = split_inline_loop_clause(s)?;
     let parts = tokenize_element_line(&element_source);
     if parts.is_empty() {
         return Err(ParseError("Empty element string".to_string()));
     }
 
-    let (tag, classes, id, attrs, events, mut text_content) = extract_element_parts(&parts, bindings)?;
+    let (tag, classes, id, attrs, events, mut text_content) =
+        extract_element_parts(&parts, bindings)?;
 
     if text_content.is_none() {
         if let Some(for_each) = &for_each {
@@ -2191,7 +3041,17 @@ fn tokenize_element_line(s: &str) -> Vec<String> {
 fn extract_element_parts(
     parts: &[String],
     bindings: &HashMap<String, String>,
-) -> Result<(String, Vec<String>, Option<String>, HashMap<String, String>, HashMap<String, String>, Option<String>), ParseError> {
+) -> Result<
+    (
+        String,
+        Vec<String>,
+        Option<String>,
+        HashMap<String, String>,
+        HashMap<String, String>,
+        Option<String>,
+    ),
+    ParseError,
+> {
     if parts.is_empty() {
         return Err(ParseError("No parts to parse".to_string()));
     }
@@ -2221,7 +3081,10 @@ fn extract_element_parts(
                     selector
                 };
                 if let Some(state_var) = bindings.get(selector) {
-                    classes.push(format!("{{{} == {} ? '{}' : ''}}", state_var, expr, class_name));
+                    classes.push(format!(
+                        "{{{} == {} ? '{}' : ''}}",
+                        state_var, expr, class_name
+                    ));
                     events.insert("click".to_string(), format!("{} = {}", state_var, expr));
                 } else {
                     classes.push(format!("{{{} ? '{}' : ''}}", expr, class_name));
@@ -2249,7 +3112,10 @@ fn extract_element_parts(
                     // Strip "on_" or "on" prefix for event names
                     let event_name = if name.starts_with("on_") {
                         name[3..].to_string()
-                    } else if name.starts_with("on") && name.len() > 2 && !name[2..].starts_with('_') {
+                    } else if name.starts_with("on")
+                        && name.len() > 2
+                        && !name[2..].starts_with('_')
+                    {
                         // Handle onClicke style (camelCase without underscore)
                         name[2..].to_string()
                     } else {
@@ -2260,29 +3126,38 @@ fn extract_element_parts(
                     let mut final_value = value_unquoted.to_string();
                     if final_value.starts_with("{raw ") && final_value.ends_with('}') {
                         let rel_path = final_value[5..final_value.len() - 1].trim();
-                        
+
                         let source_file = CURRENT_SOURCE_FILE.with(|f| f.borrow().clone());
                         let base_dir = source_file
-                            .and_then(|sf| std::path::Path::new(&sf).parent().map(|p| p.to_path_buf()))
+                            .and_then(|sf| {
+                                std::path::Path::new(&sf).parent().map(|p| p.to_path_buf())
+                            })
                             .unwrap_or_else(|| std::path::Path::new(".").to_path_buf());
                         let resolved_path = {
                             let exact_path = base_dir.join(rel_path);
                             if exact_path.exists() {
                                 Some(exact_path)
                             } else {
-                                let target_name = std::path::Path::new(rel_path).file_name().and_then(|n| n.to_str()).unwrap_or(rel_path);
+                                let target_name = std::path::Path::new(rel_path)
+                                    .file_name()
+                                    .and_then(|n| n.to_str())
+                                    .unwrap_or(rel_path);
                                 find_file_recursive(&base_dir, target_name)
                             }
                         };
 
                         if let Some(p) = resolved_path {
                             if let Ok(content) = std::fs::read_to_string(&p) {
-                                let literal = content.replace('{', "\u{E000}").replace('}', "\u{E001}");
+                                let literal =
+                                    content.replace('{', "\u{E000}").replace('}', "\u{E001}");
                                 final_value = serde_json::to_string(&literal).unwrap();
                             }
                         }
                     }
-                    attrs.insert(name.to_string(), resolve_preview_attribute(&resolve_sources_attribute(&final_value)?)?);
+                    attrs.insert(
+                        name.to_string(),
+                        resolve_preview_attribute(&resolve_sources_attribute(&final_value)?)?,
+                    );
                 }
             }
         }
@@ -2311,8 +3186,9 @@ fn parse_view_element_or_control(
     }
 
     // Otherwise parse as element
-    let (tag, classes, id, mut attrs, mut events, for_each) = parse_element_signature(trimmed, bindings)?;
-    
+    let (tag, classes, id, mut attrs, mut events, for_each) =
+        parse_element_signature(trimmed, bindings)?;
+
     // Support indented attributes at the beginning of the body
     let (body_attrs, body_events, remaining_values) = extract_indented_attributes(values)?;
     attrs.extend(body_attrs);
@@ -2351,14 +3227,17 @@ fn parse_view_element_or_control(
 fn parse_element_signature(
     sig: &str,
     bindings: &HashMap<String, String>,
-) -> Result<(
-    String,
-    Vec<String>,
-    Option<String>,
-    HashMap<String, String>,
-    HashMap<String, String>,
-    Option<ForEachDefinition>,
-), ParseError> {
+) -> Result<
+    (
+        String,
+        Vec<String>,
+        Option<String>,
+        HashMap<String, String>,
+        HashMap<String, String>,
+        Option<ForEachDefinition>,
+    ),
+    ParseError,
+> {
     let (element_source, for_each) = split_inline_loop_clause(sig)?;
     let parts = tokenize_element_line(&element_source);
     let (tag, classes, id, attrs, events, _text) = extract_element_parts(&parts, bindings)?;
@@ -2389,7 +3268,7 @@ fn parse_inline_loop_binding(sig: &str) -> Result<ForEachDefinition, ParseError>
     if let Some(in_pos) = trimmed.find(" in ") {
         let vars_part = trimmed[..in_pos].trim();
         let collection = trimmed[in_pos + 4..].trim().to_string();
-        
+
         let vars_part = vars_part.trim_start_matches('(').trim_end_matches(')');
         let parts: Vec<String> = vars_part
             .split(',')
@@ -2398,7 +3277,9 @@ fn parse_inline_loop_binding(sig: &str) -> Result<ForEachDefinition, ParseError>
             .collect();
 
         if parts.is_empty() {
-            return Err(ParseError("Inline loop missing iterator variables".to_string()));
+            return Err(ParseError(
+                "Inline loop missing iterator variables".to_string(),
+            ));
         }
 
         return Ok(ForEachDefinition {
@@ -2421,7 +3302,10 @@ fn looks_like_literal_collection(expr: &str) -> bool {
 }
 
 /// Extract view nodes from a Value (usually a list of values under a map key).
-fn extract_view_content(value: &Value, bindings: &HashMap<String, String>) -> Result<Vec<ViewNode>, ParseError> {
+fn extract_view_content(
+    value: &Value,
+    bindings: &HashMap<String, String>,
+) -> Result<Vec<ViewNode>, ParseError> {
     match value {
         Value::List(items) => extract_view_nodes(items, bindings),
         Value::Map(map) => {
@@ -2452,7 +3336,11 @@ fn extract_first_string_value(value: &Value) -> Option<String> {
 }
 
 /// Parse a loop structure: "each item in collection" or "for item, index in collection"
-fn parse_loop_structure(sig: &str, values: &Value, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+fn parse_loop_structure(
+    sig: &str,
+    values: &Value,
+    bindings: &HashMap<String, String>,
+) -> Result<ViewNode, ParseError> {
     let rest = if sig.starts_with("each ") {
         &sig[5..]
     } else if sig.starts_with("for ") {
@@ -2492,7 +3380,11 @@ fn parse_loop_structure(sig: &str, values: &Value, bindings: &HashMap<String, St
 }
 
 /// Parse a conditional structure: "if condition"
-fn parse_conditional_structure(sig: &str, values: &Value, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+fn parse_conditional_structure(
+    sig: &str,
+    values: &Value,
+    bindings: &HashMap<String, String>,
+) -> Result<ViewNode, ParseError> {
     let rest = if sig.starts_with("if ") {
         &sig[3..]
     } else {
@@ -2511,7 +3403,11 @@ fn parse_conditional_structure(sig: &str, values: &Value, bindings: &HashMap<Str
 }
 
 /// Parse a match structure: "match expression"
-fn parse_match_structure(sig: &str, values: &Value, bindings: &HashMap<String, String>) -> Result<ViewNode, ParseError> {
+fn parse_match_structure(
+    sig: &str,
+    values: &Value,
+    bindings: &HashMap<String, String>,
+) -> Result<ViewNode, ParseError> {
     let expression = if sig.starts_with("match ") {
         sig[6..].trim().to_string()
     } else {
@@ -2539,7 +3435,7 @@ fn parse_match_structure(sig: &str, values: &Value, bindings: &HashMap<String, S
             for (key, val) in map {
                 let mut matcher = key.trim().to_string();
                 let mut inline_body = None;
-                
+
                 if let Some(arrow_idx) = matcher.find("->") {
                     let body_str = matcher[arrow_idx + 2..].trim().to_string();
                     matcher = matcher[..arrow_idx].trim().to_string();
@@ -2547,12 +3443,12 @@ fn parse_match_structure(sig: &str, values: &Value, bindings: &HashMap<String, S
                         inline_body = Some(try_parse_element_from_string(&body_str, bindings)?);
                     }
                 }
-                
+
                 let mut body = extract_view_content(val, bindings)?;
                 if let Some(node) = inline_body {
                     body.insert(0, node);
                 }
-                
+
                 cases.push(MatchCase { matcher, body });
             }
         }
@@ -2625,8 +3521,15 @@ fn apply_style_uses(
         if section.path.len() != 2 || section.path[0] != "Style" {
             continue;
         }
-        let Some(value) = section.kv.get("uses") else { continue };
-        let invalid = || ParseError(format!("@Style/{} uses must be a list of style names", section.path[1]));
+        let Some(value) = section.kv.get("uses") else {
+            continue;
+        };
+        let invalid = || {
+            ParseError(format!(
+                "@Style/{} uses must be a list of style names",
+                section.path[1]
+            ))
+        };
         let mut json = value.to_json();
         if let Some(text) = json.as_str() {
             json = serde_json::from_str(text).map_err(|_| invalid())?;
@@ -2634,7 +3537,11 @@ fn apply_style_uses(
         let items = json.as_array().ok_or_else(invalid)?;
         let entry = uses.entry(section.path[1].clone()).or_default();
         for item in items {
-            let name = item.as_str().map(str::trim).filter(|n| !n.is_empty()).ok_or_else(invalid)?;
+            let name = item
+                .as_str()
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .ok_or_else(invalid)?;
             if !entry.iter().any(|existing| existing == name) {
                 entry.push(name.to_string());
             }
@@ -2651,7 +3558,10 @@ fn apply_style_uses(
             return Ok(style.clone());
         }
         if stack.iter().any(|entry| entry == name) {
-            return Err(ParseError(format!("Style uses cycle: {} -> {name}", stack.join(" -> "))));
+            return Err(ParseError(format!(
+                "Style uses cycle: {} -> {name}",
+                stack.join(" -> ")
+            )));
         }
         let own = styles
             .get(name)
@@ -2660,8 +3570,13 @@ fn apply_style_uses(
         stack.push(name.to_string());
         let mut merged = StyleDefinition::default();
         for used in uses.get(name).into_iter().flatten() {
-            let base = resolve(used, styles, uses, stack, done)
-                .map_err(|e| if e.0.starts_with("Unknown style:") { ParseError(format!("@Style/{name} uses unknown style: {used}")) } else { e })?;
+            let base = resolve(used, styles, uses, stack, done).map_err(|e| {
+                if e.0.starts_with("Unknown style:") {
+                    ParseError(format!("@Style/{name} uses unknown style: {used}"))
+                } else {
+                    e
+                }
+            })?;
             merged.merge_from(&base);
         }
         stack.pop();
@@ -2682,7 +3597,9 @@ fn apply_style_uses(
     Ok(())
 }
 
-fn parse_style_section(section: &crate::rune_ast::Section) -> Result<StyleDefinition, ParseError> {
+pub(crate) fn parse_style_section(
+    section: &crate::rune_ast::Section,
+) -> Result<StyleDefinition, ParseError> {
     let mut tokens = HashMap::new();
     let mut presets = HashMap::new();
     let mut rules = HashMap::new();
@@ -2741,7 +3658,10 @@ fn parse_style_section(section: &crate::rune_ast::Section) -> Result<StyleDefini
                         for selector in selectors {
                             if let Value::Map(entries) = selector {
                                 for (selector, properties) in entries {
-                                    responsive_rules.insert(selector.clone(), parse_style_properties(properties)?);
+                                    responsive_rules.insert(
+                                        selector.clone(),
+                                        parse_style_properties(properties)?,
+                                    );
                                 }
                             }
                         }
@@ -2819,9 +3739,11 @@ pub(crate) fn attach_action_sections(
     doc: &RuneDocument,
     logics: &mut HashMap<String, LogicDefinition>,
 ) -> Result<(), ParseError> {
-    for section in doc.sections.iter().filter(|section| {
-        section.path.first().is_some_and(|kind| kind == "Action")
-    }) {
+    for section in doc
+        .sections
+        .iter()
+        .filter(|section| section.path.first().is_some_and(|kind| kind == "Action"))
+    {
         let label = format!("@{}", section.path.join("/"));
         let configured = match section.kv.get("logic") {
             None => None,
@@ -2835,16 +3757,22 @@ pub(crate) fn attach_action_sections(
             ),
             [_, logic, name] => {
                 if configured.is_some_and(|value| value != logic) {
-                    return Err(ParseError(format!("{label}: logic does not match the qualified name")));
+                    return Err(ParseError(format!(
+                        "{label}: logic does not match the qualified name"
+                    )));
                 }
                 (logic.as_str(), name.as_str())
             }
-            _ => return Err(ParseError(format!(
-                "{label}: expected @Action/name or @Action/logic/name"
-            ))),
+            _ => {
+                return Err(ParseError(format!(
+                    "{label}: expected @Action/name or @Action/logic/name"
+                )))
+            }
         };
         if !action_identifier(logic_name) || !action_identifier(action_name) {
-            return Err(ParseError(format!("{label}: logic and action names must be identifiers")));
+            return Err(ParseError(format!(
+                "{label}: logic and action names must be identifiers"
+            )));
         }
         for key in section.kv.keys() {
             if !matches!(key.as_str(), "logic" | "params") {
@@ -2886,30 +3814,50 @@ pub(crate) fn attach_action_sections(
                         .collect()
                 }
             }
-            Some(_) => return Err(ParseError(format!("{label}: params must be a list of names"))),
+            Some(_) => {
+                return Err(ParseError(format!(
+                    "{label}: params must be a list of names"
+                )))
+            }
         };
         let mut unique = std::collections::HashSet::new();
-        if params.iter().any(|name| !action_identifier(name) || !unique.insert(name)) {
-            return Err(ParseError(format!("{label}: params must be unique identifiers")));
+        if params
+            .iter()
+            .any(|name| !action_identifier(name) || !unique.insert(name))
+        {
+            return Err(ParseError(format!(
+                "{label}: params must be unique identifiers"
+            )));
         }
-        let items = section.series.get("run")
+        let items = section
+            .series
+            .get("run")
             .ok_or_else(|| ParseError(format!("{label}: run: is required")))?;
         let steps = parse_action_steps(items)?;
-        let logic = logics.get_mut(logic_name)
+        let logic = logics
+            .get_mut(logic_name)
             .ok_or_else(|| ParseError(format!("{label}: unknown @Logic/{logic_name}")))?;
         if logic.actions.contains_key(action_name) {
-            return Err(ParseError(format!("{label}: duplicate action {action_name} in @Logic/{logic_name}")));
+            return Err(ParseError(format!(
+                "{label}: duplicate action {action_name} in @Logic/{logic_name}"
+            )));
         }
         logic.actions.insert(
             action_name.to_string(),
-            ActionDefinition { params, steps, ..Default::default() },
+            ActionDefinition {
+                params,
+                steps,
+                ..Default::default()
+            },
         );
     }
     Ok(())
 }
 
 /// Parse a `@Logic/<name>` section.
-pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<LogicDefinition, ParseError> {
+pub(crate) fn parse_logic_section(
+    section: &crate::rune_ast::Section,
+) -> Result<LogicDefinition, ParseError> {
     let mut state = HashMap::new();
     let mut locals = HashMap::new();
     let mut derived = HashMap::new();
@@ -2954,14 +3902,18 @@ pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<
                             match &state_items[i] {
                                 Value::String(next_s) => {
                                     let next_trimmed = next_s.trim();
-                                    
+
                                     if next_trimmed.starts_with('#') {
                                         i += 1;
                                         continue;
                                     }
-                                    
+
                                     // Stop if we hit another key = value while not inside brackets
-                                    if bracket_depth <= 0 && next_trimmed.contains('=') && !next_trimmed.starts_with('{') && !next_trimmed.starts_with('[') {
+                                    if bracket_depth <= 0
+                                        && next_trimmed.contains('=')
+                                        && !next_trimmed.starts_with('{')
+                                        && !next_trimmed.starts_with('[')
+                                    {
                                         break;
                                     }
                                     let delta = crate::rune_parser::expression_depth(next_trimmed);
@@ -3031,10 +3983,19 @@ pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<
                     continue;
                 }
                 if let Some((key, expr)) = parse_kv_string(trimmed) {
-                    if let Some(pos) = computed.iter().position(|c: &ComputedDefinition| c.name == key) {
-                        computed[pos] = ComputedDefinition { name: key, expression: expr };
+                    if let Some(pos) = computed
+                        .iter()
+                        .position(|c: &ComputedDefinition| c.name == key)
+                    {
+                        computed[pos] = ComputedDefinition {
+                            name: key,
+                            expression: expr,
+                        };
                     } else {
-                        computed.push(ComputedDefinition { name: key, expression: expr });
+                        computed.push(ComputedDefinition {
+                            name: key,
+                            expression: expr,
+                        });
                     }
                 }
             }
@@ -3070,7 +4031,15 @@ pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<
                     .collect();
                 let steps = parse_action_steps(helper_items)?;
 
-                helpers.insert(helper_name, HelperDefinition { params, body, steps, ..Default::default() });
+                helpers.insert(
+                    helper_name,
+                    HelperDefinition {
+                        params,
+                        body,
+                        steps,
+                        ..Default::default()
+                    },
+                );
             }
         }
     }
@@ -3083,18 +4052,27 @@ pub(crate) fn parse_logic_section(section: &crate::rune_ast::Section) -> Result<
 
                 actions.insert(
                     action_name,
-                    ActionDefinition { params, steps, ..Default::default() },
+                    ActionDefinition {
+                        params,
+                        steps,
+                        ..Default::default()
+                    },
                 );
             }
         }
     }
 
     // Parse timer/interval
-    let timer = section.kv.get("timer")
+    let timer = section
+        .kv
+        .get("timer")
         .or_else(|| section.kv.get("interval"))
         .and_then(|v| v.as_str().map(|s| s.to_string()))
         .or_else(|| {
-            section.series.get("timer").or_else(|| section.series.get("interval"))
+            section
+                .series
+                .get("timer")
+                .or_else(|| section.series.get("interval"))
                 .and_then(|items| items.first())
                 .and_then(|v| match v {
                     Value::String(s) => Some(s.clone()),
@@ -3209,7 +4187,9 @@ fn parse_action_steps(items: &[Value]) -> Result<Vec<ActionStep>, ParseError> {
 
     for item in items {
         match item {
-            Value::String(s) => steps.push(ActionStep::Statement(s.lines().map(str::trim).collect::<Vec<_>>().join(" "))),
+            Value::String(s) => steps.push(ActionStep::Statement(
+                s.lines().map(str::trim).collect::<Vec<_>>().join(" "),
+            )),
             Value::Map(map) => {
                 for (key, value) in map {
                     let trimmed = key.trim();
@@ -3233,7 +4213,9 @@ fn parse_action_steps(items: &[Value]) -> Result<Vec<ActionStep>, ParseError> {
                             Value::List(nested) => parse_action_steps(nested)?,
                             _ => Vec::new(),
                         };
-                        if let Some(ActionStep::Conditional { else_branches, .. }) = steps.last_mut() {
+                        if let Some(ActionStep::Conditional { else_branches, .. }) =
+                            steps.last_mut()
+                        {
                             else_branches.push(ActionConditionalBranch {
                                 condition: cond.trim().to_string(),
                                 steps: nested_steps,
@@ -3294,7 +4276,10 @@ fn parse_action_steps(items: &[Value]) -> Result<Vec<ActionStep>, ParseError> {
                                 steps: nested_steps,
                             });
                         } else {
-                            return Err(ParseError(format!("Invalid for loop signature in action: {}", key)));
+                            return Err(ParseError(format!(
+                                "Invalid for loop signature in action: {}",
+                                key
+                            )));
                         }
                     } else {
                         // Default to conditional for helper calls or bare conditions
@@ -3310,7 +4295,6 @@ fn parse_action_steps(items: &[Value]) -> Result<Vec<ActionStep>, ParseError> {
                             else_steps: Vec::new(),
                         });
                     }
-
                 }
             }
             _ => {}
@@ -3365,8 +4349,9 @@ fn parse_kv_string(s: &str) -> Option<(String, String)> {
         let mut value = parts[1].trim().to_string();
 
         // Remove surrounding quotes from value if present
-        if (value.starts_with('"') && value.ends_with('"')) ||
-           (value.starts_with('\'') && value.ends_with('\'')) {
+        if (value.starts_with('"') && value.ends_with('"'))
+            || (value.starts_with('\'') && value.ends_with('\''))
+        {
             value = value[1..value.len() - 1].to_string();
         }
 
@@ -3402,11 +4387,10 @@ fn parse_callable_signature(sig: &str, prefix: &str) -> Option<(String, Vec<Stri
     let rest = &sig[prefix.len()..].trim();
     if let Some(paren_idx) = rest.find('(') {
         let name = rest[..paren_idx].trim().to_string();
-        let params_str = rest[paren_idx + 1..]
-            .trim_end_matches(')')
-            .trim();
+        let params_str = rest[paren_idx + 1..].trim_end_matches(')').trim();
 
-        let params = params_str.split(',')
+        let params = params_str
+            .split(',')
             .map(|p| p.trim().to_string())
             .filter(|p| !p.is_empty())
             .collect();
@@ -3449,10 +4433,15 @@ mod tests {
 
     #[test]
     fn standalone_action_body_matches_inline_nested_and_multiline_logic() {
-        let body = "    if a > 0 &&\n        b > 0:\n        n += a + b\n    else:\n        n = 0\n";
-        let prefix = "@Page/demo\nlogic = game\nview:\n    p \"Hello\"\n@Logic/game\nstate:\n    n = 0\n";
+        let body =
+            "    if a > 0 &&\n        b > 0:\n        n += a + b\n    else:\n        n = 0\n";
+        let prefix =
+            "@Page/demo\nlogic = game\nview:\n    p \"Hello\"\n@Logic/game\nstate:\n    n = 0\n";
         let inline = parse_rune(&format!("{prefix}action add(a,b):\n{body}")).unwrap();
-        let standalone = parse_rune(&format!("{prefix}@Action/game/add\nparams = [\"a\", \"b\"]\nrun:\n{body}")).unwrap();
+        let standalone = parse_rune(&format!(
+            "{prefix}@Action/game/add\nparams = [\"a\", \"b\"]\nrun:\n{body}"
+        ))
+        .unwrap();
         let inline = parse_rune_web_frontend(&inline, "demo").unwrap();
         let standalone = parse_rune_web_frontend(&standalone, "demo").unwrap();
         assert_eq!(
@@ -3467,7 +4456,11 @@ mod tests {
         let doc = parse_rune(source).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
         let data = serde_json::json!({"status": "active"});
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            data.as_object().unwrap(),
+            &serde_json::Map::new(),
+        );
         assert!(html.contains("class=\"item-active\""), "{html}");
         assert!(html.contains("<p>Ready</p>"), "{html}");
     }
@@ -3485,16 +4478,29 @@ div class="greeting" data-title="Hello: {name}" {
         let doc = parse_rune(source).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
         let data = serde_json::json!({"name": "Rune"});
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            data.as_object().unwrap(),
+            &serde_json::Map::new(),
+        );
         assert!(html.contains("class=\"greeting\""), "{html}");
         assert!(html.contains("data-title=\"Hello: Rune\""), "{html}");
         assert!(html.contains("data-name=\"Rune\""), "{html}");
         assert!(html.contains(">Welcome</p>"), "{html}");
-        for header in ["div class = \"greeting\"", "div class= \"greeting\"", "div class =\"greeting\""] {
+        for header in [
+            "div class = \"greeting\"",
+            "div class= \"greeting\"",
+            "div class =\"greeting\"",
+        ] {
             let source = format!("@Page/home\nview = home\n@View/home\n{header} {{\n p {{ text = \"Welcome\" }}\n}}\n");
             let doc = parse_rune(&source).unwrap();
-            let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
-            assert!(error.contains("without spaces around '='"), "{header}: {error}");
+            let error = parse_rune_web_frontend(&doc, "home")
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("without spaces around '='"),
+                "{header}: {error}"
+            );
         }
     }
 
@@ -3530,23 +4536,43 @@ text = "!"
         let doc = parse_rune(source).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
         let data = serde_json::json!({"cards": [{"text": "One"}, {"text": "Two"}], "name": "Rune"});
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
-        assert!(html.contains("<article><p>One</p></article><article><p>Two</p></article>"), "{html}");
-        assert!(html.contains("<section><h2>Hello Rune!</h2><p>Second</p></section>"), "{html}");
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            data.as_object().unwrap(),
+            &serde_json::Map::new(),
+        );
+        assert!(
+            html.contains("<article><p>One</p></article><article><p>Two</p></article>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<section><h2>Hello Rune!</h2><p>Second</p></section>"),
+            "{html}"
+        );
     }
 
     #[test]
     fn html_paths_reject_missing_parents_and_missing_references() {
         for (extra, expected) in [
-            ("@Html<p>/missing/child\ntext = \"hello\"\n", "missing parent"),
-            ("@Html<p>/example\ntext = \"<a href=\\\"{url}\\\">hello</a>\"\n", "interpolation or event attributes"),
+            (
+                "@Html<p>/missing/child\ntext = \"hello\"\n",
+                "missing parent",
+            ),
+            (
+                "@Html<p>/example\ntext = \"<a href=\\\"{url}\\\">hello</a>\"\n",
+                "interpolation or event attributes",
+            ),
         ] {
             let source = format!("@Page/home\nview:\n    p \"hello\"\n{extra}");
-            let error = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "home").unwrap_err().to_string();
+            let error = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "home")
+                .unwrap_err()
+                .to_string();
             assert!(error.contains(expected), "{error}");
         }
         let source = "@Page/home\nview:\n    Html/missing\n";
-        let error = parse_rune_web_frontend(&parse_rune(source).unwrap(), "home").unwrap_err().to_string();
+        let error = parse_rune_web_frontend(&parse_rune(source).unwrap(), "home")
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("Unknown HTML fragment"), "{error}");
     }
 
@@ -3569,15 +4595,30 @@ text = "Third"
         let doc = parse_rune(source).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
         let data = serde_json::json!({"name": "<img src=x onerror=alert(1)>"});
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
-        assert!(html.contains("<p>Hello <strong>&lt;img src=x onerror=alert(1)&gt;</strong></p><p>First</p>Third"), "{html}");
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            data.as_object().unwrap(),
+            &serde_json::Map::new(),
+        );
+        assert!(
+            html.contains(
+                "<p>Hello <strong>&lt;img src=x onerror=alert(1)&gt;</strong></p><p>First</p>Third"
+            ),
+            "{html}"
+        );
 
         let ambiguous = "@Page/home\nview:\n    div\n@Html<span>/div\ntext = \"fragment\"\n";
-        let error = parse_rune_web_frontend(&parse_rune(ambiguous).unwrap(), "home").unwrap_err().to_string();
+        let error = parse_rune_web_frontend(&parse_rune(ambiguous).unwrap(), "home")
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("Ambiguous 'div'"), "{error}");
         let explicit = "@Page/home\nview:\n    Tag/div:\n        Html/div\n@Html<span>/div\ntext = \"fragment\"\n";
         let frontend = parse_rune_web_frontend(&parse_rune(explicit).unwrap(), "home").unwrap();
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            &serde_json::Map::new(),
+            &serde_json::Map::new(),
+        );
         assert!(html.contains("<div><span>fragment</span></div>"), "{html}");
     }
 
@@ -3597,14 +4638,30 @@ attrs = {"data-kind": "heading"}
 "#;
         let doc = parse_rune(source).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            &serde_json::Map::new(),
+            &serde_json::Map::new(),
+        );
         assert_eq!(html.matches("<h2 ").count(), 2, "{html}");
-        assert_eq!(html.matches("style=\"color: red; font-size: 2rem\"").count(), 2, "{html}");
+        assert_eq!(
+            html.matches("style=\"color: red; font-size: 2rem\"")
+                .count(),
+            2,
+            "{html}"
+        );
         assert_eq!(html.matches("data-kind=\"heading\"").count(), 2, "{html}");
         let brace = "@Page/home\nview {\n    p {\n        text = \"Styled\"\n        style = {color: \"red\", font-size: \"2rem\"}\n    }\n}\n";
         let frontend = parse_rune_web_frontend(&parse_rune(brace).unwrap(), "home").unwrap();
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
-        assert!(html.contains("style=\"color: red; font-size: 2rem\""), "{html}");
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            &serde_json::Map::new(),
+            &serde_json::Map::new(),
+        );
+        assert!(
+            html.contains("style=\"color: red; font-size: 2rem\""),
+            "{html}"
+        );
     }
 
     #[test]
@@ -3613,13 +4670,18 @@ attrs = {"data-kind": "heading"}
         let doc = parse_rune(source).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
         let data = serde_json::json!({"active": true});
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new());
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            data.as_object().unwrap(),
+            &serde_json::Map::new(),
+        );
         assert!(html.contains("<p>Hello</p>"), "{html}");
     }
 
     #[test]
     fn named_view_is_shared_by_pages_and_uses_page_scope() {
-        let doc = parse_rune(r#"
+        let doc = parse_rune(
+            r#"
 @Page/first
 view = shared
 @Page/second
@@ -3634,16 +4696,22 @@ view:
 props: [text]
 view:
     p "{text}"
-"#).unwrap();
+"#,
+        )
+        .unwrap();
         let frontend = parse_rune_web_frontend(&doc, "first").unwrap();
         for (page, title) in [("first", "First"), ("second", "Second")] {
-            let data = serde_json::json!({"title": title, "cards": [{"text": "One"}, {"text": "Two"}]});
+            let data =
+                serde_json::json!({"title": title, "cards": [{"text": "One"}, {"text": "Two"}]});
             let rendered = super::super::render_view_node(
                 &frontend.page_views[page].view_tree,
                 data.as_object().unwrap(),
                 &serde_json::Map::new(),
             );
-            assert!(rendered.contains(&format!("<h1>{title}</h1>")), "{rendered}");
+            assert!(
+                rendered.contains(&format!("<h1>{title}</h1>")),
+                "{rendered}"
+            );
             assert!(rendered.contains("<p>One</p>"), "{rendered}");
             assert!(rendered.contains("<p>Two</p>"), "{rendered}");
         }
@@ -3697,19 +4765,37 @@ view:
         let render = |source| {
             let doc = parse_rune(source).unwrap();
             let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
-            super::super::render_view_node(&frontend.page_views["home"].view_tree, data.as_object().unwrap(), &serde_json::Map::new())
+            super::super::render_view_node(
+                &frontend.page_views["home"].view_tree,
+                data.as_object().unwrap(),
+                &serde_json::Map::new(),
+            )
         };
         let html = render(direct);
         assert_eq!(html, render(explicit));
-        assert!(html.contains("<h1>Welcome Rune</h1><main><p>One</p><p>Two</p></main>"), "{html}");
+        assert!(
+            html.contains("<h1>Welcome Rune</h1><main><p>One</p><p>Two</p></main>"),
+            "{html}"
+        );
         let doc = parse_rune("@Page/home\nview = shared\n@View/shared\nmain:\n    p \"hello\"\nview:\n    p \"again\"\n").unwrap();
-        let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+        let error = parse_rune_web_frontend(&doc, "home")
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("cannot mix"), "{error}");
         let commented = "@Page/home\nview = shared\n@View/shared\nmain:\n    # between children\n    p \"hello\"\n    # another child comment\n    p \"world\"\n";
         let doc = parse_rune(commented).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
-        let html = super::super::render_view_node(&frontend.page_views["home"].view_tree, &serde_json::Map::new(), &serde_json::Map::new());
-        assert!(html.contains("<!-- between children --><p>hello</p><!-- another child comment --><p>world</p>"), "{html}");
+        let html = super::super::render_view_node(
+            &frontend.page_views["home"].view_tree,
+            &serde_json::Map::new(),
+            &serde_json::Map::new(),
+        );
+        assert!(
+            html.contains(
+                "<!-- between children --><p>hello</p><!-- another child comment --><p>world</p>"
+            ),
+            "{html}"
+        );
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -3719,7 +4805,8 @@ view:
         let parts = dir.path().join("parts");
         std::fs::create_dir(&parts).unwrap();
         std::fs::write(parts.join("snippet.rune"), "@Value\nmessage = hello\n").unwrap();
-        let mut doc = parse_rune(r#"
+        let mut doc = parse_rune(
+            r#"
 @Page/home
 view = shared
 @View/shared
@@ -3729,9 +4816,14 @@ view:
 props: [files]
 view:
     pre "{files}"
-"#).unwrap();
-        doc.sections.iter_mut().find(|section| section.path == ["View", "shared"])
-            .unwrap().source_file = Some(parts.join("view.rune").to_string_lossy().into_owned());
+"#,
+        )
+        .unwrap();
+        doc.sections
+            .iter_mut()
+            .find(|section| section.path == ["View", "shared"])
+            .unwrap()
+            .source_file = Some(parts.join("view.rune").to_string_lossy().into_owned());
         let frontend = parse_rune_web_frontend(&doc, "home").unwrap();
         match &frontend.page_views["home"].view_tree {
             ViewNode::ComponentScope { props, .. } => {
@@ -3751,19 +4843,27 @@ view:
         std::fs::write(&shared, "@View/shared\nview:\n    p \"one\"\n").unwrap();
         std::fs::write(&app, "import \"shared.rune\"\n@Page/home\nview = shared\n@View/shared\nview:\n    p \"two\"\n").unwrap();
         let doc = crate::rune_parser::load_rune_document_from_path(&app).unwrap();
-        let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+        let error = parse_rune_web_frontend(&doc, "home")
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("Duplicate @View/shared"), "{error}");
-        assert!(error.contains("app.rune") && error.contains("shared.rune"), "{error}");
+        assert!(
+            error.contains("app.rune") && error.contains("shared.rune"),
+            "{error}"
+        );
 
         std::fs::write(&app, "@Page/home\nview = shared\n@View/shared\nview:\n    p \"one\"\n@View/shared\nview:\n    p \"two\"\n").unwrap();
         let doc = crate::rune_parser::load_rune_document_from_path(&app).unwrap();
-        let error = parse_rune_web_frontend(&doc, "home").unwrap_err().to_string();
+        let error = parse_rune_web_frontend(&doc, "home")
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("Duplicate @View/shared"), "{error}");
     }
 
     #[test]
     fn server_only_serializes_loop_scope_for_event_handlers() {
-        let document = parse_rune(r#"
+        let document = parse_rune(
+            r#"
 @Page/demo
 state:
     items = ["Example"]
@@ -3771,10 +4871,19 @@ view:
     for item in items:
         p "{item}"
         button click="select(item)" "Select"
-"#).unwrap();
+"#,
+        )
+        .unwrap();
         let frontend = parse_rune_web_frontend(&document, "demo").unwrap();
         let html = super::super::render_frontend_shell(
-            &frontend, "demo", None, None, &serde_json::Map::new(), None, None, None,
+            &frontend,
+            "demo",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
         );
         let markup = html.split("<script>").next().unwrap();
         assert!(markup.contains("<p>Example</p>"));
@@ -3789,7 +4898,8 @@ view:
             .join("examples/games/rune-web/tic_tac_toe/tic_tac_toe.rune");
         let url = resolve_preview_attribute(&format!("{{preview {}}}", example.display())).unwrap();
         let html = base64::engine::general_purpose::STANDARD
-            .decode(url.strip_prefix("data:text/html;base64,").unwrap()).unwrap();
+            .decode(url.strip_prefix("data:text/html;base64,").unwrap())
+            .unwrap();
         let html = String::from_utf8(html).unwrap();
         assert!(html.contains("Tic Tac Toe"));
         assert!(html.contains("actionDefinitions:"));
@@ -3809,23 +4919,45 @@ view:
         let root = dir.path();
         std::fs::create_dir_all(root.join("parts/nested")).unwrap();
         let code = "@Component/Greeting\nview:\n    h1 \"Hello {name}\\n\"\n";
-        std::fs::write(root.join("entry.rune"), "import \"parts\"\n@Page/demo\nview:\n    Greeting\n").unwrap();
+        std::fs::write(
+            root.join("entry.rune"),
+            "import \"parts\"\n@Page/demo\nview:\n    Greeting\n",
+        )
+        .unwrap();
         std::fs::write(root.join("parts/nested/component.rune"), code).unwrap();
         std::fs::write(root.join("parts/empty.rune"), "").unwrap();
         std::fs::write(root.join("parts/ignored.txt"), "ignored").unwrap();
         std::fs::write(root.join("unrelated.rune"), "@App\nname = unrelated").unwrap();
         let host = root.join("host.rune");
-        for attribute in ["files=\"{sources entry.rune}\"", ":\n        files = {sources entry.rune}"] {
+        for attribute in [
+            "files=\"{sources entry.rune}\"",
+            ":\n        files = {sources entry.rune}",
+        ] {
             std::fs::write(&host, format!("@Page/demo\nview:\n    Explorer {}\n\n@Component/Explorer\nprops: [files]\nview:\n    for file in files:\n        pre \"{{file.code}}\"\n", attribute)).unwrap();
             let doc = crate::rune_parser::load_rune_document_from_path(&host).unwrap();
             let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
-            let ViewNode::ComponentScope { props, .. } = &frontend.page_views["demo"].view_tree else { panic!("expected component") };
+            let ViewNode::ComponentScope { props, .. } = &frontend.page_views["demo"].view_tree
+            else {
+                panic!("expected component")
+            };
             let files: serde_json::Value = serde_json::from_str(&props["files"]).unwrap();
             assert_eq!(files.as_array().unwrap().len(), 3);
             assert_eq!(files[0]["path"], "entry.rune");
             assert_eq!(files[2]["path"], "parts/nested/component.rune");
-            assert_eq!(files[2]["code"], code.replace('{', "\u{E000}").replace('}', "\u{E001}"));
-            let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
+            assert_eq!(
+                files[2]["code"],
+                code.replace('{', "\u{E000}").replace('}', "\u{E001}")
+            );
+            let html = super::super::render_frontend_shell(
+                &frontend,
+                "demo",
+                None,
+                None,
+                &serde_json::Map::new(),
+                None,
+                None,
+                None,
+            );
             assert!(html.contains(&super::super::html_escape(code)));
         }
         assert!(resolve_sources_attribute("{sources missing.rune}").is_err());
@@ -3840,7 +4972,16 @@ view:
         std::fs::write(&host, "@Page/demo\nview:\n    Source code=\"{raw source.rune}\"\n\n@Component/Source\nprops: [code]\nview:\n    pre \"{code}\"\n").unwrap();
         let doc = crate::rune_parser::load_rune_document_from_path(&host).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
+        let html = super::super::render_frontend_shell(
+            &frontend,
+            "demo",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         assert!(html.contains(&super::super::html_escape(source)));
     }
 
@@ -3849,22 +4990,51 @@ view:
         let page = "@Page/demo\nview:\n    p \"Hi\"\n";
         let none = parse_rune_web_frontend(&parse_rune(page).unwrap(), "demo").unwrap();
         assert!(none.web_llm.is_null());
-        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None, None);
+        let html = super::super::render_frontend_shell(
+            &none,
+            "demo",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         assert!(html.contains("webLlm: null"));
 
-        let source = format!("@WebLLM\nmodel = Qwen2.5-1.5B-Instruct-q4f16_1-MLC\nsize_mb = 1000\n\n{page}");
+        let source =
+            format!("@WebLLM\nmodel = Qwen2.5-1.5B-Instruct-q4f16_1-MLC\nsize_mb = 1000\n\n{page}");
         let frontend = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "demo").unwrap();
-        assert_eq!(frontend.web_llm["model"], "Qwen2.5-1.5B-Instruct-q4f16_1-MLC");
+        assert_eq!(
+            frontend.web_llm["model"],
+            "Qwen2.5-1.5B-Instruct-q4f16_1-MLC"
+        );
         assert_eq!(frontend.web_llm["size_mb"], 1000.0);
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
-        assert!(html.contains("webLlm: {\"model\":\"Qwen2.5-1.5B-Instruct-q4f16_1-MLC\",\"size_mb\":1000.0}"));
+        let html = super::super::render_frontend_shell(
+            &frontend,
+            "demo",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
+        assert!(html.contains(
+            "webLlm: {\"model\":\"Qwen2.5-1.5B-Instruct-q4f16_1-MLC\",\"size_mb\":1000.0}"
+        ));
 
         for (bad, message) in [
-            ("@WebLLM\nmodule_url = http://example.com/x.js\n", "must use https"),
+            (
+                "@WebLLM\nmodule_url = http://example.com/x.js\n",
+                "must use https",
+            ),
             ("@WebLLM\nsize_mb = 0\n", "positive number"),
             ("@WebLLM\nmodle = x\n", "Unknown @WebLLM setting"),
         ] {
-            let error = parse_rune_web_frontend(&parse_rune(&format!("{bad}\n{page}")).unwrap(), "demo").unwrap_err();
+            let error =
+                parse_rune_web_frontend(&parse_rune(&format!("{bad}\n{page}")).unwrap(), "demo")
+                    .unwrap_err();
             assert!(error.to_string().contains(message), "{bad}: {error}");
         }
     }
@@ -3881,11 +5051,18 @@ view:
         assert_eq!(frontend.style_definitions["lib"].tokens["accent"], "red");
 
         for (bad, message) in [
-            ("@Style/a\nuses = [\"b\"]\n@Style/b\nuses = [\"a\"]\n", "cycle"),
+            (
+                "@Style/a\nuses = [\"b\"]\n@Style/b\nuses = [\"a\"]\n",
+                "cycle",
+            ),
             ("@Style/a\nuses = [\"missing\"]\n", "unknown style: missing"),
             ("@Style/a\nuses = nope\n", "list of style names"),
         ] {
-            let error = parse_rune_web_frontend(&parse_rune(&format!("{bad}@Page/demo\nview:\n    p \"Hi\"\n")).unwrap(), "demo").unwrap_err();
+            let error = parse_rune_web_frontend(
+                &parse_rune(&format!("{bad}@Page/demo\nview:\n    p \"Hi\"\n")).unwrap(),
+                "demo",
+            )
+            .unwrap_err();
             assert!(error.to_string().contains(message), "{bad}: {error}");
         }
     }
@@ -3914,8 +5091,20 @@ view:
     p .box "Hi"
 "#;
         let frontend = parse_rune_web_frontend(&parse_rune(source).unwrap(), "demo").unwrap();
-        assert_eq!(frontend.page_views["demo"].style_refs, vec!["base", "theme"]);
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
+        assert_eq!(
+            frontend.page_views["demo"].style_refs,
+            vec!["base", "theme"]
+        );
+        let html = super::super::render_frontend_shell(
+            &frontend,
+            "demo",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         assert!(html.contains("--accent: blue;"), "{html}");
         assert!(html.contains("--gap: 4px;"), "{html}");
         assert!(html.contains("padding: 12px;"), "{html}");
@@ -3923,7 +5112,12 @@ view:
 
         let invalid = "@Page/demo\nstyle = [123]\nview:\n    p \"Hi\"\n";
         let error = parse_rune_web_frontend(&parse_rune(invalid).unwrap(), "demo").unwrap_err();
-        assert!(error.to_string().contains("style name or list of style names"), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("style name or list of style names"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -3931,22 +5125,45 @@ view:
         let page = "@Page/demo\nview:\n    p \"Hi\"\n";
         let none = parse_rune_web_frontend(&parse_rune(page).unwrap(), "demo").unwrap();
         assert!(none.midi_controller.is_null());
-        let html = super::super::render_frontend_shell(&none, "demo", None, None, &serde_json::Map::new(), None, None, None);
+        let html = super::super::render_frontend_shell(
+            &none,
+            "demo",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         assert!(html.contains("midiController: null"));
 
         let source = format!("@MidiController\nchannel = 2\nsysex = false\n\n{page}");
         let frontend = parse_rune_web_frontend(&parse_rune(&source).unwrap(), "demo").unwrap();
         assert_eq!(frontend.midi_controller["channel"], 2);
         assert_eq!(frontend.midi_controller["sysex"], false);
-        let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, None);
+        let html = super::super::render_frontend_shell(
+            &frontend,
+            "demo",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         assert!(html.contains("midiController: {\"channel\":2,\"sysex\":false}"));
 
         for (bad, message) in [
             ("@MidiController\nchannel = 17\n", "1..16"),
             ("@MidiController\nsysex = maybe\n", "true or false"),
-            ("@MidiController\nport = 1\n", "Unknown @MidiController setting"),
+            (
+                "@MidiController\nport = 1\n",
+                "Unknown @MidiController setting",
+            ),
         ] {
-            let error = parse_rune_web_frontend(&parse_rune(&format!("{bad}\n{page}")).unwrap(), "demo").unwrap_err();
+            let error =
+                parse_rune_web_frontend(&parse_rune(&format!("{bad}\n{page}")).unwrap(), "demo")
+                    .unwrap_err();
             assert!(error.to_string().contains(message), "{bad}: {error}");
         }
     }
@@ -3955,10 +5172,15 @@ view:
     fn validates_page_on_mount_action() {
         let valid = parse_rune("@Page/demo\nlogic = demo\non_mount = ready\nview:\n    p \"Hi\"\n@Logic/demo\naction ready():\n    log \"ready\"\n").unwrap();
         let frontend = parse_rune_web_frontend(&valid, "demo").unwrap();
-        assert_eq!(frontend.page_views["demo"].on_mount.as_deref(), Some("ready"));
+        assert_eq!(
+            frontend.page_views["demo"].on_mount.as_deref(),
+            Some("ready")
+        );
         let invalid = parse_rune("@Page/demo\non_mount = missing\nview:\n    p \"Hi\"\n").unwrap();
         let error = parse_rune_web_frontend(&invalid, "demo").unwrap_err();
-        assert!(error.to_string().contains("on_mount action 'missing' is not defined"));
+        assert!(error
+            .to_string()
+            .contains("on_mount action 'missing' is not defined"));
     }
 
     #[test]
@@ -3966,38 +5188,72 @@ view:
         let source = "@Page/demo\nvectormetal = true\nview:\n    p \"Hi\"\n";
         let loader = include_str!("../../../runtime/vectormetal-graphics/web-loader.js");
         assert!(!loader.to_ascii_lowercase().contains("</script"));
-        for (setting, enabled) in [("vectormetal = true\n", true), ("vectormetal = false\n", false), ("", false)] {
+        for (setting, enabled) in [
+            ("vectormetal = true\n", true),
+            ("vectormetal = false\n", false),
+            ("", false),
+        ] {
             let doc = parse_rune(&source.replace("vectormetal = true\n", setting)).unwrap();
             let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
             assert_eq!(frontend.page_views["demo"].vectormetal, enabled);
             for runtime_url in [None, Some("/runtime.js")] {
-                let html = super::super::render_frontend_shell(&frontend, "demo", None, None, &serde_json::Map::new(), None, None, runtime_url);
+                let html = super::super::render_frontend_shell(
+                    &frontend,
+                    "demo",
+                    None,
+                    None,
+                    &serde_json::Map::new(),
+                    None,
+                    None,
+                    runtime_url,
+                );
                 assert_eq!(html.contains(loader), enabled);
             }
         }
         for value in ["maybe", "1", "\"true\""] {
             let doc = parse_rune(&source.replace("true", value)).unwrap();
             let error = parse_rune_web_frontend(&doc, "demo").unwrap_err();
-            assert!(error.to_string().contains("vectormetal must be true or false"), "{error}");
+            assert!(
+                error
+                    .to_string()
+                    .contains("vectormetal must be true or false"),
+                "{error}"
+            );
         }
     }
 
     #[test]
     fn resolves_static_mesh_for_the_bound_page_and_validates_callbacks() {
         let example = include_str!("../../../examples/rune-web/staticmesh.rune");
-        let source = example.replace("import \"parts/staticmesh-style.rune\"\n", "")
-            .replace("stun_servers: []", "stun_servers: [stun:stun.example.com:3478]");
+        let source = example
+            .replace("import \"parts/staticmesh-style.rune\"\n", "")
+            .replace(
+                "stun_servers: []",
+                "stun_servers: [stun:stun.example.com:3478]",
+            );
         let doc = parse_rune(&source).unwrap();
         let frontend = parse_rune_web_frontend(&doc, "exchange").unwrap();
-        let mesh = frontend.page_views["exchange"].static_mesh.as_ref().unwrap();
+        let mesh = frontend.page_views["exchange"]
+            .static_mesh
+            .as_ref()
+            .unwrap();
         assert_eq!(mesh.stun_servers, ["stun:stun.example.com:3478"]);
         assert_eq!(mesh.on_message.as_deref(), Some("receiveMessage"));
 
-        let unresolved = parse_rune(&source.replace("static_mesh = peer", "static_mesh = missing")).unwrap();
-        assert!(parse_rune_web_frontend(&unresolved, "exchange").unwrap_err().0.contains("@StaticMesh/missing"));
+        let unresolved =
+            parse_rune(&source.replace("static_mesh = peer", "static_mesh = missing")).unwrap();
+        assert!(parse_rune_web_frontend(&unresolved, "exchange")
+            .unwrap_err()
+            .0
+            .contains("@StaticMesh/missing"));
 
-        let invalid = parse_rune(&source.replace("on_message = receiveMessage", "on_message = missing")).unwrap();
-        assert!(parse_rune_web_frontend(&invalid, "exchange").unwrap_err().0.contains("on_message action 'missing'"));
+        let invalid =
+            parse_rune(&source.replace("on_message = receiveMessage", "on_message = missing"))
+                .unwrap();
+        assert!(parse_rune_web_frontend(&invalid, "exchange")
+            .unwrap_err()
+            .0
+            .contains("on_message action 'missing'"));
     }
 
     #[test]
@@ -4069,7 +5325,10 @@ action play(index):
         assert_eq!(derived.source, "winner");
         assert_eq!(derived.cases.len(), 2);
         assert_eq!(helper.params, vec!["board", "player"]);
-        assert_eq!(helper.body[0], "return board.[0] == player or board.[1] == player");
+        assert_eq!(
+            helper.body[0],
+            "return board.[0] == player or board.[1] == player"
+        );
 
         let action = logic.actions.get("play").expect("action should exist");
         assert!(matches!(action.steps[0], ActionStep::Statement(_)));
@@ -4097,8 +5356,14 @@ action replay():
             .expect("logic section should exist");
         let logic = parse_logic_section(section).expect("logic should parse");
 
-        let reset = logic.actions.get("reset").expect("reset action should exist");
-        let replay = logic.actions.get("replay").expect("replay action should exist");
+        let reset = logic
+            .actions
+            .get("reset")
+            .expect("reset action should exist");
+        let replay = logic
+            .actions
+            .get("replay")
+            .expect("replay action should exist");
 
         assert!(reset.params.is_empty());
         assert!(replay.params.is_empty());
@@ -4163,7 +5428,12 @@ view:
 
         match &page.view_tree {
             ViewNode::Element { children, .. } => match &children[0] {
-                ViewNode::Element { tag, classes, children, .. } => {
+                ViewNode::Element {
+                    tag,
+                    classes,
+                    children,
+                    ..
+                } => {
                     assert_eq!(tag, "section");
                     assert_eq!(classes, &vec!["hero".to_string()]);
                     assert!(matches!(children[0], ViewNode::Element { .. }));
@@ -4196,7 +5466,12 @@ view:
 
         match &page.view_tree {
             ViewNode::Element { children, .. } => match &children[0] {
-                ViewNode::Loop { item_name, index_name, collection, body } => {
+                ViewNode::Loop {
+                    item_name,
+                    index_name,
+                    collection,
+                    body,
+                } => {
                     assert_eq!(item_name, "cell");
                     assert_eq!(index_name.as_deref(), Some("index"));
                     assert_eq!(collection, "board");
@@ -4234,8 +5509,11 @@ view:
         )
         .expect("expected parse to succeed");
 
-        let err = parse_rune_web_frontend(&doc, "home").expect_err("expected recursive component error");
-        assert!(err.to_string().contains("Recursive component reference detected"));
+        let err =
+            parse_rune_web_frontend(&doc, "home").expect_err("expected recursive component error");
+        assert!(err
+            .to_string()
+            .contains("Recursive component reference detected"));
     }
 
     #[test]
@@ -4263,7 +5541,10 @@ view:
         match &page.view_tree {
             ViewNode::Element { children, .. } => match &children[0] {
                 ViewNode::ComponentScope { props, body } => {
-                    assert_eq!(props.get("title").map(|s| s.as_str()), Some("Learn Vectrune"));
+                    assert_eq!(
+                        props.get("title").map(|s| s.as_str()),
+                        Some("Learn Vectrune")
+                    );
                     match body.as_ref() {
                         ViewNode::Element { tag, classes, .. } => {
                             assert_eq!(tag, "section");
@@ -4344,7 +5625,7 @@ drums = kick:4 snare:4
         .expect("expected parse to succeed");
 
         let frontend = parse_rune_web_frontend(&doc, "home").expect("expected frontend parse");
-        
+
         let laser = frontend.sounds.get("laser").expect("laser sound exists");
         assert_eq!(laser.wave, "sawtooth");
         assert_eq!(laser.freq_start, Some(880.0));
@@ -4353,7 +5634,10 @@ drums = kick:4 snare:4
         assert_eq!(laser.attack, Some(0.06));
         assert_eq!(laser.volume, 0.25);
 
-        let explosion = frontend.sounds.get("explosion").expect("explosion sound exists");
+        let explosion = frontend
+            .sounds
+            .get("explosion")
+            .expect("explosion sound exists");
         assert_eq!(explosion.wave, "noise");
         assert_eq!(explosion.duration, 0.35);
         let filter = explosion.filter.as_ref().expect("filter exists");
@@ -4361,7 +5645,10 @@ drums = kick:4 snare:4
         assert_eq!(filter.start_freq, 800.0);
         assert_eq!(filter.end_freq, 60.0);
 
-        let music = frontend.music.get("chiptune").expect("chiptune music exists");
+        let music = frontend
+            .music
+            .get("chiptune")
+            .expect("chiptune music exists");
         assert_eq!(music.music_type, "8bit");
         assert_eq!(music.tempo, 144.0);
         assert_eq!(music.loop_track, true);
@@ -4403,7 +5690,10 @@ drums:
             boss.lead.as_deref(),
             Some("E4:8 D#4:8 E4:8 B3:8 D4:8 C4:8 A3:4 | E4:8 D#4:8 E4:8 B3:8 D4:8 C4:8 A3:4")
         );
-        assert_eq!(boss.bass.as_deref(), Some("A2:4 E2:4 A2:4 E2:4 | A2:4 E2:4 A2:4 E2:4"));
+        assert_eq!(
+            boss.bass.as_deref(),
+            Some("A2:4 E2:4 A2:4 E2:4 | A2:4 E2:4 A2:4 E2:4")
+        );
     }
 
     #[test]
@@ -4431,13 +5721,22 @@ arp:
         .expect("expected parse to succeed");
 
         let frontend = parse_rune_web_frontend(&doc, "home").expect("expected frontend parse");
-        let song = frontend.music.get("cyber_odyssey").expect("cyber_odyssey music exists");
+        let song = frontend
+            .music
+            .get("cyber_odyssey")
+            .expect("cyber_odyssey music exists");
         assert_eq!(song.tempo, 140.0);
         assert_eq!(song.time_signature.as_deref(), Some("3/4"));
         assert_eq!(song.bars, Some(4));
         assert_eq!(song.lead.as_deref(), Some("C4:4 [E4,G4]:4 C5:4"));
-        assert_eq!(song.tracks.get("chords").map(|s| s.as_str()), Some("[C4,E4,G4]:2 [F4,A4,C5]:4"));
-        assert_eq!(song.tracks.get("arp").map(|s| s.as_str()), Some("C4:16 E4:16 G4:16 C5:16"));
+        assert_eq!(
+            song.tracks.get("chords").map(|s| s.as_str()),
+            Some("[C4,E4,G4]:2 [F4,A4,C5]:4")
+        );
+        assert_eq!(
+            song.tracks.get("arp").map(|s| s.as_str()),
+            Some("C4:16 E4:16 G4:16 C5:16")
+        );
     }
 
     #[test]
@@ -4463,11 +5762,23 @@ view:
         let frontend = parse_rune_web_frontend(&doc, "home").expect("expected frontend parse");
 
         // Component definition should carry the declared props
-        let card = frontend.component_definitions.get("Card").expect("Card should exist");
-        let props = card.props.as_ref().expect("Card should have declared props");
+        let card = frontend
+            .component_definitions
+            .get("Card")
+            .expect("Card should exist");
+        let props = card
+            .props
+            .as_ref()
+            .expect("Card should have declared props");
         assert_eq!(props.len(), 2);
-        let title_prop = props.iter().find(|p| p.name == "title").expect("title prop");
-        let subtitle_prop = props.iter().find(|p| p.name == "subtitle").expect("subtitle prop");
+        let title_prop = props
+            .iter()
+            .find(|p| p.name == "title")
+            .expect("title prop");
+        let subtitle_prop = props
+            .iter()
+            .find(|p| p.name == "subtitle")
+            .expect("subtitle prop");
         assert!(title_prop.required, "title should be required");
         assert!(!subtitle_prop.required, "subtitle should be optional");
 
@@ -4532,7 +5843,8 @@ view:
         )
         .expect("expected parse to succeed");
 
-        parse_rune_web_frontend(&doc, "home").expect("no props declaration should allow any invocation");
+        parse_rune_web_frontend(&doc, "home")
+            .expect("no props declaration should allow any invocation");
     }
 
     #[test]
@@ -4655,26 +5967,54 @@ view:
         let frontend = parse_rune_web_frontend(&doc, "home").expect("expected frontend parse");
         let seo = frontend.seo.as_ref().expect("SEO section must be parsed");
         assert_eq!(seo.title.as_deref(), Some("Vectrune Framework"));
-        assert_eq!(seo.description.as_deref(), Some("Declarative full-stack language"));
+        assert_eq!(
+            seo.description.as_deref(),
+            Some("Declarative full-stack language")
+        );
         assert_eq!(seo.image.as_deref(), Some("/assets/logo.png"));
 
         let games_route = seo.routes.get("games").expect("games route must exist");
         assert_eq!(games_route.title.as_deref(), Some("VectRaiders Arcade"));
-        assert_eq!(games_route.description.as_deref(), Some("Defend the vector grid in retro arcade style"));
+        assert_eq!(
+            games_route.description.as_deref(),
+            Some("Defend the vector grid in retro arcade style")
+        );
         assert_eq!(games_route.image.as_deref(), Some("/assets/games.png"));
 
         // Render shell with default SEO
-        let default_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None, None);
+        let default_html = super::super::render_frontend_shell(
+            &frontend,
+            "home",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         assert!(default_html.contains("<title>Vectrune Framework</title>"));
-        assert!(default_html.contains(r#"<meta name="description" content="Declarative full-stack language">"#));
+        assert!(default_html
+            .contains(r#"<meta name="description" content="Declarative full-stack language">"#));
         assert!(default_html.contains(r#"<meta property="og:title" content="Vectrune Framework">"#));
-        assert!(default_html.contains(r#"<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,"#));
+        assert!(default_html
+            .contains(r#"<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,"#));
         assert!(!default_html.contains("/assets/favicon.png"));
 
         // Render shell with route-specific SEO (games)
-        let games_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), Some("games"), None, None);
+        let games_html = super::super::render_frontend_shell(
+            &frontend,
+            "home",
+            None,
+            None,
+            &serde_json::Map::new(),
+            Some("games"),
+            None,
+            None,
+        );
         assert!(games_html.contains("<title>VectRaiders Arcade</title>"));
-        assert!(games_html.contains(r#"<meta name="description" content="Defend the vector grid in retro arcade style">"#));
+        assert!(games_html.contains(
+            r#"<meta name="description" content="Defend the vector grid in retro arcade style">"#
+        ));
         assert!(games_html.contains(r#"<meta property="og:title" content="VectRaiders Arcade">"#));
         assert!(games_html.contains(r#"<meta property="og:image" content="/assets/games.png">"#));
     }
@@ -4707,12 +6047,18 @@ view:
         .expect("expected parse to succeed");
 
         let frontend = parse_rune_web_frontend(&doc, "home").expect("expected frontend parse");
-        let optimizer = frontend.optimizer.as_ref().expect("optimizer must be parsed");
+        let optimizer = frontend
+            .optimizer
+            .as_ref()
+            .expect("optimizer must be parsed");
         assert_eq!(optimizer.dynamic_xhr, "on");
         assert!(optimizer.pre_load);
         assert_eq!(optimizer.chunk_path, "/assets/routes");
 
-        let nav = frontend.navigator.as_ref().expect("navigator must be parsed");
+        let nav = frontend
+            .navigator
+            .as_ref()
+            .expect("navigator must be parsed");
         assert_eq!(nav.mode, "path");
         assert_eq!(nav.bind, "activePage");
 
@@ -4730,7 +6076,16 @@ view:
         assert!(opt_res.chunks.contains_key("games"));
 
         // Rendered shell with dynamic_xhr enabled should produce lazy route nodes for non-home
-        let shell_html = super::super::render_frontend_shell(&frontend, "home", None, None, &serde_json::Map::new(), None, None, None);
+        let shell_html = super::super::render_frontend_shell(
+            &frontend,
+            "home",
+            None,
+            None,
+            &serde_json::Map::new(),
+            None,
+            None,
+            None,
+        );
         assert!(shell_html.contains("Welcome Home"));
         assert!(shell_html.contains(r#"/assets/routes/docs.json"#));
         assert!(shell_html.contains(r#"LazyRoute"#));
@@ -4772,12 +6127,19 @@ fn is_event_attribute(name: &str) -> bool {
 
 fn is_valid_attr_name(name: &str) -> bool {
     let name = name.trim();
-    !name.is_empty() && !name.contains(' ') && !name.contains('"') && !name.contains('\'') && !name.contains('{') && !name.contains('}')
+    !name.is_empty()
+        && !name.contains(' ')
+        && !name.contains('"')
+        && !name.contains('\'')
+        && !name.contains('{')
+        && !name.contains('}')
 }
 
 /// Extract indented attributes from the beginning of a body.
 /// Returns (attrs, events, remaining_values).
-fn extract_indented_attributes(value: &Value) -> Result<(HashMap<String, String>, HashMap<String, String>, Value), ParseError> {
+fn extract_indented_attributes(
+    value: &Value,
+) -> Result<(HashMap<String, String>, HashMap<String, String>, Value), ParseError> {
     let mut attrs = HashMap::new();
     let mut events = HashMap::new();
     let mut remaining = Vec::new();
@@ -4795,29 +6157,44 @@ fn extract_indented_attributes(value: &Value) -> Result<(HashMap<String, String>
                                 let mut final_value = v.clone();
                                 if final_value.starts_with("{raw ") && final_value.ends_with('}') {
                                     let rel_path = final_value[5..final_value.len() - 1].trim();
-                                    
-                                    let source_file = CURRENT_SOURCE_FILE.with(|f| f.borrow().clone());
+
+                                    let source_file =
+                                        CURRENT_SOURCE_FILE.with(|f| f.borrow().clone());
                                     let base_dir = source_file
-                                        .and_then(|sf| std::path::Path::new(&sf).parent().map(|p| p.to_path_buf()))
+                                        .and_then(|sf| {
+                                            std::path::Path::new(&sf)
+                                                .parent()
+                                                .map(|p| p.to_path_buf())
+                                        })
                                         .unwrap_or_else(|| std::path::Path::new(".").to_path_buf());
                                     let resolved_path = {
                                         let exact_path = base_dir.join(rel_path);
                                         if exact_path.exists() {
                                             Some(exact_path)
                                         } else {
-                                            let target_name = std::path::Path::new(rel_path).file_name().and_then(|n| n.to_str()).unwrap_or(rel_path);
+                                            let target_name = std::path::Path::new(rel_path)
+                                                .file_name()
+                                                .and_then(|n| n.to_str())
+                                                .unwrap_or(rel_path);
                                             find_file_recursive(&base_dir, target_name)
                                         }
                                     };
 
                                     if let Some(p) = resolved_path {
                                         if let Ok(content) = std::fs::read_to_string(&p) {
-                                            let literal = content.replace('{', "\u{E000}").replace('}', "\u{E001}");
+                                            let literal = content
+                                                .replace('{', "\u{E000}")
+                                                .replace('}', "\u{E001}");
                                             final_value = serde_json::to_string(&literal).unwrap();
                                         }
                                     }
                                 }
-                                attrs.insert(k, resolve_preview_attribute(&resolve_sources_attribute(&final_value)?)?);
+                                attrs.insert(
+                                    k,
+                                    resolve_preview_attribute(&resolve_sources_attribute(
+                                        &final_value,
+                                    )?)?,
+                                );
                             }
                             continue;
                         }

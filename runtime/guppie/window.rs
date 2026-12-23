@@ -1,6 +1,6 @@
 //! Native window adapter for compiled games using the VectorMetal renderer.
 
-use super::{audio, gpu_ui, graphics, host, lifecycle, GUPPIE_AUDIO_RUNTIME, NATIVE_AUDIO_RUNTIME};
+use super::{audio, gpu_ui, graphics, host, lifecycle, persistence, GUPPIE_AUDIO_RUNTIME, NATIVE_AUDIO_RUNTIME};
 use anyhow::{bail, Context, Result};
 use std::{collections::BTreeMap, sync::Arc, time::Instant};
 use winit::{
@@ -18,6 +18,7 @@ struct WindowHost<'a, G> {
     audio: audio::Host,
     styles: Vec<gpu_ui::Style<'a>>,
     panels: Vec<gpu_ui::PanelStyle<'a>>,
+    effects: [String; 3],
     glyphs: [[u8; 8]; 128],
     instance: wgpu::Instance,
     window: Option<Arc<Window>>,
@@ -30,7 +31,9 @@ struct WindowHost<'a, G> {
     index: u32,
     focused: bool,
     occluded: bool,
+    state_dirty: bool,
     error: Option<anyhow::Error>,
+    store: Option<persistence::Store>,
 }
 
 fn dispatch_audio<G>(game: &mut host::Host<G>, audio: &audio::Host) -> Result<()>
@@ -47,6 +50,14 @@ impl<G> WindowHost<'_, G>
 where
     G: lifecycle::Game<Error = String> + host::Snapshot + host::Display,
 {
+    fn save(&mut self) -> Result<()> {
+        if let Some(store) = &mut self.store {
+            let snapshot = self.game.persistence_snapshot().map_err(anyhow::Error::msg)?;
+            store.save(&snapshot).context("saving game")?;
+        }
+        Ok(())
+    }
+
     fn suspend(&mut self) -> Result<()> {
         self.game
             .suspend::<anyhow::Error>()
@@ -58,7 +69,10 @@ where
 
     fn event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) -> Result<()> {
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                self.save()?;
+                event_loop.exit();
+            }
             WindowEvent::Focused(focused) => {
                 self.focused = focused;
                 if !focused {
@@ -79,10 +93,13 @@ where
             }
             WindowEvent::KeyboardInput { event, .. } if self.focused && !self.occluded => {
                 if let PhysicalKey::Code(code) = event.physical_key {
-                    if code == KeyCode::Escape && event.state == ElementState::Pressed {
+                    let name = format!("{code:?}");
+                    if code == KeyCode::Escape
+                        && event.state == ElementState::Pressed
+                        && !self.game.has_key_binding(&name)
+                    {
                         event_loop.exit();
                     } else {
-                        let name = format!("{code:?}");
                         match event.state {
                             ElementState::Pressed => {
                                 self.game.key_down::<anyhow::Error>(&name, event.repeat)
@@ -90,6 +107,8 @@ where
                             ElementState::Released => self.game.key_up::<anyhow::Error>(&name),
                         }
                         .map_err(|e| anyhow::anyhow!("game input: {e:?}"))?;
+                        self.state_dirty = true;
+                        self.save()?;
                         dispatch_audio(&mut self.game, &self.audio)?;
                     }
                 }
@@ -117,13 +136,12 @@ where
                     return Ok(());
                 }
                 let surface = self.surface.as_ref().context("missing surface")?;
-                let gpu = self.gpu.as_mut().context("missing GPU")?;
                 let texture = match surface.get_current_texture() {
                     wgpu::CurrentSurfaceTexture::Success(texture)
                     | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
                     wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                         surface.configure(
-                            &gpu.device,
+                            &self.gpu.as_ref().context("missing GPU")?.device,
                             self.surface_config
                                 .as_ref()
                                 .context("missing surface configuration")?,
@@ -146,19 +164,34 @@ where
                     }
                 };
                 let now = Instant::now();
-                let mut writes = Vec::new();
-                self.game
+                let mut writes: Vec<(String, u64, Vec<u8>)> = Vec::new();
+                let steps = self.game
                     .frame(now.duration_since(self.start), |name, offset, bytes| {
+                        if let Some((last_name, last_offset, last_bytes)) = writes.last_mut() {
+                            if last_name == name && *last_offset + last_bytes.len() as u64 == offset
+                            {
+                                last_bytes.extend_from_slice(bytes);
+                                return Ok::<(), anyhow::Error>(());
+                            }
+                        }
                         writes.push((name.to_owned(), offset, bytes.to_vec()));
                         Ok::<(), anyhow::Error>(())
                     })
                     .map_err(|e| anyhow::anyhow!("game frame: {e:?}"))?;
-                let (buffers, draws) = self.game.render_requirements();
-                for (name, count) in buffers {
-                    gpu.grow_storage(name, count)?;
+                if steps > 0 {
+                    self.state_dirty = true;
+                    self.save()?;
                 }
-                for (name, offset, bytes) in writes {
-                    gpu.upload_storage(&name, offset, &bytes)?;
+                let gpu = self.gpu.as_mut().context("missing GPU")?;
+                let (buffers, draws) = self.game.render_requirements();
+                if self.state_dirty {
+                    for (name, count) in buffers {
+                        gpu.grow_storage(name, count)?;
+                    }
+                    for (name, offset, bytes) in writes {
+                        gpu.upload_storage(&name, offset, &bytes)?;
+                    }
+                    self.state_dirty = false;
                 }
                 dispatch_audio(&mut self.game, &self.audio)?;
                 let view = texture.texture.create_view(&Default::default());
@@ -179,15 +212,23 @@ where
                     &draws,
                 )?;
                 let display = self.game.display();
-                let items = gpu_ui::layout(
+                let mut items = gpu_ui::layout(
                     &display,
                     &self.styles,
                     [self.config.window.width, self.config.window.height],
                     [size.width, size.height],
                 )?;
-                let panels = gpu_ui::layout_panels(
+                let mut panels = gpu_ui::layout_panels(
                     &display,
                     &self.panels,
+                    [self.config.window.width, self.config.window.height],
+                    [size.width, size.height],
+                )?;
+                gpu_ui::apply_effects(
+                    &self.effects,
+                    &self.styles,
+                    &mut items,
+                    &mut panels,
                     [self.config.window.width, self.config.window.height],
                     [size.width, size.height],
                 )?;
@@ -292,18 +333,29 @@ where
 
 pub fn run<G>(
     config: graphics::config::Config,
-    game: G,
+    mut game: G,
     tick_rate: u32,
     keys: BTreeMap<String, String>,
     commands: BTreeMap<String, String>,
     styles: Vec<gpu_ui::Style<'_>>,
     panels: Vec<gpu_ui::PanelStyle<'_>>,
+    effects: [String; 3],
     glyphs: [[u8; 8]; 128],
     audio_assets: &str,
+    persistence_config: Option<(&str, &str)>,
 ) -> Result<()>
 where
     G: lifecycle::Game<Error = String> + host::Snapshot + host::Display,
 {
+    let mut store = persistence_config
+        .map(|(folder, key)| persistence::Store::open(folder, key))
+        .transpose()?;
+    if let Some(store) = &mut store {
+        if let Some(data) = store.load()? {
+            game.persistence_restore(&data)
+                .map_err(|error| anyhow::anyhow!("restoring game save: {error}"))?;
+        }
+    }
     let audio = audio::Host::new(audio_assets, NATIVE_AUDIO_RUNTIME, GUPPIE_AUDIO_RUNTIME)?;
     let mut game = host::Host::start(game, tick_rate, keys, commands)
         .map_err(|e| anyhow::anyhow!("initializing game: {e:?}"))?;
@@ -317,6 +369,7 @@ where
         audio,
         styles,
         panels,
+        effects,
         glyphs,
         instance: wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(Box::new(
             event_loop.owned_display_handle(),
@@ -331,11 +384,15 @@ where
         index: 0,
         focused: false,
         occluded: false,
+        state_dirty: true,
         error: None,
+        store,
     };
+    host.save()?;
     event_loop.run_app(&mut host)?;
     if let Some(error) = host.error {
         return Err(error);
     }
+    host.save()?;
     Ok(())
 }

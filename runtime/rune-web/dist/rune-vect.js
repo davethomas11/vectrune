@@ -837,6 +837,28 @@ var __RuneVect = (() => {
     return { sections };
   }
 
+  // src/context.ts
+  var _ctx = null;
+  function currentContext() {
+    return _ctx;
+  }
+
+  // src/guppie_collection.ts
+  var GuppieCollectionError = class extends Error {
+  };
+  function guppieRawObject(value) {
+    const record = value;
+    const raw = record.__isProxy ? record.__raw : void 0;
+    return raw !== null && typeof raw === "object" ? raw : value;
+  }
+  function checkGuppieModelReference(target, key) {
+    if (typeof key !== "string" || target === null || typeof target !== "object" || !currentContext()?.guppieModelReferences?.get(guppieRawObject(target))?.has(key)) return;
+    const record = target;
+    if (record[key] == null) {
+      throw new GuppieCollectionError(`missing nested model reference ${key}`);
+    }
+  }
+
   // src/core_expression.ts
   var precedence = {
     "??": 1,
@@ -1099,7 +1121,7 @@ var __RuneVect = (() => {
           } else {
             const key = expression();
             expect("]");
-            left = { kind: "member", items: [left, key] };
+            left = { kind: "member", items: [left, key], computed: true };
           }
           continue;
         }
@@ -1174,8 +1196,8 @@ var __RuneVect = (() => {
     }
     return void 0;
   }
-  function evaluateCoreExpression(e, scope, functions = coreFunctions) {
-    const ev = (n) => evaluateCoreExpression(n, scope, functions);
+  function evaluateCoreExpression(e, scope, functions = coreFunctions, checkLiteralIndex, receiver = false) {
+    const ev = (n) => evaluateCoreExpression(n, scope, functions, checkLiteralIndex);
     switch (e.kind) {
       case "literal":
         return e.value;
@@ -1204,8 +1226,14 @@ var __RuneVect = (() => {
         }
         return obj;
       }
-      case "member":
-        return ev(e.items[0])?.[safeKey(ev(e.items[1]))];
+      case "member": {
+        const target = evaluateCoreExpression(e.items[0], scope, functions, checkLiteralIndex, true);
+        if (target == null) return void 0;
+        const key = ev(e.items[1]);
+        if (e.computed && Array.isArray(target)) checkLiteralIndex?.(key, target, e.items[0].kind === "array");
+        if (receiver) checkGuppieModelReference(target, key);
+        return target[safeKey(key)];
+      }
       case "lookup": {
         const source = ev(e.items[0]);
         if (scope[e.value] === void 0) return void 0;
@@ -1221,9 +1249,9 @@ var __RuneVect = (() => {
         const step = finiteNumber(ev(e.items[2]));
         return Array.from({ length: count }, (_, i) => {
           const local = { ...scope, i };
-          const item = cloneData(evaluateCoreExpression(e.items[0], local, functions));
+          const item = cloneData(evaluateCoreExpression(e.items[0], local, functions, checkLiteralIndex));
           for (const prop of e.props) if (typeof item[prop] === "number") item[prop] += i * step;
-          return overlay(item, evaluateCoreExpression(e.items[3], local, functions));
+          return overlay(item, evaluateCoreExpression(e.items[3], local, functions, checkLiteralIndex));
         });
       }
       case "grid": {
@@ -1233,7 +1261,7 @@ var __RuneVect = (() => {
         return Array.from({ length: count }, (_, i) => {
           const col = i % cols, row = Math.floor(i / cols);
           const item = { x: x + col * dx, y: y + row * dy, start_x: x + col * dx, start_y: y + row * dy, col, row };
-          return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions));
+          return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions, checkLiteralIndex));
         });
       }
       case "unary": {
@@ -1243,19 +1271,19 @@ var __RuneVect = (() => {
       case "ternary":
         return ev(e.items[0]) ? ev(e.items[1]) : ev(e.items[2]);
       case "lambda":
-        return (value) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions);
+        return (value) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions, checkLiteralIndex);
       case "call": {
         const a = e.items[0];
         const name = callName(a);
         const args = e.items.slice(1).map(ev);
         if (name && Object.prototype.hasOwnProperty.call(functions, name)) return functions[name](...args);
         if (a.kind === "member") {
-          const receiver = ev(a.items[0]), key = safeKey(ev(a.items[1]));
+          const receiver2 = ev(a.items[0]), key = safeKey(ev(a.items[1]));
           const arrays = ["push", "pop", "join", "slice", "concat", "map", "filter", "find", "findIndex", "some", "every", "includes", "indexOf"];
           const strings = ["join", "slice", "includes", "indexOf", "split", "trim", "startsWith", "endsWith", "replace", "toLowerCase", "toUpperCase", "padStart"];
-          if (Array.isArray(receiver) && arrays.includes(key) || typeof receiver === "string" && strings.includes(key)) {
-            const result = receiver[key](...args);
-            if (key === "push" || key === "pop") entitiesChanged(receiver);
+          if (Array.isArray(receiver2) && arrays.includes(key) || typeof receiver2 === "string" && strings.includes(key)) {
+            const result = receiver2[key](...args);
+            if (key === "push" || key === "pop") entitiesChanged(receiver2);
             return result;
           }
         }
@@ -1526,6 +1554,15 @@ var __RuneVect = (() => {
         depth--;
       }
     };
+    functions.fail = (message) => {
+      throw new Error(text(message));
+    };
+    for (const op of ["file.read", "file.list", "file.mkdir", "file.publish", "yaml.parse", "markdown.render", "date.parse", "rune.css"]) {
+      functions[op] = (...args) => {
+        if (!host.native) throw new Error(op + " requires the native Vect host");
+        return JSON.parse(host.native(op, JSON.stringify(args)));
+      };
+    }
     functions["file.write"] = (path, contents) => host.write(String(path), text(contents));
     functions["db.request"] = (config, source, packet) => {
       if (!host.request) throw new Error("This Vect host does not provide storage access");

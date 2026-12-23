@@ -1,10 +1,13 @@
-use std::io::{self, Write};
+use crate::core::ExecutionContext;
 use crate::rune_parser::parse_rune_line; // Assume this exists or will be implemented
-use crate::core::{ExecutionContext};
 use crate::util::{log, LogLevel};
+use std::io::{self, Write};
 
 pub async fn handle_repl() -> anyhow::Result<()> {
-    log(LogLevel::Info, "Vectrune REPL started. Type 'exit' or 'quit' to leave.");
+    log(
+        LogLevel::Info,
+        "Vectrune REPL started. Type 'exit' or 'quit' to leave.",
+    );
     let mut ctx = ExecutionContext::default(); // Or whatever context is needed
     loop {
         print!("vectrune> ");
@@ -20,11 +23,9 @@ pub async fn handle_repl() -> anyhow::Result<()> {
             continue;
         }
         match parse_rune_line(line) {
-            Ok(parsed) => {
-                match crate::core::execute_line(&mut ctx, &parsed).await {
-                    Ok(result) => println!("{:?}", result),
-                    Err(e) => log(LogLevel::Error, &format!("Execution error: {}", e)),
-                }
+            Ok(parsed) => match crate::core::execute_line(&mut ctx, &parsed).await {
+                Ok(result) => println!("{:?}", result),
+                Err(e) => log(LogLevel::Error, &format!("Execution error: {}", e)),
             },
             Err(e) => log(LogLevel::Error, &format!("Parse error: {}", e)),
         }

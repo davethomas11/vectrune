@@ -2,43 +2,10 @@
 action build_bonus_room(kind):
     sector_id = kind
     level_map = kind == "archive" ? "orbit" : "foundry"
-    world = {
-        "width": kind == "observatory" ? 96: 72,
-        "height": kind == "observatory" ? 28: 21,
-        "depth": 20,
-        "seed": 719,
-        "biome": "meadow",
-        "materials": [
-            "sf/hull",
-            "sf/edge",
-            "sf/plasma",
-            "sf/reactor",
-            "sf/temple_stone",
-            "sf/temple_trim"
-        ],
-        "cells": [],
-        "spawn": player
-    }
-    world = voxel_world(
-        world.width,
-        world.height,
-        world.depth,
-        world.materials,
-        {"seed": world.seed, "biome": world.biome, "spawn": world.spawn, "renderDistance": 128}
-    )
-    call deck 4, 14, 3, 2
+    local map_id = "sf_" + sector_id
+    local built = side_level(map_id, map_id + "_bg", {"seed": 719, "margin_z": 0})
+    world = built.world
     high = kind == "archive" ? 7 : 11
-    call deck 18, 7, high, 2
-    call deck 38, 7, high, 2
-    call deck 45, 11, high+4, 6
-    call deck 56, kind == "observatory" ? 36 : 12, 3, 2
-    if kind == "archive":
-        # Drop beyond the upgrade balcony, then search the far wall's shelf.
-        call deck 64, 3, 7, 2
-    world = voxel_fill(world,[3,5,1],[1,4,18],5)
-    east_wall = kind == "observatory" ? 92 : 68
-    world = voxel_fill(world,[east_wall,5,1],[1,4,18],5)
-    world = voxel_fill(world,[4,1,1],[east_wall-4,1,18],5)
     scenery = []
     scenery = entity_group(scenery)
     for x in [8,20,32,44,56,65]:
@@ -82,7 +49,7 @@ action build_bonus_room(kind):
         }
     ]
     portals = entity_group(portals)
-    enemies = entity_group()
+    call load_patrols built.entities
     beacons = []
     beacons = entity_group(beacons)
     gravity_consoles = []
@@ -162,5 +129,4 @@ action build_bonus_room(kind):
     seal_shell = {"visible": false}
     ship.visible = false
     ship_flames = []
-    player = {"x": 6, "y": 7, "z": 3, "angle": 0, "pitch": 0, "vz": 0}
-    checkpoint = {"x": 6, "z": 3}
+    call spawn_pilot built.spawn

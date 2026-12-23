@@ -1,0 +1,24 @@
+#!RUNE
+@SideMapProject
+name = "Starfall Protocol"
+site = true
+root = "../../../../games/pixel-3d/starfall"
+spawn = "sf/pilot_idle"
+files = {
+    "assets": ["assets.rune"],
+    "levels": ["levels/*.rune"]
+}
+
+@Playtest
+engine = "pixel-3d"
+entry = "starfall.rune"
+action = "play_sector"
+stages = {
+    "01_station": {"args": ["station"]},
+    "02_hydroponics": {"args": ["hydroponics"]},
+    "03_foundry": {"args": ["foundry"]},
+    "04_archive": {"args": ["archive"]},
+    "05_observatory": {"args": ["observatory"]},
+    "06_jet_vault": {"args": ["jet_vault"]},
+    "07_dash_vault": {"args": ["dash_vault"]}
+}

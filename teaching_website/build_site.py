@@ -10,6 +10,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -90,7 +91,7 @@ def check_compiler(binary):
             "do not use an older Homebrew binary to render the updated teaching templates."
         )
     help_text = subprocess.run([str(binary), "--help"], capture_output=True, text=True, check=True).stdout
-    if any(flag not in help_text for flag in ("--runtime-dir", "--runtime-url", "--preview-map")):
+    if any(flag not in help_text for flag in ("--runtime-dir", "--runtime-url", "--preview-map", "--game-bundles")):
         raise RuntimeError(
             f"{binary} does not support shared Rune-Web runtime and preview exports. "
             "Omit --binary to build the compiler from this checkout."
@@ -294,7 +295,10 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     games.mkdir(parents=True, exist_ok=True)
     game_runtime_flags = ["--runtime-dir", str(assets / "runtime"), "--runtime-url", f"{base}assets/runtime/"]
     shutil.copyfile(SITE.parent / "examples/games/LICENSE.txt", games / "license.txt")
-    for slug, entry in [("guppie-pong", "guppie/pong/pong.rune"),
+    studio = runpy.run_path(str(SITE.parent / "examples/rune-web/tools/sidemap_studio/build.py"))
+    projects = studio["site_projects"](binary)
+    project_exports = {}
+    game_entries = [("guppie-pong", "guppie/pong/pong.rune"),
                         ("vectraiders", "rune-web/space_invaders/space_invaders.rune"),
                         ("vectworms", "rune-web/vectworms/vectworms.rune"),
                         ("tic-tac-toe", "rune-web/tic_tac_toe/tic_tac_toe.rune"),
@@ -311,18 +315,28 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
                         ("neon-circuit", "pixel-3d/neon_circuit/neon_circuit.rune"),
                         ("glowtide-aquarium", "pixel-3d/idle_aquarium/idle_aquarium.rune"),
                         ("star-viper", "sprite2d/star_viper/star_viper.rune"),
-                        ("evergreen", "sprite2d/evergreen/evergreen.rune")]:
+                        ("evergreen", "sprite2d/evergreen/evergreen.rune")]
+    for slug, (_, entry) in projects.items():
+        if slug not in dict(game_entries):
+            game_entries.append((slug, entry.relative_to(SITE.parent / "examples/games")))
+    for slug, entry in game_entries:
         game = games / slug
         game.mkdir(parents=True, exist_ok=True)
         options = ([*game_runtime_flags, "--show-web-fallback", "--show-alternate-renders"]
                    if slug == "guppie-pong" else game_runtime_flags)
+        if slug in projects:
+            if (SITE.parent / "examples/games" / entry).resolve() != projects[slug][1]:
+                raise ValueError(f"SideMap project conflicts with game {slug}")
+            options = [*options, "--game-bundles"]
         result = subprocess.run(
             [binary, str(SITE.parent / "examples/games" / entry), "-o", "html", *options],
             capture_output=True, text=True, encoding="utf-8", check=True,
         )
         if slug == "guppie-pong" and not all(f"Use {name}" in result.stdout for name in ("Canvas 2D", "ascii", "gpu3d", "pixel", "pixel3d")):
             raise RuntimeError(f"{binary} did not compile Guppie Pong's renderer switches.")
-        if slug not in {"guppie-pong", "vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
+        if slug in projects:
+            project_exports[slug] = (projects[slug][0], result.stdout)
+        elif slug not in {"guppie-pong", "vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
             raise RuntimeError(f"{binary} did not compile {slug}'s @Controls profile. "
                                "Build the compiler from this checkout (omit --binary).")
         html = starfall_web_app(result.stdout, game) if slug == 'starfall' else result.stdout
@@ -358,6 +372,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     tools = assets / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SITE.parent / "tools/LICENSE.txt", tools / "license.txt")
+    studio["build_hosted"](binary, assets, base, game_runtime_flags, project_exports, write_hashed_asset)
     for slug, entry in [("rune-studio", "studio/rune_studio.rune"),
                         ("model-studio", "model_studio/model_studio.rune"),
                         ("voice-modeler", "voice_modeler/voice_modeler.rune"),

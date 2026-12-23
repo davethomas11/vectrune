@@ -1,9 +1,9 @@
-import { initContext } from '../context';
+import { ctx, initContext } from '../context';
 import { StateHistory } from '../history';
 import { createLogicApp } from '../logic';
 import { PartitionManager, partitionManager } from '../partitions';
 import { makeReactive } from '../scope';
-import { installHost, mock } from './host';
+import { guardGuppieSounds, installHost, mock } from './host';
 import type { RuneApp, RuneWebConfig } from '../types';
 import { guardGuppieCollections, guardGuppieFixedArrays } from '../guppie_collection';
 
@@ -46,7 +46,17 @@ export function invoke(name: string, args: unknown[]): void {
 export function snapshot(): string {
   flush();
   const partSnap = partitionManager().snapshot();
-  return JSON.stringify({ state: app.state, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
+  const rawState = (app.state && (app.state as Record<string, unknown>).__raw) || app.state;
+  return JSON.stringify({ state: rawState, derived: app.derived, mock, partitions: partSnap, partials: partSnap });
+}
+
+export function restoreGuppieState(name: string, value: unknown): void {
+  if (!Object.prototype.hasOwnProperty.call(app.state, name)) {
+    throw new Error(`Unknown Guppie persistence state: ${name}`);
+  }
+  app.state[name] = value;
+  app.computeDerived();
+  flush();
 }
 
 export function takeAudio(): string {
@@ -54,10 +64,34 @@ export function takeAudio(): string {
   return JSON.stringify(mock.audio.splice(0));
 }
 
-export function guppieCollections(names: string[], genericNames: string[] = []): void {
-  guardGuppieCollections(app.state.__raw as Record<string, unknown>, names, genericNames);
+export function guppieCollections(names: string[], genericNames: string[] = [], sharedNames: string[] = [], implicitNames: string[] = []): void {
+  guardGuppieCollections(app.state.__raw as Record<string, unknown>, names, genericNames, sharedNames, implicitNames);
 }
 
 export function guppieFixedArrays(names: string[]): void {
+  ctx().guppieCheckedLiteralArrays = true;
+  ctx().guppieLocalArrays = new WeakSet();
   guardGuppieFixedArrays(app.state.__raw as Record<string, unknown>, names);
+}
+
+export function guppieSoundAssets(names: string[]): void {
+  guardGuppieSounds(names);
+}
+
+export function guppieModelReferenceArrays(names: Record<string, Record<string, string[]>>): void {
+  ctx().guppieModelReferenceArrays = names;
+  ctx().guppieModelArrayFields = new WeakMap();
+  ctx().guppieModelReferences = new WeakMap();
+}
+
+export function guppieImplicitNumbers(names: string[], numericState: string[] = []): void {
+  ctx().guppieImplicitNumbers = new Set(names);
+  ctx().guppieNumericState = new Set(numericState);
+}
+
+export function guppieImplicitScalars(defaults: Record<string, boolean | number | string | null>): void {
+  const state = app.state.__raw as Record<string, unknown>;
+  for (const [name, value] of Object.entries(defaults)) {
+    if (!Object.prototype.hasOwnProperty.call(state, name)) state[name] = value;
+  }
 }

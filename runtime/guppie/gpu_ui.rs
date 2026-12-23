@@ -350,3 +350,104 @@ struct VertexOutput {
         Ok(())
     }
 }
+
+// Keep projection in sync with updateCrawl in web.js. Blank lines consume distance.
+pub fn apply_effects<'a>(
+    effects: &[String; 3],
+    styles: &[Style<'_>],
+    items: &mut Vec<Text<'a>>,
+    panels: &mut Vec<Panel>,
+    canvas: [u32; 2],
+    viewport: [u32; 2],
+) -> Result<()> {
+    let [story, travel, fade] = effects;
+    let index = |name: &String| {
+        styles
+            .iter()
+            .position(|s| s.0 == name)
+            .ok_or_else(|| anyhow::anyhow!("missing UI effect style {name}"))
+    };
+    let control = |item: &mut Text| -> Result<f32> {
+        let value = item.value.parse::<f32>()?;
+        ensure!(value.is_finite(), "UI effect requires a finite number");
+        item.value = "";
+        Ok(value.clamp(0., 1.))
+    };
+    if !story.is_empty() {
+        let progress = control(&mut items[index(travel)?])?;
+        let source = &mut items[index(story)?];
+        let text = std::mem::take(&mut source.value);
+        let [x, horizon] = source.position;
+        let (size, tint) = (source.scale, source.color);
+        let zoom =
+            (viewport[0] as f32 / canvas[0] as f32).min(viewport[1] as f32 / canvas[1] as f32);
+        let bottom = (viewport[1] as f32 + canvas[1] as f32 * zoom) * 0.5;
+        let distance = progress * (text.split('\n').count() + 12) as f32;
+        for (i, line) in text.split('\n').enumerate() {
+            let t = (distance - i as f32) / 13.;
+            if line.is_empty() || t <= 0. || t >= 1. {
+                continue;
+            }
+            let factor = 1. / (1. + 1.45 * t);
+            let scale = size * factor;
+            let mut color = tint;
+            color[3] *= (t * 40.).min(1.).min((1. - t) * 4.);
+            items.push(Text {
+                value: line,
+                scale,
+                color,
+                position: [
+                    x - line.len() as f32 * 4. * scale,
+                    bottom - (bottom - horizon) * 2.45 * t * factor,
+                ],
+            });
+        }
+    }
+    if !fade.is_empty() {
+        let alpha = control(&mut items[index(fade)?])?;
+        if alpha > 0. {
+            panels.push(Panel {
+                rect: [0., 0., viewport[0] as f32, viewport[1] as f32],
+                color: [0., 0., 0., alpha],
+            });
+            for item in items {
+                item.color[3] *= 1. - alpha;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn crawl_projects_rows_and_fades_the_entire_viewport() {
+    let names = ["story", "progress", "fade"].map(String::from);
+    let styles = [
+        ("story", [100., 10.], 2., [1.; 4]),
+        ("progress", [0.; 2], 1., [1.; 4]),
+        ("fade", [0.; 2], 1., [1.; 4]),
+    ];
+    let display = [
+        ("story".into(), "A\n\nB".into()),
+        ("progress".into(), "0.5".into()),
+        ("fade".into(), "0.25".into()),
+    ];
+    let mut items = layout(&display, &styles, [200, 100], [400, 300]).unwrap();
+    let mut panels = vec![];
+    apply_effects(
+        &names,
+        &styles,
+        &mut items,
+        &mut panels,
+        [200, 100],
+        [400, 300],
+    )
+    .unwrap();
+    assert_eq!(items.len(), 5);
+    assert!(items[..3].iter().all(|item| item.value.is_empty()));
+    assert!(items[3].scale < items[4].scale);
+    assert!(items[3].position[1] < items[4].position[1]);
+    assert_eq!(items[3].position[0] + 4. * items[3].scale, 200.);
+    assert_eq!(items[3].color[3], 0.75);
+    assert_eq!(panels[0].rect, [0., 0., 400., 300.]);
+    assert_eq!(panels[0].color[3], 0.25);
+}

@@ -1,0 +1,51 @@
+# Focused teaching example; licensed under the repository root MIT license.
+@App
+name = Point Light Probe
+type = guppie
+renderer = vectormetal
+game = lighting_probe
+
+@Game/lighting_probe
+scene = lighting_probe
+title = Point Light Probe
+size = [960, 540]
+tick_rate = 60
+
+@Scene/lighting_probe
+logic = lighting_probe
+controls = lighting_probe
+camera = camera
+things = ["objects"]
+lights = lamps
+
+@Controls/lighting_probe
+commands:
+    Space -> change_color
+
+@Palette/lighting_probe
+colors = {"a":"#626262"}
+
+@Model/lighting_probe/block
+palette = lighting_probe
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,8],"color":"a"}
+
+@Logic/lighting_probe
+state:
+    camera = {"x":0,"y":0,"height":0.5,"angle":0}
+    objects = []
+    lamps = []
+    ticks = 0
+    blue = true
+action initialize():
+    objects.push({"x":3,"y":0,"model":"lighting_probe/block"})
+    lamps.push({"x":2.5,"y":0,"z":0.5,"radius":2,"intensity":0.8,"color":"#20e9ff"})
+action tick(input):
+    ticks += 1
+    lamps[0].intensity = 0.55 + 0.35 * cos(ticks * 3)
+action change_color():
+    blue = !blue
+    if blue:
+        lamps[0].color = "#20e9ff"
+    else:
+        lamps[0].color = "#ff2ba6"

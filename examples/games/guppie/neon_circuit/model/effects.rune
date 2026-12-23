@@ -1,0 +1,125 @@
+@Model/nc/blast
+palette = nc
+unit = 0.08
+shapes:
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 6.0, "height": 2.0, "color": "c"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 3.5, "color": "p"}
+
+@Model/nc/death_orb
+palette = nc
+unit = 0.07
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 4.2, "color": "c"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.5, "color": "w"}
+
+@Model/nc/enemy_shot
+palette = nc
+emissive = "ry"
+unit = 0.08
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.2, "color": "r"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 1.2, "color": "y"}
+
+# --- DETAILED ENEMY MODELS ---
+
+@Model/nc/fx_burst
+palette = nc
+unit = 0.08
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 4.5, "color": "y"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.8, "color": "p"}
+
+@Model/nc/scrap
+palette = nc
+unit = 0.08
+blocks:
+    {"from": [-2, -2, -2], "size": [4, 4, 4], "color": "p"}
+    {"from": [-1, -1, 1], "size": [2, 2, 2], "color": "c"}
+
+@Model/nc/shot_buster
+palette = nc
+emissive = "cw"
+unit = 0.08
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.0, "color": "c"}
+    {"type": "sphere", "center": [0.8, 0, 0], "radius": 1.3, "color": "w"}
+
+@Model/nc/shot_cryo
+palette = nc
+emissive = "iw"
+unit = 0.08
+shapes:
+    {"type": "ramp", "from": [-5, -1.5, -1.5], "size": [10, 3, 3], "color": "i"}
+    {"type": "sphere", "center": [3, 0, 0], "radius": 1.6, "color": "w"}
+
+@Model/nc/shot_mag
+palette = nc
+emissive = "pv"
+unit = 0.08
+shapes:
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 3.0, "height": 2.2, "color": "p"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 1.6, "color": "v"}
+
+@Model/nc/shot_nova
+palette = nc
+emissive = "oyr"
+unit = 0.08
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 3.4, "color": "o"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.0, "color": "y"}
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 3.8, "height": 1.2, "color": "r"}
+
+@Model/nc/shot_phase
+palette = nc
+emissive = "vpw"
+unit = 0.08
+blocks:
+    {"from": [-6, -1, -1], "size": [12, 2, 2], "color": "v"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 1.9, "height": 3.8, "color": "p"}
+    {"type": "sphere", "center": [3, 0, 0], "radius": 1.4, "color": "w"}
+
+@Model/nc/shot_saw
+palette = nc
+emissive = "wly"
+unit = 0.08
+blocks:
+    {"from": [-4, -1, -1], "size": [8, 2, 2], "color": "w"}
+    {"from": [-1, -4, -1], "size": [2, 8, 2], "color": "w"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 3.6, "height": 1.6, "color": "l"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 1.5, "color": "y"}
+
+@Model/nc/shot_volt
+palette = nc
+emissive = "yc"
+unit = 0.08
+blocks:
+    {"from": [-5, -1, -1], "size": [10, 2, 2], "color": "y"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.3, "color": "c"}
+    {"type": "ramp", "from": [-3, -1, 1], "size": [6, 2, 2], "color": "y"}
+
+@Model/nc/spark
+palette = nc
+unit = 0.08
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.0, "color": "y"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 1.1, "color": "w"}
+
+@Model/nc/teleport_beam
+palette = nc
+unit = 0.08
+shapes:
+    {"type": "cylinder", "center": [0, 0, 12], "radius": 2.6, "height": 24, "color": "c"}
+    {"type": "cylinder", "center": [0, 0, 12], "radius": 1.3, "height": 24, "color": "w"}
+    {"type": "cylinder", "center": [0, 0, 1], "radius": 4.5, "height": 1.4, "color": "y"}
+
+@Model/nc/victory_orb
+palette = nc
+emissive = "y"
+unit = 0.08
+shapes:
+    {"type": "sphere", "center": [0, 0, 0], "radius": 4.0, "color": "c"}
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 5.5, "height": 1.2, "color": "y"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.2, "color": "w"}

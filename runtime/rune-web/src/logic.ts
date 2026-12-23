@@ -166,6 +166,8 @@ export function createLogicApp(render: RuneApp['render']): RuneApp {
         scopedLocals[param] = args[index];
       });
       const depth = context.actionDepth || 0;
+      const previousGuppieAction = context.guppieAction;
+      context.guppieAction = name;
       if (depth === 0 && context.watcherDefinitions && context.watcherDefinitions.length > 0 && !context.watcherSnapshots) {
         snapshotWatchers();
       }
@@ -205,6 +207,7 @@ export function createLogicApp(render: RuneApp['render']): RuneApp {
         });
       } finally {
         context.actionDepth = depth;
+        context.guppieAction = previousGuppieAction;
       }
       if (depth === 0) {
         this.computeDerived();

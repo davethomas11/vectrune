@@ -210,10 +210,10 @@ with tempfile.TemporaryDirectory(prefix="neon-circuit-") as folder, sync_playwri
     assert page.evaluate("__RunePixel3D.app.state.enemies[0].alive === false")
     assert page.evaluate("__RunePixel3D.app.state.effects.some(f => f.kind === 'debris')")
 
-    # 6. Walk past Boss Airlock Door (x=96) into enclosed Boss Room, verify shutter locks & boss engages!
+    # 6. Walk past Boss Airlock Door into enclosed Boss Room, verify shutter locks & boss engages!
     page.evaluate("""() => {
       const g = __RunePixel3D, s = g.app.state;
-      s.player.x = 98.0;
+      s.player.x = s.boss_gate_x + 2;
       s.player.z = 2.0;
       s.health = 8;
       s.invulnerable = 120;
@@ -403,7 +403,7 @@ with tempfile.TemporaryDirectory(prefix="neon-circuit-") as folder, sync_playwri
     # Play the whole return route, including combat and core collection.
     page.evaluate("""() => {
       const g = __RunePixel3D, s = g.app.state;
-      for (let i = 0; i < 700 && s.status === 'playing'; i++) g.step({left: true, fire: true});
+      for (let i = 0; i < 900 && s.status === 'playing'; i++) g.step({left: true, fire: true});
       g.frame();
     }""")
     assert page.evaluate("__RunePixel3D.app.state.enemies.some(e => !e.alive)")
@@ -569,7 +569,7 @@ with tempfile.TemporaryDirectory(prefix="neon-circuit-") as folder, sync_playwri
           }
           const { width, height, depth, materials } = pose.world;
           const unoccluded = {...pose, world: {width, height, depth, materials,
-            cells: Array(width * height * depth).fill(0)}};
+            storage: 'chunked', chunks: {}}};
           function silhouette(terrain) {
             s.camera.terrainPose = terrain;
             capsule.visible = false;

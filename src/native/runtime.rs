@@ -212,7 +212,8 @@ impl Plan {
         if self.imports.is_empty() {
             return Ok(());
         }
-        let home = packages::user_home().context("A home directory is required for native approvals")?;
+        let home =
+            packages::user_home().context("A home directory is required for native approvals")?;
         let approved = self
             .imports
             .iter()

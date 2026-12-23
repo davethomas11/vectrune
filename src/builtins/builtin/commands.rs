@@ -79,7 +79,8 @@ pub async fn builtin_append(
                 crate::builtins::builtin::memory::set_memory(
                     mem_mod,
                     ctx.get(var_name).unwrap().clone(),
-                ).await;
+                )
+                .await;
             }
         }
         Some(_) => {

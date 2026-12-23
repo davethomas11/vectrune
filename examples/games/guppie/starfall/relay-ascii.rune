@@ -1,0 +1,44 @@
+@App
+type = ascii-animator
+name = Relay Run Terminal
+scene = terminal
+
+@AsciiAnimator/terminal
+size = [96,30]
+fps = 30
+logic = artwork
+
+@Logic/artwork
+state:
+    canvas = []
+action initialize:
+    canvas = []
+action tick:
+    canvas = []
+action paint(game):
+    canvas = [{"type":"box","x":0,"y":0,"width":96,"height":30,"color":"cyan"}]
+    left = clamp(floor(game.camera.x)-22,0,game.level_width-46)
+    top = max(24,floor(game.camera.z)+11)
+    for i in range(36):
+        canvas.push({"type":"text","x":2+(i*37+184-left)%92,"y":4+i*13%24,"text":i%4 == 0 ? "+" : ".","color":i%3 == 0 ? "blue" : "cyan"})
+    cw = floor((game.world.width+3)/4)
+    ch = floor((game.world.height+3)/4)
+    for row in range(25):
+        z = top-row
+        if z < game.world.depth:
+            for col in range(46):
+                x = left+col
+                chunk = game.world.chunks[(floor(z/4)*ch+1)*cw+floor(x/4)]
+                if chunk != null && chunk[z%4*16+12+x%4] > 0:
+                    canvas.push({"type":"text","x":2+col*2,"y":4+row,"text":(x+z)%3 == 0 ? "[]" : "==","color":game.sector%2 == 0 ? "blue" : "green"})
+    for foe in game.enemies:
+        if foe.alive && foe.x >= left && foe.x < left+45:
+            canvas.push({"type":"text","x":1+floor((foe.x-left)*2),"y":4+top-floor(foe.z),"text":game.ticks%16 < 8 ? "<X>" : "{X}","color":"red"})
+    if game.gate.x < left+46:
+        canvas.push({"type":"text","x":floor((game.gate.x-left)*2),"y":4+top-game.gate.z,"text":"[***]","color":"yellow"})
+    if game.bolt.visible:
+        canvas.push({"type":"text","x":2+floor((game.bolt.x-left)*2),"y":4+top-floor(game.bolt.z),"text":"==","color":"magenta"})
+    px = 1+floor((game.player.x-left)*2)
+    py = 3+top-floor(game.player.z)
+    canvas.push({"type":"text","x":px,"y":py,"text":game.facing == 1 ? "[o>" : "<o]","color":"white"})
+    canvas.push({"type":"text","x":px,"y":py+1,"text":game.jet.visible ? " v " : "/ |","color":"cyan"})

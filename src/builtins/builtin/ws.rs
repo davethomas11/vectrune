@@ -1,7 +1,7 @@
-use crate::builtins::{BuiltinResult, Context};
 use crate::apps::rest::ws::{broadcast, send_to};
+use crate::builtins::{BuiltinResult, Context};
+use crate::util::{log, LogLevel};
 use serde_json::Value as JsonValue;
-use crate::util::{LogLevel, log};
 
 pub async fn builtin_ws_id(ctx: &mut Context, assign_to: Option<&str>) -> BuiltinResult {
     if let Some(var) = assign_to {
@@ -27,8 +27,10 @@ fn parse_args_to_message(args: &[String], ctx: &Context) -> String {
             continue;
         }
         // Return part if wrapped in quotes
-        if (part.starts_with('"') && part.ends_with('"')) || (part.starts_with('\'') && part.ends_with('\'')) {
-            msg.push_str(&part[1..part.len()-1]);
+        if (part.starts_with('"') && part.ends_with('"'))
+            || (part.starts_with('\'') && part.ends_with('\''))
+        {
+            msg.push_str(&part[1..part.len() - 1]);
             continue;
         }
         // Otherwise, look up in ctx or use literal
@@ -49,7 +51,10 @@ pub async fn builtin_ws_send(args: &[String], ctx: &Context) -> BuiltinResult {
     if args.len() < 3 {
         return BuiltinResult::Error("ws.send requires <path> <ws_id> <message>".to_string());
     }
-    log(LogLevel::Debug, &format!("ws.send called with args: {:?}", args));
+    log(
+        LogLevel::Debug,
+        &format!("ws.send called with args: {:?}", args),
+    );
 
     let path = &args[0];
     let ws_id = ctx
@@ -64,13 +69,22 @@ pub async fn builtin_ws_send(args: &[String], ctx: &Context) -> BuiltinResult {
 }
 
 pub async fn builtin_ws_broadcast(args: &[String], ctx: &Context) -> BuiltinResult {
-    log(LogLevel::Debug, &format!("ws.broadcast called with args: {:?}", args));
+    log(
+        LogLevel::Debug,
+        &format!("ws.broadcast called with args: {:?}", args),
+    );
     if args.len() < 2 {
         return BuiltinResult::Error("ws.broadcast requires <path> <message>".to_string());
     }
     let path = &args[0];
     let msg_content = parse_args_to_message(&args[1..], ctx);
-    log(LogLevel::Debug, &format!("ws.broadcast being called with path: {}, message: {}", path, msg_content));
+    log(
+        LogLevel::Debug,
+        &format!(
+            "ws.broadcast being called with path: {}, message: {}",
+            path, msg_content
+        ),
+    );
 
     broadcast(path, msg_content);
     BuiltinResult::Ok

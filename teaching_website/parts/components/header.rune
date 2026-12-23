@@ -151,6 +151,7 @@ view:
                         div .nav-group:
                             h3 "%i18n.Nav.pixel3d_tools%"
                             a .nav-link href="{i18n.Common.base_path}model-studio" data-route-link=true aria-current="{activePage == 'model-studio' or activePage == 'models' ? 'page' : 'false'}" click="navigate('model-studio')" "%i18n.Nav.model_studio%"
+                            a .nav-link href="{i18n.Common.base_path}sidemap-studio" data-route-link=true aria-current="{activePage == 'sidemap-studio' ? 'page' : 'false'}" click="navigate('sidemap-studio')" "%i18n.SideMapStudio.title%"
                         div .nav-group:
                             h3 "%i18n.Nav.api_tools%"
                             a .nav-link href="{i18n.Common.base_path}api-studio" data-route-link=true aria-current="{activePage == 'api-studio' or activePage == 'api' ? 'page' : 'false'}" click="navigate('api-studio')" "%i18n.Nav.api_studio%"

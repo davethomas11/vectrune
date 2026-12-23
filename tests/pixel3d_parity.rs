@@ -29,9 +29,10 @@ fn compare_frames(native: &[u8], shared: &[u8]) -> (usize, u8) {
 
 #[test]
 fn dense_voxel_terrain_matches_shared_color_and_depth() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
-            .unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
     runtime.set_memory_limit(128 * 1024 * 1024);
@@ -114,9 +115,10 @@ fn dense_voxel_terrain_matches_shared_color_and_depth() {
 
 #[test]
 fn voxel_point_lights_match_shared_renderer() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
-            .unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
     runtime.set_memory_limit(128 * 1024 * 1024);
@@ -258,9 +260,10 @@ fn dense_voxel_renderer_rejects_invalid_inputs_and_refreshes_buffers() {
 
 #[test]
 fn aquarium_voxel_terrain_matches_shared_renderer() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
-            .unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
     runtime.set_memory_limit(128 * 1024 * 1024);
@@ -312,9 +315,10 @@ fn aquarium_voxel_terrain_matches_shared_renderer() {
 
 #[test]
 fn aquarium_terrain_and_sky_match_shared_renderer() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
-            .unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
     runtime.set_memory_limit(128 * 1024 * 1024);
@@ -370,9 +374,10 @@ fn comparator_rejects_different_frame_sizes() {
 
 #[test]
 fn vect_breach_fixed_eye_frames_match() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/vect_breach/vect_breach.rune"))
-            .unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/vect_breach/vect_breach.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
     runtime.set_memory_limit(128 * 1024 * 1024);
@@ -426,7 +431,10 @@ fn unsupported_camera_and_voxel_world_keep_shared_renderer() {
             "examples/games/pixel-3d/vect_breach/vect_breach.rune",
             "__RunePixel3D.start(); __RunePixel3D.app.state.player.pitch = 15;",
         ),
-        ("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune", ""),
+        (
+            "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
+            "",
+        ),
     ] {
         let doc = load_rune_document_from_path(Path::new(path)).unwrap();
         let game = pixel3d::compile(&doc).unwrap();
@@ -445,9 +453,10 @@ fn unsupported_camera_and_voxel_world_keep_shared_renderer() {
 
 #[test]
 fn oriented_models_match_voxel_scene_color_and_depth() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
-            .unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
     runtime.set_memory_limit(128 * 1024 * 1024);
@@ -511,9 +520,10 @@ fn oriented_models_match_voxel_scene_color_and_depth() {
 
 #[test]
 fn aquarium_models_compose_over_native_terrain_and_sky() {
-    let doc =
-        load_rune_document_from_path(Path::new("examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune"))
-            .unwrap();
+    let doc = load_rune_document_from_path(Path::new(
+        "examples/games/pixel-3d/idle_aquarium/idle_aquarium.rune",
+    ))
+    .unwrap();
     let game = pixel3d::compile(&doc).unwrap();
     let runtime = rquickjs::Runtime::new().unwrap();
     runtime.set_memory_limit(128 * 1024 * 1024);

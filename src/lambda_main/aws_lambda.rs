@@ -1,10 +1,14 @@
+use crate::rune_ast::RuneDocument;
+use axum::{
+    body::Body,
+    http::{Method, Request, Uri},
+    Router,
+};
 use lambda_runtime::{Error, LambdaEvent};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::OnceCell;
-use axum::{body::Body, http::{Request, Method, Uri}, Router};
 use tower::ServiceExt;
-use crate::rune_ast::RuneDocument;
 
 pub static RUNE_DOC: OnceCell<Result<Arc<RuneDocument>, String>> = OnceCell::const_new();
 pub static ROUTER: OnceCell<Option<Router>> = OnceCell::const_new();
@@ -53,19 +57,30 @@ pub mod handler {
         if let Some(hdrs) = event["headers"].as_object() {
             for (k, v) in hdrs {
                 if let Some(s) = v.as_str() {
-                    req_builder = req_builder.header(
-                        k,
-                        s,
-                    );
+                    req_builder = req_builder.header(k, s);
                 }
             }
         }
-        let body = event["body"].as_str().map(|s| Body::from(s.to_owned())).unwrap_or_else(|| Body::empty());
+        let body = event["body"]
+            .as_str()
+            .map(|s| Body::from(s.to_owned()))
+            .unwrap_or_else(|| Body::empty());
         let req = req_builder.body(body).unwrap();
         let resp = router.clone().oneshot(req).await.unwrap();
         let status_code = resp.status().as_u16();
-        let headers = resp.headers().iter().map(|(k, v)| (k.to_string(), serde_json::Value::String(v.to_str().unwrap_or("").to_string()))).collect::<serde_json::Map<_, _>>();
-        let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap_or_default();
+        let headers = resp
+            .headers()
+            .iter()
+            .map(|(k, v)| {
+                (
+                    k.to_string(),
+                    serde_json::Value::String(v.to_str().unwrap_or("").to_string()),
+                )
+            })
+            .collect::<serde_json::Map<_, _>>();
+        let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap_or_default();
         let body = String::from_utf8(bytes.to_vec()).unwrap_or_default();
         Ok(json!({
             "statusCode": status_code,
@@ -76,15 +91,23 @@ pub mod handler {
 }
 
 pub async fn cold_start(rune_path: &str) {
-    use std::sync::Arc;
-    use crate::core::{extract_schemas, extract_data_sources};
+    use crate::core::{extract_data_sources, extract_schemas};
     use crate::rune_parser::load_rune_document_from_path;
+    use std::sync::Arc;
     let doc_result = match load_rune_document_from_path(std::path::Path::new(rune_path)) {
-        Ok(doc) if doc.sections.iter().any(|section| {
-            section.path.first().is_some_and(|part| part == "BackgroundJob")
-        }) => Err("@BackgroundJob is not supported in Lambda".to_string()),
-        Ok(doc) if crate::native::runtime::reject_unavailable(&doc).is_err() =>
-            Err("Native packages are not supported in Lambda".to_string()),
+        Ok(doc)
+            if doc.sections.iter().any(|section| {
+                section
+                    .path
+                    .first()
+                    .is_some_and(|part| part == "BackgroundJob")
+            }) =>
+        {
+            Err("@BackgroundJob is not supported in Lambda".to_string())
+        }
+        Ok(doc) if crate::native::runtime::reject_unavailable(&doc).is_err() => {
+            Err("Native packages are not supported in Lambda".to_string())
+        }
         Ok(doc) => Ok(Arc::new(doc)),
         Err(e) => Err(format!("Failed to load rune file: {}", e)),
     };
@@ -92,12 +115,7 @@ pub async fn cold_start(rune_path: &str) {
         let schemas = Arc::new(extract_schemas(doc_arc));
         let data_sources = Arc::new(extract_data_sources(doc_arc));
         let path = std::env::current_dir().unwrap();
-        Some(crate::apps::build_vectrune_router(
-            doc_arc.clone(),
-            schemas,
-            data_sources,
-            path
-        ).await)
+        Some(crate::apps::build_vectrune_router(doc_arc.clone(), schemas, data_sources, path).await)
     } else {
         None
     };

@@ -93,7 +93,7 @@
       "id": "vectormetal-graphics",
       "category": "declarations",
       "name": "VectorMetal GPU graphics",
-      "signature": "@App type = vectormetal; @Window; @Buffer/name; @Shader/name code:; @Pipeline/name; @Pass/frame run:",
+      "signature": "@App type = vectormetal; @Window; @Buffer/name; optional @Target/name; @Shader/name code:; @Pipeline/name; @Pass/frame run:",
       "summary": "Build native GPU executables or WebGPU JavaScript modules with declarative resources, compute/render pipelines and embedded WGSL shaders.",
       "runtime": "Experimental native wgpu/winit host or standalone browser WebGPU module. Native builds require Cargo and a platform SDK/linker; browser modules require WebGPU and a secure context.",
       "sources": ["src/cli/vectormetal_graphics.rs", "runtime/vectormetal-graphics/main.rs", "runtime/vectormetal-graphics/web.js", "runtime/vectormetal-graphics/web-loader.js", "runtime/vectormetal-graphics/config.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/vectormetal/graphics/starfield.rune"],
@@ -102,7 +102,7 @@
       "example": "vectrune vectormetal build examples/vectormetal/graphics/starfield.rune --target macos --arch arm64 -o starfield",
       "parameters": [],
       "aliases": [],
-      "notes": ["vectrune build SOURCE detects VectorMetal or experimental Guppie and defaults to the host target and source path without extension.", "Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "Render pipelines can opt into a shared per-frame depth buffer with depth = less; the default is depth = none.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
+      "notes": ["vectrune build SOURCE detects VectorMetal or experimental Guppie and defaults to the host target and source path without extension. Native builds replace existing output only when -f or --force is supplied and the build succeeds.", "Shader bodies use WGSL, not Rune-native shader instructions. Graphics and console profiles cannot be mixed.", "Buffers expose typed fields and count constants. Frame uniforms supply time, resolution, pointer, mouse state, and browser scroll position and smoothed signed velocity in viewport-height units; native scroll inputs are zero.", "Browser beforeFrame hooks can grow host-managed storage buffers with growStorage(name, count) and override render counts for the current frame with setDrawCount(pipeline, vertices, instances). Growth preserves contents and rebinds pipelines; shaders must use runtime-sized arrays to address the increased capacity.", "Browser modules use their existing unorm canvas behavior by default. mount(canvas, { linearColor: true }) renders to an sRGB view like native output; Guppie 3D enables this automatically.", "Render pipelines can use depth = less to write a shared per-frame depth buffer or depth = equal to test it after a depth-writing draw; the default is depth = none. One viewport-sized @Target/name can be drawn with target = name and read by a later pipeline declaring texture = name; WGSL accesses target_name with textureLoad. A pipeline cannot read and write the target simultaneously.", "The optional web-loader mounts modules declaratively and can reveal an implementer-supplied fallback; VectorMetal provides no Canvas 2D fallback. The Metal host has native integration coverage; Vulkan/Linux and Intel GPU hardware still require platform validation."],
       "fields": []
     },
     {
@@ -110,15 +110,63 @@
       "category": "declarations",
       "name": "Guppie native games",
       "signature": "@App type = guppie; @Game/name; @Scene/name; @Controls/name; @Logic/name; 2D: @Camera/name, @Render/name, @UI/name; 3D: camera = state path, things = [state paths]",
-      "summary": "Build an experimental native game or preview a 2D game with WebGPU in a browser.",
-      "runtime": "Experimental native wgpu/winit host and 2D browser WebGPU host; native builds require Cargo and a platform SDK/linker.",
-      "sources": ["src/cli/guppie.rs", "src/apps/guppie/native_logic.rs", "src/apps/guppie/native_3d.rs", "runtime/guppie/window.rs", "runtime/guppie/web.js", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/pong/pong.rune", "examples/games/guppie/model_gallery/gallery.rune", "examples/games/guppie/crystal_run/game.rune"],
+      "summary": "Build an experimental native game with typed scalar state and locals, shared flat scalar state records, shared objects across compatible top-level generic collections or across dynamic 3D model collections, action-local model records with inferred custom scalar fields and model collections with optional renderer fields, local model-array aliases and direct access to restricted model arrays in nullable records, optional shared model references and optional custom scalars in captured local model arrays, flat local records and non-escaping object collections with optional scalar fields (including fields added later) and literal replacement, restricted record and dynamic-element aliases and action arguments, scalar match and literal-list loops, nullable scalar/record state, dynamic-length range loops, and checked record/array updates, or preview an experimental 2D or 3D Guppie game with WebGPU in a browser. Unshared top-level records can omit initially declared scalar fields, gain optional scalar fields, or gain optional records with omitted scalar fields and restricted string arrays in whole-record replacements, subject to the Guppie guide's restrictions. Nullable records can infer restricted variable-length string or flat scalar-record arrays from conditional literals or read-only conditional locals; only whole-array replacement and length reads are supported. Fixed arrays within nullable records support .length and len(path), with distinct null behavior. Conditional structured fields can infer matching fixed shapes. Initially empty local string arrays support push, length, join and slice(...).join(...); read-only local string arrays and fixed-shape flat-record arrays can be initialized with conditional array literals. Homogeneous scalar state objects support computed string keys and dotted access. SideLevel host-record numeric fields can be passed through scalar actions, but arithmetic on those nullable parameters is unsupported. Assigning an inferred number or a SideLevel host-record numeric field to fixed numeric state faults if the source is absent or null.",
+      "runtime": "Experimental native wgpu/winit host and 2D/3D browser WebGPU host; native builds require Cargo and a platform SDK/linker. Action-local model arrays can collect scene objects by index or iteration, preserving identity across scene-array rebinding. An added optional record on an unshared top-level record can capture a compatible scene-linked local model array by reference; see the Guppie guide for restrictions. sound.play accepts a string expression selecting a declared sound; unknown computed names fault the action, while unknown literals fail compilation. Nullable records can infer variable-length string and flat-record arrays from compatible literal replacements across actions and branches. Exclusively owned local records may move into compatible nullable state records without copying, subject to the Guppie guide's scope and alias restrictions. Local records can contain restricted literal string and flat-record arrays, with whole-literal replacement and length reads. Added scalar fields of unshared records can be inferred from supported scoped locals and numeric loop indices. Declared unshared model-shaped records can infer missing renderer fields from direct assignments, preserving absence until supplied. An unshared top-level record may gain an optional empty-only array field, with length reads and empty literal replacement. Added record fields can capture the same implicit record by reference across replacements, including its supported shared array. An added optional record may also capture one implicit generic record array by reference in a field, with length-only access. Initially empty arrays in unshared records can infer variable-length flat records with omitted fields from literals or capture one implicit generic array by reference. Local string arrays support checked numeric indexing; see the Guppie guide for restrictions.",
+      "sources": ["src/cli/guppie.rs", "src/apps/guppie/native_logic.rs", "src/apps/guppie/native_logic/dynamic.rs", "runtime/guppie/compiled_values.rs", "src/apps/guppie/native_3d.rs", "runtime/guppie/window.rs", "runtime/guppie/web.js", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/pong/pong.rune", "examples/games/guppie/model_gallery/gallery.rune", "examples/games/guppie/crystal_run/game.rune"],
       "returns": "A standalone native executable with compiled game logic, shader and font.",
-      "errors": "Unsupported declarations, unbound inputs, invalid shaders, missing toolchains, GPU errors and unsupported UI text fail explicitly. WebGPU errors permit manual switching only when an application-authored Canvas 2D fallback is included.",
+      "errors": "Unsupported declarations, unbound inputs, invalid shaders, missing toolchains, GPU errors and unsupported UI text fail explicitly. Numeric implicit state assigned across actions can be self-updated, but explicit null and compound assignment are unsupported; absent numeric reads produce NaN in arithmetic, and non-finite values do not have full native/preview snapshot parity. Null-initialized fixed records require inferable shapes; nullable fields inside nullable fixed records remain unsupported. Shared SideLevel host records support flat scalar fields and top-level individual model scene bindings. Mutating a null record or writing a non-finite host-record field faults the native host. Restricted implicit flat scalar records, implicit record arrays, implicit model state records and scene-linked implicit model arrays support cross-action use, subject to the Guppie guide's shape and assignment restrictions; implicit record arrays can be initialized or replaced with compatible object literals and persist when used only in their creating action. Scalar fields omitted in some records are optional, but cannot be assigned null or nullable values. Their fields may contain literal string or finite numeric arrays with length-only access; numeric arrays have a capacity of 1024. Collection field inference follows supported loop indices, element aliases and scalar locals. Implicit records and initially null top-level records can retain an implicit array by reference across rebinding, with length-only access through the record; other implicit structured state remains unsupported. Scene-bound dynamic model objects and shared local model records support inferred custom scalar fields. Conditional truthiness and equality checks, including in logical expressions, treat absent custom fields as missing; other direct reads or compound updates of missing fields fault, and nullable custom fields remain unsupported. New model and generic collection objects may copy matching nullable scalars into non-null fields, but native construction faults on null or missing values rather than allowing a later repair. Dynamic collections support assignment from their own slice with up to two numeric bounds; implicit arrays, nullable local model-array aliases and direct record-array replacement are excluded. Calls can pass read-only SideLevel spawn records alongside scalar and read-only fixed two-string array arguments, subject to the documented restrictions. WebGPU errors permit manual switching only when an application-authored Canvas 2D fallback is included.",
       "example": "vectrune build examples/games/guppie/pong/pong.rune -o pong",
       "parameters": [],
       "aliases": [],
-      "notes": ["vectrune SOURCE previews 2D and 3D Guppie in process without Cargo, including bounded dynamic model collections. The default guppie-preview feature and a GPU are required.", "A 2D @Render can declare web_fallback for an application-authored @Canvas2D file and alternate_render as a named map of ASCII Animator, Pixel, Pixel 3D, or guppie-render GPU files. Browser output exposes them only with --show-web-fallback and --show-alternate-renders respectively. Switching preserves game state; alternate @Render profiles can override keyboard and gamepad bindings by string-valued game state.", "vectrune guppie build is the explicit build equivalent. Both build commands default to the host target and source path without extension and never overwrite existing output.", "Native Guppie supports keyboard input; browser Guppie also supports boolean gamepad and touch bindings from @Controls. Native ignores those browser-only mappings. Mouse and analog Guppie inputs are not supported. @UI panels and selection cards are state-bound colored rectangles drawn behind text; game logic owns selection. In 2D, shaders implement camera coordinates.", "Declared sounds and music use native PCM. Looping music continues until stopped or paused; resume continues playback. Guppie music.play accepts a declared track name only. Pong's 16-bar theme uses three custom voices.", "The native 3D profile binds a Pixel-style camera and fixed or bounded dynamic model arrays through @Scene camera and things. Opaque blocks, spheres, cylinders and ramps use perspective, GPU depth and Pixel 3D surface order; unsupported assets, properties and sections fail explicitly. GPU precision is 32-bit.", "Fixed state arrays and dynamic collections support .length and len(array). Top-level fixed arrays support checked computed indices and bounded for iteration; scalar values, range values, and loop indices are mutable local copies. Empty arrays can hold flat scalar-field objects inferred from a push; scene-bound arrays instead hold model instances. Both support indexed field updates, push, delete, remove_at, clear, and non-nested for loops without resizing or action calls. Only model arrays support the restricted visible filter. GPU array bindings map flat numeric fields and dynamic lengths to fixed-capacity buffers, zero unused field slots, and reject over-capacity snapshots. Individual dynamic elements cannot be UI bound; scalar dynamic arrays remain unsupported. Each collection holds up to 1024 elements. Scenes support up to 1024 live instances and 8192 live model parts.", "Interactive gameplay and platforms beyond Apple Metal need further validation."],
+      "notes": ["Set @App runtime = dynamic for native compilation of 3D actions with variable-shaped records, shared entity arrays and world snapshots. Preview and WebGPU export interpret actions. The interpreted option is preview and web only. Typed empty maps infer scalar types from indexed literal writes.", "Append ?profile=1 to a Guppie WebGPU URL to inspect FPS, worker round-trip time, state buffer uploads and 3D instance counts.", "vectrune SOURCE previews 2D and 3D Guppie in process without Cargo, including bounded dynamic model collections. The default guppie-preview feature and a GPU are required. Preview reports setup stages on stderr and opens a native window, not a browser server.", "A 2D @Render can declare web_fallback for an application-authored @Canvas2D file and alternate_render as a named map of ASCII Animator, Pixel, Pixel 3D, or guppie-render GPU files. Browser output exposes them only with --show-web-fallback and --show-alternate-renders respectively. Switching preserves game state; alternate @Render profiles can override keyboard and gamepad bindings by string-valued game state.", "vectrune guppie build is the explicit build equivalent. Both build commands default to the host target and source path without extension. They reject existing output unless -f or --force is supplied; replacement follows a successful build.", "Native Guppie supports keyboard input, including ShiftLeft and ShiftRight; when aim_up or duck is keyboard-bound, the corresponding up or down fallback may remain unbound. Browser Guppie also supports boolean gamepad and touch bindings from @Controls, which native ignores. Mouse and analog Guppie inputs are not supported. @UI panels and selection cards are state-bound colored rectangles drawn behind text; game logic owns selection. In 2D, shaders implement camera coordinates.", "Declared sounds and music use native PCM. Looping music continues until stopped or paused; resume continues playback. Guppie music.play accepts optional start beat and crossfade duration, and music.tempo changes the running tempo. Pong's 16-bar theme uses three custom voices.", "The native 3D profile binds a Pixel-style camera and individual unshared top-level model records, shared SideLevel host records, or fixed or bounded dynamic model arrays through @Scene camera and things. Visible individual models require x, y and a declared model; invisible records may omit their renderer fields. Opaque blocks, spheres, cylinders and ramps use perspective, GPU depth and Pixel 3D surface order; unsupported assets, properties and sections fail explicitly. GPU precision is 32-bit.", "Fixed state arrays and dynamic collections support .length and len(array). Top-level fixed arrays support checked computed indices and bounded for iteration; scalar values, range values, and loop indices are mutable local copies. Empty arrays can hold flat scalar-field objects inferred from a push; scene-bound arrays instead hold model instances. Both support indexed field updates, push, delete, remove_at, and clear. Dynamic collection loops can nest up to eight levels and may resize collections other than those currently being iterated. Native model loops snapshot shared model references when a nested action resizes the active model collection; resizing an active generic collection remains rejected. Scalar-only action calls can be inlined with multiple arguments. Only model arrays support the restricted visible filter. GPU array bindings map flat numeric fields and dynamic lengths to fixed-capacity buffers, zero unused field slots, and reject over-capacity snapshots. Individual dynamic elements cannot be UI bound; scalar dynamic arrays remain unsupported. Each collection holds up to 1024 elements. Scenes support up to 1024 live instances and 8192 live model parts.", "Implicit numeric state can copy another numeric state value, including an inferred number; the copy does not track later source changes and remains absent before assignment.", "Nonempty string-array literals support direct numeric indexing; invalid indices fault in native and Guppie preview. Empty, numeric, and mixed-type indexed literals are unsupported.", "Interactive gameplay and platforms beyond Apple Metal need further validation.", "Native command_with_args dispatch validates up to six uniquely inferred scalar parameters or one flat record parameter with up to six optional boolean, number, or string fields. Missing and null record fields are accepted as absent; unknown fields, wrong types, and non-finite numbers are rejected. These actions are not keyboard or browser commands."],
+      "fields": []
+    },
+    {
+      "id": "guppie-static-mesh",
+      "category": "declarations",
+      "name": "Guppie static meshes",
+      "signature": "@Mesh/name vertices: ... triangles: ...; @Model/name mesh = name",
+      "summary": "Add a small static, double-sided triangle mesh to a Guppie 3D model.",
+      "runtime": "Experimental native and WebGPU Guppie 3D; triangles share model transforms, depth, point lights, haze and opt-in emissive bloom.",
+      "sources": ["src/apps/guppie/native_models.rs", "src/apps/guppie/native_3d.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/neon_circuit/model/hero.rune"],
+      "returns": "A model-local static mesh with flat, per-triangle colors.",
+      "errors": "Unknown fields or meshes, invalid coordinates, indices, colors, booleans, degenerate triangles, and exceeded mesh or scene limits are rejected.",
+      "example": "@Mesh/sign\nvertices:\n    [0,-0.5,0]\n    [0,0.5,0]\n    [0,0,1]\ntriangles:\n    {\"vertices\":[0,1,2],\"color\":\"#5af5ff\",\"emissive\":true}\n@Model/sign\nmesh = sign",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["Vertices use local world units independently of primitive unit. Meshes allow 3-1024 vertices and 1-256 triangles, each of which counts toward the 8192 live model-parts limit. Coordinates are within [-32,32]. Mesh-only models accept optional contact_shadow; combined models retain their primitive metadata. The current per-pixel triangle intersection is intended for small meshes, not high-polygon assets. Textures, smooth normals and skeletal animation are unsupported."],
+      "fields": []
+    },
+    {
+      "id": "guppie-disk-persistence",
+      "category": "declarations",
+      "name": "Guppie game persistence",
+      "signature": "@System storage = disk; file_type = json; folder = %user_folder%/.game; @Scene/name persistence = {\"key\":\"game-save\",\"state\":\"campaign\"}",
+      "summary": "Persist a selected top-level game record to native JSON storage.",
+      "runtime": "Compiled native Guppie, interpreted native preview, and 2D/3D Guppie browser output. Browser saves use localStorage and ignore the native disk folder.",
+      "sources": ["src/apps/guppie/native_persistence.rs", "runtime/guppie/persistence.rs", "runtime/guppie/window.rs", "runtime/guppie/web.js", "runtime/guppie/web-worker.js", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/neon_circuit/neon_circuit.rune"],
+      "returns": "Restores the selected record before initialize and atomically saves changed state after initialization, input and simulation ticks.",
+      "errors": "Invalid folder, key, state shape, JSON or disk I/O fails explicitly; malformed saves are not reset or overwritten.",
+      "example": "@System\nstorage = disk\nfile_type = json\nfolder = %user_folder%/.my_game\n\n@Scene/game\npersistence = {\"key\":\"my-game\",\"state\":\"campaign\"}",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["The selected unshared record may contain nested records and string-keyed scalar maps, but not arrays, nullable or inferred fields. Saves are limited to 64 KiB and use a version-1 JSON envelope. Browser localStorage uses the Pixel key prefix and is scoped to the browser origin; Pixel's interval_ticks and revision options are not supported."],
+      "fields": []
+    },
+    {
+      "id": "guppie-ui-optional",
+      "category": "declarations",
+      "name": "Guppie UI bindings",
+      "signature": "optional(record.field); optional(record.items[index]); paragraphs(record.field); selected(record.index, index); meter(record.array, index)",
+      "summary": "Display nullable-record fields, string-list items, paragraph text, selection markers, and text meters in Guppie UI bindings.",
+      "runtime": "Native Guppie, in-process preview, and 2D/3D browser Guppie. Optional bindings support one non-shared nullable record or an omitted scalar on an unshared top-level record. Meter bindings require an inferred record array captured by an unshared top-level record. Indices are literals from 0 to 1023.",
+      "sources": ["src/apps/guppie/native_ui.rs", "src/apps/guppie/preview.rs", "runtime/guppie/web.js", "runtime/guppie/meter_text.rs", "knowledge/runtime/vectormetal-graphics.md", "examples/games/guppie/neon_circuit/overlay.rune"],
+      "returns": "optional returns empty text when the record, field, or indexed item is absent; paragraphs converts | to newlines; selected returns > on a matching index. meter renders a 16-cell text bar, label and value; an absent row renders empty text.",
+      "errors": "Unknown fields, unsupported record shapes, invalid types, and invalid indices fail compilation. Meter values that are missing, non-finite, or have a nonpositive maximum display [INVALID METER].",
+      "example": "title = optional(ui.panel.title)",
+      "parameters": [],
+      "aliases": [],
+      "notes": ["Set crawl and crawl_progress together to name multiline text and numeric progress bindings. The text style positions the horizon. Set fade to a numeric binding for a full-screen fade to black. Both controls use 0 to 1.", "These are @UI binding forms, not general action expressions. Game logic owns selection and input; bindings are presentation only.", "Meter records require a string label and numeric value and max. Bars are clamped to 16 cells; source colors and icons are not rendered."],
       "fields": []
     },
     {
@@ -362,7 +410,7 @@
       "id": "rune-web-shared-runtime",
       "category": "cli",
       "name": "Shared browser runtimes for HTML exports",
-      "signature": "vectrune SOURCE -o html --runtime-dir DIRECTORY --runtime-url URL_PATH",
+      "signature": "vectrune SOURCE -o html --runtime-dir DIRECTORY --runtime-url URL_PATH [--game-bundles]",
       "summary": "Reuse content-hashed browser runtimes across Rune-Web and game HTML exports.",
       "runtime": "CLI / Rune-Web, Rune Mobile Web, Sprite2D, Pixel, Pixel 3D, ASCII Animator, and Guppie HTML export",
       "sources": ["src/main.rs", "src/apps/rune_web/shared_runtime.rs"],
@@ -371,6 +419,7 @@
       "example": "vectrune examples/beginner/counter.rune -o html --runtime-dir _site/assets/runtime --runtime-url /assets/runtime/",
       "parameters": [
         {"name": "runtime-dir", "description": "Filesystem directory for the shared JavaScript."},
+        {"name": "game-bundles", "description": "Optional for Pixel 3D HTML. Also publish the scene configuration and game logic as separately hashed scripts."},
         {"name": "runtime-url", "description": "Root-relative or page-relative browser URL directory for the JavaScript."}
       ],
       "aliases": [],
@@ -1950,18 +1999,13 @@
       "name": "datasource",
       "signature": "[result =] datasource <action> <Schema> <operation arguments...>",
       "summary": "Dispatch a schema-based database operation through a configured native MySQL or PostgreSQL source.",
-      "sources": [
-        "src/builtins/builtin/data_source.rs"
-      ],
+      "sources": ["src/builtins/builtin/data_source.rs"],
       "returns": "Operation-dependent result or side effect. Supported actions: create_table, fetch_all, fetch, insert, update, delete.",
       "errors": "Unknown source, missing connection/type, invalid SQL identifier or record ID, unsupported connection type, and database/query failures.",
       "example": "datasource create_table User in Users\ndatasource fetch_all User from Users into data",
       "parameters": [],
       "aliases": [],
-      "notes": [
-        "Requires a native build and a reachable configured database. This entrypoint is a schema-operation dispatcher, not an arbitrary SQL query builtin.",
-        "Table and column identifiers must use ASCII letters, digits, or underscores and start with a letter or underscore; table names may be dot-qualified. Record IDs in path.params.id or body.id must be strings containing signed 32-bit integers. Integer values outside the signed 64-bit range are rejected. Values are bound as SQL parameters."
-      ],
+      "notes": ["Requires a native build and a reachable configured database. This entrypoint is a schema-operation dispatcher, not an arbitrary SQL query builtin.", "Table and column identifiers must use ASCII letters, digits, or underscores and start with a letter or underscore; table names may be dot-qualified. Record IDs in path.params.id or body.id must be strings containing signed 32-bit integers. Integer values outside the signed 64-bit range are rejected. Values are bound as SQL parameters."],
       "fields": []
     },
     {
@@ -4555,7 +4599,8 @@
       "signature": "floor(value)",
       "summary": "Round a numeric value downward.",
       "sources": [
-        "runtime/rune-web/src/expression.ts"
+        "runtime/rune-web/src/expression.ts",
+        "src/apps/guppie/native_logic.rs"
       ],
       "returns": "Integer-valued number.",
       "errors": "",
@@ -4563,7 +4608,7 @@
       "parameters": [],
       "aliases": [],
       "notes": [
-        "Rune-Web expression helper. Availability is not implied for native REST run blocks."
+        "Supported in Guppie native builds and interpreted preview; availability is not implied for native REST run blocks."
       ],
       "fields": []
     },
@@ -4593,7 +4638,8 @@
       "signature": "sin(degrees)",
       "summary": "Sine with a degree input.",
       "sources": [
-        "runtime/rune-web/src/expression.ts"
+        "runtime/rune-web/src/expression.ts",
+        "src/apps/guppie/native_logic.rs"
       ],
       "returns": "Number.",
       "errors": "",
@@ -4601,7 +4647,7 @@
       "parameters": [],
       "aliases": [],
       "notes": [
-        "Rune-Web expression helper. Availability is not implied for native REST run blocks."
+        "Supported in Guppie native builds and interpreted preview; availability is not implied for native REST run blocks."
       ],
       "fields": []
     },
@@ -4612,7 +4658,8 @@
       "signature": "cos(degrees)",
       "summary": "Cosine with a degree input.",
       "sources": [
-        "runtime/rune-web/src/expression.ts"
+        "runtime/rune-web/src/expression.ts",
+        "src/apps/guppie/native_logic.rs"
       ],
       "returns": "Number.",
       "errors": "",
@@ -4620,7 +4667,7 @@
       "parameters": [],
       "aliases": [],
       "notes": [
-        "Rune-Web expression helper. Availability is not implied for native REST run blocks."
+        "Supported in Guppie native builds and interpreted preview; availability is not implied for native REST run blocks."
       ],
       "fields": []
     },
@@ -4782,17 +4829,13 @@
       "name": "distance",
       "signature": "distance(a, b) | distance(ax, ay, bx, by)",
       "summary": "Compute Euclidean distance between points.",
-      "sources": [
-        "runtime/rune-web/src/expression.ts"
-      ],
+      "sources": ["runtime/rune-web/src/expression.ts", "src/apps/guppie/native_logic/expression.rs", "tests/guppie_interpreter.rs"],
       "returns": "Number.",
       "errors": "",
       "example": "range = distance(player, enemy)",
       "parameters": [],
       "aliases": [],
-      "notes": [
-        "Rune-Web expression helper. Availability is not implied for native REST run blocks."
-      ],
+      "notes": ["Computes 2D distance from x and y; z is ignored. Guppie supports numeric coordinates and restricted record paths with numeric x and y. An absent implicit model state point returns zero; indexed points cannot be combined with implicit model state. See the Guppie guide for restrictions. Availability is not implied for native REST run blocks."],
       "fields": []
     },
     {
@@ -5167,20 +5210,13 @@
       "name": "music.play",
       "signature": "music.play([name[, start_beat[, fade_seconds]]])",
       "summary": "Start a declared or composed music track.",
-      "sources": [
-        "runtime/rune-web/src/statement.ts"
-      ],
+      "sources": ["runtime/rune-web/src/statement.ts"],
       "returns": "Audio playback side effect.",
       "errors": "",
       "example": "music.play(\"theme\", 4, 0.45)",
       "parameters": [],
-      "aliases": [
-        "play_music"
-      ],
-      "notes": [
-        "The optional fade duration is in seconds, up to five seconds. The next track fades in while already scheduled notes and effects from the current track fade out.",
-        "Rune-Web host/runtime API. Browser permission, user-gesture, storage, or audio capabilities may constrain the operation."
-      ],
+      "aliases": ["play_music"],
+      "notes": ["The optional fade duration is in seconds, up to five seconds. The next track fades in while already scheduled notes and effects from the current track fade out.", "Guppie supports declared track names and optional numeric start beat and fade expressions in native and browser hosts.", "Rune-Web host/runtime API. Browser permission, user-gesture, storage, or audio capabilities may constrain the operation."],
       "fields": []
     },
     {
@@ -5240,15 +5276,13 @@
       "name": "music.tempo",
       "signature": "music.tempo = bpm",
       "summary": "Set current music tempo.",
-      "sources": [
-        "runtime/rune-web/src/statement.ts"
-      ],
+      "sources": ["runtime/rune-web/src/statement.ts"],
       "returns": "Queues a tempo change on a whole beat beyond the Web Audio scheduling window.",
       "errors": "",
       "example": "music.tempo = 140",
       "parameters": [],
       "aliases": [],
-      "notes": [],
+      "notes": ["Guppie supports numeric tempo assignments in native and browser hosts; values outside the exclusive range 20–400 BPM and non-finite values are ignored."],
       "fields": []
     },
     {
@@ -5781,10 +5815,16 @@
           "description": "Named @Logic; Pixel 3D requires start and tick actions."
         },
         {
+          "name": "tick",
+          "type": "string",
+          "default": "tick",
+          "description": "Optional Guppie scene tick action. It must take exactly one input parameter and runs instead of tick(input) in native and browser hosts."
+        },
+        {
           "name": "map",
           "type": "string",
-          "default": "required",
-          "description": "Initial @Map name."
+          "default": "required in Pixel 3D; optional in native Guppie",
+          "description": "Initial @Map name. Native Guppie 3D uses its sky only and selects declared sky maps dynamically when top-level string level_map exists; unknown or skyless selections fault."
         },
         {
           "name": "camera",
@@ -5838,7 +5878,13 @@
           "name": "lights",
           "type": "string",
           "default": "—",
-          "description": "State field containing up to eight point-light records. Available in voxel gameplay scenes and separately on a cinematic title scene, through the shared JavaScript CPU renderer."
+          "description": "State field containing up to eight point-light records. Pixel 3D supports voxel gameplay and cinematic title scenes. Guppie 3D can bind a top-level dynamic flat-object array to illuminate model surfaces and voxel terrain in native and WebGPU browser hosts."
+        },
+        {
+          "name": "enhanced_lighting",
+          "type": "bool",
+          "default": "false",
+          "description": "Guppie 3D: opt into emissive model bloom, distance haze, and model contact shadows on horizontal glass. Adds GPU passes and differs visually from Pixel 3D."
         },
         {
           "name": "ui",
@@ -5915,14 +5961,16 @@
       "signature": "@Map/<name>",
       "summary": "Declare a grid environment and optional visual floor, ceiling, sky, and spawn.",
       "sources": [
-        "src/apps/pixel3d/mod.rs"
+        "src/apps/pixel3d/mod.rs",
+        "src/apps/guppie/native_models.rs",
+        "src/apps/guppie/native_3d.rs"
       ],
       "returns": "",
       "errors": "",
       "example": "",
       "parameters": [],
       "aliases": [],
-      "notes": [],
+      "notes": ["Native Guppie 3D accepts scene map = <name> for a map with sky and renders that sky on the GPU. Top-level string level_map dynamically selects among declared sky maps; unknown or skyless selections fault. Map floors, ceilings, and grid geometry are not rendered. Imported map grids require nonempty ASCII rows."],
       "fields": [
         {
           "name": "grid",
@@ -6041,14 +6089,15 @@
       "signature": "@Sprite/<name>",
       "summary": "Compile an indexed pixel sprite or animation frame.",
       "sources": [
-        "src/apps/pixel3d/mod.rs"
+        "src/apps/pixel3d/mod.rs",
+        "src/apps/guppie/native_models.rs"
       ],
       "returns": "",
       "errors": "",
       "example": "",
       "parameters": [],
       "aliases": [],
-      "notes": [],
+      "notes": ["Native Guppie 3D validates imported sprite declarations, but does not render sprites or support scene weapon bindings."],
       "fields": [
         {
           "name": "palette",
@@ -6114,13 +6163,13 @@
           "name": "glass",
           "type": "[number, number]",
           "default": "—",
-          "description": "Full pane dimensions on local X and Y at Z=0, in model units. Enhanced lighting draws a transparent tint and a rim on the plane."
+          "description": "Full pane dimensions on local X and Y at Z=0, in model units. Pixel 3D Enhanced lighting and native Guppie 3D draw a transparent tint and rim; Guppie uses per-pixel GPU intersections and linear-color blending, and does not project contact shadows onto glass."
         },
         {
           "name": "contact_shadow",
           "type": "number",
           "default": "—",
-          "description": "Contact shadow radius in world tiles, up to four. Enhanced lighting projects it onto supporting voxel terrain or glass."
+          "description": "Contact shadow radius in world tiles, up to four. Pixel 3D Enhanced lighting projects it onto supporting voxel terrain or glass; native Guppie supports terrain only."
         },
         {
           "name": "blocks",
@@ -6142,9 +6191,7 @@
       "name": "model instance",
       "signature": "model instance/<name>",
       "summary": "Place a compiled model through a scene thing record.",
-      "sources": [
-        "runtime/rune-web/src/pixel3d/model.ts"
-      ],
+      "sources": ["runtime/rune-web/src/pixel3d/model.ts"],
       "returns": "",
       "errors": "",
       "example": "",
@@ -6186,7 +6233,7 @@
           "name": "dissolve",
           "type": "number",
           "default": "0",
-          "description": "Deterministic fragment discard from 0 to 1; discarded pixels do not write depth."
+          "description": "Deterministic fragment discard from 0 to 1; discarded pixels do not write depth. Native Guppie 3D model instances also support this field."
         },
         {
           "name": "animation",
@@ -6327,16 +6374,13 @@
       "name": "@SideMap",
       "signature": "@SideMap/<name>",
       "summary": "Build side-view voxel terrain and scenery from a row-based map with side_level.",
-      "sources": [
-        "runtime/rune-web/src/pixel3d/sidemap.ts",
-        "examples/games/pixel-3d/neon_circuit/levels/01_volt.rune"
-      ],
+      "sources": ["runtime/rune-web/src/pixel3d/sidemap.ts", "runtime/guppie/sidemap.rs", "src/apps/guppie/native_logic.rs", "examples/games/pixel-3d/neon_circuit/levels/01_volt.rune", "examples/guppie/sidemap-probe.rune", "tests/guppie_interpreter.rs"],
       "returns": "",
       "errors": "",
       "example": "legend = {\"#\": {\"voxel\": 1, \"depth\": [5, 4], \"center_voxel\": 2}}",
       "parameters": [],
       "aliases": [],
-      "notes": [],
+      "notes": ["Experimental native and interpreted Guppie supports side_level with named @SideMap declarations, dimensions, spawn coordinates, world, and generic barriers, hazards, ladders, and boss_doors collections. Lengths and literal-index scalar fields are supported on the local result. Scenery, entities, checkpoints, and pickups can transfer to scene-bound model collections. A restricted conditional loop can filter local scenery into a declared model collection; see the voxel guide for exclusive-access and loop-body restrictions. The optional boss's scalar fields can be read and updated through local aliases or stored in initially null or flat-object state fields that share identity. Nullable numeric reads support arithmetic; non-finite host-record writes fault natively. Host records cannot bind to scenes. Native Guppie can render explicitly bound voxel terrain."],
       "fields": [
         {
           "name": "legend.center_voxel",
@@ -6431,19 +6475,13 @@
       "name": "@Controls",
       "signature": "@Controls/<name>",
       "summary": "Declare portable keyboard, pointer, touch, and gamepad controls.",
-      "sources": [
-        "src/apps/game_controls.rs",
-        "runtime/rune-web/src/input/browser.ts",
-        "runtime/rune-web/src/pixel3d/index.ts"
-      ],
+      "sources": ["src/apps/game_controls.rs", "runtime/rune-web/src/input/browser.ts", "runtime/rune-web/src/pixel3d/index.ts"],
       "returns": "",
       "errors": "",
       "example": "@Controls/game\nkeys:\n    Space -> fire\ncommands:\n    KeyP -> host.pause",
       "parameters": [],
       "aliases": [],
-      "notes": [
-        "In mapped browser Pixel 3D games with mouse look enabled, click the canvas to capture the pointer. If browser capture is unavailable or denied, movement over the focused canvas still feeds the mapped MoveX and MoveY inputs."
-      ],
+      "notes": ["In mapped browser Pixel 3D games with mouse look enabled, click the canvas to capture the pointer. If browser capture is unavailable or denied, movement over the focused canvas still feeds the mapped MoveX and MoveY inputs.", "Native Guppie projects keyboard inputs and parameterless game actions while retaining the complete controls profile for browser use and future native device adapters. Mouse, gamepad, touch, and host-command mappings are not dispatched by the current native runtime; inputs without keyboard mappings remain inactive instead of requiring fabricated keys. A mapped Escape is sent to the game, while an unmapped Escape quits."],
       "fields": [
         {
           "name": "extends",
@@ -7097,6 +7135,16 @@
       ]
     },
     {
+      "id": "voxel-world",
+      "name": "voxel_world",
+      "category": "expressions",
+      "signature": "voxel_world(width, height, depth, materials[, options])",
+      "summary": "Create a sparse chunked voxel world.",
+      "returns": "Mutable voxel world state object.",
+      "sources": ["runtime/rune-web/src/pixel3d/voxel.ts", "src/apps/guppie/native_logic.rs"],
+      "notes": ["Guppie supports the four-argument form with nullable world state and an inline material array or a read-only, nonempty local string-array literal. Local arrays cannot be mutated, rebound, indexed, aliased, or passed to actions. World options are not yet supported. Guppie can render explicitly bound terrain in native and WebGPU browser hosts."]
+    },
+    {
       "id": "voxel-generate",
       "name": "voxel_generate",
       "category": "expressions",
@@ -7118,11 +7166,14 @@
       "summary": "Advance movement with voxel collision, gravity, jumping, and elevation.",
       "returns": "Updated player state.",
       "sources": [
-        "runtime/rune-web/src/pixel3d/voxel.ts"
+        "runtime/rune-web/src/pixel3d/voxel.ts",
+        "src/apps/guppie/native_logic.rs",
+        "runtime/guppie/voxel.rs"
       ],
       "notes": [
         "Optional movement settings: jumpSpeed in (0, 1], gravity in (0, 0.3], autoStep boolean. Defaults: 0.28, 0.035, true. Falling speed is capped at 0.3 tiles per tick.",
-        "Voxel scene helper; implemented in the shared JavaScript game runtime. The legacy Rust grid rasterizer does not render voxel worlds."
+        "Guppie supports assignment back to the same top-level fixed player state record containing exactly numeric x, y, z, angle, pitch and vz fields; options must be an inline object. Native Guppie can render explicitly bound voxel terrain.",
+        "The legacy Rust grid rasterizer does not render voxel worlds."
       ]
     },
     {
@@ -7161,10 +7212,11 @@
       "summary": "Read block occupancy at integer coordinates.",
       "returns": "Block identifier.",
       "sources": [
-        "runtime/rune-web/src/pixel3d/voxel.ts"
+        "runtime/rune-web/src/pixel3d/voxel.ts",
+        "src/apps/guppie/native_logic.rs"
       ],
       "notes": [
-        "Voxel scene helper; implemented in the shared JavaScript game runtime. The legacy Rust grid rasterizer does not render voxel worlds."
+        "Supported in Guppie logic for nullable voxel world state; native Guppie can render explicitly bound voxel terrain."
       ]
     },
     {
@@ -7175,10 +7227,11 @@
       "summary": "Fill or carve a rectangular block region.",
       "returns": "Mutated world object.",
       "sources": [
-        "runtime/rune-web/src/pixel3d/voxel.ts"
+        "runtime/rune-web/src/pixel3d/voxel.ts",
+        "src/apps/guppie/native_logic.rs"
       ],
       "notes": [
-        "Voxel scene helper; implemented in the shared JavaScript game runtime. The legacy Rust grid rasterizer does not render voxel worlds."
+        "Guppie requires inline three-element origin and size arrays. Fills mutate the shared world; native Guppie can render explicitly bound voxel terrain."
       ]
     },
     {
@@ -7604,6 +7657,185 @@
       "fields": []
     },
     {
+      "id": "vect-file-read",
+      "category": "language",
+      "name": "file.read",
+      "signature": "file.read(path)",
+      "summary": "Read a UTF-8 text file.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Read a UTF-8 text file.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "text = file.read(\"notes.md\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-file-list",
+      "category": "language",
+      "name": "file.list",
+      "signature": "file.list(directory)",
+      "summary": "List sorted regular filenames in one directory.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "List sorted regular filenames in one directory.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "names = file.list(\".\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-file-mkdir",
+      "category": "language",
+      "name": "file.mkdir",
+      "signature": "file.mkdir(path)",
+      "summary": "Create a directory and missing parents.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Create a directory and missing parents.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "file.mkdir(\"output/pages\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-file-publish",
+      "category": "language",
+      "name": "file.publish",
+      "signature": "file.publish(directory, files)",
+      "summary": "Stage a complete text tree and replace only managed output.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Stage a complete text tree and replace only managed output.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "file.publish(\"output\", [{path:\"index.html\", text:\"Hello\"}])",
+      "parameters": [],
+      "aliases": [],
+      "notes": [
+        "Relative file paths resolve beside the script."
+      ]
+    },
+    {
+      "id": "vect-markdown-render",
+      "category": "language",
+      "name": "markdown.render",
+      "signature": "markdown.render(text)",
+      "summary": "Render CommonMark to HTML with raw HTML escaped.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Render CommonMark to HTML with raw HTML escaped.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "html = markdown.render(\"**hello**\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-yaml-parse",
+      "category": "language",
+      "name": "yaml.parse",
+      "signature": "yaml.parse(text)",
+      "summary": "Decode YAML as JSON-compatible data.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Decode YAML as JSON-compatible data.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "data = yaml.parse(\"color: green\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-date-parse",
+      "category": "language",
+      "name": "date.parse",
+      "signature": "date.parse(text)",
+      "summary": "Parse a UTC calendar date or RFC 3339 timestamp into ms, date and rss fields.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Parse a UTC calendar date or RFC 3339 timestamp into ms, date and rss fields.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "time = date.parse(\"2026-01-01\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-rune-css",
+      "category": "language",
+      "name": "rune.css",
+      "signature": "rune.css(source, name)",
+      "summary": "Compile a named Rune-Web @Style into CSS.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Compile a named Rune-Web @Style into CSS.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "css = rune.css(file.read(\"theme.rune\"), \"paper\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
+      "id": "vect-fail",
+      "category": "language",
+      "name": "fail",
+      "signature": "fail(message)",
+      "summary": "Stop with a source-line error and nonzero status.",
+      "runtime": "Native Vect host",
+      "sources": [
+        "src/execution/script/native.rs",
+        "runtime/rune-web/src/vect.ts",
+        "knowledge/language/vect-scripts.md"
+      ],
+      "returns": "Stop with a source-line error and nonzero status.",
+      "errors": "Invalid input or I/O errors stop the script with a line number.",
+      "example": "fail(\"Invalid input\")",
+      "parameters": [],
+      "aliases": [],
+      "notes": []
+    },
+    {
       "id": "vect-db-request",
       "category": "language",
       "name": "db.request",
@@ -7812,6 +8044,31 @@
       "notes": [
         "Use `snap = history.capture(keys)` on drag start and `history.push(snap)` on drag end to coalesce multi-step drags into a single undo entry."
       ],
+      "fields": []
+    },
+    {
+      "id": "pixel3d-session",
+      "category": "web",
+      "name": "pixel3d.session",
+      "signature": "pixel3d.session(frame_id, request, callback)",
+      "summary": "Start and control a sandboxed Pixel 3D game with temporary SideMap data.",
+      "runtime": "Rune-Web browser runtime",
+      "sources": [
+        "runtime/rune-web/src/pixel3d_session.ts",
+        "runtime/rune-web/src/pixel3d/session.ts",
+        "runtime/rune-web/tests/pixel3d_session.test.ts",
+        "examples/rune-web/tools/sidemap_studio/parts/playtest.rune"
+      ],
+      "returns": "Reports ready, running, paused, key and error events to the named action.",
+      "errors": "Startup failures and missing resources invoke the callback with an error event.",
+      "example": "pixel3d.session(\"player\", {\"command\":\"start\",\"resource\":\"game\",\"action\":\"load_stage\",\"args\":[0]}, \"gameEvent\")",
+      "parameters": [
+        {"name":"frame_id","type":"string","required":true,"description":"ID of a memoized iframe."},
+        {"name":"request","type":"object","required":true,"description":"Command start, stop, pause or resume. Start accepts resource, action, args, sideMaps and keys."},
+        {"name":"callback","type":"string","required":true,"description":"Action receiving the event name and detail."}
+      ],
+      "aliases": [],
+      "notes": ["Use an application/x-pixel3d script element with a same-origin data-src for the session shell or embed a Pixel 3D bootSession export as base64. Sessions disable game persistence."],
       "fields": []
     },
     {

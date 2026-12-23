@@ -6,17 +6,20 @@ use std::collections::HashMap;
 use std::string::ToString;
 
 pub mod builtin {
+    pub mod coercion;
     pub mod commands;
     pub mod context_ops;
     pub mod csv;
     #[cfg(not(target_arch = "wasm32"))]
     pub mod data_source;
+    pub mod function;
     #[cfg(not(target_arch = "wasm32"))]
     pub mod http_fetch;
     pub mod json;
     #[cfg(not(target_arch = "wasm32"))]
     pub mod json_store;
     pub mod logger;
+    pub mod mapper;
     pub mod memory;
     #[cfg(not(target_arch = "wasm32"))]
     pub mod mysql;
@@ -24,26 +27,27 @@ pub mod builtin {
     #[cfg(not(target_arch = "wasm32"))]
     pub mod postgres;
     pub mod respond;
-    pub mod validate;
-    pub mod verify;
-    pub mod mapper;
-    pub mod function;
-    #[cfg(not(target_arch = "wasm32"))]
-    pub mod ws;
-    pub mod coercion;
     pub mod str_list;
     pub mod summarize;
+    pub mod validate;
+    pub mod verify;
+    #[cfg(not(target_arch = "wasm32"))]
+    pub mod ws;
 }
 pub mod path_utils;
 
-use crate::builtins::builtin::commands::builtin_append;
 use crate::builtins::builtin::coercion::{
     builtin_now, builtin_to_bool, builtin_to_number, builtin_to_string, builtin_uuid_v4,
 };
+use crate::builtins::builtin::commands::builtin_append;
+use crate::builtins::builtin::context_ops::{builtin_delete, builtin_is_set};
+use crate::builtins::builtin::function::{builtin_func, invoke_func};
 use crate::builtins::builtin::memory::{
     builtin_cas_memory, builtin_clear_memory, builtin_del_memory, builtin_get_memory,
     builtin_push_memory, builtin_set_memory,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use crate::builtins::builtin::ws::{builtin_ws_broadcast, builtin_ws_id, builtin_ws_send};
 use crate::core::AppState;
 use crate::util::{json_to_xml, log, LogLevel};
 use builtin::csv::{builtin_csv_append, builtin_csv_read, builtin_csv_write};
@@ -54,10 +58,6 @@ use builtin::logger::builtin_log;
 use builtin::parse_json::builtin_parse_json;
 use builtin::respond::builtin_respond;
 use builtin::validate::builtin_validate;
-use crate::builtins::builtin::function::{builtin_func, invoke_func};
-#[cfg(not(target_arch = "wasm32"))]
-use crate::builtins::builtin::ws::{builtin_ws_broadcast, builtin_ws_id, builtin_ws_send};
-use crate::builtins::builtin::context_ops::{builtin_delete, builtin_is_set};
 
 pub const LAST_EXEC_RESULT: &str = "___last_exec_result___";
 
@@ -76,13 +76,54 @@ pub fn is_builtin(name: &str) -> bool {
     let db_builtins: [&str; 0] = [];
 
     let core_builtins = [
-        "func", "log", "respond", "parse-json", "validate", "verify", "map", "csv.read", "csv.write",
-        "csv.append", "json.read", "load-rune", "rune.parse", "rune.format", "set-memory",
-        "memory.set", "get-memory", "memory.get", "clear-memory", "memory.clear",
-        "del-memory", "memory.del", "memory.push", "memory.cas", "append", "memory.append", "delete", "is-set",
-        "return", "#",
-        "to-number", "to-string", "to-bool", "to-json", "uuid.v4", "uuid", "now", "summarize", "fetch", "fetch-json",
-        "str.lower", "str.trim", "str.contains", "str.split", "str.join", "list.sort-by", "list.slice", "list.map"
+        "func",
+        "log",
+        "respond",
+        "parse-json",
+        "validate",
+        "verify",
+        "map",
+        "csv.read",
+        "csv.write",
+        "csv.append",
+        "json.read",
+        "load-rune",
+        "rune.parse",
+        "rune.format",
+        "set-memory",
+        "memory.set",
+        "get-memory",
+        "memory.get",
+        "clear-memory",
+        "memory.clear",
+        "del-memory",
+        "memory.del",
+        "memory.push",
+        "memory.cas",
+        "append",
+        "memory.append",
+        "delete",
+        "is-set",
+        "return",
+        "#",
+        "to-number",
+        "to-string",
+        "to-bool",
+        "to-json",
+        "uuid.v4",
+        "uuid",
+        "now",
+        "summarize",
+        "fetch",
+        "fetch-json",
+        "str.lower",
+        "str.trim",
+        "str.contains",
+        "str.split",
+        "str.join",
+        "list.sort-by",
+        "list.slice",
+        "list.map",
     ];
 
     core_builtins.contains(&name) || ws_builtins.contains(&name) || db_builtins.contains(&name)
@@ -236,15 +277,30 @@ pub async fn call_builtin(
     #[cfg(not(target_arch = "wasm32"))]
     if matches!(name, "db" | "events") {
         let result: anyhow::Result<JsonValue> = async {
-            anyhow::ensure!(args.len() == 2, "{name} requires a datasource name and a packet variable");
-            let packet = crate::core::resolve_path(ctx, &args[1], None).ok_or_else(|| anyhow::anyhow!("unknown storage packet: {}", args[1]))?;
+            anyhow::ensure!(
+                args.len() == 2,
+                "{name} requires a datasource name and a packet variable"
+            );
+            let packet = crate::core::resolve_path(ctx, &args[1], None)
+                .ok_or_else(|| anyhow::anyhow!("unknown storage packet: {}", args[1]))?;
             let request = serde_json::from_value(packet)?;
             let provider = crate::storage::provider::Provider::from_state(app_state, &args[0])?;
-            anyhow::ensure!(provider.events_only == (name == "events"), "use db with rune-db and events with vect-event");
+            anyhow::ensure!(
+                provider.events_only == (name == "events"),
+                "use db with rune-db and events with vect-event"
+            );
             provider.request(request).await
-        }.await;
+        }
+        .await;
         return match result {
-            Ok(value) => { ctx.insert(assign_to.unwrap_or(LAST_EXEC_RESULT).to_string(), value.clone()); ctx.insert(LAST_EXEC_RESULT.into(), value); BuiltinResult::Ok }
+            Ok(value) => {
+                ctx.insert(
+                    assign_to.unwrap_or(LAST_EXEC_RESULT).to_string(),
+                    value.clone(),
+                );
+                ctx.insert(LAST_EXEC_RESULT.into(), value);
+                BuiltinResult::Ok
+            }
             Err(error) => BuiltinResult::Error(error.to_string()),
         };
     }
@@ -286,7 +342,8 @@ pub async fn call_builtin(
         } else if arg.starts_with('"') && !arg.ends_with('"') && !in_inline_object {
             in_quotes = true;
             current = arg.clone();
-        } else if arg.starts_with('"') && arg.ends_with('"') && arg.len() >= 2 && !in_inline_object {
+        } else if arg.starts_with('"') && arg.ends_with('"') && arg.len() >= 2 && !in_inline_object
+        {
             // Remove surrounding quotes
             processed_args.push(arg[1..arg.len() - 1].to_string());
         } else {
@@ -301,15 +358,14 @@ pub async fn call_builtin(
     let args = &processed_args;
 
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(result) = crate::native::dispatch::dispatch(name, args, ctx, app_state, assign_to).await {
+    if let Some(result) =
+        crate::native::dispatch::dispatch(name, args, ctx, app_state, assign_to).await
+    {
         return result;
     }
 
     // Handle method-style calls like "users.find", "users.find-index", "users.remove"
-    if let Some(dot_pos) = (!is_builtin(name))
-        .then(|| name.find('.'))
-        .flatten()
-    {
+    if let Some(dot_pos) = (!is_builtin(name)).then(|| name.find('.')).flatten() {
         let target = &name[..dot_pos];
         let method = &name[dot_pos + 1..];
 
@@ -558,7 +614,7 @@ pub async fn call_builtin(
             } else {
                 builtin::verify::builtin_verify(args, ctx, app_state)
             }
-        },
+        }
         "csv.read" => builtin_csv_read(args, ctx, assign_to, app_state),
         "csv.write" => builtin_csv_write(args, ctx, app_state),
         "csv.append" => builtin_csv_append(args, ctx, app_state),
@@ -578,14 +634,25 @@ pub async fn call_builtin(
         "memory.push" => builtin_push_memory(args, assign_to, ctx).await,
         "memory.cas" => builtin_cas_memory(args, assign_to, ctx).await,
         "append" | "memory.append" => builtin_append(args, assign_to, ctx).await,
-        "delete" if args.first().is_some_and(|n| crate::core::is_value_name(&app_state.doc, n)) => {
-            BuiltinResult::Error(format!("cannot delete '{}': names declared in @Values are read-only", args[0]))
+        "delete"
+            if args
+                .first()
+                .is_some_and(|n| crate::core::is_value_name(&app_state.doc, n)) =>
+        {
+            BuiltinResult::Error(format!(
+                "cannot delete '{}': names declared in @Values are read-only",
+                args[0]
+            ))
         }
         "delete" => builtin_delete(args, ctx),
         #[cfg(not(target_arch = "wasm32"))]
-        "fetch" | "fetch-json" => builtin::http_fetch::builtin_fetch_like(name, args, ctx, app_state, assign_to).await,
+        "fetch" | "fetch-json" => {
+            builtin::http_fetch::builtin_fetch_like(name, args, ctx, app_state, assign_to).await
+        }
         #[cfg(target_arch = "wasm32")]
-        "fetch" | "fetch-json" => BuiltinResult::Error(format!("{name}: not supported in WebAssembly builds")),
+        "fetch" | "fetch-json" => {
+            BuiltinResult::Error(format!("{name}: not supported in WebAssembly builds"))
+        }
         "is-set" => builtin_is_set(args, ctx, assign_to),
         "to-number" => builtin_to_number(args, assign_to, ctx),
         "to-string" => builtin_to_string(args, assign_to, ctx),

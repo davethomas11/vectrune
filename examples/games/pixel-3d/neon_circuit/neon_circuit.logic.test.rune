@@ -35,7 +35,8 @@ run:
     assert state.lights.length == 8
     invoke sample_walkway_for_test
     assert state.walkway_materials == [1,11,11,1]
-    assert state.level_width == 120
+    assert state.level_width == 180
+    assert state.level_height == 36
     assert state.boss_entity.alive == true
     assert state.ui.wheel.items.length == 7
     assert state.ui.slots.length == 0
@@ -63,6 +64,42 @@ run:
     invoke load_stage 11
     assert state.barriers.length > 0
     assert state.hazards.length > 0
+
+@Test/NeonCircuit/PauseHudCacheTracksEveryInput
+type = logic
+page = neon_circuit
+setup:
+    invoke initialize
+run:
+    assert state.pause_ui.panel.title == "SYSTEM PAUSED // 01 VOLT VIPER"
+    invoke mark_pause_hud_for_test
+    invoke refresh_pause_ui
+    assert state.pause_ui.panel.body == "CACHE MARKER"
+    invoke update_pause_hud_input_for_test "title"
+    assert state.pause_ui.panel.title == "SYSTEM PAUSED // TEST STAGE"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "weapon"
+    assert state.pause_ui.detail == "ACTIVE GUN: TEST GUN // LIVES: 3"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "health"
+    assert state.pause_ui.panel.body == "ACTIVE WEAPON: TEST GUN // HP: 4/8 // LIVES: 3|PROGRESS: 0/12 ROGUE ROBOTS DISMANTLED"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "max_health"
+    assert state.pause_ui.panel.body == "ACTIVE WEAPON: TEST GUN // HP: 4/10 // LIVES: 3|PROGRESS: 0/12 ROGUE ROBOTS DISMANTLED"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "lives"
+    assert state.pause_ui.detail == "ACTIVE GUN: TEST GUN // LIVES: 2"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "defeated"
+    assert state.pause_ui.objective == "CLEARED 5/12 ROBOTS"
+    assert state.pause_ui.panel.body != "CACHE MARKER"
+    invoke mark_pause_hud_for_test
+    invoke update_pause_hud_input_for_test "selected"
+    assert state.pause_ui.panel.selected == 2
+    assert state.pause_ui.panel.body != "CACHE MARKER"
 
 @Test/NeonCircuit/BossDeathAnimationAndVictoryCeremony
 type = logic
@@ -483,6 +520,29 @@ run:
     invoke wait_ticks 80
     assert state.boss_satellites[0].angle != 0
 
+@Test/NeonCircuit/VoltDescentBacktracking
+type = logic
+page = neon_circuit
+setup:
+    invoke initialize
+run:
+    invoke backtrack_volt_step [130, 17]
+    assert state.player.z == 17
+    assert state.player.x >= 130
+    assert state.grounded == true
+    invoke backtrack_volt_step [136, 12]
+    assert state.player.z == 12
+    assert state.player.x >= 136
+    assert state.grounded == true
+    invoke backtrack_volt_step [142, 7]
+    assert state.player.z == 7
+    assert state.player.x >= 142
+    assert state.grounded == true
+    invoke backtrack_volt_step [148, 2]
+    assert state.player.z == 2
+    assert state.player.x >= 148
+    assert state.grounded == true
+
 @Test/NeonCircuit/LaddersBossRoomAndDeathRespawn
 type = logic
 page = neon_circuit
@@ -555,8 +615,8 @@ setup:
     invoke load_stage 0
 run:
     invoke walk_boss_into_platform_for_test
-    assert state.boss_entity.x > 108.25
-    assert state.boss_entity.x < 108.3
+    assert state.boss_entity.x > 168.25
+    assert state.boss_entity.x < 168.3
     assert state.boss_entity.dir == -1
     invoke drop_boss_onto_platform_for_test
     assert state.boss_entity.z == 5
@@ -633,6 +693,35 @@ run:
     assert state.active_weapon == "volt"
 
 @Logic/neon_circuit
+# Walk back against each riser long enough to fall into a hollow step.
+action backtrack_volt_step(x, z):
+    call load_stage 0
+    player.x = x + 1.5
+    player.z = z
+    invulnerable = 90
+    for i in range(0, 40):
+        call tick {"left": true}
+
+action mark_pause_hud_for_test:
+    pause_ui.panel.body = "CACHE MARKER"
+
+action update_pause_hud_input_for_test(field):
+    if field == "title":
+        selected_title = "TEST STAGE"
+    if field == "weapon":
+        weapon_label = "TEST GUN"
+    if field == "health":
+        health = 4
+    if field == "max_health":
+        max_health = 10
+    if field == "lives":
+        lives = 2
+    if field == "defeated":
+        defeated_count = 5
+    if field == "selected":
+        pause_selected = 2
+    call refresh_pause_ui
+
 action unlock_volt_for_test:
     campaign.weapons.volt = true
 
@@ -665,24 +754,24 @@ action cross_covered_pit_for_test:
         call tick {"right": true}
 
 action walk_boss_into_platform_for_test:
-    world = voxel_fill(world, [109, 5, 2], [1, 4, 3], 1)
+    world = voxel_fill(world, [169, 5, 2], [1, 4, 3], 1)
     boss_active = true
     boss_state = "patrol"
     boss_entity.dir = 1
-    boss_entity.x = 108.2
+    boss_entity.x = 168.2
     boss_entity.z = 2
     call step_boss
 
 action drop_boss_onto_platform_for_test:
     boss_grounded = false
-    boss_entity.x = 109.5
+    boss_entity.x = 169.5
     boss_entity.z = 5.15
     boss_entity.vz = -0.3
     call step_boss
 
 action bump_boss_into_ceiling_for_test:
-    world = voxel_fill(world, [106, 5, 5], [3, 4, 1], 1)
-    boss_entity.x = 107.5
+    world = voxel_fill(world, [166, 5, 5], [3, 4, 1], 1)
+    boss_entity.x = 167.5
     boss_entity.z = 3.03
     call move_boss_z 0.35
 

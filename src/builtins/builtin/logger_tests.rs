@@ -43,4 +43,3 @@ fn leaves_unknown_placeholders_unchanged() {
         "Fetching user with ID: {id}"
     );
 }
-

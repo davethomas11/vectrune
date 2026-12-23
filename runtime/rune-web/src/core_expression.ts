@@ -3,6 +3,7 @@ import { strictEqual } from './equality';
 import { entitiesChanged } from './pixel3d/entities';
 import { formatRuneSource } from './rune_fmt';
 import { parseRuneSource } from './rune_parse';
+import { checkGuppieModelReference } from './guppie_collection';
 // Host-specific commands stay in their adapters; math uses Rune's degree convention.
 export type Expr =
   | { kind: 'literal'; value: string | number | boolean | null }
@@ -13,7 +14,7 @@ export type Expr =
   | { kind: 'lambda'; value: string; items: [Expr] }
   | { kind: 'array'; items: Expr[] }
   | { kind: 'object'; items: [string, Expr][] }
-  | { kind: 'member'; items: [Expr, Expr] }
+  | { kind: 'member'; items: [Expr, Expr]; computed?: boolean }
   | { kind: 'lookup'; value: string; items: [Expr] }
   | { kind: 'overlay'; items: [Expr, Expr] }
   | { kind: 'generate'; props: string[]; items: [Expr, Expr, Expr, Expr] }
@@ -184,7 +185,7 @@ export function parseCoreExpression(source: string): Expr {
         if (peek() === ']') {
           take(); const key = take(); if (key.kind !== 'id') throw new Error('Expected lookup property after []');
           left = { kind: 'lookup', value: safeKey(key.value), items: [left] };
-        } else { const key = expression(); expect(']'); left = { kind: 'member', items: [left, key] }; }
+        } else { const key = expression(); expect(']'); left = { kind: 'member', items: [left, key], computed: true }; }
         continue;
       }
       if (peek() === '(') {
@@ -233,8 +234,10 @@ function callName(e: Expr): string | undefined {
   }
   return undefined;
 }
-export function evaluateCoreExpression(e: Expr, scope: Record<string, any>, functions = coreFunctions): any {
-  const ev = (n: Expr) => evaluateCoreExpression(n, scope, functions);
+type LiteralArrayIndexCheck = (index: unknown, target: unknown[], literal: boolean) => void;
+
+export function evaluateCoreExpression(e: Expr, scope: Record<string, any>, functions = coreFunctions, checkLiteralIndex?: LiteralArrayIndexCheck, receiver = false): any {
+  const ev = (n: Expr) => evaluateCoreExpression(n, scope, functions, checkLiteralIndex);
   switch (e.kind) {
     case 'literal': return e.value;
     case 'id': return scope[e.value];
@@ -260,7 +263,14 @@ export function evaluateCoreExpression(e: Expr, scope: Record<string, any>, func
       }
       return obj;
     }
-    case 'member': return ev(e.items[0])?.[safeKey(ev(e.items[1]))];
+    case 'member': {
+      const target = evaluateCoreExpression(e.items[0], scope, functions, checkLiteralIndex, true);
+      if (target == null) return undefined;
+      const key = ev(e.items[1]);
+      if (e.computed && Array.isArray(target)) checkLiteralIndex?.(key, target, e.items[0].kind === 'array');
+      if (receiver) checkGuppieModelReference(target, key);
+      return target[safeKey(key)];
+    }
     case 'lookup': {
       const source = ev(e.items[0]);
       if (scope[e.value] === undefined) return undefined;
@@ -278,9 +288,9 @@ export function evaluateCoreExpression(e: Expr, scope: Record<string, any>, func
       const step = finiteNumber(ev(e.items[2]));
       return Array.from({ length: count }, (_, i) => {
         const local = { ...scope, i };
-        const item = cloneData(evaluateCoreExpression(e.items[0], local, functions));
+        const item = cloneData(evaluateCoreExpression(e.items[0], local, functions, checkLiteralIndex));
         for (const prop of e.props) if (typeof item[prop] === 'number') item[prop] += i * step;
-        return overlay(item, evaluateCoreExpression(e.items[3], local, functions));
+        return overlay(item, evaluateCoreExpression(e.items[3], local, functions, checkLiteralIndex));
       });
     }
     case 'grid': {
@@ -290,12 +300,12 @@ export function evaluateCoreExpression(e: Expr, scope: Record<string, any>, func
       return Array.from({ length: count }, (_, i) => {
         const col = i % cols, row = Math.floor(i / cols);
         const item = { x: x + col * dx, y: y + row * dy, start_x: x + col * dx, start_y: y + row * dy, col, row };
-        return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions));
+        return overlay(item, evaluateCoreExpression(e.items[6], { ...scope, i, col, row, c: col, r: row }, functions, checkLiteralIndex));
       });
     }
     case 'unary': { const v = ev(e.items[0]); return e.value === '-' ? -v : e.value === '+' ? +v : !v; }
     case 'ternary': return ev(e.items[0]) ? ev(e.items[1]) : ev(e.items[2]);
-    case 'lambda': return (value: any) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions);
+    case 'lambda': return (value: any) => evaluateCoreExpression(e.items[0], { ...scope, [e.value]: value }, functions, checkLiteralIndex);
     case 'call': {
       const a = e.items[0];
       const name = callName(a); const args = e.items.slice(1).map(ev);
@@ -382,6 +392,7 @@ function containsLookup(e: Expr): boolean {
 export function compileCoreExpression(
   source: string,
   resolveFunction?: (name: string) => ((scope: Record<string, any>, args: unknown[]) => unknown) | undefined,
+  checkLiteralIndex?: LiteralArrayIndexCheck,
 ): ((scope: Record<string, any>) => any) | null {
   try {
     const ast = parseCoreExpression(source);
@@ -404,11 +415,11 @@ export function compileCoreExpression(
       return !('items' in e) || e.items.every(supported);
     }
     if (!supported(ast)) return null;
-    if (!extensions.size) return scope => evaluateCoreExpression(ast, scope);
+    if (!extensions.size) return scope => evaluateCoreExpression(ast, scope, coreFunctions, checkLiteralIndex);
     return scope => {
       const functions = { ...coreFunctions };
       for (const [name, invoke] of extensions) functions[name] = (...args) => invoke(scope, args);
-      return evaluateCoreExpression(ast, scope, functions);
+      return evaluateCoreExpression(ast, scope, functions, checkLiteralIndex);
     };
   } catch { return null; }
 }

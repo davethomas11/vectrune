@@ -1,0 +1,30 @@
+@Model/nc/boss_blade
+palette = nc
+unit = 0.0625
+blocks:
+    {"from": [-5, -1, -1], "size": [10, 2, 2], "color": "w"}
+    {"from": [-1, -5, -1], "size": [2, 10, 2], "color": "w"}
+shapes:
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 4.2, "height": 1.6, "color": "p"}
+    {"type": "sphere", "center": [0, 0, 0], "radius": 2.2, "color": "y"}
+
+# --- BACKGROUND CYBERPUNK ARCHITECTURE MODELS (harmonious muted slate + crisp accents) ---
+
+@Model/nc/boss_pod
+palette = nc
+unit = 0.0625
+blocks:
+    {"from": [-3, -3, -2], "size": [6, 6, 5], "color": "s"}
+    {"from": [-2, -4, -1], "size": [4, 8, 3], "color": "p"}
+shapes:
+    {"type": "ramp", "from": [-3, -2, 3], "size": [7, 4, 3], "color": "c"}
+    {"type": "sphere", "center": [3, 0, 0], "radius": 2.2, "color": "y"}
+
+@Model/nc/boss_ring
+palette = nc
+unit = 0.07
+shapes:
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 11.0, "height": 1.0, "color": "c"}
+    {"type": "cylinder", "center": [0, 0, 0], "radius": 8.5, "height": 1.4, "color": "p"}
+    {"type": "sphere", "center": [10.5, 0, 0], "radius": 2.0, "color": "y"}
+    {"type": "sphere", "center": [-10.5, 0, 0], "radius": 2.0, "color": "y"}

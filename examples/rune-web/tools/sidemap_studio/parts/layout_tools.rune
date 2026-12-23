@@ -1,0 +1,151 @@
+@Logic/atlas
+
+# The legend owns behavior. Moving a marker changes only the grid.
+func object_kind(tile):
+    if tile.spawn:
+        return "Spawn"
+    if tile.checkpoint:
+        return "Checkpoint"
+    if tile.boss_door:
+        return "Boss door"
+    if tile.barrier:
+        return "Barrier"
+    if tile.hazard:
+        return "Hazard"
+    if tile.pickup:
+        return "Pickup"
+    if tile.entity:
+        return "Entity"
+    if tile.model and !tile.voxel and !tile.ladder:
+        return "Prop"
+    return ""
+
+func positions(m, symbol):
+    local found = []
+    for row,i in m.rows:
+        if row.includes(symbol):
+            for ch,x in row.split(""):
+                if ch == symbol:
+                    found.push({"x":x,"z":m.rows.length-1-i})
+    return found
+
+action showObjects:
+    local choices = book.maps[layer].palette.filter(item => object_kind(item.tile) != "")
+    if choices.length == 0:
+        status = "This layer has no object or trigger symbols."
+        stop
+    call openPanel "Objects and triggers"
+    call inspectSymbol (choices.find(item => item.key == brush) ?? choices[0]).key
+
+action inspectSymbol(symbol):
+    object_key = symbol
+    local found = positions(book.maps[layer],symbol)
+    call locateObject (found.length > 0 ? 0 : -1)
+
+action locateObject(index):
+    local found = positions(book.maps[layer],object_key)
+    object_index = to_number(index)
+    if object_index >= 0 and found[object_index]:
+        object_x = found[object_index].x
+        object_z = found[object_index].z
+        call windowAt object_x - columns/2, object_z - columns/4
+        call preview
+    else:
+        object_x = left
+        object_z = bottom
+
+action objectTarget(x,z):
+    object_x = to_number(x,-1)
+    object_z = to_number(z,-1)
+
+action editObject(mode):
+    local m = book.maps[layer]
+    local item = m.lookup[object_key]
+    local found = positions(m,object_key)
+    local from = found[object_index]
+    if !item or (mode != "add" and !from):
+        status = "Select a placed object first."
+        stop
+    if mode == "add" and item.tile.spawn and found.length > 0:
+        status = "Move the existing start instead of adding a second one."
+        stop
+    if mode != "remove":
+        if !valid_size(object_x+1,object_z+1) or object_x >= m.rows[0].length or object_z >= m.rows.length:
+            status = "Choose integer coordinates inside the layer."
+            stop
+        if m.rows[m.rows.length-1-object_z][object_x] != m.blank:
+            status = "Destination occupied. Choose an empty cell."
+            stop
+    call checkpoint
+    if mode != "add":
+        call setBlock from.x,from.z,from.x,from.z,m.blank
+    if mode != "remove":
+        call setBlock object_x,object_z,object_x,object_z,object_key
+        call windowAt object_x - columns/2, object_z - columns/4
+    call selectTile object_key
+    panel = ""
+    call refresh
+    status = "Updated " + item.label + ". Undo restores the previous layout."
+
+func platform_tile(tile):
+    return tile.voxel and !tile.ladder and object_kind(tile) == ""
+
+action showTerrain:
+    local choices = book.maps[layer].palette.filter(item => platform_tile(item.tile))
+    if choices.length == 0:
+        status = "This layer has no plain platform tiles."
+        stop
+    terrain_key = (choices.find(item => item.key == brush) ?? choices[0]).key
+    call openPanel "Generate platforms"
+
+action setTerrain(symbol,seed):
+    terrain_key = symbol
+    terrain_seed = to_number(seed,0)
+
+# Adjacent ledges stay within two rows of each other. Only fill blank cells
+# with two rows of clearance inside the current editing window.
+func ledges(m,x0,z0,w,h,seed):
+    local result = []
+    local value = seed
+    local offset = 0
+    local height = min(2,h-3)
+    for i in range(ceil(w/4)):
+        if offset >= w:
+            return result
+        value = (value*48271)%2147483647
+        local width = min(w-offset,4+value%5)
+        if width < 2:
+            return result
+        local run = -1
+        local row = m.rows.length-1-z0-height
+        for x in range(x0+offset,x0+offset+width+1):
+            if x < x0+offset+width and m.rows[row][x] == m.blank and m.rows[row-1][x] == m.blank and m.rows[row-2][x] == m.blank:
+                if run < 0:
+                    run = x
+            else:
+                if run >= 0 and x-run >= 2:
+                    result.push({"x":run,"end":x-1,"z":height+z0})
+                run = -1
+        offset += width + 1 + floor(value/5)%2
+        height = clamp(height + floor(value/10)%5 - 2,0,h-3)
+    return result
+
+action generateTerrain:
+    local m = book.maps[layer]
+    if terrain_seed < 1 or terrain_seed > 999999 or floor(terrain_seed) != terrain_seed:
+        status = "Choose an integer seed from 1 to 999999."
+        stop
+    if m.rows.length < 3 or !m.lookup[terrain_key] or !platform_tile(m.lookup[terrain_key].tile):
+        status = "Choose a solid tile on a layer at least three rows tall."
+        stop
+    local runs = ledges(m,left,bottom,min(columns,m.rows[0].length),min(columns/2,m.rows.length),terrain_seed)
+    if runs.length == 0:
+        status = "No open ledges fit. Pan to an empty area or change the seed."
+        stop
+    call checkpoint
+    for ledge in runs:
+        call setBlock ledge.x,ledge.z,ledge.end,ledge.z,terrain_key
+    panel = ""
+    call selectTile terrain_key
+    call refresh
+    status = "Added " + runs.length + " ledges with seed " + terrain_seed + ". Undo to try another layout."

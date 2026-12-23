@@ -6,6 +6,7 @@ import {
   registerMusic,
   registerSounds,
   resumeMusic,
+  setMusicTempo,
   stopMusic,
   unlockAudio,
 } from './audio';
@@ -26,9 +27,10 @@ Object.assign(globalThis, {
     playSound(name: string): void {
       playSound(name);
     },
-    playMusic(name: string): void {
-      playMusic(name);
+    playMusic(name: string, startBeat = 0, fadeSeconds = 0): void {
+      playMusic(name, startBeat, fadeSeconds);
     },
+    setMusicTempo,
     stopMusic,
     pauseMusic,
     resumeMusic,

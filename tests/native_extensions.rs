@@ -6,9 +6,9 @@ use rune_runtime::core::{
     strict_steps::{NativeActionDeclaration, StrictSteps},
     AppState,
 };
+use rune_runtime::native::abi::{InitializationError, InvocationError, NativeExtension};
 use rune_runtime::native::actions::{ActionDeclaration, ActionPlan};
 use rune_runtime::native::worker::{NativeExtensionWorker, NativeWorkerBusy};
-use rune_runtime::native::abi::{InitializationError, InvocationError, NativeExtension};
 use rune_runtime::rune_ast::Value;
 use rune_runtime::rune_parser::parse_rune;
 use rune_runtime::service_supervisor::{FailurePolicy, Supervisor, TaskOutcome};

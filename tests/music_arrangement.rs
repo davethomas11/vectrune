@@ -32,7 +32,8 @@ arrangement = ["verse",{"section":"chorus","repeat":2},"bridge","chorus"]
 
 #[test]
 fn parses_song_effects_and_per_track_sends() {
-    let frontend = score(r#"
+    let frontend = score(
+        r#"
 tempo = 140
 instruments = {"lead":"sawtooth","bass":"triangle","drums":"drums"}
 effects = {
@@ -48,7 +49,9 @@ track_effects = {
 }
 sections = {"main":{"bars":1,"lead":"E5:1"}}
 arrangement = ["main"]
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let song = &frontend.music["odyssey"];
     assert!(song.effects.is_some());
     assert!(song.track_effects.is_some());

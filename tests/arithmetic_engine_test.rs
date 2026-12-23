@@ -27,4 +27,3 @@ fn test_complex() {
     assert_eq!(eval_arithmetic("1 + 2 * 3 - 4 / 2").unwrap(), 5.0);
     assert_eq!(eval_arithmetic("(1 + 2) * (3 - 4 / 2)").unwrap(), 3.0);
 }
-

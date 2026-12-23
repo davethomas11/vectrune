@@ -72,7 +72,8 @@ async fn worm_game_join_creates_player_using_variable_backed_bracket_path() {
         Some(1.0)
     );
     assert_eq!(
-        resolve_path(&ctx, "state.players.[id].color", None).and_then(|v| v.as_str().map(str::to_string)),
+        resolve_path(&ctx, "state.players.[id].color", None)
+            .and_then(|v| v.as_str().map(str::to_string)),
         Some("#39CCCC".to_string())
     );
 }
@@ -114,7 +115,10 @@ async fn worm_game_join_color_rotation_wraps_after_ten_players() {
         resolve_path(&ctx, "state.players.[id].color", None),
         Some(json!("#F012BE"))
     );
-    assert_eq!(resolve_path(&ctx, "state.next_color_index", None), Some(json!(0)));
+    assert_eq!(
+        resolve_path(&ctx, "state.next_color_index", None),
+        Some(json!(0))
+    );
 }
 
 #[tokio::test]
@@ -211,9 +215,7 @@ async fn worm_game_on_disconnect_removes_player_when_exists() {
         Value::String("player_exists = is-set state.players.[id]".to_string()),
         Value::Map(HashMap::from([(
             "if player_exists == true".to_string(),
-            Value::List(vec![Value::String(
-                "delete state.players.[id]".to_string(),
-            )]),
+            Value::List(vec![Value::String("delete state.players.[id]".to_string())]),
         )])),
     ];
 
@@ -308,7 +310,10 @@ async fn worm_game_collision_flow_updates_nested_paths_and_arithmetic() {
         resolve_path(&ctx, "state.players.[id].score", None),
         Some(json!(1))
     );
-    assert_eq!(resolve_path(&ctx, "state.players.[id].size", None), Some(json!(2)));
+    assert_eq!(
+        resolve_path(&ctx, "state.players.[id].size", None),
+        Some(json!(2))
+    );
     assert_eq!(resolve_path(&ctx, "state.food.x", None), Some(json!(18)));
     assert_eq!(
         resolve_path(&ctx, "state.players.[id].x", None),
@@ -362,8 +367,14 @@ async fn worm_game_growth_caps_at_ten_segments() {
 
     let _ = execute_steps_inner(app_state(), &steps, &mut ctx).await;
 
-    assert_eq!(resolve_path(&ctx, "state.players.[id].size", None), Some(json!(10)));
-    assert_eq!(resolve_path(&ctx, "state.players.[id].score", None), Some(json!(10)));
+    assert_eq!(
+        resolve_path(&ctx, "state.players.[id].size", None),
+        Some(json!(10))
+    );
+    assert_eq!(
+        resolve_path(&ctx, "state.players.[id].score", None),
+        Some(json!(10))
+    );
 }
 
 #[tokio::test]
@@ -404,9 +415,18 @@ async fn worm_game_move_with_non_matching_collision_branch_does_not_panic_and_co
     let last_response = execute_steps_inner(app_state(), &steps, &mut ctx).await;
 
     assert_eq!(last_response, Some((200, "1".to_string())));
-    assert_eq!(resolve_path(&ctx, "state.players.[id].x", None), Some(json!(11)));
-    assert_eq!(resolve_path(&ctx, "state.players.[id].y", None), Some(json!(10)));
-    assert_eq!(resolve_path(&ctx, "state.players.[id].score", None), Some(json!(0)));
+    assert_eq!(
+        resolve_path(&ctx, "state.players.[id].x", None),
+        Some(json!(11))
+    );
+    assert_eq!(
+        resolve_path(&ctx, "state.players.[id].y", None),
+        Some(json!(10))
+    );
+    assert_eq!(
+        resolve_path(&ctx, "state.players.[id].score", None),
+        Some(json!(0))
+    );
     assert_eq!(ctx.get("move_processed"), Some(&json!(1)));
 }
 
@@ -508,7 +528,10 @@ async fn websocket_broadcast_command_with_path_argument_is_not_treated_as_arithm
 
     match msg {
         Message::Text(text) => {
-            assert_eq!(text.to_string(), json!(ctx.get("state").unwrap()).to_string());
+            assert_eq!(
+                text.to_string(),
+                json!(ctx.get("state").unwrap()).to_string()
+            );
         }
         other => panic!("expected websocket text message, got {other:?}"),
     }
@@ -549,7 +572,3 @@ run:
         "x should have been updated by the if body"
     );
 }
-
-
-
-

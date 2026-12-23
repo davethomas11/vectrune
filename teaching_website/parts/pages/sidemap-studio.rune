@@ -1,0 +1,17 @@
+@Component/SideMapStudioPage
+view:
+    div .page .application-guide .studio-page .sidemap-studio-page .tool-workspace-page:
+        header .tool-header-bar:
+            div .tool-header-main:
+                span .tag .tag-advanced "%i18n.SideMapStudio.badge%"
+                h1 "%i18n.SideMapStudio.title%"
+                p .tool-header-desc "%i18n.SideMapStudio.description%"
+            div .tool-header-actions:
+                a .tool-standalone-link href="/assets/tools/sidemap-studio/index.html" target=_blank rel=noopener "%i18n.SideMapStudio.standalone% ↗"
+
+        WebExample title="{i18n.SideMapStudio.title}" preview="/assets/tools/sidemap-studio/index.html" files="{sources ../../../examples/rune-web/tools/sidemap_studio/sidemap_studio.rune}" show_heading=false tool=true
+
+        div .tool-below-fold:
+            p .showcase-try "%i18n.SideMapStudio.try_it%"
+            p "%i18n.SideMapStudio.saves%"
+            a .content-link href=/assets/games/license.txt "%i18n.Examples.game_license%"

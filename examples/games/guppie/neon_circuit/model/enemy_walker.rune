@@ -1,0 +1,53 @@
+@Model/nc/enemy_walker
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-6, -5, 0], "size": [5, 4, 3], "color": "d"}
+    {"from": [1, -5, 0], "size": [5, 4, 3], "color": "d"}
+    {"from": [-5, -4, 3], "size": [3, 3, 6], "color": "s"}
+    {"from": [2, -4, 3], "size": [3, 3, 6], "color": "s"}
+    {"from": [-6, -5, 9], "size": [12, 10, 7], "color": "v"}
+    {"from": [-4, -6, 11], "size": [8, 12, 3], "color": "l"}
+shapes:
+    {"type": "ramp", "from": [-6, -4, 16], "size": [12, 8, 4], "color": "p"}
+    {"type": "cylinder", "center": [0, 0, 12], "radius": 3.5, "height": 7, "color": "m"}
+    {"type": "sphere", "center": [0, -4.5, 12.5], "radius": 2.0, "color": "y"}
+
+@Model/nc/enemy_walker_charge
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-7, -5, 0], "size": [6, 5, 3], "color": "d"}
+    {"from": [1, -5, 0], "size": [6, 5, 3], "color": "d"}
+    {"from": [-6, -4, 3], "size": [4, 4, 5], "color": "s"}
+    {"from": [2, -4, 3], "size": [4, 4, 5], "color": "s"}
+    {"from": [-6, -5, 8], "size": [12, 10, 7], "color": "v"}
+    {"from": [-4, -6, 10], "size": [8, 12, 3], "color": "o"}
+shapes:
+    {"type": "ramp", "from": [-6, -4, 15], "size": [12, 8, 4], "color": "r"}
+    {"type": "cylinder", "center": [0, 0, 11], "radius": 3.5, "height": 7, "color": "m"}
+    {"type": "sphere", "center": [0, -4.8, 12.0], "radius": 2.4, "color": "r"}
+    {"type": "cylinder", "center": [6, -2, 12], "radius": 2.2, "height": 6, "color": "y"}
+    {"type": "sphere", "center": [6, -5.5, 12], "radius": 1.8, "color": "y"}
+
+@Model/nc/enemy_walker_fire
+palette = nc
+contact_shadow = 0.64
+unit = 0.0625
+blocks:
+    {"from": [-7, -5, 0], "size": [6, 5, 3], "color": "d"}
+    {"from": [1, -5, 0], "size": [6, 5, 3], "color": "d"}
+    {"from": [-6, -4, 3], "size": [4, 4, 5], "color": "s"}
+    {"from": [2, -4, 3], "size": [4, 4, 5], "color": "s"}
+    {"from": [-6, -5, 8], "size": [12, 10, 7], "color": "v"}
+    {"from": [-4, -6, 10], "size": [8, 12, 3], "color": "y"}
+shapes:
+    {"type": "ramp", "from": [-6, -4, 15], "size": [12, 8, 4], "color": "y"}
+    {"type": "cylinder", "center": [0, 0, 11], "radius": 3.5, "height": 7, "color": "m"}
+    {"type": "sphere", "center": [0, -4.8, 12.0], "radius": 2.2, "color": "w"}
+    {"type": "cylinder", "center": [6, -2, 12], "radius": 2.5, "height": 7, "color": "o"}
+    {"type": "sphere", "center": [6, -6.5, 12], "radius": 2.8, "color": "w"}
+
+# --- 12 SIGNATURE MEGA-STYLE BOSS ROBOTS (High-Detail 0.0625 Grid) ---

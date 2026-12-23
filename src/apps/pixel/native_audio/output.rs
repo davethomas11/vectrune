@@ -1,7 +1,7 @@
 //! Native device output shared by desktop games and terminal tones.
+use super::Bridge;
 #[cfg(feature = "native-audio")]
 use super::Mixer;
-use super::Bridge;
 #[cfg(feature = "native-audio")]
 use anyhow::Context;
 use anyhow::Result;

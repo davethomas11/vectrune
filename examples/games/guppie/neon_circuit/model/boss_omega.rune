@@ -1,0 +1,44 @@
+@Mesh/nc_gpu/boss_omega_armor
+vertices:
+    [-0.52,-0.58,0.92]
+    [0.52,-0.58,0.92]
+    [-0.52,-0.58,1.42]
+    [0.52,-0.58,1.42]
+    [0,-0.65,0.92]
+    [-0.52,0.58,0.92]
+    [0.52,0.58,0.92]
+    [-0.52,0.58,1.42]
+    [0.52,0.58,1.42]
+    [0,0.65,0.92]
+    [-0.1196,-0.656,1.23]
+    [0.1196,-0.656,1.23]
+    [0,-0.656,1.09]
+    [-0.1196,0.656,1.23]
+    [0.1196,0.656,1.23]
+    [0,0.656,1.09]
+triangles:
+    {"vertices":[2,3,4],"color":"#c35ab0"}
+    {"vertices":[10,11,12],"color":"#ffde58","emissive":true}
+    {"vertices":[7,8,9],"color":"#c35ab0"}
+    {"vertices":[13,14,15],"color":"#ffde58","emissive":true}
+
+@Model/nc/boss_omega
+mesh = nc_gpu/boss_omega_armor
+palette = nc
+emissive = "y"
+unit = 0.08
+blocks:
+    {"from": [-9, -5, 0], "size": [7, 10, 8], "color": "k"}
+    {"from": [2, -5, 0], "size": [7, 10, 8], "color": "k"}
+    {"from": [-10, -6, 8], "size": [20, 12, 12], "color": "p"}
+    {"from": [-7, -7, 11], "size": [14, 14, 6], "color": "k"}
+    {"from": [-4, -7, 22], "size": [8, 14, 3], "color": "y"}
+shapes:
+    {"type": "sphere", "center": [0, 0, 14], "radius": 5.2, "color": "c"}
+    {"type": "cylinder", "center": [-12, 0, 14], "radius": 3.4, "height": 12, "color": "y"}
+    {"type": "cylinder", "center": [12, 0, 14], "radius": 3.4, "height": 12, "color": "y"}
+    {"type": "ramp", "from": [-10, -4, 20], "size": [20, 8, 6], "color": "v"}
+    {"type": "sphere", "center": [0, 0, 24], "radius": 4.5, "color": "r"}
+    {"type": "ramp", "from": [-7, -2, 26], "size": [14, 4, 4], "color": "y"}
+
+# --- INTERACTIVE PROPS & FX ---

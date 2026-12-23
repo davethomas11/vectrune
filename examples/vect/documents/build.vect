@@ -1,0 +1,10 @@
+#!VECT
+docs = file.list(".").filter(name => name.endsWith(".md"))
+style = rune.css(file.read("theme.rune"), "paper")
+files = []
+for name in docs:
+    body = markdown.render(file.read(name))
+    files.push({path:name + ".html", text:"<!doctype html><style>" + style + "</style>" + body})
+if !files.length:
+    fail("No Markdown files")
+file.publish("output", files)

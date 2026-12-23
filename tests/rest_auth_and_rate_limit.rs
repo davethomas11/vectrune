@@ -14,7 +14,9 @@ use serde_json::{json, Value as JsonValue};
 use std::{path::PathBuf, sync::Arc};
 use tower::ServiceExt;
 
-async fn build_router_from_source(source: &str) -> (axum::Router, rune_runtime::rune_ast::RuneDocument) {
+async fn build_router_from_source(
+    source: &str,
+) -> (axum::Router, rune_runtime::rune_ast::RuneDocument) {
     let doc = parse_rune(source).expect("parse rune");
     let state = AppState {
         doc: Arc::new(doc.clone()),
@@ -26,11 +28,16 @@ async fn build_router_from_source(source: &str) -> (axum::Router, rune_runtime::
     (router, doc)
 }
 
-async fn send(router: &axum::Router, req: Request<Body>) -> (StatusCode, axum::http::HeaderMap, String) {
+async fn send(
+    router: &axum::Router,
+    req: Request<Body>,
+) -> (StatusCode, axum::http::HeaderMap, String) {
     let resp = router.clone().oneshot(req).await.unwrap();
     let status = resp.status();
     let headers = resp.headers().clone();
-    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
     (status, headers, String::from_utf8_lossy(&bytes).to_string())
 }
 
@@ -169,7 +176,14 @@ run:
     assert!(body.contains("\"authenticated\":false") || body.contains("\"authenticated\": false"));
 
     // 2. Default auth blocks /whoami without token (401 + WWW-Authenticate)
-    let (status, headers, _) = send(&router, Request::builder().uri("/whoami").body(Body::empty()).unwrap()).await;
+    let (status, headers, _) = send(
+        &router,
+        Request::builder()
+            .uri("/whoami")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(headers.contains_key(header::WWW_AUTHENTICATE));
 
@@ -245,7 +259,10 @@ run:
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert!(body.contains("ord-42") && body.contains("alice") && body.contains("shipped"), "{body}");
+    assert!(
+        body.contains("ord-42") && body.contains("alice") && body.contains("shipped"),
+        "{body}"
+    );
 
     // 6. Multi-scheme OR auth on /orders: API Key header, API Key query, and OAuth2 token all work
     let (status, _, body) = send(
@@ -284,7 +301,11 @@ run:
     assert!(body.contains("oauth-user"), "{body}");
 
     // 7. Basic Auth with sha256 hashed password + WWW-Authenticate Basic realm
-    let (status, headers, _) = send(&router, Request::builder().uri("/ops").body(Body::empty()).unwrap()).await;
+    let (status, headers, _) = send(
+        &router,
+        Request::builder().uri("/ops").body(Body::empty()).unwrap(),
+    )
+    .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(headers
         .get(header::WWW_AUTHENTICATE)
@@ -322,7 +343,10 @@ run:
 
     // 9. HMAC Webhook signature verification preserves JSON body for handler
     let payload = r#"{"event":"push"}"#;
-    let sig = format!("sha256={}", hmac_sha256_hex(b"whsec_test_123", payload.as_bytes()));
+    let sig = format!(
+        "sha256={}",
+        hmac_sha256_hex(b"whsec_test_123", payload.as_bytes())
+    );
     let (status, _, _) = send(
         &router,
         Request::builder()
@@ -346,7 +370,10 @@ run:
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert!(body.contains("push") && body.contains("github-hook"), "{body}");
+    assert!(
+        body.contains("push") && body.contains("github-hook"),
+        "{body}"
+    );
 
     // 10. Signed Cookie Session
     let cookie_val = sign_cookie_payload(
@@ -363,14 +390,31 @@ run:
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert!(body.contains("carol") && body.contains("SessionCookie"), "{body}");
+    assert!(
+        body.contains("carol") && body.contains("SessionCookie"),
+        "{body}"
+    );
 
     // 11. OpenAPI 3.0 includes securitySchemes, security, PATCH, and 401/403
     let openapi: JsonValue = serde_json::from_str(&swagger::generate_openapi_json(&doc)).unwrap();
     assert_eq!(openapi["info"]["title"], "Secure Orders API");
-    let schemes = openapi["components"]["securitySchemes"].as_object().unwrap();
-    for expected in ["JWTAuth", "PartnerKey", "QueryKey", "BasicAuth", "BotBearer", "OAuth2App", "WebhookHmac", "SessionCookie"] {
-        assert!(schemes.contains_key(expected), "Missing OpenAPI securityScheme {expected}");
+    let schemes = openapi["components"]["securitySchemes"]
+        .as_object()
+        .unwrap();
+    for expected in [
+        "JWTAuth",
+        "PartnerKey",
+        "QueryKey",
+        "BasicAuth",
+        "BotBearer",
+        "OAuth2App",
+        "WebhookHmac",
+        "SessionCookie",
+    ] {
+        assert!(
+            schemes.contains_key(expected),
+            "Missing OpenAPI securityScheme {expected}"
+        );
     }
     assert_eq!(schemes["OAuth2App"]["type"], "oauth2");
     assert_eq!(schemes["PartnerKey"]["type"], "apiKey");
@@ -458,5 +502,7 @@ run:
 
     let openapi: JsonValue = serde_json::from_str(&swagger::generate_openapi_json(&doc)).unwrap();
     assert!(openapi["paths"]["/ping"]["get"]["responses"]["429"].is_object());
-    assert!(openapi["paths"]["/unlimited"]["get"]["responses"].get("429").is_none());
+    assert!(openapi["paths"]["/unlimited"]["get"]["responses"]
+        .get("429")
+        .is_none());
 }

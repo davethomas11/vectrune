@@ -9,7 +9,6 @@
 /// - HookRegistry: Maintains subscriptions of memory keys to observer actions
 /// - MemorySignal: Internal event emitted when memory changes
 /// - HookContext: Runtime context passed to hook handlers
-
 use serde_json::{json, Value as JsonValue};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -103,7 +102,10 @@ impl MemoryObserver for WebhookObserver {
         // For now, just log the intent
         crate::util::log(
             crate::util::LogLevel::Info,
-            &format!("Webhook observer would call {} with payload: {}", self.url, payload),
+            &format!(
+                "Webhook observer would call {} with payload: {}",
+                self.url, payload
+            ),
         );
 
         Ok(())
@@ -134,7 +136,10 @@ impl MemoryObserver for SSEObserver {
         // For now, just demonstrate the interface
         crate::util::log(
             crate::util::LogLevel::Info,
-            &format!("SSE would publish to topic '{}': {}", self.topic, signal.key),
+            &format!(
+                "SSE would publish to topic '{}': {}",
+                self.topic, signal.key
+            ),
         );
 
         Ok(())
@@ -184,7 +189,7 @@ impl MemoryObserver for LocalObserver {
 pub struct HookConfig {
     pub id: String,
     pub target_key: String,
-    pub observers: Vec<String>, // Observer IDs to trigger
+    pub observers: Vec<String>,       // Observer IDs to trigger
     pub custom_logic: Option<String>, // Custom Rune logic to execute
 }
 
@@ -336,9 +341,13 @@ mod tests {
         let registry = HookRegistry::new();
 
         // Register a WebSocket observer
-        let ws_observer =
-            Arc::new(WebSocketObserver::new("/ws".to_string(), Some("game".to_string())));
-        registry.register_observer("ws1".to_string(), ws_observer).await;
+        let ws_observer = Arc::new(WebSocketObserver::new(
+            "/ws".to_string(),
+            Some("game".to_string()),
+        ));
+        registry
+            .register_observer("ws1".to_string(), ws_observer)
+            .await;
 
         // Register a hook that binds game_state to the observer
         let hook = HookConfig {
@@ -365,12 +374,18 @@ mod tests {
     async fn multiple_observers_on_same_key() {
         let registry = HookRegistry::new();
 
-        let ws_observer =
-            Arc::new(WebSocketObserver::new("/ws".to_string(), Some("game".to_string())));
-        let webhook_observer =
-            Arc::new(WebhookObserver::new("http://example.com".to_string(), "POST".to_string()));
+        let ws_observer = Arc::new(WebSocketObserver::new(
+            "/ws".to_string(),
+            Some("game".to_string()),
+        ));
+        let webhook_observer = Arc::new(WebhookObserver::new(
+            "http://example.com".to_string(),
+            "POST".to_string(),
+        ));
 
-        registry.register_observer("ws1".to_string(), ws_observer).await;
+        registry
+            .register_observer("ws1".to_string(), ws_observer)
+            .await;
         registry
             .register_observer("webhook1".to_string(), webhook_observer)
             .await;
@@ -403,13 +418,18 @@ mod tests {
             ReactivityProvider::from_str("websocket"),
             ReactivityProvider::WebSocket
         );
-        assert_eq!(ReactivityProvider::from_str("poll"), ReactivityProvider::Poll);
+        assert_eq!(
+            ReactivityProvider::from_str("poll"),
+            ReactivityProvider::Poll
+        );
         assert_eq!(ReactivityProvider::from_str("sse"), ReactivityProvider::SSE);
-        assert_eq!(ReactivityProvider::from_str("none"), ReactivityProvider::None);
-        assert_eq!(ReactivityProvider::from_str("invalid"), ReactivityProvider::None);
+        assert_eq!(
+            ReactivityProvider::from_str("none"),
+            ReactivityProvider::None
+        );
+        assert_eq!(
+            ReactivityProvider::from_str("invalid"),
+            ReactivityProvider::None
+        );
     }
 }
-
-
-
-

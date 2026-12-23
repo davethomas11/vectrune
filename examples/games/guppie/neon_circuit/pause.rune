@@ -1,0 +1,274 @@
+@Logic/neon_circuit
+state:
+    guppie_paused = false
+    guppie_pause_held = false
+    guppie_menu_held = false
+    guppie_pause_title = ""
+    guppie_pause_detail = ""
+    guppie_pause_choice0 = ""
+    guppie_pause_choice1 = ""
+    guppie_pause_choice2 = ""
+    guppie_pause_choice3 = ""
+    guppie_pause_prompt = ""
+    guide = ""
+    keymap = null
+    brand = "NEON CIRCUIT"
+    campaign_line = "DISMANTLE 12 ROGUE ROBOTS"
+    focus = null
+    exit_row = ""
+    exit_saved = ""
+    ended = ""
+    sector_header = ""
+    sector_info = ""
+    sector_cards = ["","","","","","","","","","","",""]
+    hud_detail = ""
+    hud_goal = ""
+    arsenal = ""
+    readout = ""
+    rack = ""
+    wheel_caption = ""
+    slot_names = ["BUSTER","VOLT","CRYO","MAG","NOVA","PHASE","SAW"]
+    slots = ["","","","","","",""]
+    equipped = ["","","","","","",""]
+    locked = ["","","","","","",""]
+    cleared_cards = ["","","","","","","","","","","",""]
+    banner = ""
+    energy = ["","","","","","","","","","","","","",""]
+    pilot = ""
+    vitality = ""
+    target = ""
+    mission = ""
+    timer = ["","","",""]
+    hp_cells = ["","","","","","","",""]
+    target_cells = ["","","","","","","","","","","",""]
+    initial_cursor = ">"
+    session_closed = false
+    modal_title = ""
+
+action guppie_pause_display:
+    if guppie_paused:
+        guppie_pause_title = "SYSTEM PAUSED"
+        banner = ""
+        call sync_wheel
+        guide = "CONTROLS"
+        keymap = {"row": pause_selected, "labels":"A / D|LEFT / RIGHT|W / S|UP / DOWN|SPACE / Z|X / J|SHIFT / K|Q / E|TAB|1 - 7|G","moves":"MOVE|TURN|AIM UP / DUCK|CLIMB|JUMP|FIRE|DASH|CYCLE WEAPONS|WEAPON WHEEL|EQUIP WEAPON|MASTER GATE"}
+        guppie_pause_detail = selected_title + "  /  " + weapon_label
+        guppie_pause_choice0 = (pause_selected == 0 ? "> " : "  ") + "RESUME MISSION"
+        guppie_pause_choice1 = (pause_selected == 1 ? "> " : "  ") + "RESTART SECTOR"
+        guppie_pause_choice2 = (pause_selected == 2 ? "> " : "  ") + "STAGE SELECT"
+        guppie_pause_choice3 = (pause_selected == 3 ? "> " : "  ") + "RETURN TO TITLE"
+        guppie_pause_prompt = "UP/DOWN SELECT | ENTER CONFIRM | ESC/P RESUME"
+    else:
+        guide = ""
+        keymap = null
+        guppie_pause_title = ""
+        guppie_pause_detail = ""
+        guppie_pause_choice0 = ""
+        guppie_pause_choice1 = ""
+        guppie_pause_choice2 = ""
+        guppie_pause_choice3 = ""
+        guppie_pause_prompt = ""
+
+action guppie_select:
+    stop when session_closed || guppie_paused
+    call return_to_select
+    call sync_overlay
+
+action guppie_gate:
+    stop when session_closed || guppie_paused
+    call visit_master_gate
+    call sync_overlay
+
+action guppie_pause:
+    if guppie_paused:
+        guppie_paused = false
+        pause_selected = 0
+        call guppie_pause_display
+        stop when true
+    if status == "playing":
+        guppie_paused = true
+        guppie_pause_held = false
+        pause_selected = 0
+        call guppie_pause_display
+
+action guppie_back:
+    stop when session_closed
+    if guppie_paused || status == "playing":
+        call guppie_pause
+    else:
+        call back
+        call sync_overlay
+
+action guppie_advance:
+    stop when session_closed
+    if !guppie_paused:
+        if status == "title" && !title_confirm && title_selected == (has_progress ? 2 : 1):
+            call stop_stage_music
+            session_closed = true
+            ended = "SESSION ENDED   /   CLOSE THIS WINDOW"
+            ui.panel = null
+            call sync_overlay
+            stop when true
+        call advance
+        call sync_overlay
+        stop when true
+    guppie_paused = false
+    call guppie_pause_display
+    if pause_selected == 0:
+        call resume_game
+    else:
+        if pause_selected == 1:
+            call restart_current_stage
+        else:
+            if pause_selected == 2:
+                call return_to_select
+            else:
+                call return_to_title
+    call sync_overlay
+
+action guppie_tick(input):
+    stop when session_closed
+    if guppie_paused:
+        local direction = (input.duck ? 1 : 0) - (input.aim_up ? 1 : 0)
+        if direction != 0 && !guppie_pause_held:
+            pause_selected = (pause_selected + direction + 4) % 4
+            sound.play "nc_select_move"
+            call guppie_pause_display
+        guppie_pause_held = direction != 0
+        stop when true
+    if status == "title" || status == "master_gate" || status == "escape_retry" || status == "gameover":
+        local menu_direction = (input.duck || input.right || input.turn_right ? 1 : 0) - (input.aim_up || input.left || input.turn_left ? 1 : 0)
+        if menu_direction != 0 && !guppie_menu_held:
+            if status == "title" && !title_confirm:
+                local rows = has_progress ? 3 : 2
+                title_selected = (title_selected + menu_direction + rows) % rows
+                sound.play "nc_select_move"
+            else:
+                call menu_move menu_direction
+        guppie_menu_held = menu_direction != 0
+    else:
+        guppie_menu_held = false
+    if avatar.model == "nc/hero_victory":
+        avatar.model = "nc_gpu/hero_victory"
+    if status == "title":
+        camera.x = 15.9
+        camera.y = 18.2
+        lights = []
+        for title_light in title_lights:
+            lights.push(title_light)
+    # Native input calls inline the shared tick, including its early returns.
+    call sync_overlay
+    call tick input
+
+action sync_overlay:
+    initial_cursor = ""
+    local home = status == "title" && !session_closed
+    brand = home ? "NEON CIRCUIT" : ""
+    campaign_line = home ? (title_confirm ? "ERASE ALL WEAPONS AND PROGRESS?" : (has_progress ? progress_label : "DISMANTLE 12 ROGUE ROBOTS")) : ""
+    exit_row = home && !title_confirm && !has_progress ? "EXIT" : ""
+    exit_saved = home && !title_confirm && has_progress ? "EXIT" : ""
+    local menu_focus = home ? title_selected : -1
+    modal_title = ""
+
+    local body_text = ""
+    if !home && ui.panel != null:
+        modal_title = ui.panel.title
+        body_text = ui.panel.body
+        menu_focus = ui.panel.selected
+    sector_header = ""
+    sector_info = ""
+    hud_detail = ""
+    hud_goal = ""
+    local sector_focus = 12
+    arsenal = ""
+    readout = ""
+    call sync_wheel
+    mission = ""
+    banner = guppie_paused ? "" : ui.notice
+    call sync_vitals
+    if banner == "BOOST RAIL // MOVE LEFT + DASH (SHIFT/K)":
+        banner = "BOOST RAIL // DASH LEFT"
+    for i in range(0, 14):
+        energy[i] = status == "playing" && !escape_active && weapon_energy > i * 2 ? " " : ""
+    if status == "select":
+        sector_header = "STAGE SELECT"
+        sector_info = progress_label + "   /   " + selected_status_label
+        sector_focus = selected_stage
+        hud_detail = selected_title + "   /   " + selected_sector
+        hud_goal = selected_hint
+        for i in range(0, 12):
+            sector_cards[i] = stages[i].short
+            cleared_cards[i] = campaign.defeated[stages[i].code] == true ? " " : ""
+    else:
+        for i in range(0, 12):
+            sector_cards[i] = ""
+            cleared_cards[i] = ""
+        if status != "title" && ui.panel == null:
+            if status != "playing":
+                mission = ui.detail
+                if banner == "":
+                    banner = ui.objective
+    if status == "playing":
+        arsenal = "WEAPON ENERGY"
+        readout = weapon_label + "   " + weapon_energy + " / 28"
+        if escape_active:
+            arsenal = "EXTRACTION"
+            readout = "CAPSULE   " + floor(distance(player, power_capsule)) + " M"
+        else:
+            if target == "":
+                mission = selected_title
+            if master_active && banner == "":
+                banner = ui.objective
+            if banner == selected_title + " // " + selected_sector:
+                banner = ""
+        if rack != "":
+            banner = ""
+    focus = {"menu": menu_focus, "stage": sector_focus, "body": body_text}
+
+# Cards use solid panels. Empty strings hide unfilled segments on both hosts.
+action sync_vitals:
+    pilot = ""
+    vitality = ""
+    target = ""
+    local hp = 0
+    local enemy_hp = 0
+    if ui.meters.length > 0:
+        pilot = "AXEL-09   /   LIVES " + lives
+        vitality = "HEALTH   " + health + " / " + max_health
+        hp = 8 * health / max(1, max_health)
+    if ui.meters.length > 2:
+        if master_active:
+            target = master_room == 4 ? "CONDUCTOR" : "RELAY"
+            enemy_hp = 12 * master_target_hp / max(1, master_target_max_hp)
+        else:
+            target = stages[current_stage].name
+            enemy_hp = 12 * boss_entity.hp / max(1, boss_entity.max_hp)
+    for i in range(0, 8):
+        hp_cells[i] = i < hp ? " " : ""
+    for i in range(0, 12):
+        target_cells[i] = i < enemy_hp ? " " : ""
+    for i in range(0, 4):
+        timer[i] = ""
+    if status == "playing" && escape_active:
+        local seconds = floor((max(0, escape_time_limit - escape_ticks) + 29) / 30)
+        local mins = floor(seconds / 60)
+        local secs = seconds % 60
+        # One red pulse per second, doubling for the last ten seconds.
+        local phase = (escape_ticks * (seconds <= 10 ? 2 : 1)) % 30
+        local shade = min(3, floor(abs(phase - 15) / 4))
+        timer[shade] = (mins < 10 ? "0" : "") + mins + ":" + (secs < 10 ? "0" : "") + secs
+
+# Keep the clockwise order aligned with the shared weapon cycling logic.
+action sync_wheel:
+    rack = ""
+    if status == "playing" && wheel_open && !guppie_paused:
+        rack = weapon_label
+    wheel_caption = rack == "" ? "" : "EQUIPPED"
+    for i in range(0, 7):
+        slots[i] = ""
+        equipped[i] = ""
+        locked[i] = ""
+        if rack != "":
+            slots[i] = slot_names[i]
+            equipped[i] = w_items[i].selected ? " " : ""
+            locked[i] = w_items[i].locked ? " " : ""

@@ -1,11 +1,11 @@
 use crate::builtins::path_utils::{candidate_paths, resolve_write_path};
 use crate::builtins::{BuiltinResult, Context, LAST_EXEC_RESULT};
 use crate::core::AppState;
+use crate::util::{log, LogLevel};
 use csv::{ReaderBuilder, WriterBuilder};
 use serde_json::Value as JsonValue;
 use std::collections::HashMap;
 use std::fs::OpenOptions;
-use crate::util::{LogLevel, log};
 
 pub fn builtin_csv_read(
     args: &[String],
@@ -34,7 +34,14 @@ pub fn builtin_csv_read(
     let mut rdr = match reader_opt {
         Some(r) => r,
         None => {
-            log(LogLevel::Warn, &format!("csv.read: unable to open {} via any candidate -> {}", filename, errors.join(", ")));
+            log(
+                LogLevel::Warn,
+                &format!(
+                    "csv.read: unable to open {} via any candidate -> {}",
+                    filename,
+                    errors.join(", ")
+                ),
+            );
             if let Some(var_name) = assign_to {
                 context.insert(var_name.to_string(), JsonValue::Array(Vec::new()));
             }
@@ -56,11 +63,18 @@ pub fn builtin_csv_read(
     if let Some(var_name) = assign_to {
         context.insert(var_name.to_string(), JsonValue::Array(records.clone()));
     }
-    context.insert(LAST_EXEC_RESULT.to_string(), JsonValue::Array(records.clone()));
+    context.insert(
+        LAST_EXEC_RESULT.to_string(),
+        JsonValue::Array(records.clone()),
+    );
     BuiltinResult::Ok
 }
 
-pub fn builtin_csv_write(args: &[String], ctx: &mut Context, app_state: &AppState) -> BuiltinResult {
+pub fn builtin_csv_write(
+    args: &[String],
+    ctx: &mut Context,
+    app_state: &AppState,
+) -> BuiltinResult {
     if args.len() < 2 {
         log(LogLevel::Error, "csv.write: missing filename");
         return BuiltinResult::Ok;
@@ -70,7 +84,10 @@ pub fn builtin_csv_write(args: &[String], ctx: &mut Context, app_state: &AppStat
     let arr = match ctx.get(var) {
         Some(JsonValue::Array(arr)) => arr,
         _ => {
-            log(LogLevel::Error, "csv.write: variable not found or not array");
+            log(
+                LogLevel::Error,
+                "csv.write: variable not found or not array",
+            );
             return BuiltinResult::Error("variable not found or not array".to_string());
         }
     };
@@ -114,7 +131,11 @@ pub fn builtin_csv_write(args: &[String], ctx: &mut Context, app_state: &AppStat
     BuiltinResult::Ok
 }
 
-pub fn builtin_csv_append(args: &[String], ctx: &mut Context, app_state: &AppState) -> BuiltinResult {
+pub fn builtin_csv_append(
+    args: &[String],
+    ctx: &mut Context,
+    app_state: &AppState,
+) -> BuiltinResult {
     if args.len() < 2 {
         log(LogLevel::Error, "csv.append: missing filename");
         return BuiltinResult::Error("missing arguments".to_string());
@@ -124,7 +145,10 @@ pub fn builtin_csv_append(args: &[String], ctx: &mut Context, app_state: &AppSta
     let obj = match ctx.get(var) {
         Some(JsonValue::Object(obj)) => obj,
         _ => {
-            log(LogLevel::Error, "csv.append: variable not found or not object");
+            log(
+                LogLevel::Error,
+                "csv.append: variable not found or not object",
+            );
             return BuiltinResult::Error("variable not found or not object".to_string());
         }
     };

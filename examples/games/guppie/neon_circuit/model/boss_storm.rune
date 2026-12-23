@@ -1,0 +1,41 @@
+@Mesh/nc_gpu/boss_storm_armor
+vertices:
+    [-0.36,-0.39,0.57]
+    [0.36,-0.39,0.57]
+    [-0.36,-0.39,1.05]
+    [0.36,-0.39,1.05]
+    [0,-0.46,0.57]
+    [-0.36,0.39,0.57]
+    [0.36,0.39,0.57]
+    [-0.36,0.39,1.05]
+    [0.36,0.39,1.05]
+    [0,0.46,0.57]
+    [-0.0828,-0.466,0.87]
+    [0.0828,-0.466,0.87]
+    [0,-0.466,0.73]
+    [-0.0828,0.466,0.87]
+    [0.0828,0.466,0.87]
+    [0,0.466,0.73]
+triangles:
+    {"vertices":[2,3,4],"color":"#c9edfa"}
+    {"vertices":[10,11,12],"color":"#ffe45b","emissive":true}
+    {"vertices":[7,8,9],"color":"#c9edfa"}
+    {"vertices":[13,14,15],"color":"#ffe45b","emissive":true}
+
+@Model/nc/boss_storm
+mesh = nc_gpu/boss_storm_armor
+palette = nc
+emissive = "y"
+unit = 0.0625
+blocks:
+    {"from": [-8, -5, 5], "size": [16, 10, 14], "color": "C"}
+    {"from": [-5, -6, 9], "size": [10, 12, 7], "color": "s"}
+    {"from": [-4, -6, 24], "size": [8, 12, 2], "color": "y"}
+shapes:
+    {"type": "ramp", "from": [-19, -3, 14], "size": [11, 6, 9], "color": "y"}
+    {"type": "ramp", "from": [8, -3, 14], "size": [11, 6, 9], "color": "y"}
+    {"type": "ramp", "from": [-16, -2, 21], "size": [8, 4, 6], "color": "c"}
+    {"type": "ramp", "from": [8, -2, 21], "size": [8, 4, 6], "color": "c"}
+    {"type": "sphere", "center": [0, 0, 25], "radius": 5.2, "color": "w"}
+    {"type": "cylinder", "center": [0, 0, 3], "radius": 4.5, "height": 4.5, "color": "p"}
+    {"type": "cylinder", "center": [0, 0, 1], "radius": 3.0, "height": 2.5, "color": "c"}

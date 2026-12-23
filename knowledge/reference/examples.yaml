@@ -249,6 +249,48 @@ examples:
       - Available at /neon-circuit/ in English, Spanish and French; the game itself is English.
       - Embedded and standalone play share /assets/games/neon-circuit/index.html and its local save.
       - Saved campaign progress is local to the browser origin, not a cloud account.
+  - id: example.game.starfall-guppie
+    title: Starfall Protocol Relay Run
+    summary: Fly seven shared Starfall SideMaps with jet thrust, plasma shots, dynamic lights and emissive models.
+    source_path: examples/games/guppie/starfall/starfall.rune
+    app_type: guppie
+    concepts:
+      - reusing Pixel 3D level and model libraries
+      - Guppie lighting and voxel movement
+    builtins: []
+    runtime_context: []
+    cli_workflows:
+      - vectrune examples/games/guppie/starfall/starfall.rune -o web
+    test_refs:
+      - examples/games/guppie/starfall/relay.logic.test.rune
+      - tests/browser/guppie_starfall.cjs
+    related_knowledge:
+      - runtime.vectormetal-graphics
+      - runtime.pixel3d
+    status: experimental
+    notes:
+      - Relay Run uses separate flight rules. The original campaign and saves remain in Pixel 3D.
+  - id: example.game.neon-circuit-guppie
+    title: Neon Circuit for Guppie
+    summary: Experimental Guppie presentation that imports Neon Circuit's existing campaign, combat, stage, audio, and model sources.
+    source_path: examples/games/guppie/neon_circuit/neon_circuit.rune
+    app_type: guppie
+    concepts:
+      - composing game logic and assets across examples
+      - Guppie 3D model rendering
+    builtins: []
+    runtime_context: []
+    cli_workflows:
+      - vectrune test examples/games/pixel-3d/neon_circuit/neon_circuit.logic.test.rune
+    test_refs:
+      - examples/games/pixel-3d/neon_circuit/neon_circuit.logic.test.rune
+    related_knowledge:
+      - runtime.vectormetal-graphics
+      - runtime.pixel3d
+    status: experimental
+    notes:
+      - Experimental native and WebGPU browser previews run the imported game; full gameplay and visual parity remain unverified.
+      - Browser progress uses localStorage; native progress uses a separate disk save.
   - id: example.storage.core
     title: Rune DB and Vect Event Workshop
     summary: Server-side Rune DB with a Rune-Web frontend, atomic checkout and resumable event replay, standalone hosts and browser-local persistence.

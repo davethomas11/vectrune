@@ -25,11 +25,21 @@ fn save(image: &RgbaImage, path: &Path) -> Result<()> {
 
 /// Scales to cover the target and crops the overflow from the center.
 fn cover(source: &RgbaImage, width: u32, height: u32) -> RgbaImage {
-    let scale = f64::max(width as f64 / source.width() as f64, height as f64 / source.height() as f64);
+    let scale = f64::max(
+        width as f64 / source.width() as f64,
+        height as f64 / source.height() as f64,
+    );
     let scaled_width = ((source.width() as f64 * scale).ceil() as u32).max(width);
     let scaled_height = ((source.height() as f64 * scale).ceil() as u32).max(height);
     let scaled = image::imageops::resize(source, scaled_width, scaled_height, FilterType::Lanczos3);
-    image::imageops::crop_imm(&scaled, (scaled_width - width) / 2, (scaled_height - height) / 2, width, height).to_image()
+    image::imageops::crop_imm(
+        &scaled,
+        (scaled_width - width) / 2,
+        (scaled_height - height) / 2,
+        width,
+        height,
+    )
+    .to_image()
 }
 
 fn average_color(source: &RgbaImage) -> Rgba<u8> {
@@ -41,7 +51,12 @@ fn average_color(source: &RgbaImage) -> Rgba<u8> {
         count += 1;
     }
     let count = count.max(1);
-    Rgba([(sum[0] / count) as u8, (sum[1] / count) as u8, (sum[2] / count) as u8, 255])
+    Rgba([
+        (sum[0] / count) as u8,
+        (sum[1] / count) as u8,
+        (sum[2] / count) as u8,
+        255,
+    ])
 }
 
 /// A calm teal tile used until the game provides its own icon.
@@ -59,24 +74,53 @@ fn placeholder() -> RgbaImage {
     image
 }
 
-fn imageset(dir: &Path, name: &str, art: &RgbaImage, width: u32, height: u32, scales: &[u32]) -> Result<()> {
+fn imageset(
+    dir: &Path,
+    name: &str,
+    art: &RgbaImage,
+    width: u32,
+    height: u32,
+    scales: &[u32],
+) -> Result<()> {
     let mut entries = Vec::new();
     for &scale in scales {
-        let file = if scale == 1 { format!("{name}.png") } else { format!("{name}@{scale}x.png") };
+        let file = if scale == 1 {
+            format!("{name}.png")
+        } else {
+            format!("{name}@{scale}x.png")
+        };
         save(&cover(art, width * scale, height * scale), &dir.join(&file))?;
-        entries.push(format!(r#"{{ "idiom" : "tv", "filename" : "{file}", "scale" : "{scale}x" }}"#));
+        entries.push(format!(
+            r#"{{ "idiom" : "tv", "filename" : "{file}", "scale" : "{scale}x" }}"#
+        ));
     }
-    write(&dir.join("Contents.json"), &format!("{{\n  \"images\" : [ {} ],\n  {INFO}\n}}\n", entries.join(", ")))
+    write(
+        &dir.join("Contents.json"),
+        &format!(
+            "{{\n  \"images\" : [ {} ],\n  {INFO}\n}}\n",
+            entries.join(", ")
+        ),
+    )
 }
 
-fn imagestack(dir: &Path, art: &RgbaImage, back: Rgba<u8>, width: u32, height: u32, scales: &[u32]) -> Result<()> {
+fn imagestack(
+    dir: &Path,
+    art: &RgbaImage,
+    back: Rgba<u8>,
+    width: u32,
+    height: u32,
+    scales: &[u32],
+) -> Result<()> {
     write(
         &dir.join("Contents.json"),
         &format!("{{\n  \"layers\" : [ {{ \"filename\" : \"Front.imagestacklayer\" }}, {{ \"filename\" : \"Back.imagestacklayer\" }} ],\n  {INFO}\n}}\n"),
     )?;
     for (layer, name) in [("Front", "front"), ("Back", "back")] {
         let layer_dir = dir.join(format!("{layer}.imagestacklayer"));
-        write(&layer_dir.join("Contents.json"), &format!("{{\n  {INFO}\n}}\n"))?;
+        write(
+            &layer_dir.join("Contents.json"),
+            &format!("{{\n  {INFO}\n}}\n"),
+        )?;
         let content = layer_dir.join("Content.imageset");
         if layer == "Front" {
             imageset(&content, name, art, width, height, scales)?;
@@ -103,7 +147,10 @@ pub fn write_assets(source: Option<&Path>, output: &Path) -> Result<()> {
         None => "placeholder".to_string(),
     };
     // Skipping an unchanged catalog keeps file times stable so Xcode does not recompile assets.
-    if std::fs::read_to_string(&stamp).map(|old| old == fingerprint).unwrap_or(false) {
+    if std::fs::read_to_string(&stamp)
+        .map(|old| old == fingerprint)
+        .unwrap_or(false)
+    {
         return Ok(());
     }
     let art = match source {
@@ -116,7 +163,10 @@ pub fn write_assets(source: Option<&Path>, output: &Path) -> Result<()> {
     if output.exists() {
         std::fs::remove_dir_all(output)?;
     }
-    write(&output.join("Contents.json"), &format!("{{\n  {INFO}\n}}\n"))?;
+    write(
+        &output.join("Contents.json"),
+        &format!("{{\n  {INFO}\n}}\n"),
+    )?;
     let brand = output.join(BRAND);
     write(
         &brand.join("Contents.json"),
@@ -124,10 +174,38 @@ pub fn write_assets(source: Option<&Path>, output: &Path) -> Result<()> {
             "{{\n  \"assets\" : [\n    {{ \"filename\" : \"App Icon - App Store.imagestack\", \"idiom\" : \"tv\", \"role\" : \"primary-app-icon\", \"size\" : \"1280x768\" }},\n    {{ \"filename\" : \"App Icon.imagestack\", \"idiom\" : \"tv\", \"role\" : \"primary-app-icon\", \"size\" : \"400x240\" }},\n    {{ \"filename\" : \"Top Shelf Image Wide.imageset\", \"idiom\" : \"tv\", \"role\" : \"top-shelf-image-wide\", \"size\" : \"2320x720\" }},\n    {{ \"filename\" : \"Top Shelf Image.imageset\", \"idiom\" : \"tv\", \"role\" : \"top-shelf-image\", \"size\" : \"1920x720\" }}\n  ],\n  {INFO}\n}}\n"
         ),
     )?;
-    imagestack(&brand.join("App Icon - App Store.imagestack"), &art, back, 1280, 768, &[1])?;
-    imagestack(&brand.join("App Icon.imagestack"), &art, back, 400, 240, &[1, 2])?;
-    imageset(&brand.join("Top Shelf Image Wide.imageset"), "top-shelf-wide", &art, 2320, 720, &[1, 2])?;
-    imageset(&brand.join("Top Shelf Image.imageset"), "top-shelf", &art, 1920, 720, &[1, 2])?;
+    imagestack(
+        &brand.join("App Icon - App Store.imagestack"),
+        &art,
+        back,
+        1280,
+        768,
+        &[1],
+    )?;
+    imagestack(
+        &brand.join("App Icon.imagestack"),
+        &art,
+        back,
+        400,
+        240,
+        &[1, 2],
+    )?;
+    imageset(
+        &brand.join("Top Shelf Image Wide.imageset"),
+        "top-shelf-wide",
+        &art,
+        2320,
+        720,
+        &[1, 2],
+    )?;
+    imageset(
+        &brand.join("Top Shelf Image.imageset"),
+        "top-shelf",
+        &art,
+        1920,
+        720,
+        &[1, 2],
+    )?;
     write(&stamp, &fingerprint)?;
     Ok(())
 }
@@ -150,7 +228,8 @@ mod tests {
         ] {
             assert!(brand.join(path).is_file(), "{path}");
         }
-        let wide = image::open(brand.join("Top Shelf Image Wide.imageset/top-shelf-wide@2x.png")).unwrap();
+        let wide =
+            image::open(brand.join("Top Shelf Image Wide.imageset/top-shelf-wide@2x.png")).unwrap();
         assert_eq!((wide.width(), wide.height()), (4640, 1440));
     }
 }

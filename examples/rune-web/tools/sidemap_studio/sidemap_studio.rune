@@ -1,0 +1,206 @@
+#!RUNE
+import "parts"
+
+@App
+name = SideMapStudio
+type = REST
+port = 3012
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = atlas
+
+@Page/atlas
+title = SideMap Studio — Vectrune
+style = atlas
+logic = atlas
+on_mount = init
+view:
+    main on_windowblur="blurEditor":
+        if loading:
+            p .notice role=status "{status}"
+        header hidden="{testing or loading}":
+            span .brand "▦"
+            h1 "SideMap Studio"
+            button click="openPanel('Project')" "Open project"
+            button click="openPanel('Open')" "Open level or legend"
+            button click="openPanel('New map')" "New map"
+            button click="restore" "Restore"
+            div .spacer
+            if test_stage:
+                button .play click="play(false)" disabled="{panel != ''}" "▶ Play · F5"
+                button click="play(true)" disabled="{panel != '' or active.id != test_stage.fg}" title="Choose a temporary spawn · Shift+F5" "Play from here"
+            button click="save" "Save locally"
+            button click="openPanel('Source')" "Source"
+            button .primary click="exportLevel" "Export .rune ↓"
+        if choosing:
+            p .notice "Click an empty cell to start there. Escape cancels."
+        if play_error:
+            p .notice "{play_error}"
+        if panel != "" and !loading:
+            section .drawer:
+                div .line:
+                    h2 "{panel}"
+                    div .spacer
+                    button click="closePanel" "Close"
+                if panel == "Objects and triggers":
+                    div .line:
+                        select #object-key aria-label="Object type" change="inspectSymbol(this.value)":
+                            for entry in active.palette:
+                                if object_kind(entry.tile) != "":
+                                    option value="{entry.key}" selected="{entry.key == object_key}" "{object_kind(entry.tile)} · {entry.label} [{entry.key}]"
+                        select #object-index aria-label="Placed object" change="locateObject(this.value)":
+                            if placed.length == 0:
+                                option value="-1" "None placed"
+                            for pos,i in placed:
+                                option value="{i}" selected="{i == object_index}" "X {pos.x}   Z {pos.z}"
+                        label "X"
+                        input #object-x aria-label="Object X" type=number min=0 max="{width-1}" value="{object_x}" change="objectTarget(this.value,object_z)"
+                        label "Z"
+                        input #object-z aria-label="Object Z" type=number min=0 max="{height-1}" value="{object_z}" change="objectTarget(object_x,this.value)"
+                        button .primary click="editObject('move')" disabled="{!placed[object_index]}" "Move"
+                        button click="editObject('add')" "Add"
+                        button click="editObject('remove')" disabled="{!placed[object_index]}" "Remove"
+                    span .sub "{placed.length} placed · Select a location to focus the grid. Move and Add require an empty cell."
+                if panel == "Generate platforms":
+                    div .line:
+                        select #terrain-key aria-label="Platform tile" change="setTerrain(this.value,terrain_seed)":
+                            for entry in active.palette:
+                                if platform_tile(entry.tile):
+                                    option value="{entry.key}" selected="{entry.key == terrain_key}" "{entry.label} [{entry.key}]"
+                        label "Seed"
+                        input #terrain-seed aria-label="Terrain seed" type=number min=1 max=999999 value="{terrain_seed}" change="setTerrain(terrain_key,this.value)"
+                        button .primary click="generateTerrain" "Generate"
+                    span .sub "Fill empty spaces in the visible grid with stepped ledges. Existing tiles stay in place. Undo reverts the entire pass."
+                if panel == "Project":
+                    if hosted.length > 0:
+                        h2 "Website projects"
+                        for entry,i in hosted:
+                            button click="loadHosted(i)" "{entry.name}"
+                    else:
+                        if hosted_catalog() != "":
+                            button click="loadCatalog" "Retry website catalog"
+                    p "Choose a .studio.json bundle containing the game’s asset libraries and levels."
+                    if project.name:
+                        button click="exportProject" "Export project"
+                    input #project-file type=file accept=".json" change="readProject"
+                if panel == "Open" or panel == "Source":
+                    if panel == "Open":
+                        p "Choose a Rune file with @SideMap sections, or paste a legend and optional grid below."
+                        input #level-file type=file accept=".rune,.vect,.vectrune,.txt" change="readFile"
+                    textarea #source aria-label="Rune source" spellcheck=false data-preserve-draft=true on_input="editSource(this.value)" "{source}"
+                    button .primary click="loadText(source)" "Apply source"
+                if panel == "New map" or panel == "Dimensions":
+                    if panel == "New map":
+                        p "Create a separate blank map using the active layer’s assets. Undo returns to this document."
+                        input #new-id aria-label="New map name" value="{new_id}" on_input="nameMap(this.value)"
+                    else:
+                        p "Resize keeps the bottom-left origin. Shrinking crops the top and right. Clear removes all tiles on this layer."
+                    div .line:
+                        label "Width"
+                        input #width aria-label=Width type=number min=1 max=4096 value="{new_width}" on_input="setWidth(this.value)"
+                        label "Height"
+                        input #height aria-label=Height type=number min=1 max=256 value="{new_height}" on_input="setHeight(this.value)"
+                        if panel == "New map":
+                            button .primary click="newMap" "Create"
+                        else:
+                            button .primary click="reshape(new_width,new_height,false)" "Resize"
+                            button click="reshape(new_width,new_height,true)" "Clear layer"
+                span .sub "{status}"
+        if active and !loading:
+            div #toolbar hidden="{testing}" .toolbar memo="{json.stringify([testing,project.name,project.levels.map(l => l.name),level_index,book.maps.map(m => m.id),layer,width,height,tool,can_undo,can_redo])}":
+                if project.name:
+                    strong "{project.name}"
+                    select #levels aria-label="Project level" change="chooseLevel(this.value)":
+                        if level_index < 0:
+                            option value="-1" selected=true "Custom map"
+                        for entry,i in project.levels:
+                            option value="{i}" selected="{i == level_index}" "{entry.name}"
+                select #layer aria-label="Map layer" change="selectLayer(this.value)":
+                    for m,i in book.maps:
+                        option value="{i}" selected="{i == layer}" "{m.id}"
+                button click="openPanel('Dimensions')" "{width} × {height}   ↗"
+                div .spacer
+                for item in tools:
+                    button {.current when tool == item.name} aria-label="{item.name}" aria-keyshortcuts="{item.key}" aria-pressed="{tool == item.name}" title="{item.name} ({item.key})" click="chooseTool(item.name)":
+                        svg aria-hidden=true viewBox="0 0 24 24" width=17 height=17 fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round stroke-linejoin=round:
+                            path d="{item.icon}"
+                        span "{item.name}"
+                        kbd "{item.key}"
+                div .spacer
+                button click="undo" disabled="{!can_undo}" "↶ Undo"
+                button click="redo" disabled="{!can_redo}" "↷ Redo"
+            div .workspace hidden="{testing}":
+                aside:
+                    h2 "Asset palette"
+                    div #palette .assets memo="{json.stringify([palette_revision,brush])}":
+                        for a,i in active.palette:
+                            button .asset {.current when brush == a.key} click="selectTile(a.key)" title="{a.label}" data-symbol="{a.key}":
+                                b style="background: {a.color};" "{a.key}"
+                                if catalog.models[a.tile.model ?? (a.tile.spawn ? project.spawn : "")] or catalog.textures[a.material]:
+                                    canvas .thumb id="sample-{i}" memo="thumbnail" data-pixel3d-view="thumb{i}"
+                                if a.key == active.blank:
+                                    span "Empty"
+                                else:
+                                    span "{a.label}"
+                    button .legend click="exportLegend" "Export legend ↓"
+                section .stage:
+                    div .line:
+                        h2 "Map"
+                        span .sub "X {left}–{left + visible_w - 1}   ·   Z {bottom}–{bottom + visible_h - 1}"
+                        div .spacer
+                        button click="zoom(8)" disabled="{columns >= 60}" "−"
+                        button click="zoom(-8)" disabled="{columns <= 12}" "+"
+                    div .surface:
+                        div #board tabindex="-1" {.panning when tool == "Pan"} {.grabbing when tool == "Pan" and drag != null} data-capture-pointer=true style="max-width: {max(56,560*visible_w/visible_h)}px; aspect-ratio: {visible_w} / {visible_h}; background-size: {100 / visible_w}% {100 / visible_h}%;" on_pointerdown="point('start',event.clientX,event.clientY)" on_pointermove="point('move',event.clientX,event.clientY)" on_pointerup="point('end',event.clientX,event.clientY)" on_pointercancel="finish" on_lostpointercapture="finish":
+                            div .viewport style="transform: translate({100*(buffer_x-left)/visible_w}%,{100*(buffer_y-top_row)/visible_h}%);":
+                                div #tiles .tiles memo="{json.stringify([revision,buffer_x,buffer_y,buffer_w,buffer_h])}":
+                                    for row in range(buffer_h):
+                                        div id="strip-{row}" memo="{json.stringify([palette_revision,visible_w,visible_h,active.rows[buffer_y+row].slice(buffer_x,buffer_x+buffer_w)])}":
+                                            for cell in visible_tiles(active,buffer_x,buffer_y+row,buffer_w,1):
+                                                div .tile .{cell.shape} style="left: {100*cell.x/visible_w}%; top: {100*row/visible_h}%; width: {100/visible_w}%; height: {100/visible_h}%; background-color: {cell.color};" "{cell.key}"
+                            if drag and tool == "Box":
+                                div .box style="left: {100*(min(drag.x,cursor_x)-left)/visible_w}%; top: {100*(visible_h-1-max(drag.z,cursor_z)+bottom)/visible_h}%; width: {100*(abs(drag.x-cursor_x)+1)/visible_w}%; height: {100*(abs(drag.z-cursor_z)+1)/visible_h}%;"
+                    div .line:
+                        label "X"
+                        input #scroll-x aria-label="Horizontal position" type=range min=0 max="{width-visible_w}" value="{left}" disabled="{width == visible_w}" change="preview" on_input="windowAt(this.value,bottom)"
+                        label "Z"
+                        input #scroll-z aria-label="Vertical position" type=range min=0 max="{height-visible_h}" value="{bottom}" disabled="{height == visible_h}" change="preview" on_input="windowAt(left,this.value)"
+                    div .line:
+                        span .sub "Hold Space and drag to pan   ·   Release to resume your tool"
+                        div .spacer
+                        code "X {cursor_x}   Z {cursor_z}"
+                aside #inspector .inspect {.expanded when expanded} memo="{json.stringify([palette_revision,brush,expanded])}":
+                    div .line:
+                        h2 "Pixel 3D"
+                        div .spacer
+                        button click="expandPreview" "{expanded ? 'Collapse' : 'Expand'}"
+                        button click="resetView" "Reset"
+                    canvas #preview memo="viewport" data-pixel3d-view=level data-pixel3d-orbit=orbit
+                    p "All layers shown. Drag to orbit. Scroll to zoom."
+                    div .line:
+                        button click="showObjects" "Objects & triggers"
+                        button click="showTerrain" "Platforms"
+                    h2 "Selected tile"
+                    if selected:
+                        div .line:
+                            b style="background: {selected.color};" "{brush}"
+                            strong "{selected.label}"
+                        if selected.material:
+                            code "{selected.material}"
+                        pre "{json.stringify(selected.tile)}"
+                    h2 "Editing"
+                    p "Drag to paint. Box fills a rectangle. Pick samples a tile. Pan or use the sliders to move around."
+        footer role=status "{status}"
+
+        if testing:
+            section #test-overlay role=dialog aria-modal=true aria-label="Level playtest":
+                div .line:
+                    strong "{project.name}  /  {test_stage.fg}"
+                    span .sub "{test_state}"
+                    div .spacer
+                    button click="restartTest" disabled="{test_state == 'Loading'}" "Restart · F6"
+                    button click="pauseTest" disabled="{test_state == 'Loading'}" "{test_state == 'Paused' ? 'Resume' : 'Pause'} · F7"
+                    button .primary click="stopTest" "Stop · Esc"
+                iframe #game-frame memo="session" title="Playable level" sandbox="allow-scripts" allow="autoplay"

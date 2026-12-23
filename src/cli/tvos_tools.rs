@@ -15,17 +15,28 @@ pub struct Device {
 
 pub fn parse_devices(json: &str) -> Result<Vec<Device>> {
     let value: serde_json::Value = serde_json::from_str(json).context("Unreadable device list")?;
-    let list = value["result"]["devices"].as_array().cloned().unwrap_or_default();
+    let list = value["result"]["devices"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     Ok(list
         .iter()
         .filter(|d| d["hardwareProperties"]["platform"] == "tvOS")
         .filter_map(|d| {
             let hardware = &d["hardwareProperties"];
-            let udid = hardware["udid"].as_str().or_else(|| d["identifier"].as_str())?;
+            let udid = hardware["udid"]
+                .as_str()
+                .or_else(|| d["identifier"].as_str())?;
             Some(Device {
                 udid: udid.to_string(),
-                name: d["deviceProperties"]["name"].as_str().unwrap_or(udid).to_string(),
-                model: hardware["marketingName"].as_str().unwrap_or("Apple TV").to_string(),
+                name: d["deviceProperties"]["name"]
+                    .as_str()
+                    .unwrap_or(udid)
+                    .to_string(),
+                model: hardware["marketingName"]
+                    .as_str()
+                    .unwrap_or("Apple TV")
+                    .to_string(),
                 physical: hardware["reality"] == "physical",
                 paired: d["connectionProperties"]["pairingState"] == "paired",
             })
@@ -53,17 +64,31 @@ pub fn looks_like_identifier(value: &str) -> bool {
 
 pub fn pick_device(devices: &[Device], requested: Option<&str>) -> Result<String> {
     let physical: Vec<&Device> = devices.iter().filter(|d| d.physical && d.paired).collect();
-    let names = |items: &[&Device]| items.iter().map(|d| format!("{} ({})", d.name, d.model)).collect::<Vec<_>>().join(", ");
+    let names = |items: &[&Device]| {
+        items
+            .iter()
+            .map(|d| format!("{} ({})", d.name, d.model))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     match requested {
         Some(wanted) => devices
             .iter()
             .find(|d| d.udid.eq_ignore_ascii_case(wanted) || d.name.eq_ignore_ascii_case(wanted))
             .map(|d| d.udid.clone())
-            .with_context(|| format!("No Apple TV named {wanted:?}; available: {}", names(&physical))),
+            .with_context(|| {
+                format!(
+                    "No Apple TV named {wanted:?}; available: {}",
+                    names(&physical)
+                )
+            }),
         None => match physical.as_slice() {
             [only] => Ok(only.udid.clone()),
             [] => bail!("No paired Apple TV found; pair one in Xcode or pass --device"),
-            many => bail!("Several Apple TVs are paired ({}); pass --device or set `device` in tvos.toml", names(many)),
+            many => bail!(
+                "Several Apple TVs are paired ({}); pass --device or set `device` in tvos.toml",
+                names(many)
+            ),
         },
     }
 }
@@ -77,7 +102,10 @@ pub fn resolve_device(requested: Option<&str>) -> Result<String> {
 
 fn stdout_of(program: &str, args: &[&str]) -> Option<String> {
     let output = Process::new(program).args(args).output().ok()?;
-    output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 pub fn first_line(program: &str, args: &[&str]) -> Option<String> {
@@ -91,11 +119,16 @@ pub fn signing_teams() -> Vec<(String, String)> {
     };
     let mut found: Vec<(String, String)> = Vec::new();
     for line in listing.lines() {
-        let Some(identity) = line.split('"').nth(1) else { continue };
-        if !identity.starts_with("Apple Development") && !identity.starts_with("Apple Distribution") {
+        let Some(identity) = line.split('"').nth(1) else {
+            continue;
+        };
+        if !identity.starts_with("Apple Development") && !identity.starts_with("Apple Distribution")
+        {
             continue;
         }
-        let Some(pem) = stdout_of("security", &["find-certificate", "-c", identity, "-p"]) else { continue };
+        let Some(pem) = stdout_of("security", &["find-certificate", "-c", identity, "-p"]) else {
+            continue;
+        };
         let Ok(mut child) = Process::new("openssl")
             .args(["x509", "-noout", "-subject"])
             .stdin(Stdio::piped())
@@ -108,7 +141,9 @@ pub fn signing_teams() -> Vec<(String, String)> {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(pem.as_bytes());
         }
-        let Ok(output) = child.wait_with_output() else { continue };
+        let Ok(output) = child.wait_with_output() else {
+            continue;
+        };
         let subject = String::from_utf8_lossy(&output.stdout);
         if let Some(team) = team_from_subject(&subject) {
             if !found.iter().any(|(i, t)| i == identity && *t == team) {
@@ -121,7 +156,10 @@ pub fn signing_teams() -> Vec<(String, String)> {
 
 pub fn team_from_subject(subject: &str) -> Option<String> {
     let rest = subject.split("OU=").nth(1)?;
-    let team: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+    let team: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .collect();
     (team.len() == 10).then_some(team)
 }
 
@@ -144,8 +182,12 @@ pub fn parse_stats(line: &str) -> Option<Stats> {
     let mut stats = Stats::default();
     let mut fps = false;
     for pair in rest.split_whitespace() {
-        let Some((key, value)) = pair.split_once('=') else { continue };
-        let Ok(value) = value.parse::<f64>() else { continue };
+        let Some((key, value)) = pair.split_once('=') else {
+            continue;
+        };
+        let Ok(value) = value.parse::<f64>() else {
+            continue;
+        };
         match key {
             "fps" => {
                 stats.fps = value;
@@ -166,8 +208,19 @@ mod tests {
 
     #[test]
     fn stats_lines_parse_and_other_lines_are_ignored() {
-        let stats = parse_stats("2026 Glowtide[1:2] Rune stats: fps=27.5 sim_ms=4 native_ms=20.5 memory_mb=118").unwrap();
-        assert_eq!(stats, Stats { fps: 27.5, simulation_ms: 4.0, native_ms: 20.5, memory_mb: 118.0 });
+        let stats = parse_stats(
+            "2026 Glowtide[1:2] Rune stats: fps=27.5 sim_ms=4 native_ms=20.5 memory_mb=118",
+        )
+        .unwrap();
+        assert_eq!(
+            stats,
+            Stats {
+                fps: 27.5,
+                simulation_ms: 4.0,
+                native_ms: 20.5,
+                memory_mb: 118.0
+            }
+        );
         assert!(parse_stats("Rune probe rendering frame").is_none());
     }
 
@@ -187,7 +240,10 @@ mod tests {
         let devices = parse_devices(json).unwrap();
         assert_eq!(devices.len(), 2);
         assert_eq!(pick_device(&devices, None).unwrap(), "00AA-11");
-        assert_eq!(pick_device(&devices, Some("main floor")).unwrap(), "00AA-11");
+        assert_eq!(
+            pick_device(&devices, Some("main floor")).unwrap(),
+            "00AA-11"
+        );
         assert!(pick_device(&devices, Some("Bedroom")).is_err());
         assert!(looks_like_identifier("00AA-11") && !looks_like_identifier("Main Floor"));
     }

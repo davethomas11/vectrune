@@ -1,16 +1,16 @@
 //! Platform-independent pixel-3d compilation and assets.
-pub mod raster;
-pub mod model;
-pub mod hud;
-pub mod voxel;
-pub mod voxel_scene;
-pub mod lighting;
-pub mod enhanced_lighting;
-pub mod overlay;
-mod scenes;
-pub mod tv;
 #[cfg(feature = "pixel-desktop")]
 pub mod desktop;
+pub mod enhanced_lighting;
+pub mod hud;
+pub mod lighting;
+pub mod model;
+pub mod overlay;
+pub mod raster;
+mod scenes;
+pub mod tv;
+pub mod voxel;
+pub mod voxel_scene;
 
 use crate::rune_ast::{RuneDocument, Value};
 use anyhow::{ensure, Context, Result};
@@ -63,68 +63,148 @@ fn color(value: &str) -> Result<Option<u32>> {
 }
 
 fn pack_color(rgb: u32) -> u32 {
-    0xff000000
-        | ((rgb & 0xff) << 16)
-        | (rgb & 0xff00)
-        | ((rgb >> 16) & 0xff)
+    0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff)
 }
 
 fn texture_runs(source: &str, width: usize, label: &str) -> Result<Vec<u8>> {
     let mut row = Vec::with_capacity(width);
     for token in source.split_whitespace() {
         let (symbol, count) = if let Some((symbol, count)) = token.split_once('*') {
-            let count = count.parse::<usize>().context(format!("{label}: invalid run count"))?;
+            let count = count
+                .parse::<usize>()
+                .context(format!("{label}: invalid run count"))?;
             (symbol, count)
         } else {
             (token, 1)
         };
-        ensure!(symbol.len() == 1 && symbol.is_ascii(), "{label}: runs need single ASCII palette symbols");
-        ensure!(count > 0 && count <= width - row.len(), "{label}: run exceeds row width or has zero count");
+        ensure!(
+            symbol.len() == 1 && symbol.is_ascii(),
+            "{label}: runs need single ASCII palette symbols"
+        );
+        ensure!(
+            count > 0 && count <= width - row.len(),
+            "{label}: run exceeds row width or has zero count"
+        );
         row.extend(std::iter::repeat_n(symbol.as_bytes()[0], count));
     }
-    ensure!(row.len() == width, "{label}: expanded row must have {width} pixels, got {}", row.len());
+    ensure!(
+        row.len() == width,
+        "{label}: expanded row must have {width} pixels, got {}",
+        row.len()
+    );
     Ok(row)
 }
 
-fn texture_rows(section: &crate::rune_ast::Section, width: usize, height: usize, label: &str) -> Result<Vec<Vec<u8>>> {
-    let patterns = section.kv.get("patterns").map(json_value).unwrap_or(json!({}));
-    let patterns = patterns.as_object().context(format!("{label}: patterns must be an object"))?;
-    let patterns: HashMap<String, Vec<u8>> = patterns.iter().map(|(name, value)| {
-        ensure!(!name.is_empty(), "{label}: pattern names cannot be empty");
-        let value = value.as_str().context(format!("{label}: pattern {name} must be a run string"))?;
-        Ok((name.clone(), texture_runs(value, width, &format!("{label} pattern {name}"))?))
-    }).collect::<Result<_>>()?;
-    let entries = section.series.get("pixels").context(format!("{label}: missing pixels:"))?;
+fn texture_rows(
+    section: &crate::rune_ast::Section,
+    width: usize,
+    height: usize,
+    label: &str,
+) -> Result<Vec<Vec<u8>>> {
+    let patterns = section
+        .kv
+        .get("patterns")
+        .map(json_value)
+        .unwrap_or(json!({}));
+    let patterns = patterns
+        .as_object()
+        .context(format!("{label}: patterns must be an object"))?;
+    let patterns: HashMap<String, Vec<u8>> = patterns
+        .iter()
+        .map(|(name, value)| {
+            ensure!(!name.is_empty(), "{label}: pattern names cannot be empty");
+            let value = value
+                .as_str()
+                .context(format!("{label}: pattern {name} must be a run string"))?;
+            Ok((
+                name.clone(),
+                texture_runs(value, width, &format!("{label} pattern {name}"))?,
+            ))
+        })
+        .collect::<Result<_>>()?;
+    let entries = section
+        .series
+        .get("pixels")
+        .context(format!("{label}: missing pixels:"))?;
     let mut rows = Vec::with_capacity(height);
     for (index, entry) in entries.iter().enumerate() {
         let entry = json_value(entry);
         let (row, repeat) = if let Some(row) = entry.as_str() {
             (row.as_bytes().to_vec(), 1)
         } else {
-            let obj = entry.as_object().context(format!("{label}: row {} must be a string or row object", index + 1))?;
-            ensure!(obj.keys().all(|k| ["row", "runs", "pattern", "repeat"].contains(&k.as_str())),
-                "{label}: unknown compressed row property");
-            ensure!(["row", "runs", "pattern"].iter().filter(|k| obj.contains_key(**k)).count() == 1,
-                "{label}: row object needs exactly one of row, runs or pattern");
-            let repeat = obj.get("repeat").map(|n| n.as_f64().context(format!("{label}: repeat must be numeric")))
-                .transpose()?.unwrap_or(1.0);
-            ensure!(repeat.is_finite() && repeat.fract() == 0.0 && repeat >= 1.0 && repeat <= height as f64,
-                "{label}: repeat must be an integer from 1 to {height}");
+            let obj = entry.as_object().context(format!(
+                "{label}: row {} must be a string or row object",
+                index + 1
+            ))?;
+            ensure!(
+                obj.keys()
+                    .all(|k| ["row", "runs", "pattern", "repeat"].contains(&k.as_str())),
+                "{label}: unknown compressed row property"
+            );
+            ensure!(
+                ["row", "runs", "pattern"]
+                    .iter()
+                    .filter(|k| obj.contains_key(**k))
+                    .count()
+                    == 1,
+                "{label}: row object needs exactly one of row, runs or pattern"
+            );
+            let repeat = obj
+                .get("repeat")
+                .map(|n| {
+                    n.as_f64()
+                        .context(format!("{label}: repeat must be numeric"))
+                })
+                .transpose()?
+                .unwrap_or(1.0);
+            ensure!(
+                repeat.is_finite()
+                    && repeat.fract() == 0.0
+                    && repeat >= 1.0
+                    && repeat <= height as f64,
+                "{label}: repeat must be an integer from 1 to {height}"
+            );
             let row = if let Some(value) = obj.get("row") {
-                value.as_str().context(format!("{label}: row must be a string"))?.as_bytes().to_vec()
+                value
+                    .as_str()
+                    .context(format!("{label}: row must be a string"))?
+                    .as_bytes()
+                    .to_vec()
             } else if let Some(value) = obj.get("runs") {
-                texture_runs(value.as_str().context(format!("{label}: runs must be a string"))?, width, label)?
+                texture_runs(
+                    value
+                        .as_str()
+                        .context(format!("{label}: runs must be a string"))?,
+                    width,
+                    label,
+                )?
             } else {
-                let name = obj["pattern"].as_str().context(format!("{label}: pattern must be a name"))?;
-                patterns.get(name).context(format!("{label}: unknown row pattern {name}"))?.clone()
+                let name = obj["pattern"]
+                    .as_str()
+                    .context(format!("{label}: pattern must be a name"))?;
+                patterns
+                    .get(name)
+                    .context(format!("{label}: unknown row pattern {name}"))?
+                    .clone()
             };
             (row, repeat as usize)
         };
-        ensure!(row.is_ascii() && row.len() == width, "{label}: row {} must have {width} ASCII pixels", index + 1);
-        ensure!(rows.len() + repeat <= height, "{label}: expanded rows exceed texture height {height}");
+        ensure!(
+            row.is_ascii() && row.len() == width,
+            "{label}: row {} must have {width} ASCII pixels",
+            index + 1
+        );
+        ensure!(
+            rows.len() + repeat <= height,
+            "{label}: expanded rows exceed texture height {height}"
+        );
         rows.extend(std::iter::repeat_n(row, repeat));
     }
-    ensure!(rows.len() == height, "{label}: expected {height} expanded rows, got {}", rows.len());
+    ensure!(
+        rows.len() == height,
+        "{label}: expected {height} expanded rows, got {}",
+        rows.len()
+    );
     Ok(rows)
 }
 
@@ -254,10 +334,8 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                 ))?;
                 let rgb = value.unwrap_or(0x000000);
                 // Packed 0xAABBGGRR
-                let packed = 0xff000000
-                    | ((rgb & 0xff) << 16)
-                    | (rgb & 0xff00)
-                    | ((rgb >> 16) & 0xff);
+                let packed =
+                    0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff);
                 pixels.push(packed);
             }
         }
@@ -275,22 +353,45 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
         let label = section.path.join("/");
         ensure!(section.path.len() >= 2, "Expected @Model/<name>");
         let palette_name = text(section, "palette").context(format!("{label}: missing palette"))?;
-        let palette = palettes.get(palette_name).context(format!("{label}: unknown palette {palette_name}"))?;
-        let unit = section.kv.get("unit").map(json_value).unwrap_or(json!(0.125));
-        let unit = unit.as_f64().context(format!("{label}: unit must be numeric"))?;
-        ensure!(unit.is_finite() && unit > 0.0 && unit <= 1.0, "{label}: unit must be greater than 0 and at most 1 world tile");
+        let palette = palettes
+            .get(palette_name)
+            .context(format!("{label}: unknown palette {palette_name}"))?;
+        let unit = section
+            .kv
+            .get("unit")
+            .map(json_value)
+            .unwrap_or(json!(0.125));
+        let unit = unit
+            .as_f64()
+            .context(format!("{label}: unit must be numeric"))?;
+        ensure!(
+            unit.is_finite() && unit > 0.0 && unit <= 1.0,
+            "{label}: unit must be greater than 0 and at most 1 world tile"
+        );
         let emissive = section.kv.get("emissive").map(json_value);
-        let emissive = emissive.as_ref().map(|value| {
-            let symbols = value.as_str().context(format!("{label}: emissive needs palette symbols"))?;
-            ensure!(symbols.bytes().all(|c| palette.get(&c).is_some_and(Option::is_some)),
-                "{label}: emissive symbols must be opaque palette colors");
-            Ok::<_, anyhow::Error>(symbols)
-        }).transpose()?.unwrap_or("");
+        let emissive = emissive
+            .as_ref()
+            .map(|value| {
+                let symbols = value
+                    .as_str()
+                    .context(format!("{label}: emissive needs palette symbols"))?;
+                ensure!(
+                    symbols
+                        .bytes()
+                        .all(|c| palette.get(&c).is_some_and(Option::is_some)),
+                    "{label}: emissive symbols must be opaque palette colors"
+                );
+                Ok::<_, anyhow::Error>(symbols)
+            })
+            .transpose()?
+            .unwrap_or("");
         let empty = Vec::new();
         let blocks = section.series.get("blocks").unwrap_or(&empty);
         let shapes = section.series.get("shapes").unwrap_or(&empty);
-        ensure!(!(blocks.is_empty() && shapes.is_empty()) && blocks.len() + shapes.len() <= 256,
-            "{label}: needs 1-256 blocks or shapes");
+        ensure!(
+            !(blocks.is_empty() && shapes.is_empty()) && blocks.len() + shapes.len() <= 256,
+            "{label}: needs 1-256 blocks or shapes"
+        );
         let parse_order = |object: &Map<String, Json>, kind_name: &str| -> Result<i64> {
             let Some(val) = object.get("order") else {
                 return Ok(0);
@@ -307,23 +408,50 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
         let mut compiled_with_order: Vec<(i64, usize, Json)> = Vec::new();
         for block in blocks {
             let block = json_value(block);
-            let object = block.as_object().context(format!("{label}: each block must be an object"))?;
-            ensure!(object.keys().all(|k| ["from", "size", "color", "order"].contains(&k.as_str())), "{label}: unknown block property");
+            let object = block
+                .as_object()
+                .context(format!("{label}: each block must be an object"))?;
+            ensure!(
+                object
+                    .keys()
+                    .all(|k| ["from", "size", "color", "order"].contains(&k.as_str())),
+                "{label}: unknown block property"
+            );
             let order = parse_order(object, "block")?;
             let triple = |key: &str, positive: bool| -> Result<Vec<f64>> {
-                let list = block[key].as_array().context(format!("{label}: block {key} needs three integers"))?;
+                let list = block[key]
+                    .as_array()
+                    .context(format!("{label}: block {key} needs three integers"))?;
                 ensure!(list.len() == 3, "{label}: block {key} needs three integers");
-                list.iter().map(|v| {
-                    let n = v.as_f64().context(format!("{label}: block {key} must contain integers"))?;
-                    ensure!(n.is_finite() && n.fract() == 0.0 && n.abs() <= 32.0 && (!positive || n > 0.0), "{label}: block {key} must contain {}integers within 32 units", if positive { "positive " } else { "" });
-                    Ok(n * unit)
-                }).collect()
+                list.iter()
+                    .map(|v| {
+                        let n = v
+                            .as_f64()
+                            .context(format!("{label}: block {key} must contain integers"))?;
+                        ensure!(
+                            n.is_finite()
+                                && n.fract() == 0.0
+                                && n.abs() <= 32.0
+                                && (!positive || n > 0.0),
+                            "{label}: block {key} must contain {}integers within 32 units",
+                            if positive { "positive " } else { "" }
+                        );
+                        Ok(n * unit)
+                    })
+                    .collect()
             };
             let from = triple("from", false)?;
             let size = triple("size", true)?;
-            let symbol = block["color"].as_str().context(format!("{label}: block color needs a palette symbol"))?;
-            ensure!(symbol.len() == 1 && symbol.is_ascii(), "{label}: block color needs one ASCII palette symbol");
-            let rgb = palette.get(&symbol.as_bytes()[0]).context(format!("{label}: unknown palette symbol {symbol}"))?
+            let symbol = block["color"]
+                .as_str()
+                .context(format!("{label}: block color needs a palette symbol"))?;
+            ensure!(
+                symbol.len() == 1 && symbol.is_ascii(),
+                "{label}: block color needs one ASCII palette symbol"
+            );
+            let rgb = palette
+                .get(&symbol.as_bytes()[0])
+                .context(format!("{label}: unknown palette symbol {symbol}"))?
                 .context(format!("{label}: blocks cannot be transparent"))?;
             let mut surface = json!({"from":from,"size":size,"color":pack_color(rgb)});
             if emissive.contains(symbol) {
@@ -337,24 +465,37 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
         }
         for shape in shapes {
             let shape = json_value(shape);
-            let object = shape.as_object().context(format!("{label}: each shape must be an object"))?;
-            let kind = shape["type"].as_str().context(format!("{label}: shape needs a type"))?;
+            let object = shape
+                .as_object()
+                .context(format!("{label}: each shape must be an object"))?;
+            let kind = shape["type"]
+                .as_str()
+                .context(format!("{label}: shape needs a type"))?;
             let keys: &[&str] = match kind {
                 "sphere" => &["type", "center", "radius", "color", "order"],
                 "cylinder" => &["type", "center", "radius", "height", "color", "order"],
                 "ramp" => &["type", "from", "size", "color", "order"],
                 _ => anyhow::bail!("{label}: unknown shape type {kind}"),
             };
-            ensure!(object.keys().all(|k| keys.contains(&k.as_str())), "{label}: unknown {kind} property");
+            ensure!(
+                object.keys().all(|k| keys.contains(&k.as_str())),
+                "{label}: unknown {kind} property"
+            );
             let order = parse_order(object, kind)?;
             let number = |v: &Json, positive: bool| -> Result<f64> {
-                let n = v.as_f64().context(format!("{label}: shape dimensions must be numeric"))?;
-                ensure!(n.is_finite() && n.abs() <= 32.0 && (!positive || n > 0.0),
-                    "{label}: shape dimensions must be finite, within 32 units, and sizes positive");
+                let n = v
+                    .as_f64()
+                    .context(format!("{label}: shape dimensions must be numeric"))?;
+                ensure!(
+                    n.is_finite() && n.abs() <= 32.0 && (!positive || n > 0.0),
+                    "{label}: shape dimensions must be finite, within 32 units, and sizes positive"
+                );
                 Ok(n * unit)
             };
             let triple = |key: &str, positive: bool| -> Result<Vec<f64>> {
-                let list = shape[key].as_array().context(format!("{label}: {kind} {key} needs three numbers"))?;
+                let list = shape[key]
+                    .as_array()
+                    .context(format!("{label}: {kind} {key} needs three numbers"))?;
                 ensure!(list.len() == 3, "{label}: {kind} {key} needs three numbers");
                 list.iter().map(|v| number(v, positive)).collect()
             };
@@ -363,14 +504,33 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
             } else {
                 let center = triple("center", false)?;
                 let radius = number(&shape["radius"], true)?;
-                let height = if kind == "sphere" { radius * 2.0 } else { number(&shape["height"], true)? };
-                (vec![center[0]-radius, center[1]-radius, center[2]-height/2.0], vec![radius*2.0, radius*2.0, height])
+                let height = if kind == "sphere" {
+                    radius * 2.0
+                } else {
+                    number(&shape["height"], true)?
+                };
+                (
+                    vec![
+                        center[0] - radius,
+                        center[1] - radius,
+                        center[2] - height / 2.0,
+                    ],
+                    vec![radius * 2.0, radius * 2.0, height],
+                )
             };
-            let symbol = shape["color"].as_str().context(format!("{label}: shape color needs a palette symbol"))?;
-            ensure!(symbol.len() == 1 && symbol.is_ascii(), "{label}: shape color needs one ASCII palette symbol");
-            let rgb = palette.get(&symbol.as_bytes()[0]).context(format!("{label}: unknown palette symbol {symbol}"))?
+            let symbol = shape["color"]
+                .as_str()
+                .context(format!("{label}: shape color needs a palette symbol"))?;
+            ensure!(
+                symbol.len() == 1 && symbol.is_ascii(),
+                "{label}: shape color needs one ASCII palette symbol"
+            );
+            let rgb = palette
+                .get(&symbol.as_bytes()[0])
+                .context(format!("{label}: unknown palette symbol {symbol}"))?
                 .context(format!("{label}: shapes cannot be transparent"))?;
-            let mut surface = json!({"from":from, "size":size, "color":pack_color(rgb), "shape":kind});
+            let mut surface =
+                json!({"from":from, "size":size, "color":pack_color(rgb), "shape":kind});
             if emissive.contains(symbol) {
                 surface["emissive"] = json!(true);
             }
@@ -384,17 +544,28 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
         let compiled: Vec<Json> = compiled_with_order.into_iter().map(|(_, _, s)| s).collect();
         let mut model = json!({"blocks":compiled});
         if let Some(value) = section.kv.get("glass").map(json_value) {
-            let axes = value.as_array().context(format!("{label}: glass needs two dimensions"))?;
+            let axes = value
+                .as_array()
+                .context(format!("{label}: glass needs two dimensions"))?;
             ensure!(axes.len() == 2, "{label}: glass needs two dimensions");
-            let size: Vec<f64> = axes.iter().map(|axis| {
-                axis.as_f64().filter(|n| *n > 0.0 && *n <= 64.0).map(|n| n * unit)
-                    .context(format!("{label}: glass dimensions must be in (0, 64]"))
-            }).collect::<Result<_>>()?;
+            let size: Vec<f64> = axes
+                .iter()
+                .map(|axis| {
+                    axis.as_f64()
+                        .filter(|n| *n > 0.0 && *n <= 64.0)
+                        .map(|n| n * unit)
+                        .context(format!("{label}: glass dimensions must be in (0, 64]"))
+                })
+                .collect::<Result<_>>()?;
             model["glass"] = json!(size);
         }
         if let Some(value) = section.kv.get("contact_shadow").map(json_value) {
-            let radius = value.as_f64().filter(|n| *n > 0.0 && *n <= 4.0)
-                .context(format!("{label}: contact_shadow radius must be in (0, 4] world tiles"))?;
+            let radius = value
+                .as_f64()
+                .filter(|n| *n > 0.0 && *n <= 4.0)
+                .context(format!(
+                    "{label}: contact_shadow radius must be in (0, 4] world tiles"
+                ))?;
             model["contactShadow"] = json!(radius);
         }
         models.insert(section.path[1..].join("/"), model);
@@ -413,11 +584,7 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
             !models.contains_key(&anim_name) && !sprites.contains_key(&anim_name),
             "{label}: animation name conflicts with an existing @Model or @Sprite"
         );
-        let fps = section
-            .kv
-            .get("fps")
-            .map(json_value)
-            .unwrap_or(json!(8.0));
+        let fps = section.kv.get("fps").map(json_value).unwrap_or(json!(8.0));
         let fps = fps
             .as_f64()
             .context(format!("{label}: fps must be numeric"))?;
@@ -488,7 +655,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                     frame_kind = Some("sprite");
                     out.insert("sprite".into(), json!(target));
                 } else {
-                    anyhow::bail!("{label}: frame {} references unknown @Model or @Sprite {target}", index + 1);
+                    anyhow::bail!(
+                        "{label}: frame {} references unknown @Model or @Sprite {target}",
+                        index + 1
+                    );
                 }
             } else if let Some(obj) = entry.as_object() {
                 let allowed = [
@@ -508,9 +678,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                     index + 1
                 );
                 if has_model {
-                    let target = obj["model"]
-                        .as_str()
-                        .context(format!("{label}: frame {} model must be a string", index + 1))?;
+                    let target = obj["model"].as_str().context(format!(
+                        "{label}: frame {} model must be a string",
+                        index + 1
+                    ))?;
                     ensure!(
                         models.contains_key(target),
                         "{label}: frame {} references unknown @Model {target}",
@@ -523,9 +694,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                     frame_kind = Some("model");
                     out.insert("model".into(), json!(target));
                 } else {
-                    let target = obj["sprite"]
-                        .as_str()
-                        .context(format!("{label}: frame {} sprite must be a string", index + 1))?;
+                    let target = obj["sprite"].as_str().context(format!(
+                        "{label}: frame {} sprite must be a string",
+                        index + 1
+                    ))?;
                     ensure!(
                         sprites.contains_key(target),
                         "{label}: frame {} references unknown @Sprite {target}",
@@ -547,9 +719,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                 }
                 for axis in ["x", "y", "z"] {
                     if let Some(v) = obj.get(axis) {
-                        let n = v
-                            .as_f64()
-                            .context(format!("{label}: frame {} {axis} must be numeric", index + 1))?;
+                        let n = v.as_f64().context(format!(
+                            "{label}: frame {} {axis} must be numeric",
+                            index + 1
+                        ))?;
                         ensure!(
                             n.is_finite() && n.abs() <= 64.0,
                             "{label}: frame {} {axis} must be within [-64, 64]",
@@ -559,9 +732,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                     }
                 }
                 if let Some(v) = obj.get("angle") {
-                    let n = v
-                        .as_f64()
-                        .context(format!("{label}: frame {} angle must be numeric", index + 1))?;
+                    let n = v.as_f64().context(format!(
+                        "{label}: frame {} angle must be numeric",
+                        index + 1
+                    ))?;
                     ensure!(
                         n.is_finite() && n.abs() <= 720.0,
                         "{label}: frame {} angle must be within [-720, 720]",
@@ -570,9 +744,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                     out.insert("angle".into(), json!(n));
                 }
                 if let Some(v) = obj.get("pitch") {
-                    let n = v
-                        .as_f64()
-                        .context(format!("{label}: frame {} pitch must be numeric", index + 1))?;
+                    let n = v.as_f64().context(format!(
+                        "{label}: frame {} pitch must be numeric",
+                        index + 1
+                    ))?;
                     ensure!(
                         n.is_finite() && n.abs() <= 180.0,
                         "{label}: frame {} pitch must be within [-180, 180]",
@@ -581,9 +756,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                     out.insert("pitch".into(), json!(n));
                 }
                 if let Some(v) = obj.get("scale") {
-                    let n = v
-                        .as_f64()
-                        .context(format!("{label}: frame {} scale must be numeric", index + 1))?;
+                    let n = v.as_f64().context(format!(
+                        "{label}: frame {} scale must be numeric",
+                        index + 1
+                    ))?;
                     ensure!(
                         n.is_finite() && n > 0.0 && n <= 16.0,
                         "{label}: frame {} scale must be in (0, 16]",
@@ -592,9 +768,10 @@ pub fn compile_assets(doc: &RuneDocument) -> Result<Json> {
                     out.insert("scale".into(), json!(n));
                 }
                 if let Some(v) = obj.get("dissolve") {
-                    let n = v
-                        .as_f64()
-                        .context(format!("{label}: frame {} dissolve must be numeric", index + 1))?;
+                    let n = v.as_f64().context(format!(
+                        "{label}: frame {} dissolve must be numeric",
+                        index + 1
+                    ))?;
                     ensure!(
                         n.is_finite() && (0.0..=1.0).contains(&n),
                         "{label}: frame {} dissolve must be in [0, 1]",
@@ -634,10 +811,7 @@ pub fn parse_map_full(
     map_section: &crate::rune_ast::Section,
     textures: &serde_json::Map<String, Json>,
 ) -> Result<Json> {
-    let grid_rows = map_section
-        .series
-        .get("grid")
-        .context("Map needs grid:")?;
+    let grid_rows = map_section.series.get("grid").context("Map needs grid:")?;
     ensure!(!grid_rows.is_empty(), "Map grid cannot be empty");
     let map_height = grid_rows.len();
     let first_row = json_value(&grid_rows[0]);
@@ -683,50 +857,110 @@ pub fn parse_map_full(
     }
 
     let surface = |key: &str, default: u32| -> Result<Json> {
-        let Some(value) = map_section.kv.get(key) else { return Ok(json!(pack_color(default))); };
+        let Some(value) = map_section.kv.get(key) else {
+            return Ok(json!(pack_color(default)));
+        };
         let value = json_value(value);
-        let name = value.as_str().context(format!("Map {key} must be #RRGGBB or a texture name"))?;
+        let name = value
+            .as_str()
+            .context(format!("Map {key} must be #RRGGBB or a texture name"))?;
         if name.starts_with('#') {
-            Ok(json!(pack_color(color(name)?.context("Map surfaces must be opaque")?)))
+            Ok(json!(pack_color(
+                color(name)?.context("Map surfaces must be opaque")?
+            )))
         } else {
-            textures.get(name).cloned().context(format!("Map {key}: unknown texture {name}"))
+            textures
+                .get(name)
+                .cloned()
+                .context(format!("Map {key}: unknown texture {name}"))
         }
     };
     let floor = surface("floor", 0x222222)?;
     let ceiling = surface("ceiling", 0x111111)?;
-    let ceiling_height = map_section.kv.get("ceiling_height")
-        .map(|value| json_value(value).as_f64().context("Map ceiling_height must be numeric"))
-        .transpose()?.unwrap_or(1.0);
-    ensure!(ceiling_height.is_finite() && ceiling_height > 0.5 && ceiling_height <= 16.0,
-        "Map ceiling_height must be greater than 0.5 and at most 16 tiles");
+    let ceiling_height = map_section
+        .kv
+        .get("ceiling_height")
+        .map(|value| {
+            json_value(value)
+                .as_f64()
+                .context("Map ceiling_height must be numeric")
+        })
+        .transpose()?
+        .unwrap_or(1.0);
+    ensure!(
+        ceiling_height.is_finite() && ceiling_height > 0.5 && ceiling_height <= 16.0,
+        "Map ceiling_height must be greater than 0.5 and at most 16 tiles"
+    );
     let sky = if let Some(value) = map_section.kv.get("sky") {
-        ensure!(!map_section.kv.contains_key("ceiling"), "Map sky and ceiling are mutually exclusive");
+        ensure!(
+            !map_section.kv.contains_key("ceiling"),
+            "Map sky and ceiling are mutually exclusive"
+        );
         let value = json_value(value);
         let obj = value.as_object().context("Map sky must be an object")?;
-        ensure!(obj.keys().all(|k| ["seed", "zenith", "horizon", "cloud", "speed", "below", "cloud_wave", "cloud_glow"].contains(&k.as_str())), "Unknown Map sky property");
-        let seed = obj.get("seed").and_then(Json::as_f64).context("Map sky needs an unsigned integer seed")?;
-        ensure!(seed.is_finite() && seed.fract() == 0.0 && (0.0..=u32::MAX as f64).contains(&seed), "Map sky seed must be an unsigned 32-bit integer");
+        ensure!(
+            obj.keys().all(|k| [
+                "seed",
+                "zenith",
+                "horizon",
+                "cloud",
+                "speed",
+                "below",
+                "cloud_wave",
+                "cloud_glow"
+            ]
+            .contains(&k.as_str())),
+            "Unknown Map sky property"
+        );
+        let seed = obj
+            .get("seed")
+            .and_then(Json::as_f64)
+            .context("Map sky needs an unsigned integer seed")?;
+        ensure!(
+            seed.is_finite() && seed.fract() == 0.0 && (0.0..=u32::MAX as f64).contains(&seed),
+            "Map sky seed must be an unsigned 32-bit integer"
+        );
         let seed = seed as u32;
         let sky_color = |key: &str| -> Result<u32> {
-            let s = obj.get(key).and_then(Json::as_str).context(format!("Map sky needs {key} = #RRGGBB"))?;
+            let s = obj
+                .get(key)
+                .and_then(Json::as_str)
+                .context(format!("Map sky needs {key} = #RRGGBB"))?;
             Ok(pack_color(color(s)?.context("Sky colors must be opaque")?))
         };
-        let speed = obj.get("speed").map(|v| v.as_f64().context("Sky speed must be numeric")).transpose()?.unwrap_or(0.25);
-        ensure!(speed.is_finite() && (0.0..=10.0).contains(&speed), "Sky speed must be between 0 and 10");
+        let speed = obj
+            .get("speed")
+            .map(|v| v.as_f64().context("Sky speed must be numeric"))
+            .transpose()?
+            .unwrap_or(0.25);
+        ensure!(
+            speed.is_finite() && (0.0..=10.0).contains(&speed),
+            "Sky speed must be between 0 and 10"
+        );
         let mut sky = json!({"seed":seed,"zenith":sky_color("zenith")?,"horizon":sky_color("horizon")?,"cloud":sky_color("cloud")?,"speed":speed});
         for key in ["cloud_wave", "cloud_glow"] {
             if let Some(value) = obj.get(key) {
-                let amount = value.as_f64().context(format!("Sky {key} must be numeric"))?;
-                ensure!(amount.is_finite() && (0.0..=1.0).contains(&amount), "Sky {key} must be between 0 and 1");
+                let amount = value
+                    .as_f64()
+                    .context(format!("Sky {key} must be numeric"))?;
+                ensure!(
+                    amount.is_finite() && (0.0..=1.0).contains(&amount),
+                    "Sky {key} must be between 0 and 1"
+                );
                 sky[key] = json!(amount);
             }
         }
         if obj.contains_key("below") {
-            ensure!(!map_section.kv.contains_key("floor"), "Map sky below replaces the floor");
+            ensure!(
+                !map_section.kv.contains_key("floor"),
+                "Map sky below replaces the floor"
+            );
             sky["below"] = json!(sky_color("below")?);
         }
         sky
-    } else { Json::Null };
+    } else {
+        Json::Null
+    };
 
     let spawn = parse_spawn(map_section, &grid_flat, map_width, map_height)?;
     Ok(json!({
@@ -741,23 +975,46 @@ pub fn parse_map_full(
     }))
 }
 
-fn parse_spawn(section: &crate::rune_ast::Section, grid: &[usize], width: usize, height: usize) -> Result<Option<Json>> {
-    let Some(value) = section.kv.get("spawn") else { return Ok(None); };
+fn parse_spawn(
+    section: &crate::rune_ast::Section,
+    grid: &[usize],
+    width: usize,
+    height: usize,
+) -> Result<Option<Json>> {
+    let Some(value) = section.kv.get("spawn") else {
+        return Ok(None);
+    };
     let value = json_value(value);
-    let x = value.get("x").and_then(Json::as_f64).context("Map spawn needs numeric x")?;
-    let y = value.get("y").and_then(Json::as_f64).context("Map spawn needs numeric y")?;
-    let angle = value.get("angle").map(|v| v.as_f64().context("Map spawn angle must be numeric")).transpose()?.unwrap_or(0.0);
-    ensure!(x.is_finite() && y.is_finite() && angle.is_finite(), "Map spawn must be finite");
-    ensure!(x >= 0.0 && y >= 0.0 && x < width as f64 && y < height as f64, "Map spawn is outside the grid");
-    ensure!(grid[y.floor() as usize * width + x.floor() as usize] == 0, "Map spawn must be on walkable floor");
+    let x = value
+        .get("x")
+        .and_then(Json::as_f64)
+        .context("Map spawn needs numeric x")?;
+    let y = value
+        .get("y")
+        .and_then(Json::as_f64)
+        .context("Map spawn needs numeric y")?;
+    let angle = value
+        .get("angle")
+        .map(|v| v.as_f64().context("Map spawn angle must be numeric"))
+        .transpose()?
+        .unwrap_or(0.0);
+    ensure!(
+        x.is_finite() && y.is_finite() && angle.is_finite(),
+        "Map spawn must be finite"
+    );
+    ensure!(
+        x >= 0.0 && y >= 0.0 && x < width as f64 && y < height as f64,
+        "Map spawn is outside the grid"
+    );
+    ensure!(
+        grid[y.floor() as usize * width + x.floor() as usize] == 0,
+        "Map spawn must be on walkable floor"
+    );
     Ok(Some(json!({"x":x,"y":y,"angle":angle})))
 }
 
 pub fn parse_map_simple(map_section: &crate::rune_ast::Section) -> Result<Json> {
-    let grid_rows = map_section
-        .series
-        .get("grid")
-        .context("Map needs grid:")?;
+    let grid_rows = map_section.series.get("grid").context("Map needs grid:")?;
     ensure!(!grid_rows.is_empty(), "Map grid cannot be empty");
     let map_height = grid_rows.len();
     let first_row = json_value(&grid_rows[0]);
@@ -805,10 +1062,7 @@ pub fn parse_map_simple(map_section: &crate::rune_ast::Section) -> Result<Json> 
 }
 
 pub fn parse_side_map(section: &crate::rune_ast::Section) -> Result<Json> {
-    let grid_rows = section
-        .series
-        .get("grid")
-        .context("SideMap needs grid:")?;
+    let grid_rows = section.series.get("grid").context("SideMap needs grid:")?;
     ensure!(!grid_rows.is_empty(), "SideMap grid cannot be empty");
     let map_height = grid_rows.len();
     let first_row = json_value(&grid_rows[0]);
@@ -816,7 +1070,10 @@ pub fn parse_side_map(section: &crate::rune_ast::Section) -> Result<Json> {
         .as_str()
         .context("SideMap grid rows must be strings")?
         .len();
-    ensure!(map_width > 0 && map_width <= 4096 && map_height <= 256, "SideMap grid dimensions out of range");
+    ensure!(
+        map_width > 0 && map_width <= 4096 && map_height <= 256,
+        "SideMap grid dimensions out of range"
+    );
 
     let legend = section
         .kv
@@ -850,19 +1107,30 @@ pub fn parse_side_map(section: &crate::rune_ast::Section) -> Result<Json> {
     if let Some(materials) = section.kv.get("materials") {
         let mats = json_value(materials);
         ensure!(
-            mats.as_array().is_some_and(|a| !a.is_empty() && a.iter().all(Json::is_string)),
+            mats.as_array()
+                .is_some_and(|a| !a.is_empty() && a.iter().all(Json::is_string)),
             "SideMap materials must be a non-empty array of texture names"
         );
         out["materials"] = mats;
     }
     if let Some(plane_y) = section.kv.get("plane_y") {
-        let v = json_value(plane_y).as_f64().context("SideMap plane_y must be numeric")?;
-        ensure!(v.is_finite() && v >= 0.0 && v <= 256.0, "SideMap plane_y out of range");
+        let v = json_value(plane_y)
+            .as_f64()
+            .context("SideMap plane_y must be numeric")?;
+        ensure!(
+            v.is_finite() && v >= 0.0 && v <= 256.0,
+            "SideMap plane_y out of range"
+        );
         out["planeY"] = json!(v);
     }
     if let Some(depth_y) = section.kv.get("depth_y") {
-        let v = json_value(depth_y).as_f64().context("SideMap depth_y must be numeric")?;
-        ensure!(v.is_finite() && v.fract() == 0.0 && v >= 1.0 && v <= 256.0, "SideMap depth_y must be an integer 1..=256");
+        let v = json_value(depth_y)
+            .as_f64()
+            .context("SideMap depth_y must be numeric")?;
+        ensure!(
+            v.is_finite() && v.fract() == 0.0 && v >= 1.0 && v <= 256.0,
+            "SideMap depth_y must be an integer 1..=256"
+        );
         out["depthY"] = json!(v as i64);
     }
     Ok(out)
@@ -888,6 +1156,10 @@ pub fn compile(doc: &RuneDocument) -> Result<Game3D> {
 }
 
 pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game3D> {
+    compile_game(doc, runtime_source, false)
+}
+
+fn compile_game(doc: &RuneDocument, runtime_source: &str, separate_assets: bool) -> Result<Game3D> {
     use crate::apps::rune_web::{jscodegen::JsCodegen, parser::parse_rune_web_frontend};
 
     let app = doc.get_section("App").context("Pixel-3D game needs @App")?;
@@ -944,8 +1216,8 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
     for section in &doc.sections {
         if section.path.first().map(String::as_str) == Some("SideMap") && section.path.len() >= 2 {
             let map_id = section.path[1..].join("/");
-            let parsed = parse_side_map(section)
-                .with_context(|| format!("Invalid @SideMap/{map_id}"))?;
+            let parsed =
+                parse_side_map(section).with_context(|| format!("Invalid @SideMap/{map_id}"))?;
             side_maps.insert(map_id, parsed);
         }
     }
@@ -982,7 +1254,10 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         "mouseLook": scene.kv.get("mouse_look").map(json_value).unwrap_or(json!(true)),
     });
     if let Some(field) = text(scene, "ui") {
-        ensure!(logic.state.contains_key(field), "Scene ui references unknown state {field}");
+        ensure!(
+            logic.state.contains_key(field),
+            "Scene ui references unknown state {field}"
+        );
         config["ui"] = json!(field);
     }
     if let Some(value) = scene.kv.get("world") {
@@ -996,15 +1271,28 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         config["world"] = json!(field);
     }
     if let Some(value) = scene.kv.get("lights") {
-        let field = value.as_str().context("Scene lights must name a state field")?;
-        ensure!(config.get("world").is_some(), "Scene lights requires a voxel world");
-        ensure!(logic.state.contains_key(field), "Scene lights references unknown state {field}");
+        let field = value
+            .as_str()
+            .context("Scene lights must name a state field")?;
+        ensure!(
+            config.get("world").is_some(),
+            "Scene lights requires a voxel world"
+        );
+        ensure!(
+            logic.state.contains_key(field),
+            "Scene lights references unknown state {field}"
+        );
         config["lights"] = json!(field);
     }
     if let Some(value) = scene.kv.get("render_radius") {
         let value = json_value(value);
-        let radius = value.as_f64().context("Scene render_radius must be a number")?;
-        ensure!(radius.is_finite() && radius > 0.0 && radius <= 4096.0, "Scene render_radius must be in (0, 4096]");
+        let radius = value
+            .as_f64()
+            .context("Scene render_radius must be a number")?;
+        ensure!(
+            radius.is_finite() && radius > 0.0 && radius <= 4096.0,
+            "Scene render_radius must be in (0, 4096]"
+        );
         config["renderRadius"] = json!(radius);
     }
     if let Some(value) = scene.kv.get("outline") {
@@ -1014,20 +1302,32 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
     }
     if let Some(value) = scene.kv.get("outline_color") {
         let value = json_value(value);
-        let hex = value.as_str().context("Scene outline_color must be #RRGGBB")?;
+        let hex = value
+            .as_str()
+            .context("Scene outline_color must be #RRGGBB")?;
         let rgb = color(hex)?.context("Scene outline_color must be opaque")?;
         config["outlineColor"] = json!(rgb);
     }
     if let Some(value) = scene.kv.get("pause_ui") {
         let value = json_value(value);
-        let field = value.as_str().context("Scene pause_ui must name a state field")?;
-        ensure!(logic.state.contains_key(field), "Scene pause_ui references unknown state {field}");
+        let field = value
+            .as_str()
+            .context("Scene pause_ui must name a state field")?;
+        ensure!(
+            logic.state.contains_key(field),
+            "Scene pause_ui references unknown state {field}"
+        );
         config["pauseUi"] = json!(field);
     }
     if let Some(value) = scene.kv.get("restart_action") {
         let value = json_value(value);
-        let action = value.as_str().context("Scene restart_action must name an action")?;
-        ensure!(logic.actions.contains_key(action), "Scene restart_action references unknown action {action}");
+        let action = value
+            .as_str()
+            .context("Scene restart_action must name an action")?;
+        ensure!(
+            logic.actions.contains_key(action),
+            "Scene restart_action references unknown action {action}"
+        );
         config["restartAction"] = json!(action);
     }
     if let Some(value) = scene.kv.get("click_to_start") {
@@ -1037,10 +1337,24 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
     }
     if let Some(value) = scene.kv.get("persistence") {
         let save = json_value(value);
-        let key = save["key"].as_str().context("Scene persistence needs key")?;
-        let state = save["state"].as_str().context("Scene persistence needs state")?;
-        ensure!(!key.is_empty() && key.len() <= 64 && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'), "Persistence key must contain 1-64 letters, digits, hyphens or underscores");
-        ensure!(logic.state.contains_key(state), "Scene persistence references unknown state {state}");
+        let key = save["key"]
+            .as_str()
+            .context("Scene persistence needs key")?;
+        let state = save["state"]
+            .as_str()
+            .context("Scene persistence needs state")?;
+        ensure!(
+            !key.is_empty()
+                && key.len() <= 64
+                && key
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+            "Persistence key must contain 1-64 letters, digits, hyphens or underscores"
+        );
+        ensure!(
+            logic.state.contains_key(state),
+            "Scene persistence references unknown state {state}"
+        );
         crate::apps::pixel::validate_save_schedule(&save, &logic)?;
         config["persistence"] = save;
     }
@@ -1050,30 +1364,60 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
     if let Some(value) = scene.kv.get("presentation") {
         let presentation = json_value(value);
         for key in ["title", "subtitle", "objective", "victory", "defeat"] {
-            ensure!(presentation[key].is_string(), "Scene presentation needs {key}");
+            ensure!(
+                presentation[key].is_string(),
+                "Scene presentation needs {key}"
+            );
         }
-        ensure!(presentation["instructions"].as_array().is_some_and(|lines| lines.len() <= 5 && lines.iter().all(Json::is_string)), "Scene presentation instructions needs up to five strings");
+        ensure!(
+            presentation["instructions"]
+                .as_array()
+                .is_some_and(|lines| lines.len() <= 5 && lines.iter().all(Json::is_string)),
+            "Scene presentation instructions needs up to five strings"
+        );
         config["presentation"] = presentation;
     }
 
     if let Some(profile) = crate::apps::game_controls::compile(doc, scene)? {
-        crate::apps::game_controls::validate_actions(&profile, |name| logic.actions.contains_key(name))?;
-        config["keys"] = json!(profile["keys"].as_object().unwrap().iter().filter_map(|(code, binding)| {
-            binding.as_str().or_else(|| binding["input"].as_str()).map(|name| (code.clone(), json!(name)))
-        }).collect::<Map<String, Json>>());
-        config["commands"] = json!(profile["commands"].as_object().unwrap().iter().filter(|(_, action)| action.as_str().is_some_and(|s| !s.starts_with("host."))).map(|(key, action)| (key.clone(), action.clone())).collect::<Map<String, Json>>());
+        crate::apps::game_controls::validate_actions(&profile, |name| {
+            logic.actions.contains_key(name)
+        })?;
+        config["keys"] = json!(profile["keys"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter_map(|(code, binding)| {
+                binding
+                    .as_str()
+                    .or_else(|| binding["input"].as_str())
+                    .map(|name| (code.clone(), json!(name)))
+            })
+            .collect::<Map<String, Json>>());
+        config["commands"] = json!(profile["commands"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, action)| action.as_str().is_some_and(|s| !s.starts_with("host.")))
+            .map(|(key, action)| (key.clone(), action.clone()))
+            .collect::<Map<String, Json>>());
         config["controls"] = profile;
     }
     scenes::compile(doc, scene, &mut config)?;
     if let Some(field) = config["titleScene"]["lights"].as_str() {
-        ensure!(logic.state.contains_key(field), "Title Scene lights references unknown state {field}");
+        ensure!(
+            logic.state.contains_key(field),
+            "Title Scene lights references unknown state {field}"
+        );
     }
 
-    let runtime = format!(
-        "{}\n__RunePixel3DRuntime.configure({});",
-        runtime_source,
-        config.to_string().replace('<', "\\u003c")
-    );
+    let (runtime, boot) = if separate_assets {
+        (String::new(), "__RunePixel3DRuntime[document.currentScript.hasAttribute('data-session') ? 'bootSession' : 'boot']({")
+    } else {
+        (
+            format!("{runtime_source}\n{}", configure_script(&config)),
+            "__RunePixel3DRuntime.boot({",
+        )
+    };
 
     let script = JsCodegen::new(
         crate::apps::rune_web::ast::ViewNode::Comment("pixel-3d".into()),
@@ -1088,7 +1432,7 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         frontend.music,
     )
     .generate_with_runtime(&runtime)
-    .replacen("__RuneWeb.boot({", "__RunePixel3DRuntime.boot({", 1);
+    .replacen("__RuneWeb.boot({", boot, 1);
 
     Ok(Game3D {
         title: text(app, "name").unwrap_or("Rune Pixel 3D").into(),
@@ -1097,6 +1441,44 @@ pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> 
         script,
         config,
     })
+}
+
+fn configure_script(config: &Json) -> String {
+    format!(
+        "__RunePixel3DRuntime.configure({});",
+        config.to_string().replace('<', "\\u003c")
+    )
+}
+
+/// Publish the immutable scene data and the executable game separately so
+/// standalone pages and sandboxed sessions can share the exact same files.
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn export_bundled_html(
+    doc: &RuneDocument,
+    directory: &std::path::Path,
+    prefix: &str,
+) -> Result<String> {
+    use crate::apps::rune_web::{html_escape, shared_runtime::publish_resource};
+    let game = compile_game(doc, "", true)?;
+    let engine = html_escape(&BROWSER_RUNTIME.publish(directory, prefix)?);
+    let assets = html_escape(&publish_resource(
+        directory,
+        prefix,
+        "pixel3d-assets",
+        &configure_script(&game.config),
+    )?);
+    let logic = html_escape(&publish_resource(
+        directory,
+        prefix,
+        "pixel3d-game",
+        &game.script,
+    )?);
+    let script = format!(
+        r#"<script src="{engine}"></script>
+<script src="{assets}"></script>
+<script data-pixel3d-game src="{logic}"></script>"#
+    );
+    render_game_html(doc, Some((directory, prefix)), game, script).await
 }
 
 pub async fn html(doc: &RuneDocument) -> Result<String> {
@@ -1113,6 +1495,15 @@ pub async fn export_html(
         compile(doc)?
     };
     let script = BROWSER_RUNTIME.game_script_tag(runtime, &game.script)?;
+    render_game_html(doc, runtime, game, script).await
+}
+
+async fn render_game_html(
+    doc: &RuneDocument,
+    runtime: Option<(&std::path::Path, &str)>,
+    game: Game3D,
+    script: String,
+) -> Result<String> {
     if let Some(shell) = doc.get_section("App").and_then(|s| text(s, "shell")) {
         let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(doc, shell)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
@@ -1152,7 +1543,8 @@ pub async fn export_html(
             mapper_config: None,
             source_file: None,
         });
-        let html = crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
+        let html =
+            crate::apps::rune_web::export_static_html(&shell_doc, "/", runtime, None).await?;
         return Ok(html.replace("</body>", &format!("{script}</body>")));
     }
 

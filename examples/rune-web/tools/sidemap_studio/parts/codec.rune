@@ -1,0 +1,123 @@
+@Logic/atlas
+
+func asset_info(symbol, tile, spec, materials):
+    local kind = "Prop"
+    local color = "#9c9ef4"
+    if tile.voxel:
+        kind = materials[tile.voxel - 1] ?? "Terrain"
+        color = "#6097bf"
+    if tile.model:
+        kind = tile.model
+    if tile.spawn:
+        kind = "Spawn"
+        color = "#57e5b5"
+    if tile.ladder:
+        kind = "Ladder"
+        color = "#ffca68"
+    if tile.checkpoint:
+        kind = "Checkpoint"
+        color = "#50deee"
+    if tile.pickup:
+        kind = tile.pickup
+        color = "#a0e574"
+    if tile.entity:
+        kind = tile.entity
+        color = "#fb827d"
+    if tile.hazard or tile.barrier or tile.boss_door:
+        color = "#ff9260"
+    local parts = ("" + kind).split("/")
+    local name = replace_all(parts[parts.length - 1], "_", " ")
+    if regex_match(spec.color ?? "", "^#[a-fA-F0-9]{6}$"):
+        color = spec.color
+    return {"key": symbol, "label": spec.label ?? name, "color": color, "tile": tile, "material":tile.voxel ? materials[tile.voxel-1] : null}
+
+func decode(raw):
+    local lines = replace_all(raw, "\r\n", "\n").split("\n")
+    local starts = []
+    for line, i in lines:
+        if line.trim().startsWith("@"):
+            starts.push(i)
+    starts.push(lines.length)
+    local result = []
+    for pos in range(starts.length - 1):
+        local start = starts[pos]
+        local end = starts[pos + 1]
+        if lines[start].trim().startsWith("@SideMap/"):
+            local section = rune.parse(lines.slice(start, end).join("\n")).sections[0]
+            local id = section.name
+            if !regex_match(id, "^[A-Za-z0-9_/-]+$") or result.some(m => m.id == id):
+                return {"error": "Invalid or repeated SideMap name: " + id}
+            local legend = section.kv.legend
+            if entries(legend).length == 0:
+                return {"error": id + " needs a JSON legend object."}
+            local meta = {}
+            local first = end
+            local last = end
+            local rows = []
+            local has_grid = false
+            for k in range(start + 1, end):
+                local text = lines[k].trim()
+                if text.startsWith("# Studio "):
+                    meta = json.try_parse(text.slice(9))
+                    if meta == null:
+                        return {"error": "Invalid Studio metadata in " + id}
+                if text == "grid:":
+                    if has_grid:
+                        return {"error": "Duplicate grid in " + id}
+                    has_grid = true
+                    first = k + 1
+                    last = first
+                else:
+                    if has_grid and text != "" and !text.startsWith("#"):
+                        if !text.startsWith("\"") or last != k:
+                            return {"error": "Use consecutive double-quoted grid rows at line " + (k + 1)}
+                        local row = json.try_parse(text)
+                        if row == null or row.length < 1 or row.length > 4096 or (rows.length > 0 and rows[0].length != row.length):
+                            return {"error": "Invalid or uneven grid row at line " + (k + 1)}
+                        rows.push(row)
+                        last = k + 1
+            local blank = meta.empty ?? (json.stringify(legend["."] ?? null) == "{}" ? "." : "")
+            local palette = []
+            local lookup = {}
+            for pair in entries(legend):
+                if !regex_match(pair.key, "^[ -~]$") or !json.stringify(pair.value).startsWith("{"):
+                    return {"error": "Use single printable ASCII keys with object values in " + id}
+                if blank == "" and keys(pair.value).length == 0:
+                    blank = pair.key
+                local swatch = asset_info(pair.key, pair.value, (meta.assets ?? {})[pair.key] ?? {}, section.kv.materials ?? [])
+                palette.push(swatch)
+                lookup[pair.key] = swatch
+            if !regex_match(blank,"^[ -~]$") or lookup[blank] == null:
+                return {"error": "Define an empty tile in " + id}
+            if rows.length > 256 or (has_grid and rows.length == 0):
+                return {"error": id + " needs 1 to 256 rows."}
+            if !has_grid:
+                rows = repeat(repeat(blank, 48).join(""), 18)
+            for row, ri in rows:
+                local unknown = row
+                for asset in palette:
+                    unknown = replace_all(unknown, asset.key, "")
+                if unknown != "":
+                    return {"error": id + " row " + (ri + 1) + " uses an unknown tile: " + unknown.slice(0,1)}
+            result.push({"id":id, "start":start, "depth":to_number(section.kv.depth_y,20), "materials":section.kv.materials ?? [],"plane":to_number(section.kv.plane_y,7), "first":first, "last":last, "header":!has_grid, "rows":rows, "blank":blank, "palette":palette, "lookup":lookup})
+    if result.length == 0:
+        return {"error":"No @SideMap sections found. Choose a level or legend file."}
+    return {"maps": result, "lines": lines}
+
+func legend_source(project,index,id):
+    local m = project.maps[index]
+    local end = m.header ? m.first : m.first - 1
+    local body = project.lines.slice(m.start+1,end).join("\n").trim()
+    return "@SideMap/" + id + "\n" + body + "\n"
+
+func encode(project):
+    local output = []
+    local offset = 0
+    for m in project.maps:
+        output = output.concat(project.lines.slice(offset, m.first))
+        if m.header:
+            output.push("grid:")
+        for row in m.rows:
+            output.push("    " + json.stringify(row))
+        offset = m.last
+    return output.concat(project.lines.slice(offset)).join("\n")

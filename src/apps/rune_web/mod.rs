@@ -14,28 +14,27 @@
 /// - `css.rs`: CSS compilation and token/preset expansion
 /// - `jscodegen.rs`: JavaScript code generation for client-side logic
 /// - `mod.rs` (this file): Router building and main entry point
-
 pub mod aot;
 pub mod ast;
 pub(crate) mod audio_effects;
-pub mod parser;
-pub mod voices;
 pub mod css;
 pub mod jscodegen;
-pub mod optimizer;
 mod modular;
+pub mod optimizer;
+pub mod parser;
 mod percussion;
 pub(crate) mod shared_runtime;
 #[cfg(not(target_arch = "wasm32"))]
 mod staticmesh;
+pub mod voices;
 const STATICMESH_BASE_PATH: &str = "/_staticmesh";
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::builtins::builtin::memory::get_memory_value;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::core::AppState;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::util::{log, LogLevel};
-#[cfg(not(target_arch = "wasm32"))]
-use crate::builtins::builtin::memory::get_memory_value;
 #[cfg(not(target_arch = "wasm32"))]
 use axum::{extract::Query, response::Html, routing::get, Extension, Router};
 use serde_json::{Map as JsonMap, Number as JsonNumber, Value as JsonValue};
@@ -62,34 +61,66 @@ fn compile_vectormetal_modules_with_runtime(
     let mut modules = std::collections::BTreeMap::new();
     let mut names = std::collections::HashSet::new();
     for declaration in &doc.declarations {
-        if declaration.path.first().is_some_and(|part| part == "VectorMetal") {
-            ensure!(names.insert(declaration.path.clone()), "Duplicate @{}", declaration.path.join("/"));
+        if declaration
+            .path
+            .first()
+            .is_some_and(|part| part == "VectorMetal")
+        {
+            ensure!(
+                names.insert(declaration.path.clone()),
+                "Duplicate @{}",
+                declaration.path.join("/")
+            );
         }
     }
     for section in &doc.sections {
-        if !section.path.first().is_some_and(|part| part == "VectorMetal") { continue; }
-        ensure!(section.path.len() == 2 && !section.path[1].is_empty()
-            && section.path[1].chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
-            "@VectorMetal requires a name containing only letters, digits, underscores or hyphens");
+        if !section
+            .path
+            .first()
+            .is_some_and(|part| part == "VectorMetal")
+        {
+            continue;
+        }
+        ensure!(
+            section.path.len() == 2
+                && !section.path[1].is_empty()
+                && section.path[1]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
+            "@VectorMetal requires a name containing only letters, digits, underscores or hyphens"
+        );
         let name = &section.path[1];
-        ensure!(section.kv.len() == 1 && section.kv.contains_key("source")
-            && section.series.is_empty() && section.records.is_empty(),
-            "@VectorMetal/{name} accepts only source = <path>");
-        let source = section.kv.get("source").and_then(|v| v.as_str())
+        ensure!(
+            section.kv.len() == 1
+                && section.kv.contains_key("source")
+                && section.series.is_empty()
+                && section.records.is_empty(),
+            "@VectorMetal/{name} accepts only source = <path>"
+        );
+        let source = section
+            .kv
+            .get("source")
+            .and_then(|v| v.as_str())
             .filter(|value| !value.trim().is_empty())
             .with_context(|| format!("@VectorMetal/{name} source must be a nonempty path"))?;
-        let owner = section.source_file.as_deref()
+        let owner = section
+            .source_file
+            .as_deref()
             .with_context(|| format!("@VectorMetal/{name} requires a file-backed source"))?;
-        let path = Path::new(owner).parent().unwrap_or_else(|| Path::new(".")).join(source);
+        let path = Path::new(owner)
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join(source);
         let text = std::fs::read_to_string(&path)
             .with_context(|| format!("@VectorMetal/{name}: reading {}", path.display()))?;
         let js = if let Some(url) = runtime {
-            crate::cli::vectormetal::graphics::compile(&text)
-                .and_then(|config| crate::cli::vectormetal::graphics::shared_web_module(&config, url))
+            crate::cli::vectormetal::graphics::compile(&text).and_then(|config| {
+                crate::cli::vectormetal::graphics::shared_web_module(&config, url)
+            })
         } else {
             crate::cli::vectormetal::compile_web_module(&text)
         }
-            .with_context(|| format!("@VectorMetal/{name}: compiling {}", path.display()))?;
+        .with_context(|| format!("@VectorMetal/{name}: compiling {}", path.display()))?;
         modules.insert(name.clone(), js);
     }
     Ok(modules)
@@ -101,10 +132,17 @@ fn prepare_vectormetal_modules(
 ) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
     use base64::Engine;
     #[cfg(not(target_arch = "wasm32"))]
-    let runtime_url = _runtime.filter(|_| doc.sections.iter().any(|section|
-        section.path.first().is_some_and(|kind| kind == "VectorMetal")))
-        .map(|(directory, prefix)|
-        shared_runtime::VECTORMETAL_RUNTIME.publish(directory, prefix)).transpose()?;
+    let runtime_url = _runtime
+        .filter(|_| {
+            doc.sections.iter().any(|section| {
+                section
+                    .path
+                    .first()
+                    .is_some_and(|kind| kind == "VectorMetal")
+            })
+        })
+        .map(|(directory, prefix)| shared_runtime::VECTORMETAL_RUNTIME.publish(directory, prefix))
+        .transpose()?;
     #[cfg(not(target_arch = "wasm32"))]
     let mut modules = compile_vectormetal_modules_with_runtime(doc, runtime_url.as_deref())?;
     #[cfg(target_arch = "wasm32")]
@@ -124,9 +162,16 @@ fn prepare_vectormetal_modules(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn compile_vectormetal_modules(doc: &crate::rune_ast::RuneDocument) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
-    anyhow::ensure!(!doc.sections.iter().any(|section| section.path.first().is_some_and(|kind| kind == "VectorMetal")),
-        "@VectorMetal source compilation is not available in the browser compiler");
+fn compile_vectormetal_modules(
+    doc: &crate::rune_ast::RuneDocument,
+) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    anyhow::ensure!(
+        !doc.sections.iter().any(|section| section
+            .path
+            .first()
+            .is_some_and(|kind| kind == "VectorMetal")),
+        "@VectorMetal source compilation is not available in the browser compiler"
+    );
     Ok(Default::default())
 }
 
@@ -142,15 +187,20 @@ pub fn load_preview_urls(manifest: &Path) -> anyhow::Result<PreviewUrls> {
     let mut urls = PreviewUrls::new();
     for (path, url) in entries {
         anyhow::ensure!(
-            url.starts_with('/') && !url.starts_with("//") && !url.contains('\\')
+            url.starts_with('/')
+                && !url.starts_with("//")
+                && !url.contains('\\')
                 && !url.chars().any(|c| c.is_control() || c.is_whitespace()),
             "Preview URLs must be root-relative: {url}"
         );
-        let source = base.join(&path).canonicalize()
+        let source = base
+            .join(&path)
+            .canonicalize()
             .with_context(|| format!("Cannot resolve preview source {}", path.display()))?;
         anyhow::ensure!(
             urls.insert(source, url).is_none(),
-            "Multiple preview URLs map to the same source: {}", path.display()
+            "Multiple preview URLs map to the same source: {}",
+            path.display()
         );
     }
     Ok(urls)
@@ -215,7 +265,10 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
             match prepare_vectormetal_modules(&state.doc, None) {
                 Ok(modules) => frontend.vectormetal_modules = modules,
                 Err(error) => {
-                    log(LogLevel::Error, &format!("Rune-Web: VectorMetal compilation failed: {error:#}"));
+                    log(
+                        LogLevel::Error,
+                        &format!("Rune-Web: VectorMetal compilation failed: {error:#}"),
+                    );
                     return Router::new();
                 }
             }
@@ -223,7 +276,11 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
                 LogLevel::Info,
                 &format!(
                     "Rune-Web: parsed {} page, {} styles, {} logic blocks",
-                    if frontend.page_views.is_empty() { "0" } else { "1" },
+                    if frontend.page_views.is_empty() {
+                        "0"
+                    } else {
+                        "1"
+                    },
                     frontend.style_definitions.len(),
                     frontend.logic_definitions.len()
                 ),
@@ -241,11 +298,15 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
             });
 
             let mut mounts = vec![(mount_path.to_string(), default_locale)];
-            if let Some(crate::rune_ast::Value::Map(paths)) = frontend_section.and_then(|s| s.kv.get("locale_paths")) {
+            if let Some(crate::rune_ast::Value::Map(paths)) =
+                frontend_section.and_then(|s| s.kv.get("locale_paths"))
+            {
                 for (locale, path) in paths {
                     if let Some(path) = path.as_str() {
-                        if path.starts_with('/') && !path.contains(['?', '#', '{', '}'])
-                            && path != mount_path && frontend.i18n_sections.contains_key(locale)
+                        if path.starts_with('/')
+                            && !path.contains(['?', '#', '{', '}'])
+                            && path != mount_path
+                            && frontend.i18n_sections.contains_key(locale)
                         {
                             mounts.push((path.to_string(), Some(locale.clone())));
                         }
@@ -255,8 +316,16 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
             // Stable ordering makes duplicate path configuration deterministic.
             mounts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
             mounts.dedup_by(|a, b| a.0 == b.0);
-            let named_routes = frontend.navigator.as_ref().filter(|nav| nav.mode == "path")
-                .and_then(|nav| frontend.page_views.get(&page_name).map(|page| optimizer::navigation_routes(&page.view_tree, &nav.bind)))
+            let named_routes = frontend
+                .navigator
+                .as_ref()
+                .filter(|nav| nav.mode == "path")
+                .and_then(|nav| {
+                    frontend
+                        .page_views
+                        .get(&page_name)
+                        .map(|page| optimizer::navigation_routes(&page.view_tree, &nav.bind))
+                })
                 .unwrap_or_default();
             let mut router = Router::new();
             let mut registered = std::collections::HashSet::new();
@@ -264,65 +333,107 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
                 let mut destinations = vec![(path.clone(), None)];
                 for route in &named_routes {
                     if route != "home" {
-                        destinations.push((format!("{}/{}", path.trim_end_matches('/'), route), Some(route.clone())));
+                        destinations.push((
+                            format!("{}/{}", path.trim_end_matches('/'), route),
+                            Some(route.clone()),
+                        ));
                     }
                 }
                 for (address, fixed_route) in destinations {
                     let canonical = canonicalize_path(&address);
-                    for address in [canonical.clone(), format!("{}/", canonical.trim_end_matches('/'))] {
-                        if !registered.insert(address.clone()) { continue; }
+                    for address in [
+                        canonical.clone(),
+                        format!("{}/", canonical.trim_end_matches('/')),
+                    ] {
+                        if !registered.insert(address.clone()) {
+                            continue;
+                        }
                         let frontend = frontend.clone();
                         let page_name = page_name.clone();
                         let ws_endpoint = ws_endpoint.clone();
                         let default_locale = default_locale.clone();
                         let fixed_route = fixed_route.clone();
-                        router = router.route(&address, get(move |
-                            Query(params): Query<HashMap<String, String>>,
-                            invite_origin: Option<Extension<StaticMeshInviteOrigin>>,
-                        | {
-                            let frontend = frontend.clone();
-                            let page_name = page_name.clone();
-                            let default_locale = default_locale.clone();
-                            let ws_endpoint = ws_endpoint.clone();
-                            let fixed_route = fixed_route.clone();
-                            async move {
-                                let request_locale = params
-                                    .get("locale")
-                                    .map(String::as_str)
-                                    .filter(|locale| frontend.i18n_sections.contains_key(*locale));
-                                let target_route = fixed_route.as_deref().or_else(|| params.get("page").map(String::as_str));
-                                let html = render_page_html(
-                                    &frontend,
-                                    &page_name,
-                                    request_locale,
-                                    default_locale.as_deref(),
-                                    ws_endpoint,
-                                    target_route,
-                                    invite_origin.as_ref().map(|Extension(StaticMeshInviteOrigin(origin))| origin.as_str()),
-                                    None,
-                                ).await;
-                                Html(html)
-                            }
-                        }));
+                        router =
+                            router.route(
+                                &address,
+                                get(
+                                    move |Query(params): Query<HashMap<String, String>>,
+                                          invite_origin: Option<
+                                        Extension<StaticMeshInviteOrigin>,
+                                    >| {
+                                        let frontend = frontend.clone();
+                                        let page_name = page_name.clone();
+                                        let default_locale = default_locale.clone();
+                                        let ws_endpoint = ws_endpoint.clone();
+                                        let fixed_route = fixed_route.clone();
+                                        async move {
+                                            let request_locale = params
+                                                .get("locale")
+                                                .map(String::as_str)
+                                                .filter(|locale| {
+                                                    frontend.i18n_sections.contains_key(*locale)
+                                                });
+                                            let target_route = fixed_route
+                                                .as_deref()
+                                                .or_else(|| params.get("page").map(String::as_str));
+                                            let html = render_page_html(
+                                                &frontend,
+                                                &page_name,
+                                                request_locale,
+                                                default_locale.as_deref(),
+                                                ws_endpoint,
+                                                target_route,
+                                                invite_origin.as_ref().map(
+                                                    |Extension(StaticMeshInviteOrigin(origin))| {
+                                                        origin.as_str()
+                                                    },
+                                                ),
+                                                None,
+                                            )
+                                            .await;
+                                            Html(html)
+                                        }
+                                    },
+                                ),
+                            );
                     }
                 }
             }
             // Native servers must serve lazy chunks too; static export is not
             // involved when a user runs `vectrune teaching.rune` directly.
-            if let (Some(opt), Some(page)) = (&frontend.optimizer, frontend.page_views.get(&page_name)) {
+            if let (Some(opt), Some(page)) =
+                (&frontend.optimizer, frontend.page_views.get(&page_name))
+            {
                 let bind = frontend.navigator.as_ref().map(|nav| nav.bind.as_str());
                 let chunks = optimizer::extract_all_route_chunks(&page.view_tree, opt, bind).chunks;
                 for (route, body) in chunks {
-                    let address = format!("{}/{}.json", opt.chunk_path.trim_end_matches('/'), route);
-                    let Ok(body) = serde_json::to_string(&body) else { continue; };
+                    let address =
+                        format!("{}/{}.json", opt.chunk_path.trim_end_matches('/'), route);
+                    let Ok(body) = serde_json::to_string(&body) else {
+                        continue;
+                    };
                     let body = Arc::new(body);
-                    router = router.route(&address, get(move || {
-                        let body = body.clone();
-                        async move { ([(axum::http::header::CONTENT_TYPE, "application/json; charset=utf-8")], body.as_ref().clone()) }
-                    }));
+                    router = router.route(
+                        &address,
+                        get(move || {
+                            let body = body.clone();
+                            async move {
+                                (
+                                    [(
+                                        axum::http::header::CONTENT_TYPE,
+                                        "application/json; charset=utf-8",
+                                    )],
+                                    body.as_ref().clone(),
+                                )
+                            }
+                        }),
+                    );
                 }
             }
-            if frontend.page_views.get(&page_name).and_then(|page| page.static_mesh.as_ref())
+            if frontend
+                .page_views
+                .get(&page_name)
+                .and_then(|page| page.static_mesh.as_ref())
                 .is_some_and(|mesh| mesh.handshake_path.is_some())
             {
                 router = router.nest(STATICMESH_BASE_PATH, staticmesh::router());
@@ -331,10 +442,7 @@ pub async fn build_rune_web_router(state: AppState) -> Router {
             router
         }
         Err(e) => {
-            log(
-                LogLevel::Warn,
-                &format!("Rune-Web: parse error: {}", e),
-            );
+            log(LogLevel::Warn, &format!("Rune-Web: parse error: {}", e));
             Router::new()
         }
     }
@@ -422,12 +530,18 @@ async fn render_html_for_path_with_runtime(
     let normalized_request = canonicalize_path(request_path);
     let locale_mount = frontend_section.kv.get("locale_paths").and_then(|value| {
         if let crate::rune_ast::Value::Map(paths) = value {
-            paths.iter().filter_map(|(locale, path)| {
-                let prefix = canonicalize_path(path.as_str()?);
-                (normalized_request == prefix || normalized_request.starts_with(&format!("{}/", prefix)))
+            paths
+                .iter()
+                .filter_map(|(locale, path)| {
+                    let prefix = canonicalize_path(path.as_str()?);
+                    (normalized_request == prefix
+                        || normalized_request.starts_with(&format!("{}/", prefix)))
                     .then_some((locale.as_str(), prefix))
-            }).max_by_key(|(_, prefix)| prefix.len())
-        } else { None }
+                })
+                .max_by_key(|(_, prefix)| prefix.len())
+        } else {
+            None
+        }
     });
     let path_locale = locale_mount.as_ref().map(|(locale, _)| *locale);
     let reactivity_mode = frontend_section
@@ -452,7 +566,10 @@ async fn render_html_for_path_with_runtime(
         || ((mount_path == "/" || normalize_request_path(request_path).starts_with(mount_path))
             && (frontend.navigator.is_some()
                 || frontend.page_views.contains_key(&trimmed_route)
-                || frontend.seo.as_ref().map_or(false, |s| s.routes.contains_key(&trimmed_route))));
+                || frontend
+                    .seo
+                    .as_ref()
+                    .map_or(false, |s| s.routes.contains_key(&trimmed_route))));
 
     if !is_subpath_or_route {
         return Err(anyhow::anyhow!(
@@ -465,14 +582,17 @@ async fn render_html_for_path_with_runtime(
     if reactivity_mode.as_deref() == Some("websocket") {
         add_websocket_emit(&mut frontend, page_name);
     }
-    let ws_endpoint = ws_endpoint.or_else(|| {
-        (reactivity_mode.as_deref() == Some("websocket")).then(|| "/ws".to_string())
-    });
+    let ws_endpoint = ws_endpoint
+        .or_else(|| (reactivity_mode.as_deref() == Some("websocket")).then(|| "/ws".to_string()));
 
     let target_route = {
-        let prefix = locale_mount.as_ref().map(|(_, prefix)| prefix.as_str())
+        let prefix = locale_mount
+            .as_ref()
+            .map(|(_, prefix)| prefix.as_str())
             .unwrap_or(mount_path);
-        let route = normalized_request.strip_prefix(prefix).unwrap_or(&normalized_request);
+        let route = normalized_request
+            .strip_prefix(prefix)
+            .unwrap_or(&normalized_request);
         let trimmed = route.trim_matches('/');
         if trimmed.is_empty() {
             None
@@ -481,19 +601,17 @@ async fn render_html_for_path_with_runtime(
         }
     };
 
-    Ok(
-        render_page_html(
-            &frontend,
-            page_name,
-            path_locale,
-            active_locale.as_deref(),
-            ws_endpoint,
-            target_route,
-            None,
-            runtime_url,
-        )
-        .await,
+    Ok(render_page_html(
+        &frontend,
+        page_name,
+        path_locale,
+        active_locale.as_deref(),
+        ws_endpoint,
+        target_route,
+        None,
+        runtime_url,
     )
+    .await)
 }
 
 async fn render_page_html(
@@ -578,11 +696,15 @@ fn render_frontend_shell(
 
     let mut logic = page
         .and_then(|p| p.logic_ref.as_ref())
-        .and_then(|logic_name| frontend.logic_definitions.get(logic_name)).cloned();
+        .and_then(|logic_name| frontend.logic_definitions.get(logic_name))
+        .cloned();
     // Server markup, optimizer selection and browser state must start on the
     // same route, including a locale-prefixed direct request.
     if let (Some(route), Some(nav), Some(logic)) = (target_route, &frontend.navigator, &mut logic) {
-        logic.state.insert(nav.bind.clone(), serde_json::to_string(&route.trim_matches('/')).unwrap());
+        logic.state.insert(
+            nav.bind.clone(),
+            serde_json::to_string(&route.trim_matches('/')).unwrap(),
+        );
     }
     let mut runtime_data = build_runtime_data(logic.as_ref());
 
@@ -597,19 +719,25 @@ fn render_frontend_shell(
         .filter(|r| !r.is_empty())
         .or_else(|| {
             frontend.navigator.as_ref().and_then(|nav| {
-                runtime_data.get(&nav.bind).and_then(|v| v.as_str()).map(|s| s.to_string())
+                runtime_data
+                    .get(&nav.bind)
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
             })
         });
 
     let default_seo = frontend.seo.as_ref();
-    let route_seo = initial_seo_route.as_deref().and_then(|r| {
-        default_seo.and_then(|s| s.routes.get(r))
-    });
+    let route_seo = initial_seo_route
+        .as_deref()
+        .and_then(|r| default_seo.and_then(|s| s.routes.get(r)));
 
     let title_str = route_seo
         .and_then(|r| r.title.as_deref())
         .or_else(|| default_seo.and_then(|s| s.title.as_deref()))
-        .or_else(|| page.map(|page| page.title.as_str()).filter(|title| !title.is_empty()))
+        .or_else(|| {
+            page.map(|page| page.title.as_str())
+                .filter(|title| !title.is_empty())
+        })
         .unwrap_or("Vectrune");
 
     let description_str = route_seo
@@ -630,10 +758,12 @@ fn render_frontend_shell(
         .or_else(|| {
             let mut keys: Vec<&String> = frontend.i18n_sections.keys().collect();
             keys.sort();
-            keys.first().and_then(|k| frontend.i18n_sections.get(*k).map(|s| ((*k).clone(), s)))
+            keys.first()
+                .and_then(|k| frontend.i18n_sections.get(*k).map(|s| ((*k).clone(), s)))
         });
 
-    let document_language = resolved_locale.as_ref()
+    let document_language = resolved_locale
+        .as_ref()
         .map(|(locale, _)| locale.replace('_', "-"))
         .unwrap_or_else(|| "en".to_string());
     let document_language = html_escape(&document_language);
@@ -656,20 +786,36 @@ fn render_frontend_shell(
         "{}".to_string()
     };
 
-    let title = html_escape(&interpolate_template(title_str, &runtime_data, &JsonMap::new()));
-    let description = html_escape(&interpolate_template(description_str, &runtime_data, &JsonMap::new()));
+    let title = html_escape(&interpolate_template(
+        title_str,
+        &runtime_data,
+        &JsonMap::new(),
+    ));
+    let description = html_escape(&interpolate_template(
+        description_str,
+        &runtime_data,
+        &JsonMap::new(),
+    ));
 
     let locals = JsonMap::new();
 
     let optimized = if let (Some(opt), Some(p)) = (&frontend.optimizer, page) {
         let bound_var = frontend.navigator.as_ref().map(|n| n.bind.as_str());
-        let opt_res = optimizer::extract_route_chunks(&p.view_tree, initial_seo_route.as_deref(), opt, bound_var);
+        let opt_res = optimizer::extract_route_chunks(
+            &p.view_tree,
+            initial_seo_route.as_deref(),
+            opt,
+            bound_var,
+        );
         Some(opt_res)
     } else {
         None
     };
 
-    let page_tree = optimized.as_ref().map(|o| &o.view_tree).or_else(|| page.map(|p| &p.view_tree));
+    let page_tree = optimized
+        .as_ref()
+        .map(|o| &o.view_tree)
+        .or_else(|| page.map(|p| &p.view_tree));
 
     let page_html = page_tree
         .map(|tree| render_view_node(tree, &runtime_data, &locals))
@@ -714,17 +860,18 @@ fn render_frontend_shell(
         frontend.partitions.clone(),
         runtime_url,
     );
-    let vectormetal_html = if page.is_some_and(|p| p.vectormetal) || !frontend.vectormetal_modules.is_empty() {
-        let modules = serde_json::to_string(&frontend.vectormetal_modules)
-            .expect("VectorMetal module URLs are JSON serializable")
-            .replace('<', "\\u003c");
-        format!(
-            "<script type=\"module\">\nconst vectormetalModules = {modules};\n{}\n</script>",
-            include_str!("../../../runtime/vectormetal-graphics/web-loader.js")
-        )
-    } else {
-        String::new()
-    };
+    let vectormetal_html =
+        if page.is_some_and(|p| p.vectormetal) || !frontend.vectormetal_modules.is_empty() {
+            let modules = serde_json::to_string(&frontend.vectormetal_modules)
+                .expect("VectorMetal module URLs are JSON serializable")
+                .replace('<', "\\u003c");
+            format!(
+                "<script type=\"module\">\nconst vectormetalModules = {modules};\n{}\n</script>",
+                include_str!("../../../runtime/vectormetal-graphics/web-loader.js")
+            )
+        } else {
+            String::new()
+        };
 
     format!(
         r#"<!DOCTYPE html>
@@ -761,7 +908,11 @@ fn render_frontend_shell(
     )
 }
 
-fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, locals: &JsonMap<String, JsonValue>) -> String {
+fn render_view_node(
+    node: &ast::ViewNode,
+    data: &JsonMap<String, JsonValue>,
+    locals: &JsonMap<String, JsonValue>,
+) -> String {
     match node {
         ast::ViewNode::Element {
             tag,
@@ -784,7 +935,10 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
                             let mut child_locals = locals.clone();
                             child_locals.insert(for_each.item_name.clone(), item.clone());
                             if let Some(index_name) = &for_each.index_name {
-                                child_locals.insert(index_name.clone(), JsonValue::Number(JsonNumber::from(index)));
+                                child_locals.insert(
+                                    index_name.clone(),
+                                    JsonValue::Number(JsonNumber::from(index)),
+                                );
                             }
                             render_element_node(
                                 tag,
@@ -804,7 +958,9 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
                 return String::new();
             }
 
-            render_element_node(tag, classes, id, attrs, events, text, children, data, locals)
+            render_element_node(
+                tag, classes, id, attrs, events, text, children, data, locals,
+            )
         }
         ast::ViewNode::Loop {
             item_name,
@@ -822,7 +978,10 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
                         let mut child_locals = locals.clone();
                         child_locals.insert(item_name.clone(), item.clone());
                         if let Some(index_name) = index_name {
-                            child_locals.insert(index_name.clone(), JsonValue::Number(JsonNumber::from(index)));
+                            child_locals.insert(
+                                index_name.clone(),
+                                JsonValue::Number(JsonNumber::from(index)),
+                            );
                         }
                         body.iter()
                             .map(|child| render_view_node(child, data, &child_locals))
@@ -835,7 +994,12 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
                 String::new()
             }
         }
-        ast::ViewNode::Conditional { condition, body, else_branches, else_body } => {
+        ast::ViewNode::Conditional {
+            condition,
+            body,
+            else_branches,
+            else_body,
+        } => {
             if evaluate_condition(condition, data, locals) {
                 body.iter()
                     .map(|child| render_view_node(child, data, locals))
@@ -844,13 +1008,16 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
             } else {
                 for branch in else_branches {
                     if evaluate_condition(&branch.condition, data, locals) {
-                        return branch.body.iter()
+                        return branch
+                            .body
+                            .iter()
                             .map(|child| render_view_node(child, data, locals))
                             .collect::<Vec<_>>()
                             .join("");
                     }
                 }
-                else_body.iter()
+                else_body
+                    .iter()
                     .map(|child| render_view_node(child, data, locals))
                     .collect::<Vec<_>>()
                     .join("")
@@ -864,7 +1031,9 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
             for case in cases {
                 let matcher = normalize_literal(&case.matcher);
                 if matcher == "_" || matcher == expr_str {
-                    matched_html = case.body.iter()
+                    matched_html = case
+                        .body
+                        .iter()
                         .map(|child| render_view_node(child, data, locals))
                         .collect::<Vec<_>>()
                         .join("");
@@ -883,10 +1052,19 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
                 let val_trimmed = value.trim();
                 let prop_val = if val_trimmed.starts_with('{') && val_trimmed.ends_with('}') {
                     let expression = &val_trimmed[1..val_trimmed.len() - 1];
-                    if expression.contains(" === ") || expression.contains(" !== ") || expression.contains(" == ") || expression.contains(" != ") || expression.contains(" >= ") || expression.contains(" <= ") || expression.contains(" > ") || expression.contains(" < ") {
+                    if expression.contains(" === ")
+                        || expression.contains(" !== ")
+                        || expression.contains(" == ")
+                        || expression.contains(" != ")
+                        || expression.contains(" >= ")
+                        || expression.contains(" <= ")
+                        || expression.contains(" > ")
+                        || expression.contains(" < ")
+                    {
                         JsonValue::Bool(evaluate_condition(expression, data, locals))
                     } else {
-                        resolve_expression_value(expression, data, locals).unwrap_or(JsonValue::Null)
+                        resolve_expression_value(expression, data, locals)
+                            .unwrap_or(JsonValue::Null)
                     }
                 } else if val_trimmed.starts_with('"') || val_trimmed.starts_with('[') {
                     if let Ok(val) = serde_json::from_str::<JsonValue>(val_trimmed) {
@@ -899,7 +1077,9 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
                 } else if val_trimmed == "false" {
                     JsonValue::Bool(false)
                 } else if let Ok(num) = val_trimmed.parse::<f64>() {
-                    serde_json::Number::from_f64(num).map(JsonValue::Number).unwrap_or(JsonValue::Null)
+                    serde_json::Number::from_f64(num)
+                        .map(JsonValue::Number)
+                        .unwrap_or(JsonValue::Null)
                 } else {
                     JsonValue::String(val_trimmed.to_string())
                 };
@@ -917,14 +1097,23 @@ fn render_view_node(node: &ast::ViewNode, data: &JsonMap<String, JsonValue>, loc
                 .collect::<Vec<_>>()
                 .join("")
         }
-        ast::ViewNode::LazyRoute { route, chunk_url, fallback } => {
+        ast::ViewNode::LazyRoute {
+            route,
+            chunk_url,
+            fallback,
+        } => {
             if !fallback.is_empty() {
-                fallback.iter()
+                fallback
+                    .iter()
                     .map(|child| render_view_node(child, data, locals))
                     .collect::<Vec<_>>()
                     .join("")
             } else {
-                format!(r#"<div class="rune-lazy-placeholder" data-route="{}" data-chunk="{}"></div>"#, html_escape(route), html_escape(chunk_url))
+                format!(
+                    r#"<div class="rune-lazy-placeholder" data-route="{}" data-chunk="{}"></div>"#,
+                    html_escape(route),
+                    html_escape(chunk_url)
+                )
             }
         }
     }
@@ -944,7 +1133,10 @@ fn render_element_node(
     let mut elem = format!("<{}", tag);
 
     if let Some(id_val) = id {
-        elem.push_str(&format!(r#" id="{}""#, html_escape(&interpolate_template(id_val, data, locals))));
+        elem.push_str(&format!(
+            r#" id="{}""#,
+            html_escape(&interpolate_template(id_val, data, locals))
+        ));
     }
 
     if !classes.is_empty() {
@@ -958,7 +1150,10 @@ fn render_element_node(
         }
     }
 
-    for (key, value) in attrs.iter().filter(|(key, _)| !matches!(key.as_str(), "rune-text" | "memo")) {
+    for (key, value) in attrs
+        .iter()
+        .filter(|(key, _)| !matches!(key.as_str(), "rune-text" | "memo"))
+    {
         elem.push_str(&format!(
             r#" {}="{}""#,
             key,
@@ -968,7 +1163,10 @@ fn render_element_node(
 
     if !events.is_empty() && !locals.is_empty() {
         if let Ok(scope_json) = serde_json::to_string(locals) {
-            elem.push_str(&format!(r#" data-rune-scope="{}""#, html_escape(&scope_json)));
+            elem.push_str(&format!(
+                r#" data-rune-scope="{}""#,
+                html_escape(&scope_json)
+            ));
         }
     }
 
@@ -987,7 +1185,11 @@ fn render_element_node(
             elem.push_str(&html_escape(&value_to_string(&value)));
         }
     } else if let Some(text_content) = text {
-        elem.push_str(&html_escape(&interpolate_template(text_content, data, locals)));
+        elem.push_str(&html_escape(&interpolate_template(
+            text_content,
+            data,
+            locals,
+        )));
     }
 
     for child in children {
@@ -1023,7 +1225,12 @@ fn collect_memory_keys_inner(node: &ast::ViewNode, keys: &mut Vec<String>) {
                 collect_memory_keys_inner(child, keys);
             }
         }
-        ast::ViewNode::Conditional { body, else_branches, else_body, .. } => {
+        ast::ViewNode::Conditional {
+            body,
+            else_branches,
+            else_body,
+            ..
+        } => {
             for child in body {
                 collect_memory_keys_inner(child, keys);
             }
@@ -1136,7 +1343,11 @@ fn normalize_literal(input: &str) -> String {
     }
 }
 
-fn interpolate_template(template: &str, data: &JsonMap<String, JsonValue>, locals: &JsonMap<String, JsonValue>) -> String {
+fn interpolate_template(
+    template: &str,
+    data: &JsonMap<String, JsonValue>,
+    locals: &JsonMap<String, JsonValue>,
+) -> String {
     const LITERAL_OPEN_BRACE: &str = "\u{E000}";
     const LITERAL_CLOSE_BRACE: &str = "\u{E001}";
 
@@ -1263,7 +1474,8 @@ fn resolve_expression_value(
         return Some(JsonValue::String(normalize_literal(trimmed)));
     }
 
-    resolve_path_value(trimmed, data, locals).or_else(|| Some(JsonValue::String(trimmed.to_string())))
+    resolve_path_value(trimmed, data, locals)
+        .or_else(|| Some(JsonValue::String(trimmed.to_string())))
 }
 
 fn resolve_path_value(
@@ -1337,7 +1549,11 @@ fn split_path_segments(expr: &str) -> Vec<&str> {
         }
     }
     segments.push(&expr[start..]);
-    segments.into_iter().map(str::trim).filter(|segment| !segment.is_empty()).collect()
+    segments
+        .into_iter()
+        .map(str::trim)
+        .filter(|segment| !segment.is_empty())
+        .collect()
 }
 
 fn is_nullish(value: Option<&JsonValue>) -> bool {
@@ -1388,7 +1604,11 @@ fn ssr_loose_eq(left: Option<&JsonValue>, right: Option<&JsonValue>) -> bool {
     (is_nullish(left) && is_nullish(right)) || js_loose_string(left) == js_loose_string(right)
 }
 
-fn evaluate_condition(condition: &str, data: &JsonMap<String, JsonValue>, locals: &JsonMap<String, JsonValue>) -> bool {
+fn evaluate_condition(
+    condition: &str,
+    data: &JsonMap<String, JsonValue>,
+    locals: &JsonMap<String, JsonValue>,
+) -> bool {
     let mut trimmed = condition.trim();
     while trimmed.starts_with('(') && trimmed.ends_with(')') {
         trimmed = trimmed[1..trimmed.len() - 1].trim();
@@ -1426,23 +1646,39 @@ fn evaluate_condition(condition: &str, data: &JsonMap<String, JsonValue>, locals
         return ssr_loose_eq(left.as_ref(), right.as_ref());
     }
     if let Some((left, right)) = trimmed.split_once(" >= ") {
-        let lv = resolve_expression_value(left, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let rv = resolve_expression_value(right, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let lv = resolve_expression_value(left, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let rv = resolve_expression_value(right, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
         return lv >= rv;
     }
     if let Some((left, right)) = trimmed.split_once(" <= ") {
-        let lv = resolve_expression_value(left, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let rv = resolve_expression_value(right, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let lv = resolve_expression_value(left, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let rv = resolve_expression_value(right, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
         return lv <= rv;
     }
     if let Some((left, right)) = trimmed.split_once(" > ") {
-        let lv = resolve_expression_value(left, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let rv = resolve_expression_value(right, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let lv = resolve_expression_value(left, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let rv = resolve_expression_value(right, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
         return lv > rv;
     }
     if let Some((left, right)) = trimmed.split_once(" < ") {
-        let lv = resolve_expression_value(left, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let rv = resolve_expression_value(right, data, locals).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let lv = resolve_expression_value(left, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let rv = resolve_expression_value(right, data, locals)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
         return lv < rv;
     }
 
@@ -1486,7 +1722,9 @@ fn value_to_string(value: &JsonValue) -> String {
         JsonValue::Bool(value) => value.to_string(),
         JsonValue::Number(value) => value.to_string(),
         JsonValue::String(value) => value.clone(),
-        JsonValue::Array(_) | JsonValue::Object(_) => serde_json::to_string(value).unwrap_or_default(),
+        JsonValue::Array(_) | JsonValue::Object(_) => {
+            serde_json::to_string(value).unwrap_or_default()
+        }
     }
 }
 
@@ -1542,7 +1780,10 @@ fn render_logic(
     match (view_tree, logic) {
         (Some(tree), Some(logic)) => {
             let memory_seed: std::collections::HashMap<String, serde_json::Value> =
-                pre_fetched_memory.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+                pre_fetched_memory
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
             let codegen = jscodegen::JsCodegen::new(
                 tree.clone(),
                 logic,
@@ -1587,7 +1828,9 @@ pub fn export_optimizer_chunks(
         Some(opt) if opt.is_active() => opt,
         _ => return Ok(0),
     };
-    let page = frontend.page_views.get(page_name)
+    let page = frontend
+        .page_views
+        .get(page_name)
         .ok_or_else(|| anyhow::anyhow!("Page '{}' not found", page_name))?;
 
     let bound_var = frontend.navigator.as_ref().map(|n| n.bind.as_str());
@@ -1605,14 +1848,20 @@ pub fn export_optimizer_chunks(
 }
 
 fn add_websocket_emit(frontend: &mut ast::RuneWebFrontend, page_name: &str) {
-    let logic_name = frontend.page_views.get(page_name).and_then(|page| page.logic_ref.as_ref());
+    let logic_name = frontend
+        .page_views
+        .get(page_name)
+        .and_then(|page| page.logic_ref.as_ref());
     if let Some(logic) = logic_name.and_then(|name| frontend.logic_definitions.get_mut(name)) {
-        logic.actions.entry("emit".to_string()).or_insert_with(|| ast::ActionDefinition {
-            params: vec!["event_name".to_string(), "payload".to_string()],
-            steps: vec![
-                ast::ActionStep::Statement("window.__runeWebEmit(event_name, payload)".to_string()),
-            ],
-            ..Default::default()
-        });
+        logic
+            .actions
+            .entry("emit".to_string())
+            .or_insert_with(|| ast::ActionDefinition {
+                params: vec!["event_name".to_string(), "payload".to_string()],
+                steps: vec![ast::ActionStep::Statement(
+                    "window.__runeWebEmit(event_name, payload)".to_string(),
+                )],
+                ..Default::default()
+            });
     }
 }

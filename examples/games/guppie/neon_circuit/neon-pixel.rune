@@ -1,0 +1,2224 @@
+# Alternate 16-bit Pixel renderer for Neon Circuit (Guppie).
+# Supports 2D side-map gameplay, Tier 1 top-down return decks, and Tier 2 / Master first-person 3D raycasting.
+@App
+type = pixel
+name = Neon Circuit Pixel
+scene = neon_pixel
+resolution = [320, 180]
+tick_rate = 30
+
+@Palette/neon
+colors = {".":"transparent","k":"#060914","d":"#101933","s":"#223254","l":"#4d648d","b":"#175c8a","c":"#4ef2ff","i":"#aefaff","w":"#ffffff","m":"#ff4fd8","v":"#8f2d8c","r":"#ff4252","o":"#ff8b38","y":"#ffe156","g":"#58f278","t":"#1a7a42"}
+
+# --- Background & UI Primitives ---
+@Sprite/star_dim
+palette = neon
+size = [2, 2]
+origin = [0, 0]
+pixels:
+    "l."
+    ".."
+
+@Sprite/star_bright
+palette = neon
+size = [3, 3]
+origin = [1, 1]
+pixels:
+    ".c."
+    "cwc"
+    ".c."
+
+@Sprite/tower_top
+palette = neon
+size = [12, 6]
+origin = [0, 0]
+pixels:
+    ".....cc....."
+    "....dssd...."
+    "...dsllsd..."
+    "..dsddddsd.."
+    ".dsdcddcdsd."
+    "dsddddddddsd"
+
+@Sprite/tower_seg
+palette = neon
+size = [12, 8]
+origin = [0, 0]
+pixels:
+    "dsddddddddsd"
+    "dsdcddcdcdsd"
+    "dsddddddddsd"
+    "dsddddddddsd"
+    "dsdcddcdcdsd"
+    "dsddddddddsd"
+    "dsddddddddsd"
+    "dsddddddddsd"
+
+@Sprite/sun_y
+palette = neon
+size = [32, 4]
+origin = [16, 0]
+pixels:
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+
+@Sprite/sun_o
+palette = neon
+size = [36, 4]
+origin = [18, 0]
+pixels:
+    "oooooooooooooooooooooooooooooooooooo"
+    "oooooooooooooooooooooooooooooooooooo"
+    "oooooooooooooooooooooooooooooooooooo"
+    "oooooooooooooooooooooooooooooooooooo"
+
+@Sprite/sun_m
+palette = neon
+size = [32, 4]
+origin = [16, 0]
+pixels:
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "................................"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+
+@Sprite/hline_m
+palette = neon
+size = [32, 1]
+origin = [0, 0]
+pixels:
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+
+@Sprite/hline_b
+palette = neon
+size = [32, 1]
+origin = [0, 0]
+pixels:
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+@Sprite/hline_s
+palette = neon
+size = [32, 1]
+origin = [0, 0]
+pixels:
+    "ssssssssssssssssssssssssssssssss"
+
+@Sprite/hline_d
+palette = neon
+size = [32, 1]
+origin = [0, 0]
+pixels:
+    "dddddddddddddddddddddddddddddddd"
+
+@Sprite/hline_r
+palette = neon
+size = [32, 1]
+origin = [0, 0]
+pixels:
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+
+@Sprite/vline_d
+palette = neon
+size = [1, 20]
+origin = [0, 0]
+pixels:
+    "d"
+    "s"
+    "d"
+    "d"
+    "s"
+    "d"
+    "d"
+    "s"
+    "d"
+    "d"
+    "s"
+    "d"
+    "d"
+    "s"
+    "d"
+    "d"
+    "s"
+    "d"
+    "d"
+    "s"
+
+@Sprite/hud_bar
+palette = neon
+size = [32, 22]
+origin = [0, 0]
+pixels:
+    "cccccccccccccccccccccccccccccccc"
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+
+@Sprite/hud_bar_alert
+palette = neon
+size = [32, 22]
+origin = [0, 0]
+pixels:
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "dddddddddddddddddddddddddddddddd"
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+
+@Sprite/pip_g
+palette = neon
+size = [5, 6]
+origin = [0, 0]
+pixels:
+    "ggggg"
+    "gwwgg"
+    "ggggg"
+    "ggggg"
+    "gtttg"
+    "ttttt"
+
+@Sprite/pip_y
+palette = neon
+size = [5, 6]
+origin = [0, 0]
+pixels:
+    "yyyyy"
+    "ywwyy"
+    "yyyyy"
+    "yyyyy"
+    "yoooy"
+    "ooooo"
+
+@Sprite/pip_r
+palette = neon
+size = [5, 6]
+origin = [0, 0]
+pixels:
+    "rrrrr"
+    "rwwrr"
+    "rrrrr"
+    "rrrrr"
+    "rvvvr"
+    "vvvvv"
+
+@Sprite/pip_c
+palette = neon
+size = [5, 6]
+origin = [0, 0]
+pixels:
+    "ccccc"
+    "cwwcc"
+    "ccccc"
+    "ccccc"
+    "cbbbc"
+    "bbbbb"
+
+@Sprite/pip_m
+palette = neon
+size = [5, 6]
+origin = [0, 0]
+pixels:
+    "mmmmm"
+    "mwwmm"
+    "mmmmm"
+    "mmmmm"
+    "mvvvm"
+    "vvvvv"
+
+@Sprite/pip_off
+palette = neon
+size = [5, 6]
+origin = [0, 0]
+pixels:
+    "sssss"
+    "sddds"
+    "sddds"
+    "sddds"
+    "sddds"
+    "sssss"
+
+@Sprite/radar_dot_c
+palette = neon
+size = [3, 4]
+origin = [1, 1]
+pixels:
+    "ccc"
+    "cwc"
+    "cwc"
+    "ccc"
+
+@Sprite/radar_dot_y
+palette = neon
+size = [3, 4]
+origin = [1, 1]
+pixels:
+    "yyy"
+    "ywy"
+    "ywy"
+    "yyy"
+
+@Sprite/radar_dot_m
+palette = neon
+size = [3, 4]
+origin = [1, 1]
+pixels:
+    "mmm"
+    "mwm"
+    "mwm"
+    "mmm"
+
+@Sprite/sel_card_t1
+palette = neon
+size = [24, 14]
+origin = [0, 0]
+pixels:
+    "cccccccccccccccccccccccc"
+    "cddddddddddddddddddddddc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cdbbbbbbbbbbbbbbbbbbbbdc"
+    "cddddddddddddddddddddddc"
+    "cccccccccccccccccccccccc"
+
+@Sprite/sel_card_t2
+palette = neon
+size = [24, 14]
+origin = [0, 0]
+pixels:
+    "mmmmmmmmmmmmmmmmmmmmmmmm"
+    "mddddddddddddddddddddddm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mdvvvvvvvvvvvvvvvvvvvvdm"
+    "mddddddddddddddddddddddm"
+    "mmmmmmmmmmmmmmmmmmmmmmmm"
+
+@Sprite/sel_card_ok
+palette = neon
+size = [24, 14]
+origin = [0, 0]
+pixels:
+    "gggggggggggggggggggggggg"
+    "gddddddddddddddddddddddg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gdttttttttttttttttttttdg"
+    "gddddddddddddddddddddddg"
+    "gggggggggggggggggggggggg"
+
+@Sprite/sel_card_cur
+palette = neon
+size = [24, 14]
+origin = [0, 0]
+pixels:
+    "yyyyyyyyyyyyyyyyyyyyyyyy"
+    "ywwwwwwwwwwwwwwwwwwwwwwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywddddddddddddddddddddwy"
+    "ywwwwwwwwwwwwwwwwwwwwwwy"
+    "yyyyyyyyyyyyyyyyyyyyyyyy"
+
+# --- Terrain Tiles (8x8) ---
+@Sprite/tile_cyan
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "cccccccc"
+    "iiccccii"
+    "bbbbbbbb"
+    "bssssssb"
+    "bsddddsb"
+    "bsdccdsb"
+    "bsddddsb"
+    "bbbbbbbb"
+
+@Sprite/tile_ice
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "iiiiiiii"
+    "wwiiiiww"
+    "cccccccc"
+    "cbbbbbbc"
+    "cbllllbc"
+    "cblwwlbc"
+    "cbllllbc"
+    "cccccccc"
+
+@Sprite/tile_gold
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "yyyyyyyy"
+    "wwyyyyww"
+    "oooooooo"
+    "osssssso"
+    "osddddso"
+    "osdyydso"
+    "osddddso"
+    "oooooooo"
+
+@Sprite/tile_nova
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "rrrrrrrr"
+    "oorrrroo"
+    "vvvvvvvv"
+    "vssssssv"
+    "vsddddsv"
+    "vsdrrdsb"
+    "vsddddsv"
+    "vvvvvvvv"
+
+@Sprite/tile_mag
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "mmmmmmmm"
+    "wwmmmmww"
+    "vvvvvvvv"
+    "vssssssv"
+    "vsddddsv"
+    "vsdmmdsv"
+    "vsddddsv"
+    "vvvvvvvv"
+
+@Sprite/tile_saw
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "gggggggg"
+    "iiggggii"
+    "tttttttt"
+    "tsssssst"
+    "tsddddst"
+    "tsdggdst"
+    "tsddddst"
+    "tttttttt"
+
+@Sprite/tile_wall_dark
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "ssssssss"
+    "sdddddds"
+    "sdssssds"
+    "sdsddsds"
+    "sdsddsds"
+    "sdssssds"
+    "sdddddds"
+    "ssssssss"
+
+@Sprite/tile_wall_lit
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "bbbbbbbb"
+    "bssssssb"
+    "bsddddsb"
+    "bsdccdsb"
+    "bsdccdsb"
+    "bsddddsb"
+    "bssssssb"
+    "bbbbbbbb"
+
+@Sprite/tile_escape
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "ryryryry"
+    "yryryryr"
+    "dddddddd"
+    "dssssssd"
+    "dsddddsd"
+    "dssssssd"
+    "dddddddd"
+    "ryryryry"
+
+# --- Interactive World Objects ---
+@Sprite/ladder
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    ".y....y."
+    ".yyyyyy."
+    ".y....y."
+    ".y....y."
+    ".y....y."
+    ".yyyyyy."
+    ".y....y."
+    ".y....y."
+
+@Sprite/gate
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "mssssssm"
+    "mddddddm"
+    "mdmmmmmd"
+    "mddddddm"
+    "mdmmmmmd"
+    "mddddddm"
+    "mdmmmmmd"
+    "mssssssm"
+
+@Sprite/barrier_c
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "..ciic.."
+    ".cwwwwc."
+    "..ciic.."
+    "..ciic.."
+    ".cwwwwc."
+    "..ciic.."
+    "..ciic.."
+    ".cwwwwc."
+
+@Sprite/barrier_y
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "..ywwy.."
+    ".ywwwwy."
+    "..ywwy.."
+    "..ywwy.."
+    ".ywwwwy."
+    "..ywwy.."
+    "..ywwy.."
+    ".ywwwwy."
+
+@Sprite/barrier_r
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "..roor.."
+    ".rwwwwr."
+    "..roor.."
+    "..roor.."
+    ".rwwwwr."
+    "..roor.."
+    "..roor.."
+    ".rwwwwr."
+
+@Sprite/barrier_g
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "..gwwg.."
+    ".gwwwwg."
+    "..gwwg.."
+    "..gwwg.."
+    ".gwwwwg."
+    "..gwwg.."
+    "..gwwg.."
+    ".gwwwwg."
+
+@Sprite/barrier_m
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "..mwwm.."
+    ".mwwwwm."
+    "..mwwm.."
+    "..mwwm.."
+    ".mwwwwm."
+    "..mwwm.."
+    "..mwwm.."
+    ".mwwwwm."
+
+@Sprite/hazard
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "........"
+    "........"
+    ".r....r."
+    ".rr..rr."
+    "ryr..ryr"
+    "ryrrryrr"
+    "rrrrrrrr"
+    "vvvvvvvv"
+
+@Sprite/hazard_ice
+palette = neon
+size = [8, 8]
+origin = [0, 0]
+pixels:
+    "iiiiiiii"
+    "iwiiiwwi"
+    "iiccccii"
+    "icccccci"
+    "icccccci"
+    "iiccccii"
+    "cccccccc"
+    "bbbbbbbb"
+
+@Sprite/checkpoint_off
+palette = neon
+size = [8, 12]
+origin = [4, 12]
+pixels:
+    "..cccc.."
+    ".cwwwwc."
+    "..cccc.."
+    "...ss..."
+    "...ss..."
+    "...ss..."
+    "...ss..."
+    "...ss..."
+    "...ss..."
+    "..ssss.."
+    ".slllls."
+    "ssssssss"
+
+@Sprite/checkpoint_on
+palette = neon
+size = [8, 12]
+origin = [4, 12]
+pixels:
+    "..gggg.."
+    ".gwwwwg."
+    "..gggg.."
+    "...gg..."
+    "...ss..."
+    "...ss..."
+    "...ss..."
+    "...ss..."
+    "...ss..."
+    "..ssss.."
+    ".sggggs."
+    "ssssssss"
+
+@Sprite/pickup_hp
+palette = neon
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    ".ggggg."
+    "gggwggg"
+    "gggwggg"
+    "gwwwwwg"
+    "gggwggg"
+    "gggwggg"
+    ".ggggg."
+
+@Sprite/pickup_en
+palette = neon
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    ".ccccc."
+    "ccwwwcc"
+    "ccwcccc"
+    "ccwwccc"
+    "ccwcccc"
+    "ccwwwcc"
+    ".ccccc."
+
+@Sprite/pickup_life
+palette = neon
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    ".yyyyy."
+    "ycywycy"
+    "yccwccy"
+    "ycwwwcy"
+    "ycywycy"
+    "ycywycy"
+    ".yyyyy."
+
+@Sprite/capsule
+palette = neon
+size = [10, 12]
+origin = [5, 6]
+pixels:
+    "..yyyyyy.."
+    ".ywwwwwwy."
+    "yyccccccyy"
+    "ycwwwwwwcy"
+    "ycwyyyywcy"
+    "ycwyyyywcy"
+    "ycwyyyywcy"
+    "ycwwwwwwcy"
+    "yyccccccyy"
+    ".ywwwwwwy."
+    "..yyyyyy.."
+    "...oooo..."
+
+@Sprite/victory_orb
+palette = neon
+size = [10, 10]
+origin = [5, 5]
+pixels:
+    "...yyyy..."
+    ".yywwwwyy."
+    "yywccccwyy"
+    "ywcwwwwcwy"
+    "ywcwwwwcwy"
+    "ywcwwwwcwy"
+    "ywcwwwwcwy"
+    "yywccccwyy"
+    ".yywwwwyy."
+    "...yyyy..."
+
+@Sprite/prop_volt
+palette = neon
+size = [8, 8]
+origin = [4, 4]
+pixels:
+    "...yy..."
+    "..ywwy.."
+    ".yywwyy."
+    "ywwyywwy"
+    "ywwyywwy"
+    ".yywwyy."
+    "..ywwy.."
+    "...yy..."
+
+@Sprite/prop_sector
+palette = neon
+size = [8, 8]
+origin = [4, 4]
+pixels:
+    ".cccccc."
+    "cbbbbbbc"
+    "cbwwwwbc"
+    "cbwccwbc"
+    "cbwccwbc"
+    "cbwwwwbc"
+    "cbbbbbbc"
+    ".cccccc."
+
+@Sprite/prop_master
+palette = neon
+size = [8, 8]
+origin = [4, 4]
+pixels:
+    ".mmmmmm."
+    "mvvvvvvm"
+    "mvwwwwvm"
+    "mvwmmwvm"
+    "mvwmmwvm"
+    "mvwwwwvm"
+    "mvvvvvvm"
+    ".mmmmmm."
+
+# --- Hero Sprites (10x12) ---
+@Sprite/hero_idle
+palette = neon
+size = [10, 12]
+origin = [5, 11]
+pixels:
+    "..cccccc.."
+    ".cbbbbbbc."
+    ".cbiiiiic."
+    ".cbwwiwwc."
+    "..bccccb.."
+    ".ccbbbbcc."
+    "ccbbbbbbcc"
+    "c.bbbbbb.c"
+    "..bb..bb.."
+    "..bb..bb.."
+    ".ccc..ccc."
+    ".bbb..bbb."
+
+@Sprite/hero_run
+palette = neon
+size = [10, 12]
+origin = [5, 11]
+pixels:
+    "..cccccc.."
+    ".cbbbbbbc."
+    ".cbiiiiic."
+    ".cbwwiwwc."
+    "..bccccb.."
+    ".ccbbbbccc"
+    "c.bbbbbbcc"
+    "..bbbbbb.."
+    ".bb....bb."
+    "bb......bb"
+    "ccc....ccc"
+    ".........."
+
+@Sprite/hero_jump
+palette = neon
+size = [10, 12]
+origin = [5, 11]
+pixels:
+    "c.cccccc.c"
+    "ccbbbbbbcc"
+    ".cbiiiiic."
+    ".cbwwiwwc."
+    "..bccccb.."
+    "..bbbbbb.."
+    "..bbbbbb.."
+    ".bb....bb."
+    ".cc....cc."
+    ".........."
+    ".........."
+    ".........."
+
+@Sprite/hero_duck
+palette = neon
+size = [10, 8]
+origin = [5, 7]
+pixels:
+    "..cccccc.."
+    ".cbbbbbbc."
+    ".cbiiiiic."
+    ".cbwwiwwc."
+    "ccbbbbbbcc"
+    "ccbbbbbbcc"
+    ".ccc..ccc."
+    ".bbb..bbb."
+
+@Sprite/hero_dash
+palette = neon
+size = [12, 10]
+origin = [6, 9]
+pixels:
+    "....cccccc.."
+    "..ccbbbbbbc."
+    "cc.cbiiiiic."
+    "..ccbwwiwwc."
+    "yyyybccccbyy"
+    "..ccbbbbbbcc"
+    "....bbbbbb.."
+    "..cc....cc.."
+    ".bb....bb..."
+    "............"
+
+@Sprite/hero_hurt
+palette = neon
+size = [10, 12]
+origin = [5, 11]
+pixels:
+    "..rrrrrr.."
+    ".rwwwwwwr."
+    ".rwwwwwwr."
+    ".rwwrrwwr."
+    "..rwwwwr.."
+    ".rrwwwwrr."
+    "rrwwwwwwrr"
+    "r.wwwwww.r"
+    "..rr..rr.."
+    "..rr..rr.."
+    ".www..www."
+    ".rrr..rrr."
+
+@Sprite/hero_td_r
+palette = neon
+size = [10, 10]
+origin = [5, 5]
+pixels:
+    "..ccccc..."
+    ".cbbbbbc.."
+    "cbiiiiibcc"
+    "cbwwwwibwc"
+    "cbiiiiibwc"
+    "cbiiiiibcc"
+    "cbwwwwib.."
+    ".cbbbbbc.."
+    "..ccccc..."
+    ".........."
+
+@Sprite/hero_td_u
+palette = neon
+size = [10, 10]
+origin = [5, 5]
+pixels:
+    "....cc...."
+    "...cwwc..."
+    "..cccccc.."
+    ".cbbbbbbc."
+    "cbiiiiiibc"
+    "cbwwwwwwbc"
+    "cbbbbbbbbc"
+    ".cbbbbbbc."
+    "..cccccc.."
+    ".........."
+
+@Sprite/hero_td_d
+palette = neon
+size = [10, 10]
+origin = [5, 5]
+pixels:
+    "..cccccc.."
+    ".cbbbbbbc."
+    "cbbbbbbbbc"
+    "cbwwwwwwbc"
+    "cbiiiiiibc"
+    ".cbbbbbbc."
+    "..cccccc.."
+    "...cwwc..."
+    "....cc...."
+    ".........."
+
+# --- Enemies & Bosses ---
+@Sprite/enemy_bot
+palette = neon
+size = [10, 10]
+origin = [5, 9]
+pixels:
+    "..rrrrrr.."
+    ".rrrrrrrr."
+    "rrkkyykrr."
+    "rrrrrrrrr."
+    ".rssssssr."
+    "rrsddddsrr"
+    "r.ssssss.r"
+    "..rr..rr.."
+    ".rrr..rrr."
+    ".........."
+
+@Sprite/enemy_turret
+palette = neon
+size = [10, 10]
+origin = [5, 9]
+pixels:
+    "..mmmmmm.."
+    ".mvvvvvvm."
+    "mvywwwwyvm"
+    "mvvyyyyvvm"
+    ".mvvvvvvm."
+    "..ssssss.."
+    ".slllllls."
+    "ssssssssss"
+    "dddddddddd"
+    ".........."
+
+@Sprite/enemy_flyer
+palette = neon
+size = [10, 8]
+origin = [5, 4]
+pixels:
+    "yy......yy"
+    "yyy....yyy"
+    ".yyyyyyyy."
+    "..yrrwwry."
+    "..yyyyyy.."
+    "...y..y..."
+    ".........."
+    ".........."
+
+@Sprite/enemy_hurt
+palette = neon
+size = [10, 10]
+origin = [5, 9]
+pixels:
+    "..wwwwww.."
+    ".wwwwwwww."
+    "wwwwwwwwww"
+    "wwwwwwwwww"
+    ".wwwwwwww."
+    "wwwwwwwwww"
+    "w.wwwwww.w"
+    "..ww..ww.."
+    ".www..www."
+    ".........."
+
+@Sprite/boss_mech
+palette = neon
+size = [16, 16]
+origin = [8, 15]
+pixels:
+    "...mmmmmmmmmm..."
+    "..mvvvvvvvvvvm.."
+    ".mvvkkkkkkkkvvm."
+    ".mvkryywwyyrkvm."
+    ".mvvkkkkkkkkvvm."
+    "..mvvvvvvvvvvm.."
+    "ccmmmmmmmmmmmmcc"
+    "cvmvssssssssvmvc"
+    "cvmvsdccccdsvmvc"
+    "cvmvsdcwwcdsvmvc"
+    "ccmvssssssssvmcc"
+    "..mmmmmmmmmmmm.."
+    "..mvvv....vvvm.."
+    "..mvvv....vvvm.."
+    ".mmmmm....mmmmm."
+    ".vvvvv....vvvvv."
+
+@Sprite/boss_hurt
+palette = neon
+size = [16, 16]
+origin = [8, 15]
+pixels:
+    "...wwwwwwwwww..."
+    "..wwwwwwwwwwww.."
+    ".wwwwwwwwwwwwww."
+    ".wwwwwwwwwwwwww."
+    ".wwwwwwwwwwwwww."
+    "..wwwwwwwwwwww.."
+    "wwwwwwwwwwwwwwww"
+    "wwwwwwwwwwwwwwww"
+    "wwwwwwwwwwwwwwww"
+    "wwwwwwwwwwwwwwww"
+    "wwwwwwwwwwwwwwww"
+    "..wwwwwwwwwwww.."
+    "..wwww....wwww.."
+    "..wwww....wwww.."
+    ".wwwww....wwwww."
+    ".wwwww....wwwww."
+
+@Sprite/boss_sat
+palette = neon
+size = [6, 6]
+origin = [3, 3]
+pixels:
+    ".yyyy."
+    "ywwwwy"
+    "ywmmwy"
+    "ywmmwy"
+    "ywwwwy"
+    ".yyyy."
+
+@Sprite/master_core
+palette = neon
+size = [14, 14]
+origin = [7, 7]
+pixels:
+    "....mmmmmm...."
+    "..mmvvvvvvmm.."
+    ".mvvyyyyyyvvm."
+    ".mvywwwwwwyvm."
+    "mvywrrrrrrwyvm"
+    "mvywrwwwwrwyvm"
+    "mvywrwwwwrwyvm"
+    "mvywrrrrrrwyvm"
+    ".mvywwwwwwyvm."
+    ".mvvyyyyyyvvm."
+    "..mmvvvvvvmm.."
+    "....mmmmmm...."
+    ".....yyyy....."
+    "......yy......"
+
+# --- Projectiles & FX ---
+@Sprite/shot_buster
+palette = neon
+size = [6, 4]
+origin = [3, 2]
+pixels:
+    ".yyyy."
+    "ywwwwy"
+    "ywwwwy"
+    ".yyyy."
+
+@Sprite/shot_volt
+palette = neon
+size = [8, 4]
+origin = [4, 2]
+pixels:
+    "..yy..yy"
+    "yywwyyww"
+    "wwyywwyy"
+    "yy..yy.."
+
+@Sprite/shot_cryo
+palette = neon
+size = [6, 6]
+origin = [3, 3]
+pixels:
+    "..ii.."
+    ".iwwi."
+    "iwwwwi"
+    "iwwwwi"
+    ".iwwi."
+    "..ii.."
+
+@Sprite/shot_nova
+palette = neon
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "..rrr.."
+    ".rooor."
+    "royyyor"
+    "roywyor"
+    "royyyor"
+    ".rooor."
+    "..rrr.."
+
+@Sprite/shot_phase
+palette = neon
+size = [8, 4]
+origin = [4, 2]
+pixels:
+    ".mmmmmm."
+    "mwwwwwwm"
+    "mwwwwwwm"
+    ".mmmmmm."
+
+@Sprite/shot_saw
+palette = neon
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "..g.g.."
+    ".ggggg."
+    "ggwwwgg"
+    ".gwwwg."
+    "ggwwwgg"
+    ".ggggg."
+    "..g.g.."
+
+@Sprite/enemy_shot
+palette = neon
+size = [5, 5]
+origin = [2, 2]
+pixels:
+    ".rrr."
+    "rwwwr"
+    "rwowr"
+    "rwwwr"
+    ".rrr."
+
+@Sprite/spark1
+palette = neon
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "...y..."
+    ".y.w.y."
+    "..www.."
+    "ywwwwwy"
+    "..www.."
+    ".y.w.y."
+    "...y..."
+
+@Sprite/spark2
+palette = neon
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "o.....o"
+    ".y...y."
+    "..o.o.."
+    "...w..."
+    "..o.o.."
+    ".y...y."
+    "o.....o"
+
+@Sprite/beam_seg
+palette = neon
+size = [6, 16]
+origin = [3, 0]
+pixels:
+    "ccwwcc"
+    "ciwwic"
+    "ccwwcc"
+    "ciwwic"
+    "ccwwcc"
+    "ciwwic"
+    "ccwwcc"
+    "ciwwic"
+    "ccwwcc"
+    "ciwwic"
+    "ccwwcc"
+    "ciwwic"
+    "ccwwcc"
+    "ciwwic"
+    "ccwwcc"
+    "ciwwic"
+
+# --- First-Person 3D Raycaster Wall Column Slices (4x8) & Viewmodel ---
+@Sprite/fp_c_hi
+palette = neon
+size = [4, 8]
+origin = [0, 0]
+pixels:
+    "icci"
+    "cccc"
+    "cbbc"
+    "cccc"
+    "cccc"
+    "cbbc"
+    "cccc"
+    "icci"
+
+@Sprite/fp_c_lo
+palette = neon
+size = [4, 8]
+origin = [0, 0]
+pixels:
+    "bbbb"
+    "bllb"
+    "bbbb"
+    "bdsb"
+    "bbbb"
+    "bllb"
+    "bbbb"
+    "bbbb"
+
+@Sprite/fp_m_hi
+palette = neon
+size = [4, 8]
+origin = [0, 0]
+pixels:
+    "wmmw"
+    "mmmm"
+    "mvvm"
+    "mmmm"
+    "mmmm"
+    "mvvm"
+    "mmmm"
+    "wmmw"
+
+@Sprite/fp_m_lo
+palette = neon
+size = [4, 8]
+origin = [0, 0]
+pixels:
+    "vvvv"
+    "vmmv"
+    "vvvv"
+    "vddv"
+    "vvvv"
+    "vmmv"
+    "vvvv"
+    "vvvv"
+
+@Sprite/fp_r_hi
+palette = neon
+size = [4, 8]
+origin = [0, 0]
+pixels:
+    "yrry"
+    "rrrr"
+    "roor"
+    "rrrr"
+    "rrrr"
+    "roor"
+    "rrrr"
+    "yrry"
+
+@Sprite/fp_r_lo
+palette = neon
+size = [4, 8]
+origin = [0, 0]
+pixels:
+    "oooo"
+    "orro"
+    "oooo"
+    "ovvo"
+    "oooo"
+    "orro"
+    "oooo"
+    "oooo"
+
+@Sprite/fp_far
+palette = neon
+size = [4, 8]
+origin = [0, 0]
+pixels:
+    "ssss"
+    "sdds"
+    "ssss"
+    "sdds"
+    "ssss"
+    "sdds"
+    "ssss"
+    "ssss"
+
+@Sprite/fp_cap_c
+palette = neon
+size = [4, 2]
+origin = [0, 0]
+pixels:
+    "iwwi"
+    "cccc"
+
+@Sprite/fp_cap_r
+palette = neon
+size = [4, 2]
+origin = [0, 0]
+pixels:
+    "ywwy"
+    "rrrr"
+
+@Sprite/fp_crosshair
+palette = neon
+size = [9, 9]
+origin = [4, 4]
+pixels:
+    "....c...."
+    "....c...."
+    "........."
+    "........."
+    "cc..w..cc"
+    "........."
+    "........."
+    "....c...."
+    "....c...."
+
+@Sprite/fp_crosshair_fire
+palette = neon
+size = [9, 9]
+origin = [4, 4]
+pixels:
+    "....y...."
+    "....w...."
+    "........."
+    "........."
+    "yw..w..wy"
+    "........."
+    "........."
+    "....w...."
+    "....y...."
+
+@Sprite/fp_gun
+palette = neon
+size = [16, 14]
+origin = [0, 0]
+pixels:
+    ".....cccccc....."
+    "....ciwwwwic...."
+    "...ccbbbbbbcc..."
+    "..ccbssssssbcc.."
+    "..cbssccccssbc.."
+    ".ccbssccccssbcc."
+    ".cbssssssssssbc."
+    "ccbbddddddddbbcc"
+    "cbbbddddddddbbbc"
+    "cbbbddccccddbbbc"
+    "cbbbddddddddbbbc"
+    ".bbbbddddddbbbb."
+    "..bbbbddddbbbb.."
+    "...bbbbbbbbbb..."
+
+@Sprite/fp_muzzle
+palette = neon
+size = [12, 10]
+origin = [6, 5]
+pixels:
+    ".....yy....."
+    "..y..ww..y.."
+    "...ywwwwy..."
+    ".yywwwwwwyy."
+    "ywwwwwwwwwwy"
+    "ywwwwwwwwwwy"
+    ".yywwwwwwyy."
+    "...ywwwwy..."
+    "..y..ww..y.."
+    ".....yy....."
+
+@Scene/neon_pixel
+logic = artwork
+background = "#060914"
+layers = ["bg", "world", "entities", "fx", "hud"]
+
+@Page/neon_pixel
+logic = artwork
+view:
+    canvas data-rune-pixel=true
+
+@Logic/artwork
+state:
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+    phase = 0
+action start:
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+    phase = 0
+action tick(input):
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+action paint(game):
+    if game.status != "paused":
+        phase = (phase + 1) % 240
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+
+    # 1. TITLE SCREEN (Synthwave Sunset, Starfield, Grid & Hero Monument)
+    if game.status == "title":
+        for i in range(20):
+            sx = (i * 47 + floor(phase / 3)) % 316
+            sy = 6 + (i * 19) % 72
+            bg.push({"sprite":(i + floor(phase / 12)) % 4 == 0 ? "star_bright" : "star_dim","x":sx,"y":sy})
+        bg.push({"sprite":"sun_y","x":228,"y":28,"scale":2})
+        bg.push({"sprite":"sun_o","x":228,"y":36,"scale":2})
+        bg.push({"sprite":"sun_m","x":228,"y":44,"scale":2})
+        bg.push({"sprite":"sun_m","x":228,"y":52,"scale":2})
+        for h in range(10):
+            bg.push({"sprite":"hline_m","x":h * 32,"y":104})
+            bg.push({"sprite":"hline_b","x":h * 32,"y":118})
+            bg.push({"sprite":"hline_b","x":h * 32,"y":136})
+            bg.push({"sprite":"hline_m","x":h * 32,"y":158})
+        for t in range(5):
+            tx = (t * 70 + 320 - floor(phase / 2)) % 320
+            bg.push({"sprite":"tower_top","x":tx,"y":76})
+            bg.push({"sprite":"tower_seg","x":tx,"y":82})
+            bg.push({"sprite":"tower_seg","x":tx,"y":90})
+            bg.push({"sprite":"tower_seg","x":tx,"y":98})
+        for p in range(6):
+            world.push({"sprite":"tile_cyan","x":196 + p * 8,"y":126})
+            world.push({"sprite":"tile_wall_lit","x":196 + p * 8,"y":134})
+        entities.push({"sprite":"hero_idle","x":222,"y":126,"scale":3})
+        if phase % 16 < 8:
+            fx.push({"sprite":"spark1","x":202,"y":86})
+            fx.push({"sprite":"spark2","x":242,"y":92})
+        else:
+            fx.push({"sprite":"spark2","x":202,"y":86})
+            fx.push({"sprite":"spark1","x":242,"y":92})
+
+    # 2. STAGE SELECT (12-Sector Pixel Matrix & Boss Hologram)
+    else if game.status == "select":
+        for i in range(14):
+            bg.push({"sprite":"star_dim","x":(i * 53 + phase) % 316,"y":8 + (i * 23) % 160})
+        stages_list = game.stages
+        if stages_list != null && stages_list.length > 0:
+            for idx in range(min(12, stages_list.length)):
+                st = stages_list[idx]
+                col = idx % 3
+                row = floor(idx / 3)
+                bx = 166 + col * 48
+                by = 18 + row * 22
+                is_sel = idx == game.selected_stage
+                beaten = game.campaign != null && game.campaign.defeated != null && game.campaign.defeated[st.code] == true
+                card_sp = is_sel ? "sel_card_cur" : (beaten ? "sel_card_ok" : (st.tier == 1 ? "sel_card_t1" : "sel_card_t2"))
+                world.push({"sprite":card_sp,"x":bx,"y":by,"scale":1})
+                if is_sel && phase % 10 < 5:
+                    fx.push({"sprite":"spark1","x":bx + 12,"y":by + 7})
+        for p in range(5):
+            world.push({"sprite":"tile_mag","x":216 + p * 8,"y":148})
+        entities.push({"sprite":phase % 14 < 12 ? "boss_mech" : "boss_hurt","x":236,"y":148,"scale":2})
+        fx.push({"sprite":"boss_sat","x":212 + floor(sin(phase * 6) * 6),"y":122})
+        fx.push({"sprite":"boss_sat","x":260 - floor(sin(phase * 6) * 6),"y":122})
+
+    # 3. GAME OVER / ESCAPE RETRY
+    else if game.status == "gameover" || game.status == "escape_retry":
+        for r in range(12):
+            ry = (r * 16 + floor(phase / 2)) % 176
+            for h in range(10):
+                bg.push({"sprite":"hline_r","x":h * 32,"y":ry})
+        entities.push({"sprite":phase % 12 < 6 ? "hero_hurt" : "spark1","x":236,"y":104,"scale":3})
+
+    # 4. MASTER GATE / MASTER CREDITS
+    else if game.status == "master_gate" || game.status == "master_credits":
+        for i in range(18):
+            fx.push({"sprite":(i + floor(phase / 6)) % 2 == 0 ? "spark1" : "spark2","x":(i * 41 + phase * 2) % 312,"y":(i * 29 + phase) % 168})
+        entities.push({"sprite":"master_core","x":236,"y":88,"scale":3})
+        keys = game.master_keys != null ? min(6, max(0, floor(game.master_keys))) : 0
+        for k in range(6):
+            hud.push({"sprite":k < keys ? "pip_y" : "pip_off","x":202 + k * 12,"y":132,"scale":1})
+
+    # 5. LIVE GAMEPLAY (First-Person 3D / Top-Down Deck / Side-Scrolling)
+    is_gameplay = game.status != "title" && game.status != "select" && game.status != "gameover" && game.status != "escape_retry" && game.status != "master_gate" && game.status != "master_credits"
+    if is_gameplay:
+        stage_idx = game.current_stage != null ? game.current_stage : 0
+        crust_tile = "tile_cyan"
+        fp_hi = "fp_c_hi"
+        fp_lo = "fp_c_lo"
+        fp_cap = "fp_cap_c"
+        if stage_idx % 6 == 1:
+            crust_tile = "tile_ice"
+        else if stage_idx % 6 == 2:
+            crust_tile = "tile_gold"
+            fp_hi = "fp_r_hi"
+            fp_lo = "fp_r_lo"
+            fp_cap = "fp_cap_r"
+        else if stage_idx % 6 == 3:
+            crust_tile = "tile_nova"
+            fp_hi = "fp_r_hi"
+            fp_lo = "fp_r_lo"
+            fp_cap = "fp_cap_r"
+        else if stage_idx % 6 == 4:
+            crust_tile = "tile_mag"
+            fp_hi = "fp_m_hi"
+            fp_lo = "fp_m_lo"
+        else if stage_idx % 6 == 5:
+            crust_tile = "tile_saw"
+        if game.escape_active == true:
+            crust_tile = phase % 12 < 6 ? "tile_escape" : "tile_nova"
+            fp_hi = "fp_r_hi"
+            fp_lo = "fp_r_lo"
+            fp_cap = "fp_cap_r"
+
+        max_w = game.level_width != null ? game.level_width : 120
+        max_h = game.level_height != null ? game.level_height : 16
+        deck_z = game.escape_deck_z != null ? floor(game.escape_deck_z) : 15
+
+        is_first_person = (game.escape_active == true && game.escape_first_person == true) || (game.master_active == true && game.master_first == true)
+        is_top_down = !is_first_person && (game.escape_active == true || game.status == "escape_flip" || game.status == "escape_zoom" || (game.master_active == true && game.master_deck == true))
+        is_side_view = !is_first_person && !is_top_down
+
+        # 5A. FIRST-PERSON 3D PIXEL RAYCASTER (Tier 2 Escape & Master Room 3)
+        if is_first_person:
+            cam_x = game.camera != null && game.camera.x != null ? game.camera.x : (game.player != null ? game.player.x : 12)
+            cam_y = game.camera != null && game.camera.y != null ? game.camera.y : (game.player != null ? game.player.y : 8)
+            fp_angle = game.master_active == true && game.master_angle != null ? game.master_angle : (game.escape_angle != null ? game.escape_angle : (game.camera != null && game.camera.angle != null ? game.camera.angle : 180))
+            fwd_x = cos(fp_angle)
+            fwd_y = sin(fp_angle)
+            right_x = -fwd_y
+            right_y = fwd_x
+
+            # Ceiling & floor perspective horizon lines (horizon at y 78)
+            for h in range(10):
+                bg.push({"sprite":"hline_d","x":h * 32,"y":24})
+                bg.push({"sprite":"hline_d","x":h * 32,"y":48})
+                bg.push({"sprite":"hline_s","x":h * 32,"y":96})
+                bg.push({"sprite":"hline_b","x":h * 32,"y":116})
+                bg.push({"sprite":"hline_b","x":h * 32,"y":138})
+                bg.push({"sprite":"hline_m","x":h * 32,"y":154})
+
+            # 80-column DDA raycaster (4px per column across 0..316)
+            z_buf = []
+            has_world = game.world != null && game.world.chunks != null
+            w_width = has_world ? game.world.width : 0
+            w_height = has_world ? game.world.height : 0
+            w_depth = has_world ? game.world.depth : 0
+            cw = floor((w_width + 3) / 4)
+            ch = floor((w_height + 3) / 4)
+            wz = deck_z
+            if wz < 0:
+                wz = 0
+            if w_depth > 0 && wz >= w_depth:
+                wz = w_depth - 1
+            cz = floor(wz / 4)
+            lz = wz % 4
+
+            for col in range(80):
+                cam_plane = (col / 79.0) * 2.0 - 1.0
+                ray_x = fwd_x + right_x * (cam_plane * 0.66)
+                ray_y = fwd_y + right_y * (cam_plane * 0.66)
+                map_x = floor(cam_x)
+                map_y = floor(cam_y)
+                delta_x = abs(ray_x) > 0.0001 ? abs(1.0 / ray_x) : 999.0
+                delta_y = abs(ray_y) > 0.0001 ? abs(1.0 / ray_y) : 999.0
+                step_x = ray_x < 0 ? -1 : 1
+                step_y = ray_y < 0 ? -1 : 1
+                side_x = ray_x < 0 ? (cam_x - map_x) * delta_x : (map_x + 1.0 - cam_x) * delta_x
+                side_y = ray_y < 0 ? (cam_y - map_y) * delta_y : (map_y + 1.0 - cam_y) * delta_y
+                hit = false
+                hit_side = 0
+                perp_dist = 28.0
+                for step in range(28):
+                    if !hit:
+                        if side_x < side_y:
+                            side_x = side_x + delta_x
+                            map_x = map_x + step_x
+                            hit_side = 0
+                        else:
+                            side_y = side_y + delta_y
+                            map_y = map_y + step_y
+                            hit_side = 1
+                        if map_x < 0 || map_y < 0 || map_x >= w_width || map_y >= w_height:
+                            hit = true
+                            perp_dist = hit_side == 0 ? (side_x - delta_x) : (side_y - delta_y)
+                        else if has_world && wz >= 0 && wz < w_depth:
+                            cx = floor(map_x / 4)
+                            cy = floor(map_y / 4)
+                            lx = map_x % 4
+                            ly = map_y % 4
+                            cid = (cz * ch + cy) * cw + cx
+                            chunk = game.world.chunks[cid]
+                            if chunk != null && chunk[(lz * 4 + ly) * 4 + lx] > 0:
+                                hit = true
+                                perp_dist = hit_side == 0 ? (side_x - delta_x) : (side_y - delta_y)
+                if perp_dist < 0.25:
+                    perp_dist = 0.25
+                z_buf.push(perp_dist)
+                if hit && perp_dist < 24.0:
+                    wall_h = floor(152.0 / perp_dist)
+                    if wall_h > 152:
+                        wall_h = 152
+                    if wall_h < 8:
+                        wall_h = 8
+                    w_top = max(2, 78 - floor(wall_h / 2))
+                    w_bot = min(156, w_top + wall_h)
+                    slice_sp = "fp_far"
+                    if perp_dist < 5.5:
+                        slice_sp = hit_side == 0 ? fp_hi : fp_lo
+                    else if perp_dist < 11.5:
+                        slice_sp = hit_side == 0 ? fp_lo : "fp_far"
+                    segs = max(1, floor((w_bot - w_top + 7) / 8))
+                    for seg in range(segs):
+                        sy = w_top + seg * 8
+                        if sy < 154:
+                            world.push({"sprite":slice_sp,"x":col * 4,"y":sy})
+                    if perp_dist < 10.0:
+                        world.push({"sprite":fp_cap,"x":col * 4,"y":w_top})
+                        if w_bot - 2 < 156:
+                            world.push({"sprite":fp_cap,"x":col * 4,"y":w_bot - 2})
+
+            # Depth-buffered 3D pixel billboards: props
+            if game.volt_return_props != null:
+                for pr in game.volt_return_props:
+                    if pr.visible != false:
+                        dx = pr.x - cam_x
+                        dy = pr.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 22.0:
+                            sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                            col_i = floor(sx / 4)
+                            if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                                sc = depth < 3.5 ? 3 : (depth < 7.5 ? 2 : 1)
+                                entities.push({"sprite":"prop_volt","x":sx,"y":min(148, 78 + floor(28.0 / depth)),"scale":sc})
+            if game.sector_return_props != null:
+                for pr in game.sector_return_props:
+                    if pr.visible != false:
+                        dx = pr.x - cam_x
+                        dy = pr.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 22.0:
+                            sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                            col_i = floor(sx / 4)
+                            if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                                sc = depth < 3.5 ? 3 : (depth < 7.5 ? 2 : 1)
+                                entities.push({"sprite":"prop_sector","x":sx,"y":min(148, 78 + floor(28.0 / depth)),"scale":sc})
+            if game.master_props != null:
+                for pr in game.master_props:
+                    if pr.visible != false:
+                        dx = pr.x - cam_x
+                        dy = pr.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 22.0:
+                            sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                            col_i = floor(sx / 4)
+                            if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                                sc = depth < 3.5 ? 3 : (depth < 7.5 ? 2 : 1)
+                                entities.push({"sprite":"prop_master","x":sx,"y":min(148, 78 + floor(28.0 / depth)),"scale":sc})
+
+            # Depth-buffered 3D billboard: Power Capsule (Escape Exit)
+            if game.power_capsule != null && game.power_capsule.visible == true:
+                dx = game.power_capsule.x - cam_x
+                dy = game.power_capsule.y - cam_y
+                depth = dx * fwd_x + dy * fwd_y
+                side = dx * right_x + dy * right_y
+                if depth > 0.4 && depth < 24.0:
+                    sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                    col_i = floor(sx / 4)
+                    if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                        sc = depth < 3.5 ? 4 : (depth < 7.0 ? 3 : (depth < 13.0 ? 2 : 1))
+                        entities.push({"sprite":"capsule","x":sx,"y":78,"scale":sc})
+
+            # Depth-buffered 3D billboard: Master Target Core
+            if game.master_target != null && game.master_target.visible == true:
+                dx = game.master_target.x - cam_x
+                dy = game.master_target.y - cam_y
+                depth = dx * fwd_x + dy * fwd_y
+                side = dx * right_x + dy * right_y
+                if depth > 0.4 && depth < 24.0:
+                    sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                    col_i = floor(sx / 4)
+                    if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                        sc = depth < 4.0 ? 4 : (depth < 8.0 ? 3 : (depth < 14.0 ? 2 : 1))
+                        entities.push({"sprite":"master_core","x":sx,"y":78,"scale":sc})
+
+            # Depth-buffered 3D billboards: Enemies
+            if game.enemies != null:
+                for e in game.enemies:
+                    if e.visible != false && e.alive != false:
+                        dx = e.x - cam_x
+                        dy = e.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.4 && depth < 22.0:
+                            sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                            col_i = floor(sx / 4)
+                            if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                                esp = "enemy_bot"
+                                if e.hurt_ticks != null && e.hurt_ticks > 0:
+                                    esp = "enemy_hurt"
+                                else if e.kind == "turret" || e.kind == "sniper":
+                                    esp = "enemy_turret"
+                                else if e.kind == "flyer" || e.kind == "drone":
+                                    esp = "enemy_flyer"
+                                sc = depth < 3.2 ? 4 : (depth < 6.0 ? 3 : (depth < 11.0 ? 2 : 1))
+                                entities.push({"sprite":esp,"x":sx,"y":min(150, 78 + floor(34.0 / depth)),"scale":sc})
+
+            # Depth-buffered 3D billboards: Shots, Enemy Shots & Effects
+            if game.shots != null:
+                for sh in game.shots:
+                    dx = sh.x - cam_x
+                    dy = sh.y - cam_y
+                    depth = dx * fwd_x + dy * fwd_y
+                    side = dx * right_x + dy * right_y
+                    if depth > 0.35 && depth < 20.0:
+                        sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                        col_i = floor(sx / 4)
+                        if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                            fx.push({"sprite":"shot_buster","x":sx,"y":78,"scale":depth < 4.5 ? 2 : 1})
+            if game.enemy_shots != null:
+                for es in game.enemy_shots:
+                    dx = es.x - cam_x
+                    dy = es.y - cam_y
+                    depth = dx * fwd_x + dy * fwd_y
+                    side = dx * right_x + dy * right_y
+                    if depth > 0.35 && depth < 20.0:
+                        sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                        col_i = floor(sx / 4)
+                        if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                            fx.push({"sprite":"enemy_shot","x":sx,"y":78,"scale":depth < 4.5 ? 2 : 1})
+            if game.effects != null:
+                for ef in game.effects:
+                    if ef.visible != false:
+                        dx = ef.x - cam_x
+                        dy = ef.y - cam_y
+                        depth = dx * fwd_x + dy * fwd_y
+                        side = dx * right_x + dy * right_y
+                        if depth > 0.35 && depth < 18.0:
+                            sx = floor(160.0 + (side / (depth * 0.66)) * 160.0)
+                            col_i = floor(sx / 4)
+                            if col_i >= 0 && col_i < 80 && depth < z_buf[col_i]:
+                                fx.push({"sprite":phase % 4 < 2 ? "spark1" : "spark2","x":sx,"y":78,"scale":depth < 4.5 ? 2 : 1})
+
+            # Crosshair & First-Person Pixel Buster Cannon Viewmodel
+            firing = game.cooldown != null && game.cooldown > 2
+            fx.push({"sprite":firing ? "fp_crosshair_fire" : "fp_crosshair","x":160,"y":78})
+            kick = firing ? 6 : 0
+            bob = (game.view_weapon != null && game.view_weapon.bob != null && abs(game.view_weapon.bob) > 0.01) ? floor(sin(phase * 18) * 3) : 0
+            gx = 248 + bob
+            gy = 116 + kick + abs(bob)
+            if game.cooldown != null && game.cooldown > 4:
+                fx.push({"sprite":"fp_muzzle","x":gx + 24,"y":gy - 4,"scale":2})
+            fx.push({"sprite":"fp_gun","x":gx,"y":gy,"scale":3})
+
+        # 5B. TOP-DOWN DECK VIEW (Tier 1 Escape Return & Master Room 2)
+        if is_top_down:
+            view_tiles_w = 40
+            view_tiles_h = 19
+            cam_x = game.camera != null && game.camera.x != null ? game.camera.x : (game.player != null ? game.player.x : 12)
+            cam_y = game.camera != null && game.camera.y != null ? game.camera.y : (game.player != null ? game.player.y : 8)
+            view_left = floor(cam_x - view_tiles_w / 2)
+            if view_left < 0:
+                view_left = 0
+            if view_left > max_w - view_tiles_w:
+                view_left = max(0, max_w - view_tiles_w)
+            view_top_y = floor(cam_y - view_tiles_h / 2)
+            if max_h <= view_tiles_h:
+                view_top_y = -floor((view_tiles_h - max_h) / 2)
+            else:
+                if view_top_y < 0:
+                    view_top_y = 0
+                if view_top_y > max_h - view_tiles_h:
+                    view_top_y = max(0, max_h - view_tiles_h)
+
+            # Subtle cyber deck grid backdrop
+            for gy in range(5):
+                for h in range(10):
+                    bg.push({"sprite":"hline_d","x":h * 32,"y":16 + gy * 32})
+            for gx in range(9):
+                for v in range(8):
+                    bg.push({"sprite":"vline_d","x":16 + gx * 36,"y":v * 20})
+
+            # Top-down deck walls from world chunks at deck_z (8x8 tiles)
+            if game.world != null && game.world.chunks != null:
+                w_width = game.world.width
+                w_height = game.world.height
+                w_depth = game.world.depth
+                cw = floor((w_width + 3) / 4)
+                ch = floor((w_height + 3) / 4)
+                wz = deck_z
+                if wz < 0:
+                    wz = 0
+                if w_depth > 0 && wz >= w_depth:
+                    wz = w_depth - 1
+                cz = floor(wz / 4)
+                lz = wz % 4
+                for row in range(view_tiles_h):
+                    wy = view_top_y + row
+                    if wy >= 0 && wy < w_height:
+                        cy = floor(wy / 4)
+                        ly = wy % 4
+                        for tx in range(view_tiles_w):
+                            wx = view_left + tx
+                            if wx >= 0 && wx < w_width:
+                                cx = floor(wx / 4)
+                                lx = wx % 4
+                                cid = (cz * ch + cy) * cw + cx
+                                chunk = game.world.chunks[cid]
+                                if chunk != null && chunk[(lz * 4 + ly) * 4 + lx] > 0:
+                                    border = (wy == 0 || wy == w_height - 1 || wx == 0 || wx == w_width - 1)
+                                    t_sp = border ? crust_tile : ((wx + wy) % 2 == 0 ? "tile_wall_lit" : "tile_wall_dark")
+                                    world.push({"sprite":t_sp,"x":tx * 8,"y":4 + row * 8})
+
+            # Return deck props
+            if game.volt_return_props != null:
+                for pr in game.volt_return_props:
+                    if pr.visible != false:
+                        sx = floor((pr.x - view_left) * 8)
+                        sy = 4 + floor((pr.y - view_top_y) * 8)
+                        if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                            entities.push({"sprite":"prop_volt","x":sx,"y":sy})
+            if game.sector_return_props != null:
+                for pr in game.sector_return_props:
+                    if pr.visible != false:
+                        sx = floor((pr.x - view_left) * 8)
+                        sy = 4 + floor((pr.y - view_top_y) * 8)
+                        if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                            entities.push({"sprite":"prop_sector","x":sx,"y":sy})
+            if game.master_props != null:
+                for pr in game.master_props:
+                    if pr.visible != false:
+                        sx = floor((pr.x - view_left) * 8)
+                        sy = 4 + floor((pr.y - view_top_y) * 8)
+                        if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                            entities.push({"sprite":"prop_master","x":sx,"y":sy})
+
+            # Exit capsule & Master Core
+            if game.power_capsule != null && game.power_capsule.visible == true:
+                sx = floor((game.power_capsule.x - view_left) * 8)
+                sy = 4 + floor((game.power_capsule.y - view_top_y) * 8)
+                if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                    entities.push({"sprite":"capsule","x":sx,"y":sy})
+            if game.master_target != null && game.master_target.visible == true:
+                sx = floor((game.master_target.x - view_left) * 8)
+                sy = 4 + floor((game.master_target.y - view_top_y) * 8)
+                if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                    entities.push({"sprite":"master_core","x":sx,"y":sy})
+
+            # Top-down enemies
+            if game.enemies != null:
+                for e in game.enemies:
+                    if e.visible != false && e.alive != false:
+                        sx = floor((e.x - view_left) * 8)
+                        sy = 4 + floor((e.y - view_top_y) * 8)
+                        if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                            esp = "enemy_bot"
+                            if e.hurt_ticks != null && e.hurt_ticks > 0:
+                                esp = "enemy_hurt"
+                            else if e.kind == "turret" || e.kind == "sniper":
+                                esp = "enemy_turret"
+                            else if e.kind == "flyer" || e.kind == "drone":
+                                esp = "enemy_flyer"
+                            entities.push({"sprite":esp,"x":sx,"y":sy + 4})
+
+            # Top-down directional hero
+            if game.avatar != null && game.avatar.visible != false:
+                px = floor((game.avatar.x - view_left) * 8)
+                py = 4 + floor((game.avatar.y - view_top_y) * 8)
+                if px >= -8 && px <= 328 && py >= -8 && py <= 156:
+                    td_ang = game.master_active == true && game.master_angle != null ? game.master_angle : (game.escape_angle != null ? game.escape_angle : 180)
+                    td_norm = (floor(td_ang) % 360 + 360) % 360
+                    h_sp = "hero_td_r"
+                    h_flip = false
+                    if td_norm >= 45 && td_norm < 135:
+                        h_sp = "hero_td_d"
+                    else if td_norm >= 135 && td_norm < 225:
+                        h_sp = "hero_td_r"
+                        h_flip = true
+                    else if td_norm >= 225 && td_norm < 315:
+                        h_sp = "hero_td_u"
+                    jump_lift = (game.player != null && game.player.z > deck_z + 0.1) ? min(12, floor((game.player.z - deck_z) * 5)) : 0
+                    entities.push({"sprite":h_sp,"x":px,"y":py - jump_lift,"flip":h_flip})
+
+            # Top-down shots, enemy shots & effects
+            if game.shots != null:
+                for sh in game.shots:
+                    sx = floor((sh.x - view_left) * 8)
+                    sy = 4 + floor((sh.y - view_top_y) * 8)
+                    if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                        fx.push({"sprite":"shot_buster","x":sx,"y":sy})
+            if game.enemy_shots != null:
+                for es in game.enemy_shots:
+                    sx = floor((es.x - view_left) * 8)
+                    sy = 4 + floor((es.y - view_top_y) * 8)
+                    if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                        fx.push({"sprite":"enemy_shot","x":sx,"y":sy})
+            if game.effects != null:
+                for ef in game.effects:
+                    if ef.visible != false:
+                        sx = floor((ef.x - view_left) * 8)
+                        sy = 4 + floor((ef.y - view_top_y) * 8)
+                        if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                            fx.push({"sprite":phase % 6 < 3 ? "spark1" : "spark2","x":sx,"y":sy})
+
+        # 5C. SIDE-SCROLLING 16-BIT PIXEL VIEW (Standard Stages & Master Side Rooms)
+        if is_side_view:
+            view_tiles_w = 40
+            view_tiles_h = 19
+            cam_x = game.camera != null && game.camera.x != null ? game.camera.x : (game.player != null ? game.player.x : 12)
+            cam_z = game.camera != null && game.camera.z != null ? game.camera.z : 6
+            view_left = floor(cam_x - view_tiles_w / 2)
+            if view_left < 0:
+                view_left = 0
+            if view_left > max_w - view_tiles_w:
+                view_left = max(0, max_w - view_tiles_w)
+            view_bottom = floor(cam_z - 7)
+            if view_bottom < 0:
+                view_bottom = 0
+            view_top = view_bottom + view_tiles_h - 1
+
+            # Parallax cyber skyline & twinkling stars
+            for i in range(14):
+                sx = (i * 53 + 1200 - floor(cam_x * 2.5)) % 316
+                sy = 6 + (i * 13) % 56
+                bg.push({"sprite":(i + floor(phase / 12)) % 4 == 0 ? "star_bright" : "star_dim","x":sx,"y":sy})
+            for b in range(7):
+                bx = (b * 52 + 1200 - floor(cam_x * 1.8)) % 320
+                bh = 3 + (b * 2) % 4
+                btop = 156 - bh * 8 - 6
+                bg.push({"sprite":"tower_top","x":bx,"y":btop})
+                for r in range(bh):
+                    bg.push({"sprite":"tower_seg","x":bx,"y":btop + 6 + r * 8})
+
+            # Voxel side-map terrain at gameplay lane y 7 (8x8 beveled neon tiles)
+            if game.world != null && game.world.chunks != null:
+                w_width = game.world.width
+                w_height = game.world.height
+                w_depth = game.world.depth
+                cw = floor((w_width + 3) / 4)
+                ch = floor((w_height + 3) / 4)
+                wy = 7
+                if wy >= w_height:
+                    wy = floor(w_height / 2)
+                cy = floor(wy / 4)
+                ly = wy % 4
+                for row in range(view_tiles_h):
+                    wz = view_top - row
+                    if wz >= 0 && wz < w_depth:
+                        cz = floor(wz / 4)
+                        lz = wz % 4
+                        cz_up = floor((wz + 1) / 4)
+                        lz_up = (wz + 1) % 4
+                        for tx in range(view_tiles_w):
+                            wx = view_left + tx
+                            if wx >= 0 && wx < w_width:
+                                cx = floor(wx / 4)
+                                lx = wx % 4
+                                cid = (cz * ch + cy) * cw + cx
+                                chunk = game.world.chunks[cid]
+                                if chunk != null && chunk[(lz * 4 + ly) * 4 + lx] > 0:
+                                    air_above = true
+                                    if wz + 1 < w_depth:
+                                        cid_u = (cz_up * ch + cy) * cw + cx
+                                        chunk_u = game.world.chunks[cid_u]
+                                        if chunk_u != null && chunk_u[(lz_up * 4 + ly) * 4 + lx] > 0:
+                                            air_above = false
+                                    t_sp = air_above ? crust_tile : ((wx + wz) % 2 == 0 ? "tile_wall_lit" : "tile_wall_dark")
+                                    world.push({"sprite":t_sp,"x":tx * 8,"y":4 + row * 8})
+
+            # Ladders
+            if game.ladders != null:
+                for lad in game.ladders:
+                    sx = floor((lad.x - view_left) * 8)
+                    sy = 4 + (view_top - floor(lad.z)) * 8
+                    if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                        world.push({"sprite":"ladder","x":sx,"y":sy})
+
+            # Boss shutter gate
+            if game.boss_gate_x != null && game.boss_gate_x >= 0 && game.boss_door_opened != true:
+                gx = floor((game.boss_gate_x - view_left) * 8)
+                if gx >= -8 && gx <= 328:
+                    for gz in range(4):
+                        gy = 4 + (view_top - (2 + gz)) * 8
+                        if gy >= -8 && gy <= 156:
+                            world.push({"sprite":"gate","x":gx,"y":gy})
+
+            # Barriers
+            if game.barriers != null:
+                for bar in game.barriers:
+                    if bar.open != true && bar.active != false:
+                        sx = floor((bar.x - view_left) * 8)
+                        sy = 4 + (view_top - floor(bar.z)) * 8
+                        if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                            bsp = "barrier_m"
+                            if bar.weapon == "volt":
+                                bsp = "barrier_y"
+                            else if bar.weapon == "cryo":
+                                bsp = "barrier_c"
+                            else if bar.weapon == "nova":
+                                bsp = "barrier_r"
+                            else if bar.weapon == "saw":
+                                bsp = "barrier_g"
+                            world.push({"sprite":bsp,"x":sx,"y":sy})
+
+            # Hazards
+            if game.hazards != null:
+                for haz in game.hazards:
+                    sx = floor((haz.x - view_left) * 8)
+                    sy = 4 + (view_top - floor(haz.z)) * 8
+                    if sx >= -8 && sx <= 328 && sy >= -8 && sy <= 156:
+                        if haz.frozen == true:
+                            world.push({"sprite":"hazard_ice","x":sx,"y":sy})
+                        else if haz.active != false:
+                            world.push({"sprite":"hazard","x":sx,"y":sy})
+
+            # Checkpoints
+            if game.checkpoints != null:
+                for cp in game.checkpoints:
+                    if cp.visible != false:
+                        sx = floor((cp.x - view_left) * 8) + 4
+                        sy = 4 + (view_top - floor(cp.z)) * 8 + 8
+                        if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 160:
+                            entities.push({"sprite":cp.active == true ? "checkpoint_on" : "checkpoint_off","x":sx,"y":sy})
+
+            # Pickups
+            if game.pickups != null:
+                for pk in game.pickups:
+                    if pk.visible != false:
+                        sx = floor((pk.x - view_left) * 8) + 4
+                        sy = 4 + (view_top - floor(pk.z)) * 8 + 4 + (phase % 16 < 8 ? 0 : -1)
+                        if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                            psp = "pickup_hp"
+                            if pk.kind == "energy":
+                                psp = "pickup_en"
+                            else if pk.kind == "life":
+                                psp = "pickup_life"
+                            entities.push({"sprite":psp,"x":sx,"y":sy})
+
+            # Power capsule, victory orb & master side-room target
+            if game.power_capsule != null && game.power_capsule.visible == true:
+                sx = floor((game.power_capsule.x - view_left) * 8) + 4
+                sy = 4 + (view_top - floor(game.power_capsule.z)) * 8 + 4
+                if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                    entities.push({"sprite":"capsule","x":sx,"y":sy})
+            if game.victory_item != null && game.victory_item.visible == true:
+                sx = floor((game.victory_item.x - view_left) * 8) + 4
+                sy = 4 + (view_top - floor(game.victory_item.z)) * 8 + 4
+                if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                    entities.push({"sprite":"victory_orb","x":sx,"y":sy})
+            if game.master_target != null && game.master_target.visible == true:
+                sx = floor((game.master_target.x - view_left) * 8) + 4
+                sy = 4 + (view_top - floor(game.master_target.z)) * 8 + 4
+                if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                    entities.push({"sprite":"master_core","x":sx,"y":sy,"scale":2})
+
+            # Enemies
+            if game.enemies != null:
+                for e in game.enemies:
+                    if e.visible != false && e.alive != false:
+                        sx = floor((e.x - view_left) * 8) + 4
+                        sy = 4 + (view_top - floor(e.z)) * 8 + 8
+                        if sx >= -12 && sx <= 332 && sy >= 0 && sy <= 160:
+                            esp = "enemy_bot"
+                            if e.hurt_ticks != null && e.hurt_ticks > 0:
+                                esp = "enemy_hurt"
+                            else if e.kind == "turret" || e.kind == "sniper":
+                                esp = "enemy_turret"
+                            else if e.kind == "flyer" || e.kind == "drone":
+                                esp = "enemy_flyer"
+                            entities.push({"sprite":esp,"x":sx,"y":sy,"flip":e.facing != null && e.facing < 0})
+
+            # Boss entity & satellites
+            if game.boss_entity != null && game.boss_entity.visible == true:
+                bx = floor((game.boss_entity.x - view_left) * 8) + 4
+                by = 4 + (view_top - floor(game.boss_entity.z)) * 8 + 8
+                if bx >= -16 && bx <= 336 && by >= 0 && by <= 164:
+                    bsp = (game.boss_hurt_ticks != null && game.boss_hurt_ticks > 0) ? "boss_hurt" : "boss_mech"
+                    entities.push({"sprite":bsp,"x":bx,"y":by,"flip":game.boss_facing != null && game.boss_facing < 0})
+            if game.boss_satellites != null:
+                for sat in game.boss_satellites:
+                    if sat.visible != false:
+                        sx = floor((sat.x - view_left) * 8) + 4
+                        sy = 4 + (view_top - floor(sat.z)) * 8 + 4
+                        if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                            fx.push({"sprite":"boss_sat","x":sx,"y":sy})
+
+            # Respawn teleport beam
+            if game.respawn_beam != null && game.respawn_beam.visible == true:
+                rx = floor((game.respawn_beam.x - view_left) * 8) + 4
+                if rx >= 0 && rx <= 320:
+                    for seg in range(10):
+                        fx.push({"sprite":"beam_seg","x":rx,"y":seg * 16})
+
+            # Hero (multi-pose animated 16-bit pixel hero!)
+            if game.avatar != null && game.avatar.visible != false:
+                px = floor((game.avatar.x - view_left) * 8) + 4
+                py = 4 + (view_top - floor(game.avatar.z)) * 8 + 8
+                if px >= -12 && px <= 332 && py >= 0 && py <= 160:
+                    h_flip = game.facing != null && game.facing < 0
+                    h_sp = "hero_idle"
+                    if game.status == "player_dying" || (game.hurt_ticks != null && game.hurt_ticks > 0):
+                        h_sp = "hero_hurt"
+                    else if game.dash_ticks != null && game.dash_ticks > 0:
+                        h_sp = "hero_dash"
+                    else if game.ducking == true:
+                        h_sp = "hero_duck"
+                    else if game.grounded == false:
+                        h_sp = "hero_jump"
+                    else if game.velocity != null && abs(game.velocity) > 0.05 && phase % 8 < 4:
+                        h_sp = "hero_run"
+                    entities.push({"sprite":h_sp,"x":px,"y":py,"flip":h_flip})
+
+            # Player shots (weapon-specific pixel sprites)
+            if game.shots != null:
+                for sh in game.shots:
+                    sx = floor((sh.x - view_left) * 8) + 4
+                    sy = 4 + (view_top - floor(sh.z)) * 8 + 4
+                    if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                        ssp = "shot_buster"
+                        if sh.weapon == "volt":
+                            ssp = "shot_volt"
+                        else if sh.weapon == "cryo":
+                            ssp = "shot_cryo"
+                        else if sh.weapon == "nova":
+                            ssp = "shot_nova"
+                        else if sh.weapon == "phase":
+                            ssp = "shot_phase"
+                        else if sh.weapon == "saw":
+                            ssp = "shot_saw"
+                        fx.push({"sprite":ssp,"x":sx,"y":sy})
+
+            # Enemy shots & Effects
+            if game.enemy_shots != null:
+                for es in game.enemy_shots:
+                    sx = floor((es.x - view_left) * 8) + 4
+                    sy = 4 + (view_top - floor(es.z)) * 8 + 4
+                    if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                        fx.push({"sprite":"enemy_shot","x":sx,"y":sy})
+            if game.effects != null:
+                for ef in game.effects:
+                    if ef.visible != false:
+                        sx = floor((ef.x - view_left) * 8) + 4
+                        sy = 4 + (view_top - floor(ef.z)) * 8 + 4
+                        if sx >= -8 && sx <= 328 && sy >= 0 && sy <= 156:
+                            fx.push({"sprite":phase % 6 < 3 ? "spark1" : "spark2","x":sx,"y":sy})
+
+        # Bottom Pixel Cyber-HUD Strip (y 158..179)
+        bar_sp = (game.escape_active == true && phase % 12 < 6) ? "hud_bar_alert" : "hud_bar"
+        for h in range(10):
+            hud.push({"sprite":bar_sp,"x":h * 32,"y":158})
+        hp = game.health != null ? max(0, floor(game.health)) : 0
+        hp_max = game.max_health != null ? min(10, max(1, floor(game.max_health))) : 8
+        hp_pip = hp <= 2 ? "pip_r" : (hp <= 4 ? "pip_y" : "pip_g")
+        for i in range(hp_max):
+            hud.push({"sprite":i < hp ? hp_pip : "pip_off","x":6 + i * 6,"y":163})
+        # Weapon energy pips
+        en = game.weapon_energy != null ? floor(game.weapon_energy) : 0
+        en_fill = min(8, max(0, floor(en / 3)))
+        wp_pip = "pip_c"
+        if game.active_weapon == "volt":
+            wp_pip = "pip_y"
+        else if game.active_weapon == "nova":
+            wp_pip = "pip_r"
+        else if game.active_weapon == "phase":
+            wp_pip = "pip_m"
+        else if game.active_weapon == "saw":
+            wp_pip = "pip_g"
+        for i in range(8):
+            hud.push({"sprite":i < en_fill ? wp_pip : "pip_off","x":74 + i * 6,"y":163})
+        # Right status bar: Escape timer / Boss HP / Master Core HP
+        if game.escape_active == true:
+            esc_lim = game.escape_time_limit != null ? max(1, game.escape_time_limit) : 2250
+            esc_t = game.escape_ticks != null ? game.escape_ticks : 0
+            esc_rem = max(0, esc_lim - esc_t)
+            esc_pips = min(10, floor(esc_rem * 10 / esc_lim))
+            esc_sp = esc_rem <= 300 ? (phase % 8 < 4 ? "pip_r" : "pip_y") : "pip_y"
+            for i in range(10):
+                hud.push({"sprite":i < esc_pips ? esc_sp : "pip_off","x":252 + i * 6,"y":163})
+        else if game.master_active == true && game.master_target_hp != null && game.master_target_hp > 0:
+            m_pips = min(10, max(0, floor(game.master_target_hp)))
+            for i in range(10):
+                hud.push({"sprite":i < m_pips ? "pip_m" : "pip_off","x":252 + i * 6,"y":163})
+        else if game.boss_active == true && game.boss_entity != null && game.boss_entity.max_hp > 0:
+            b_pips = min(10, floor(max(0, game.boss_entity.hp) * 10 / game.boss_entity.max_hp))
+            for i in range(10):
+                hud.push({"sprite":i < b_pips ? "pip_m" : "pip_off","x":252 + i * 6,"y":163})
+        # Live Pixel Radar Strip across bottom (y 173)
+        for r in range(6):
+            hud.push({"sprite":"hline_s","x":64 + r * 32,"y":174})
+        if game.player != null && max_w > 0:
+            p_rx = 64 + min(190, max(0, floor(game.player.x * 190 / max_w)))
+            hud.push({"sprite":"radar_dot_c","x":p_rx,"y":174})
+        if game.escape_active == true && game.power_capsule != null && game.power_capsule.visible == true && max_w > 0:
+            e_rx = 64 + min(190, max(0, floor(game.power_capsule.x * 190 / max_w)))
+            hud.push({"sprite":"radar_dot_y","x":e_rx,"y":174})
+        else if game.master_active == true && game.master_target != null && game.master_target.visible == true && max_w > 0:
+            t_rx = 64 + min(190, max(0, floor(game.master_target.x * 190 / max_w)))
+            hud.push({"sprite":"radar_dot_m","x":t_rx,"y":174})
+        else if game.boss_gate_x != null && game.boss_gate_x >= 0 && max_w > 0:
+            b_rx = 64 + min(190, max(0, floor(game.boss_gate_x * 190 / max_w)))
+            hud.push({"sprite":"radar_dot_m","x":b_rx,"y":174})

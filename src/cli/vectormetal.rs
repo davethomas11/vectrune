@@ -1,39 +1,57 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 
 use anyhow::{bail, ensure, Context, Result};
-use clap::{value_parser, Arg, ArgMatches, Command};
+use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
 
 #[path = "vectormetal_graphics.rs"]
 pub mod graphics;
 
 pub(crate) fn compile_web_module(source: &str) -> Result<String> {
-    ensure!(graphics::is_graphics(source), "web target requires a VectorMetal graphics program with @Window");
+    ensure!(
+        graphics::is_graphics(source),
+        "web target requires a VectorMetal graphics program with @Window"
+    );
     graphics::web_module(&graphics::compile(source)?)
 }
 
-struct BuildProgress(indicatif::ProgressBar);
+pub(super) struct BuildProgress {
+    spinner: indicatif::ProgressBar,
+    label: &'static str,
+}
 
 impl BuildProgress {
     fn new(source: &Path) -> Result<Self> {
-        let progress = Self(super::ai::progress_spinner(String::new())?);
+        let progress = Self {
+            spinner: super::ai::progress_spinner(String::new())?,
+            label: "VectorMetal",
+        };
         progress.step(format!("Reading {}", source.display()));
         Ok(progress)
     }
 
-    fn step(&self, message: impl AsRef<str>) {
-        let message = format!("VectorMetal: {}", message.as_ref());
-        self.0.set_message(message.clone());
-        if self.0.is_hidden() {
+    pub(super) fn guppie(source: &Path) -> Result<Self> {
+        let progress = Self {
+            spinner: super::ai::progress_spinner(String::new())?,
+            label: "Guppie",
+        };
+        progress.step(format!("Loaded {}", source.display()));
+        Ok(progress)
+    }
+
+    pub(super) fn step(&self, message: impl AsRef<str>) {
+        let message = format!("{}: {}", self.label, message.as_ref());
+        self.spinner.set_message(message.clone());
+        if self.spinner.is_hidden() {
             eprintln!("{message}");
         }
     }
 
-    fn finish(&self) {
-        self.0.finish_and_clear();
+    pub(super) fn finish(&self) {
+        self.spinner.finish_and_clear();
     }
 
     fn run_compiler(&self, command: &mut Process) -> std::io::Result<std::process::ExitStatus> {
@@ -42,7 +60,7 @@ impl BuildProgress {
             let mut reader = BufReader::new(child.stderr.take().expect("piped compiler stderr"));
             let mut line = Vec::new();
             while reader.read_until(b'\n', &mut line)? != 0 {
-                self.0
+                self.spinner
                     .suspend(|| std::io::stderr().lock().write_all(&line))?;
                 line.clear();
             }
@@ -102,7 +120,7 @@ pub fn command() -> Command {
         )
         .subcommand(
             Command::new("build")
-                .about("Build a Linux or macOS executable (C for console, Cargo for GPU graphics)")
+                .about("Build a Linux, macOS, or Windows executable (C for console, Cargo for GPU graphics)")
                 .arg(
                     Arg::new("source")
                         .required(true)
@@ -112,7 +130,7 @@ pub fn command() -> Command {
                     Arg::new("target")
                         .long("target")
                         .default_value("linux")
-                        .value_parser(["linux", "macos"])
+                        .value_parser(["linux", "macos", "windows"])
                         .help("Target operating system (default: linux)"),
                 )
                 .arg(
@@ -129,6 +147,13 @@ pub fn command() -> Command {
                         .value_parser(value_parser!(PathBuf)),
                 )
                 .arg(
+                    Arg::new("force")
+                        .short('f')
+                        .long("force")
+                        .action(ArgAction::SetTrue)
+                        .help("Replace existing output after a successful build"),
+                )
+                .arg(
                     Arg::new("cc")
                         .long("cc")
                         .value_name("COMPILER")
@@ -143,6 +168,13 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
         return graphics::build_web_loader(args);
     }
     let source = args.get_one::<PathBuf>("source").expect("source required");
+    if action == "build" {
+        check_output(
+            source,
+            args.get_one::<PathBuf>("output").expect("output required"),
+            args.get_flag("force"),
+        )?;
+    }
     let progress = if action == "build" {
         Some(BuildProgress::new(source)?)
     } else {
@@ -168,7 +200,10 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
         );
         return graphics::build(&config, args, progress.as_ref().expect("build progress"));
     }
-    ensure!(action != "web", "web target requires a VectorMetal graphics program with @Window");
+    ensure!(
+        action != "web",
+        "web target requires a VectorMetal graphics program with @Window"
+    );
     if let Some(progress) = &progress {
         progress.step("Validating instructions and generating C");
     }
@@ -184,6 +219,10 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
     let target = args
         .get_one::<String>("target")
         .expect("target has default");
+    ensure!(
+        target != "windows",
+        "VectorMetal console builds are not supported for --target windows; only GPU graphics and Guppie support Windows"
+    );
     let output = args.get_one::<PathBuf>("output").expect("output required");
     let default_cc = if target == "macos" {
         "clang"
@@ -205,11 +244,6 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    ensure!(
-        !output.exists(),
-        "output already exists: {}",
-        output.display()
-    );
     let workspace = tempfile::Builder::new()
         .prefix(".vectormetal-")
         .tempdir_in(parent)
@@ -235,11 +269,42 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
     progress.step("Validating executable architecture");
     validate_binary(&binary, target, arch)?;
     progress.step(format!("Publishing {}", output.display()));
-    // hard_link gives an atomic no-overwrite publication, on the same filesystem.
-    fs::hard_link(&binary, output).with_context(|| format!("publishing {}", output.display()))?;
+    publish_binary(&binary, output, args.get_flag("force"))?;
     progress.finish();
     println!("Built {}", output.display());
     Ok(())
+}
+
+pub(super) fn check_output(source: &Path, output: &Path, force: bool) -> Result<()> {
+    match fs::symlink_metadata(output) {
+        Ok(metadata) => {
+            ensure!(
+                !metadata.is_dir(),
+                "output is a directory: {}",
+                output.display()
+            );
+            ensure!(
+                force,
+                "output already exists: {} (pass --force to replace it)",
+                output.display()
+            );
+            if let (Ok(source), Ok(output)) = (fs::canonicalize(source), fs::canonicalize(output)) {
+                ensure!(source != output, "output must not replace the source file");
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error).with_context(|| format!("checking {}", output.display())),
+    }
+    Ok(())
+}
+
+fn publish_binary(binary: &Path, output: &Path, force: bool) -> Result<()> {
+    if force {
+        fs::rename(binary, output)
+    } else {
+        fs::hard_link(binary, output)
+    }
+    .with_context(|| format!("publishing {}", output.display()))
 }
 
 fn validate_binary(path: &Path, target: &str, arch: &str) -> Result<()> {
@@ -257,6 +322,37 @@ fn validate_binary(path: &Path, target: &str, arch: &str) -> Result<()> {
                 && matches!(u16::from_le_bytes([header[16], header[17]]), 2 | 3)
                 && u16::from_le_bytes([header[18], header[19]]) == machine,
             "compiler output is not a little-endian 64-bit ELF executable for {arch}"
+        );
+    } else if target == "windows" {
+        let mut dos = [0u8; 64];
+        file.read_exact(&mut dos)
+            .context("compiler output has no complete DOS header")?;
+        ensure!(
+            &dos[..2] == b"MZ",
+            "compiler output is not a Windows PE executable"
+        );
+        let pe_offset = u32::from_le_bytes(dos[0x3c..0x40].try_into().unwrap()) as u64;
+        ensure!(
+            (64..=16 * 1024 * 1024).contains(&pe_offset),
+            "invalid Windows PE header offset"
+        );
+        file.seek(SeekFrom::Start(pe_offset))
+            .context("seeking to Windows PE header")?;
+        let mut pe = [0u8; 26];
+        file.read_exact(&mut pe)
+            .context("compiler output has no complete Windows PE header")?;
+        let machine = if arch == "x86_64" { 0x8664 } else { 0xaa64 };
+        let optional_size = u16::from_le_bytes([pe[20], pe[21]]);
+        let characteristics = u16::from_le_bytes([pe[22], pe[23]]);
+        let optional_magic = u16::from_le_bytes([pe[24], pe[25]]);
+        ensure!(
+            &pe[..4] == b"PE\0\0"
+                && u16::from_le_bytes([pe[4], pe[5]]) == machine
+                && optional_size >= 2
+                && (characteristics & 0x0002) != 0
+                && (characteristics & 0x2000) == 0
+                && optional_magic == 0x020b,
+            "compiler output is not a 64-bit Windows PE executable for {arch}"
         );
     } else {
         let mut header = [0u8; 32];
@@ -710,6 +806,34 @@ mod tests {
         assert!(validate_binary(&path, "linux", "x86_64").is_ok());
         assert!(validate_binary(&path, "linux", "arm64").is_err());
         assert!(validate_binary(&path, "macos", "x86_64").is_err());
+        assert!(validate_binary(&path, "windows", "x86_64").is_err());
+    }
+
+    #[test]
+    fn validates_windows_pe_headers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("binary.exe");
+        let mut bytes = vec![0u8; 0x80 + 26];
+        bytes[..2].copy_from_slice(b"MZ");
+        bytes[0x3c..0x40].copy_from_slice(&0x80_u32.to_le_bytes());
+        bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
+        bytes[0x84..0x86].copy_from_slice(&0x8664_u16.to_le_bytes());
+        bytes[0x94..0x96].copy_from_slice(&240_u16.to_le_bytes());
+        bytes[0x96..0x98].copy_from_slice(&0x0022_u16.to_le_bytes());
+        bytes[0x98..0x9a].copy_from_slice(&0x020b_u16.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        assert!(validate_binary(&path, "windows", "x86_64").is_ok());
+        assert!(validate_binary(&path, "windows", "arm64").is_err());
+        assert!(validate_binary(&path, "linux", "x86_64").is_err());
+        // Reject DLLs
+        bytes[0x96..0x98].copy_from_slice(&0x2022_u16.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        assert!(validate_binary(&path, "windows", "x86_64").is_err());
+        // Reject 32-bit PE32
+        bytes[0x96..0x98].copy_from_slice(&0x0022_u16.to_le_bytes());
+        bytes[0x98..0x9a].copy_from_slice(&0x010b_u16.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        assert!(validate_binary(&path, "windows", "x86_64").is_err());
     }
 
     #[test]

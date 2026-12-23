@@ -3,53 +3,12 @@
 action build_foundry:
     sector_id = "foundry"
     level_map = "foundry"
-    world = {
-        "width": 96,
-        "height": 21,
-        "depth": 20,
-        "seed": 709,
-        "biome": "ember",
-        "materials": [
-            "sf/hull",
-            "sf/edge",
-            "sf/plasma",
-            "sf/reactor",
-            "sf/temple_stone",
-            "sf/temple_trim",
-            "sf/forge_floor",
-            "sf/forge_wall",
-            "sf/forge_rail"
-        ],
-        "cells": [],
-        "spawn": player
-    }
-    world = voxel_world(
-        world.width,
-        world.height,
-        world.depth,
-        world.materials,
-        {"seed": world.seed, "biome": world.biome, "spawn": world.spawn, "renderDistance": 128}
-    )
-    call deck 4, 16, 3, 7
-    call deck 20, 6, 5, 9
-    call deck 14, 4, 9, 9
-    call deck 5, 9, 13, 9
-    # Small overhead maintenance shelf, separate from the glove pedestal.
-    call deck 5, 3, 17, 9
-    world = voxel_fill(world,[8,5,13],[3,4,1],6)
+    local map_id = "sf_" + sector_id
+    local built = side_level(map_id, map_id + "_bg", {"seed": 709, "margin_z": 0, "biome": "ember"})
+    world = built.world
     magnet_seen = glove_unlocked
     if !magnet_seen:
         world = voxel_fill(world,[13,5,10],[1,4,9],3)
-    # A 27-tile furnace span: the moving shuttle is the safe crossing.
-    call deck 53, 9, 5, 9
-    # An eight-tile rise requires the low-gravity console and jump jets.
-    call deck 62, 10, 13, 9
-    call deck 72, 5, 9, 7
-    call deck 77, 4, 5, 7
-    call deck 81, 14, 3, 7
-    world = voxel_fill(world,[4,1,1],[91,1,17],8)
-    world = voxel_fill(world,[3,5,1],[1,4,17],8)
-    world = voxel_fill(world,[95,5,1],[1,4,17],8)
     scenery = []
     scenery = entity_group(scenery)
     for x in [8,18,28,38,48,58,68,78,88]:
@@ -130,10 +89,7 @@ action build_foundry:
         {"x": 81.5, "y": 7, "z": 3, "model": "sf/beacon", "active": false}
     ]
     beacons = entity_group(beacons)
-    enemies = entity_group()
-    call forge_sentry 17, 4, 1
-    call forge_sentry 59, 6, 1
-    call forge_sentry 68, 14, 1
+    call load_patrols built.entities
     boss = {"visible": false}
     boss_warning = {"visible": false}
     rootheart.visible = false
@@ -166,8 +122,7 @@ action build_foundry:
     seal_shell = {"visible": false}
     ship.visible = false
     ship_flames = []
-    player = {"x": 6, "y": 7, "z": 3, "angle": 0, "pitch": 0, "vz": 0}
-    checkpoint = {"x": 6, "z": 3}
+    call spawn_pilot built.spawn
 
 action toggle_foundry_gravity:
     stop when sector_id != "foundry" && sector_id != "observatory"

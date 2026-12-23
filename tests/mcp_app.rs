@@ -60,7 +60,13 @@ async fn mcp_http_tools_resources_prompts_end_to_end() {
     // 1. GET /mcp discovery endpoint
     let get_resp = app
         .clone()
-        .oneshot(Request::builder().method("GET").uri("/mcp").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/mcp")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(get_resp.status(), StatusCode::OK);
@@ -119,15 +125,24 @@ async fn mcp_http_tools_resources_prompts_end_to_end() {
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
     assert_eq!(tools.len(), 3);
     let add_note = tools.iter().find(|t| t["name"] == "add_note").unwrap();
-    assert_eq!(add_note["inputSchema"]["properties"]["title"]["type"], "string");
-    assert_eq!(add_note["inputSchema"]["properties"]["body"]["type"], "string");
+    assert_eq!(
+        add_note["inputSchema"]["properties"]["title"]["type"],
+        "string"
+    );
+    assert_eq!(
+        add_note["inputSchema"]["properties"]["body"]["type"],
+        "string"
+    );
     let req_fields = add_note["inputSchema"]["required"].as_array().unwrap();
     assert!(req_fields.iter().any(|v| v == "title"));
     assert!(req_fields.iter().any(|v| v == "body"));
     assert!(!req_fields.iter().any(|v| v == "tag"));
 
     let get_note = tools.iter().find(|t| t["name"] == "get_note").unwrap();
-    assert_eq!(get_note["inputSchema"]["properties"]["id"]["type"], "integer");
+    assert_eq!(
+        get_note["inputSchema"]["properties"]["id"]["type"],
+        "integer"
+    );
     assert_eq!(get_note["annotations"]["readOnlyHint"], true);
 
     // 5. tools/call -> get_note (found)
@@ -193,7 +208,10 @@ async fn mcp_http_tools_resources_prompts_end_to_end() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(added["result"]["isError"], false);
     assert_eq!(added["result"]["structuredContent"]["id"], 3);
-    assert_eq!(added["result"]["structuredContent"]["title"], "MCP via Vectrune");
+    assert_eq!(
+        added["result"]["structuredContent"]["title"],
+        "MCP via Vectrune"
+    );
 
     // 8. resources/list & resources/templates/list & resources/read
     let (_, res_list) = post_mcp(
@@ -214,7 +232,10 @@ async fn mcp_http_tools_resources_prompts_end_to_end() {
     )
     .await;
     assert_eq!(
-        tmpl_list["result"]["resourceTemplates"].as_array().unwrap().len(),
+        tmpl_list["result"]["resourceTemplates"]
+            .as_array()
+            .unwrap()
+            .len(),
         1
     );
     assert_eq!(
@@ -246,8 +267,14 @@ async fn mcp_http_tools_resources_prompts_end_to_end() {
         &[],
     )
     .await;
-    assert_eq!(prompts_list["result"]["prompts"].as_array().unwrap().len(), 1);
-    assert_eq!(prompts_list["result"]["prompts"][0]["name"], "summarize_notes");
+    assert_eq!(
+        prompts_list["result"]["prompts"].as_array().unwrap().len(),
+        1
+    );
+    assert_eq!(
+        prompts_list["result"]["prompts"][0]["name"],
+        "summarize_notes"
+    );
 
     let (_, prompt_res) = post_mcp(
         &app,
@@ -420,7 +447,11 @@ fn mcp_stdio_binary_end_to_end() {
         .filter(|l| !l.trim().is_empty())
         .map(|l| serde_json::from_str(l).expect("valid JSON-RPC line on stdout"))
         .collect();
-    assert_eq!(lines.len(), 2, "expected 2 JSON-RPC responses, got: {stdout}");
+    assert_eq!(
+        lines.len(),
+        2,
+        "expected 2 JSON-RPC responses, got: {stdout}"
+    );
     assert_eq!(lines[0]["id"], 1);
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "notes-mcp");
     assert_eq!(lines[1]["id"], 2);

@@ -10,7 +10,7 @@ use font8x8::{UnicodeFonts, BASIC_FONTS};
 
 use super::vectormetal::graphics;
 use crate::{
-    apps::guppie::{native_3d, native_bindings, native_logic, native_scene, native_ui},
+    apps::guppie::{native_3d, native_bindings, native_logic, native_persistence, native_scene, native_ui},
     rune_ast::{RuneDocument, Section, Value},
 };
 
@@ -18,31 +18,65 @@ mod canvas2d;
 
 use crate::apps::rune_web::shared_runtime::RuntimeBundle;
 
-const GUPPIE_HOST: RuntimeBundle = RuntimeBundle::new("rune-guppie", concat!(
-    "export function boot(GAME, MODULE, WORKER) {\n",
-    include_str!("../../runtime/guppie/canvas2d.js"), "\n",
-    include_str!("../../runtime/guppie/web.js"), "\n}\n",
-));
-const GUPPIE_WORKER: RuntimeBundle = RuntimeBundle::new("rune-guppie-worker", concat!(
-    include_str!("../../runtime/rune-web/dist/rune-logic-test.js"), "\n",
-    include_str!("../../runtime/guppie/lifecycle.js"), "\n",
-    include_str!("../../runtime/guppie/web-worker.js"),
-));
-const GUPPIE_AUDIO: RuntimeBundle = RuntimeBundle::new("rune-guppie-audio", include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js"));
-const SHARED_INPUT: RuntimeBundle = RuntimeBundle::new("rune-shared-input", include_str!("../../runtime/rune-web/dist/rune-shared-input.js"));
-const ASCII_BROWSER: RuntimeBundle = RuntimeBundle::new("rune-ascii-browser", include_str!("../../runtime/rune-web/dist/rune-ascii-browser.js"));
-const ASCII_LOGIC: RuntimeBundle = RuntimeBundle::new("rune-logic-test", include_str!("../../runtime/rune-web/dist/rune-logic-test.js"));
-const PIXEL_RUNTIME: RuntimeBundle = RuntimeBundle::new("rune-pixel", include_str!("../../runtime/rune-web/dist/rune-pixel.js"));
-const PIXEL3D_RUNTIME: RuntimeBundle = RuntimeBundle::new("rune-pixel-3d", include_str!("../../runtime/rune-web/dist/rune-pixel-3d.js"));
+const GUPPIE_HOST: RuntimeBundle = RuntimeBundle::new(
+    "rune-guppie",
+    concat!(
+        "export function boot(GAME, MODULE, WORKER) {\n",
+        include_str!("../../runtime/guppie/canvas2d.js"),
+        "\n",
+        include_str!("../../runtime/guppie/web-3d.js"),
+        "\n",
+        include_str!("../../runtime/guppie/web.js"),
+        "\n}\n",
+    ),
+);
+const GUPPIE_WORKER: RuntimeBundle = RuntimeBundle::new(
+    "rune-guppie-worker",
+    concat!(
+        include_str!("../../runtime/rune-web/dist/rune-logic-test.js"),
+        "\n",
+        include_str!("../../runtime/guppie/lifecycle.js"),
+        "\n",
+        include_str!("../../runtime/guppie/web-worker.js"),
+    ),
+);
+const GUPPIE_AUDIO: RuntimeBundle = RuntimeBundle::new(
+    "rune-guppie-audio",
+    include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js"),
+);
+const SHARED_INPUT: RuntimeBundle = RuntimeBundle::new(
+    "rune-shared-input",
+    include_str!("../../runtime/rune-web/dist/rune-shared-input.js"),
+);
+const ASCII_BROWSER: RuntimeBundle = RuntimeBundle::new(
+    "rune-ascii-browser",
+    include_str!("../../runtime/rune-web/dist/rune-ascii-browser.js"),
+);
+const ASCII_LOGIC: RuntimeBundle = RuntimeBundle::new(
+    "rune-logic-test",
+    include_str!("../../runtime/rune-web/dist/rune-logic-test.js"),
+);
+const PIXEL_RUNTIME: RuntimeBundle = RuntimeBundle::new(
+    "rune-pixel",
+    include_str!("../../runtime/rune-web/dist/rune-pixel.js"),
+);
+const PIXEL3D_RUNTIME: RuntimeBundle = RuntimeBundle::new(
+    "rune-pixel-3d",
+    include_str!("../../runtime/rune-web/dist/rune-pixel-3d.js"),
+);
 
 fn module_url(config: &graphics::config::Config, runtime: Option<(&Path, &str)>) -> Result<String> {
     use base64::Engine;
     if let Some((directory, prefix)) = runtime {
-        let engine = crate::apps::rune_web::shared_runtime::VECTORMETAL_RUNTIME.publish(directory, prefix)?;
+        let engine = crate::apps::rune_web::shared_runtime::VECTORMETAL_RUNTIME
+            .publish(directory, prefix)?;
         let module = graphics::shared_web_module(config, &engine)?;
         crate::apps::rune_web::shared_runtime::publish_module(directory, prefix, &module)
     } else {
-        Ok(format!("data:text/javascript;base64,{}", base64::engine::general_purpose::STANDARD.encode(graphics::web_module(config)?)))
+        Ok(format!(
+            "data:text/javascript;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(graphics::web_module(config)?)
+        ))
     }
 }
 
@@ -66,123 +100,258 @@ pub fn run(matches: &ArgMatches) -> Result<()> {
     super::build::run(args)
 }
 
-pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alternates: bool, runtime: Option<(&Path, &str)>) -> Result<String> {
-    use base64::Engine;
+pub fn web_html(
+    doc: &RuneDocument,
+    source: &Path,
+    show_fallback: bool,
+    show_alternates: bool,
+    runtime: Option<(&Path, &str)>,
+    report_progress: bool,
+) -> Result<String> {
     use crate::apps::guppie::interpreter;
+    use base64::Engine;
 
+    let progress = report_progress
+        .then(|| super::vectormetal::BuildProgress::guppie(source))
+        .transpose()?;
     let app = section(doc, "App", None)?;
     let game = section(doc, "Game", Some(text(app, "game")?))?;
     let scene = section(doc, "Scene", Some(text(game, "scene")?))?;
-    ensure!(!scene.kv.contains_key("things"), "Guppie browser preview currently supports 2D scenes only");
-    let (config, _) = compile(doc, source)?;
+    let is_3d = scene.kv.contains_key("things");
+    let (config, _, logic) = compile(doc, source, progress.as_ref(), false)?;
+    let persistence = native_persistence::compile(doc, scene, &logic)?;
     let logic_name = text(scene, "logic")?;
-    let logic = native_logic::compile_metadata(doc, logic_name)?;
     let scene_code = native_scene::compile(doc, scene, &logic)?;
-    let render = section(doc, "Render", Some(text(scene, "render")?))?;
-    ensure!(!show_fallback || render.kv.contains_key("web_fallback"),
-        "--show-web-fallback requires @Render web_fallback");
-    let fallback = if show_fallback && render.kv.contains_key("web_fallback") {
-        Some(canvas2d::compile(render, source, &logic, [config.window.width, config.window.height])?)
+    let render = if is_3d {
+        None
+    } else {
+        Some(section(doc, "Render", Some(text(scene, "render")?))?)
+    };
+    ensure!(
+        !show_fallback || render.is_some_and(|render| render.kv.contains_key("web_fallback")),
+        "--show-web-fallback requires @Render web_fallback"
+    );
+    let fallback = if show_fallback {
+        Some(canvas2d::compile(
+            render.expect("fallback validated"),
+            source,
+            &logic,
+            [config.window.width, config.window.height],
+        )?)
     } else {
         None
     };
     let mut alternates = Vec::new();
     if show_alternates {
-        let value = render.kv.get("alternate_render").context("--show-alternate-renders requires @Render alternate_render")?;
+        let owner = render.unwrap_or(scene);
+        let value = owner
+            .kv
+            .get("alternate_render")
+            .context("--show-alternate-renders requires @Render or @Scene alternate_render")?;
         let paths = match value {
             Value::Map(paths) => paths,
             _ => bail!("alternate_render requires a map of names to paths"),
         };
-        ensure!(!paths.is_empty() && paths.len() <= 16, "alternate_render supports 1..=16 paths");
-        let declaring = render.source_file.as_deref().map(Path::new).unwrap_or(source);
+        ensure!(
+            !paths.is_empty() && paths.len() <= 16,
+            "alternate_render supports 1..=16 paths"
+        );
+        let declaring = owner
+            .source_file
+            .as_deref()
+            .map(Path::new)
+            .unwrap_or(source);
         let mut paths = paths.iter().collect::<Vec<_>>();
         paths.sort_by_key(|(name, _)| *name);
         for (name, value) in paths {
             ensure!(!name.is_empty() && name.len() <= 64 && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-'),
                 "alternate render names must contain only letters, numbers, underscores, or hyphens");
-            let path = value.as_str().context("alternate render path must be text")?;
+            let path = value
+                .as_str()
+                .context("alternate render path must be text")?;
             ensure!(!path.is_empty(), "alternate render path cannot be empty");
             let path = declaring.parent().unwrap_or(Path::new(".")).join(path);
             let alternate_doc = crate::rune_parser::load_rune_document_from_path(&path)
                 .with_context(|| format!("loading alternate render {}", path.display()))?;
-            let compiled = compile_alternate(&alternate_doc, &path, &scene_code, &logic, runtime)
-                .with_context(|| format!("compiling alternate render {}", path.display()))?;
+            let compiled =
+                compile_alternate(&alternate_doc, &path, &scene_code, &logic, runtime)
+                    .with_context(|| format!("compiling alternate render {}", path.display()))?;
             alternates.push((name.clone(), compiled));
         }
     }
-    let buffers = config.buffers.iter().map(|b| native_bindings::Buffer {
-        name: b.name.clone(), count: b.count, stride: b.stride, fields: b.fields.clone(),
-    }).collect::<Vec<_>>();
-    let rows = render.series.get("bindings").context("@Render requires bindings")?
-        .iter().map(|v| v.as_str().map(str::to_owned).context("GPU binding must be text"))
+    let buffers = config
+        .buffers
+        .iter()
+        .map(|b| native_bindings::Buffer {
+            name: b.name.clone(),
+            count: b.count,
+            stride: b.stride,
+            fields: b.fields.clone(),
+        })
+        .collect::<Vec<_>>();
+    let bindings = if let Some(render) = render {
+        let rows = render.series.get("bindings").context("@Render requires bindings")?
+            .iter().map(|v| v.as_str().map(str::to_owned).context("GPU binding must be text"))
+            .collect::<Result<Vec<_>>>()?;
+        native_bindings::plan(&logic, &buffers, &rows)?
+    } else {
+        Vec::new()
+    };
+    let scene_3d = if is_3d {
+        if let Some(progress) = &progress {
+            progress.step("Preparing browser 3D scene plan");
+        }
+        Some(native_3d::compile(doc, scene, &logic, pair(game, "size")?)?.plan)
+    } else { None };
+    let ui = scene.kv.get("ui").map(|_| section(doc, "UI", Some(text(scene, "ui")?))).transpose()?;
+    if let Some(ui) = ui { native_ui::compile(ui, &logic)?; }
+    let display = ui.into_iter().flat_map(|ui| ui.series["bindings"].iter())
+        .map(|row| {
+            let (name, path) = row
+                .as_str()
+                .context("invalid UI binding")?
+                .split_once('=')
+                .context("invalid UI binding")?;
+            Ok((name.trim().to_owned(), path.trim().to_owned()))
+        })
         .collect::<Result<Vec<_>>>()?;
-    let bindings = native_bindings::plan(&logic, &buffers, &rows)?;
-    let ui = section(doc, "UI", Some(text(scene, "ui")?))?;
-    native_ui::compile(ui, &logic)?;
-    let display = ui.series["bindings"].iter().map(|row| {
-        let (name, path) = row.as_str().context("invalid UI binding")?.split_once('=').context("invalid UI binding")?;
-        Ok((name.trim().to_owned(), path.trim().to_owned()))
-    }).collect::<Result<Vec<_>>>()?;
-    let styles = ui.series["styles"].iter().map(|row| {
-        let (name, raw) = row.as_str().context("invalid UI style")?.split_once('=').context("invalid UI style")?;
-        let values = raw.trim().trim_start_matches('[').trim_end_matches(']')
-            .split(',').map(|value| value.trim().parse::<f32>())
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok((name.trim().to_owned(), values))
-    }).collect::<Result<Vec<_>>>()?;
+    let styles = ui.into_iter().flat_map(|ui| ui.series["styles"].iter())
+        .map(|row| {
+            let (name, raw) = row
+                .as_str()
+                .context("invalid UI style")?
+                .split_once('=')
+                .context("invalid UI style")?;
+            let values = raw
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .split(',')
+                .map(|value| value.trim().parse::<f32>())
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            Ok((name.trim().to_owned(), values))
+        })
+        .collect::<Result<Vec<_>>>()?;
     let names = display.iter().map(|(name, _)| name.clone()).collect();
-    let panels = native_ui::parse_panels(ui, &names)?;
+    let effects = ui.map(|ui| native_ui::effects(ui, &names)).transpose()?.unwrap_or_default();
+    let panels = ui.map(|ui| native_ui::parse_panels(ui, &names)).transpose()?.unwrap_or_default();
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
+    if let Some(progress) = &progress {
+        progress.step("Preparing browser game logic and worker");
+    }
     let worker_program = if runtime.is_some() {
         interpreter::logic_script_with_runtime(doc, logic_name, &logic, "")?
     } else {
-        format!("{}\n{}\n{}",
+        format!(
+            "{}\n{}\n{}",
             interpreter::logic_script(doc, logic_name, &logic)?,
             include_str!("../../runtime/guppie/lifecycle.js"),
-            include_str!("../../runtime/guppie/web-worker.js"))
+            include_str!("../../runtime/guppie/web-worker.js")
+        )
     };
     let base64 = base64::engine::general_purpose::STANDARD;
+    if let Some(progress) = &progress {
+        progress.step("Packaging browser renderer and assets");
+    }
     let module = module_url(&config, runtime)?;
-    let worker_runtime = runtime.map(|(directory, prefix)| GUPPIE_WORKER.publish(directory, prefix)).transpose()?;
+    let worker_runtime = runtime
+        .map(|(directory, prefix)| GUPPIE_WORKER.publish(directory, prefix))
+        .transpose()?;
     let browser_controls = &scene_code.browser_controls;
-    let has_browser_controls = !browser_controls["gamepad"].as_object().is_none_or(|map| map.is_empty())
-        || browser_controls.get("touch").is_some_and(|touch| !touch.is_null())
-        || alternates.iter().any(|(_, alternate)| alternate["controls"]["cases"].as_object().is_some_and(|cases|
-            cases.values().any(|case| !case["browserControls"]["gamepad"].as_object().is_none_or(|map| map.is_empty()))));
+    let has_browser_controls = !browser_controls["gamepad"]
+        .as_object()
+        .is_none_or(|map| map.is_empty())
+        || browser_controls
+            .get("touch")
+            .is_some_and(|touch| !touch.is_null())
+        || alternates.iter().any(|(_, alternate)| {
+            alternate["controls"]["cases"]
+                .as_object()
+                .is_some_and(|cases| {
+                    cases.values().any(|case| {
+                        !case["browserControls"]["gamepad"]
+                            .as_object()
+                            .is_none_or(|map| map.is_empty())
+                    })
+                })
+        });
+    let validation = serde_json::json!({
+        "omittedEmptyArrays": &logic.omitted_empty_arrays,
+        "recordFields": &logic.record_fields,
+        "fixedArrayLengths": &logic.fixed_arrays,
+        "nestedStringArrays": &logic.nested_string_arrays,
+        "nestedRecordArrays": &logic.nested_record_arrays,
+        "nestedRecordSources": &logic.nested_record_sources,
+        "recordModelArrays": &logic.record_model_arrays,
+        "mapTypes": &logic.map_types,
+    });
     let data = serde_json::json!({
         "width": config.window.width, "height": config.window.height,
         "buffers": config.buffers.iter().map(|b| &b.name).collect::<Vec<_>>(),
-        "bindings": bindings, "ui": display, "styles": styles, "panels": panels, "fallback": fallback,
+        "bindings": bindings, "ui": display, "effects": effects, "styles": styles, "panels": panels, "fallback": fallback,
+        "scene3d": scene_3d,
         "alternates": alternates,
         "audio": {"sounds": sounds, "music": music},
         "workerRuntime": worker_runtime,
+        "persistence": persistence.as_ref().map(|p| serde_json::json!({
+            "key": p.key, "state": p.state, "maps": logic.map_types,
+        })),
         "worker": {
             "tickRate": number(game, "tick_rate", 1, 120)?,
+            "tickAction": &scene_code.tick_action,
             "keys": scene_code.keys, "commands": scene_code.commands,
             "browserControls": if has_browser_controls { Some(browser_controls) } else { None },
             "collections": &logic.dynamic_collections,
+            "soundNames": &logic.sound_names,
+            "modelReferenceArrays": &logic.model_reference_arrays,
             "genericCollections": logic.generic_collections.keys().collect::<Vec<_>>(),
+            "sharedCollections": &logic.shared_collections,
+            "implicitCollections": logic.implicit_model_collections.union(&logic.implicit_generic_collections).collect::<Vec<_>>(),
             "fixedArrays": &logic.checked_arrays,
             "schema": &logic.state,
+            "implicitNumbers": &logic.implicit_numbers,
+            "implicitScalars": &logic.implicit_scalar_defaults,
             "collectionSchemas": &logic.generic_collections,
+            "implicitModelStates": &logic.implicit_model_states,
+            "implicitFlatRecords": &logic.implicit_flat_records,
+            "openModelRecords": &logic.open_model_records,
+            "omittedScalarFields": &logic.omitted_scalar_fields,
+            "omittedRecordFields": &logic.omitted_record_fields,
+            "hostRecords": &logic.host_records,
+            "nullableRecords": &logic.nullable_records,
+            "validation": validation,
+            "sideMaps": crate::apps::guppie::native_sidemaps::compile_values(doc)?,
+            "is3d": is_3d,
         }
     }).to_string().replace('<', "\\u003c");
     let title = crate::apps::rune_web::html_escape(&config.window.title);
     let script_url = |bundle: &RuntimeBundle| -> Result<String> {
         if let Some((directory, prefix)) = runtime {
-            Ok(crate::apps::rune_web::html_escape(&bundle.publish(directory, prefix)?))
+            Ok(crate::apps::rune_web::html_escape(
+                &bundle.publish(directory, prefix)?,
+            ))
         } else {
-            Ok(format!("data:text/javascript;base64,{}", base64.encode(bundle.source.as_bytes())))
+            Ok(format!(
+                "data:text/javascript;base64,{}",
+                base64.encode(bundle.source.as_bytes())
+            ))
         }
     };
     let host = if let Some((directory, prefix)) = runtime {
-        let host_url = serde_json::to_string(&GUPPIE_HOST.publish(directory, prefix)?)?.replace('<', "\\u003c");
+        let host_url = serde_json::to_string(&GUPPIE_HOST.publish(directory, prefix)?)?
+            .replace('<', "\\u003c");
         format!("import(new URL({host_url}, location.href)).then(({{boot}}) => boot(GAME, MODULE, WORKER)).catch(error => {{ document.querySelector('[data-guppie-error]').hidden = false; document.querySelector('[data-guppie-status]').textContent = String(error); document.documentElement.dataset.runeGameState = 'ready'; if (window.parent !== window) window.parent.postMessage({{ type: 'rune-game-ready' }}, '*'); }});")
     } else {
-        format!("{}\n{}", include_str!("../../runtime/guppie/canvas2d.js"), include_str!("../../runtime/guppie/web.js"))
+        format!(
+            "{}\n{}\n{}",
+            include_str!("../../runtime/guppie/canvas2d.js"),
+            include_str!("../../runtime/guppie/web-3d.js"),
+            include_str!("../../runtime/guppie/web.js")
+        )
     };
-    Ok(format!(r#"<!doctype html>
+    let html = format!(
+        r#"<!doctype html>
 <html lang="en" data-rune-game-state="loading"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>html,body{{margin:0;width:100%;height:100%;background:#040e11;color:#e6f4f2;font:16px system-ui}}main{{position:relative;width:100%;height:100%;overflow:hidden}}canvas{{display:block;width:100%;height:100%}}[data-guppie-ui]{{position:absolute;transform-origin:top left;pointer-events:none}}[hidden]{{display:none!important}}[data-guppie-error]{{padding:1rem}}[data-guppie-fps]{{position:absolute;right:1rem;top:1rem;color:#a9efff;font:12px monospace;pointer-events:none}}[data-guppie-control-hint]{{position:absolute;left:1rem;bottom:1rem;z-index:2;padding:.4rem;background:#102936;color:white;border-radius:.3rem;font-size:.8rem;pointer-events:none}}[data-guppie-controls]{{position:absolute;right:1rem;bottom:1rem;z-index:2;display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}}[data-guppie-controls] button{{padding:.55rem .8rem;background:#102936;color:white;border:1px solid #50dfff;border-radius:.4rem;cursor:pointer}}@media(pointer:coarse),(hover:none){{[data-guppie-controls]{{max-width:calc(100% - 96px);flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;touch-action:pan-x}}[data-guppie-controls] button{{flex:none;white-space:nowrap}}}}</style></head>
 <body><main><canvas data-guppie-canvas aria-label="{title}"></canvas><canvas data-guppie-fallback-canvas aria-label="{title}" hidden></canvas><canvas data-guppie-ascii-canvas aria-label="{title} alternate display" hidden></canvas><canvas data-guppie-input tabindex="-1" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none"></canvas><div data-guppie-ui></div><div data-guppie-fps hidden></div><div data-guppie-control-hint hidden></div><div data-guppie-error hidden role="alert">Unable to start Guppie.<p data-guppie-status></p></div>{controls}</main>
@@ -193,38 +362,97 @@ pub fn web_html(doc: &RuneDocument, source: &Path, show_fallback: bool, show_alt
 {host}
 </script></body></html>"#,
         audio = script_url(&GUPPIE_AUDIO)?,
-        input = if has_browser_controls { format!("<script src=\"{}\"></script>", script_url(&SHARED_INPUT)?) } else { String::new() },
-        module = serde_json::to_string(&module)?.replace('<', "\\u003c"), worker = base64.encode(worker_program.as_bytes()),
-        ascii = if alternates.iter().any(|(_, config)| config["kind"] == "ascii") { format!("<script src=\"{}\"></script>", script_url(&ASCII_BROWSER)?) } else { String::new() },
+        input = if has_browser_controls {
+            format!("<script src=\"{}\"></script>", script_url(&SHARED_INPUT)?)
+        } else {
+            String::new()
+        },
+        module = serde_json::to_string(&module)?.replace('<', "\\u003c"),
+        worker = base64.encode(worker_program.as_bytes()),
+        ascii = if alternates
+            .iter()
+            .any(|(_, config)| config["kind"] == "ascii")
+        {
+            format!("<script src=\"{}\"></script>", script_url(&ASCII_BROWSER)?)
+        } else {
+            String::new()
+        },
         controls = if show_fallback || !alternates.is_empty() {
             let mut buttons = String::new();
-            if show_fallback { buttons.push_str("<button data-guppie-switch type=\"button\">Use Canvas 2D</button>"); }
+            if show_fallback {
+                buttons
+                    .push_str("<button data-guppie-switch type=\"button\">Use Canvas 2D</button>");
+            }
             for (index, (name, _)) in alternates.iter().enumerate() {
-                buttons.push_str(&format!("<button data-guppie-alternate=\"{index}\" type=\"button\">Use {}</button>", crate::apps::rune_web::html_escape(name)));
+                buttons.push_str(&format!(
+                    "<button data-guppie-alternate=\"{index}\" type=\"button\">Use {}</button>",
+                    crate::apps::rune_web::html_escape(name)
+                ));
             }
             format!("<div data-guppie-controls>{buttons}</div>")
-        } else { String::new() }))
+        } else {
+            String::new()
+        }
+    );
+    if let Some(progress) = &progress {
+        progress.step("Starting browser preview server");
+    }
+    Ok(html)
 }
 
-fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Scene, game_logic: &native_logic::CompiledLogic, runtime: Option<(&Path, &str)>) -> Result<serde_json::Value> {
+fn compile_alternate(
+    doc: &RuneDocument,
+    source: &Path,
+    base: &native_scene::Scene,
+    game_logic: &native_logic::CompiledLogic,
+    runtime: Option<(&Path, &str)>,
+) -> Result<serde_json::Value> {
     let app = section(doc, "App", None)?;
     let kind = text(app, "type")?;
-    ensure!(kind.eq_ignore_ascii_case("ascii-animator") || kind == "pixel" || kind == "pixel-3d" || kind == "guppie-render",
-        "alternate render type must be ascii-animator, pixel, pixel-3d, or guppie-render");
+    ensure!(
+        kind.eq_ignore_ascii_case("ascii-animator")
+            || kind == "pixel"
+            || kind == "pixel-3d"
+            || kind == "guppie-render",
+        "alternate render type must be ascii-animator, pixel, pixel-3d, or guppie-render"
+    );
     let scene_name = text(app, "scene")?;
     if kind == "guppie-render" {
         fields(app, &["type", "scene"], &[])?;
         let render = section(doc, "Render", Some(scene_name))?;
         fields(render, &["source", "controls"], &["bindings"])?;
-        let declaring = render.source_file.as_deref().map(Path::new).unwrap_or(source);
-        let path = declaring.parent().unwrap_or(Path::new(".")).join(text(render, "source")?);
-        let shader = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        let declaring = render
+            .source_file
+            .as_deref()
+            .map(Path::new)
+            .unwrap_or(source);
+        let path = declaring
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join(text(render, "source")?);
+        let shader =
+            fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
         let config = graphics::compile(&shader)?;
-        let buffers = config.buffers.iter().map(|b| native_bindings::Buffer {
-            name: b.name.clone(), count: b.count, stride: b.stride, fields: b.fields.clone(),
-        }).collect::<Vec<_>>();
-        let rows = render.series.get("bindings").context("alternate @Render requires bindings")?
-            .iter().map(|v| v.as_str().map(str::to_owned).context("GPU binding must be text"))
+        let buffers = config
+            .buffers
+            .iter()
+            .map(|b| native_bindings::Buffer {
+                name: b.name.clone(),
+                count: b.count,
+                stride: b.stride,
+                fields: b.fields.clone(),
+            })
+            .collect::<Vec<_>>();
+        let rows = render
+            .series
+            .get("bindings")
+            .context("alternate @Render requires bindings")?
+            .iter()
+            .map(|v| {
+                v.as_str()
+                    .map(str::to_owned)
+                    .context("GPU binding must be text")
+            })
             .collect::<Result<Vec<_>>>()?;
         let bindings = native_bindings::plan(game_logic, &buffers, &rows)?;
         let module = module_url(&config, runtime)?;
@@ -236,12 +464,22 @@ fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Sce
             "controls": compile_alternate_controls(doc, render, base, game_logic)?,
         }));
     }
-    let scene_kind = if kind.eq_ignore_ascii_case("ascii-animator") { "AsciiAnimator" } else { "Scene" };
+    let scene_kind = if kind.eq_ignore_ascii_case("ascii-animator") {
+        "AsciiAnimator"
+    } else {
+        "Scene"
+    };
     let scene = section(doc, scene_kind, Some(scene_name))?;
-    let control_section = doc.sections.iter().find(|s| s.path == ["Render", scene_name]);
+    let control_section = doc
+        .sections
+        .iter()
+        .find(|s| s.path == ["Render", scene_name]);
     let controls = match control_section {
         Some(render) => {
-            ensure!(render.kv.keys().all(|key| key == "controls") && render.series.is_empty(), "alternate @Render supports controls only");
+            ensure!(
+                render.kv.keys().all(|key| key == "controls") && render.series.is_empty(),
+                "alternate @Render supports controls only"
+            );
             compile_alternate_controls(doc, render, base, game_logic)?
         }
         None => serde_json::Value::Null,
@@ -259,80 +497,194 @@ fn compile_alternate(doc: &RuneDocument, source: &Path, base: &native_scene::Sce
         result["controls"] = controls;
         return Ok(result);
     }
-    for field in ["persistence", "controls", "keys", "commands", "menu", "menu_sounds", "ui", "pause_ui", "presentation", "title_scene", "tv", "overlays", "hud"] {
-        ensure!(!scene.kv.contains_key(field), "alternate render does not support Scene {field}");
+    for field in [
+        "persistence",
+        "controls",
+        "keys",
+        "commands",
+        "menu",
+        "menu_sounds",
+        "ui",
+        "pause_ui",
+        "presentation",
+        "title_scene",
+        "tv",
+        "overlays",
+        "hud",
+    ] {
+        ensure!(
+            !scene.kv.contains_key(field),
+            "alternate render does not support Scene {field}"
+        );
     }
     let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(doc, scene_name)
         .map_err(|error| anyhow::anyhow!(error.to_string()))?;
-    ensure!(frontend.sounds.is_empty() && frontend.music.is_empty(),
-        "alternate render does not support audio");
-    let logic = frontend.logic_definitions.get(text(scene, "logic")?)
+    ensure!(
+        frontend.sounds.is_empty() && frontend.music.is_empty(),
+        "alternate render does not support audio"
+    );
+    let logic = frontend
+        .logic_definitions
+        .get(text(scene, "logic")?)
         .context("alternate render requires scene logic")?;
-    ensure!(logic.keys.is_empty() && logic.timer.is_none(),
-        "alternate render does not support logic keys or timers");
-    let paint = logic.actions.get("paint").context("alternate render requires action paint(state)")?;
-    ensure!(paint.params.len() == 1, "alternate render paint must take one state argument");
+    ensure!(
+        logic.keys.is_empty() && logic.timer.is_none(),
+        "alternate render does not support logic keys or timers"
+    );
+    let paint = logic
+        .actions
+        .get("paint")
+        .context("alternate render requires action paint(state)")?;
+    ensure!(
+        paint.params.len() == 1,
+        "alternate render paint must take one state argument"
+    );
     let (width, height, script) = if kind == "pixel" {
-        let game = if runtime.is_some() { crate::apps::pixel::compile_with_runtime(doc, "")? } else { crate::apps::pixel::compile(doc)? };
+        let game = if runtime.is_some() {
+            crate::apps::pixel::compile_with_runtime(doc, "")?
+        } else {
+            crate::apps::pixel::compile(doc)?
+        };
         (game.width, game.height, game.script)
     } else {
-        let game = if runtime.is_some() { crate::apps::pixel3d::compile_with_runtime(doc, "")? } else { crate::apps::pixel3d::compile(doc)? };
+        let game = if runtime.is_some() {
+            crate::apps::pixel3d::compile_with_runtime(doc, "")?
+        } else {
+            crate::apps::pixel3d::compile(doc)?
+        };
         (game.width, game.height, game.script)
     };
-    ensure!((32..=1024).contains(&width) && (32..=1024).contains(&height),
-        "alternate render resolution must be 32-1024 per axis");
-    let fps = app.kv.get("tick_rate").map(|v| v.to_json()).unwrap_or(serde_json::json!(30));
-    ensure!(fps.as_f64().is_some_and(|n| (1.0..=60.0).contains(&n) && n.fract() == 0.0),
-        "alternate render tick_rate must be 1-60");
-    let runtime_url = runtime.map(|(directory, prefix)| {
-        if kind == "pixel" { PIXEL_RUNTIME.publish(directory, prefix) }
-        else { PIXEL3D_RUNTIME.publish(directory, prefix) }
-    }).transpose()?;
-    Ok(serde_json::json!({"kind": kind, "width": width, "height": height, "fps": fps, "program": script, "controls": controls, "runtime": runtime_url}))
+    ensure!(
+        (32..=1024).contains(&width) && (32..=1024).contains(&height),
+        "alternate render resolution must be 32-1024 per axis"
+    );
+    let fps = app
+        .kv
+        .get("tick_rate")
+        .map(|v| v.to_json())
+        .unwrap_or(serde_json::json!(30));
+    ensure!(
+        fps.as_f64()
+            .is_some_and(|n| (1.0..=60.0).contains(&n) && n.fract() == 0.0),
+        "alternate render tick_rate must be 1-60"
+    );
+    let runtime_url = runtime
+        .map(|(directory, prefix)| {
+            if kind == "pixel" {
+                PIXEL_RUNTIME.publish(directory, prefix)
+            } else {
+                PIXEL3D_RUNTIME.publish(directory, prefix)
+            }
+        })
+        .transpose()?;
+    Ok(
+        serde_json::json!({"kind": kind, "width": width, "height": height, "fps": fps, "program": script, "controls": controls, "runtime": runtime_url}),
+    )
 }
 
-fn compile_alternate_controls(doc: &RuneDocument, scene: &Section, base: &native_scene::Scene, logic: &native_logic::CompiledLogic) -> Result<serde_json::Value> {
-    let Some(value) = scene.kv.get("controls") else { return Ok(serde_json::Value::Null); };
+fn compile_alternate_controls(
+    doc: &RuneDocument,
+    scene: &Section,
+    base: &native_scene::Scene,
+    logic: &native_logic::CompiledLogic,
+) -> Result<serde_json::Value> {
+    let Some(value) = scene.kv.get("controls") else {
+        return Ok(serde_json::Value::Null);
+    };
     let config = value.to_json();
-    let object = config.as_object().context("alternate controls must be a state/cases map")?;
-    ensure!(object.keys().all(|key| ["state", "cases", "hints"].contains(&key.as_str())), "unknown alternate controls field");
-    let state = config["state"].as_str().context("alternate controls needs a state path")?;
-    ensure!(!state.contains('[') && logic.state.get(state) == Some(&native_logic::Type::String), "alternate controls state must name a non-array string game state path");
-    let cases = config["cases"].as_object().context("alternate controls needs cases")?;
-    ensure!(!cases.is_empty() && cases.len() <= 16, "alternate controls needs 1-16 cases");
+    let object = config
+        .as_object()
+        .context("alternate controls must be a state/cases map")?;
+    ensure!(
+        object
+            .keys()
+            .all(|key| ["state", "cases", "hints"].contains(&key.as_str())),
+        "unknown alternate controls field"
+    );
+    let state = config["state"]
+        .as_str()
+        .context("alternate controls needs a state path")?;
+    ensure!(
+        !state.contains('[') && logic.state.get(state) == Some(&native_logic::Type::String),
+        "alternate controls state must name a non-array string game state path"
+    );
+    let cases = config["cases"]
+        .as_object()
+        .context("alternate controls needs cases")?;
+    ensure!(
+        !cases.is_empty() && cases.len() <= 16,
+        "alternate controls needs 1-16 cases"
+    );
     let hints = match config.get("hints") {
         Some(value) => {
-            let hints = value.as_object().context("alternate controls hints must be a map")?;
-            ensure!(hints.iter().all(|(name, hint)| cases.contains_key(name) && hint.as_str().is_some_and(|s| s.len() <= 120 && s.is_ascii())), "alternate control hints must be ASCII text for declared cases");
+            let hints = value
+                .as_object()
+                .context("alternate controls hints must be a map")?;
+            ensure!(
+                hints.iter().all(|(name, hint)| cases.contains_key(name)
+                    && hint
+                        .as_str()
+                        .is_some_and(|s| s.len() <= 120 && s.is_ascii())),
+                "alternate control hints must be ASCII text for declared cases"
+            );
             hints.clone()
         }
         None => serde_json::Map::new(),
     };
     let mut compiled = serde_json::Map::new();
     for (case, name) in cases {
-        ensure!(!case.is_empty() && case.len() <= 64, "invalid alternate controls case");
-        let name = name.as_str().context("alternate controls case must name a profile")?;
+        ensure!(
+            !case.is_empty() && case.len() <= 64,
+            "invalid alternate controls case"
+        );
+        let name = name
+            .as_str()
+            .context("alternate controls case must name a profile")?;
         let mut profile_scene = scene.clone();
         profile_scene.kv.clear();
         profile_scene.series.clear();
-        profile_scene.kv.insert("controls".into(), Value::String(name.into()));
-        let profile = crate::apps::game_controls::compile(doc, &profile_scene)?.context("missing alternate controls")?;
-        ensure!(profile["mouse"].as_object().is_some_and(|m| m.is_empty()), "alternate controls do not support mouse");
-        ensure!(profile.get("touch").is_none_or(serde_json::Value::is_null), "alternate controls do not support touch");
+        profile_scene
+            .kv
+            .insert("controls".into(), Value::String(name.into()));
+        let profile = crate::apps::game_controls::compile(doc, &profile_scene)?
+            .context("missing alternate controls")?;
+        ensure!(
+            profile["mouse"].as_object().is_some_and(|m| m.is_empty()),
+            "alternate controls do not support mouse"
+        );
+        ensure!(
+            profile.get("touch").is_none_or(serde_json::Value::is_null),
+            "alternate controls do not support touch"
+        );
         let mut keys = base.keys.clone();
         let mut commands = base.commands.clone();
-        let overrides = profile["keys"].as_object().context("invalid alternate keys")?;
-        let command_overrides = profile["commands"].as_object().context("invalid alternate commands")?;
+        let overrides = profile["keys"]
+            .as_object()
+            .context("invalid alternate keys")?;
+        let command_overrides = profile["commands"]
+            .as_object()
+            .context("invalid alternate commands")?;
         for code in overrides.keys().chain(command_overrides.keys()) {
-            ensure!(native_scene::supported_key(code), "unsupported alternate physical key {code}");
+            ensure!(
+                native_scene::supported_key(code),
+                "unsupported alternate physical key {code}"
+            );
         }
         for (code, target) in overrides {
-            ensure!(!command_overrides.contains_key(code), "alternate control {code} cannot be both an input and a command");
+            ensure!(
+                !command_overrides.contains_key(code),
+                "alternate control {code} cannot be both an input and a command"
+            );
             keys.remove(code);
             commands.remove(code);
             if !target.is_null() {
-                let target = target.as_str().context("alternate keys must name boolean inputs")?;
-                ensure!(logic.inputs.contains(target), "unknown alternate input {target}");
+                let target = target
+                    .as_str()
+                    .context("alternate keys must name boolean inputs")?;
+                ensure!(
+                    logic.inputs.contains(target),
+                    "unknown alternate input {target}"
+                );
                 keys.insert(code.clone(), target.to_owned());
             }
         }
@@ -340,17 +692,31 @@ fn compile_alternate_controls(doc: &RuneDocument, scene: &Section, base: &native
             keys.remove(code);
             commands.remove(code);
             if !target.is_null() {
-                let target = target.as_str().context("alternate commands must name actions")?;
-                ensure!(logic.actions.get(target).is_some_and(Vec::is_empty), "alternate command {target} must name an action with no parameters");
+                let target = target
+                    .as_str()
+                    .context("alternate commands must name actions")?;
+                ensure!(
+                    logic.actions.get(target).is_some_and(Vec::is_empty),
+                    "alternate command {target} must name an action with no parameters"
+                );
                 commands.insert(code.clone(), target.to_owned());
             }
         }
         let mut browser_controls = base.browser_controls.clone();
-        let gamepad = browser_controls["gamepad"].as_object_mut().context("missing gamepad mappings")?;
-        for (code, binding) in profile["gamepad"].as_object().context("invalid alternate gamepad")? {
-            if binding.is_null() { gamepad.remove(code); } else { gamepad.insert(code.clone(), binding.clone()); }
+        let gamepad = browser_controls["gamepad"]
+            .as_object_mut()
+            .context("missing gamepad mappings")?;
+        for (code, binding) in profile["gamepad"]
+            .as_object()
+            .context("invalid alternate gamepad")?
+        {
+            if binding.is_null() {
+                gamepad.remove(code);
+            } else {
+                gamepad.insert(code.clone(), binding.clone());
+            }
         }
-        native_scene::validate_browser_controls(&browser_controls, logic)?;
+        native_scene::validate_controls_profile(&browser_controls, logic)?;
         compiled.insert(case.clone(), serde_json::json!({"keys": keys, "commands": commands, "hint": hints.get(case), "browserControls": browser_controls}));
     }
     Ok(serde_json::json!({"state": state, "cases": compiled}))
@@ -360,13 +726,20 @@ fn compile_alternate_controls(doc: &RuneDocument, scene: &Section, base: &native
 pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     use crate::apps::guppie::{interpreter::Interpreter, preview};
 
+    let progress = super::vectormetal::BuildProgress::guppie(source)?;
     let app = section(doc, "App", None)?;
     let game = section(doc, "Game", Some(text(app, "game")?))?;
     let scene = section(doc, "Scene", Some(text(game, "scene")?))?;
-    let (config, _) = compile(doc, source)?;
+    let (config, _, logic) = compile(doc, source, Some(&progress), false)?;
     let logic_name = text(scene, "logic")?;
-    let (interpreter, logic) = Interpreter::new(doc, logic_name)?;
+    progress.step("Preparing interpreted game state");
+    let mut interpreter = Interpreter::with_metadata(doc, logic_name, &logic)?;
+    let persistence = native_persistence::compile(doc, scene, &logic)?;
+    if let Some(config) = &persistence {
+        interpreter.configure_persistence(config, &logic)?;
+    }
     let scene_code = native_scene::compile(doc, scene, &logic)?;
+    progress.step("Preparing preview scene and UI");
     let (bindings, scene_3d) = if scene.kv.contains_key("things") {
         (
             Vec::new(),
@@ -398,6 +771,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     let mut display = Vec::new();
     let mut styles = Vec::new();
     let mut panels = Vec::new();
+    let mut effects = Default::default();
     if let Some(ui_name) = scene.kv.get("ui") {
         let ui = section(
             doc,
@@ -436,6 +810,7 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
             ));
         }
         let names = display.iter().map(|(name, _)| name.clone()).collect();
+        effects = native_ui::effects(ui, &names)?;
         panels = native_ui::parse_panels(ui, &names)?;
     }
     let style_refs = styles
@@ -451,21 +826,27 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     let audio = serde_json::json!({"sounds": sounds, "music": music}).to_string();
     let glyphs =
         std::array::from_fn(|index| BASIC_FONTS.get(char::from(index as u8)).unwrap_or([0; 8]));
+    progress.step("Opening native preview window");
+    progress.finish();
     preview::run(
         &serde_json::to_string(&config)?,
         preview::Game {
             interpreter,
+            tick_action: scene_code.tick_action.clone(),
             bindings,
             scene_3d,
             ui: display,
+            scene_3d_cache: Default::default(),
         },
         number(game, "tick_rate", 1, 120)?,
         scene_code.keys,
         scene_code.commands,
         &style_refs,
         &panel_refs,
+        effects,
         glyphs,
         &audio,
+        persistence.as_ref().map(|p| (p.folder.as_str(), p.key.as_str())),
     )
 }
 
@@ -554,7 +935,15 @@ fn pair(s: &Section, key: &str) -> Result<[f64; 2]> {
     Ok(result)
 }
 
-fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Config, String)> {
+fn compile(
+    doc: &RuneDocument,
+    source: &Path,
+    progress: Option<&super::vectormetal::BuildProgress>,
+    emit_native_program: bool,
+) -> Result<(graphics::config::Config, String, native_logic::CompiledLogic)> {
+    if let Some(progress) = progress {
+        progress.step("Validating application and scene declarations");
+    }
     let mut declarations = BTreeSet::new();
     for declaration in &doc.declarations {
         if declaration
@@ -562,6 +951,11 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
             .first()
             .is_some_and(|kind| kind != "Action")
         {
+            if declaration.path.first().is_some_and(|kind| kind == "Logic")
+                && declaration.path.len() == 2
+            {
+                continue;
+            }
             ensure!(
                 declarations.insert(declaration.path.clone()),
                 "duplicate native Guppie section @{}",
@@ -570,7 +964,7 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         }
     }
     let app = section(doc, "App", None)?;
-    fields(app, &["type", "name", "renderer", "game"], &[])?;
+    fields(app, &["type", "name", "renderer", "game", "runtime"], &[])?;
     ensure!(
         text(app, "type")?.eq_ignore_ascii_case("guppie"),
         "expected @App type = guppie"
@@ -596,16 +990,45 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
     fields(
         scene,
         if is_3d {
-            &["logic", "controls", "camera", "things", "fov", "ui"]
+            &[
+                "logic", "controls", "camera", "things", "lights", "enhanced_lighting", "fov", "ui", "world", "map", "persistence", "tick", "alternate_render",
+            ]
         } else {
-            &["logic", "controls", "camera", "render", "ui"]
+            &["logic", "controls", "camera", "render", "ui", "persistence", "tick"]
         },
         &[],
     )?;
     let logic_name = text(scene, "logic")?;
     let controls = section(doc, "Controls", Some(text(scene, "controls")?))?;
-    fields(controls, &["touch", "gamepad"], &["keys", "commands", "gamepad"])?;
-    let logic = native_logic::compile_metadata(doc, logic_name)?;
+    fields(
+        controls,
+        &["extends", "touch", "gamepad", "mouse"],
+        &["keys", "commands", "gamepad", "mouse"],
+    )?;
+    if let Some(progress) = progress {
+        progress.step(format!("Compiling game logic @{logic_name}"));
+    }
+    let dynamic = app.kv.contains_key("runtime");
+    let logic = if dynamic {
+        let runtime = text(app, "runtime")?;
+        ensure!(
+            is_3d && (runtime == "dynamic" || (runtime == "interpreted" && !emit_native_program)),
+            "3D variable records require runtime = dynamic for native builds or interpreted for preview"
+        );
+        let mut metadata = crate::apps::guppie::dynamic_scene::compile(doc, scene, logic_name)?;
+        if emit_native_program {
+            metadata.source = native_logic::dynamic::generate(doc, scene, logic_name, &metadata)?;
+            metadata.checked = true;
+        }
+        metadata
+    } else if emit_native_program {
+        native_logic::compile_metadata(doc, logic_name)?
+    } else {
+        native_logic::compile_metadata_only(doc, logic_name)?
+    };
+    if let Some(progress) = progress {
+        progress.step("Compiling audio and input controls");
+    }
     let (sounds, music) =
         crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
     let audio_assets = serde_json::to_string(&serde_json::json!({
@@ -613,33 +1036,63 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
         "music": music,
     }))?;
     let scene_code = native_scene::compile(doc, scene, &logic)?;
+    let persistence = native_persistence::compile(doc, scene, &logic)?;
     let mut selected: BTreeSet<Vec<String>> = [app, game, scene, controls]
         .iter()
         .map(|s| s.path.clone())
         .collect();
+    if persistence.is_some() {
+        selected.insert(vec!["System".to_owned()]);
+    }
+    let mut profile = controls;
+    while let Some(parent) = profile.kv.get("extends") {
+        let name = parent.as_str().context("Controls extends needs a profile name")?;
+        profile = section(doc, "Controls", Some(name))?;
+        ensure!(
+            selected.insert(profile.path.clone()),
+            "Controls inheritance cycle at @Controls/{name}"
+        );
+    }
+    if logic.uses_side_levels {
+        selected.extend(
+            doc.sections
+                .iter()
+                .filter(|section| section.path.first().is_some_and(|kind| kind == "SideMap"))
+                .map(|section| section.path.clone()),
+        );
+    }
     let ui_code = if scene.kv.contains_key("ui") {
+        if let Some(progress) = progress {
+            progress.step("Compiling UI bindings");
+        }
         let ui = section(doc, "UI", Some(text(scene, "ui")?))?;
         selected.insert(ui.path.clone());
         native_ui::compile(ui, &logic)?
     } else {
         ensure!(is_3d, "native 2D scene requires ui");
-        "impl host::Display for State { fn display(&self) -> Vec<(String, String)> { Vec::new() } }\nimpl State { pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> { Vec::new() } pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> { Vec::new() } }\n".to_owned()
+        "impl host::Display for State { fn display(&self) -> Vec<(String, String)> { Vec::new() } }\nimpl State { pub fn ui_effects() -> [String;3] { Default::default() } pub fn ui_styles() -> Vec<(&'static str, [f32; 2], f32, [f32; 4])> { Vec::new() } pub fn ui_panels() -> Vec<(&'static str, [f32; 4], [f32; 4])> { Vec::new() } }\n".to_owned()
     };
     let (mut config, binding_code) = if is_3d {
+        if let Some(progress) = progress {
+            progress.step("Compiling 3D assets, scene bindings, and GPU shaders");
+        }
         let compiled = native_3d::compile(doc, scene, &logic, size)?;
         for asset in doc.sections.iter().filter(|s| {
             s.path
                 .first()
-                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Palette"))
+                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Mesh" | "Palette" | "Texture" | "Sprite" | "Map"))
         }) {
             selected.insert(asset.path.clone());
         }
         (
-            graphics::compile_with_growable_buffers(&compiled.shader, &["objects"])
+            graphics::compile_with_growable_buffers(&compiled.shader, &["objects", "terrain_data"])
                 .context("compiling 3D model shader")?,
             compiled.bindings,
         )
     } else {
+        if let Some(progress) = progress {
+            progress.step("Compiling 2D scene bindings and GPU shaders");
+        }
         let camera = section(doc, "Camera", Some(text(scene, "camera")?))?;
         fields(camera, &["size", "fit", "origin"], &[])?;
         let camera_size = pair(camera, "size")?;
@@ -652,7 +1105,11 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
             "camera and game must have the same aspect ratio"
         );
         let render = section(doc, "Render", Some(text(scene, "render")?))?;
-        fields(render, &["source", "web_fallback", "alternate_render"], &["bindings"])?;
+        fields(
+            render,
+            &["source", "web_fallback", "alternate_render"],
+            &["bindings"],
+        )?;
         if render.kv.contains_key("web_fallback") {
             text(render, "web_fallback")?;
         }
@@ -698,7 +1155,9 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
     config.window.width = size[0] as u32;
     config.window.height = size[1] as u32;
     for s in &doc.sections {
-        if selected.contains(&s.path)
+        // Shared game sources may include presentation for other hosts.
+        if (dynamic && matches!(s.path.first().map(String::as_str), Some("Perspective" | "Camera" | "Scene")))
+            || selected.contains(&s.path)
             || s.path == ["Logic", logic_name]
             || s.path.first().is_some_and(|v| v == "Action")
             || s.path.first().is_some_and(|kind| {
@@ -715,24 +1174,29 @@ fn compile(doc: &RuneDocument, source: &Path) -> Result<(graphics::config::Confi
             s.path.join("/")
         );
     }
-    let keys = scene_code
-        .keys
-        .iter()
-        .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
-        .collect::<String>();
-    let commands = scene_code
-        .commands
-        .iter()
-        .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
-        .collect::<String>();
-    let glyphs: Vec<_> = (0..128)
-        .map(|n| BASIC_FONTS.get(char::from(n as u8)).unwrap_or([0; 8]))
-        .collect();
-    let program = format!(
-        r#"
+    let program = if emit_native_program {
+        let keys = scene_code
+            .keys
+            .iter()
+            .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
+            .collect::<String>();
+        let commands = scene_code
+            .commands
+            .iter()
+            .map(|(k, v)| format!("({k:?}.into(), {v:?}.into()),"))
+            .collect::<String>();
+        let glyphs: Vec<_> = (0..128)
+            .map(|n| BASIC_FONTS.get(char::from(n as u8)).unwrap_or([0; 8]))
+            .collect();
+        if let Some(progress) = progress {
+            progress.step("Generating game program");
+        }
+        format!(
+            r#"
 #![allow(dead_code, unused_parens)]
 mod lifecycle;
 mod host;
+mod persistence;
 mod audio;
 mod tone;
 mod native_audio;
@@ -760,15 +1224,19 @@ fn main() -> anyhow::Result<()> {{
     let config = serde_json::from_str(include_str!("app.json"))?;
     window::run(config, State::default(), {tick_rate},
         [{keys}].into_iter().collect(), [{commands}].into_iter().collect(),
-        State::ui_styles(), State::ui_panels(), {glyphs:?}, {audio_assets:?})
+        State::ui_styles(), State::ui_panels(), State::ui_effects(), {glyphs:?}, {audio_assets:?}, {persistence_config})
 }}
 "#,
-        logic = logic.source,
-        adapter = scene_code.source,
-        audio_assets = audio_assets,
-        font_license = include_str!("../../runtime/guppie/font8x8-LICENSE.txt")
-    );
-    Ok((config, program))
+            logic = logic.source,
+            adapter = scene_code.source,
+            persistence_config = persistence.as_ref().map_or_else(|| "None".to_owned(), |p| format!("Some(({:?}, {:?}))", p.folder, p.key)),
+            audio_assets = audio_assets,
+            font_license = include_str!("../../runtime/guppie/font8x8-LICENSE.txt")
+        )
+    } else {
+        String::new()
+    };
+    Ok((config, program, logic))
 }
 
 pub(super) fn build(doc: &RuneDocument, source: &Path, args: &ArgMatches) -> Result<()> {
@@ -776,6 +1244,11 @@ pub(super) fn build(doc: &RuneDocument, source: &Path, args: &ArgMatches) -> Res
         !args.contains_id("cc") || args.get_one::<PathBuf>("cc").is_none(),
         "--cc applies only to VectorMetal console builds"
     );
-    let (config, program) = compile(doc, source)?;
-    graphics::build_guppie(&config, args, &program)
+    let output = args
+        .get_one::<PathBuf>("output")
+        .context("output required")?;
+    super::vectormetal::check_output(source, output, args.get_flag("force"))?;
+    let progress = super::vectormetal::BuildProgress::guppie(source)?;
+    let (config, program, _) = compile(doc, source, Some(&progress), true)?;
+    graphics::build_guppie(&config, args, &program, &progress)
 }

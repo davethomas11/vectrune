@@ -1,7 +1,7 @@
 use std::{ffi::OsString, path::PathBuf};
 
 use anyhow::{bail, Context, Result};
-use clap::{value_parser, Arg, ArgMatches, Command};
+use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
 
 pub fn command() -> Command {
     Command::new("build")
@@ -16,12 +16,19 @@ pub fn command() -> Command {
                 .short('o')
                 .long("output")
                 .value_parser(value_parser!(PathBuf))
-                .help("Executable path (default: source path without its extension)"),
+                .help("Executable path (default: source path without its extension, or .exe on Windows)"),
+        )
+        .arg(
+            Arg::new("force")
+                .short('f')
+                .long("force")
+                .action(ArgAction::SetTrue)
+                .help("Replace existing output after a successful build"),
         )
         .arg(
             Arg::new("target")
                 .long("target")
-                .value_parser(["linux", "macos"])
+                .value_parser(["linux", "macos", "windows"])
                 .help("Target operating system (default: current host)"),
         )
         .arg(
@@ -52,6 +59,7 @@ pub fn run(args: &ArgMatches) -> Result<()> {
         None => match std::env::consts::OS {
             "macos" => "macos",
             "linux" => "linux",
+            "windows" => "windows",
             host => bail!("native builds are not supported on {host}; choose --target"),
         },
     };
@@ -63,7 +71,11 @@ pub fn run(args: &ArgMatches) -> Result<()> {
             host => bail!("unsupported host architecture {host}; choose --arch"),
         },
     };
-    let default_output = source.with_extension("");
+    let default_output = if target == "windows" {
+        source.with_extension("exe")
+    } else {
+        source.with_extension("")
+    };
     let output = args.get_one::<PathBuf>("output").unwrap_or(&default_output);
     let mut forwarded = vec![
         OsString::from("vectormetal"),
@@ -79,6 +91,9 @@ pub fn run(args: &ArgMatches) -> Result<()> {
     if let Some(cc) = args.get_one::<PathBuf>("cc") {
         forwarded.push("--cc".into());
         forwarded.push(cc.as_os_str().to_owned());
+    }
+    if args.get_flag("force") {
+        forwarded.push("--force".into());
     }
     let matches = super::vectormetal::command().try_get_matches_from(forwarded)?;
     if kind.eq_ignore_ascii_case("guppie") {

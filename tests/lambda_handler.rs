@@ -1,6 +1,6 @@
 use lambda_runtime::LambdaEvent;
+use rune_runtime::lambda_main::aws_lambda::{cold_start, handler::execution_event};
 use serde_json::json;
-use rune_runtime::lambda_main::aws_lambda::{handler::execution_event, cold_start};
 use std::fs;
 
 #[tokio::test]
@@ -10,13 +10,16 @@ async fn test_lambda_handler_all_cases() {
     fs::write("testdata/app.rune", "@App\ntype = REST\n").unwrap();
     std::env::set_var("RUNE_FILE", "testdata/app.rune");
     cold_start("testdata/app.rune").await;
-    let event = LambdaEvent::new(json!({
-        "httpMethod": "GET",
-        "path": "/",
-        "headers": {},
-        "queryStringParameters": {},
-        "body": null
-    }), Default::default());
+    let event = LambdaEvent::new(
+        json!({
+            "httpMethod": "GET",
+            "path": "/",
+            "headers": {},
+            "queryStringParameters": {},
+            "body": null
+        }),
+        Default::default(),
+    );
     let resp = execution_event(event).await.unwrap();
     println!("valid_rune resp: {:?}", resp);
     assert_eq!(resp["statusCode"], 404); // No route defined, but router is valid

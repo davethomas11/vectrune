@@ -860,7 +860,7 @@ var __RuneAsciiAudio = (() => {
   }
   function playMusic(trackName, startBeat = 0, fadeSeconds = 0) {
     if (!playbackUnlocked) {
-      pendingMusic = { track: trackName, beat: startBeat };
+      pendingMusic = { track: trackName, beat: startBeat, fade: fadeSeconds };
       return;
     }
     const ctx = getAudioContext();

@@ -22,7 +22,7 @@ def fetch(url):
 
 
 @contextmanager
-def server(source, *options):
+def server(source, *options, startup_attempts=150):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -32,7 +32,7 @@ def server(source, *options):
     ) as process:
         url = f'http://127.0.0.1:{port}/'
         try:
-            for _ in range(150):
+            for _ in range(startup_attempts):
                 if process.poll() is not None:
                     raise AssertionError(process.stderr.read().decode())
                 try:

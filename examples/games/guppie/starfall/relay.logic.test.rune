@@ -1,0 +1,105 @@
+import "rush.rune"
+import "relay.rune"
+import "../../pixel-3d/starfall/levels"
+import "../../pixel-3d/starfall/sound.rune"
+
+@Page/relay_test
+logic = relay
+view:
+    p "Relay Run"
+
+@Test/Relay/SelectionAndControls
+type = logic
+page = relay_test
+run:
+    invoke initialize
+    assert state.status == "title"
+    assert state.world.width == 128
+    invoke previous
+    assert state.sector == 6
+    assert state.player.z == 13
+    invoke next
+    invoke advance
+    invoke tick {"right":true,"jump":true,"fire":true}
+    assert state.player.x > 9.5
+    assert state.player.vz > 0
+    assert state.bolt.visible == true
+    assert state.lights[2].intensity > 0
+    invoke pause
+    invoke tick {"left":true}
+    assert state.ticks == 1
+    invoke pause
+    invoke tick {"dash":true}
+    assert state.dash_ticks > 0
+    invoke retry
+    assert state.energy == 80
+    assert state.health == 5
+
+@Test/Relay/AllSectors
+type = logic
+page = relay_test
+run:
+    invoke initialize
+    invoke advance
+    invoke arrive
+    assert state.status == "clear"
+    invoke advance
+    assert state.world.width == 80
+    invoke arrive
+    invoke advance
+    assert state.world.width == 96
+    invoke arrive
+    invoke advance
+    assert state.world.width == 72
+    invoke arrive
+    invoke advance
+    assert state.world.height == 28
+    invoke arrive
+    invoke advance
+    assert state.player.z == 13
+    invoke arrive
+    invoke advance
+    assert state.sector == 6
+    invoke arrive
+    invoke advance
+    assert state.sector == 0
+    invoke fall
+    assert state.status == "lost"
+
+@Logic/relay
+action arrive:
+    player.x = gate.x
+    player.z = gate.z
+    call tick {}
+
+action fall:
+    player.x = 2
+    player.z = 1.25
+    call tick {}
+
+@Test/Relay/ClockAndSessionBest
+type = logic
+page = relay_test
+run:
+    invoke initialize
+    invoke advance
+    assert mock.audio contains {"operation":"music.play","args":["ion_rush"]}
+    invoke tick {"fire":true}
+    assert state.clock == "00.03"
+    invoke pause
+    invoke tick {}
+    assert state.ticks == 1
+    invoke pause
+    invoke arrive
+    assert state.best[0] == 2
+    assert state.ribbon == "NEW PERSONAL BEST"
+    invoke retry
+    assert state.clock == "00.00"
+    invoke tick {}
+    invoke tick {}
+    invoke arrive
+    assert state.best[0] == 2
+    invoke menu
+    assert state.record == "PERSONAL BEST    00.06"
+    invoke next
+    assert state.record == "PERSONAL BEST    --.--"

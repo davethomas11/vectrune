@@ -30,6 +30,11 @@ view:
                             h3 "%i18n.VoiceModeler.title%"
                             p "%i18n.VoiceModeler.description%"
                             span .studio-card-cta "%i18n.VoiceModeler.standalone% →"
+                        a .studio-feature-card .sidemap-card href="{i18n.Common.base_path}sidemap-studio" data-route-link=true click="navigate('sidemap-studio')":
+                            span .studio-card-tag "%i18n.SideMapStudio.badge%"
+                            h3 "%i18n.SideMapStudio.title%"
+                            p "%i18n.SideMapStudio.description%"
+                            span .studio-card-cta "%i18n.SideMapStudio.open% →"
                 section .home-showcase:
                     div .section-heading:
                         h2 "%i18n.SiteMenu.showcase_title%"

@@ -64,3 +64,9 @@ native/tvos/runtime/target/
 # Local VS Code extension build output
 /rune-vscode/generated/
 /rune-vscode/*.vsix
+
+# Built windows executables
+*.exe
+
+# Built website
+_site/

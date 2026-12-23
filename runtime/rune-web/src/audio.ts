@@ -17,7 +17,7 @@ let masterGain: GainNode | null = null;
 let audioMuted = false;
 let syncPageAudio = true;
 let playbackUnlocked = true;
-let pendingMusic: { track: string; beat: number } | null = null;
+let pendingMusic: { track: string; beat: number; fade: number; tempo?: number } | null = null;
 
 /** Canvas hosts can use the synthesizer without touching their Rune-Web shell. */
 export function configureAudioHost(options: { syncPage: boolean; deferPlayback?: boolean }): void {
@@ -32,7 +32,10 @@ export function unlockAudio(): AudioContext | null {
   playbackUnlocked = true;
   const context = getAudioContext();
   const track = pendingMusic; pendingMusic = null;
-  if (track) playMusic(track.track, track.beat);
+  if (track) {
+    playMusic(track.track, track.beat, track.fade);
+    if (track.tempo !== undefined) setMusicTempo(track.tempo);
+  }
   return context;
 }
 
@@ -554,7 +557,7 @@ export function parseTrackPattern(patternStr: string): ParsedNoteEvent[] {
 }
 
 export function playMusic(trackName: string, startBeat = 0, fadeSeconds = 0): void {
-  if (!playbackUnlocked) { pendingMusic = { track: trackName, beat: startBeat }; return; }
+  if (!playbackUnlocked) { pendingMusic = { track: trackName, beat: startBeat, fade: fadeSeconds }; return; }
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -1099,7 +1102,9 @@ export function resumeMusic(): void {
 }
 
 export function setMusicTempo(bpm: number): void {
-  if (!(bpm > 20 && bpm < 400) || bpm === musicTempoBpm) return;
+  if (!(bpm > 20 && bpm < 400)) return;
+  if (pendingMusic) pendingMusic.tempo = bpm;
+  if (bpm === musicTempoBpm) return;
   musicTempoBpm = bpm;
   if (audioCtx && activeMusicTrackName && !isMusicPaused) {
     const scheduledUntil = audioCtx.currentTime + MUSIC_LOOKAHEAD;

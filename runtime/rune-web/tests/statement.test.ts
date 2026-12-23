@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { initContext } from '../src/context';
+import { ctx, initContext } from '../src/context';
 import { assignPath, deletePath, executeStatement, executeSteps } from '../src/statement';
 import { evaluateExpression } from '../src/expression';
 import type { RuneApp, EmitterConfig } from '../src/types';
@@ -81,10 +81,133 @@ describe('deletePath', () => {
 });
 
 describe('executeStatement', () => {
+  it('checks missing model-reference receivers only in Guppie', () => {
+    setupTestContext();
+    const model = { x: 1, y: 2, model: 'red' };
+    const locals: Record<string, unknown> = { model };
+    expect(evaluateExpression('model.base.x', locals)).toBeUndefined();
+    ctx().guppieModelReferenceArrays = { build: { pieces: ['base'] } };
+    ctx().guppieModelArrayFields = new WeakMap();
+    ctx().guppieModelReferences = new WeakMap();
+    ctx().guppieAction = 'build';
+    executeStatement('local pieces = []', locals);
+    executeStatement('pieces.push(model)', locals);
+    expect(() => evaluateExpression('model.base.x', locals)).toThrow('missing nested model reference base');
+    expect(() => executeStatement('model.base.x = 2', locals)).toThrow('missing nested model reference base');
+    expect(model).not.toHaveProperty('base');
+    const base = { x: 4, y: 2, model: 'green' };
+    Object.assign(model, { base });
+    executeStatement('model.base.x = 7', locals);
+    expect(evaluateExpression('model.base.x', locals)).toBe(7);
+    expect(base.x).toBe(7);
+    const unrelated = { x: 1, y: 2, model: 'red' };
+    expect(evaluateExpression('other.base.x', { other: unrelated })).toBeUndefined();
+  });
+
+  it('limits Guppie local record arrays through aliases and after rebinding', () => {
+    setupTestContext();
+    ctx().guppieLocalArrays = new WeakSet();
+    const locals: Record<string, unknown> = { item: { x: 1 } };
+    executeStatement('local selected = []', locals);
+    executeStatement('local saved = selected', locals);
+    const saved = locals.saved as unknown[];
+    saved.push(...Array(1023).fill(locals.item));
+    executeStatement('selected.push(item)', locals);
+    expect(saved).toHaveLength(1024);
+    expect(() => executeStatement('saved.push(item)', locals)).toThrow('capacity 1024');
+    expect(saved).toHaveLength(1024);
+    executeStatement('selected = []', locals);
+    const selected = locals.selected as unknown[];
+    selected.push(...Array(1024).fill(locals.item));
+    expect(() => executeStatement('selected.push(item)', locals)).toThrow('capacity 1024');
+
+    executeStatement('local names = []', locals);
+    (locals.names as unknown[]).push(...Array(1024).fill('name'));
+    executeStatement('names.push("another")', locals);
+    expect(locals.names).toHaveLength(1025);
+  });
+
+  it('does not impose the Guppie local record limit outside Guppie', () => {
+    setupTestContext();
+    const locals: Record<string, unknown> = { item: { x: 1 } };
+    executeStatement('local selected = []', locals);
+    (locals.selected as unknown[]).push(...Array(1024).fill(locals.item));
+    executeStatement('selected.push(item)', locals);
+    expect(locals.selected).toHaveLength(1025);
+  });
+
+  it('rejects missing Guppie numeric state assignments before mutating state', () => {
+    const app = setupTestContext({ camera: { angle: 270 } });
+    ctx().guppieNumericState = new Set(['camera.angle']);
+    ctx().guppieImplicitNumbers = new Set(['heading']);
+    expect(() => executeStatement('camera.angle = heading', {})).toThrow('cannot assign missing');
+    expect(app.state.camera).toEqual({ angle: 270 });
+    executeStatement('camera.angle = heading', { heading: 90 });
+    expect(app.state.camera).toEqual({ angle: 90 });
+  });
+
+  it('checks literal array indices only in the Guppie profile', () => {
+    setupTestContext();
+    const expression = '["red", "blue"][choice]';
+    expect(evaluateExpression(expression, { choice: 1 })).toBe('blue');
+    expect(evaluateExpression(expression, { choice: 2 })).toBeUndefined();
+    ctx().guppieCheckedLiteralArrays = true;
+    expect(evaluateExpression(expression, { choice: 0 })).toBe('red');
+    for (const choice of [-1, 0.5, 2, NaN, Infinity]) {
+      expect(() => evaluateExpression(expression, { choice })).toThrow('invalid index for array literal');
+    }
+    expect(() => evaluateExpression(expression, {})).toThrow('invalid index for array literal');
+    expect(evaluateExpression('["red", "blue"].length', {})).toBe(2);
+    expect(() => evaluateExpression('["red", "blue"]["length"]', {})).toThrow('invalid index for array literal');
+  });
+
+  it('checks local array indices in the Guppie profile, including simple paths', () => {
+    setupTestContext();
+    const locals: Record<string, unknown> = {};
+    executeStatement('local names = ["red", "blue"]', locals);
+    expect(evaluateExpression('names[2]', locals)).toBeUndefined();
+    ctx().guppieCheckedLiteralArrays = true;
+    ctx().guppieLocalArrays = new WeakSet();
+    executeStatement('local names = ["red", "blue"]', locals);
+    expect(evaluateExpression('names[0]', locals)).toBe('red');
+    expect(evaluateExpression('names[index] + "!"', { ...locals, index: 1 })).toBe('blue!');
+    for (const index of [-1, 0.5, 2, NaN, Infinity, undefined]) {
+      expect(() => evaluateExpression('names[index]', { ...locals, index })).toThrow('invalid index for local array');
+    }
+    expect(() => evaluateExpression('names[2]', locals)).toThrow('invalid index for local array');
+    executeStatement('local empty = []', locals);
+    expect(() => evaluateExpression('empty[0]', locals)).toThrow('invalid index for local array');
+    expect(evaluateExpression('names.length', locals)).toBe(2);
+  });
+
   it('handles assignment', () => {
     const app = setupTestContext({ x: 0 });
     executeStatement('x = 5', {});
     expect(app.state.x).toBe(5);
+  });
+
+  it('shares implicitly created records and arrays across actions and preserves references on rebinding', () => {
+    const app = setupTestContext({ scene: [] });
+    expect(Object.hasOwn(app.state, 'part')).toBe(false);
+    expect(Object.hasOwn(app.state, 'parts')).toBe(false);
+
+    executeStatement('part = {"x":1,"y":2,"model":"cube"}', {});
+    executeStatement('parts = []', {});
+    executeStatement('parts.push(part)', {});
+    executeStatement('scene.push(part)', {});
+    const original = app.state.part;
+    const originalArray = app.state.parts as unknown[];
+    expect(originalArray[0]).toBe(original);
+    expect((app.state.scene as unknown[])[0]).toBe(original);
+
+    executeStatement('part.x = 5', {});
+    expect((originalArray[0] as { x: number }).x).toBe(5);
+    executeStatement('part = {"x":9,"y":2,"model":"cube"}', {});
+    executeStatement('parts = []', {});
+    expect(app.state.part).not.toBe(original);
+    expect(app.state.parts).not.toBe(originalArray);
+    expect((app.state.scene as Array<{ x: number }>)[0].x).toBe(5);
+    expect(originalArray[0]).toBe(original);
   });
 
   it('handles increment', () => {
@@ -352,5 +475,28 @@ describe('executeStatement', () => {
 
     executeSteps(multiSteps, { mode: 'hard' });
     expect(app.state.lives).toBe(1);
+  });
+
+  it('continues the current loop iteration through nested conditionals', () => {
+    const app = setupTestContext({ values: [0, 1, 2], seen: 0 });
+    executeSteps([
+      {
+        ForLoop: {
+          item_name: 'value',
+          collection: 'values',
+          steps: [
+            {
+              Conditional: {
+                condition: 'value == 1',
+                steps: [{ Statement: 'continue' }],
+              },
+            },
+            { Statement: 'seen = seen + 1' },
+          ],
+        },
+      },
+    ], {});
+    expect(app.state.seen).toBe(2);
+    expect(() => executeSteps([{ Statement: 'continue' }], {})).toThrow('continue requires a loop');
   });
 });

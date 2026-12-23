@@ -143,9 +143,16 @@ view:
         other => panic!("expected main block to contain a list, got {other:?}"),
     };
 
-    assert_eq!(items.len(), 2, "expected both child items to remain separate");
+    assert_eq!(
+        items.len(),
+        2,
+        "expected both child items to remain separate"
+    );
     assert_eq!(items[0].to_json(), json!("p \"Turn: {turn}\""));
-    assert_eq!(items[1].to_json(), json!("button click=play(index) \"{cell}\""));
+    assert_eq!(
+        items[1].to_json(),
+        json!("button click=play(index) \"{cell}\"")
+    );
 }
 
 #[test]
@@ -166,8 +173,14 @@ rules:
     .expect("parse_rune should succeed");
 
     assert_eq!(doc.sections.len(), 2, "expected Page and Style sections");
-    assert_eq!(doc.sections[0].path, vec!["Page".to_string(), "demo".to_string()]);
-    assert_eq!(doc.sections[1].path, vec!["Style".to_string(), "game".to_string()]);
+    assert_eq!(
+        doc.sections[0].path,
+        vec!["Page".to_string(), "demo".to_string()]
+    );
+    assert_eq!(
+        doc.sections[1].path,
+        vec!["Style".to_string(), "game".to_string()]
+    );
 
     let style_rules = doc.sections[1]
         .series
@@ -186,5 +199,3 @@ rules:
     assert_eq!(items[0].to_json(), json!("bg = {surface}"));
     assert_eq!(items[1].to_json(), json!("color = {text}"));
 }
-
-

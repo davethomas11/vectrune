@@ -492,6 +492,15 @@ platforms rotate during the escape transition. The title scene uses blue
 and pink light around Axel, with green and yellow on the skyline and floor.
 The robot-select preview changes its accent light to match the selected sector.
 
+The [Neon Power Grid](../../examples/games/pixel-3d/neon_circuit/levels/01_volt.rune)
+is a 180 × 36 side map shared with Guppie. Climb the first two ladders to
+cross the broken floor. Hold Down at the maintenance hatch to descend into
+the generator tunnel. The power shaft doubles back to the left before the
+upper crossing. A short ladder above the crossing leads to optional supplies.
+The camera looks down during the descent to the reactor. Checkpoints mark
+the tunnel entrance, shaft approach, upper crossing and boss airlock.
+Axel can complete the route and escape using the starting equipment.
+
 The cabinet's **Enhanced lighting** option keeps the chosen resolution.
 Marked neon, cores, and bolts cast colored bloom. Glass gains a faint
 tint that brightens at shallow viewing angles, and nearby actors and
@@ -606,6 +615,10 @@ restarts the current room. Defeating the Conductor and crossing the last
 exit saves the campaign clear and starts a dawn credits roll with its own
 theme and the credit “Game by Dave Thomas.” The finale stays available
 for replays.
+
+Neon Circuit's `refresh_pause_ui` caches the pause panel until its title,
+weapon label, health, maximum health, lives, defeated count, or selection
+changes. This avoids rebuilding its text and choices on every gameplay tick.
 
 The shared CPU voxel renderer uses a flat render buffer for chunked worlds
 up to 131,072 cells. For scenes with up to 1,024 occupied chunks, it can

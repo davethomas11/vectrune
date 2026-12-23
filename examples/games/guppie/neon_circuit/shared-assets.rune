@@ -1,0 +1,538 @@
+# Shared Neon Circuit palette, voxel textures, and sprite declarations.
+# Derived from the original game assets under the Vectrune Games Source-Available License.
+
+# Hot Neon Cyberpunk Palette, Textures, Sprites, and High-Detail 3D Models
+# Every character, boss, and background structure combines box, sphere, cylinder, and ramp shapes.
+@Palette/nc
+colors = {
+    ".": "transparent",
+    "k": "#090814",
+    "d": "#141328",
+    "s": "#22203f",
+    "m": "#373463",
+    "g": "#5c578f",
+    "h": "#8f8bbd",
+    "w": "#edf3ff",
+    "c": "#3ce2eb",
+    "C": "#1b9db5",
+    "b": "#124c6b",
+    "p": "#e34a8d",
+    "P": "#9e245c",
+    "q": "#521436",
+    "l": "#4cd986",
+    "L": "#1f7d47",
+    "y": "#ebc14b",
+    "Y": "#a87e22",
+    "o": "#e87846",
+    "O": "#913b1b",
+    "v": "#9f6ae8",
+    "V": "#5b2ea6",
+    "r": "#e84a64",
+    "R": "#8f1d35",
+    "i": "#9ae8f0",
+    "t": "#35c7a7",
+    "a": "#354e6d",
+    "A": "#587e9e",
+    "e": "#5d5249",
+    "n": "#274c45",
+    "N": "#3c675d",
+    "u": "#423358"
+}
+
+# --- VOXEL TEXTURES (16x16 sleek dark cyberpunk plating, subtle neon trim) ---
+@Texture/nc/deck
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kddddddddddddddk"
+    "kdssssssssssssdk"
+    "kdsddsdssddsdssk"
+    "kdssssssssssssdk"
+    "kdssddssssddssdk"
+    "kdssddssssddssdk"
+    "kdkkkkkkkkkkkkdk"
+    "kdssssssssssssdk"
+    "kdssbbCCCCbbssdk"
+    "kdssssssssssssdk"
+    "kdssddddddddssdk"
+    "kdssddddddddssdk"
+    "kdssssssssssssdk"
+    "kddddddddddddddk"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/deck_pink
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kddddddddddddddk"
+    "kdssssssssssssdk"
+    "kdsddsdssddsdssk"
+    "kdssssssssssssdk"
+    "kdssddssssddssdk"
+    "kdssddssssddssdk"
+    "kdkkkkkkkkkkkkdk"
+    "kdssssssssssssdk"
+    "kdssqqPPPPqqssdk"
+    "kdssssssssssssdk"
+    "kdssddddddddssdk"
+    "kdssddddddddssdk"
+    "kdssssssssssssdk"
+    "kddddddddddddddk"
+    "kkkkkkkkkkkkkkkk"
+
+# The center lane and structural panel art for each sector family.
+@Texture/nc/lane_grid
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "bbbbbbbbbbbbbbdd"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smmssssssssssmms"
+    "smmmCCCCCCCCmmms"
+    "smmmCCCCCCCCmmms"
+    "smmssssssssssmms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "bbbbbbbbbbbbbbdd"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/lane_frost
+palette = nc
+size = [16,16]
+pixels:
+    "bbbbbbbbbbbbbbbb"
+    "AAAAAAAAAAAAAAAA"
+    "aAaaaaaaaAAaaaAa"
+    "aaaaaaaaaAaaaaaa"
+    "aaaaaAaaAaaaaAaa"
+    "aaAaaaaAaaaaaaaa"
+    "aaaiiiiaaAiiiiaa"
+    "aaaAAAAaaaAAAAaa"
+    "aaaaAaaaAaaaaAaa"
+    "aaAAaaaaaaAaaaaa"
+    "aaAaAaaaaaaaAaAa"
+    "aAaaaaAaaaaaaAAa"
+    "aaaaaaaaaaaaAaaa"
+    "aaaaaAaaaaAaaaaa"
+    "AAAAAAAAAAAAAAAA"
+    "bbbbbbbbbbbbbbbb"
+
+@Texture/nc/lane_foundry
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "YYYdddYYYdddYYYd"
+    "dssssssssssssssd"
+    "dssssssssssssssd"
+    "dssssssssssssssd"
+    "dsmmmmmmmmmmmmsd"
+    "dssssseessssssee"
+    "esssssseesssssse"
+    "eesssssseesssssd"
+    "deesssssseessssd"
+    "dsmmmmmmmmmmmmsd"
+    "dssssssssssssssd"
+    "dssssssssssssssd"
+    "dssssssssssssssd"
+    "YYYdddYYYdddYYYd"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/lane_signal
+palette = nc
+size = [16,16]
+pixels:
+    "qqqqqqqqqqqqqqqq"
+    "vVVVVvVVVVvVVVVv"
+    "suuuuuuuuuuuuuus"
+    "suuuuuuuuuuuuuus"
+    "suuuuuuuuuuuuuus"
+    "suuuuuuuuuuuuuus"
+    "suddddddddddddus"
+    "suuuuvVVVVvuuuus"
+    "suuuuvVVVVvuuuus"
+    "suddddddddddddus"
+    "suuuuuuuuuuuuuus"
+    "suuuuuuuuuuuuuus"
+    "suuuuuuuuuuuuuus"
+    "suuuuuuuuuuuuuus"
+    "vVVVVvVVVVvVVVVv"
+    "qqqqqqqqqqqqqqqq"
+
+@Texture/nc/lane_conduit
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "LLLLLLLLLLLLLLLL"
+    "nnnnnnnnnnnnnnnn"
+    "NNNdNNNdNNNdNNNd"
+    "nnndnnndnnndnnnd"
+    "nnndnnndnnndnnnd"
+    "nnndllllllllnnnd"
+    "nnndnnnnnnnnnnnd"
+    "nnndnnndnnndnnnd"
+    "nnndnnndnnndnnnd"
+    "nnndnnndnnndnnnd"
+    "nnndnnndnnndnnnd"
+    "NNNdNNNdNNNdNNNd"
+    "nnnnnnnnnnnnnnnn"
+    "LLLLLLLLLLLLLLLL"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/lane_runway
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "eeeeeeeeeeeeeeee"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smssssssssssssms"
+    "smmmmmmmmmmmmmms"
+    "smmYYyyyyyyYYmms"
+    "smmYYyyyyyyYYmms"
+    "smmmmmmmmmmmmmms"
+    "smssssssssssssms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "smmmmmmmmmmmmmms"
+    "eeeeeeeeeeeeeeee"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/wall_frost
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kaaaaaaaaaaaaaak"
+    "kAAAAAAAAAAAAAAk"
+    "kaaaaaaaaaaaaaak"
+    "kaAaaaaaaaAaaaak"
+    "kaAaaaaaaaAaaaak"
+    "kbbbbbbbbbbbbbbk"
+    "kaAaaaaaaaAaaaak"
+    "kAAAAAAAAAAAAAAk"
+    "kaAaaaaaaaAaaaak"
+    "kaAaaaaaaaAaaaak"
+    "kaaaaaaaaaaaaaak"
+    "kbbbbbbbbbbbbbbk"
+    "kssssssasssssssk"
+    "kssssasssssssssk"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/wall_foundry
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kdeddddddddddedk"
+    "kdeOddddddddOedk"
+    "kdedkkkkkkkkdedk"
+    "kdedmmmmmmmmdedk"
+    "kdeddddddddddedk"
+    "kdedkkkkkkkkdedk"
+    "kdedmmmmmmmmdedk"
+    "kdeddddddddddedk"
+    "kdedkkkkkkkkdedk"
+    "kdedmmmmmmmmdedk"
+    "kdeddddddddddedk"
+    "kdedkkkkkkkkdedk"
+    "kdeOddddddddOedk"
+    "kdeddddddddddedk"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/wall_signal
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kddddddddddddddk"
+    "kddVddddddddVddk"
+    "kddVddddddddVddk"
+    "kddVduuuuuudVddk"
+    "kddVddPddPddVddk"
+    "kddVddddddddVddk"
+    "kddVduuuuuudVddk"
+    "kddVddPddPddVddk"
+    "kddVddddddddVddk"
+    "kddVduuuuuudVddk"
+    "kddVddPddPddVddk"
+    "kddVddddddddVddk"
+    "kddVssssssssVddk"
+    "kddddddddddddddk"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/wall_conduit
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kdnddddddddddndk"
+    "kdnddddddddddndk"
+    "kdndNNNNNNNNdndk"
+    "kdndddLLLLdddndk"
+    "kdndkddddddkdndk"
+    "kdnddddddddddndk"
+    "kdndNNNNNNNNdndk"
+    "kdndddLLLLdddndk"
+    "kdndkddddddkdndk"
+    "kdnddddddddddndk"
+    "kdndNNNNNNNNdndk"
+    "kdndddLLLLdddndk"
+    "kdnddddddddddndk"
+    "kdnddddddddddndk"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/title_grid
+palette = nc
+size = [16,16]
+pixels:
+    "CCCCCCCCCCCCCCCC"
+    "CkkkkkkkkkkkkkkC"
+    "CkddddddddddddkC"
+    "CkdssssssssssdkC"
+    "CkdsddddddddsdkC"
+    "CkdsddddddddsdkC"
+    "CkdsddqqqqddsdkC"
+    "CkdsddqPPqddsdkC"
+    "CkdsddqPPqddsdkC"
+    "CkdsddqqqqddsdkC"
+    "CkdsddddddddsdkC"
+    "CkdsddddddddsdkC"
+    "CkdssssssssssdkC"
+    "CkddddddddddddkC"
+    "CkkkkkkkkkkkkkkC"
+    "CCCCCCCCCCCCCCCC"
+
+@Texture/nc/wall
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kddddddddddddddk"
+    "kddddmmmmmmddddk"
+    "kdddmddddddmdddk"
+    "kdddmddkkddmdddk"
+    "kdddmddkkddmdddk"
+    "kdddmddddddmdddk"
+    "kddddmmmmmmddddk"
+    "kddddddddddddddk"
+    "kddssssssssssddk"
+    "kddsddddddddsddk"
+    "kddsddddddddsddk"
+    "kddsddbbbbddsddk"
+    "kddssssssssssddk"
+    "kddddddddddddddk"
+    "kkkkkkkkkkkkkkkk"
+
+@Texture/nc/volt_gate
+palette = nc
+size = [8,8]
+pixels:
+    "kkkkkkkk"
+    "kssssssk"
+    "ksbbbbsk"
+    "ksbyybsk"
+    "ksbyybsk"
+    "ksbbbbsk"
+    "kssssssk"
+    "kkkkkkkk"
+
+@Texture/nc/cryo_ice
+palette = nc
+size = [16,16]
+pixels:
+    "bbbbbbbbbbbbbbbb"
+    "bCCCCCCCCCCCCCCb"
+    "bCCssCCCCCCssCCb"
+    "bCCssCCiiCCssCCb"
+    "bCCCCCCiiCCCCCCb"
+    "bCCCCCCCCCCCCCCb"
+    "bCCbbCCCCCCbbCCb"
+    "bCCbbCCCCCCbbCCb"
+    "bCCCCCCCCCCCCCCb"
+    "bCCssCCCCCCssCCb"
+    "bCCssCCCCCCssCCb"
+    "bCCCCCCiiCCCCCCb"
+    "bCCbbCCiiCCbbCCb"
+    "bCCbbCCCCCCbbCCb"
+    "bCCCCCCCCCCCCCCb"
+    "bbbbbbbbbbbbbbbb"
+
+@Texture/nc/blast_wall
+palette = nc
+size = [8,8]
+pixels:
+    "kkkkkkkk"
+    "kOOOOOOk"
+    "kOddddOk"
+    "kOdoooOk"
+    "kOdoooOk"
+    "kOddddOk"
+    "kOOOOOOk"
+    "kkkkkkkk"
+
+@Texture/nc/phase_gate
+palette = nc
+size = [8,8]
+pixels:
+    "kkkkkkkk"
+    "kVVVVVVk"
+    "kVssssVk"
+    "kVsvvsVk"
+    "kVsvvsVk"
+    "kVssssVk"
+    "kVVVVVVk"
+    "kkkkkkkk"
+
+@Texture/nc/saw_gate
+palette = nc
+size = [8,8]
+pixels:
+    "kkkkkkkk"
+    "kLLLLLLk"
+    "kLddddLk"
+    "kLdlldLk"
+    "kLdlldLk"
+    "kLddddLk"
+    "kLLLLLLk"
+    "kkkkkkkk"
+
+@Texture/nc/thermal_vent
+palette = nc
+size = [8,8]
+pixels:
+    "rrooyorr"
+    "rooyyoor"
+    "ooywwyoo"
+    "rooyyoor"
+    "rrooyorr"
+    "RRroorRR"
+    "rrooyorr"
+    "RRroorRR"
+
+@Texture/nc/mag_block
+palette = nc
+size = [16,16]
+pixels:
+    "kkkkkkkkkkkkkkkk"
+    "kVddddddddddddVk"
+    "kVPssssssssssPVk"
+    "kddssssssssssddk"
+    "kddsddddddddsddk"
+    "kddsddmmmmddsddk"
+    "kddsddmPPmddsddk"
+    "kddsddmPPmddsddk"
+    "kddsddmmmmddsddk"
+    "kddsddddddddsddk"
+    "kddssssssssssddk"
+    "kddssssssssssddk"
+    "kVPssssssssssPVk"
+    "kVddddddddddddVk"
+    "kddddddddddddddk"
+    "kkkkkkkkkkkkkkkk"
+
+# --- HUD SPRITES ---
+@Sprite/nc/return_buster
+palette = nc
+size = [44,43]
+pixels:
+    "............................................"
+    "............................................"
+    "................k..........................."
+    "..........kkkkkkkk.........................."
+    "....kkkkkkkkkkkCkkkk........................"
+    "....kkkkkkkkCCCCCCkkk......................."
+    "....kkkkCCCCCCdCCCCkkkk....................."
+    "...kkCCCCCCdddcdCCCCCkkk...................."
+    "...kkCCdcciiiicccdCCCkkkkk.................."
+    "...kkCCdccccccccdCbCCmskkk.................."
+    "...kkbdddccccccddbbCmmmmkk.................."
+    "..kkkbbbdcddddddbbbCmmmmkkk................."
+    "..kkkbbbbdbbbbbbbbbbmmmmkkk................."
+    "..kkkbbbbbbbbbbbbbbbmCCmkkk................."
+    "..kkkksbbbbbbbbbbmmCCmmmmkk................."
+    "...kkkssbbbbbbmmmCCmmmmmmkkk................"
+    "...kkkksssbmmmmmCmmmmmmmmkkk................"
+    "....kkksssmmmmmmmmmmmmmmgkkk................"
+    "....kkkssssgsmmmmmmmmmggggkkk..............."
+    ".....kkssssggggmmmmmgggggggkkkk............."
+    ".....kkkkkksggggggggggggggggkkkk............"
+    "......kkkkksgggggggggggggggggkkkkk.........."
+    "........kkkksgggpgwwgggggpggggskkkk........."
+    ".........kkksgggpppgwwgpppgggggkkkkkk......."
+    ".........kkkksggggpppppgggggggsskkskk......."
+    "..........kkksggggggpgggggggggsskssskk......"
+    "..........kkkkssgggggggggggggssssssssk......"
+    "...........kkksssggggggggggggsssssssbkk....."
+    "...........kkkkssssggggggsssssssssbbbbk....."
+    "...........kkkksssssgssssssssssssbbbbbsk...."
+    "............kkkksssssssssssssssbbbbbbbbk...."
+    "............kkkkksssbbbbbbbbbbbbbbbbbbCbk..."
+    ".............kkkksssbbbbbbbbbbbbbbbbCCCbk..."
+    "..............kkkksssbbbbbbbbbbbbbbCCCcCkk.."
+    "...............kkksssbbbbbbbbbbbbCCCcccCbk.."
+    "...............kkkksssbCCCCCCCCCCccccCCCakk."
+    "................kkksssbcccccccccccCCCCCaaak."
+    ".................kkkssbcccccccccCCCCCCaaaaaa"
+    "..................kkkksCCCCCCCCCCCCCCaaaaaaa"
+    "...................kkkkCCCCCCCCCCCCCaaaaaaaa"
+    "...................kkkkCCCCCCCCCCCCaaaaaaaaa"
+    "....................kkkCCCCCCCCCCCaaaaaaaaaa"
+    ".....................kkCCCCCCCCCCaaaaaaaaaaa"
+
+@Sprite/nc/hp_full
+palette = nc
+size = [5,6]
+pixels:
+    ".ccc."
+    "cwwwc"
+    "ccccc"
+    "ccCcc"
+    "cCCCc"
+    ".CCC."
+
+@Sprite/nc/hp_empty
+palette = nc
+size = [5,6]
+pixels:
+    ".sss."
+    "sddds"
+    "sddds"
+    "sddds"
+    "sddds"
+    ".sss."
+
+@Sprite/nc/boss_full
+palette = nc
+size = [5,6]
+pixels:
+    ".ppp."
+    "pwwwp"
+    "ppppp"
+    "ppPpp"
+    "pPPPp"
+    ".PPP."
+
+@Sprite/nc/boss_empty
+palette = nc
+size = [5,6]
+pixels:
+    ".sss."
+    "skkks"
+    "skkks"
+    "skkks"
+    "skkks"
+    ".sss."
+
+# --- HERO MODELS: AXEL-09 (Cyber Reploid, fine 0.0625 grid, 4-frame run + dash + jump + duck) ---

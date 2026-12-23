@@ -17,13 +17,33 @@ pub fn tokenize(expr: &str) -> Result<Vec<Token>, String> {
     let mut chars = expr.chars().peekable();
     while let Some(&c) = chars.peek() {
         match c {
-            ' ' | '\t' => { chars.next(); },
-            '+' => { tokens.push(Token::Plus); chars.next(); },
-            '-' => { tokens.push(Token::Minus); chars.next(); },
-            '*' => { tokens.push(Token::Mul); chars.next(); },
-            '/' => { tokens.push(Token::Div); chars.next(); },
-            '(' => { tokens.push(Token::LParen); chars.next(); },
-            ')' => { tokens.push(Token::RParen); chars.next(); },
+            ' ' | '\t' => {
+                chars.next();
+            }
+            '+' => {
+                tokens.push(Token::Plus);
+                chars.next();
+            }
+            '-' => {
+                tokens.push(Token::Minus);
+                chars.next();
+            }
+            '*' => {
+                tokens.push(Token::Mul);
+                chars.next();
+            }
+            '/' => {
+                tokens.push(Token::Div);
+                chars.next();
+            }
+            '(' => {
+                tokens.push(Token::LParen);
+                chars.next();
+            }
+            ')' => {
+                tokens.push(Token::RParen);
+                chars.next();
+            }
             '0'..='9' | '.' => {
                 let mut num = String::new();
                 while let Some(&d) = chars.peek() {
@@ -34,9 +54,11 @@ pub fn tokenize(expr: &str) -> Result<Vec<Token>, String> {
                         break;
                     }
                 }
-                let val = num.parse::<f64>().map_err(|_| format!("Invalid number: {}", num))?;
+                let val = num
+                    .parse::<f64>()
+                    .map_err(|_| format!("Invalid number: {}", num))?;
                 tokens.push(Token::Number(val));
-            },
+            }
             _ => return Err(format!("Invalid character: {}", c)),
         }
     }
@@ -59,11 +81,11 @@ pub fn eval_arithmetic(expr: &str) -> Result<f64, String> {
                 Token::Plus => {
                     *pos += 1;
                     val += parse_term(tokens, pos)?;
-                },
+                }
                 Token::Minus => {
                     *pos += 1;
                     val -= parse_term(tokens, pos)?;
-                },
+                }
                 _ => break,
             }
         }
@@ -76,11 +98,11 @@ pub fn eval_arithmetic(expr: &str) -> Result<f64, String> {
                 Token::Mul => {
                     *pos += 1;
                     val *= parse_factor(tokens, pos)?;
-                },
+                }
                 Token::Div => {
                     *pos += 1;
                     val /= parse_factor(tokens, pos)?;
-                },
+                }
                 _ => break,
             }
         }
@@ -91,7 +113,7 @@ pub fn eval_arithmetic(expr: &str) -> Result<f64, String> {
             Some(Token::Number(n)) => {
                 *pos += 1;
                 Ok(*n)
-            },
+            }
             Some(Token::LParen) => {
                 *pos += 1;
                 let val = parse_expr(tokens, pos)?;
@@ -101,16 +123,13 @@ pub fn eval_arithmetic(expr: &str) -> Result<f64, String> {
                 } else {
                     Err("Missing closing parenthesis".to_string())
                 }
-            },
+            }
             Some(Token::Minus) => {
                 *pos += 1;
                 Ok(-parse_factor(tokens, pos)?)
-            },
+            }
             _ => Err("Unexpected token".to_string()),
         }
     }
     parse_expr(&tokens, &mut pos)
 }
-
-
-

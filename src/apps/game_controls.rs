@@ -55,8 +55,11 @@ fn fields(v: &Json, allowed: &[&str], label: &str) -> Result<()> {
 }
 fn visibility(v: &Json) -> Result<()> {
     if let Some(path) = v.get("visible") {
-        ensure!(path.as_str().is_some_and(|s| s.split('.').all(|part| input(&json!(part)))),
-            "Touch visible must name a boolean state path");
+        ensure!(
+            path.as_str()
+                .is_some_and(|s| s.split('.').all(|part| input(&json!(part)))),
+            "Touch visible must name a boolean state path"
+        );
     }
     Ok(())
 }
@@ -70,9 +73,10 @@ fn number(v: &Json, key: &str, min: f64, max: f64) -> Result<()> {
     }
     Ok(())
 }
-fn validate(profile: &Json) -> Result<()> {
+fn validate(profile: &Json, allow_escape: bool) -> Result<()> {
     ensure!(
-        profile["keys"]["Escape"].is_null() && profile["commands"]["Escape"].is_null(),
+        allow_escape
+            || profile["keys"]["Escape"].is_null() && profile["commands"]["Escape"].is_null(),
         "Escape is reserved for the presentation host"
     );
 
@@ -266,8 +270,7 @@ fn validate(profile: &Json) -> Result<()> {
         if let Some(tap) = touch.get("tap") {
             fields(tap, &["input", "command", "hold"], "touch tap")?;
             ensure!(
-                input(&tap["input"])
-                    ^ tap["command"].as_str().is_some_and(|s| !s.is_empty()),
+                input(&tap["input"]) ^ tap["command"].as_str().is_some_and(|s| !s.is_empty()),
                 "Touch tap needs exactly one input or command"
             );
             if let Some(hold) = tap.get("hold") {
@@ -291,8 +294,20 @@ fn validate(profile: &Json) -> Result<()> {
             fields(
                 stick,
                 &[
-                    "x", "y", "left", "right", "up", "down", "deadzone", "size", "hit_size",
-                    "icon_size", "opacity", "offset", "anchor", "visible",
+                    "x",
+                    "y",
+                    "left",
+                    "right",
+                    "up",
+                    "down",
+                    "deadzone",
+                    "size",
+                    "hit_size",
+                    "icon_size",
+                    "opacity",
+                    "offset",
+                    "anchor",
+                    "visible",
                 ],
                 "joystick",
             )?;
@@ -340,9 +355,28 @@ fn validate(profile: &Json) -> Result<()> {
             let buttons = buttons.as_array().context("Touch buttons must be a list")?;
             let mut ids = std::collections::HashSet::new();
             const ICONS: &[&str] = &[
-                "fist", "smash", "sword", "fire", "shield", "bolt", "star", "jump", "dash", "use",
-                "pause", "play", "fullscreen", "weapon", "left", "right", "up", "down", "cam_left",
-                "cam_right", "paw", "skip",
+                "fist",
+                "smash",
+                "sword",
+                "fire",
+                "shield",
+                "bolt",
+                "star",
+                "jump",
+                "dash",
+                "use",
+                "pause",
+                "play",
+                "fullscreen",
+                "weapon",
+                "left",
+                "right",
+                "up",
+                "down",
+                "cam_left",
+                "cam_right",
+                "paw",
+                "skip",
             ];
             for button in buttons {
                 fields(
@@ -538,6 +572,18 @@ fn resolve(doc: &RuneDocument, name: &str, stack: &mut Vec<String>) -> Result<Js
 }
 
 pub fn compile(doc: &RuneDocument, scene: &Section) -> Result<Option<Json>> {
+    compile_profile(doc, scene, false)
+}
+
+pub fn compile_with_escape_binding(doc: &RuneDocument, scene: &Section) -> Result<Option<Json>> {
+    compile_profile(doc, scene, true)
+}
+
+fn compile_profile(
+    doc: &RuneDocument,
+    scene: &Section,
+    allow_escape: bool,
+) -> Result<Option<Json>> {
     let Some(name) = scene.kv.get("controls") else {
         return Ok(None);
     };
@@ -551,7 +597,7 @@ pub fn compile(doc: &RuneDocument, scene: &Section) -> Result<Option<Json>> {
         base.extend(profile[key].as_object().unwrap().clone());
         profile[key] = json!(base);
     }
-    validate(&profile).with_context(|| format!("Invalid @Controls/{name}"))?;
+    validate(&profile, allow_escape).with_context(|| format!("Invalid @Controls/{name}"))?;
     Ok(Some(profile))
 }
 
@@ -714,7 +760,9 @@ touch = {
             r#"touch = {"style": "huge"}"#,
             r#"touch = {"tap": {"input": "jump", "command": "host.pause"}}"#,
         ] {
-            let d = doc(&format!("@Scene/game\ncontrols = test\n@Controls/test\n{bad}\n"));
+            let d = doc(&format!(
+                "@Scene/game\ncontrols = test\n@Controls/test\n{bad}\n"
+            ));
             assert!(compile(&d, &d.sections[0]).is_err(), "{bad}");
         }
     }

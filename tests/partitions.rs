@@ -29,7 +29,8 @@ label = "Chapter One"
     )
     .unwrap();
 
-    let doc = load_rune_document_from_path(&root).expect("root load should not read partition file");
+    let doc =
+        load_rune_document_from_path(&root).expect("root load should not read partition file");
     let parts = extract_partitions(&doc).expect("extract partition manifest");
     assert_eq!(parts.len(), 1);
     assert_eq!(parts[0].name, "chapter_one");
@@ -43,8 +44,8 @@ label = "Chapter One"
 
 #[test]
 fn compiles_and_exports_eldoria_hive_partial_json() {
-    let eldoria_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("examples/games/sprite2d/eldoria/eldoria.rune");
+    let eldoria_path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/games/sprite2d/eldoria/eldoria.rune");
     let doc = load_rune_document_from_path(&eldoria_path).expect("load eldoria.rune");
 
     // Verify Hive sprites were NOT eagerly merged into the root document.
@@ -80,7 +81,10 @@ fn compiles_and_exports_eldoria_hive_partial_json() {
         "StarheartRelease.png",
         "CompanyByTheHearth.png",
     ] {
-        assert!(out_dir.path().join(png).exists(), "expected {png} to be exported");
+        assert!(
+            out_dir.path().join(png).exists(),
+            "expected {png} to be exported"
+        );
     }
     let parsed: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&hive_json).unwrap()).unwrap();
@@ -90,8 +94,8 @@ fn compiles_and_exports_eldoria_hive_partial_json() {
 
 #[tokio::test]
 async fn sprite2d_router_serves_hive_partial_lazily_on_demand() {
-    let eldoria_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("examples/games/sprite2d/eldoria/eldoria.rune");
+    let eldoria_path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/games/sprite2d/eldoria/eldoria.rune");
     let doc = load_rune_document_from_path(&eldoria_path).expect("load eldoria.rune");
     let router = rune_runtime::apps::sprite2d::router(&doc).await;
 
@@ -216,7 +220,13 @@ src = "scenes/fire_embers.png"
         manifest["PyropeRowanFire"]["assets"][0]["url"],
         "/partials/PyropeRowanFire.png"
     );
-    assert_eq!(manifest["CampfireLayers"]["assets"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        manifest["CampfireLayers"]["assets"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
 
     // Loading before PNGs exist on disk fails on demand.
     assert!(compile_partial(&doc, "PyropeRowanFire", None).is_err());
@@ -230,7 +240,10 @@ src = "scenes/fire_embers.png"
     let compiled = compile_partial(&doc, "PyropeRowanFire", None).expect("compile lazy image");
     assert_eq!(compiled["sprites"]["friends_fire"]["width"], 64);
     assert_eq!(compiled["sprites"]["friends_fire"]["height"], 36);
-    assert_eq!(compiled["sprites"]["friends_fire"]["origin"], serde_json::json!([0.0, 0.0]));
+    assert_eq!(
+        compiled["sprites"]["friends_fire"]["origin"],
+        serde_json::json!([0.0, 0.0])
+    );
     assert_eq!(
         compiled["sprites"]["friends_fire"]["url"],
         "/partials/PyropeRowanFire.png"
@@ -251,7 +264,9 @@ src = "scenes/fire_embers.png"
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(res.headers().get(CONTENT_TYPE).unwrap(), "image/png");
-    let png_bytes = axum::body::to_bytes(res.into_body(), 1024 * 1024).await.unwrap();
+    let png_bytes = axum::body::to_bytes(res.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
     assert_eq!(&png_bytes[..8], b"\x89PNG\r\n\x1a\n");
 
     let res2 = router
@@ -272,5 +287,8 @@ src = "scenes/fire_embers.png"
     assert_eq!(count, 3);
     assert!(out_dir.path().join("PyropeRowanFire.png").exists());
     assert!(out_dir.path().join("CampfireLayers/fire_bg.png").exists());
-    assert!(out_dir.path().join("CampfireLayers/fire_embers.png").exists());
+    assert!(out_dir
+        .path()
+        .join("CampfireLayers/fire_embers.png")
+        .exists());
 }

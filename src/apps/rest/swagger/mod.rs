@@ -1,6 +1,6 @@
 pub mod crud;
-pub mod single_route;
 pub mod schema;
+pub mod single_route;
 
 use crate::apps::rest::auth::{parse_rate_limit, resolve_route_auth_names};
 use crate::rune_ast::{RuneDocument, Section, Value};
@@ -45,7 +45,11 @@ fn build_security_schemes(doc: &RuneDocument) -> Map<String, JsonValue> {
                     .or_else(|| section.kv.get("query"))
                     .or_else(|| section.kv.get("name"))
                     .and_then(Value::as_str)
-                    .unwrap_or(if loc == "query" { "api_key" } else { "X-API-Key" });
+                    .unwrap_or(if loc == "query" {
+                        "api_key"
+                    } else {
+                        "X-API-Key"
+                    });
                 json!({
                     "type": "apiKey",
                     "in": loc,
@@ -99,7 +103,8 @@ fn build_security_schemes(doc: &RuneDocument) -> Map<String, JsonValue> {
                     if let Some(arr) = j.as_array() {
                         for item in arr {
                             if let Some(sc) = item.as_str() {
-                                scopes_map.insert(sc.to_string(), json!(format!("Access scope {sc}")));
+                                scopes_map
+                                    .insert(sc.to_string(), json!(format!("Access scope {sc}")));
                             }
                         }
                     } else if let Some(obj) = j.as_object() {
@@ -142,7 +147,10 @@ pub(crate) fn apply_route_security(
         .get("scopes")
         .map(|v| match v {
             Value::String(s) => serde_json::from_str::<Vec<String>>(s).unwrap_or_default(),
-            Value::List(items) => items.iter().filter_map(|i| i.as_str().map(str::to_string)).collect(),
+            Value::List(items) => items
+                .iter()
+                .filter_map(|i| i.as_str().map(str::to_string))
+                .collect(),
             _ => Vec::new(),
         })
         .unwrap_or_default();
@@ -155,13 +163,13 @@ pub(crate) fn apply_route_security(
             .collect();
         operation.insert("security".to_string(), JsonValue::Array(sec));
         if let Some(JsonValue::Object(responses)) = operation.get_mut("responses") {
-            responses.entry("401".to_string()).or_insert_with(|| {
-                json!({"description": "Unauthorized — missing or invalid credentials."})
-            });
+            responses.entry("401".to_string()).or_insert_with(
+                || json!({"description": "Unauthorized — missing or invalid credentials."}),
+            );
             if has_roles || !scopes.is_empty() {
-                responses.entry("403".to_string()).or_insert_with(|| {
-                    json!({"description": "Forbidden — missing required role or scope."})
-                });
+                responses.entry("403".to_string()).or_insert_with(
+                    || json!({"description": "Forbidden — missing required role or scope."}),
+                );
             }
         }
     }
@@ -173,9 +181,9 @@ pub(crate) fn apply_route_security(
     };
     if route_has_rl {
         if let Some(JsonValue::Object(responses)) = operation.get_mut("responses") {
-            responses.entry("429".to_string()).or_insert_with(|| {
-                json!({"description": "Too Many Requests — rate limit exceeded."})
-            });
+            responses.entry("429".to_string()).or_insert_with(
+                || json!({"description": "Too Many Requests — rate limit exceeded."}),
+            );
         }
     }
 }
@@ -194,24 +202,33 @@ pub fn generate_openapi_json(doc: &RuneDocument) -> String {
         .and_then(|s| s.kv.get("version"))
         .map(|v| v.to_string())
         .unwrap_or_else(|| "1.0.0".to_string());
-    let default_auth: Option<Vec<String>> = app.and_then(|s| s.kv.get("default_auth")).and_then(|val| {
-        let names: Vec<String> = match val {
-            Value::String(st) => {
-                let t = st.trim();
-                if t.starts_with('[') {
-                    serde_json::from_str(t).unwrap_or_default()
-                } else if !t.is_empty() && !t.eq_ignore_ascii_case("none") {
-                    vec![t.to_string()]
-                } else {
-                    Vec::new()
+    let default_auth: Option<Vec<String>> =
+        app.and_then(|s| s.kv.get("default_auth")).and_then(|val| {
+            let names: Vec<String> = match val {
+                Value::String(st) => {
+                    let t = st.trim();
+                    if t.starts_with('[') {
+                        serde_json::from_str(t).unwrap_or_default()
+                    } else if !t.is_empty() && !t.eq_ignore_ascii_case("none") {
+                        vec![t.to_string()]
+                    } else {
+                        Vec::new()
+                    }
                 }
+                Value::List(items) => items
+                    .iter()
+                    .filter_map(|i| i.as_str().map(str::to_string))
+                    .collect(),
+                _ => Vec::new(),
+            };
+            if names.is_empty() {
+                None
+            } else {
+                Some(names)
             }
-            Value::List(items) => items.iter().filter_map(|i| i.as_str().map(str::to_string)).collect(),
-            _ => Vec::new(),
-        };
-        if names.is_empty() { None } else { Some(names) }
-    });
-    let app_has_rate_limit = app.is_some_and(|s| parse_rate_limit(s.kv.get("rate_limit")).is_some());
+        });
+    let app_has_rate_limit =
+        app.is_some_and(|s| parse_rate_limit(s.kv.get("rate_limit")).is_some());
 
     for section in &doc.sections {
         if section.path.first().map(|s| s.as_str()) == Some("Route") {
@@ -268,7 +285,10 @@ pub fn generate_openapi_json(doc: &RuneDocument) -> String {
     let mut components = Map::new();
     components.insert("schemas".to_string(), JsonValue::Object(components_schemas));
     if !security_schemes.is_empty() {
-        components.insert("securitySchemes".to_string(), JsonValue::Object(security_schemes));
+        components.insert(
+            "securitySchemes".to_string(),
+            JsonValue::Object(security_schemes),
+        );
     }
 
     let openapi = json!({

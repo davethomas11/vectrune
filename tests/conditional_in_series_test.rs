@@ -13,7 +13,11 @@ mod conditional_in_series_tests {
             ("threshold".into(), json!(16)),
             ("label".into(), json!("a>=b")),
         ]);
-        assert!(eval_condition(&ctx, "score * (5 + 4) >= threshold + 1", None));
+        assert!(eval_condition(
+            &ctx,
+            "score * (5 + 4) >= threshold + 1",
+            None
+        ));
         assert!(eval_condition(&ctx, "threshold < score * (5 + 4)", None));
         assert!(eval_condition(&ctx, "label == \"a>=b\"", None));
         assert!(eval_condition(&ctx, "label contains \">=\"", None));
@@ -25,7 +29,10 @@ mod conditional_in_series_tests {
     #[test]
     fn logical_operators_in_native_conditions() {
         let ctx = Context::from([
-            ("body".into(), json!({ "a": 1, "b": 2, "flag": true, "off": false, "text": "a and b" })),
+            (
+                "body".into(),
+                json!({ "a": 1, "b": 2, "flag": true, "off": false, "text": "a and b" }),
+            ),
             ("not_found".into(), json!(true)),
         ]);
 
@@ -41,9 +48,21 @@ mod conditional_in_series_tests {
         assert!(!eval_condition(&ctx, "body.a == 9 or body.b == 9", None));
 
         // Precedence: `and` binds tighter than `or`, parentheses override
-        assert!(eval_condition(&ctx, "body.a == 1 or body.a == 9 and body.b == 9", None));
-        assert!(!eval_condition(&ctx, "(body.a == 1 or body.a == 9) and body.b == 9", None));
-        assert!(eval_condition(&ctx, "(body.a == 1) and (body.b == 2)", None));
+        assert!(eval_condition(
+            &ctx,
+            "body.a == 1 or body.a == 9 and body.b == 9",
+            None
+        ));
+        assert!(!eval_condition(
+            &ctx,
+            "(body.a == 1 or body.a == 9) and body.b == 9",
+            None
+        ));
+        assert!(eval_condition(
+            &ctx,
+            "(body.a == 1) and (body.b == 2)",
+            None
+        ));
 
         // Negation and bare truthy values
         assert!(eval_condition(&ctx, "body.flag", None));
@@ -56,7 +75,11 @@ mod conditional_in_series_tests {
 
         // Logical operators inside string literals must not split the condition
         assert!(eval_condition(&ctx, "body.text == \"a and b\"", None));
-        assert!(eval_condition(&ctx, "body.text contains \"and\" and body.a === 1", None));
+        assert!(eval_condition(
+            &ctx,
+            "body.text contains \"and\" and body.a === 1",
+            None
+        ));
     }
 
     #[test]
@@ -75,17 +98,26 @@ run:
         if let Err(ref e) = result {
             eprintln!("Parse error: {:?}", e);
         }
-        assert!(result.is_ok(), "Should parse conditional in series. Error: {:?}", result.err());
+        assert!(
+            result.is_ok(),
+            "Should parse conditional in series. Error: {:?}",
+            result.err()
+        );
 
         let doc = result.unwrap();
-        let event_sections: Vec<_> = doc.sections.iter()
+        let event_sections: Vec<_> = doc
+            .sections
+            .iter()
             .filter(|s| s.path.first().map(|p| p == "Event").unwrap_or(false))
             .collect();
 
         assert_eq!(event_sections.len(), 1, "Should have one Event section");
 
         let event_section = event_sections[0];
-        assert!(event_section.series.contains_key("run"), "Should have run series");
+        assert!(
+            event_section.series.contains_key("run"),
+            "Should have run series"
+        );
 
         let run_items = &event_section.series["run"];
         assert!(run_items.len() > 0, "Run series should have items");
@@ -105,7 +137,9 @@ run:
         assert!(result.is_ok(), "Should parse object assignments in series");
 
         let doc = result.unwrap();
-        let event_sections: Vec<_> = doc.sections.iter()
+        let event_sections: Vec<_> = doc
+            .sections
+            .iter()
             .filter(|s| s.path.first().map(|p| p == "Event").unwrap_or(false))
             .collect();
 
@@ -126,7 +160,10 @@ run:
 "#;
 
         let result = parse_rune(rune_code);
-        assert!(result.is_ok(), "Should parse multiple conditionals in series");
+        assert!(
+            result.is_ok(),
+            "Should parse multiple conditionals in series"
+        );
     }
 
     #[test]
@@ -141,10 +178,9 @@ run:
 "#;
 
         let result = parse_rune(rune_code);
-        assert!(result.is_ok(), "Should parse conditional followed by map assignment");
+        assert!(
+            result.is_ok(),
+            "Should parse conditional followed by map assignment"
+        );
     }
 }
-
-
-
-

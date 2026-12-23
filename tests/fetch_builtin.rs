@@ -11,19 +11,34 @@ use tower::ServiceExt;
 
 async fn upstream() -> String {
     let app = Router::new()
-        .route("/weather", get(|| async { r#"{"current":{"temperature_2m":12.5}}"# }))
+        .route(
+            "/weather",
+            get(|| async { r#"{"current":{"temperature_2m":12.5}}"# }),
+        )
         .route("/text", get(|| async { "not json" }))
-        .route("/echo-header", get(|headers: axum::http::HeaderMap| async move {
-            axum::Json(serde_json::json!({
-                "mode": headers.get("x-request-mode").and_then(|value| value.to_str().ok()),
-            }))
-        }))
-        .route("/redirect-header", get(|| async { (StatusCode::FOUND, [("location", "/echo-header")]) }))
-        .route("/slow", get(|| async {
-            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            "late"
-        }))
-        .route("/missing", get(|| async { (StatusCode::NOT_FOUND, "nope") }));
+        .route(
+            "/echo-header",
+            get(|headers: axum::http::HeaderMap| async move {
+                axum::Json(serde_json::json!({
+                    "mode": headers.get("x-request-mode").and_then(|value| value.to_str().ok()),
+                }))
+            }),
+        )
+        .route(
+            "/redirect-header",
+            get(|| async { (StatusCode::FOUND, [("location", "/echo-header")]) }),
+        )
+        .route(
+            "/slow",
+            get(|| async {
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                "late"
+            }),
+        )
+        .route(
+            "/missing",
+            get(|| async { (StatusCode::NOT_FOUND, "nope") }),
+        );
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -150,11 +165,18 @@ run:
     };
     let app = build_app_router(state).await;
     let response = app
-        .oneshot(Request::builder().uri(path).body(axum::body::Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri(path)
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -172,12 +194,18 @@ async fn fetch_options_work_through_rest_routes() {
     let base = upstream().await;
     let (status, body) = call(&base, "/header").await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&body).unwrap()["mode"], "demo with spaces");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&body).unwrap()["mode"],
+        "demo with spaces"
+    );
     let (status, body) = call(&base, "/blocked-redirect").await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
     assert!(body.contains("redirect blocked"), "{body}");
     assert!(!body.contains("private"));
-    assert_eq!(call(&base, "/short-timeout").await.0, StatusCode::GATEWAY_TIMEOUT);
+    assert_eq!(
+        call(&base, "/short-timeout").await.0,
+        StatusCode::GATEWAY_TIMEOUT
+    );
 }
 #[tokio::test]
 async fn explicit_fetch_then_parse_json_matches_fetch_json() {
@@ -263,7 +291,10 @@ async fn catch_handler_receives_status_and_message() {
     let (status, body) = call(&base, "/caught-message").await;
     assert_eq!(status, StatusCode::OK, "{body}");
     // The func response is a JSON string wrapping the { status, message } payload.
-    assert!(body.contains("status") && body.contains("404") && body.contains("HTTP 404"), "{body}");
+    assert!(
+        body.contains("status") && body.contains("404") && body.contains("HTTP 404"),
+        "{body}"
+    );
 }
 
 #[tokio::test]

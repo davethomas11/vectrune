@@ -6,7 +6,7 @@ use super::{
 };
 use crate::apps::pixel::native_audio;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::{cell::RefCell, collections::BTreeMap};
 
 #[path = "../../../runtime/guppie/audio.rs"]
 mod audio;
@@ -19,6 +19,10 @@ mod graphics;
 mod host;
 #[path = "../../../runtime/guppie/native.rs"]
 mod lifecycle;
+#[path = "../../../runtime/guppie/meter_text.rs"]
+mod meter_text;
+#[path = "../../../runtime/guppie/persistence.rs"]
+mod persistence;
 #[path = "../../../runtime/guppie/window.rs"]
 mod window;
 
@@ -27,11 +31,45 @@ const NATIVE_AUDIO_RUNTIME: &str =
 const GUPPIE_AUDIO_RUNTIME: &str =
     include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js");
 
+pub(crate) struct CachedScene3d {
+    revision: u64,
+    writes: Vec<(String, u64, Vec<u8>)>,
+    storage: Vec<(&'static str, u32)>,
+    draws: Vec<(&'static str, u32, u32)>,
+}
+
 pub struct Game {
     pub interpreter: Interpreter,
     pub bindings: Vec<Binding>,
     pub scene_3d: Option<native_3d::Plan>,
     pub ui: Vec<(String, String)>,
+    pub tick_action: String,
+    pub(crate) scene_3d_cache: RefCell<Option<CachedScene3d>>,
+}
+
+impl Game {
+    fn ensure_scene_3d_cache(&self, scene: &native_3d::Plan) -> Result<(), String> {
+        let revision = self.interpreter.revision();
+        if self
+            .scene_3d_cache
+            .borrow()
+            .as_ref()
+            .is_some_and(|cached| cached.revision == revision)
+        {
+            return Ok(());
+        }
+        let writes = scene
+            .encode(self.interpreter.state())
+            .map_err(|e| format!("{e:#}"))?;
+        let (storage, draws) = scene.requirements_for_writes(&writes);
+        *self.scene_3d_cache.borrow_mut() = Some(CachedScene3d {
+            revision,
+            writes,
+            storage,
+            draws,
+        });
+        Ok(())
+    }
 }
 
 impl lifecycle::Game for Game {
@@ -44,7 +82,7 @@ impl lifecycle::Game for Game {
     }
 
     fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<(), String> {
-        self.interpreter.tick(input).map_err(|e| format!("{e:#}"))
+        self.interpreter.tick_action(&self.tick_action, input).map_err(|e| format!("{e:#}"))
     }
 
     fn command(&mut self, name: &str) -> Result<(), String> {
@@ -56,38 +94,50 @@ impl lifecycle::Game for Game {
     fn drain_audio_events(&mut self) -> Vec<String> {
         self.interpreter.take_audio()
     }
+
+    fn persistence_snapshot(&self) -> Result<String, String> {
+        self.interpreter.persistence_snapshot().map_err(|error| format!("{error:#}"))
+    }
+
+    fn persistence_restore(&mut self, data: &str) -> Result<(), String> {
+        self.interpreter.persistence_restore(data).map_err(|error| format!("{error:#}"))
+    }
 }
 
 impl host::Snapshot for Game {
     fn storage_requirements(&self) -> Vec<(&'static str, u32)> {
         self.scene_3d.as_ref().map_or_else(Vec::new, |scene| {
-            let count = scene
-                .encode(self.interpreter.state())
-                .expect("validated 3D snapshot")
-                .len()
-                - 1;
-            vec![("objects", count as u32)]
+            self.ensure_scene_3d_cache(scene)
+                .expect("validated 3D snapshot");
+            self.scene_3d_cache
+                .borrow()
+                .as_ref()
+                .expect("3D cache populated")
+                .storage
+                .clone()
         })
     }
 
     fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {
         self.scene_3d.as_ref().map_or_else(Vec::new, |scene| {
-            let count = scene
-                .encode(self.interpreter.state())
-                .expect("validated 3D snapshot")
-                .len()
-                - 1;
-            vec![("Models", count as u32 * 36, 1)]
+            self.ensure_scene_3d_cache(scene)
+                .expect("validated 3D snapshot");
+            self.scene_3d_cache
+                .borrow()
+                .as_ref()
+                .expect("3D cache populated")
+                .draws
+                .clone()
         })
     }
     fn validate(&self) -> Result<(), String> {
         if let Some(scene) = &self.scene_3d {
-            scene
-                .encode(self.interpreter.state())
-                .map_err(|e| format!("{e:#}"))?;
+            self.ensure_scene_3d_cache(scene)?;
         }
         for binding in &self.bindings {
-            binding.encode_writes(self.interpreter.state()).map_err(|e| format!("{e:#}"))?;
+            binding
+                .encode_writes(self.interpreter.state())
+                .map_err(|e| format!("{e:#}"))?;
         }
         Ok(())
     }
@@ -97,11 +147,12 @@ impl host::Snapshot for Game {
         mut write: impl FnMut(&str, u64, &[u8]) -> Result<(), E>,
     ) -> Result<(), host::SnapshotError<E>> {
         if let Some(scene) = &self.scene_3d {
-            let writes = scene
-                .encode(self.interpreter.state())
-                .map_err(|error| host::SnapshotError::Invalid(format!("{error:#}")))?;
+            self.ensure_scene_3d_cache(scene)
+                .map_err(host::SnapshotError::Invalid)?;
+            let cache = self.scene_3d_cache.borrow();
+            let writes = &cache.as_ref().expect("3D cache populated").writes;
             for (name, offset, bytes) in writes {
-                write(&name, offset, &bytes).map_err(host::SnapshotError::Upload)?;
+                write(name, *offset, bytes).map_err(host::SnapshotError::Upload)?;
             }
             return Ok(());
         }
@@ -128,6 +179,40 @@ impl host::Display for Game {
         self.ui
             .iter()
             .map(|(name, path)| {
+                if let Some(inner) = path.strip_prefix("meter(").and_then(|value| value.strip_suffix(')')) {
+                    let (field, index) = inner.split_once(',').expect("validated meter binding");
+                    let index: usize = index.trim().parse().expect("validated meter index");
+                    let value = state_value(self.interpreter.state(), field.trim())
+                        .expect("interpreter validates meter array");
+                    let text = value.as_array().expect("validated meter array").get(index)
+                        .map(|item| meter_text::meter_text(
+                            item.get("label").and_then(Value::as_str).expect("validated meter label"),
+                            item.get("value").and_then(Value::as_f64),
+                            item.get("max").and_then(Value::as_f64),
+                        )).unwrap_or_default();
+                    return (name.clone(), text);
+                }
+                let optional = path.strip_prefix("optional(").and_then(|value| value.strip_suffix(')'));
+                let paragraphs = path.strip_prefix("paragraphs(").and_then(|value| value.strip_suffix(')'));
+                if let Some(inner) = optional.or(paragraphs) {
+                    let text = match state_value(self.interpreter.state(), inner.trim()) {
+                        Ok(Value::String(value)) => value.clone(),
+                        Ok(Value::Number(value)) => value.as_f64().expect("validated numeric UI state").to_string(),
+                        Ok(Value::Bool(value)) => value.to_string(),
+                        Ok(Value::Null) | Err(_) => String::new(),
+                        Ok(_) => unreachable!("validated optional UI scalar"),
+                    };
+                    return (name.clone(), if paragraphs.is_some() { text.replace('|', "\n") } else { text });
+                }
+                if let Some(inner) = path.strip_prefix("selected(").and_then(|value| value.strip_suffix(')')) {
+                    let (field, index) = inner.split_once(',').expect("validated selection binding");
+                    let index: usize = index.trim().parse().expect("validated selection index");
+                    let selected = state_value(self.interpreter.state(), field.trim())
+                        .ok()
+                        .and_then(Value::as_f64)
+                        .is_some_and(|value| value == index as f64);
+                    return (name.clone(), if selected { ">".into() } else { String::new() });
+                }
                 if let Some(root) = path.strip_suffix(".length") {
                     if let Ok(value) = state_value(self.interpreter.state(), root) {
                         if let Some(items) = value.as_array() {
@@ -159,8 +244,10 @@ pub fn run(
     commands: BTreeMap<String, String>,
     styles: &[(&str, [f32; 2], f32, [f32; 4])],
     panels: &[(&str, [f32; 4], [f32; 4])],
+    effects: [String; 3],
     glyphs: [[u8; 8]; 128],
     audio: &str,
+    persistence_config: Option<(&str, &str)>,
 ) -> anyhow::Result<()> {
     let config = serde_json::from_str(config_json)?;
     window::run(
@@ -171,8 +258,10 @@ pub fn run(
         commands,
         styles.to_vec(),
         panels.to_vec(),
+        effects,
         glyphs,
         audio,
+        persistence_config,
     )
 }
 
@@ -183,6 +272,179 @@ mod tests {
         apps::guppie::native_ui, cli::vectormetal::graphics as compiler, rune_parser::parse_rune,
     };
     use host::{Display, Snapshot};
+
+    #[test]
+    fn neon_campaign_persists_across_preview_sessions() {
+        use crate::apps::guppie::{native_logic, native_persistence};
+        use crate::rune_parser::load_rune_document_from_path;
+        use std::path::Path;
+
+        let doc = load_rune_document_from_path(Path::new(
+            "examples/games/guppie/neon_circuit/neon_circuit.rune",
+        )).unwrap();
+        let logic = native_logic::compile_metadata(&doc, "neon_circuit").unwrap();
+        let scene = doc.sections.iter().find(|s| s.path == ["Scene", "neon_circuit_guppie"]).unwrap();
+        let config = native_persistence::compile(&doc, scene, &logic).unwrap().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let mut store = persistence::Store::under(home.path(), &config.folder, &config.key).unwrap();
+        let mut first = Interpreter::with_metadata(&doc, "neon_circuit", &logic).unwrap();
+        first.configure_persistence(&config, &logic).unwrap();
+        first.invoke("initialize", &[]).unwrap();
+        first.invoke("redeem_super_code", &[serde_json::json!({"code":"SUPERCODE"})]).unwrap();
+        assert_eq!(first.state()["campaign"]["weapons"]["volt"], true);
+        store.save(&first.persistence_snapshot().unwrap()).unwrap();
+
+        let mut second = Interpreter::with_metadata(&doc, "neon_circuit", &logic).unwrap();
+        second.configure_persistence(&config, &logic).unwrap();
+        let mut reopened = persistence::Store::under(home.path(), &config.folder, &config.key).unwrap();
+        second.persistence_restore(&reopened.load().unwrap().unwrap()).unwrap();
+        second.invoke("initialize", &[]).unwrap();
+        assert_eq!(second.state()["campaign"]["weapons"]["volt"], true);
+        assert_eq!(second.state()["has_progress"], true);
+        let before = second.persistence_snapshot().unwrap();
+        let mut invalid: Value = serde_json::from_str(&before).unwrap();
+        invalid["weapons"] = serde_json::json!("invalid");
+        assert!(second.persistence_restore(&invalid.to_string()).is_err());
+        assert_eq!(second.persistence_snapshot().unwrap(), before);
+        second.invoke("confirm_new_game", &[]).unwrap();
+        reopened.save(&second.persistence_snapshot().unwrap()).unwrap();
+        let mut third = Interpreter::with_metadata(&doc, "neon_circuit", &logic).unwrap();
+        third.configure_persistence(&config, &logic).unwrap();
+        third.persistence_restore(&reopened.load().unwrap().unwrap()).unwrap();
+        third.invoke("initialize", &[]).unwrap();
+        assert_eq!(third.state()["has_progress"], false);
+    }
+
+    #[test]
+    fn captured_meter_bindings_follow_interpreted_state() {
+        let doc = parse_rune(r#"
+@Logic/game
+state:
+    ui = {"meters":[]}
+action show():
+    meters = [{"label":"PLAYER","value":4,"max":8}]
+    ui = {"meters":meters}
+action update():
+    meters[0].value = 2
+action hide():
+    ui = {"meters":[]}
+@UI/hud
+layout = top
+bindings:
+    first = meter(ui.meters, 0)
+    second = meter(ui.meters, 1)
+styles:
+    first = [0,0,1,1,1,1,1]
+    second = [0,20,1,1,1,1,1]
+"#).unwrap();
+        let (interpreter, logic) = Interpreter::new(&doc, "game").unwrap();
+        let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+        native_ui::compile(ui, &logic).unwrap();
+        for invalid in ["meter(ui.meters, 1024)", "meter(ui.meters, -1)", "meter(ui.unknown, 0)", "meter(ui.meters, nope)"] {
+            let bad = parse_rune(&format!("@UI/hud\nlayout = top\nbindings:\n    first = {invalid}\nstyles:\n    first = [0,0,1,1,1,1,1]\n")).unwrap();
+            assert!(native_ui::compile(&bad.sections[0], &logic).is_err(), "{invalid}");
+        }
+        let mut game = Game {
+            tick_action: "tick".into(),
+            interpreter, bindings: Vec::new(), scene_3d: None,
+            ui: vec![("first".into(), "meter(ui.meters, 0)".into()),
+                ("second".into(), "meter(ui.meters, 1)".into())],
+            scene_3d_cache: RefCell::new(None),
+        };
+        assert!(game.display().iter().all(|(_, value)| value.is_empty()));
+        game.interpreter.invoke("show", &[]).unwrap();
+        assert_eq!(game.display()[0].1, "PLAYER [########--------] 4/8");
+        assert!(game.display()[1].1.is_empty());
+        game.interpreter.invoke("update", &[]).unwrap();
+        assert_eq!(game.display()[0].1, "PLAYER [####------------] 2/8");
+        game.interpreter.invoke("hide", &[]).unwrap();
+        assert!(game.display()[0].1.is_empty());
+    }
+
+    #[test]
+    fn optional_menu_bindings_match_native_visibility() {
+        let doc = parse_rune(
+            r#"
+@Logic/game
+state:
+    ui = {"panel":null}
+action show():
+    ui.panel = {"title":"MENU","body":"FIRST|SECOND","choices":["ONE","TWO"],"selected":1}
+action show_single():
+    ui.panel = {"title":"MENU","body":"READY","choices":["ONE"],"selected":0}
+action hide():
+    ui.panel = null
+@UI/hud
+layout = top
+bindings:
+    title = optional(ui.panel.title)
+    body = paragraphs(ui.panel.body)
+    first = optional(ui.panel.choices[0])
+    second = optional(ui.panel.choices[1])
+    selected0 = selected(ui.panel.selected, 0)
+    selected1 = selected(ui.panel.selected, 1)
+styles:
+    title = [0,0,1,1,1,1,1]
+    body = [0,0,1,1,1,1,1]
+    first = [0,1,1,1,1,1,1]
+    second = [0,2,1,1,1,1,1]
+    selected0 = [0,3,1,1,1,1,1]
+    selected1 = [0,4,1,1,1,1,1]
+"#,
+        ).unwrap();
+        let (interpreter, logic) = Interpreter::new(&doc, "game").unwrap();
+        let ui = doc.sections.iter().find(|section| section.path == ["UI", "hud"]).unwrap();
+        native_ui::compile(ui, &logic).unwrap();
+        let bindings = ui.series["bindings"].iter().map(|row| {
+            let (name, value) = row.as_str().unwrap().split_once('=').unwrap();
+            (name.trim().to_owned(), value.trim().to_owned())
+        }).collect();
+        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: None, ui: bindings, tick_action: "tick".into(), scene_3d_cache: RefCell::new(None) };
+        assert!(game.display().iter().all(|(_, value)| value.is_empty()));
+        game.interpreter.invoke("show", &[]).unwrap();
+        let values = game.display().into_iter().map(|(_, value)| value).collect::<Vec<_>>();
+        assert_eq!(values, ["MENU", "FIRST\nSECOND", "ONE", "TWO", "", ">"]);
+        game.interpreter.invoke("show_single", &[]).unwrap();
+        let values = game.display().into_iter().map(|(_, value)| value).collect::<Vec<_>>();
+        assert_eq!(values, ["MENU", "READY", "ONE", "", ">", ""]);
+        game.interpreter.invoke("hide", &[]).unwrap();
+        assert!(game.display().iter().all(|(_, value)| value.is_empty()));
+    }
+
+    #[test]
+    fn terrain_lights_and_glass_do_not_inflate_model_counts() {
+        let source = include_str!("../../../examples/guppie/voxel-movement-probe.rune")
+            .replace("world = world\n", "world = world\nlights = lights\n")
+            .replace("contact_shadow = 0.72", "contact_shadow = 0.72\nglass = [4,8]")
+            .replace("    objects = []", "    objects = []\n    lights = []")
+            .replace(
+                "    world = voxel_world",
+                "    lights.push({\"x\":1,\"y\":1,\"z\":1,\"radius\":2,\"intensity\":1,\"color\":\"#ffffff\"})\n    world = voxel_world",
+            );
+        let doc = parse_rune(&source).unwrap();
+        let (interpreter, logic) = Interpreter::new(&doc, "voxel_movement_probe").unwrap();
+        let section = doc.sections.iter().find(|s| s.path == ["Scene", "voxel_movement_probe"]).unwrap();
+        let scene = native_3d::compile(&doc, section, &logic, [960., 540.]).unwrap();
+        assert!(scene.shader.contains("let world_hit"));
+        assert!(scene.shader.contains("let delta = hit_point - light.position.xyz;"));
+        let plan = scene.plan;
+        let mut game = Game { interpreter, bindings: Vec::new(), scene_3d: Some(plan), ui: Vec::new(), tick_action: "tick".into(), scene_3d_cache: RefCell::new(None) };
+        assert_eq!(game.storage_requirements(), [("objects", 0), ("terrain_data", 2)]);
+        assert_eq!(game.draw_counts(), [("Models", 0, 1), ("Terrain", 6, 1), ("Glass", 6, 1)]);
+        game.interpreter.invoke("initialize", &[]).unwrap();
+        let storage = game.storage_requirements();
+        assert_eq!(storage[0], ("objects", 2));
+        assert!(storage[1].1 > 2);
+        assert_eq!(game.draw_counts(), [("Models", 72, 1), ("Terrain", 6, 1), ("Glass", 6, 1)]);
+        let mut writes = Vec::new();
+        game.upload(|name, offset, data| {
+            writes.push((name.to_owned(), offset, data.to_vec()));
+            Ok::<(), ()>(())
+        }).unwrap();
+        assert_eq!(writes.iter().filter(|(name, _, _)| name == "lights").count(), 8);
+        assert_eq!(writes.iter().filter(|(name, _, _)| name == "terrain_data").count(), storage[1].1 as usize);
+        assert_eq!(f32::from_ne_bytes(writes[0].2[28..32].try_into().unwrap()), 2.0);
+    }
 
     #[test]
     fn structured_ui_uses_validated_interpreter_state() {
@@ -213,6 +475,7 @@ styles:
             .unwrap();
         native_ui::compile(section, &logic).unwrap();
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter,
             bindings: Vec::new(),
             scene_3d: None,
@@ -220,6 +483,7 @@ styles:
                 ("title".into(), "things[0].name".into()),
                 ("position".into(), "things[0].x".into()),
             ],
+            scene_3d_cache: RefCell::new(None),
         };
         assert_eq!(
             game.display(),
@@ -267,10 +531,12 @@ styles:
             .unwrap();
         native_ui::compile(ui, &logic).unwrap();
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter,
             bindings: Vec::new(),
             scene_3d: None,
             ui: vec![("count".into(), "items.length".into())],
+            scene_3d_cache: RefCell::new(None),
         };
         assert_eq!(game.display(), [("count".into(), "0".into())]);
         game.interpreter.invoke("add", &[]).unwrap();
@@ -279,7 +545,8 @@ styles:
 
     #[test]
     fn dynamic_collection_binding_uploads_and_clears_slots() {
-        let doc = parse_rune(r#"
+        let doc = parse_rune(
+            r#"
 @Logic/game
 state:
     balls = []
@@ -287,40 +554,64 @@ action add():
     balls.push({"x":3,"y":4})
 action clear():
     balls = []
-"#).unwrap();
+"#,
+        )
+        .unwrap();
         let (interpreter, logic) = Interpreter::new(&doc, "game").unwrap();
         let buffers = [super::super::native_bindings::Buffer {
-            name: "items".into(), count: 2, stride: 8,
+            name: "items".into(),
+            count: 2,
+            stride: 8,
             fields: vec![("position".into(), "vec2f".into())],
         }];
         let bindings = super::super::native_bindings::plan(
-            &logic, &buffers, &["items[].position = [balls[].x, balls[].y]".into()]
-        ).unwrap();
-        let mut game = Game { interpreter, bindings, scene_3d: None, ui: Vec::new() };
+            &logic,
+            &buffers,
+            &["items[].position = [balls[].x, balls[].y]".into()],
+        )
+        .unwrap();
+        let mut game = Game {
+            tick_action: "tick".into(),
+            interpreter,
+            bindings,
+            scene_3d: None,
+            ui: Vec::new(),
+            scene_3d_cache: RefCell::new(None),
+        };
         game.interpreter.invoke("add", &[]).unwrap();
         let mut writes = Vec::new();
         game.upload(|name, offset, bytes| {
             writes.push((name.to_owned(), offset, bytes.to_vec()));
             Ok::<(), String>(())
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(writes.len(), 2);
-        assert_eq!(writes[0].2, [3.0_f32, 4.0].iter().flat_map(|v| v.to_ne_bytes()).collect::<Vec<_>>());
+        assert_eq!(
+            writes[0].2,
+            [3.0_f32, 4.0]
+                .iter()
+                .flat_map(|v| v.to_ne_bytes())
+                .collect::<Vec<_>>()
+        );
         assert_eq!(writes[1].2, vec![0; 8]);
         game.interpreter.invoke("clear", &[]).unwrap();
         writes.clear();
         game.upload(|name, offset, bytes| {
             writes.push((name.to_owned(), offset, bytes.to_vec()));
             Ok::<(), String>(())
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(writes[0].2, vec![0; 8]);
         game.interpreter.invoke("add", &[]).unwrap();
         game.interpreter.invoke("add", &[]).unwrap();
         game.interpreter.invoke("add", &[]).unwrap();
         writes.clear();
-        assert!(game.upload(|name, offset, bytes| {
-            writes.push((name.to_owned(), offset, bytes.to_vec()));
-            Ok::<(), String>(())
-        }).is_err());
+        assert!(game
+            .upload(|name, offset, bytes| {
+                writes.push((name.to_owned(), offset, bytes.to_vec()));
+                Ok::<(), String>(())
+            })
+            .is_err());
         assert!(writes.is_empty());
     }
 
@@ -373,10 +664,12 @@ action clear():
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let (mut gpu, format) = pollster::block_on(graphics::Gpu::new(&instance, None, config))?;
         let mut game = Game {
+            tick_action: "tick".into(),
             interpreter,
             bindings: Vec::new(),
             scene_3d: Some(scene.plan),
             ui: Vec::new(),
+            scene_3d_cache: RefCell::new(None),
         };
         let mut render = |game: &Game| -> anyhow::Result<Vec<u8>> {
             game.validate().map_err(anyhow::Error::msg)?;

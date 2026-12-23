@@ -1,0 +1,49 @@
+# Focused teaching example; licensed under the repository root MIT license.
+# The box visualizes one voxel; this is not a voxel terrain renderer.
+@App
+name = Voxel Logic Probe
+type = guppie
+renderer = vectormetal
+game = voxel_probe
+
+@Game/voxel_probe
+scene = voxel_probe
+title = Voxel Logic Probe
+size = [960, 540]
+tick_rate = 60
+
+@Scene/voxel_probe
+logic = voxel_probe
+controls = voxel_probe
+camera = camera
+things = ["objects"]
+
+@Controls/voxel_probe
+commands:
+    Space -> carve
+    KeyR -> reset
+
+@Palette/voxel_probe
+colors = {"a":"#39cfea"}
+
+@Model/voxel_probe/block
+palette = voxel_probe
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,8],"color":"a"}
+
+@Logic/voxel_probe
+state:
+    camera = {"x":0,"y":0,"height":0.5,"angle":0}
+    objects = []
+    world = null
+action initialize():
+    world = voxel_world(8, 8, 8, ["stone"])
+    world = voxel_fill(world, [1, 1, 1], [1, 1, 1], 1)
+    objects = []
+    objects.push({"x":3,"y":0,"model":"voxel_probe/block"})
+action tick(input):
+    objects[0].visible = voxel_get(world, 1, 1, 1) != 0
+action carve():
+    world = voxel_fill(world, [1, 1, 1], [1, 1, 1], 0)
+action reset():
+    world = voxel_fill(world, [1, 1, 1], [1, 1, 1], 1)

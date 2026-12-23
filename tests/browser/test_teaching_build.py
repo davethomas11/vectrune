@@ -91,6 +91,32 @@ class TeachingBuildTests(unittest.TestCase):
                     self.assertEqual(b'<script src="/guide/assets/runtime/rune-web.' in shared, shell)
             self.assertEqual(len(list(directory.glob('*.js'))), 4)
 
+    def test_pixel3d_game_bundles_are_stable_and_opt_in(self):
+        root = Path(__file__).resolve().parents[2]
+        binary = Path(os.environ.get('VECTRUNE_BINARY', root / 'target/debug/vectrune')).resolve()
+        if not binary.is_file():
+            self.skipTest('Build Vectrune to check game bundles')
+        source = root / 'examples/games/pixel-3d/neon_circuit/neon_circuit.rune'
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'shared'
+            flags = ['-o', 'html', '--runtime-dir', target, '--runtime-url', '/guide/shared/']
+            command = [binary, source, *flags, '--game-bundles']
+            for _ in range(2):
+                html = subprocess.check_output(command)
+                for stem in ['rune-web', 'rune-pixel-3d', 'pixel3d-assets', 'pixel3d-game']:
+                    asset, = target.glob(f'{stem}.*.js')
+                    self.assertEqual(asset.name, f'{stem}.{sha256(asset.read_bytes()).hexdigest()}.js')
+                    self.assertIn(f'/guide/shared/{asset.name}'.encode(), html)
+                self.assertNotIn(b'__RunePixel3DRuntime.configure(', html)
+                self.assertIn(b'data-pixel3d-game', html)
+            assets, = target.glob('pixel3d-assets.*.js')
+            self.assertIn(b'"lvl_01_fg"', assets.read_bytes())
+            self.assertIn(b'__RunePixel3DRuntime.configure(', subprocess.check_output([binary, source, *flags]))
+            invalid = subprocess.run([binary, root / 'examples/beginner/counter.rune', *flags, '--game-bundles'],
+                                     capture_output=True)
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn(b'--game-bundles requires a Pixel 3D HTML export', invalid.stderr)
+
     def test_guppie_shares_engines_and_keeps_standalone_export(self):
         root = Path(__file__).resolve().parents[2]
         binary = Path(os.environ.get(

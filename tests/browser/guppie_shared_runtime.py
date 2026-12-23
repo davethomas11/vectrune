@@ -18,6 +18,11 @@ with tempfile.TemporaryDirectory(prefix="guppie-shared-") as folder:
         "--runtime-dir", str(page_dir / "runtime"), "--runtime-url", "runtime/",
     ])
     (page_dir / "index.html").write_bytes(html)
+    gallery = subprocess.check_output([
+        str(BINARY), str(ROOT / "examples/games/guppie/model_gallery/gallery.rune"), "-o", "html",
+        "--runtime-dir", str(page_dir / "runtime"), "--runtime-url", "runtime/",
+    ])
+    (page_dir / "gallery.html").write_bytes(gallery)
     with preview(root) as base, sync_playwright() as pw:
         browser = pw.chromium.launch(args=[
             "--enable-unsafe-webgpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
@@ -42,6 +47,18 @@ with tempfile.TemporaryDirectory(prefix="guppie-shared-") as folder:
             assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
             assert "FIRST TO 5" in page.locator("[data-binding=message]").text_content()
         assert not errors, errors
+        page.close()
+
+        page = browser.new_page()
+        page.goto(base + "/nested/gallery.html")
+        page.wait_for_function("document.querySelector('[data-guppie-canvas]').dataset.renderer === 'gpu' || !document.querySelector('[data-guppie-error]').hidden", timeout=20000)
+        assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
+        before = page.locator("[data-guppie-canvas]").screenshot()
+        page.keyboard.down("ArrowLeft")
+        page.wait_for_timeout(1000)
+        page.keyboard.up("ArrowLeft")
+        assert before != page.locator("[data-guppie-canvas]").screenshot()
+        assert page.locator("[data-guppie-error]").is_hidden(), page.locator("[data-guppie-status]").text_content()
         page.close()
 
         for asset in ("rune-guppie.", "rune-guppie-worker.", "rune-shared-input."):

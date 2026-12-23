@@ -252,7 +252,8 @@ fn compact_expression(source: &str) -> String {
         if word && previous_word && !result.ends_with(' ') {
             result.push(' ');
         }
-        if previous == "return" && matches!(token, "{" | "[" | "(" | "!") && !result.ends_with(' ') {
+        if previous == "return" && matches!(token, "{" | "[" | "(" | "!") && !result.ends_with(' ')
+        {
             result.push(' ');
         }
         let unary = matches!(token, "+" | "-")
@@ -416,7 +417,11 @@ fn normalize_logic_layout(doc: &mut crate::rune_ast::RuneDocument) {
         for record in &mut section.records {
             record.kv.values_mut().for_each(canonical_array);
         }
-        if section.path.first().is_some_and(|part| part == "Logic" || part == "Action") {
+        if section
+            .path
+            .first()
+            .is_some_and(|part| part == "Logic" || part == "Action")
+        {
             for items in section.series.values_mut() {
                 items.iter_mut().for_each(normalize);
             }
@@ -428,12 +433,13 @@ fn source_declarations_equal(
     before: &[crate::rune_ast::SourceSection],
     after: &[crate::rune_ast::SourceSection],
 ) -> bool {
-    before.len() == after.len() && before.iter().zip(after).all(|(left, right)| {
-        left.path == right.path
-            && crate::rune_parser::expression_tokens(&left.body)
-                == crate::rune_parser::expression_tokens(&right.body)
-            && source_blocks_equal(&left.statements, &right.statements)
-    })
+    before.len() == after.len()
+        && before.iter().zip(after).all(|(left, right)| {
+            left.path == right.path
+                && crate::rune_parser::expression_tokens(&left.body)
+                    == crate::rune_parser::expression_tokens(&right.body)
+                && source_blocks_equal(&left.statements, &right.statements)
+        })
 }
 
 fn source_blocks_equal(
@@ -446,17 +452,21 @@ fn source_blocks_equal(
             || matches!(item, SourceStatement::Arrow { left, .. } if matches!(left.as_ref(), SourceStatement::Block { .. }))).collect()
     }
     let (left, right) = (blocks(left), blocks(right));
-    left.len() == right.len() && left.iter().zip(right).all(|(left, right)| {
-        match (*left, right) {
-            (SourceStatement::Block { name: a, body: x }, SourceStatement::Block { name: b, body: y }) => {
-                a == b && x == y
-            }
-            (SourceStatement::Arrow { left: a, right: x }, SourceStatement::Arrow { left: b, right: y }) => {
-                a == b && x == y
-            }
-            _ => false,
-        }
-    })
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(left, right)| match (*left, right) {
+                (
+                    SourceStatement::Block { name: a, body: x },
+                    SourceStatement::Block { name: b, body: y },
+                ) => a == b && x == y,
+                (
+                    SourceStatement::Arrow { left: a, right: x },
+                    SourceStatement::Arrow { left: b, right: y },
+                ) => a == b && x == y,
+                _ => false,
+            })
 }
 
 /// JSON that remembers key order, so formatting never reorders a document's fields.
@@ -495,9 +505,15 @@ impl Literal {
             ),
             Literal::Array(items) => format!(
                 "[{}]",
-                items.iter().map(Literal::compact).collect::<Vec<_>>().join(",")
+                items
+                    .iter()
+                    .map(Literal::compact)
+                    .collect::<Vec<_>>()
+                    .join(",")
             ),
-            Literal::Scalar(value) => serde_json::to_string(value).expect("JSON values are serializable"),
+            Literal::Scalar(value) => {
+                serde_json::to_string(value).expect("JSON values are serializable")
+            }
         }
     }
 }
@@ -530,14 +546,20 @@ impl<'de> serde::Deserialize<'de> for Literal {
             fn visit_unit<E>(self) -> Result<Literal, E> {
                 Ok(Literal::Scalar(serde_json::Value::Null))
             }
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Literal, A::Error> {
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Literal, A::Error> {
                 let mut items = Vec::new();
                 while let Some(item) = seq.next_element()? {
                     items.push(item);
                 }
                 Ok(Literal::Array(items))
             }
-            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Literal, A::Error> {
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Literal, A::Error> {
                 let mut fields = Vec::new();
                 while let Some(entry) = map.next_entry()? {
                     fields.push(entry);
@@ -631,11 +653,16 @@ mod tests {
     fn source_comparison_checks_ordered_blocks_and_quoted_values() {
         let parse = |s| crate::rune_parser::parse_rune(s).unwrap().declarations;
         let base = parse("@Example\nGroup role=\"list\" {\n Item { text = \"hello world\" }\n}\n");
-        let changed_text = parse("@Example\nGroup role=\"list\" {\n Item { text = \"hello  world\" }\n}\n");
-        let changed_header = parse("@Example\nGroup role=\"other\" {\n Item { text = \"hello world\" }\n}\n");
+        let changed_text =
+            parse("@Example\nGroup role=\"list\" {\n Item { text = \"hello  world\" }\n}\n");
+        let changed_header =
+            parse("@Example\nGroup role=\"other\" {\n Item { text = \"hello world\" }\n}\n");
         assert!(!source_declarations_equal(&base, &changed_text));
         assert!(!source_declarations_equal(&base, &changed_header));
-        assert!(source_declarations_equal(&parse("@Example\nname=value\n"), &parse("@Example\nname = value\n")));
+        assert!(source_declarations_equal(
+            &parse("@Example\nname=value\n"),
+            &parse("@Example\nname = value\n")
+        ));
     }
 
     #[test]
@@ -650,12 +677,30 @@ mod tests {
     #[test]
     fn example_logic_can_be_formatted_without_changing_its_parse() {
         for (name, source) in [
-            ("aquarium", include_str!("../../examples/games/pixel-3d/idle_aquarium/logic.rune")),
-            ("traffic", include_str!("../../examples/games/pixel-3d/dog_walker/traffic.rune")),
-            ("marble", include_str!("../../examples/games/pixel-3d/marble_run/logic.rune")),
-            ("neon", include_str!("../../examples/games/pixel-3d/neon_circuit/logic.rune")),
-            ("crypt", include_str!("../../examples/games/pixel-3d/rune_crypt/ux.rune")),
-            ("starfall", include_str!("../../examples/games/pixel-3d/starfall/hydroponics.rune")),
+            (
+                "aquarium",
+                include_str!("../../examples/games/pixel-3d/idle_aquarium/logic.rune"),
+            ),
+            (
+                "traffic",
+                include_str!("../../examples/games/pixel-3d/dog_walker/traffic.rune"),
+            ),
+            (
+                "marble",
+                include_str!("../../examples/games/pixel-3d/marble_run/logic.rune"),
+            ),
+            (
+                "neon",
+                include_str!("../../examples/games/pixel-3d/neon_circuit/logic.rune"),
+            ),
+            (
+                "crypt",
+                include_str!("../../examples/games/pixel-3d/rune_crypt/ux.rune"),
+            ),
+            (
+                "starfall",
+                include_str!("../../examples/games/pixel-3d/starfall/hydroponics.rune"),
+            ),
         ] {
             let formatted = format_source(source, 100).unwrap();
             let mut before = crate::rune_parser::parse_rune(source).unwrap();
@@ -685,7 +730,8 @@ mod tests {
 
     #[test]
     fn logic_comments_are_not_formatted_as_assignments() {
-        let source = "@Logic/game\nstate:\n    # a long explanation = this is only a comment\n    x = 1\n";
+        let source =
+            "@Logic/game\nstate:\n    # a long explanation = this is only a comment\n    x = 1\n";
         assert_eq!(format_source(source, 35).unwrap(), source);
     }
 
@@ -760,7 +806,8 @@ mod tests {
         let section = |text: &str| parse(text).sections[0].kv["modes"].to_json();
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(section(source).as_str().unwrap()).unwrap(),
-            serde_json::from_str::<serde_json::Value>(section(&formatted).as_str().unwrap()).unwrap()
+            serde_json::from_str::<serde_json::Value>(section(&formatted).as_str().unwrap())
+                .unwrap()
         );
     }
 }

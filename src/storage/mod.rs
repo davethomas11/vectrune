@@ -227,7 +227,10 @@ impl Store {
                 })
             }
             Request::GetMany { collection, keys } => {
-                ensure!((1..=MAX_OPS).contains(&keys.len()), "get_many requires 1..256 keys");
+                ensure!(
+                    (1..=MAX_OPS).contains(&keys.len()),
+                    "get_many requires 1..256 keys"
+                );
                 let tx = self.db.begin_read()?;
                 let table = tx.open_table()?;
                 let mut size = 3;

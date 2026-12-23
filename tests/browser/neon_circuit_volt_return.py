@@ -1,4 +1,5 @@
 """Exercise Volt Viper's flank, low pulse, and boost rail in Chromium."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -22,6 +23,7 @@ with tempfile.TemporaryDirectory(prefix="neon-volt-return-") as folder, sync_pla
     page.wait_for_function("window.__RunePixel3D?.app.state.ticks >= 2")
     canvas = page.locator("canvas[data-rune-pixel-3d]")
     canvas.click()
+    route = json.loads((ROOT / "tests/fixtures/neon_volt_route.json").read_text())
     page.evaluate("""() => {
       const g = __RunePixel3D, s = g.app.state, step = g.step.bind(g);
       window.stepVolt = step;
@@ -36,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix="neon-volt-return-") as folder, sync_pla
       const flanker = s.enemies.find(e => e.volt_flank);
       if (!flanker) throw Error('Missing flanking drone');
       let furthest = flanker.x;
-      for (let i = 0; i < 132; i++) {
+      for (let i = 0; i < 372; i++) {
         step({left:true,fire:true});
         furthest = Math.max(furthest, flanker.x);
       }
@@ -101,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix="neon-volt-return-") as folder, sync_pla
           g.invalidateFrame();
         }""")
         canvas.screenshot(path=str(Path(SHOTS) / "volt_boost_rail.png"))
-    page.evaluate("""() => {
+    page.evaluate("""route => {
       const g = __RunePixel3D, s = g.app.state, step = window.stepVolt;
       if (s.campaign.weapons.volt) throw Error('The pilot should work before Volt is unlocked');
       step({left:true,dash:true});
@@ -109,12 +111,24 @@ with tempfile.TemporaryDirectory(prefix="neon-volt-return-") as folder, sync_pla
       if (!s.volt_dash_used || s.volt_dash_ticks || s.player.x > 21.5 || s.health !== 8) {
         throw Error('Boost did not traverse the rail: ' + JSON.stringify(s.player));
       }
-      startVolt();
-      for (let i = 0; i < 500 && s.status === 'playing'; i++) step({left:true,fire:true});
-      if (s.status !== 'boss_victory' || s.lives !== 3) throw Error('The regular escape must still be playable');
+      // Use the same input replay as native Guppie for a full first clear.
+      g.invoke('load_stage', [0]);
+      for (const [frames, key, jump, height] of route) {
+        for (let i = 0; i < frames; i++) step({[key]: true, jump: jump && i < 14, fire: true});
+        if (s.status !== 'playing' || s.player.z !== height) {
+          throw Error('Volt landing missed: ' + JSON.stringify(s.player));
+        }
+      }
+      if (!s.boss_active || !s.boss_door_locked || s.checkpoint.x !== 153.5) throw Error('Airlock missed');
+      for (let i = 0; i < 360 && s.status === 'playing'; i++) step({fire:true});
+      if (s.status !== 'boss_dying') throw Error('Boss survived: ' + s.status);
+      for (let i = 0; i < 120; i++) step({});
+      if (!s.escape_active) throw Error('Missing escape deck');
+      for (let i = 0; i < 900 && s.status === 'playing'; i++) step({left:true, fire:true});
+      if (s.status !== 'boss_victory' || s.lives !== 3) throw Error('First clear failed: ' + s.status);
       g.invoke('load_stage', [1]);
       if (s.volt_return_props.length !== 0) throw Error('Volt encounter props leaked to another sector');
-    }""")
+    }""", route)
     assert not errors, errors
     browser.close()
     print("Volt Viper flank, pulse jump, boost rail, and regular route passed.")
