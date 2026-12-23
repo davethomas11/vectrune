@@ -1,89 +1,119 @@
 {
-  "version": "0.4.0",
+  "version": "0.4.1",
   "locales": {
     "en_us": {
-      "intro": "Meet Guppie, Vectrune’s experimental GPU-focused game engine.",
-      "summary": "Vectrune 0.4 introduces Guppie, native and browser game workflows, and a playable Pong showcase with alternate renderers.",
+      "intro": "Guppie upgrades, SideMap Studio, and native .vect document builds.",
+      "summary": "Vectrune 0.4.1 advances Guppie with dynamic scenes, Neon Circuit and Starfall showcases, adds the SideMap Studio 2D level editor, and introduces native .vect filesystem and document publishing APIs.",
       "highlights": [
         {
-          "title": "Introducing Guppie",
+          "title": "Guppie upgrades, Neon Circuit & Starfall",
           "items": [
-            "Author game logic, controls, sound and presentation in Rune, powered by VectorMetal graphics.",
-            "Preview supported 2D and 3D scenes natively, or compile a standalone game. Guppie is an experimental, restricted profile."
+            "Compile dynamic Guppie scenes, skip idle snapshots and redundant uploads, and profile WebGPU rendering alongside native parity checks.",
+            "Play Neon Circuit (12 maps) and Starfall Relay Run / Starfall Protocol on Guppie with WebGPU, Pixel, and ASCII views."
           ]
         },
         {
-          "title": "One Pong match, many views",
+          "title": "SideMap Studio 2D map editor",
           "items": [
-            "Play Guppie Pong and switch between WebGPU, Canvas 2D, ASCII, Pixel, Pixel 3D and GPU 3D without restarting.",
-            "Try seven power-ups, difficulty settings, touch and gamepad controls in the browser."
+            "Edit foreground and background @SideMap layers with live Pixel 3D previews, coordinate-based object/trigger tools, and undoable seeded ledges.",
+            "Playtest unsaved edits for Neon Circuit and Starfall Protocol directly in the browser at /sidemap-studio/."
           ]
         },
         {
-          "title": "Build for the web",
+          "title": "Native .vect filesystem & document builds",
           "items": [
-            "Preview or export 2D Guppie games for WebGPU, with optional manually selected fallback and alternate renderers.",
-            "Share content-hashed engine runtimes across HTML exports, or keep the default self-contained output."
+            "Read, list, create directories, and stage complete output trees with file.read, file.list, file.mkdir, and file.publish.",
+            "Build static sites and blogs in .vect with yaml.parse, markdown.render, date.parse, rune.css, and fail."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Conoce Guppie, el motor experimental de Vectrune enfocado en la GPU.",
-      "summary": "Vectrune 0.4 presenta Guppie, flujos de juegos nativos y web, y una demostración de Pong con renderizados alternativos.",
+      "intro": "Mejoras en Guppie, SideMap Studio y compilación nativa de documentos .vect.",
+      "summary": "Vectrune 0.4.1 amplía Guppie con escenas dinámicas, Neon Circuit y Starfall, añade el editor de niveles 2D SideMap Studio e incorpora APIs nativas de archivos y publicación de documentos en .vect.",
       "highlights": [
         {
-          "title": "Presentamos Guppie",
+          "title": "Mejoras de Guppie, Neon Circuit y Starfall",
           "items": [
-            "Escribe la lógica, los controles, el sonido y la presentación en Rune, con gráficos VectorMetal.",
-            "Previsualiza escenas 2D y 3D compatibles de forma nativa o compila un juego autónomo. Guppie es un perfil experimental limitado."
+            "Compila escenas dinámicas en Guppie, omite instantáneas inactivas y cargas redundantes, y perfila WebGPU junto con pruebas de paridad nativa.",
+            "Juega Neon Circuit (12 mapas) y Starfall Relay Run / Starfall Protocol en Guppie con vistas WebGPU, Pixel y ASCII."
           ]
         },
         {
-          "title": "Una partida de Pong, muchas vistas",
+          "title": "Editor de mapas 2D SideMap Studio",
           "items": [
-            "Juega a Guppie Pong y cambia entre WebGPU, Canvas 2D, ASCII, Pixel, Pixel 3D y GPU 3D sin reiniciar.",
-            "Prueba siete poderes, niveles de dificultad y controles táctiles o de mando en el navegador."
+            "Edita capas @SideMap con vista previa en Pixel 3D, herramientas de objetos y disparadores por coordenadas, y plataformas generadas con semilla.",
+            "Prueba tus cambios sin guardar para Neon Circuit y Starfall Protocol directamente en /sidemap-studio/."
           ]
         },
         {
-          "title": "Crea para la web",
+          "title": "Sistema de archivos y documentos .vect",
           "items": [
-            "Previsualiza o exporta juegos Guppie 2D con WebGPU y vistas alternativas opcionales seleccionadas manualmente.",
-            "Comparte recursos de ejecución con hash entre exportaciones HTML o conserva la salida autónoma predeterminada."
+            "Lee, lista, crea carpetas y publica árboles de salida completos con file.read, file.list, file.mkdir y file.publish.",
+            "Crea sitios estáticos y blogs en .vect con yaml.parse, markdown.render, date.parse, rune.css y fail."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Découvrez Guppie, le moteur expérimental de Vectrune axé sur le GPU.",
-      "summary": "Vectrune 0.4 présente Guppie, des outils de jeu natifs et web, et une démo Pong aux rendus alternatifs.",
+      "intro": "Améliorations de Guppie, SideMap Studio et génération native de documents .vect.",
+      "summary": "Vectrune 0.4.1 enrichit Guppie avec des scènes dynamiques, Neon Circuit et Starfall, ajoute l’éditeur de niveaux 2D SideMap Studio et introduit des API natives de fichiers et de publication de documents en .vect.",
       "highlights": [
         {
-          "title": "Voici Guppie",
+          "title": "Guppie, Neon Circuit et Starfall",
           "items": [
-            "Écrivez la logique, les commandes, le son et la présentation en Rune, avec les graphiques VectorMetal.",
-            "Prévisualisez des scènes 2D et 3D compatibles en natif ou compilez un jeu autonome. Guppie est un profil expérimental restreint."
+            "Compilez des scènes Guppie dynamiques, évitez les captures inactives et transferts redondants, et profilez WebGPU avec parité native.",
+            "Jouez à Neon Circuit (12 cartes) et Starfall Relay Run / Starfall Protocol sur Guppie avec les vues WebGPU, Pixel et ASCII."
           ]
         },
         {
-          "title": "Une partie de Pong, plusieurs vues",
+          "title": "Éditeur de cartes 2D SideMap Studio",
           "items": [
-            "Jouez à Guppie Pong et passez de WebGPU à Canvas 2D, ASCII, Pixel, Pixel 3D ou GPU 3D sans recommencer.",
-            "Essayez sept bonus, les niveaux de difficulté et les commandes tactiles ou à la manette dans le navigateur."
+            "Modifiez les couches @SideMap avec aperçu Pixel 3D en direct, édition d’objets/déclencheurs par coordonnées et plateformes générées par graine.",
+            "Testez vos modifications non enregistrées pour Neon Circuit et Starfall Protocol dans le navigateur sur /sidemap-studio/."
           ]
         },
         {
-          "title": "Créer pour le web",
+          "title": "Système de fichiers et documents .vect",
           "items": [
-            "Prévisualisez ou exportez des jeux Guppie 2D avec WebGPU et des rendus facultatifs sélectionnés manuellement.",
-            "Partagez les moteurs aux noms basés sur leur contenu entre exports HTML ou gardez la sortie autonome par défaut."
+            "Lisez, listez, créez des dossiers et publiez des arborescences complètes avec file.read, file.list, file.mkdir et file.publish.",
+            "Créez des sites statiques et blogs en .vect avec yaml.parse, markdown.render, date.parse, rune.css et fail."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.4.1",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune 0.4.1 advances Guppie with dynamic scenes, Neon Circuit and Starfall showcases, adds the SideMap Studio 2D level editor, and introduces native .vect filesystem and document publishing APIs.",
+      "highlights": [
+        {
+          "title": "Guppie upgrades, Neon Circuit & Starfall",
+          "items": [
+            "Compile dynamic Guppie scenes, skip idle snapshots and redundant uploads, and profile WebGPU rendering alongside native parity checks.",
+            "Play Neon Circuit (12 maps) and Starfall Relay Run / Starfall Protocol on Guppie with WebGPU, Pixel, and ASCII views."
+          ]
+        },
+        {
+          "title": "SideMap Studio 2D map editor",
+          "items": [
+            "Edit foreground and background @SideMap layers with live Pixel 3D previews, coordinate-based object/trigger tools, and undoable seeded ledges.",
+            "Playtest unsaved edits for Neon Circuit and Starfall Protocol directly in the browser at /sidemap-studio/."
+          ]
+        },
+        {
+          "title": "Native .vect filesystem & document builds",
+          "items": [
+            "Read, list, create directories, and stage complete output trees with file.read, file.list, file.mkdir, and file.publish.",
+            "Build static sites and blogs in .vect with yaml.parse, markdown.render, date.parse, rune.css, and fail."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.4.0",
       "tagged_on": "2026-12-18",
