@@ -1,89 +1,119 @@
 {
-  "version": "0.4.1",
+  "version": "0.4.2",
   "locales": {
     "en_us": {
-      "intro": "Guppie upgrades, SideMap Studio, and native .vect document builds.",
-      "summary": "Vectrune 0.4.1 advances Guppie with dynamic scenes, Neon Circuit and Starfall showcases, adds the SideMap Studio 2D level editor, and introduces native .vect filesystem and document publishing APIs.",
+      "intro": "CLI offline audio rendering, headless video recording, and manifest-driven media pipelines.",
+      "summary": "Vectrune 0.4.2 adds vectrune audio for offline WAV/PCM rendering, vectrune record for headless Guppie and VectorMetal video capture with live renderer switching, and vectrune media build for FFmpeg montage pipelines.",
       "highlights": [
         {
-          "title": "Guppie upgrades, Neon Circuit & Starfall",
+          "title": "Offline deterministic audio rendering",
           "items": [
-            "Compile dynamic Guppie scenes, skip idle snapshots and redundant uploads, and profile WebGPU rendering alongside native parity checks.",
-            "Play Neon Circuit (12 maps) and Starfall Relay Run / Starfall Protocol on Guppie with WebGPU, Pixel, and ASCII views."
+            "List @Music and @Sound definitions with vectrune audio list --json and render deterministic WAV or raw PCM offline with vectrune audio render.",
+            "Uses the shared Rune-Web synthesizer and native Rust PCM mixer for bit-reproducible soundtracks and SFX."
           ]
         },
         {
-          "title": "SideMap Studio 2D map editor",
+          "title": "Headless video & frame capture",
           "items": [
-            "Edit foreground and background @SideMap layers with live Pixel 3D previews, coordinate-based object/trigger tools, and undoable seeded ledges.",
-            "Playtest unsaved edits for Neon Circuit and Starfall Protocol directly in the browser at /sidemap-studio/."
+            "Capture fixed-timestep video or raw RGBA frames from Guppie games and VectorMetal scenes using vectrune record.",
+            "Hot-swap renderers mid-capture (--switch-at), drive deterministic input timelines (--command / --script), and mux lockstep audio (--with-audio)."
           ]
         },
         {
-          "title": "Native .vect filesystem & document builds",
+          "title": "Manifest-driven media pipelines & site polish",
           "items": [
-            "Read, list, create directories, and stage complete output trees with file.read, file.list, file.mkdir, and file.publish.",
-            "Build static sites and blogs in .vect with yaml.parse, markdown.render, date.parse, rune.css, and fail."
+            "Assemble soundtracks, game clips, and styled ASS captions from a single TOML or JSON manifest with vectrune media build --assemble.",
+            "Launched the Vectrune Journal at /blog/ and fixed English Guppie copy and practice-editor caret alignment."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Mejoras en Guppie, SideMap Studio y compilación nativa de documentos .vect.",
-      "summary": "Vectrune 0.4.1 amplía Guppie con escenas dinámicas, Neon Circuit y Starfall, añade el editor de niveles 2D SideMap Studio e incorpora APIs nativas de archivos y publicación de documentos en .vect.",
+      "intro": "Renderizado de audio sin conexión, grabación de vídeo sin cabeza y canalizaciones multimedia desde la CLI.",
+      "summary": "Vectrune 0.4.2 añade vectrune audio para renderizar WAV/PCM sin conexión, vectrune record para captura de vídeo sin cabeza en Guppie y VectorMetal, y vectrune media build para montajes con FFmpeg.",
       "highlights": [
         {
-          "title": "Mejoras de Guppie, Neon Circuit y Starfall",
+          "title": "Renderizado determinista de audio",
           "items": [
-            "Compila escenas dinámicas en Guppie, omite instantáneas inactivas y cargas redundantes, y perfila WebGPU junto con pruebas de paridad nativa.",
-            "Juega Neon Circuit (12 mapas) y Starfall Relay Run / Starfall Protocol en Guppie con vistas WebGPU, Pixel y ASCII."
+            "Lista definiciones @Music y @Sound con vectrune audio list --json y renderiza WAV o PCM sin conexión con vectrune audio render.",
+            "Usa el sintetizador compartido de Rune-Web y el mezclador nativo de Rust para pistas y efectos reproducibles."
           ]
         },
         {
-          "title": "Editor de mapas 2D SideMap Studio",
+          "title": "Captura de vídeo y fotogramas sin cabeza",
           "items": [
-            "Edita capas @SideMap con vista previa en Pixel 3D, herramientas de objetos y disparadores por coordenadas, y plataformas generadas con semilla.",
-            "Prueba tus cambios sin guardar para Neon Circuit y Starfall Protocol directamente en /sidemap-studio/."
+            "Graba vídeo a paso fijo o fotogramas RGBA desde juegos Guppie y escenas VectorMetal con vectrune record.",
+            "Cambia de renderizador en vivo (--switch-at), ejecuta líneas de tiempo de entrada (--command / --script) y captura audio sincronizado (--with-audio)."
           ]
         },
         {
-          "title": "Sistema de archivos y documentos .vect",
+          "title": "Canalizaciones multimedia y mejoras del sitio",
           "items": [
-            "Lee, lista, crea carpetas y publica árboles de salida completos con file.read, file.list, file.mkdir y file.publish.",
-            "Crea sitios estáticos y blogs en .vect con yaml.parse, markdown.render, date.parse, rune.css y fail."
+            "Ensambla bandas sonoras, clips de juego y subtítulos ASS desde un manifiesto TOML o JSON con vectrune media build --assemble.",
+            "Lanzamos Vectrune Journal en /blog/ y corregimos textos en inglés de Guppie y la alineación del cursor en los editores de práctica."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Améliorations de Guppie, SideMap Studio et génération native de documents .vect.",
-      "summary": "Vectrune 0.4.1 enrichit Guppie avec des scènes dynamiques, Neon Circuit et Starfall, ajoute l’éditeur de niveaux 2D SideMap Studio et introduit des API natives de fichiers et de publication de documents en .vect.",
+      "intro": "Rendu audio hors ligne, capture vidéo sans tête et pipelines multimédias dans la CLI.",
+      "summary": "Vectrune 0.4.2 ajoute vectrune audio pour le rendu WAV/PCM hors ligne, vectrune record pour la capture vidéo Guppie et VectorMetal, et vectrune media build pour les montages FFmpeg.",
       "highlights": [
         {
-          "title": "Guppie, Neon Circuit et Starfall",
+          "title": "Rendu audio déterministe hors ligne",
           "items": [
-            "Compilez des scènes Guppie dynamiques, évitez les captures inactives et transferts redondants, et profilez WebGPU avec parité native.",
-            "Jouez à Neon Circuit (12 cartes) et Starfall Relay Run / Starfall Protocol sur Guppie avec les vues WebGPU, Pixel et ASCII."
+            "Listez les définitions @Music et @Sound avec vectrune audio list --json et exportez en WAV ou PCM brut avec vectrune audio render.",
+            "Utilise le synthétiseur Rune-Web partagé et le mixeur PCM natif en Rust pour un rendu reproductible."
           ]
         },
         {
-          "title": "Éditeur de cartes 2D SideMap Studio",
+          "title": "Capture vidéo et d’images sans tête",
           "items": [
-            "Modifiez les couches @SideMap avec aperçu Pixel 3D en direct, édition d’objets/déclencheurs par coordonnées et plateformes générées par graine.",
-            "Testez vos modifications non enregistrées pour Neon Circuit et Starfall Protocol dans le navigateur sur /sidemap-studio/."
+            "Enregistrez des vidéos à pas fixe ou des images RGBA depuis des jeux Guppie et scènes VectorMetal avec vectrune record.",
+            "Basculez de moteur de rendu en direct (--switch-at), pilotez des scripts d’entrée (--command / --script) et capturez l’audio synchronisé (--with-audio)."
           ]
         },
         {
-          "title": "Système de fichiers et documents .vect",
+          "title": "Pipelines multimédias et améliorations du site",
           "items": [
-            "Lisez, listez, créez des dossiers et publiez des arborescences complètes avec file.read, file.list, file.mkdir et file.publish.",
-            "Créez des sites statiques et blogs en .vect avec yaml.parse, markdown.render, date.parse, rune.css et fail."
+            "Assemblez bandes-son, extraits de jeux et sous-titres ASS depuis un manifeste TOML ou JSON avec vectrune media build --assemble.",
+            "Lancement du Vectrune Journal sur /blog/ et corrections des textes anglais Guppie ainsi que de l’alignement du curseur dans les exercices."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.4.2",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune 0.4.2 adds vectrune audio for offline WAV/PCM rendering, vectrune record for headless Guppie and VectorMetal video capture with live renderer switching, and vectrune media build for FFmpeg montage pipelines.",
+      "highlights": [
+        {
+          "title": "Offline deterministic audio rendering",
+          "items": [
+            "List @Music and @Sound definitions with vectrune audio list --json and render deterministic WAV or raw PCM offline with vectrune audio render.",
+            "Uses the shared Rune-Web synthesizer and native Rust PCM mixer for bit-reproducible soundtracks and SFX."
+          ]
+        },
+        {
+          "title": "Headless video & frame capture",
+          "items": [
+            "Capture fixed-timestep video or raw RGBA frames from Guppie games and VectorMetal scenes using vectrune record.",
+            "Hot-swap renderers mid-capture (--switch-at), drive deterministic input timelines (--command / --script), and mux lockstep audio (--with-audio)."
+          ]
+        },
+        {
+          "title": "Manifest-driven media pipelines & site polish",
+          "items": [
+            "Assemble soundtracks, game clips, and styled ASS captions from a single TOML or JSON manifest with vectrune media build --assemble.",
+            "Launched the Vectrune Journal at /blog/ and fixed English Guppie copy and practice-editor caret alignment."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.4.1",
       "tagged_on": "2026-12-23",
