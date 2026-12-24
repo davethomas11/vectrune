@@ -850,6 +850,307 @@ pub fn preview(doc: &RuneDocument, source: &Path) -> Result<()> {
     )
 }
 
+#[cfg(feature = "guppie-preview")]
+pub fn game_size(doc: &RuneDocument) -> Result<(u32, u32)> {
+    let app = section(doc, "App", None)?;
+    let game = section(doc, "Game", Some(text(app, "game")?))?;
+    let [w, h] = pair(game, "size")?;
+    Ok((w.round() as u32, h.round() as u32))
+}
+
+#[cfg(feature = "guppie-preview")]
+#[allow(clippy::too_many_arguments)]
+pub fn record_headless<W: std::io::Write + ?Sized>(
+    doc: &RuneDocument,
+    source: &Path,
+    initial_renderer: &str,
+    requested_renderers: &BTreeSet<String>,
+    allow_fallback: bool,
+    width_override: Option<u32>,
+    height_override: Option<u32>,
+    fps: f64,
+    frames: u32,
+    events: Vec<crate::apps::guppie::preview::record::ScriptEvent>,
+    capture_audio: bool,
+    audio_sample_rate: u32,
+    writer: &mut W,
+) -> Result<(u32, u32, Option<Vec<f32>>)> {
+    use crate::apps::guppie::{
+        interpreter::Interpreter,
+        preview::{
+            self,
+            record::{AlternateTarget, GuppieRecordInput},
+        },
+    };
+
+    let app = section(doc, "App", None)?;
+    let game = section(doc, "Game", Some(text(app, "game")?))?;
+    let scene = section(doc, "Scene", Some(text(game, "scene")?))?;
+    let (config, _, logic) = compile(doc, source, None, false)?;
+    let logic_name = text(scene, "logic")?;
+    let interpreter = Interpreter::with_metadata(doc, logic_name, &logic)?;
+    let scene_code = native_scene::compile(doc, scene, &logic)?;
+
+    let game_size = pair(game, "size")?;
+    let width = width_override.unwrap_or(game_size[0].round() as u32);
+    let height = height_override.unwrap_or(game_size[1].round() as u32);
+
+    let (bindings, scene_3d, render_section) = if scene.kv.contains_key("things") {
+        (
+            Vec::new(),
+            Some(native_3d::compile(doc, scene, &logic, game_size)?.plan),
+            None,
+        )
+    } else {
+        let render = section(doc, "Render", Some(text(scene, "render")?))?;
+        let buffers = config
+            .buffers
+            .iter()
+            .map(|buffer| native_bindings::Buffer {
+                name: buffer.name.clone(),
+                count: buffer.count,
+                stride: buffer.stride,
+                fields: buffer.fields.clone(),
+            })
+            .collect::<Vec<_>>();
+        let rows = render.series["bindings"]
+            .iter()
+            .map(|value| {
+                value
+                    .as_str()
+                    .map(str::to_owned)
+                    .context("GPU binding must be text")
+            })
+            .collect::<Result<Vec<_>>>()?;
+        (native_bindings::plan(&logic, &buffers, &rows)?, None, Some(render))
+    };
+
+    // Load any requested alternate renderers (guppie-render or ascii-animator).
+    let mut alternates = std::collections::BTreeMap::new();
+    let alt_map = render_section
+        .and_then(|r| r.kv.get("alternate_render"))
+        .or_else(|| scene.kv.get("alternate_render"));
+    let declaring_base = render_section
+        .and_then(|r| r.source_file.as_deref())
+        .or(scene.source_file.as_deref())
+        .map(Path::new)
+        .unwrap_or(source)
+        .parent()
+        .unwrap_or(Path::new("."))
+        .to_path_buf();
+
+    let mut effective_initial = initial_renderer.to_string();
+    let mut remapped_events = events;
+
+    for name in requested_renderers {
+        if name == "default" || name == "vectormetal" {
+            continue;
+        }
+        let rel_path = alt_map.and_then(|v| match v {
+            Value::Map(map) => map.get(name).and_then(Value::as_str),
+            _ => None,
+        });
+        let Some(rel_path) = rel_path else {
+            if allow_fallback {
+                eprintln!("Warning: renderer '{name}' not declared; falling back to vectormetal");
+                remap_renderer_name(&mut effective_initial, &mut remapped_events, name, "vectormetal");
+                continue;
+            }
+            bail!(
+                "Renderer '{name}' is not declared in alternate_render (use --allow-fallback to fall back to vectormetal)"
+            );
+        };
+        let alt_path = declaring_base.join(rel_path);
+        let alt_doc = crate::rune_parser::load_rune_document_from_path(&alt_path)
+            .with_context(|| format!("loading alternate renderer {}", alt_path.display()))?;
+        let alt_app = section(&alt_doc, "App", None)?;
+        let alt_kind = text(alt_app, "type")?;
+        if alt_kind == "guppie-render" {
+            let alt_scene = text(alt_app, "scene")?;
+            let alt_render = section(&alt_doc, "Render", Some(alt_scene))?;
+            let alt_base = alt_render
+                .source_file
+                .as_deref()
+                .map(Path::new)
+                .unwrap_or(&alt_path)
+                .parent()
+                .unwrap_or(Path::new("."));
+            let shader_path = alt_base.join(text(alt_render, "source")?);
+            let shader_src = fs::read_to_string(&shader_path)
+                .with_context(|| format!("reading {}", shader_path.display()))?;
+            let alt_config = graphics::compile(&shader_src)?;
+            let buffers = alt_config
+                .buffers
+                .iter()
+                .map(|b| native_bindings::Buffer {
+                    name: b.name.clone(),
+                    count: b.count,
+                    stride: b.stride,
+                    fields: b.fields.clone(),
+                })
+                .collect::<Vec<_>>();
+            let rows = alt_render
+                .series
+                .get("bindings")
+                .context("alternate @Render requires bindings")?
+                .iter()
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_owned)
+                        .context("GPU binding must be text")
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let alt_bindings = native_bindings::plan(&logic, &buffers, &rows)?;
+            alternates.insert(
+                name.clone(),
+                AlternateTarget::Gpu {
+                    config_json: serde_json::to_string(&alt_config)?,
+                    bindings: alt_bindings,
+                },
+            );
+        } else if alt_kind.eq_ignore_ascii_case("ascii-animator") {
+            let compiled = crate::apps::ascii_animator::compile_alternate_with_runtime(&alt_doc, "")?;
+            let logic_script = compiled["program"]
+                .as_str()
+                .context("Missing compiled ASCII alternate program")?
+                .to_string();
+            let cols = compiled["width"].as_u64().unwrap_or(80) as u32;
+            let rows = compiled["height"].as_u64().unwrap_or(27) as u32;
+            alternates.insert(
+                name.clone(),
+                AlternateTarget::Ascii {
+                    logic_script,
+                    cols,
+                    rows,
+                },
+            );
+        } else if allow_fallback {
+            eprintln!(
+                "Warning: alternate renderer '{name}' (type '{alt_kind}') is browser-only; falling back to vectormetal"
+            );
+            remap_renderer_name(&mut effective_initial, &mut remapped_events, name, "vectormetal");
+        } else {
+            bail!(
+                "Alternate renderer '{name}' has type '{alt_kind}', which is not supported in native headless mode yet (supported: vectormetal, guppie-render, ascii-animator; pass --allow-fallback to substitute vectormetal)"
+            );
+        }
+    }
+
+    let mut display = Vec::new();
+    let mut styles = Vec::new();
+    let mut panels = Vec::new();
+    let mut effects = Default::default();
+    if let Some(ui_name) = scene.kv.get("ui") {
+        let ui = section(
+            doc,
+            "UI",
+            Some(ui_name.as_str().context("invalid UI name")?),
+        )?;
+        native_ui::compile(ui, &logic)?;
+        for row in &ui.series["bindings"] {
+            let (label, path) = row
+                .as_str()
+                .context("UI binding must be text")?
+                .split_once('=')
+                .context("UI binding requires =")?;
+            display.push((label.trim().to_owned(), path.trim().to_owned()));
+        }
+        for row in &ui.series["styles"] {
+            let (label, values) = row
+                .as_str()
+                .context("UI style must be text")?
+                .split_once('=')
+                .context("UI style requires =")?;
+            let values = values
+                .trim()
+                .strip_prefix('[')
+                .and_then(|v| v.strip_suffix(']'))
+                .context("invalid UI style")?
+                .split(',')
+                .map(|value| value.trim().parse::<f32>())
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            ensure!(values.len() == 7, "UI style requires seven values");
+            styles.push((
+                label.trim().to_owned(),
+                [values[0], values[1]],
+                values[2],
+                [values[3], values[4], values[5], values[6]],
+            ));
+        }
+        let names = display.iter().map(|(name, _)| name.clone()).collect();
+        effects = native_ui::effects(ui, &names)?;
+        panels = native_ui::parse_panels(ui, &names)?;
+    }
+    let style_refs = styles
+        .iter()
+        .map(|(name, position, size, color)| (name.as_str(), *position, *size, *color))
+        .collect::<Vec<_>>();
+    let panel_refs = panels
+        .iter()
+        .map(|(name, rect, color)| (name.as_str(), *rect, *color))
+        .collect::<Vec<_>>();
+    let (sounds, music) =
+        crate::apps::rune_web::parser::parse_audio_definitions(doc).map_err(anyhow::Error::msg)?;
+    let audio = serde_json::json!({"sounds": sounds, "music": music}).to_string();
+    let glyphs =
+        std::array::from_fn(|index| BASIC_FONTS.get(char::from(index as u8)).unwrap_or([0; 8]));
+
+    let captured_audio = preview::record::record_guppie(
+        GuppieRecordInput {
+            config_json: serde_json::to_string(&config)?,
+            game: preview::Game {
+                interpreter,
+                tick_action: scene_code.tick_action.clone(),
+                bindings,
+                scene_3d,
+                ui: display,
+                scene_3d_cache: Default::default(),
+            },
+            tick_rate: number(game, "tick_rate", 1, 120)?,
+            keys: scene_code.keys,
+            commands: scene_code.commands,
+            styles: style_refs,
+            panels: panel_refs,
+            effects,
+            glyphs,
+            audio_assets_json: audio,
+            alternates,
+            initial_renderer: effective_initial,
+            width,
+            height,
+            fps,
+            frames,
+            events: remapped_events,
+            capture_audio,
+            audio_sample_rate,
+        },
+        writer,
+    )?;
+
+    Ok((width, height, captured_audio))
+}
+
+#[cfg(feature = "guppie-preview")]
+fn remap_renderer_name(
+    initial: &mut String,
+    events: &mut [crate::apps::guppie::preview::record::ScriptEvent],
+    from: &str,
+    to: &str,
+) {
+    if initial == from {
+        *initial = to.to_string();
+    }
+    for ev in events {
+        if let crate::apps::guppie::preview::record::ScriptAction::SwitchRenderer(target) =
+            &mut ev.action
+        {
+            if target == from {
+                *target = to.to_string();
+            }
+        }
+    }
+}
+
 fn section<'a>(doc: &'a RuneDocument, kind: &str, name: Option<&str>) -> Result<&'a Section> {
     let matches: Vec<_> = doc
         .sections

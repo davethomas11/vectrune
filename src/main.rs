@@ -75,6 +75,7 @@ fn cli_command() -> Command {
         .subcommands(cli::developer::commands())
         .subcommands(cli::storage::commands())
         .subcommand(cli::ascii::command())
+        .subcommand(cli::audio::command())
         .subcommand(cli::deps::command())
         .subcommand(cli::mcp::command())
         .subcommand(cli::native::command())
@@ -83,6 +84,8 @@ fn cli_command() -> Command {
         .subcommand(cli::tiny_rune::command())
         .subcommand(cli::vectormetal::command())
         .subcommand(cli::guppie::command())
+        .subcommand(cli::record::command())
+        .subcommand(cli::media::command())
         .subcommand(cli::build::command())
         .subcommand(Command::new("tiny-rune-plan").hide(true))
         .arg(
@@ -505,6 +508,18 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         return cli::guppie::run(args);
     }
 
+    if let Some(("record", args)) = matches.subcommand() {
+        set_log_level(LogLevel::Error, true);
+        crate::util::set_log_stderr();
+        return cli::record::run(args);
+    }
+
+    if let Some(("media", args)) = matches.subcommand() {
+        set_log_level(LogLevel::Error, true);
+        crate::util::set_log_stderr();
+        return cli::media::run(args);
+    }
+
     if let Some(("build", args)) = matches.subcommand() {
         return cli::build::run(args);
     }
@@ -513,6 +528,12 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         set_log_level(LogLevel::Error, true);
         crate::util::set_log_stderr();
         return cli::ascii::run(args);
+    }
+
+    if let Some(("audio", args)) = matches.subcommand() {
+        set_log_level(LogLevel::Error, true);
+        crate::util::set_log_stderr();
+        return cli::audio::run(args);
     }
 
     if let Some(("deps", args)) = matches.subcommand() {

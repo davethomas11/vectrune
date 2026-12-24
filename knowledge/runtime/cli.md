@@ -847,6 +847,39 @@ Current SAM tooling includes:
 - `vectrune sam generate`
 - `vectrune sam local`
 
+## Audio, video recording, and media pipelines
+
+Vectrune provides offline deterministic audio rendering, headless video/frame capture, and manifest-driven montage assembly directly from the CLI:
+
+### `vectrune audio`
+
+List or render `@Music` and `@Sound` definitions offline to WAV or raw PCM using the shared Rune-Web synthesizer and native Rust PCM mixer:
+
+```sh
+vectrune audio list examples/games/guppie/pong/pong.rune --json
+vectrune audio render examples/games/guppie/pong/pong.rune --track pong_theme -o pong_theme.wav
+vectrune audio render examples/games/guppie/pong/pong.rune --sound pong_paddle -o paddle.wav
+```
+
+### `vectrune record`
+
+Capture fixed-timestep RGBA8 frames headlessly from a Guppie game or standalone VectorMetal graphics scene (requires the default `guppie-preview` feature), piping raw RGBA frames (`--raw-pipe` / `-o -`) or encoding directly via FFmpeg (`.mp4`, `.webm`, `.mov`, `.mkv`):
+
+```sh
+vectrune record examples/games/guppie/pong/pong.rune -o pong.mp4 --fps 60 --duration 10 --with-audio
+vectrune record examples/games/guppie/pong/pong.rune -o pong_views.mp4 --renderer vectormetal --switch-at 180:gpu3d,360:ascii --command 10:start
+```
+
+Supports `--width`, `--height`, `--fps`, `--frames`, `--duration`, `--renderer`, `--switch-at FRAME:RENDERER,...`, `--command FRAME:NAME`, `--script timeline.json`, `--audio PATH`, `--with-audio`, `--crf`, and `--ffmpeg`.
+
+### `vectrune media build`
+
+Run a manifest-driven (`.toml` or `.json`) batch pipeline that renders the clock-locked soundtrack via `vectrune audio render`, records clips via `vectrune record`, generates styled ASS lower-third captions, and emits (or runs with `--assemble`) an FFmpeg montage script:
+
+```sh
+vectrune media build montage.toml --out-dir build/media --assemble
+```
+
 ## Knowledge subcommands
 
 Current knowledge tooling includes:
