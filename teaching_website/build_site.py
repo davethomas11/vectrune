@@ -66,7 +66,9 @@ def write_artifact_sitemaps(destination, artifact_routes, base, site_url):
         xml + f'<urlset {namespace} xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
         + "".join(entries) + "</urlset>\n", encoding="utf-8",
     )
-    sitemaps = ("artifacts/sitemap.xml", "docs/sitemap.xml")
+    sitemaps = ["artifacts/sitemap.xml", "docs/sitemap.xml"]
+    if (destination / "blog/sitemap.xml").is_file():
+        sitemaps.append("blog/sitemap.xml")
     (destination / "sitemap.xml").write_text(
         xml + f"<sitemapindex {namespace}>\n"
         + "".join(f"<sitemap><loc>{escape(origin + path)}</loc></sitemap>\n" for path in sitemaps)
@@ -421,11 +423,69 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     from build_api_docs import build_docs
     docs_selected = None if selected_routes is None else [route for route in selected_routes if route == 'docs' or route.startswith('docs/')]
     docs_routes = build_docs(destination, binary, base, site_url, docs_selected)
+    if selected_routes is None or any(route == "blog" or route.startswith("blog/") for route in selected_routes):
+        build_blog(destination, binary, base, site_url)
     if artifact_routes:
         write_artifact_sitemaps(destination, artifact_routes, base, site_url)
     manifest = {"locales": [folder for _, folder in LOCALES], "routes": list(dict.fromkeys(["home", *inventory, *docs_routes]))}
     (destination / "routes.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
+
+
+def locate_blog_builder():
+    """Find build.vect from the locked vectrune-blog add-on (or sibling checkout)."""
+    packages_dir = SITE / ".vectrune/packages"
+    if packages_dir.is_dir():
+        for manifest in sorted(packages_dir.glob("*/vectrune.toml")):
+            try:
+                text = manifest.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if 'name = "vectrune-blog"' in text and (manifest.parent / "build.vect").is_file():
+                return manifest.parent / "build.vect"
+    sibling = SITE.parent.parent / "vectrune-blog/build.vect"
+    if sibling.is_file():
+        return sibling
+    return None
+
+
+def build_blog(destination, binary, base, site_url):
+    """Build the mounted vectrune-blog subtree into <destination>/blog."""
+    blog_dir = SITE / "blog"
+    site_rune = blog_dir / "site.rune"
+    posts_dir = blog_dir / "posts"
+    builder = locate_blog_builder()
+    if not site_rune.is_file() or not posts_dir.is_dir() or builder is None:
+        return False
+    origin = site_url.rstrip("/") + base
+    blog_url = origin + "blog/"
+    source = site_rune.read_text(encoding="utf-8")
+    replacements = {
+        "url": blog_url,
+        "home_url": base,
+        "output": "blog",
+        "posts_dir": str(posts_dir.resolve()).replace("\\", "/"),
+    }
+    for key, value in replacements.items():
+        source = re.sub(
+            rf"(?m)^({re.escape(key)}\s*=\s*).*$",
+            lambda match, val=value: match.group(1) + val,
+            source,
+            count=1,
+        )
+    with tempfile.TemporaryDirectory() as staging:
+        stage = Path(staging)
+        shutil.copyfile(builder, stage / "build.vect")
+        (stage / "site.rune").write_text(source, encoding="utf-8")
+        subprocess.run([str(binary), str(stage / "build.vect")], check=True)
+        target = destination / "blog"
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(stage / "blog", target)
+        media_dir = blog_dir / "media"
+        if media_dir.is_dir():
+            shutil.copytree(media_dir, target / "media", dirs_exist_ok=True)
+    return True
 
 
 def serve_site(destination, port, base="/"):
