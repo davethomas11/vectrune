@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.4.1",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-23",
+      "github_tag": true,
+      "published_on": "2026-12-24",
       "summary": "Vectrune 0.4.1 advances Guppie with dynamic scenes, Neon Circuit and Starfall showcases, adds the SideMap Studio 2D level editor, and introduces native .vect filesystem and document publishing APIs.",
       "highlights": [
         {
