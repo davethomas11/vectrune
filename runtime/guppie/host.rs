@@ -54,6 +54,18 @@ impl<G: Game + Snapshot + Display> Host<G> {
     }
 }
 
+impl<G> Host<G> {
+    #[allow(dead_code)]
+    pub fn game(&self) -> &G {
+        &self.game
+    }
+
+    #[allow(dead_code)]
+    pub fn game_mut(&mut self) -> &mut G {
+        &mut self.game
+    }
+}
+
 pub struct Host<G> {
     game: G,
     lifecycle: Lifecycle,

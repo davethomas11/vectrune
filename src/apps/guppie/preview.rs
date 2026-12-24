@@ -25,6 +25,8 @@ mod meter_text;
 mod persistence;
 #[path = "../../../runtime/guppie/window.rs"]
 mod window;
+#[path = "record.rs"]
+pub mod record;
 
 const NATIVE_AUDIO_RUNTIME: &str =
     include_str!("../../../runtime/rune-web/dist/rune-native-audio.js");
