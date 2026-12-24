@@ -31,46 +31,39 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    name: Plan release targets
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Select build targets
+        id: select
+        env:
+          SELECTED: ${{ inputs.platform || 'all' }}
+        run: |
+          MATRIX=$(jq -nc --arg selected "$SELECTED" '
+            [
+              {name:"linux-x86_64", os:"ubuntu-latest", target:"x86_64-unknown-linux-gnu", bin:"vectrune"},
+              {name:"linux-x86_64-musl", os:"ubuntu-latest", target:"x86_64-unknown-linux-musl", bin:"vectrune"},
+              {name:"linux-arm64", os:"ubuntu-latest", target:"aarch64-unknown-linux-gnu", bin:"vectrune"},
+              {name:"linux-armv7", os:"ubuntu-latest", target:"armv7-unknown-linux-gnueabihf", bin:"vectrune"},
+              {name:"macos-x86_64", os:"macos-15-intel", target:"x86_64-apple-darwin", bin:"vectrune"},
+              {name:"macos-arm64", os:"macos-26", target:"aarch64-apple-darwin", bin:"vectrune"},
+              {name:"windows-x86_64", os:"windows-latest", target:"x86_64-pc-windows-msvc", bin:"vectrune.exe"}
+            ]
+            | if $selected == "all" or $selected == "" then . else map(select(.name == $selected)) end
+            | {platform: .}
+          ')
+          printf 'matrix=%s\n' "$MATRIX" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build - ${{ matrix.platform.name }}
+    needs: plan
     runs-on: ${{ matrix.platform.os }}
-    if: >-
-      github.event_name != 'workflow_dispatch' ||
-      inputs.platform == '' ||
-      inputs.platform == 'all' ||
-      inputs.platform == matrix.platform.name
     strategy:
       fail-fast: false
-      matrix:
-        platform:
-          - name: linux-x86_64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            bin: vectrune
-          - name: linux-x86_64-musl
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            bin: vectrune
-          - name: linux-arm64
-            os: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-            bin: vectrune
-          - name: linux-armv7
-            os: ubuntu-latest
-            target: armv7-unknown-linux-gnueabihf
-            bin: vectrune
-          - name: macos-x86_64
-            os: macos-15-intel
-            target: x86_64-apple-darwin
-            bin: vectrune
-          - name: macos-arm64
-            os: macos-26
-            target: aarch64-apple-darwin
-            bin: vectrune
-          - name: windows-x86_64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-            bin: vectrune.exe
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
 
     steps:
       - name: Checkout
