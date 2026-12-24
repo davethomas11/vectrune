@@ -1684,6 +1684,13 @@ rules:
         font-weight = 700
 
     .code-block .token.tag:
+        display = inline
+        margin = 0
+        padding = 0
+        border-radius = 0
+        font-size = inherit
+        font-weight = inherit
+        letter-spacing = inherit
         color = {syntax-builtin}
 
     .code-block .token.attribute:
@@ -3369,7 +3376,7 @@ responsive:
         .reference-controls, .builtin-card, .install-card:
             padding = 1rem
 
-        .syntax-editor:
+        .syntax-editor, .editor-highlight:
             font-size = 1rem
 
         .site-footer:
