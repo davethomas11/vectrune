@@ -9,6 +9,23 @@ on:
       tag:
         description: 'Git tag to release'
         required: true
+      platform:
+        description: 'Build all platforms or a single platform to attach/update on the release'
+        type: choice
+        default: all
+        options:
+          - all
+          - linux-x86_64
+          - linux-x86_64-musl
+          - linux-arm64
+          - linux-armv7
+          - macos-x86_64
+          - macos-arm64
+          - windows-x86_64
+      draft:
+        description: 'Create or update the GitHub Release as a draft'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -17,6 +34,11 @@ jobs:
   build:
     name: Build - ${{ matrix.platform.name }}
     runs-on: ${{ matrix.platform.os }}
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      inputs.platform == '' ||
+      inputs.platform == 'all' ||
+      inputs.platform == matrix.platform.name
     strategy:
       fail-fast: false
       matrix:
@@ -71,6 +93,11 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.platform.target }}
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.platform.name }}
 
       - name: Setup Python for Linux cross-linker
         if: contains(matrix.platform.target, 'linux')
@@ -209,8 +236,16 @@ jobs:
           merge-multiple: true
 
       - name: Bundle the license and offline manuals with every platform
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           test -s LICENSE
+          if [ ! -s artifacts/man/man1/vectrune.1 ] || [ ! -s artifacts/man/man7/vectrune-language.7 ]; then
+            mkdir -p /tmp/prev-release
+            gh release download "$RELEASE_TAG" -p 'vectrune-linux-x86_64.tar.gz' -D /tmp/prev-release
+            tar -xzf /tmp/prev-release/vectrune-linux-x86_64.tar.gz -C artifacts man/man1/vectrune.1 man/man7/vectrune-language.7
+          fi
           test -s artifacts/man/man1/vectrune.1
           test -s artifacts/man/man7/vectrune-language.7
           cp LICENSE artifacts/
@@ -242,6 +277,7 @@ jobs:
             artifacts/vectrune-audio-source.zip
           tag_name: ${{ inputs.tag || github.ref_name }}
           body_path: ${{ steps.release_notes.outputs.path }}
+          draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -253,7 +289,7 @@ jobs:
     if: >-
       (github.event_name == 'release' && github.event.action == 'published') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-      github.event_name == 'workflow_dispatch'
+      (github.event_name == 'workflow_dispatch' && !inputs.draft)
     steps:
       - name: Notify homebrew tap
         env:
