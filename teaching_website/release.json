@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.4.2",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-23",
+      "github_tag": true,
+      "published_on": "2026-12-24",
       "summary": "Vectrune 0.4.2 adds vectrune audio for offline WAV/PCM rendering, vectrune record for headless Guppie and VectorMetal video capture with live renderer switching, and vectrune media build for FFmpeg montage pipelines.",
       "highlights": [
         {
