@@ -66,7 +66,9 @@ def write_artifact_sitemaps(destination, artifact_routes, base, site_url):
         xml + f'<urlset {namespace} xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
         + "".join(entries) + "</urlset>\n", encoding="utf-8",
     )
-    sitemaps = ("artifacts/sitemap.xml", "docs/sitemap.xml")
+    sitemaps = ["artifacts/sitemap.xml", "docs/sitemap.xml"]
+    if (destination / "blog/sitemap.xml").is_file():
+        sitemaps.append("blog/sitemap.xml")
     (destination / "sitemap.xml").write_text(
         xml + f"<sitemapindex {namespace}>\n"
         + "".join(f"<sitemap><loc>{escape(origin + path)}</loc></sitemap>\n" for path in sitemaps)
@@ -480,6 +482,9 @@ def build_blog(destination, binary, base, site_url):
         if target.exists():
             shutil.rmtree(target)
         shutil.copytree(stage / "blog", target)
+        media_dir = blog_dir / "media"
+        if media_dir.is_dir():
+            shutil.copytree(media_dir, target / "media", dirs_exist_ok=True)
     return True
 
 

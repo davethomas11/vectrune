@@ -1,55 +1,35 @@
 ---
-title: "Creating Vectrune: A Year in Review"
-slug: creating-vectrune-a-year-in-review
+title: "Vibe Coding a Programming Language"
+slug: vibe-coding-a-programming-language
 date: 2026-12-23
-description: "A look back at a year of building Vectrune—from the first declarative CLI prototypes to Rune-Web, multiple game engines, Guppie, and native .vect publishing."
+description: "A year in review on creating Vectrune—from the last code I wrote by hand to uniting programming, audio, and games."
 category: journal
-tags: [vectrune, year-in-review, retrospective]
+tags: [vectrune, year-in-review, vibe-coding]
 draft: true
 ---
 
-<!--
-  DRAFT CHECKLIST (remove this comment before publishing):
-  1. Fill in the sections below in your own voice.
-  2. Update `date` if needed (YYYY-MM-DD is midnight UTC, or use an offset like 2026-12-23T18:00:00-07:00).
-  3. Change `draft: true` to `draft: false` when ready to publish on /blog/.
-  4. Preview locally with:
-     python3 teaching_website/build_site.py --binary target/debug/vectrune --output _site --serve
--->
+I will always remember the last bit of code I wrote by hand. Amidst all this flash and excitement with AI-driven development, it is bittersweet to look back on.
 
-## Why Vectrune started
+It was around the time I was doing my last bit of old-school development that I first learned the term "vibe coding." It was a simple project I was working on: a new contact form for our company's web page to pick up feedback, built in React and Next.js. It was overly generic and clean code for the task. I could have just hardcoded a form, but being a seasoned software engineer of many years—I don't even know, 15 years professionally, though I've really been coding since the '90s, so decades—I of course made it easily expandable. Since it was a dynamic form that shifted based on user format, you can just envision the design patterns that went into it.
 
-_What sparked the idea for "structured data in motion," and what problem were you trying to solve when you wrote the first lines?_
+I was working with another dev on our team, expanding web apps into our guest support space using the company's newer framework. He was working on another page for video shopping. We had a task for doing translations, and there was a complex translation system we needed to write from scratch that required recursive, stack-level parsing of `<Trans>` codes. I got this PR from him to improve and rewrite the system, and I was like, *WOW. This is the coolest piece of code I've ever seen.* I'd known about AI coding and generating code, but back then we were still in the simple single-prompt, single-file days—not the agentic feedback loops and CLI tool access we have now. Man, was that good code. I gushed in the code review, and he goes, "Oh, I vibe coded it, don't even know what it's doing." I was furious! I had spent so long understanding it, line by line.
 
-## Early foundations (Feb–Mar 2026 · v0.1.x)
+Here I was, a furniture maker crafting beautiful furniture by hand at the cusp of the industrial revolution. That is what it felt like—a dark cloud coming for my art. My craft! My love. As a dev, I would spend hours at work during downtime studying new languages and frameworks, doing coding challenges. I prided myself on the fact that I had read several books on Haskell—never used it at work, just could solve problems in it—along with many other languages. I was the annoying dev at team lunches in the mid-2010s who would challenge others on who knew the most languages. I love programming and syntax.
 
-- **v0.1.1 – v0.1.3**: Document merging, GraphQL, early auth/frontend generation, and Gemini integration.
-- **v0.1.4 – v0.1.5**: AWS Lambda runtime foundations and Zig-based Linux cross-compilation.
+Well, I eventually succumbed to AI coding. I got my hands on IntelliJ Junie early on, before we had Copilot and Codex at work. Once I saw an agentic loop, my creative mind just took off. The spark hit me. And then when work gave us Copilot—essentially the same thing with unlimited tokens—I started creating like I never had before. Just look at the hot mess that is my GitHub now. I did the same thing with internal private projects. Tons and tons of hobby ideas.
 
-_Notes / reflections on the early compiler & CLI experiments:_
+You see, I always wanted to create; I just burned so much brain power at work doing monotonous UX and backend work for my simple, good-paying software engineering jobs. No offense to the jobs—there were good teams, exciting times, and big-win projects. But it sucked all of the creative energy out of me. AI gave a space back to that creative part of me.
 
-## Reactive web & scripting (May 2026 · v0.2.0 – v0.2.5)
+One of those ideas was Vectrune. I thought, *you know what, we needed a mock server for something—I bet I could write my own declarative syntax for APIs.* Vectrune was born. Then I had a couple of tasks at work and thought, *I'm just going to Vectrune a CLI tool to make doing those tasks fun.*
 
-- **v0.2.0**: Rune-Web with reactive state, components, styles, WebSockets, multi-file imports, and Swagger.
-- **v0.2.1 – v0.2.3**: Localization (`en_us`, `es`, `fr`), editor syntax highlighting, `.vect` scripting, `.vectrune`, hot reload, and reactive memory bindings.
+Eventually "Night Shift" took over my interest mid-year, and I focused more on that as my side hobby to fill the innovation gap at the office. It proved lucrative, but keeping up with the industry, I knew the tool was always just for me. I feel the same about Vectrune, to be honest, and I know it's a hot mess—or "the kitchen sink," as a dev I used to work with at a game company would put it. I was always seen as the kitchen-sink guy, always wanting to put too much into a project.
 
-_Notes / reflections on building the teaching site in Vectrune itself:_
+But I'm good with it now, because Vectrune came back. It came full circle. It started with wanting to explore audio programming. I had been trying a bit on my own, studying synthesis. It was always my dream to create my own VSTi plugin or something; I just never had the time, studying and tinkering with it a bit before AI. Now I was learning it in a fraction of a second, and I started putting it into Vectrune. I had gone to audio design school earlier in life—I was going to be a sound engineer before I became a programmer.
 
-## Data, games, and audio (Nov–Dec 2026 · v0.2.6 – v0.3.20)
+That lit a fire under Vectrune. I saw it as my learning ground and the center for all of my interests. And that was 2026: Vectrune became all of my interests finally uniting—gaming, audio, and programming. The young boy who at six years old discovered computers on a Commodore 64 with BASIC, and then games with *The Legend of Zelda* on his NES, had come alive. He was whole again. Vectrune came back from the dead, and with that I learned that showing up every day, with these limitless tools in my hands, meant I could build something—something that will grow.
 
-- **Data & tooling**: Grouped `summarize` reports, portable object syntax, `@Mapper`, backend loops, `@Environment` profiles, offline man pages, and the add-on/package ecosystem.
-- **Game engines & studios**: Pixel 2D, Sprite2D, Pixel 3D, ASCII Animator / Ascii3D, Rune Studio, Model Studio, Voice Modeler, API Studio, and playable showcases (*The Last Light of Evergreen*, *Starfall*, *Neon Circuit*, *Jetpack Post*, *Tin Can Rodeo*, *Tidepool Chef*, and more).
-- **WebAssembly & VectorMetal**: In-browser WASM compiler for Learn lessons, shared content-hashed runtimes, and WebGPU VectorMetal graphics.
+I will not quit on Vectrune. Vectrune is me, and it is mine. It doesn't matter where it goes, but I know as long as I am breathing, it will grow.
 
-_Favorite game or tool moment from the 0.3 series:_
+It is the chaos in my heart. My love of handcrafted programming. I am the director of the syntax, and AI is my team. Anyone out there inspired and wanna jump into the forge with in this volcano with me?
 
-## Guppie, SideMap Studio & native `.vect` builds (Dec 2026 · v0.4.0 – v0.4.1)
-
-- **v0.4.0**: Introducing Guppie (GPU-focused game engine) and Guppie Pong with live renderer switching.
-- **v0.4.1**: Dynamic Guppie scenes, Neon Circuit & Starfall on Guppie, SideMap Studio 2D level editor, and native `.vect` filesystem & document publishing APIs—powering this very blog!
-
-_What surprised you most about dogfooding Vectrune to build its own blog?_
-
-## What's next for Year 2
-
-_Where Vectrune, Guppie, and the add-on ecosystem are headed next._
+Check out [vectrune.com](https://vectrune.com/) to explore the language, play the games, and see what we're building.

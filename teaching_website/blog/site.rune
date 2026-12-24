@@ -9,6 +9,9 @@ output = blog
 posts_dir = posts
 page_size = 6
 style = journal
+author = Dave Thomas
+og_image = https://vectrune.com/assets/rune-logo.png
+earlier_writing = [{"title": "Hot swapping code in Android", "url": "https://medium.com/quick-code/hot-swapping-code-in-android-3043ccf6dd9b", "date": "2018-02-04", "source": "Medium"}, {"title": "AsyncTask vs. RX — In a small use case", "url": "https://medium.com/@davethomas_9528/asynctask-vs-rx-in-a-small-use-case-f75ddc57ebe3", "date": "2017-11-17", "source": "Medium"}, {"title": "Please, don't use Singletons to persist state on Android", "url": "https://medium.com/@davethomas_9528/please-dont-use-singletons-to-persist-state-on-android-7bac9bc78b29", "date": "2017-10-24", "source": "Medium"}, {"title": "Writing Hello World in Java byte code", "url": "https://medium.com/@davethomas_9528/writing-hello-world-in-java-byte-code-34f75428e0ad", "date": "2017-06-24", "source": "Medium"}]
 
 @App
 name = Vectrune Journal Preview
@@ -85,3 +88,36 @@ rules:
     code:
         font-family = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
         font-size = 0.92em
+    .post-video:
+        margin = 1.5rem 0 2rem
+    .post-video video:
+        width = 100%
+        border-radius = 6px
+        background = #000
+    .video-embed:
+        position = relative
+        padding-bottom = 56.25%
+        height = 0
+        overflow = hidden
+        border-radius = 6px
+    .video-embed iframe:
+        position = absolute
+        top = 0
+        left = 0
+        width = 100%
+        height = 100%
+        border = 0
+    .post-video figcaption:
+        margin-top = .5rem
+        font-size = .9rem
+        font-family = system-ui, -apple-system, sans-serif
+        color = #835336
+    .earlier-writing:
+        margin-top = 3rem
+        padding-top = 1.5rem
+        border-top = 2px solid #d7dfd8
+    .earlier-writing ul:
+        list-style = none
+        padding = 0
+    .earlier-writing li:
+        margin = .75rem 0

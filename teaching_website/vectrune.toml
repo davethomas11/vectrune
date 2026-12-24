@@ -2,7 +2,7 @@ version = 1
 
 [dependencies.blog]
 git = "https://github.com/davethomas11/vectrune-blog.git"
-rev = "58c40bd35e47f6786de1b277162783202da58c1a"
+rev = "5678cb55872ed0f4ed751e9238669e9898c140cf"
 
 [dependencies.feedback]
 git = "https://github.com/davethomas11/vectrune-feedback.git"

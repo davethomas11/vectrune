@@ -2,9 +2,9 @@ version = 2
 
 [packages.blog]
 git = "https://github.com/davethomas11/vectrune-blog.git"
-rev = "58c40bd35e47f6786de1b277162783202da58c1a"
-commit = "58c40bd35e47f6786de1b277162783202da58c1a"
-sha256 = "d4e9151a1273e8382622f9e2532db0bef36cd08200fb12619f51b2a3fd78056d"
+rev = "5678cb55872ed0f4ed751e9238669e9898c140cf"
+commit = "5678cb55872ed0f4ed751e9238669e9898c140cf"
+sha256 = "886f93ef6fb96918991e015fc604de9cfdbfffb544bc695f590c2ea7bde68283"
 
 [packages.feedback]
 git = "https://github.com/davethomas11/vectrune-feedback.git"
